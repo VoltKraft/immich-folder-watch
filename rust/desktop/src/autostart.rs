@@ -40,6 +40,12 @@ pub(crate) fn set(profile: &SelectedProfile, enabled: bool) -> Result<Status, St
         .map_err(|e| e.to_string())
 }
 
+#[cfg(all(windows, target_arch = "x86_64"))]
+pub(crate) fn enable_migrated_login(profile: &SelectedProfile) -> Result<(), String> {
+    platform::enable_migrated_login(&profile.path, profile.import_token())
+        .map_err(|e| e.to_string())
+}
+
 #[cfg(target_os = "linux")]
 mod platform {
     use futures_lite::StreamExt;
@@ -794,6 +800,28 @@ mod platform {
     pub(super) fn status(profile: &Path, token: Option<&str>) -> Result<bool> {
         let _apartment = Apartment::enter()?;
         owned(&shortcut(profile)?, profile, token)
+    }
+
+    #[cfg(target_arch = "x86_64")]
+    pub(super) fn enable_migrated_login(profile: &Path, token: Option<&str>) -> Result<()> {
+        if !set(profile, token, true)? {
+            return Err("Could not enable login for the migrated profile.".into());
+        }
+        if let Some(token) = token {
+            // Portable updates also accept earlier unbound commands. A completed
+            // service import acknowledges only its exact executable and generation.
+            let entry = super::retired::RetiredEntry::observe(shortcut(profile)?)?
+                .ok_or("Missing startup shortcut.")?;
+            let (target, desc, args, working) = link_fields(&entry.bytes)?;
+            if desc != DESCRIPTION
+                || args != arguments(profile, Some(token))?
+                || target != std::env::current_exe()?
+                || target.parent() != Some(working.as_path())
+            {
+                return Err("A different startup shortcut occupies the prototype name.".into());
+            }
+        }
+        Ok(())
     }
 
     pub(super) fn set(profile: &Path, token: Option<&str>, enabled: bool) -> Result<bool> {

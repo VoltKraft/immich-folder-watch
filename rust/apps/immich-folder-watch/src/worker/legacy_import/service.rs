@@ -14,7 +14,8 @@ use std::{
 };
 
 const JOURNAL: &str = "immich-folder-watch-service-migration";
-const DONE: &str = "login-complete.json";
+mod completion;
+use completion::{AFTER_DEFAULT, Completion, DONE};
 
 fn child(parent: &Directory, name: &OsStr) -> io::Result<Option<Directory>> {
     if parent.entry_present(name)? {
@@ -30,7 +31,12 @@ fn selected() -> Result<Value> {
 
 // The worker holds its private writer lock until the desktop confirms a verified
 // shortcut write. If the editor exits, EOF leaves this step available on retry.
-fn enable_login(journal: &Directory, journal_path: &Path, expected: Option<&Value>) -> Result<()> {
+fn enable_login(
+    journal: &Directory,
+    journal_path: &Path,
+    expected: Option<&Value>,
+    completion: &Completion,
+) -> Result<()> {
     // Use the ordinary import election too, since the user can launch an independent
     // foreground handover while this one-time installer operation is in progress.
     let registry = super::registry()?;
@@ -43,6 +49,10 @@ fn enable_login(journal: &Directory, journal_path: &Path, expected: Option<&Valu
         return Err("The selected import changed before login registration.".into());
     }
     let choice = selected()?;
+    completion.check_choice(&choice)?;
+    if read_optional(journal, completion.slot)? != completion.record {
+        return Err("The service migration receipt changed before login registration.".into());
+    }
     crate::emit(json!({"enable":choice}))?;
     let mut response = [0; 3];
     io::stdin().read_exact(&mut response)?;
@@ -50,8 +60,23 @@ fn enable_login(journal: &Directory, journal_path: &Path, expected: Option<&Valu
         return Err("The editor could not confirm login for the selected profile.".into());
     }
     election.check_current()?;
-    profile::publish_new(journal, DONE, &serde_json::to_vec(&choice)?)?;
+    if completion.record.is_some() {
+        if super::read_record(journal, completion.slot)? != choice {
+            return Err(
+                "The completed service migration changed during login registration.".into(),
+            );
+        }
+    } else {
+        profile::publish_new(journal, completion.slot, &serde_json::to_vec(&choice)?)?;
+    }
     profile::sync_directory(journal_path, journal)
+}
+
+fn read_optional(journal: &Directory, name: &str) -> Result<Option<Value>> {
+    journal
+        .entry_present(OsStr::new(name))?
+        .then(|| super::read_record(journal, name))
+        .transpose()
 }
 
 pub(crate) fn run() -> Result<()> {
@@ -70,20 +95,28 @@ pub(crate) fn run() -> Result<()> {
         return Err("The default profile is outside the current account's LocalAppData.".into());
     }
     let ignore = || crate::emit(json!({"enable":null}));
-    if registered()?.is_some_and(|r| r["serviceMigration"] != true) {
+    if registered()?.is_some_and(|r| r["serviceMigration"] != true)
+        && !local_dir.entry_present(OsStr::new(JOURNAL))?
+    {
         return ignore();
     }
     let journal_path = local.join(JOURNAL);
     let journal = local_dir.ensure_private_directory(OsStr::new(JOURNAL))?;
     let _lock = journal.try_lock_private_file(OsStr::new("migration.lock"))?;
     profile::sync_directory(&local, &local_dir)?;
-    if journal.entry_present(OsStr::new(DONE))? {
-        super::read_record(&journal, DONE)?;
-        return ignore();
-    }
+    let completion = Completion::from_receipts(
+        read_optional(&journal, DONE)?,
+        read_optional(&journal, AFTER_DEFAULT)?,
+        &default,
+    )?;
     let claim = registered()?;
     if let Some(record) = &claim {
         if record["serviceMigration"] != true {
+            if completion.record.is_some() {
+                return Err(
+                    "The completed service migration belongs to a different profile.".into(),
+                );
+            }
             return ignore();
         }
         let path = Path::new(
@@ -92,15 +125,15 @@ pub(crate) fn run() -> Result<()> {
                 .ok_or("Missing registered import destination.")?,
         );
         match std::fs::symlink_metadata(path) {
-            Ok(_) => return enable_login(&journal, &journal_path, Some(record)),
+            Ok(_) => return enable_login(&journal, &journal_path, Some(record), &completion),
             Err(e) if e.kind() == io::ErrorKind::NotFound => (),
             Err(e) => return Err(e.into()),
         }
     }
-    if claim.is_none()
-        && local_dir.entry_present(default.file_name().ok_or("Missing default profile name.")?)?
-    {
-        return Err("The independent Rust profile is already present. Open it to review the import and startup settings.".into());
+    if completion.record.is_some() {
+        return Err(
+            "Restore the registered service import before repairing its login shortcut.".into(),
+        );
     }
     let product = OsStr::new("Immich Folder Watch");
     let user_path = local.join(product);
@@ -117,6 +150,28 @@ pub(crate) fn run() -> Result<()> {
     let existing = user_has(config)?;
     let has_db = user_has(OsStr::new("sync-state.db"))?;
     let witnessed = journal.entry_present(OsStr::new(prepare::RECEIPT))?;
+    let service_has = service
+        .as_ref()
+        .map(|directory| directory.entry_present(config))
+        .transpose()?
+        .unwrap_or(false);
+    if completion.slot == AFTER_DEFAULT
+        && claim.is_none()
+        && !existing
+        && !service_has
+        && !witnessed
+        && !(installed && machine::expects_service_copy()?)
+    {
+        for directory in [service.as_ref(), user.as_ref()].into_iter().flatten() {
+            super::service_copy::require_yaml_only(directory)?;
+        }
+        return ignore();
+    }
+    if claim.is_none()
+        && local_dir.entry_present(default.file_name().ok_or("Missing default profile name.")?)?
+    {
+        return Err("The independent Rust profile is already present. Open it to review the import and startup settings.".into());
+    }
     let mut proof = None;
     let mut _retained_recovery = None;
     if (!existing || (witnessed && !has_db))
@@ -167,7 +222,7 @@ pub(crate) fn run() -> Result<()> {
                 "Restore the missing user configuration before migrating the profile.".into(),
             );
         }
-        return enable_login(&journal, &journal_path, None);
+        return enable_login(&journal, &journal_path, None, &completion);
     }
     if machine::successor_installed()? != installed {
         return Err("The installed application changed. Retry the service migration.".into());
@@ -192,5 +247,10 @@ pub(crate) fn run() -> Result<()> {
         Some(token),
         ImportOrigin::Service(proof.as_ref()),
     )?;
-    enable_login(&journal, &journal_path, Some(&imported["importedProfile"]))
+    enable_login(
+        &journal,
+        &journal_path,
+        Some(&imported["importedProfile"]),
+        &completion,
+    )
 }

@@ -278,9 +278,7 @@ pub(crate) fn migrate_legacy_user(worker: &Path) -> Result<(), String> {
             .as_str()
             .ok_or("Missing migrated profile identity")?;
         let selected = select_profile(worker, Some(&path), Some(token), true)?.profile;
-        if crate::autostart::set(&selected, true)? != crate::autostart::Status::Known(true) {
-            return Err("Could not enable login for the migrated profile.".into());
-        }
+        crate::autostart::enable_migrated_login(&selected)?;
         child
             .stdin
             .take()
