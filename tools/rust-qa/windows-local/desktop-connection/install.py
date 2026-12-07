@@ -776,7 +776,8 @@ def validate_result(inputs, desktop, result):
         expected = ('initial', 'stopped', 'paused', 'resumed', 'live', 'restart')
         expected_workers = [2, 1, 1, 1] if 'portableUpdate' in inputs else [2, 1]
         if 'portableUpdate' in inputs:
-            runpy.run_path(str(QA/'shipping-handover/windows/portable_update.py'))['verify'](inputs, result)
+            runpy.run_path(str(QA/'shipping-handover/windows/portable_update.py'))['verify'](
+                inputs, result, require_disabled_check=True)
             if 'consumerSha256' in inputs and result['jobNotebook']['passed']:
                 notebook = result['jobNotebook']['report']
                 runpy.run_path(str(REPO/'tools/rust-qa/desktop-consumer/windows_trial.py'))['verify'](notebook, inputs)

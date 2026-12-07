@@ -6,7 +6,7 @@ import sqlite3
 import sys
 
 
-def verify(inputs, result):
+def verify(inputs, result, *, require_disabled_check=False):
     donor = inputs['portableUpdate']
     configured, opened, login, restarted = result['sessions']
     old = configured['relocation']['before']
@@ -26,6 +26,9 @@ def verify(inputs, result):
         assert PureWindowsPath(disabled['update']) == PureWindowsPath(newer) and disabled['exitCode'] == 0
         assert disabled['originalEditor'] == configured['editorPid'] != disabled['activation']
         assert disabled['worker'] == configured['relocation']['oldWatcher']
+    elif require_disabled_check:
+        detail = disabled['error'] if disabled else 'The guest did not record the observation.'
+        raise ValueError(f'Could not verify disabled login startup: {detail}')
     profile = old['arguments'].split('"')[1]
     for session, phase in [(opened, 'update'), (login, 'login'), (restarted, 'restart')]:
         evidence = session['relocation']
