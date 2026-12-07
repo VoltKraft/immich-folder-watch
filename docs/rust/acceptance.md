@@ -167,8 +167,7 @@ worker using the shipping application ID. Its Wayland window reported the
 ID of the exported desktop entry to GNOME. The installed app resumed the
 previous Rust profile, activated one editor on a second launch and retained
 the Immich mappings through restart and uninstall. This Rust-to-Rust update
-contributes local x64 evidence to PAR-08 and PAR-09. Same-ID cutover from
-the installed .NET desktop remains open.
+contributes local x64 evidence to PAR-08 and PAR-09.
 At `4a6d0d91` the installed GNOME dialog showed the retained signed .NET
 profile and the portable import procedure in English and German. After an
 ordinary uninstall the portable worker imported the donor. Two GNOME launches
@@ -179,8 +178,16 @@ successor. The signed 3.0.4 origin separately refused the unsigned candidate
 and reopened its original transfer history. At `210c03bb` the updater
 accepted the exact Rust commit from a separately signed private user origin.
 Eight refusal cases, a repeat update, two concurrent old launches and a
-return to the original .NET database passed on GNOME x64. The public shipping
-signature and writable import inside the installed Flatpak remain open.
+return to the original .NET database passed on GNOME x64. At `a75c82dc`
+the installed successor on a private signed origin imported a writable copy
+of the 3.0.4 profile, uploaded the next photo and reopened both transfer
+records in a second Flatpak session. The host helper at `418e5113` held
+the donor apart from the active Rust copy. A second signed 3.0.4 desktop
+could not save over the parked configuration. The public shipping signature
+and direct writable adoption of the original donor remain open. On the
+return to 3.0.4, the signed desktop opened the exported pair with both
+asset IDs and the Rust account time, uploaded a third photo and reopened
+all three rows. The HTTP peer counted one upload per photo.
 [Install, update and sandbox observations](../status.md#install-the-rust-desktop-as-a-gnome-flatpak).
 
 ### Login startup after moving a portable update

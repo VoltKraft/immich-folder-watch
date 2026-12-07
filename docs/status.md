@@ -154,6 +154,28 @@ checks each passed on the local Windows x64 VM. See
 
 ### Install the Rust desktop as a GNOME Flatpak
 
+The prepared x64 update from the signed .NET 3.0.4 installation to
+`a75c82dc` uses the Ubuntu-built host helper at `418e5113`. In the
+private GNOME session the installed editor showed the original and new
+profile paths before consent. It reopened the original account time,
+uploaded a second photo, then started in a new Flatpak instance with
+both photos unchanged. A second deployment of the signed .NET app
+could not save over the original configuration while the Rust watcher
+ran. The watcher held a shared lock on the parked configuration.
+[Host commands and return procedure](../tools/rust-qa/prototype/flatpak/README.md#switch-from-the-shipping-flatpak-in-the-test-account).
+
+The installed worker exported its current settings and database. After
+restoring the parked YAML and retaining that donor separately, the signed
+.NET app read both asset IDs and the exact Rust account time from the export.
+It uploaded a third photo and reopened all three rows. The isolated HTTP
+test peer received each photo once across the switch and return.
+
+| Private GNOME x64 components under `artifacts/rust/prototype` | SHA-256 |
+| --- | --- |
+| `a75c82d/flatpak-linux-x64/immich-folder-watch.flatpak` | `783fae6e1c430d9f0536a28ffdf17583663fca6d9f1fae675925b31293620880` |
+| `418e511/linux-x64/immich-folder-watch-flatpak-upgrade` | `e8c463d84ea48aa13882325dc367246079f9a0769eb8ad373390f3ef56e8785c` |
+| `a75c82d/checks/installed-handover-2/result.json` | `bff3f503600f02a548b18cde1b1cd5a4ca4723057a1b95b2f1a0793121c4e943` |
+
 The Ubuntu-built updater at `210c03bb` installed the pinned Rust deployment
 from the original app's per-user Flatpak origin in a private GNOME test.
 The test repository used its own signing key. The updater verified the
@@ -165,8 +187,8 @@ recognized the installed deployment while the installation repository was
 locked. The Rust desktop opened in English and German. Returning to .NET
 reopened the original database and delivered the second photo once.
 The public shipping origin separately refused the unsigned candidate.
-The public Rust signature and writable profile import inside the installed
-Flatpak remain open. [Native test procedure](../tools/rust-qa/prototype/shipping-handover/README.md).
+The public Rust signature remains open. This earlier test returned to the
+original donor. [Native test procedure](../tools/rust-qa/prototype/shipping-handover/README.md).
 
 | GNOME x64 receipts under `artifacts/rust/prototype/210c03b/checks` | SHA-256 |
 | --- | --- |
@@ -306,6 +328,15 @@ The combined package and runtime receipt is
 `f11ebd93138e6d650b9a83104966b86d5c68ddd38227bb41d9ceb6430f9e25fe`.
 
 ### Login startup after moving a portable update
+
+The `585aef44` portable package also accepts the shipping desktop's mixed-case
+background options. On GNOME the update from `e3342ff6` reopened the selected
+profile through the login entry. Both `--AUTOSTART` and `--BaCkGrOuNd` then
+started the updated editor hidden. A foreground launch activated that same
+editor and worker. The two mapped originals each reached private Immich once.
+The [GNOME trial](../tools/rust-qa/prototype/README.md#moving-a-portable-update-with-login-startup-enabled)
+wrote `585aef4/checks/gnome-launch-aliases-final/result.json` with SHA-256
+`93243e3a729a7f9edc9d84daae83c9eca44ef00d5714b592f39ca8aece706a38`.
 
 The portable update from `8c1996c2` to `e3342ff6` passed on both x64
 desktops. Open the new package once with the existing profile before

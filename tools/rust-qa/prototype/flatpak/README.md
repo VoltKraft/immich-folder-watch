@@ -31,11 +31,55 @@ and keep its settings and transfer history, use the ordinary uninstall command.
 flatpak uninstall --user io.github.voltkraft.immich-folder-watch
 ```
 
-If this bundle was installed over the .NET Flatpak, open the editor to
+If an ordinary bundle update was installed over the .NET Flatpak, open the editor to
 see the existing profile path. Quit all sessions, use the uninstall
 command above to retain your test data, then open the portable Rust
 application and confirm **Import profile**. Keep the donor directory for
 the [return to .NET](../../../../docs/rust/prototype.md#switch-from-the-installed-net-application).
+
+## Switch from the shipping Flatpak in the test account
+
+Start with the per-user .NET 3.0.4 installation and its synthetic test
+profile. Use **Quit** in all its sessions. Run the matching Linux x64
+host helper from the test account. The private test origin must already
+offer the exact successor selected by the helper.
+
+```sh
+./immich-folder-watch-flatpak-upgrade --prepare-profile-update --from-origin
+./immich-folder-watch-flatpak-upgrade --park-profile
+flatpak run --user io.github.voltkraft.immich-folder-watch
+```
+
+The first command verifies the package transaction and prints both YAML
+paths. The second explicitly moves the original YAML to
+`ifw-retired-config-v1` in its own directory. A directory now occupies
+the old `config.yaml` name, so the former .NET desktop cannot save there.
+The original SQLite database, media and relative folder paths retain
+their locations. If a watched folder is outside the Flatpak's own data,
+check that the test account has [granted access to that folder](#use-an-external-test-folder).
+In the new editor, check the source and destination and
+choose **Import profile**. An ordinary launch then opens the registered
+writable copy. Its worker verifies the installed Flatpak commit and image
+against the handover receipt each time it starts. This test pair supports
+the specified .NET-to-Rust update. A subsequent Flatpak version with a new
+commit or worker image needs a new handover before it can monitor that copy.
+
+To return with the latest transfers, prepare a return copy in Rust
+Settings and keep the exported pair. Choose **Quit**. The first command
+below explains which original will be restored. The second restores
+the pre-import YAML and retains the Rust copy.
+
+```sh
+./immich-folder-watch-flatpak-upgrade --restore-parked-profile
+./immich-folder-watch-flatpak-upgrade --restore-parked-profile --original-donor-keep-rust-copy
+```
+
+With both apps stopped, retain the original donor directory separately
+and place the exported settings and database together at the .NET
+profile location. Preserve any relative media or log directories at
+their configured paths. Reopen the signed .NET application with that
+pair to continue from the Rust transfer history. Restoring only the
+pre-import YAML selects the original history.
 
 ## Use an external test folder
 

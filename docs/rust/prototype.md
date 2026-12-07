@@ -436,6 +436,10 @@ copy was still running, opening the update can bring the old window
 forward while updating the login entry. Use **Quit** to close the old
 copy before opening the new editor. If startup was off, it stays off.
 
+Existing shortcuts can spell the desktop options `--autostart` and
+`--background` in upper or mixed case. Both start the selected profile
+with the editor hidden. Opening that profile again shows the running editor.
+
 On GNOME, keep the same spelling of the profile directory when opening the
 update. The login entry supports spaces, quotes, percent and dollar signs,
 backticks and literal backslashes in the program and profile paths.
@@ -606,8 +610,10 @@ watched folders.
 2. For the portable Windows package, remove the .NET **Immich Folder Watch**
    from Installed apps. For a private Windows installer trial, use the
    [guarded upgrade from the shipping MSI](../../tools/rust-qa/prototype/msi/README.md)
-   to replace WPF. Leave the Rust successor installed. On GNOME, uninstall the
-   .NET Flatpak and keep its application data. For a per-user installation,
+   to replace WPF. Leave the Rust successor installed. To use the portable
+   GNOME package, uninstall the .NET Flatpak and keep its application data.
+   The [installed GNOME handover](../../tools/rust-qa/prototype/flatpak/README.md#switch-from-the-shipping-flatpak-in-the-test-account)
+   has its own update and profile preparation steps. For a per-user uninstall,
    run `flatpak uninstall --user io.github.voltkraft.immich-folder-watch`.
    Keep the Flatpak command-line tools installed for the Rust startup check.
 3. In the account that used .NET, start the extracted Rust desktop, or open
@@ -687,7 +693,8 @@ receipt and choose **Try again**. An interrupted import can be resumed with
 the original import command. Use `--profile DIRECTORY` to open a separate
 test profile explicitly.
 
-If you already applied the test Rust Flatpak over the .NET Flatpak, quit
+If you already applied the test Rust Flatpak over the .NET Flatpak with
+an ordinary update and the editor directs you to the portable import, quit
 Immich Folder Watch in every session. Uninstall the Flatpak and keep its
 application data. Open the portable Rust application and confirm the import
 from the displayed .NET directory. The portable worker checks that the
@@ -698,9 +705,10 @@ Older login entries recorded the profile path. To bind an existing entry to
 the identity of this import, turn **Start in background at login** off and on
 once in the imported profile.
 
-Keep the .NET application uninstalled while monitoring with Rust. Its original
-settings and database represent the moment of handover. To return to .NET
-after new transfers, take the following steps in the disposable account:
+For the portable import, keep the .NET application uninstalled while
+monitoring with Rust. The original settings and database represent the
+moment of handover. To return with new transfers, use the following steps
+in the disposable account.
 
 1. Finish any settings edits and turn off **Start in background at login**.
    In **Settings**, choose **Prepare return to .NET**. Read the confirmation
@@ -710,7 +718,9 @@ after new transfers, take the following steps in the disposable account:
    transfers, keep the Rust profile, correct the problem and try again.
    After **Verified copy for .NET** appears, keep the displayed directory
    and quit Rust. It contains the settings and database from that final scan.
-2. Keep the exported pair and both profile directories.
+2. Keep the exported pair and both profile directories. For a prepared
+   installed GNOME handover, first use the host helper to
+   [restore the parked YAML](../../tools/rust-qa/prototype/flatpak/README.md#switch-from-the-shipping-flatpak-in-the-test-account).
    Before starting .NET again, move its retired profile aside and put the
    verified `config.yaml` and `sync-state.db` together in a fresh private
    directory at the original .NET path. An old WAL or SHM belongs only to its
