@@ -64,7 +64,7 @@ try {
         $port.WriteLine('IFW-DESKTOP RESULT ' + [Convert]::ToBase64String($bytes))
         return
     }
-    if (-not ($job.runtimeControl -or $job.portableUpdate -or $job.mode -ceq 'prototype-msi')) { $env:Path = 'C:\ifw-runtime;' + $env:Path }
+    if (-not ($job.runtimeControl -or $job.portableUpdate -or $job.mode -in 'prototype-msi','installed-cutover')) { $env:Path = 'C:\ifw-runtime;' + $env:Path }
     $entry = switch ($job.mode) {
         'connection-history' { 'connection_history_ui.py' }
         'real-immich' { 'real_immich_guest.py' }
@@ -74,6 +74,7 @@ try {
         'offline-membership' { 'offline_membership.py' }
         'offline-connection' { 'offline_connection_ui.py' }
         'membership-interruption' { 'membership_interruption.py' }
+        'installed-cutover' { 'cutover_user.py' }
         'prototype-msi' { 'prototype_msi_user.py' }
         'desktop-consumer' { 'windows_trial.py' }
         'guided-handover' { 'fresh_guided.py' }
@@ -82,7 +83,9 @@ try {
         default { throw 'Unknown desktop trial.' }
     }
     $work = 'C:\ifw-ui'
-    if ($job.mode -ceq 'prototype-msi') {
+    if ($job.mode -ceq 'installed-cutover') {
+        $applicationDirectory = Join-Path $env:ProgramW6432 'Immich Folder Watch Rust Successor'
+    } elseif ($job.mode -ceq 'prototype-msi') {
         $applicationDirectory = Join-Path $env:ProgramW6432 'Immich Folder Watch Rust Prototype'
     } else {
         Copy-Item (Join-Path $jobs 'app') -Destination $work -Recurse
@@ -130,7 +133,7 @@ try {
         $port.WriteLine('IFW-DESKTOP ATTEMPT ' + $attempt)
         $script = Join-Path $jobs ('tools\rust-qa\prototype\shipping-handover\windows\' + $entry)
         if ($job.mode -ceq 'desktop-consumer') { $script = Join-Path $jobs ('tools\rust-qa\desktop-consumer\' + $entry) }
-        if ($job.mode -in 'offline-membership','membership-interruption','offline-connection','prototype-msi') { $script = Join-Path $jobs $entry }
+        if ($job.mode -in 'offline-membership','membership-interruption','offline-connection','prototype-msi','installed-cutover') { $script = Join-Path $jobs $entry }
         if ($comparison) { $script = Join-Path $jobs 'guided_with_albums.py' }
         if ($job.mode -ceq 'guided-handover' -and $job.membershipControl) {
             $script = Join-Path $jobs 'guided_with_membership.py'
@@ -146,7 +149,7 @@ try {
         $process = [Diagnostics.Process]::Start($native)
         $stdout = $process.StandardOutput.ReadToEndAsync()
         $stderr = $process.StandardError.ReadToEndAsync()
-        $timeout = if ($job.mode -ceq 'prototype-msi') { 1500000 }
+        $timeout = if ($job.mode -in 'prototype-msi','installed-cutover') { 1500000 }
                    elseif ($job.syncInventoryControl) { 3300000 }
                    elseif ($job.mode -in 'real-immich','real-immich-https','real-immich-video','guided-handover','guided-return','guided-repeat','three-folders','offline-membership','membership-interruption','offline-connection') { 900000 }
                    else { 360000 }

@@ -42,6 +42,16 @@ in the `old` and `new` directories. The combined check is
 `43d4e6477d1de048250596d7dced23d41d6a62e5a82b7210e24560eefca05294`.
 A production upgrade of the shipping .NET MSI remains a separate gate.
 
+The private shipping-family successor uses the eleven files from the
+`8c1996c2` ZIP. Its first native client, `5f845935`, refused an unrelated
+MSI and an already running WPF desktop. It also held the installed WPF
+image against a second read. Windows Installer then returned error 2
+before the rollback action. A read-only check on that guest opened the
+same MSI with `MsiOpenPackageW` by drive-letter path and received 1619
+using the volume-GUID path. Both paths returned identical original bytes.
+The guest shut down normally. See
+`5f84593/checks/windows-installed-cutover/observer-failure-2.json`.
+
 ### Windows short temporary paths and literal source names
 
 The local 2 GiB Server 2025 x64 guest ran the application library under

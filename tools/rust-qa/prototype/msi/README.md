@@ -113,7 +113,14 @@ and verifies the resource. It compares two independently sealed copies
 before recording their common hash in `build.json`.
 The original compiler output is retained for comparison. [Windows resource updates](https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-updateresourcew).
 
-Run the sealed client on the protected local MSI path. Use
+The disposable guest's provisioning task runs the sealed client as
+LocalSystem. Use a protected local drive-letter path for the MSI. The
+client verifies the volume against the open MSI, reopens its normalized
+drive-letter path, and checks that both handles identify the same file.
+It holds the file and its parent directories while Windows Installer uses
+the drive-letter path. [Windows drive namespaces](https://learn.microsoft.com/en-us/windows-hardware/drivers/kernel/local-and-global-ms-dos-device-names).
+
+Use
 `--rollback-trial` for the intentional failure after `InstallExecute`,
 verify the restored WPF installation, then run the ordinary transaction.
 The installed Rust desktop can open a separate synthetic Rust profile.

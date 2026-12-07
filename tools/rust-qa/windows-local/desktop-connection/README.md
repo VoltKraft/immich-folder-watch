@@ -625,3 +625,38 @@ Run `python3 -B tools/rust-qa/windows-local/desktop-connection/prototype_msi_dis
 after shutdown. It reads both MSI cabinets using 7-Zip, checks all contained
 file digests, compares the SYSTEM receipts with the standard user's copies
 and records the released VM slot in `verified.json`.
+
+### Upgrade the installed WPF desktop with the private Rust client
+
+Use the original x64 3.0.4 release MSI, the repeated portable build from
+`8c1996c2` and the authenticated GitHub compiler ZIP containing the x64
+upgrade client and its build receipt. Keep the verified GitHub `origin.json`
+beside that ZIP. Run the test on the disposable
+Windows Server 2025 x64 desktop. It installs its own synthetic WPF profile.
+
+```sh
+python3 install.py "$windows_iso" "$python_zip" "$portable_zip" "$portable_receipt" "$new_evidence" \
+  --trial installed-cutover --storage encrypted-local --guest-ram-mib 2048 \
+  --msi "$shipping_304_msi" --powershell "$powershell_zip" \
+  --cutover-inputs "$compiler_zip" "$wix_sdk" "$wix_util" "$vc_redist"
+python3 cutover_disc.py "$new_evidence"
+```
+
+Confirm the installation boot screen and load the observer DVD after the
+standard user's Explorer session appears, as described above. The provisioning
+task builds the candidate twice, binds the client to its SHA-256 and calls
+Windows Installer through that executable. The native receipts cover a
+different package, an active WPF session, a requested rollback after
+InstallExecute and the committed replacement. Compare the registered WPF
+component path and NTFS identity before and after the rollback, its next
+normal launch, and the eleven installed Rust files after the commit.
+The standard user also starts the installed Rust editor with a separate
+private profile, uploads a photo, and reopens its saved mapping. The
+original WPF profile, account clock and test photo are checked again.
+
+If Windows Installer rejects the package before the rollback action, the
+running guest can compare its DOS path and volume-GUID path. After the failure
+receipt arrives, create `observe-cutover-paths` and `retry-ui` in the printed
+scratch directory. The standard account opens both paths for hashing and
+calls `MsiOpenPackageW` on each. Its read-only results appear in the next
+observer failure receipt. This diagnostic leaves the trial marked failed.

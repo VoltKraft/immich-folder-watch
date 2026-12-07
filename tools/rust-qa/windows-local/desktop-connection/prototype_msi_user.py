@@ -42,7 +42,7 @@ def wait_for(check, seconds, description):
         time.sleep(0.25)
 
 
-def admin_stage(stage, work, state):
+def admin_stage(stage, work, state, *, expected_exit=None):
     if stage != 'install':
         (work / f'msi-{stage}.request').touch(exist_ok=False)
     diagnose_at = time.monotonic() + 75
@@ -84,7 +84,10 @@ def admin_stage(stage, work, state):
         return read_json(path) if path.is_file() else None
     result = wait_for(receipt, 780 if stage == 'install' else 180, 'Missing MSI receipt for ' + stage)
     assert result['actorSid'] == 'S-1-5-18' and result['stage'] == stage
-    assert (result['exitCode'] != 0) == (stage == 'blocked'), result
+    if expected_exit is None:
+        assert (result['exitCode'] != 0) == (stage == 'blocked'), result
+    else:
+        assert result['exitCode'] == expected_exit, result
     return result
 
 

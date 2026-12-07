@@ -36,6 +36,11 @@ def stage(root, seed, package, old, sdk, extension):
         shutil.copyfile(source, target)
         if name in EXPECTED and sha(target) != EXPECTED[name]:
             raise ValueError(f'Unexpected MSI input {name}.')
+    create_evidence_disk(root, directory)
+    return {entry.name: sha(entry) for entry in directory.iterdir()}
+
+
+def create_evidence_disk(root, directory):
     disk = root/'msi-results.fat'
     with disk.open('xb') as stream:
         stream.truncate(160*1024**2)
@@ -43,7 +48,7 @@ def stage(root, seed, package, old, sdk, extension):
     marker.write_text(secrets.token_hex(24), encoding='ascii')
     subprocess.run(['mkfs.fat', '-F', '16', '-n', 'IFWMSIBUILD', disk], check=True, capture_output=True)
     subprocess.run(['mcopy', '-i', disk, marker, '::BOUND.ID'], check=True, capture_output=True)
-    return {entry.name: sha(entry) for entry in directory.iterdir()}
+
 
 
 def retrieve(root, output, required):
