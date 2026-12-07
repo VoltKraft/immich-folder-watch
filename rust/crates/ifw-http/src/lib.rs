@@ -9,6 +9,7 @@ mod plaintext_proxy;
 #[cfg(feature = "realtime")]
 pub mod realtime;
 pub mod releases;
+mod server_url;
 #[cfg(feature = "realtime")]
 pub mod transport;
 #[cfg(not(feature = "realtime"))]
@@ -98,16 +99,17 @@ impl<'a> AccessHttp<'a> {
         product_version: &str,
     ) -> Result<Self, Error> {
         install_tls_provider()?;
-        let api = reqwest::Url::parse(target.server_api_url()).map_err(|_| Error::Origin)?;
+        let endpoint = server_url::ServerUrl::parse(target.server_api_url())?;
+        let api = &endpoint.url;
         let read = |name: &str| std::env::var(name).ok();
         #[cfg(windows)]
-        let selected = match transport::SelectedProxy::windows(&api, read) {
+        let selected = match transport::SelectedProxy::windows(api, read) {
             Some(selected) => selected,
-            None => windows_proxy::current_user(&api)?,
+            None => windows_proxy::current_user(api)?,
         };
         #[cfg(target_os = "linux")]
-        let selected = transport::SelectedProxy::unix(&api, read);
-        AccessHttp::with_options(target, product_version, None, selected.route())
+        let selected = transport::SelectedProxy::unix(api, read);
+        AccessHttp::for_endpoint(target, product_version, endpoint, None, selected.route())
     }
 }
 

@@ -81,24 +81,29 @@ impl<'a> AccessHttp<'a> {
         Ok(url)
     }
 
+    #[cfg(any(test, feature = "realtime"))]
     pub(crate) fn with_options(
         target: AccessTarget<'a>,
         product_version: &str,
         roots: Option<Vec<Certificate>>,
         proxy: Option<Url>,
     ) -> Result<Self, Error> {
-        let spelling = target.server_api_url();
-        // The WHATWG parser strips tabs and newlines. Refuse these spellings
-        // until the request path can preserve their System.Uri escaping.
-        if spelling.chars().any(|c| c.is_ascii_control()) {
+        let endpoint = crate::server_url::ServerUrl::parse(target.server_api_url())?;
+        Self::for_endpoint(target, product_version, endpoint, roots, proxy)
+    }
+
+    pub(crate) fn for_endpoint(
+        target: AccessTarget<'a>,
+        product_version: &str,
+        endpoint: crate::server_url::ServerUrl<'_>,
+        roots: Option<Vec<Certificate>>,
+        proxy: Option<Url>,
+    ) -> Result<Self, Error> {
+        if endpoint.url.query().is_some() || endpoint.url.fragment().is_some() {
             return Err(Error::Origin);
         }
-        let api = Url::parse(spelling).map_err(|_| Error::Origin)?;
-        if api.query().is_some() || api.fragment().is_some() {
-            return Err(Error::Origin);
-        }
-        let transport = Transport::new(
-            api,
+        let transport = Transport::for_endpoint(
+            endpoint,
             target.allow_insecure_http(),
             target.expose_api_key(),
             roots,

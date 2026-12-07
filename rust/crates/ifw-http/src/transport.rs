@@ -303,13 +303,37 @@ impl TunnelProxy {
 }
 
 impl Transport {
+    #[cfg(any(test, feature = "realtime"))]
     pub fn new(
-        mut api: Url,
+        api: Url,
         allow_http: bool,
         api_key: &str,
         roots: Option<Vec<Certificate>>,
         proxy: Option<Url>,
     ) -> Result<Self, Error> {
+        Self::for_endpoint(
+            crate::server_url::ServerUrl {
+                url: api,
+                interface: None,
+            },
+            allow_http,
+            api_key,
+            roots,
+            proxy,
+        )
+    }
+
+    fn for_endpoint(
+        endpoint: crate::server_url::ServerUrl<'_>,
+        allow_http: bool,
+        api_key: &str,
+        roots: Option<Vec<Certificate>>,
+        proxy: Option<Url>,
+    ) -> Result<Self, Error> {
+        let crate::server_url::ServerUrl {
+            url: mut api,
+            interface,
+        } = endpoint;
         if !(api.scheme() == "https" || allow_http && api.scheme() == "http")
             || api.host().is_none()
             || !api.username().is_empty()
@@ -341,7 +365,11 @@ impl Transport {
         let endpoint = api.join("/socket.io/").map_err(|_| Error::Origin)?;
         let mut header = header::HeaderValue::from_str(api_key).map_err(|_| Error::Origin)?;
         header.set_sensitive(true);
-        let mut primary = http_client(allow_http, roots.as_deref());
+        let mut primary = crate::server_url::bind_interface(
+            http_client(allow_http, roots.as_deref()),
+            interface,
+            proxy.is_some(),
+        )?;
         let mut tls_proxy = None;
         #[cfg(feature = "realtime")]
         let mut plaintext_proxy = None;
