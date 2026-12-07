@@ -37,6 +37,10 @@ The program and profile paths contained literal shell characters. Private
 Immich 3.4.2 received three distinct originals, one before the update and
 one during each background launch. Both mixed-case launch options also
 activated the running profile. See `1e88621/checks/gnome-portable-update/result.json`.
+A second, fresh session repeated the removed-directory trial with the same
+two archives. The three photos had three distinct Immich IDs, and both
+background launch options reopened the same profile.
+See `1e88621/checks/gnome-portable-update-repeat/result.json`.
 
 The local Windows Server 2025 x64 VM updated from `e2b012b0` to the ZIP
 with SHA-256 `c0ed58806a05c6f39f3ff557e1f9465ae2c9a86ee57fb9974996355f02f062c8`.

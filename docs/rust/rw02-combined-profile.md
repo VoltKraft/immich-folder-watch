@@ -10,6 +10,19 @@ four-target resolution against the combined transport and storage dependencies.
 [Ordinary editor source and lock comparison](#ordinary-editor-with-the-combined-transport-and-storage-graph) ·
 [Original x64 painter grants](rw02-gui-dependencies.md#ordinary-windows-x64-painter).
 
+For the x64 prototype at `1e88621d`, two offline builds selected the
+same 20 inputs from independent source directories. The receipt SHA-256
+is `3a75a27e9bcb09b53298f65a01daa5a2760fcba2027541b39360f877b53cb869`.
+Compared with `91ede594`, the first-party source lists changed for
+`safe-fs/src/lib.rs` and `ifw-legacy/src/timestamp.rs`. The Windows
+dependency graphs, features and original notice inputs reproduced their
+previous bytes. The two Windows input manifests were updated in `af6f8eeb`.
+The separate desktop inventory worker also reproduced its Linux executable
+in two clean builds with the new directory-handle source. The earlier
+source pin rejected it during staging. See
+`artifacts/rust/prototype/1e88621/combined-selection/verified.json` and
+`artifacts/rust/prototype/1e88621/combined-inventory-worker/verified.json`.
+
 The manifest selects the GUI's egui/epaint reconstruction, AccessKit, clipboard, X11/Wayland/Vulkan on Linux and DX12 on Windows. Linux adds the reviewed zbus service and parented portal dependencies. Windows adds the Shell, COM and related Win32 bindings. The shared dependencies select bundled rusqlite with backup, both serde-saphyr codec directions, SHA-256, Tokio, reqwest with an explicit rustls/ring provider, and the existing Tungstenite handshake/frame path. The root directly links the five first-party libraries. The ordinary watch-event probe uses first-party Rust and operating-system interfaces. Its operating-system behavior has its own native evidence. [GUI](rw02-gui-dependencies.md) · [Platform services](rw02-portal-dialog.md) · [Windows services](../../tools/rust-qa/windows-services/Cargo.toml) · [Watch events](rw02-watch-events.md) · [Codec](rw02-legacy.md) · [Storage](rw02-storage-inputs.md) · [YAML](rw02-yaml.md) · [Transport](rw02-realtime-transport.md)
 
 The lock contains 472 registry packages, three private text-engine packages, five repository libraries and the executable. Across the four selected targets Cargo activates 348 registry packages and all three reconstructed inputs. The remaining 124 registry packages supply other target or optional resolutions. All 472 original archives are authenticated on replay. Only the 351 active external inputs enter this native license inventory.
