@@ -1,0 +1,162 @@
+"""Use the ordinary GNOME tray menu while the desktop checks its saved Immich permissions."""
+from contextlib import closing, contextmanager
+import hashlib
+import json
+import sqlite3
+import subprocess
+import threading
+
+from gnome_logs import invoke
+from worker_flow import KEY, PHOTO
+
+
+@contextmanager
+def hold_original(peer):
+    peer.upload_started, peer.release_upload = threading.Event(), threading.Event()
+    peer.hold_upload = True
+    try:
+        yield peer.upload_started
+    finally:
+        peer.hold_upload = False
+        peer.release_upload.set()
+
+
+@contextmanager
+def tray_menu(pid, bus, call):
+    from gi.repository import GLib
+    from gnome_tray import Tooltip
+
+    with closing(Tooltip(bus, pid)) as tooltip:
+        menu, = call(tooltip.owner, '/StatusNotifierItem', 'org.freedesktop.DBus.Properties', 'Get',
+                     GLib.Variant('(ss)', ('org.kde.StatusNotifierItem', 'Menu')))
+        _, layout = call(tooltip.owner, menu, 'com.canonical.dbusmenu', 'GetLayout',
+                         GLib.Variant('(iias)', (0, 1, ['label', 'enabled', 'visible'])))
+        entries = {item[1]['label']: item[0] for item in layout[2] if item[1]['enabled'] and item[1]['visible']}
+        assert set(entries) == {'Open GUI', 'Restart', 'Quit'}
+
+        def click(label):
+            call(tooltip.owner, menu, 'com.canonical.dbusmenu', 'Event',
+                 GLib.Variant('(isvu)', (entries[label], 'clicked', GLib.Variant('s', ''), 0)))
+
+        yield click, menu, entries
+
+
+def prepare(exe, profile, media, peer, url):
+    draft = invoke(exe, profile, 'describe')
+    draft.update(serverUrl=url, apiKey=KEY, allowInsecureHttp=True, batchIntervalSeconds=1,
+                 maxBatchSize=1, sources=[dict(path=str(media), mode='uploadAll',
+                                               albumName='Saved', extensions=['.jpg'])])
+    invoke(exe, profile, 'save', draft)
+    peer.albums = [dict(id='saved-album-id', albumName='Saved'), dict(id='draft-album-id', albumName='Edited')]
+    peer.permission_gate_timeout = 90
+    peer.permission_gate = threading.Event(), threading.Event(), 200
+
+
+def verify(app, exe, profile, media, peer, output, ui, bus, call, previous):
+    from gi.repository import Atspi
+
+    entered, finish_check, _ = peer.permission_gate
+    yaml = profile / 'active/config.yaml'
+    saved = yaml.read_bytes()
+    assert entered.wait(10), 'The startup permissions check did not reach the private peer'
+    first, = ui.wait(lambda: ui.workers(b'watch'), 'original profile watcher')
+    checker, = ui.workers(b'check')
+    with tray_menu(app.pid, bus, call) as (menu_click, menu, entries):
+        ui.click('Folders')
+        ui.type_field('Immich album', 'Edited')
+        ui.control('Unsaved changes', ('label',))
+        with hold_original(peer) as posting:
+            (media / 'draining.jpg').write_bytes(PHOTO)
+            assert posting.wait(15), 'Missing the upload which holds the old watcher open'
+            assert ui.workers(b'check') == [checker] and ui.workers(b'watch') == [first]
+            menu_click('Restart')
+            menu_click('Restart')
+            if not previous:
+                ui.control('Waiting for the current scan to finish…', ('label',))
+            assert ui.workers(b'watch') == [first]
+        ui.wait(lambda: peer.assignments == ['synthetic-photo-id'], 'first transfer and album assignment')
+        if previous:
+            current = first
+        else:
+            def replacement():
+                watchers = ui.workers(b'watch')
+                return watchers[0] if len(watchers) == 1 and watchers[0] != first else None
+            current = ui.wait(replacement, 'one replacement watcher before the permission response')
+        assert ui.workers(b'check') == [checker] and not finish_check.is_set()
+        assert Atspi.Text.get_text(ui.control('Immich album', ('text', 'entry')), 0, -1) == 'Edited'
+        ui.snapshot('draftAfterTrayRestart')
+        peer.upload_receipt = {'id': 'second-photo-id'}
+        second_body = PHOTO + b'-after-tray-restart'
+        ui.click('Overview')
+        with hold_original(peer) as posting:
+            (media / 'after.jpg').write_bytes(second_body)
+            assert posting.wait(15) and ui.workers(b'watch') == [current]
+            menu_click('Restart')
+            if not previous:
+                ui.control('Waiting for the current scan to finish…', ('label',))
+            ui.click('Stop watching')
+        ui.wait(lambda: peer.assignments == ['synthetic-photo-id', 'second-photo-id'], 'second transfer')
+        assert peer.uploads == [PHOTO, second_body]
+        assert app.poll() is None and ui.workers(b'check') == [checker] and yaml.read_bytes() == saved
+        ui.wait(lambda: not ui.workers(b'watch'), 'explicit Stop overriding the pending restart')
+        assert ui.workers(b'check') == [checker]
+        finish_check.set()
+        ui.wait(lambda: not ui.workers(b'check'), 'the saved check to complete after Stop')
+        ui.control('Start watching', ('button',))
+        assert not ui.workers(b'watch')
+        menu_click('Quit')
+        ui.click('Discard and quit')
+        assert app.wait(timeout=12) == 0 and yaml.read_bytes() == saved
+
+    # On a fresh activation there is no draft to discard. Quit during drain must
+    # reap the original watcher even when its pending restart and check overlap.
+    entered, finish_check = threading.Event(), threading.Event()
+    peer.permission_gate = entered, finish_check, 200
+    reopened = ui.relaunch()
+    try:
+        assert entered.wait(12)
+        final, = ui.wait(lambda: ui.workers(b'watch'), 'reopened watcher')
+        final_check, = ui.workers(b'check')
+        assert final not in (first, current) and final_check != checker
+        with tray_menu(reopened.pid, bus, call) as (menu_click, _, _), hold_original(peer) as posting:
+            third_body = PHOTO + b'-before-quit'
+            peer.upload_receipt = {'id': 'last-photo-id'}
+            (media / 'quitting.jpg').write_bytes(third_body)
+            assert posting.wait(15)
+            menu_click('Restart')
+            if not previous:
+                ui.control('Waiting for the current scan to finish…', ('label',))
+            menu_click('Quit')
+            assert reopened.poll() is None and ui.workers(b'watch') == [final]
+            finish_check.set()
+        assert reopened.wait(timeout=15) == 0
+    finally:
+        finish_check.set()
+
+    description = invoke(exe, profile, 'describe')
+    activity = description['activity']
+    starts = sum(line.endswith('Folder monitoring started.') for line in activity)
+    stops = sum(line.endswith('Folder monitoring stopped.') for line in activity)
+    assert starts == stops == (2 if previous else 3), (starts, stops)
+    assert peer.assignments == ['synthetic-photo-id', 'second-photo-id', 'last-photo-id']
+    assert peer.uploads == [PHOTO, second_body, third_body]
+    assigned = [line.split()[1] for line in peer.http_log.read_text().splitlines()
+                if line.startswith(('PUT /api/albums/saved-album-id/assets ', 'PUT /api/albums/draft-album-id/assets '))]
+    assert assigned == ['/api/albums/saved-album-id/assets'] * 3
+    assert saved == yaml.read_bytes()
+    assert description['sources'][0]['albumName'] == 'Saved'
+    with closing(sqlite3.connect((profile / 'active/sync-state.db').as_uri() + '?mode=ro', uri=True)) as db:
+        rows = db.execute('SELECT relative_path, asset_id FROM sync_entries ORDER BY relative_path').fetchall()
+    assert rows == [('after.jpg', 'second-photo-id'), ('draining.jpg', 'synthetic-photo-id'), ('quitting.jpg', 'last-photo-id')]
+    revision = json.loads(exe.with_name('compiler.json').read_bytes())['revision']
+    result = dict(previous=previous, sourceRevision=revision,
+                  desktop=subprocess.check_output(['gnome-shell', '--version'], text=True).strip(),
+                  protocol='Wayland', editorPid=app.pid, checkPid=checker, initialWatcher=first,
+                  watcherBeforeCheckFinished=current, menuPath=menu, menuEntries=entries, restartClicksDuringFirstDrain=2,
+                  watchStarts=starts, watchStops=stops, stopAndQuitBeforeTransferReply=True,
+                  lastEditorPid=reopened.pid, lastWatcherPid=final, lastCheckPid=final_check, savedAlbum='Saved',
+                  unsavedAlbum='Edited', assignments=assigned, mappings=rows,
+                  configSha256=hashlib.sha256(saved).hexdigest(),
+                  sha256={p.name: hashlib.sha256(p.read_bytes()).hexdigest()
+                          for p in (exe, exe.with_name('immich-folder-watch-worker'))})
+    (output / 'result.json').write_text(json.dumps(result, indent=2) + '\n')

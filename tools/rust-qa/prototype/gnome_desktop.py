@@ -60,7 +60,7 @@ class DesktopPeer(Peer):
             if gate:
                 entered, resume, status = gate
                 entered.set()
-                if not resume.wait(8):
+                if not resume.wait(getattr(self.server, 'permission_gate_timeout', 8)):
                     return self.respond(503, {})
                 if status != 200:
                     return self.respond(status, {})
@@ -312,6 +312,11 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
         if (check_logs and check_logs != 'connection-details') or check_appearance:
             import gnome_logs
             gnome_logs.prepare(exe, profile, media, url, seed_photo=check_logs != 'connection-history')
+        tray_restart = check_permission_draft in ('tray-restart', 'tray-restart-control')
+        if tray_restart:
+            import gnome_tray_restart
+            gnome_tray_restart.prepare(exe, profile, media, peer, url)
+            stack.callback(peer.permission_gate[1].set)
         command_line = [str(exe)] if imported_exclusions or key_import else [str(exe), '--profile', str(profile)]
         app = None if queue_order or download_space else run(command_line, 'desktop-first.log')
 
@@ -512,6 +517,17 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
 
         def show_editor():
             subprocess.run([str(exe), '--profile', str(profile)], env=desktop_env, timeout=12, check=True)
+        if tray_restart:
+            from types import SimpleNamespace
+            def reopen_tray_editor():
+                nonlocal app
+                app = run(command_line, 'desktop-tray-reopened.log')
+                return app
+            ui = SimpleNamespace(click=click, control=control, type_field=type_field, wait=wait_for,
+                                 workers=lambda verb: sorted(worker_pids((verb,))), snapshot=snapshot, relaunch=reopen_tray_editor)
+            gnome_tray_restart.verify(app, exe, profile, media, peer, output, ui, bus, call,
+                                      check_permission_draft == 'tray-restart-control')
+            return
         if failure_notification:
             from types import SimpleNamespace
             def click_screen(x, y):
@@ -1537,8 +1553,9 @@ def main():
     parser.add_argument('--check-startup-settings', action='store_true',
                         help='check one release query per primary launch and preserve hidden folder preferences across mode changes')
     parser.add_argument('--check-permission-draft', nargs='?', const='draft',
-                        choices=('draft', 'explained', 'unexplained-control', 'offline-folder', 'offline-folder-control'),
-                        help='check draft attribution or the effect of a denied optional and required permission')
+                        choices=('draft', 'explained', 'unexplained-control', 'offline-folder', 'offline-folder-control',
+                                 'tray-restart', 'tray-restart-control'),
+                        help='check permission results, draft attribution or tray restart during an open check')
     parser.add_argument('--check-album-failure', action='store_true',
                         help='observe unresolved local uploads between album polls and verify recovery')
     parser.add_argument('--check-final-inventory', action='store_true',
