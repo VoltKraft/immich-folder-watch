@@ -228,6 +228,19 @@ in the native trial.
 
 ## Build from a portable archive
 
+The local builder sets both the OSTree commit time and the unsigned bundle's
+creation time to the Git commit time. It uses the system Python's GLib
+bindings to read the OSTree superblock. The finished bundle is imported
+and verified before the build directory becomes available.
+[OSTree static delta format](https://ostreedev.github.io/ostree/formats/).
+
+To supply the installed package as well as the portable archive for an
+offline rebuild, add `--flatpak "$bundle" "$bundle_sha256"` when
+[assembling the Linux x64 source kit](../README.md). The kit checks the
+original bundle against the portable programs, revision, compiler receipt
+and license files. For an older bundle it also records its original creation
+time. [Offline build instructions](../offline/README.md).
+
 Use the [Linux portable build](../README.md) to produce an archive from
 the desired Git revision. Supply the SHA-256 from the corresponding
 package record and a fresh output directory.

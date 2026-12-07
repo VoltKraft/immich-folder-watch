@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - A local GNOME x64 Flatpak packages the Rust editor and sync worker under the application's desktop ID.
+- The Linux x64 source kit can rebuild the portable archive and the installed GNOME Flatpak offline and check both against their original package digests.
 - The portable Windows x64 ZIP includes a starter that opens the editor or guides the user to Microsoft's x64 Visual C++ runtime when it is missing.
 - The Rust activity log records scheduled Immich connection checks, including the endpoint that succeeded and the HTTP status of failed checks. This history remains available after restarting the desktop.
 - The Rust editor shows when the desktop could not accept a notification. The message stays visible while you use the editor and clears when the desktop accepts another notification.

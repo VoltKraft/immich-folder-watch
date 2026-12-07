@@ -486,6 +486,10 @@ python3 -B tools/rust-qa/prototype/offline/kit.py --revision "$revision" \
   --linux-package "$portable_archive" --sha256 "$archive_sha256" --output "$new_kit_tar"
 ```
 
+To include the installed GNOME package in the same reconstruction, add
+`--flatpak "$flatpak_bundle" "$flatpak_sha256"` with its independently
+recorded digest. The rebuild from that kit produces both package formats.
+
 Record the printed kit digest. The archive contains the selected Git commit,
 original Cargo archives, text and font inputs, notices, the Rust toolchain and
 the Ubuntu native build inputs. [Offline reconstruction and relinking](offline/README.md)

@@ -18,6 +18,15 @@ sources and resulting binaries. The Linux archive is under `linux-x64/`.
 Compare `result.json` with the original archive's SHA-256. It also checks
 each archive member, including notices and the compiler receipt.
 
+If `kit.json` includes a `flatpak` entry, the same command also rebuilds
+the GNOME x64 bundle and imports it into a fresh private OSTree repository.
+This needs the host's Flatpak CLI, OSTree CLI, desktop-file-validate and
+the system Python's GLib bindings (PyGObject). Running the application
+also needs its Flatpak runtime. The verified bundle and build record are
+under `flatpak-linux-x64/`. Compare `flatpakSha256` in `result.json` with
+the original bundle's digest. The installed commit, compiler receipt and
+license file digests are recorded in `flatpak-linux-x64/build.json`.
+
 The kit includes the ordinary Rust sources and the original crate, font and
 text inputs. The build restores the specified Git commit with its trees and
 blobs. Ubuntu 24.04 supplies the linker and C compiler used for the Rust build.

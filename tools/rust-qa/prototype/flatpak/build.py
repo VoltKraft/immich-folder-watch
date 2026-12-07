@@ -13,6 +13,7 @@ import tempfile
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from package import NOTICES
 from portable_sbom import create, uses_package_inventory
+from flatpak.bundle_time import bundle_time
 
 ROOT = Path(__file__).resolve().parents[4]
 APP = "io.github.voltkraft.immich-folder-watch"
@@ -170,6 +171,7 @@ def build(args):
         subprocess.run(["flatpak", "build-export", "--arch=" + ARCH, "--timestamp=" + timestamp, repo,
                         work / "app", BRANCH], check=True)
         subprocess.run(["flatpak", "build-bundle", "--arch=" + ARCH, repo, bundle, APP, BRANCH], check=True)
+        bundle_time(bundle, REF, timestamp=date)
         imported = work / "check"
         subprocess.run(["ostree", f"--repo={imported}", "init", "--mode=archive"], check=True)
         subprocess.run(["flatpak", "build-import-bundle", imported, bundle], check=True)

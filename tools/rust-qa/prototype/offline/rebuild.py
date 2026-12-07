@@ -73,6 +73,39 @@ def prepare(repo, manifest):
          '--output', '/work/worker-inputs.json'], cwd=repo / 'rust', stdout=subprocess.DEVNULL)
 
 
+def rebuild_flatpak(repo, archive, manifest, work):
+    from bundle_time import bundle_time
+
+    original = manifest['flatpak']
+    with tempfile.TemporaryDirectory(dir=work) as temporary:
+        stage = Path(temporary) / 'flatpak'
+        run([sys.executable, '-B', repo / 'tools/rust-qa/prototype/flatpak/build.py',
+             '--archive', archive, '--sha256', manifest['linuxArchiveSha256'],
+             '--revision', manifest['revision'], '--output', stage], cwd=repo)
+        package = stage / 'immich-folder-watch.flatpak'
+        # Older Flatpak packagers recorded the wall clock in the outer bundle.
+        # Reproduce that exact field without changing the commit or payload.
+        bundle_time(package, original['ref'], expected_commit=original['commit'],
+                    timestamp=original['timestamp'])
+        if digest(package) != original['sha256']:
+            raise ValueError('The rebuilt Flatpak differs from the original bundle')
+        imported = Path(temporary) / 'reimport'
+        run(['ostree', f'--repo={imported}', 'init', '--mode=archive'])
+        run(['flatpak', 'build-import-bundle', imported, package])
+        commit = subprocess.check_output(['ostree', f'--repo={imported}', 'rev-parse', original['ref']],
+                                         text=True).strip()
+        if commit != original['commit']:
+            raise ValueError('The rebuilt Flatpak imported a different commit')
+        receipt = json.loads((stage / 'build.json').read_bytes())
+        receipt['bundleSha256'] = original['sha256']
+        receipt['bundleTimestamp'] = original['timestamp']
+        receipt['flatpakVersion'] = subprocess.check_output(['flatpak', '--version'], text=True).strip()
+        receipt['ostreeVersion'] = subprocess.check_output(['ostree', '--version'], text=True).strip()
+        (stage / 'build.json').write_text(json.dumps(receipt, indent=2) + '\n')
+        stage.rename(work / 'flatpak-linux-x64')
+        return original['sha256']
+
+
 def rebuild(jobs):
     manifest = checked_manifest()
     work = Path('/work')
@@ -97,6 +130,10 @@ def rebuild(jobs):
     if result['changedMembers'] or result['archiveSha256'] != result['archiveExpected']:
         raise ValueError('Clean rebuild differs from the original package. See result.json.')
     print('Reproduced', image.name, result['archiveSha256'])
+    if 'flatpak' in manifest:
+        result['flatpakSha256'] = rebuild_flatpak(repo, image, manifest, work)
+        (work / 'result.json').write_text(json.dumps(result, indent=2) + '\n')
+        print('Reproduced immich-folder-watch.flatpak', result['flatpakSha256'])
 
 
 def sandbox():

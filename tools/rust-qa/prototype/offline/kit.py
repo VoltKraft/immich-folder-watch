@@ -16,7 +16,8 @@ HERE = Path(__file__).resolve().parent
 QA = HERE.parents[1]
 ROOT = QA.parents[1]
 sys.path.insert(0, str(QA / 'prototype'))
-from flatpak.build import portable
+from flatpak.build import REF, portable
+from flatpak.bundle_time import bundle_time
 from ubuntu_build import BASE, PACKAGES
 from input_set import NOTICE_DIR, stage
 from rebuild import digest
@@ -77,7 +78,7 @@ def archive(root, tar_path):
                 out.addfile(entry, data)
 
 
-def verify_standard_package(files, expected_sha, work):
+def verify_standard_package(files, expected_sha, work, bundle=None):
     # The replay uses the ordinary package.py invocation, with the binary revision's guide
     # and its default notice format. Check this before publishing a source kit for it.
     with tempfile.TemporaryDirectory(dir=work) as temporary:
@@ -101,9 +102,26 @@ def verify_standard_package(files, expected_sha, work):
                         '--desktop', desktop, '--worker', worker, '--linux-build', compiler,
                         '--notices', ROOT / NOTICE_DIR / 'linux-x64.zip', '--output', output],
                        cwd=project, check=True, stdout=subprocess.DEVNULL)
-        if digest(output / 'immich-folder-watch-linux-x64.tar.gz') != expected_sha:
+        archive = output / 'immich-folder-watch-linux-x64.tar.gz'
+        if digest(archive) != expected_sha:
             raise ValueError('This kit requires the standard portable package produced with the binary '
                              'revision’s guide and default notices. The supplied archive differs.')
+        if bundle:
+            stage = inputs / 'flatpak'
+            subprocess.run([sys.executable, '-B', project / 'tools/rust-qa/prototype/flatpak/build.py',
+                            '--archive', archive, '--sha256', expected_sha, '--revision', revision,
+                            '--output', stage], cwd=project, check=True, stdout=subprocess.DEVNULL)
+            package = stage / 'immich-folder-watch.flatpak'
+            bundle_time(package, REF, expected_commit=bundle['commit'], timestamp=bundle['timestamp'])
+            if digest(package) != bundle['sha256']:
+                raise ValueError('The supplied Flatpak differs from the package produced by the selected revision')
+
+
+def flatpak_input(package, checksum):
+    if not re.fullmatch(r'[a-f0-9]{64}', checksum) or digest(package) != checksum:
+        raise ValueError('Flatpak bundle differs from its supplied SHA-256')
+    commit, timestamp = bundle_time(package, REF)
+    return dict(sha256=checksum, ref=REF, commit=commit, timestamp=timestamp)
 
 
 def create(args):
@@ -117,7 +135,8 @@ def create(args):
     args.output.parent.mkdir(exist_ok=True, parents=True)
     with tempfile.TemporaryDirectory(dir=args.output.parent) as tmp:
         work = Path(tmp)
-        verify_standard_package(files, args.sha256, work)
+        bundle = flatpak_input(Path(args.flatpak[0]), args.flatpak[1]) if args.flatpak else None
+        verify_standard_package(files, args.sha256, work, bundle)
         kit = work / 'kit'
         kit.mkdir()
         sources = kit / 'inputs'
@@ -127,11 +146,15 @@ def create(args):
         git_objects(kit, revision)
         for name in ('README.md', 'rebuild.py', 'relink.py'):
             shutil.copyfile(HERE / name, kit / name)
+        if bundle:
+            shutil.copyfile(HERE.parent / 'flatpak/bundle_time.py', kit / 'bundle_time.py')
         expected = {name: hashlib.sha256(data).hexdigest() for name, data in files.items()}
         manifest = dict(revision=revision, target=compiler['target'], sourceArchiveSha256=compiler['gitArchiveSha256'],
                         toolchainArchive=tool, linuxArchiveSha256=args.sha256, packageMembers=expected,
                         inputs=info, files={p.relative_to(kit).as_posix(): digest(p)
                                            for p in sorted(kit.rglob('*')) if p.is_file()})
+        if bundle:
+            manifest['flatpak'] = bundle
         (kit / 'kit.json').write_text(json.dumps(manifest, indent=2, sort_keys=True) + '\n')
         output = work / 'kit.tar'
         archive(kit, output)
@@ -149,5 +172,7 @@ if __name__ == '__main__':
     parser.add_argument('--revision', required=True)
     parser.add_argument('--linux-package', required=True, type=Path)
     parser.add_argument('--sha256', required=True)
+    parser.add_argument('--flatpak', nargs=2, metavar=('BUNDLE', 'SHA256'),
+                        help='also reconstruct this tested, unsigned Linux x64 Flatpak')
     parser.add_argument('--output', required=True, type=Path, help='new uncompressed tar archive')
     create(parser.parse_args())
