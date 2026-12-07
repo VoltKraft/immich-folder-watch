@@ -138,7 +138,12 @@ def trial(root, profile, launch, predecessor, pins, result):
 
         prepare_update(result, predecessor_commit, successor_commit,
                        command=[*ORIGIN_COMMAND[:-1], '--prepare-profile-update', '--from-origin'])
-        result['prepared'] = helper('--prepare-profile-update', '--from-origin')
+        if controls := pins.get('directProfileControls'):
+            import initial_profile
+            result['directRecovery'] = initial_profile.recover(controls, package, config, held, helper)
+            result['prepared'] = result['directRecovery']['recovered']
+        else:
+            result['prepared'] = helper('--prepare-profile-update', '--from-origin')
         assert deployment()['commit'] == successor_commit and config.is_file() and files(profile) == before_update
         prepared = held / 'prepared.json'
         prepared_identity = (held.stat().st_ino, prepared.stat().st_ino, sha(prepared))

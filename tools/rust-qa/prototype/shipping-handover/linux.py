@@ -85,6 +85,21 @@ def run(args):
     if args.installed_profile_copy:
         reader_pins['installedProfileCopy'] = True
         test_sources += [HERE / name for name in ('retired_yaml.py', 'installed_handover.py', 'installed_handover_ui.py')]
+    if args.check_registered_login:
+        reader_pins['checkRegisteredLogin'] = True
+        test_sources.extend([HERE / 'installed_login.py', HERE.parent / 'flatpak/login_profiles.py'])
+    if args.direct_profile_controls:
+        old_host, older_bundle = [p.resolve(strict=True) for p in args.direct_profile_controls]
+        old_package = json.loads(older_bundle.with_name('build.json').read_bytes())
+        if (sha(old_host) != '8b4edb1fa64a102c242179bb588828c5a735bcda164cef86bff701b8d88274eb'
+                or sha(older_bundle) != '783fae6e1c430d9f0536a28ffdf17583663fca6d9f1fae675925b31293620880'
+                or old_package['bundleSha256'] != sha(older_bundle)
+                or old_package['commit'] != 'aa8a8822c5d41b043d263283965e183af92b96391ab67b91382fbbfffa14c7d7'
+                or receipt['commit'] != '33e9016ba963a9f051306e394189cd14f980b66ac496ca4002e7e05ba4dad769'):
+            raise ValueError('Direct handover controls require the verified f7b404a9 host, a75c82dc and d5d06cb0 Flatpaks')
+        reader_pins['directProfileControls'] = dict(hostSha256=sha(old_host), alternate=old_package)
+        reader_mounts += [(old_host, '/direct-control-host'), (older_bundle, '/direct-alternate.flatpak')]
+        test_sources += [HERE / 'initial_profile.py', HERE / 'installed_profile_successor.py']
     if args.installed_profile_successor:
         successor = args.installed_profile_successor.resolve(strict=True)
         helper = args.profile_successor_updater.resolve(strict=True)
@@ -96,9 +111,6 @@ def run(args):
         reader_pins.update(profileSuccessor=later, profileSuccessorUpdater=sha(helper))
         reader_mounts += [(successor, '/profile-successor.flatpak'), (helper, '/profile-successor-upgrade')]
         test_sources.append(HERE / 'installed_profile_successor.py')
-        if args.check_registered_login:
-            reader_pins['checkRegisteredLogin'] = True
-            test_sources.extend([HERE / 'installed_login.py', HERE.parent / 'flatpak/login_profiles.py'])
         if args.advance_during_update or args.update_confirmed_profile:
             following = (args.advance_during_update or args.update_confirmed_profile[0]).resolve(strict=True)
             release_info = json.loads(following.with_name('build.json').read_bytes())
@@ -226,6 +238,8 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--local-runtime-update', action='store_true',
                         help='Use the pinned December 2 x64 Platform and matching system GL extension')
+    parser.add_argument('--direct-profile-controls', nargs=2, type=Path, metavar=('OLD_HOST', 'ALTERNATE_BUNDLE'),
+                        help='Interrupt the first direct update, move the signed ref and recover the original target')
     parser.add_argument('--check-registered-login', action='store_true',
                         help='Launch the imported profile through the updated GNOME login entry')
     parser.add_argument('--installed-profile-successor', type=Path,
@@ -294,8 +308,10 @@ if __name__ == '__main__':
         parser.error('--installed-profile-successor requires its matching --profile-successor-updater')
     if args.installed_profile_successor and not args.installed_profile_copy:
         parser.error('--installed-profile-successor requires --installed-profile-copy')
-    if args.check_registered_login and not args.installed_profile_successor:
-        parser.error('--check-registered-login requires --installed-profile-successor')
+    if args.check_registered_login and not args.installed_profile_copy:
+        parser.error('--check-registered-login requires --installed-profile-copy')
+    if args.direct_profile_controls and (not args.installed_profile_copy or args.installed_profile_successor):
+        parser.error('--direct-profile-controls requires a direct --installed-profile-copy operation')
     if args.recover_ordinary_update and not args.installed_profile_successor:
         parser.error('--recover-ordinary-update requires --installed-profile-successor')
     if args.advance_during_update and (not args.installed_profile_successor or args.recover_ordinary_update):

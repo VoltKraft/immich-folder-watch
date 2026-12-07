@@ -107,27 +107,26 @@ def installer_child(process, commit):
     return None
 
 
-def interrupted_update(marker, initial, successor):
+def interrupted_install(command, host, commit, observe_pending):
     # Hold the real OSTree maintenance lock while the updater starts its
     # installer. Stop the parent and let only the authenticated package transaction finish.
     repository = OSTree.Repo.new(Gio.File.new_for_path(str(USER_REPO)))
     assert repository.open(None) and repository.lock_push(OSTree.RepoLockType.EXCLUSIVE, None)
     held = True
-    with subprocess.Popen(UPDATE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) as process:
+    with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) as process:
         try:
-            child = wait_for(lambda: installer_child(process, successor['commit']), 35,
+            child = wait_for(lambda: installer_child(process, commit), 35,
                              'The guarded updater did not start a pinned Flatpak package transaction')
-            assert Path(INTERMEDIATE_HOST).samefile(Path('/proc', str(process.pid), 'exe'))
+            assert Path(host).samefile(Path('/proc', str(process.pid), 'exe'))
             process.send_signal(signal.SIGSTOP)
             wait_for(lambda: '\nState:\tT' in Path('/proc', str(process.pid), 'status').read_text(),
                      5, 'The fixture-owned host process did not stop')
-            updating = transition(marker, 'updating', initial, successor)
-            marker_inode = identity(marker / 'returning.json')
+            pending = observe_pending()
             assert repository.lock_pop(OSTree.RepoLockType.EXCLUSIVE, None)
             held = False
-            wait_for(lambda: deployment()['commit'] == successor['commit'], 45,
+            wait_for(lambda: deployment()['commit'] == commit, 45,
                      'The signed Flatpak child did not install its pinned successor')
-            assert transition(marker, 'updating', initial, successor) == updating
+            assert observe_pending() == pending
             process.kill()
             stdout, stderr = process.communicate(timeout=20)
             assert process.returncode == -signal.SIGKILL, (stdout, stderr)
@@ -138,7 +137,14 @@ def interrupted_update(marker, initial, successor):
                 process.kill()
                 process.communicate(timeout=15)
     return dict(hostPid=process.pid, installer=child, stoppedHostExit=process.returncode,
-                installed=deployment(), pending=updating, pendingFile=marker_inode)
+                installed=deployment(), **pending)
+
+
+def interrupted_update(marker, initial, successor):
+    def pending():
+        return dict(pending=transition(marker, 'updating', initial, successor), pendingFile=identity(marker / 'returning.json'))
+
+    return interrupted_install(UPDATE, INTERMEDIATE_HOST, successor['commit'], pending)
 
 
 def update_and_watch(root, initial, successor, result, marker, destination, initial_sessions,
