@@ -29,6 +29,7 @@ GIB = 1024**3
 MIB = 1024**2
 DEFAULT_GUEST_RAM_MIB = 2048
 CONTROL_REVISIONS = {
+    'log-target-control': '1e88621dbe4f34af4f66a3edf59ae85e4b6780aa',
     'first-start-control': '86e55443788f9db9f22a7eab0224ec77ef5473d1',
     'batch-control': '0b2bb7c9b9b0b5d41f345404403f5b6263c890dd',
     'album-control': '5b4bdbea2eba616ace125510d5477f28bc962ae0',
@@ -41,6 +42,7 @@ CONTROL_REVISIONS = {
     'space-worker': '1b217e4d9fe3ad6c8b35c80febf2676f7561a9e6',
 }
 CONTROL_PACKAGES = {
+    'log-target-control': 'c0ed58806a05c6f39f3ff557e1f9465ae2c9a86ee57fb9974996355f02f062c8',
     'first-start-control': '9dcd097f7e9a131b0decf57a6febf90c73f2edae2d40e59343c0b4d5e5ca9bf6',
     'batch-control': '6674e1aeb3bbb87512ea862750dfe7ab02fae6e700f95bb89f56c0b119d225ed',
     'sync-inventory-control': '6afed69d6c71c885843b147c6865dbf39db16191d025be7284799b9b6fa7b984',
@@ -279,7 +281,7 @@ def manifest(inputs, files):
                 packageSha256=inputs['packageSha256'],
                 packageExecutables={n: inputs['files']['app/' + n] for n in PACKAGE_FILES if n.endswith('.exe')},
                 files=files, **{key: inputs[key] for key in
-                                ('portableUpdate','runtimeControl','firstStartControl','batchControl','albumControl','syncInventoryControl','membershipControl','rollbackControl','connectionControl','hotJournalControl',
+                                ('portableUpdate','runtimeControl','firstStartControl','batchControl','albumControl','syncInventoryControl','membershipControl','rollbackControl','connectionControl','hotJournalControl','logTargetControl',
                                  'photoSha256','consumerSha256','installedProfile') if key in inputs})
 
 
@@ -355,7 +357,7 @@ def add_hot_control(job, control, files):
 
 def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=None, powershell=None, album_control=None,
             consumer_build=None, inventory_control=None, membership_control=None, rollback_control=None, connection_control=None,
-            hot_control=None, space_control=None, batch_control=None, first_start_control=None, runtime_control=None, portable_update=None, console_login=None, prototype_msi=None, cutover=None, installed_profile=False, check_launch_aliases=False, minor_update=None, minor_guard_probe=False, minor_guard_client=None, check_login_connection=False, minor_shortcut_starts=False, check_tray_restart=False, check_build_language=False, check_realtime_history=False):
+            hot_control=None, space_control=None, batch_control=None, first_start_control=None, runtime_control=None, portable_update=None, console_login=None, prototype_msi=None, cutover=None, installed_profile=False, check_launch_aliases=False, minor_update=None, minor_guard_probe=False, minor_guard_client=None, check_login_connection=False, minor_shortcut_starts=False, check_tray_restart=False, check_build_language=False, check_realtime_history=False, log_target_control=None):
     if bootstrap.digest(iso) != bootstrap.ISO_SHA or bootstrap.digest(python) != bootstrap.PYTHON_SHA:
         raise ValueError('The ISO or Python runtime differs from the verified input.')
     receipt = json.loads(receipt_file.read_bytes())
@@ -493,6 +495,8 @@ def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=N
             raise ValueError('The upload batch comparison requires the former and current packages.')
     if connection_control:
         inputs['connectionControl'] = add_worker_control(job,'connection-control',*connection_control,files)
+    if log_target_control:
+        inputs['logTargetControl'] = add_worker_control(job, 'log-target-control', *log_target_control, files)
         if inputs['connectionControl']['revision'] == inputs['revision']:
             raise ValueError('The check with a detached folder needs the previous and current workers.')
     if hot_control:
@@ -672,6 +676,10 @@ def validate_result(inputs, desktop, result):
         return
     if inputs['trial'] == 'log-target':
         runpy.run_path(str(QA/'shipping-handover/windows/log_target.py'))['verify'](result)
+        if 'logTargetControl' in inputs:
+            control = result['previous']
+            assert control['revision'] == inputs['logTargetControl']['revision']
+            assert control['workerSha256'] == inputs['logTargetControl']['workerSha256']
         if any(s['sessionId'] != desktop['session'] for s in result['stages']):
             raise RuntimeError('The log target was read outside the standard Explorer session.')
         return
@@ -1343,6 +1351,8 @@ def main():
                         help='fixed Windows guest RAM in MiB (default 2048)')
     parser.add_argument('--trial', choices=('connection-history','connection-details','log-target','tray-restart','real-immich','desktop-consumer','offline-membership',
                                           'membership-interruption',*DEFERRED_OBSERVERS), default='connection-history')
+    parser.add_argument('--log-target-control', nargs=2, type=Path, metavar=('OLD_ZIP','OLD_RECEIPT'),
+                        help='Compare the archived worker before the foreign-target editor trial')
     parser.add_argument('--check-tray-restart', action='store_true',
                         help='Exercise the native Restart command after verifying the portable update at Windows sign-in.')
     parser.add_argument('--consumer-build', type=Path, help='Independent desktop x64 compiler output directory')
@@ -1431,6 +1441,8 @@ def main():
         parser.error('Use --membership-control with a membership comparison or the first guided handover.')
     if args.rollback_control and not (args.membership_control and args.trial == 'guided-handover'):
         parser.error('Use --rollback-control with the guided handover and its membership comparison.')
+    if args.log_target_control and args.trial != 'log-target':
+        parser.error('Use --log-target-control with --trial log-target.')
     if bool(args.connection_control) != (args.trial == 'offline-connection'):
         parser.error('Use --connection-control with the offline-connection trial.')
     if args.first_start_control and args.trial != 'guided-handover':
@@ -1490,7 +1502,7 @@ def main():
                     staging += 2*(args.consumer_build/'job-notebook.exe').stat().st_size
                 if args.trial in GUIDED_STAGES:
                     staging += 2*(args.msi.stat().st_size + args.powershell.stat().st_size)
-                previous = args.first_start_control or args.batch_control or args.album_control or args.sync_inventory_control or args.membership_control or args.connection_control or args.hot_journal_control
+                previous = args.first_start_control or args.batch_control or args.album_control or args.sync_inventory_control or args.membership_control or args.connection_control or args.hot_journal_control or args.log_target_control
                 if args.hot_space_control or args.first_start_control:
                     staging += 32*1024**2
                 for control in (previous, args.rollback_control, args.hot_space_control):
@@ -1508,7 +1520,7 @@ def main():
             inputs = prepare(root,iso,args.python_zip,args.package,args.receipt,args.storage,args.trial,output,
                              args.msi,args.powershell,args.album_control,args.consumer_build,args.sync_inventory_control,
                              args.membership_control,args.rollback_control,args.connection_control,args.hot_journal_control,
-                             args.hot_space_control,args.batch_control,args.first_start_control,args.runtime_control,args.portable_update_from,console_login,args.prototype_msi_inputs,args.cutover_inputs,args.installed_profile,args.check_launch_aliases,args.minor_update,args.minor_guard_probe,args.minor_guard_client,args.check_login_connection,args.minor_shortcut_starts,check_tray_restart=args.check_tray_restart,check_build_language=args.check_build_language,check_realtime_history=args.check_realtime_history)
+                             args.hot_space_control,args.batch_control,args.first_start_control,args.runtime_control,args.portable_update_from,console_login,args.prototype_msi_inputs,args.cutover_inputs,args.installed_profile,args.check_launch_aliases,args.minor_update,args.minor_guard_probe,args.minor_guard_client,args.check_login_connection,args.minor_shortcut_starts,check_tray_restart=args.check_tray_restart,check_build_language=args.check_build_language,check_realtime_history=args.check_realtime_history,log_target_control=args.log_target_control)
             write_json(output/'inputs.json',inputs)
             if requested:
                 raise InterruptedError(f'Supervisor received {requested[0]}.')

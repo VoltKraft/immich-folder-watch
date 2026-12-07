@@ -173,6 +173,9 @@ try {
     if ($job.connectionControl) {
         Copy-Item (Join-Path $jobs 'connection-control') -Destination $work -Recurse
     }
+    if ($job.logTargetControl) {
+        Copy-Item (Join-Path $jobs 'log-target-control') -Destination $work -Recurse
+    }
     if ($job.hotJournalControl) {
         Copy-Item (Join-Path $jobs 'hot-journal-control') -Destination $work -Recurse
     }
@@ -192,6 +195,7 @@ try {
         $native.FileName = 'C:\ifw-runtime\python.exe'
         $native.Arguments = '-X utf8 -IB "'+$script+'" "'+(Join-Path $applicationDirectory 'immich-folder-watch.exe')+'" --output "'+$output+'"'
         if ($job.mode -ceq 'connection-details') { $native.Arguments += ' --connection-details' }
+        if ($job.logTargetControl) { $native.Arguments += ' --previous-worker "C:\ifw-ui\log-target-control\immich-folder-watch-worker.exe"' }
         if ($job.mode -ceq 'tray-restart' -and $job.consumerSha256) { $native.Arguments += ' --consumer' }
         $native.WorkingDirectory = $work
         $native.UseShellExecute = $false
