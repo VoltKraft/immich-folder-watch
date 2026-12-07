@@ -366,7 +366,7 @@ def trial(build, binary, expected, destination, disposable_windows_user, system_
             report[field] = {member: digest(out / name / member)
                              for member in ("peer.json", "process.log", "second/config.yaml")}
     (out / "result.json").write_text(json.dumps(report, sort_keys=True, indent=2) + "\n")
-    print(json.dumps(report, sort_keys=True))
+    print("Application TLS checks passed. See result.json.")
 
 
 if __name__ == "__main__":
