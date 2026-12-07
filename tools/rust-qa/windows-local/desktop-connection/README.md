@@ -244,9 +244,12 @@ python3 -B tools/rust-qa/windows-local/desktop-connection/install.py \
   --portable-update-from "$previous_zip" "$previous_receipt" "$vc_redist_x64"
 ```
 
-Use the archived `e2b012b` ZIP to update from the December 7 portable desktop.
-The `6a25a83`, `8c1996c` and `5fae0a1` controls are also supported. Use the
-signed offline runtime below and the private Immich peer above. With login
+For the update from `6dc70469` to `1869f8e1`, use
+`windows-x64/immich-folder-watch-windows-x64.zip` and `checks/windows-package.json`
+under each revision's directory in `artifacts/rust/prototype`. The previous
+ZIP has SHA-256 `3ae545dd2ea8533ea7365c0a47857fb12cb3d5c9ed310f299c261720123056f0`.
+The [accepted archive hashes](runtime_disc.py) also cover earlier controls.
+Use the signed offline runtime below and the private Immich peer above. With login
 disabled, the observer opens the new program while the original still runs
 and verifies the shortcut list, disabled setting and original watcher. The
 editor then enables its original shortcut and repeats the foreground launch. For a second comparison,

@@ -4,6 +4,19 @@
 
 ### Portable login from a new directory at `1869f8e1`
 
+The local Windows Server 2025 x64 VM updated from `6dc70469` to `1869f8e1`.
+After an actual sign-out and sign-in, the new Explorer process started
+`immich-folder-watch.exe` from `Portable Größe 50%=Fotos`. The shortcut's
+working directory matched the new folder. The worker from that folder
+reopened the original NTFS profile with the same five asset IDs and last
+transfer time. Private Immich counted three uploads and two downloads
+before and after restart. With startup disabled, opening the update left
+the setting off and the shortcut absent. Job Notebook passed and the
+3 GiB VM shut down normally. The Windows ZIP has SHA-256
+`696abbaca2d10cb875bfe5c0f98c180651f591e5aed3f52d503bb3797358805c`.
+See `artifacts/rust/prototype/1869f8e/checks/windows-portable-update/verified.json`
+(SHA-256 `397cf286194292d94c10bbd910052b1128dcbdd304be29450e8c6199ca8c86ea`).
+
 GNOME Shell 51.1 reopened an explicit profile after updating from
 `6dc70469` and removing the old program directory. GIO and the generated
 systemd user service each started the new editor and worker with the same

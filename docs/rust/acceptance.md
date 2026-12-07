@@ -246,6 +246,14 @@ Rust transfer time before adding D. All four originals arrived once.
 
 ### Login startup after moving a portable update
 
+The update from `6dc70469` to `1869f8e1` passed on both x64 platforms.
+On the local Windows VM, Explorer started the editor from the new folder
+after a real sign-out and sign-in. Its worker reopened the original profile
+with all five asset IDs. On GNOME the default, explicit and registered
+imported profiles each reopened after removing the old program directory.
+Both platforms kept disabled startup off and preserved transfer history.
+[Package hashes and native observations](../status.md#portable-login-from-a-new-directory-at-1869f8e1).
+
 The portable update from `661a100e` to `6dc70469` passed on both x64
 desktops. After a real sign-out and sign-in on the local Windows VM, Explorer
 started the updated editor and its worker reopened the original profile with
