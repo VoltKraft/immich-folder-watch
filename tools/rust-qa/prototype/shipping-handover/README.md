@@ -254,6 +254,25 @@ shipping public key. The test checks the unchanged keyring, verification
 settings, deployed files and donor before the original .NET editor reopens
 its mappings and uploads a second photo.
 
+For the positive signed update, use a fresh output directory and pass
+`--signed-origin-update` with `--guarded-flatpak-updater`. The offline
+GNOME fixture creates a temporary signing key inside its private namespace
+and signs the original and candidate commit for its own per-user remote.
+It independently verifies the original shipping signature and apphost.
+The host command `immich-folder-watch-flatpak-upgrade --from-origin`
+reads the installed origin and its public keyring, requires GPG verification
+of both commit and summary, and pulls the app ref's metadata into a fresh
+temporary repository. It requires the signed ref to select the pinned Rust
+commit. Flatpak then performs a per-user update to that commit, with
+`--no-deps --no-related`, while the updater holds the old deployment lock.
+The test checks refusal of stale refs, an unsigned commit, a commit signed
+only by a different key, a missing summary signature and disabled
+verification. It repeats the successful
+command under an exclusive maintenance lock, changes the signed ref and
+checks the refusal with the Rust commit already installed. Finally it opens
+the Rust editor and restores the .NET editor with the original profile.
+The candidate receives only a temporary test signature in this procedure.
+
 Add `--portable-after-update` to uninstall the updated Flatpak while keeping
 its data and confirm the import with the portable worker. Place the matching
 portable editor alongside the worker. Two GNOME sessions upload one new

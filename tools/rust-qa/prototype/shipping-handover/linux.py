@@ -59,6 +59,9 @@ def run(args):
             reader_pins['guardedFlatpakUpdater'] = sha(updater)
             reader_mounts.append((updater, '/upgrade'))
             test_sources.append(HERE / 'guarded_flatpak.py')
+            if args.signed_origin_update:
+                reader_pins['signedOriginUpdate'] = True
+                test_sources.append(HERE / 'signed_origin.py')
             if args.signed_origin_summary:
                 summary = args.signed_origin_summary.resolve(strict=True)
                 signature_file = summary.with_name(summary.name + '.sig')
@@ -178,6 +181,8 @@ if __name__ == '__main__':
                         help='retain the updated Flatpak data and take it through portable GNOME and back to the signed application')
     parser.add_argument('--guarded-flatpak-updater', type=Path, metavar='EXECUTABLE',
                         help='perform the installed Flatpak update through the host-side Rust command')
+    parser.add_argument('--signed-origin-update', action='store_true',
+                        help='Update from an isolated origin signed exclusively with its disposable test key')
     parser.add_argument('--signed-origin-summary', type=Path, metavar='SUMMARY',
                         help='install from the signed shipping summary and check the private bundle is refused')
     parser.add_argument('--legacy-stage-worker', type=Path,
@@ -193,6 +198,8 @@ if __name__ == '__main__':
         parser.error('--guarded-flatpak-updater requires --installed-flatpak BUNDLE')
     if args.signed_origin_summary and (not args.guarded_flatpak_updater or args.portable_after_update):
         parser.error('--signed-origin-summary requires the guarded update refusal trial')
+    if args.signed_origin_update and (not args.guarded_flatpak_updater or args.signed_origin_summary or args.portable_after_update):
+        parser.error('--signed-origin-update requires the guarded update trial and its own private test origin')
     if args.legacy_stage_worker and not args.guided_import:
         parser.error('--legacy-stage-worker requires --guided-import')
     if (args.import_file_logs or args.ordinary_launch or args.guided_import or args.repeat_import or args.desktop_export) and not args.import_profile:

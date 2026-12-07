@@ -19,6 +19,7 @@ from session import wait_for
 
 COMMAND = ['unshare', '--user', '--map-user=1000', '--map-group=1000', 'setpriv', '--no-new-privs',
            '/upgrade', '/candidate.flatpak']
+ORIGIN_COMMAND = [*COMMAND[:-1], '--from-origin']
 
 
 def install_signed_original(commit):
@@ -56,47 +57,52 @@ def deployment():
     return {name: field(name) for name in ('commit', 'location', 'origin')}
 
 
-def installer_fds(pid, marker):
+def installer_fds(pid, marker, from_origin, new_commit):
     task = Path('/proc') / str(pid) / 'task' / str(pid)
     for child in (task / 'children').read_text().split():
         proc = Path('/proc') / child
         try:
             argv = (proc / 'cmdline').read_bytes().split(b'\0')
-            if argv[0] != b'/usr/bin/flatpak' or b'--or-update' not in argv:
+            required_args = ([b'update', b'--user', b'--noninteractive', b'--no-related', b'--no-deps',
+                              ('--commit=' + new_commit).encode(), REF.encode()] if from_origin else [b'--or-update'])
+            if argv[0] != b'/usr/bin/flatpak' or not all(arg in argv for arg in required_args):
                 continue
             status = dict(line.split(':', 1) for line in (proc / 'status').read_text().splitlines())
             assert int(status['CapEff'], 16) == int(status['CapPrm'], 16) == 0
             assert int(status['NoNewPrivs']) == 1
             uid_map = (proc / 'uid_map').read_text().split()
             assert uid_map == ['1000', '0', '1']
-            bundle_arg = next(arg for arg in argv if arg.startswith(b'/proc/self/fd/'))
+            receipt = dict(pid=int(child), uidMap=uid_map, effectiveCaps=0, permittedCaps=0, noNewPrivs=True,
+                           argv=[os.fsdecode(arg) for arg in argv if arg])
             fd_dir = proc / 'fd'
             try:
                 predecessor_fd = next(fd for fd in fd_dir.iterdir() if os.path.samefile(fd, marker))
-                with (fd_dir / os.fsdecode(bundle_arg.split(b'/')[-1])).open('rb') as bundle:
-                    seals = fcntl.fcntl(bundle, fcntl.F_GET_SEALS)
-                required = fcntl.F_SEAL_WRITE | fcntl.F_SEAL_GROW | fcntl.F_SEAL_SHRINK | fcntl.F_SEAL_SEAL
-                assert seals & required == required
-                return dict(pid=int(child), uidMap=uid_map, effectiveCaps=0, permittedCaps=0, noNewPrivs=True,
-                            predecessorFd=int(predecessor_fd.name), bundleSeals=seals)
+                receipt['predecessorFd'] = int(predecessor_fd.name)
+                if not from_origin:
+                    bundle_arg = next(arg for arg in argv if arg.startswith(b'/proc/self/fd/'))
+                    with (fd_dir / os.fsdecode(bundle_arg.split(b'/')[-1])).open('rb') as bundle:
+                        seals = fcntl.fcntl(bundle, fcntl.F_GET_SEALS)
+                    required = fcntl.F_SEAL_WRITE | fcntl.F_SEAL_GROW | fcntl.F_SEAL_SHRINK | fcntl.F_SEAL_SEAL
+                    assert seals & required == required
+                    receipt['bundleSeals'] = seals
             except PermissionError:
-                return dict(pid=int(child), uidMap=uid_map, effectiveCaps=0, permittedCaps=0, noNewPrivs=True,
-                            descriptors='access denied by procfs')
+                receipt['descriptors'] = 'access denied by procfs'
+            return receipt
         except FileNotFoundError:
             continue
     return None
 
 
-def refuse_while_running(result, expected):
+def refuse_while_running(result, expected, *, from_origin=False):
     before = deployment()
     assert before['commit'] == expected
-    process = subprocess.run(COMMAND, capture_output=True, text=True, timeout=30)
+    process = subprocess.run(ORIGIN_COMMAND if from_origin else COMMAND, capture_output=True, text=True, timeout=30)
     assert process.returncode != 0 and 'Close the shipping Flatpak' in process.stderr, (process.returncode, process.stderr)
     assert deployment() == before
     result['refusedWhileRunning'] = dict(exit=process.returncode, error=process.stderr.strip(), deployment=before)
 
 
-def upgrade(marker, result, old_commit, new_commit):
+def upgrade(marker, result, old_commit, new_commit, *, from_origin=False):
     directory = Path(os.environ['FLATPAK_USER_DIR'])
     assert directory == Path('/tmp/home/.local/share/flatpak')
     before = deployment()
@@ -111,7 +117,8 @@ def upgrade(marker, result, old_commit, new_commit):
         return lock.kind == fcntl.F_WRLCK
 
     assert not exclusive() and repo.lock_push(OSTree.RepoLockType.EXCLUSIVE, None)
-    with subprocess.Popen(COMMAND, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) as process:
+    command = ORIGIN_COMMAND if from_origin else COMMAND
+    with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) as process:
         def guarded():
             if process.poll() is not None:
                 raise RuntimeError(f'Updater stopped before holding predecessor: {process.communicate()}')
@@ -119,7 +126,7 @@ def upgrade(marker, result, old_commit, new_commit):
 
         try:
             wait_for(guarded, 25, 'No exclusive predecessor lock while the upgrade was pending')
-            result['installer'] = wait_for(lambda: installer_fds(process.pid, marker), 10,
+            result['installer'] = wait_for(lambda: installer_fds(process.pid, marker, from_origin, new_commit), 10,
                                            'The system Flatpak installer did not start')
             assert (directory / REF / 'active').resolve(strict=True).name == old_commit
             alternate = Path('/tmp/other-login-runtime')
@@ -140,8 +147,13 @@ def upgrade(marker, result, old_commit, new_commit):
     result['hostTransaction'] = dict(before=before, after=after, stdout=stdout.strip(), stderr=stderr.strip())
     active_marker = Path(after['location']) / 'files/.ref'
     with active_marker.open('rb') as current:
-        retry = subprocess.run(COMMAND, capture_output=True, text=True, timeout=40)
+        assert repo.lock_push(OSTree.RepoLockType.EXCLUSIVE, None)
+        try:
+            retry = subprocess.run(command, capture_output=True, text=True, timeout=25)
+        finally:
+            assert repo.lock_pop(OSTree.RepoLockType.EXCLUSIVE, None)
         assert retry.returncode == 0, (retry.stdout, retry.stderr)
         assert retry.stdout.strip() == f'Already installed and verified {REF} at {new_commit} for the current user.'
         assert deployment() == after and os.path.samefile(current.fileno(), active_marker)
-        result['retry'] = dict(exit=retry.returncode, stdout=retry.stdout.strip(), marker=identity(current.fileno()))
+        result['retry'] = dict(exit=retry.returncode, stdout=retry.stdout.strip(), marker=identity(current.fileno()),
+                               exclusiveRepositoryLockDuringRetry=True)

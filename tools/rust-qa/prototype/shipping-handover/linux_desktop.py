@@ -39,7 +39,10 @@ def main():
             display, report['xserver'] = private_session(services)
             report['launchBus'] = start_launch_bus(services, Gio.bus_get_sync(Gio.BusType.SESSION))
             os.environ['DBUS_SYSTEM_BUS_ADDRESS'] = LAUNCH_BUS
-            if pins.get('signedOriginSummary'):
+            if pins.get('signedOriginUpdate'):
+                from signed_origin import install_original
+                install_original(pins['ostree'])
+            elif pins.get('signedOriginSummary'):
                 from guarded_flatpak import install_signed_original
                 install_signed_original(pins['ostree'])
             elif pins.get('deploymentSwitch') or pins.get('sameProfile') or pins.get('installedFlatpak'):

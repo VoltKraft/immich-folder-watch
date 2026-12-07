@@ -117,7 +117,7 @@ def trial(root, profile, launch, predecessor, pins, report):
                 result['runningPredecessor'] = live
             if pins.get('guardedFlatpakUpdater'):
                 from guarded_flatpak import refuse_while_running
-                refuse_while_running(result, pins['ostree'])
+                refuse_while_running(result, pins['ostree'], from_origin=pins.get('signedOriginUpdate', False))
                 assert mapped(['signed-first-id']) and peer.uploads == [original.read_bytes()]
         def donor():
             assert sorted(p.name for p in profile.glob('sync-state.db*')) == [database.name]
@@ -170,7 +170,14 @@ def trial(root, profile, launch, predecessor, pins, report):
             assert donor() == before and peer.uploads == [original.read_bytes()]
         elif pins.get('guardedFlatpakUpdater'):
             from guarded_flatpak import upgrade
-            upgrade(marker, result, pins['ostree'], package['commit'])
+            from_origin = pins.get('signedOriginUpdate', False)
+            if from_origin:
+                from signed_origin import prepare_update, stale_retry
+                prepare_update(result, pins['ostree'], package['commit'])
+                assert donor() == before and peer.uploads == [original.read_bytes()]
+            upgrade(marker, result, pins['ostree'], package['commit'], from_origin=from_origin)
+            if from_origin:
+                stale_retry(result, pins['ostree'], package['commit'])
             inspect_successor()
         else:
             with generation_lock(marker) as held:
