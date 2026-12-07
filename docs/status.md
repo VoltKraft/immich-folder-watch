@@ -2,6 +2,30 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
+### GNOME login after moving the `d5d06cb0` portable update
+
+The explicit test profile kept the same database (inode 1306126) when
+updating from `1869f8e1`. The old program directory was removed before
+the new editor opened. In a fresh GNOME Shell 51.1 session, both GIO and
+the generated systemd user service started the new editor and worker
+with that profile. Private Immich 3.4.2 received the pre-update photo
+and one new photo at each background launch. The three originals matched
+their local bytes and each had one upload. The Linux archive SHA-256 is
+`53fb9fecbf44c8bbcdd9d427a1856a34c8b1f6643da1533878eba860524e120a`.
+See `artifacts/rust/prototype/d5d06cb/checks/gnome-portable-relocation/result.json`
+(SHA-256 `8a8e61cf0bf83efc9f0c3dc6e755d267bfd7239f11d9473a7d9df2fa93e75ab0`).
+
+The same update reopened a registered .NET import with its original
+selection token. The desktop and worker kept the same database, including
+the three imported mappings and one photo uploaded from the old version.
+After login the new version uploaded one more photo. Both new photos
+arrived once. See `gnome-portable-import-update/result.json` in the same
+checks directory (SHA-256
+`82b7d278d057f7e97d800f1952507ce7266b0ab322e7ac2f3615de46f29ef429`).
+The guided handover with the signed 3.0.4 Flatpak also passed on this
+package. See `gnome-guided-handover/result.json` (SHA-256
+`f8c47264b1ac2632303ec9ff5244198616ffb4d57662aadb191a2172e916cd4d`).
+
 ### IPv6 connections using a saved interface index
 
 The `10129734` Ubuntu x64 package reopened profiles containing the
@@ -14,6 +38,13 @@ start and left the other link idle. Unknown indices sent no requests.
 The existing named-interface cases passed with the same package.
 The Windows network comparison remains open.
 [Reproduction](../tools/rust-qa/prototype/README.md#reach-an-ipv6-link-local-server-on-a-named-linux-interface).
+
+With the same worker still running and its first TCP connection closed,
+both indices reached their original peer again after a second exchange
+of the interface names. Each HTTP and HTTPS upload returned 201, the
+other peer received no request, and the next worker process reopened the
+mapping without a second upload. See `live-watch-http.json` and
+`live-watch-https.json` beside the archived connection results.
 
 The Linux archive SHA-256 is `75416b145243e8205bc8ddf341acb8aa2060a3d7677cf18b9715cf96b1c6655f`.
 See `artifacts/rust/prototype/1012973/checks/ipv6-link-local/verified.json`

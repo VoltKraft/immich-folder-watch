@@ -858,6 +858,11 @@ both zero-padded and ordinary indices, exchanges the interface names and
 compares the two peers with the signed .NET connection action. Unknown
 indices, an untrusted HTTPS issuer and a route through a proxy must leave
 both peers without an authenticated request.
+For a running watcher, use `--live-rename` in place of `--numeric`. The trial closes
+the first peer connection, restores the interface names and adds a photo
+while the same worker is running. Check which peer accepts the new upload
+and whether a fresh worker reopens its mapping without sending it again.
+
 The packaged `2c104c74` comparison against the archived `1869f8e1` worker
 passed for both protocols. Under `artifacts/rust/prototype/2c104c7/checks/ipv6-link-local/`,
 `verified.json` binds both reports to the archive and signed reference.
