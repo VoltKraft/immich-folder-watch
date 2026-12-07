@@ -1,9 +1,11 @@
 """Portable notices retain source-level rights for exactly the selected components."""
 import hashlib
+import json
 from pathlib import Path
 import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
 
 import portable_notices as portable
 
@@ -33,6 +35,24 @@ class PortableSourceIdentity(unittest.TestCase):
 @unittest.skipUnless(portable.INVENTORY.is_file() and (BASELINES / "linux-x64.zip").is_file()
                      and (BASELINES / "windows-x64.zip").is_file(), "Requires the reviewed offline source cache")
 class ReviewedSourceNotices(unittest.TestCase):
+    def test_hyper_review_keeps_the_old_row_and_rejects_unknown_changes(self):
+        row = next(r for r in json.loads(portable.INVENTORY.read_bytes())["packages"] if r["name"] == "hyper-util")
+        previous = row["reconstructedSource"]
+        with patch.object(portable.sbom, "sha", return_value=previous["patchSha256"]):
+            self.assertIs(portable.hyper_source_row(row, HEAD), row)
+        with patch.object(portable.sbom, "blob", return_value=b"unreviewed changes"):
+            with self.assertRaisesRegex(ValueError, "Unreviewed hyper-util patch"):
+                portable.hyper_source_row(row, HEAD)
+        with patch.object(portable.sbom, "sha", return_value=portable.HYPER_DNS_PATCH_SHA):
+            for changed in ({"notices": {}}, {"changes": {}}, {"archiveSha256": "0" * 64}):
+                receipt = {**previous, "patchSha256": portable.HYPER_DNS_PATCH_SHA,
+                           "treeSha256": portable.HYPER_DNS_TREE_SHA,
+                           "changes": {**previous["changes"], portable.HYPER_DNS: portable.HYPER_DNS_CHANGE},
+                           **changed}
+                with self.subTest(changed=changed), patch.object(portable.source_notices.hyper_util_source,
+                        "verify", return_value=receipt), self.assertRaisesRegex(ValueError, "reviewed DNS update"):
+                    portable.hyper_source_row(row, HEAD)
+
     def test_linux_digest_texts_and_accesskit_changes(self):
         keys = {"md-5 v0.11.0", "accesskit_unix v0.24.1"}
         members, packages, fonts = portable.assemble("linux-x64", HEAD, keys, BASELINES / "linux-x64.zip")
@@ -68,8 +88,18 @@ class ReviewedSourceNotices(unittest.TestCase):
         self.assertNotIn("md-5 v0.11.0", packages)
         for key in ["hyper-util v0.1.21", "egui v0.37.0", "epaint v0.37.0", "unicode-bidi v0.3.18"]:
             self.assertTrue(packages[key]["verifiedReconstruction"])
-        self.assertEqual(packages["hyper-util v0.1.21"]["verifiedReconstruction"]["treeSha256"],
-                         "acd12c39160b6bfe7d7872fcbb6b7974ae880b23e01936576934c23127f4d4a4")
+        reconstruction = packages["hyper-util v0.1.21"]["verifiedReconstruction"]
+        patch_sha = hashlib.sha256(members["repository/" + portable.HYPER_PATCH]).hexdigest()
+        self.assertEqual(reconstruction["patchSha256"], patch_sha)
+        self.assertEqual(reconstruction["treeSha256"], {
+            "761b075d5fbf1d5c98c478bcc6f443898a1171973d4dcc557380ce45d84f9cd0":
+                "acd12c39160b6bfe7d7872fcbb6b7974ae880b23e01936576934c23127f4d4a4",
+            portable.HYPER_DNS_PATCH_SHA: portable.HYPER_DNS_TREE_SHA,
+        }[patch_sha])
+        self.assertEqual(reconstruction["changes"].get(portable.HYPER_DNS),
+                         portable.HYPER_DNS_CHANGE if patch_sha == portable.HYPER_DNS_PATCH_SHA else None)
+        self.assertEqual(hashlib.sha256(members["crates/hyper-util-0.1.21/LICENSE"]).hexdigest(),
+                         "9e0a97848ea543aef745c98e84fde696a9a3e0735538f6daefdd3cb1942effc1")
         self.assertEqual(len(fonts), 5)
         self.assertTrue(all(f["notice"] in members for f in fonts.values()))
         self.assertIn(packages["libsqlite3-sys v0.40.0"]["sqlitePublicDomainHeader"], members)

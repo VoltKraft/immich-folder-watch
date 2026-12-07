@@ -59,6 +59,35 @@ def source_manifests(revision):
     return local, locked
 
 
+HYPER_PATCH = "tools/rust-qa/realtime/hyper-util-connect.patch"
+HYPER_DNS = "src/client/legacy/connect/dns.rs"
+HYPER_DNS_PATCH_SHA = "2e8ebedb688ab46b6bb6feba53895183a0845d0e9c5ba1771586e52d4fea4507"
+HYPER_DNS_TREE_SHA = "b4ffea3abb3c9e05aa8b791b5989ccc30f28fb550207fced05e9d540c92240fc"
+HYPER_DNS_CHANGE = {
+    "originalSha256": "3a4225a352ecc10c5724793697d967a58a5a6ac1e8f908eb4c0248e8e7d36657",
+    "patchedSha256": "6eb31e94d018dfc56f2d3f35f5746f7cd331a20340d941e4d75cfc4e251fa1cd",
+}
+
+
+def hyper_source_row(row, revision):
+    """Select the previous review or its three-file successor by the actual Git patch."""
+    previous = row["reconstructedSource"]
+    patch_sha = sbom.sha(sbom.blob(revision, HYPER_PATCH))
+    if patch_sha == previous["patchSha256"]:
+        return row
+    sbom.require(patch_sha == HYPER_DNS_PATCH_SHA, "Unreviewed hyper-util patch in the selected Git revision")
+    expected = {**previous, "patchSha256": patch_sha, "treeSha256": HYPER_DNS_TREE_SHA,
+                "changes": {**previous["changes"], HYPER_DNS: HYPER_DNS_CHANGE}}
+    # Verify the original archive, every compiler input, the unchanged license and
+    # both CONNECT preimages and postimages before carrying the old review forward.
+    actual = source_notices.hyper_util_source.verify(source_notices.hyper_util_source.ARCHIVE, source_notices.HYPER_ROOT)
+    sbom.require(actual == expected, "The hyper-util compiler source differs from the reviewed DNS update")
+    dns = (source_notices.HYPER_ROOT / HYPER_DNS).read_bytes()
+    sbom.require(not source_notices.ranges(dns, ".rs") and HYPER_DNS not in row["sourceAttributions"],
+                 "The changed DNS source requires a new attribution review")
+    return {**row, "reconstructedSource": actual, "compilerTree": source_notices.hyper_tree(actual)}
+
+
 def patched_inputs(row, revision, members, text_review):
     name = row["name"]
     reconstruction = row.get("reconstructedSource")
@@ -66,8 +95,7 @@ def patched_inputs(row, revision, members, text_review):
         # This checks the actual private tree against its reviewed archive and patches.
         source_notices.reconstructed_root(row)
         if name == "hyper-util":
-            path = "tools/rust-qa/realtime/hyper-util-connect.patch"
-            notices.git_member(members, revision, path, reconstruction["patchSha256"])
+            notices.git_member(members, revision, HYPER_PATCH, reconstruction["patchSha256"])
         else:
             sbom.require(name in text_review["trees"] and row["compilerTree"] == text_review["trees"][name],
                          "GUI text tree differs from the selected Git revision: " + name)
@@ -185,6 +213,8 @@ def assemble(platform, revision, components, baseline):
                                      sourceInfo=f"Git {revision}, {local[key]}", notices=[notice])
                 continue
             row = external[key]
+            if key == "hyper-util v0.1.21":
+                row = hyper_source_row(row, revision)
             if locked[key] == (None, None):
                 sbom.require(bool(row.get("reconstructedSource")), "Unreviewed path dependency: " + key)
             else:
