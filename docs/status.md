@@ -61,6 +61,22 @@ showed three unchanged originals. The helper SHA-256 is
 See `gnome-direct-flatpak-27b98e9-normal/result.json` in the same checks
 directory (SHA-256 `b3c6bee6d9cdf551699e1ec2f70d58ad1cf4f633d0db0ac0d38b9687a08268a4`).
 
+The same helper reopened the profile using the original authorizations
+issued by `418e5113` and `13e470e9`. The two installed updates, login
+launch and return to signed .NET completed with six photos and six uploads.
+See `gnome-direct-host-27b98e9-historical-grants/result.json` in the same
+directory (SHA-256 `4dc408d3c99d3b3c8054bd9be8a8ad1c2bb993b0f46736037ea59ce0603ab048`).
+
+A clean offline build on Linux x64 reproduced both tested packages from
+source kit `67ac9fd789d0679640375f855b17f76e371be188dcf1c6af1cc062afc75343a3`.
+All eight members and the complete 29,781,680-byte portable tar matched.
+The rebuilt Flatpak matched SHA-256
+`6af766e9060aa30c8767ed583f520e06045991c8d38d1d1bb271c97e83de1ba6`
+and imported the original OSTree commit
+`33e9016ba963a9f051306e394189cd14f980b66ac496ca4002e7e05ba4dad769`.
+See `artifacts/rust/prototype/d5d06cb/offline/linux-current/clean-build/result.json`
+(SHA-256 `fdf22231bd8395d7a3e2b65628e519d2b14dab6cee8a517389c3c84a86b281d7`).
+
 ### Portable login from a new directory at `d5d06cb0`
 
 The local Windows Server 2025 x64 VM updated from `1869f8e1`. After a
@@ -408,6 +424,12 @@ final verification retrieved both originals from their original album.
 The Windows switch still needs its own second-original observation.
 See `artifacts/rust/prototype/3b70dec/checks/service-peer-multipart/verified.json`
 (SHA-256 `dc89b32362fe998c95e8950d37d7549fd26d0ff3381a71d9b023dadaf002b179`).
+
+The first connected run with `d5d06cb0` stopped during test setup.
+PowerShell timed out while installing the private TLS root before the
+MSI was invoked. The guest shut down normally. See
+`artifacts/rust/prototype/d5d06cb/checks/windows-service-connected/verified-setup-failure.json`
+(SHA-256 `ccf49d3687ce31e7d69766fada5960acba52f2ff04ff4e1ffaad854c125cb839`).
 
 The connected-service trial compares an original uploaded by the old
 watcher with a second photo added after the profile switch. Its Linux x64

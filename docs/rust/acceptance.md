@@ -1177,6 +1177,14 @@ and migration of installed .NET profiles remain separate decisions and gates.
 
 ### Deferred Windows ARM64 tests
 
+The [ARM64 workspace run at `d551680d`](https://github.com/VoltKraft/immich-folder-watch/actions/runs/47917418745)
+reported Windows error 998 while querying the link count on a newly
+opened NTFS original, before any rename or unlink. The watcher discards
+that observation as evidence of deletion. The cause on this target is
+open. The local Windows x64 tests distinguished the final unlink, a
+surviving hard link and a cancelled delete disposition with the same
+link-query code.
+
 On 2026-11-28 the user authorized work on independent Rust components while a
 suitable ARM64 system is unavailable. Keep using the native hosted runner for
 the tests it can exercise. Run the following open observations as soon as a
