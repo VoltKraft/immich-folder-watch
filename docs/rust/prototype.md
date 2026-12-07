@@ -891,8 +891,8 @@ matching local copy and that its original bytes remain recoverable.
 On Windows, the guided import recognizes the per-user profile from the
 shipping WPF desktop. A direct upgrade from the older Windows service,
 whose configuration is under `%ProgramData%\Immich Folder Watch`, is still
-open. The shipping WPF installer handles that transition with
-`--migrate-legacy-user`.
+open. The published 3.0.4 x64 MSI omits the action that would invoke the
+WPF user's `--migrate-legacy-user` command during installation.
 The [per-user handover](#switch-from-the-installed-net-application) describes
 the tested starting point.
 

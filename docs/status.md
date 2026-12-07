@@ -2,6 +2,37 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
+### From the original Windows 1.6.3 service to the published 3.0.4 desktop
+
+The local 3 GiB Windows Server 2025 x64 VM installed both published MSIs.
+The 3.0.4 major upgrade removed the 1.6.3 service and retained its 682-byte
+test configuration in ProgramData with the same NTFS file ID and SHA-256.
+Both the standard desktop account and LocalSystem still had empty user
+configuration and Startup destinations. An explicit `--migrate-legacy-user`
+under the standard account copied the YAML byte for byte and registered WPF
+with `--autostart`. A second call with a different user YAML preserved that
+file's contents and NTFS identity and restored the missing shortcut. WPF
+uninstall retained the original ProgramData file. The guest shut down normally.
+See `artifacts/rust/prototype/6dc7046/checks/windows-service-migration-reference/verified.json`
+(SHA-256 `6e69f87d79df65e5748681a9a50a960a92f7fcc36438033d4cd8f8818e83d15a`).
+
+Windows reported `NotSigned` for both MSIs and the installed WPF executable.
+The 3.0.4 release MSI has four custom actions. The service migration and
+cleanup actions in the tagged WiX fragment are absent from its action tables.
+See `artifacts/rust/legacy-service/1.6.3/wpf-upgrade-tables.json` (SHA-256
+`9c4e26c7bb83560ad0655e39a801871c64ab4ab3a748e492dbf8da5ce730604b`).
+The service start attempt returned 1053 with the offline test configuration.
+The native observations cover a stopped service and both WPF user destinations.
+
+The Linux portable archive built from the Windows migration revision
+`02211ab1` has SHA-256 `ef5be1e500c9d2bf9a8c38552e4db1e833f31ed61351113d3584cdf95e7823c7`.
+On GNOME Shell 51.1 an update from `6dc70469` reopened the selected .NET
+import after removing the old program path. Its three previous mappings,
+database inode, profile selection and English preference survived. Both
+new photos arrived once on private Immich and brought the history to five
+mappings. See `artifacts/rust/prototype/02211ab/checks/gnome-portable-import-update/result.json`
+(SHA-256 `f266de884394901917613f6289ef75c13af086523caa5eeb4e513c002db05800`).
+
 ### Portable login from a new directory at `6dc70469`
 
 On the local Windows Server 2025 x64 VM, opening the updated portable copy
@@ -107,7 +138,7 @@ The final review of native code linked into the WiX image remains open.
 On the local Windows Server 2025 x64 desktop, a standard user read the
 installed worker's start and stop messages from the `Immich Folder Watch Rust`
 provider and opened Event Viewer from the editor. Repair restored the deleted
-message DLL byte for byte. The original signed WPF package and the Rust MSI
+message DLL byte for byte. The published WPF package and the Rust MSI
 then shared the same event channel and kept separate providers. Removing
 either package preserved the other provider and its readable event. Returning
 the Rust package restored formatting of the original Rust event. The guest
@@ -729,7 +760,7 @@ simultaneously logged-in desktop still need a native trial.
 See `81b3af8/checks/windows-minor-shortcut-1/shortcut-restart-required.json`.
 
 On a fresh local Server 2025 x64 VM with 3 GiB RAM, the private 3.0.6
-MSI updated the 3.0.5 installation that had imported the signed WPF
+MSI updated the 3.0.5 installation that had imported the WPF
 profile. The hidden editor and worker continued through a refused update.
 After they quit, a requested rollback restored all eleven old program
 files and the original registration. The normal update installed all
@@ -1062,7 +1093,7 @@ and resumed an interrupted import. See
 (SHA-256 `28daa32660a5fdcd496a00698862642237c1c1c6736fc300552724fa3d93c323`).
 
 The Windows x64 package from the same commit also passed the guided switch
-with the signed 3.0.4 MSI. In a standard account on the local Server 2025
+with the published 3.0.4 MSI. In a standard account on the local Server 2025
 guest, the Rust editor refused import while WPF was installed. After
 removal it copied the WPF settings and transfer and uploaded one new original.
 The source retained its original settings and database. Reinstalled WPF

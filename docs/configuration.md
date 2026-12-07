@@ -14,7 +14,9 @@ Each Windows user has an independent config; the MSI does not create one automat
 For the sidebar layout introduced in 2.10.0, see the [desktop interface guide](user-interface.md).
 The layout change requires no YAML or sync-state migration and preserves all existing settings.
 
-On upgrade from a pre-1.7 service-based install, the legacy `C:\ProgramData\Immich Folder Watch\config.yaml` is copied once into the installing user's `%LOCALAPPDATA%`.
+When moving from the Windows 1.6.3 service to the published 3.0.4 x64
+desktop, run the migration under the account that will watch the folders.
+See [upgrading from the Windows service](installation-windows.md#upgrade-from-older-service-based-installs).
 
 ### Transport security and HTTP migration
 

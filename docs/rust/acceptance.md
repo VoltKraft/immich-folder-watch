@@ -35,6 +35,16 @@ loss across every cutover step and the wider release-candidate platform matrix
 remain open. [Operator instructions](prototype.md#switch-from-the-installed-net-application) ·
 [Native receipts and package hashes](../status.md#installed-profile-switch-on-x64).
 
+### Published Windows service upgrade reference
+
+On local Windows x64 the 3.0.4 MSI removed the original 1.6.3 service and
+retained its ProgramData file. The standard desktop account received the
+settings and login shortcut when it explicitly invoked WPF's migration
+command. With an existing user YAML, WPF preserved its contents and restored
+the missing shortcut. This comparison covers a stopped predecessor. The
+Rust successor has a separate native upgrade and rollback trial.
+[Release MSI tables and standard-account evidence](../status.md#from-the-original-windows-163-service-to-the-published-304-desktop).
+
 ### Recovery of the imported profile after an acknowledged operation
 
 The `5418da6` Linux worker recovered the acknowledged import and a later
@@ -88,7 +98,7 @@ when SQLite refused the upload mapping.
 On the local Windows x64 VM at `cb1668f9`, a standard user opened Event
 Viewer and read the actual worker's start and stop messages from the installed
 Rust source. Native MSI repair restored its deleted message DLL. Installing
-the signed WPF desktop added its own source in the same log. In both orders,
+the published WPF desktop added its own source in the same log. In both orders,
 removing one package preserved the other source and its formatted event.
 [Windows installation, repair and removal](../status.md#installed-x64-packages-at-cb1668f9).
 
