@@ -82,18 +82,19 @@ fn ensure_record(marker: &Directory, name: &str, record: &Value) -> io::Result<(
 // the retry checks their contents at their new names and repeats the flush.
 fn exchange_record(
     marker: &Directory,
+    name: &str,
     before: &Value,
     after: &Value,
     history: &str,
 ) -> io::Result<()> {
-    let active = read_receipt(marker, RETURNING)?;
+    let active = read_receipt(marker, name)?;
     if active == *before {
         ensure_record(marker, history, after)?;
-        let old = marker.open_private_file(RETURNING.as_ref())?;
+        let old = marker.open_private_file(name.as_ref())?;
         let new = marker.open_private_file(history.as_ref())?;
         old.exchange_private_entry(&new).map_err(io::Error::other)?;
     }
-    if read_receipt(marker, RETURNING)? != *after || read_receipt(marker, history)? != *before {
+    if read_receipt(marker, name)? != *after || read_receipt(marker, history)? != *before {
         return Err(invalid());
     }
     marker.sync_entries()
@@ -106,12 +107,20 @@ pub(super) fn begin_return(marker: &Directory, original: &Value) -> io::Result<(
     let (state, active) = profile::writer_state(marker, original)?;
     match state {
         WriterState::Returning => marker.sync_entries(),
-        WriterState::Updating if known_edge(original, &active, "updating") => {
-            exchange_record(marker, &active, original, "writer-before-return.json")
-        }
-        WriterState::Updated if known_edge(original, &active, "ready") => {
-            exchange_record(marker, &active, original, "writer-before-return.json")
-        }
+        WriterState::Updating if known_edge(original, &active, "updating") => exchange_record(
+            marker,
+            RETURNING,
+            &active,
+            original,
+            "writer-before-return.json",
+        ),
+        WriterState::Updated if known_edge(original, &active, "ready") => exchange_record(
+            marker,
+            RETURNING,
+            &active,
+            original,
+            "writer-before-return.json",
+        ),
         _ => Err(invalid()),
     }
 }
@@ -148,6 +157,20 @@ fn witness_name(to: &Package) -> String {
     format!("source-deployment-{}.json", to.commit)
 }
 
+fn previous_ref(value: &Value, intent: &Value, installation: FileIdentity) -> io::Result<[u8; 24]> {
+    let old: [u8; 24] =
+        serde_json::from_value(value["predecessorRef"].clone()).map_err(|_| invalid())?;
+    if value["intent"] != *intent
+        || value["installation"] != json!(installation.to_bytes())
+        || value.as_object().map(|v| v.len()) != Some(3)
+        || old[8..16] != [0; 8] // Linux stores a 64-bit inode in the 128-bit file field.
+        || old[16..] == [0; 8]
+    {
+        return Err(invalid());
+    }
+    Ok(old)
+}
+
 fn witness(
     marker: &Directory,
     to: &Package,
@@ -156,17 +179,47 @@ fn witness(
     installation: FileIdentity,
 ) -> io::Result<()> {
     let value = read_receipt(marker, &witness_name(to))?;
-    let old = value["predecessorRef"].as_array().ok_or_else(invalid)?;
-    if value["intent"] != *intent
-        || value["installation"] != json!(installation.to_bytes())
-        || value.as_object().map(|v| v.len()) != Some(3)
-        || old.len() != current.to_bytes().len()
-        || !old.iter().all(|b| b.as_u64().is_some_and(|x| x <= 255))
-        || value["predecessorRef"] == json!(current.to_bytes())
-    {
+    if previous_ref(&value, intent, installation)? == current.to_bytes() {
         return Err(invalid());
     }
     Ok(())
+}
+
+// Both the marker and the currently installed predecessor .ref are locked exclusively.
+fn prepare_witness(
+    marker: &Directory,
+    to: &Package,
+    intent: &Value,
+    current: FileIdentity,
+    installation: FileIdentity,
+    state: WriterState,
+    verify_redeployment: impl FnOnce() -> io::Result<()>,
+) -> io::Result<()> {
+    let name = witness_name(to);
+    let expected = json!({"intent":intent,"predecessorRef":current.to_bytes(),"installation":installation.to_bytes()});
+    if !marker.entry_present(name.as_ref())? {
+        if state == WriterState::Updating {
+            return Err(invalid());
+        }
+        return publish(marker, &name, &expected);
+    }
+    let previous = read_receipt(marker, &name)?;
+    if previous_ref(&previous, intent, installation)? == current.to_bytes() {
+        return marker.sync_entries();
+    }
+    if state != WriterState::Original
+        || marker.entry_present(RETURNING.as_ref())?
+        || marker.entry_present(format!("intent-{}.json", to.commit).as_ref())?
+    {
+        return Err(invalid());
+    }
+    verify_redeployment()?;
+    // Include the witness inode and the proposed .ref. Even another ordinary
+    // redeployment during crash recovery cannot collide with an earlier stage.
+    let id = marker.single_link_identity(name.as_ref())?.to_bytes();
+    let key = [id, current.to_bytes()].concat();
+    let history = format!("unused-source-{}.json", super::super::digest(&key[..])?);
+    exchange_record(marker, &name, &previous, &expected, &history)
 }
 
 pub(super) fn run() -> io::Result<()> {
@@ -232,10 +285,21 @@ pub(super) fn run() -> io::Result<()> {
         {
             return Err(invalid());
         }
-        ensure_record(
+        prepare_witness(
             &marker,
-            &witness_name(to),
-            &json!({"intent":intent,"predecessorRef":identity.to_bytes(),"installation":origin.installation().to_bytes()}),
+            to,
+            &intent,
+            identity,
+            origin.installation(),
+            state,
+            || {
+                origin.verify_historical(from.commit)?;
+                let (selected, selected_id) = package_selection(from)?;
+                if selected_id != identity || !current.same_directory(&selected)? {
+                    return Err(invalid());
+                }
+                Ok(())
+            },
         )?;
         origin.check_current()?;
         if !pending {
@@ -244,6 +308,7 @@ pub(super) fn run() -> io::Result<()> {
             } else {
                 exchange_record(
                     &marker,
+                    RETURNING,
                     &record,
                     &intent,
                     &format!("prior-{}.json", to.commit),
@@ -273,6 +338,7 @@ pub(super) fn run() -> io::Result<()> {
     let completed = grant(&baseline, from, to, "ready");
     exchange_record(
         &marker,
+        RETURNING,
         &intent,
         &completed,
         &format!("intent-{}.json", to.commit),
@@ -290,6 +356,67 @@ pub(super) fn run() -> io::Result<()> {
 mod tests {
     use super::*;
     const NEXT: Package = APPROVED[1];
+
+    #[test]
+    fn redeployed_predecessor_replaces_only_an_unused_verified_witness() {
+        let (_fixture, donor, predecessor) = super::super::tests::fixture();
+        let policy = format!("origin:{}", "a".repeat(64));
+        donor.prepare(&predecessor, &policy).unwrap();
+        donor
+            .confirm_update(&policy, donor.dir.directory_identity().unwrap())
+            .unwrap();
+        donor.park_with(|| Ok(())).unwrap();
+        let (marker, _lease) = profile::locked_marker(&donor.dir, CONFIG, true).unwrap();
+        let original = original(&donor, &marker, &policy).unwrap();
+        let intent = grant(&original, &PROFILE_PACKAGE, &NEXT, "updating");
+        let old = FileIdentity::from_file(&predecessor).unwrap();
+        let new = marker.directory_identity().unwrap();
+        let installation = donor.dir.directory_identity().unwrap();
+        let name = witness_name(&NEXT);
+        let prepare = |id, installation, state, valid| {
+            prepare_witness(&marker, &NEXT, &intent, id, installation, state, || {
+                if valid { Ok(()) } else { Err(invalid()) }
+            })
+        };
+        assert!(prepare(old, installation, WriterState::Updating, true).is_err());
+        prepare(old, installation, WriterState::Original, false).unwrap();
+        let receipt = read_receipt(&marker, &name).unwrap();
+        let first = marker.single_link_identity(name.as_ref()).unwrap();
+        assert!(prepare(new, installation, WriterState::Updating, true).is_err());
+        assert!(prepare(new, old, WriterState::Original, true).is_err());
+        assert!(prepare(new, installation, WriterState::Original, false).is_err());
+        assert_eq!(marker.single_link_identity(name.as_ref()).unwrap(), first);
+        prepare(new, installation, WriterState::Original, true).unwrap();
+        let archived = marker
+            .entries(20)
+            .unwrap()
+            .into_iter()
+            .find(|e| e.name.to_str().unwrap().starts_with("unused-source-"))
+            .unwrap()
+            .name;
+        assert_eq!(marker.single_link_identity(&archived).unwrap(), first);
+        assert_eq!(
+            read_receipt(&marker, archived.to_str().unwrap()).unwrap(),
+            receipt
+        );
+        let replacement = marker.single_link_identity(name.as_ref()).unwrap();
+        assert_ne!(replacement, first);
+        assert_eq!(
+            read_receipt(&marker, &name).unwrap()["predecessorRef"],
+            json!(new.to_bytes())
+        );
+        prepare(new, installation, WriterState::Original, false).unwrap();
+        publish(&marker, RETURNING, &intent).unwrap();
+        assert!(prepare(old, installation, WriterState::Original, true).is_err());
+        prepare(new, installation, WriterState::Updating, false).unwrap();
+        assert_eq!(
+            marker.single_link_identity(name.as_ref()).unwrap(),
+            replacement
+        );
+        let mut malformed = receipt;
+        malformed["predecessorRef"] = json!(vec![0; 24]);
+        assert!(previous_ref(&malformed, &intent, installation).is_err());
+    }
 
     #[test]
     fn interrupted_writer_update_preserves_the_original_and_never_admits_a_pending_writer() {
@@ -325,8 +452,8 @@ mod tests {
             profile::writer_state(&marker, &baseline).unwrap().0,
             WriterState::Updating
         );
-        exchange_record(&marker, &intent, &done, &history).unwrap();
-        exchange_record(&marker, &intent, &done, &history).unwrap();
+        exchange_record(&marker, RETURNING, &intent, &done, &history).unwrap();
+        exchange_record(&marker, RETURNING, &intent, &done, &history).unwrap();
         assert_eq!(read_receipt(&marker, &history).unwrap(), intent);
         let (state, active) = profile::writer_state(&marker, &baseline).unwrap();
         let known = [PROFILE_PACKAGE, NEXT];

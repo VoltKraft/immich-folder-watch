@@ -162,6 +162,19 @@ impl Origin {
     pub(super) fn signed_ref(&self) -> io::Result<String> {
         // An existing object or cached summary in the installation does not establish
         // which commit the configured origin currently signs for this app and branch.
+        self.pull_signed_ref(REF)
+    }
+
+    pub(super) fn verify_historical(&self, commit: &str) -> io::Result<()> {
+        if self.pull_signed_ref(&format!("{REF}@{commit}"))? != commit {
+            return Err(io::Error::other(
+                "The origin did not verify the installed predecessor.",
+            ));
+        }
+        Ok(())
+    }
+
+    fn pull_signed_ref(&self, revision: &str) -> io::Result<String> {
         let tmp = Scratch::new()?;
         let repo = tmp.0.join("repo");
         let key = tmp.0.join("origin.gpg");
@@ -187,7 +200,7 @@ impl Origin {
             "--commit-metadata-only",
             "--disable-static-deltas",
             "selected",
-            REF,
+            revision,
         ]))?;
         let commit = output(ostree(&repo).args(["rev-parse", &format!("selected:{REF}")]))?;
         let commit = std::str::from_utf8(&commit)
