@@ -170,8 +170,11 @@ and the return to the signed application retained the existing transfer rows.
 At `234ea978` the host-side Rust updater guarded the original per-user deployment
 through a private Flatpak transaction. Repeating the command verified the installed
 successor. The signed 3.0.4 origin separately refused the unsigned candidate
-and reopened its original transfer history. Writable adoption of the donor and
-an update accepted by that signed origin are still open.
+and reopened its original transfer history. At `210c03bb` the updater
+accepted the exact Rust commit from a separately signed private user origin.
+Eight refusal cases, a repeat update, two concurrent old launches and a
+return to the original .NET database passed on GNOME x64. The public shipping
+signature and writable import inside the installed Flatpak remain open.
 [Install, update and sandbox observations](../status.md#install-the-rust-desktop-as-a-gnome-flatpak).
 
 ### Login startup after moving a portable update

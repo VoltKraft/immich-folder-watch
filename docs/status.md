@@ -129,6 +129,26 @@ checks each passed on the local Windows x64 VM. See
 
 ### Install the Rust desktop as a GNOME Flatpak
 
+The Ubuntu-built updater at `210c03bb` installed the pinned Rust deployment
+from the original app's per-user Flatpak origin in a private GNOME test.
+The test repository used its own signing key. The updater verified the
+signed ref, summary and commit before handing the update to Flatpak.
+Eight negative cases covered disabled verification, missing or different
+signatures and a ref pointing to the former version. Two concurrent starts
+of the retired desktop were refused during installation. A repeated update
+recognized the installed deployment while the installation repository was
+locked. The Rust desktop opened in English and German. Returning to .NET
+reopened the original database and delivered the second photo once.
+The public shipping origin separately refused the unsigned candidate.
+The public Rust signature and writable profile import inside the installed
+Flatpak remain open. [Native test procedure](../tools/rust-qa/prototype/shipping-handover/README.md).
+
+| GNOME x64 receipts under `artifacts/rust/prototype/210c03b/checks` | SHA-256 |
+| --- | --- |
+| `positive-final/result.json` | `eafa05280e56b1fd3f5db2c0a4d3d83a947ed92c5fc6923558eec9ed0e664178` |
+| `bundle-final/result.json` | `a16c37937916cba6c5f7d140d9fef97612c48f603779ebf94702e6f4083b0f73` |
+| `shipping-final/result.json` | `972046df2d87b34f7dbeaa4aafb832e04a85a8d29b78043ecc685e32248b449d` |
+
 The x64 host upgrade command at `234ea978` switched a private per-user
 installation from the original .NET 3.0.4 deployment to the `4a6d0d91`
 Rust bundle. It refused the update while .NET was running. After Quit,
