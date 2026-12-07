@@ -1,7 +1,7 @@
 """Private MSI cutover media and independent replay of the system and user receipts."""
 import hashlib
 import json
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 import runpy
 import shutil
 import subprocess
@@ -20,7 +20,16 @@ UPGRADE = 'immich-folder-watch-upgrade.exe'
 STAGES = ('install', 'mismatch', 'active', 'rollback', 'commit')
 
 
-def stage(root, seed, package, client_archive, sdk, extension, shipping):
+def check_package(checksum, installed_profile):
+    packages = runpy.run_path(str(BUILDER/'build.py'))['SUCCESSOR_PACKAGES']
+    if checksum not in packages or installed_profile != (checksum != PACKAGE):
+        raise ValueError('The selected cutover mode requires its pinned successor archive.')
+    return packages[checksum][1]
+
+
+def stage(root, seed, package, client_archive, sdk, extension, shipping, *, installed_profile=False):
+    checksum = SHA(package)
+    revision = check_package(checksum, installed_profile)
     origin = json.loads(client_archive.with_name('origin.json').read_bytes())
     if (origin['workflow'] != '.github/workflows/rust-windows-x64-build.yaml'
             or origin['archiveSha256'] != SHA(client_archive)):
@@ -31,9 +40,11 @@ def stage(root, seed, package, client_archive, sdk, extension, shipping):
              'prototype_msi_launch.ps1': HERE/'prototype_msi_launch.ps1'}
     for n in ('build.py', 'seal_client.py', 'ShippingSuccessor.wxs', 'Prototype.wxs'):
         files[n] = BUILDER/n
-    expected = {**SUPPORT['EXPECTED'], 'release.msi': WPF_MSI, 'new.zip': PACKAGE}
+    expected = {**SUPPORT['EXPECTED'], 'release.msi': WPF_MSI, 'new.zip': checksum}
     directory = seed/'prototype-msi'
     directory.mkdir()
+    if installed_profile:
+        (directory/'installed-profile').write_text(revision+'\n', encoding='ascii')
     for name, source in files.items():
         dest = directory/name
         shutil.copyfile(source, dest)
@@ -69,14 +80,15 @@ def observers(job):
                     files[helper.name] = SHA(helper)
                 return files
     files = {}
-    local = ('prototype_msi_user.ps1', 'prototype_msi_user.py', 'cutover_user.py')
+    local = ('prototype_msi_user.ps1', 'prototype_msi_user.py', 'cutover_user.py', 'cutover_profile.py')
     for src, name in [(HERE/n,n) for n in local] + [
         (REPO/'tools/rust-qa/prototype/shipping-handover/windows/launch_controls.ps1','launch_controls.ps1')]:
         shutil.copyfile(src, job/name)
         files[name] = SHA(job/name)
     paths = ['packaging/windows/Test-InstalledUpgrade.ps1','tools/rust-qa/windows-msi-interop/reverse/quit-source.ps1',
-             *('tools/rust-qa/prototype/'+n for n in ('worker_flow.py','windows_guest.py',
-               'shipping-handover/windows/import_trial.py','shipping-handover/windows/quit.ps1'))]
+             *('tools/rust-qa/prototype/'+n for n in ('worker_flow.py','windows_guest.py','windows_editor.py',
+               *('shipping-handover/windows/'+file for file in ('import_trial.py','quit.ps1','guided_import.py',
+                                                                  'guided_import.ps1','fresh_guided.py','launch_controls.ps1'))))]
     for name in paths:
         dest = job/name
         dest.parent.mkdir(parents=True, exist_ok=True)
@@ -102,9 +114,61 @@ def verify_user(inputs, desktop, result):
     first_upload = hashlib.sha256(b'first original from the installed .NET desktop\n').hexdigest()
     assert result['shippingUploads'] == [first_upload]
     assert len({(result[visit]['pid'], result[visit]['created']) for visit in ('seedWpf', 'activeWpf', 'restoredWpf')}) == 3
+    if inputs.get('installedProfile'):
+        verify_profile(result)
+        return
     assert result['firstRustTransfer']==result['rustRestart'] and result['rustRestart']['rows'][0][2]=='msi-photo-1'
     assert len(result['installedSessions'])==2 and all(r['quit'] for r in result['installedSessions'])
     assert result['installedSessions'][0]['editorPid']!=result['installedSessions'][1]['editorPid']
+
+
+def verify_profile(result):
+    g = result['guardedImport']
+    assert 'MSI' in result['wpfInstalledImportRefusal'] and 'uninstall' in result['wpfInstalledImportRefusal']
+    source, dest = PureWindowsPath(g['source']), PureWindowsPath(g['destination'])
+    assert source == PureWindowsPath(g['offer']['source']) and dest == PureWindowsPath(g['offer']['destination'])
+    assert source != dest and dest == PureWindowsPath(result['privateRustProfile'])
+    assert source != PureWindowsPath(g['movedOriginal']) and result['shippingFiles'] == g['originalFiles']
+    assert result['shippingMediaId'] == g['original']['ntfsId']
+    assert result['shippingUploads'] == [g['original']['sha256']]
+    rows = g['rows']
+    assert rows['sync_entries'][:-1] == result['shippingRows']['sync_entries']
+    assert rows['sync_entries'][-1]['asset_id'] == 'guided-rust-asset'
+    assert rows['sync_entries'][-1]['relative_path'] == PureWindowsPath(g['transfer']['path']).name
+    assert g['nextClock'] == rows['sync_account_status'][0]['last_successful_sync_utc']
+    assert g['firstClock'] == result['shippingRows']['sync_account_status'][0]['last_successful_sync_utc'] < g['nextClock']
+    expected = hashlib.sha256(b'\xff\xd8new original after the guided WPF import\xff\xd9').hexdigest()
+    assert g['uploads'] == 1 and g['uploadSha256'] == g['transfer']['sha256'] == expected
+    assert all(word in g['independentRefusal'].lower() for word in ('registered', 'worker'))
+    first, second = g['sessions']
+    assert first['prompt']['source'] == str(source) and first['prompt']['destination'] == str(dest)
+    assert first['case'] == 'confirm' and second['case'] == 'reopen'
+    assert first['clock'].endswith(g['firstClock']) and second['clock'].endswith(g['nextClock'])
+    assert '1 uploaded' in first['newScan'] and '0 uploaded' in second['initialScan'] and '2 unchanged' in second['initialScan']
+    assert all(v['exit'] == 0 and g['claimSha256'] in v['watcher']['command'] for v in (first,second))
+    guard = g['guard']
+    assert len({first['pid'], second['pid'], guard['session']['editorPid']}) == 3 and guard['session']['quit']
+    assert guard['session']['clockLabel'].endswith(g['nextClock']) and PureWindowsPath(guard['session']['profile']) == dest
+    digest = result['shippingFiles']['config.yaml'][1]
+    assert guard['held'] == guard['heldAfterDowngrade'] == {'Read':32,'Write':32,'sha256':digest}
+    assert guard['released'] == {'Read':0,'Write':0,'sha256':digest}
+    assert guard['downgrade']['exitCode'] == 1603 and guard['downgrade']['productStates'] == [-1,5]
+    assert guard['downgrade']['files'] == result['stages']['commit']['files'] and guard['downgrade']['detected']
+    assert g['reinstall']['afterRemoval'] == [-1,-1] and g['reinstall']['productStates'] == [5,-1]
+    assert g['reinstall']['image']['sha256'] == WPF and g['reinstall']['releaseSha256'] == WPF_MSI
+    assert g['exported']['configSha256'] == digest and PureWindowsPath(g['exported']['directory']).parent == dest
+    visit = g['returnedWpf']
+    reopened = g['reopenedWpf']
+    assert visit['before'] == rows and visit['after'] == reopened['before'] == reopened['after'] and not reopened['uploads']
+    witness = hashlib.sha256(b'third original uploaded only by the reinstalled .NET worker\n').hexdigest()
+    assert visit['uploads'] == [witness] and visit['after']['sync_entries'][:-1] == rows['sync_entries']
+    assert visit['after']['sync_entries'][-1]['asset_id'] == 'after-return-id'
+    assert visit['after']['sync_account_status'][0]['last_successful_sync_utc'] > g['nextClock']
+    assert (visit['ui']['pid'], visit['ui']['created']) != (reopened['ui']['pid'], reopened['ui']['created'])
+    for session in (visit['ui'], reopened['ui']):
+        assert session['visibleClock']['text'] == session['visibleClock']['expected']
+        assert session['visibleClock']['pid'] == session['pid'] and session['visibleClock']['hwnd'] == session['root']
+        assert 'queued 0 changed file(s)' in session['initialScan']
 
 
 def retrieve(root, out, required):
@@ -114,6 +178,8 @@ def retrieve(root, out, required):
     results=['started.json','runtime.json','compile.log','direct.log','shipping-install.log','rollback-events.xml',
              'candidate/build.json','candidate/prototype.msi','candidate/'+UPGRADE,
              'candidate/wix-1.log','candidate/wix-2.log',*(v+'.json' for v in STAGES)]
+    if json.loads((out/'inputs.json').read_bytes()).get('installedProfile'):
+        results.extend(('downgrade.json','downgrade.log','return.json','successor-uninstall.log','shipping-return.log'))
     failures=[]
     for name in [*results, 'error.txt', 'rollback.log', 'rollback-unconfirmed.log']:
         p=dest/name
@@ -135,7 +201,15 @@ def verify_installer(out):
     for s in STAGES:
         assert json.loads((dest/(s+'.json')).read_bytes())==native['stages'][s]
     assert SHA(dest/'candidate/prototype.msi')==build['sha256']==build['repeatedSha256']
-    assert build['archiveSha256']==inputs['packageSha256']==PACKAGE
+    assert build['archiveSha256']==inputs['packageSha256']
+    assert build['revision'] == inputs['revision'] == check_package(inputs['packageSha256'], bool(inputs.get('installedProfile')))
+    if inputs.get('installedProfile'):
+        g = native['guardedImport']
+        assert json.loads((dest/'downgrade.json').read_bytes()) == g['guard']['downgrade']
+        assert json.loads((dest/'return.json').read_bytes()) == g['reinstall']
+        log = (dest/'downgrade.log').read_bytes()
+        decoded = log.decode('utf-16' if log.startswith((b'\xff\xfe',b'\xfe\xff')) else 'cp1252', errors='replace')
+        assert all(line in decoded for line in g['guard']['downgrade']['detected'])
     bound = build['client']
     assert SHA(dest/'candidate'/UPGRADE) == bound['sealedSha256'] == bound['repeatedSha256']
     assert bound['unsealedSha256'] == inputs['cutoverInputs']['files'][UPGRADE]
@@ -176,6 +250,9 @@ def verify_trial(out):
                 *(out/'installer'/(name+'.json') for name in STAGES)]
     if (out/'installer/rollback.log').is_file():
         receipts.append(out/'installer/rollback.log')
+    if inputs.get('installedProfile'):
+        receipts.extend(out/'installer'/name for name in ('downgrade.json','downgrade.log','return.json',
+                                                           'successor-uninstall.log','shipping-return.log'))
     verified = dict(client=build['client'], revision=inputs['revision'], candidateSha256=build['sha256'],
                     compilerArchiveSha256=inputs['cutoverInputs']['compilerArchiveSha256'], originalMsiSha256=WPF_MSI,
                     originalImage=result['stages']['rollback']['after'], guestRamMiB=ram, guestSlotAvailable=True,

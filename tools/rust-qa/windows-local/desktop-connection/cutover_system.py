@@ -157,6 +157,35 @@ def msiexec(msi, log):
     return subprocess.run(command, cwd=STATE, timeout=360).returncode
 
 
+def return_to_shipping(released, build, volume):
+    S['wait_file'](Path('C:/ifw-ui/msi-downgrade.request'))
+    assert states() == [-1, 5] and not WPF.exists()
+    downgrade_log = STATE/'downgrade.log'
+    code = msiexec(released, downgrade_log)
+    shutil.copyfile(downgrade_log, volume/downgrade_log.name)
+    raw = downgrade_log.read_bytes()
+    log = raw.decode('utf-16' if raw.startswith((b'\xff\xfe', b'\xfe\xff')) else 'mbcs', errors='replace')
+    matches = [line for line in log.splitlines() if 'WIX_DOWNGRADE_DETECTED' in line and NEW_CODE in line.upper()]
+    installed = {f.name:S['sha'](f) for f in SUCCESSOR.iterdir() if f.is_file()}
+    assert code == 1603 and matches and states() == [-1, 5] and not WPF.exists() and installed == build['files']
+    S['protected_result']('downgrade', dict(actorSid='S-1-5-18', stage='downgrade', exitCode=code,
+                          detected=matches, productStates=states(), oldFilePresent=False, files=installed), volume)
+    S['wait_file'](Path('C:/ifw-ui/msi-return.request'))
+    removal = STATE/'successor-uninstall.log'
+    code = subprocess.run([SYSTEM/'msiexec.exe','/x',NEW_CODE,'/qn','/norestart','/l*v',removal],
+                          cwd=STATE, timeout=300).returncode
+    shutil.copyfile(removal, volume/removal.name)
+    after_removal = states()
+    assert code == 0 and after_removal == [-1, -1] and not SUCCESSOR.exists()
+    reinstall = STATE/'shipping-return.log'
+    code = msiexec(released, reinstall)
+    shutil.copyfile(reinstall, volume/reinstall.name)
+    assert code == 0 and states() == [5, -1]
+    S['protected_result']('return', dict(actorSid='S-1-5-18', stage='return', exitCode=code,
+                          afterRemoval=after_removal, productStates=states(), image=image(),
+                          releaseSha256=S['sha'](released)), volume)
+
+
 def run(volume):
     runtime = HERE.parent/'vc-runtime.json'
     S['wait_file'](runtime)
@@ -217,6 +246,8 @@ def run(volume):
             result['files']={p.name:S['sha'](p) for p in SUCCESSOR.iterdir() if p.is_file()}
             assert result['files']==build['files']
         S['protected_result'](name,result,volume)
+    if (HERE/'installed-profile').is_file():
+        return_to_shipping(released, build, volume)
 
 
 def main():

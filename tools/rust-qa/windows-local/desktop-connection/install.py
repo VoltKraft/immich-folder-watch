@@ -255,7 +255,7 @@ def manifest(inputs, files):
                 packageExecutables={n: inputs['files']['app/' + n] for n in PACKAGE_FILES if n.endswith('.exe')},
                 files=files, **{key: inputs[key] for key in
                                 ('portableUpdate','runtimeControl','firstStartControl','batchControl','albumControl','syncInventoryControl','membershipControl','rollbackControl','connectionControl','hotJournalControl',
-                                 'photoSha256','consumerSha256') if key in inputs})
+                                 'photoSha256','consumerSha256','installedProfile') if key in inputs})
 
 
 def add_worker_control(job, dirname, package, receipt_file, files, *, version=None):
@@ -330,7 +330,7 @@ def add_hot_control(job, control, files):
 
 def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=None, powershell=None, album_control=None,
             consumer_build=None, inventory_control=None, membership_control=None, rollback_control=None, connection_control=None,
-            hot_control=None, space_control=None, batch_control=None, first_start_control=None, runtime_control=None, portable_update=None, console_login=None, prototype_msi=None, cutover=None):
+            hot_control=None, space_control=None, batch_control=None, first_start_control=None, runtime_control=None, portable_update=None, console_login=None, prototype_msi=None, cutover=None, installed_profile=False):
     if bootstrap.digest(iso) != bootstrap.ISO_SHA or bootstrap.digest(python) != bootstrap.PYTHON_SHA:
         raise ValueError('The ISO or Python runtime differs from the verified input.')
     receipt = json.loads(receipt_file.read_bytes())
@@ -347,7 +347,7 @@ def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=N
         client, sdk, extension, redist = cutover
         runpy.run_path(str(HERE/'runtime_disc.py'))['stage_seed'](seed, redist)
         cutover_inputs = runpy.run_path(str(HERE/'cutover_disc.py'))['stage'](
-            root, seed, package, client, sdk, extension, msi)
+            root, seed, package, client, sdk, extension, msi, installed_profile=installed_profile)
     if prototype_msi:
         old, sdk, extension, redist = prototype_msi
         runpy.run_path(str(HERE/'runtime_disc.py'))['stage_seed'](seed, redist)
@@ -411,6 +411,8 @@ def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=N
         shutil.copyfile(powershell, job/'powershell.zip')
         files['powershell.zip'] = PWSH_SHA
         inputs['cutoverInputs'] = cutover_inputs
+        if installed_profile:
+            inputs['installedProfile'] = True
     if prototype_msi:
         inputs['msiBuildInputs'] = msi_inputs
     if portable:
@@ -1215,6 +1217,8 @@ def main():
     parser.add_argument('--consumer-build', type=Path, help='Independent desktop x64 compiler output directory')
     parser.add_argument('--msi',type=Path,help='Archived shipping WPF 3.0.4 x64 MSI')
     parser.add_argument('--powershell',type=Path,help='Archived PowerShell 7.7.0 x64 ZIP for the WPF tray observer')
+    parser.add_argument('--installed-profile', action='store_true',
+                        help='Import the retired WPF profile using the registered successor and return its export to WPF.')
     controls = parser.add_mutually_exclusive_group()
     controls.add_argument('--cutover-inputs', nargs=4, type=Path, metavar=('CLIENT_ZIP','WIX','UTIL','VC_REDIST'),
                           help='Exercise the bound native client with the actual shipping x64 MSI.')
@@ -1249,6 +1253,8 @@ def main():
     portable = args.runtime_control or args.portable_update_from
     if bool(args.cutover_inputs) != (args.trial == 'installed-cutover'):
         parser.error('Use --cutover-inputs with --trial installed-cutover.')
+    if args.installed_profile and not args.cutover_inputs:
+        parser.error('Use --installed-profile with --trial installed-cutover and --cutover-inputs.')
     if bool(args.prototype_msi_inputs) != (args.trial == 'prototype-msi'):
         parser.error('Use --prototype-msi-inputs with --trial prototype-msi.')
     if portable and args.trial != 'three-folders':
@@ -1343,7 +1349,7 @@ def main():
             inputs = prepare(root,iso,args.python_zip,args.package,args.receipt,args.storage,args.trial,output,
                              args.msi,args.powershell,args.album_control,args.consumer_build,args.sync_inventory_control,
                              args.membership_control,args.rollback_control,args.connection_control,args.hot_journal_control,
-                             args.hot_space_control,args.batch_control,args.first_start_control,args.runtime_control,args.portable_update_from,console_login,args.prototype_msi_inputs,args.cutover_inputs)
+                             args.hot_space_control,args.batch_control,args.first_start_control,args.runtime_control,args.portable_update_from,console_login,args.prototype_msi_inputs,args.cutover_inputs,args.installed_profile)
             write_json(output/'inputs.json',inputs)
             if requested:
                 raise InterruptedError(f'Supervisor received {requested[0]}.')

@@ -17,7 +17,8 @@ STATE = Path('C:/ifw-runtime/msi-state')
 
 
 def stage(name):
-    codes = {'install': 0, 'mismatch': 1, 'active': 1, 'rollback': 1603, 'commit': 0}
+    codes = {'install': 0, 'mismatch': 1, 'active': 1, 'rollback': 1603, 'commit': 0,
+             'downgrade': 1603, 'return': 0}
     return DESKTOP['admin_stage'](name, WORK, STATE, expected_exit=codes[name])
 
 
@@ -45,7 +46,7 @@ def installed_visits(editor, stages, attempt):
     return dict(firstRustTransfer=first,rustRestart=current,installedSessions=visits,privateRustProfile=str(profile))
 
 
-def previous_sessions():
+def previous_sessions(*, installed_profile=False):
     stages = {'install': stage('install')}
     seed=WPF['seed'](installed_worker=HERE/'app/immich-folder-watch-worker.exe',powershell_zip=HERE/'powershell.zip')
     def assert_donor():
@@ -70,12 +71,25 @@ def previous_sessions():
         assert not server.uploads
     assert_donor()
     before=WPF['fingerprints']()
+    control = {}
+    if installed_profile:
+        fixture = runpy.run_path(str(HERE/'cutover_profile.py'))
+        invoke = fixture['command']
+        portable = HERE/'app/immich-folder-watch-worker.exe'
+        selection, = invoke(portable, 'select-profile', '--offer-import')
+        offer = selection['importOffer']
+        assert Path(offer['source']) == WPF['SOURCE'] and Path(offer['destination']) == fixture['DEST']
+        rejection = invoke(portable, '--profile', offer['destination'], 'import-legacy', offer['source'],
+                           '--expect-offer', offer['token'], refused=True)
+        assert 'MSI' in rejection and 'uninstall' in rejection and not fixture['DEST'].exists()
+        assert WPF['fingerprints']() == before
+        control['wpfInstalledImportRefusal'] = rejection
     stages['commit']=stage('commit')
     assert WPF['fingerprints']()==before
     assert_donor()
     return dict(stages=stages, seedWpf=seed['wpf'], activeWpf=active, restoredWpf=restored,
                 shippingUploads=seed['uploads'], shippingRows=seed['before'], shippingFiles=before,
-                shippingMediaId=seed['mediaIdentity'])
+                shippingMediaId=seed['mediaIdentity'], shippingPort=seed['port'], **control)
 
 
 def trial(editor, attempt):
@@ -84,7 +98,7 @@ def trial(editor, attempt):
     checkpoint = WORK/'verified-wpf-sessions.json'
     if attempt == '1':
         (WORK/'install-vc-runtime.request').touch(exist_ok=True)
-        previous = previous_sessions()
+        previous = previous_sessions(installed_profile=bool(spec.get('installedProfile')))
         with checkpoint.open('x', encoding='utf-8') as stream:
             json.dump(previous, stream)
     else:
@@ -96,6 +110,11 @@ def trial(editor, attempt):
         assert WPF['rows'](WPF['SOURCE'], stopped=True) == previous['shippingRows']
         assert (WPF['MEDIA']/'from-dotnet.jpg').stat().st_ino == previous['shippingMediaId']
     verify_original()
+    common = dict(**identity, sourceRevision=spec['sourceRevision'], sha256=spec['packageExecutables'],
+                  architecture=platform.machine(), standardUser=True, originalProfileRetained=True, **previous)
+    if spec.get('installedProfile'):
+        successor = runpy.run_path(str(HERE/'cutover_profile.py'))['trial'](editor, previous, DESKTOP, stage)
+        return dict(**common, **successor)
     refused_destination = WORK/'private import destination'
     refused = subprocess.run([editor.with_name('immich-folder-watch-worker.exe'), '--profile', refused_destination,
                               'import-legacy', WPF['SOURCE']], capture_output=True, timeout=40)
@@ -104,9 +123,7 @@ def trial(editor, attempt):
     assert 'MSI' in refusal['error'] and 'uninstall' in refusal['error']
     successor = installed_visits(editor, previous['stages'], attempt)
     verify_original()
-    return dict(**identity, sourceRevision=spec['sourceRevision'], sha256=spec['packageExecutables'],
-                architecture=platform.machine(), standardUser=True, originalProfileRetained=True,
-                installedImportRefusal=refusal['error'], **previous, **successor)
+    return dict(**common, installedImportRefusal=refusal['error'], **successor)
 
 
 if __name__=='__main__':

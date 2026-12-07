@@ -661,6 +661,36 @@ record IDs against the captured Application log XML when it provides the
 receipt. A retry of the standard-user Rust session checks each completed
 privileged stage against its protected receipt and uses a fresh test profile.
 
+#### Import the original profile with the installed successor
+
+For the successor archive with registered-worker profile support, add
+`--installed-profile` to the command above and pass its repeated x64 ZIP and
+matching build receipt. Choose an empty evidence directory and a fresh guest.
+The host verifies the archive against the specific test mode and the builder's
+pinned successor packages.
+
+The standard user opens the installed editor without arguments, checks the
+displayed WPF source and Rust destination, and confirms the import. The first
+scan retains the WPF account time and photo. The observer adds a second photo,
+checks its single upload and reopens the editor to verify both mappings.
+A copied worker at an unregistered path must refuse the same offered import.
+
+During a further ordinary launch the observer opens the original configuration
+with the access and sharing modes used by .NET readers and writers. Both must
+report a sharing violation. A share-compatible reader hashes the original.
+The fixed provisioning task then tries to install the older release and
+records the successor found by the Windows Installer downgrade check. After
+Quit, both nontruncating test opens must succeed.
+
+The installed worker exports a .NET copy. The provisioning task uninstalls
+the successor and reinstalls the authenticated 3.0.4 MSI. The standard user
+retains the original WPF directory, gives WPF a copy of the export, and
+opens its normal desktop. The host checks both saved mappings and the exact
+exported account time before WPF uploads a third photo. A second WPF launch
+must retain all three mappings with zero additional uploads.
+Run `python3 cutover_disc.py "$new_evidence"` to check the receipts
+after guest shutdown. They include the package downgrade and return logs.
+
 If Windows Installer rejects the package before the rollback action, the
 running guest can compare its DOS path and volume-GUID path. After the failure
 receipt arrives, create `observe-cutover-paths` and `retry-ui` in the printed
