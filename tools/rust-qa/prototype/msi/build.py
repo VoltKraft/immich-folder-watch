@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import runpy
 import shutil
 import struct
 import subprocess
@@ -19,6 +20,11 @@ import zipfile
 
 HERE = Path(__file__).resolve().parent
 WXS = HERE / 'Prototype.wxs'
+SUCCESSOR_WXS = HERE / 'ShippingSuccessor.wxs'
+SUCCESSOR_ZIP = '748edbfd4f5f783ddd4c1b2dae63bf7d41f92864fbe07c22fc6b377cc29b51b2'
+SUCCESSOR = ('3.0.5', '8c1996c23e1127bf22f6e94b9f0e0e60c5503477')
+SUCCESSOR_PRODUCT = '{49CDD0D7-6CB8-57BF-9755-A302B1363355}'
+SHIPPING_FAMILY = uuid.UUID('f82e51d6-6d61-4a5d-b8aa-9d84a5d0d57d')
 WIX = 'bbb8627d4914333b6b4b91e6d1fc94eea96e28349968550248d8da95cfe80ca0'
 UTIL = '19166934d5bcb47857869e943bc55822955d95a0cac17c9dd9956a4705335b3b'
 FAMILY = uuid.UUID('5cc2816a-e16b-505c-9063-12526abf607f')
@@ -27,6 +33,10 @@ VERSIONS = {
         ('0.1.1', '37e3c37c34615a39285dd168b948ee133ca76ac7'),
     'eea68b9c88c3569aaf3f74bc6bb28e711547eee867cd047c4a14e7deadadbeb2':
         ('0.1.2', 'd97ff1e118eaa48fc67f2952f723d2ad16839393'),
+}
+LEGACY_PACKAGES = {
+    '0.1.1': ('{D35A2082-D8DE-5E1C-A1ED-E5C50E6F47FD}', '2c13d4ee7d4ae65523da971e2b34371574f7538c693124fe5ee83f81b60c8c6c'),
+    '0.1.2': ('{6FBF0DA7-21C6-5AB5-B48F-F0CC1F6FAAA5}', 'ae65980160834a11b2262589028468befdf570cda1c804250e8296b364e195f9'),
 }
 EXES = ('Start-Immich-Folder-Watch', 'immich-folder-watch', 'immich-folder-watch-worker')
 FILES = {'LICENSE', 'README.md', 'REVISION.txt', 'SHA256SUMS', 'third-party-notices.zip',
@@ -43,11 +53,12 @@ def guid(value):
     return '{' + str(uuid.uuid5(FAMILY, value)).upper() + '}'
 
 
-def prepare(archive, directory):
+def prepare(archive, directory, *, shipping_successor=False):
     checksum = digest(archive)
-    if checksum not in VERSIONS:
+    versions = {SUCCESSOR_ZIP: SUCCESSOR} if shipping_successor else VERSIONS
+    if checksum not in versions:
         raise ValueError('The ZIP does not match an approved portable package.')
-    version, revision = VERSIONS[checksum]
+    version, revision = versions[checksum]
     root = 'immich-folder-watch-windows-x64/'
     directory.mkdir()
     with zipfile.ZipFile(archive) as source:
@@ -85,7 +96,12 @@ def prepare(archive, directory):
         raise ValueError('The installer must contain every portable archive member exactly once.')
     if uuid.UUID(document.find('w:Package', ns).attrib['UpgradeCode']) != FAMILY:
         raise ValueError('The installer must use its private prototype family.')
-    return dict(version=version, revision=revision, productCode=guid('product ' + version), archiveSha256=checksum, files=files)
+    if shipping_successor:
+        package = ET.parse(SUCCESSOR_WXS).find('w:Package', ns)
+        if uuid.UUID(package.attrib['UpgradeCode']) != SHIPPING_FAMILY or package.attrib['Scope'] != 'perMachine':
+            raise ValueError('Expected the per-machine shipping MSI family.')
+    product = SUCCESSOR_PRODUCT if shipping_successor else guid('product ' + version)
+    return dict(version=version, revision=revision, productCode=product, archiveSha256=checksum, files=files)
 
 
 def extract_tools(sdk, extension, directory):
@@ -148,10 +164,27 @@ def normalize_root_time(path):
         image.write(struct.pack('<Q', FIXED_FILETIME))
 
 
-def build(archive, sdk, extension, output):
+def successor_source(work):
+    """Keep the original portable file manifest and give the trial its own Start menu entry."""
+    namespace = 'http://wixtoolset.org/schemas/v4/wxs'
+    fragment = ET.parse(WXS).find(f'{{{namespace}}}Fragment')
+    shortcut, = fragment.iter(f'{{{namespace}}}Shortcut')
+    shortcut.set('Name', 'Immich Folder Watch Rust Successor')
+    root = ET.parse(SUCCESSOR_WXS).getroot()
+    root.append(fragment)
+    ET.register_namespace('', namespace)
+    ET.register_namespace('util', 'http://wixtoolset.org/schemas/v4/wxs/util')
+    source = work / 'complete-successor.wxs'
+    ET.ElementTree(root).write(source, encoding='utf-8', xml_declaration=True)
+    return source
+
+
+def build(archive, sdk, extension, output, *, client=None, receipt=None):
     if sys.platform != 'win32' or struct.calcsize('P') != 8:
         raise ValueError('Use native x64 Python and Windows Installer on the private Windows guest.')
     output.mkdir(parents=True, exist_ok=False)
+    successor = client is not None
+    family = SHIPPING_FAMILY if successor else FAMILY
     with tempfile.TemporaryDirectory(dir=output) as temp:
         area = Path(temp)
         wix, util = extract_tools(sdk, extension, area)
@@ -160,12 +193,17 @@ def build(archive, sdk, extension, output):
             work = area / str(iteration)
             work.mkdir()
             payload = work / 'files'
-            facts = prepare(archive, payload)
-            package_code = guid(' '.join([facts['archiveSha256'], digest(WXS), digest(Path(__file__)), WIX, UTIL]))
+            facts = prepare(archive, payload, shipping_successor=successor)
+            source = successor_source(work) if successor else WXS
+            if successor:
+                recipe = ' '.join([facts['archiveSha256'], digest(source), digest(Path(__file__)), WIX, UTIL])
+                package_code = '{' + str(uuid.uuid5(family, recipe)).upper() + '}'
+            else:
+                package_code = LEGACY_PACKAGES[facts['version']][0]
             msi = work / 'prototype.msi'
             args = [wix, 'build', '-arch', 'x64', '-pdbtype', 'none', '-ext', util, '-d', 'Payload=' + str(payload),
                     '-d', 'Version=' + facts['version'], '-d', 'ProductCode=' + facts['productCode'],
-                    '-intermediateFolder', work / 'obj', '-o', msi, WXS]
+                    '-intermediateFolder', work / 'obj', '-o', msi, source]
             log_path = output / f'wix-{iteration}.log'
             with log_path.open('wb') as log:
                 status = subprocess.run(args, cwd=work, stdout=log, stderr=subprocess.STDOUT, timeout=300)
@@ -175,13 +213,22 @@ def build(archive, sdk, extension, output):
             normalize_root_time(msi)
             binaries.append(msi)
         hashes = [digest(file) for file in binaries]
-        if hashes[0] != hashes[1]:
+        if hashes[0] != hashes[1] or (not successor and hashes[0] != LEGACY_PACKAGES[facts['version']][1]):
             for index, file in enumerate(binaries, start=1):
                 shutil.copyfile(file, output / f'differing-build-{index}.msi')
-            raise ValueError('Two independent MSI builds produced distinct digests: ' + ', '.join(hashes))
+            raise ValueError('The independent MSI builds differ from the expected package: ' + ', '.join(hashes))
+        facts.update(sha256=hashes[0], repeatedSha256=hashes[1], packageCode=package_code, upgradeCode=str(family),
+                     sdkSha256=WIX, utilSha256=UTIL, templateSha256=digest(source), builderSha256=digest(Path(__file__)))
+        if successor:
+            seal = runpy.run_path(str(HERE/'seal_client.py'))['seal_client']
+            clients = [msi.parent / 'immich-folder-watch-upgrade.exe' for msi in binaries]
+            first, second = [seal(client, receipt, path, checksum) for path, checksum in zip(clients, hashes)]
+            if first != second:
+                raise ValueError('Two independent bindings of the same installer produced different clients.')
+            facts['client'] = dict(first, repeatedSha256=second['sealedSha256'])
+            shutil.copyfile(clients[0], output / clients[0].name)
+            facts.update(packageSourceSha256=digest(SUCCESSOR_WXS), fileManifestSha256=digest(WXS))
         shutil.copyfile(binaries[0], output / 'prototype.msi')
-        facts.update(sha256=hashes[0], repeatedSha256=hashes[1], packageCode=package_code, upgradeCode=str(FAMILY),
-                     sdkSha256=WIX, utilSha256=UTIL, templateSha256=digest(WXS), builderSha256=digest(Path(__file__)))
         (output / 'build.json').write_text(json.dumps(facts, indent=2, sort_keys=True) + '\n', encoding='utf-8')
         print(hashes[0], flush=True)
 
@@ -193,11 +240,17 @@ if __name__ == '__main__':
     parser.add_argument('extension', type=Path, nargs='?')
     parser.add_argument('output', type=Path, nargs='?')
     parser.add_argument('--check-input', action='store_true', help='check ZIP, compiler receipts and MSI file mapping')
+    parser.add_argument('--shipping-successor', action='store_true', help='build the private original WPF 3.0.4 upgrade')
+    parser.add_argument('--client', type=Path, help='unsealed x64 Rust installer client from verified compiler media')
+    parser.add_argument('--compiler-receipt', type=Path, help='client build receipt from the same verified media')
     args = parser.parse_args()
-    if args.check_input and not any((args.sdk, args.extension, args.output)):
+    if args.check_input and not any((args.sdk, args.extension, args.output, args.client, args.compiler_receipt)):
         with tempfile.TemporaryDirectory() as work:
-            print(json.dumps(prepare(args.archive, Path(work) / 'files'), indent=2))
-    elif not args.check_input and all((args.sdk, args.extension, args.output)):
-        build(args.archive.resolve(), args.sdk.resolve(), args.extension.resolve(), args.output.resolve())
+            print(json.dumps(prepare(args.archive, Path(work) / 'files', shipping_successor=args.shipping_successor), indent=2))
+    elif (not args.check_input and all((args.sdk, args.extension, args.output)) and
+          args.shipping_successor == bool(args.client) == bool(args.compiler_receipt)):
+        build(args.archive.resolve(), args.sdk.resolve(), args.extension.resolve(), args.output.resolve(),
+              client=args.client.resolve() if args.client else None,
+              receipt=args.compiler_receipt.resolve() if args.compiler_receipt else None)
     else:
         parser.error('Pass ARCHIVE --check-input, or ARCHIVE SDK_NUPKG UTIL_NUPKG OUTPUT.')

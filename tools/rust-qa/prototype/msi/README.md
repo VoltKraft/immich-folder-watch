@@ -83,3 +83,47 @@ menu entry.
 The production-family cutover has separate requirements for retiring
 active .NET writers and admitting the new installed writer after commit.
 [Existing Windows transaction evidence](../../instance/cross-session/transaction/image-sharing.md).
+
+## Private upgrade from the installed x64 WPF package
+
+Use the disposable `IFW-DESKTOP-QA` guest with the original 3.0.4 x64
+MSI installed per machine. The separate `--shipping-successor` build
+puts the eleven files from the verified `8c1996c2` ZIP in
+`%ProgramW6432%\Immich Folder Watch Rust Successor` and creates its
+Start menu shortcut. The test MSI uses the shipping upgrade code and
+product code `{49CDD0D7-6CB8-57BF-9755-A302B1363355}` for version
+3.0.5. Its upgrade row selects the installed 3.0.4 package. Windows
+Installer removes that product inside the rollback transaction.
+
+The host verifies the compiler artifact for the unsealed Rust upgrade
+client before staging both the executable and its build receipt on the
+test DVD. Run the following in a fresh administrator-protected working
+directory on the guest. Keep `build.py`, `Prototype.wxs`,
+`ShippingSuccessor.wxs` and `seal_client.py` together.
+
+```powershell
+python.exe -IB build.py new.zip wix.nupkg util.nupkg C:\IFW-MsiBuild\successor --shipping-successor --client immich-folder-watch-upgrade.exe --compiler-receipt client-build.json
+```
+
+The builder authenticates the ZIP, repeats the entire MSI build, checks
+the unsealed client against its compiler receipt and binds the MSI SHA-256
+to a fresh copy. The binding is a 32-byte neutral-language `RT_RCDATA`
+resource with ID 24001. The builder reopens the executable as data
+and verifies the resource. It compares two independently sealed copies
+before recording their common hash in `build.json`.
+The original compiler output is retained for comparison. [Windows resource updates](https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-updateresourcew).
+
+Run the sealed client on the protected local MSI path. Use
+`--rollback-trial` for the intentional failure after `InstallExecute`,
+verify the restored WPF installation, then run the ordinary transaction.
+The installed Rust desktop can open a separate synthetic Rust profile.
+The package installs files and a shortcut. It has no action that copies
+user data or starts a watcher during installation.
+
+The fresh-install launch condition requires the disposable host name,
+the original x64 product code and the client's explicit trial property.
+This keeps a normal MSI double click from replacing WPF. Predecessor
+exclusion is provided by the native client's held image handle. A direct
+`msiexec` invocation supplying the trial property is outside the guarded
+path. Direct writable adoption of the shipping profile still requires
+post-commit writer admission.
