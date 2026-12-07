@@ -88,12 +88,18 @@ active .NET writers and admitting the new installed writer after commit.
 
 Use the disposable `IFW-DESKTOP-QA` guest with the original 3.0.4 x64
 MSI installed per machine. The separate `--shipping-successor` build
-puts the eleven files from the verified `8c1996c2` ZIP in
+puts the eleven files from an approved x64 ZIP in
 `%ProgramW6432%\Immich Folder Watch Rust Successor` and creates its
 Start menu shortcut. The test MSI uses the shipping upgrade code and
 product code `{49CDD0D7-6CB8-57BF-9755-A302B1363355}` for version
 3.0.5. Its upgrade row selects the installed 3.0.4 package. Windows
 Installer removes that product inside the rollback transaction.
+
+The original transaction trial takes the `8c1996c2` ZIP. The installed
+profile trial takes the `e3342ff6` ZIP and its matching upgrade client.
+Start each trial from the original 3.0.4 MSI in a fresh guest. Both private
+successors use the same test product code and version. The package code
+depends on the ZIP, installer recipe and pinned build inputs.
 
 The host verifies the compiler artifact for the unsealed Rust upgrade
 client before staging both the executable and its build receipt on the

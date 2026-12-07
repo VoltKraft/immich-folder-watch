@@ -21,8 +21,12 @@ import zipfile
 HERE = Path(__file__).resolve().parent
 WXS = HERE / 'Prototype.wxs'
 SUCCESSOR_WXS = HERE / 'ShippingSuccessor.wxs'
-SUCCESSOR_ZIP = '748edbfd4f5f783ddd4c1b2dae63bf7d41f92864fbe07c22fc6b377cc29b51b2'
-SUCCESSOR = ('3.0.5', '8c1996c23e1127bf22f6e94b9f0e0e60c5503477')
+SUCCESSOR_PACKAGES = {
+    '748edbfd4f5f783ddd4c1b2dae63bf7d41f92864fbe07c22fc6b377cc29b51b2':
+        ('3.0.5', '8c1996c23e1127bf22f6e94b9f0e0e60c5503477'),
+    '0bee7a1b3f87dbe0a5e4417dce5758d90451813aa08c288f5e6b78e0334c78f8':
+        ('3.0.5', 'e3342ff61005d7f672e8564edeba423c8d602a1b'),
+}
 SUCCESSOR_PRODUCT = '{49CDD0D7-6CB8-57BF-9755-A302B1363355}'
 SHIPPING_FAMILY = uuid.UUID('f82e51d6-6d61-4a5d-b8aa-9d84a5d0d57d')
 WIX = 'bbb8627d4914333b6b4b91e6d1fc94eea96e28349968550248d8da95cfe80ca0'
@@ -55,7 +59,7 @@ def guid(value):
 
 def prepare(archive, directory, *, shipping_successor=False):
     checksum = digest(archive)
-    versions = {SUCCESSOR_ZIP: SUCCESSOR} if shipping_successor else VERSIONS
+    versions = SUCCESSOR_PACKAGES if shipping_successor else VERSIONS
     if checksum not in versions:
         raise ValueError('The ZIP does not match an approved portable package.')
     version, revision = versions[checksum]
