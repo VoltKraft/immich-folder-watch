@@ -20,7 +20,9 @@ from signed_origin import PUBLIC, USER_REPO, fingerprint, policy, publish, selec
 
 
 HOST = [*ORIGIN_COMMAND[:-2], '/profile-successor-upgrade']
-UPDATE = [*HOST, '--update-imported-profile', '--from-origin']
+OLD_HOST = '/confirmed-profile-control'
+INTERMEDIATE_HOST = OLD_HOST if Path(OLD_HOST).is_file() else HOST[-1]
+UPDATE = [*HOST[:-1], INTERMEDIATE_HOST, '--update-imported-profile', '--from-origin']
 
 
 def command(args, *, expect_success):
@@ -115,7 +117,7 @@ def interrupted_update(marker, initial, successor):
         try:
             child = wait_for(lambda: installer_child(process, successor['commit']), 35,
                              'The guarded updater did not start a pinned Flatpak package transaction')
-            assert Path('/profile-successor-upgrade').samefile(Path('/proc', str(process.pid), 'exe'))
+            assert Path(INTERMEDIATE_HOST).samefile(Path('/proc', str(process.pid), 'exe'))
             process.send_signal(signal.SIGSTOP)
             wait_for(lambda: '\nState:\tT' in Path('/proc', str(process.pid), 'status').read_text(),
                      5, 'The fixture-owned host process did not stop')
@@ -258,20 +260,8 @@ def update_and_watch(root, initial, successor, result, marker, destination, init
     assert stopped_rows(history) == before_rows and peer.uploads == before_bodies
     chosen, = worker(installed_worker, 'select-profile')
     assert chosen['path'] == str(destination) and chosen['selection'] == selection
-    phase = root / 'second-rust'
-    phase.mkdir()
-    existing_ids = [r['asset_id'] for r in before_rows['sync_entries']]
-    successor_id = 'second-installed-rust-id'
-    spec = phase / 'installed-ui-input.json'
-    spec.write_text(json.dumps(dict(
-        destination=str(destination), oldClock=initial_sessions[-1]['nextClock'], existingIds=existing_ids,
-        selection=selection, photo=str(photo), bodyHex=body.hex(), newId=successor_id,
-        commit=successor['commit'], guiSha256=successor['files']['bin/immich-folder-watch'],
-        workerSha256=successor['files']['bin/immich-folder-watch-worker'],
-    )))
-    peer.upload_receipt = {'id': successor_id}
-    desktop_run(phase, 'updated-installed-profile', 'installed_handover_ui.py', str(spec), environment=environment, timeout=140)
-    sessions = json.loads((phase / 'installed-gui.json').read_bytes())
+    sessions = watch_updated(root / 'second-rust', destination, selection, before_rows, photo, body,
+                             'second-installed-rust-id', successor, peer, environment)
     new_rows = sessions[-1]['rows']
     assert sessions[0]['selection'] == selection and new_rows['sync_entries'][:-1] == before_rows['sync_entries']
     assert identity(destination) == original['profile'] and identity(history) == original['database']
@@ -293,3 +283,51 @@ def update_and_watch(root, initial, successor, result, marker, destination, init
     result.update(retained=original, sessions=sessions, selected=chosen, readyFile=ready_identity,
                   recoveredDeploymentRef=recovered_ref)
     return new_rows
+
+
+def watch_updated(phase, destination, selection, before, photo, body, asset, package, peer, environment,
+                  desktop_tag='updated-installed-profile'):
+    phase.mkdir()
+    spec = phase / 'installed-ui-input.json'
+    spec.write_text(json.dumps(dict(
+        destination=str(destination), selection=selection, photo=str(photo), bodyHex=body.hex(), newId=asset,
+        oldClock=before['sync_account_status'][0]['last_successful_sync_utc'],
+        existingIds=[r['asset_id'] for r in before['sync_entries']], commit=package['commit'],
+        guiSha256=package['files']['bin/immich-folder-watch'], workerSha256=package['files']['bin/immich-folder-watch-worker'],
+    )))
+    peer.upload_receipt = {'id': asset}
+    desktop_run(phase, desktop_tag, 'installed_handover_ui.py', str(spec), environment=environment, timeout=140)
+    return json.loads((phase / 'installed-gui.json').read_bytes())
+
+
+def update_confirmed(root, earlier, previous, latest, marker, destination, installed_worker, environment, peer, before_bodies, photo, body):
+    before = earlier['sessions'][-1]['rows']
+    selection = earlier['selected']
+    history = destination / 'active/sync-state.db'
+    assert stopped_rows(history) == before and peer.uploads == before_bodies
+    before_install = deployment()
+    assert before_install['commit'] == earlier['ready']['toCommit']
+    files = witness_files(marker, [f.name for f in marker.iterdir() if f.is_file()])
+    package_files = earlier['retained']
+    publish_bundle('/following.flatpak', latest)
+    assert INTERMEDIATE_HOST == OLD_HOST
+    control = command(UPDATE, expect_success=False)
+    assert 'unapproved rust package' in control['message'].lower()
+    assert before_install == deployment() and files == witness_files(marker, files)
+    assert stopped_rows(history) == before and peer.uploads == before_bodies
+    approved = command([*HOST, '--update-imported-profile', '--from-origin'], expect_success=True)
+    live = deployment()
+    assert live['commit'] == latest['commit'] and live['origin'] == earlier['origin']
+    ready = transition(marker, 'ready', previous, latest)
+    assert json.loads((marker/f"prior-{latest['commit']}.json").read_bytes()) == earlier['ready']
+    chosen, = worker(installed_worker, 'select-profile')
+    assert chosen == selection and history.is_file() and identity(history) == package_files['database']
+    assert identity(destination) == package_files['profile'] and stopped_rows(history) == before
+    sessions = watch_updated(root / 'third-rust', destination, chosen['selection'], before, photo, body,
+                             'third-installed-rust-id', latest, peer, environment, desktop_tag='updated-confirmed-profile')
+    final = sessions[-1]['rows']
+    assert final['sync_entries'][:-1] == before['sync_entries'] and final == stopped_rows(history)
+    assert identity(history) == package_files['database'] and identity(destination) == package_files['profile']
+    assert peer.uploads == [*before_bodies, body]
+    return dict(control=control, confirmed=approved, before=before_install, after=live, selection=chosen, ready=ready,
+                profile=identity(destination), database=identity(history), sessions=sessions)

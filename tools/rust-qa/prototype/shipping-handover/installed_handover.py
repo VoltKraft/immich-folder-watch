@@ -77,6 +77,8 @@ def trial(root, profile, launch, predecessor, pins, result):
     if later_package:
         import installed_profile_successor as second
     names = ['A', 'B', 'C', 'D'] if later_package else ['A', 'B', 'C']
+    if pins.get('confirmedProfileUpdate'):
+        names.append('E')
     if pins.get('checkRegisteredLogin'):
         names.insert(-1, 'login')
     photos = [media / (letter + '.jpg') for letter in names]
@@ -229,6 +231,12 @@ def trial(root, profile, launch, predecessor, pins, result):
                                                 recover_ordinary=pins.get('recoverOrdinaryUpdate', False),
                                                 following=pins.get('followingFlatpak'))
             assert files(profile) == parked_files and rows(database, immutable=True) == donor_rows
+            if latest := pins.get('confirmedProfileUpdate'):
+                third = second.update_confirmed(root, result['secondRustPackage'], later_package, latest, config,
+                                                destination, installed_worker, desktop_env, peer, bodies[:3], photos[3], bodies[3])
+                rust_rows = third['sessions'][-1]['rows']
+                result['thirdRustPackage'] = third
+                assert files(profile) == parked_files and rows(database, immutable=True) == donor_rows
 
         if pins.get('checkRegisteredLogin'):
             peer.upload_receipt = {'id': 'login-import-id'}

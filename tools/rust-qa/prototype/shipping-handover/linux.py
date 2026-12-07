@@ -99,14 +99,21 @@ def run(args):
         if args.check_registered_login:
             reader_pins['checkRegisteredLogin'] = True
             test_sources.extend([HERE / 'installed_login.py', HERE.parent / 'flatpak/login_profiles.py'])
-        if args.advance_during_update:
-            following = args.advance_during_update.resolve(strict=True)
+        if args.advance_during_update or args.update_confirmed_profile:
+            following = (args.advance_during_update or args.update_confirmed_profile[0]).resolve(strict=True)
             release_info = json.loads(following.with_name('build.json').read_bytes())
             if (release_info['ref'] != later['ref'] or release_info['bundleSha256'] != sha(following)
                     or release_info['commit'] in (receipt['commit'], later['commit'])):
                 raise ValueError('The next release must be a distinct bundle for the same signed Flatpak ref')
-            reader_pins['followingFlatpak'] = release_info
+            reader_pins['followingFlatpak' if args.advance_during_update else 'confirmedProfileUpdate'] = release_info
             reader_mounts.append((following, '/following.flatpak'))
+        if args.update_confirmed_profile:
+            old_host = args.update_confirmed_profile[1].resolve(strict=True)
+            digest = sha(old_host)
+            if digest != 'bdc2a23004f6c2ef66a84bfa6cc4905e91cee6cf9a1f6a8f10368d087125d15e':
+                raise ValueError('The confirmed-profile comparison requires the archived 13e470e9 Ubuntu host')
+            reader_pins['confirmedProfileControlSha256'] = digest
+            reader_mounts.append((old_host, '/confirmed-profile-control'))
         if args.unused_target_updater:
             previous = args.unused_target_updater.resolve(strict=True)
             digest = sha(previous)
@@ -227,6 +234,8 @@ if __name__ == '__main__':
                         help='Verified host executable for the update from the first installed Rust version')
     parser.add_argument('--advance-during-update', type=Path, metavar='FOLLOWING_BUNDLE',
                         help='Publish another signed release before resuming the interrupted installed update')
+    parser.add_argument('--update-confirmed-profile', nargs=2, type=Path, metavar=('FINAL_BUNDLE', 'OLD_HOST'),
+                        help='Update again after the intermediate desktop has transferred a photo and reopened it')
     parser.add_argument('--unused-target-updater', type=Path, metavar='OLD_HOST',
                         help='Interrupt the previous host before writer revocation, then update via an intermediate release')
     parser.add_argument('--recover-ordinary-update', action='store_true',
@@ -291,6 +300,8 @@ if __name__ == '__main__':
         parser.error('--recover-ordinary-update requires --installed-profile-successor')
     if args.advance_during_update and (not args.installed_profile_successor or args.recover_ordinary_update):
         parser.error('--advance-during-update requires the interrupted --installed-profile-successor trial')
+    if args.update_confirmed_profile and (not args.installed_profile_successor or args.advance_during_update):
+        parser.error('--update-confirmed-profile requires a separately confirmed --installed-profile-successor')
     if args.unused_target_updater and not args.advance_during_update:
         parser.error('--unused-target-updater requires --advance-during-update')
     if args.interrupted_source_updater and not args.recover_ordinary_update:
