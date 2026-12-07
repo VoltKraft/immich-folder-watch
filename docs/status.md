@@ -2,6 +2,53 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
+### Portable login from a new directory at `661a100e`
+
+GNOME Shell 51.1 reopened the existing profile after updating the Linux
+x64 portable package from `624609e7` to `661a100e`. The old program
+directory had been removed. The new program and the explicit profile
+paths contained spaces, a percent sign, quotes, a backslash, a dollar
+sign and backticks. GIO and the generated systemd user service each
+started the new editor and worker against the original SQLite file.
+Private Immich 3.4.2 received three distinct originals, one before the
+update and one from each background start. Their bytes matched the local
+photos. See `661a100/checks/gnome-portable-update/result.json`
+(SHA-256 `0ed126bc6b2ace4e0b2407c0d9cb9a4edc39f8f5c994c4884eca3275d7133828`).
+
+A second update opened the registered import from the signed Linux .NET
+Flatpak. The generated login command supplied the original profile selection
+token and reopened the same database. All three imported rows survived.
+Private Immich received the photos added before and after the move once
+each. The reopened editor kept the imported English setting on a German
+desktop. See `661a100/checks/gnome-portable-import-update/result.json`
+(SHA-256 `7d6405a8a246bb8614226159623a6215eedda6c3b1e40306b9d1c4492fa8e470`).
+
+With the earlier editor still in the tray, opening the update preserved
+disabled login startup. After re-enabling it, a background launch and a
+launch for an independent profile each preserved the old registration.
+Opening the update in the foreground with the matching profile redirected
+the next login to the new editor. See
+`661a100/checks/gnome-portable-running-update/result.json`
+(SHA-256 `bdae4ca46a70f93b50013dc62c35d7193b741b647ea6245d0ab9265405ce5991`).
+
+On the local Windows Server 2025 x64 VM the standard user opened the same
+update while the old editor was in the tray. With startup off, the Startup
+folder and the running watcher were unchanged. After startup was enabled,
+opening the new copy updated the shortcut while retaining its profile
+argument. Following a real sign-out and sign-in, the new Explorer process
+started the editor in `Portable Größe 50%=Fotos`. The updated worker opened
+the original NTFS profile. Private Immich counted three uploads and two
+downloads before and after restart. All five asset IDs and the last
+transfer time survived. The 3 GiB guest shut down normally. See
+`661a100/checks/windows-portable-update-2/native-startup-verified.json`
+(SHA-256 `11318e17d3eb770571283406249beb48a861e3ce620e549a52fe38166143c615`)
+and `verified.json` in the same directory for the server counts.
+
+| Tested portable archive under `artifacts/rust/prototype/661a100` | SHA-256 |
+| --- | --- |
+| `windows-x64/immich-folder-watch-windows-x64.zip` | `60bb6ed37f883dd36459f88867fc32ea0a8d72e75495e488523cad8be091e762` |
+| `linux-x64/immich-folder-watch-linux-x64.tar.gz` | `c12668e5f3c6113d4f6319e7af1c4f234bc97bfebd2e01c273627d4844bf5e2b` |
+
 ### Portable login from a new directory at `624609e7`
 
 In GNOME Shell 51.1 the portable update from `1e88621d` reopened the

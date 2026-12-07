@@ -229,6 +229,15 @@ Rust transfer time before adding D. All four originals arrived once.
 
 ### Login startup after moving a portable update
 
+The `624609e7` to `661a100e` portable update passed on GNOME x64 and the
+local Windows x64 VM. With startup off, opening the update preserved both
+the disabled setting and the existing watcher. With startup enabled, the
+next launch used the new editor and worker with the original profile.
+Windows verified the parent Explorer after a real sign-in and retained
+five asset IDs. GNOME verified both native launch paths and reopened the
+registered .NET import in a separate trial.
+[Package hashes and native observations](../status.md#portable-login-from-a-new-directory-at-661a100e).
+
 The portable update from `1e88621d` to `624609e7` passed on both x64
 desktops. The local Windows VM signed the standard user out and back in.
 Explorer started the relocated editor with the original profile argument,
