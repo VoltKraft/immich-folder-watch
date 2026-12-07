@@ -273,6 +273,10 @@ pub struct Directory(Arc<DirectoryHandles>);
 enum FileAccess {
     Read,
     ReadSingleLink,
+    #[cfg(windows)]
+    InstalledImage,
+    #[cfg(windows)]
+    LegacyConfigGuard,
     RepairTimes,
     WriterLock,
     ExistingWriterLock,
@@ -593,6 +597,33 @@ impl Directory {
         let held = self.file_lease(name, FileAccess::ReadSingleLink)?;
         if !held.is_current_single_link()? {
             return Err(denied("expected the current single-link file"));
+        }
+        Ok(held)
+    }
+
+    /// Pin the registered executable against replacement and verify the actual
+    /// process image mapping. A copy with identical bytes is a different file.
+    #[cfg(windows)]
+    pub fn hold_running_image(&self, name: &OsStr) -> io::Result<VerifiedFile> {
+        let held = self.file_lease(name, FileAccess::InstalledImage)?;
+        if !held.is_current_single_link()? || !native::is_running_image(&held.file)? {
+            return Err(denied(
+                "the registered file is not the running worker image",
+            ));
+        }
+        Ok(held)
+    }
+
+    /// Hold a retained configuration without writing it. Readers which share
+    /// writes (including other Rust importers) remain compatible. The shipping
+    /// desktop opens its configuration with only read sharing.
+    #[cfg(windows)]
+    pub fn hold_legacy_config(&self, name: &OsStr) -> io::Result<VerifiedFile> {
+        let held = self.file_lease(name, FileAccess::LegacyConfigGuard)?;
+        if !held.is_current_single_link()? {
+            return Err(denied(
+                "expected the current single-link legacy configuration",
+            ));
         }
         Ok(held)
     }

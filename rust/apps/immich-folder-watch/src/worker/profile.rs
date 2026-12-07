@@ -27,6 +27,7 @@ pub struct Profile {
     active: ConfigDirectory,
     pub config_base: PathBuf,
     retired_profiles: Vec<PathBuf>,
+    admission: Option<super::legacy_import::Admission>,
     pub backups: PathBuf,
     pub backup_directory: Directory,
     pub id: [u8; 32],
@@ -150,14 +151,16 @@ impl Profile {
         let live = path.join("active");
         let backups = path.join("backups");
         let signature = Self::signature(dir)?;
-        let (config_base, retired_profiles) = if signature == SIGNATURE && expected_import.is_none()
-        {
-            (live.clone(), Vec::new())
-        } else if signature == super::legacy_import::SIGNATURE {
-            super::legacy_import::check_imported(root, expected_import)?
-        } else {
-            return Err("unrecognized prototype profile".into());
-        };
+        let (config_base, retired_profiles, admission) =
+            if signature == SIGNATURE && expected_import.is_none() {
+                (live.clone(), Vec::new(), None)
+            } else if signature == super::legacy_import::SIGNATURE {
+                let (source, retired, admission) =
+                    super::legacy_import::check_imported(root, expected_import)?;
+                (source, retired, Some(admission))
+            } else {
+                return Err("unrecognized prototype profile".into());
+            };
         let active = ConfigDirectory::open(&live)?;
         let backup_directory = ConfigDirectory::open(&backups)?.directory().clone();
         if !dir
@@ -177,6 +180,7 @@ impl Profile {
             active,
             config_base,
             retired_profiles,
+            admission,
             live,
             backups,
             backup_directory,
@@ -235,7 +239,8 @@ impl Profile {
     pub fn check_writer(&self, writer: &PrivateProfileWriter) -> Result<()> {
         writer.check_directory(&self.live)?;
         writer.check_current()?;
-        if self.config_base != self.live {
+        if let Some(admission) = &self.admission {
+            admission.check_writer()?;
             super::legacy_import::require_current(&self.root_directory)?;
         }
         if writer.directory().directory_identity()?.to_bytes() != self.id[..24]

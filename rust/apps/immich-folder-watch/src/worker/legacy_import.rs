@@ -28,12 +28,36 @@ pub(super) const SIGNATURE: &[u8] = b"Immich Folder Watch imported profile v1\n"
 const CLAIM: &str = "installed-profile-v1.json";
 const RECEIPT: &str = "legacy-import.json";
 
-fn retired() -> Result<()> {
-    #[cfg(target_os = "linux")]
-    linux::require_retired()?;
+/// Keep the installed Windows worker and the predecessor's configuration pinned
+/// from the first accepted donor snapshot through publication or worker shutdown.
+pub(super) struct Admission {
     #[cfg(windows)]
-    windows::require_retired()?;
-    Ok(())
+    guard: windows::Admission,
+}
+
+impl Admission {
+    fn acquire(source: &ConfigDirectory) -> Result<Self> {
+        #[cfg(not(windows))]
+        let _ = source;
+        #[cfg(target_os = "linux")]
+        linux::require_retired()?;
+        Ok(Self {
+            #[cfg(windows)]
+            guard: windows::Admission::acquire(source.logical_path(), source.directory())?,
+        })
+    }
+
+    fn recheck(&self) -> Result<()> {
+        #[cfg(target_os = "linux")]
+        linux::require_retired()?;
+        self.check_writer()
+    }
+
+    pub(super) fn check_writer(&self) -> Result<()> {
+        #[cfg(windows)]
+        self.guard.check()?;
+        Ok(())
+    }
 }
 
 pub(super) fn registry() -> Result<PathBuf> {
@@ -119,7 +143,7 @@ pub(super) fn open_registered(path: &Path, record: &Value) -> Result<profile::Pr
 pub(super) fn check_imported(
     root: &ConfigDirectory,
     expected: Option<&Value>,
-) -> Result<(PathBuf, Vec<PathBuf>)> {
+) -> Result<(PathBuf, Vec<PathBuf>, Admission)> {
     let registry_path = registry()?;
     #[cfg(target_os = "linux")]
     linux::trusted_directory(&registry_path)?;
@@ -128,17 +152,17 @@ pub(super) fn check_imported(
     if expected.is_some() && expected != claimed.as_ref() {
         return Err("The selected directory does not own this installed-profile handover.".into());
     }
-    let (record, source, parent) = verify_registered(root, claimed.as_ref())?;
+    let (record, source, parent, admission) = verify_registered(root, claimed.as_ref())?;
     // A previous importer may have exited after the rename and before flushing
     // its parent. The ordinary editor can be the first process to see that name.
     profile::sync_directory(parent.logical_path(), parent.directory())?;
-    Ok((source, successor::retained(&record)?))
+    Ok((source, successor::retained(&record)?, admission))
 }
 
 fn verify_registered(
     root: &ConfigDirectory,
     claimed: Option<&Value>,
-) -> Result<(Value, PathBuf, ConfigDirectory)> {
+) -> Result<(Value, PathBuf, ConfigDirectory, Admission)> {
     #[cfg(target_os = "linux")]
     for path in [root.logical_path(), &shipping::installed_package_profile()?] {
         linux::trusted_directory(path)?;
@@ -172,11 +196,11 @@ fn verify_registered(
     {
         return Err("Inspect the reserved previous profile before resuming the handover.".into());
     }
-    retired()?;
     let selected = ConfigDirectory::open(&source)?;
+    let admission = Admission::acquire(&selected)?;
     let donor = LegacyImport::open(&selected, profile::TEXT)?;
     check_generation(&record, &donor)?;
-    Ok((record, source, parent))
+    Ok((record, source, parent, admission))
 }
 
 fn check_generation(record: &Value, donor: &LegacyImport<'_>) -> Result<()> {
@@ -438,7 +462,7 @@ pub(super) fn import(
             "Select the data directory of the current user's installed MSI or Flatpak.".into(),
         );
     }
-    retired()?;
+    let admission = Admission::acquire(&source)?;
     let mut donor = LegacyImport::open(&source, profile::TEXT)?;
     let destination = std::path::absolute(destination)?;
     shipping::require_separate_shipping(&destination)?;
@@ -544,6 +568,7 @@ pub(super) fn import(
             profile::sync_directory(&store_path, store)?;
             let parent = open_parent()?;
             if !parent.directory().entry_present(name)? {
+                admission.recheck()?;
                 publish_selected(&parent, &destination, &record, &mut donor)?;
             }
             check_imported(&ConfigDirectory::open(&destination)?, None)?;
@@ -595,7 +620,7 @@ pub(super) fn import(
             )?;
             drop(stage);
             donor.recheck()?;
-            retired()?;
+            admission.recheck()?;
             lease.check_current()?;
             former.commit(&lock, store, &next)?;
             profile::sync_directory(&store_path, store)?;
@@ -652,7 +677,7 @@ pub(super) fn import(
     profile::sync_directory(&stage_path, &stage)?;
     drop((writer, active, backups, stage));
     donor.recheck()?;
-    retired()?;
+    admission.recheck()?;
     lease.check_current()?;
     if !source
         .directory()

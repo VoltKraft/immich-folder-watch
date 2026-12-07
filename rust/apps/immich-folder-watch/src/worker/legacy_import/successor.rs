@@ -118,7 +118,7 @@ pub(crate) fn retired_login_profile(
     if profile::Profile::signature(root.directory())? != SIGNATURE {
         return Err("The selected directory has no original import marker.".into());
     }
-    let (_, shipping, _) = verify_registered(&root, Some(&current))?;
+    let (_, shipping, _, _admission) = verify_registered(&root, Some(&current))?;
     let active = root.directory().open_directory(OsStr::new("active"))?;
     let old = match previous {
         Some(record) => {

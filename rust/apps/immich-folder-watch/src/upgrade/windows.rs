@@ -1,4 +1,4 @@
-use super::inventory;
+use super::inventory::{self, SHIPPING, SUCCESSOR, installed, require_family};
 use safe_fs::{Directory, FileIdentity};
 use sha2::{Digest, Sha256};
 use std::{
@@ -14,29 +14,11 @@ use std::{
     ptr,
 };
 
-const SHIPPING: &str = "{50554B02-DB63-4388-A959-8F0B25856F5A}";
 const COMPONENT: &str = "{60DA48D0-8717-5313-82A1-051AF3056A20}";
-const SUCCESSOR: &str = "{49CDD0D7-6CB8-57BF-9755-A302B1363355}";
 const APPHOST_SHA256: &str = "b8354424bd6c6eba133bb7939ce0de42afbe234bcbb77853b30c25dd645f8675";
 
 #[link(name = "msi")]
 unsafe extern "system" {
-    fn MsiGetComponentPathExW(
-        product: *const u16,
-        component: *const u16,
-        user_sid: *const u16,
-        context: u32,
-        buffer: *mut u16,
-        length: *mut u32,
-    ) -> i32;
-    fn MsiGetProductInfoExW(
-        product: *const u16,
-        user_sid: *const u16,
-        context: u32,
-        property: *const u16,
-        buffer: *mut u16,
-        length: *mut u32,
-    ) -> u32;
     fn MsiSetInternalUI(level: u32, owner: *mut *mut c_void) -> u32;
     fn MsiInstallProductW(package: *const u16, command: *const u16) -> u32;
 }
@@ -77,7 +59,6 @@ unsafe extern "system" {
     fn IsWellKnownSid(sid: *const c_void, kind: u32) -> i32;
 }
 
-const MACHINE: u32 = 4;
 const SHARE_READ: u32 = 1;
 const SHARE_DELETE: u32 = 4;
 
@@ -148,64 +129,8 @@ fn package_pin() -> io::Result<[u8; 32]> {
     }
 }
 
-fn installed(product: &str) -> io::Result<bool> {
-    let mut buffer = [0u16; 16];
-    let mut length = buffer.len() as u32;
-    // Machine context requires a null SID. State 5 is installed; an advertised
-    // or broken registration is an unexpected machine state.
-    let result = unsafe {
-        MsiGetProductInfoExW(
-            wide(product.as_ref()).as_ptr(),
-            ptr::null(),
-            MACHINE,
-            wide("State".as_ref()).as_ptr(),
-            buffer.as_mut_ptr(),
-            &mut length,
-        )
-    };
-    match result {
-        0 if length == 1 && buffer[0] == u16::from(b'5') => Ok(true),
-        0 => Err(io::Error::other(format!(
-            "Incomplete MSI registration for {product}"
-        ))),
-        1605 => Ok(false), // ERROR_UNKNOWN_PRODUCT
-        error => Err(io::Error::from_raw_os_error(error as i32)),
-    }
-}
-
-fn require_family(expected: &str) -> io::Result<()> {
-    if !inventory::related_product(0)?.is_some_and(|code| code.eq_ignore_ascii_case(expected))
-        || inventory::related_product(1)?.is_some()
-        || !installed(expected)?
-    {
-        return Err(io::Error::other(format!(
-            "Expected one installed MSI family member, {expected}"
-        )));
-    }
-    Ok(())
-}
-
 fn original_component() -> io::Result<PathBuf> {
-    let mut path = vec![0; 32_768];
-    let mut length = path.len() as u32;
-    // The reviewed component GUID is the keypath of AppExecutableFile in the
-    // 3.0.4 x64 MSI. Never select an executable by searching the filesystem.
-    let state = unsafe {
-        MsiGetComponentPathExW(
-            wide(SHIPPING.as_ref()).as_ptr(),
-            wide(COMPONENT.as_ref()).as_ptr(),
-            ptr::null(),
-            MACHINE,
-            path.as_mut_ptr(),
-            &mut length,
-        )
-    };
-    if state != 3 || length as usize >= path.len() || path[length as usize] != 0 {
-        return Err(io::Error::other(format!(
-            "WPF's registered component is not installed locally (state {state})."
-        )));
-    }
-    let path = PathBuf::from(OsString::from_wide(&path[..length as usize]));
+    let path = inventory::machine_component(SHIPPING, COMPONENT)?;
     if path.file_name() != Some(OsStr::new("ImmichFolderWatch.exe")) {
         return Err(io::Error::other(
             "Unexpected registered WPF component filename.",

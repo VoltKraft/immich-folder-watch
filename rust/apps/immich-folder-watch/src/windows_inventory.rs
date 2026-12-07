@@ -4,6 +4,24 @@ use std::{
     io, mem,
     os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle},
 };
+#[cfg(target_arch = "x86_64")]
+use std::{
+    ffi::{OsStr, OsString},
+    os::windows::ffi::{OsStrExt, OsStringExt},
+    path::PathBuf,
+    ptr,
+};
+#[cfg(target_arch = "x86_64")]
+pub(crate) const SHIPPING: &str = "{50554B02-DB63-4388-A959-8F0B25856F5A}";
+#[cfg(target_arch = "x86_64")]
+pub(crate) const SUCCESSOR: &str = "{49CDD0D7-6CB8-57BF-9755-A302B1363355}";
+#[cfg(target_arch = "x86_64")]
+const MACHINE: u32 = 4;
+#[cfg(target_arch = "x86_64")]
+fn wide(text: &OsStr) -> Vec<u16> {
+    text.encode_wide().chain(Some(0)).collect()
+}
+
 const ERROR_NO_MORE_ITEMS: u32 = 259;
 const ERROR_NO_MORE_FILES: i32 = 18;
 
@@ -22,6 +40,24 @@ struct ProcessEntry {
 }
 #[link(name = "msi")]
 unsafe extern "system" {
+    #[cfg(target_arch = "x86_64")]
+    fn MsiGetComponentPathExW(
+        product: *const u16,
+        component: *const u16,
+        user_sid: *const u16,
+        context: u32,
+        buffer: *mut u16,
+        length: *mut u32,
+    ) -> i32;
+    #[cfg(target_arch = "x86_64")]
+    fn MsiGetProductInfoExW(
+        product: *const u16,
+        user_sid: *const u16,
+        context: u32,
+        property: *const u16,
+        buffer: *mut u16,
+        length: *mut u32,
+    ) -> u32;
     fn MsiEnumRelatedProductsW(
         upgrade: *const u16,
         reserved: u32,
@@ -52,6 +88,68 @@ pub(crate) fn related_product(index: u32) -> io::Result<Option<String>> {
         0 => Err(io::Error::other("Invalid Windows Installer product code")),
         error => Err(io::Error::from_raw_os_error(error as i32)),
     }
+}
+
+#[cfg(target_arch = "x86_64")]
+pub(crate) fn installed(product: &str) -> io::Result<bool> {
+    let mut buffer = [0u16; 16];
+    let mut length = buffer.len() as u32;
+    // Machine context requires a null SID. State 5 is installed; an advertised
+    // or broken registration is an unexpected machine state.
+    let result = unsafe {
+        MsiGetProductInfoExW(
+            wide(product.as_ref()).as_ptr(),
+            ptr::null(),
+            MACHINE,
+            wide("State".as_ref()).as_ptr(),
+            buffer.as_mut_ptr(),
+            &mut length,
+        )
+    };
+    match result {
+        0 if length == 1 && buffer[0] == u16::from(b'5') => Ok(true),
+        0 => Err(io::Error::other(format!(
+            "Incomplete MSI registration for {product}"
+        ))),
+        1605 => Ok(false), // ERROR_UNKNOWN_PRODUCT
+        error => Err(io::Error::from_raw_os_error(error as i32)),
+    }
+}
+
+#[cfg(target_arch = "x86_64")]
+pub(crate) fn require_family(expected: &str) -> io::Result<()> {
+    if !related_product(0)?.is_some_and(|code| code.eq_ignore_ascii_case(expected))
+        || related_product(1)?.is_some()
+        || !installed(expected)?
+    {
+        return Err(io::Error::other(format!(
+            "Expected one installed MSI family member, {expected}"
+        )));
+    }
+    Ok(())
+}
+
+#[cfg(target_arch = "x86_64")]
+pub(crate) fn machine_component(product: &str, component: &str) -> io::Result<PathBuf> {
+    let mut path = vec![0; 32_768];
+    let mut length = path.len() as u32;
+    // Retrieve only the registered machine keypath for this exact component.
+    let state = unsafe {
+        MsiGetComponentPathExW(
+            wide(product.as_ref()).as_ptr(),
+            wide(component.as_ref()).as_ptr(),
+            ptr::null(),
+            MACHINE,
+            path.as_mut_ptr(),
+            &mut length,
+        )
+    };
+    if state != 3 || length as usize >= path.len() || path[length as usize] != 0 {
+        return Err(io::Error::other(format!(
+            "The registered MSI component is not installed locally (state {state})."
+        )));
+    }
+    Ok(PathBuf::from(OsString::from_wide(&path[..length as usize])))
 }
 
 pub(crate) fn require_no_wpf() -> io::Result<()> {

@@ -10,7 +10,7 @@ use std::io;
 use std::mem::{size_of, size_of_val};
 use std::os::windows::ffi::{OsStrExt, OsStringExt};
 use std::os::windows::fs::{MetadataExt, OpenOptionsExt};
-use std::os::windows::io::{AsRawHandle, FromRawHandle, RawHandle};
+use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle, RawHandle};
 use std::path::{Component, Path, PathBuf, Prefix};
 use std::ptr;
 
@@ -144,6 +144,24 @@ unsafe extern "system" {
         bytes: u32,
     ) -> i32;
     fn GetFileType(file: RawHandle) -> u32;
+    fn GetModuleHandleW(name: *const u16) -> RawHandle;
+    fn GetProcAddress(module: RawHandle, name: *const std::ffi::c_char) -> *const c_void;
+    fn CreateFileMappingW(
+        file: RawHandle,
+        security: *const c_void,
+        protection: u32,
+        high_size: u32,
+        low_size: u32,
+        name: *const u16,
+    ) -> RawHandle;
+    fn MapViewOfFile(
+        mapping: RawHandle,
+        access: u32,
+        high_offset: u32,
+        low_offset: u32,
+        bytes: usize,
+    ) -> *mut c_void;
+    fn UnmapViewOfFile(view: *const c_void) -> i32;
     fn ReOpenFile(original: RawHandle, access: u32, share: u32, flags: u32) -> RawHandle;
     fn GetFinalPathNameByHandleW(file: RawHandle, name: *mut u16, capacity: u32, flags: u32)
     -> u32;
@@ -585,21 +603,57 @@ pub(super) fn open_file(parent: &File, name: &OsStr, requested: FileAccess) -> i
         )
         .and_then(public_handle);
     }
-    let access = 0x80000000
-        | if requested == FileAccess::RepairTimes {
-            WRITE_ATTRIBUTES
-        } else {
-            0
-        };
+    let (access, share) = match requested {
+        FileAccess::InstalledImage => (0x80000000, 1), // GENERIC_READ, FILE_SHARE_READ
+        // Request write data so a subsequent .NET File.ReadAllText (or Save)
+        // with FileShare.Read conflicts. Never truncate or write the held file.
+        FileAccess::LegacyConfigGuard => (0x80000000 | 2, SHARE_READ_WRITE),
+        FileAccess::RepairTimes => (0x80000000 | WRITE_ATTRIBUTES, SHARE_ALL),
+        _ => (0x80000000, SHARE_ALL),
+    };
     open_relative(
         parent,
         name,
         access,
-        SHARE_ALL,
+        share,
         FILE_OPEN,
         FILE_NON_DIRECTORY_FILE,
     )
     .and_then(public_handle)
+}
+
+pub(super) fn is_running_image(file: &File) -> io::Result<bool> {
+    // Compare the loader's mapped image to a read-only data view of the held
+    // handle. Looking up current_exe() would identify a pathname, not the
+    // image which actually entered this process.
+    let module: Vec<_> = "ntdll.dll".encode_utf16().chain(Some(0)).collect();
+    let ntdll = unsafe { GetModuleHandleW(module.as_ptr()) };
+    let current = unsafe { GetModuleHandleW(ptr::null()) };
+    if ntdll.is_null() || current.is_null() {
+        return Err(io::Error::last_os_error());
+    }
+    let address = unsafe { GetProcAddress(ntdll, c"NtAreMappedFilesTheSame".as_ptr()) };
+    if address.is_null() {
+        return Err(io::Error::last_os_error());
+    }
+    // SAFETY: this is the NT entry point's IMAGE, DATA view signature.
+    let compare: unsafe extern "system" fn(*const c_void, *const c_void) -> i32 =
+        unsafe { std::mem::transmute(address) };
+    let mapping =
+        unsafe { CreateFileMappingW(file.as_raw_handle(), ptr::null(), 2, 0, 0, ptr::null()) }; // PAGE_READONLY
+    if mapping.is_null() {
+        return Err(io::Error::last_os_error());
+    }
+    let mapping = unsafe { OwnedHandle::from_raw_handle(mapping) };
+    let view = unsafe { MapViewOfFile(mapping.as_raw_handle(), 4, 0, 0, 1) }; // FILE_MAP_READ
+    if view.is_null() {
+        return Err(io::Error::last_os_error());
+    }
+    let same = unsafe { compare(current, view) } == 0;
+    if unsafe { UnmapViewOfFile(view) } == 0 {
+        return Err(io::Error::last_os_error());
+    }
+    Ok(same)
 }
 
 pub(super) fn open_entry_for_metadata(parent: &File, name: &OsStr) -> io::Result<File> {
@@ -1108,6 +1162,43 @@ impl Directory {
     }
 
     /// Check the held directory's volume before creating private settings files.
+    /// Open an installed path on the machine-wide drive mapping. A standard
+    /// user's DOS device namespace can give the same drive letter a different
+    /// target. Open the global volume root explicitly, then retain every
+    /// ordinary component against rename and reject reparse points.
+    pub fn open_machine_directory(path: &Path) -> io::Result<Self> {
+        let mut parts = path.components();
+        let Some(Component::Prefix(prefix)) = parts.next() else {
+            return Err(denied("expected an absolute machine drive path"));
+        };
+        let (Prefix::Disk(letter) | Prefix::VerbatimDisk(letter)) = prefix.kind() else {
+            return Err(denied("expected a local machine drive letter"));
+        };
+        if !letter.is_ascii_alphabetic() || parts.next() != Some(Component::RootDir) {
+            return Err(denied("expected an absolute machine drive path"));
+        }
+        let root = format!(r"\\?\GLOBALROOT\GLOBAL??\{}:\", char::from(letter));
+        let handle = OpenOptions::new()
+            .access_mode(DIRECTORY_ACCESS)
+            .share_mode(SHARE_READ_WRITE)
+            .custom_flags(BACKUP_SEMANTICS | OPEN_REPARSE_POINT)
+            .open(root)?;
+        let mut held = Self::from_file(handle, None)?;
+        held.require_local_ntfs()?;
+        for part in parts {
+            let Component::Normal(name) = part else {
+                return Err(denied("expected ordinary machine directory components"));
+            };
+            held = held.open_directory(name)?;
+        }
+        if !held.same_directory(&Self::open_root(path)?)? {
+            return Err(denied(
+                "the selected directory differs from the machine path",
+            ));
+        }
+        Ok(held)
+    }
+
     /// Require a local NTFS volume GUID and filesystem name. A network share,
     /// unsupported filesystem or failed query returns an error without mutation.
     pub fn require_local_ntfs(&self) -> io::Result<()> {

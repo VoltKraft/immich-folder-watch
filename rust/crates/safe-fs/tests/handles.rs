@@ -131,6 +131,72 @@ fn private_file_creation_uses_the_held_parent_and_never_replaces_an_occupied_nam
 
 #[cfg(windows)]
 #[test]
+fn installed_profile_guard_excludes_shipping_opens_until_the_last_handle_closes() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let fixture = Synthetic::new();
+    if support::smb_fixture_name().is_some() {
+        assert!(Directory::open_machine_directory(&fixture.0).is_err());
+        return;
+    }
+    let root = Directory::open_machine_directory(&fixture.0).unwrap();
+    let name = OsStr::new("config.yaml");
+    let path = fixture.0.join(name);
+    fs::write(&path, b"retained").unwrap();
+    let shipping = |write| {
+        File::options()
+            .read(!write)
+            .write(write)
+            .share_mode(1)
+            .open(&path)
+    };
+    let earlier = shipping(false).unwrap();
+    assert_eq!(
+        root.hold_legacy_config(name).unwrap_err().raw_os_error(),
+        Some(32)
+    );
+    drop(earlier);
+    let stamp = root
+        .open_single_link_file(name)
+        .unwrap()
+        .change_stamp()
+        .unwrap();
+    let first = root.hold_legacy_config(name).unwrap();
+    let second = root.hold_legacy_config(name).unwrap();
+    assert_eq!(first.identity(), second.identity());
+    assert_eq!(shipping(false).unwrap_err().raw_os_error(), Some(32));
+    assert_eq!(shipping(true).unwrap_err().raw_os_error(), Some(32));
+    assert_eq!(fs::read(&path).unwrap(), b"retained");
+    drop(first);
+    assert_eq!(shipping(false).unwrap_err().raw_os_error(), Some(32));
+    drop(second);
+    drop(shipping(false).unwrap());
+    assert_eq!(
+        root.open_single_link_file(name)
+            .unwrap()
+            .change_stamp()
+            .unwrap(),
+        stamp
+    );
+}
+
+#[cfg(windows)]
+#[test]
+fn installed_image_guard_distinguishes_the_loaded_image_from_a_byte_identical_copy() {
+    let fixture = Synthetic::new();
+    if support::smb_fixture_name().is_some() {
+        return;
+    }
+    let executable = std::env::current_exe().unwrap();
+    let parent = Directory::open_machine_directory(executable.parent().unwrap()).unwrap();
+    let name = executable.file_name().unwrap();
+    let running = parent.hold_running_image(name).unwrap();
+    fs::copy(&executable, fixture.0.join(name)).unwrap();
+    assert!(fixture.root().hold_running_image(name).is_err());
+    assert!(running.is_current_single_link().unwrap());
+}
+
+#[cfg(windows)]
+#[test]
 fn private_ntfs_flush_uses_the_held_file_and_directory_and_honors_write_sharing() {
     use std::os::windows::fs::OpenOptionsExt;
     let fixture = Synthetic::new();
