@@ -160,6 +160,24 @@ def stage_with_worker_probes(stage, name, editor, dest, rows, wpf, server):
             (Path('C:/ifw-ui')/(label+'.answer')).touch(exist_ok=False)
         return installation.result(), reports
 
+def stage_with_shortcut(name, stage, editor, dest, desktop):
+    """Keep the ordinary shell observer ready before requesting the normal installer operation."""
+    from concurrent.futures import ThreadPoolExecutor
+    ready = Path('C:/ifw-ui')/(name+'-shortcut-ready')
+    with ThreadPoolExecutor(max_workers=1) as tasks:
+        opened = tasks.submit(desktop['powershell'], name, editor, dest)
+        deadline = time.monotonic() + 40
+        while not ready.is_file():
+            if opened.done():
+                opened.result()
+                raise RuntimeError('The desktop observer did not report readiness.')
+            if time.monotonic() >= deadline:
+                raise TimeoutError('The installed shortcut observer did not become ready.')
+            time.sleep(.1)
+        operation = stage(name)
+        return operation, opened.result()
+
+
 def apply(editor, dest, stage, clock, desktop, wpf, guided, server, rows):
     active = dest/'active'
     db = active/'sync-state.db'
@@ -169,14 +187,22 @@ def apply(editor, dest, stage, clock, desktop, wpf, guided, server, rows):
     hidden = hidden_worker(editor,dest,stage,clock,desktop,wpf)
     assert wpf['rows'](active,stopped=True) == rows
     overlap = None
-    if Path('C:/ifw-runtime/prototype-msi/cutover_bound_minor.py').is_file():
+    shortcut_starts = {}
+    observe_shortcut = Path('C:/ifw-runtime/prototype-msi/observe-shortcut').is_file()
+    if observe_shortcut:
+        rollback, shortcut_starts['minor-rollback'] = stage_with_shortcut('minor-rollback', stage, editor, dest, desktop)
+        probes = []
+    elif Path('C:/ifw-runtime/prototype-msi/cutover_bound_minor.py').is_file():
         rollback, overlap = bound_overlap(stage, editor, dest, rows, wpf, server)
         probes = []
     else:
         rollback, probes = stage_with_worker_probes(stage,'minor-rollback',editor,dest,rows,wpf,server)
     assert rollback['exitCode'] == 1603 and wpf['rows'](active,stopped=True) == rows
-    update, update_probes = stage_with_worker_probes(stage,'minor-update',editor,dest,rows,wpf,server)
-    probes.extend(update_probes)
+    if observe_shortcut:
+        update, shortcut_starts['minor-update'] = stage_with_shortcut('minor-update', stage, editor, dest, desktop)
+    else:
+        update, update_probes = stage_with_worker_probes(stage,'minor-update',editor,dest,rows,wpf,server)
+        probes.extend(update_probes)
     assert update['exitCode'] == 0
     restored = wpf['rows'](active,stopped=True)
     identity = dict(claimAfter=wpf['digest'](claim),profileIdAfter=dest.stat().st_ino,databaseIdAfter=db.stat().st_ino)
@@ -229,5 +255,9 @@ def apply(editor, dest, stage, clock, desktop, wpf, guided, server, rows):
         if fresh: transferred = snapshot
         else: assert snapshot == transferred
         assert server.uploads == [*original_uploads,BODY]
-    return dict(**committed,pendingRename=deferred,directoryProbes=probes,boundOverlap=overlap,afterTransfer=transferred,restart=snapshot,
-                photo=guided['photo'](photo),uploads=[hashlib.sha256(BODY).hexdigest()],sessions=visits)
+    result = dict(**committed,pendingRename=deferred,directoryProbes=probes,boundOverlap=overlap,
+                  afterTransfer=transferred,restart=snapshot,photo=guided['photo'](photo),
+                  uploads=[hashlib.sha256(BODY).hexdigest()],sessions=visits)
+    if observe_shortcut:
+        result['shortcutStarts'] = shortcut_starts
+    return result

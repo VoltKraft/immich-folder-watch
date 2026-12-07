@@ -1,5 +1,5 @@
 param(
-    [Parameter(Mandatory=$true)][ValidateSet('identity','open','inspect','quit')][string]$Action,
+    [Parameter(Mandatory=$true)][ValidateSet('identity','open','inspect','quit','minor-rollback','minor-update')][string]$Action,
     [string]$Editor,
     [string]$Profile,
     [int]$EditorId = 0,
@@ -35,6 +35,79 @@ function Editors {
     @(Get-Process -Name 'immich-folder-watch' -ErrorAction SilentlyContinue | Where-Object {
         $_.SessionId -eq $session -and $_.Path -ieq $gui
     })
+}
+if ($Action -in 'minor-rollback','minor-update') {
+    if (@(Editors).Count -or -not [IO.File]::Exists($link)) { throw 'Expected the installed shortcut and a stopped editor.' }
+    $package='C:\ifw-runtime\msi-state\minor\prototype.msi'
+    $starts=@{LogName='Application';ProviderName='MsiInstaller';Id=1040}
+    $baseline=(Get-WinEvent -FilterHashtable $starts -MaxEvents 1 -ErrorAction Stop).RecordId
+    [IO.File]::WriteAllText("C:\ifw-ui\$Action-shortcut-ready",'')
+    $end=[DateTime]::UtcNow.AddSeconds(60)
+    do {
+        $event=Get-WinEvent -FilterHashtable $starts -MaxEvents 1 -ErrorAction Stop
+        if ($event.RecordId -gt $baseline -and $event.Properties[0].Value -ieq $package) { break }
+        Start-Sleep -Milliseconds 80
+    } until ([DateTime]::UtcNow -gt $end)
+    if ($event.RecordId -le $baseline -or $event.Properties[0].Value -ine $package) {
+        throw 'The Windows Installer transaction did not appear in the Application log.'
+    }
+    $result=@{session=$session;userSid=$identity.User.Value;explorerPid=$shells[0].Id;shortcut=$link;
+              eventRecord=$event.RecordId;requestedUtc=[DateTime]::UtcNow.ToString('o')}
+    $receipt="C:\ifw-ui\$Action-shortcut.json"
+    try { Start-Process -FilePath $link -ErrorAction Stop }
+    catch {
+        $base=$_.Exception.GetBaseException()
+        $result.launchError=$base.Message
+        $result.errorCode=if ($base -is [ComponentModel.Win32Exception]) { $base.NativeErrorCode } else { $base.HResult -band 65535 }
+    }
+    $result.returnedUtc=[DateTime]::UtcNow.ToString('o')
+    [IO.File]::WriteAllText($receipt,($result | ConvertTo-Json -Compress))
+    if (-not $result.launchError) {
+        $until=[DateTime]::UtcNow.AddSeconds(35)
+        do {
+            $apps=@(Editors)
+            if ($apps.Count -eq 1) { break }
+            Start-Sleep -Milliseconds 150
+        } until ([DateTime]::UtcNow -ge $until)
+        if ($apps.Count -ne 1) { throw 'No installed editor appeared after invoking the Start menu shortcut.' }
+        $app=$apps[0]
+        $null=$app.Handle
+        $result.editor=$app.Path
+        $result.editorPid=$app.Id
+        $result.editorParentPid=(Get-CimInstance Win32_Process -Filter ('ProcessId='+$app.Id)).ParentProcessId
+        $result.editorStartedUtc=$app.StartTime.ToUniversalTime().ToString('o')
+        [IO.File]::WriteAllText($receipt,($result | ConvertTo-Json -Compress))
+        $result.label=Wait-LabelText $app @('os error 32','Overview',([char]0xDC+'bersicht'))
+        $app.Refresh()
+        $result.hwnd=$app.MainWindowHandle.ToInt64()
+        $until=[DateTime]::UtcNow.AddSeconds(10)
+        do {
+            $workers=@(Watcher $app)
+            if ($workers.Count -or $result.label.Contains('os error 32')) { break }
+            Start-Sleep -Milliseconds 150
+        } until ([DateTime]::UtcNow -ge $until)
+        if ($workers.Count -eq 1) {
+            if ($workers[0].SessionId -ne $session -or -not $workers[0].CommandLine.Contains($Profile)) {
+                throw 'The shortcut opened a watcher outside the selected profile or session.'
+            }
+            $child=Get-Process -Id $workers[0].ProcessId -ErrorAction Stop
+            $null=$child.Handle
+            $result.profile=$Profile
+            $result.workerPid=$child.Id
+            $result.worker=$child.Path
+        } elseif ($workers.Count) {
+            throw 'The installed editor has multiple monitoring children.'
+        } elseif (-not $result.label.Contains('os error 32')) {
+            $result.label=Wait-LabelText $app @('os error 32')
+        }
+        Quit-Editor $app
+        if (-not $app.WaitForExit(20000) -or $app.ExitCode -ne 0) {throw 'The installed editor did not quit normally.'}
+        if ($child -and (-not $child.WaitForExit(20000) -or $child.ExitCode -ne 0)) {throw 'The installed watcher failed to quit normally.'}
+        $result.quit=$true
+        [IO.File]::WriteAllText($receipt,($result | ConvertTo-Json -Compress))
+    }
+    $result | ConvertTo-Json -Compress
+    return
 }
 if ($Action -eq 'open') {
     if (@(Editors).Count -or -not [IO.File]::Exists($link)) {throw 'Expected the Start menu shortcut and a stopped editor.'}

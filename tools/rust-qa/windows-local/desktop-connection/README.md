@@ -797,3 +797,31 @@ The guest then shut down normally. The host verified the receipts,
 cleanup and release of the 3072 MiB VM slot. The result is
 `artifacts/rust/prototype/81b3af8/checks/windows-bound-installed-update-1/verified.json`
 with SHA-256 `45aa5e72e6324dc5df97829e7388f48db6b6a5f7e84100d37241a05b893aa4cc`.
+
+#### Open the installed Start menu shortcut during the minor update
+
+Add `--minor-shortcut-starts` to the package-bound minor update command.
+The existing standard user's desktop opens the installed Start menu
+shortcut once during the requested rollback and once during the update.
+The observer uses the ordinary Windows shell and records the request
+time, Explorer session, editor, watcher, imported profile and normal Quit.
+The host compares each request with the matching Windows Installer
+begin and end events (1040 and 1042). The editor process creation time
+shows whether Windows launched it during or after the transaction.
+On a completed run the result is stored under `minorUpdate.shortcutStarts`
+in `verified.json`. If the installer requests a restart, the existing
+`observe-cutover-log` diagnostic can also read the installed file hashes,
+registration, queued installation paths, imported asset IDs and any shortcut
+receipts written by the ordinary desktop before the guest shuts down.
+
+On December 7 the installed editor appeared in Windows Installer event 1025
+in both transactions, under PID 2752 during rollback and PID 3956 during
+update. The rollback returned 1603. The update returned 3010 and the
+package-bound client exited with 1 and instructed the user to restart.
+Before shutdown the guest reported version 3.0.6, all eleven expected file
+hashes, no pending renames in the installation directory and both imported
+asset IDs. The guest then shut down normally. A boot of the updated system,
+the per-launch watcher and Quit receipts, and a second concurrently logged-in
+desktop remain open. The local observation is
+`artifacts/rust/prototype/81b3af8/checks/windows-minor-shortcut-1/shortcut-restart-required.json`
+with SHA-256 `52e3f61acd71f0ec0c8b8a81454cff10b1e9e86b6e89ffb1bb719cdca51a50fb`.

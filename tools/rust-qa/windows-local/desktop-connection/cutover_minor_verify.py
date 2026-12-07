@@ -1,9 +1,11 @@
 """Replay a retained-profile 3.0.5 to 3.0.6 minor update on the host."""
 import hashlib
+from datetime import datetime
 import json
 import re
 import runpy
 from pathlib import Path, PureWindowsPath
+import xml.etree.ElementTree as ET
 
 
 OLD_MSI = '64fdc39111643fc27f09d8b8a12e743923431fc8fa9e308c6c999ad9cd916864'
@@ -110,6 +112,45 @@ def verify_directory(directory, result, old, updated):
     assert len(ids) == 1
 
 
+def verify_shortcut(directory, stage, attempt, result):
+    """Compare the shell request with Windows Installer's own transaction timestamps."""
+    ns = {'e':'http://schemas.microsoft.com/win/2004/08/events/event'}
+    document = ET.fromstring((directory/(stage+'-events.xml')).read_bytes())
+    pair = {}
+    for event in document.findall('e:Event', ns):
+        record = int(event.findtext('e:System/e:EventRecordID', namespaces=ns))
+        code = event.findtext('e:System/e:EventID', namespaces=ns)
+        if record < attempt['eventRecord'] or code not in ('1040','1042'):
+            continue
+        fields = [node.text for node in event.findall('e:EventData/e:Data', ns)]
+        if fields[0] != r'C:\ifw-runtime\msi-state\minor\prototype.msi':
+            continue
+        when = event.find('e:System/e:TimeCreated', ns).get('SystemTime')
+        assert code not in pair, 'Ambiguous installer transaction'
+        pair[code] = (record, fields[1], datetime.fromisoformat(when))
+    start, end = pair['1040'], pair['1042']
+    requested = datetime.fromisoformat(attempt['requestedUtc'])
+    assert start[0] == attempt['eventRecord'] and start[0] < end[0] and start[1] == end[1]
+    assert start[2] <= requested <= end[2], 'The shell request fell outside the Windows Installer transaction'
+    assert requested <= datetime.fromisoformat(attempt['returnedUtc'])
+    assert attempt['session'] == result['session'] and attempt['userSid'] == result['userSid']
+    assert attempt['explorerPid'] == result['explorerPid'] and attempt['shortcut'] == result['shortcut']
+    transaction = dict(startRecord=start[0], endRecord=end[0], beginUtc=start[2].isoformat(), endUtc=end[2].isoformat())
+    if 'launchError' in attempt:
+        assert attempt['errorCode'] in (32, 1618) and 'editorPid' not in attempt
+        return transaction
+    expected = result['guardedImport']['guard']['session']
+    assert attempt['editor'] == expected['editor'] and attempt['hwnd'] > 0 and attempt['editorPid'] > 0
+    process_started = datetime.fromisoformat(attempt['editorStartedUtc'])
+    assert attempt['quit'] and process_started >= requested
+    if 'workerPid' in attempt:
+        assert attempt['workerPid'] > 0 and attempt['worker'] == expected['worker']
+        assert attempt['profile'] == result['privateRustProfile']
+    else:
+        assert 'os error 32' in attempt['label']
+    return dict(transaction, processStartedDuringTransaction=process_started <= end[2])
+
+
 def verify_bound(directory, inputs, result, package, sha):
     media = inputs['cutoverInputs']
     pins = media['minorUpdate']['boundClient']
@@ -120,11 +161,15 @@ def verify_bound(directory, inputs, result, package, sha):
     assert seal['sealedSha256'] == sha(directory/'minor'/client)
     assert seal['embeddedMsiSha256'] == package['sha256'] and seal['revision'] == pins['revision']
     observer = runpy.run_path(str(Path(__file__).with_name('cutover_events.py')))
-    observation = json.loads((directory/'minor-bound-observation.json').read_bytes())
     observed = result['guardedImport']['minorUpdate']['boundOverlap']
-    assert all(observed[key] == value for key, value in observation.items())
+    shortcuts = media['minorUpdate'].get('shortcutStarts')
+    if shortcuts:
+        assert observed is None
+    else:
+        observation = json.loads((directory/'minor-bound-observation.json').read_bytes())
+        assert all(observed[key] == value for key, value in observation.items())
     stages = [('minor-active',1),('minor-rollback',1603),('minor-update',0)]
-    if observation['completed']:
+    if not shortcuts and observation['completed']:
         stages.append(('minor-overlap',1603))
     for name, code in stages:
         detail = json.loads((directory/(name+'-client.json')).read_bytes())
@@ -144,6 +189,12 @@ def verify_bound(directory, inputs, result, package, sha):
             if name == 'minor-rollback':
                 assert any(event['code'] == 1013 and 'Requested private minor update rollback after InstallExecute.'
                            in ' '.join(event['data']) for event in events), events
+    if shortcuts:
+        attempts = result['guardedImport']['minorUpdate']['shortcutStarts']
+        assert set(attempts) == {'minor-rollback', 'minor-update'}
+        for stage, attempt in attempts.items():
+            verify_shortcut(directory, stage, attempt, result)
+        return
     if not observation['completed']:
         assert observation.get('error') or ('clientExit' in observation and observation['clientExit'] != 1603)
         return

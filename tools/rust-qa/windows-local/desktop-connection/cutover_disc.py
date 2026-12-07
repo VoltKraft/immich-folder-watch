@@ -45,7 +45,7 @@ def stage_client(client_archive, directory, prefix=''):
     return origin
 
 
-def stage(root, seed, package, client_archive, sdk, extension, shipping, *, installed_profile=False, minor_update=None, minor_guard_probe=False, minor_guard_client=None):
+def stage(root, seed, package, client_archive, sdk, extension, shipping, *, installed_profile=False, minor_update=None, minor_guard_probe=False, minor_guard_client=None, minor_shortcut_starts=False):
     checksum = SHA(package)
     revision = check_package(checksum, installed_profile)
     files = {'release.msi': shipping, 'new.zip': package, 'wix.nupkg': sdk, 'util.nupkg': extension,
@@ -91,6 +91,9 @@ def stage(root, seed, package, client_archive, sdk, extension, shipping, *, inst
             guard = HERE/'cutover_directory_probe.py'
             shutil.copyfile(guard, directory/guard.name)
             minor['minorUpdate']['directoryProbe'] = SHA(guard)
+        if minor_shortcut_starts:
+            (directory/'observe-shortcut').touch(exist_ok=False)
+            minor['minorUpdate']['shortcutStarts'] = True
         if minor_guard_client:
             minor['minorUpdate']['boundClient'] = stage_client(minor_guard_client, directory, 'minor-')
             for name in ('cutover_bound_minor.py', 'cutover_directory_probe.py'):
@@ -230,7 +233,9 @@ def retrieve(root, out, required):
         results.extend('minor-'+stage+'.json' for stage in ('active','rollback','update'))
         results.append('minor-active.log')
         if 'boundClient' in pins:
-            results.extend(('minor/'+UPGRADE, 'minor/client.json','minor-bound-observation.json'))
+            results.extend(('minor/'+UPGRADE, 'minor/client.json'))
+            if not pins.get('shortcutStarts'):
+                results.append('minor-bound-observation.json')
             results.extend('minor-'+stage+suffix for stage in ('active','rollback','update')
                            for suffix in ('-client.json','-events.xml'))
         else:
@@ -325,7 +330,8 @@ def verify_trial(out):
             receipts.extend(sorted((out/'installer').glob('minor-*-client.json')))
             receipts.extend(sorted((out/'installer').glob('minor-*-events.xml')))
             receipts.extend((out/'installer/minor'/UPGRADE, out/'installer/minor/client.json'))
-            receipts.append(out/'installer/minor-bound-observation.json')
+            if not inputs['cutoverInputs']['minorUpdate'].get('shortcutStarts'):
+                receipts.append(out/'installer/minor-bound-observation.json')
         receipts.extend(out/'installer/minor'/name for name in ('build.json','prototype.msi','wix-1.log','wix-2.log'))
     verified = dict(client=build['client'], revision=inputs['revision'], candidateSha256=build['sha256'],
                     compilerArchiveSha256=inputs['cutoverInputs']['compilerArchiveSha256'], originalMsiSha256=WPF_MSI,
@@ -341,7 +347,12 @@ def verify_trial(out):
             'assetIdsAfterUpdate': [row['asset_id'] for row in profile['minorUpdate']['restart']['sync_entries']],
             'assetIdsAfterReturn': [row['asset_id'] for row in profile['reopenedWpf']['after']['sync_entries']],
         }
-        if 'boundClient' in inputs['cutoverInputs']['minorUpdate']:
+        if inputs['cutoverInputs']['minorUpdate'].get('shortcutStarts'):
+            verified['minorUpdate']['shortcutStarts'] = {
+                stage: dict(attempt, transaction=minor['verify_shortcut'](out/'installer', stage, attempt, result))
+                for stage, attempt in profile['minorUpdate']['shortcutStarts'].items()
+            }
+        elif 'boundClient' in inputs['cutoverInputs']['minorUpdate']:
             observed = profile['minorUpdate']['boundOverlap']
             verified['minorUpdate']['concurrentLaunch'] = observed
     (out/'verified.json').write_text(json.dumps(verified, indent=2, sort_keys=True)+'\n', encoding='utf-8')

@@ -59,7 +59,7 @@ try {
         $build = New-ScheduledTaskAction -Execute 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe' -Argument $arguments -WorkingDirectory $runtime
         Register-ScheduledTask -TaskName IFWPrototypeInstaller -Action $build -Trigger $logon -Principal $system | Out-Null
         $batchObserver = Join-Path $runtime 'prototype-msi\cutover_bound_minor.py'
-        if ([IO.File]::Exists($batchObserver)) {
+        if ([IO.File]::Exists($batchObserver) -and -not [IO.File]::Exists((Join-Path $runtime 'prototype-msi\observe-shortcut'))) {
             # A second logon of the same standard account opens only the private import.
             # Supply its disposable setup credential directly to Task Scheduler.
             $batchAction = New-ScheduledTaskAction -Execute (Join-Path $runtime 'python.exe') -Argument ('-X utf8 -IB '+$batchObserver)
