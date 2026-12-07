@@ -311,7 +311,9 @@ def main():
     spec = read_json(HERE/'manifest.json')
     assert args.editor == expected and spec['mode'] == 'prototype-msi'
     assert args.output.parent == Path(r'C:\ifw-ui')
-    if Path('C:/ifw-runtime/prototype-msi/legacy-service.msi').is_file():
+    if Path('C:/ifw-runtime/prototype-msi/service-successor.json').is_file():
+        report = runpy.run_path(str(HERE/'service_migration_candidate.py'))['user_trial'](args.output.parent, spec)
+    elif Path('C:/ifw-runtime/prototype-msi/legacy-service.msi').is_file():
         report = runpy.run_path(str(HERE/'service_migration.py'))['user_trial'](globals(), args.output.parent, spec)
     elif Path('C:/ifw-runtime/prototype-msi/NativeEventLog.wxs').is_file():
         report = runpy.run_path(str(HERE/'prototype_msi_events.py'))['user_trial'](globals(), expected, args.output.parent, spec)

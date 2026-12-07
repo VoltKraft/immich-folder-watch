@@ -15,7 +15,7 @@ try {
     if (-not ([IO.File]::Exists($python) -and [IO.File]::Exists($entry))) {
         throw 'Missing executable or script in the protected provisioning directory.'
     }
-    $builder = if ([IO.File]::Exists((Join-Path $code 'legacy-service.msi'))) { 'service_migration.py' } else { 'build.py' }
+    $builder = if ([IO.File]::Exists((Join-Path $code 'legacy-service.msi')) -and -not [IO.File]::Exists((Join-Path $code 'service-successor.json'))) { 'service_migration.py' } else { 'build.py' }
     $start = [ordered]@{
         userSid=[Security.Principal.WindowsIdentity]::GetCurrent().User.Value
         scriptSha256=(Get-FileHash -LiteralPath $entry).Hash.ToLowerInvariant()
