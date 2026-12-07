@@ -714,6 +714,19 @@ mod tests {
         select_viewer(doc, base, latest, false)
     }
 
+    fn assert_file_view(view: Value, expected: &Directory) {
+        let path = view["directory"].as_str().expect("file viewer directory");
+        assert_eq!(view, json!({"target":"file", "directory":path}));
+        // Windows may expand an 8.3 ancestor. Open the reported directory
+        // without following a final reparse point and compare the live handles.
+        let actual = Directory::open_root(Path::new(path)).unwrap();
+        assert_eq!(
+            actual.directory_identity().unwrap(),
+            expected.directory_identity().unwrap(),
+            "unexpected log directory: {path}"
+        );
+    }
+
     fn config(target: &str, directory: &Path) -> DecodedConfig {
         let settings = json!({"logging":{"target":target, "logDirectory":directory}});
         ifw_persistence::config_yaml::decode_with_profile(
@@ -737,7 +750,8 @@ mod tests {
             assert_eq!(view()["target"], "activity");
             assert!(!path.exists());
             std::fs::create_dir(&path).unwrap();
-            assert_eq!(view(), json!({"target":"file", "directory":path}));
+            let expected = Directory::open_root(&path).unwrap();
+            assert_file_view(view(), &expected);
             record(
                 &live.0,
                 "file",
@@ -746,8 +760,8 @@ mod tests {
                 Event::SettingsSaved,
             )
             .unwrap();
-            assert_eq!(view(), json!({"target":"file", "directory":path}));
-            assert_eq!(viewer(config("file", &path), &live.0, None), view());
+            assert_file_view(view(), &expected);
+            assert_file_view(viewer(config("file", &path), &live.0, None), &expected);
             // A previously populated destination can cease to accept writes.
             assert_eq!(
                 viewer(config("file", &path), base, Some(FILE_UNAVAILABLE))["target"],
@@ -761,10 +775,8 @@ mod tests {
         let p = Private::new();
         let file = p.0.join("immich-folder-watch-20000101.log");
         std::fs::write(&file, b"unrelated private text").unwrap();
-        assert_eq!(
-            viewer(config("file", &p.0), &p.0, None),
-            json!({"target":"file", "directory":p.0})
-        );
+        let expected = Directory::open_root(&p.0).unwrap();
+        assert_file_view(viewer(config("file", &p.0), &p.0, None), &expected);
         assert_eq!(
             viewer(config("file", &file), &p.0, None)["target"],
             "activity"
