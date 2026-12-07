@@ -1,16 +1,23 @@
 # Portable Windows x64 sources
 
-This kit corresponds to the three executable files in the portable ZIP from
-`cb1668f976fc7ac9593d7769a20c7487e1959be0`. The ZIP SHA-256 is
-`6cfcd9ba8dd71e60d6c673a736c1206ec13f7f04c54de3fd433e3945f5cacf60`.
-It carries the original Git commit, four Cargo locks, 472 original registry
+The assembler selects the source revision by the SHA-256 of the entire portable
+ZIP and checks both original compiler archives for the same revision.
+
+| Portable revision | Windows ZIP SHA-256 | Release linker |
+|---|---|---|
+| `cb1668f976fc7ac9593d7769a20c7487e1959be0` | `6cfcd9ba8dd71e60d6c673a736c1206ec13f7f04c54de3fd433e3945f5cacf60` | Microsoft `link.exe` |
+| `6dc70469977e364a35faf196b97430897ff9f048` | `3ae545dd2ea8533ea7365c0a47857fb12cb3d5c9ed310f299c261720123056f0` | Rust 1.100.0 `rust-lld.exe` |
+
+Each kit carries the original Git commit, four Cargo locks, 472 original registry
 archives, the reviewed GUI inputs including fonts, the private hyper-util
 source and patch inputs, both filtered Cargo vendor trees, the exact portable
 notices/SPDX, and the original native compiler receipts. The latter distinguish
 the 162 editor units and 159 worker units, including host-side build tools.
 `kit.json` lists hashes of the kit files. The archive's SHA-256 identifies
 that manifest and the complete distribution. The original executable images
-are available separately in the tested ZIP.
+are available separately in the tested ZIP. For `6dc70469`,
+`reference/portable-package.json` records both package assemblies, the native
+compiler archives, the package files and the executable hashes in the SPDX.
 
 ## Create the kit in the project checkout
 
@@ -19,13 +26,17 @@ creator reads the original Git objects and the project input caches. The
 output file must be new.
 
 ```sh
-base=artifacts/rust/prototype/cb1668f
+base=artifacts/rust/prototype/6dc7046
 python3 -B tools/rust-qa/prototype/offline/windows/kit.py \
   --package "$base/windows-x64/immich-folder-watch-windows-x64.zip" \
+  --package-receipt "$base/checks/windows-package.json" \
   --desktop "$base/windows-compiler/desktop.zip" \
   --worker "$base/windows-compiler/worker.zip" \
   --output "$base/offline/windows-x64-sources.tar"
 ```
+
+For the historical assembly set `base=artifacts/rust/prototype/cb1668f`
+and omit `--package-receipt`.
 
 ## Restore and check the sources without a network connection
 
@@ -56,7 +67,9 @@ headers, libraries and linker on PATH. Use Rust's native x64 MSVC distribution
 as pinned in the restored `rust/toolchain-inputs.json`. Its complete archive
 SHA-256 is `8c9dabd0a03ebb9d9b8f64fc5298b22ce3c5de7c80e38a075fcc6d81a0e1e7ec`.
 The SDK is `10.0.26100.0`. The starter's `reference/starter.json` supplies the
-exact `link.exe` and three OS import-library hashes, Rust version and host.
+release linker and three OS import-library hashes, Rust version and host.
+The `6dc70469` replay also compares the COFF linker, Visual C++ toolset
+version, source path remapping and linker flags with that build's record.
 The SDK resource build from the same worker workflow recorded Visual C++ tools
 `14.52.37025`. Full independent hashes of all MSVC/SDK tools, C/C++ headers,
 CRT and import libraries used for the editor and worker were not retained.
@@ -71,10 +84,11 @@ The native entry uses the original revision's starter linker, worker build
 and editor build. It checks the observed compiler-unit sets, features and
 linked-library directives against the Windows receipts. `pe-comparison.json`
 contains the three expected and observed full-image hashes. A difference
-returns failure and leaves the images for examination. The original PE
-headers and debug entries contain link-time timestamps. The editor and worker
-also contain CodeView identifiers and absolute compiler source paths. An
-offline source check does not establish a byte-identical native PE rebuild.
+returns failure and leaves the images for examination. The `cb1668f9` images contain link-time timestamps. Its editor and worker
+also contain CodeView identifiers and absolute compiler source paths. Each
+`6dc70469` program uses a zero COFF timestamp, an empty PE debug directory
+and remapped source paths. A complete cold compilation in an offline native
+Windows guest is outstanding for both revisions.
 The portable ZIP and the MSI remain separate deliverables.
 
 ### Archived Windows x64 build inputs
@@ -101,12 +115,11 @@ Under `artifacts/rust/prototype/cb1668f/offline/`,
 `rust-windows-distribution.json` records the Rust compiler, Cargo, standard
 library and linker comparisons. The historical records identify `cl.exe`, C/C++
 headers and the remaining libraries only at toolset or package level. The
-Microsoft packages stay separate from the source archive. A cold build of all
-three images on an offline Windows x64 guest remains outstanding.
+Microsoft packages stay separate from the source archive.
 
-To reproduce the archived source TAR itself, use the assembler and README
-from commit `fee1a9b7`. The assembler includes its README in the archive.
-Both original assemblies yielded SHA-256
+For the historical TAR the assembler retrieves the original README and replay
+script from `fee1a9b7`. Both original assemblies and the current generator
+yielded SHA-256
 `20495cc12af100c8d35aba919085d3cd531b5497f209b149803fda0764d2fd11`.
 
 ### Relink a modified desktop
@@ -123,7 +136,7 @@ Set-Location C:\ifw-work\project
 $env:CARGO_NET_OFFLINE = 'true'
 $env:CARGO_HOME = 'C:\ifw-work\desktop-cargo'
 $env:CARGO_TARGET_DIR = 'C:\ifw-work\modified-target'
-$env:IFW_BUILD_REVISION = 'cb1668f976fc7ac9593d7769a20c7487e1959be0'
+$env:IFW_BUILD_REVISION = git rev-parse HEAD
 cargo build --frozen --release --target x86_64-pc-windows-msvc --manifest-path rust\desktop\Cargo.toml
 ```
 

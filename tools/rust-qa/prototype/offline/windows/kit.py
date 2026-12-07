@@ -13,14 +13,24 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 sys.path.insert(0, str(HERE.parents[2]))
 from prototype.offline.kit import archive, git_objects
-from input_set import ROOT, stage
+from input_set import ROOT, git_blob, stage
 from replay import TARGET, digest, read
 
-REVISION = 'cb1668f976fc7ac9593d7769a20c7487e1959be0'
-INPUTS = {
-    'package': '6cfcd9ba8dd71e60d6c673a736c1206ec13f7f04c54de3fd433e3945f5cacf60',
-    'desktop': '6ac1c22a8dd1f4bbc2be4b6b1df8c3c2141323c9148b09a57cf2f1cc90f9a270',
-    'worker': '26823a3e59b84fc3a5f83e81d34ea59f34020602479fa952e0748d2ce1c80207',
+HISTORICAL = 'cb1668f976fc7ac9593d7769a20c7487e1959be0'
+HISTORICAL_ASSEMBLER = 'fee1a9b7084d212a3e58f9e272da2aa5cf855766'
+PACKAGE_RECEIPT_SHA256 = 'd0bc1c972efab8fd395c7c4810564ec3f1748e53cf08d632427a6890773a907a'
+REPRODUCIBLE = '6dc70469977e364a35faf196b97430897ff9f048'
+ARCHIVES = {
+    HISTORICAL: {
+        'package': '6cfcd9ba8dd71e60d6c673a736c1206ec13f7f04c54de3fd433e3945f5cacf60',
+        'desktop': '6ac1c22a8dd1f4bbc2be4b6b1df8c3c2141323c9148b09a57cf2f1cc90f9a270',
+        'worker': '26823a3e59b84fc3a5f83e81d34ea59f34020602479fa952e0748d2ce1c80207',
+    },
+    REPRODUCIBLE: {
+        'package': '3ae545dd2ea8533ea7365c0a47857fb12cb3d5c9ed310f299c261720123056f0',
+        'desktop': '49fea34cc13fee64d04b01998a02a882868f35be184f2285c7502868444e5438',
+        'worker': 'e5b4c6a7fed1cb7e80dca3a3816bddea3e9af1694ed2b53d2cfc698359a917cc',
+    },
 }
 VENDOR_TARS = {
     'desktop': 'abc6d4486579a692a2cbbefa05a8d3ae6eb79b001294eb25949793a483d89020',
@@ -31,8 +41,12 @@ PROGRAMS = {'desktop': 'immich-folder-watch.exe', 'worker': 'immich-folder-watch
 
 
 def reference(directory, package, desktop, worker):
-    for name, path in [('package', package), ('desktop', desktop), ('worker', worker)]:
-        if digest(path) != INPUTS[name]:
+    package_hash = digest(package)
+    revision = next((rev for rev, hashes in ARCHIVES.items() if hashes['package'] == package_hash), None)
+    if revision is None:
+        raise ValueError('The package archive differs from the qualified Windows builds')
+    for name, path in [('desktop', desktop), ('worker', worker)]:
+        if digest(path) != ARCHIVES[revision][name]:
             raise ValueError(f'The {name} archive differs from the original Windows build')
     directory.mkdir()
     with zipfile.ZipFile(package) as portable, zipfile.ZipFile(desktop) as gui, zipfile.ZipFile(worker) as core:
@@ -43,7 +57,7 @@ def reference(directory, package, desktop, worker):
             recorded = origin.read(receipt)
             facts = json.loads(recorded)
             prefix = 'immich-folder-watch-windows-x64/'
-            if (facts['revision'] != REVISION or facts['target'] != TARGET or
+            if (facts['revision'] != revision or facts['target'] != TARGET or
                     hashlib.sha256(data).hexdigest() != facts.get('executableSha256', facts.get('sha256')) or
                     data != portable.read(prefix + exe) or
                     recorded != portable.read(prefix + exe.removesuffix('.exe') + '-compiler.json')):
@@ -51,19 +65,39 @@ def reference(directory, package, desktop, worker):
             (directory / (name + '.json')).write_bytes(recorded)
         (directory / 'worker-sources.json').write_bytes(core.read('sources.json'))
         (directory / 'third-party-notices.zip').write_bytes(portable.read(prefix + 'third-party-notices.zip'))
+    return revision
 
 
-def create(output, package, desktop, worker):
+def package_record(src, dest, revision):
+    data = src.read_bytes()
+    if hashlib.sha256(data).hexdigest() != PACKAGE_RECEIPT_SHA256:
+        raise ValueError('The portable package receipt differs from the qualified record')
+    record = json.loads(data)
+    archives = ARCHIVES[revision]
+    if (record['revision'] != revision or record['packageSha256'] != archives['package']
+            or record['repeatSha256'] != archives['package']
+            or any(record['compilerInputs'][program]['digest'] != 'sha256:' + archives[program]
+                   for program in ('desktop', 'worker'))):
+        raise ValueError('The actual package or compiler archive differs from the package receipt')
+    dest.write_bytes(data)
+
+
+def create(output, package, desktop, worker, package_receipt=None):
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=output.parent) as temp:
         work = Path(temp)
         kit = work / 'kit'
         kit.mkdir()
-        reference(kit / 'reference', package, desktop, worker)
+        revision = reference(kit / 'reference', package, desktop, worker)
+        if revision == REPRODUCIBLE:
+            receipt = package_receipt or ROOT / 'artifacts/rust/prototype/6dc7046/checks/windows-package.json'
+            package_record(receipt, kit / 'reference/portable-package.json', revision)
+        elif package_receipt is not None:
+            raise ValueError('The historical source kit predates the embedded portable package receipt')
         original = kit / 'inputs'
         original.mkdir()
-        inputs = stage(REVISION, original)
-        git_objects(kit, REVISION)
+        inputs = stage(revision, original)
+        git_objects(kit, revision)
         gui = read(kit / 'reference/desktop.json')
         core = read(kit / 'reference/worker-sources.json')
         gui_dir = ROOT / 'artifacts/rust/gui-registry' / gui['registryReceiptSha256']
@@ -81,9 +115,13 @@ def create(output, package, desktop, worker):
             if digest(packed) != VENDOR_TARS[name]:
                 raise ValueError(f'The {name} Cargo vendor files differ from the qualified Windows inputs')
         for name in ('README.md', 'replay.py'):
-            shutil.copyfile(HERE / name, kit / name)
+            if revision == HISTORICAL:
+                path = (HERE / name).relative_to(ROOT).as_posix()
+                (kit / name).write_bytes(git_blob(HISTORICAL_ASSEMBLER, path))
+            else:
+                shutil.copyfile(HERE / name, kit / name)
         files = {path.relative_to(kit).as_posix(): digest(path) for path in sorted(kit.rglob('*')) if path.is_file()}
-        manifest = dict(revision=REVISION, target=TARGET, compilerArchives=INPUTS, inputs=inputs, files=files)
+        manifest = dict(revision=revision, target=TARGET, compilerArchives=ARCHIVES[revision], inputs=inputs, files=files)
         (kit / 'kit.json').write_text(json.dumps(manifest, indent=2, sort_keys=True) + '\n', encoding='utf-8', newline='\n')
         finished = work / 'kit.tar'
         archive(kit, finished)
@@ -95,4 +133,6 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ('package', 'desktop', 'worker', 'output'):
         parser.add_argument('--' + name, type=Path, required=True)
+    parser.add_argument('--package-receipt', type=Path,
+                        help='original windows-package.json for the reproducible build (defaults to the project cache)')
     create(**vars(parser.parse_args()))

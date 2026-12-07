@@ -131,19 +131,28 @@ def prepare(kit, work, manifest):
     return repo, env, gui_env, sources
 
 
+def check_toolset(reference, observed, libraries):
+    # The two PE fields are measured after linking by the original build.
+    expected = {key: value for key, value in reference['codegen'].items()
+                if key not in ('coffTimestamp', 'debugDirectoryBytes')}
+    if (observed != expected or observed['linkerSha256'] != reference['linkerSha256']
+            or observed['windowsSdk'] != reference['windowsSdk'] or observed['rustc'] != reference['rustc']):
+        raise ValueError('Native Windows compiler, SDK or linker differs from the original build')
+    if any(digest(libraries / n) != h for n, h in reference['sdkImportLibrarySha256'].items()):
+        raise ValueError('Windows SDK import libraries differ from the original starter build')
+
+
 def native(root, work, env, gui_env, sources):
+    if os.name != 'nt':
+        raise ValueError('Use the native Windows x64 compiler recorded in reference/starter.json')
     from gui.prototype_build import compile_desktop
+    from prototype import windows_codegen
 
     records = KIT / 'reference'
     reference = read(records / 'starter.json')
-    if os.name != 'nt' or subprocess.check_output(['rustc', '-vV'], text=True).splitlines() != reference['rustc']:
-        raise ValueError('Use the native Windows x64 compiler recorded in reference/starter.json')
-    sdk = os.environ['WindowsSDKVersion'].strip('\\/')
-    libraries = Path(os.environ['WindowsSdkDir']) / 'Lib' / sdk / 'um/x64'
-    linker = shutil.which('link.exe')
-    if (sdk != reference['windowsSdk'] or not linker or digest(Path(linker)) != reference['linkerSha256'] or
-            any(digest(libraries / n) != h for n, h in reference['sdkImportLibrarySha256'].items())):
-        raise ValueError('Windows SDK, linker or OS import libraries differ from the original starter build')
+    _, observed, _, _ = windows_codegen.release(env)
+    libraries = Path(os.environ['WindowsSdkDir']) / 'Lib' / observed['windowsSdk'] / 'um/x64'
+    check_toolset(reference, observed, libraries)
     qa = root / 'tools/rust-qa'
     output = work / 'programs'
     output.mkdir()
@@ -153,13 +162,19 @@ def native(root, work, env, gui_env, sources):
     compile_desktop(root / 'rust/desktop', 'immich-folder-watch.exe', TARGET, gui_env, output,
                     sources['desktopVendorSha256'], sources['revision'])
     comparison = {}
-    for program, filename, image_field in [('desktop', 'compiler.json', 'executableSha256'),
-                                          ('worker', 'build.json', 'sha256'), ('starter', 'launcher-compiler.json', 'sha256')]:
-        fresh, expected = read(output / filename), read(records / (program + '.json'))
+    for program, receipt, image, image_field in [
+        ('desktop', 'compiler.json', 'immich-folder-watch.exe', 'executableSha256'),
+        ('worker', 'build.json', 'immich-folder-watch-worker.exe', 'sha256'),
+        ('starter', 'launcher-compiler.json', 'Start-Immich-Folder-Watch.exe', 'sha256'),
+    ]:
+        fresh, expected = read(output / receipt), read(records / (program + '.json'))
         if fresh.keys() != expected.keys() or any(fresh[k] != expected[k] for k in expected if k != image_field):
             raise ValueError(f'{program} compiler inputs or observed Cargo units differ')
-        comparison[program] = dict(expected=expected[image_field], actual=fresh[image_field],
-                                   identical=fresh[image_field] == expected[image_field])
+        actual = digest(output / image)
+        if actual != fresh[image_field]:
+            raise ValueError(f'{program} image differs from its compiler receipt')
+        comparison[program] = dict(expected=expected[image_field], actual=actual,
+                                   identical=actual == expected[image_field])
     return comparison
 
 
