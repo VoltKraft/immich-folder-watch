@@ -76,10 +76,22 @@ The [local Windows trial](../tools/rust-qa/windows-local/desktop-connection/READ
 exercises the saved Linux target and the effective Windows file destination
 before the first Save. See `624609e/checks/windows-package.json` for the
 compiler and package evidence.
-In the first combined guest run, the follow-up log-target observer stopped
-when Windows UI Automation refused to expand a combo box. The completed
-portable sign-in has its own receipt. See
-`624609e/checks/windows-portable-update-2/log-target-failure.json`.
+On a fresh local Windows Server 2025 x64 VM, the standard user opened
+the packaged editor three times. With the imported Linux journal setting
+the first upload went to the configured file. The editor displayed Windows
+Event Log and preserved the YAML until the user saved a transfer-order
+change. Save wrote `eventLog` and backed up the prior bytes. With no
+registered event source, the next watcher recorded its startup in the
+private session log. It retained the original row ID and transfer time,
+and the peer received one original in total. The archived `1e88621d`
+worker had used only the private fallback before Save. The 3 GiB VM shut
+down normally. See `624609e/checks/windows-foreign-log-target/verified.json`,
+SHA-256 `aa0accf277b5a687d58ff2dda59e122d15d265bf8d716974ebf23898af4c68cf`.
+
+The earlier combined guest completed its separate portable sign-in before
+the follow-up log-target observer stopped at a combo box. The standalone
+replay clicked the visible setting and verified newly appended log bytes
+after restart. Both observer failures are retained in the test directories.
 
 ### Installed GNOME update at `1e88621d`
 
@@ -286,6 +298,46 @@ See `e2b012b/checks/windows-tray-restart-c3afd9a7/verified.json`
 (SHA-256 `5abc7d8d84170b23b3c57ddc3d969867b0d7f55bdef3102951ca36eb1fca70ec`).
 
 ### Offline build of the portable Linux archive
+
+The Linux x64 source kit for `624609e7` also covers the installed GNOME
+Flatpak. The previous packager produced different SHA-256 digests from the
+same portable input even though the installed OSTree commit and its
+contents matched. Two bytes differed in the outer bundle creation time.
+Using the Git commit time for that field produced two byte-identical
+21,439,504-byte bundles with SHA-256
+`e7fd65d01b7e8b56070e72633f4e615ce96d70e8e6d5368be4e79cb7c84024ec`.
+Both imported as OSTree commit
+`051096a7c62a3839d4d6005d441068a18fb21c608bfdda08b2e963b32ae6a359`.
+A control bundle with the same commit and programs but a different origin
+URL was rejected before the source kit was written.
+
+The corrected distributable kit, `624609e/offline/current-final/immich-folder-watch-linux-x64-sources.tar`
+(SHA-256 `1eef4aed1f988e144a4e71b55f4e2fd2d14f6096b45a0ebc3ba0a550ca9730f1`),
+reproduced the portable archive and this complete Flatpak in a single
+cold build with no network. All eight portable members matched, including
+the editor and worker. Importing the rebuilt Flatpak into a fresh OSTree
+repository yielded the same commit. Both archives compared byte for byte
+with the GNOME test packages. The build receipt is
+`624609e/offline/current-final/build/result.json`
+(SHA-256 `0113e140c6929e114e9163997393be9c5299f89e890ac7da4737c9a2aae410dc`).
+
+The original Flatpak (`23863144…b033`) was reproduced from a cold build
+of the portable archive, using its recorded creation time. The first
+isolated import failed because `/var/tmp` was absent. Repeating the import
+with a private temporary filesystem there succeeded. Replaying the packaging
+step from the cold build then reproduced the original bundle byte for byte.
+See `624609e/offline/historical-final/from-clean-build/result.json`,
+`624609e/checks/flatpak-ostree-tmp-2/result.json` and
+`624609e/checks/flatpak-foreign-metadata/verified.json`.
+
+The normalized package updated the installed `1e88621d` build on GNOME
+Shell 51.1. With the reviewed Documents portal confined to that test
+desktop, three uploads and one download retained their four distinct
+Immich IDs through restart. With the stock portal and a direct grant for
+one camera folder, the same bundle uploaded its photo once in two sessions
+and the adjacent folder stayed hidden. See
+`624609e/checks/gnome-deterministic-installed-update/result.json` and
+`624609e/checks/gnome-deterministic-stock-portal/result.json`.
 
 The `1e88621d` [source kit](../tools/rust-qa/prototype/offline/README.md)
 has SHA-256 `fe986cca31595645ad12873fceb1d8118da0ef184b63d75696e3109ba2d9f066`.

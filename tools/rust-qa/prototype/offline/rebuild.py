@@ -141,7 +141,9 @@ def sandbox():
     # offline flag alone would still allow arbitrary access by build helpers.
     cmd = ['bwrap', '--unshare-all', '--die-with-parent', '--new-session', '--clearenv',
            '--ro-bind', '/usr', '/usr', '--ro-bind', '/etc', '/etc', '--proc', '/proc', '--dev', '/dev',
-           '--tmpfs', '/tmp', '--tmpfs', '/run', '--dir', '/home/builder']
+           '--tmpfs', '/tmp', '--tmpfs', '/run', '--dir', '/home/builder',
+           # Flatpak uses an anonymous file in /var/tmp when importing the bundle.
+           '--dir', '/var', '--tmpfs', '/var/tmp']
     for path in ('/bin', '/lib', '/lib64', '/sbin'):
         if Path(path).exists():
             cmd.extend(['--ro-bind', path, path])
