@@ -26,6 +26,18 @@ The guided handover with the signed 3.0.4 Flatpak also passed on this
 package. See `gnome-guided-handover/result.json` (SHA-256
 `f8c47264b1ac2632303ec9ff5244198616ffb4d57662aadb191a2172e916cd4d`).
 
+Opening the update while the old GNOME editor was running kept a disabled
+login entry off. After enabling startup, a foreground launch for the
+matching profile updated the entry. A background launch and a launch for
+another profile preserved the existing selection. See
+`gnome-portable-running-update/result.json` (SHA-256
+`479855269e28cd3adf6ea1723f95435dad0bdbb2cd4ac63c1cc12e487accc18e`).
+An independent Ubuntu build produced the same archive. In GNOME,
+Job Notebook completed its hidden job, reopened through the tray and
+retained its setting after restart. Quitting the notebook left the
+product running. See `gnome-job-notebook/verified.json` (SHA-256
+`79977a1529e72d024ce758c7bed4b65e0d607bfc7097dca980d799c16007a1ed`).
+
 ### IPv6 connections using a saved interface index
 
 The `10129734` Ubuntu x64 package reopened profiles containing the
@@ -38,6 +50,17 @@ start and left the other link idle. Unknown indices sent no requests.
 The existing named-interface cases passed with the same package.
 The Windows network comparison remains open.
 [Reproduction](../tools/rust-qa/prototype/README.md#reach-an-ipv6-link-local-server-on-a-named-linux-interface).
+
+The first compiler assessments on `d5d06cb0` rejected the changed
+connector source against the previous dependency inventory. At
+`f3984084`, offline reconstruction checked the previous and current
+inventories across all four targets. The sole source difference was
+`hyper-util/src/client/legacy/connect/dns.rs`. All package versions,
+selected features, notices and upstream archives matched. With the new
+source hashes pinned, the four transport and ordinary-editor graph
+checks passed. See `d5d06cb/checks/realtime-graph-review/combined-verified.json`
+under `artifacts/rust/prototype` (SHA-256
+`904ea0f17b042154bfe68b3a94bdd21a737511ae6566cf97504b6b67d164412b`).
 
 With the same worker still running and its first TCP connection closed,
 both indices reached their original peer again after a second exchange
