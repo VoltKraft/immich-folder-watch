@@ -25,6 +25,19 @@ one unchanged file and zero uploads or downloads. See
 `artifacts/rust/prototype/2c104c7/checks/gnome-https-first/result.json`
 (SHA-256 `d9d6714f790124dd51c4156340ecd2be5f348ccfa3c20af4f8192822420c6a55`).
 
+### GNOME login after moving the `2c104c74` portable update
+
+After the `1869f8e1` program directory was removed, opening the new package
+once with the existing profile updated its login entry. GNOME Shell 51.1
+then started the editor and its worker from the new directory via both GIO
+and the generated systemd user service. Both paths reopened the original
+SQLite database (inode 1231027). Private Immich 3.4.2 received the pre-update
+photo once and one new photo at each background start. All three original
+files matched their saved asset IDs and bytes. The local Windows x64 result
+for the preceding package pair is recorded below. See
+`artifacts/rust/prototype/2c104c7/checks/gnome-portable-relocation/result.json`
+(SHA-256 `2211da05c69f9a289a7cc0786f41191852743d7ba76878d8fdb2a8633623328b`).
+
 ### Portable login from a new directory at `1869f8e1`
 
 The local Windows Server 2025 x64 VM updated from `6dc70469` to `1869f8e1`.
