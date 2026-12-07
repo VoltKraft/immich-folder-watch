@@ -156,7 +156,7 @@ public static class ProductTray {
       (cls=="Shell_TrayWnd" || cls=="NotifyIconOverflowWindow" || cls=="TopLevelWindowForOverflowXamlIsland");
   }
   public static bool MenuPoint(uint pid, uint command,out Pt p) {
-    return MenuPoint(pid,command,command==1?"Open GUI":"Quit",command==1?"GUI öffnen":"Beenden",out p);
+    return MenuPoint(pid,command,command==1?"Open GUI":command==2?"Restart":"Quit",command==1?"GUI öffnen":command==2?"Neustart":"Beenden",out p);
   }
   public static bool MenuPoint(uint pid,uint command,string expected,string translated,out Pt p) {
     p=new Pt(); IntPtr popup=Owned(pid,"#32768");
@@ -188,13 +188,7 @@ public static class ProductTray {
 }
 "@
 '''
-SCRIPT = TRAY_NATIVE + r'''
-$before=[ProductTray]::SetThreadDpiAwarenessContext([IntPtr](-4))
-if($before -eq [IntPtr]::Zero){throw 'Cannot bind the observer to the physical-pixel DPI context'}
-$saved=[ProductTray+Pt]::new()
-if(-not [ProductTray]::GetCursorPos([ref]$saved)){throw 'Cannot read pointer position'}
-$proc=$null
-$profileArgs=@('--profile',('"' + $env:IFW_TRAY_PROFILE + '"'))
+TRAY_CONTROLS = r'''
 function Until([scriptblock]$check,[string]$step,[int]$seconds=12){
     $deadline=[DateTime]::UtcNow.AddSeconds($seconds)
     do { $value= & $check; if($value){return $value};Start-Sleep -Milliseconds 100 } while([DateTime]::UtcNow -lt $deadline)
@@ -340,6 +334,15 @@ function Select-Tray([uint32]$command){
         }
     }
 }
+'''
+SCRIPT = TRAY_NATIVE + r'''
+$before=[ProductTray]::SetThreadDpiAwarenessContext([IntPtr](-4))
+if($before -eq [IntPtr]::Zero){throw 'Cannot bind the observer to the physical-pixel DPI context'}
+$saved=[ProductTray+Pt]::new()
+if(-not [ProductTray]::GetCursorPos([ref]$saved)){throw 'Cannot read pointer position'}
+$proc=$null
+$profileArgs=@('--profile',('"' + $env:IFW_TRAY_PROFILE + '"'))
+''' + TRAY_CONTROLS + r'''
 try {
     $bar=[ProductTray]::FindWindow('Shell_TrayWnd',$null)
     $explorer=[ProductTray]::Pid($bar)

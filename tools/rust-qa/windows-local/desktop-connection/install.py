@@ -107,7 +107,7 @@ def answer(seed, compact, standard=None):
 
 def observer_files(job, trial, output, *, compare_albums=False, compare_inventory=False, compare_membership=False,
                    compare_rollback=False, compare_hot=False, compare_batch=False, first_start=False, runtime_control=False, portable_update=False,
-                   check_login_connection=False):
+                   check_login_connection=False, check_tray_restart=False):
     files = {}
     if trial == 'installed-cutover':
         return runpy.run_path(str(HERE/'cutover_disc.py'))['observers'](job)
@@ -175,6 +175,8 @@ def observer_files(job, trial, output, *, compare_albums=False, compare_inventor
         files.update(runpy.run_path(str(HERE/'three_folder_disc.py'))['assemble'](QA, job, output, runtime_control, portable_update))
         if portable_update:
             files.update(observer_files(job, 'desktop-consumer', output))
+        if check_tray_restart:
+            files.update(observer_files(job, 'tray-restart', output))
         if check_login_connection:
             files.update(observer_files(job, 'connection-details', output))
         return files
@@ -236,6 +238,10 @@ def observer_files(job, trial, output, *, compare_albums=False, compare_inventor
             files[name] = bootstrap.digest(dest)
         return files
     sources = IMMICH_FILES if trial == 'real-immich' else UI_FILES
+    if trial == 'tray-restart':
+        files.update(observer_files(job, 'desktop-consumer', output))
+        sources = ('worker_flow.py', 'shipping-handover/windows/tray_restart.py',
+                   'shipping-handover/windows/tray_restart.ps1')
     if trial == 'connection-details':
         sources = (*sources, 'connection_details.py', 'shipping-handover/windows/connection_details_ui.ps1')
     for source in sources:
@@ -336,7 +342,7 @@ def add_hot_control(job, control, files):
 
 def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=None, powershell=None, album_control=None,
             consumer_build=None, inventory_control=None, membership_control=None, rollback_control=None, connection_control=None,
-            hot_control=None, space_control=None, batch_control=None, first_start_control=None, runtime_control=None, portable_update=None, console_login=None, prototype_msi=None, cutover=None, installed_profile=False, check_launch_aliases=False, minor_update=None, minor_guard_probe=False, minor_guard_client=None, check_login_connection=False):
+            hot_control=None, space_control=None, batch_control=None, first_start_control=None, runtime_control=None, portable_update=None, console_login=None, prototype_msi=None, cutover=None, installed_profile=False, check_launch_aliases=False, minor_update=None, minor_guard_probe=False, minor_guard_client=None, check_login_connection=False, check_tray_restart=False):
     if bootstrap.digest(iso) != bootstrap.ISO_SHA or bootstrap.digest(python) != bootstrap.PYTHON_SHA:
         raise ValueError('The ISO or Python runtime differs from the verified input.')
     receipt = json.loads(receipt_file.read_bytes())
@@ -428,6 +434,8 @@ def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=N
             inputs[key]['checkLaunchAliases'] = True
         if check_login_connection:
             inputs[key]['checkConnectionDetails'] = True
+        if check_tray_restart:
+            inputs[key]['checkTrayRestart'] = True
     if consumer_build:
         compiler = json.loads((consumer_build/'compiler.json').read_bytes())
         if (compiler['revision'] != inputs['revision'] or compiler['target'] != 'x86_64-pc-windows-msvc'
@@ -640,6 +648,13 @@ def validate_result(inputs, desktop, result):
             or not desktop['session'] or not desktop['explorer']
             or not desktop['preparationMediumAbsent'] or not desktop['logonCleanup']):
         raise RuntimeError('Guest identity or runtime inputs do not match the pinned trial.')
+    if inputs['trial'] == 'tray-restart':
+        runpy.run_path(str(QA/'shipping-handover/windows/tray_restart.py'))['verify'](result)
+        if result['ui']['sessionId'] != desktop['session'] or result['ui']['explorerPid'] != desktop['explorer']:
+            raise RuntimeError('The Restart click did not use the original standard-user Explorer session.')
+        if 'consumerSha256' in inputs:
+            validate_result(dict(inputs, trial='desktop-consumer'), desktop, result['jobNotebook'])
+        return
     if inputs['trial'] == 'connection-details':
         if (result['ui']['sessionId'] != desktop['session'] or result['ui']['quitExit'] != 0
                 or not result['ui']['watcherPid'] or result['logging'] != 'none'
@@ -723,6 +738,9 @@ def validate_result(inputs, desktop, result):
         expected_workers = [2, 1, 1, 1] if 'portableUpdate' in inputs else [2, 1]
         if 'portableUpdate' in inputs:
             runpy.run_path(str(QA/'shipping-handover/windows/portable_update.py'))['verify'](inputs, result)
+            if inputs['portableUpdate'].get('checkTrayRestart'):
+                tray_inputs = {k:v for k,v in inputs.items() if k != 'consumerSha256'}
+                validate_result(dict(tray_inputs, trial='tray-restart'), desktop, result['trayRestart'])
             if 'consumerSha256' in inputs and result['jobNotebook']['passed']:
                 notebook = result['jobNotebook']['report']
                 runpy.run_path(str(REPO/'tools/rust-qa/desktop-consumer/windows_trial.py'))['verify'](notebook, inputs)
@@ -771,7 +789,7 @@ def save_result(output, inputs, stats, details):
         raise RuntimeError('The desktop report differs from the native MSI operation receipts.')
     combined_membership = inputs['trial']=='guided-handover' and 'membershipControl' in inputs
     if ('firstStartControl' in inputs or 'batchControl' in inputs or 'albumControl' in inputs or 'syncInventoryControl' in inputs or 'hotJournalControl' in inputs or combined_membership or inputs['trial'] in
-            ('three-folders', 'real-immich-https', 'real-immich-video', 'guided-return', 'desktop-consumer',
+            ('three-folders', 'real-immich-https', 'real-immich-video', 'guided-return', 'desktop-consumer', 'tray-restart',
              'offline-membership', 'membership-interruption', 'offline-connection', 'prototype-msi', 'installed-cutover')):
         original = output/'native-com1-result.json'
         original.write_bytes(payload)
@@ -1175,6 +1193,7 @@ def observe(root, output, iso, inputs, stats, requested, backend, console_login=
                                                           compare_membership='membershipControl' in inputs and inputs['trial']=='guided-handover',
                                                           compare_rollback='rollbackControl' in inputs,
                                                           first_start='firstStartControl' in inputs, runtime_control='runtimeControl' in inputs, portable_update='portableUpdate' in inputs,
+                                                          check_tray_restart=bool(inputs.get('portableUpdate', {}).get('checkTrayRestart')),
                                                           check_login_connection=bool(inputs.get('portableUpdate', {}).get('checkConnectionDetails')),
                                                           compare_batch='batchControl' in inputs, compare_hot='hotJournalControl' in inputs))
                     if inputs['trial'] == 'three-folders':
@@ -1195,6 +1214,7 @@ def observe(root, output, iso, inputs, stats, requested, backend, console_login=
                                                             compare_membership='membershipControl' in inputs and inputs['trial']=='guided-handover',
                                                             compare_rollback='rollbackControl' in inputs,
                                                             first_start='firstStartControl' in inputs, runtime_control='runtimeControl' in inputs, portable_update='portableUpdate' in inputs,
+                                                            check_tray_restart=bool(inputs.get('portableUpdate', {}).get('checkTrayRestart')),
                                                             check_login_connection=bool(inputs.get('portableUpdate', {}).get('checkConnectionDetails')),
                                                             compare_batch='batchControl' in inputs, compare_hot='hotJournalControl' in inputs)
                     write_json(directory/'manifest.json', manifest(inputs, supplied[next_attempt]))
@@ -1247,8 +1267,10 @@ def main():
     parser.add_argument('--storage', choices=('qcow2','ram-zstd','encrypted-local'), default='qcow2')
     parser.add_argument('--guest-ram-mib', type=int, choices=(2048, 3072, 4096), default=DEFAULT_GUEST_RAM_MIB,
                         help='fixed Windows guest RAM in MiB (default 2048)')
-    parser.add_argument('--trial', choices=('connection-history','connection-details','real-immich','desktop-consumer','offline-membership',
+    parser.add_argument('--trial', choices=('connection-history','connection-details','tray-restart','real-immich','desktop-consumer','offline-membership',
                                           'membership-interruption',*DEFERRED_OBSERVERS), default='connection-history')
+    parser.add_argument('--check-tray-restart', action='store_true',
+                        help='Exercise the native Restart command in the initial desktop session of a portable update.')
     parser.add_argument('--consumer-build', type=Path, help='Independent desktop x64 compiler output directory')
     parser.add_argument('--msi',type=Path,help='Archived shipping WPF 3.0.4 x64 MSI')
     parser.add_argument('--powershell',type=Path,help='Archived PowerShell 7.7.0 x64 ZIP for the WPF tray observer')
@@ -1295,6 +1317,8 @@ def main():
     parser.add_argument('--ram-min-bytes', type=int, help='require a measured minimum backend budget before starting QEMU')
     parser.add_argument('--video', type=Path, help='Synthetic prototype-camera.mp4 next to its video.json receipt')
     args = parser.parse_args()
+    if args.check_tray_restart and not args.portable_update_from:
+        parser.error('Use --check-tray-restart with --portable-update-from.')
     if (args.check_launch_aliases or args.check_login_connection) and not args.portable_update_from:
         parser.error('Use post-login checks with --portable-update-from.')
     portable = args.runtime_control or args.portable_update_from
@@ -1315,8 +1339,8 @@ def main():
     if bool(args.video) != (args.trial == 'real-immich-video'):
         parser.error('Use --video with the real-immich-video trial.')
     if (args.trial == 'desktop-consumer' and not args.consumer_build
-            or args.consumer_build and args.trial != 'desktop-consumer' and not args.portable_update_from):
-        parser.error('Use --consumer-build with desktop-consumer or --portable-update-from.')
+            or args.consumer_build and args.trial not in ('desktop-consumer','tray-restart') and not args.portable_update_from):
+        parser.error('Use --consumer-build with desktop-consumer, tray-restart or --portable-update-from.')
     if (args.album_control or args.sync_inventory_control) and args.trial != 'guided-repeat':
         parser.error('The optional paired worker comparison requires --trial guided-repeat.')
     if args.trial in ('offline-membership','membership-interruption') and not args.membership_control:
@@ -1402,7 +1426,7 @@ def main():
             inputs = prepare(root,iso,args.python_zip,args.package,args.receipt,args.storage,args.trial,output,
                              args.msi,args.powershell,args.album_control,args.consumer_build,args.sync_inventory_control,
                              args.membership_control,args.rollback_control,args.connection_control,args.hot_journal_control,
-                             args.hot_space_control,args.batch_control,args.first_start_control,args.runtime_control,args.portable_update_from,console_login,args.prototype_msi_inputs,args.cutover_inputs,args.installed_profile,args.check_launch_aliases,args.minor_update,args.minor_guard_probe,args.minor_guard_client,args.check_login_connection)
+                             args.hot_space_control,args.batch_control,args.first_start_control,args.runtime_control,args.portable_update_from,console_login,args.prototype_msi_inputs,args.cutover_inputs,args.installed_profile,args.check_launch_aliases,args.minor_update,args.minor_guard_probe,args.minor_guard_client,args.check_login_connection,check_tray_restart=args.check_tray_restart)
             write_json(output/'inputs.json',inputs)
             if requested:
                 raise InterruptedError(f'Supervisor received {requested[0]}.')

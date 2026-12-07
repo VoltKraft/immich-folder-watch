@@ -79,6 +79,7 @@ try {
     $entry = switch ($job.mode) {
         'connection-history' { 'connection_history_ui.py' }
         'connection-details' { 'connection_history_ui.py' }
+        'tray-restart' { 'tray_restart.py' }
         'real-immich' { 'real_immich_guest.py' }
         'real-immich-https' { 'real_immich_guest.py' }
         'real-immich-video' { 'video_guest.py' }
@@ -155,6 +156,7 @@ try {
         $native.FileName = 'C:\ifw-runtime\python.exe'
         $native.Arguments = '-X utf8 -IB "'+$script+'" "'+(Join-Path $applicationDirectory 'immich-folder-watch.exe')+'" --output "'+$output+'"'
         if ($job.mode -ceq 'connection-details') { $native.Arguments += ' --connection-details' }
+        if ($job.mode -ceq 'tray-restart' -and $job.consumerSha256) { $native.Arguments += ' --consumer' }
         $native.WorkingDirectory = $work
         $native.UseShellExecute = $false
         $native.RedirectStandardOutput = $true
