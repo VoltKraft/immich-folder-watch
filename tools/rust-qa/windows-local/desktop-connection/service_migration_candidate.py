@@ -18,7 +18,7 @@ STATE = Path('C:/ifw-runtime/msi-state')
 PROTECTED = STATE.parent/'prototype-msi'
 
 
-def stage(root, seed, package, receipt, old, sdk, extension, receipt_sha):
+def stage(root, seed, package, receipt, old, sdk, extension, receipt_sha, *, connected_sample=None):
     builder = HERE.parents[1]/'prototype/msi'
     build = runpy.run_path(str(builder/'build.py'))
     approved = build['service_package']((receipt, receipt_sha))
@@ -32,6 +32,13 @@ def stage(root, seed, package, receipt, old, sdk, extension, receipt_sha):
     for name in ('prototype_msi_system.py','prototype_msi_launch.ps1','service_migration.py',
                  'service_migration.ps1','service_migration_candidate.py','service_migration_operations.ps1'):
         sources[name] = HERE/name
+    if connected_sample is not None:
+        tls = root/'service-tls'
+        runpy.run_path(str(HERE/'https_disc.py'))['make_certificates'](tls)
+        (tls/'service-connected.json').write_text(json.dumps({'rootDerSha256':FIXTURE['digest'](tls/'qa-root.der')}))
+        shutil.copyfile(HERE/'service_migration_connected.py',tls/'service_migration_connected.py')
+        sources.update({name:tls/name for name in ('qa-root.der','service-connected.json','service_migration_connected.py')})
+        sources['sample.png'] = connected_sample
     for name,path in sources.items(): shutil.copyfile(path,directory/name)
     (directory/'service-successor.json').write_text(json.dumps({'revision':approved['revision'],'receiptSha256':receipt_sha}),encoding='ascii')
     runpy.run_path(str(HERE/'prototype_msi_disc.py'))['create_evidence_disk'](root,directory)
@@ -88,6 +95,16 @@ def observe_legacy_start(windows, donor):
 
 
 def system_trial(system, volume):
+    if (HERE/'service-connected.json').is_file():
+        connected = runpy.run_path(str(HERE/'service_migration_connected.py'))
+        with connected['connected_machine_trust'](HERE):
+            _system_trial(system,volume,connected)
+        system['protected_result']('trust-cleanup',dict(actorSid='S-1-5-18',removed=True),volume)
+    else:
+        _system_trial(system,volume)
+
+
+def _system_trial(system, volume, connected=None):
     state, windows = system['STATE'], system['SYSTEM']
     donor = Path(os.environ['ProgramData'])/'Immich Folder Watch/config.yaml'
     installed = Path(os.environ['ProgramFiles'])/'Immich Folder Watch Rust Successor/immich-folder-watch.exe'
@@ -125,7 +142,8 @@ def system_trial(system, volume):
     setup = installer('/i',original,'old-install')
     assert FIXTURE['digest'](donor)==FIXTURE['DEFAULT']
     original_acl = FIXTURE['ps']('source-acl')
-    donor.write_bytes(FIXTURE['yaml_bytes']('FromService'))
+    config = FIXTURE['yaml_bytes']('FromService')
+    donor.write_bytes(connected['config_bytes'](config) if connected else config)
     photos = Path('C:/IFW Service Photos/FromService')
     photos.mkdir(parents=True)
     account = os.environ['COMPUTERNAME'] + r'\ifw-ui:(OI)(CI)M'
@@ -133,7 +151,7 @@ def system_trial(system, volume):
     source = FIXTURE['file_state'](donor)
     service = FIXTURE['ps']('service'); assert service['name']=='ImmichFolderWatch' and service['mode']=='Manual'
     assert FIXTURE['ps']('source-acl') == original_acl
-    startup = observe_legacy_start(windows, donor)
+    startup = connected['run_service'](HERE,windows,donor,photos,FIXTURE['ps']) if connected else observe_legacy_start(windows,donor)
     publish('install',msi=setup,service=service,source=source,sourceAcl=original_acl,receiptSha256=receipt_sha,legacyStart=startup)
     request('no-backup')
     denied = helper('Commit',receipt_sha,expect_failure=True)
@@ -163,10 +181,18 @@ def system_trial(system, volume):
 
 
 def user_trial(work,spec):
+    if (HERE/'service-connected.json').is_file():
+        connected = runpy.run_path(str(HERE/'service_migration_connected.py'))
+        with connected['connected_session'](HERE) as peer:
+            return _user_trial(work,spec,peer)
+    return _user_trial(work,spec)
+
+
+def _user_trial(work,spec,peer=None):
     (work/'install-vc-runtime.request').touch(exist_ok=False)
     result = {}
     def receive(name):
-        if name != 'install': (work/('msi-'+name+'.request')).touch(exist_ok=False)
+        if name not in ('install','trust-cleanup'): (work/('msi-'+name+'.request')).touch(exist_ok=False)
         until = time.monotonic()+(1000 if name=='install' else 500)
         while time.monotonic()<until:
             for path in (STATE/'error.txt',STATE.parent/'msi-task-error.txt',STATE.parent/'vc-runtime-error.txt'):
@@ -176,7 +202,11 @@ def user_trial(work,spec):
                 result[name]=json.loads(path.read_bytes()); return result[name]
             time.sleep(.35)
         raise TimeoutError('No protected service upgrade result for '+name)
+    if peer:
+        peer.add_legacy_photo()
     receive('install')
+    if peer:
+        peer.check_legacy(result['install']['legacyStart'])
     observer = runpy.run_path(str(HERE/'service_migration_desktop.py'))
     local = Path(os.environ['LOCALAPPDATA'])
     backup = local/'IFW Service 1.6.3 Recovery/config.yaml'
@@ -197,15 +227,24 @@ def user_trial(work,spec):
     assert after_rollback['exit']!=0 and not any(p.exists() for p in (user_config,destination,selection))
     receive('commit')
     editor = Path(os.environ['ProgramW6432'])/'Immich Folder Watch Rust Successor/immich-folder-watch.exe'
-    desktop = observer['candidate'](editor,spec['packageExecutables'],recovery=backup)
+    desktop = observer['candidate'](editor,spec['packageExecutables'],recovery=backup,peer=peer)
     receive('uninstall')
+    if peer:
+        cleanup=receive('trust-cleanup')
+        assert cleanup['removed'] and cleanup['actorSid']=='S-1-5-18'
+        desktop['legacyAssetId']=result['install']['legacyStart']['assetId']
     return dict(stages=result,sourceRevision=spec['sourceRevision'],packageSha256=spec['packageSha256'],sha256=spec['packageExecutables'],
                 standardUser=True,architecture=platform.machine(),premature=premature,afterRollback=after_rollback,backup=saved,desktop=desktop)
 
 
 def verify(inputs,desktop,result):
     ui = result['desktop']; who = ui['identity']; assert who['sid']==desktop['sid'] and who['explorer']==desktop['explorer'] and who['session']==desktop['session']
-    assert set(result['stages'])==set(STAGES) and result['packageSha256']==inputs['packageSha256']
+    expected_stages = set(STAGES)
+    if inputs.get('connectedService'):
+        expected_stages.add('trust-cleanup')
+        assert ui['legacyAssetId']==result['stages']['install']['legacyStart']['assetId']
+        assert result['stages']['trust-cleanup']['removed']
+    assert set(result['stages'])==expected_stages and result['packageSha256']==inputs['packageSha256']
     assert result['premature']['exit']!=0 and result['afterRollback']['exit']!=0 and ui['migrated']['exit']==ui['repeat']['exit']==0
     assert set(ui['conflicts'])=={'sameBytesWithoutState','separateWpf'} and all(c['result']['exit']!=0 and c['before']==c['after'] for c in ui['conflicts'].values())
     assert ui['settings']['mode']=='uploadNew' and ui['firstCounts']['sync_entries']==ui['afterRestarts']['sync_entries']==0 and ui['finalCounts']['sync_entries']>=1 and ui['transfer']
@@ -217,6 +256,8 @@ def retrieve(root,output,required):
     dest=output/'installer'; (dest/'new').mkdir(parents=True)
     names=['started.json','preflight.json','runtime.json',*(s+'.json' for s in STAGES),'old-install.log','new-uninstall.log',
            *('new/'+s for s in ('build.json','prototype.msi','compiler.log','wix-1.log','wix-2.log'))]
+    if 'service-connected.json' in json.loads((output/'inputs.json').read_bytes())['msiBuildInputs']:
+        names.append('trust-cleanup.json')
     for name in ['error.txt',*names]:
         proc=subprocess.run(['mcopy','-i',root/'msi-results.fat','::'+name,dest/name],capture_output=True)
         if required and name in names and proc.returncode: raise RuntimeError('Missing service successor result '+name)
@@ -228,12 +269,14 @@ def verify_native_outputs(directory, inputs):
     assert binding['userSid']=='S-1-5-18' and binding['builderSha256']==inputs['msiBuildInputs']['build.py']
     assert binding['scriptSha256']==inputs['msiBuildInputs']['prototype_msi_system.py']
     stages={stage:json.loads((directory/(stage+'.json')).read_bytes()) for stage in STAGES}
+    if inputs.get('connectedService'):
+        stages['trust-cleanup']=json.loads((directory/'trust-cleanup.json').read_bytes())
     assert stages==result['stages'] and all(s['actorSid']=='S-1-5-18' for s in stages.values())
     build=json.loads((directory/'new/build.json').read_bytes())
     assert build['archiveSha256']==inputs['packageSha256'] and build['sha256']==build['repeatedSha256']==FIXTURE['digest'](directory/'new/prototype.msi')
     assert build['servicePredecessor']=='{6763A86C-D420-4F63-8AF1-966E66548DEA}' and stages['commit']['machineRecord']['PackageSha256']==build['sha256']
     assert stages['rollback']['result']['msiExit']==1603 and stages['commit']['machineRecord']['Complete']==1
-    assert len({s['source']['fileId'] for s in stages.values()})==1 and len({s['source']['sha256'] for s in stages.values()})==1
+    assert len({s['source']['fileId'] for s in stages.values() if 'source' in s})==1 and len({s['source']['sha256'] for s in stages.values() if 'source' in s})==1
     assert stages['commit']['machineRecord']['UserSid']==result['desktop']['identity']['sid']
     return dict(legacyMsiSha256=FIXTURE['LEGACY'],successorSha256=build['sha256'],packageSha256=build['archiveSha256'],
                 rollback=True,commit=True,standardSid=result['desktop']['identity']['sid'],sourceFile=stages['commit']['source'],

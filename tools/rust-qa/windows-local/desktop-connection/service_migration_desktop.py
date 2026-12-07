@@ -28,7 +28,7 @@ def invoke(editor):
                 diagnostic=process.stderr.decode('utf-8',errors='replace')[-700:].strip())
 
 
-def candidate(editor, expected, *, recovery=None):
+def candidate(editor, expected, *, recovery=None, peer=None):
     state = FIXTURE['file_state']
     identity = FIXTURE['ps']('identity')
     assert not identity['admin'] and identity['name'].lower().endswith('\\ifw-ui') and identity['explorer']>0
@@ -106,7 +106,8 @@ def candidate(editor, expected, *, recovery=None):
     assert len({v['editorPid'] for v in launches})==len({v['workerPid'] for v in launches})==2
     after_restarts = counts()
     assert description()==settings and after_restarts['sync_entries']==0 and state(donor)==donor_before and state(backup_path)==backup_before
-    transfer = runpy.run_path(str(HERE/'service_migration_transfer.py'))['run'](editor,destination,settings)
+    run_transfer = runpy.run_path(str(HERE/'service_migration_transfer.py'))['run']
+    transfer = run_transfer(editor,destination,settings,peer=peer) if peer else run_transfer(editor,destination,settings)
     assert state(donor)==donor_before and state(backup_path)==backup_before and state(wpf)==original_user_copy
     if recovery is None:
         assert not backup_path.parent.exists()

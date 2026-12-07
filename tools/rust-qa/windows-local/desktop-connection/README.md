@@ -884,3 +884,72 @@ The independent receipt is
 with SHA-256 `6e69f87d79df65e5748681a9a50a960a92f7fcc36438033d4cd8f8818e83d15a`.
 The guest's Windows Installer logs and the two accounts' separate observations
 are recorded beside it. Interactive UAC elevation was outside this run.
+
+The [installed Rust successor trial](service_migration_candidate.py) uses the
+same original service MSI. Supply the verified NuGet package files for WiX
+and its Util extension, the Microsoft x64 redistributable and the SHA-256 of
+the portable package receipt passed to the supervisor.
+
+```sh
+python3 -B tools/rust-qa/windows-local/desktop-connection/install.py \
+  "$windows_iso" "$python_zip" "$windows_package" "$windows_receipt" "$new_evidence" \
+  --trial prototype-msi --storage encrypted-local --guest-ram-mib 3072 \
+  --service-successor-inputs "$service_msi" "$wix_nupkg" "$util_nupkg" \
+  "$vc_redist" "$receipt_sha256"
+```
+
+In the new standard desktop, the observer requests a verified runtime and
+the protected task builds the MSI twice. It checks refusal before backup,
+an intentional Windows Installer rollback, successful replacement and
+eventual uninstall. The ordinary editor is invoked with
+`--migrate-legacy-user` in the same standard account that created the
+recovery copy. For a direct [portable migration](service_migration_portable.py),
+use `--service-portable-inputs "$service_msi" "$vc_redist"` in place of
+`--service-successor-inputs` and its values. This trial uninstalls the
+original 1.6.3 MSI, checks a temporary file permission on its retained
+synthetic donor, restores the exact original permissions and opens the
+verified archive from a user-writable directory.
+
+For either Rust route, release the observer at `desktop-ready.json` and
+attach the [private Immich peer](../../prototype/shipping-handover/windows/first_launch_peer.py)
+to `$scratch/immich.sock` with `$new_evidence/sample.png` and
+`$new_evidence/immich`. The two ordinary editor starts use the original
+folder settings. Afterward the [transfer test](service_migration_transfer.py)
+connects the imported profile to this disposable Immich instance, checks the
+first new original in its configured album and compares the mapping after
+the watcher restarts. The service YAML and any separate user recovery file
+are checked again after the transfer.
+
+On December 7, Windows built the private MSI from `02211ab1` twice identically
+(SHA-256 `dfbeb760efba2fce81e863510ac27cc060c1636531c4c61fda172490b94482a2`).
+The rollback returned 1603 and restored the registered service. The next
+installation committed the new package. The positive user import then
+refused a registry receipt that granted full control to SYSTEM and
+Administrators and read access to Users. Windows returned length 50 for an
+SDDL string containing 47 UTF-16 code units before the first terminator.
+The installed prototype compared beyond that terminator. The guest recorded
+both the managed and native ACL observations, uninstalled the new MSI, and
+shut down. The partial result is
+`artifacts/rust/prototype/02211ab/checks/windows-service-successor/verified-partial.json`
+with SHA-256 `f74028e2c52ade391619b4fb612d6c019695406438df2078b95e592f671a5e53`.
+
+The corrected candidate at `8823dadd` passed the same trial. The native
+double build produced MSI SHA-256
+`d3eaa208d7ab0249139c60faa737f7b69b1ac6f3ba7fd71be729c3c220cd1308`.
+Windows Installer restored the old service after the forced rollback.
+After the successful installation, the standard account selected the new
+private profile, kept the separate WPF shortcut and opened the editor twice.
+Both conflicting user configurations retained their original contents and
+NTFS identities. One 378-byte photo reached `Legacy Album FromService`.
+The worker retained its asset ID and account time after restart. The guest
+uninstalled the private MSI and shut down. The result is
+`artifacts/rust/prototype/8823dad/checks/windows-service-successor/verified.json`,
+SHA-256 `8b8812c25b46749e4d0077ae9c7bf546adcac0f9af58c3aefc15fd19e54ed41e`.
+
+To use one isolated Immich account from the original service through the
+installed Rust watcher, add `--connected-service` to the successor command.
+The protected task supplies a one-day root certificate to the guest's
+machine store and removes it when the trial finishes. The standard account
+provides the loopback HTTPS connection and saves a photo after the released
+service registers its watcher. Compare the three server reports
+`service-old`, `upload` and `restart` against both originals and their album.

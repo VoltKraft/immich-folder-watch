@@ -131,6 +131,13 @@ def observer_files(job, trial, output, *, compare_albums=False, compare_inventor
             names.update({'real_immich_guest.py': QA/'shipping-handover/windows/real_immich_guest.py',
                           'windows_guest.py': QA/'windows_guest.py', 'upload_new_stop.py': QA/'upload_new_stop.py',
                           'sample.png': output/'sample.png'})
+        if 'service-connected.json' in service_inputs:
+            tls = job.parent/'service-tls'
+            names.update({n:tls/n for n in ('qa-root.der','qa-server.pem','qa-server.key','service-connected.json','service_migration_connected.py')})
+            names['https_first.py'] = QA/'shipping-handover/windows/https_first.py'
+            for name in ('qa-root.der','service-connected.json','service_migration_connected.py','sample.png'):
+                if bootstrap.digest(names[name]) != service_inputs[name]:
+                    raise RuntimeError(f'The protected and user inputs disagree for {name}.')
         names['worker_flow.py'] = QA/'worker_flow.py'
         names['launch_controls.ps1'] = QA/'shipping-handover/windows/launch_controls.ps1'
         for name, src in names.items():
@@ -373,7 +380,7 @@ def add_hot_control(job, control, files):
 
 def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=None, powershell=None, album_control=None,
             consumer_build=None, inventory_control=None, membership_control=None, rollback_control=None, connection_control=None,
-            hot_control=None, space_control=None, batch_control=None, first_start_control=None, runtime_control=None, portable_update=None, console_login=None, prototype_msi=None, cutover=None, installed_profile=False, check_launch_aliases=False, minor_update=None, minor_guard_probe=False, minor_guard_client=None, check_login_connection=False, minor_shortcut_starts=False, check_tray_restart=False, check_build_language=False, check_realtime_history=False, log_target_control=None, prototype_events=None, service_reference=None, service_successor=None, service_portable=None):
+            hot_control=None, space_control=None, batch_control=None, first_start_control=None, runtime_control=None, portable_update=None, console_login=None, prototype_msi=None, cutover=None, installed_profile=False, check_launch_aliases=False, minor_update=None, minor_guard_probe=False, minor_guard_client=None, check_login_connection=False, minor_shortcut_starts=False, check_tray_restart=False, check_build_language=False, check_realtime_history=False, log_target_control=None, prototype_events=None, service_reference=None, service_successor=None, service_portable=None, connected_service=False):
     if bootstrap.digest(iso) != bootstrap.ISO_SHA or bootstrap.digest(python) != bootstrap.PYTHON_SHA:
         raise ValueError('The ISO or Python runtime differs from the verified input.')
     receipt = json.loads(receipt_file.read_bytes())
@@ -391,11 +398,13 @@ def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=N
         runpy.run_path(str(HERE/'runtime_disc.py'))['stage_seed'](seed, redist)
         cutover_inputs = runpy.run_path(str(HERE/'cutover_disc.py'))['stage'](
             root, seed, package, client, sdk, extension, msi, installed_profile=installed_profile, minor_update=minor_update, minor_guard_probe=minor_guard_probe, minor_guard_client=minor_guard_client, minor_shortcut_starts=minor_shortcut_starts)
+    if trial == 'real-immich' or service_successor or service_portable:
+        (output / 'sample.png').write_bytes(runpy.run_path(str(QA / 'immich_server.py'))['png']())
     if service_successor:
         old, sdk, extension, redist, pin = service_successor
         runpy.run_path(str(HERE/'runtime_disc.py'))['stage_seed'](seed, redist)
         msi_inputs = runpy.run_path(str(HERE/'service_migration_candidate.py'))['stage'](
-            root, seed, package, receipt_file, old, sdk, extension, pin)
+            root, seed, package, receipt_file, old, sdk, extension, pin, connected_sample=output/'sample.png' if connected_service else None)
     if service_portable:
         old, redist = service_portable
         runpy.run_path(str(HERE/'runtime_disc.py'))['stage_seed'](seed, redist)
@@ -452,8 +461,6 @@ def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=N
                 imports[name] = [line.split(': ', 1)[1] for line in pe.splitlines() if 'DLL Name:' in line]
     if (app / 'REVISION.txt').read_text().strip() != receipt['revision']:
         raise ValueError('Different source revision in the package.')
-    if trial == 'real-immich' or service_successor or service_portable:
-        (output / 'sample.png').write_bytes(runpy.run_path(str(QA / 'immich_server.py'))['png']())
     if trial in GUIDED_STAGES:
         shutil.copyfile(powershell,job/'powershell.zip')
         files['powershell.zip'] = bootstrap.digest(job/'powershell.zip')
@@ -474,6 +481,8 @@ def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=N
             inputs['installedProfile'] = True
     if prototype_msi or prototype_events or service_reference or service_successor or service_portable:
         inputs['msiBuildInputs'] = msi_inputs
+    if connected_service:
+        inputs['connectedService'] = True
     if service_successor or service_portable:
         files['sample.png'] = bootstrap.digest(output/'sample.png')
     if portable:
@@ -1421,6 +1430,7 @@ def main():
     parser.add_argument('--powershell',type=Path,help='Archived PowerShell 7.7.0 x64 ZIP for the WPF tray observer')
     parser.add_argument('--installed-profile', action='store_true',
                         help='Import the retired WPF profile using the registered successor and return its export to WPF.')
+    parser.add_argument('--connected-service',action='store_true',help='Use one private Immich server for the running released service and installed Rust successor.')
     parser.add_argument('--minor-update', nargs=2, type=Path, metavar=('NEXT_ZIP', 'ARCHIVED_MSI_DIRECTORY'),
                         help='Update the installed and imported 3.0.5 Rust profile to the approved 3.0.6 package.')
     parser.add_argument('--minor-shortcut-starts', action='store_true',
@@ -1494,6 +1504,8 @@ def main():
         parser.error('Use --minor-update with --installed-profile.')
     if args.installed_profile and not args.cutover_inputs:
         parser.error('Use --installed-profile with --trial installed-cutover and --cutover-inputs.')
+    if args.connected_service and not args.service_successor_inputs:
+        parser.error('Use --connected-service with --service-successor-inputs.')
     if args.service_successor_inputs:
         *paths, pin = args.service_successor_inputs
         if not re.fullmatch('[a-f0-9]{64}',pin):
@@ -1598,7 +1610,7 @@ def main():
             inputs = prepare(root,iso,args.python_zip,args.package,args.receipt,args.storage,args.trial,output,
                              args.msi,args.powershell,args.album_control,args.consumer_build,args.sync_inventory_control,
                              args.membership_control,args.rollback_control,args.connection_control,args.hot_journal_control,
-                             args.hot_space_control,args.batch_control,args.first_start_control,args.runtime_control,args.portable_update_from,console_login,args.prototype_msi_inputs,args.cutover_inputs,args.installed_profile,args.check_launch_aliases,args.minor_update,args.minor_guard_probe,args.minor_guard_client,args.check_login_connection,args.minor_shortcut_starts,check_tray_restart=args.check_tray_restart,check_build_language=args.check_build_language,check_realtime_history=args.check_realtime_history,log_target_control=args.log_target_control,prototype_events=args.prototype_event_log_inputs,service_reference=args.service_reference,service_successor=args.service_successor_inputs,service_portable=args.service_portable_inputs)
+                             args.hot_space_control,args.batch_control,args.first_start_control,args.runtime_control,args.portable_update_from,console_login,args.prototype_msi_inputs,args.cutover_inputs,args.installed_profile,args.check_launch_aliases,args.minor_update,args.minor_guard_probe,args.minor_guard_client,args.check_login_connection,args.minor_shortcut_starts,check_tray_restart=args.check_tray_restart,check_build_language=args.check_build_language,check_realtime_history=args.check_realtime_history,log_target_control=args.log_target_control,prototype_events=args.prototype_event_log_inputs,service_reference=args.service_reference,service_successor=args.service_successor_inputs,service_portable=args.service_portable_inputs,connected_service=args.connected_service)
             write_json(output/'inputs.json',inputs)
             if requested:
                 raise InterruptedError(f'Supervisor received {requested[0]}.')
