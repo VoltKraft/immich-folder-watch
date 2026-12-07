@@ -35,15 +35,33 @@ function Scroll-To([string]$name,[string]$kind) {
     }
     throw "Missing $kind $name in current editor"
 }
+function Use-SettingsControl($node,[string]$action) {
+    $s=$node.Current
+    if($s.ProcessId -ne $app.Id -or $s.IsOffscreen -or -not $s.IsEnabled){
+        throw "The $action control does not belong to the visible test editor"
+    }
+    $pattern=$null
+    if($action -in 'Expand','Collapse' -and
+       $node.TryGetCurrentPattern([Windows.Automation.ExpandCollapsePattern]::Pattern,[ref]$pattern)){
+        if($action -eq 'Expand'){$pattern.Expand()}else{$pattern.Collapse()}
+    }elseif($action -eq 'Select' -and
+            $node.TryGetCurrentPattern([Windows.Automation.TogglePattern]::Pattern,[ref]$pattern)){
+        if($pattern.Current.ToggleState -ne [Windows.Automation.ToggleState]::On){$pattern.Toggle()}
+    }elseif($action -eq 'Select' -and
+            $node.TryGetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern,[ref]$pattern)){
+        $pattern.Select()
+    }elseif($node.TryGetCurrentPattern([Windows.Automation.InvokePattern]::Pattern,[ref]$pattern)){
+        $pattern.Invoke()
+    }else{throw "The $action action is unavailable on $($s.Name)"}
+}
 try {
     $null=$app.Handle
     $initial=Wait-LabelText $app @($version) -Exact
     $shell=New-Object -ComObject WScript.Shell
     $null=$shell.AppActivate($app.Id)
-    Click-Label $app @($settings)
+    Use-SettingsControl (Wait-Label $app @($settings) -Exact) 'Select'
     $combo=Scroll-To $language 'ComboBox'
-    $box=$combo.Current.BoundingRectangle
-    [NativeEditor]::Click($app.Id,[int]($box.Left+$box.Width/2),[int]($box.Top+$box.Height/2))
+    Use-SettingsControl $combo 'Expand'
     $choice=Wait-Label $app @($selected) -Exact
     $pattern=$null
     if($choice.TryGetCurrentPattern([Windows.Automation.TogglePattern]::Pattern,[ref]$pattern)){
@@ -52,7 +70,7 @@ try {
         $state=if($pattern.Current.IsSelected){'Selected'}else{'Unselected'}
     }else{throw "The saved language option $selected has no selectable state"}
     if($state -notin 'On','Selected'){throw "Expected $selected to be selected, saw $state"}
-    $shell.SendKeys('{ESC}')
+    Use-SettingsControl (Scroll-To $language 'ComboBox') 'Collapse'
     Start-Sleep -Milliseconds 150
     $profileSeen=(Scroll-To $profile 'Text').Current.Name
     $node=Scroll-To $check 'Button'
