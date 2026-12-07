@@ -61,9 +61,11 @@ try {
         $checked=& $observeLogin -Pending $nextLogin -Edition $ready -CheckLaunchAliases:([bool]$job.portableUpdate.checkLaunchAliases)
         $bytes=[IO.File]::ReadAllBytes($checked)
         if ($bytes.Length -gt 131072) {throw 'Unexpected portable sign-in result size.'}
-        if ($job.portableUpdate.checkConnectionDetails) {
+        if ($job.portableUpdate.checkConnectionDetails -or $job.portableUpdate.checkTrayRestart) {
             $port.WriteLine('IFW-DESKTOP LOGINPROOF ' + [Convert]::ToBase64String($bytes))
             $login = Get-Content -Raw -Encoding UTF8 -LiteralPath $checked | ConvertFrom-Json
+        }
+        if ($job.portableUpdate.checkConnectionDetails) {
             $script = Join-Path $jobs 'tools\rust-qa\prototype\shipping-handover\windows\connection_history_ui.py'
             $out = 'C:\ifw-ui\portable-connection-details.json'
             & 'C:\ifw-runtime\python.exe' -X utf8 -IB $script $login.windowsLogin.startupTarget --output $out --connection-details
@@ -71,6 +73,22 @@ try {
             $observed = [IO.File]::ReadAllBytes($out)
             if ($observed.Length -gt 131072) {throw 'Unexpected connection diagnostics result size.'}
             $port.WriteLine('IFW-DESKTOP CONNECTIONDETAILS ' + [Convert]::ToBase64String($observed))
+        }
+        if ($job.portableUpdate.checkTrayRestart) {
+            $script=Join-Path $jobs 'tools\rust-qa\prototype\shipping-handover\windows\tray_restart.py'
+            $out='C:\ifw-ui\portable-tray-restart.json'
+            $diagnostic='C:\ifw-ui\portable-tray-restart.err'
+            $observer=Start-Process -FilePath 'C:\ifw-runtime\python.exe' -PassThru -Wait -NoNewWindow -RedirectStandardError $diagnostic -ArgumentList @(
+                '-X','utf8','-IB',('"'+$script+'"'),('"'+$login.windowsLogin.startupTarget+'"'),'--output',('"'+$out+'"'))
+            if ($observer.ExitCode -eq 0) {
+                $tray=[IO.File]::ReadAllBytes($out)
+                if ($tray.Length -gt 131072) {throw 'Unexpected tray observation size.'}
+                $port.WriteLine('IFW-DESKTOP TRAYRESTART '+[Convert]::ToBase64String($tray))
+            } else {
+                $message=[IO.File]::ReadAllText($diagnostic)
+                $message=$message.Substring([Math]::Max(0,$message.Length-3500))
+                $port.WriteLine('IFW-DESKTOP TRAYFAILURE '+[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($message)))
+            }
         }
         $port.WriteLine('IFW-DESKTOP RESULT ' + [Convert]::ToBase64String($bytes))
         return

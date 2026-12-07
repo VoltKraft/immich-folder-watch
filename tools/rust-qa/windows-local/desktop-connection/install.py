@@ -738,9 +738,6 @@ def validate_result(inputs, desktop, result):
         expected_workers = [2, 1, 1, 1] if 'portableUpdate' in inputs else [2, 1]
         if 'portableUpdate' in inputs:
             runpy.run_path(str(QA/'shipping-handover/windows/portable_update.py'))['verify'](inputs, result)
-            if inputs['portableUpdate'].get('checkTrayRestart'):
-                tray_inputs = {k:v for k,v in inputs.items() if k != 'consumerSha256'}
-                validate_result(dict(tray_inputs, trial='tray-restart'), desktop, result['trayRestart'])
             if 'consumerSha256' in inputs and result['jobNotebook']['passed']:
                 notebook = result['jobNotebook']['report']
                 runpy.run_path(str(REPO/'tools/rust-qa/desktop-consumer/windows_trial.py'))['verify'](notebook, inputs)
@@ -1135,18 +1132,33 @@ def observe(root, output, iso, inputs, stats, requested, backend, console_login=
                         diag = base64.b64decode(details, validate=True) if phase == b'ERROR64' else details
                         raise RuntimeError(diag.decode('utf-8', errors='replace'))
                     check_login = inputs.get('portableUpdate', {}).get('checkConnectionDetails')
-                    if check_login and phase == b'LOGINPROOF' and 'portableLoginSession' not in stats:
+                    check_tray = inputs.get('portableUpdate', {}).get('checkTrayRestart')
+                    if (check_login or check_tray) and phase == b'LOGINPROOF' and 'portableLoginSession' not in stats:
                         login = json.loads(base64.b64decode(details, validate=True))
                         validate_result(inputs, stats['desktop'], login)
                         write_json(output/'portable-signin.json', login)
                         stats['portableLoginSession'] = login['windowsLogin']['session']
+                        stats['portableLoginExplorer'] = login['windowsLogin']['explorer']
                     if check_login and phase == b'CONNECTIONDETAILS' and 'connectionDetailsAccepted' not in stats:
                         observation = json.loads(base64.b64decode(details, validate=True))
                         validate_result(dict(inputs, trial='connection-details'),
                                         dict(stats['desktop'], session=stats['portableLoginSession']), observation)
                         write_json(output/'connection-details.json', observation)
                         stats['connectionDetailsAccepted'] = True
+                    if check_tray and phase == b'TRAYRESTART':
+                        observation = json.loads(base64.b64decode(details, validate=True))
+                        tray_inputs = {k:v for k,v in inputs.items() if k != 'consumerSha256'}
+                        desktop = dict(stats['desktop'], session=stats['portableLoginSession'], explorer=stats['portableLoginExplorer'])
+                        validate_result(dict(tray_inputs, trial='tray-restart'), desktop, observation)
+                        write_json(output/'tray-restart.json', observation)
+                        stats['trayRestartAccepted'] = True
+                    if check_tray and phase == b'TRAYFAILURE':
+                        failure = base64.b64decode(details, validate=True).decode('utf-8')
+                        write_json(output/'tray-restart-failure.json', failure)
+                        stats['trayRestartAccepted'] = False
                     if phase == b'RESULT' and result is None:
+                        if check_tray and 'trayRestartAccepted' not in stats:
+                            raise RuntimeError('Missing the tray outcome after the verified Windows sign-in.')
                         if check_login and not stats.get('connectionDetailsAccepted'):
                             raise RuntimeError('Missing connection check in the signed-in desktop session.')
                         result = save_result(output, inputs, stats, details)
@@ -1270,7 +1282,7 @@ def main():
     parser.add_argument('--trial', choices=('connection-history','connection-details','tray-restart','real-immich','desktop-consumer','offline-membership',
                                           'membership-interruption',*DEFERRED_OBSERVERS), default='connection-history')
     parser.add_argument('--check-tray-restart', action='store_true',
-                        help='Exercise the native Restart command in the initial desktop session of a portable update.')
+                        help='Exercise the native Restart command after verifying the portable update at Windows sign-in.')
     parser.add_argument('--consumer-build', type=Path, help='Independent desktop x64 compiler output directory')
     parser.add_argument('--msi',type=Path,help='Archived shipping WPF 3.0.4 x64 MSI')
     parser.add_argument('--powershell',type=Path,help='Archived PowerShell 7.7.0 x64 ZIP for the WPF tray observer')

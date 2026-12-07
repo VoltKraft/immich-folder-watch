@@ -45,7 +45,7 @@ class RestartPeer(Peer):
 
     def do_GET(self):
         if self.path == '/api/albums' and self.headers.get('x-api-key') == KEY:
-            return self.respond(200, [dict(id='saved-id', albumName='Saved'), dict(id='draft-id', albumName='Edited')])
+            return self.respond(200, [dict(id='saved-id', albumName='Saved'), dict(id='draft-id', albumName='edited')])
         super().do_GET()
 
     def do_PUT(self):
@@ -68,7 +68,7 @@ class RestartPeer(Peer):
 def verify(result):
     ui = result['ui']
     if (ui['initialWatcher'] == ui['replacementWatcher'] or ui['restartClicks'] != 2 or not ui['savedCheckStillRunning']
-            or ui['draft'] != 'Edited' or ui['quitExit'] != 0 or not ui['pausedAfterCheck']
+            or ui['draft'] != 'edited' or ui['quitExit'] != 0 or not ui['pausedAfterCheck']
             or result['assignments'] != [['/api/albums/saved-id/assets', [i]] for i in ('synthetic-photo-id', SECOND_ID)]
             or result['mappings'] != [['next.jpg', SECOND_ID], ['sample.jpg', 'synthetic-photo-id']]
             or result['uploadedSha256'] != [hashlib.sha256(p).hexdigest() for p in (PHOTO, SECOND_PHOTO)]

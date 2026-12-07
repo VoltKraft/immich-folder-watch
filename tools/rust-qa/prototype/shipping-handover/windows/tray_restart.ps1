@@ -47,7 +47,7 @@ try {
     $session=$old.SessionId
     Press 'Folders'
     Click-Control 'Immich album' 'Edit'
-    [NativeEditor]::Replace($proc.Id,'Edited')
+    [NativeEditor]::Replace($proc.Id,'edited')
     $null=Find-Control 'Unsaved changes'
     Copy-Item (Join-Path $area 'photo-input') (Join-Path $area 'photos\sample.jpg')
     Wait-Marker 'upload-entered'
@@ -62,7 +62,7 @@ try {
     if($checker.HasExited -or (Find-Child 'check').Id -ne $checker.Id){throw 'Restart waited until after the permission check'}
     $field=Find-Control 'Immich album' 'Edit'
     $draft=$field.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).Current.Value
-    if($draft -cne 'Edited'){throw 'The restart changed the unsaved folder draft'}
+    if($draft -cne 'edited'){throw 'The restart changed the unsaved folder draft'}
     Copy-Item (Join-Path $area 'second-photo-input') (Join-Path $area 'photos\next.jpg')
     Wait-Marker 'second-assigned'
     Press 'Overview'

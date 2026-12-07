@@ -225,10 +225,6 @@ def main():
         else:
             with tempfile.TemporaryDirectory(prefix='ifw-three-modes-') as name:
                 report = trial(Path(name).resolve(), server, spec, editor, worker, disc)
-    if spec.get('portableUpdate', {}).get('checkTrayRestart'):
-        with tempfile.TemporaryDirectory(prefix='ifw-tray-restart-') as name:
-            observer = runpy.run_path(str(HERE/'tray_restart.py'))
-            report['trayRestart'] = observer['trial'](editor, Path(name).resolve())
     if 'portableUpdate' in spec and 'consumerSha256' in spec:
         # Keep the application directory identical to the extracted product ZIP.
         try:
