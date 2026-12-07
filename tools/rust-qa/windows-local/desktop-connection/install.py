@@ -68,7 +68,7 @@ GUIDED_STAGES = {
     'guided-return': ('install', 'remove', 'reinstall'),
     'guided-repeat': ('install', 'remove', 'reinstall', 'remove-again'),
 }
-DEFERRED_OBSERVERS = (*GUIDED_STAGES, 'three-folders', 'real-immich-https', 'real-immich-video', 'offline-connection', 'prototype-msi', 'installed-cutover')
+DEFERRED_OBSERVERS = (*GUIDED_STAGES, 'build-language', 'three-folders', 'real-immich-https', 'real-immich-video', 'offline-connection', 'prototype-msi', 'installed-cutover')
 FIRST_LAUNCH = ('real-immich', 'real-immich-https')
 
 
@@ -109,6 +109,8 @@ def observer_files(job, trial, output, *, compare_albums=False, compare_inventor
                    compare_rollback=False, compare_hot=False, compare_batch=False, first_start=False, runtime_control=False, portable_update=False,
                    check_login_connection=False, check_tray_restart=False, check_build_language=False):
     files = {}
+    if trial == 'build-language':
+        return runpy.run_path(str(HERE/'three_folder_disc.py'))['language_observer'](QA, job)
     if trial == 'installed-cutover':
         return runpy.run_path(str(HERE/'cutover_disc.py'))['observers'](job)
     if trial == 'prototype-msi':
@@ -650,6 +652,11 @@ def validate_result(inputs, desktop, result):
             or not desktop['session'] or not desktop['explorer']
             or not desktop['preparationMediumAbsent'] or not desktop['logonCleanup']):
         raise RuntimeError('Guest identity or runtime inputs do not match the pinned trial.')
+    if inputs['trial'] == 'build-language':
+        verify = runpy.run_path(str(QA/'shipping-handover/windows/build_language.py'))['verify']
+        verify(result, inputs['revision'], dict(session=desktop['session'], startupTarget=r'C:\ifw-ui\app\immich-folder-watch.exe'),
+               pair['immich-folder-watch.exe'])
+        return
     if inputs['trial'] == 'tray-restart':
         runpy.run_path(str(QA/'shipping-handover/windows/tray_restart.py'))['verify'](result)
         if result['ui']['sessionId'] != desktop['session'] or result['ui']['explorerPid'] != desktop['explorer']:
@@ -788,7 +795,7 @@ def save_result(output, inputs, stats, details):
         raise RuntimeError('The desktop report differs from the native MSI operation receipts.')
     combined_membership = inputs['trial']=='guided-handover' and 'membershipControl' in inputs
     if ('firstStartControl' in inputs or 'batchControl' in inputs or 'albumControl' in inputs or 'syncInventoryControl' in inputs or 'hotJournalControl' in inputs or combined_membership or inputs['trial'] in
-            ('three-folders', 'real-immich-https', 'real-immich-video', 'guided-return', 'desktop-consumer', 'tray-restart',
+            ('three-folders', 'build-language', 'real-immich-https', 'real-immich-video', 'guided-return', 'desktop-consumer', 'tray-restart',
              'offline-membership', 'membership-interruption', 'offline-connection', 'prototype-msi', 'installed-cutover')):
         original = output/'native-com1-result.json'
         original.write_bytes(payload)

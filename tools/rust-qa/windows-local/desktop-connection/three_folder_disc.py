@@ -44,17 +44,27 @@ def assemble(qa, job, output, runtime_control=False, portable_update=False, chec
     if portable_update:
         extra = tuple('shipping-handover/windows/' + name for name in ('portable_runtime.py', 'portable_update.py', 'portable_update.ps1', 'portable_signin.ps1', 'portable_launch_aliases.ps1'))
     if check_build_language:
-        extra += ('shipping-handover/windows/build_language.py', 'shipping-handover/windows/build_language.ps1')
-        fixtures = qa.parents[2]/'rust/tests/fixtures/legacy/windows'
-        for name in ('config/defaults.written.yaml', 'sqlite/insensitive.sql'):
-            target = job/'language-fixtures'/name
-            target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(fixtures/name, target)
-            files[target.relative_to(job).as_posix()] = hashlib.sha256(target.read_bytes()).hexdigest()
+        files.update(language_observer(qa, job))
     for source in (*SCRIPTS, *extra):
         name = 'tools/rust-qa/prototype/' + source
         dest = job/name
         dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(qa/source, dest)
+        files[name] = hashlib.sha256(dest.read_bytes()).hexdigest()
+    return files
+
+
+def language_observer(qa, job):
+    files = {}
+    fixtures = qa.parents[2]/'rust/tests/fixtures/legacy/windows'
+    sources = {('language-fixtures/' + name): fixtures/name for name in
+               ('config/defaults.written.yaml', 'sqlite/insensitive.sql')}
+    for name in ('windows_editor.py', 'shipping-handover/windows/launch_controls.ps1',
+                 'shipping-handover/windows/build_language.py', 'shipping-handover/windows/build_language.ps1'):
+        sources['tools/rust-qa/prototype/' + name] = qa/name
+    for name, source in sources.items():
+        dest = job/name
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source, dest)
         files[name] = hashlib.sha256(dest.read_bytes()).hexdigest()
     return files

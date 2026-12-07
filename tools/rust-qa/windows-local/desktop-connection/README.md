@@ -274,6 +274,17 @@ the local version shown before and after the manual update check. A loopback
 proxy refuses the release requests. Compare `build-language.json` with
 `portable-signin.json` for the executable and Explorer session.
 
+Run the same two language cases by themselves with `--trial build-language`,
+the ISO, embedded Python, repeated Windows package and receipt, and a fresh
+evidence directory. Create the empty `load-observer` marker in the guest
+scratch directory after `desktop-ready.json` appears. This trial uses one standard account and a
+refusing loopback HTTPS proxy. Its observer reads the selected text from
+the native language control and the header before and after the manual
+update check. The guest SHA-256 report binds both program files to the
+portable archive. A new observer disc can retry in the same guest after a
+reported failure. The observer checks the original donor directory, settings
+file and database against its private fixture identity before reusing them.
+
 Add `--check-launch-aliases` to run two more launches in the signed-in
 session. The observer starts the editor with `--AUTOSTART` and the packaged
 starter with `--BaCkGrOuNd`, each with the previously selected profile. It

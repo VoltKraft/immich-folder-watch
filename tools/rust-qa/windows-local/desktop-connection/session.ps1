@@ -114,6 +114,7 @@ try {
         'connection-history' { 'connection_history_ui.py' }
         'connection-details' { 'connection_history_ui.py' }
         'tray-restart' { 'tray_restart.py' }
+        'build-language' { 'build_language.py' }
         'real-immich' { 'real_immich_guest.py' }
         'real-immich-https' { 'real_immich_guest.py' }
         'real-immich-video' { 'video_guest.py' }
