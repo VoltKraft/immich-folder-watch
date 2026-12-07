@@ -64,8 +64,13 @@ def compile(cache, work, source, target_dir, registry, source_inputs, options, r
     if consumer:
         manifests.append('tools/rust-qa/desktop-consumer/Cargo.toml')
     for manifest in manifests:
+        # Cargo runs in a cleared environment. Bind the desktop label to the
+        # commit of the read-only source tree, including during an offline relink.
+        compiler = cargo
+        if manifest == 'rust/desktop/Cargo.toml':
+            compiler = ['/usr/bin/env', 'IFW_BUILD_REVISION=' + revision, *cargo]
         desktop = command(root, [*binds, (target_dir / 'desktop', '/build', True)], project,
-                          [*cargo, '--manifest-path', project + '/' + manifest,
+                          [*compiler, '--manifest-path', project + '/' + manifest,
                            '--config', 'source.crates-io.replace-with="reviewed-gui"',
                            '--config', 'source.reviewed-gui.directory="/registry"',
                            '--config', 'patch.crates-io.egui.path="/gui-text/egui"',

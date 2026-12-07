@@ -20,7 +20,8 @@ def compile_desktop(package, binary, target, env, output, registry_digest, revis
     if binary == 'job-notebook.exe':
         subprocess.run(command, cwd=ROOT, env=env, check=True)
     else:
-        units = portable_units.build(command, target, binary, cwd=ROOT, env=env)
+        units = portable_units.build(command, target, binary, cwd=ROOT,
+                                     env={**env, 'IFW_BUILD_REVISION': revision})
     image = Path(env['CARGO_TARGET_DIR']) / target / 'release' / binary
     output.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(image, output / image.name)

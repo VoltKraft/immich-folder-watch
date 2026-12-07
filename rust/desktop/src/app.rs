@@ -14,6 +14,32 @@ use std::collections::VecDeque;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
+fn version_label(label: &str, revision: Option<&str>) -> String {
+    let version = env!("CARGO_PKG_VERSION");
+    match revision {
+        Some(id) if id.len() == 40 && id.bytes().all(|b| b.is_ascii_hexdigit()) => {
+            format!("{label}: {version} ({})", &id[..12])
+        }
+        _ => format!("{label}: {version}"),
+    }
+}
+
+#[test]
+fn local_version_is_available_with_or_without_a_packaged_source_revision() {
+    let version = env!("CARGO_PKG_VERSION");
+    let revision = "1234567890abcdef1234567890abcdef12345678";
+    assert_eq!(
+        version_label("Version", Some(revision)),
+        format!("Version: {version} (1234567890ab)")
+    );
+    for missing in [None, Some("dev")] {
+        assert_eq!(
+            version_label("Version", missing),
+            format!("Version: {version}")
+        );
+    }
+}
+
 #[derive(PartialEq, Eq, Clone, Copy)]
 enum Page {
     Overview,
@@ -812,9 +838,9 @@ impl App {
             .as_ref()
             .and_then(|d| d.document.get("localization"))
             .and_then(|v| v["language"].as_str());
-        match choice {
-            Some("de") => true,
-            Some("en") => false,
+        match crate::language::preference(choice.unwrap_or_default()) {
+            "de" => true,
+            "en" => false,
             _ => crate::language::system_german(),
         }
     }
@@ -1899,22 +1925,24 @@ impl App {
         let Some(draft) = &mut self.draft else {
             return;
         };
-        if let Some(locale) = draft
+        if let Some(language) = draft
             .document
             .get_mut("localization")
-            .and_then(Value::as_object_mut)
-        {
-            self.dirty |= choice(
+            .and_then(|settings| settings.get_mut("language"))
+            && let Some(code) = language.as_str()
+            && let Some(selected) = select_choice(
                 ui,
-                locale,
-                "language",
                 "Language",
+                crate::language::preference(code),
                 &[
                     ("auto", "System default"),
                     ("en", "English"),
                     ("de", "Deutsch"),
                 ],
-            );
+            )
+        {
+            *language = Value::String(selected.to_owned());
+            self.dirty = true;
         }
         if let Some(log) = draft
             .document
@@ -2025,15 +2053,12 @@ impl App {
         } else if let Some(error) = &self.update_error {
             ui.label(error);
         }
-        if let Some(update) = &self.updates {
-            for (name, field) in [
-                ("Rust prototype version", "currentVersion"),
-                ("Stable project release", "latestVersion"),
-            ] {
-                if let Some(value) = update[field].as_str() {
-                    ui.label(format!("{}: {value}", tr(ui, name)));
-                }
-            }
+        if let Some(value) = self
+            .updates
+            .as_ref()
+            .and_then(|u| u["latestVersion"].as_str())
+        {
+            ui.label(format!("{}: {value}", tr(ui, "Stable project release")));
         }
         if ui.link(tr(ui, "Open project releases")).clicked() {
             self.open_project_releases();
@@ -2122,6 +2147,10 @@ impl eframe::App for App {
                         self.key_display = KeyDisplay::Hidden;
                     }
                 }
+                ui.label(version_label(
+                    tr(ui, "Rust prototype version"),
+                    option_env!("IFW_BUILD_REVISION"),
+                ));
                 if let Some(version) = self
                     .updates
                     .as_ref()
@@ -2429,20 +2458,30 @@ fn choice(
     let Some(Value::String(value)) = object.get_mut(key) else {
         return false;
     };
+    if let Some(selected) = select_choice(ui, label, value, choices) {
+        *value = selected.to_owned();
+        return true;
+    }
+    false
+}
+
+fn select_choice<'a>(
+    ui: &mut Ui,
+    label: &str,
+    value: &str,
+    choices: &[(&'a str, &str)],
+) -> Option<&'a str> {
     let selected = choices
         .iter()
-        .find(|(entry, _)| *entry == value.as_str())
-        .map_or(value.as_str(), |(_, title)| *title);
-    let mut changed = false;
+        .find(|(entry, _)| *entry == value)
+        .map_or(value, |(_, title)| *title);
+    let mut changed = None;
     egui::ComboBox::from_label(tr(ui, label))
         .selected_text(tr(ui, selected))
         .show_ui(ui, |ui| {
             for &(entry, title) in choices {
-                if ui.option(entry == value.as_str(), tr(ui, title)).clicked()
-                    && entry != value.as_str()
-                {
-                    *value = entry.to_owned();
-                    changed = true;
+                if ui.option(entry == value, tr(ui, title)).clicked() && entry != value {
+                    changed = Some(entry);
                 }
             }
         });

@@ -103,6 +103,8 @@ def build(args, source, work, revision, env):
         worker = [cargo, 'build', *options, '-p', 'immich-folder-watch', '--bin', 'immich-folder-watch-worker']
         for (unit, name), cmd, cwd in zip(programs, [desktop, worker], [source, rust], strict=True):
             build_env = {**env, 'CARGO_TARGET_DIR': str(args.target_dir / unit)}
+            if unit == 'desktop':
+                build_env['IFW_BUILD_REVISION'] = revision
             if units is None:
                 run(cmd, cwd, build_env)
             else:

@@ -526,19 +526,38 @@ fn http_status(outcome: &str) -> Option<u16> {
         .ok()
 }
 
+/// The shipping editor treats unrecognized preference codes as "auto".
+pub(crate) fn preference(code: &str) -> &'static str {
+    let code = code.trim();
+    if code.eq_ignore_ascii_case("de") {
+        "de"
+    } else if code.eq_ignore_ascii_case("en") {
+        "en"
+    } else {
+        "auto"
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn linux_system_german(locales: impl IntoIterator<Item = Option<std::ffi::OsString>>) -> bool {
+    // The .NET runtime uses the first present locale, even when it is empty.
+    locales.into_iter().flatten().next().is_some_and(|locale| {
+        let name = locale.to_str().unwrap_or("");
+        let primary = name.split(['_', '-', '.', '@']).next().unwrap_or("");
+        primary.eq_ignore_ascii_case("de") || primary.eq_ignore_ascii_case("deu")
+    })
+}
+
 pub(crate) fn system_german() -> bool {
     static VALUE: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *VALUE.get_or_init(|| {
         #[cfg(target_os = "linux")]
         {
-            ["LC_ALL", "LC_MESSAGES", "LANG"]
-                .iter()
-                .find_map(|v| std::env::var(v).ok().filter(|s| !s.is_empty()))
-                .is_some_and(|s| {
-                    s.split(['_', '-', '.'])
-                        .next()
-                        .is_some_and(|p| p.eq_ignore_ascii_case("de"))
-                })
+            linux_system_german(
+                ["LC_ALL", "LC_MESSAGES", "LANG"]
+                    .into_iter()
+                    .map(std::env::var_os),
+            )
         }
         #[cfg(windows)]
         {
@@ -549,6 +568,36 @@ pub(crate) fn system_german() -> bool {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn normalize_the_shipping_language_codes_for_display() {
+        for (code, expected) in [
+            ("DE", "de"),
+            (" En ", "en"),
+            ("AUTO", "auto"),
+            ("de-DE", "auto"),
+            ("", "auto"),
+        ] {
+            assert_eq!(super::preference(code), expected);
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn use_the_first_present_system_ui_locale() {
+        for (values, expected) in [
+            ([Some(""), Some("de_DE"), None], false),
+            ([None, Some(""), Some("de_DE")], false),
+            ([None, None, Some("deu_DE")], true),
+            ([None, Some("de@euro"), Some("en_US")], true),
+            ([Some("en_US"), Some("de_DE"), None], false),
+            ([None, None, None], false),
+        ] {
+            assert_eq!(
+                super::linux_system_german(values.map(|v| v.map(Into::into))),
+                expected
+            );
+        }
+    }
     use super::*;
 
     #[test]

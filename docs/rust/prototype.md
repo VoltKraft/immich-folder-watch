@@ -427,7 +427,10 @@ copy stays in place. The same applies when a folder is inaccessible or the
 combined check of other sources exceeds 100,000 entries.
 
 The Settings page controls the application language, log settings and login
-startup. Enabling **Start in background at login** registers the selected
+startup. The editor recognizes English and German preferences imported from
+.NET regardless of their capitalization. Opening Settings preserves the
+stored preference. **System default** follows the operating system's display
+language. Enabling **Start in background at login** registers the selected
 profile in your GNOME autostart directory or Windows Startup folder.
 
 The private GNOME Flatpak from `1311dc8c` remembers one login profile per
@@ -437,8 +440,11 @@ saved this setting separately for each profile, you may see **Use this
 profile at login**. Choose it in the profile you want GNOME to open.
 The next login uses that profile even when its directory contains spaces.
 
-The desktop checks the project's stable
-GitHub release once per primary start. Settings lets you repeat the check.
+The header shows the running Rust editor's version. Packaged editors also
+show the first twelve characters of their source commit. You can read the
+label offline, including after moving a portable update to a new directory.
+The desktop checks the project's stable GitHub release once per primary
+start. Settings lets you repeat the check.
 The version comparison uses the shipping 3.0.4 baseline. A newer stable
 release appears as a link in the header. This feed belongs to the .NET
 application. Continue to use the local archives for Rust prototype updates.
