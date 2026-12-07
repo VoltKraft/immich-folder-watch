@@ -957,9 +957,11 @@ recognizes the shipping WPF desktop's per-user profile. The published
 3.0.4 x64 MSI omits the action that would invoke the WPF user's
 `--migrate-legacy-user` command during installation. The separate
 [private Rust MSI upgrade](#switch-from-the-installed-windows-163-service)
-has been verified with an offline 1.6.3 service. A switch after the old
-service has uploaded an original and a direct switch to the portable
-package still need their own Windows results.
+has been verified with an offline 1.6.3 service. In the direct portable
+trial, `2c104c74` stopped with Windows error 5 before creating the user
+profile. Keep the original ProgramData permissions. The corrected portable
+import and the first Rust transfer on an account already used by the
+running service still need complete Windows results.
 
 On Linux, a photo named `Roll One\Slide Two.jpg` in Immich downloads as
 one file with that exact name. On Windows, the same name cannot represent

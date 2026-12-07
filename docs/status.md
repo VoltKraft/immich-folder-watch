@@ -2,6 +2,29 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
+### IPv6 connections using a saved interface index
+
+The `10129734` Ubuntu x64 package reopened profiles containing the
+numeric scopes `%3`, `%003`, `%5` and `%005`. Two private links served
+the same IPv6 address and port. With the interface names exchanged, each
+scope reached its original peer. Over HTTP and HTTPS the Rust worker and
+the signed .NET 3.0.4 connection action made the same twelve requests.
+Each profile uploaded one original, retained its mapping on the next
+start and left the other link idle. Unknown indices sent no requests.
+The existing named-interface cases passed with the same package.
+The Windows network comparison remains open.
+[Reproduction](../tools/rust-qa/prototype/README.md#reach-an-ipv6-link-local-server-on-a-named-linux-interface).
+
+The Linux archive SHA-256 is `75416b145243e8205bc8ddf341acb8aa2060a3d7677cf18b9715cf96b1c6655f`.
+See `artifacts/rust/prototype/1012973/checks/ipv6-link-local/verified.json`
+(SHA-256 `21d005a5c0d4cf052dbf91b929bcfffcca254f5601b866ed8dcc054c5471ed85`).
+The ordinary GNOME editor also passed first launch against a separate
+private Immich 3.4.2 server over HTTPS. The untrusted issuer received no
+HTTP request. After the test CA was trusted the server returned the
+uploaded original, and reopening the editor found one unchanged photo.
+See `artifacts/rust/prototype/1012973/checks/gnome-https-first/result.json`
+(SHA-256 `c0976245311d23759fd3a4f6d1a1e6a52b5c05e0640f34a65ef6dd58ffe5bc09`).
+
 ### GNOME login after moving the `3b70decd` portable update
 
 After removal of the `2c104c74` program directory, the new editor updated
@@ -43,8 +66,9 @@ HTTP and HTTPS, each interface received the same twelve access-check
 requests as the signed 3.0.4 Flatpak. Each profile uploaded one original
 and reopened its mapping without sending the file again. The other
 interface and the configured proxy received no requests. An untrusted TLS
-issuer received no HTTP request. Numeric interface indices and scoped
-Windows addresses remain open.
+issuer received no HTTP request. The later
+[numeric-index comparison](#ipv6-connections-using-a-saved-interface-index)
+covers saved Linux indices.
 [Reproduction with two interfaces](../tools/rust-qa/prototype/README.md#reach-an-ipv6-link-local-server-on-a-named-linux-interface).
 The Linux archive SHA-256 is `ecc2152971144f795b47bdd5fe0092f964f88b9d8bc155b61d1ae883e42f8332`.
 See `artifacts/rust/prototype/2c104c7/checks/ipv6-link-local/verified.json`
@@ -177,6 +201,23 @@ account time were unchanged. The connected-service switch and the direct
 portable switch from the old MSI remain separate Windows trials.
 See `artifacts/rust/prototype/8823dad/checks/windows-service-successor/verified.json`
 (SHA-256 `8b8812c25b46749e4d0077ae9c7bf546adcac0f9af58c3aefc15fd19e54ed41e`).
+
+The direct portable path at `2c104c74` refused the original 1.6.3
+configuration after the service MSI had been removed. The standard
+user could read all four security descriptors when requesting
+`READ_CONTROL` at the initial open. Reopening the three existing
+directory handles for that right failed with Windows error 5.
+Opening each child relative to its held parent with the right requested
+up front succeeded on the original NTFS permissions. The failed import
+created no new profile. See
+`artifacts/rust/prototype/2c104c7/checks/windows-service-portable/verified-partial.json`
+(SHA-256 `df0098fda80d78a576f1bf75aadbc7f7e9c7cf73fdd5d6dc6c116f6d34e57123`).
+
+At `d5d06cb0` the portable importer requests the descriptor access on
+the initial machine directory handles and checks the owner and permissions
+on the retained objects. It recognizes the observed directory permission
+for the built-in Users group while continuing to reject a user-writable
+source YAML. The local guest has yet to complete the import on this build.
 
 In a separate connected Windows trial, the running 1.6.3 service uploaded
 `service-original.png` once. The original retrieved from private Immich
@@ -2522,9 +2563,9 @@ same 20 files, including identical dependency and license inputs.
 
 ### Try the local packages
 
-The [portable update record](#portable-login-and-realtime-album-history-at-1e88621d)
-gives the checksums for the tested x64 pair at `1e88621d`. Under
-`artifacts/rust/prototype/1e88621`, use
+The [Windows and GNOME update results](#portable-login-from-a-new-directory-at-1869f8e1)
+give the checksums for the tested x64 pair at `1869f8e1`. Under
+`artifacts/rust/prototype/1869f8e`, use
 `windows-x64/immich-folder-watch-windows-x64.zip` or
 `linux-x64/immich-folder-watch-linux-x64.tar.gz`. Extract the whole
 archive into one directory. For an existing installation, follow the

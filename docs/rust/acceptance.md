@@ -2021,6 +2021,13 @@ HTTP adapter, including a numeric final DNS label and IPv6 zone identifiers.
 `artifacts/rust/rw03-immich-access-body/verified.json`
 (SHA-256 `d62832627456d0f96b158e65b7e8b1a6eccacc4bd67ef1278316d37da703fc66`).
 
+At `10129734` the packaged Linux worker also reached the correct link
+using a saved numeric interface index after the interface names changed.
+The signed .NET connection action and Rust agreed on both HTTP and HTTPS.
+A fresh worker reopened the uploaded photo without a duplicate. The
+Windows scoped network result remains open.
+[Package, two-link comparison and GNOME first launch](../status.md#ipv6-connections-using-a-saved-interface-index).
+
 At `2c104c74` the packaged Linux worker reached a link-local IPv6 address
 with a named interface. Two private interfaces used the same address
 and port. For each profile the original .NET client and the Rust worker
