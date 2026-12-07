@@ -82,6 +82,17 @@ action. See `cb1668f/checks/windows-msi-inventory.json` under
 `0a5cfe757422befb9cb3e521f0a29fc33c741991d592fae2564531e80b8eb99c`).
 The final review of native code linked into the WiX image remains open.
 
+On the local Windows Server 2025 x64 desktop, a standard user read the
+installed worker's start and stop messages from the `Immich Folder Watch Rust`
+provider and opened Event Viewer from the editor. Repair restored the deleted
+message DLL byte for byte. The original signed WPF package and the Rust MSI
+then shared the same event channel and kept separate providers. Removing
+either package preserved the other provider and its readable event. Returning
+the Rust package restored formatting of the original Rust event. The guest
+shut down normally after the seventh installer operation. See
+`cb1668f/checks/windows-installed-event-log-2/verified.json` (SHA-256
+`0996470e3cc32cb6550c28a762404e4b3f25e04547ef181e23ee2322c68ff565`).
+
 The local GNOME Flatpak updated from `624609e7` to `cb1668f9` on GNOME
 Shell 51.1. The three original mappings, saved configuration and database
 inode survived. Private Immich 3.4.2 received one further upload with the
@@ -117,6 +128,17 @@ The original Windows Rust 1.100.0 distribution is also available locally.
 Its compiler, Cargo, standard library and COFF linker were compared with
 the upstream component archives and the native resource compiler receipt.
 See `cb1668f/offline/rust-windows-distribution.json`.
+
+The original Windows service MSI for a separate, older upgrade check is now
+in `artifacts/rust/legacy-service/1.6.3`. Its 40,198,144 bytes matched the
+published x64 asset (SHA-256
+`70ff2813002b223a9f6a5e9f11ccc90cd8451ec9752b4b5f39c4940822b11319`).
+The MSI registers the daemon with its configuration in ProgramData. The 1.6.3
+source keeps its upload queue in memory. A fresh service profile therefore
+supplies YAML settings and filters for migration, with no SQLite transfer
+history. The direct switch to the Rust desktop still needs a native trial.
+See `inspection.json` in the same directory and the
+[official 1.6.3 release](https://github.com/VoltKraft/immich-folder-watch/releases/tag/v1.6.3).
 
 ### Portable login from a new directory at `661a100e`
 

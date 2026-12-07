@@ -41,3 +41,24 @@ inventory by its document namespace and checksum. The source SPDX declaration
 for WiX follows its pinned repository license. The final linked-library and
 distribution review of the custom-action DLL remains open.
 [WiX license](https://github.com/wixtoolset/wix/blob/b3f340393117094a75ea8ced77f2357e4aa095e7/LICENSE.TXT)
+
+## Linked inputs in the 6.0.2 custom action
+
+The original WiX release includes `x64/utilca.pdb` inside the nested
+`wix-pdbs.1.0.0.zip` in `artifacts.zip`. Its SHA-256 is
+`838a7576af8a2330eefd3c3da8e0d1f9f19c7e360d29ac9eb834d75cc445ea2e`.
+The PDB identifier and age match the CodeView record in the actual MSI stream,
+and all seven section headers match the DLL. The three actions recorded in the
+MSI resolve to code in `CheckReboot.obj` and `CloseApps.obj`.
+[WiX 6.0.2 release](https://github.com/wixtoolset/wix/releases/tag/v6.0.2)
+
+The PDB identifies WcaUtil, DUtil, the static MSVC and Universal CRT libraries
+and SDK inputs used by the WiX build (MSVC 14.44.35207, SDK 10.0.26100.0).
+Its source checksums match 130 files in the original WiX source archive after
+conversion to Windows line endings. Of the 4,573 section contributions, 4,501
+lie entirely in file-backed bytes, 71 describe zero-initialized memory, and
+one spans their boundary. The linker also contributed debug metadata to
+`.rdata`. The package inventory retains the per-file
+license conclusion `NOASSERTION` pending the review of the linked inputs.
+See `artifacts/rust/prototype/cb1668f/checks/wix-util-symbols/verified.json`
+(SHA-256 `d09ffa10d2c7e3200c73e6f3203c112bcf256a72b1d700172babc895a820746e`).

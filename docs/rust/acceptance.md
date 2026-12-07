@@ -85,6 +85,13 @@ when SQLite refused the upload mapping.
 
 ### Reading logs from the saved profile
 
+On the local Windows x64 VM at `cb1668f9`, a standard user opened Event
+Viewer and read the actual worker's start and stop messages from the installed
+Rust source. Native MSI repair restored its deleted message DLL. Installing
+the signed WPF desktop added its own source in the same log. In both orders,
+removing one package preserved the other source and its formatted event.
+[Windows installation, repair and removal](../status.md#installed-x64-packages-at-cb1668f9).
+
 On GNOME x64 the packaged worker at `624609e7` wrote its first upload
 to the native systemd journal with a Windows log target still present in
 YAML. The editor reopened the committed activity after saving a different
