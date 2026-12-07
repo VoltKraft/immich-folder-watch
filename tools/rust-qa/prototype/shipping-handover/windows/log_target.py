@@ -179,12 +179,22 @@ def trial(editor, area, previous):
             backup = sha((profile/'backups'/f'settings-{before_edit}.yaml').read_bytes())
             states.append(history(database))
             after_apply = external_files(external)
-            before_reopen = current('logs')['activity']
+            active_logs = profile/'active/activity'
+            earlier = {p.name: p.read_bytes() for p in active_logs.glob('*.log')}
             reopened = observe('reopen')
             states.append(history(database))
             logs = current('logs')
-            warning = next(s for s in reversed(logs['activity']) if s.endswith(FALLBACK) and s not in before_reopen
-                           and 'Scan finished. Uploaded 0,' in s)
+            appended = []
+            boundaries = {}
+            for path in sorted(active_logs.glob('*.log')):
+                content = path.read_bytes()
+                before = earlier.get(path.name, b'')
+                assert content.startswith(before)
+                boundaries[path.name] = dict(before=len(before), after=len(content),
+                                             beforeSha256=sha(before), afterSha256=sha(content))
+                appended.extend(content[len(before):].decode('utf-8').splitlines())
+            warning, = [s for s in appended if s.endswith('Folder monitoring started. ' + FALLBACK)]
+            assert warning in logs['activity']
             assert logs['viewer']['target'] == 'activity' and spec['KEY'] not in warning
         finally:
             peer.shutdown()
@@ -195,7 +205,7 @@ def trial(editor, area, previous):
                   stages=[first, edit, reopened], yamlBefore=sha(original), yamlAfterFirst=before_edit,
                   backupOriginal=backup, yamlSaved=saved, yamlReopened=sha(config.read_bytes()),
                   savedTarget=stored.decode('ascii'), transferOrder=state['transferOrder'],
-                  eventSourcePresent=False, fallbackMessage=warning, externalUpload=line,
+                  eventSourcePresent=False, fallbackMessage=warning, logBoundaries=boundaries, externalUpload=line,
                   externalAfterApply=after_apply, externalReopened=external_files(external),
                   history=states,
                   originalSize=len(spec['PHOTO']), originalSha256=sha(spec['PHOTO']),
