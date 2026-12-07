@@ -81,19 +81,19 @@ const BUNDLE_PACKAGE: Package = Package {
     sha256: BUNDLE_SHA256,
     images: SUCCESSOR_IMAGES,
 };
-// Includes the installed profile reader and durable writer lease from eb3c2ee0.
+// Includes the installed handover dialog and durable writer lease from a75c82dc.
 const PROFILE_PACKAGE: Package = Package {
-    commit: "96cf65718492fa32069c124d51d1a77946c32ed57f0aa8415a9016d3609323ad",
-    bytes: 21_403_952,
-    sha256: "664eb8eb022701ae29a690913abe3962dcc23bbfaf649c1438a452ce9cf85667",
+    commit: "aa8a8822c5d41b043d263283965e183af92b96391ab67b91382fbbfffa14c7d7",
+    bytes: 21_395_176,
+    sha256: "783fae6e1c430d9f0536a28ffdf17583663fca6d9f1fae675925b31293620880",
     images: &[
         (
             "immich-folder-watch",
-            "e4335c4079122eaff96c26812bd99efcd4f58b496778851b0e4f81a7de43fb8b",
+            "9b491d3bbf3521dda01002b959b1386f6ed00b24136f474eefa88cab56e53390",
         ),
         (
             "immich-folder-watch-worker",
-            "740b7a48a2f8d568c923160536e50f7e39ffa30f6c678b40dda17f24dc4b55dd",
+            "dd9fa5082008fbb98cc581fcd581b3d5a606d157f670e51840033fb19b5742c9",
         ),
     ],
 };
