@@ -11,7 +11,7 @@ const RETIRE: &str =
 pub(super) enum Admission {
     Retired,
     #[cfg(target_arch = "x86_64")]
-    Installed(installed::Guard),
+    Installed(Box<installed::Guard>),
 }
 
 impl Admission {
@@ -21,10 +21,10 @@ impl Admission {
             .as_deref()
             .is_some_and(|p| p.eq_ignore_ascii_case(inventory::SUCCESSOR))
         {
-            return Ok(Self::Installed(installed::Guard::acquire(
+            return Ok(Self::Installed(Box::new(installed::Guard::acquire(
                 source_path,
                 source,
-            )?));
+            )?)));
         }
         let _ = (source_path, source);
         let admission = Self::Retired;

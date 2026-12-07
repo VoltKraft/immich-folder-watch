@@ -142,7 +142,7 @@ fn installed_profile_guard_excludes_shipping_opens_until_the_last_handle_closes(
     let name = OsStr::new("config.yaml");
     let path = fixture.0.join(name);
     fs::write(&path, b"retained").unwrap();
-    let shipping = |write| {
+    let shipping = |write: bool| {
         File::options()
             .read(!write)
             .write(write)
