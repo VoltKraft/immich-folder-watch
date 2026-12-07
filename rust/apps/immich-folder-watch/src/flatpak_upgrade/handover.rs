@@ -52,6 +52,8 @@ pub(super) struct Donor {
     path: PathBuf,
     dir: Directory,
     fd: File,
+    #[cfg(test)]
+    fail_parent_sync: std::cell::Cell<bool>,
 }
 
 impl Donor {
@@ -98,6 +100,8 @@ impl Donor {
             path: path.to_owned(),
             dir,
             fd,
+            #[cfg(test)]
+            fail_parent_sync: std::cell::Cell::new(false),
         })
     }
 
@@ -106,6 +110,27 @@ impl Donor {
             .dir
             .same_directory(&Directory::open_root(&self.path)?)?
         {
+            return Err(invalid());
+        }
+        Ok(())
+    }
+
+    fn sync_parent(&self) -> io::Result<()> {
+        #[cfg(test)]
+        if self.fail_parent_sync.get() {
+            return Err(io::Error::from_raw_os_error(libc::EIO));
+        }
+        self.dir.sync_entries()?;
+        self.current()
+    }
+
+    // A prior invocation may have renamed an entry and stopped before the
+    // directory fsync. Verify and flush the visible state before advancing or
+    // acknowledging it, including on an otherwise idempotent retry.
+    fn sync_visible(&self, marker: &Directory, name: &str) -> io::Result<()> {
+        marker.sync_entries()?;
+        self.sync_parent()?;
+        if !marker.same_directory(&self.dir.open_private_directory(name.as_ref())?)? {
             return Err(invalid());
         }
         Ok(())
@@ -149,7 +174,8 @@ impl Donor {
             return Err(invalid());
         }
         if marker.entry_present(UPDATED.as_ref())? {
-            return self.check_updated(&marker, &record);
+            self.check_updated(&marker, &record)?;
+            return self.sync_visible(&marker, marker_name);
         }
         drop(lease);
         let (marker, _lock) = profile::locked_marker(&self.dir, marker_name, true)?;
@@ -158,10 +184,12 @@ impl Donor {
         {
             return Err(invalid());
         }
+        self.sync_visible(&marker, marker_name)?;
         if marker.entry_present(UPDATED.as_ref())? {
-            return self.check_updated(&marker, &record);
+            self.check_updated(&marker, &record)
+        } else {
+            publish(&marker, UPDATED, &record)
         }
-        publish(&marker, UPDATED, &record)
     }
 
     fn check_updated(&self, marker: &Directory, record: &Value) -> io::Result<()> {
@@ -198,7 +226,7 @@ impl Donor {
             {
                 return Err(invalid());
             }
-            return Ok(());
+            return self.sync_visible(&marker, PARKED_CONFIG);
         }
         let yaml = profile::yaml_fingerprint(&self.dir, CONFIG)?;
         let database = profile::database_identity(&self.dir)?;
@@ -218,11 +246,7 @@ impl Donor {
             PARKED_CONFIG.as_ref(),
             &held,
         )?;
-        self.dir.sync_entries()?;
-        if !marker.same_directory(&self.dir.open_private_directory(PARKED_CONFIG.as_ref())?)? {
-            return Err(invalid());
-        }
-        self.current()
+        self.sync_visible(&marker, PARKED_CONFIG)
     }
 
     fn exchange(
@@ -261,7 +285,7 @@ impl Donor {
         if rc != 0 {
             return Err(io::Error::last_os_error());
         }
-        self.dir.sync_entries()?;
+        self.sync_parent()?;
         check(yaml_name, marker_name)?;
         if yaml.identity() != self.dir.single_link_identity(marker_name.as_ref())? {
             return Err(invalid());
@@ -274,7 +298,10 @@ impl Donor {
         if profile::ready(&self.dir)? {
             let guard = profile::Guard::acquire(&self.dir)?;
             guard.verify_successor(PROFILE_PACKAGE.commit, worker_hash())?;
-            return Ok(());
+            let marker = self.dir.open_private_directory(CONFIG.as_ref())?;
+            self.check_updated(&marker, &self.expected(&marker, PARKED_CONFIG)?)?;
+            self.sync_visible(&marker, CONFIG)?;
+            return guard.check(&self.dir);
         }
         let (marker_name, yaml_name) = self.position();
         let (marker, _lock) = profile::locked_marker(&self.dir, marker_name, true)?;
@@ -289,8 +316,8 @@ impl Donor {
         // The shipping desktop cannot reload this YAML or replace its name by
         // rename. Any previously running instance still has to leave first.
         check_host()?;
-        self.expected(&marker, PARKED_CONFIG)?;
-        if !marker.same_directory(&self.dir.open_private_directory(CONFIG.as_ref())?)? {
+        self.sync_visible(&marker, CONFIG)?;
+        if self.expected(&marker, PARKED_CONFIG)? != record {
             return Err(invalid());
         }
         publish(&marker, READY, &record)?;
@@ -301,7 +328,7 @@ impl Donor {
         self.current()?;
         if !self.dir.entry_present(PARKED_CONFIG.as_ref())? {
             self.dir.open_single_link_file(CONFIG.as_ref())?;
-            return Ok(());
+            return self.sync_parent();
         }
         let (marker_name, yaml_name) = self.position();
         let (marker, _lock) = profile::locked_marker(&self.dir, marker_name, true)?;
@@ -316,6 +343,7 @@ impl Donor {
         } else {
             publish(&marker, RETURNING, &record)?;
         }
+        self.sync_visible(&marker, marker_name)?;
         if marker_name == CONFIG {
             self.exchange(&marker, CONFIG, PARKED_CONFIG, &record)?;
         }
@@ -328,8 +356,7 @@ impl Donor {
         let history = format!("ifw-profile-returned-{generation}");
         self.dir
             .rename_child_directory_noreplace(PARKED_CONFIG.as_ref(), history.as_ref(), &fd)?;
-        self.dir.sync_entries()?;
-        self.current()
+        self.sync_visible(&marker, &history)
     }
 }
 
@@ -585,5 +612,41 @@ mod tests {
             assert!(fixture.0.join(CONFIG).is_file());
             assert!(!fixture.0.join(PARKED_CONFIG).exists());
         }
+    }
+
+    #[test]
+    fn visible_renames_and_receipts_need_a_durable_parent_before_success() {
+        let (fixture, donor, predecessor) = fixture();
+        donor.fail_parent_sync.set(true);
+        assert!(donor.prepare(&predecessor, POLICY).is_err());
+        assert!(fixture.0.join(PARKED_CONFIG).join(PREPARED).is_file());
+        assert!(donor.prepare(&predecessor, POLICY).is_err());
+        donor.fail_parent_sync.set(false);
+        donor.prepare(&predecessor, POLICY).unwrap();
+        approve_update(&donor);
+        donor.fail_parent_sync.set(true);
+        assert!(
+            donor
+                .confirm_update(POLICY, donor.dir.directory_identity().unwrap())
+                .is_err()
+        );
+        // The atomic exchange is already visible when its parent fsync fails.
+        assert!(donor.park_with(|| Ok(())).is_err());
+        assert!(fixture.0.join(CONFIG).is_dir());
+        assert!(donor.park_with(|| Ok(())).is_err());
+        assert!(!fixture.0.join(CONFIG).join(READY).exists());
+        assert!(profile::Guard::acquire(&donor.dir).is_err());
+        donor.fail_parent_sync.set(false);
+        donor.park_with(|| Ok(())).unwrap();
+        donor.fail_parent_sync.set(true);
+        assert!(donor.park_with(|| Ok(())).is_err());
+        assert!(donor.restore().is_err());
+        assert!(fixture.0.join(CONFIG).is_dir());
+        assert!(!profile::ready(&donor.dir).unwrap());
+        donor.fail_parent_sync.set(false);
+        donor.restore().unwrap();
+        assert!(fixture.0.join(CONFIG).is_file());
+        donor.fail_parent_sync.set(true);
+        assert!(donor.restore().is_err());
     }
 }
