@@ -1,5 +1,6 @@
 """Execute the writable .NET handover inside a disposable Linux desktop and network."""
 import argparse
+from contextlib import ExitStack
 import hashlib
 import json
 from pathlib import Path
@@ -34,7 +35,7 @@ def run(args):
     reader_mounts = []
     reader_pins = {}
     deployment_test = args.deployment_switch or args.same_profile or args.installed_flatpak or args.retired_yaml_control
-    if not deployment_test and not args.album_poll and not args.import_profile:
+    if not deployment_test and not args.album_poll and not args.realtime_history and not args.import_profile:
         dotnet, reader = (p.resolve(strict=True) for p in (args.dotnet, args.reader))
         reader_pins = dict(readerSha256=sha(reader), dotnetSha256=sha(dotnet))
         reader_mounts = [(reader.parent, '/reader'), (dotnet, '/runtime/dotnet'),
@@ -124,6 +125,9 @@ def run(args):
                 raise ValueError('The source-receipt control requires the original 3ec1f6a7 host executable')
             reader_pins['interruptedSourceUpdater'] = previous_sha
             reader_mounts.append((previous, '/prior-profile-successor-upgrade'))
+    if args.realtime_history:
+        reader_pins['realtimeHistory'] = True
+        test_sources += [HERE / 'realtime_history.py', HERE.parent / 'immich_server.py', HERE.parent / 'gnome_named_mirror.py']
     if args.album_poll:
         test_sources.append(HERE / 'album_poll.py')
     if args.import_profile:
@@ -192,7 +196,12 @@ def run(args):
         '--setenv', 'FLATPAK_SYSTEM_DIR', str(private), '--setenv', 'FLATPAK_USER_DIR', '/tmp/home/.local/share/flatpak',
         '--dir', '/run/user/0', '--setenv', 'XDG_RUNTIME_DIR', '/run/user/0', '--chdir', '/qa',
         '--', '/usr/bin/python3', '-B', '/prototype/shipping-handover/linux_desktop.py']
-    with (area / 'namespace.log').open('xb') as log:
+    with ExitStack() as stack, (area / 'namespace.log').open('xb') as log:
+        if args.realtime_history:
+            from realtime_history import server_bridge
+            endpoint = stack.enter_context(server_bridge())
+            split = cmd.index('--chdir')
+            cmd[split:split] = ['--ro-bind', str(endpoint), '/immich.sock']
         timeout = 640 if args.installed_profile_successor else 480 if args.installed_profile_copy else 360 if args.legacy_stage_worker or args.repeat_import or args.desktop_export else 250
         subprocess.run(cmd, check=True, timeout=timeout, stdout=log, stderr=subprocess.STDOUT)
     with ZipFile(area / 'source.zip') as archive:
@@ -232,6 +241,8 @@ if __name__ == '__main__':
     operation.add_argument('--deployment-switch', action='store_true', help='observe competing deployment locks during a private same-ID Flatpak update')
     operation.add_argument('--same-profile', action='store_true', help='resume and return an original shipping database across a private Flatpak update')
     operation.add_argument('--installed-flatpak', type=Path, help='check the actual packaged successor and returned signed desktop on a private same-ID update')
+    operation.add_argument('--realtime-history', action='store_true',
+                           help='compare .NET realtime file logs and downloads against isolated Immich 3.4.2')
     operation.add_argument('--album-poll', action='store_true', help='time a remote album download with the original shipping desktop')
     operation.add_argument('--import-profile', type=Path, metavar='DESKTOP',
                            help='import a retired 3.0.4 profile and start the supplied Rust desktop twice under GNOME')
@@ -288,6 +299,6 @@ if __name__ == '__main__':
         parser.error('--legacy-stage-worker requires --guided-import')
     if (args.import_file_logs or args.ordinary_launch or args.guided_import or args.repeat_import or args.desktop_export) and not args.import_profile:
         parser.error('the import test options require --import-profile DESKTOP')
-    if not (args.deployment_switch or args.same_profile or args.installed_flatpak or args.retired_yaml_control or args.album_poll or args.import_profile) and not (args.dotnet and args.reader):
+    if not (args.deployment_switch or args.same_profile or args.installed_flatpak or args.retired_yaml_control or args.album_poll or args.realtime_history or args.import_profile) and not (args.dotnet and args.reader):
         parser.error('The writable shipping handover requires --dotnet and --reader')
     run(args)

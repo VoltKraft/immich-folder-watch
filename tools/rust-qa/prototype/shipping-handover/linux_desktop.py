@@ -106,6 +106,9 @@ def main():
                     report['sameProfile'] = same_profile_trial(root, profile, launch, exe, pins, report)
                 elif pins.get('deploymentSwitch'):
                     deployment_switch.run(root, profile, launch, exe, pins, report)
+                elif pins.get('realtimeHistory'):
+                    from realtime_history import trial as realtime_history
+                    report['realtimeHistory'] = realtime_history(root, profile, launch)
                 elif pins.get('albumPoll'):
                     from album_poll import trial as album_poll
                     report['albumPoll'] = album_poll(root, profile, launch)
@@ -116,7 +119,8 @@ def main():
                     with serving_peer() as peer:
                         report['handover'] = trial(Path('/worker'), Path('/runtime/dotnet'), Path('/reader/StorageReadback.dll'),
                                                    root, peer, launch, shipping_profile=profile)
-                shutil.copytree(profile, root / 'resumed-profile')
+                if not pins.get('realtimeHistory'):
+                    shutil.copytree(profile, root / 'resumed-profile')
             finally:
                 if output(['flatpak', '--user', 'list', '--app', '--columns=ref']):
                     setup_command(['flatpak', '--user', 'uninstall', '--noninteractive', ref])
