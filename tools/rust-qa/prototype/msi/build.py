@@ -20,6 +20,16 @@ import zipfile
 
 HERE = Path(__file__).resolve().parent
 WXS = HERE / 'Prototype.wxs'
+EVENT_WXS = HERE / 'NativeEventLog.wxs'
+EVENT_DLL = 'ImmichFolderWatchMessages.dll'
+# Exact product and resource compiler outputs admitted to the private installer.
+EVENT_PACKAGES = {
+    '6cfcd9ba8dd71e60d6c673a736c1206ec13f7f04c54de3fd433e3945f5cacf60': {
+        'revision': 'cb1668f976fc7ac9593d7769a20c7487e1959be0',
+        'dllSha256': '1570b4fb61b2e627c206789240e999ca5ec71793af364b0447265e36aae0eb54',
+        'compilerSha256': 'ab41831707e35256c77a0e6666b144d557ab00136a1765d08b524f4a4c2d8916',
+    },
+}
 SUCCESSOR_WXS = HERE / 'ShippingSuccessor.wxs'
 SUCCESSOR_PACKAGES = {
     '748edbfd4f5f783ddd4c1b2dae63bf7d41f92864fbe07c22fc6b377cc29b51b2':
@@ -62,11 +72,27 @@ def guid(value):
     return '{' + str(uuid.uuid5(FAMILY, value)).upper() + '}'
 
 
-def prepare(archive, directory, *, shipping_successor=False, minor_update=False):
+def check_event_resource(resource, approved):
+    original, compiler = resource
+    if digest(original) != approved['dllSha256'] or digest(compiler) != approved['compilerSha256']:
+        raise ValueError('Different native message resource or compiler receipt.')
+    receipt = json.loads(compiler.read_bytes())
+    if (receipt['revision'] != approved['revision'] or receipt['target'] != 'x86_64-pc-windows-msvc' or
+            receipt['dll']['name'] != EVENT_DLL or receipt['dll']['sha256'] != approved['dllSha256'] or
+            receipt['dll']['size'] != original.stat().st_size):
+        raise ValueError('The message resource does not match its x64 compiler receipt.')
+    return dict(name=EVENT_DLL, sha256=approved['dllSha256'], compilerSha256=approved['compilerSha256'],
+                templateSha256=digest(EVENT_WXS))
+
+
+def prepare(archive, directory, *, shipping_successor=False, minor_update=False, event_resource=None):
     checksum = digest(archive)
     versions = SUCCESSOR_PACKAGES if shipping_successor else VERSIONS
     if minor_update:
         versions = MINOR_PACKAGES
+    if event_resource:
+        version = '3.0.6' if minor_update else '3.0.5' if shipping_successor else '0.1.3'
+        versions = {sha: (version, row['revision']) for sha, row in EVENT_PACKAGES.items()}
     if checksum not in versions:
         raise ValueError('The ZIP does not match an approved portable package.')
     version, revision = versions[checksum]
@@ -112,7 +138,10 @@ def prepare(archive, directory, *, shipping_successor=False, minor_update=False)
         if uuid.UUID(package.attrib['UpgradeCode']) != SHIPPING_FAMILY or package.attrib['Scope'] != 'perMachine':
             raise ValueError('Expected the per-machine shipping MSI family.')
     product = SUCCESSOR_PRODUCT if shipping_successor or minor_update else guid('product ' + version)
-    return dict(version=version, revision=revision, productCode=product, archiveSha256=checksum, files=files)
+    facts = dict(version=version, revision=revision, productCode=product, archiveSha256=checksum, files=files)
+    if event_resource:
+        facts['eventMessages'] = check_event_resource(event_resource, EVENT_PACKAGES[checksum])
+    return facts
 
 
 def extract_tools(sdk, extension, directory):
@@ -175,14 +204,21 @@ def normalize_root_time(path):
         image.write(struct.pack('<Q', FIXED_FILETIME))
 
 
-def successor_source(work, template=SUCCESSOR_WXS):
-    """Keep the original portable file manifest and give the trial its own Start menu entry."""
+def package_source(work, template, *, event_resource=False):
+    """Keep the portable file manifest and reference only the new source inside the shared channel."""
     namespace = 'http://wixtoolset.org/schemas/v4/wxs'
-    fragment = ET.parse(WXS).find(f'{{{namespace}}}Fragment')
-    shortcut, = fragment.iter(f'{{{namespace}}}Shortcut')
-    shortcut.set('Name', 'Immich Folder Watch Rust Successor')
+    if template == WXS and not event_resource:
+        return WXS
     root = ET.parse(template).getroot()
-    root.append(fragment)
+    if template != WXS:
+        fragment = ET.parse(WXS).find(f'{{{namespace}}}Fragment')
+        shortcut, = fragment.iter(f'{{{namespace}}}Shortcut')
+        shortcut.set('Name', 'Immich Folder Watch Rust Successor')
+        root.append(fragment)
+    if event_resource:
+        feature, = root.iter(f'{{{namespace}}}Feature')
+        ET.SubElement(feature, f'{{{namespace}}}ComponentRef', Id='NativeEventLog')
+        root.append(ET.parse(EVENT_WXS).find(f'{{{namespace}}}Fragment'))
     ET.register_namespace('', namespace)
     ET.register_namespace('util', 'http://wixtoolset.org/schemas/v4/wxs/util')
     source = work / 'complete-successor.wxs'
@@ -190,12 +226,12 @@ def successor_source(work, template=SUCCESSOR_WXS):
     return source
 
 
-def build(archive, sdk, extension, output, *, client=None, receipt=None, minor_update=False):
+def build(archive, sdk, extension, output, *, client=None, receipt=None, minor_update=False, event_resource=None):
     if sys.platform != 'win32' or struct.calcsize('P') != 8:
         raise ValueError('Use native x64 Python and Windows Installer on the private Windows guest.')
     output.mkdir(parents=True, exist_ok=False)
     successor = client is not None or minor_update
-    template = MINOR_WXS if minor_update else SUCCESSOR_WXS
+    template = (MINOR_WXS if minor_update else SUCCESSOR_WXS) if successor else WXS
     family = SHIPPING_FAMILY if successor else FAMILY
     with tempfile.TemporaryDirectory(dir=output) as temp:
         area = Path(temp)
@@ -205,15 +241,29 @@ def build(archive, sdk, extension, output, *, client=None, receipt=None, minor_u
             work = area / str(iteration)
             work.mkdir()
             payload = work / 'files'
-            facts = prepare(archive, payload, shipping_successor=successor, minor_update=minor_update)
-            source = successor_source(work, template) if successor else WXS
-            if successor:
-                recipe = ' '.join([facts['archiveSha256'], digest(source), digest(Path(__file__)), WIX, UTIL])
+            facts = prepare(archive, payload, shipping_successor=successor, minor_update=minor_update,
+                            event_resource=event_resource)
+            source = package_source(work, template, event_resource=bool(event_resource))
+            resource_args = []
+            if event_resource:
+                original, _ = event_resource
+                messages = work / EVENT_DLL
+                shutil.copyfile(original, messages)
+                stamp = (payload / 'REVISION.txt').stat().st_mtime
+                os.utime(messages, (stamp, stamp))
+                resource_args = ['-d', 'EventMessages=' + str(messages)]
+                if digest(messages) != facts['eventMessages']['sha256']:
+                    raise ValueError('Native message resource changed while staging it.')
+            if successor or event_resource:
+                parts = [facts['archiveSha256'], digest(source), digest(Path(__file__)), WIX, UTIL]
+                if event_resource:
+                    parts.extend([facts['eventMessages']['sha256'], facts['eventMessages']['compilerSha256']])
+                recipe = ' '.join(parts)
                 package_code = '{' + str(uuid.uuid5(family, recipe)).upper() + '}'
             else:
                 package_code = LEGACY_PACKAGES[facts['version']][0]
             msi = work / 'prototype.msi'
-            args = [wix, 'build', '-arch', 'x64', '-pdbtype', 'none', '-ext', util, '-d', 'Payload=' + str(payload),
+            args = [wix, 'build', '-arch', 'x64', '-pdbtype', 'none', '-ext', util, *resource_args, '-d', 'Payload=' + str(payload),
                     '-d', 'Version=' + facts['version'], '-d', 'ProductCode=' + facts['productCode'],
                     '-intermediateFolder', work / 'obj', '-o', msi, source]
             log_path = output / f'wix-{iteration}.log'
@@ -225,7 +275,7 @@ def build(archive, sdk, extension, output, *, client=None, receipt=None, minor_u
             normalize_root_time(msi)
             binaries.append(msi)
         hashes = [digest(file) for file in binaries]
-        if hashes[0] != hashes[1] or (not successor and hashes[0] != LEGACY_PACKAGES[facts['version']][1]):
+        if hashes[0] != hashes[1] or (not successor and not event_resource and hashes[0] != LEGACY_PACKAGES[facts['version']][1]):
             for index, file in enumerate(binaries, start=1):
                 shutil.copyfile(file, output / f'differing-build-{index}.msi')
             raise ValueError('The independent MSI builds differ from the expected package: ' + ', '.join(hashes))
@@ -258,14 +308,18 @@ if __name__ == '__main__':
     mode.add_argument('--shipping-successor', action='store_true', help='build the private original WPF 3.0.4 upgrade')
     parser.add_argument('--client', type=Path, help='unsealed x64 Rust installer client from verified compiler media')
     parser.add_argument('--compiler-receipt', type=Path, help='client build receipt from the same verified media')
+    parser.add_argument('--event-resource', nargs=2, type=Path, metavar=('DLL', 'COMPILER_JSON'),
+                        help='install the authenticated native Event Viewer message resource')
     args = parser.parse_args()
     if args.check_input and not any((args.sdk, args.extension, args.output, args.client, args.compiler_receipt)):
         with tempfile.TemporaryDirectory() as work:
-            print(json.dumps(prepare(args.archive, Path(work) / 'files', shipping_successor=args.shipping_successor, minor_update=args.minor_update), indent=2))
+            print(json.dumps(prepare(args.archive, Path(work) / 'files', shipping_successor=args.shipping_successor,
+                                     minor_update=args.minor_update, event_resource=args.event_resource), indent=2))
     elif (not args.check_input and all((args.sdk, args.extension, args.output)) and
           args.shipping_successor == bool(args.client) == bool(args.compiler_receipt)):
         build(args.archive.resolve(), args.sdk.resolve(), args.extension.resolve(), args.output.resolve(),
               client=args.client.resolve() if args.client else None,
-              receipt=args.compiler_receipt.resolve() if args.compiler_receipt else None, minor_update=args.minor_update)
+              receipt=args.compiler_receipt.resolve() if args.compiler_receipt else None, minor_update=args.minor_update,
+              event_resource=[p.resolve() for p in args.event_resource] if args.event_resource else None)
     else:
         parser.error('Pass ARCHIVE --check-input, or ARCHIVE SDK_NUPKG UTIL_NUPKG OUTPUT.')

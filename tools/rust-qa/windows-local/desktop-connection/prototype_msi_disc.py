@@ -193,4 +193,9 @@ if __name__ == '__main__':
     import argparse
     parser = argparse.ArgumentParser(description='Verify the native installer files and both independent result channels.')
     parser.add_argument('evidence', type=Path)
-    verify_trial(parser.parse_args().evidence)
+    evidence = parser.parse_args().evidence
+    if 'shipping.msi' in json.loads((evidence/'inputs.json').read_bytes())['msiBuildInputs']:
+        import runpy
+        runpy.run_path(str(HERE/'prototype_msi_events.py'))['verify_trial'](evidence)
+    else:
+        verify_trial(evidence)

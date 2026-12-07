@@ -203,3 +203,37 @@ and accepts MSI SHA-256
 The local trial covers active-watcher refusal, rollback, update and
 return to WPF. A new user launch during file replacement remains open.
 [Local Windows results](../../windows-local/desktop-connection/README.md#run-the-package-bound-rust-minor-update-client).
+
+## Native messages in the Windows Event Viewer
+
+For the x64 candidate with native event messages, pass `--event-resource
+ImmichFolderWatchMessages.dll compiler.json` to the MSI builder. The builder
+checks the portable ZIP, resource DLL and resource compiler receipt against
+the same approved revision before creating two copies of the installer. This
+option applies to the private standalone installer, the WPF successor and its
+minor update. The original two standalone MSI recipes keep their historical
+package digests.
+
+The Windows Installer component `{6F1882D0-CAD8-5D56-A7DD-FD0641674E2F}`
+installs the DLL under `%CommonProgramFiles%\Immich Folder Watch`. Its two
+registry values belong to the **Immich Folder Watch Rust** event source in
+the **Immich Folder Watch** channel. The file serves as the component key
+path across the three recipes. The WPF provider, its existing Windows
+Installer component, channel retention and access settings retain their own
+ownership. Both desktops open Event Viewer on the channel. The Rust worker emits
+a formatted insertion for event 1. Windows reads the message template from the
+native resource DLL. [Windows event sources](https://learn.microsoft.com/en-us/windows/win32/eventlog/event-sources).
+
+Use the local desktop supervisor with `--trial prototype-msi` and
+`--prototype-event-log-inputs WIX UTIL VC_REDIST MESSAGES_DLL COMPILER_JSON WPF_MSI`.
+It runs the new packaged worker in a standard local account, reads each event's
+provider, record ID, insertion and formatted description, and repeats after
+MSI repair. A separate Win32 `FormatMessageW` call loads only the installed
+resource DLL and checks a Unicode insertion. The receipt also records whether
+the stock Windows installation contains the old Framework message file. Installing WPF 3.0.4 adds its own source. The observer writes one
+control entry through that registered provider and checks older records when
+each package is removed in turn. The elevated test task records Windows
+Installer component clients, ACLs and the identity of the event log file.
+To check the resulting installer cabinet and both guest evidence streams on
+the host, run the [MSI verifier](../../windows-local/desktop-connection/prototype_msi_disc.py)
+with the completed evidence directory.

@@ -169,7 +169,11 @@ def main():
                                            previousUtf8ErrorByte=former_error_byte,
                                            programW6432Present=bool(os.environ.get('ProgramW6432')),
                                            nativeProgramFiles=str(BIN.parent)), volume)
-        exercise(volume)
+        if (HERE/'NativeEventLog.wxs').is_file():
+            import runpy
+            runpy.run_path(str(HERE/'prototype_msi_events.py'))['system_trial'](globals(), volume)
+        else:
+            exercise(volume)
     except Exception:
         error = STATE/'error.txt'
         error.write_text(traceback.format_exc(), encoding='utf-8')

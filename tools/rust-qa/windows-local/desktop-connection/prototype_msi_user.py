@@ -311,7 +311,10 @@ def main():
     spec = read_json(HERE/'manifest.json')
     assert args.editor == expected and spec['mode'] == 'prototype-msi'
     assert args.output.parent == Path(r'C:\ifw-ui')
-    report = trial(expected, args.output.parent, spec)
+    if Path('C:/ifw-runtime/prototype-msi/NativeEventLog.wxs').is_file():
+        report = runpy.run_path(str(HERE/'prototype_msi_events.py'))['user_trial'](globals(), expected, args.output.parent, spec)
+    else:
+        report = trial(expected, args.output.parent, spec)
     with args.output.open('x', encoding='utf-8') as stream:
         json.dump(report, stream, indent=2)
         stream.write('\n')
