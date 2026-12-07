@@ -166,4 +166,9 @@ def connected_session(disk):
     assert json.loads((disk/'service-connected.json').read_bytes())['rootDerSha256'] == tls.report['rootDerSha256']
     with relay['bridge'](fresh=True, prepare_listener=tls.listener, listen_port=PORT) as server:
         yield Peer(server, (disk/'sample.png').read_bytes())
+        if spec.get('serviceProfileGuards'):
+            # Repair verification reopens the editor after the transfer's restart.
+            # Keep its original server available through that final process exit.
+            if server.exchange({'check':'complete'}) != {'verified':'complete'}:
+                raise RuntimeError('The private server did not confirm both originals after the last editor closed.')
         assert tls.versions and all(v in ('TLSv1.2', 'TLSv1.3') for v in tls.versions)
