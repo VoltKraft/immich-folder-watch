@@ -2,6 +2,29 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
+### Linux IPv6 link-local addresses on a named interface
+
+The `2c104c74` Ubuntu x64 portable worker opened saved profiles for two
+interfaces serving the same IPv6 link-local address and port. Over both
+HTTP and HTTPS, each interface received the same twelve access-check
+requests as the signed 3.0.4 Flatpak. Each profile uploaded one original
+and reopened its mapping without sending the file again. The other
+interface and the configured proxy received no requests. An untrusted TLS
+issuer received no HTTP request. Numeric interface indices and scoped
+Windows addresses remain open.
+[Reproduction with two interfaces](../tools/rust-qa/prototype/README.md#reach-an-ipv6-link-local-server-on-a-named-linux-interface).
+The Linux archive SHA-256 is `ecc2152971144f795b47bdd5fe0092f964f88b9d8bc155b61d1ae883e42f8332`.
+See `artifacts/rust/prototype/2c104c7/checks/ipv6-link-local/verified.json`
+(SHA-256 `b465da888fcb897ad93c0576d40a8080c25312186ddc3a1110a7430677935356`).
+
+The ordinary GNOME Shell 51.1 editor from that archive also passed first
+launch against private Immich 3.4.2. With the HTTP exception off, the
+unknown issuer saw no HTTP request. After trusting the test CA in the
+private session, the editor uploaded the original. The next launch showed
+one unchanged file and zero uploads or downloads. See
+`artifacts/rust/prototype/2c104c7/checks/gnome-https-first/result.json`
+(SHA-256 `d9d6714f790124dd51c4156340ecd2be5f348ccfa3c20af4f8192822420c6a55`).
+
 ### Portable login from a new directory at `1869f8e1`
 
 The local Windows Server 2025 x64 VM updated from `6dc70469` to `1869f8e1`.

@@ -2014,6 +2014,14 @@ HTTP adapter, including a numeric final DNS label and IPv6 zone identifiers.
 `artifacts/rust/rw03-immich-access-body/verified.json`
 (SHA-256 `d62832627456d0f96b158e65b7e8b1a6eccacc4bd67ef1278316d37da703fc66`).
 
+At `2c104c74` the packaged Linux worker reached a link-local IPv6 address
+with a named interface. Two private interfaces used the same address
+and port. For each profile the original .NET client and the Rust worker
+reached only the selected peer, over both HTTP and HTTPS. The persisted
+upload survived restart. Numeric indices, scoped endpoints on Windows and
+forwarding a scoped endpoint through a proxy remain outside this result.
+[Source, package and native results](../status.md#linux-ipv6-link-local-addresses-on-a-named-interface).
+
 The frozen Fedora transport run passed its compiler, source audit, format,
 30 unit tests, Clippy, release build, 13 access scenarios and 76 existing
 transport scenarios. Every first-party file in its source receipt matched
