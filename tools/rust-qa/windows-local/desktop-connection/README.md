@@ -695,6 +695,17 @@ must retain all three mappings with zero additional uploads.
 Run `python3 cutover_disc.py "$new_evidence"` to check the receipts
 after guest shutdown. They include the package downgrade and return logs.
 
+On December 7, the 2048 MiB Windows Server 2025 x64 guest completed this
+round trip with `e3342ff6`. The retained WPF desktop reported that it had
+opened default settings because the original configuration was in use.
+Both test opens returned sharing violation 32 during monitoring and
+succeeded after Quit. The returning WPF desktop read the Rust transfer time
+`2026-12-07T03:14:40.6239792+00:00`. Its next launch retained all three
+asset IDs and made zero uploads. The host verified the guest shutdown and
+scratch removal. The local receipt is
+`artifacts/rust/prototype/e3342ff/checks/windows-installed-profile/verified.json`
+with SHA-256 `a3bb9893debb5e540ae71dfc1dc19fec9e9595fbd36e30fb163a31a86facf929`.
+
 If Windows Installer rejects the package before the rollback action, the
 running guest can compare its DOS path and volume-GUID path. After the failure
 receipt arrives, create `observe-cutover-paths` and `retry-ui` in the printed
