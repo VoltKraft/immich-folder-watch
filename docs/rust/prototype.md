@@ -553,7 +553,8 @@ a separate `serverReachable` boolean at the desktop's interval.
 3. Before signing out, open the new copy once. On Windows, double-click
    `Start-Immich-Folder-Watch.exe`. On GNOME, run `./immich-folder-watch`.
    Your default or registered imported profile opens as usual. If you normally
-   pass `--profile DIRECTORY`, pass the same directory on this first launch.
+   pass `--profile DIRECTORY`, copy that argument from your previous launch
+   command. Keep the original path spelling, including capitalization on Windows.
 4. Update any pinned or personal shortcut to the new program directory. When
    you keep two portable copies, opening the older one in the foreground with
    this profile can point the login entry back to that copy.
@@ -569,8 +570,7 @@ Existing shortcuts can spell the desktop options `--autostart` and
 `--background` in upper or mixed case. Both start the selected profile
 with the editor hidden. Opening that profile again shows the running editor.
 
-On GNOME, keep the same spelling of the profile directory when opening the
-update. The login entry supports spaces, quotes, percent and dollar signs,
+The GNOME login entry supports spaces, quotes, percent and dollar signs,
 backticks and literal backslashes in the program and profile paths.
 For paths containing a dollar sign, backtick or backslash, the login entry
 uses the system's `/bin/sh` and `/usr/bin/basenc` from GNU Coreutils.

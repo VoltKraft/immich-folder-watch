@@ -533,6 +533,10 @@ python3 -B tools/rust-qa/prototype/gnome_portable_update.py \
   "$previous_archive" "$updated_archive" --output "$new_directory" --old-running
 ```
 
+The old editor first disables login startup. Opening the new copy must keep it
+disabled and preserve the original watcher. The trial then enables startup
+again to check the folder change and the next background launch.
+
 Use `--separate --remove-old --config-link` for an explicit profile, a linked
 XDG configuration directory and an old executable that is already gone.
 Use `--imported-from DONOR` for an existing test Flatpak profile and check

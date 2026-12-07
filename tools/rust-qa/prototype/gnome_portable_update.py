@@ -489,6 +489,17 @@ def session(args):
             assert not entry.exists() and not initial_check.get_state_set().contains(Atspi.StateType.CHECKED)
             assert Atspi.Action.do_action(initial_check, 0)
             wait_for(entry.is_file, 10, 'Missing old login entry')
+            if args.old_running:
+                # Opt out in the old editor, then open the update with the same profile.
+                button(previous, baseline, START_AT_LOGIN, 'check box')
+                wait_for(lambda: not entry.exists(), 10, 'Login entry still present after disabling startup')
+                subprocess.run([new, *explicit], check=True, timeout=15, capture_output=True)
+                assert previous.poll() is None and watcher_pid(previous, old.with_name(NAME+'-worker')) == initial['workerPid']
+                check = control_in(previous, baseline, START_AT_LOGIN, 'check box')
+                assert not entry.exists() and not check.get_state_set().contains(Atspi.StateType.CHECKED)
+                initial['disabledAfterOpeningUpdate'] = True
+                assert Atspi.Action.do_action(check, 0)
+                wait_for(entry.is_file, 10, 'Missing entry after enabling login startup again')
             old_argv = command()
             selected = json.loads(subprocess.check_output([old.with_name(NAME+'-worker'), *explicit, 'select-profile']))
             assert selected['path'] == str(profile)

@@ -29,6 +29,12 @@ and restored its setting alongside the product. See
 `1e88621/checks/gnome-update-old-running/result.json` and
 `1e88621/checks/gnome-job-notebook/result.json`.
 
+The old GNOME editor also disabled startup before opening the update.
+The checkbox stayed off, the startup directory contained no product entry
+and the original watcher stayed active. After enabling startup again, the
+next login used the updated copy and retained both photo mappings. See
+`1e88621/checks/gnome-update-disabled-startup/result.json`.
+
 The GNOME session log now warns once when Immich ends realtime delivery
 and the watcher relies on periodic album checks. With a scoped key the
 packaged editor downloaded the exact original in 10.347 seconds. With
