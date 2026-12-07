@@ -721,3 +721,33 @@ calls `MsiOpenPackageW` on each. Its read-only results appear in the next
 observer failure receipt. This diagnostic leaves the trial marked failed.
 Use `observe-cutover-log` with `retry-ui` to read the current installer
 events and list accessible MSI logs from the failed guest instead.
+
+#### Update the installed Rust desktop and return to WPF
+
+Use the `e3342ff6` compiler client, portable ZIP and package receipt.
+The second ZIP supplies the `585aef44` application files. The last
+directory contains the archived predecessor MSI and its original build receipt.
+
+```sh
+python3 install.py "$windows_iso" "$python_zip" "$portable_e3342ff_zip" "$e3342ff_receipt" "$new_evidence" \
+  --trial installed-cutover --storage encrypted-local --guest-ram-mib 3072 --installed-profile \
+  --msi "$shipping_304_msi" --powershell "$powershell_zip" \
+  --cutover-inputs "$e3342ff_compiler_zip" "$wix_sdk" "$wix_util" "$vc_redist" \
+  --minor-update "$portable_585aef44_zip" "$e3342ff_evidence/installer/candidate"
+python3 -B cutover_disc.py "$new_evidence"
+```
+
+On December 7, a fresh Windows Server 2025 x64 guest with 3072 MiB RAM
+refused the update while the standard user's hidden watcher was running.
+After Quit, a forced failure following InstallExecute restored 3.0.5.
+The next installation completed. Both subsequent Start menu launches
+ran the 3.0.6 editor and worker. The original profile directory, database
+file and registration retained their identities. The updated watcher
+uploaded one new photo and kept all three mappings on restart. The
+returning WPF desktop read the exported time `2026-12-07T05:23:47.6903544+00:00`,
+uploaded a fourth photo and reopened all four mappings without another upload.
+
+The host verified both MSI cabinets and the three installer action logs
+after normal shutdown. The local receipt is
+`artifacts/rust/prototype/585aef4/checks/windows-installed-minor-2/verified.json`
+with SHA-256 `42e9f57da32192d945e2d3c2fd9ea70a645c40395dc09a185f510546133525f6`.
