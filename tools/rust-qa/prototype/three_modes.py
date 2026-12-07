@@ -8,11 +8,12 @@ from immich_server import png
 ALBUMS = {'all': 'QA All', 'new': 'QA New', 'mirror': 'QA Mirror'}
 PHOTOS = ('all-initial.png', 'all-paused.png', 'new-initial.png', 'new-paused.png',
           'new-live.png', 'mirror-initial.png', 'mirror-paused.png')
+LOGIN_PHOTO = 'all-after-login.png'
 PHASES = ('initial', 'stopped', 'paused', 'resumed', 'live', 'restart')
 
 
 def original(name):
-    if name not in PHOTOS:
+    if name not in (*PHOTOS, LOGIN_PHOTO):
         raise ValueError(name)
     return png(hashlib.shake_256(name.encode('ascii')).digest(300))
 
