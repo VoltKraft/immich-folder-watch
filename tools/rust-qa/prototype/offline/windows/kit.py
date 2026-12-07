@@ -1,0 +1,98 @@
+"""Assemble the sources of the authenticated portable Windows x64 package."""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import shutil
+import sys
+import tempfile
+import zipfile
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent))
+sys.path.insert(0, str(HERE.parents[2]))
+from prototype.offline.kit import archive, git_objects
+from input_set import ROOT, stage
+from replay import TARGET, digest, read
+
+REVISION = 'cb1668f976fc7ac9593d7769a20c7487e1959be0'
+INPUTS = {
+    'package': '6cfcd9ba8dd71e60d6c673a736c1206ec13f7f04c54de3fd433e3945f5cacf60',
+    'desktop': '6ac1c22a8dd1f4bbc2be4b6b1df8c3c2141323c9148b09a57cf2f1cc90f9a270',
+    'worker': '26823a3e59b84fc3a5f83e81d34ea59f34020602479fa952e0748d2ce1c80207',
+}
+VENDOR_TARS = {
+    'desktop': 'abc6d4486579a692a2cbbefa05a8d3ae6eb79b001294eb25949793a483d89020',
+    'worker': 'beecc249dda4e78b1db8fbe084b703a1a36dbd52394b9ca5b37b123d0bd7c9f3',
+}
+PROGRAMS = {'desktop': 'immich-folder-watch.exe', 'worker': 'immich-folder-watch-worker.exe',
+            'starter': 'Start-Immich-Folder-Watch.exe'}
+
+
+def reference(directory, package, desktop, worker):
+    for name, path in [('package', package), ('desktop', desktop), ('worker', worker)]:
+        if digest(path) != INPUTS[name]:
+            raise ValueError(f'The {name} archive differs from the original Windows build')
+    directory.mkdir()
+    with zipfile.ZipFile(package) as portable, zipfile.ZipFile(desktop) as gui, zipfile.ZipFile(worker) as core:
+        for name, origin, receipt in [('desktop', gui, 'compiler.json'), ('worker', core, 'build.json'),
+                                      ('starter', core, 'launcher-compiler.json')]:
+            exe = PROGRAMS[name]
+            data = origin.read(exe)
+            recorded = origin.read(receipt)
+            facts = json.loads(recorded)
+            prefix = 'immich-folder-watch-windows-x64/'
+            if (facts['revision'] != REVISION or facts['target'] != TARGET or
+                    hashlib.sha256(data).hexdigest() != facts.get('executableSha256', facts.get('sha256')) or
+                    data != portable.read(prefix + exe) or
+                    recorded != portable.read(prefix + exe.removesuffix('.exe') + '-compiler.json')):
+                raise ValueError(f'{name} does not match the binary and receipt in the tested ZIP')
+            (directory / (name + '.json')).write_bytes(recorded)
+        (directory / 'worker-sources.json').write_bytes(core.read('sources.json'))
+        (directory / 'third-party-notices.zip').write_bytes(portable.read(prefix + 'third-party-notices.zip'))
+
+
+def create(output, package, desktop, worker):
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=output.parent) as temp:
+        work = Path(temp)
+        kit = work / 'kit'
+        kit.mkdir()
+        reference(kit / 'reference', package, desktop, worker)
+        original = kit / 'inputs'
+        original.mkdir()
+        inputs = stage(REVISION, original)
+        git_objects(kit, REVISION)
+        gui = read(kit / 'reference/desktop.json')
+        core = read(kit / 'reference/worker-sources.json')
+        gui_dir = ROOT / 'artifacts/rust/gui-registry' / gui['registryReceiptSha256']
+        core_dir = ROOT / 'artifacts/rust/workspace-sources' / core['filteredSourceManifestSha256']
+        for name, directory, evidence, expected in [
+            ('desktop', gui_dir / 'registry/src/reviewed', gui_dir / 'registry-sources.json',
+             gui['registryReceiptSha256']),
+            ('worker', core_dir / 'vendor', core_dir / 'source-manifest.json', core['filteredSourceManifestSha256'])
+        ]:
+            if digest(evidence) != expected:
+                raise ValueError(f'The prepared {name} vendor manifest differs from the native receipt')
+            shutil.copyfile(evidence, kit / 'reference' / (name + '-vendor.json'))
+            packed = kit / (name + '-vendor.tar')
+            archive(directory, packed)
+            if digest(packed) != VENDOR_TARS[name]:
+                raise ValueError(f'The {name} Cargo vendor files differ from the qualified Windows inputs')
+        for name in ('README.md', 'replay.py'):
+            shutil.copyfile(HERE / name, kit / name)
+        files = {path.relative_to(kit).as_posix(): digest(path) for path in sorted(kit.rglob('*')) if path.is_file()}
+        manifest = dict(revision=REVISION, target=TARGET, compilerArchives=INPUTS, inputs=inputs, files=files)
+        (kit / 'kit.json').write_text(json.dumps(manifest, indent=2, sort_keys=True) + '\n', encoding='utf-8', newline='\n')
+        finished = work / 'kit.tar'
+        archive(kit, finished)
+        os.link(finished, output)
+    print(output, digest(output))
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    for name in ('package', 'desktop', 'worker', 'output'):
+        parser.add_argument('--' + name, type=Path, required=True)
+    create(**vars(parser.parse_args()))
