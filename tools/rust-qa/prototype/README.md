@@ -383,6 +383,20 @@ When correcting a guide after compilation, pass `--guide-revision` to
 The guide identifies both revisions. The compiler receipts, executables,
 license and third-party notices remain bound to the binary revision.
 
+Current builds use Cargo's per-executable compiler receipts to select the original
+notices and generate `third-party-notices.zip/portable.spdx.json`. Its manifest
+links each program to its SHA-256, native imports and compiler inputs. The
+desktop also identifies the five embedded fonts. For offline packaging retain
+the [reviewed source inventory and notice inputs](../../../docs/rust/rw02-combined-notices.md),
+the original Cargo archive cache and the verified GUI/HTTP source trees.
+Older revisions reproduce their original notice archive. For a build from
+the transition that already records `compilerUnits`, pass `--portable-inventory`
+and a fresh output directory to package those same binaries with their inventory.
+Record the packaging tools' Git revision alongside the binary revision so that
+the same generation of the inventory can be reproduced later. For a local
+Flatpak built from this archive, use the same packaging checkout and supply
+`flatpak/build.py --notices PATH` if the original notice input is stored elsewhere.
+
 To reproduce a Windows ZIP, retain both compiler archives, the notices ZIP
 and the full guide revision used for the first build. Run the same command
 in a second, empty output directory with the same Python and DEFLATE library.

@@ -20,7 +20,6 @@ import portable_units
 ROOT = Path(__file__).resolve().parents[3]
 CACHE = ROOT / 'artifacts/rust'
 TARGET = 'x86_64-unknown-linux-gnu'
-NOTICES_HASH = '9bc581c723cee10b8b09b5ff2a12b08d8797cd183f54a816e4602ab4c9d25024'
 
 
 def sha(path):
@@ -171,8 +170,6 @@ def main():
         parser.error('--host-only cannot build the desktop consumer')
     if args.jobs < 1:
         parser.error('--jobs must be positive')
-    if not args.host_only and sha(args.notices) != NOTICES_HASH:
-        raise ValueError('The reviewed Linux notices are required to package the portable archive')
     revision = subprocess.check_output(['git', 'rev-parse', '--verify', '--end-of-options',
                                         args.revision + '^{commit}'], cwd=ROOT, text=True).strip()
     args.output = args.output.resolve()

@@ -98,12 +98,12 @@ def main():
     parser.add_argument("--desktop", type=Path, required=True, help="native executable on Linux or compiler ZIP on Windows")
     parser.add_argument("--worker", type=Path, required=True, help="native executable on Linux or compiler ZIP on Windows")
     parser.add_argument("--linux-build", type=Path, help="Linux release compiler receipt for the selected Git commit")
+    parser.add_argument("--portable-inventory", action="store_true",
+                        help="also emit a package-specific SPDX for earlier binaries with per-program compiler units")
     parser.add_argument("--guide-revision", help="later user guide commit with the same Rust sources")
     args = parser.parse_args()
-    if args.guide_revision and args.platform == "linux-x64" and not args.linux_build:
-        parser.error("A guide revision requires the compiler receipt for the binaries")
-    if sha(args.notices.read_bytes()) != NOTICES[args.platform]:
-        raise ValueError("Expected the reviewed third-party notice archive for the selected target")
+    if (args.guide_revision or args.portable_inventory) and args.platform == "linux-x64" and not args.linux_build:
+        parser.error("The guide revision and portable inventory options require the Linux compiler receipt")
     args.output.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=args.output) as tmp:
         stage = Path(tmp) / f"immich-folder-watch-{args.platform}"
@@ -151,7 +151,18 @@ def main():
         else:
             shutil.copyfile(ROOT / "LICENSE", stage / "LICENSE")
             shutil.copyfile(ROOT / "docs/rust/prototype.md", stage / "README.md")
-        shutil.copyfile(args.notices, stage / "third-party-notices.zip")
+        from portable_sbom import create, uses_package_inventory
+        revision_file = stage / "REVISION.txt"
+        revision = revision_file.read_text().strip() if revision_file.exists() else None
+        if revision and (args.portable_inventory or uses_package_inventory(revision)):
+            create(stage, args.platform, revision, args.notices, stage / "third-party-notices.zip")
+        else:
+            if not revision and uses_package_inventory(
+                    subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()):
+                raise ValueError("Supply --linux-build to identify this portable build and its original notices")
+            if sha(args.notices.read_bytes()) != NOTICES[args.platform]:
+                raise ValueError("Expected the historical reviewed notice archive for this platform")
+            shutil.copyfile(args.notices, stage / "third-party-notices.zip")
         checks = [f"{sha(p.read_bytes())}  {p.name}" for p in sorted(stage.iterdir(), key=lambda p: p.name)]
         (stage / "SHA256SUMS").write_text("\n".join(checks) + "\n", encoding="utf-8", newline="\n")
         out = Path(tmp) / (stage.name + (".zip" if win else ".tar.gz"))

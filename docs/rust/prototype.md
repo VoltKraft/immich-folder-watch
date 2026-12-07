@@ -6,7 +6,9 @@ On Linux x64, run `./immich-folder-watch`. On Windows x64, double-click
 The Windows local trial uses Server 2025 Desktop Experience. The Linux
 desktop uses Vulkan and has been exercised in a native x64 GNOME Wayland
 session. Use a private test account on an isolated Immich server and synthetic
-media. Each platform archive includes the third-party notices. For an existing installation,
+media. Each platform archive includes the third-party notices. Current packages
+include an inventory of their executable hashes, compiled dependencies and
+embedded fonts in `third-party-notices.zip/portable.spdx.json`. For an existing installation,
 see [updating the portable app in a new directory](#update-a-portable-installation).
 
 The local GNOME x64 Flatpak uses the same application ID as the shipping
@@ -230,7 +232,10 @@ access again under the profile lock, saves the draft and starts monitoring with
 the saved revision. If this second check fails, it resumes with the previous
 saved revision and keeps the draft for correction. A failed restart appears
 in the editor. Use Stop watching on the overview to pause for the rest of
-the session. Offline Save is available while paused. The overview shows
+the session. Overview shows the local time of the latest background connection
+check. If it failed, the diagnosis includes the failing API route and an HTTP
+status or network error. A successful check clears that diagnosis, even when
+logging is disabled. Offline Save is available while paused. The overview shows
 the completed scan totals. A failed download stays pending for the next scan.
 
 **Scan once** uses the saved settings shown in the editor. If another

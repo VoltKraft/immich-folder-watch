@@ -12,6 +12,7 @@ import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from package import NOTICES
+from portable_sbom import create, uses_package_inventory
 
 ROOT = Path(__file__).resolve().parents[4]
 APP = "io.github.voltkraft.immich-folder-watch"
@@ -21,6 +22,7 @@ ARCH = "x86_64"
 BRANCH = "master"
 REF = f"app/{APP}/{ARCH}/{BRANCH}"
 PREFIX = "immich-folder-watch-linux-x64"
+DEFAULT_NOTICES = ROOT / "artifacts/rust/combined-profile/qualified-notices-7517e3b/first/linux-x64.zip"
 PORTABLE_FILES = {*PROGRAMS, "LICENSE", "README.md", "third-party-notices.zip", "compiler.json",
                   "REVISION.txt", "SHA256SUMS"}
 SHIPPING_ARGUMENTS = {"--share=ipc", "--share=network", "--socket=x11", "--device=dri",
@@ -35,7 +37,7 @@ def git(*args):
     return subprocess.check_output(["git", "-C", ROOT, *args])
 
 
-def portable(archive, digest, revision):
+def portable(archive, digest, revision, corpus=DEFAULT_NOTICES):
     with archive.open("rb") as stream:
         if hashlib.file_digest(stream, "sha256").hexdigest() != digest:
             raise ValueError("Portable archive SHA-256 differs from the supplied digest")
@@ -55,8 +57,6 @@ def portable(archive, digest, revision):
     sums = "".join(f"{sha(files[name])}  {name}\n" for name in sorted(PORTABLE_FILES - {"SHA256SUMS"}))
     if files["SHA256SUMS"] != sums.encode():
         raise ValueError("Packaged checksums differ from the original files")
-    if sha(files["third-party-notices.zip"]) != NOTICES["linux-x64"]:
-        raise ValueError("Expected the reviewed notice archive for the Linux x64 build")
     compiler = json.loads(files["compiler.json"])
     if (compiler["revision"] != revision or compiler["target"] != "x86_64-unknown-linux-gnu"
             or compiler["profile"] != "release" or files["LICENSE"] != git("show", revision + ":LICENSE")):
@@ -67,6 +67,17 @@ def portable(archive, digest, revision):
         if (image[:7] != b"\x7fELF\x02\x01\x01" or image[18:20] != b"\x3e\x00"
                 or compiler["executables"][name] != {"sha256": sha(image), "mode": "0o755"}):
             raise ValueError(f"Expected the original x86_64 compiler image for {name}")
+    notice_hash = sha(files["third-party-notices.zip"])
+    if uses_package_inventory(revision) or notice_hash != NOTICES["linux-x64"]:
+        if "compilerUnits" not in compiler:
+            raise ValueError("The original notice archive differs and there are no per-program compiler units")
+        with tempfile.TemporaryDirectory() as work:
+            stage = Path(work)
+            for name in (*PROGRAMS, "compiler.json"):
+                (stage / name).write_bytes(files[name])
+            expected = create(stage, "linux-x64", revision, corpus, stage / "expected.zip")
+            if notice_hash != expected:
+                raise ValueError("The original notices or SPDX inventory do not match these portable programs")
     return files
 
 
@@ -142,7 +153,7 @@ def verify(repo, ref, assets):
 
 def build(args):
     revision = git("rev-parse", "--verify", "--end-of-options", args.revision + "^{commit}").decode().strip()
-    files = portable(args.archive, args.sha256, revision)
+    files = portable(args.archive, args.sha256, revision, args.notices)
     date = int(git("show", "-s", "--format=%ct", revision))
     timestamp = datetime.fromtimestamp(date, timezone.utc).isoformat()
     dest = args.output.resolve()
@@ -182,6 +193,8 @@ def build(args):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--archive", required=True, type=Path)
+    parser.add_argument("--notices", type=Path, default=DEFAULT_NOTICES,
+                        help="reviewed original Linux notice ZIP for reproducing the package inventory")
     parser.add_argument("--sha256", required=True, help="Expected portable archive SHA-256")
     parser.add_argument("--revision", required=True, help="Git revision of the packaged binaries")
     parser.add_argument("--output", required=True, type=Path, help="New directory for the local repo, bundle and receipt")
