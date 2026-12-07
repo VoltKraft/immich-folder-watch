@@ -44,6 +44,7 @@ unsafe extern "system" {
 #[link(name = "kernel32")]
 unsafe extern "system" {
     fn GetDriveTypeW(root: *const u16) -> u32;
+    fn GetVolumeNameForVolumeMountPointW(root: *const u16, name: *mut u16, capacity: u32) -> i32;
     fn GetFinalPathNameByHandleW(
         file: *mut c_void,
         name: *mut u16,
@@ -64,12 +65,54 @@ unsafe extern "system" {
     fn LockResource(resource: *mut c_void) -> *const u8;
 }
 
+#[link(name = "advapi32")]
+unsafe extern "system" {
+    fn GetTokenInformation(
+        token: *mut c_void,
+        class: u32,
+        data: *mut c_void,
+        len: u32,
+        used: *mut u32,
+    ) -> i32;
+    fn IsWellKnownSid(sid: *const c_void, kind: u32) -> i32;
+}
+
 const MACHINE: u32 = 4;
 const SHARE_READ: u32 = 1;
 const SHARE_DELETE: u32 = 4;
 
 fn wide(text: &OsStr) -> Vec<u16> {
     text.encode_wide().chain(Some(0)).collect()
+}
+
+fn require_system_drive_namespace() -> io::Result<()> {
+    // LocalSystem threads resolve drive letters in the global DOS namespace.
+    // Check the effective token in case the caller is impersonating another user.
+    const CURRENT_THREAD_EFFECTIVE_TOKEN: *mut c_void = -6isize as *mut c_void;
+    const TOKEN_USER: u32 = 1;
+    const WIN_LOCAL_SYSTEM_SID: u32 = 22;
+    // Aligned storage for TOKEN_USER and its inline SID (SECURITY_MAX_SID_SIZE = 68).
+    let mut data = [0usize; 16];
+    let mut used = 0;
+    if unsafe {
+        GetTokenInformation(
+            CURRENT_THREAD_EFFECTIVE_TOKEN,
+            TOKEN_USER,
+            data.as_mut_ptr().cast(),
+            size_of_val(&data) as u32,
+            &mut used,
+        )
+    } == 0
+    {
+        return Err(io::Error::last_os_error());
+    }
+    // The first field of TOKEN_USER is the user SID pointer, owned by data.
+    if unsafe { IsWellKnownSid(data[0] as *const c_void, WIN_LOCAL_SYSTEM_SID) } == 0 {
+        return Err(io::Error::other(
+            "Run this machine upgrade client as LocalSystem.",
+        ));
+    }
+    Ok(())
 }
 
 fn package_pin() -> io::Result<[u8; 32]> {
@@ -233,10 +276,9 @@ impl HeldFile {
         })
     }
 
-    fn volume_path(&self) -> io::Result<OsString> {
-        // Reopening a drive-letter path would ask Windows Installer to interpret
-        // the client's DOS-device mapping in another process. Keep the entire
-        // directory chain pinned and give MSI the name on the held volume.
+    fn installer_source(&self, selected: &Path) -> io::Result<(PathBuf, HeldFile)> {
+        // Installer accepts an ordinary drive path. Derive its relative part from the
+        // held file and admit only a drive mounted at that volume in the global namespace.
         let mut path = vec![0u16; 32_768];
         let count = unsafe {
             GetFinalPathNameByHandleW(
@@ -256,7 +298,40 @@ impl HeldFile {
                 "Cannot bind the MSI source to its volume GUID.",
             ));
         }
-        Ok(OsString::from_wide(&path[..count]))
+        let held_name = PathBuf::from(OsString::from_wide(&path[..count]));
+        let root = selected
+            .ancestors()
+            .last()
+            .ok_or_else(|| io::Error::other("Missing volume root."))?;
+        let mut volume = [0u16; 64];
+        if unsafe {
+            GetVolumeNameForVolumeMountPointW(
+                wide(root.as_os_str()).as_ptr(),
+                volume.as_mut_ptr(),
+                volume.len() as u32,
+            )
+        } == 0
+        {
+            return Err(io::Error::last_os_error());
+        }
+        let length = volume
+            .iter()
+            .position(|&c| c == 0)
+            .ok_or_else(|| io::Error::other("Invalid drive mount point."))?;
+        let volume_root = PathBuf::from(OsString::from_wide(&volume[..length]));
+        let suffix = held_name.strip_prefix(&volume_root).map_err(|_| {
+            io::Error::other("The machine drive and MSI handle refer to different volumes.")
+        })?;
+        let source = root.join(suffix);
+        // Keep the entire normalized DOS path pinned throughout the synchronous
+        // call, including when the selected filename used a short name.
+        let reopened = Self::open(&source, SHARE_READ)?;
+        if FileIdentity::from_file(&reopened.file)? != FileIdentity::from_file(&self.file)? {
+            return Err(io::Error::other(
+                "The machine MSI path no longer identifies the authenticated file.",
+            ));
+        }
+        Ok((source, reopened))
     }
 
     fn sha256(&self) -> io::Result<sha2::digest::Output<Sha256>> {
@@ -275,14 +350,15 @@ impl HeldFile {
 }
 
 pub(super) fn install(package: &Path, rollback: bool) -> io::Result<u32> {
+    require_system_drive_namespace()?;
     let target = HeldFile::open(package, SHARE_READ)?;
-    let source = wide(&target.volume_path()?);
     if target.sha256()?.as_slice() != package_pin()? {
         return Err(io::Error::other(
             "MSI SHA-256 differs from the upgrade client.",
         ));
     }
     require_family(SHIPPING)?;
+    let (source, source_guard) = target.installer_source(package)?;
     let path = original_component()?;
     let old = HeldFile::open(&path, SHARE_DELETE).map_err(|error| {
         io::Error::other(format!(
@@ -318,10 +394,13 @@ pub(super) fn install(package: &Path, rollback: bool) -> io::Result<u32> {
         "IFW_CUTOVER_TEST=1 REBOOT=ReallySuppress"
     };
     eprintln!("Held WPF component: {}", path.display());
-    eprintln!("Installing guarded MSI: {}", package.display());
+    eprintln!("Installing guarded MSI: {}", source.display());
     let result = unsafe {
         MsiSetInternalUI(2, ptr::null_mut()); // INSTALLUILEVEL_NONE in this dedicated client.
-        MsiInstallProductW(source.as_ptr(), wide(properties.as_ref()).as_ptr())
+        MsiInstallProductW(
+            wide(source.as_os_str()).as_ptr(),
+            wide(properties.as_ref()).as_ptr(),
+        )
     };
     eprintln!("MsiInstallProductW returned {result}");
     if matches!(result, 0 | 1641 | 3010) {
@@ -333,6 +412,7 @@ pub(super) fn install(package: &Path, rollback: bool) -> io::Result<u32> {
         }
     }
     drop(image_guard);
+    drop(source_guard);
     drop(target);
     Ok(result)
 }
