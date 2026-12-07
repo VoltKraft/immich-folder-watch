@@ -106,7 +106,8 @@ def answer(seed, compact, standard=None):
 
 
 def observer_files(job, trial, output, *, compare_albums=False, compare_inventory=False, compare_membership=False,
-                   compare_rollback=False, compare_hot=False, compare_batch=False, first_start=False, runtime_control=False, portable_update=False):
+                   compare_rollback=False, compare_hot=False, compare_batch=False, first_start=False, runtime_control=False, portable_update=False,
+                   check_login_connection=False):
     files = {}
     if trial == 'installed-cutover':
         return runpy.run_path(str(HERE/'cutover_disc.py'))['observers'](job)
@@ -174,6 +175,8 @@ def observer_files(job, trial, output, *, compare_albums=False, compare_inventor
         files.update(runpy.run_path(str(HERE/'three_folder_disc.py'))['assemble'](QA, job, output, runtime_control, portable_update))
         if portable_update:
             files.update(observer_files(job, 'desktop-consumer', output))
+        if check_login_connection:
+            files.update(observer_files(job, 'connection-details', output))
         return files
     if trial in GUIDED_STAGES:
         names = json.loads((HERE / 'guided-observer.json').read_bytes())
@@ -232,7 +235,10 @@ def observer_files(job, trial, output, *, compare_albums=False, compare_inventor
             shutil.copyfile(source,dest)
             files[name] = bootstrap.digest(dest)
         return files
-    for source in IMMICH_FILES if trial == 'real-immich' else UI_FILES:
+    sources = IMMICH_FILES if trial == 'real-immich' else UI_FILES
+    if trial == 'connection-details':
+        sources = (*sources, 'connection_details.py', 'shipping-handover/windows/connection_details_ui.ps1')
+    for source in sources:
         name = 'tools/rust-qa/prototype/' + source
         destination = job / name
         destination.parent.mkdir(parents=True, exist_ok=True)
@@ -330,7 +336,7 @@ def add_hot_control(job, control, files):
 
 def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=None, powershell=None, album_control=None,
             consumer_build=None, inventory_control=None, membership_control=None, rollback_control=None, connection_control=None,
-            hot_control=None, space_control=None, batch_control=None, first_start_control=None, runtime_control=None, portable_update=None, console_login=None, prototype_msi=None, cutover=None, installed_profile=False, check_launch_aliases=False, minor_update=None, minor_guard_probe=False, minor_guard_client=None):
+            hot_control=None, space_control=None, batch_control=None, first_start_control=None, runtime_control=None, portable_update=None, console_login=None, prototype_msi=None, cutover=None, installed_profile=False, check_launch_aliases=False, minor_update=None, minor_guard_probe=False, minor_guard_client=None, check_login_connection=False):
     if bootstrap.digest(iso) != bootstrap.ISO_SHA or bootstrap.digest(python) != bootstrap.PYTHON_SHA:
         raise ValueError('The ISO or Python runtime differs from the verified input.')
     receipt = json.loads(receipt_file.read_bytes())
@@ -420,6 +426,8 @@ def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=N
         inputs[key] = runtime['stage_packages'](job, portable, package, receipt, files, update=bool(portable_update))
         if check_launch_aliases:
             inputs[key]['checkLaunchAliases'] = True
+        if check_login_connection:
+            inputs[key]['checkConnectionDetails'] = True
     if consumer_build:
         compiler = json.loads((consumer_build/'compiler.json').read_bytes())
         if (compiler['revision'] != inputs['revision'] or compiler['target'] != 'x86_64-pc-windows-msvc'
@@ -632,6 +640,15 @@ def validate_result(inputs, desktop, result):
             or not desktop['session'] or not desktop['explorer']
             or not desktop['preparationMediumAbsent'] or not desktop['logonCleanup']):
         raise RuntimeError('Guest identity or runtime inputs do not match the pinned trial.')
+    if inputs['trial'] == 'connection-details':
+        if (result['ui']['sessionId'] != desktop['session'] or result['ui']['quitExit'] != 0
+                or not result['ui']['watcherPid'] or result['logging'] != 'none'
+                or result['outage']['status'] != 'Server unreachable' or result['outage']['errors'] != ['server-info: HTTP 503']
+                or result['recovery']['status'] != 'Server reachable' or result['recovery']['errors']
+                or result['recovery']['checked'] == result['outage']['checked']
+                or result['uploads'] or result['mappings'] or result['accountClocks'] or result['lastSuccessfulSync'] is not None):
+            raise RuntimeError('Missing ordinary Windows Overview outage and recovery before the first transfer.')
+        return
     if inputs['trial'] == 'installed-cutover':
         runpy.run_path(str(HERE/'cutover_disc.py'))['verify_user'](inputs, desktop, result)
     if inputs['trial'] == 'prototype-msi':
@@ -1099,7 +1116,21 @@ def observe(root, output, iso, inputs, stats, requested, backend, console_login=
                     if phase in (b'ERROR', b'ERROR64'):
                         diag = base64.b64decode(details, validate=True) if phase == b'ERROR64' else details
                         raise RuntimeError(diag.decode('utf-8', errors='replace'))
+                    check_login = inputs.get('portableUpdate', {}).get('checkConnectionDetails')
+                    if check_login and phase == b'LOGINPROOF' and 'portableLoginSession' not in stats:
+                        login = json.loads(base64.b64decode(details, validate=True))
+                        validate_result(inputs, stats['desktop'], login)
+                        write_json(output/'portable-signin.json', login)
+                        stats['portableLoginSession'] = login['windowsLogin']['session']
+                    if check_login and phase == b'CONNECTIONDETAILS' and 'connectionDetailsAccepted' not in stats:
+                        observation = json.loads(base64.b64decode(details, validate=True))
+                        validate_result(dict(inputs, trial='connection-details'),
+                                        dict(stats['desktop'], session=stats['portableLoginSession']), observation)
+                        write_json(output/'connection-details.json', observation)
+                        stats['connectionDetailsAccepted'] = True
                     if phase == b'RESULT' and result is None:
+                        if check_login and not stats.get('connectionDetailsAccepted'):
+                            raise RuntimeError('Missing connection check in the signed-in desktop session.')
                         result = save_result(output, inputs, stats, details)
                         stats['shutdownAcknowledged'] = bootstrap.request_guest_shutdown(root)
                         if not stats['shutdownAcknowledged']:
@@ -1144,6 +1175,7 @@ def observe(root, output, iso, inputs, stats, requested, backend, console_login=
                                                           compare_membership='membershipControl' in inputs and inputs['trial']=='guided-handover',
                                                           compare_rollback='rollbackControl' in inputs,
                                                           first_start='firstStartControl' in inputs, runtime_control='runtimeControl' in inputs, portable_update='portableUpdate' in inputs,
+                                                          check_login_connection=bool(inputs.get('portableUpdate', {}).get('checkConnectionDetails')),
                                                           compare_batch='batchControl' in inputs, compare_hot='hotJournalControl' in inputs))
                     if inputs['trial'] == 'three-folders':
                         inputs['photoSha256'] = json.loads((output/'media-digests.json').read_bytes())
@@ -1163,6 +1195,7 @@ def observe(root, output, iso, inputs, stats, requested, backend, console_login=
                                                             compare_membership='membershipControl' in inputs and inputs['trial']=='guided-handover',
                                                             compare_rollback='rollbackControl' in inputs,
                                                             first_start='firstStartControl' in inputs, runtime_control='runtimeControl' in inputs, portable_update='portableUpdate' in inputs,
+                                                            check_login_connection=bool(inputs.get('portableUpdate', {}).get('checkConnectionDetails')),
                                                             compare_batch='batchControl' in inputs, compare_hot='hotJournalControl' in inputs)
                     write_json(directory/'manifest.json', manifest(inputs, supplied[next_attempt]))
                     dvd = root / ('retry-'+next_attempt+'.iso')
@@ -1214,7 +1247,7 @@ def main():
     parser.add_argument('--storage', choices=('qcow2','ram-zstd','encrypted-local'), default='qcow2')
     parser.add_argument('--guest-ram-mib', type=int, choices=(2048, 3072, 4096), default=DEFAULT_GUEST_RAM_MIB,
                         help='fixed Windows guest RAM in MiB (default 2048)')
-    parser.add_argument('--trial', choices=('connection-history','real-immich','desktop-consumer','offline-membership',
+    parser.add_argument('--trial', choices=('connection-history','connection-details','real-immich','desktop-consumer','offline-membership',
                                           'membership-interruption',*DEFERRED_OBSERVERS), default='connection-history')
     parser.add_argument('--consumer-build', type=Path, help='Independent desktop x64 compiler output directory')
     parser.add_argument('--msi',type=Path,help='Archived shipping WPF 3.0.4 x64 MSI')
@@ -1234,6 +1267,8 @@ def main():
                           help='Compare two locally built private prototype MSIs on the disposable desktop.')
     parser.add_argument('--check-launch-aliases', action='store_true',
                         help='Observe mixed-case hidden starts directly and through the portable starter after sign-in.')
+    parser.add_argument('--check-login-connection', action='store_true',
+                        help='After verifying portable sign-in, read the failed and recovered check in a separate empty profile.')
     controls.add_argument('--portable-update-from', nargs=3, type=Path, metavar=('OLD_ZIP','OLD_RECEIPT','VC_REDIST'),
                           help='Open a relocated portable update and start the same profile from its Windows login shortcut.')
     controls.add_argument('--runtime-control', nargs=3, type=Path, metavar=('OLD_ZIP','OLD_RECEIPT','VC_REDIST'),
@@ -1260,8 +1295,8 @@ def main():
     parser.add_argument('--ram-min-bytes', type=int, help='require a measured minimum backend budget before starting QEMU')
     parser.add_argument('--video', type=Path, help='Synthetic prototype-camera.mp4 next to its video.json receipt')
     args = parser.parse_args()
-    if args.check_launch_aliases and not args.portable_update_from:
-        parser.error('Use --check-launch-aliases with --portable-update-from.')
+    if (args.check_launch_aliases or args.check_login_connection) and not args.portable_update_from:
+        parser.error('Use post-login checks with --portable-update-from.')
     portable = args.runtime_control or args.portable_update_from
     if bool(args.cutover_inputs) != (args.trial == 'installed-cutover'):
         parser.error('Use --cutover-inputs with --trial installed-cutover.')
@@ -1367,7 +1402,7 @@ def main():
             inputs = prepare(root,iso,args.python_zip,args.package,args.receipt,args.storage,args.trial,output,
                              args.msi,args.powershell,args.album_control,args.consumer_build,args.sync_inventory_control,
                              args.membership_control,args.rollback_control,args.connection_control,args.hot_journal_control,
-                             args.hot_space_control,args.batch_control,args.first_start_control,args.runtime_control,args.portable_update_from,console_login,args.prototype_msi_inputs,args.cutover_inputs,args.installed_profile,args.check_launch_aliases,args.minor_update,args.minor_guard_probe,args.minor_guard_client)
+                             args.hot_space_control,args.batch_control,args.first_start_control,args.runtime_control,args.portable_update_from,console_login,args.prototype_msi_inputs,args.cutover_inputs,args.installed_profile,args.check_launch_aliases,args.minor_update,args.minor_guard_probe,args.minor_guard_client,args.check_login_connection)
             write_json(output/'inputs.json',inputs)
             if requested:
                 raise InterruptedError(f'Supervisor received {requested[0]}.')

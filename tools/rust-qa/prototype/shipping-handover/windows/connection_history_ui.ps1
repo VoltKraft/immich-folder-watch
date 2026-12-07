@@ -148,6 +148,10 @@ try {
     $null=(New-Object -ComObject WScript.Shell).AppActivate($proc.Id)
     $watcher=Get-Watcher
     $null=$watcher.Handle
+    if($phase -eq 'overview'){
+        . (Join-Path $area 'connection_details_ui.ps1')
+        return
+    }
     Use-Control 'Connection'
     Use-Control 'Open logs' 'Button'
     $null=Find-Control 'Close log' 'Button'

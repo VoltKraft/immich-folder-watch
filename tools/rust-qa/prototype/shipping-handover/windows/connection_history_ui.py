@@ -58,7 +58,7 @@ def observe(area, env, phase):
     return json.loads(done.stdout)
 
 
-def trial(editor, area):
+def trial(editor, area, details=False):
     worker = editor.with_name('immich-folder-watch-worker.exe').resolve(strict=True)
     revision = editor.with_name('REVISION.txt').read_text(encoding='ascii').strip()
     profile, media = area / 'profile', area / 'empty inbox'
@@ -77,6 +77,21 @@ def trial(editor, area):
                              input=json.dumps(draft) if draft is not None else '', capture_output=True,
                              timeout=30, check=True)
         return json.loads(run.stdout)
+
+    if details:
+        sys.path.insert(0, str(PROTOTYPE))
+        import connection_details
+        observer = HERE / 'connection_details_ui.ps1'
+        (area / observer.name).write_bytes(observer.read_bytes())
+        with connection_details.receiver(area / 'recovered') as peer:
+            connection_details.prepare(invoke, peer, media, 'en')
+            ui = observe(area, dict(env, IFW_TEST_KEY=fixture['KEY'],
+                                    IFW_PRIVATE_RESPONSE=connection_details.PRIVATE_BODY), 'overview')
+            result = connection_details.verify(invoke, profile, peer, media, ui.pop('outage'), ui.pop('recovery'))
+        result.update(sourceRevision=revision, windows=platform.version(), architecture=platform.machine(),
+                      standardUser=True, language='en', ui=ui,
+                      sha256={p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in (editor, worker)})
+        return result
 
     with receiver(area, fixture) as peer:
         draft = invoke('describe')
@@ -123,13 +138,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('editor', type=Path)
     parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--connection-details', action='store_true')
     args = parser.parse_args()
     if (sys.platform != 'win32' or platform.machine().upper() != 'AMD64'
             or ctypes.windll.shell32.IsUserAnAdmin()):
         parser.error('run this trial from a standard user desktop on Windows x64')
     editor = args.editor.resolve(strict=True)
     with tempfile.TemporaryDirectory(prefix='ifw-history-ui-') as name:
-        result = trial(editor, Path(name).resolve())
+        result = trial(editor, Path(name).resolve(), args.connection_details)
     args.output.write_text(json.dumps(result, indent=2) + '\n', encoding='utf-8')
 
 

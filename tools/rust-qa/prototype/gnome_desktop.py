@@ -192,6 +192,14 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
         elif scan_revision:
             import gnome_scan_revision
             peer, second = gnome_scan_revision.prepare(stack, exe, profile, media)
+        elif check_logs == 'connection-details':
+            import connection_details
+            import gnome_connection_details
+            from gnome_logs import invoke
+            sensitive.append(connection_details.PRIVATE_BODY)
+            recovered = work / 'recovered'
+            peer = stack.enter_context(connection_details.receiver(recovered))
+            connection_details.prepare(lambda verb, draft=None: invoke(exe, profile, verb, draft), peer, media, 'de')
         elif not real_server and not (queue_order or download_space or paired):
             peer_type = DesktopPeer
             if filter_entry or pending_filters:
@@ -301,7 +309,7 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
             import gnome_final_inventory
             roots = gnome_final_inventory.prepare(exe, work, peer)
             profile = work / 'profile'
-        if check_logs or check_appearance:
+        if (check_logs and check_logs != 'connection-details') or check_appearance:
             import gnome_logs
             gnome_logs.prepare(exe, profile, media, url, seed_photo=check_logs != 'connection-history')
         command_line = [str(exe)] if imported_exclusions or key_import else [str(exe), '--profile', str(profile)]
@@ -658,7 +666,9 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
                                  log_readers=lambda: sorted(set(worker_pids((b'--follow',)))),
                                  displayed_url=displayed_url, open_locations=open_locations,
                                  hide=hide_editor, show=show_editor)
-            if check_logs == 'connection-history':
+            if check_logs == 'connection-details':
+                gnome_connection_details.verify(app, exe, profile, peer, media, recovered, output, ui, nodes)
+            elif check_logs == 'connection-history':
                 gnome_logs.verify_connection_history(app, exe, profile, peer, output, ui)
             else:
                 gnome_logs.verify(app, exe, profile, media, peer, output, ui, check_logs)
@@ -1533,7 +1543,7 @@ def main():
                         help='observe unresolved local uploads between album polls and verify recovery')
     parser.add_argument('--check-final-inventory', action='store_true',
                         help='stop and restart the editor watcher after an arrival outside native watch coverage')
-    parser.add_argument('--check-logs', nargs='?', const='live', choices=('live', 'snapshot-control', 'connection-history'),
+    parser.add_argument('--check-logs', nargs='?', const='live', choices=('live', 'snapshot-control', 'connection-history', 'connection-details'),
                         help='read a transfer in the open log viewer and open the saved directory in GNOME Files')
     large = parser.add_mutually_exclusive_group()
     large.add_argument('--failure-notification', choices=('open', 'access', 'previous', 'delivery', 'delivery-control',

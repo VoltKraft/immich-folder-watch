@@ -61,12 +61,24 @@ try {
         $checked=& $observeLogin -Pending $nextLogin -Edition $ready -CheckLaunchAliases:([bool]$job.portableUpdate.checkLaunchAliases)
         $bytes=[IO.File]::ReadAllBytes($checked)
         if ($bytes.Length -gt 131072) {throw 'Unexpected portable sign-in result size.'}
+        if ($job.portableUpdate.checkConnectionDetails) {
+            $port.WriteLine('IFW-DESKTOP LOGINPROOF ' + [Convert]::ToBase64String($bytes))
+            $login = Get-Content -Raw -Encoding UTF8 -LiteralPath $checked | ConvertFrom-Json
+            $script = Join-Path $jobs 'tools\rust-qa\prototype\shipping-handover\windows\connection_history_ui.py'
+            $out = 'C:\ifw-ui\portable-connection-details.json'
+            & 'C:\ifw-runtime\python.exe' -X utf8 -IB $script $login.windowsLogin.startupTarget --output $out --connection-details
+            if ($LASTEXITCODE) {throw 'The connection diagnostics observer failed after the verified sign-in.'}
+            $observed = [IO.File]::ReadAllBytes($out)
+            if ($observed.Length -gt 131072) {throw 'Unexpected connection diagnostics result size.'}
+            $port.WriteLine('IFW-DESKTOP CONNECTIONDETAILS ' + [Convert]::ToBase64String($observed))
+        }
         $port.WriteLine('IFW-DESKTOP RESULT ' + [Convert]::ToBase64String($bytes))
         return
     }
     if (-not ($job.runtimeControl -or $job.portableUpdate -or $job.mode -in 'prototype-msi','installed-cutover')) { $env:Path = 'C:\ifw-runtime;' + $env:Path }
     $entry = switch ($job.mode) {
         'connection-history' { 'connection_history_ui.py' }
+        'connection-details' { 'connection_history_ui.py' }
         'real-immich' { 'real_immich_guest.py' }
         'real-immich-https' { 'real_immich_guest.py' }
         'real-immich-video' { 'video_guest.py' }
@@ -142,6 +154,7 @@ try {
         $native = [Diagnostics.ProcessStartInfo]::new()
         $native.FileName = 'C:\ifw-runtime\python.exe'
         $native.Arguments = '-X utf8 -IB "'+$script+'" "'+(Join-Path $applicationDirectory 'immich-folder-watch.exe')+'" --output "'+$output+'"'
+        if ($job.mode -ceq 'connection-details') { $native.Arguments += ' --connection-details' }
         $native.WorkingDirectory = $work
         $native.UseShellExecute = $false
         $native.RedirectStandardOutput = $true

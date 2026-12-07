@@ -1764,3 +1764,35 @@ ping, two HTTP 503 warnings, the final fallback error and the following
 successful ping. After **Quit** and a second launch the viewer must show
 the five original timestamps and messages. The test checks the peer's
 requests and the empty transfer history.
+
+## Read a failed connection check before the first transfer
+
+Run the local Windows installer fixture with `--trial connection-details`.
+The standard user's portable editor opens a configured, empty inbox with
+logging set to None. On Overview, the observer reads **Server unreachable**,
+the local check time and the HTTP 503 from the final fallback route. The
+loopback peer then accepts the second ping route. The same Overview must
+show **Server reachable**, a new time and a cleared error. The observer
+compares both times with the native peer clock, confirms the original watcher
+through Quit and reads the empty mapping and account tables.
+
+To run this check after a portable directory update in the same guest, add
+`--check-login-connection` to the `--portable-update-from` trial. The native
+sign-in result is retained in `portable-signin.json` before the observer
+starts a separate profile with the updated executable. The result for that
+profile is saved as `connection-details.json`.
+
+On GNOME use `gnome_desktop.py --exe DESKTOP --output NEW_DIRECTORY --check-logs connection-details`
+for the same private peer and the German Overview.
+
+On December 7, 2026 the `6a25a83` Windows editor displayed the failed
+check at 07:53:02 and recovery at 07:53:32 in the same standard-user
+session. Watcher 4236 stayed active until Quit. The preceding sign-in had
+started the updated editor from `Portable Größe 50%=Fotos` with its original
+profile and five asset IDs. The 2 GiB guest shut down normally. The local
+receipts are in `artifacts/rust/prototype/6a25a83/checks/windows-portable-update/`.
+On GNOME Shell 51.1, the German Overview displayed 08:53:17 and 08:53:47.
+Each value stayed fixed during a second reading between requests. The two
+screenshots and result are in `checks/gnome-connection-details-3/` under
+the same revision. Both private diagnostic profiles had zero transfer
+mappings and account clocks.
