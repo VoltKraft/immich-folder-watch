@@ -443,6 +443,18 @@ The combined package and runtime receipt is
 
 ### Login startup after moving a portable update
 
+The portable GNOME package from `1311dc8c` also passed the update from
+`585aef44`. The old program path was gone before the new editor opened.
+GIO and the generated systemd user service each started the new editor
+and worker with the original profile and database (inode 782940). The
+profile path included spaces, quotes, a percent sign, a literal backslash,
+a dollar sign and backticks. The original photo and the two added after
+the background starts each reached private Immich 3.4.2 once and matched
+the bytes read back from the server. See
+`1311dc8/checks/gnome-portable-systemd-1/result.json` under
+`artifacts/rust/prototype`, SHA-256
+`d97d15a3a118e3980cb2b229c796e0fd9534a5d01af9c866e4ea5f92124902d3`.
+
 The portable x64 packages at `585aef44` passed the
 [folder update procedure](rust/prototype.md#update-a-portable-installation).
 On GNOME 51.1 the old program directory was removed. GIO and the generated
