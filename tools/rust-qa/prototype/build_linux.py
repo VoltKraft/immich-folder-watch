@@ -1,4 +1,4 @@
-"""Build the native x64 Linux test archive from one Git commit and the reviewed offline inputs."""
+"""Build the native x64 Linux prototype or its Flatpak upgrade host from one Git commit and reviewed offline inputs."""
 import argparse
 import fcntl
 import hashlib
@@ -85,11 +85,15 @@ def build(args, source, work, revision, env):
     rust = source / 'rust'
     options = ['--frozen', '--release', '--target', TARGET, '--jobs', str(args.jobs)]
     cargo = str(CACHE / 'toolchain/bin/cargo')
-    for unit in ('desktop', 'worker'):
+    programs = [] if args.host_only else [('desktop', 'immich-folder-watch'), ('worker', 'immich-folder-watch-worker')]
+    upgrade = 'immich-folder-watch-flatpak-upgrade'
+    if args.flatpak_upgrade or args.host_only:
+        programs.append(('worker', upgrade))
+    for unit, _ in programs:
         (args.target_dir / unit).mkdir(exist_ok=True)
     if args.ubuntu:
         system = ubuntu_build.compile(CACHE, work, source, args.target_dir, registry, inputs, options, revision,
-                                      consumer=args.consumer, flatpak_upgrade=args.flatpak_upgrade)
+                                      programs=programs, consumer=args.consumer)
     else:
         system = {'name': 'native host'}
         run([cargo, 'build', *options, '--manifest-path', str(rust / 'desktop/Cargo.toml'),
@@ -100,10 +104,6 @@ def build(args, source, work, revision, env):
             rust, {**env, 'CARGO_TARGET_DIR': str(args.target_dir / 'worker')})
     results = {}
     imports = {}
-    programs = [('desktop', 'immich-folder-watch'), ('worker', 'immich-folder-watch-worker')]
-    upgrade = 'immich-folder-watch-flatpak-upgrade'
-    if args.flatpak_upgrade:
-        programs.append(('worker', upgrade))
     for unit, name in programs:
         path = work / name
         subprocess.run(['strip', '--strip-all', '-o', str(path),
@@ -115,9 +115,6 @@ def build(args, source, work, revision, env):
         needed = subprocess.check_output(['readelf', '-d', str(path)], text=True)
         imports[name] = {'highestGlibcImport': '.'.join(map(str, max(versions))),
                          'needed': re.findall(r'\(NEEDED\).*?\[([^\]]+)\]', needed)}
-    # The host command is distributed separately from the desktop's portable archive.
-    if args.flatpak_upgrade:
-        upgrade_image, upgrade_imports = results.pop(upgrade), imports.pop(upgrade)
     receipt = {
         'revision': revision, 'gitArchiveSha256': source_hash, 'target': TARGET,
         'profile': 'release', 'strip': '--strip-all', 'executables': results, 'sources': inputs,
@@ -125,9 +122,13 @@ def build(args, source, work, revision, env):
         'locks': {p: sha(rust / p) for p in ['Cargo.lock', 'desktop/Cargo.lock']},
         'compiler': subprocess.check_output(['rustc', '-vV'], text=True, env=env).strip(),
     }
-    if args.flatpak_upgrade:
+    # The host command is distributed separately from the desktop's portable archive.
+    if upgrade in results:
+        upgrade_image, upgrade_imports = results.pop(upgrade), imports.pop(upgrade)
         helper = {**receipt, 'executables': {upgrade: upgrade_image}, 'runtime': {upgrade: upgrade_imports}}
         (work/'flatpak-upgrade-compiler.json').write_text(json.dumps(helper, indent=2)+'\n', encoding='utf-8')
+        if args.host_only:
+            return helper
     if args.consumer:
         path = work/'job-notebook'
         subprocess.run(['strip', '--strip-all', '-o', str(path),
@@ -151,14 +152,19 @@ def main():
     parser.add_argument('--ubuntu', action='store_true', help='use the qualified Ubuntu 24.04 x64 native compiler userspace')
     parser.add_argument('--consumer', action='store_true', help='also build the separate desktop consumer on Ubuntu')
     parser.add_argument('--flatpak-upgrade', action='store_true', help='also build the separate host command for the private Flatpak upgrade')
+    parser.add_argument('--host-only', action='store_true', help='build only the Ubuntu host command and its compiler receipt')
     parser.add_argument('--jobs', type=int, default=2)
     parser.add_argument('--notices', type=Path,
                         default=CACHE / 'combined-profile/qualified-notices-7517e3b/first/linux-x64.zip')
     args = parser.parse_args()
-    if (args.consumer or args.flatpak_upgrade) and not args.ubuntu:
-        parser.error('--consumer and --flatpak-upgrade require --ubuntu')
-    if args.jobs < 1 or sha(args.notices) != NOTICES_HASH:
-        raise ValueError('A positive job count and the reviewed Linux notices are required')
+    if (args.consumer or args.flatpak_upgrade or args.host_only) and not args.ubuntu:
+        parser.error('--consumer, --flatpak-upgrade and --host-only require --ubuntu')
+    if args.consumer and args.host_only:
+        parser.error('--host-only cannot build the desktop consumer')
+    if args.jobs < 1:
+        parser.error('--jobs must be positive')
+    if not args.host_only and sha(args.notices) != NOTICES_HASH:
+        raise ValueError('The reviewed Linux notices are required to package the portable archive')
     revision = subprocess.check_output(['git', 'rev-parse', '--verify', '--end-of-options',
                                         args.revision + '^{commit}'], cwd=ROOT, text=True).strip()
     args.output = args.output.resolve()
@@ -173,19 +179,24 @@ def main():
                'CARGO_NET_OFFLINE': 'true', 'CARGO_INCREMENTAL': '0', 'PYTHONDONTWRITEBYTECODE': '1',
                'CC': '/usr/bin/cc', 'CXX': '/usr/bin/c++'}
         (work / 'cargo').mkdir()
-        # Cargo locks each command. Keep both native products bound to this revision
-        # while the second Cargo process runs and the two stripped copies are made.
+        # Keep every selected executable bound to this revision until its stripped copy is ready.
         with (args.target_dir / '.prototype-build.lock').open('a') as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)
             receipt = build(args, source, work, revision, env)
-        run([sys.executable, '-B', str(Path(__file__).with_name('package.py')), 'linux-x64',
-             '--desktop', str(work / 'immich-folder-watch'), '--worker', str(work / 'immich-folder-watch-worker'),
-             '--linux-build', str(work / 'compiler.json'), '--notices', str(args.notices.resolve()),
-             '--output', str(work / 'bundles')], source, env)
-        companion = ['job-notebook', 'consumer-compiler.json'] if args.consumer else []
-        if args.flatpak_upgrade:
-            companion += ['immich-folder-watch-flatpak-upgrade', 'flatpak-upgrade-compiler.json']
-        for name in [*receipt['executables'], *companion, 'compiler.json', 'bundles/immich-folder-watch-linux-x64.tar.gz']:
+        outputs = list(receipt['executables'])
+        if not args.host_only:
+            run([sys.executable, '-B', str(Path(__file__).with_name('package.py')), 'linux-x64',
+                 '--desktop', str(work / 'immich-folder-watch'), '--worker', str(work / 'immich-folder-watch-worker'),
+                 '--linux-build', str(work / 'compiler.json'), '--notices', str(args.notices.resolve()),
+                 '--output', str(work / 'bundles')], source, env)
+            outputs += ['compiler.json', 'bundles/immich-folder-watch-linux-x64.tar.gz']
+            if args.flatpak_upgrade:
+                outputs.append('immich-folder-watch-flatpak-upgrade')
+        if args.consumer:
+            outputs += ['job-notebook', 'consumer-compiler.json']
+        if args.flatpak_upgrade or args.host_only:
+            outputs.append('flatpak-upgrade-compiler.json')
+        for name in outputs:
             item = work / name
             with tempfile.NamedTemporaryFile(dir=args.output, delete=False) as staged:
                 with item.open('rb') as data:

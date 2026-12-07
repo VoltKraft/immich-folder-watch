@@ -29,8 +29,7 @@ def command(root, bindings, cwd, argv):
     return [*args, '--chdir', cwd, '--', *argv]
 
 
-def compile(cache, work, source, target_dir, registry, source_inputs, options, revision, *, consumer=False,
-            flatpak_upgrade=False):
+def compile(cache, work, source, target_dir, registry, source_inputs, options, revision, *, programs, consumer=False):
     origin = cache / 'gui-noble-native'
     archive = origin / 'ubuntu-base-24.04.5-amd64.tar.gz'
     packages = origin / 'root/var/cache/apt/compiler'
@@ -59,7 +58,7 @@ def compile(cache, work, source, target_dir, registry, source_inputs, options, r
              (source / 'artifacts/rust/realtime-sources/hyper-util', '/hyper-util', False),
              (source / 'tools/rust-qa/gui/artifacts/text', '/gui-text', False), (work / 'cargo', '/cargo', True)]
     cargo = ['/toolchain/bin/cargo', 'build', *options]
-    manifests = ['rust/desktop/Cargo.toml']
+    manifests = ['rust/desktop/Cargo.toml'] if any(unit == 'desktop' for unit, _ in programs) else []
     if consumer:
         manifests.append('tools/rust-qa/desktop-consumer/Cargo.toml')
     for manifest in manifests:
@@ -70,9 +69,10 @@ def compile(cache, work, source, target_dir, registry, source_inputs, options, r
                            '--config', 'patch.crates-io.egui.path="/gui-text/egui"',
                            '--config', 'patch.crates-io.epaint.path="/gui-text/epaint"'])
         subprocess.run(desktop, check=True)
-    worker_bins = ['--bin', 'immich-folder-watch-worker']
-    if flatpak_upgrade:
-        worker_bins += ['--bin', 'immich-folder-watch-flatpak-upgrade']
+    worker_bins = []
+    for unit, name in programs:
+        if unit == 'worker':
+            worker_bins.extend(['--bin', name])
     worker = command(root, [*binds, (target_dir / 'worker', '/build', True)], project + '/rust',
                      [*cargo, '-p', 'immich-folder-watch', *worker_bins,
                       '--config', 'source.reviewed-workspace.directory="/worker-registry"',
