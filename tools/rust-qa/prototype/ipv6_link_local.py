@@ -2,9 +2,12 @@
 
 Run with WORKER PREVIOUS_WORKER DOTNET_SDK SIGNED_FLATPAK_PAYLOAD OUTPUT.json.
 Two network namespaces serve the same link-local address and port on separate links.
+Use --numeric with the earlier named-zone worker as PREVIOUS_WORKER to compare
+the decimal kernel index, its zero-padded spelling and unreachable numeric zones.
+Both modes also accept --https.
 """
 import argparse
-from contextlib import ExitStack, contextmanager
+from contextlib import ExitStack, contextmanager, nullcontext
 import hashlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
@@ -111,6 +114,32 @@ def records(log):
 
 
 @contextmanager
+def swapped_link_names(peers):
+    names = [name for name, _ in peers]
+    indices = [socket.if_nametoindex(name) for name in names]
+    addresses = [f'fe80::{100+number}/64' for number in (1, 2)]
+
+    def swap(original, renamed):
+        for name in original:
+            ip('link', 'set', name, 'down')
+        temporary = 'ifw-temporary'
+        ip('link', 'set', original[0], 'name', temporary)
+        ip('link', 'set', original[1], 'name', renamed[1])
+        ip('link', 'set', temporary, 'name', renamed[0])
+        for name, address in zip(renamed, addresses):
+            ip('link', 'set', name, 'up')
+            ip('-6', 'addr', 'replace', address, 'dev', name, 'nodad')
+        assert [socket.if_nametoindex(name) for name in renamed] == indices
+
+    swapped = names[::-1]
+    swap(names, swapped)
+    try:
+        yield dict(before=dict(zip(names, indices)), after=dict(zip(swapped, indices)))
+    finally:
+        swap(swapped, names)
+
+
+@contextmanager
 def proxy_observer():
     class ObservedProxy(ThreadingHTTPServer):
         requests = 0
@@ -141,6 +170,42 @@ def proxy_observer():
             worker.join()
 
 
+def run_command(argv, env, draft=None):
+    return subprocess.run(['setpriv', '--bounding-set=-all', '--inh-caps=-all', '--ambient-caps=-all',
+                           '--no-new-privs', *argv], env=env, capture_output=True, text=True, timeout=24,
+                          input=json.dumps(draft) if draft is not None else '')
+
+
+def refused_numeric_zones(args, work, peers, reader, env, scheme):
+    before = [records(log) for _, log in peers]
+    # System.Net interprets a leading "25" as part of the numeric index.
+    indices = [index for index, _ in socket.if_nameindex()]
+    missing = ['25'+str(socket.if_nametoindex(device)) for device, _ in peers]
+    assert all(int(zone) not in indices for zone in missing)
+    cases = []
+    for zone in [*missing, '0', '4294967296']:
+        profile = work/('unreachable-'+zone)
+        cfg = profile/'active/config.yaml'
+        old = [args.previous, '--profile', profile]
+        initial = run_command([*old, 'describe'], env)
+        initial.check_returncode()
+        url = f'{scheme}://[{IP}%{zone}]:{PORT}/api'
+        draft = dict(json.loads(initial.stdout), serverUrl=url, apiKey=FLOW['KEY'], allowInsecureHttp=not args.https)
+        saved = run_command([*old, 'save'], env, draft)
+        saved.check_returncode()
+        old_profile = json.loads(saved.stdout)
+        assert old_profile['serverUrl'] == url and url in cfg.read_text()
+        cfg_sha = sha(cfg)
+        signed = run_command([*reader, cfg], env)
+        signed.check_returncode()
+        outcome = json.loads(signed.stdout)
+        assert outcome == dict(url='Failed', key='NotChecked', permissions='NotChecked', count=10), outcome
+        current = run_command([args.worker, '--profile', profile, 'check', '--expect-revision', old_profile['revision']], env)
+        assert current.returncode and [records(log) for _, log in peers] == before and sha(cfg) == cfg_sha
+        cases.append(dict(zone=zone, savedUrl=url, signed=outcome, rustExit=current.returncode, peerRequests=[0, 0]))
+    return cases
+
+
 def trials(args):
     with tempfile.TemporaryDirectory(prefix='ifw-ipv6-links-') as name, ExitStack() as stack:
         work = Path(name)
@@ -162,31 +227,42 @@ def trials(args):
         if args.https:
             env.update(SSL_CERT_FILE=str(work/'ca.crt'), SSL_CERT_DIR=str(work/'certs'))
         results = []
-        for position, (device, log) in enumerate(peers):
+        cases = []
+        for position, (device, _) in enumerate(peers):
+            index = socket.if_nametoindex(device)
+            for zone in ([str(index), f'{index:03d}'] if args.numeric else [device]):
+                cases.append((position, zone))
+        refused = refused_numeric_zones(args, work, peers, reader, env, scheme) if args.numeric else []
+        for position, zone in cases:
+            device, log = peers[position]
+            label = f'{device}-{zone}' if args.numeric else device
             other = peers[1-position][1]
             before_other = records(other)
-            profile, media = work/(device+'-profile'), work/(device+'-photos')
+            profile, media = work/(label+'-profile'), work/(label+'-photos')
             media.mkdir()
-            account_url = f'{scheme}://[{IP}%{device}]:{PORT}/api'
+            account_url = f'{scheme}://[{IP}%{zone}]:{PORT}/api'
             base = [args.worker, '--profile', profile]
 
             def call(command, *, draft=None, extra_env=None):
-                return subprocess.run(['setpriv', '--bounding-set=-all', '--inh-caps=-all', '--ambient-caps=-all',
-                                       '--no-new-privs', *command], env=env | (extra_env or {}), capture_output=True,
-                                      text=True, timeout=24, input=json.dumps(draft) if draft is not None else '')
+                return run_command(command, env | (extra_env or {}), draft)
 
             def successful(command, **kwargs):
                 proc = call(command, **kwargs)
                 assert proc.returncode == 0, (command, proc.stderr)
                 return json.loads(proc.stdout)
 
-            initial = successful([*base, 'describe'])
+            # Cover both older on-disk spellings and a profile saved by the new product.
+            writer = args.previous if args.numeric and zone.startswith('0') else args.worker
+            write_base = [writer, '--profile', profile]
+            initial = successful([*write_base, 'describe'])
             draft = dict(initial, serverUrl=account_url, apiKey=FLOW['KEY'], allowInsecureHttp=not args.https,
                          sources=[dict(mode='uploadAll', albumName='', path=str(media), extensions=['.jpg'])])
-            saved = successful([*base, 'save'], draft=draft)
+            saved = successful([*write_base, 'save'], draft=draft)
             cfg = profile/'active/config.yaml'
             original_hash = sha(cfg)
             assert account_url in cfg.read_text() and saved['serverUrl'] == account_url
+            reopened = successful([*base, 'describe'])
+            assert reopened['serverUrl'] == account_url and reopened['revision'] == saved['revision']
 
             def check(binary, **kwargs):
                 return call([binary, '--profile', profile, 'check', '--expect-revision', saved['revision']], **kwargs)
@@ -223,21 +299,29 @@ def trials(args):
             assert check(args.worker, extra_env=bypass).returncode == 0
             assert proxy.requests == proxy_before and records(log)[-24:] == signed_calls * 2
 
-            photo = media/(device+'.jpg')
-            photo.write_bytes(b'\xff\xd8synthetic-v6-'+device.encode()+b'\xff\xd9')
-            first = successful([*base, 'scan'])
+            photo = media/(label+'.jpg')
+            photo.write_bytes(b'\xff\xd8synthetic-v6-'+label.encode()+b'\xff\xd9')
+            with swapped_link_names(peers) if args.numeric else nullcontext() as renamed:
+                if renamed:
+                    prior = len(records(log))
+                    assert successful([*reader, cfg]) == signed
+                    assert check(args.worker).returncode == 0
+                    assert records(log)[prior:] == signed_calls * 2 and records(other) == before_other
+                first = successful([*base, 'scan'])
             second = successful([*base, 'scan'])
             assert (first['uploaded'], first['failed'], second['uploaded'], second['unchanged'], second['failed']) == (1, 0, 0, 1, 0)
-            assert [r['originalSha256'] for r in records(log) if 'originalSha256' in r] == [sha(photo)]
+            assert [r['originalSha256'] for r in records(log)[len(pre):] if 'originalSha256' in r] == [sha(photo)]
             with sqlite3.connect(f'{(profile/"active/sync-state.db").as_uri()}?mode=ro', uri=True) as db:
                 rows = db.execute('SELECT asset_id,relative_path FROM sync_entries').fetchall()
             assert rows == [('synthetic-photo-id', photo.name)] and sha(cfg) == original_hash
             assert records(other) == before_other
-            results.append(dict(zone=device, signedRoutes=signed_calls, rustRoutes=rust_calls, oldExit=old.returncode,
+            results.append(dict(zone=zone, device=device, interfaceIndex=socket.if_nametoindex(device), savedUrl=account_url,
+                                savedByPreviousWorker=writer == args.previous, renamedInterfaces=renamed,
+                                signedRoutes=signed_calls, rustRoutes=rust_calls, oldExit=old.returncode,
                                 proxyRefusal=wrong_proxy.returncode, proxyRequests=proxy.requests-proxy_before, unknownIssuer=unknown_issuer,
                                 signedAndRustExplicitProxyBypass=True, unselectedLinkRequests=0, storedConfigUnchanged=True,
                                 uploadSha256=sha(photo), rows=rows, firstScan=first['uploaded'], restartUnchanged=second['unchanged']))
-    return dict(passed=True, scheme=scheme, linkLocalIp=IP, port=PORT, signedAssemblies=REFERENCE['SIGNED'],
+    return dict(passed=True, scheme=scheme, linkLocalIp=IP, port=PORT, numericZones=args.numeric, refusedNumericZones=refused, signedAssemblies=REFERENCE['SIGNED'],
                 workerSha256=sha(args.worker), olderWorkerSha256=sha(args.previous), results=results)
 
 
@@ -249,6 +333,7 @@ def main():
     for key in ('worker', 'previous', 'sdk', 'package', 'output'):
         parser.add_argument(key, type=Path)
     parser.add_argument('--https', action='store_true', help='Require the correct IP certificate and reject a separate CA.')
+    parser.add_argument('--numeric', action='store_true', help='Use the real kernel interface indices, zero-padded forms and invalid numeric zones.')
     parser.add_argument('--parent-net')
     args = parser.parse_args()
     if args.parent_net is None:
