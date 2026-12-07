@@ -68,6 +68,25 @@ def machine_record():
     return result
 
 
+def observe_legacy_start(windows, donor):
+    start = subprocess.run([windows/'sc.exe','start','ImmichFolderWatch'],capture_output=True,timeout=55)
+    observed = FIXTURE['ps']('service')
+    if observed['state'] != 'Stopped':
+        subprocess.run([windows/'sc.exe','stop','ImmichFolderWatch'],capture_output=True,timeout=55)
+        until = time.monotonic()+35
+        while FIXTURE['ps']('service')['state']!='Stopped':
+            if time.monotonic()>=until: raise RuntimeError('The original service did not stop in time.')
+            time.sleep(.5)
+    logs = []
+    for path in sorted((donor.parent/'logs').glob('immich-folder-watch-????????.log')):
+        lines = path.read_text(encoding='utf-8-sig').splitlines()
+        failures = [line for line in lines if '[Critical] Startup: Startup failed' in line]
+        if failures:
+            assert 'synthetic-key-for-local-test' not in failures[-1]
+        logs.append(dict(name=path.name,sha256=FIXTURE['digest'](path),lastStartupFailure=failures[-1] if failures else None))
+    return dict(exit=start.returncode,afterStart=observed,logs=logs)
+
+
 def system_trial(system, volume):
     state, windows = system['STATE'], system['SYSTEM']
     donor = Path(os.environ['ProgramData'])/'Immich Folder Watch/config.yaml'
@@ -105,6 +124,7 @@ def system_trial(system, volume):
     original = HERE/'legacy-service.msi'; assert FIXTURE['digest'](original)==FIXTURE['LEGACY']
     setup = installer('/i',original,'old-install')
     assert FIXTURE['digest'](donor)==FIXTURE['DEFAULT']
+    original_acl = FIXTURE['ps']('source-acl')
     donor.write_bytes(FIXTURE['yaml_bytes']('FromService'))
     photos = Path('C:/IFW Service Photos/FromService')
     photos.mkdir(parents=True)
@@ -112,7 +132,9 @@ def system_trial(system, volume):
     subprocess.run([windows/'icacls.exe', photos, '/grant', account],check=True,capture_output=True,timeout=20)
     source = FIXTURE['file_state'](donor)
     service = FIXTURE['ps']('service'); assert service['name']=='ImmichFolderWatch' and service['mode']=='Manual'
-    publish('install',msi=setup,service=service,source=source,receiptSha256=receipt_sha)
+    assert FIXTURE['ps']('source-acl') == original_acl
+    startup = observe_legacy_start(windows, donor)
+    publish('install',msi=setup,service=service,source=source,sourceAcl=original_acl,receiptSha256=receipt_sha,legacyStart=startup)
     request('no-backup')
     denied = helper('Commit',receipt_sha,expect_failure=True)
     assert FIXTURE['ps']('service')['name']=='ImmichFolderWatch' and machine_record() is None and not installed.exists()
@@ -125,7 +147,7 @@ def system_trial(system, volume):
     roll_record = machine_record(); assert roll_record['Prepared']==1 and roll_record.get('Complete',0)==0
     # The helper checks the private verbose log before returning. Publish only its digest.
     rollback_sha = FIXTURE['digest'](Path(undone['log']))
-    publish('rollback',result=undone,rollbackLogSha256=rollback_sha,machineRecord=roll_record,source=source)
+    publish('rollback',result=undone,rollbackLogSha256=rollback_sha,machineRecord=roll_record,source=source,sourceAcl=FIXTURE['ps']('source-acl'))
     request('commit')
     committed = helper('Commit',receipt_sha)
     record = machine_record()
@@ -133,11 +155,11 @@ def system_trial(system, volume):
     assert FIXTURE['file_state'](donor)==source and FIXTURE['ps']('service') is None
     portable = json.loads((HERE/'windows-package.json').read_bytes())
     assert FIXTURE['digest'](installed)==portable['entries'][installed.name]
-    publish('commit',result=committed,machineRecord=record,source=source,editorSha256=FIXTURE['digest'](installed))
+    publish('commit',result=committed,machineRecord=record,source=source,sourceAcl=FIXTURE['ps']('source-acl'),editorSha256=FIXTURE['digest'](installed))
     request('uninstall')
     removed = installer('/x',build/'prototype.msi','new-uninstall')
     assert not installed.exists() and FIXTURE['file_state'](donor)==source
-    publish('uninstall',msi=removed,source=source,service=FIXTURE['ps']('service'))
+    publish('uninstall',msi=removed,source=source,sourceAcl=FIXTURE['ps']('source-acl'),service=FIXTURE['ps']('service'))
 
 
 def user_trial(work,spec):

@@ -852,3 +852,32 @@ the per-launch watcher and Quit receipts, and a second concurrently logged-in
 desktop remain open. The local observation is
 `artifacts/rust/prototype/81b3af8/checks/windows-minor-shortcut-1/shortcut-restart-required.json`
 with SHA-256 `52e3f61acd71f0ec0c8b8a81454cff10b1e9e86b6e89ffb1bb719cdca51a50fb`.
+
+## Migrate the original Windows service profile
+
+For the released 1.6.3 service and 3.0.4 WPF reference, extend the command
+above with `--trial prototype-msi --storage encrypted-local --guest-ram-mib
+3072 --service-reference "$service_msi" "$wpf_msi"`. The
+[observer](service_migration.py) checks both release SHA-256 values before
+installing the originals. The synthetic configuration has a distinct watched
+path, album and exclusions. Windows Installer runs as LocalSystem. The
+explicit WPF migration runs as the ordinary user signed in to Explorer.
+
+On December 7 the two released MSIs installed successfully on Windows Server
+2025 x64. The upgrade removed the service registered with a manual start type.
+ProgramData kept the same configuration bytes and NTFS file ID through both
+upgrade and uninstall. Immediately after the upgrade, both the standard user
+and LocalSystem had empty user configuration and startup paths. Invoking the
+installed WPF program with `--migrate-legacy-user` in the standard session
+copied the 682-byte service YAML to the empty user location and added a
+shortcut to the installed EXE with `--autostart`. When the user already had a
+different YAML, WPF retained the file ID and bytes and recreated the missing
+shortcut. Neither explicit call created a user database. Windows reported
+`NotSigned` for both MSIs and the WPF EXE. The service start attempt returned
+1053. Its runtime log was outside this reference capture.
+
+The independent receipt is
+`artifacts/rust/prototype/6dc7046/checks/windows-service-migration-reference/verified.json`
+with SHA-256 `6e69f87d79df65e5748681a9a50a960a92f7fcc36438033d4cd8f8818e83d15a`.
+The guest's Windows Installer logs and the two accounts' separate observations
+are recorded beside it. Interactive UAC elevation was outside this run.

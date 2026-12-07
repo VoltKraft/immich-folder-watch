@@ -1,4 +1,4 @@
-param([ValidateSet('identity','service','signature','profile')][string]$Action,[string]$Target)
+param([ValidateSet('identity','service','signature','profile','source-acl')][string]$Action,[string]$Target)
 $ErrorActionPreference='Stop'
 [Console]::OutputEncoding=[Text.UTF8Encoding]::new($false)
 if ($env:COMPUTERNAME -ine 'IFW-DESKTOP-QA') { throw 'Expected the disposable guest.' }
@@ -9,6 +9,13 @@ if ($Action -eq 'service') {
 } elseif ($Action -eq 'signature') {
     $s=Get-AuthenticodeSignature -LiteralPath $Target
     @{status=$s.Status.ToString();subject=if ($s.SignerCertificate) {$s.SignerCertificate.Subject};thumbprint=if ($s.SignerCertificate) {$s.SignerCertificate.Thumbprint}} | ConvertTo-Json -Compress
+} elseif ($Action -eq 'source-acl') {
+    $folder=Join-Path $env:ProgramData 'Immich Folder Watch'
+    $items=@(foreach ($path in @($folder,(Join-Path $folder 'config.yaml'))) {
+        $acl=Get-Acl -LiteralPath $path
+        @{path=$path;ownerSid=$acl.GetOwner([Security.Principal.SecurityIdentifier]).Value;sddl=$acl.Sddl}
+    })
+    ConvertTo-Json -InputObject $items -Compress
 } elseif ($Action -eq 'identity') {
     $s=(Get-Process -Id $PID).SessionId
     $shell=@(Get-Process explorer -ErrorAction SilentlyContinue | Where-Object SessionId -eq $s)

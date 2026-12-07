@@ -33,10 +33,11 @@ try {
     $proc=Get-CimInstance Win32_Process -Filter ('ProcessId='+$app.Id)
     if($proc.ExecutablePath -ine $gui -or $proc.CommandLine -match '--profile') { throw 'Unexpected ordinary launch command.' }
     $workerPath=Join-Path ([IO.Path]::GetDirectoryName($gui)) 'immich-folder-watch-worker.exe'
+    $profileArgument='(?:^|\s)"?--profile"?\s+"?'+[Regex]::Escape($Profile)+'"?(?:\s|$)'
     $until=[DateTime]::UtcNow.AddSeconds(35)
     do {
         $children=@(Get-CimInstance Win32_Process -Filter ('ParentProcessId='+$app.Id) | Where-Object {
-            $_.ExecutablePath -ieq $workerPath -and $_.CommandLine -match '\s+watch\s' -and $_.CommandLine.Contains('"'+$Profile+'"')
+            $_.ExecutablePath -ieq $workerPath -and $_.CommandLine -match '\s+"?watch"?(?:\s|$)' -and $_.CommandLine -match $profileArgument
         })
         if($children.Count -eq 1){break}
         Start-Sleep -Milliseconds 250

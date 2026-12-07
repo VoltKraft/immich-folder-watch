@@ -3,6 +3,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import platform
 import runpy
 import shutil
 import subprocess
@@ -155,7 +156,7 @@ def user_trial(user, work, spec):
     assert second['configFile']==existing and Path(second['target'])==wpf and second['arguments']=='--autostart'
     phases['finished']=receive('finished')
     return dict(identity=identity,userBefore=before,userAfterMsi=native,explicitEmpty=first,existingBefore=existing,explicitExisting=second,stages=phases,
-                sourceRevision=spec['sourceRevision'],sha256=spec['packageExecutables'],standardUser=True,architecture='AMD64',
+                sourceRevision=spec['sourceRevision'],sha256=spec['packageExecutables'],standardUser=True,architecture=platform.machine(),
                 testedRuntime='original WPF 3.0.4; Rust candidate staged only')
 
 
@@ -181,6 +182,9 @@ def retrieve(root,output,required):
 
 def verify_native_outputs(directory, inputs):
     user=json.loads((directory.parent/'native-com1-result.json').read_bytes())
+    binding=json.loads((directory/'started.json').read_bytes())
+    assert binding['userSid']=='S-1-5-18' and binding['builderSha256']==inputs['msiBuildInputs']['service_migration.py']
+    assert binding['scriptSha256']==inputs['msiBuildInputs']['prototype_msi_system.py']
     stages={n:json.loads((directory/(n+'.json')).read_bytes()) for n in STAGES}; assert user['stages']==stages
     for stage,key,name in [('service','legacy','legacy-install.log'),('upgraded','upgrade','wpf-upgrade.log'),('finished','uninstall','wpf-uninstall.log')]:
         assert stages[stage][key]['exit']==0 and stages[stage][key]['logSha256']==digest(directory/name)

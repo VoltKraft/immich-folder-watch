@@ -65,6 +65,10 @@ def candidate(editor, expected, *, recovery):
     selected = subprocess.run([worker,'select-profile'], check=True, capture_output=True, timeout=30)
     choice = json.loads(selected.stdout)
     assert Path(choice['path']) == destination and choice['selection']==FIXTURE['digest'](registration)
+    imported = json.loads(registration.read_bytes())
+    done = local/'immich-folder-watch-service-migration/login-complete.json'
+    assert imported['serviceMigration'] is True and json.loads(done.read_bytes()) == choice
+    completed = state(done)
     def description():
         p = subprocess.run([worker,'--profile',destination,'describe'],check=True,capture_output=True,timeout=30)
         body = json.loads(p.stdout)
@@ -95,7 +99,8 @@ def candidate(editor, expected, *, recovery):
     assert description()==settings and after_restarts['sync_entries']==0 and state(donor)==donor_before and state(recovery)==backup_before
     transfer = runpy.run_path(str(HERE/'service_migration_transfer.py'))['run'](editor,destination,settings)
     assert state(donor)==donor_before and state(recovery)==backup_before and state(wpf)==original_user_copy
-    assert not wpf.with_name('sync-state.db').exists() and state(reference_link)==before_link
+    assert not wpf.with_name('sync-state.db').exists() and state(reference_link)==before_link and state(done)==completed
     return dict(identity=identity,source=donor_before,recovery=backup_before,conflicts=refused,migrated=migrated,repeat=repeat,
-                settings=settings,destination=str(destination),selection=choice,shortcut=own[0],foreignShortcut=fixture[0],
+                settings=settings,destination=str(destination),selection=choice,serviceMigration=imported['serviceMigration'],
+                loginCompletion=completed,shortcut=own[0],foreignShortcut=fixture[0],
                 firstCounts=first_counts,afterRestarts=after_restarts,finalCounts=counts(),normalLaunches=launches,transfer=transfer)
