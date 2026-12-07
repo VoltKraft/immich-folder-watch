@@ -23,7 +23,7 @@ const HISTORY_BYTES: usize = 256 * 1024;
 const FILE_UNAVAILABLE: &str = " Configured log directory unavailable. Saved in this profile.";
 const SYSTEM_UNAVAILABLE: &str = " System log unavailable. Saved in this profile.";
 #[cfg(windows)]
-const EVENT_SOURCE: &str = "Immich Folder Watch";
+const EVENT_LOG: &str = "Immich Folder Watch";
 
 pub enum Event {
     SettingsSaved,
@@ -292,6 +292,17 @@ fn now() -> io::Result<String> {
     Ok(format!("{} {} +00:00", &text[..10], &text[11..23]))
 }
 
+#[cfg(windows)]
+fn open_event_log() -> io::Result<desktop_platform_log::EventLog> {
+    match desktop_platform_log::EventLog::open(EVENT_LOG, "Immich Folder Watch Rust") {
+        // A portable copy can use the source registered by the shipping WPF installer.
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {
+            desktop_platform_log::EventLog::open(EVENT_LOG, EVENT_LOG)
+        }
+        result => result,
+    }
+}
+
 fn system_record(target: &str, record: &Record<'_>) -> io::Result<()> {
     #[cfg(target_os = "linux")]
     if target.eq_ignore_ascii_case("journald") {
@@ -305,7 +316,7 @@ fn system_record(target: &str, record: &Record<'_>) -> io::Result<()> {
     }
     #[cfg(windows)]
     if target.eq_ignore_ascii_case("eventLog") {
-        return desktop_platform_log::EventLog::open(EVENT_SOURCE, EVENT_SOURCE)?.write(1, record);
+        return open_event_log()?.write(1, record);
     }
     Err(io::ErrorKind::Unsupported.into())
 }
@@ -456,7 +467,7 @@ fn select_viewer(doc: DecodedConfig, base: &Path, latest: Option<&str>, open: bo
     #[cfg(windows)]
     if target == "eventLog"
         && !latest.is_some_and(|line| line.ends_with(SYSTEM_UNAVAILABLE))
-        && desktop_platform_log::EventLog::open(EVENT_SOURCE, EVENT_SOURCE).is_ok()
+        && open_event_log().is_ok()
     {
         return external_viewer(
             json!({"target":"eventLog"}),
@@ -892,8 +903,7 @@ mod tests {
         }
         #[cfg(windows)]
         {
-            let registered =
-                desktop_platform_log::EventLog::open(EVENT_SOURCE, EVENT_SOURCE).is_ok();
+            let registered = open_event_log().is_ok();
             for target in ["journald", "eventLog"] {
                 assert_eq!(
                     viewer(config(target, Path::new("")), &p.0, None)["target"],

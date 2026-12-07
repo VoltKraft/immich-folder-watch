@@ -492,6 +492,11 @@ activity to the journal. On Windows, a saved Linux journal setting sends
 activity to the profile's configured log directory until you save the
 displayed Windows Event Log selection. Opening the profile alone
 preserves its YAML. A file log selected on either platform stays selected.
+On Windows, events appear in the **Immich Folder Watch** log. The worker
+uses the registered **Immich Folder Watch Rust** source when available.
+A portable copy can also use the existing WPF source on a machine that has
+only that registration. With neither source registered, read the messages
+in the profile's session log.
 For file logging it opens the configured directory when available. Relative
 paths use the configuration base of the running worker, including after import.
 New Rust entries go to `immich-folder-watch-rust-YYYYMMDD.log` beside existing
