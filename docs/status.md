@@ -2,9 +2,29 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
-### GNOME login after moving the `d5d06cb0` portable update
+### Portable login from a new directory at `d5d06cb0`
 
-The explicit test profile kept the same database (inode 1306126) when
+The local Windows Server 2025 x64 VM updated from `1869f8e1`. After a
+real sign-out and sign-in, Explorer started the editor in
+`Portable Größe 50%=Fotos`. The worker in that directory opened the
+original profile. Its five asset IDs and last transfer time matched the
+previous session. Opening the update with startup disabled had kept the
+shortcut absent and the original watcher running. Job Notebook passed
+and the 3 GiB VM shut down normally. The Windows ZIP SHA-256 is
+`4b6c2ee1e0c6c39a52749092dedba1ccccca024737ac5efa81b4be4ae4113d88`.
+See `artifacts/rust/prototype/d5d06cb/checks/windows-portable-update/verified-signin.json`
+(SHA-256 `4fb90d105991a9161d3bb0108910ee7a421ad40982d3193c98fccbf1072c6a8f`).
+
+The same private Immich server stayed online across the second sign-in.
+It observed three uploads and two downloads before the new photo, then
+four uploads and two downloads after the new worker mapped the sixth
+original in the existing album. The server receipt is
+`immich/attempt-1/login-server.json` in the same directory (SHA-256
+`407fc91834b27fc81f43129750ee6527547bb9661a335e776f9a978c0cd46b03`).
+The guest's PowerShell observer returned an empty child exit status,
+so this attempt retained the separate sign-in and server reports.
+
+On GNOME the explicit test profile kept the same database (inode 1306126) when
 updating from `1869f8e1`. The old program directory was removed before
 the new editor opened. In a fresh GNOME Shell 51.1 session, both GIO and
 the generated systemd user service started the new editor and worker
@@ -61,6 +81,10 @@ source hashes pinned, the four transport and ordinary-editor graph
 checks passed. See `d5d06cb/checks/realtime-graph-review/combined-verified.json`
 under `artifacts/rust/prototype` (SHA-256
 `904ea0f17b042154bfe68b3a94bdd21a737511ae6566cf97504b6b67d164412b`).
+On the subsequent push `09763120`, GitHub reported an internal startup
+error before it assigned a runner to the
+[Ubuntu editor](https://github.com/VoltKraft/immich-folder-watch/actions/runs/47900643690)
+or [Windows tray compiler](https://github.com/VoltKraft/immich-folder-watch/actions/runs/47900643710).
 
 With the same worker still running and its first TCP connection closed,
 both indices reached their original peer again after a second exchange
@@ -78,6 +102,16 @@ HTTP request. After the test CA was trusted the server returned the
 uploaded original, and reopening the editor found one unchanged photo.
 See `artifacts/rust/prototype/1012973/checks/gnome-https-first/result.json`
 (SHA-256 `c0976245311d23759fd3a4f6d1a1e6a52b5c05e0640f34a65ef6dd58ffe5bc09`).
+
+### Offline Windows x64 build from the `6dc70469` source kit
+
+A standard user in a disconnected 3 GiB Windows Server 2025 guest
+compiled the starter, editor and worker. The starter matched the portable
+package byte for byte. The editor and worker contained identical code
+fragments at different addresses, and their file hashes differed. The
+comparison stopped before creating the ZIP. Windows shut down normally.
+The [binary comparison and original compiler receipts](../tools/rust-qa/prototype/offline/windows/native-guest.md#result-for-revision-6dc70469)
+record the remaining work to identify the first different linker input.
 
 ### GNOME login after moving the `3b70decd` portable update
 
@@ -2617,9 +2651,9 @@ same 20 files, including identical dependency and license inputs.
 
 ### Try the local packages
 
-The [Windows and GNOME update results](#portable-login-from-a-new-directory-at-1869f8e1)
-give the checksums for the tested x64 pair at `1869f8e1`. Under
-`artifacts/rust/prototype/1869f8e`, use
+The [Windows and GNOME update results](#portable-login-from-a-new-directory-at-d5d06cb0)
+give the checksums for the tested x64 pair at `d5d06cb0`. Under
+`artifacts/rust/prototype/d5d06cb`, use
 `windows-x64/immich-folder-watch-windows-x64.zip` or
 `linux-x64/immich-folder-watch-linux-x64.tar.gz`. Extract the whole
 archive into one directory. For an existing installation, follow the

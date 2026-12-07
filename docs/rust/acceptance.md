@@ -246,6 +246,13 @@ Rust transfer time before adding D. All four originals arrived once.
 
 ### Login startup after moving a portable update
 
+The update from `1869f8e1` to `d5d06cb0` passed on both x64 platforms.
+On the local Windows VM the second Explorer session launched the relocated
+editor. Its worker reopened the original five mappings. GNOME reopened an
+explicit profile and a registered .NET import from the new folder, including
+the original transfer history. Both platforms preserved disabled startup.
+[Native package hashes and sign-in results](../status.md#portable-login-from-a-new-directory-at-d5d06cb0).
+
 On GNOME x64 the later update from `2c104c74` to `3b70decd` reopened
 an explicit profile and a registered .NET import after the old program
 directory was removed. The two profiles retained their database identities,
