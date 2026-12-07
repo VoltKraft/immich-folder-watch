@@ -25,6 +25,20 @@ showed the expected version and language in the running editor. Selecting
 the system language and then discarding the edit preserved the original
 configuration bytes and inode. See `9b4e8e5/checks/gnome-profile-language-2/result.json`.
 
+With an explicitly selected profile, both GIO and the generated systemd user
+service started the relocated editor and worker. The original database inode
+survived each launch. Private Immich received three originals, one before
+the update and one during each hidden login. Opening the existing profile
+also activated the correct editor after `--AUTOSTART` and `--BaCkGrOuNd`.
+See `9b4e8e5/checks/gnome-systemd-update/result.json`.
+
+The GNOME default-profile test also opened the update while the previous
+watcher was still in the tray. That action activated the original editor
+and updated the next login. A background invocation and an independent
+profile left the registered entry alone. The following GNOME session
+started the new program and retained both photo mappings.
+See `9b4e8e5/checks/gnome-update-old-running/result.json`.
+
 ### Portable x64 programs at `e2b012b0`
 
 The GNOME tray's **Restart** command now restarts the watcher using the saved
@@ -61,12 +75,15 @@ asset IDs and the last transfer time matched the pre-login inventory.
 Job Notebook and both background launch aliases passed. The 3 GiB guest
 shut down normally. See `e2b012b/checks/windows-tray-restart-portable-update-2/verified.json`
 (SHA-256 `3649a44cce9fa0d8d6a619ea08d71088151e5f5720390065656e3be566129cdc`).
-The separate Explorer tray restart trial reached its native UI assertions
-but failed its final aggregate check. Its incomplete diagnostic is in the
-adjacent `tray-restart-failure.json`; the Windows tray restart result is open.
-The observer now counts the worker's documented Windows event-log fallback
-suffix and retains its measured values on failure. This was checked with
-both log forms. A rerun on Windows is still needed for the tray result.
+The separate Explorer tray restart trial initially failed its final log
+count. After the observer accepted the Windows event-log fallback suffix,
+the same package passed on a new local guest. Two clicks on **Restart**
+while the saved connection check was active replaced the watcher once.
+The open window kept the unsaved album edit. The private peer received
+each original once in the saved album. The editor logged two watcher starts
+and two stops. Job Notebook also passed and the 3 GiB VM shut down normally.
+See `e2b012b/checks/windows-tray-restart-c3afd9a7/verified.json`
+(SHA-256 `5abc7d8d84170b23b3c57ddc3d969867b0d7f55bdef3102951ca36eb1fca70ec`).
 
 ### Offline build of the portable Linux archive
 
