@@ -6,7 +6,8 @@ On Linux x64, run `./immich-folder-watch`. On Windows x64, double-click
 The Windows local trial uses Server 2025 Desktop Experience. The Linux
 desktop uses Vulkan and has been exercised in a native x64 GNOME Wayland
 session. Use a private test account on an isolated Immich server and synthetic
-media. Each platform archive includes the third-party notices.
+media. Each platform archive includes the third-party notices. For an existing installation,
+see [updating the portable app in a new directory](#update-a-portable-installation).
 
 The local GNOME x64 Flatpak uses the same application ID as the shipping
 .NET Flatpak and runs the Rust editor and worker inside the sandbox. Use
@@ -424,28 +425,6 @@ The Settings page controls the application language, log settings and login
 startup. Enabling **Start in background at login** registers the selected
 profile in your GNOME autostart directory or Windows Startup folder.
 
-To update a portable installation, **Quit** the running app, extract the
-whole new archive into the folder you intend to keep, and open the new
-copy once before signing out. Open `Start-Immich-Folder-Watch.exe` on
-Windows or `./immich-folder-watch` on GNOME. Your default or registered imported
-profile opens as usual. If you normally use `--profile DIRECTORY`, pass
-that same directory on the first launch from the new folder. Leave the
-profile itself in place. The next sign-in opens the new copy in the
-background with the same settings and transfer history. If the previous
-copy was still running, opening the update can bring the old window
-forward while updating the login entry. Use **Quit** to close the old
-copy before opening the new editor. If startup was off, it stays off.
-
-Existing shortcuts can spell the desktop options `--autostart` and
-`--background` in upper or mixed case. Both start the selected profile
-with the editor hidden. Opening that profile again shows the running editor.
-
-On GNOME, keep the same spelling of the profile directory when opening the
-update. The login entry supports spaces, quotes, percent and dollar signs,
-backticks and literal backslashes in the program and profile paths.
-For paths containing a dollar sign, backtick or backslash, the login entry
-uses the system's `/bin/sh` and `/usr/bin/basenc` from GNU Coreutils.
-
 The desktop checks the project's stable
 GitHub release once per primary start. Settings lets you repeat the check.
 The version comparison uses the shipping 3.0.4 baseline. A newer stable
@@ -538,6 +517,30 @@ A `transfer` object identifies the in-flight request. A null value clears it
 when the request ends. The scan result carries the committed totals and errors.
 Add `--connection-status` to a watch after any `--progress` option to receive
 a separate `serverReachable` boolean at the desktop's interval.
+
+## Update a portable installation
+
+1. Choose **Quit** in the running app. Leave your profile in its current directory.
+2. Extract the entire new archive into the program directory you intend to keep.
+3. Before signing out, open the new copy once. On Windows, double-click
+   `Start-Immich-Folder-Watch.exe`. On GNOME, run `./immich-folder-watch`.
+   Your default or registered imported profile opens as usual. If you normally
+   pass `--profile DIRECTORY`, pass the same directory on this first launch.
+
+At the next sign-in, an enabled login entry starts the new copy in the
+background with your existing settings and transfer history. If startup
+was off, it stays off. If the old window came forward in step 3, choose
+**Quit** in that window and open the new copy again.
+
+Existing shortcuts can spell the desktop options `--autostart` and
+`--background` in upper or mixed case. Both start the selected profile
+with the editor hidden. Opening that profile again shows the running editor.
+
+On GNOME, keep the same spelling of the profile directory when opening the
+update. The login entry supports spaces, quotes, percent and dollar signs,
+backticks and literal backslashes in the program and profile paths.
+For paths containing a dollar sign, backtick or backslash, the login entry
+uses the system's `/bin/sh` and `/usr/bin/basenc` from GNU Coreutils.
 
 ## Recover a saved state after transfers
 
