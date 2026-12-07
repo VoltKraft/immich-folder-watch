@@ -161,7 +161,7 @@ def connected_session(disk):
     disk = Path(disk)
     relay = runpy.run_path(str(disk/'real_immich_guest.py'))
     assert relay['MARKER'].encode('ascii') == KEY
-    spec = json.loads((disk/'inputs.json').read_bytes())
+    spec = json.loads((disk/'manifest.json').read_bytes())
     tls = runpy.run_path(str(disk/'https_first.py'))['HttpsTrial'](disk, spec)
     assert json.loads((disk/'service-connected.json').read_bytes())['rootDerSha256'] == tls.report['rootDerSha256']
     with relay['bridge'](fresh=True, prepare_listener=tls.listener, listen_port=PORT) as server:
