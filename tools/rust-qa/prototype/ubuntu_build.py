@@ -29,7 +29,8 @@ def command(root, bindings, cwd, argv):
     return [*args, '--chdir', cwd, '--', *argv]
 
 
-def compile(cache, work, source, target_dir, registry, source_inputs, options, revision, *, consumer=False):
+def compile(cache, work, source, target_dir, registry, source_inputs, options, revision, *, consumer=False,
+            flatpak_upgrade=False):
     origin = cache / 'gui-noble-native'
     archive = origin / 'ubuntu-base-24.04.5-amd64.tar.gz'
     packages = origin / 'root/var/cache/apt/compiler'
@@ -69,8 +70,11 @@ def compile(cache, work, source, target_dir, registry, source_inputs, options, r
                            '--config', 'patch.crates-io.egui.path="/gui-text/egui"',
                            '--config', 'patch.crates-io.epaint.path="/gui-text/epaint"'])
         subprocess.run(desktop, check=True)
+    worker_bins = ['--bin', 'immich-folder-watch-worker']
+    if flatpak_upgrade:
+        worker_bins += ['--bin', 'immich-folder-watch-flatpak-upgrade']
     worker = command(root, [*binds, (target_dir / 'worker', '/build', True)], project + '/rust',
-                     [*cargo, '-p', 'immich-folder-watch', '--bin', 'immich-folder-watch-worker',
+                     [*cargo, '-p', 'immich-folder-watch', *worker_bins,
                       '--config', 'source.reviewed-workspace.directory="/worker-registry"',
                       '--config', 'patch.crates-io.hyper-util.path="/hyper-util"'])
     subprocess.run(worker, check=True)

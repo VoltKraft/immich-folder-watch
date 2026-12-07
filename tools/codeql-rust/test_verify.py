@@ -31,6 +31,7 @@ WINDOWS_ONLY = {
     "rust/crates/ifw-persistence/tests/recovery_set/settings_original_windows.rs",
 }
 LINUX_ONLY = {
+    "rust/apps/immich-folder-watch/src/flatpak_upgrade/linux.rs",
     "rust/desktop/src/picker/document_labels.rs",
     "rust/desktop/src/platform_linux.rs",
     "rust/desktop/src/platform_linux/appearance.rs",

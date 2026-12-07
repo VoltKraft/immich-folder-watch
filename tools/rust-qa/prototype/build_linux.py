@@ -89,7 +89,7 @@ def build(args, source, work, revision, env):
         (args.target_dir / unit).mkdir(exist_ok=True)
     if args.ubuntu:
         system = ubuntu_build.compile(CACHE, work, source, args.target_dir, registry, inputs, options, revision,
-                                      consumer=args.consumer)
+                                      consumer=args.consumer, flatpak_upgrade=args.flatpak_upgrade)
     else:
         system = {'name': 'native host'}
         run([cargo, 'build', *options, '--manifest-path', str(rust / 'desktop/Cargo.toml'),
@@ -100,7 +100,11 @@ def build(args, source, work, revision, env):
             rust, {**env, 'CARGO_TARGET_DIR': str(args.target_dir / 'worker')})
     results = {}
     imports = {}
-    for unit, name in [('desktop', 'immich-folder-watch'), ('worker', 'immich-folder-watch-worker')]:
+    programs = [('desktop', 'immich-folder-watch'), ('worker', 'immich-folder-watch-worker')]
+    upgrade = 'immich-folder-watch-flatpak-upgrade'
+    if args.flatpak_upgrade:
+        programs.append(('worker', upgrade))
+    for unit, name in programs:
         path = work / name
         subprocess.run(['strip', '--strip-all', '-o', str(path),
                         str(args.target_dir / unit / TARGET / 'release' / name)], check=True)
@@ -111,6 +115,9 @@ def build(args, source, work, revision, env):
         needed = subprocess.check_output(['readelf', '-d', str(path)], text=True)
         imports[name] = {'highestGlibcImport': '.'.join(map(str, max(versions))),
                          'needed': re.findall(r'\(NEEDED\).*?\[([^\]]+)\]', needed)}
+    # The host command is distributed separately from the desktop's portable archive.
+    if args.flatpak_upgrade:
+        upgrade_image, upgrade_imports = results.pop(upgrade), imports.pop(upgrade)
     receipt = {
         'revision': revision, 'gitArchiveSha256': source_hash, 'target': TARGET,
         'profile': 'release', 'strip': '--strip-all', 'executables': results, 'sources': inputs,
@@ -118,6 +125,9 @@ def build(args, source, work, revision, env):
         'locks': {p: sha(rust / p) for p in ['Cargo.lock', 'desktop/Cargo.lock']},
         'compiler': subprocess.check_output(['rustc', '-vV'], text=True, env=env).strip(),
     }
+    if args.flatpak_upgrade:
+        helper = {**receipt, 'executables': {upgrade: upgrade_image}, 'runtime': {upgrade: upgrade_imports}}
+        (work/'flatpak-upgrade-compiler.json').write_text(json.dumps(helper, indent=2)+'\n', encoding='utf-8')
     if args.consumer:
         path = work/'job-notebook'
         subprocess.run(['strip', '--strip-all', '-o', str(path),
@@ -140,12 +150,13 @@ def main():
                         help='dedicated local Cargo compilation cache')
     parser.add_argument('--ubuntu', action='store_true', help='use the qualified Ubuntu 24.04 x64 native compiler userspace')
     parser.add_argument('--consumer', action='store_true', help='also build the separate desktop consumer on Ubuntu')
+    parser.add_argument('--flatpak-upgrade', action='store_true', help='also build the separate host command for the private Flatpak upgrade')
     parser.add_argument('--jobs', type=int, default=2)
     parser.add_argument('--notices', type=Path,
                         default=CACHE / 'combined-profile/qualified-notices-7517e3b/first/linux-x64.zip')
     args = parser.parse_args()
-    if args.consumer and not args.ubuntu:
-        parser.error('--consumer requires --ubuntu')
+    if (args.consumer or args.flatpak_upgrade) and not args.ubuntu:
+        parser.error('--consumer and --flatpak-upgrade require --ubuntu')
     if args.jobs < 1 or sha(args.notices) != NOTICES_HASH:
         raise ValueError('A positive job count and the reviewed Linux notices are required')
     revision = subprocess.check_output(['git', 'rev-parse', '--verify', '--end-of-options',
@@ -172,6 +183,8 @@ def main():
              '--linux-build', str(work / 'compiler.json'), '--notices', str(args.notices.resolve()),
              '--output', str(work / 'bundles')], source, env)
         companion = ['job-notebook', 'consumer-compiler.json'] if args.consumer else []
+        if args.flatpak_upgrade:
+            companion += ['immich-folder-watch-flatpak-upgrade', 'flatpak-upgrade-compiler.json']
         for name in [*receipt['executables'], *companion, 'compiler.json', 'bundles/immich-folder-watch-linux-x64.tar.gz']:
             item = work / name
             with tempfile.NamedTemporaryFile(dir=args.output, delete=False) as staged:
