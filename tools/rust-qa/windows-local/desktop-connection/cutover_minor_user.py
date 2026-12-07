@@ -55,6 +55,104 @@ def hidden_worker(editor, dest, stage, clock, desktop, wpf):
                 proc.terminate()
 
 
+def inspect_late_editor(editor, dest, wpf):
+    """Open the installed editor in the current user's console and close its own window."""
+    try:
+        process = subprocess.Popen([editor], cwd=editor.parent)
+    except OSError as error:
+        if error.winerror != 32:
+            raise
+        outcome = wpf['WINDOWS']['run_ps']("@{session=(Get-Process -Id $PID).SessionId}|ConvertTo-Json -Compress")
+        return dict(outcome, createError=32)
+    with process as proc:
+        try:
+            outcome = wpf['WINDOWS']['run_ps'](r"""
+                $ErrorActionPreference='Stop'
+                $p=Get-Process -Id ([int]$env:IFW_LATE_PID)
+                $session=$p.SessionId
+                Add-Type -AssemblyName UIAutomationClient
+                . (Join-Path $env:IFW_LATE_TOOLS 'launch_controls.ps1')
+                $gui=$env:IFW_LATE_GUI
+                $label=Wait-LabelText $p @('os error 32','Overview','Übersicht')
+                $p.Refresh()
+                $title=$p.MainWindowTitle
+                $window=$p.MainWindowHandle.ToInt64()
+                $until=[DateTime]::UtcNow.AddSeconds(45)
+                while(![IO.File]::Exists('C:\ifw-runtime\msi-state\minor-bound-ended.ready')){
+                    if([DateTime]::UtcNow -gt $until){throw 'Installer did not return while the editor was open.'}
+                    Start-Sleep -Milliseconds 80
+                }
+                $normalWatcher=$false
+                if(!$label.Contains('os error 32')){
+                    $w=@(Watcher $p)
+                    if($w.Count -ne 1 -or !$w[0].CommandLine.Contains($env:IFW_LATE_PROFILE)){
+                        throw 'Expected the original imported profile after the refused update.'
+                    }
+                    $normalWatcher=$true
+                }
+                Quit-Editor $p
+                @{pid=$p.Id;session=$session;hwnd=$window;title=$title;label=$label;
+                  normalWatcher=$normalWatcher}|ConvertTo-Json -Compress
+            """, env=dict(os.environ,IFW_LATE_PID=str(proc.pid),IFW_LATE_TOOLS=str(Path(__file__).parent),
+                          IFW_LATE_GUI=str(editor),IFW_LATE_PROFILE=str(dest)))
+            outcome['exit'] = proc.wait(timeout=15)
+            return outcome
+        finally:
+            if proc.poll() is None:
+                proc.terminate()
+
+
+def bound_overlap(stage, editor, dest, rows, wpf, server):
+    from concurrent.futures import ThreadPoolExecutor
+    state = Path('C:/ifw-runtime/msi-state')
+    work = Path('C:/ifw-ui')
+    baseline = list(server.uploads)
+    with ThreadPoolExecutor(max_workers=1) as tasks:
+        installation = tasks.submit(stage,'minor-rollback')
+        while not (state/'minor-bound-start.ready').is_file():
+            if installation.done():
+                installation.result()
+                raise ValueError('The bound client did not report its reservation.')
+            time.sleep(.005)
+        try:
+            desktop = inspect_late_editor(editor, dest, wpf)
+        finally:
+            (work/'minor-editor-closed').touch(exist_ok=False)
+        outcome = installation.result()
+    batch = json.loads((work/'minor-batch-answer.json').read_bytes())
+    assert batch['session'] != desktop['session'] and desktop['session'] > 0
+    assert Path(batch['profile']) == dest and Path(batch['worker']) == editor.with_name('immich-folder-watch-worker.exe')
+    assert batch['exit'] != 0 and '32' in batch['error'], batch
+    assert wpf['rows'](dest/'active',stopped=True) == rows and server.uploads == baseline
+    return outcome, dict(desktop=desktop,batch=batch)
+
+
+
+def stage_with_worker_probes(stage, name, editor, dest, rows, wpf, server):
+    """Run the standard user's real scan only when the protected controller has acquired its directory."""
+    from concurrent.futures import ThreadPoolExecutor
+    reports = []
+    worker = editor.with_name('immich-folder-watch-worker.exe')
+    baseline = list(server.uploads)
+    with ThreadPoolExecutor(max_workers=1) as tasks:
+        installation = tasks.submit(stage, name)
+        for phase in ('before', 'after'):
+            label = name + '-directory-probe-' + phase
+            ready = Path('C:/ifw-runtime/msi-state') / (label + '.ready')
+            while not ready.exists() and not installation.done():
+                time.sleep(.1)
+            if not ready.exists():
+                break
+            result = subprocess.run([worker, '--profile', dest, 'scan'], capture_output=True, timeout=25)
+            assert result.returncode != 0 and not result.stdout
+            error = json.loads(result.stderr.splitlines()[-1])['error']
+            assert '32' in error, error
+            assert wpf['rows'](dest/'active', stopped=True) == rows and server.uploads == baseline
+            reports.append(dict(stage=name, phase=phase, workerSha256=wpf['digest'](worker),
+                                exit=result.returncode, error=error))
+            (Path('C:/ifw-ui')/(label+'.answer')).touch(exist_ok=False)
+        return installation.result(), reports
+
 def apply(editor, dest, stage, clock, desktop, wpf, guided, server, rows):
     active = dest/'active'
     db = active/'sync-state.db'
@@ -63,9 +161,15 @@ def apply(editor, dest, stage, clock, desktop, wpf, guided, server, rows):
     original_uploads = list(server.uploads)
     hidden = hidden_worker(editor,dest,stage,clock,desktop,wpf)
     assert wpf['rows'](active,stopped=True) == rows
-    rollback = stage('minor-rollback')
+    overlap = None
+    if Path('C:/ifw-runtime/prototype-msi/cutover_bound_minor.py').is_file():
+        rollback, overlap = bound_overlap(stage, editor, dest, rows, wpf, server)
+        probes = []
+    else:
+        rollback, probes = stage_with_worker_probes(stage,'minor-rollback',editor,dest,rows,wpf,server)
     assert rollback['exitCode'] == 1603 and wpf['rows'](active,stopped=True) == rows
-    update = stage('minor-update')
+    update, update_probes = stage_with_worker_probes(stage,'minor-update',editor,dest,rows,wpf,server)
+    probes.extend(update_probes)
     assert update['exitCode'] == 0
     restored = wpf['rows'](active,stopped=True)
     identity = dict(claimAfter=wpf['digest'](claim),profileIdAfter=dest.stat().st_ino,databaseIdAfter=db.stat().st_ino)
@@ -118,5 +222,5 @@ def apply(editor, dest, stage, clock, desktop, wpf, guided, server, rows):
         if fresh: transferred = snapshot
         else: assert snapshot == transferred
         assert server.uploads == [*original_uploads,BODY]
-    return dict(**committed,pendingRename=deferred,afterTransfer=transferred,restart=snapshot,
+    return dict(**committed,pendingRename=deferred,directoryProbes=probes,boundOverlap=overlap,afterTransfer=transferred,restart=snapshot,
                 photo=guided['photo'](photo),uploads=[hashlib.sha256(BODY).hexdigest()],sessions=visits)

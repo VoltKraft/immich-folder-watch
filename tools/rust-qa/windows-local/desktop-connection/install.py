@@ -330,7 +330,7 @@ def add_hot_control(job, control, files):
 
 def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=None, powershell=None, album_control=None,
             consumer_build=None, inventory_control=None, membership_control=None, rollback_control=None, connection_control=None,
-            hot_control=None, space_control=None, batch_control=None, first_start_control=None, runtime_control=None, portable_update=None, console_login=None, prototype_msi=None, cutover=None, installed_profile=False, check_launch_aliases=False, minor_update=None):
+            hot_control=None, space_control=None, batch_control=None, first_start_control=None, runtime_control=None, portable_update=None, console_login=None, prototype_msi=None, cutover=None, installed_profile=False, check_launch_aliases=False, minor_update=None, minor_guard_probe=False, minor_guard_client=None):
     if bootstrap.digest(iso) != bootstrap.ISO_SHA or bootstrap.digest(python) != bootstrap.PYTHON_SHA:
         raise ValueError('The ISO or Python runtime differs from the verified input.')
     receipt = json.loads(receipt_file.read_bytes())
@@ -347,7 +347,7 @@ def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=N
         client, sdk, extension, redist = cutover
         runpy.run_path(str(HERE/'runtime_disc.py'))['stage_seed'](seed, redist)
         cutover_inputs = runpy.run_path(str(HERE/'cutover_disc.py'))['stage'](
-            root, seed, package, client, sdk, extension, msi, installed_profile=installed_profile, minor_update=minor_update)
+            root, seed, package, client, sdk, extension, msi, installed_profile=installed_profile, minor_update=minor_update, minor_guard_probe=minor_guard_probe, minor_guard_client=minor_guard_client)
     if prototype_msi:
         old, sdk, extension, redist = prototype_msi
         runpy.run_path(str(HERE/'runtime_disc.py'))['stage_seed'](seed, redist)
@@ -1223,6 +1223,10 @@ def main():
                         help='Import the retired WPF profile using the registered successor and return its export to WPF.')
     parser.add_argument('--minor-update', nargs=2, type=Path, metavar=('NEXT_ZIP', 'ARCHIVED_MSI_DIRECTORY'),
                         help='Update the installed and imported 3.0.5 Rust profile to the approved 3.0.6 package.')
+    parser.add_argument('--minor-guard-client', type=Path, metavar='COMPILER_ZIP',
+                        help='Bind the native update client to the exact 3.0.6 MSI and run it inside the guest.')
+    parser.add_argument('--minor-guard-probe', action='store_true',
+                        help='Qualify an NTFS directory admission guard on the private installed MSI update.')
     controls = parser.add_mutually_exclusive_group()
     controls.add_argument('--cutover-inputs', nargs=4, type=Path, metavar=('CLIENT_ZIP','WIX','UTIL','VC_REDIST'),
                           help='Exercise the bound native client with the actual shipping x64 MSI.')
@@ -1261,6 +1265,10 @@ def main():
     portable = args.runtime_control or args.portable_update_from
     if bool(args.cutover_inputs) != (args.trial == 'installed-cutover'):
         parser.error('Use --cutover-inputs with --trial installed-cutover.')
+    if args.minor_guard_client and (not args.minor_update or args.minor_guard_probe):
+        parser.error('Use --minor-guard-client with --minor-update as a separate native trial.')
+    if args.minor_guard_probe and not args.minor_update:
+        parser.error('Use --minor-guard-probe with --minor-update.')
     if args.minor_update and not args.installed_profile:
         parser.error('Use --minor-update with --installed-profile.')
     if args.installed_profile and not args.cutover_inputs:
@@ -1359,7 +1367,7 @@ def main():
             inputs = prepare(root,iso,args.python_zip,args.package,args.receipt,args.storage,args.trial,output,
                              args.msi,args.powershell,args.album_control,args.consumer_build,args.sync_inventory_control,
                              args.membership_control,args.rollback_control,args.connection_control,args.hot_journal_control,
-                             args.hot_space_control,args.batch_control,args.first_start_control,args.runtime_control,args.portable_update_from,console_login,args.prototype_msi_inputs,args.cutover_inputs,args.installed_profile,args.check_launch_aliases,args.minor_update)
+                             args.hot_space_control,args.batch_control,args.first_start_control,args.runtime_control,args.portable_update_from,console_login,args.prototype_msi_inputs,args.cutover_inputs,args.installed_profile,args.check_launch_aliases,args.minor_update,args.minor_guard_probe,args.minor_guard_client)
             write_json(output/'inputs.json',inputs)
             if requested:
                 raise InterruptedError(f'Supervisor received {requested[0]}.')

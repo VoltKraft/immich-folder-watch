@@ -27,13 +27,27 @@ def check_package(checksum, installed_profile):
     return packages[checksum][1]
 
 
-def stage(root, seed, package, client_archive, sdk, extension, shipping, *, installed_profile=False, minor_update=None):
-    checksum = SHA(package)
-    revision = check_package(checksum, installed_profile)
+def stage_client(client_archive, directory, prefix=''):
     origin = json.loads(client_archive.with_name('origin.json').read_bytes())
     if (origin['workflow'] != '.github/workflows/rust-windows-x64-build.yaml'
             or origin['archiveSha256'] != SHA(client_archive)):
         raise ValueError('The compiler ZIP differs from its verified GitHub origin.')
+    with zipfile.ZipFile(client_archive) as source:
+        if sorted(source.namelist()) != sorted((UPGRADE, 'build.json')):
+            raise ValueError('Unexpected compiler ZIP members')
+        info = json.loads(source.read('build.json'))
+        data = source.read(UPGRADE)
+        if (info['target'] != 'x86_64-pc-windows-msvc' or hashlib.sha256(data).hexdigest() != info['sha256']
+                or info['revision'] != origin['revision'] or info['sha256'] != origin['sha256']):
+            raise ValueError('Invalid native installer client compiler receipt.')
+        (directory/(prefix+UPGRADE)).write_bytes(data)
+        (directory/(prefix+'client-build.json')).write_bytes(source.read('build.json'))
+    return origin
+
+
+def stage(root, seed, package, client_archive, sdk, extension, shipping, *, installed_profile=False, minor_update=None, minor_guard_probe=False, minor_guard_client=None):
+    checksum = SHA(package)
+    revision = check_package(checksum, installed_profile)
     files = {'release.msi': shipping, 'new.zip': package, 'wix.nupkg': sdk, 'util.nupkg': extension,
              'prototype_msi_system.py': HERE/'cutover_system.py', 'msi_support.py': HERE/'prototype_msi_system.py',
              'cutover_events.py': HERE/'cutover_events.py',
@@ -43,6 +57,7 @@ def stage(root, seed, package, client_archive, sdk, extension, shipping, *, inst
     expected = {**SUPPORT['EXPECTED'], 'release.msi': WPF_MSI, 'new.zip': checksum}
     directory = seed/'prototype-msi'
     directory.mkdir()
+    origin = stage_client(client_archive, directory)
     if installed_profile:
         (directory/'installed-profile').write_text(revision+'\n', encoding='ascii')
     for name, source in files.items():
@@ -72,18 +87,16 @@ def stage(root, seed, package, client_archive, sdk, extension, shipping, *, inst
         shutil.copyfile(HERE/'cutover_minor_system.py', directory/'cutover_minor_system.py')
         minor['minorUpdate'] = dict(sourceMsiSha256=facts['sha256'], sourcePackageCode=facts['packageCode'],
                                     targetArchiveSha256=target_hash, targetRevision=pins[target_hash][1])
-    with zipfile.ZipFile(client_archive) as source:
-        if sorted(source.namelist()) != sorted((UPGRADE, 'build.json')):
-            raise ValueError('Unexpected compiler ZIP members')
-        info = json.loads(source.read('build.json'))
-        data = source.read(UPGRADE)
-        if (info['target'] != 'x86_64-pc-windows-msvc' or hashlib.sha256(data).hexdigest() != info['sha256']
-                or info['revision'] != origin['revision'] or info['sha256'] != origin['sha256']):
-            raise ValueError('Invalid native installer client compiler receipt.')
-        (directory/UPGRADE).write_bytes(data)
-        (directory/'client-build.json').write_bytes(source.read('build.json'))
+        if minor_guard_probe:
+            guard = HERE/'cutover_directory_probe.py'
+            shutil.copyfile(guard, directory/guard.name)
+            minor['minorUpdate']['directoryProbe'] = SHA(guard)
+        if minor_guard_client:
+            minor['minorUpdate']['boundClient'] = stage_client(minor_guard_client, directory, 'minor-')
+            for name in ('cutover_bound_minor.py', 'cutover_directory_probe.py'):
+                shutil.copyfile(HERE/name, directory/name)
     SUPPORT['create_evidence_disk'](root, directory)
-    return dict(clientRevision=info['revision'], compilerArchiveSha256=origin['archiveSha256'],
+    return dict(clientRevision=origin['revision'], compilerArchiveSha256=origin['archiveSha256'],
                 compilerRun=origin['run'], compilerArtifact=origin['artifact'],
                 files={x.name: SHA(x) for x in directory.iterdir()}, **minor)
 
@@ -211,9 +224,19 @@ def retrieve(root, out, required):
              'candidate/wix-1.log','candidate/wix-2.log',*(v+'.json' for v in STAGES)]
     if json.loads((out/'inputs.json').read_bytes()).get('installedProfile'):
         results.extend(('downgrade.json','downgrade.log','return.json','successor-uninstall.log','shipping-return.log'))
-    if json.loads((out/'inputs.json').read_bytes())['cutoverInputs'].get('minorUpdate'):
+    pins = json.loads((out/'inputs.json').read_bytes())['cutoverInputs'].get('minorUpdate')
+    if pins:
         results.extend('minor/'+n for n in ('build.json','prototype.msi','wix-1.log','wix-2.log'))
-        results.extend('minor-'+stage+ext for stage in ('active','rollback','update') for ext in ('.log','.json'))
+        results.extend('minor-'+stage+'.json' for stage in ('active','rollback','update'))
+        results.append('minor-active.log')
+        if 'boundClient' in pins:
+            results.extend(('minor/'+UPGRADE, 'minor/client.json'))
+            results.extend('minor-'+stage+suffix for stage in ('active','overlap','rollback','update')
+                           for suffix in ('-client.json','-events.xml'))
+        else:
+            results.extend(('minor-rollback.log','minor-update.log'))
+        if 'directoryProbe' in pins:
+            results.extend('minor-'+stage+'-directory-probe.json' for stage in ('active','rollback','update'))
     failures=[]
     for name in [*results, 'error.txt', 'rollback.log', 'rollback-unconfirmed.log']:
         p=dest/name
@@ -294,7 +317,13 @@ def verify_trial(out):
                                                            'successor-uninstall.log','shipping-return.log'))
     if 'minorUpdate' in inputs['cutoverInputs']:
         minor = runpy.run_path(str(HERE/'cutover_minor_verify.py'))
-        receipts.extend(out/'installer'/(stage + suffix) for stage, _ in minor['STAGES'] for suffix in ('.json', '.log'))
+        receipts.extend(out/'installer'/(stage+'.json') for stage, _ in minor['STAGES'])
+        receipts.extend(sorted((out/'installer').glob('minor-*.log')))
+        receipts.extend(sorted((out/'installer').glob('minor-*-directory-probe.json')))
+        if 'boundClient' in inputs['cutoverInputs']['minorUpdate']:
+            receipts.extend(sorted((out/'installer').glob('minor-*-client.json')))
+            receipts.extend(sorted((out/'installer').glob('minor-*-events.xml')))
+            receipts.extend((out/'installer/minor'/UPGRADE, out/'installer/minor/client.json'))
         receipts.extend(out/'installer/minor'/name for name in ('build.json','prototype.msi','wix-1.log','wix-2.log'))
     verified = dict(client=build['client'], revision=inputs['revision'], candidateSha256=build['sha256'],
                     compilerArchiveSha256=inputs['cutoverInputs']['compilerArchiveSha256'], originalMsiSha256=WPF_MSI,

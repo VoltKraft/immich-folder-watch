@@ -751,3 +751,25 @@ The host verified both MSI cabinets and the three installer action logs
 after normal shutdown. The local receipt is
 `artifacts/rust/prototype/585aef4/checks/windows-installed-minor-2/verified.json`
 with SHA-256 `42e9f57da32192d945e2d3c2fd9ea70a645c40395dc09a185f510546133525f6`.
+
+#### Run the package-bound Rust minor update client
+
+Use the preceding installed-profile command with a fresh evidence directory.
+Keep the original `e3342ff6` compiler ZIP under `--cutover-inputs` for the
+WPF-to-Rust installation. Add `--minor-guard-client "$minor_client_zip"` for
+the subsequent 3.0.5-to-3.0.6 update. The second ZIP comes from the
+`rust-shipping-msi-client-x64-9a8267870ac0ad6acd43f3b9090d62d76678f629`
+compiler artifact. Place its verified `origin.json` beside the ZIP. The
+offline guest binds two copies of that executable to the SHA-256 of the
+rebuilt 3.0.6 MSI and compares the resulting bytes.
+
+The test starts the package-bound client as LocalSystem. The standard
+account first keeps its installed watcher open. After quitting, it opens
+the normal editor on the console during another update attempt. A separate
+Task Scheduler batch logon for the same account opens the imported profile
+with the installed worker. The observer records the two Windows session
+IDs, the console result and the worker's exit status. It then checks a
+requested rollback, the installed files after the committed update, a new
+transfer, a restart and the return to WPF. Run `cutover_disc.py` on the
+completed evidence directory to verify the two MSI cabinets, the sealed
+client, the Windows Installer events and the user's transfer history.

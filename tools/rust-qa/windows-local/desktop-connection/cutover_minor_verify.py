@@ -2,7 +2,8 @@
 import hashlib
 import json
 import re
-from pathlib import PureWindowsPath
+import runpy
+from pathlib import Path, PureWindowsPath
 
 
 OLD_MSI = '64fdc39111643fc27f09d8b8a12e743923431fc8fa9e308c6c999ad9cd916864'
@@ -84,6 +85,80 @@ def verify_actions(path, stage):
         assert ('INSTALL', '1') in outcomes and ('TrialFailure', '3') not in outcomes
 
 
+
+def verify_directory(directory, result, old, updated):
+    user = result['guardedImport']['minorUpdate']['directoryProbes']
+    phases = [(name,phase) for name,_ in STAGES[1:] for phase in ('before','after')]
+    assert [(p['stage'],p['phase']) for p in user] == phases
+    for report in user:
+        assert report['exit'] != 0 and '32' in report['error']
+        expected = updated if (report['stage'],report['phase']) == phases[-1] else old
+        assert report['workerSha256'] == expected['files']['immich-folder-watch-worker.exe']
+    ids = set()
+    for name, code in STAGES:
+        probe = json.loads((directory / (name+'-directory-probe.json')).read_bytes())
+        assert probe['stage'] == name and probe['directoryId'] > 0
+        ids.add(probe['directoryId'])
+        if name == 'minor-active':
+            assert probe['directoryOpenError'] == 32 and not probe['actions']
+            continue
+        assert probe['directoryOpenError'] == 0 and probe['afterOpenError'] == 32
+        assert probe['directoryAfter'] == probe['directoryId'] and probe['installerExit'] == code
+        actions = {action['name'] for action in probe['actions']}
+        assert {'InstallValidate','InstallExecute', 'TrialFailure' if code else 'InstallFinalize'} <= actions
+        assert all(action['directoryOpenError'] == 32 for action in probe['actions'])
+    assert len(ids) == 1
+
+
+def verify_bound(directory, inputs, result, package, sha):
+    media = inputs['cutoverInputs']
+    pins = media['minorUpdate']['boundClient']
+    seal = json.loads((directory/'minor/client.json').read_bytes())
+    client = 'immich-folder-watch-upgrade.exe'
+    assert seal['unsealedSha256'] == pins['sha256'] == media['files']['minor-'+client]
+    assert seal['compilerReceiptSha256'] == media['files']['minor-client-build.json']
+    assert seal['sealedSha256'] == sha(directory/'minor'/client)
+    assert seal['embeddedMsiSha256'] == package['sha256'] and seal['revision'] == pins['revision']
+    observer = runpy.run_path(str(Path(__file__).with_name('cutover_events.py')))
+    for name, code in [('minor-active',1),('minor-overlap',1603),('minor-rollback',1603),('minor-update',0)]:
+        detail = json.loads((directory/(name+'-client.json')).read_bytes())
+        events = observer['records']((directory/(name+'-events.xml')).read_bytes())
+        events = [event for event in events if event['recordId'] > detail['previousEvent']]
+        assert detail['stage'] == name and detail['installerClientExit'] == code
+        if name == 'minor-active':
+            assert detail['workerDirectoryError'] is None
+            assert any('Cannot reserve the installed Rust folder.' in s and '32' in s for s in detail['output'])
+            assert not events
+        else:
+            assert detail['workerDirectoryError'] == 32
+            assert 'MsiInstallProductW returned '+str(code) in detail['output']
+            assert any(event['code'] in (1033,1035) and
+                       event['data'][0] == observer['PRODUCT'] and event['data'][3] == str(code)
+                       for event in events), events
+            if name == 'minor-rollback':
+                assert any(event['code'] == 1013 and 'Requested private minor update rollback after InstallExecute.'
+                           in ' '.join(event['data']) for event in events), events
+    observed = result['guardedImport']['minorUpdate']['boundOverlap']
+    batch, desktop = observed['batch'], observed['desktop']
+    assert batch['sid'] == result['userSid'] and batch['session'] != desktop['session']
+    assert desktop['session'] > 0
+    if 'createError' in desktop:
+        assert desktop['createError'] == 32
+    else:
+        assert desktop['hwnd'] > 0 and desktop['exit'] == 0
+        if desktop['normalWatcher']:
+            overlap = json.loads((directory/'minor-overlap-client.json').read_bytes())
+            events = observer['records']((directory/'minor-overlap-events.xml').read_bytes())
+            assert any(event['recordId'] > overlap['previousEvent'] and
+                       'Quit the Rust desktop in every session before updating.' in ' '.join(event['data'])
+                       for event in events)
+        else:
+            assert 'os error 32' in desktop['label']
+    assert batch['exit'] != 0 and '32' in batch['error']
+    assert PureWindowsPath(batch['profile']) == PureWindowsPath(result['privateRustProfile'])
+
+
+
 def verify_installer(directory, inputs, result, old, sha, read_cabinet):
     pins = inputs['cutoverInputs']['minorUpdate']
     assert pins['sourceMsiSha256'] == old['sha256'] == OLD_MSI
@@ -112,5 +187,10 @@ def verify_installer(directory, inputs, result, old, sha, read_cabinet):
             assert observed['packageCode'].upper() == package['packageCode'].upper()
             assert observed['workerComponent'].upper() == WORKER_COMPONENT
             assert PureWindowsPath(observed['workerPath']) == PureWindowsPath(session['worker'])
-        verify_actions(directory / (name + '.log'), name)
+        if 'boundClient' not in pins or name == 'minor-active':
+            verify_actions(directory / (name + '.log'), name)
+    if 'directoryProbe' in pins:
+        verify_directory(directory, result, old, build)
+    if 'boundClient' in pins:
+        verify_bound(directory, inputs, result, build, sha)
     return build

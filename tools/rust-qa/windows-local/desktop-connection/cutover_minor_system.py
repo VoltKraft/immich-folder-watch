@@ -2,6 +2,7 @@
 import ctypes
 from ctypes import wintypes
 import json
+import runpy
 from pathlib import Path
 import shutil
 import subprocess
@@ -22,6 +23,9 @@ def build_target(here, state, volume):
     (volume/'minor').mkdir()
     for name in ('prototype.msi','build.json','wix-1.log','wix-2.log'):
         shutil.copyfile(target/name, volume/'minor'/name)
+    if (here/'minor-immich-folder-watch-upgrade.exe').is_file():
+        runpy.run_path(str(here/'cutover_bound_minor.py'))['seal'](target, volume)
+
 
 
 def registration(directory):
@@ -57,8 +61,29 @@ def update(here, state, volume, directory, source, support):
                '/qn','/norestart','/l*v',log]
         if name == 'minor-rollback':
             cmd.append('IFW_ROLLBACK=1')
-        code = subprocess.run(cmd,cwd=state,timeout=360).returncode
-        shutil.copyfile(log,volume/log.name)
+        probe = here/'cutover_directory_probe.py'
+        bound = here/'cutover_bound_minor.py'
+        if bound.is_file():
+            client = runpy.run_path(str(bound))
+            if name == 'minor-rollback':
+                client['overlap'](directory,target/'prototype.msi',volume,support['wait_file'])
+                assert registration(directory) == before
+                assert {f.name:support['sha'](f) for f in directory.iterdir() if f.is_file()} == source['files']
+            code = client['invoke'](name, directory, target/'prototype.msi', volume)
+            if name == 'minor-active':
+                assert code == 1
+                code = subprocess.run(cmd, cwd=state, timeout=360).returncode
+        elif probe.is_file():
+            observed = runpy.run_path(str(probe))['exercise'](name, directory, target/'prototype.msi', log, volume)
+            if name == 'minor-active':
+                assert observed['directoryOpenError'] == 32
+                code = subprocess.run(cmd, cwd=state, timeout=360).returncode
+            else:
+                code = observed['installerExit']
+        else:
+            code = subprocess.run(cmd,cwd=state,timeout=360).returncode
+        if log.is_file():
+            shutil.copyfile(log,volume/log.name)
         assert code == expected, (name, code)
         after = registration(directory)
         wanted = package if code == 0 else source
