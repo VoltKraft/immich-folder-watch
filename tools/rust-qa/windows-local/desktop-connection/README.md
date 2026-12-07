@@ -246,8 +246,10 @@ python3 -B tools/rust-qa/windows-local/desktop-connection/install.py \
 
 Use the archived `e2b012b` ZIP to update from the December 7 portable desktop.
 The `6a25a83`, `8c1996c` and `5fae0a1` controls are also supported. Use the
-signed offline runtime below and the private Immich peer above. The editor enables its original shortcut, then the observer
-opens the new program while the original still runs. For a second comparison,
+signed offline runtime below and the private Immich peer above. With login
+disabled, the observer opens the new program while the original still runs
+and verifies the shortcut list, disabled setting and original watcher. The
+editor then enables its original shortcut and repeats the foreground launch. For a second comparison,
 it closes the old program, restores the original shortcut bytes, moves the old
 folder away and opens the new version. The first launch through the updated
 shortcut uploads a new original. The next launch compares all five mappings.

@@ -28,23 +28,49 @@ function Assert-Neighbour($state){
         throw 'A completed shortcut update left a staging directory in Startup.'
     }
 }
-function Move-WhileOpen {
-    $existing=@(Get-ChildItem -LiteralPath $startup -Filter 'Immich Folder Watch Prototype *.lnk' | ForEach-Object FullName)
-    $labels.settings=@('Settings','Einstellungen')
-    $labels.login=@('Start in background at login','Bei Anmeldung im Hintergrund starten')
-    $tab=Wait-Label $proc $labels.settings -Exact
-    $tab.GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern).Toggle()
+function Disabled-LoginControl {
     $until=(Get-Date).AddSeconds(18)
     do{
         $node=Wait-Label $proc $labels.login -Exact
         $toggle=$null
         if($node.Current.IsEnabled -and $node.TryGetCurrentPattern([Windows.Automation.TogglePattern]::Pattern,[ref]$toggle)){
-            if($toggle.Current.ToggleState -ne [Windows.Automation.ToggleState]::Off){throw 'Expected login startup to start disabled.'}
-            $toggle.Toggle()
-            break
+            if($toggle.Current.ToggleState -ne [Windows.Automation.ToggleState]::Off){throw 'Expected login startup to be disabled.'}
+            return $toggle
         }
         Start-Sleep -Milliseconds 120
     }until((Get-Date) -ge $until)
+    throw 'The login control did not finish loading.'
+}
+function Startup-Paths {
+    Get-ChildItem -LiteralPath $startup -Filter 'Immich Folder Watch Prototype *.lnk' | ForEach-Object FullName | Sort-Object
+}
+function Move-WhileOpen {
+    $existing=@(Startup-Paths)
+    $labels.settings=@('Settings','Einstellungen')
+    $labels.login=@('Start in background at login','Bei Anmeldung im Hintergrund starten')
+    $tab=Wait-Label $proc $labels.settings -Exact
+    $tab.GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern).Toggle()
+    $null=Disabled-LoginControl
+    $opened=Start-Process -FilePath $env:IFW_UPDATE_EDITOR -PassThru
+    try {
+        $null=$opened.Handle
+        if(-not $opened.WaitForExit(20000) -or $opened.ExitCode -ne 0){throw 'Foreground update activation failed with login disabled.'}
+        $tab=Wait-Label $proc $labels.settings -Exact
+        $settings=$tab.GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern)
+        if($settings.Current.ToggleState -ne [Windows.Automation.ToggleState]::On){$settings.Toggle()}
+        $toggle=Disabled-LoginControl
+        $after=@(Startup-Paths)
+        $watchers=@(Watcher $proc)
+        if(($existing -join [char]10) -cne ($after -join [char]10) -or $watchers.Count -ne 1 -or $watchers[0].ProcessId -ne $child.Id){
+            throw 'The foreground update changed disabled login startup or the original watcher.'
+        }
+        $disabled=@{before=$existing;after=$after;setting=[string]$toggle.Current.ToggleState;originalEditor=$proc.Id;
+            worker=$watchers[0].ProcessId;activation=$opened.Id;update=$env:IFW_UPDATE_EDITOR;exitCode=$opened.ExitCode}
+    } catch {
+        # The enabled-login trial has its own independent proof even if this UI read failed.
+        $disabled=@{error=$_.Exception.Message}
+    } finally {$opened.Dispose()}
+    (Disabled-LoginControl).Toggle()
     $until=(Get-Date).AddSeconds(12)
     do{
         $links=@(Get-ChildItem -LiteralPath $startup -Filter 'Immich Folder Watch Prototype *.lnk' | Where-Object {$_.FullName -notin $existing})
@@ -72,7 +98,7 @@ function Move-WhileOpen {
         $w=@(Watcher $proc)
         if($w.Count -ne 1 -or $w[0].ProcessId -ne $child.Id){throw 'Activation replaced the existing watcher.'}
         if($before.arguments -cne $updated.arguments){throw 'The update changed the selected profile.'}
-        return @{before=$before;whileOpen=$updated;neighbour=$state.neighbour;activationPid=$active.Id;oldWatcher=$child.Id}
+        return @{before=$before;whileOpen=$updated;whileDisabled=$disabled;neighbour=$state.neighbour;activationPid=$active.Id;oldWatcher=$child.Id}
     }finally{$active.Dispose()}
 }
 function Restore-WithMissingDonor {

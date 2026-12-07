@@ -19,6 +19,13 @@ def verify(inputs, result):
     assert old['sha256'] != while_open['sha256'] and while_open['target'].lower() == newer.lower()
     assert old['arguments'].startswith('--autostart --profile "') and old['arguments'] == while_open['arguments']
     assert configured['relocation']['oldWatcher'] == configured['workerPids'][-1]
+    # Archived receipts predating this observation still verify the enabled-login path.
+    disabled = configured['relocation'].get('whileDisabled')
+    if disabled is not None and 'error' not in disabled:
+        assert disabled['before'] == disabled['after'] and disabled['setting'] == 'Off'
+        assert PureWindowsPath(disabled['update']) == PureWindowsPath(newer) and disabled['exitCode'] == 0
+        assert disabled['originalEditor'] == configured['editorPid'] != disabled['activation']
+        assert disabled['worker'] == configured['relocation']['oldWatcher']
     profile = old['arguments'].split('"')[1]
     for session, phase in [(opened, 'update'), (login, 'login'), (restarted, 'restart')]:
         evidence = session['relocation']
