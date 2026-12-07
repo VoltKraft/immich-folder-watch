@@ -23,6 +23,9 @@ UNAVAILABLE = 'Realtime connection unavailable. Periodic synchronization remains
 CONNECTED = 'Realtime connection established.'
 DISCONNECTED = 'Realtime connection disconnected.'
 EVENT = 'Realtime event received.'
+CASES = [('warning', 'rejected'), ('warning', 'server-ended'), ('debug', 'server-ended'),
+         ('information', 'local-stop'), ('debug', 'local-stop')]
+CONTROLS = {'e2b012b05c21100b903a8967507e39e25e52693f', '9b4e8e5d23a86ac45a86b7da9bbf857dcb5aad98'}
 
 
 class Peer(BaseHTTPRequestHandler):
@@ -151,6 +154,11 @@ def trial(worker, area, previous, level, scenario):
     logs.mkdir()
     env = {k: v for k, v in os.environ.items() if not k.lower().endswith('_proxy')}
     env.update(NO_PROXY='127.0.0.1', HOME=str(area), XDG_CONFIG_HOME=str(area/'config'), XDG_DATA_HOME=str(area/'data'))
+    if os.name == 'nt':
+        for name in ('LOCALAPPDATA', 'APPDATA'):
+            directory = area/name
+            directory.mkdir()
+            env[name] = str(directory)
     cmd = [str(worker), '--profile', str(profile)]
 
     def call(verb, data=None):
@@ -185,25 +193,27 @@ def trial(worker, area, previous, level, scenario):
                     stopCode=process.returncode, reopenedActivity=history, checkedLogs=copies)
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('worker', type=Path)
-    parser.add_argument('--previous', action='store_true', help='check the uncorrected 9b4e8e5 worker')
-    parser.add_argument('--output', type=Path)
-    args = parser.parse_args()
-    worker = args.worker.resolve(strict=True)
+def observe(worker, previous):
+    worker = worker.resolve(strict=True)
     revision = worker.with_name('REVISION.txt').read_text().strip()
-    assert args.previous == (revision == '9b4e8e5d23a86ac45a86b7da9bbf857dcb5aad98')
+    assert previous == (revision in CONTROLS)
     with tempfile.TemporaryDirectory() as tmp:
-        samples = [('warning', 'rejected'), ('warning', 'server-ended'), ('debug', 'server-ended'),
-                   ('information', 'local-stop'), ('debug', 'local-stop')]
-        cases = [trial(worker, Path(tmp)/(level + '-' + scenario), args.previous, level, scenario)
-                 for level, scenario in samples]
+        cases = [trial(worker, Path(tmp)/(level + '-' + scenario), previous, level, scenario)
+                 for level, scenario in CASES]
     assert not Path(tmp).exists()
     with worker.open('rb') as binary:
         sha = hashlib.file_digest(binary, 'sha256').hexdigest()
-    result = dict(case='realtime-history', sourceRevision=revision, workerSha256=sha, previous=args.previous,
-                  cases=cases, tempRemoved=True)
+    return dict(case='realtime-history', sourceRevision=revision, workerSha256=sha, previous=previous,
+                cases=cases, tempRemoved=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('worker', type=Path)
+    parser.add_argument('--previous', action='store_true', help='check an archived uncorrected worker')
+    parser.add_argument('--output', type=Path)
+    args = parser.parse_args()
+    result = observe(args.worker, args.previous)
     encoded = json.dumps(result, indent=2) + '\n'
     if args.output:
         args.output.write_text(encoded, encoding='utf-8')
