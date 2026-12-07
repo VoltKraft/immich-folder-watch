@@ -1,0 +1,329 @@
+use safe_fs::{Directory, FileIdentity};
+use sha2::{Digest, Sha256};
+use std::{
+    ffi::{OsStr, OsString},
+    fs::File,
+    io::{self, Read, Seek},
+    os::{
+        fd::{AsRawFd, FromRawFd},
+        unix::{
+            ffi::OsStringExt,
+            fs::{MetadataExt, OpenOptionsExt},
+            process::CommandExt,
+        },
+    },
+    path::{Path, PathBuf},
+    process::Command,
+};
+
+const FLATPAK: &str = "/usr/bin/flatpak";
+const REF: &str = "app/io.github.voltkraft.immich-folder-watch/x86_64/master";
+// Shipping 3.0.4 was signed by 4ED65AC1C14D559C721C7A8B44B33451708EAD7D.
+const SHIPPING: &str = "abeebe13b83cc4b8246fb4a8715daddce7f3dd4bf52861ae4ca33b06755104da";
+const SHIPPING_IMAGES: &[(&str, &str)] = &[
+    (
+        "immich-folder-watch",
+        "7ab8468b11feaa1876e7cbc68ac0c1116c964d5bd3c4a6bbabdd29c410a19b05",
+    ),
+    (
+        "immich-folder-watch.dll",
+        "026341cb1d2d8eb8aa8d3a64ba5107c3315397950ee37f4b497f11ad7c48aa59",
+    ),
+    (
+        "ImmichFolderWatch.Core.dll",
+        "22fd3d96b18f11a6bd018a3d378cbf7903140e1aed5bee2eb5a39c9a730a8e03",
+    ),
+];
+// Private same-ID candidate built from 4a6d0d9195d29bdf1ce6c05e5e272f0c24cef88f.
+const SUCCESSOR: &str = "af4cbfe4a93739d9873bdfcaa157df220a6733e7eda07abb76ce8d44be2370e4";
+const BUNDLE_SHA256: &str = "f0324cf2f051b7d66c1b5b2a74f38d5eac70225d97ff666b5c05aaa3809e470f";
+const BUNDLE_BYTES: u64 = 21_392_272;
+const SUCCESSOR_IMAGES: &[(&str, &str)] = &[
+    (
+        "immich-folder-watch",
+        "0b69a5a2cf9ec387f82bd7914adad2ffcefa2f6de64f6c2f48a2c3a89af11ba7",
+    ),
+    (
+        "immich-folder-watch-worker",
+        "c70449e9799a55790d12dae0c1b255ef1776d14f79cf42fe5b3c7a7f022fb262",
+    ),
+];
+
+fn info(field: &str) -> io::Result<OsString> {
+    let output = Command::new(FLATPAK)
+        .args(["info", "--user", field, REF])
+        .output()?;
+    if !output.status.success() {
+        return Err(io::Error::other(format!(
+            "Cannot query the installed per-user {REF} ({field}): {}",
+            String::from_utf8_lossy(&output.stderr).trim_end()
+        )));
+    }
+    let mut value = output.stdout;
+    if value.pop() != Some(b'\n')
+        || value.is_empty()
+        || value.contains(&0)
+        || value.contains(&b'\n')
+    {
+        return Err(io::Error::other(
+            "Unexpected Flatpak deployment information.",
+        ));
+    }
+    Ok(OsString::from_vec(value))
+}
+
+fn deployment(commit: &str) -> io::Result<Directory> {
+    let installed = info("--show-commit")?;
+    if installed != commit {
+        return Err(io::Error::other(format!(
+            "Expected installed per-user commit {commit}, found {}.",
+            installed.to_string_lossy()
+        )));
+    }
+    let location = PathBuf::from(info("--show-location")?);
+    if !location.ends_with(Path::new(REF).join(commit)) {
+        return Err(io::Error::other(
+            "The selected Flatpak deployment location does not match the commit.",
+        ));
+    }
+    Directory::open_root(&location)
+}
+
+fn digest(mut input: impl Read) -> io::Result<String> {
+    let mut hash = Sha256::new();
+    let mut buf = [0; 65536];
+    loop {
+        let n = input.read(&mut buf)?;
+        if n == 0 {
+            break;
+        }
+        hash.update(&buf[..n]);
+    }
+    Ok(hash.finalize().iter().map(|b| format!("{b:02x}")).collect())
+}
+
+fn check_images(dir: &Directory, images: &[(&str, &str)]) -> io::Result<()> {
+    for &(name, expected) in images {
+        let mut held = dir.open_file(OsStr::new(name))?;
+        if digest(&mut held)? != expected || !held.is_current_entry()? {
+            return Err(io::Error::other(format!(
+                "Unexpected installed Flatpak image {name}."
+            )));
+        }
+    }
+    Ok(())
+}
+
+fn fd_path(file: &File) -> PathBuf {
+    format!("/proc/self/fd/{}", file.as_raw_fd()).into()
+}
+
+/// Copy the bytes before authenticating them. Holding an ordinary read descriptor
+/// protects against a renamed path but allows another process to edit the same inode.
+fn sealed_bundle(path: &Path) -> io::Result<File> {
+    let parent = Directory::open_root(
+        path.parent()
+            .ok_or_else(|| io::Error::other("Missing bundle parent."))?,
+    )?;
+    let input = parent.open_file(
+        path.file_name()
+            .ok_or_else(|| io::Error::other("Missing bundle name."))?,
+    )?;
+    if input.metadata()?.len() != BUNDLE_BYTES {
+        return Err(io::Error::other(
+            "Incorrect size for the approved Rust bundle.",
+        ));
+    }
+    seal_and_verify(input, BUNDLE_BYTES, BUNDLE_SHA256)
+}
+
+fn seal_and_verify(input: impl Read, expected_bytes: u64, expected_hash: &str) -> io::Result<File> {
+    // SAFETY: name is a static C string. The fresh descriptor has no other owner.
+    let fd = unsafe {
+        libc::memfd_create(
+            c"ifw-flatpak".as_ptr(),
+            libc::MFD_CLOEXEC | libc::MFD_ALLOW_SEALING,
+        )
+    };
+    if fd < 0 {
+        return Err(io::Error::last_os_error());
+    }
+    let mut snapshot = unsafe { File::from_raw_fd(fd) };
+    if io::copy(&mut input.take(expected_bytes + 1), &mut snapshot)? != expected_bytes {
+        return Err(io::Error::other("The selected bundle changed size."));
+    }
+    let seals = libc::F_SEAL_WRITE | libc::F_SEAL_SHRINK | libc::F_SEAL_GROW | libc::F_SEAL_SEAL;
+    // SAFETY: F_ADD_SEALS takes an integer bitmask on this live memfd.
+    if unsafe { libc::fcntl(fd, libc::F_ADD_SEALS, seals) } < 0 {
+        return Err(io::Error::last_os_error());
+    }
+    snapshot.rewind()?;
+    if digest(&snapshot)? != expected_hash {
+        return Err(io::Error::other(
+            "SHA-256 differs from the approved Rust bundle.",
+        ));
+    }
+    snapshot.rewind()?;
+    Ok(snapshot)
+}
+
+fn lock_predecessor(root: &Directory) -> io::Result<File> {
+    let files = root.observe_child_directory(OsStr::new("files"))?;
+    // Inspect the inode without opening a device or following a symlink.
+    let observed = File::options()
+        .read(true)
+        .custom_flags(libc::O_PATH | libc::O_NOFOLLOW)
+        .open(fd_path(&files).join(".ref"))?;
+    let meta = observed.metadata()?;
+    if !meta.is_file()
+        || meta.len() != 0
+        || meta.nlink() != 1
+        || meta.uid() != unsafe { libc::geteuid() }
+    {
+        return Err(io::Error::other(
+            "Unexpected ownership, type, link count or size for the per-user deployment marker.",
+        ));
+    }
+    let guard = File::options()
+        .read(true)
+        .write(true)
+        .open(fd_path(&observed))?;
+    // bubblewrap holds a POSIX read lock on /app/.ref. A whole-file OFD write
+    // lock conflicts with it across namespaces and survives unrelated close() calls.
+    let lock = libc::flock {
+        l_type: libc::F_WRLCK as _,
+        l_whence: libc::SEEK_SET as _,
+        l_start: 0,
+        l_len: 0,
+        l_pid: 0,
+    };
+    if unsafe { libc::fcntl(guard.as_raw_fd(), libc::F_OFD_SETLK, &lock) } < 0 {
+        let error = io::Error::last_os_error();
+        return Err(match error.raw_os_error() {
+            Some(libc::EAGAIN | libc::EACCES) => {
+                io::Error::other("Close the shipping Flatpak in every session and retry.")
+            }
+            _ => error,
+        });
+    }
+    Ok(guard)
+}
+
+fn run_update(snapshot: &File, guard: &File) -> io::Result<()> {
+    let mut install = Command::new(FLATPAK);
+    install
+        .args([
+            "install",
+            "--user",
+            "--bundle",
+            "--or-update",
+            "--noninteractive",
+            "--no-deps",
+            "--no-related",
+        ])
+        .arg(fd_path(snapshot));
+    let inherited = [snapshot.as_raw_fd(), guard.as_raw_fd()];
+    // SAFETY: both descriptors stay open through status(). fcntl is async-signal-safe.
+    // Inherit the guard with the bundle so loss of this parent during the transaction
+    // does not immediately release the writer lock under a still-running installer.
+    unsafe {
+        install.pre_exec(move || {
+            for fd in inherited {
+                if libc::fcntl(fd, libc::F_SETFD, 0) < 0 {
+                    return Err(io::Error::last_os_error());
+                }
+            }
+            Ok(())
+        });
+    }
+    let status = install.status()?;
+    if !status.success() {
+        let selected = info("--show-commit")
+            .map(|v| v.to_string_lossy().into_owned())
+            .unwrap_or_else(|_| "unknown".into());
+        return Err(io::Error::other(format!(
+            "Flatpak transaction returned {status}. Current per-user commit: {selected}."
+        )));
+    }
+    Ok(())
+}
+
+pub(super) fn install(path: &Path) -> io::Result<()> {
+    if Path::new("/.flatpak-info").try_exists()? {
+        return Err(io::Error::other("Run this client on the Linux host."));
+    }
+    let snapshot = sealed_bundle(path)?;
+    let source = deployment(SHIPPING)?;
+    let files = source.open_directory(OsStr::new("files"))?;
+    let images = files
+        .open_directory(OsStr::new("lib"))?
+        .open_directory(OsStr::new("immich-folder-watch"))?;
+    check_images(&images, SHIPPING_IMAGES)?;
+    let guard = lock_predecessor(&source)?;
+    let selected = deployment(SHIPPING)?;
+    let current_files = selected.open_directory(OsStr::new("files"))?;
+    if !source.same_directory(&selected)?
+        || !files.same_directory(&current_files)?
+        || FileIdentity::from_file(&guard)? != current_files.file_identity(OsStr::new(".ref"))?
+    {
+        return Err(io::Error::other(
+            "The shipping deployment changed while acquiring the upgrade lock.",
+        ));
+    }
+    run_update(&snapshot, &guard)?;
+    let next = deployment(SUCCESSOR)?;
+    let next_files = next.open_directory(OsStr::new("files"))?;
+    if next_files.file_identity(OsStr::new(".ref"))? == FileIdentity::from_file(&guard)? {
+        return Err(io::Error::other(
+            "The Rust deployment reused the shipping deployment marker.",
+        ));
+    }
+    check_images(
+        &next_files.open_directory(OsStr::new("bin"))?,
+        SUCCESSOR_IMAGES,
+    )?;
+    if !next.same_directory(&deployment(SUCCESSOR)?)? {
+        return Err(io::Error::other(
+            "The Rust deployment changed during verification.",
+        ));
+    }
+    println!("Installed and verified {REF} at {SUCCESSOR} for the current user.");
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Write;
+
+    #[test]
+    fn authenticated_bytes_stay_immutable_when_reopened_by_flatpak() -> io::Result<()> {
+        let mut original = b"original".to_vec();
+        let expected = digest(&original[..])?;
+        let held = seal_and_verify(&original[..], 8, &expected)?;
+        original.copy_from_slice(b"attacker");
+        let reopened = File::options()
+            .read(true)
+            .write(true)
+            .open(fd_path(&held))?;
+        assert_eq!(
+            (&reopened).write(&original).unwrap_err().raw_os_error(),
+            Some(libc::EPERM)
+        );
+        assert_eq!(
+            reopened.set_len(0).unwrap_err().raw_os_error(),
+            Some(libc::EPERM)
+        );
+        assert_eq!(digest(reopened)?, expected);
+        Ok(())
+    }
+
+    #[test]
+    fn refuses_changed_short_and_long_inputs() -> io::Result<()> {
+        let expected = digest(&b"approved"[..])?;
+        for bytes in [&b"modified"[..], b"approve", b"approved+"] {
+            assert!(seal_and_verify(bytes, 8, &expected).is_err());
+        }
+        Ok(())
+    }
+}

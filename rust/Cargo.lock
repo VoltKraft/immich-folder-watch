@@ -582,6 +582,7 @@ dependencies = [
  "ifw-immich",
  "ifw-legacy",
  "ifw-persistence",
+ "libc",
  "safe-fs",
  "serde_json",
  "sha2",

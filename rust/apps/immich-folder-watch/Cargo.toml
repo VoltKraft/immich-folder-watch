@@ -18,6 +18,9 @@ serde_json = { version = "=1.0.154", default-features = false, features = ["std"
 sha2 = { version = "=0.11.1", default-features = false }
 tokio = { version = "=1.54.1", default-features = false, features = ["rt","macros","time","sync"] }
 
+[target.'cfg(all(target_os = "linux", target_arch = "x86_64"))'.dependencies]
+libc = { version = "=0.2.191", default-features = false }
+
 [[bin]]
 name = "immich-folder-watch-worker"
 path = "src/worker/main.rs"
@@ -25,6 +28,10 @@ path = "src/worker/main.rs"
 [[bin]]
 name = "immich-folder-watch-upgrade"
 path = "src/upgrade/main.rs"
+
+[[bin]]
+name = "immich-folder-watch-flatpak-upgrade"
+path = "src/flatpak_upgrade/main.rs"
 
 [lints]
 workspace = true
