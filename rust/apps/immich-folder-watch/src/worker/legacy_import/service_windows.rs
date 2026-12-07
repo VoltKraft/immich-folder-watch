@@ -5,6 +5,7 @@ use std::{ffi::c_void, io, ptr};
 
 const PREDECESSOR: &str = "{6763A86C-D420-4F63-8AF1-966E66548DEA}";
 const KEY: &str = r"SOFTWARE\VoltKraft\Immich Folder Watch\ServiceUpgrade163";
+const RECEIPT_POLICY: &str = "O:SYG:SYD:P(A;;KA;;;SY)(A;;KA;;;BA)(A;;KR;;;BU)";
 
 #[link(name = "advapi32")]
 unsafe extern "system" {
@@ -117,6 +118,17 @@ fn system_error(code: i32) -> io::Result<()> {
     }
 }
 
+/// `text` must be null or point to a readable, NUL-terminated Windows string.
+unsafe fn matches_receipt_policy(text: *const u16) -> bool {
+    !text.is_null()
+        && RECEIPT_POLICY
+            .encode_utf16()
+            .chain(Some(0))
+            .enumerate()
+            // A shorter string fails at its NUL; a longer one fails at ours.
+            .all(|(i, expected)| unsafe { *text.add(i) == expected })
+}
+
 impl Key {
     fn open() -> io::Result<Self> {
         let mut h = 0;
@@ -144,26 +156,22 @@ impl Key {
         )?;
         let descriptor = Local(d);
         let mut text = ptr::null_mut();
-        let mut len = 0;
+        // The optional size is the allocated capacity and can exceed the string length.
         if unsafe {
             ConvertSecurityDescriptorToStringSecurityDescriptorW(
                 descriptor.0,
                 1,
                 7,
                 &mut text,
-                &mut len,
+                ptr::null_mut(),
             )
         } == 0
         {
             return Err(io::Error::last_os_error());
         }
         let _owned = Local(text.cast());
-        if text.is_null() || !(1..=512).contains(&len) {
-            return Err(io::Error::other("Invalid machine receipt permissions."));
-        }
-        let chars = unsafe { std::slice::from_raw_parts(text, len as usize) };
-        let s = String::from_utf16_lossy(chars.strip_suffix(&[0]).unwrap_or(chars));
-        if s != "O:SYG:SYD:P(A;;KA;;;SY)(A;;KA;;;BA)(A;;KR;;;BU)" {
+        // SAFETY: the converter returns a NUL-terminated string owned by `_owned`.
+        if !unsafe { matches_receipt_policy(text) } {
             return Err(io::Error::other(
                 "The service upgrade receipt is not machine-controlled.",
             ));
@@ -237,4 +245,33 @@ pub(super) fn check_receipt(sid: &str, original: &VerifiedFile, sha: &str) -> io
         ));
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{RECEIPT_POLICY, matches_receipt_policy, wide};
+
+    #[test]
+    fn receipt_policy_ends_at_its_terminator_even_in_a_larger_buffer() {
+        let mut exact = wide(RECEIPT_POLICY);
+        assert!(unsafe { matches_receipt_policy(exact.as_ptr()) });
+        exact.extend([0, 0x1234]);
+        assert!(unsafe { matches_receipt_policy(exact.as_ptr()) });
+    }
+
+    #[test]
+    fn receipt_policy_requires_the_entire_owner_group_and_protected_dacl() {
+        for policy in [
+            String::new(),
+            RECEIPT_POLICY.replace("O:SY", "O:BU"),
+            RECEIPT_POLICY.replace("G:SY", "G:BU"),
+            RECEIPT_POLICY.replace("D:P", "D:"),
+            RECEIPT_POLICY.replace("KR", "KA"),
+            RECEIPT_POLICY.trim_end_matches(')').to_owned(),
+            format!("{RECEIPT_POLICY}(A;;KA;;;WD)"),
+        ] {
+            assert!(!unsafe { matches_receipt_policy(wide(&policy).as_ptr()) });
+        }
+        assert!(!unsafe { matches_receipt_policy(std::ptr::null()) });
+    }
 }
