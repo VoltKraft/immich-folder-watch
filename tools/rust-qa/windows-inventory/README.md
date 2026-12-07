@@ -25,6 +25,15 @@ The native filesystem source must match the
 checks every current source file and records the list's digest with the build.
 The frozen inventory and its Cargo manifest and lock are checked independently.
 
+At `1869f8e1` the Windows service migration changed three of the 23 source
+pins in the shared list. Two clean Linux x64 builds from that revision produced
+the same inventory executable, SHA-256
+`9768fb3e31978a1088299c55d1d0e6ef3394fb032cac2941a329ce0a27840e31`.
+The 25 registry packages and their features matched the earlier review. The
+Windows stager rejected the old pins before writing any files, then reproduced
+the expected entry source and platform adapter with the refreshed list.
+See `artifacts/rust/prototype/1869f8e/combined-inventory-worker/verified.json`.
+
 At `a46f9ad` the new free-space query on a held directory changed one of the
 23 inputs, `rust/crates/safe-fs/src/lib.rs`. Two clean offline builds of this
 revision on Fedora 45 x64 produced the same inventory worker, SHA-256

@@ -55,6 +55,17 @@ The archive contains the following evidence.
 
 ## Reproduce or update the source index
 
+For the Windows service migration at `1869f8e1`, two offline selections on
+Linux x64 reproduced the full set of 20 files and receipt SHA-256
+`157cf6bc1209f7dabba40e9595a41195fd48724c44992cb6450842cd9e0aabcc`.
+One run read the retained registry, the other unpacked the original archives.
+Compared with `1e88621d`, the three first-party inventories changed only
+`safe-fs/src/{lib,windows,windows_private_directory}.rs`. Both Windows locks,
+renderer archives, notices and target graphs matched their prior bytes.
+The initial migration at `02211ab1` has its own double replay, receipt
+`0dd71d188b1bef0b4eb894c55cecdbfcd15e80d9d6630582295a50c1ae435467`.
+The comparisons are under `artifacts/rust/prototype/{02211ab,1869f8e}/combined-selection/verified.json`.
+
 At `a46f9ad` the download worker gained a free-space query on a held
 directory. Among the 82 Windows x64 compiler inputs, only
 `rust/crates/safe-fs/src/lib.rs` changed since `289cac0`. One offline
