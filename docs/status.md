@@ -18,6 +18,23 @@ See `artifacts/rust/prototype/3b70dec/checks/gnome-portable-relocation/result.js
 The [local Windows sign-in](#portable-login-from-a-new-directory-at-1869f8e1)
 verified the move from `6dc70469` to `1869f8e1`.
 
+The GNOME update also reopened a registered .NET import after its old
+program directory was removed. The login command kept the import token
+and opened the same database. All three inherited mappings and both
+photos added around the update were present. Immich received the two
+new photos once each. See
+`artifacts/rust/prototype/3b70dec/checks/gnome-portable-import-update/result.json`
+(SHA-256 `5026543798fcc87c131452ebfd3b9c859e09a1dfee1e4bcb06504be3bc18726e`).
+
+The same Linux archive passed the guided switch from the signed 3.0.4
+Flatpak. Ordinary foreground and background starts reopened the imported
+profile. The private API peer received each of the two photos once, and
+the returning .NET desktop read both committed asset IDs and transfer times.
+The importer refused a configured source missing its database and one
+containing a quarantined database. See
+`artifacts/rust/prototype/3b70dec/checks/gnome-guided-handover/result.json`
+(SHA-256 `0142547ee9f6ce02eb4a8b33cf2112dcce2821ba496fed26d71c9d16a8573097`).
+
 ### Linux IPv6 link-local addresses on a named interface
 
 The `2c104c74` Ubuntu x64 portable worker opened saved profiles for two
@@ -171,6 +188,14 @@ remain unverified in this run. The test removed the guest trust anchor
 and Windows shut down normally. See
 `artifacts/rust/prototype/8823dad/checks/windows-service-connected/verified-partial.json`
 (SHA-256 `a697b572db31f140cc05c90ea4a200ab93e6c940adf82e2167b7dd5d11335a82`).
+
+The repaired relay passed a host comparison against private Immich 3.4.2.
+Immich returned HTTP 400 for each of three empty permission probes and
+HTTP 201 for each of the two originals. After the simulated restart the
+final verification retrieved both originals from their original album.
+The Windows switch still needs its own second-original observation.
+See `artifacts/rust/prototype/3b70dec/checks/service-peer-multipart/verified.json`
+(SHA-256 `dc89b32362fe998c95e8950d37d7549fd26d0ff3381a71d9b023dadaf002b179`).
 
 The connected-service trial compares an original uploaded by the old
 watcher with a second photo added after the profile switch. Its Linux x64

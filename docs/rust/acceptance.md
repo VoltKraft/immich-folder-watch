@@ -246,6 +246,13 @@ Rust transfer time before adding D. All four originals arrived once.
 
 ### Login startup after moving a portable update
 
+On GNOME x64 the later update from `2c104c74` to `3b70decd` reopened
+an explicit profile and a registered .NET import after the old program
+directory was removed. The two profiles retained their database identities,
+and the imported profile retained its selection and all three inherited
+asset IDs. Each new photo was uploaded once.
+[GNOME package and native results](../status.md#gnome-login-after-moving-the-3b70decd-portable-update).
+
 The update from `6dc70469` to `1869f8e1` passed on both x64 platforms.
 On the local Windows VM, Explorer started the editor from the new folder
 after a real sign-out and sign-in. Its worker reopened the original profile
