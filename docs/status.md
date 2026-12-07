@@ -44,6 +44,35 @@ A production upgrade of the shipping .NET MSI remains a separate gate.
 
 ### Guarded upgrade from the installed Windows x64 WPF desktop
 
+The private follow-up client at `9a826787` refused the 3.0.5 to 3.0.6
+update while the installed watcher held its imported profile. Windows
+returned sharing violation 32 before the installer ran. After the watcher
+quit, the client opened the directory but tried to read its identity with
+the regular-file check. It stopped before Windows Installer started.
+`81b3af89` now reads the directory identity from the handle it already
+holds. Both controls are under
+`artifacts/rust/prototype/9a82678/checks/windows-bound-installed-update-2/installer`,
+in `minor-active-client.json` and `minor-rollback-client.json`.
+
+The corrected client passed on the local 3 GiB Server 2025 x64 VM. The
+requested installer rollback restored all eleven old program files. The
+regular update returned 0, installed all eleven new files, and left no
+pending replacement at reboot. Two normal Rust desktop starts opened the
+same imported profile, SQLite file and three asset IDs. The returning WPF
+desktop read the Rust transfer time `2026-12-07T07:05:50.8058325+00:00`,
+uploaded a fourth photo and reopened all four IDs without repeating a transfer.
+The guest shut down normally. See
+`81b3af8/checks/windows-bound-installed-update-1/verified.json` under
+`artifacts/rust/prototype`, SHA-256
+`45aa5e72e6324dc5df97829e7388f48db6b6a5f7e84100d37241a05b893aa4cc`.
+
+The SYSTEM observer saw a sharing violation on the reserved installation
+directory during rollback. The optional second-session task timed out before
+signalling readiness, so the linked console launch also did not run. A
+user starting the desktop during file replacement remains an open test.
+This result covers the package-bound client for the private 3.0.5 and 3.0.6
+MSIs. The ordinary `msiexec` path uses its existing preflight check.
+
 On a fresh local Server 2025 x64 VM with 3 GiB RAM, the private 3.0.6
 MSI updated the 3.0.5 installation that had imported the signed WPF
 profile. The hidden editor and worker continued through a refused update.

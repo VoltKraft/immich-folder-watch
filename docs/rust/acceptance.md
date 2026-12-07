@@ -141,6 +141,13 @@ their own data.
 
 ### Private Windows x64 MSI
 
+The package-bound client at `81b3af89` refused an already active imported
+watcher. It then restored eleven installed files on rollback and replaced
+all eleven on commit, with the same profile and database across two Rust
+starts and the return to WPF. A late user launch during file replacement
+remains open because the second-session observer did not become ready.
+[Local Windows x64 receipts](../status.md#guarded-upgrade-from-the-installed-windows-x64-wpf-desktop).
+
 The installed Rust 3.0.5 to 3.0.6 update on local Windows x64 retained
 the writable WPF import and its two earlier transfers. A hidden watcher
 prevented replacement. After a requested rollback and a successful update,
