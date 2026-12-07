@@ -351,6 +351,17 @@ The combined package and runtime receipt is
 
 ### Login startup after moving a portable update
 
+The portable x64 packages at `585aef44` passed the
+[folder update procedure](rust/prototype.md#update-a-portable-installation).
+On GNOME 51.1 the old program directory was removed. GIO and the generated
+systemd user service each started the new editor and worker in the background
+with the old profile. Every start opened the original database (inode 651098).
+The photo added before the update and the two added after the background
+starts each reached private Immich once. All three original files matched
+byte for byte. The result is `585aef4/checks/gnome-portable-systemd-final/result.json`
+under `artifacts/rust/prototype`, SHA-256
+`039a57530f83dfb2a5804dd749842b11a88e902db6f549b3cfa4b83b883b5abf`.
+
 The `585aef44` portable package also accepts the shipping desktop's mixed-case
 background options. On GNOME the update from `e3342ff6` reopened the selected
 profile through the login entry. Both `--AUTOSTART` and `--BaCkGrOuNd` then

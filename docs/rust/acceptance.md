@@ -197,6 +197,13 @@ Rust transfer time before adding D. All four originals arrived once.
 
 ### Login startup after moving a portable update
 
+The `585aef44` portable archives passed with the old profile on both x64
+systems. Explorer launched the updated Windows editor after a real sign-out
+and sign-in. In a private GNOME session, GIO and the generated systemd user
+service each launched the updated pair after the old program directory was
+removed. The existing database and mappings survived, and every original
+transferred once. [Package checksums and native trials](../status.md#login-startup-after-moving-a-portable-update).
+
 At `e3342ff6` a new Windows Explorer session launched the relocated
 editor and worker with the old profile, all five asset IDs and the
 previous account time. GNOME reopened the default, explicit and registered
