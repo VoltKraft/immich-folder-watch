@@ -95,3 +95,60 @@ also runs the package script in the verified Linux-side source restoration
 under `artifacts/rust/prototype/6dc7046/offline/isolated`. That comparison
 uses the actual programs and compiler receipts returned by this Windows guest.
 The result keeps each ZIP digest and identifies the packaging host.
+
+## Result for revision `6dc70469`
+
+The December 7 cold build used Windows Server 2025 x64 build 26100, 3 GiB
+of RAM, one Cargo job and the interactive standard account `ifw-ui`. The
+guest had no virtual network adapter. It verified the original inputs, ran
+the compiled C/CRT control, compiled its SDK resource and built all three
+Windows programs. The source receipt covers 472 original archives. The first
+attempt was stopped by the operator before installation was confirmed. Its
+record is `native-01/outcome.json`. The following results are from the
+independent second guest under
+`artifacts/rust/prototype/6dc7046/offline/guest-build/native-02`.
+
+| Program | Original portable SHA-256 | Cold guest SHA-256 |
+|---|---|---|
+| Starter | `ff2b67b58482f29a85600fb48ed37fd0338b0660558fdf256830f92b9a6e3d45` | `ff2b67b58482f29a85600fb48ed37fd0338b0660558fdf256830f92b9a6e3d45` |
+| Worker | `511497254359e51e2cd21e1cfc737be861e3d3a7ac7c444166c1950e9a2f2ddc` | `89cf9017c1fa6cb92600b007814dd8104743580c0af1ca5365644d4f420a38fe` |
+| Editor | `2e18ecf2e73edd79be0c980145f556fb6eaf7cb595f1965ba52e16f1d9f4d1bc` | `dbefeeb09e35aebbde92485ad0b1a41c362587336c5aa8e5f68e511f77df0fbb` |
+
+The native replay stopped before ZIP creation when the worker and editor
+hashes differed. Both compiler receipts match the original in every field
+apart from the executable hash. The receipts cover Rust 1.100.0, LLD,
+the linker flags, Cargo units and native build directives. The starter
+and its compiler receipt are byte-identical.
+
+The editor and worker have zero COFF timestamps, empty debug directories
+and matching `.tls` sections. Their `.text`, `.rdata`, `.data`, `.pdata`
+and `.reloc` sections differ. A comparison of the AMD64 exception tables
+finds 3,445 uniquely matching editor code ranges and 2,672 worker ranges
+with identical bytes placed at different addresses. The ASCII Rust source
+paths found under the reviewed `/ifw` and `/rustc` prefixes match as sets,
+with 557 in the editor and 359 in the worker. The original build used a
+worker target directory under the Actions checkout and a temporary directory
+for the GUI build. The guest
+used `C:\q\n\build\worker-target` and `C:\q\n\build\desktop-target`.
+The original compiler receipts do not record the ordered COFF objects or
+library members presented to the linker. The first differing input that
+produced the changed code layout remains unknown. Exact offline reproduction
+of the full portable ZIP remains open.
+
+The guest acknowledged shutdown. QMP recorded `guest-shutdown` and QEMU
+exited with status 0. The host removed the encrypted disk, its key and the
+temporary guest directory. The host read the three programs and their receipts
+from the closed result volume and matched them to the independent serial report.
+The [comparison tool](compare_native.py) repeats that comparison and the PE
+section and exception-table measurements.
+
+```sh
+base=artifacts/rust/prototype/6dc7046
+python3 -B tools/rust-qa/prototype/offline/windows/compare_native.py \
+  "$base/offline/guest-build/native-02" \
+  "$base/windows-x64/immich-folder-watch-windows-x64.zip" \
+  "$base/checks/windows-package.json"
+```
+
+The saved `native-02/native-comparison.json` has SHA-256
+`bf492aeeb3a4cb821c56f4596a644d8ae82dced3593f61a4c98aa7c9d846ba97`.
