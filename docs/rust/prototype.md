@@ -888,6 +888,14 @@ matching local copy and that its original bytes remain recoverable.
 
 ## Prototype limitations
 
+On Windows, the guided import recognizes the per-user profile from the
+shipping WPF desktop. A direct upgrade from the older Windows service,
+whose configuration is under `%ProgramData%\Immich Folder Watch`, is still
+open. The shipping WPF installer handles that transition with
+`--migrate-legacy-user`.
+The [per-user handover](#switch-from-the-installed-net-application) describes
+the tested starting point.
+
 On Linux, a photo named `Roll One\Slide Two.jpg` in Immich downloads as
 one file with that exact name. On Windows, the same name cannot represent
 a single file. The watcher reports the skipped original and continues

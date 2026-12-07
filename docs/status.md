@@ -39,6 +39,29 @@ copy and kept the server original recoverable. See
 `6dc7046/checks/immich-transfers.json` (SHA-256
 `0b3a8318b4c6d2ed381299827715858655d318952e43ad99683920382c89f6b4`).
 
+Job Notebook ran beside the extracted product in a private GNOME Wayland
+session. Its job finished while hidden, the tray opened and quit the notebook,
+and a second launch reopened the saved setting in the correct instance.
+Quitting the notebook left the product running. The session used a private
+StatusNotifierWatcher. See `6dc7046/checks/gnome-job-notebook/result.json`
+(SHA-256 `d5e6fbf5cd410b0e68d822d50d5667dbfb2ee8fad5e7d50b2681f34ffc5115c7`).
+
+The Windows x64 editors, workers and portable starters from two independent
+native compiler runs matched byte for byte. Four separate Windows runners
+compiled the two pairs. All members of both original artifact pairs matched,
+as did the two complete portable ZIPs and the one supplied to the local VM.
+The ZIP is 25,736,992 bytes, SHA-256
+`3ae545dd2ea8533ea7365c0a47857fb12cb3d5c9ed310f299c261720123056f0`.
+See `6dc7046/checks/windows-independent-builds/verified.json` (SHA-256
+`acee7d2071aafdf07853f6c741ad8ac3c80ce157a591751f6276bb4728040883`).
+
+The [Windows x64 source kit](../tools/rust-qa/prototype/offline/windows/README.md)
+for this ZIP also reproduced twice. Its offline preparation verified all 472
+original registry archives, four lockfiles and the editor and worker inputs
+with only a private loopback interface. The full native Windows build from
+the kit is still open. See `6dc7046/offline/verified.json` (SHA-256
+`ffa6824af6e8123a957d6c15c21a56411b6de0d537a4d56ac87f884e4e5547fc`).
+
 ### Installed x64 packages at `cb1668f9`
 
 The local Windows guest built the private 0.1.3 MSI twice with SHA-256
