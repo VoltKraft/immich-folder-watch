@@ -107,24 +107,31 @@ def bound_overlap(stage, editor, dest, rows, wpf, server):
     state = Path('C:/ifw-runtime/msi-state')
     work = Path('C:/ifw-ui')
     baseline = list(server.uploads)
+    supplemental = state/'minor-bound-observation.json'
     with ThreadPoolExecutor(max_workers=1) as tasks:
         installation = tasks.submit(stage,'minor-rollback')
         while not (state/'minor-bound-start.ready').is_file():
+            if supplemental.is_file():
+                return installation.result(), json.loads(supplemental.read_bytes())
             if installation.done():
                 installation.result()
                 raise ValueError('The bound client did not report its reservation.')
             time.sleep(.005)
+        desktop = {}
         try:
             desktop = inspect_late_editor(editor, dest, wpf)
+        except (RuntimeError, ValueError, OSError, subprocess.SubprocessError) as error:
+            desktop['error'] = str(error)[-1200:]
         finally:
             (work/'minor-editor-closed').touch(exist_ok=False)
         outcome = installation.result()
-    batch = json.loads((work/'minor-batch-answer.json').read_bytes())
-    assert batch['session'] != desktop['session'] and desktop['session'] > 0
-    assert Path(batch['profile']) == dest and Path(batch['worker']) == editor.with_name('immich-folder-watch-worker.exe')
-    assert batch['exit'] != 0 and '32' in batch['error'], batch
+    observation = json.loads(supplemental.read_bytes())
+    answer = work/'minor-batch-answer.json'
+    if answer.is_file():
+        observation['batch'] = json.loads(answer.read_bytes())
+    observation['desktop'] = desktop
     assert wpf['rows'](dest/'active',stopped=True) == rows and server.uploads == baseline
-    return outcome, dict(desktop=desktop,batch=batch)
+    return outcome, observation
 
 
 

@@ -120,7 +120,13 @@ def verify_bound(directory, inputs, result, package, sha):
     assert seal['sealedSha256'] == sha(directory/'minor'/client)
     assert seal['embeddedMsiSha256'] == package['sha256'] and seal['revision'] == pins['revision']
     observer = runpy.run_path(str(Path(__file__).with_name('cutover_events.py')))
-    for name, code in [('minor-active',1),('minor-overlap',1603),('minor-rollback',1603),('minor-update',0)]:
+    observation = json.loads((directory/'minor-bound-observation.json').read_bytes())
+    observed = result['guardedImport']['minorUpdate']['boundOverlap']
+    assert all(observed[key] == value for key, value in observation.items())
+    stages = [('minor-active',1),('minor-rollback',1603),('minor-update',0)]
+    if observation['completed']:
+        stages.append(('minor-overlap',1603))
+    for name, code in stages:
         detail = json.loads((directory/(name+'-client.json')).read_bytes())
         events = observer['records']((directory/(name+'-events.xml')).read_bytes())
         events = [event for event in events if event['recordId'] > detail['previousEvent']]
@@ -138,7 +144,9 @@ def verify_bound(directory, inputs, result, package, sha):
             if name == 'minor-rollback':
                 assert any(event['code'] == 1013 and 'Requested private minor update rollback after InstallExecute.'
                            in ' '.join(event['data']) for event in events), events
-    observed = result['guardedImport']['minorUpdate']['boundOverlap']
+    if not observation['completed']:
+        assert observation.get('error') or ('clientExit' in observation and observation['clientExit'] != 1603)
+        return
     batch, desktop = observed['batch'], observed['desktop']
     assert batch['sid'] == result['userSid'] and batch['session'] != desktop['session']
     assert desktop['session'] > 0

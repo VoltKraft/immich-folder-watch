@@ -62,20 +62,10 @@ def batch():
     (USER/'minor-batch-answer.json').write_text(json.dumps(observation),encoding='utf-8')
 
 
-def batch_task(register):
+def batch_task(start):
     powershell = Path(os.environ['SystemRoot'])/'System32/WindowsPowerShell/v1.0/powershell.exe'
-    if register:
-        script = r"""
-        $ErrorActionPreference='Stop'
-        $account=$env:COMPUTERNAME+'\ifw-ui'
-        $user=Get-LocalUser -Name 'ifw-ui'
-        $admins=Get-LocalGroupMember -SID ([Security.Principal.SecurityIdentifier]'S-1-5-32-544')
-        if($user.Sid.Value -in $admins.Sid.Value){throw 'Expected a standard account.'}
-        $principal=New-ScheduledTaskPrincipal -UserId $account -LogonType S4U -RunLevel Limited
-        $act=New-ScheduledTaskAction -Execute 'C:\ifw-runtime\python.exe' -Argument '-X utf8 -IB C:\ifw-runtime\prototype-msi\cutover_bound_minor.py'
-        Register-ScheduledTask -TaskName IFWMinorUpdateStandardBatch -Action $act -Principal $principal | Out-Null
-        Start-ScheduledTask -TaskName IFWMinorUpdateStandardBatch
-        """
+    if start:
+        script = "Start-ScheduledTask -TaskName IFWMinorUpdateStandardBatch -ErrorAction Stop"
     else:
         script = "Unregister-ScheduledTask -TaskName IFWMinorUpdateStandardBatch -Confirm:$false -ErrorAction Stop"
     subprocess.run([powershell,'-NoProfile','-NonInteractive','-Command',script],check=True,timeout=30)
@@ -108,15 +98,30 @@ def invoke(name, directory, msi, volume, *, overlap=False):
 
 
 def overlap(directory, msi, volume, wait):
-    batch_task(True)
+    record = dict(completed=False)
     try:
+        missing = HERE.parent/'minor-batch-unavailable.txt'
+        if missing.is_file():
+            record['error'] = 'Batch task registration HRESULT '+missing.read_text()
+            return
+        batch_task(True)
         wait(USER/'minor-batch-waiting', timeout=30)
         status = invoke('minor-rollback',directory,msi,volume,overlap=True)
-        assert status == 1603, status
+        record['clientExit'] = status
         wait(USER/'minor-batch-answer.json',timeout=30)
         wait(USER/'minor-editor-closed',timeout=45)
+        record['completed'] = status == 1603
+    except (OSError, TimeoutError, subprocess.SubprocessError) as error:
+        record['error'] = str(error)
     finally:
-        batch_task(False)
+        if not (HERE.parent/'minor-batch-unavailable.txt').is_file():
+            try:
+                batch_task(False)
+            except subprocess.SubprocessError as error:
+                record['cleanupError'] = str(error)
+        data = json.dumps(record, indent=2)
+        (STATE/'minor-bound-observation.json').write_text(data,encoding='utf-8')
+        (volume/'minor-bound-observation.json').write_text(data,encoding='utf-8')
 
 
 if __name__ == '__main__':

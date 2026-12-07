@@ -58,6 +58,19 @@ try {
         $arguments = '-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File C:\ifw-runtime\prototype-msi\prototype_msi_launch.ps1'
         $build = New-ScheduledTaskAction -Execute 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe' -Argument $arguments -WorkingDirectory $runtime
         Register-ScheduledTask -TaskName IFWPrototypeInstaller -Action $build -Trigger $logon -Principal $system | Out-Null
+        $batchObserver = Join-Path $runtime 'prototype-msi\cutover_bound_minor.py'
+        if ([IO.File]::Exists($batchObserver)) {
+            # A second logon of the same standard account opens only the private import.
+            # Supply its disposable setup credential directly to Task Scheduler.
+            $batchAction = New-ScheduledTaskAction -Execute (Join-Path $runtime 'python.exe') -Argument ('-X utf8 -IB '+$batchObserver)
+            $batchPassword = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'logon.txt'))
+            try {
+                Register-ScheduledTask -TaskName IFWMinorUpdateStandardBatch -Action $batchAction -RunLevel Limited `
+                    -User ($env:COMPUTERNAME+'\ifw-ui') -Password $batchPassword -ErrorAction Stop | Out-Null
+            } catch {
+                [IO.File]::WriteAllText((Join-Path $runtime 'minor-batch-unavailable.txt'), [string]$_.Exception.HResult)
+            } finally { Remove-Variable batchPassword }
+        }
     }
     if ($handover) {
         Copy-Item (Join-Path $PSScriptRoot 'shipping_msi.ps1') $runtime

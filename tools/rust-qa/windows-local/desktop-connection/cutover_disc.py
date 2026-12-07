@@ -230,15 +230,16 @@ def retrieve(root, out, required):
         results.extend('minor-'+stage+'.json' for stage in ('active','rollback','update'))
         results.append('minor-active.log')
         if 'boundClient' in pins:
-            results.extend(('minor/'+UPGRADE, 'minor/client.json'))
-            results.extend('minor-'+stage+suffix for stage in ('active','overlap','rollback','update')
+            results.extend(('minor/'+UPGRADE, 'minor/client.json','minor-bound-observation.json'))
+            results.extend('minor-'+stage+suffix for stage in ('active','rollback','update')
                            for suffix in ('-client.json','-events.xml'))
         else:
             results.extend(('minor-rollback.log','minor-update.log'))
         if 'directoryProbe' in pins:
             results.extend('minor-'+stage+'-directory-probe.json' for stage in ('active','rollback','update'))
     failures=[]
-    for name in [*results, 'error.txt', 'rollback.log', 'rollback-unconfirmed.log']:
+    for name in [*results, 'error.txt', 'rollback.log', 'rollback-unconfirmed.log',
+                 'minor-overlap-client.json', 'minor-overlap-events.xml']:
         p=dest/name
         p.parent.mkdir(exist_ok=True)
         if subprocess.run(['mcopy','-i',disk,'::'+name,p],capture_output=True).returncode:
@@ -324,6 +325,7 @@ def verify_trial(out):
             receipts.extend(sorted((out/'installer').glob('minor-*-client.json')))
             receipts.extend(sorted((out/'installer').glob('minor-*-events.xml')))
             receipts.extend((out/'installer/minor'/UPGRADE, out/'installer/minor/client.json'))
+            receipts.append(out/'installer/minor-bound-observation.json')
         receipts.extend(out/'installer/minor'/name for name in ('build.json','prototype.msi','wix-1.log','wix-2.log'))
     verified = dict(client=build['client'], revision=inputs['revision'], candidateSha256=build['sha256'],
                     compilerArchiveSha256=inputs['cutoverInputs']['compilerArchiveSha256'], originalMsiSha256=WPF_MSI,
@@ -339,6 +341,9 @@ def verify_trial(out):
             'assetIdsAfterUpdate': [row['asset_id'] for row in profile['minorUpdate']['restart']['sync_entries']],
             'assetIdsAfterReturn': [row['asset_id'] for row in profile['reopenedWpf']['after']['sync_entries']],
         }
+        if 'boundClient' in inputs['cutoverInputs']['minorUpdate']:
+            observed = profile['minorUpdate']['boundOverlap']
+            verified['minorUpdate']['concurrentLaunch'] = observed
     (out/'verified.json').write_text(json.dumps(verified, indent=2, sort_keys=True)+'\n', encoding='utf-8')
 
 

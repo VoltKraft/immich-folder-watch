@@ -65,11 +65,13 @@ def update(here, state, volume, directory, source, support):
         bound = here/'cutover_bound_minor.py'
         if bound.is_file():
             client = runpy.run_path(str(bound))
+            code = client['invoke'](name, directory, target/'prototype.msi', volume)
             if name == 'minor-rollback':
+                assert code == 1603 and registration(directory) == before
+                assert {f.name:support['sha'](f) for f in directory.iterdir() if f.is_file()} == source['files']
                 client['overlap'](directory,target/'prototype.msi',volume,support['wait_file'])
                 assert registration(directory) == before
                 assert {f.name:support['sha'](f) for f in directory.iterdir() if f.is_file()} == source['files']
-            code = client['invoke'](name, directory, target/'prototype.msi', volume)
             if name == 'minor-active':
                 assert code == 1
                 code = subprocess.run(cmd, cwd=state, timeout=360).returncode

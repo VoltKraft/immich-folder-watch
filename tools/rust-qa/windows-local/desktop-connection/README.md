@@ -764,12 +764,16 @@ offline guest binds two copies of that executable to the SHA-256 of the
 rebuilt 3.0.6 MSI and compares the resulting bytes.
 
 The test starts the package-bound client as LocalSystem. The standard
-account first keeps its installed watcher open. After quitting, it opens
-the normal editor on the console during another update attempt. A separate
+account first keeps its installed watcher open. After Quit the test requests
+a rollback and checks the restored package. The user then opens the
+normal editor on the console during another update attempt. A separate
 Task Scheduler batch logon for the same account opens the imported profile
 with the installed worker. The observer records the two Windows session
-IDs, the console result and the worker's exit status. It then checks a
-requested rollback, the installed files after the committed update, a new
-transfer, a restart and the return to WPF. Run `cutover_disc.py` on the
+IDs, the console result and the worker's exit status. The guest registers
+this limited batch task during setup with the test account's disposable
+credential. If Windows cannot start the second logon, the report records
+that result and continues the ordinary update. The test checks the installed
+files after the commit, a new transfer, a restart and the return to WPF.
+Run `cutover_disc.py` on the
 completed evidence directory to verify the two MSI cabinets, the sealed
 client, the Windows Installer events and the user's transfer history.

@@ -2,6 +2,7 @@
 import json
 import os
 from pathlib import Path
+import re
 import runpy
 import sys
 
@@ -24,4 +25,12 @@ for path in folders:
     except OSError as err:
         diagnosis['msiLogs'][str(path)] = {'winerror':err.winerror}
 print('Native Windows Installer event observation '+json.dumps(diagnosis),file=sys.stderr)
+task_error = Path('C:/ifw-runtime/msi-state/task-error.log')
+if (task_error.is_file() and Path('C:/ifw-runtime/prototype-msi/cutover_bound_minor.py').is_file()):
+    # PowerShell emits its failing cmdlet before the Python traceback. Only read
+    # the fixed provisioning task in this isolated guest.
+    prefix = task_error.read_bytes().split(b'Traceback (most recent call last):', 1)[0]
+    matches = re.findall(rb'HRESULT (0x[0-9a-fA-F]{8}),(Register-ScheduledTask|Start-ScheduledTask)\b', prefix)
+    labels = [' '.join(field.decode('ascii') for field in pair) for pair in matches]
+    print('Bound update task errors '+json.dumps(labels),file=sys.stderr)
 sys.exit(1)
