@@ -656,6 +656,35 @@ API key and folder paths. It can also inspect a directory returned by
 `restore-copy`. Starting a writer on an installed profile still requires an
 exclusive handover and a consistent backup.
 
+## Switch from the installed Windows 1.6.3 service
+
+The Windows x64 prototype has a private MSI upgrade for the original
+service, which kept `config.yaml` in `%ProgramData%\Immich Folder Watch`.
+Use an isolated test account and synthetic media. Stop the service and
+close its desktop tools. While 1.6.3 is still installed, create the
+standard user's recovery copy at
+`%LOCALAPPDATA%\IFW Service 1.6.3 Recovery\config.yaml`. The
+[private installer procedure](../../tools/rust-qa/prototype/msi/README.md#upgrade-the-installed-windows-x64-service-from-163)
+provides the backup command and the machine-side replacement steps.
+
+After the MSI finishes, sign in as the same standard user. Run the
+installed editor once from PowerShell with the migration option.
+
+```powershell
+& "$env:ProgramFiles\Immich Folder Watch Rust Successor\immich-folder-watch.exe" --migrate-legacy-user
+```
+
+Then open the editor normally. It selects the imported profile and its
+Startup shortcut points to that profile. Check the saved server, watched
+folder, album and exclusions before adding a new photo. If a separate
+configured WPF user profile already exists without its database, the
+command stops and preserves that profile.
+
+In the verified `8823dadd` trial the service had stopped before it could
+reach Immich. After updating the connection in the imported profile, the
+Rust worker uploaded the first photo and reopened its saved mapping on the
+next start. See the [native Windows result](../status.md#from-the-offline-windows-163-service-to-the-installed-rust-successor).
+
 ## Switch from the installed .NET application
 
 Use a disposable local account and test media. Start with the profile created by
@@ -899,13 +928,14 @@ matching local copy and that its original bytes remain recoverable.
 
 ## Prototype limitations
 
-On Windows, the guided import recognizes the per-user profile from the
-shipping WPF desktop. A direct upgrade from the older Windows service,
-whose configuration is under `%ProgramData%\Immich Folder Watch`, is still
-open. The published 3.0.4 x64 MSI omits the action that would invoke the
-WPF user's `--migrate-legacy-user` command during installation.
-The [per-user handover](#switch-from-the-installed-net-application) describes
-the tested starting point.
+On Windows, the [guided import](#switch-from-the-installed-net-application)
+recognizes the shipping WPF desktop's per-user profile. The published
+3.0.4 x64 MSI omits the action that would invoke the WPF user's
+`--migrate-legacy-user` command during installation. The separate
+[private Rust MSI upgrade](#switch-from-the-installed-windows-163-service)
+has been verified with an offline 1.6.3 service. A switch after the old
+service has uploaded an original and a direct switch to the portable
+package still need their own Windows results.
 
 On Linux, a photo named `Roll One\Slide Two.jpg` in Immich downloads as
 one file with that exact name. On Windows, the same name cannot represent

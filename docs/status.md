@@ -105,6 +105,33 @@ string, whose actual length was 47. The original comparison included bytes
 after its terminator. See `native-build/receipt-length-diagnostic.json`
 (SHA-256 `263135b90536132765cf52baf9763c01a8a5dc0b98619694d8ec54be2ea0d2a7`).
 
+### From the offline Windows 1.6.3 service to the installed Rust successor
+
+The private `8823dadd` MSI passed this switch in a 3 GiB Windows Server
+2025 x64 VM. During startup the original service logged that its configured
+Immich server was unreachable and stopped with error 1053. Its 682-byte
+ProgramData YAML retained its NTFS identity and contents through rollback,
+successful replacement and uninstall. The installer refused the switch
+before the standard user made a separate, byte-identical recovery copy.
+An intentional MSI failure restored the original service registration.
+
+After the successful replacement, the same standard desktop user ran
+`--migrate-legacy-user` twice. Two ordinary editor launches selected the
+imported profile. Its login shortcut included the same profile path and
+selection token. The editor preserved an independent shortcut and refused
+both existing WPF configurations that lacked their synchronization
+database, including one with identical YAML bytes.
+
+The service had produced no transfer history. The test switched the
+imported profile from the offline endpoint to private Immich and kept the
+original `uploadNew` folder, album and filters. Rust uploaded the 378-byte
+`windows-camera.png` once. After restart the server returned the identical
+original and album membership. The local NTFS file ID, asset ID and
+account time were unchanged. The connected-service switch and the direct
+portable switch from the old MSI remain separate Windows trials.
+See `artifacts/rust/prototype/8823dad/checks/windows-service-successor/verified.json`
+(SHA-256 `8b8812c25b46749e4d0077ae9c7bf546adcac0f9af58c3aefc15fd19e54ed41e`).
+
 The connected-service trial compares an original uploaded by the old
 watcher with a second photo added after the profile switch. Its Linux x64
 control used two packaged Rust workers, separate profiles and the same
