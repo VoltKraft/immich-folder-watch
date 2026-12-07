@@ -85,6 +85,12 @@ when SQLite refused the upload mapping.
 
 ### Reading logs from the saved profile
 
+On GNOME x64 the packaged worker at `624609e7` wrote its first upload
+to the native systemd journal with a Windows log target still present in
+YAML. The editor reopened the committed activity after saving a different
+setting. Its backup retained the original Windows target.
+[Linux package and previous-worker comparison](../status.md#native-log-target-when-opening-a-profile-from-another-platform).
+
 The `11351e8` native GNOME Wayland editor read a timestamped worker entry
 from its previous session while the current watcher was running. The saved
 YAML and an unsaved URL edit survived the action. GNOME Files subsequently

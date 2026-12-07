@@ -486,6 +486,12 @@ extensions that display StatusNotifierItem tooltips. During a transfer the
 count includes the current file. Closing
 the editor keeps background monitoring active. Open the program again to show
 the current session. Quit stops its worker. Open logs follows the saved settings.
+If you open a profile on a different operating system, Settings shows its
+native system log. On Linux, a saved Windows Event Log setting sends new
+activity to the journal. On Windows, a saved Linux journal setting sends
+activity to the profile's configured log directory until you save the
+displayed Windows Event Log selection. Opening the profile alone
+preserves its YAML. A file log selected on either platform stays selected.
 For file logging it opens the configured directory when available. Relative
 paths use the configuration base of the running worker, including after import.
 New Rust entries go to `immich-folder-watch-rust-YYYYMMDD.log` beside existing

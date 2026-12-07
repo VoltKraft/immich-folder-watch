@@ -2,6 +2,32 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
+### Native log target when opening a profile from another platform
+
+The portable Linux x64 package at `624609e7` has SHA-256
+`f36c6a68d4decb0deaa269473b5743d97acf41dc5bdada800c75c7aeb530c4e5`.
+A GNOME Shell 51.1 session opened a profile with the Windows `eventLog`
+setting. Settings selected Journal, and a private systemd journal received
+the upload from the running worker exactly once at Information priority.
+Opening the editor preserved the YAML bytes. Saving a log-level change
+wrote `journald` and backed up the original YAML byte for byte. The next
+launch showed the same activity, asset ID and account time. The previous
+package at `1e88621d` kept the unsupported setting and sent zero transfers
+to the native journal. The 14 .NET platform log selection cases also passed.
+See `624609e/checks/gnome-log-target/result.json`,
+`1e88621/checks/gnome-log-target-old/result.json` and the
+[native journal trial](../tools/rust-qa/prototype/README.md#open-a-windows-log-setting-on-gnome).
+
+The same archive passed the guided import from the signed Linux .NET 3.0.4
+Flatpak with file logging selected. The .NET daily file retained its
+original inode and bytes, and Rust wrote its transfer to its own file in
+the configured directory. The returning .NET desktop read the Rust state.
+Against private Immich 3.4.2, the packaged worker also uploaded and
+downloaded matching original bytes, reopened the profile without a duplicate
+and recovered the soft-deleted original. See
+`624609e/checks/gnome-import-file-log/result.json` and
+`624609e/checks/immich-transfers.json`.
+
 ### Installed GNOME update at `1e88621d`
 
 In a private GNOME Shell 51.1 session the installed Flatpak updated from

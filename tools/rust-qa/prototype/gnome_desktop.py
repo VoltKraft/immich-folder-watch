@@ -316,6 +316,9 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
         if check_logs in ('live', 'snapshot-control', 'connection-history') or check_appearance:
             import gnome_logs
             gnome_logs.prepare(exe, profile, media, url, seed_photo=check_logs != 'connection-history')
+        if check_logs in ('native-target', 'native-target-control'):
+            import gnome_log_target
+            original_log_config = gnome_log_target.prepare(exe, profile, media, url)
         tray_restart = check_permission_draft in ('tray-restart', 'tray-restart-control')
         if tray_restart:
             import gnome_tray_restart
@@ -681,7 +684,7 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
                 except GLib.Error:
                     return []
 
-            ui = SimpleNamespace(click=click, control=control, type_field=type_field, wait=wait_for,
+            ui = SimpleNamespace(click=click, control=control, type_field=type_field, wait=wait_for, select=select,
                                  snapshot=snapshot, worker_pid=worker_pid, relaunch=relaunch,
                                  log_readers=lambda: sorted(set(worker_pids((b'--follow',)))),
                                  displayed_url=displayed_url, open_locations=open_locations,
@@ -692,6 +695,9 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
                 gnome_connection_details.verify(app, exe, profile, peer, media, recovered, output, ui, nodes)
             elif check_logs == 'connection-history':
                 gnome_logs.verify_connection_history(app, exe, profile, peer, output, ui)
+            elif check_logs in ('native-target', 'native-target-control'):
+                gnome_log_target.verify(app, exe, profile, media, peer, output, ui, original_log_config,
+                                        check_logs == 'native-target-control')
             else:
                 gnome_logs.verify(app, exe, profile, media, peer, output, ui, check_logs)
             return
@@ -1566,7 +1572,7 @@ def main():
                         help='observe unresolved local uploads between album polls and verify recovery')
     parser.add_argument('--check-final-inventory', action='store_true',
                         help='stop and restart the editor watcher after an arrival outside native watch coverage')
-    parser.add_argument('--check-logs', nargs='?', const='live', choices=('live', 'snapshot-control', 'connection-history', 'connection-details', 'realtime-history', 'realtime-history-control'),
+    parser.add_argument('--check-logs', nargs='?', const='live', choices=('live', 'snapshot-control', 'connection-history', 'connection-details', 'realtime-history', 'realtime-history-control', 'native-target', 'native-target-control'),
                         help='read a transfer in the open log viewer and open the saved directory in GNOME Files')
     large = parser.add_mutually_exclusive_group()
     large.add_argument('--failure-notification', choices=('open', 'access', 'previous', 'delivery', 'delivery-control',
@@ -1789,6 +1795,9 @@ def main():
         if args.download_free_space:
             import download_free_space
             cmd = download_free_space.namespaced(cmd)
+        if args.check_logs in ('native-target', 'native-target-control'):
+            import gnome_log_journal
+            cmd = gnome_log_journal.wrap(cmd, work, args.output.resolve())
         session_log = (work if args.key_display else args.output) / 'private-session.log'
         with session_log.open('w') as log:
             try:

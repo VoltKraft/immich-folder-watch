@@ -523,6 +523,24 @@ The Overview shows each filename and its progress count while that transfer is a
 The scan completion notification is correlated to the running editor's
 process ID on the private session bus.
 
+### Open a Windows log setting on GNOME
+
+Run the following command with the editor from the extracted Linux archive.
+The [observer](gnome_log_target.py) starts GNOME with an isolated systemd
+journal. It checks the original configuration before Save, the selected
+Journal option, the transfer from the running worker in the native journal,
+the original YAML backup and the same activity in the reopened editor.
+
+```sh
+python3 -B tools/rust-qa/prototype/gnome_desktop.py --exe "$editor" \
+  --check-logs native-target --output "$results"
+```
+
+Use `--check-logs native-target-control` with `1e88621d` for the older
+worker. Its private activity records the upload and reports that the system
+log was unavailable. The private journal receives the independent control
+message and no transfer from that worker.
+
 ### Moving a portable update with login startup enabled
 
 Run the [GNOME update trial](gnome_portable_update.py) with the old and
