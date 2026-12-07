@@ -170,6 +170,13 @@ The signed .NET 3.0.4 desktop read the exported three IDs with the Rust
 account time, added D and reopened all four. The private HTTP peer counted
 one upload per photo. [Update and recovery instructions](../tools/rust-qa/prototype/flatpak/README.md#update-the-installed-rust-app-with-its-imported-profile).
 
+A second trial used a normal `flatpak --user update` before running the
+helper. The new worker declined to open the imported profile. Reinstalling
+the previous commit from the same signed origin reopened both IDs and their
+account time. The protected update then enabled the new worker on the same
+database, and all four photos transferred once across the return to .NET.
+[Recover after an ordinary Flatpak update](../tools/rust-qa/prototype/flatpak/README.md#recover-after-flatpak-updated-the-application-first).
+
 | Private GNOME x64 update under `artifacts/rust/prototype` | SHA-256 |
 | --- | --- |
 | `f0659ba/flatpak-linux-x64/immich-folder-watch.flatpak` | `16f9f2ed133ae2a843322cff7ba73897fc3720b2780b83e003aab80756ebb5d6` |
