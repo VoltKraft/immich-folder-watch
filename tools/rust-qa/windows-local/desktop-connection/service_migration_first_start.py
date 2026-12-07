@@ -6,7 +6,7 @@ The callback performs the ordinary successful migration and transfer just once.
 from contextlib import closing, contextmanager
 import json
 import os
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 import runpy
 import sqlite3
 import stat
@@ -137,6 +137,27 @@ def verify(editor, expected, migrate):
             db.execute("INSERT INTO sync_account_status VALUES (?,?)", ('private-first-start-trial', '2026-01-01T12:00:00Z'))
             db.commit()
             assert db.execute('SELECT count(*) FROM sync_account_status').fetchone() == (1,)
+        wpf = local / 'Immich Folder Watch'
+        created = not wpf.exists()
+        if created:
+            wpf.mkdir()
+        # This is the disposable per-user donor, distinct from the retained
+        # ProgramData donor. Never replace an existing file in this directory.
+        try:
+            if len(tree(wpf)) != 1:
+                raise ValueError('Expected an empty private WPF donor directory.')
+            quarantine = wpf / 'sync-state.db.corrupt-first-start'
+            with control(quarantine, copy.read_bytes()) as staged:
+                refusal = denied()
+                assert 'database was quarantined' in refusal['diagnostic']
+                preserved = state(quarantine)
+                assert preserved == staged and len(tree(wpf)) == 2
+                quarantine_proof = dict(filename=quarantine.name, before=staged, after=preserved,
+                                        result=refusal, userYamlAbsent=not (wpf/'config.yaml').exists(),
+                                        selectionAbsent=not selection.exists(), completionAbsent=not (journal/'login-complete.json').exists())
+        finally:
+            if created:
+                wpf.rmdir()
         cases = [('changedSettings', settings, b'logging: {target: eventLog, level: Debug}\n'),
                  ('accountHistory', database, copy.read_bytes()),
                  ('retainedBackup', default / 'backups/earlier-checkpoint', b'Private saved checkpoint'),
@@ -156,5 +177,39 @@ def verify(editor, expected, migrate):
     assert json.loads(subprocess.check_output([worker, 'select-profile'], timeout=30)) == desktop['selection']
     return dict(desktop=desktop, firstStart=dict(defaultSelection=first_selection, source=protected[donor],
                 enabled=enabled, enabledLink=login_before, enabledRefusal=login_refusal, disabled=disabled,
-                profileBefore=baseline, profileAfter=tree(default), refusals=refusals,
+                profileBefore=baseline, profileAfter=tree(default), refusals=refusals, quarantine=quarantine_proof,
                 importedSelection=desktop['selection'], importedShortcut=desktop['shortcut']))
+
+
+def verify_result(result):
+    """Check both requested native observations against the original migration."""
+    user = result['desktop']
+    trial, login = result['firstStart'], result['loginRepair']
+    original = trial['defaultSelection']
+    assert original['selection'] == 'default' and PureWindowsPath(original['path']).name == 'immich-folder-watch-prototype'
+    assert trial['importedSelection'] == user['selection'] == login['selection']
+    assert trial['importedShortcut'] == user['shortcut'] and trial['source'] == user['source']
+    baseline = trial['profileBefore']
+    assert baseline == trial['profileAfter']
+    assert all(baseline[n]['fileId'] and baseline[n]['bytes'] for n in
+               ('prototype-v1', r'active\config.yaml', r'active\sync-state.db'))
+    on, off = trial['enabled'], trial['disabled']
+    assert on['sid'] == off['sid'] == user['identity']['sid'] and on['exit'] == off['exit'] == 0
+    assert on['enabled'] is True and off['enabled'] is False
+    assert on['editorPid'] == on['stillOpen'] and on['activeRefusal'] != 0
+    assert trial['enabledRefusal']['exit'] != 0 and trial['enabledLink']['fileId']
+    assert set(trial['refusals']) == {'changedSettings', 'accountHistory', 'retainedBackup', 'pendingFile'}
+    assert all(case['file']['fileId'] and case['result']['exit'] != 0 for case in trial['refusals'].values())
+    q = trial['quarantine']
+    assert q['filename'] == 'sync-state.db.corrupt-first-start'
+    assert q['before'] == q['after'] and q['after']['sha256'] == trial['refusals']['accountHistory']['file']['sha256']
+    assert q['before']['fileId'] and q['userYamlAbsent'] and q['selectionAbsent'] and q['completionAbsent']
+    assert q['result']['exit'] != 0 and 'database was quarantined' in q['result']['diagnostic']
+    assert login['journal'] == user['loginCompletion'] and login['registration']['sha256'] == user['selection']['selection']
+    assert login['ordinaryWithoutShortcut']['exitCode'] == 0 and login['ordinaryWithoutShortcut']['sid'] == user['identity']['sid']
+    assert login['rejected']['exit'] != 0 and login['repaired']['exit'] == login['repeat']['exit'] == 0
+    assert login['restoredOriginal'] == login['original'] and login['repairedFile']['fileId'] != login['original']['fileId']
+    assert login['collision']['sha256'] == login['foreignShortcut']['sha256'] == user['foreignShortcut']['sha256']
+    assert login['original']['sha256'] == user['shortcut']['sha256']
+    for field in ('arguments', 'target', 'directory', 'description'):
+        assert login['repairedShortcut'][field] == user['shortcut'][field]

@@ -910,6 +910,16 @@ original 1.6.3 MSI, checks a temporary file permission on its retained
 synthetic donor, restores the exact original permissions and opens the
 verified archive from a user-writable directory.
 
+Add `--service-profile-guards` to either Rust command to exercise the ordinary
+first launch before import, refusal with the default window open or login
+enabled, and the saved YAML, database, backup and pending-file controls.
+The observer also places a separate SQLite database with one synthetic account
+clock in the empty per-user WPF directory under a quarantine filename. It checks
+the specific refusal, original bytes and NTFS identity before removing its fixture.
+After the same successful import and transfer, the observer tests explicit login
+repair against an empty slot and a foreign shortcut. The host checks both
+`firstStart` and `loginRepair` in the standard-account result.
+
 For either Rust route, release the observer at `desktop-ready.json` and
 attach the [private Immich peer](../../prototype/shipping-handover/windows/first_launch_peer.py)
 to `$scratch/immich.sock` with `$new_evidence/sample.png` and

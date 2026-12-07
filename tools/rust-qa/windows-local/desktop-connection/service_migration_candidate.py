@@ -188,6 +188,23 @@ def user_trial(work,spec):
     return _user_trial(work,spec)
 
 
+def desktop_observations(editor, spec, **options):
+    hashes = spec['packageExecutables']
+    candidate = runpy.run_path(str(HERE/'service_migration_desktop.py'))['candidate']
+    if not spec.get('serviceProfileGuards'):
+        return dict(desktop=candidate(editor, hashes, **options))
+    first = runpy.run_path(str(HERE/'service_migration_first_start.py'))['verify']
+    repeat = runpy.run_path(str(HERE/'service_migration_repeat.py'))['verify']
+    observations = first(editor, hashes, lambda: candidate(editor, hashes, **options))
+    observations['loginRepair'] = repeat(editor, hashes, observations['desktop'])
+    return observations
+
+
+def verify_profile_guards(inputs, result):
+    if inputs.get('serviceProfileGuards'):
+        runpy.run_path(str(HERE/'service_migration_first_start.py'))['verify_result'](result)
+
+
 def _user_trial(work,spec,peer=None):
     (work/'install-vc-runtime.request').touch(exist_ok=False)
     result = {}
@@ -227,17 +244,18 @@ def _user_trial(work,spec,peer=None):
     assert after_rollback['exit']!=0 and not any(p.exists() for p in (user_config,destination,selection))
     receive('commit')
     editor = Path(os.environ['ProgramW6432'])/'Immich Folder Watch Rust Successor/immich-folder-watch.exe'
-    desktop = observer['candidate'](editor,spec['packageExecutables'],recovery=backup,peer=peer)
+    observations = desktop_observations(editor, spec, recovery=backup, peer=peer)
     receive('uninstall')
     if peer:
         cleanup=receive('trust-cleanup')
         assert cleanup['removed'] and cleanup['actorSid']=='S-1-5-18'
-        desktop['legacyAssetId']=result['install']['legacyStart']['assetId']
+        observations['desktop']['legacyAssetId']=result['install']['legacyStart']['assetId']
     return dict(stages=result,sourceRevision=spec['sourceRevision'],packageSha256=spec['packageSha256'],sha256=spec['packageExecutables'],
-                standardUser=True,architecture=platform.machine(),premature=premature,afterRollback=after_rollback,backup=saved,desktop=desktop)
+                standardUser=True,architecture=platform.machine(),premature=premature,afterRollback=after_rollback,backup=saved,**observations)
 
 
 def verify(inputs,desktop,result):
+    verify_profile_guards(inputs, result)
     ui = result['desktop']; who = ui['identity']; assert who['sid']==desktop['sid'] and who['explorer']==desktop['explorer'] and who['session']==desktop['session']
     expected_stages = set(STAGES)
     if inputs.get('connectedService'):

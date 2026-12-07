@@ -130,14 +130,15 @@ def user_trial(work,spec):
     stage_result('untrusted','retire')
     unsafe_source=refuse()
     stage_result('retired','restore')
-    desktop=observers['candidate'](editor,spec['packageExecutables'])
+    observations=COMMON['desktop_observations'](editor,spec)
     stage_result('finished','finished')
     return dict(stages=stages,sourceRevision=spec['sourceRevision'],packageSha256=spec['packageSha256'],
                 sha256=spec['packageExecutables'],standardUser=True,architecture=platform.machine(),
-                registeredServiceRefusal=active_service,sourcePermissionRefusal=unsafe_source,desktop=desktop)
+                registeredServiceRefusal=active_service,sourcePermissionRefusal=unsafe_source,**observations)
 
 
 def verify(inputs,desktop,result):
+    COMMON['verify_profile_guards'](inputs, result)
     user=result['desktop']
     assert result['sourceRevision']==inputs['revision'] and result['packageSha256']==inputs['packageSha256']
     assert result['registeredServiceRefusal']['exit']!=0 and result['sourcePermissionRefusal']['exit']!=0
