@@ -526,6 +526,11 @@ launch and compare the database identity, original asset IDs and upload count.
 Use `--literal-program --imported-from DONOR` to check the same program
 path with a registered .NET import. Compare the selection token in the
 running editor's arguments with the token issued before the update.
+Add `--check-launch-aliases` to an explicit-profile trial to start the
+updated package with `--BaCkGrOuNd` and `--AUTOSTART`. The test checks
+that each launch runs the watcher with its window hidden, that opening
+the same profile activates the existing editor, and that the saved file
+identities and transfer history survive both launches.
 For Windows use the [local Server 2025 trial](../windows-local/desktop-connection/README.md#updating-the-portable-directory-with-login-startup-enabled).
 
 For the default scope of Add watched folder, use

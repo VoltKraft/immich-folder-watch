@@ -52,7 +52,7 @@ def extract(archive, directory):
 
 def selected_flags(args):
     flags = ('old_running', 'separate', 'reference', 'remove_old', 'config_link', 'special_paths',
-             'literal_paths', 'literal_program', 'check_refused_path')
+             'literal_paths', 'literal_program', 'check_refused_path', 'check_launch_aliases')
     return ['--' + name.replace('_', '-') for name in flags if getattr(args, name)]
 
 
@@ -642,10 +642,30 @@ def session(args):
                     quit_app(app, log)
                     service_launch.update(runtimeUnit=runtime_unit, generatedUnitSha256=sha(unit), privateSession=True,
                                           transferredWhileHidden=True, exit=0)
+            aliases = []
+            if args.check_launch_aliases:
+                for alias, options in [
+                    ('--BaCkGrOuNd', ['--BaCkGrOuNd', '--profile', str(profile)]),
+                    ('--AUTOSTART', ['--profile', str(profile), '--AUTOSTART']),
+                ]:
+                    prior = set(starts())
+                    rows = state(database)
+                    alias_log = output/(alias[2:] + '.log')
+                    hidden = checked_start(stack, [target, *options], alias_log)
+                    session = verify(hidden, alias_log, target)
+                    wait_for(lambda: set(starts()) - prior, 15, 'Watcher did not start for ' + alias)
+                    wait_for(lambda: registered(hidden), 10, 'Tray did not appear for ' + alias)
+                    assert not any(node.get_role_name() == 'frame' for node in nodes(hidden.pid))
+                    assert session['databaseInode'] == launched['databaseInode'] and state(database) == rows
+                    subprocess.run([target, '--profile', str(profile)], check=True, timeout=15, capture_output=True)
+                    control_in(hidden, alias_log, 'Stop watching', 'button')
+                    assert watcher_pid(hidden, target.with_name(NAME+'-worker')) == session['workerPid']
+                    quit_app(hidden, alias_log)
+                    aliases.append(dict(arguments=options, session=session, hidden=True, activated=True))
             write(output/'login.json', dict(bus=bus_id, generatedUnit=unit.name, desktopEntry=str(entry),
                  desktopEntrySha256=sha(entry), argv=command(), launched=launched, watchStarted=started,
                  reopenedRows=reopened_rows, reopenedClock=reopen_clock, systemdLaunch=service_launch, versions=versions,
-                 transferredWhileHidden=True, exit=0))
+                 transferredWhileHidden=True, exit=0, **({'launchAliases': aliases} if aliases else {})))
 
 
 if __name__ == '__main__':
@@ -661,6 +681,7 @@ if __name__ == '__main__':
     parser.add_argument('--literal-program', action='store_true', help='use a program directory with literal path characters for the bound Flatpak import and launch its entry through GIO')
     parser.add_argument('--check-refused-path', action='store_true', help='also open the update from a directory with a literal backslash, then remove and try to enable a legacy entry there')
     parser.add_argument('--old-running', action='store_true', help='also open the new executable while the previous watcher runs at login')
+    parser.add_argument('--check-launch-aliases', action='store_true', help='open the packaged editor hidden with both mixed-case startup flags and activate the same profile')
     parser.add_argument('--remove-old', action='store_true', help='remove the old directory before opening the update')
     parser.add_argument('--reference', action='store_true', help='verify the previous behavior with the same archive twice')
     parser.add_argument('--session', choices=['update', 'login', 'refusal'], help=argparse.SUPPRESS)
