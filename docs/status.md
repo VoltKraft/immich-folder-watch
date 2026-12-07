@@ -50,8 +50,10 @@ The portable login report is `9b4e8e5/checks/windows-portable-login-language-2/p
 The adjacent `verified-portable-signin.json` cross-checks the two package
 hashes, the private server's transfers, the standard user's processes and
 the normal shutdown of the 3 GiB VM. A subsequent Windows language-settings
-test reached the local build label but lost foreground input at the language
-control. The two Windows language selections remain unverified in that trial.
+test reached the local build label but lost foreground input while opening
+Settings. The observer now uses Windows UI Automation for the tab and the
+language menu. Both selected languages and the label after a refused manual
+release lookup still need a native repeat.
 
 ### Portable x64 programs at `e2b012b0`
 
