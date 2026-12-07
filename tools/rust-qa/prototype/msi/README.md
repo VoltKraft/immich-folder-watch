@@ -145,6 +145,66 @@ exclusion is provided by the native client's held image handle. A direct
 path. Direct writable adoption of the shipping profile still requires
 post-commit writer admission.
 
+## Upgrade the installed Windows x64 service from 1.6.3
+
+This private trial uses the published service MSI `immich-folder-watch-1.6.3-win-x64.msi`
+(SHA-256 `70ff2813002b223a9f6a5e9f11ccc90cd8451ec9752b4b5f39c4940822b11319`).
+Its MSI component retains `%ProgramData%\Immich Folder Watch\config.yaml` on uninstall.
+The service uploaded filesystem events and held its queue in memory. Its stock profile
+has no synchronization database. The separate WPF 3.0.4 MSI performs the major
+upgrade, but its executable sequence contains no action to run its application's
+`--migrate-legacy-user` command. [Service release](https://github.com/VoltKraft/immich-folder-watch/releases/tag/v1.6.3)
+
+Use the disposable `IFW-DESKTOP-QA` guest with its standard local `ifw-ui` account.
+Install the original service and configure only synthetic data. Stop it normally and
+close its configuration and administrative tools in all sessions. The host supplies
+the approved portable archive, the SHA-256 of its `windows-package.json` receipt,
+the pinned WiX packages, and the recipe and helpers on protected media. Use the
+native x64 builder in the machine-controlled directory. The receipt pins the exact
+archive, revision, compiler outputs and second package build.
+
+```powershell
+$build = "$env:ProgramFiles\IFW Service Trial\build"
+python.exe -IB build.py new.zip wix.nupkg util.nupkg $build --service-successor windows-package.json $portableReceiptSha256
+```
+
+Record the SHA-256 of the resulting protected `build.json` as `$buildReceiptSha256`.
+Keep `ServiceUpgradeNative.cs` beside `service_upgrade.ps1`. Run the following in
+order using the indicated existing guest tasks.
+
+1. As LocalSystem, run `service_upgrade.ps1 -Mode Commit -BuildReceiptSha256 $buildReceiptSha256`
+   before creating the user backup. Require refusal with the original 1.6.3
+   registration, service and ProgramData bytes intact.
+2. As the standard desktop user, run `service_upgrade.ps1 -Mode Backup`. It
+   verifies a distinct, same-content recovery file under
+   `%LOCALAPPDATA%\IFW Service 1.6.3 Recovery\config.yaml`. A pre-existing
+   different copy stops the trial. The actual WPF user-profile destination stays
+   available for the later explicit product migration.
+3. As LocalSystem, run `service_upgrade.ps1 -Mode Rollback -BuildReceiptSha256 $buildReceiptSha256`.
+   Confirm the intentional failure after `InstallExecute`, the restored
+   original registration and stopped service, and both unchanged YAMLs.
+4. As LocalSystem, run `service_upgrade.ps1 -Mode Commit -BuildReceiptSha256 $buildReceiptSha256`.
+   The client verifies the original component paths and hashes for all three service
+   executables, holds them against new starts and pins both YAMLs and the authorized
+   native MSI for the transaction. The MSI uses the native major-upgrade transaction.
+   Its launch condition reads a temporary machine-protected nonce and the exact
+   predecessor ProductCode. It installs the Rust successor and keeps ProgramData.
+5. In the actual standard desktop session run the newly installed Rust editor with
+   `--migrate-legacy-user`. Verify its user-owned copy, login shortcut, native
+   transfer and restart. This step requires a portable build containing the service
+   migration feature. The protected MSI receipt records the machine transaction;
+   successful adoption is established independently by the standard-user product run.
+
+If the guest restarts after MSI commit and before the machine receipt is complete,
+repeat step 4 with the same package and recovery file. The client matches the
+installed PackageCode, both existing file identities and the previously recorded
+hashes. The receipt under
+`HKLM64\SOFTWARE\VoltKraft\Immich Folder Watch\ServiceUpgrade163` names the
+target SID, predecessor and successor, source volume, file ID, SHA-256 and
+PackageCode. It sets the DWORD `Complete` only after successful verification.
+The independent test setup keeps its isolated backups and admin-protected MSI
+build through the product checks.
+
 ## Update the installed Rust successor with its imported WPF profile
 
 The private x64 minor update installs the `585aef44` program files as

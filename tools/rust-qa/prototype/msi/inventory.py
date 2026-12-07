@@ -202,6 +202,12 @@ def inventory(msi, receipt, portable, util, sources, event_compiler=None):
         require(action == (Path(work)/'Binary'/ACTION_STREAM).read_bytes(),
                 'Installer custom action differs from the WiX extension')
     actions = [row for row in table(msi, 'CustomAction') if int(row['Type']) != 19]
+    if facts.get('servicePredecessor'):
+        resets = [r for r in actions if int(r['Type']) == 51]
+        require(sorted((r['Action'], r['Source'], r['Target']) for r in resets) == [
+            ('ResetServiceGate', 'IFW_SERVICE_GATE', ''), ('ResetServiceProduct', 'IFW_SERVICE_163', '')],
+            'Unexpected service trial property reset')
+        actions = [r for r in actions if r not in resets]
     require(actions and all(r['Source'] == ACTION_STREAM.removeprefix('Binary.') and
                             int(r['Type']) & 0x3f == 1 for r in actions), 'Unexpected executable action')
     installed, portable_spdx = portable_members(portable, facts)

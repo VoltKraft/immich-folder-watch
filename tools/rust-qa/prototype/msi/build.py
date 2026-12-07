@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import runpy
 import shutil
 import struct
@@ -31,6 +32,7 @@ EVENT_PACKAGES = {
     },
 }
 SUCCESSOR_WXS = HERE / 'ShippingSuccessor.wxs'
+SERVICE_WXS = HERE / 'ServiceSuccessor.wxs'
 SUCCESSOR_PACKAGES = {
     '748edbfd4f5f783ddd4c1b2dae63bf7d41f92864fbe07c22fc6b377cc29b51b2':
         ('3.0.5', '8c1996c23e1127bf22f6e94b9f0e0e60c5503477'),
@@ -85,7 +87,20 @@ def check_event_resource(resource, approved):
                 templateSha256=digest(EVENT_WXS))
 
 
-def prepare(archive, directory, *, shipping_successor=False, minor_update=False, event_resource=None):
+def service_package(authorization):
+    receipt, pin = authorization
+    if not re.fullmatch('[a-f0-9]{64}', pin) or digest(receipt) != pin:
+        raise ValueError('Expected the Windows portable package receipt pinned on the private test media.')
+    record = json.loads(receipt.read_bytes())
+    if (not re.fullmatch('[0-9a-f]{40}', record['revision'])
+            or not re.fullmatch('[0-9a-f]{64}', record['packageSha256'])
+            or record['packageSha256'] != record['repeatSha256']
+            or record['inventory']['standardPackaging'] is not True):
+        raise ValueError('Expected the verified, repeated x64 portable build.')
+    return record
+
+
+def prepare(archive, directory, *, shipping_successor=False, minor_update=False, event_resource=None, service=None):
     checksum = digest(archive)
     versions = SUCCESSOR_PACKAGES if shipping_successor else VERSIONS
     if minor_update:
@@ -93,6 +108,11 @@ def prepare(archive, directory, *, shipping_successor=False, minor_update=False,
     if event_resource:
         version = '3.0.6' if minor_update else '3.0.5' if shipping_successor else '0.1.3'
         versions = {sha: (version, row['revision']) for sha, row in EVENT_PACKAGES.items()}
+    if service:
+        if shipping_successor or minor_update or event_resource:
+            raise ValueError('Use the separate service upgrade recipe.')
+        proven = service_package(service)
+        versions = {proven['packageSha256']: ('3.0.5', proven['revision'])}
     if checksum not in versions:
         raise ValueError('The ZIP does not match an approved portable package.')
     version, revision = versions[checksum]
@@ -133,12 +153,18 @@ def prepare(archive, directory, *, shipping_successor=False, minor_update=False,
         raise ValueError('The installer must contain every portable archive member exactly once.')
     if uuid.UUID(document.find('w:Package', ns).attrib['UpgradeCode']) != FAMILY:
         raise ValueError('The installer must use its private prototype family.')
-    if shipping_successor or minor_update:
-        package = ET.parse(MINOR_WXS if minor_update else SUCCESSOR_WXS).find('w:Package', ns)
+    if shipping_successor or minor_update or service:
+        template = SERVICE_WXS if service else MINOR_WXS if minor_update else SUCCESSOR_WXS
+        package = ET.parse(template).find('w:Package', ns)
         if uuid.UUID(package.attrib['UpgradeCode']) != SHIPPING_FAMILY or package.attrib['Scope'] != 'perMachine':
             raise ValueError('Expected the per-machine shipping MSI family.')
-    product = SUCCESSOR_PRODUCT if shipping_successor or minor_update else guid('product ' + version)
+    product = SUCCESSOR_PRODUCT if shipping_successor or minor_update or service else guid('product ' + version)
     facts = dict(version=version, revision=revision, productCode=product, archiveSha256=checksum, files=files)
+    if service:
+        if {name: files[name] for name in FILES - {'SHA256SUMS'}} != proven['entries']:
+            raise ValueError('The service-upgrade payload differs from the original portable package receipt.')
+        facts['servicePredecessor'] = '{6763A86C-D420-4F63-8AF1-966E66548DEA}'
+        facts['portableReceiptSha256'] = service[1]
     if event_resource:
         facts['eventMessages'] = check_event_resource(event_resource, EVENT_PACKAGES[checksum])
     return facts
@@ -226,12 +252,14 @@ def package_source(work, template, *, event_resource=False):
     return source
 
 
-def build(archive, sdk, extension, output, *, client=None, receipt=None, minor_update=False, event_resource=None):
+def build(archive, sdk, extension, output, *, client=None, receipt=None, minor_update=False, event_resource=None, service=None):
     if sys.platform != 'win32' or struct.calcsize('P') != 8:
         raise ValueError('Use native x64 Python and Windows Installer on the private Windows guest.')
     output.mkdir(parents=True, exist_ok=False)
-    successor = client is not None or minor_update
-    template = (MINOR_WXS if minor_update else SUCCESSOR_WXS) if successor else WXS
+    successor = client is not None or minor_update or bool(service)
+    template = WXS
+    if successor:
+        template = SERVICE_WXS if service else MINOR_WXS if minor_update else SUCCESSOR_WXS
     family = SHIPPING_FAMILY if successor else FAMILY
     with tempfile.TemporaryDirectory(dir=output) as temp:
         area = Path(temp)
@@ -241,8 +269,8 @@ def build(archive, sdk, extension, output, *, client=None, receipt=None, minor_u
             work = area / str(iteration)
             work.mkdir()
             payload = work / 'files'
-            facts = prepare(archive, payload, shipping_successor=successor, minor_update=minor_update,
-                            event_resource=event_resource)
+            facts = prepare(archive, payload, shipping_successor=client is not None, minor_update=minor_update,
+                            event_resource=event_resource, service=service)
             source = package_source(work, template, event_resource=bool(event_resource))
             resource_args = []
             if event_resource:
@@ -306,20 +334,24 @@ if __name__ == '__main__':
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument('--minor-update', action='store_true', help='build the private installed Rust 3.0.5 to 3.0.6 minor update')
     mode.add_argument('--shipping-successor', action='store_true', help='build the private original WPF 3.0.4 upgrade')
+    mode.add_argument('--service-successor', nargs=2, metavar=('PORTABLE_RECEIPT','RECEIPT_SHA256'),
+                      help='build the private 1.6.3 service upgrade from the pinned test-media receipt')
     parser.add_argument('--client', type=Path, help='unsealed x64 Rust installer client from verified compiler media')
     parser.add_argument('--compiler-receipt', type=Path, help='client build receipt from the same verified media')
     parser.add_argument('--event-resource', nargs=2, type=Path, metavar=('DLL', 'COMPILER_JSON'),
                         help='install the authenticated native Event Viewer message resource')
     args = parser.parse_args()
+    service = (Path(args.service_successor[0]), args.service_successor[1]) if args.service_successor else None
     if args.check_input and not any((args.sdk, args.extension, args.output, args.client, args.compiler_receipt)):
         with tempfile.TemporaryDirectory() as work:
             print(json.dumps(prepare(args.archive, Path(work) / 'files', shipping_successor=args.shipping_successor,
-                                     minor_update=args.minor_update, event_resource=args.event_resource), indent=2))
+                                     minor_update=args.minor_update, event_resource=args.event_resource, service=service), indent=2))
     elif (not args.check_input and all((args.sdk, args.extension, args.output)) and
           args.shipping_successor == bool(args.client) == bool(args.compiler_receipt)):
         build(args.archive.resolve(), args.sdk.resolve(), args.extension.resolve(), args.output.resolve(),
               client=args.client.resolve() if args.client else None,
               receipt=args.compiler_receipt.resolve() if args.compiler_receipt else None, minor_update=args.minor_update,
-              event_resource=[p.resolve() for p in args.event_resource] if args.event_resource else None)
+              event_resource=[p.resolve() for p in args.event_resource] if args.event_resource else None,
+              service=service)
     else:
         parser.error('Pass ARCHIVE --check-input, or ARCHIVE SDK_NUPKG UTIL_NUPKG OUTPUT.')
