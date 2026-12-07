@@ -4,13 +4,34 @@ $mode=$env:IFW_LOG_PHASE
 $app=Start-Editor $profile
 $watcher=$null
 
+function Click-VisibleOption($node){
+    $shell=New-Object -ComObject WScript.Shell
+    $end=(Get-Date).AddSeconds(6)
+    while(-not [NativeEditor]::Active($app.Id) -and (Get-Date) -lt $end){
+        $null=$shell.AppActivate($app.Id)
+        try{$node.SetFocus()}catch [InvalidOperationException]{}
+        Start-Sleep -Milliseconds 120
+    }
+    $state=$node.Current
+    if($state.ProcessId -ne $app.Id -or $state.IsOffscreen -or -not $state.IsEnabled){
+        throw 'The requested settings control does not belong to the visible editor'
+    }
+    $point=[Windows.Point]::new(0.0,0.0)
+    if(-not $node.TryGetClickablePoint([ref]$point)){
+        $box=$state.BoundingRectangle
+        $point=[Windows.Point]::new($box.Left+$box.Width/2,$box.Top+$box.Height/2)
+    }
+    [NativeEditor]::Click($app.Id,[int]$point.X,[int]$point.Y)
+    Start-Sleep -Milliseconds 200
+}
+
 function Read-Target {
     $combo=Scroll-To 'Log target' 'ComboBox'
     $pattern=$null
     if($combo.TryGetCurrentPattern([Windows.Automation.ValuePattern]::Pattern,[ref]$pattern)){
         return $pattern.Current.Value
     }
-    Use-SettingsControl $combo 'Expand'
+    Click-VisibleOption $combo
     $option=Wait-Label $app @('Windows Event Log') -Exact
     $state=$null
     if($option.TryGetCurrentPattern([Windows.Automation.TogglePattern]::Pattern,[ref]$state)){
@@ -20,10 +41,11 @@ function Read-Target {
     }else{throw 'The native log target offers no readable selection'}
     if(-not $selected){throw 'Windows Event Log is available but not selected'}
     $name=$option.Current.Name
-    Use-SettingsControl (Scroll-To 'Log target' 'ComboBox') 'Collapse'
+    Click-VisibleOption $option
     return $name
 }
 
+$step='starting the editor'
 try {
     $null=$app.Handle
     $null=Wait-Label $app @('Overview') -Exact
@@ -52,18 +74,22 @@ try {
         $result.scan=Wait-LabelText $app @('1 unchanged')
         if(-not $result.scan.Contains('0 uploaded')){throw 'Reopening transferred a previously mapped original'}
         Use-SettingsControl (Wait-Label $app @('Settings') -Exact) 'Select'
+        $step='reading the selected native log target'
         $result.selectedTarget=Read-Target
         if($result.selectedTarget -cne 'Windows Event Log'){throw "Unexpected visible log target: $($result.selectedTarget)"}
         if($mode -ceq 'edit'){
-            Use-SettingsControl (Scroll-To 'Transfer order' 'ComboBox') 'Expand'
-            Use-SettingsControl (Wait-Label $app @('Oldest first') -Exact) 'Select'
+            $step='changing the transfer order'
+            Click-VisibleOption (Scroll-To 'Transfer order' 'ComboBox')
+            Click-VisibleOption (Wait-Label $app @('Oldest first') -Exact)
             $null=Wait-Label $app @('Unsaved changes') -Exact
             $config=Join-Path $profile 'active\config.yaml'
             $result.beforeApplySha256=(Get-FileHash -LiteralPath $config -Algorithm SHA256).Hash.ToLowerInvariant()
             if($result.beforeApplySha256 -cne $env:IFW_ORIGINAL_YAML_SHA256){throw 'The open draft changed the original YAML before Save'}
+            $step='saving the draft'
             Use-SettingsControl (Wait-Label $app @('Save and apply') -Exact) 'Invoke'
             $null=Wait-Label $app @('Connection verified and configuration applied') -Exact
         }else{
+            $step='reading the fallback in the session viewer'
             Use-SettingsControl (Wait-Label $app @('Overview') -Exact) 'Select'
             Use-SettingsControl (Wait-Label $app @('Open logs') -Exact) 'Invoke'
             $result.openedViewer=Wait-LabelText $app @('Session log') -Exact
@@ -76,6 +102,8 @@ try {
     $result.watcherExit=$watcher.WaitForExit(12000)
     if(-not $result.watcherExit){throw 'The original watcher survived a normal Quit'}
     $result | ConvertTo-Json -Compress
+}catch{
+    throw "$mode / $step / $($_.Exception.Message)"
 }finally{
     if($watcher){$watcher.Dispose()}
     if(-not $app.HasExited){$app.Kill();$app.WaitForExit()}
