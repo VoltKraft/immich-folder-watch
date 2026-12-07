@@ -2,19 +2,19 @@
   "lockSha256": "faadab07c1670ff1393b565143c9eb525628ea4a9a72923026bc5e7618ca7d51",
   "graphs": {
     "aarch64-pc-windows-msvc": {
-      "sha256": "876f7602a378967fafa08eda6c38fc9e09743cf6f5b30acffaea90ad6a832382",
+      "sha256": "b64c87d3952354d6f588f0c4b3d12e3db6b232fe89b178a014833407d8d2139a",
       "packages": 117
     },
     "aarch64-unknown-linux-gnu": {
-      "sha256": "3ffcfc0e2af95cdae1b244df8b9dce158e4a13239e3a71d107318ed64527371d",
+      "sha256": "7a3ab35ecde855623287224bc6c2ea96a3503f481f10e3919ce728cd95b63162",
       "packages": 115
     },
     "x86_64-pc-windows-msvc": {
-      "sha256": "7831e58a1131c68da6b8f77df3cab9c6abd0129caa602f3f349ce8bf35483807",
+      "sha256": "04c3f4fe9e80835c285aa7cb4bd3830e26223794ec0b949c57952d80a4dfd458",
       "packages": 114
     },
     "x86_64-unknown-linux-gnu": {
-      "sha256": "6eef9336cf86bd374819b8a76110a9c3f953f8815507be7dc16890d6474becc0",
+      "sha256": "61d9155867f15147f12495629762f62596407cbe81633bea83d4100a656b8974",
       "packages": 115
     }
   },
