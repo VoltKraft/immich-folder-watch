@@ -92,6 +92,7 @@ def observe(exe, revision, output):
     ps = run/'observe.ps1'
     shared = runpy.run_path(str(qa/'windows_editor.py'))['EDITOR_INPUT']
     ps.write_text(shared + '\n' + (HERE/'launch_controls.ps1').read_text() + '\n'
+                  + (HERE/'settings_controls.ps1').read_text(encoding='ascii')
                   + (HERE/'build_language.ps1').read_text(encoding='utf-8'), encoding='utf-8-sig')
     worker = exe.with_name('immich-folder-watch-worker.exe')
     env = {k:v for k,v in os.environ.items() if not k.lower().endswith('_proxy')}

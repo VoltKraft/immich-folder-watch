@@ -247,6 +247,10 @@ def observer_files(job, trial, output, *, compare_albums=False, compare_inventor
             files[name] = bootstrap.digest(dest)
         return files
     sources = IMMICH_FILES if trial == 'real-immich' else UI_FILES
+    if trial == 'log-target':
+        sources = ('worker_flow.py', 'windows_editor.py', 'shipping-handover/windows/launch_controls.ps1',
+                   'shipping-handover/windows/settings_controls.ps1', 'shipping-handover/windows/log_target.py',
+                   'shipping-handover/windows/log_target.ps1')
     if trial == 'tray-restart':
         files.update(observer_files(job, 'desktop-consumer', output))
         sources = ('worker_flow.py', 'shipping-handover/windows/tray_restart.py',
@@ -666,6 +670,11 @@ def validate_result(inputs, desktop, result):
         verify(result, inputs['revision'], dict(session=desktop['session'], startupTarget=r'C:\ifw-ui\app\immich-folder-watch.exe'),
                pair['immich-folder-watch.exe'])
         return
+    if inputs['trial'] == 'log-target':
+        runpy.run_path(str(QA/'shipping-handover/windows/log_target.py'))['verify'](result)
+        if any(s['sessionId'] != desktop['session'] for s in result['stages']):
+            raise RuntimeError('The log target was read outside the standard Explorer session.')
+        return
     if inputs['trial'] == 'tray-restart':
         runpy.run_path(str(QA/'shipping-handover/windows/tray_restart.py'))['verify'](result)
         if result['ui']['sessionId'] != desktop['session'] or result['ui']['explorerPid'] != desktop['explorer']:
@@ -804,7 +813,7 @@ def save_result(output, inputs, stats, details):
         raise RuntimeError('The desktop report differs from the native MSI operation receipts.')
     combined_membership = inputs['trial']=='guided-handover' and 'membershipControl' in inputs
     if ('firstStartControl' in inputs or 'batchControl' in inputs or 'albumControl' in inputs or 'syncInventoryControl' in inputs or 'hotJournalControl' in inputs or combined_membership or inputs['trial'] in
-            ('three-folders', 'build-language', 'real-immich-https', 'real-immich-video', 'guided-return', 'desktop-consumer', 'tray-restart',
+            ('three-folders', 'build-language', 'log-target', 'real-immich-https', 'real-immich-video', 'guided-return', 'desktop-consumer', 'tray-restart',
              'offline-membership', 'membership-interruption', 'offline-connection', 'prototype-msi', 'installed-cutover')):
         original = output/'native-com1-result.json'
         original.write_bytes(payload)
@@ -1332,7 +1341,7 @@ def main():
     parser.add_argument('--storage', choices=('qcow2','ram-zstd','encrypted-local'), default='qcow2')
     parser.add_argument('--guest-ram-mib', type=int, choices=(2048, 3072, 4096), default=DEFAULT_GUEST_RAM_MIB,
                         help='fixed Windows guest RAM in MiB (default 2048)')
-    parser.add_argument('--trial', choices=('connection-history','connection-details','tray-restart','real-immich','desktop-consumer','offline-membership',
+    parser.add_argument('--trial', choices=('connection-history','connection-details','log-target','tray-restart','real-immich','desktop-consumer','offline-membership',
                                           'membership-interruption',*DEFERRED_OBSERVERS), default='connection-history')
     parser.add_argument('--check-tray-restart', action='store_true',
                         help='Exercise the native Restart command after verifying the portable update at Windows sign-in.')

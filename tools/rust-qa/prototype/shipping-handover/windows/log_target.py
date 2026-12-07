@@ -1,0 +1,180 @@
+"""Reopen a profile with a foreign journal target in the ordinary Windows x64 editor."""
+import argparse
+from contextlib import closing
+import ctypes
+import hashlib
+from http.server import ThreadingHTTPServer
+import json
+import os
+from pathlib import Path
+import platform
+import re
+import runpy
+import sqlite3
+import subprocess
+import tempfile
+import threading
+
+
+HERE = Path(__file__).resolve().parent
+PROTO = HERE.parents[1]
+NAME = 'journal-target-original.jpg'
+FALLBACK = 'System log unavailable. Saved in this profile.'
+
+
+def sha(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def history(database):
+    with closing(sqlite3.connect(database.as_uri() + '?mode=ro', uri=True)) as db:
+        assert db.execute('PRAGMA quick_check').fetchall() == [('ok',)]
+        rows = db.execute('SELECT rowid, relative_path, asset_id, file_size, direction, status '
+                          'FROM sync_entries ORDER BY rowid').fetchall()
+        clock, = db.execute('SELECT last_successful_sync_utc FROM sync_account_status').fetchall()
+        return dict(mappings=[list(row) for row in rows], clock=clock[0])
+
+
+def external_files(directory):
+    return {p.name: sha(p.read_bytes()) for p in directory.glob('*.log')}
+
+
+def verify(result):
+    stages = result['stages']
+    assert [s['phase'] for s in stages] == ['first', 'edit', 'reopen']
+    assert all(s['editorExit'] == 0 and s['watcherExit'] and s['observationUser'] == 'ifw-ui' for s in stages)
+    assert len({s['editorPid'] for s in stages}) == len({s['watcherPid'] for s in stages}) == 3
+    assert stages[1]['selectedTarget'] == stages[2]['selectedTarget'] == 'Windows Event Log'
+    assert stages[2]['openedViewer'] == 'Session log' and stages[2]['visibleFallback'].endswith(FALLBACK)
+    assert '0 uploaded' in stages[2]['scan'] and '1 unchanged' in stages[2]['scan']
+    assert result['yamlBefore'] == result['yamlAfterFirst'] == stages[1]['beforeApplySha256'] == result['backupOriginal']
+    assert result['yamlSaved'] == result['yamlReopened'] != result['yamlBefore']
+    assert result['savedTarget'] == 'eventLog' and result['transferOrder'] == 'oldestFirst'
+    assert result['eventSourcePresent'] is False and result['fallbackMessage'].endswith(FALLBACK)
+    assert result['externalAfterApply'] and result['externalAfterApply'] == result['externalReopened']
+    assert 'Upload succeeded for ' in result['externalUpload'] and NAME in result['externalUpload']
+    first, applied, reopened = result['history']
+    assert first == applied == reopened and first['clock']
+    row, = first['mappings']
+    assert row[1:] == [NAME, 'synthetic-photo-id', result['originalSize'], 0, 0]
+    assert result['uploadHashes'] == [result['originalSha256']]
+
+
+def trial(editor, area):
+    import winreg
+    with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r'SYSTEM\CurrentControlSet\Services\EventLog') as logs:
+        try:
+            key = winreg.OpenKey(logs, r'Immich Folder Watch\Immich Folder Watch')
+        except FileNotFoundError:
+            pass
+        else:
+            key.Close()
+            raise ValueError('This clean-machine trial requires an unregistered application event source.')
+    worker = editor.with_name('immich-folder-watch-worker.exe').resolve(strict=True)
+    spec = runpy.run_path(str(PROTO/'worker_flow.py'))
+    profile, media = area/'private profile', area/'Synthetic inbox'
+    media.mkdir()
+    external = profile/'active'/'Old log directory'
+    config = profile/'active/config.yaml'
+    database = profile/'active/sync-state.db'
+    env = {k: v for k, v in os.environ.items() if not k.lower().endswith('_proxy')}
+    env.update(NO_PROXY='127.0.0.1', IFW_EDITOR_PROFILE=str(profile), IFW_EDITOR_EXE=str(editor),
+               IFW_EXTERNAL_LOG=str(external), IFW_PHOTO_NAME=NAME)
+    script = area/'observe.ps1'
+    script.write_text("$ErrorActionPreference='Stop'\n[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false)\n"
+                      + runpy.run_path(str(PROTO/'windows_editor.py'))['EDITOR_INPUT']
+                      + (HERE/'launch_controls.ps1').read_text(encoding='ascii')
+                      + (HERE/'settings_controls.ps1').read_text(encoding='ascii')
+                      + (HERE/'log_target.ps1').read_text(encoding='ascii'), encoding='utf-8-sig')
+
+    def invoke(verb):
+        run = subprocess.run([worker, '--profile', profile, verb], env=env, capture_output=True,
+                             text=True, encoding='utf-8', timeout=30, check=True)
+        return json.loads(run.stdout)
+
+    def observe(phase):
+        shell = Path(os.environ['SystemRoot'])/'System32/WindowsPowerShell/v1.0/powershell.exe'
+        run = subprocess.run([shell, '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass',
+                              '-File', script], env=dict(env, IFW_LOG_PHASE=phase), capture_output=True,
+                             text=True, encoding='utf-8', errors='replace', timeout=145)
+        if run.returncode:
+            raise RuntimeError(f'{phase}: {run.stderr.strip()}')
+        return json.loads(run.stdout)
+
+    invoke('describe')
+    with ThreadingHTTPServer(('127.0.0.1', 0), spec['Peer']) as peer:
+        peer.uploads, peer.rejected_key_requests = [], 0
+        thread = threading.Thread(target=peer.serve_forever)
+        thread.start()
+        try:
+            # Write a synthetic legacy input directly, before launching the new editor.
+            original = json.dumps({
+                'immich': {'serverApiUrl': f'http://127.0.0.1:{peer.server_port}/api',
+                           'apiKey': spec['KEY'], 'allowInsecureHttp': True},
+                'logging': {'target': 'journald', 'logDirectory': external.name},
+                'localization': {'language': 'en'},
+                'watch': {'batchIntervalSeconds': 1, 'maxBatchSize': 1,
+                          'sources': [{'path': str(media), 'syncMode': 'uploadAll', 'extensions': ['.jpg']}]}
+            }).encode()
+            config.write_bytes(original)
+            env['IFW_ORIGINAL_YAML_SHA256'] = sha(original)
+            (media/NAME).write_bytes(spec['PHOTO'])
+            assert invoke('describe')['logging']['target'] == 'eventLog'
+            first = observe('first')
+            before_edit = sha(config.read_bytes())
+            assert before_edit == sha(original) and peer.uploads == [spec['PHOTO']]
+            assert not list((profile/'backups').glob('settings-*.yaml'))
+            states = [history(database)]
+            lines = [line for p in external.glob('immich-folder-watch-rust-*.log')
+                     for line in p.read_text(encoding='utf-8').splitlines() if 'Upload succeeded for ' in line]
+            line, = lines
+            assert spec['KEY'] not in line and 'AssetId: synthetic-photo-id' in line and not line.endswith(FALLBACK)
+            edit = observe('edit')
+            saved_text = config.read_bytes()
+            saved = sha(saved_text)
+            stored, = re.findall(rb"^  target: '([^']+)'\r?$", saved_text, re.MULTILINE)
+            assert stored == b'eventLog'
+            state = invoke('describe')
+            assert state['revision'] == saved and state['logging']['logDirectory'] == external.name
+            backup = sha((profile/'backups'/f'settings-{before_edit}.yaml').read_bytes())
+            states.append(history(database))
+            after_apply = external_files(external)
+            before_reopen = invoke('logs')['activity']
+            reopened = observe('reopen')
+            states.append(history(database))
+            logs = invoke('logs')
+            warning = next(s for s in reversed(logs['activity']) if s.endswith(FALLBACK) and s not in before_reopen
+                           and 'Scan finished. Uploaded 0,' in s)
+            assert logs['viewer']['target'] == 'activity' and spec['KEY'] not in warning
+        finally:
+            peer.shutdown()
+            thread.join()
+    result = dict(sourceRevision=editor.with_name('REVISION.txt').read_text().strip(),
+                  architecture=platform.machine(), standardUser=True, windows=platform.version(),
+                  sha256={p.name: sha(p.read_bytes()) for p in (editor, worker)},
+                  stages=[first, edit, reopened], yamlBefore=sha(original), yamlAfterFirst=before_edit,
+                  backupOriginal=backup, yamlSaved=saved, yamlReopened=sha(config.read_bytes()),
+                  savedTarget=stored.decode('ascii'), transferOrder=state['transferOrder'],
+                  eventSourcePresent=False, fallbackMessage=warning, externalUpload=line,
+                  externalAfterApply=after_apply, externalReopened=external_files(external),
+                  history=states,
+                  originalSize=len(spec['PHOTO']), originalSha256=sha(spec['PHOTO']),
+                  uploadHashes=[sha(original) for original in peer.uploads])
+    verify(result)
+    return result
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('editor', type=Path)
+    parser.add_argument('--output', type=Path, required=True)
+    args = parser.parse_args()
+    if platform.system() != 'Windows' or platform.machine().upper() != 'AMD64' or ctypes.windll.shell32.IsUserAnAdmin():
+        parser.error('Run in the unprivileged x64 Windows desktop.')
+    with tempfile.TemporaryDirectory(prefix='ifw-foreign-target-') as name:
+        result = trial(args.editor.resolve(strict=True), Path(name))
+    args.output.write_text(json.dumps(result, indent=2) + '\n', encoding='utf-8')
+
+
+if __name__ == '__main__':
+    main()

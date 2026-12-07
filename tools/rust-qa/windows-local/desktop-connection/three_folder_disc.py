@@ -60,6 +60,7 @@ def language_observer(qa, job):
     sources = {('language-fixtures/' + name): fixtures/name for name in
                ('config/defaults.written.yaml', 'sqlite/insensitive.sql')}
     for name in ('windows_editor.py', 'shipping-handover/windows/launch_controls.ps1',
+                 'shipping-handover/windows/settings_controls.ps1',
                  'shipping-handover/windows/build_language.py', 'shipping-handover/windows/build_language.ps1'):
         sources['tools/rust-qa/prototype/' + name] = qa/name
     for name, source in sources.items():

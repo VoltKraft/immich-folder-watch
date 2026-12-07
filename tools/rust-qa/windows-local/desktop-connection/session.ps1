@@ -113,6 +113,7 @@ try {
     $entry = switch ($job.mode) {
         'connection-history' { 'connection_history_ui.py' }
         'connection-details' { 'connection_history_ui.py' }
+        'log-target' { 'log_target.py' }
         'tray-restart' { 'tray_restart.py' }
         'build-language' { 'build_language.py' }
         'real-immich' { 'real_immich_guest.py' }
