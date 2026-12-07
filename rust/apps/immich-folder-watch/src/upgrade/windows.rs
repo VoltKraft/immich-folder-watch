@@ -289,7 +289,8 @@ pub(super) fn install(package: &Path, rollback: bool) -> io::Result<u32> {
             "Cannot guard the registered WPF image. Quit WPF in every session and retry. {error}"
         ))
     })?;
-    if format!("{:x}", old.sha256()?) != APPHOST_SHA256 {
+    let original_digest: String = old.sha256()?.iter().map(|b| format!("{b:02x}")).collect();
+    if original_digest != APPHOST_SHA256 {
         return Err(io::Error::other(
             "Installed WPF image SHA-256 differs from the upgrade client.",
         ));
