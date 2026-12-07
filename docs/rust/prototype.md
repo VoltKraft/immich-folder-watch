@@ -668,10 +668,14 @@ standard user's recovery copy at
 provides the backup command and the machine-side replacement steps.
 
 After the MSI finishes, sign in as the same standard user. Run the
-installed editor once from PowerShell with the migration option.
+installed editor once from PowerShell and wait for the migration to finish.
 
 ```powershell
-& "$env:ProgramFiles\Immich Folder Watch Rust Successor\immich-folder-watch.exe" --migrate-legacy-user
+$editor = "$env:ProgramFiles\Immich Folder Watch Rust Successor\immich-folder-watch.exe"
+$migration = Start-Process -FilePath $editor -ArgumentList '--migrate-legacy-user' -Wait -PassThru
+if ($migration.ExitCode -ne 0) {
+    throw "Profile migration failed (exit $($migration.ExitCode)). Check the retained profile and its recovery copy."
+}
 ```
 
 Then open the editor normally. It selects the imported profile and its
@@ -679,6 +683,11 @@ Startup shortcut points to that profile. Check the saved server, watched
 folder, album and exclusions before adding a new photo. If a separate
 configured WPF user profile already exists without its database, the
 command stops and preserves that profile.
+
+The original 1.6.3 service stored only its settings. If its directory or the
+per-user copy also contains a quarantined synchronization database or an
+unrecognized SQLite companion, recover the full database family before
+switching. Keep those files with the original profile.
 
 In the verified `8823dadd` trial the service had stopped before it could
 reach Immich. After updating the connection in the imported profile, the

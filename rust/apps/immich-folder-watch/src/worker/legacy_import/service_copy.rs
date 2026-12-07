@@ -2,24 +2,9 @@
 //! keeps its required-database check even if a pre-existing user YAML has the same bytes.
 use super::Result;
 use ifw_persistence::config_file::ConfigDirectory;
+pub(super) use ifw_persistence::legacy_import::require_yaml_only_service_directory as require_yaml_only;
 use safe_fs::{Directory, VerifiedFile};
 use std::ffi::OsStr;
-
-const DATABASE_MEMBERS: [&str; 4] = [
-    "sync-state.db",
-    "sync-state.db-wal",
-    "sync-state.db-shm",
-    "sync-state.db-journal",
-];
-
-pub(super) fn require_yaml_only(directory: &Directory) -> Result<()> {
-    for name in DATABASE_MEMBERS {
-        if directory.entry_present(OsStr::new(name))? {
-            return Err("The service migration requires a YAML-only configuration. Restore or import the complete database family instead.".into());
-        }
-    }
-    Ok(())
-}
 
 pub(super) struct ServiceSource {
     pub(super) directory: Directory,
@@ -266,6 +251,35 @@ mod tests {
         fs::write(f.0.join("machine/sync-state.db-journal"), b"recover me").unwrap();
         let user = ConfigDirectory::open(&f.0.join("user")).unwrap();
         assert!(proof.check(&user, Sha256::digest(BYTES).into()).is_err());
+    }
+
+    #[test]
+    fn preserves_quarantined_history_and_unknown_companions_during_service_import() {
+        let f = Fixture::new();
+        let user = f.0.join("user");
+        let machine = f.0.join("machine");
+        for directory in [&machine, &user] {
+            for name in ["SYNC-STATE.DB.CORRUPT-previous", "sync-state.db-mj0001"] {
+                let previous = directory.join(name);
+                fs::write(&previous, b"preserve for recovery").unwrap();
+                assert!(f.copy().is_err());
+                assert!(!user.join("config.yaml").exists());
+                assert!(!f.0.join("receipt").join(prepare::RECEIPT).exists());
+                assert_eq!(fs::read(&previous).unwrap(), b"preserve for recovery");
+                fs::remove_file(previous).unwrap();
+            }
+        }
+        let proof = f.copy().unwrap().unwrap();
+        let selected = ConfigDirectory::open(&user).unwrap();
+        let late = machine.join("sync-state.db.corrupt-old");
+        fs::write(&late, b"older history").unwrap();
+        assert!(
+            proof
+                .check(&selected, Sha256::digest(BYTES).into())
+                .is_err()
+        );
+        assert_eq!(fs::read(&late).unwrap(), b"older history");
+        assert_eq!(fs::read(user.join("config.yaml")).unwrap(), BYTES);
     }
 
     #[test]

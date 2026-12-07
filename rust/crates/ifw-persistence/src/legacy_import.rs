@@ -36,6 +36,39 @@ const MEMBERS: [&str; 5] = [CONFIG, DATABASE, WAL, SHM, JOURNAL];
 const CHANGED: &str = "The selected .NET profile changed. Quit the old application and retry.";
 const UNCERTAIN_WAL: &str = "The .NET database and its journal disagree. Reopen and quit the old application before importing.";
 
+fn check_member_names(dir: &Directory, has_database: bool) -> Result<()> {
+    for entry in dir.entries(100_000)? {
+        let name = entry.name.to_string_lossy();
+        let lower = name.to_ascii_lowercase();
+        if !has_database && lower.starts_with("sync-state.db.corrupt-") {
+            return Err(
+                "The original database was quarantined. Recover it before importing.".into(),
+            );
+        }
+        if (MEMBERS.contains(&lower.as_str()) || lower.starts_with("sync-state.db-"))
+            && !MEMBERS.contains(&name.as_ref())
+        {
+            return Err(
+                "The selected profile contains an unrecognized SQLite or settings filename.".into(),
+            );
+        }
+    }
+    Ok(())
+}
+
+/// The old Windows service kept only YAML. A database, an unfinished settings
+/// transaction or an unidentified SQLite companion requires a full profile recovery.
+pub fn require_yaml_only_service_directory(dir: &Directory) -> Result<()> {
+    require_settings_transaction_absent(dir)?;
+    check_member_names(dir, false)?;
+    for name in [DATABASE, WAL, SHM, JOURNAL] {
+        if dir.entry_present(OsStr::new(name))? {
+            return Err("The service migration requires a YAML-only configuration. Restore or import the complete database family instead.".into());
+        }
+    }
+    Ok(())
+}
+
 struct Member {
     file: VerifiedFile,
     stamp: [u8; 16],
@@ -195,24 +228,7 @@ impl<'a> LegacyImport<'a> {
         if !dir.same_directory(&Directory::open_root(self.source.logical_path())?)? {
             return Err(CHANGED.into());
         }
-        // A super-journal or another unrecognized companion cannot be silently discarded.
-        for entry in dir.entries(100_000)? {
-            let name = entry.name.to_string_lossy();
-            let lower = name.to_ascii_lowercase();
-            if !self.members.contains_key(DATABASE) && lower.starts_with("sync-state.db.corrupt-") {
-                return Err(
-                    "The original database was quarantined. Recover it before importing.".into(),
-                );
-            }
-            if (MEMBERS.contains(&lower.as_str()) || lower.starts_with("sync-state.db-"))
-                && !MEMBERS.contains(&name.as_ref())
-            {
-                return Err(
-                    "The selected profile contains an unrecognized SQLite or settings filename."
-                        .into(),
-                );
-            }
-        }
+        check_member_names(dir, self.members.contains_key(DATABASE))?;
         for name in MEMBERS {
             let physical = if name == CONFIG {
                 self.config_name
