@@ -21,6 +21,16 @@ preserved the previous login entry. See `624609e/checks/gnome-portable-update/re
 `gnome-portable-import-update-2/result.json` and
 `gnome-portable-running-update/result.json` in the same checks directory.
 
+On the local Windows Server 2025 x64 VM the same two releases retained
+disabled startup, then updated the enabled Startup shortcut. After the
+standard user signed out and back in, the new Explorer process started
+the editor from `Portable Größe 50%=Fotos`. The updated worker opened
+the original NTFS profile. The profile argument, five asset IDs and last
+transfer time survived. Private Immich counted three uploads and two
+downloads before and after restart. The 3 GiB guest shut down normally.
+See `624609e/checks/windows-portable-update-2/verified.json`, SHA-256
+`2a11bf24f3de7449c33f7463fec8badc2c7fa96380d9d6c38877473efd3b5fb6`.
+
 ### Native log target when opening a profile from another platform
 
 The portable Linux x64 package at `624609e7` has SHA-256
@@ -55,6 +65,9 @@ and uninstall. The stock Documents portal still refused the fourth,
 external test file. See `624609e/checks/gnome-portable-update/result.json`
 and `624609e/checks/gnome-flatpak-update/result.json`. The new bundle
 SHA-256 is `2386314417b49c6a50c86707414edc0227fadb9919c6c3f9448292fcb66cb033`.
+With an explicit grant limited to the external camera folder, the same bundle
+uploaded its photo exactly once across two sessions. The neighboring folder
+stayed hidden. See `624609e/checks/gnome-flatpak-direct-folder/result.json`.
 
 The Windows x64 compiler inputs at the same product revision produced
 two byte-identical portable ZIPs with SHA-256
@@ -63,6 +76,10 @@ The [local Windows trial](../tools/rust-qa/windows-local/desktop-connection/READ
 exercises the saved Linux target and the effective Windows file destination
 before the first Save. See `624609e/checks/windows-package.json` for the
 compiler and package evidence.
+In the first combined guest run, the follow-up log-target observer stopped
+when Windows UI Automation refused to expand a combo box. The completed
+portable sign-in has its own receipt. See
+`624609e/checks/windows-portable-update-2/log-target-failure.json`.
 
 ### Installed GNOME update at `1e88621d`
 

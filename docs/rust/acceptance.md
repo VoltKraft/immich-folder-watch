@@ -225,6 +225,15 @@ Rust transfer time before adding D. All four originals arrived once.
 
 ### Login startup after moving a portable update
 
+The portable update from `1e88621d` to `624609e7` passed on both x64
+desktops. The local Windows VM signed the standard user out and back in.
+Explorer started the relocated editor with the original profile argument,
+five asset IDs and the same last transfer time. GNOME reopened the original
+database through both GIO and the generated systemd user service. It also
+reopened a registered .NET import with the original selection token.
+Both platforms preserved disabled login startup.
+[Native package results](../status.md#portable-login-from-a-new-directory-at-624609e7).
+
 For the installed GNOME Flatpak, two simultaneously open profiles exercised
 the portal entry after the `f0659bae` to `1311dc8c` update. GIO launched
 the selected profile twice with its original database. Its photo reached
