@@ -28,6 +28,23 @@ and recovered the soft-deleted original. See
 `624609e/checks/gnome-import-file-log/result.json` and
 `624609e/checks/immich-transfers.json`.
 
+The portable update from `1e88621d` to this archive passed both GNOME
+background starts after removal of the old executable. Three originals
+reached Immich once each. The private Flatpak also updated from the same
+previous release and kept its three committed mappings through restart
+and uninstall. The stock Documents portal still refused the fourth,
+external test file. See `624609e/checks/gnome-portable-update/result.json`
+and `624609e/checks/gnome-flatpak-update/result.json`. The new bundle
+SHA-256 is `2386314417b49c6a50c86707414edc0227fadb9919c6c3f9448292fcb66cb033`.
+
+The Windows x64 compiler inputs at the same product revision produced
+two byte-identical portable ZIPs with SHA-256
+`c707f367c63732e9c030c25ff9ecdd1551229e81aeab8135f64d93fbd333472e`.
+The [local Windows trial](../tools/rust-qa/windows-local/desktop-connection/README.md)
+exercises the saved Linux target and the effective Windows file destination
+before the first Save. See `624609e/checks/windows-package.json` for the
+compiler and package evidence.
+
 ### Installed GNOME update at `1e88621d`
 
 In a private GNOME Shell 51.1 session the installed Flatpak updated from
