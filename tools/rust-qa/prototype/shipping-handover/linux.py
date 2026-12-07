@@ -95,6 +95,9 @@ def run(args):
         reader_pins.update(profileSuccessor=later, profileSuccessorUpdater=sha(helper))
         reader_mounts += [(successor, '/profile-successor.flatpak'), (helper, '/profile-successor-upgrade')]
         test_sources.append(HERE / 'installed_profile_successor.py')
+        if args.recover_ordinary_update:
+            reader_pins['recoverOrdinaryUpdate'] = True
+            test_sources.append(HERE.parent / 'flatpak/ordinary_profile_update.py')
     if args.album_poll:
         test_sources.append(HERE / 'album_poll.py')
     if args.import_profile:
@@ -182,6 +185,8 @@ if __name__ == '__main__':
                         help='Also update the imported Rust profile through this later same-ID Flatpak bundle')
     parser.add_argument('--profile-successor-updater', type=Path,
                         help='Verified host executable for the update from the first installed Rust version')
+    parser.add_argument('--recover-ordinary-update', action='store_true',
+                        help='Recover after the regular Flatpak updater already installed the successor')
     operation = parser.add_mutually_exclusive_group()
     operation.add_argument('--retired-yaml-control', action='store_true',
                            help='Open the signed shipping desktop with its YAML preserved under the retirement name')
@@ -232,6 +237,8 @@ if __name__ == '__main__':
         parser.error('--installed-profile-successor requires its matching --profile-successor-updater')
     if args.installed_profile_successor and not args.installed_profile_copy:
         parser.error('--installed-profile-successor requires --installed-profile-copy')
+    if args.recover_ordinary_update and not args.installed_profile_successor:
+        parser.error('--recover-ordinary-update requires --installed-profile-successor')
     if args.legacy_stage_worker and not args.guided_import:
         parser.error('--legacy-stage-worker requires --guided-import')
     if (args.import_file_logs or args.ordinary_launch or args.guided_import or args.repeat_import or args.desktop_export) and not args.import_profile:

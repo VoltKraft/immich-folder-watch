@@ -221,7 +221,8 @@ def trial(root, profile, launch, predecessor, pins, result):
         if later_package:
             rust_rows = second.update_and_watch(root, package, later_package, result['secondRustPackage'], config,
                                                 destination, sessions, installed_worker, desktop_env, peer,
-                                                bodies[:2], photos[2], bodies[2])
+                                                bodies[:2], photos[2], bodies[2],
+                                                recover_ordinary=pins.get('recoverOrdinaryUpdate', False))
             assert files(profile) == parked_files and rows(database, immutable=True) == donor_rows
 
         def restore(*options):

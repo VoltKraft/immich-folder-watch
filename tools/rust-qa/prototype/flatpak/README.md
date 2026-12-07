@@ -105,6 +105,50 @@ retains the profile and suspends transfers. Use this host command for
 the package change when the imported profile is in use. The normal Flatpak
 update command above applies to independent Rust profiles.
 
+### Recover after Flatpak updated the application first
+
+These commands apply to the private x64 packages above when regular Flatpak
+updates have already installed `f0659bae` over `a75c82dc` and the profile
+helper has never started that update. Quit Immich Folder Watch in each
+session. Keep the existing per-user installation, registered Rust profile
+and parked .NET donor. The same signed origin must retain the previous
+commit and advertise the approved successor.
+
+```sh
+ref=app/io.github.voltkraft.immich-folder-watch/x86_64/master
+flatpak --user info --show-origin "$ref"
+flatpak --user info --show-commit "$ref"
+flatpak --user update --no-deps --no-related \
+  --commit=aa8a8822c5d41b043d263283965e183af92b96391ab67b91382fbbfffa14c7d7 "$ref"
+./immich-folder-watch-flatpak-upgrade --update-imported-profile --from-origin
+flatpak run --user "$ref"
+```
+
+The initial installed commit for this recovery is
+`4719695a8c04b8c41d13a0cce4232c84b38983b4ade4a65c833709e846f61870`.
+The explicit package rollback puts the authorized writer back in the
+same installation. The helper can then verify the redeployed version,
+record its actual deployment marker and update the existing profile.
+If the signed earlier commit is unavailable, preserve the profile and
+its donor until that package is available again.
+
+To reproduce the native check, add `--recover-ordinary-update` to the
+[two-package signed GNOME trial](../shipping-handover/README.md#update-the-installed-rust-profile-a-second-time).
+The observer uses the regular Flatpak command to install the advertised
+successor, checks the refused scan and host confirmation, redeploys the
+earlier signed commit and repeats the protected update. The new Rust
+desktop and returning .NET desktop each contribute one further original.
+
+The December 7 run retained the registered profile and SQLite inodes
+4205 and 4210. The earlier package's original deployment marker had
+inode 3831. The authenticated rollback produced inode 5020, which the
+host recorded when starting the protected update. The earlier worker
+read two existing mappings with zero uploads. Four distinct originals
+reached the private server across the full return to .NET.
+The local receipt is
+`artifacts/rust/prototype/f0659ba/checks/regular-update-rollback-1/result.json`
+with SHA-256 `ae1369abc320302f2635870fb55d0f88bea1d06c8edcd5d259bf840410356bdd`.
+
 ## Use an external test folder
 
 Select the folder in the editor's chooser. On a GNOME Documents portal

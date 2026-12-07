@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import signal
 import subprocess
+import sys
 
 from gi.repository import Gio, OSTree
 
@@ -135,7 +136,7 @@ def interrupted_update(marker, initial, successor):
 
 
 def update_and_watch(root, initial, successor, result, marker, destination, initial_sessions,
-                     installed_worker, environment, peer, before_bodies, photo, body):
+                     installed_worker, environment, peer, before_bodies, photo, body, *, recover_ordinary=False):
     before_rows = initial_sessions[-1]['rows']
     selection = initial_sessions[-1]['selection']
     history = destination / 'active/sync-state.db'
@@ -173,22 +174,34 @@ def update_and_watch(root, initial, successor, result, marker, destination, init
         assert not (marker / 'returning.json').exists() and deployment()['commit'] == initial['commit']
     finally:
         held.rename(signature)
-    result['interruption'] = interrupted_update(marker, initial, successor)
-    denied = command([*installed_worker, '--profile', str(destination), '--expect-profile', selection, 'scan'],
-                     expect_success=False)
-    assert str(destination) in denied['message'] and '--update-imported-profile --from-origin' in denied['message'], denied
-    assert stopped_rows(history) == before_rows and peer.uploads == before_bodies, denied
-    result['beforeConfirmation'] = denied
-    installed_ref = Path(deployment()['location']) / 'files/.ref'
-    recovered_ref = identity(installed_ref)
+    if recover_ordinary:
+        sys.path.append('/prototype/flatpak')
+        import ordinary_profile_update
+        recovery = ordinary_profile_update.recover(initial, successor, marker, destination, selection, installed_worker,
+                                                   photo.parent / 'ordinary-update-only.jpg', peer, before_bodies, before_rows)
+        result['ordinaryRecovery'] = recovery
+    else:
+        result['interruption'] = interrupted_update(marker, initial, successor)
+        denied = command([*installed_worker, '--profile', str(destination), '--expect-profile', selection, 'scan'],
+                         expect_success=False)
+        assert str(destination) in denied['message'] and '--update-imported-profile --from-origin' in denied['message'], denied
+        assert stopped_rows(history) == before_rows and peer.uploads == before_bodies, denied
+        result['beforeConfirmation'] = denied
+        prior_ref = identity(Path(deployment()['location']) / 'files/.ref')
     result['confirmed'] = command(UPDATE, expect_success=True)
     ready = transition(marker, 'ready', initial, successor)
     ready_identity = identity(marker / 'returning.json')
-    assert ready_identity != result['interruption']['pendingFile']
+    installed_ref = Path(deployment()['location']) / 'files/.ref'
+    recovered_ref = identity(installed_ref)
+    if recover_ordinary:
+        recovery['witnessedSourceRef'] = ordinary_profile_update.confirmed_source(marker, successor, recovery['restoredPackage']['ref'])
+    else:
+        assert ready_identity != result['interruption']['pendingFile'] and prior_ref == recovered_ref
+        assert ready == dict(result['interruption']['pending'], state='ready')
     result['ready'] = ready
     result['repeatConfirmation'] = command(UPDATE, expect_success=True)
     assert transition(marker, 'ready', initial, successor) == ready
-    assert identity(installed_ref) == recovered_ref and ready == dict(result['interruption']['pending'], state='ready')
+    assert identity(installed_ref) == recovered_ref
     assert witness_files(marker, original['donorReceipts']) == original['donorReceipts']
     assert witness_files(destination, original['importReceipt']) == original['importReceipt']
     assert witness_files(destination / 'active', original['yaml']) == original['yaml']
