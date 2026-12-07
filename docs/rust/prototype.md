@@ -439,6 +439,8 @@ copy before opening the new editor. If startup was off, it stays off.
 On GNOME, keep the same spelling of the profile directory when opening the
 update. The login entry supports spaces, quotes, percent and dollar signs,
 backticks and literal backslashes in the program and profile paths.
+For paths containing a dollar sign, backtick or backslash, the login entry
+uses the system's `/bin/sh` and `/usr/bin/basenc` from GNU Coreutils.
 
 The desktop checks the project's stable
 GitHub release once per primary start. Settings lets you repeat the check.

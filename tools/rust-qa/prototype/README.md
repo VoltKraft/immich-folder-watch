@@ -523,6 +523,9 @@ a literal backslash, dollar sign and backtick in both the new program path
 and the existing profile path. Use an earlier archive that could register
 this profile. Verify the running editor and worker after each background
 launch and compare the database identity, original asset IDs and upload count.
+Use `--literal-program --imported-from DONOR` to check the same program
+path with a registered .NET import. Compare the selection token in the
+running editor's arguments with the token issued before the update.
 For Windows use the [local Server 2025 trial](../windows-local/desktop-connection/README.md#updating-the-portable-directory-with-login-startup-enabled).
 
 For the default scope of Add watched folder, use

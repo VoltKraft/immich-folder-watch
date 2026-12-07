@@ -52,7 +52,7 @@ def extract(archive, directory):
 
 def selected_flags(args):
     flags = ('old_running', 'separate', 'reference', 'remove_old', 'config_link', 'special_paths',
-             'literal_paths', 'check_refused_path')
+             'literal_paths', 'literal_program', 'check_refused_path')
     return ['--' + name.replace('_', '-') for name in flags if getattr(args, name)]
 
 
@@ -101,8 +101,8 @@ def run(args):
     with tempfile.TemporaryDirectory(prefix='ifw-gnome-update-') as tmp:
         work = Path(tmp)
         old, old_build = extract(args.archives[0], work/'Old portable version')
-        new_folder = 'Aktualisiert "50%=Größe"' if args.special_paths else 'Updated portable version'
-        if args.literal_paths:
+        new_folder = 'Aktualisiert "50%=Größe"' if args.special_paths or args.literal_program else 'Updated portable version'
+        if args.literal_paths or args.literal_program:
             new_folder += r' \x61 $HOME `Fotos`'
         new, new_build = extract(args.archives[1], work/new_folder)
         assert args.reference == (old_build['revision'] == new_build['revision'])
@@ -204,6 +204,7 @@ def run(args):
         assert config.is_symlink() == args.config_link
         assert config_identity == (config.lstat().st_ino, config.stat().st_ino)
         report = dict(specialPaths=args.special_paths, literalPaths=args.literal_paths,
+                      literalProgram=args.literal_program,
                       symlinkedConfigHome=args.config_link, configHomeInodes=config_identity,
                       gnome=subprocess.check_output(['gnome-shell', '--version'], text=True).strip(),
                       server=version, image=SERVER, previous=old_build, updated=new_build, stages=reports,
@@ -245,7 +246,7 @@ class DesktopChild:
 
 
 @contextmanager
-def generated_service(unit, work, wait_for):
+def generated_service(unit, work, executable, wait_for):
     """Run the generated service once with the private GNOME bus and profile."""
     host_runtime = Path('/run/user') / str(os.getuid())
     manager_env = dict(os.environ, XDG_RUNTIME_DIR=str(host_runtime),
@@ -291,7 +292,15 @@ def generated_service(unit, work, wait_for):
                             raise RuntimeError(f'{service.name} exited before the desktop started ({starter.returncode})')
                         result = subprocess.run([*systemctl, 'show', '-p', 'MainPID', '--value', service.name],
                                                 env=manager_env, capture_output=True, text=True, timeout=5)
-                        return int(result.stdout.strip() or '0') if result.returncode == 0 else None
+                        pid = int(result.stdout.strip() or '0') if result.returncode == 0 else 0
+                        if not pid:
+                            return None
+                        # systemd can report the launcher's PID during execve. Read its
+                        # environment only once that same PID is the packaged editor.
+                        try:
+                            return pid if executable.samefile(Path('/proc', str(pid), 'exe')) else None
+                        except (FileNotFoundError, PermissionError, ProcessLookupError):
+                            return None
                     pid = wait_for(main_pid, 12, 'systemd did not start the generated login service')
                     values = Path('/proc', str(pid), 'environ').read_bytes().split(b'\0')
                     for name in ('HOME', 'XDG_RUNTIME_DIR', 'DBUS_SESSION_BUS_ADDRESS'):
@@ -536,6 +545,9 @@ def session(args):
                     assert check.get_state_set().contains(Atspi.StateType.CHECKED)
                 quit_app(updated, updated_log)
             new_argv = command()
+            if args.literal_program:
+                assert entry.read_text().split('\nExec=', 1)[1].startswith('/bin/sh -c ')
+                assert binding and new_argv[-2:] == binding
             assert state(database) == (before, clock) and initial_config == sha(profile/'active/config.yaml')
             write(output/'update.json', dict(bus=bus_id, first=initial, foregroundActivationWhileOldRunning=running,
                                             updated=current, scan=scan, originalArgv=old_argv,
@@ -573,7 +585,7 @@ def session(args):
             body = unit.read_text()
             exec_start, = [line for line in body.splitlines() if line.startswith('ExecStart=:')]
             assert f'SourcePath={entry}' in body
-            if not args.special_paths:
+            if not args.special_paths and not args.literal_program:
                 # The ordinary fixture paths need only space quoting in the generated unit.
                 assert exec_start == 'ExecStart=:' + ' '.join(f'"{arg}"' if ' ' in arg else arg for arg in command())
             (output/'generated-autostart.service').write_text(body)
@@ -617,7 +629,7 @@ def session(args):
             service_launch = None
             if args.special_paths:
                 before_systemd = state(database)
-                with generated_service(unit, work, wait_for) as (app, runtime_unit):
+                with generated_service(unit, work, target, wait_for) as (app, runtime_unit):
                     service_launch = observe_login(app)
                     assert state(database) == before_systemd
                     (work/'My test photos/after systemd login.png').write_bytes(png())
@@ -646,6 +658,7 @@ if __name__ == '__main__':
     parser.add_argument('--config-link', action='store_true', help='use a symlink to the private GNOME configuration directory')
     parser.add_argument('--special-paths', action='store_true', help='move into a directory containing a percent sign, quotes, equals and non-ASCII text, with an explicit profile containing the same characters')
     parser.add_argument('--literal-paths', action='store_true', help='also include literal backslashes, dollar signs and backticks in the program and profile directories')
+    parser.add_argument('--literal-program', action='store_true', help='use a program directory with literal path characters for the bound Flatpak import and launch its entry through GIO')
     parser.add_argument('--check-refused-path', action='store_true', help='also open the update from a directory with a literal backslash, then remove and try to enable a legacy entry there')
     parser.add_argument('--old-running', action='store_true', help='also open the new executable while the previous watcher runs at login')
     parser.add_argument('--remove-old', action='store_true', help='remove the old directory before opening the update')
@@ -661,6 +674,8 @@ if __name__ == '__main__':
         if arguments.check_refused_path or arguments.reference:
             parser.error('--literal-paths checks two successful launches of the updated package')
         arguments.special_paths = True
+    if arguments.literal_program and not arguments.session and not arguments.imported_from:
+        parser.error('--literal-program exercises a bound imported profile')
     if arguments.special_paths:
         if arguments.imported_from:
             parser.error('--special-paths exercises an explicit profile')

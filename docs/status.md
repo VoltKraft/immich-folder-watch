@@ -201,8 +201,49 @@ The combined package and runtime receipt is
 
 ### Login startup after moving a portable update
 
-The tested archives are in `artifacts/rust/prototype/d97ff1e`. Both archives
-were packed twice with identical results.
+The portable packages at `8c1996c2` passed a move to a new directory on
+both x64 desktops. Extract the archive and open the new copy once with
+the same profile before signing out. [Update instructions](rust/prototype.md).
+
+| Archive under `artifacts/rust/prototype/8c1996c` | SHA-256 |
+| --- | --- |
+| `windows-x64/immich-folder-watch-windows-x64.zip` | `748edbfd4f5f783ddd4c1b2dae63bf7d41f92864fbe07c22fc6b377cc29b51b2` |
+| `linux-x64/immich-folder-watch-linux-x64.tar.gz` | `1fc2445220410644e96bd41271b4ec997f5f166417955e70949e0748c83cb294` |
+
+The local Windows Server 2025 x64 VM used 2 GiB of RAM. After a standard
+user signed out and signed back in, the new Explorer process started the
+editor from `Portable Größe 50%=Fotos`. The updated worker opened the
+same profile. All five asset IDs and the exact account time survived.
+Private Immich counted three uploads and two downloads, each once. Job
+Notebook passed and the guest shut down normally. See
+`8c1996c/checks/windows-portable-update/verified.json`.
+Both archives were packed twice. The joint receipt is
+`8c1996c/checks/portable-update-x64.json`, SHA-256
+`58efd48522868bf5a0179f818874cdf5e0798cc60e0ed8fc3d79316454f6662b`.
+
+At `8c1996c2` the GNOME editor also updates the login entry when the new
+package and the existing profile each have a backslash, dollar sign and
+backtick in their names. With the old directory removed, GDesktopAppInfo
+and the systemd user service each started the new editor and worker. Both
+opened the original SQLite database. Private Immich 3.4.2 received the
+photo uploaded before the move and one new photo per background launch,
+each exactly once. With the same paths the preceding `d97ff1e` editor
+left its login entry pointing to the missing old executable.
+See `8c1996c/gnome-literal-login-2/result.json` and
+`d97ff1e/gnome-literal-profile-control-20261207/refused-update.json`.
+The first service observer read the process environment during `exec`.
+The successful run waited for the packaged editor image before checking
+the private GNOME session.
+
+The same archive reopened the default profile after updating with the old
+editor running. A separate GNOME run opened a profile imported from .NET
+from the new program folder with literal characters in its name. GIO
+passed its original selection token to the editor. The worker retained
+four existing mappings and both account times and added one photo. Job
+Notebook completed its hidden job and reopened its saved settings.
+See `8c1996c/checks/gnome-literal-login.json`.
+
+The earlier `d97ff1e` packages were also packed twice with identical results.
 
 | Archive | SHA-256 |
 | --- | --- |

@@ -164,13 +164,23 @@ and the return to the signed application retained the existing transfer rows.
 
 ### Login startup after moving a portable update
 
+The `8c1996c2` portable editor also reopened an explicit GNOME profile
+with a literal backslash, dollar sign and backtick after the old program
+folder was removed. GDesktopAppInfo and the generated systemd user service
+each started the new editor and worker with the original database. Private
+Immich received the two new photos in the background. In a separate run GIO
+passed the original .NET import token through the new login command.
+The same revision passed a real sign-out and sign-in on the local Windows
+Server 2025 x64 desktop. Explorer started the updated editor and the worker
+retained all five asset IDs. [Native update trials](../status.md#login-startup-after-moving-a-portable-update).
+
 At `d97ff1e` the local Windows x64 guest signed in from the updated folder
 `Portable Größe 50%=Fotos` and retained the five mappings and their account
 time. The GNOME archive reopened the default, explicit and registered .NET
 profiles. GDesktopAppInfo and the generated systemd service each launched
 the new Linux editor from a quoted path containing a percent sign. The
 worker used the original database and uploaded one new photo per start.
-GNOME reports a visible refusal for a backslash, dollar sign or backtick
+That GNOME build reported a visible refusal for a backslash, dollar sign or backtick
 in a program or profile path and preserves the previous login entry.
 The native receipts are in `d97ff1e/checks/portable-update-x64.json`.
 
