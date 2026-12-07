@@ -61,7 +61,7 @@ try {
         $checked=& $observeLogin -Pending $nextLogin -Edition $ready -CheckLaunchAliases:([bool]$job.portableUpdate.checkLaunchAliases)
         $bytes=[IO.File]::ReadAllBytes($checked)
         if ($bytes.Length -gt 131072) {throw 'Unexpected portable sign-in result size.'}
-        if ($job.portableUpdate.checkConnectionDetails -or $job.portableUpdate.checkTrayRestart) {
+        if ($job.portableUpdate.checkConnectionDetails -or $job.portableUpdate.checkTrayRestart -or $job.portableUpdate.checkBuildLanguage) {
             $port.WriteLine('IFW-DESKTOP LOGINPROOF ' + [Convert]::ToBase64String($bytes))
             $login = Get-Content -Raw -Encoding UTF8 -LiteralPath $checked | ConvertFrom-Json
         }
@@ -73,6 +73,22 @@ try {
             $observed = [IO.File]::ReadAllBytes($out)
             if ($observed.Length -gt 131072) {throw 'Unexpected connection diagnostics result size.'}
             $port.WriteLine('IFW-DESKTOP CONNECTIONDETAILS ' + [Convert]::ToBase64String($observed))
+        }
+        if ($job.portableUpdate.checkBuildLanguage) {
+            $script=Join-Path $jobs 'tools\rust-qa\prototype\shipping-handover\windows\build_language.py'
+            $out='C:\ifw-ui\build-language.json'
+            $diagnostic='C:\ifw-ui\build-language.err'
+            $observer=Start-Process -FilePath 'C:\ifw-runtime\python.exe' -PassThru -Wait -NoNewWindow -RedirectStandardError $diagnostic -ArgumentList @(
+                '-X','utf8','-IB',('"'+$script+'"'),('"'+$login.windowsLogin.startupTarget+'"'),$job.sourceRevision,('"'+$out+'"'))
+            if ($observer.ExitCode -eq 0) {
+                $observed=[IO.File]::ReadAllBytes($out)
+                if ($observed.Length -gt 131072) {throw 'Unexpected build and language report size.'}
+                $port.WriteLine('IFW-DESKTOP BUILDLANGUAGE '+[Convert]::ToBase64String($observed))
+            } else {
+                $message=[IO.File]::ReadAllText($diagnostic)
+                $message=$message.Substring([Math]::Max(0,$message.Length-3500))
+                $port.WriteLine('IFW-DESKTOP LANGUAGEFAILURE '+[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($message)))
+            }
         }
         if ($job.portableUpdate.checkTrayRestart) {
             $script=Join-Path $jobs 'tools\rust-qa\prototype\shipping-handover\windows\tray_restart.py'

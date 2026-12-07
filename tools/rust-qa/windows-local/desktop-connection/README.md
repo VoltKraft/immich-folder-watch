@@ -244,8 +244,8 @@ python3 -B tools/rust-qa/windows-local/desktop-connection/install.py \
   --portable-update-from "$previous_zip" "$previous_receipt" "$vc_redist_x64"
 ```
 
-Use the archived `8c1996c` ZIP for an update from the previous verified
-portable desktop. The earlier `5fae0a1` control is also supported. Use the
+Use the archived `e2b012b` ZIP to update from the December 7 portable desktop.
+The `6a25a83`, `8c1996c` and `5fae0a1` controls are also supported. Use the
 signed offline runtime below and the private Immich peer above. The editor enables its original shortcut, then the observer
 opens the new program while the original still runs. For a second comparison,
 it closes the old program, restores the original shortcut bytes, moves the old
@@ -266,6 +266,13 @@ Windows, child watcher, shortcut command, original asset IDs and account clock.
 For an independent tray and hidden-job check in this same guest, also pass
 `--consumer-build DIRECTORY` with the verified Job Notebook compiler output
 from the same commit. Its result is recorded separately under `jobNotebook`.
+
+Add `--check-build-language` to open the relocated editor after the login proof
+using a synthetic .NET profile imported with `language: eN`, then an explicit
+profile with `language: DE`. The observer checks the selected language and
+the local version shown before and after the manual update check. A loopback
+proxy refuses the release requests. Compare `build-language.json` with
+`portable-signin.json` for the executable and Explorer session.
 
 Add `--check-launch-aliases` to run two more launches in the signed-in
 session. The observer starts the editor with `--AUTOSTART` and the packaged

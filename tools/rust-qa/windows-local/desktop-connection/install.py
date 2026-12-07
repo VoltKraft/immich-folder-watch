@@ -107,7 +107,7 @@ def answer(seed, compact, standard=None):
 
 def observer_files(job, trial, output, *, compare_albums=False, compare_inventory=False, compare_membership=False,
                    compare_rollback=False, compare_hot=False, compare_batch=False, first_start=False, runtime_control=False, portable_update=False,
-                   check_login_connection=False, check_tray_restart=False):
+                   check_login_connection=False, check_tray_restart=False, check_build_language=False):
     files = {}
     if trial == 'installed-cutover':
         return runpy.run_path(str(HERE/'cutover_disc.py'))['observers'](job)
@@ -172,7 +172,7 @@ def observer_files(job, trial, output, *, compare_albums=False, compare_inventor
         return runpy.run_path(str(HERE/'https_disc.py'))['assemble'](QA, job, output, IMMICH_FILES,
                                                                      video=trial == 'real-immich-video')
     if trial == 'three-folders':
-        files.update(runpy.run_path(str(HERE/'three_folder_disc.py'))['assemble'](QA, job, output, runtime_control, portable_update))
+        files.update(runpy.run_path(str(HERE/'three_folder_disc.py'))['assemble'](QA, job, output, runtime_control, portable_update, check_build_language))
         if portable_update:
             files.update(observer_files(job, 'desktop-consumer', output))
         if check_tray_restart:
@@ -342,7 +342,7 @@ def add_hot_control(job, control, files):
 
 def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=None, powershell=None, album_control=None,
             consumer_build=None, inventory_control=None, membership_control=None, rollback_control=None, connection_control=None,
-            hot_control=None, space_control=None, batch_control=None, first_start_control=None, runtime_control=None, portable_update=None, console_login=None, prototype_msi=None, cutover=None, installed_profile=False, check_launch_aliases=False, minor_update=None, minor_guard_probe=False, minor_guard_client=None, check_login_connection=False, minor_shortcut_starts=False, check_tray_restart=False):
+            hot_control=None, space_control=None, batch_control=None, first_start_control=None, runtime_control=None, portable_update=None, console_login=None, prototype_msi=None, cutover=None, installed_profile=False, check_launch_aliases=False, minor_update=None, minor_guard_probe=False, minor_guard_client=None, check_login_connection=False, minor_shortcut_starts=False, check_tray_restart=False, check_build_language=False):
     if bootstrap.digest(iso) != bootstrap.ISO_SHA or bootstrap.digest(python) != bootstrap.PYTHON_SHA:
         raise ValueError('The ISO or Python runtime differs from the verified input.')
     receipt = json.loads(receipt_file.read_bytes())
@@ -434,6 +434,8 @@ def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=N
             inputs[key]['checkLaunchAliases'] = True
         if check_login_connection:
             inputs[key]['checkConnectionDetails'] = True
+        if check_build_language:
+            inputs[key]['checkBuildLanguage'] = True
         if check_tray_restart:
             inputs[key]['checkTrayRestart'] = True
     if consumer_build:
@@ -1133,7 +1135,8 @@ def observe(root, output, iso, inputs, stats, requested, backend, console_login=
                         raise RuntimeError(diag.decode('utf-8', errors='replace'))
                     check_login = inputs.get('portableUpdate', {}).get('checkConnectionDetails')
                     check_tray = inputs.get('portableUpdate', {}).get('checkTrayRestart')
-                    if (check_login or check_tray) and phase == b'LOGINPROOF' and 'portableLoginSession' not in stats:
+                    check_language = inputs.get('portableUpdate', {}).get('checkBuildLanguage')
+                    if (check_login or check_tray or check_language) and phase == b'LOGINPROOF' and 'portableLoginSession' not in stats:
                         login = json.loads(base64.b64decode(details, validate=True))
                         validate_result(inputs, stats['desktop'], login)
                         write_json(output/'portable-signin.json', login)
@@ -1145,6 +1148,17 @@ def observe(root, output, iso, inputs, stats, requested, backend, console_login=
                                         dict(stats['desktop'], session=stats['portableLoginSession']), observation)
                         write_json(output/'connection-details.json', observation)
                         stats['connectionDetailsAccepted'] = True
+                    if check_language and phase == b'BUILDLANGUAGE' and 'buildLanguageAccepted' not in stats:
+                        observation = json.loads(base64.b64decode(details, validate=True))
+                        login = json.loads((output/'portable-signin.json').read_bytes())['windowsLogin']
+                        verify = runpy.run_path(str(QA/'shipping-handover/windows/build_language.py'))['verify']
+                        verify(observation, inputs['revision'], login, inputs['files']['app/immich-folder-watch.exe'])
+                        write_json(output/'build-language.json', observation)
+                        stats['buildLanguageAccepted'] = True
+                    if check_language and phase == b'LANGUAGEFAILURE':
+                        failure = base64.b64decode(details, validate=True).decode('utf-8')
+                        write_json(output/'build-language-failure.json', failure)
+                        stats['buildLanguageAccepted'] = False
                     if check_tray and phase == b'TRAYRESTART':
                         observation = json.loads(base64.b64decode(details, validate=True))
                         tray_inputs = {k:v for k,v in inputs.items() if k != 'consumerSha256'}
@@ -1157,6 +1171,8 @@ def observe(root, output, iso, inputs, stats, requested, backend, console_login=
                         write_json(output/'tray-restart-failure.json', failure)
                         stats['trayRestartAccepted'] = False
                     if phase == b'RESULT' and result is None:
+                        if check_language and 'buildLanguageAccepted' not in stats:
+                            raise RuntimeError('Missing the build and language observation after Windows sign-in.')
                         if check_tray and 'trayRestartAccepted' not in stats:
                             raise RuntimeError('Missing the tray outcome after the verified Windows sign-in.')
                         if check_login and not stats.get('connectionDetailsAccepted'):
@@ -1205,6 +1221,7 @@ def observe(root, output, iso, inputs, stats, requested, backend, console_login=
                                                           compare_membership='membershipControl' in inputs and inputs['trial']=='guided-handover',
                                                           compare_rollback='rollbackControl' in inputs,
                                                           first_start='firstStartControl' in inputs, runtime_control='runtimeControl' in inputs, portable_update='portableUpdate' in inputs,
+                                                          check_build_language=bool(inputs.get('portableUpdate', {}).get('checkBuildLanguage')),
                                                           check_tray_restart=bool(inputs.get('portableUpdate', {}).get('checkTrayRestart')),
                                                           check_login_connection=bool(inputs.get('portableUpdate', {}).get('checkConnectionDetails')),
                                                           compare_batch='batchControl' in inputs, compare_hot='hotJournalControl' in inputs))
@@ -1226,6 +1243,7 @@ def observe(root, output, iso, inputs, stats, requested, backend, console_login=
                                                             compare_membership='membershipControl' in inputs and inputs['trial']=='guided-handover',
                                                             compare_rollback='rollbackControl' in inputs,
                                                             first_start='firstStartControl' in inputs, runtime_control='runtimeControl' in inputs, portable_update='portableUpdate' in inputs,
+                                                            check_build_language=bool(inputs.get('portableUpdate', {}).get('checkBuildLanguage')),
                                                             check_tray_restart=bool(inputs.get('portableUpdate', {}).get('checkTrayRestart')),
                                                             check_login_connection=bool(inputs.get('portableUpdate', {}).get('checkConnectionDetails')),
                                                             compare_batch='batchControl' in inputs, compare_hot='hotJournalControl' in inputs)
@@ -1303,6 +1321,8 @@ def main():
                           help='Compare two locally built private prototype MSIs on the disposable desktop.')
     parser.add_argument('--check-launch-aliases', action='store_true',
                         help='Observe mixed-case hidden starts directly and through the portable starter after sign-in.')
+    parser.add_argument('--check-build-language', action='store_true',
+                        help='Read the offline build and saved language in the relocated editor after sign-in.')
     parser.add_argument('--check-login-connection', action='store_true',
                         help='After verifying portable sign-in, read the failed and recovered check in a separate empty profile.')
     controls.add_argument('--portable-update-from', nargs=3, type=Path, metavar=('OLD_ZIP','OLD_RECEIPT','VC_REDIST'),
@@ -1333,7 +1353,7 @@ def main():
     args = parser.parse_args()
     if args.check_tray_restart and not args.portable_update_from:
         parser.error('Use --check-tray-restart with --portable-update-from.')
-    if (args.check_launch_aliases or args.check_login_connection) and not args.portable_update_from:
+    if (args.check_launch_aliases or args.check_login_connection or args.check_build_language) and not args.portable_update_from:
         parser.error('Use post-login checks with --portable-update-from.')
     portable = args.runtime_control or args.portable_update_from
     if bool(args.cutover_inputs) != (args.trial == 'installed-cutover'):
@@ -1442,7 +1462,7 @@ def main():
             inputs = prepare(root,iso,args.python_zip,args.package,args.receipt,args.storage,args.trial,output,
                              args.msi,args.powershell,args.album_control,args.consumer_build,args.sync_inventory_control,
                              args.membership_control,args.rollback_control,args.connection_control,args.hot_journal_control,
-                             args.hot_space_control,args.batch_control,args.first_start_control,args.runtime_control,args.portable_update_from,console_login,args.prototype_msi_inputs,args.cutover_inputs,args.installed_profile,args.check_launch_aliases,args.minor_update,args.minor_guard_probe,args.minor_guard_client,args.check_login_connection,args.minor_shortcut_starts,check_tray_restart=args.check_tray_restart)
+                             args.hot_space_control,args.batch_control,args.first_start_control,args.runtime_control,args.portable_update_from,console_login,args.prototype_msi_inputs,args.cutover_inputs,args.installed_profile,args.check_launch_aliases,args.minor_update,args.minor_guard_probe,args.minor_guard_client,args.check_login_connection,args.minor_shortcut_starts,check_tray_restart=args.check_tray_restart,check_build_language=args.check_build_language)
             write_json(output/'inputs.json',inputs)
             if requested:
                 raise InterruptedError(f'Supervisor received {requested[0]}.')
@@ -1472,6 +1492,8 @@ def main():
                 raise RuntimeError('The desktop did not return both verified album-directory results.')
             if args.sync_inventory_control and not stats.get('inventoryComparisonAccepted'):
                 raise RuntimeError('The desktop did not return both verified sync inventory results.')
+            if args.check_build_language and not stats.get('buildLanguageAccepted'):
+                raise RuntimeError('The signed-in desktop did not verify both local versions and language selections.')
             if args.check_tray_restart and not stats.get('trayRestartAccepted'):
                 raise RuntimeError('The portable sign-in was verified, but the subsequent Explorer restart check failed.')
             stats['completed'] = True

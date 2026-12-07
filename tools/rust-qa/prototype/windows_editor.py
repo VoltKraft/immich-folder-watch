@@ -64,6 +64,13 @@ public static class NativeEditor {
     }
     static uint Owner(IntPtr h) {uint pid;GetWindowThreadProcessId(h,out pid);return pid;}
     public static bool Active(uint pid) {return Owner(GetForegroundWindow())==pid;}
+    public static bool Wheel(uint pid,int x,int y,int delta) {
+        Point point=new Point {X=x,Y=y};
+        if(!Active(pid)||Owner(WindowFromPoint(point))!=pid||!SetCursorPos(x,y))return false;
+        if(!Active(pid)||Owner(WindowFromPoint(point))!=pid)return false;
+        mouse_event(0x0800,0,0,unchecked((uint)delta),UIntPtr.Zero);
+        return true;
+    }
     public static void Click(uint pid,int x,int y) {
         Point point=new Point {X=x,Y=y};
         if(!Active(pid)||Owner(WindowFromPoint(point))!=pid||!SetCursorPos(x,y))

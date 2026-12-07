@@ -13,7 +13,7 @@ SCRIPTS = ('windows_guest.py', 'windows_editor.py', 'shipping-handover/windows/t
            'shipping-handover/windows/first_immich_controls.ps1', 'shipping-handover/windows/launch_controls.ps1')
 
 
-def assemble(qa, job, output, runtime_control=False, portable_update=False):
+def assemble(qa, job, output, runtime_control=False, portable_update=False, check_build_language=False):
     sys.path.insert(0, str(qa))
     try:
         scenario = runpy.run_path(str(qa/'three_modes.py'))
@@ -43,6 +43,14 @@ def assemble(qa, job, output, runtime_control=False, portable_update=False):
     extra = ('shipping-handover/windows/portable_runtime.py', 'shipping-handover/windows/runtime_dialog.ps1') if runtime_control else ()
     if portable_update:
         extra = tuple('shipping-handover/windows/' + name for name in ('portable_runtime.py', 'portable_update.py', 'portable_update.ps1', 'portable_signin.ps1', 'portable_launch_aliases.ps1'))
+    if check_build_language:
+        extra += ('shipping-handover/windows/build_language.py', 'shipping-handover/windows/build_language.ps1')
+        fixtures = qa.parents[2]/'rust/tests/fixtures/legacy/windows'
+        for name in ('config/defaults.written.yaml', 'sqlite/insensitive.sql'):
+            target = job/'language-fixtures'/name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(fixtures/name, target)
+            files[target.relative_to(job).as_posix()] = hashlib.sha256(target.read_bytes()).hexdigest()
     for source in (*SCRIPTS, *extra):
         name = 'tools/rust-qa/prototype/' + source
         dest = job/name
