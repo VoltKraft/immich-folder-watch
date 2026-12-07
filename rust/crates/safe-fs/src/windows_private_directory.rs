@@ -20,6 +20,20 @@ unsafe extern "system" {
 
 #[link(name = "advapi32")]
 unsafe extern "system" {
+    fn GetSecurityDescriptorOwner(
+        sd: *const c_void,
+        owner: *mut *mut c_void,
+        defaulted: *mut i32,
+    ) -> i32;
+    fn GetSecurityDescriptorDacl(
+        sd: *const c_void,
+        present: *mut i32,
+        acl: *mut *mut c_void,
+        defaulted: *mut i32,
+    ) -> i32;
+    fn GetAclInformation(acl: *mut c_void, info: *mut c_void, len: u32, class: u32) -> i32;
+    fn GetAce(acl: *mut c_void, index: u32, ace: *mut *mut c_void) -> i32;
+
     fn OpenProcessToken(process: RawHandle, access: u32, token: *mut RawHandle) -> i32;
     fn GetTokenInformation(
         token: RawHandle,
@@ -294,6 +308,122 @@ pub(super) fn require_member(file: &File) -> io::Result<()> {
     Ok(())
 }
 
+impl crate::VerifiedFile {
+    /// Require administrative ownership and control of the retained file and the
+    /// machine directory chain. A new sibling may be created in ProgramData.
+    /// No ordinary account may replace the selected child or rewrite its data.
+    pub fn require_machine_source_permissions(&self) -> io::Result<()> {
+        check_machine_permissions(&self.file, false)?;
+        let mut dir = Some(&self.parent);
+        while let Some(current) = dir {
+            check_machine_permissions(&current.0.file, true)?;
+            dir = current.0._parent.as_ref();
+        }
+        Ok(())
+    }
+}
+
+fn machine_principal(sid: *const c_void) -> io::Result<bool> {
+    let mut s = null_mut();
+    // The caller supplies the owner or an ordinary ACCESS_ALLOWED_ACE SID
+    // from the live descriptor that Windows constructed for this file.
+    if sid.is_null() || unsafe { ConvertSidToStringSidA(sid, &mut s) } == 0 {
+        return Err(denied("invalid NTFS trustee"));
+    }
+    let s = Local(s.cast()).text()?;
+    Ok(matches!(
+        s.as_str(),
+        "S-1-5-18"
+            | "S-1-5-32-544"
+            | "S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464"
+    ))
+}
+
+fn check_machine_permissions(file: &File, directory: bool) -> io::Result<()> {
+    let handle = super::reopen_pinned_with_flags(
+        file,
+        READ_CONTROL,
+        super::OPEN_REPARSE_POINT
+            | if directory {
+                super::BACKUP_SEMANTICS
+            } else {
+                0
+            },
+    )?;
+    Descriptor::read(&handle)?.require_machine_permissions(directory)
+}
+
+impl Descriptor {
+    fn require_machine_permissions(&self, directory: bool) -> io::Result<()> {
+        let mut owner = null_mut();
+        let mut defaulted = 0;
+        // The returned pointers borrow the descriptor returned by GetSecurityInfo.
+        if unsafe { GetSecurityDescriptorOwner(self.as_ptr(), &mut owner, &mut defaulted) } == 0 {
+            return Err(io::Error::last_os_error());
+        }
+        if !machine_principal(owner)? {
+            return Err(denied(
+                "the service source is not owned by a machine administrator",
+            ));
+        }
+        let mut present = 0;
+        let mut acl = null_mut();
+        if unsafe {
+            GetSecurityDescriptorDacl(self.as_ptr(), &mut present, &mut acl, &mut defaulted)
+        } == 0
+        {
+            return Err(io::Error::last_os_error());
+        }
+        if present == 0 || acl.is_null() {
+            return Err(denied("the service source has no restricting DACL"));
+        }
+        let mut size_info = [0u32; 3]; // ACL_SIZE_INFORMATION, first field is AceCount.
+        if unsafe { GetAclInformation(acl, size_info.as_mut_ptr().cast(), 12, 2) } == 0 {
+            return Err(io::Error::last_os_error());
+        }
+        // READ_CONTROL, SYNCHRONIZE, generic read/execute, and the specific read
+        // and execute rights allowed by FILE_GENERIC_READ | FILE_GENERIC_EXECUTE.
+        let read_only = 0x0012_00a9 | 0x8000_0000 | 0x2000_0000;
+        // FILE_ADD_FILE / FILE_ADD_SUBDIRECTORY cannot delete an existing child.
+        let allowed = if directory {
+            read_only | 0x6
+        } else {
+            read_only
+        };
+        for index in 0..size_info[0] {
+            let mut ace = null_mut();
+            if unsafe { GetAce(acl, index, &mut ace) } == 0 {
+                return Err(io::Error::last_os_error());
+            }
+            let start = std::ptr::NonNull::new(ace.cast::<u8>())
+                .ok_or_else(|| denied("missing NTFS access entry"))?
+                .as_ptr();
+            // Every ACE starts with the same four-byte ACE_HEADER. Skip inherit-only
+            // entries and ordinary denies. Never subtract denies to cancel a grant.
+            let (kind, flags) = unsafe { (*start, *start.add(1)) };
+            if flags & 8 != 0 || kind == 1 {
+                continue;
+            }
+            if kind != 0 {
+                return Err(denied("unsupported access entry on the service source"));
+            }
+            let size = unsafe { start.add(2).cast::<u16>().read_unaligned() };
+            if size < 16 {
+                return Err(denied("invalid NTFS allowed access entry"));
+            }
+            // ACCESS_ALLOWED_ACE.Mask starts at offset 4 and its variable SID at 8.
+            // GetAce refers to a validated, live ACL owned by this descriptor.
+            let mask = unsafe { start.add(4).cast::<u32>().read_unaligned() };
+            if mask & !allowed != 0 && !machine_principal(unsafe { start.add(8) }.cast())? {
+                return Err(denied(
+                    "another account can change or replace the service source",
+                ));
+            }
+        }
+        Ok(())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -334,5 +464,42 @@ mod tests {
             .unwrap()
             .append_private_record(b"ready")
             .unwrap();
+    }
+}
+
+#[cfg(test)]
+mod machine_source_tests {
+    use super::*;
+    fn check(policy: &str, directory: bool) -> bool {
+        let text = CString::new(policy).unwrap();
+        let mut sd = null_mut();
+        assert_ne!(
+            unsafe {
+                ConvertStringSecurityDescriptorToSecurityDescriptorA(
+                    text.as_ptr(),
+                    1,
+                    &mut sd,
+                    null_mut(),
+                )
+            },
+            0
+        );
+        Descriptor(Local(sd))
+            .require_machine_permissions(directory)
+            .is_ok()
+    }
+    #[test]
+    fn inherited_machine_acl_allows_reads_and_sibling_creation_but_preserves_the_original() {
+        let base = "O:SYD:AI(A;ID;FA;;;SY)(A;ID;FA;;;BA)(A;ID;0x1200a9;;;BU)";
+        assert!(check(base, false));
+        let create = format!("{base}(A;CIID;0x6;;;AU)(A;OICIIOID;FA;;;CO)");
+        assert!(check(&create, true));
+        assert!(!check(&create, false));
+        for right in ["FW", "WD", "WO", "SD", "0x40", "GW", "GA"] {
+            assert!(!check(&format!("{base}(A;ID;{right};;;BU)"), false));
+            assert!(!check(&format!("{base}(A;ID;{right};;;BU)"), true));
+        }
+        assert!(!check("O:BUD:AI(A;ID;FA;;;SY)(A;ID;FR;;;BU)", false));
+        assert!(!check("O:SYD:NO_ACCESS_CONTROL", false));
     }
 }

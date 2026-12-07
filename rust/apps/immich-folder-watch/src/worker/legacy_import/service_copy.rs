@@ -24,6 +24,8 @@ pub(super) fn require_yaml_only(directory: &Directory) -> Result<()> {
 pub(super) struct ServiceSource {
     pub(super) directory: Directory,
     pub(super) file: VerifiedFile,
+    #[cfg(windows)]
+    pub(super) require_machine_acl: bool,
 }
 
 pub(super) struct Provenance {
@@ -32,9 +34,19 @@ pub(super) struct Provenance {
     sha: [u8; 32],
 }
 
+impl ServiceSource {
+    pub(super) fn check(&self) -> Result<()> {
+        #[cfg(windows)]
+        if self.require_machine_acl {
+            self.file.require_machine_source_permissions()?;
+        }
+        require_yaml_only(&self.directory)
+    }
+}
+
 impl Provenance {
     pub(super) fn check(&self, user: &ConfigDirectory, sha: [u8; 32]) -> Result<()> {
-        require_yaml_only(&self.original.directory)?;
+        self.original.check()?;
         if self.sha != sha
             || !self.original.file.is_current_single_link()?
             || !self.copy.is_current_single_link()?
@@ -100,7 +112,7 @@ pub(super) mod prepare {
         if !existing {
             require_yaml_only(root)?;
         }
-        require_yaml_only(&original.directory)?;
+        original.check()?;
         let nonce = if let Some(record) = &recorded {
             record["stage"]
                 .as_u64()
@@ -189,6 +201,8 @@ mod tests {
             ServiceSource {
                 directory: machine,
                 file,
+                #[cfg(windows)]
+                require_machine_acl: false,
             }
         }
         fn copy(&self) -> Result<Option<Provenance>> {

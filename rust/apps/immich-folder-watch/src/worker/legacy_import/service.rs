@@ -123,15 +123,24 @@ pub(crate) fn run() -> Result<()> {
         && let Some(origin) = &service
         && origin.entry_present(config)?
     {
-        super::service_copy::require_yaml_only(origin)?;
-        let original = origin.hold_read_only_file(config)?;
-        let bytes = prepare::original_bytes(&original)?;
+        let original = super::service_copy::ServiceSource {
+            directory: origin.clone(),
+            file: origin.hold_read_only_file(config)?,
+            require_machine_acl: !installed,
+        };
+        original.check()?;
+        let bytes = prepare::original_bytes(&original.file)?;
         if installed {
-            machine::check_receipt(&sid, &original, &editor::hex(Sha256::digest(&bytes).into()))?;
+            machine::check_receipt(
+                &sid,
+                &original.file,
+                &editor::hex(Sha256::digest(&bytes).into()),
+            )?;
             let saved = local_dir
                 .open_directory(OsStr::new("IFW Service 1.6.3 Recovery"))?
                 .hold_read_only_file(config)?;
-            if saved.identity() == original.identity() || prepare::original_bytes(&saved)? != bytes
+            if saved.identity() == original.file.identity()
+                || prepare::original_bytes(&saved)? != bytes
             {
                 return Err("The independent user recovery copy does not match the retained service configuration.".into());
             }
@@ -145,10 +154,7 @@ pub(crate) fn run() -> Result<()> {
             &user_path,
             &journal,
             &journal_path,
-            super::service_copy::ServiceSource {
-                directory: origin.clone(),
-                file: original,
-            },
+            original,
             &bytes,
         )?;
     }

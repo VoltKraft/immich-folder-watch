@@ -767,9 +767,13 @@ pub(super) fn write_pinned(pin: &File) -> io::Result<File> {
 }
 
 fn reopen_pinned(pin: &File, access: u32) -> io::Result<File> {
+    reopen_pinned_with_flags(pin, access, OPEN_REPARSE_POINT)
+}
+
+fn reopen_pinned_with_flags(pin: &File, access: u32, flags: u32) -> io::Result<File> {
     // SAFETY: pin owns a live filesystem handle. ReOpenFile grants a new
     // synchronous handle to that object, independent of its current name.
-    let handle = unsafe { ReOpenFile(pin.as_raw_handle(), access, SHARE_ALL, OPEN_REPARSE_POINT) };
+    let handle = unsafe { ReOpenFile(pin.as_raw_handle(), access, SHARE_ALL, flags) };
     if handle as isize == -1 {
         return Err(io::Error::last_os_error());
     }
