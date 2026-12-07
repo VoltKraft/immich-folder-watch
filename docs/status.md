@@ -91,7 +91,30 @@ checks each passed on the local Windows x64 VM. See
 
 ### Install the Rust desktop as a GNOME Flatpak
 
-Updating the signed 3.0.4 deployment to the actual `d97ff1e` Rust bundle
+The x64 host upgrade command at `234ea978` switched a private per-user
+installation from the original .NET 3.0.4 deployment to the `4a6d0d91`
+Rust bundle. It refused the update while .NET was running. After Quit,
+two launches of the old app from separate session buses were refused
+while Flatpak installed the verified bundle. A repeat call verified the
+same installed Rust files and deployment. The GNOME editor opened in
+English and German. Returning to .NET preserved the donor database and
+its first mapping. Only the next photo uploaded.
+
+On a second installation Flatpak verified the published 3.0.4 commit
+and repository summary using the shipping public key. It then refused the
+unsigned Rust bundle. The old deployment, keyring and verification settings
+survived. The original desktop reopened its transfer and uploaded the next
+photo once. Updating this signed origin requires a candidate it trusts.
+Direct writable use of the .NET donor by the installed Rust editor remains open.
+
+| Ubuntu-built host command and GNOME x64 receipts under `artifacts/rust/prototype/234ea97` | SHA-256 |
+| --- | --- |
+| `linux-x64/immich-folder-watch-flatpak-upgrade` | `6d9728986be42112d63a1c4914adf26ac1c977b350eb2ab043f8fe7cf33ab988` |
+| `checks/flatpak-host-upgrade/result.json` | `3f68e2b48373802f48befc01981ab3ef6b485316b2efdf61e609e069e5b693f3` |
+| `checks/flatpak-signed-origin/result.json` | `e57aba9f22497f074531207396cb16e46f2b0422e354f5dfb7bec1869a96dbff` |
+
+In a private offline Flatpak installation, updating the verified 3.0.4
+deployment to the actual `d97ff1e` Rust bundle
 retained the original .NET profile. The installed worker found the source,
 but confirming the import returned `No such file or directory`. The sandbox
 lacks the host Flatpak CLI used to verify retirement. Rolling back to the

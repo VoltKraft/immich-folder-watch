@@ -54,11 +54,21 @@ def run(args):
         reader_pins['installedFlatpak'] = receipt
         reader_mounts.append((candidate, '/candidate.flatpak'))
         test_sources.extend([HERE / 'same_profile.py', HERE / 'installed_flatpak.py'])
-        if args.portable_after_update:
+        if args.guarded_flatpak_updater:
+            updater = args.guarded_flatpak_updater.resolve(strict=True)
+            reader_pins['guardedFlatpakUpdater'] = sha(updater)
+            reader_mounts.append((updater, '/upgrade'))
+            test_sources.append(HERE / 'guarded_flatpak.py')
+            if args.signed_origin_summary:
+                summary = args.signed_origin_summary.resolve(strict=True)
+                signature_file = summary.with_name(summary.name + '.sig')
+                reader_pins['signedOriginSummary'] = {'summary': sha(summary), 'signature': sha(signature_file)}
+                reader_mounts += [(summary, '/shipping-summary'), (signature_file, '/shipping-summary.sig')]
+        if args.portable_after_update or args.guarded_flatpak_updater:
             desktop = worker.with_name('immich-folder-watch')
             if sha(desktop) != receipt['files']['bin/immich-folder-watch']:
                 raise ValueError('The portable editor must match the installed Rust bundle')
-            reader_pins['portableAfterUpdate'] = True
+            reader_pins['portableAfterUpdate'] = args.portable_after_update
             reader_mounts += [(desktop, '/portable/immich-folder-watch'), (worker, '/portable/immich-folder-watch-worker'),
                               (QA / 'gui', '/gui-qa')]
             test_sources += [HERE / name for name in ('import_profile.py', 'import_flush.py', 'import_desktop.py',
@@ -166,6 +176,10 @@ if __name__ == '__main__':
                         help='prepare the return copy in the GNOME editor and consume it in the signed .NET desktop')
     parser.add_argument('--portable-after-update', action='store_true',
                         help='retain the updated Flatpak data and take it through portable GNOME and back to the signed application')
+    parser.add_argument('--guarded-flatpak-updater', type=Path, metavar='EXECUTABLE',
+                        help='perform the installed Flatpak update through the host-side Rust command')
+    parser.add_argument('--signed-origin-summary', type=Path, metavar='SUMMARY',
+                        help='install from the signed shipping summary and check the private bundle is refused')
     parser.add_argument('--legacy-stage-worker', type=Path,
                         help='also resume an unpublished import created by the original 52b44ec package')
     parser.add_argument('worker', type=Path)
@@ -175,6 +189,10 @@ if __name__ == '__main__':
     args = parser.parse_args()
     if args.portable_after_update and not args.installed_flatpak:
         parser.error('--portable-after-update requires --installed-flatpak BUNDLE')
+    if args.guarded_flatpak_updater and not args.installed_flatpak:
+        parser.error('--guarded-flatpak-updater requires --installed-flatpak BUNDLE')
+    if args.signed_origin_summary and (not args.guarded_flatpak_updater or args.portable_after_update):
+        parser.error('--signed-origin-summary requires the guarded update refusal trial')
     if args.legacy_stage_worker and not args.guided_import:
         parser.error('--legacy-stage-worker requires --guided-import')
     if (args.import_file_logs or args.ordinary_launch or args.guided_import or args.repeat_import or args.desktop_export) and not args.import_profile:

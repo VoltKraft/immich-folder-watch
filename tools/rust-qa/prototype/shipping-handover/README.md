@@ -235,6 +235,25 @@ the original signed app's deployment lock and the retained database. It
 then restores the signed commit and verifies its next upload against a
 loopback API peer. The package and worker must share the same build receipt.
 
+Pass `--guarded-flatpak-updater /absolute/path/to/immich-folder-watch-flatpak-upgrade`
+to exercise the host command against the 3.0.4 deployment and the private
+`4a6d0d9` bundle. The command runs as UID 1000 inside a user namespace.
+The trial checks refusal while the original editor is open. An OSTree
+maintenance lock holds the subsequent real transaction pending while two
+independent login runtimes try to launch the predecessor. After the update,
+the fixture repeats the command, opens the installed Rust editor under GNOME
+and reopens the original profile with the restored .NET package.
+
+Run the same trial in a second output directory with
+`--signed-origin-summary /absolute/path/to/3.0.4.summary` to check the
+shipping origin's refusal of the unsigned candidate. Supply the published
+`repo/summary` and its adjacent `.sig` from the
+[project Flatpak repository](https://voltkraft.github.io/immich-folder-watch/).
+The isolated remote verifies the summary and the original commit with the
+shipping public key. The test checks the unchanged keyring, verification
+settings, deployed files and donor before the original .NET editor reopens
+its mappings and uploads a second photo.
+
 Add `--portable-after-update` to uninstall the updated Flatpak while keeping
 its data and confirm the import with the portable worker. Place the matching
 portable editor alongside the worker. Two GNOME sessions upload one new

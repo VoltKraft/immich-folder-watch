@@ -69,8 +69,11 @@ def portable_round_trip(root, profile, peer, before, donor):
 
 def trial(root, profile, launch, predecessor, pins, report):
     package = pins['installedFlatpak']
-    setup_command(['flatpak', 'build-import-bundle', str(REPO), '/candidate.flatpak'])
-    assert output(['ostree', f'--repo={REPO}', 'rev-parse', REF]) == package['commit'] != pins['ostree']
+    if pins.get('guardedFlatpakUpdater'):
+        assert output(['ostree', f'--repo={REPO}', 'rev-parse', REF]) == pins['ostree'] != package['commit']
+    else:
+        setup_command(['flatpak', 'build-import-bundle', str(REPO), '/candidate.flatpak'])
+        assert output(['ostree', f'--repo={REPO}', 'rev-parse', REF]) == package['commit'] != pins['ostree']
     update = ['flatpak', '--user', 'update', '--noninteractive', '--no-deps', '--no-related']
     run = ['flatpak', 'run', '--user']
     rust = [*run, '--command=immich-folder-watch-worker', REF]
@@ -112,16 +115,16 @@ def trial(root, profile, launch, predecessor, pins, report):
             with generation_lock(marker) as live:
                 assert live['errno'] is not None and live['conflictingOwnerPid'] == report['desktopSessions'][-1]['sandbox']['pid']
                 result['runningPredecessor'] = live
+            if pins.get('guardedFlatpakUpdater'):
+                from guarded_flatpak import refuse_while_running
+                refuse_while_running(result, pins['ostree'])
+                assert mapped(['signed-first-id']) and peer.uploads == [original.read_bytes()]
         def donor():
             assert sorted(p.name for p in profile.glob('sync-state.db*')) == [database.name]
             return dict(configSha256=sha(config), databaseSha256=sha(database), databaseInode=database.stat().st_ino,
                         rows=rows(database, immutable=True))
         before = result['beforeUpdate'] = donor()
-        with generation_lock(marker) as held:
-            assert held['errno'] is None
-            result['predecessorLock'] = held
-            blocked_launch([*run, REF], 'predecessor-locked.log')
-            setup_command([*update, REF])
+        def inspect_successor():
             assert output(['flatpak','--user','info','--show-commit',REF]) == package['commit']
             location = Path(output(['flatpak','--user','info','--show-location',REF]))
             for name in ('immich-folder-watch','immich-folder-watch-worker'):
@@ -132,7 +135,7 @@ def trial(root, profile, launch, predecessor, pins, report):
             proposal = selection['importOffer']
             expect_advice = package['bundleSha256'] != ORIGINAL_CONTROL
             assert proposal.get('requiresPortable', False) is expect_advice
-            if expect_advice and pins.get('portableAfterUpdate'):
+            if expect_advice and (pins.get('portableAfterUpdate') or pins.get('guardedFlatpakUpdater')):
                 from import_profile import desktop_run, stopped_rows
                 default = Path(selection['path'])
                 desktop_run(root, 'installed-advice', 'flatpak_import_advice.py', str(root), str(profile), package['commit'], str(default))
@@ -160,6 +163,22 @@ def trial(root, profile, launch, predecessor, pins, report):
             result['confirmation'] = dict(exit=confirmation.returncode, error=error, destinationExists=dest.exists())
             assert not dest.exists() and donor() == before and peer.uploads == [original.read_bytes()]
             result['copyRefusedAndDonorPreserved'] = True
+
+        if pins.get('signedOriginSummary'):
+            from guarded_flatpak import refuse_unsigned
+            refuse_unsigned(result)
+            assert donor() == before and peer.uploads == [original.read_bytes()]
+        elif pins.get('guardedFlatpakUpdater'):
+            from guarded_flatpak import upgrade
+            upgrade(marker, result, pins['ostree'], package['commit'])
+            inspect_successor()
+        else:
+            with generation_lock(marker) as held:
+                assert held['errno'] is None
+                result['predecessorLock'] = held
+                blocked_launch([*run, REF], 'predecessor-locked.log')
+                setup_command([*update, REF])
+                inspect_successor()
         retained = before
         prior_photos = [original]
         if pins.get('portableAfterUpdate'):
@@ -168,7 +187,8 @@ def trial(root, profile, launch, predecessor, pins, report):
             prior_photos.append(added)
             retained = donor()
             assert retained['rows'] == transfer['rows']
-        setup_command([*update, '--commit='+pins['ostree'], REF])
+        if not pins.get('signedOriginSummary'):
+            setup_command([*update, '--commit='+pins['ostree'], REF])
         assert output(['flatpak','--user','info','--show-commit',REF]) == pins['ostree']
         location = Path(output(['flatpak','--user','info','--show-location',REF]))
         restored = location/'files/lib/immich-folder-watch/immich-folder-watch'
