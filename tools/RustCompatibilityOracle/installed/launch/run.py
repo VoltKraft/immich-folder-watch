@@ -71,7 +71,7 @@ def require_original_reopen(report):
             'Both ordinary exits and removal of the private installation are required')
 
 
-def outer(hosted_runtime, *, background_arguments=False, changed_content_restart=False):
+def outer(hosted_runtime, *, background_arguments=False, changed_content_restart=False, local_runtime_update=False):
     root = HERE.parents[3]
     qa = root / 'tools/rust-qa'
     drivers = [HERE / 'run.py', HERE / 'observe.py', HERE / 'graphics.py', HERE.parent / 'release.json',
@@ -99,10 +99,11 @@ def outer(hosted_runtime, *, background_arguments=False, changed_content_restart
                 copy.parent.mkdir(parents=True, exist_ok=True)
                 copy.write_bytes(data)
         run_frozen(root, frozen, out, sources, hosted_runtime, background_arguments=background_arguments,
-                   changed_content_restart=changed_content_restart)
+                   changed_content_restart=changed_content_restart, local_runtime_update=local_runtime_update)
 
 
-def run_frozen(root, frozen, out, sources, hosted_runtime, *, background_arguments=False, changed_content_restart=False):
+def run_frozen(root, frozen, out, sources, hosted_runtime, *, background_arguments=False, changed_content_restart=False,
+               local_runtime_update=False):
     qa = frozen / 'tools/rust-qa'
     launch = frozen / HERE.relative_to(root)
     sys.path[:0] = [str(launch), str(qa / 'portal-dialog'), str(qa / 'performance')]
@@ -121,8 +122,8 @@ def run_frozen(root, frozen, out, sources, hosted_runtime, *, background_argumen
     key = frozen / 'packaging/flatpak/repository-signing-key.asc'
     require(sha(original) == asset['sha256'] and original.stat().st_size == asset['bytes']
             and sha(metadata) == signature, 'Original release or detached signature differs from the source pins')
-    runtime, runtime_receipt = deployment(hosted_runtime)
-    gl, graphics = graphics_deployment(hosted_runtime)
+    runtime, runtime_receipt = deployment(hosted_runtime, local_refresh=local_runtime_update)
+    gl, graphics = graphics_deployment(hosted_runtime, local_refresh=local_runtime_update)
     inputs = dict(revision=subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=root, text=True).strip(),
                   sources=sources, observerArchive=sha(out / 'observer-source.zip'), architecture=arch,
                   release=release['commit'], tag=release['tag'], asset=asset, ostree=commit, outerNamespaces=namespaces(),
@@ -130,6 +131,8 @@ def run_frozen(root, frozen, out, sources, hosted_runtime, *, background_argumen
                   signatureSha256=signature, publicKeySha256=sha(key), platform=runtime_receipt, graphics=graphics,
                   glRef=graphics['ref'], glCommit=graphics['commit'], glMetadata=graphics['metadata_sha256'])
     optional_mounts = []
+    if local_runtime_update:
+        inputs['localRuntimeUpdate'] = True
     if background_arguments:
         inputs['backgroundArguments'] = True
         optional_mounts = ['--ro-bind', str(qa / 'gui'), '/gui']
@@ -178,7 +181,7 @@ def inside():
         os.umask(0o077)
         Path.home().mkdir()
         Path('/run/user/0').chmod(0o700)
-        prepare_runtime(inputs['platform']['commit'])
+        prepare_runtime(inputs['platform']['commit'], local_refresh=inputs.get('localRuntimeUpdate', False))
         gl = Path('/tmp/private-flatpak-system') / inputs['glRef'] / inputs['glCommit']
         require(sha(gl / 'metadata') == inputs['glMetadata'], 'Unexpected private GL runtime')
         (gl.parent / 'active').symlink_to(gl.name)
@@ -243,7 +246,10 @@ if __name__ == '__main__':
         inside()
     else:
         parser = argparse.ArgumentParser(description=__doc__)
-        parser.add_argument('--hosted-runtime', type=Path, help='verified native Platform deployment on a disposable runner')
+        runtime = parser.add_mutually_exclusive_group()
+        runtime.add_argument('--hosted-runtime', type=Path, help='verified native Platform deployment on a disposable runner')
+        runtime.add_argument('--local-runtime-update', action='store_true',
+                             help='use the reviewed updated local x64 Platform and GL deployments')
         mode = parser.add_mutually_exclusive_group()
         mode.add_argument('--background-arguments', action='store_true',
                             help='check the signed app with --unrelated-launch-option --AuToStArT with and without a tray')
@@ -251,4 +257,4 @@ if __name__ == '__main__':
                           help='restart the signed worker after changing one file at equal size with a later timestamp')
         args = parser.parse_args()
         outer(args.hosted_runtime, background_arguments=args.background_arguments,
-              changed_content_restart=args.changed_content_restart)
+              changed_content_restart=args.changed_content_restart, local_runtime_update=args.local_runtime_update)
