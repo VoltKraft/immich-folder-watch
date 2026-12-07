@@ -91,6 +91,9 @@ def verify(inputs, guest, server):
     assert server['packageSha256'] == guest['packageSha256'] == inputs['packageSha256']
     signed_in = guest['windowsLogin']
     assert signed_in['previousLogon'] != signed_in['currentLogon'] and signed_in['parentPid'] == signed_in['explorer']
+    process = signed_in['onlineProcess']
+    assert process['pid'] > 0 and type(process['exit']) is int and process['exit'] == 0
+    assert process['exitedInTime'] is True and process['wroteResult'] is True
     online = signed_in['online']
     before, after = (server['checks'][stage] for stage in ('login-online', 'login-upload'))
     assert online['before'] == before['history'] == signed_in['history']
