@@ -47,6 +47,22 @@ const APPROVED: &[Package] = &[
             ),
         ],
     },
+    // Portable and Flatpak prototype from d5d06cb0.
+    Package {
+        commit: "33e9016ba963a9f051306e394189cd14f980b66ac496ca4002e7e05ba4dad769",
+        bytes: 21_445_240,
+        sha256: "6af766e9060aa30c8767ed583f520e06045991c8d38d1d1bb271c97e83de1ba6",
+        images: &[
+            (
+                "immich-folder-watch",
+                "a602ceee3845c7700de3283e843eaf853ec36a5244f12ebf9d81a72532a71860",
+            ),
+            (
+                "immich-folder-watch-worker",
+                "8f53c7a53e5145dc2303dcf036c1f3d45886b85a2c64db46694ccaf4ec3311d0",
+            ),
+        ],
+    },
 ];
 const METADATA: &str = "743c2647f9d9a66c3af32f8fc83a1cb3c2f3a5a4a7b01200224f52c9faf53365";
 
