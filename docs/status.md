@@ -82,6 +82,16 @@ string, whose actual length was 47. The original comparison included bytes
 after its terminator. See `native-build/receipt-length-diagnostic.json`
 (SHA-256 `263135b90536132765cf52baf9763c01a8a5dc0b98619694d8ec54be2ea0d2a7`).
 
+The connected-service trial compares an original uploaded by the old
+watcher with a second photo added after the profile switch. Its Linux x64
+control used two packaged Rust workers, separate profiles and the same
+private Immich 3.4.2 account over TLS 1.3. The server returned both original
+files and their album memberships. Reopening the second profile preserved
+the configuration hash, file identities and both asset IDs. The upload
+count stayed at two. See
+`artifacts/rust/prototype/1869f8e/checks/service-connected-linux/verified.json`
+(SHA-256 `d47f71463a2342c28b521ff14d2016bc312ade5cff502a431170cf0f2d0a9e85`).
+
 The Linux portable archive built from the Windows migration revision
 `02211ab1` has SHA-256 `ef5be1e500c9d2bf9a8c38552e4db1e833f31ed61351113d3584cdf95e7823c7`.
 On GNOME Shell 51.1 an update from `6dc70469` reopened the selected .NET

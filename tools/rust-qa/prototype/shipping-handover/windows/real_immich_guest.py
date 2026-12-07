@@ -219,7 +219,7 @@ def trial(work, server, spec):
 
 
 @contextmanager
-def bridge(*, fresh=False, own_peer=False, mirror=False, prepare_listener=None):
+def bridge(*, fresh=False, own_peer=False, mirror=False, prepare_listener=None, listen_port=0):
     handshake = """
     $port.ReadTimeout=420000
     if ($port.ReadLine().TrimEnd([char]13) -cne 'IFW-IMMICH HOST-READY') {
@@ -233,7 +233,7 @@ def bridge(*, fresh=False, own_peer=False, mirror=False, prepare_listener=None):
     """ if fresh else ''
     script = (PORT.replace('@SERIAL_PORT@', 'COM3' if fresh else 'COM2')
               .replace('@HOST_HANDSHAKE@', handshake).replace('@REPLY_TIMEOUT@', timeout))
-    relay = nullcontext(None) if own_peer else ThreadingHTTPServer(('127.0.0.1', 0), Relay)
+    relay = nullcontext(None) if own_peer else ThreadingHTTPServer(('127.0.0.1', listen_port), Relay)
     with relay as server, subprocess.Popen([*WIN['PS'], script], text=True,
             encoding='ascii', stdin=subprocess.PIPE, stdout=subprocess.PIPE) as pipe:
         assert pipe.stdout.readline().strip() == 'ready'

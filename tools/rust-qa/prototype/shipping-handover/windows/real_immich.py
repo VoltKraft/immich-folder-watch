@@ -258,7 +258,9 @@ def forward(origin, key, msg, uploads):
         response = peer.getresponse()
         raw = response.read(65537)
         assert len(raw) <= 65536
-        if msg['method'] == 'POST' and path == '/api/assets' and b'name="assetData"' in data:
+        # .NET and Rust can quote the multipart field name differently.
+        if (msg['method'] == 'POST' and path == '/api/assets'
+                and (msg['contentType'] or '').partition(';')[0].strip().lower() == 'multipart/form-data'):
             uploads.append({'status': response.status, 'id': json.loads(raw)['id']})
         return dict(status=response.status, contentType=response.getheader('Content-Type'), body=base64.b64encode(raw).decode())
 

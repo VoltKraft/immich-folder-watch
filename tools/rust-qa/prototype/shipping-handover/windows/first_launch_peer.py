@@ -58,7 +58,7 @@ def ready_server(sample, inputs, out):
                        composeProject=json.loads((work/'compose.json').read_bytes())['name'],
                        serverImage=SERVER['SERVER'], version=version, containerLimitsMiB=caps,
                        hostAvailableBeforeStart=available)
-        if inputs['trial'] in ('real-immich-https', 'real-immich-video'):
+        if inputs['trial'] in ('real-immich-https', 'real-immich-video') or 'service-connected.json' in inputs['files']:
             receipt['rootDerSha256'] = inputs['files']['qa-root.der']
             receipt['leafPemSha256'] = inputs['files']['qa-server.pem']
         save(out / 'ready.json', receipt)
@@ -68,6 +68,11 @@ def ready_server(sample, inputs, out):
 def attempt(port, stream, sample, inputs, out, *, socket_path):
     https = inputs['trial'] == 'real-immich-https'
     album = 'Legacy Album FromService' if inputs['trial'] == 'prototype-msi' else 'Windows Camera'
+    connected = None
+    if 'service-connected.json' in inputs['files']:
+        from service_migration_connected_peer import ServiceAlbum
+        assert inputs['trial'] == 'prototype-msi' and 'service-successor.json' in inputs['msiBuildInputs']
+        connected = ServiceAlbum(sample)
     with ready_server(sample, inputs, out) as (api, key, receipt):
         port.sendall(b'IFW-IMMICH HOST-READY\n')
         origin = urlsplit(api.url)
@@ -89,6 +94,14 @@ def attempt(port, stream, sample, inputs, out, *, socket_path):
                 checks['untrusted'] = dict(requests=0, uploads=0, assets=assets)
                 save(out / 'untrusted.json', checks['untrusted'])
                 reply = {'verified': 'untrusted'}
+            elif connected is not None and 'check' in msg:
+                phase, snapshot = msg['check'], msg['snapshot']
+                remote = connected.verify(api, key, checks, phase, snapshot, uploads)
+                checks[phase] = dict(remote=remote, local=snapshot, requests=len(requests), uploads=len(uploads))
+                save(out / (phase + '.json'), checks[phase])
+                if phase == 'restart':
+                    save(out / 'server.json', dict(receipt, checks=checks, uploads=uploads, requests=requests))
+                reply = {'verified': phase}
             elif 'check' in msg:
                 phase = 'restart' if 'upload' in checks else 'upload'
                 assert msg['check'] == phase
