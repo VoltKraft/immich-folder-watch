@@ -60,9 +60,8 @@ check that the test account has [granted access to that folder](#use-an-external
 In the new editor, check the source and destination and
 choose **Import profile**. An ordinary launch then opens the registered
 writable copy. Its worker verifies the installed Flatpak commit and image
-against the handover receipt each time it starts. This test pair supports
-the specified .NET-to-Rust update. A subsequent Flatpak version with a new
-commit or worker image needs a new handover before it can monitor that copy.
+against the handover receipt each time it starts. For the next Rust version
+use the [installed profile update](#update-the-installed-rust-app-with-its-imported-profile).
 
 To return with the latest transfers, prepare a return copy in Rust
 Settings and keep the exported pair. Choose **Quit**. The first command
@@ -80,6 +79,31 @@ profile location. Preserve any relative media or log directories at
 their configured paths. Reopen the signed .NET application with that
 pair to continue from the Rust transfer history. Restoring only the
 pre-import YAML selects the original history.
+
+## Update the installed Rust app with its imported profile
+
+For the private GNOME x64 update from `a75c82dc` to `f0659bae`, use the
+host helper built from `3ec1f6a7`. Keep the registered profile, its donor
+and the per-user Flatpak installation in their original locations. Once
+the same signed test origin offers the next version, choose **Quit** in
+the running editor and use the following command on the host.
+
+```sh
+./immich-folder-watch-flatpak-upgrade --update-imported-profile --from-origin
+flatpak run --user io.github.voltkraft.immich-folder-watch
+```
+
+The helper checks the release offered by the original repository, the
+installed binaries and the existing profile. It blocks the former worker
+before asking Flatpak to replace the application. After the update, an
+ordinary launch opens the same Rust profile with its current transfer
+history. Keep the matching helper for a later return to .NET.
+
+If the helper was interrupted, run the same command again. It checks which
+package Flatpak installed before enabling its worker. An unfinished update
+retains the profile and suspends transfers. Use this host command for
+the package change when the imported profile is in use. The normal Flatpak
+update command above applies to independent Rust profiles.
 
 ## Use an external test folder
 

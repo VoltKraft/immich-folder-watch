@@ -688,6 +688,8 @@ the desktop normally. It opens that registered copy, including at sign-in or
 with `--background`. A second launch activates the same desktop. Worker
 commands without `--profile` select the same copy. Run
 `immich-folder-watch-worker select-profile` to see the selection before opening it.
+On the installed GNOME Flatpak, use the [host update command](../../tools/rust-qa/prototype/flatpak/README.md#update-the-installed-rust-app-with-its-imported-profile)
+to keep that copy when moving to the next private Rust package.
 If the recorded profile cannot be opened, restore the original directory or
 receipt and choose **Try again**. An interrupted import can be resumed with
 the original import command. Use `--profile DIRECTORY` to open a separate

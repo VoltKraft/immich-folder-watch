@@ -188,6 +188,11 @@ and direct writable adoption of the original donor remain open. On the
 return to 3.0.4, the signed desktop opened the exported pair with both
 asset IDs and the Rust account time, uploaded a third photo and reopened
 all three rows. The HTTP peer counted one upload per photo.
+At `f0659bae` the next installed Rust package reopened the same imported
+profile after interruption of the host helper between the Flatpak commit
+and writer authorization. The old Rust installation refused another scan.
+The new version uploaded C, and signed .NET reopened A/B/C with the exact
+Rust transfer time before adding D. All four originals arrived once.
 [Install, update and sandbox observations](../status.md#install-the-rust-desktop-as-a-gnome-flatpak).
 
 ### Login startup after moving a portable update

@@ -154,6 +154,28 @@ checks each passed on the local Windows x64 VM. See
 
 ### Install the Rust desktop as a GNOME Flatpak
 
+The private signed GNOME x64 update from `a75c82dc` to `f0659bae`
+reopened the existing writable Rust profile after its original .NET import.
+The host helper refused the update while the old watcher was running. In
+a second attempt the Flatpak installer finished replacing the package,
+but the host helper was killed before it could authorize the new writer.
+The installed worker refused to synchronize. Running the same host command
+again verified the installed package and completed the interrupted update.
+
+The selection token, profile directory, SQLite file identity and donor
+receipts survived. The new editor uploaded C and reopened A, B and C in
+another Flatpak instance. With both new sessions closed, a separate
+installation of the old Rust package refused a scan with a new test photo.
+The signed .NET 3.0.4 desktop read the exported three IDs with the Rust
+account time, added D and reopened all four. The private HTTP peer counted
+one upload per photo. [Update and recovery instructions](../tools/rust-qa/prototype/flatpak/README.md#update-the-installed-rust-app-with-its-imported-profile).
+
+| Private GNOME x64 update under `artifacts/rust/prototype` | SHA-256 |
+| --- | --- |
+| `f0659ba/flatpak-linux-x64/immich-folder-watch.flatpak` | `16f9f2ed133ae2a843322cff7ba73897fc3720b2780b83e003aab80756ebb5d6` |
+| `3ec1f6a/linux-x64/immich-folder-watch-flatpak-upgrade` | `d7320e269e721041a38dddce1a9dd4faecdd8e8a813dfe344dbce7d1dcc2a7d4` |
+| `f0659ba/checks/installed-rust-update-1/result.json` | `a1103c5d77dc858fdfb03c7819f514b6672a8cb103a0f739e9bd4d485f0f5e29` |
+
 The prepared x64 update from the signed .NET 3.0.4 installation to
 `a75c82dc` uses the Ubuntu-built host helper at `418e5113`. In the
 private GNOME session the installed editor showed the original and new
