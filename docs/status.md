@@ -2,6 +2,44 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
+### Installed GNOME update at `d5d06cb0`
+
+In a private GNOME Shell 51.1 session, the update from `1311dc8c` to
+`d5d06cb0` reopened the same configuration and SQLite database (inode
+481). Immich 3.4.2 received one photo before the update and one after it.
+The mirror downloaded a third original. The three IDs and bytes matched
+after restart. Uninstall preserved the profile. For a fourth photo selected
+through the stock Documents portal, the worker reported the unavailable
+shared file lock and left the original in place.
+See `artifacts/rust/prototype/d5d06cb/checks/gnome-flatpak-update/result.json`
+(SHA-256 `ac4986bdf6ed9227a4ba5874cb6c35303dcd684eae706d74f3781d94d2476e5c`).
+
+With the previously tested lock-capable portal bound inside a separate
+GNOME session, the same packages also transferred the external photo.
+Immich confirmed the bytes for all three uploads, the mirror downloaded
+one original and the restart retained all four IDs without another
+transfer. See `gnome-flatpak-update-locked/result.json` in the same checks
+directory (SHA-256 `b384ec3bc23ef2412a35689e9cf80a6f0cb56c959c8e46bc3ddf3963b5fd15ea`).
+
+The stock GNOME setup also uploaded from one explicitly granted external
+directory. The adjacent directory stayed inaccessible. The editor reopened
+the saved path and did not repeat the upload. See
+`gnome-flatpak-single-folder/result.json` in the same checks directory
+(SHA-256 `41dd738b56a85a46c9898ab0d09747b80dc62593d8690489a92de59f145df0b3`).
+
+For a profile imported from the signed .NET 3.0.4 Flatpak, the old host
+helper refused the new package before switching the installation. Helper
+`f7b404a9` checked the signed private origin and authorized the exact
+`d5d06cb0` worker. The private x64 desktop trial started with the .NET
+profile imported into `a75c82dc`, then updated through `1311dc8c`.
+The final package retained the database identity and the login profile
+selection. Its ordinary launch and restart retained four mappings. The
+login launch added a fifth. Signed .NET reopened all five with the Rust
+transfer time and uploaded a sixth photo. The peer received each photo
+once, including across the final .NET restart. See
+`gnome-flatpak-import-confirmed-update-2/result.json` in the same checks
+directory (SHA-256 `ca52197aaaec10aebeeee580aba7f34382c509b761e07264ea285c6fde336743`).
+
 ### Portable login from a new directory at `d5d06cb0`
 
 The local Windows Server 2025 x64 VM updated from `1869f8e1`. After a

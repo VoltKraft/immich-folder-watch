@@ -204,6 +204,18 @@ all three IDs. Direct writable adoption of the original donor remains open.
 
 ### Installed Rust desktop on GNOME x64
 
+The installed `1311dc8c` to `d5d06cb0` update retained the profile and
+the three original asset IDs under stock GNOME. The worker reported the
+unavailable shared lock on a Documents portal grant. Granting access to a
+single external directory on stock GNOME allowed the photo to upload. A
+separate update with the qualified Documents portal transferred all four
+originals and retained their IDs at restart. On the private signed origin,
+helper `f7b404a9` also updated an existing writable .NET import to this
+package. The registered login launched the new editor with the same
+profile. The signed .NET desktop reopened its five transfers, added a
+sixth original and restarted without another upload.
+[Native results](../status.md#installed-gnome-update-at-d5d06cb0).
+
 Updating the installed editor from `1311dc8c` to `1e88621d` retained its
 configuration, database identity and all committed transfers through
 restart and uninstall. The GNOME stock portal reported the external file

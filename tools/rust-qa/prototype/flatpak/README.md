@@ -41,8 +41,10 @@ the [return to .NET](../../../../docs/rust/prototype.md#switch-from-the-installe
 
 Start with the per-user .NET 3.0.4 installation and its synthetic test
 profile. Use **Quit** in all its sessions. Run the matching Linux x64
-host helper from the test account. The private test origin must already
-offer the exact successor selected by the helper.
+host helper from the test account. For this first import the private
+signed origin must offer the Rust Flatpak from `a75c82dc`. Once the
+import is registered, use the [installed profile update](#update-the-installed-rust-app-with-its-imported-profile)
+to switch to `d5d06cb0`.
 
 ```sh
 ./immich-folder-watch-flatpak-upgrade --prepare-profile-update --from-origin
@@ -81,6 +83,17 @@ pair to continue from the Rust transfer history. Restoring only the
 pre-import YAML selects the original history.
 
 ## Update the installed Rust app with its imported profile
+
+For the private `d5d06cb0` Flatpak, use the Linux x64 host helper built
+from `f7b404a9`. Quit the installed editor. When the same signed private
+origin offers this update, run the following as the user who imported the
+profile. The helper checks the installed editor, worker and origin before
+authorizing the new worker to open the existing profile.
+
+```sh
+./immich-folder-watch-flatpak-upgrade --update-imported-profile --from-origin
+flatpak run --user io.github.voltkraft.immich-folder-watch
+```
 
 The private GNOME Flatpak from `1311dc8c` records the profile selected in
 Settings for GNOME's Background portal. The portal starts the installed
