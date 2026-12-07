@@ -324,7 +324,7 @@ impl Transport {
     }
 
     fn for_endpoint(
-        endpoint: crate::server_url::ServerUrl<'_>,
+        endpoint: crate::server_url::ServerUrl,
         allow_http: bool,
         api_key: &str,
         roots: Option<Vec<Certificate>>,

@@ -82,3 +82,31 @@
              _ => None,
          }
      }
+diff --git a/src/client/legacy/connect/dns.rs b/src/client/legacy/connect/dns.rs
+--- a/src/client/legacy/connect/dns.rs
++++ b/src/client/legacy/connect/dns.rs
+@@ -175,6 +175,12 @@
+     }
+ }
+ 
++/// Whether the configured resolver can supply an interface index for this
++/// IPv6 literal. Other IP literals connect directly without consulting it.
++pub fn resolves_ipv6_scope(addr: Ipv6Addr) -> bool {
++    addr.is_unicast_link_local()
++}
++
+ pub(super) struct SocketAddrs {
+     iter: vec::IntoIter<SocketAddr>,
+ }
+@@ -194,6 +200,11 @@
+             });
+         }
+         if let Ok(addr) = host.parse::<Ipv6Addr>() {
++            // A link-local literal can have a scoped socket address in the
++            // client's resolver. Preserve its interface index on connect.
++            if resolves_ipv6_scope(addr) {
++                return None;
++            }
+             let addr = SocketAddrV6::new(addr, port, 0, 0);
+             return Some(SocketAddrs {
+                 iter: vec![SocketAddr::V6(addr)].into_iter(),

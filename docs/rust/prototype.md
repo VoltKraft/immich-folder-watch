@@ -61,12 +61,13 @@ with transfer history has its own [import procedure](#switch-from-the-installed-
    HTTP connection** off when using HTTPS. If your test server uses a private
    certificate authority, verify its issuer and hostname. Once the issuer is
    trusted on the machine, retry **Save and apply** in the same open editor.
-   On Linux, a direct IPv6 link-local connection can specify the interface
-   by name, for example `https://[fe80::a%enp1s0]/api`. Use the name of the
-   interface that reaches the server. For HTTPS the certificate must cover
-   the IP address. This form currently requires a direct connection and a
-   named Linux interface. On Windows use the server's DNS name or a routable
-   address.
+   For a direct IPv6 link-local connection on Linux, select the interface that
+   reaches the server. You can use its name, as in `https://[fe80::a%enp1s0]/api`,
+   or its numeric index, as in `https://[fe80::a%3]/api`. Enter a single
+   literal percent sign before the index. The index is local to this system.
+   For HTTPS the certificate must cover the IP address. On Windows a DNS
+   name or routable address has native test coverage. The numeric link-local
+   form still awaits a Windows network test.
    After reopening an existing profile, leave
    the replacement field empty and choose **Show API key** to see the saved
    key for the displayed connection. **Copy saved API key** copies it to

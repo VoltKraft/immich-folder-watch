@@ -95,7 +95,7 @@ impl<'a> AccessHttp<'a> {
     pub(crate) fn for_endpoint(
         target: AccessTarget<'a>,
         product_version: &str,
-        endpoint: crate::server_url::ServerUrl<'_>,
+        endpoint: crate::server_url::ServerUrl,
         roots: Option<Vec<Certificate>>,
         proxy: Option<Url>,
     ) -> Result<Self, Error> {

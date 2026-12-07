@@ -852,8 +852,12 @@ A new worker process must reopen the saved mapping and report one unchanged
 file. The report also records the old worker's refusal, the configured
 proxy's connection count and the explicit bypass for `[fe80::a]`.
 
-The Linux direct route accepts a named link-local interface. Numeric scope
-indices and Windows scoped addresses still require transport support.
+Add `--numeric` to each command and use the archived `3b70decd` worker
+as the previous version to test numeric scope indices. The trial reopens
+both zero-padded and ordinary indices, exchanges the interface names and
+compares the two peers with the signed .NET connection action. Unknown
+indices, an untrusted HTTPS issuer and a route through a proxy must leave
+both peers without an authenticated request.
 The packaged `2c104c74` comparison against the archived `1869f8e1` worker
 passed for both protocols. Under `artifacts/rust/prototype/2c104c7/checks/ipv6-link-local/`,
 `verified.json` binds both reports to the archive and signed reference.
