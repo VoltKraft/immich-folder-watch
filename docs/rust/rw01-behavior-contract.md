@@ -160,9 +160,39 @@ read both bodies from the same handle. All three retry positions were zero
 and all three computed `deviceAssetId` strings matched the original C#
 multipart fields. The result is `artifacts/rust/combined-profile/equal-size-worker-0bd198c/final/report.json`,
 SHA-256 `ea3755c9f3ccef76207f288e8c221d2d6823cb9dbc3e5d259147ecf05573a087`.
-The full restart is a shipping-worker reference for RW-04. The Rust result
-covers the held-file identity and retry bytes. Local hashing of the unchanged
-control was not measured. [Original Rust compiler and runtime](rw02-combined-profile.md#four-native-targets-at-one-revision).
+This assessment covered the held-file identity and retry bytes.
+[Original Rust compiler and runtime](rw02-combined-profile.md#four-native-targets-at-one-revision).
+
+On Linux x64 the packaged Rust worker at `624609e7` also passed the full RW-04
+restart comparison. Two ordinary watch processes used the desktop's arguments,
+the same profile and the original media paths. Both .NET and Rust sent four media
+requests on the first launch, then two for `edited.png` on restart. Each HTTP 422
+challenge produced one successful legacy retry. The media bytes, multipart fields
+and legacy IDs matched. Each separately created test file retained its own creation
+timestamp across the two launches. The control's complete database row was unchanged.
+The edited file retained ROWID 2 and its mapping keys while the file and account
+clocks advanced. Local hashing of the unchanged control was not measured. The .NET
+desktop also sent one empty upload-permission probe per launch. The Rust watcher
+reported reachability and sent zero empty probes. All four processes exited normally.
+
+The [native comparison](../../tools/rust-qa/prototype/legacy_edit_restart.py) checked
+the original signed 3.0.4 trace and a fresh run of the same signed Flatpak on the
+updated pinned Platform and GL deployments. The two comparisons are recorded under
+`artifacts/rust/prototype/624609e/checks/legacy-edit-restart/verified.json`
+(SHA-256 `238ea3803cb5fd0bcde5abd1c9cf133e636ec049408815829a6b290902cb9f54`).
+From the checkout, the following commands generate a fresh signed trace and compare
+the archived Rust package against it. Choose a new output directory for each run.
+
+```bash
+reference=$(python3 -B tools/RustCompatibilityOracle/installed/launch/run.py \
+  --changed-content-restart --local-runtime-update)
+prototype=artifacts/rust/prototype/624609e
+python3 -B tools/rust-qa/prototype/legacy_edit_restart.py \
+  --archive "$prototype/linux-x64/immich-folder-watch-linux-x64.tar.gz" \
+  --archive-sha256 f36c6a68d4decb0deaa269473b5743d97acf41dc5bdada800c75c7aeb530c4e5 \
+  --reference "$reference" --reference-sha256 "$(sha256sum "$reference/result.json" | cut -d' ' -f1)" \
+  --output "$prototype/checks/legacy-edit-restart/replay"
+```
 
 Ubuntu x64 and ARM64 both ran the signed-worker restart at `ae546da`. Each
 archive contains 74 CRC-checked members. All 15 archived observer sources
