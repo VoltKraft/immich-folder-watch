@@ -262,6 +262,7 @@ class WorkflowSecurityPolicyTests(unittest.TestCase):
             "tools/rust-qa/workspace_sources.py $env:NATIVE_TARGET --fetch --output (Join-Path $out.FullName 'sources.json') | Out-Null",
             "tools/rust-qa/prototype/build_windows_launcher.py $out.FullName",
             "../tools/rust-qa/prototype/portable_units.py --windows-worker $out.FullName --revision $env:GITHUB_SHA",
+            "tools/rust-qa/platform-logs/build_message_dll.py --revision $env:GITHUB_SHA --output artifacts/rust/local-vm-inputs/message-resource",
             "tools/rust-qa/instance/cross-session/build_msi_endpoint.py $env:NATIVE_TARGET",
             "tools/rust-qa/windows-local/workspace.py build artifacts/rust/local-vm-inputs/workspace",
             "tools/rust-qa/realtime/run.py $env:NATIVE_TARGET --build-only --output artifacts/rust/local-vm-inputs/realtime",

@@ -13,6 +13,8 @@ on:
       - 'tools/rust-qa/prototype/worker_flow.py'
       - 'tools/rust-qa/prototype/sync_flow.py'
       - 'tools/rust-qa/prototype/build_windows_launcher.py'
+      - 'tools/rust-qa/platform-logs/build_message_dll.py'
+      - 'tools/rust-qa/platform-logs/Messages.mc'
       - 'tools/rust-qa/prototype/portable_units.py'
       - 'tools/rust-qa/prototype/portable_notices.py'
       - 'tools/rust-qa/prototype/portable_sbom.py'
@@ -84,6 +86,20 @@ jobs:
         with:
           name: rust-prototype-worker-windows-x64-${{ github.sha }}
           path: artifacts/rust/local-vm-inputs/prototype-worker/
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Compile the Windows Installer Event Log message resource
+        shell: pwsh
+        run: |
+          . ./tools/rust-qa/enter-windows-build.ps1 -Architecture x64
+          python -B tools/rust-qa/platform-logs/build_message_dll.py --revision $env:GITHUB_SHA --output artifacts/rust/local-vm-inputs/message-resource
+          exit $LASTEXITCODE
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: prototype-windows-x64-message-resource-${{ github.sha }}
+          path: artifacts/rust/local-vm-inputs/message-resource/
           if-no-files-found: error
           retention-days: 14
 
