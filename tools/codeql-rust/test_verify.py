@@ -24,6 +24,7 @@ WINDOWS_ONLY = {
     "rust/crates/ifw-http/src/windows_settings.rs",
     "rust/crates/ifw-persistence/src/recovery/settings_original.rs",
     "rust/crates/ifw-persistence/src/recovery/settings_publish_windows.rs",
+    "rust/crates/ifw-persistence/src/repair_model/retired_source.rs",
     "rust/crates/ifw-persistence/tests/recovery_set/settings_apply_windows.rs",
     "rust/crates/ifw-persistence/tests/recovery_set/settings_original_windows.rs",
 }

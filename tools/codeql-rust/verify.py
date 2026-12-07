@@ -24,6 +24,7 @@ CFG_SKIPPED = {
         "crates/ifw-http/src/windows_settings.rs",
         "crates/ifw-persistence/src/recovery/settings_original.rs",
         "crates/ifw-persistence/src/recovery/settings_publish_windows.rs",
+        "crates/ifw-persistence/src/repair_model/retired_source.rs",
         "crates/ifw-persistence/tests/recovery_set/settings_apply_windows.rs",
         "crates/ifw-persistence/tests/recovery_set/settings_original_windows.rs",
         "crates/safe-fs/src/legacy_config_path.rs",

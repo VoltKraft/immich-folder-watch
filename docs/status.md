@@ -243,6 +243,13 @@ four existing mappings and both account times and added one photo. Job
 Notebook completed its hidden job and reopened its saved settings.
 See `8c1996c/checks/gnome-literal-login.json`.
 
+All 56 Linux desktop unit tests passed. The CodeQL run for this Rust tree
+reported zero Windows alerts and the two existing Linux Digest-proxy
+alerts. Its Linux coverage verifier expected the Windows-only
+`repair_model/retired_source.rs` to be active. The expectation and its
+regression test now follow the module's `#[cfg(windows)]` declaration.
+The verifier still requires active coverage on Windows.
+
 The earlier `d97ff1e` packages were also packed twice with identical results.
 
 | Archive | SHA-256 |
