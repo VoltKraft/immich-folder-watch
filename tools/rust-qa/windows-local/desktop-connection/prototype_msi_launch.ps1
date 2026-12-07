@@ -15,10 +15,11 @@ try {
     if (-not ([IO.File]::Exists($python) -and [IO.File]::Exists($entry))) {
         throw 'Missing executable or script in the protected provisioning directory.'
     }
+    $builder = if ([IO.File]::Exists((Join-Path $code 'legacy-service.msi'))) { 'service_migration.py' } else { 'build.py' }
     $start = [ordered]@{
         userSid=[Security.Principal.WindowsIdentity]::GetCurrent().User.Value
         scriptSha256=(Get-FileHash -LiteralPath $entry).Hash.ToLowerInvariant()
-        builderSha256=(Get-FileHash -LiteralPath (Join-Path $code 'build.py')).Hash.ToLowerInvariant()
+        builderSha256=(Get-FileHash -LiteralPath (Join-Path $code $builder)).Hash.ToLowerInvariant()
         started=[DateTime]::UtcNow.ToString('o')
     }
     [IO.File]::WriteAllText((Join-Path $state 'started.json'), ($start | ConvertTo-Json -Compress))
