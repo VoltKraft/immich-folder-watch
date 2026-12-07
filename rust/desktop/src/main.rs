@@ -59,11 +59,27 @@ impl LaunchOptions {
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let args: Vec<_> = std::env::args_os().skip(1).collect();
+    #[cfg(target_os = "linux")]
+    let options = if args == ["--portal-login"] {
+        let Some(profile) = autostart::portal::launch_profile()? else {
+            return Ok(());
+        };
+        LaunchOptions {
+            profile: Some(profile.path),
+            expected: profile.selection,
+            background: true,
+        }
+    } else {
+        LaunchOptions::parse(args.into_iter())?
+    };
+    #[cfg(not(target_os = "linux"))]
+    let options = LaunchOptions::parse(args.into_iter())?;
     let LaunchOptions {
         profile: mut selected,
         mut expected,
         mut background,
-    } = LaunchOptions::parse(std::env::args_os().skip(1))?;
+    } = options;
     let worker = std::env::current_exe()?.with_file_name(if cfg!(windows) {
         "immich-folder-watch-worker.exe"
     } else {

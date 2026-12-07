@@ -15,7 +15,7 @@ pub(crate) enum LoginAction {
 }
 
 pub(crate) struct LoginSettings {
-    pub current: Result<bool, String>,
+    pub current: Result<autostart::Status, String>,
     pub previous: Option<PreviousLogin>,
 }
 

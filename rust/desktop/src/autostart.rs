@@ -1,5 +1,7 @@
 //! Per-user launch at sign-in. A portable update may retarget an existing registration.
 use crate::controller::SelectedProfile;
+#[cfg(target_os = "linux")]
+pub(crate) mod portal;
 mod relocation;
 mod retired;
 pub(crate) use relocation::relocate;
@@ -11,12 +13,31 @@ struct RegisteredTarget {
     needs_command_repair: bool,
 }
 
-pub(crate) fn status(profile: &SelectedProfile) -> Result<bool, String> {
-    platform::status(&profile.path, profile.import_token()).map_err(|e| e.to_string())
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Status {
+    Known(bool),
+    #[cfg(target_os = "linux")]
+    Unconfirmed,
 }
 
-pub(crate) fn set(profile: &SelectedProfile, enabled: bool) -> Result<bool, String> {
-    platform::set(&profile.path, profile.import_token(), enabled).map_err(|e| e.to_string())
+pub(crate) fn status(profile: &SelectedProfile) -> Result<Status, String> {
+    #[cfg(target_os = "linux")]
+    if portal::installed() {
+        return portal::status(profile).map_err(|e| e.to_string());
+    }
+    platform::status(&profile.path, profile.import_token())
+        .map(Status::Known)
+        .map_err(|e| e.to_string())
+}
+
+pub(crate) fn set(profile: &SelectedProfile, enabled: bool) -> Result<Status, String> {
+    #[cfg(target_os = "linux")]
+    if portal::installed() {
+        return portal::set(profile, enabled).map_err(|e| e.to_string());
+    }
+    platform::set(&profile.path, profile.import_token(), enabled)
+        .map(Status::Known)
+        .map_err(|e| e.to_string())
 }
 
 #[cfg(target_os = "linux")]
@@ -36,7 +57,6 @@ mod platform {
     };
 
     type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
-    const RECEIPT: &[u8] = b"GNOME Background portal confirmed autostart v1\n";
 
     pub(super) fn config_home() -> Option<std::path::PathBuf> {
         use std::{env, path::PathBuf};
@@ -92,66 +112,29 @@ mod platform {
     }
 
     pub(super) fn status(profile: &Path, token: Option<&str>) -> Result<bool> {
-        if !Path::new("/.flatpak-info").exists() {
-            return portable::status(profile, token);
-        }
-        let path = profile.join("active/autostart-requested");
-        match fs::symlink_metadata(&path) {
-            Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(false),
-            Ok(m)
-                if m.is_file() && m.len() == RECEIPT.len() as u64 && fs::read(path)? == RECEIPT =>
-            {
-                Ok(true)
-            }
-            Ok(_) => Err("Unrecognized autostart confirmation in the selected profile".into()),
-            Err(e) => Err(e.into()),
-        }
+        portable::status(profile, token)
     }
 
     pub(super) fn set(profile: &Path, token: Option<&str>, enabled: bool) -> Result<bool> {
-        if !Path::new("/.flatpak-info").exists() {
-            return portable::set(profile, token, enabled);
-        }
-        let prior = status(profile, token)?;
+        portable::set(profile, token, enabled)
+    }
+
+    pub(super) fn submit(enabled: bool) -> Result<Option<bool>> {
         let exe = std::env::current_exe()?;
-        let mut command = vec![
+        let command = vec![
             exe.to_str().ok_or("Desktop executable path is not UTF-8")?,
-            "--background",
-            "--profile",
-            profile.to_str().ok_or("Profile path is not UTF-8")?,
+            "--portal-login",
         ];
-        if let Some(token) = token {
-            command.extend(["--expect-profile", token]);
-        }
-        let accepted = futures_lite::future::block_on(futures_lite::future::race(
+        futures_lite::future::block_on(futures_lite::future::race(
             request(enabled, command),
             async {
                 async_io::Timer::after(std::time::Duration::from_secs(120)).await;
                 Err("The Background permission request timed out".into())
             },
-        ))?;
-        if accepted != enabled {
-            return Err(
-                "The Background portal did not confirm the requested autostart setting".into(),
-            );
-        }
-        let path = profile.join("active/autostart-requested");
-        if enabled && !prior {
-            use std::os::unix::fs::OpenOptionsExt;
-            let mut file = fs::OpenOptions::new()
-                .write(true)
-                .create_new(true)
-                .mode(0o600)
-                .open(&path)?;
-            file.write_all(RECEIPT)?;
-            file.sync_all()?;
-        } else if !enabled && prior {
-            fs::remove_file(path)?;
-        }
-        status(profile, token)
+        ))
     }
 
-    async fn request(enabled: bool, command: Vec<&str>) -> Result<bool> {
+    async fn request(enabled: bool, command: Vec<&str>) -> Result<Option<bool>> {
         const SERVICE: &str = "org.freedesktop.portal.Desktop";
         const OBJECT: &str = "/org/freedesktop/portal/desktop";
         static NEXT: AtomicU64 = AtomicU64::new(1);
@@ -206,12 +189,15 @@ mod platform {
             .await
             .ok_or("The Background portal disconnected")??;
         let (code, mut options): (u32, HashMap<String, OwnedValue>) = reply.body().deserialize()?;
-        if code != 0 {
-            return Err("The Background permission request was cancelled or denied".into());
+        if code == 1 {
+            return Ok(None);
         }
-        Ok(bool::try_from(options.remove("autostart").ok_or(
+        if code != 0 {
+            return Err("The Background permission request failed".into());
+        }
+        Ok(Some(bool::try_from(options.remove("autostart").ok_or(
             "Background portal omitted the autostart decision",
-        )?)?)
+        )?)?))
     }
 
     // The unpacked application has no installed portal identity. GNOME reads

@@ -315,6 +315,10 @@ pub(crate) fn text(german: bool, source: &str) -> &str {
         "Scan once" => "Jetzt prüfen",
         "Scanning watched folders…" => "Überwachte Ordner werden geprüft…",
         "Set up connection" => "Verbindung einrichten",
+        "Confirm which profile GNOME should start at login." => {
+            "Bestätige, welches Profil GNOME bei der Anmeldung starten soll."
+        }
+        "Use this profile at login" => "Dieses Profil bei der Anmeldung starten",
         "Start in background at login" => "Bei Anmeldung im Hintergrund starten",
         "Login startup" => "Autostart",
         "Previous profile set to start at login" => "Früheres Profil mit Autostarteintrag",

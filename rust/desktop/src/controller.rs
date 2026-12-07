@@ -558,7 +558,7 @@ fn run(
     let mut command = worker_command(worker);
     if action == Action::ExportForDotnet {
         let selected = profile.ok_or("Reload the saved profile to use these settings.")?;
-        if crate::autostart::status(selected)? {
+        if crate::autostart::status(selected)? != crate::autostart::Status::Known(false) {
             return Err(
                 "Turn off Start in background at login before preparing the return copy.".into(),
             );

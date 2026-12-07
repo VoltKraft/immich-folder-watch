@@ -1,4 +1,5 @@
 use crate::appearance::EditorUi as _;
+use crate::autostart::Status as LoginStatus;
 use crate::controller::{self, Action, Event, Running};
 use crate::login_settings::{LoginAction, LoginSettings, PreviousLogin};
 use crate::model::{
@@ -98,6 +99,8 @@ pub struct App {
     sync_error: Option<(String, Option<(u64, u64)>)>,
     last_sync: Option<String>,
     autostart: Option<LoginSettings>,
+    #[cfg(target_os = "linux")]
+    portal_login_monitor: crate::autostart::portal::Monitor,
     autostart_request: Option<LoginRequest>,
     previous_login_prompt: Option<PreviousLogin>,
     log: VecDeque<String>,
@@ -263,6 +266,8 @@ impl App {
             sync_error: None,
             last_sync: None,
             autostart: None,
+            #[cfg(target_os = "linux")]
+            portal_login_monitor: Default::default(),
             autostart_request: None,
             previous_login_prompt: None,
             log: VecDeque::new(),
@@ -1708,7 +1713,10 @@ impl App {
             && !self.quit_after_work
             && self.inspection.is_none()
             && (self.running.is_none() || self.watching())
-            && matches!(self.autostart.as_ref().map(|s| &s.current), Some(Ok(false)))
+            && matches!(
+                self.autostart.as_ref().map(|s| &s.current),
+                Some(Ok(LoginStatus::Known(false)))
+            )
             && self.autostart_request.is_none()
     }
 
@@ -1721,11 +1729,15 @@ impl App {
             self.leave_login_settings();
             return;
         }
+        #[cfg(target_os = "linux")]
+        if self.autostart_request.is_none() && self.portal_login_monitor.changed(ui.ctx()) {
+            self.autostart = None;
+        }
         if self.autostart.is_none() && self.autostart_request.is_none() {
             self.query_autostart(ui.ctx(), LoginAction::Check);
         }
         let previous = self.autostart.as_ref().and_then(|s| s.previous.clone());
-        if let Some(Ok(value)) = self.autostart.as_ref().map(|s| &s.current) {
+        if let Some(Ok(LoginStatus::Known(value))) = self.autostart.as_ref().map(|s| &s.current) {
             let mut checked = *value;
             if ui
                 .check(
@@ -1752,6 +1764,22 @@ impl App {
                 .clicked()
             {
                 self.query_autostart(ui.ctx(), LoginAction::Check);
+            }
+        }
+        #[cfg(target_os = "linux")]
+        if matches!(
+            self.autostart.as_ref().map(|s| &s.current),
+            Some(Ok(LoginStatus::Unconfirmed))
+        ) {
+            ui.label(tr(ui, "Confirm which profile GNOME should start at login."));
+            if ui
+                .available(
+                    self.autostart_request.is_none(),
+                    egui::Button::new(tr(ui, "Use this profile at login")),
+                )
+                .clicked()
+            {
+                self.query_autostart(ui.ctx(), LoginAction::Set(true));
             }
         }
         if let Some(old) = previous {
@@ -1784,7 +1812,10 @@ impl App {
                 ui,
                 "Save your changes before preparing the return copy.",
             ));
-        } else if matches!(self.autostart.as_ref().map(|s| &s.current), Some(Ok(true))) {
+        } else if matches!(
+            self.autostart.as_ref().map(|s| &s.current),
+            Some(Ok(LoginStatus::Known(true)))
+        ) {
             ui.label(tr(
                 ui,
                 "Turn off Start in background at login before preparing the return copy.",

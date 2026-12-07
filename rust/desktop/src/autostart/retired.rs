@@ -169,6 +169,10 @@ pub(crate) fn inspect_retired(
     {
         return Err("The previous import has no valid login identity.".to_owned());
     }
+    #[cfg(target_os = "linux")]
+    if super::portal::installed() {
+        return super::portal::inspect_retired(profile, token).map_err(|e| e.to_string());
+    }
     platform::retired_path(profile)
         .and_then(|path| match path {
             Some(path) => RetiredEntry::inspect(path, profile, token),
@@ -178,6 +182,10 @@ pub(crate) fn inspect_retired(
 }
 
 pub(crate) fn remove_retired(entry: &RetiredEntry) -> std::result::Result<(), String> {
+    #[cfg(target_os = "linux")]
+    if super::portal::installed() {
+        return super::portal::remove_retired(entry).map_err(|e| e.to_string());
+    }
     entry.remove().map_err(|e| e.to_string())
 }
 
