@@ -152,3 +152,5 @@ python3 -B tools/rust-qa/prototype/offline/windows/compare_native.py \
 
 The saved `native-02/native-comparison.json` has SHA-256
 `bf492aeeb3a4cb821c56f4596a644d8ae82dced3593f61a4c98aa7c9d846ba97`.
+For a subsequent comparison, [record the COFF inputs](coff-inputs.md) on
+each native build and verify that each recorded link reproduces its own PE.
