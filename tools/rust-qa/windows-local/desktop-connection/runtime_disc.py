@@ -8,6 +8,10 @@ import zipfile
 
 OLD_REVISION = '232be0d66636c77c5d8ce756a8c21a63bbc0bd8b'
 OLD_ZIP = 'c938d7a057c181399c029331218758768685f7d3cb42443260909367a35d2c42'
+UPDATE_CONTROLS = {
+    '5fae0a1c166b32e5d5323eb722416df61aaa6eeb': 'd1220049632578c7892ae838c2d376a0ff9e77eef27bf5b4b3c746a1ebebcc43',
+    '8c1996c23e1127bf22f6e94b9f0e0e60c5503477': '748edbfd4f5f783ddd4c1b2dae63bf7d41f92864fbe07c22fc6b377cc29b51b2',
+}
 REDIST = '9c02c9ed120f671b900e6b9471d890e3b2414117a7e53f4ae2e855466fa2b7c9'
 START = 'Start-Immich-Folder-Watch.exe'
 PAIR = ('immich-folder-watch.exe', 'immich-folder-watch-worker.exe')
@@ -54,11 +58,12 @@ def unpack(package, receipt, dest, files, *, launcher):
 def stage_packages(job, control, package, receipt, files, *, update=False):
     previous, receipt_file, _ = control
     old = json.loads(receipt_file.read_bytes())
-    revision = '5fae0a1c166b32e5d5323eb722416df61aaa6eeb' if update else OLD_REVISION
-    digest = 'd1220049632578c7892ae838c2d376a0ff9e77eef27bf5b4b3c746a1ebebcc43' if update else OLD_ZIP
-    if (old['revision'] != revision or not sha(previous) == old['packageSha256'] == old['repeatSha256'] == digest
+    revision = old['revision']
+    allowed = UPDATE_CONTROLS if update else {OLD_REVISION: OLD_ZIP}
+    digest = allowed.get(revision)
+    if (digest is None or not sha(previous) == old['packageSha256'] == old['repeatSha256'] == digest
             or receipt['revision'] == revision):
-        raise ValueError(f'Expected the archived {revision[:7]} package and a newer candidate.')
+        raise ValueError('Expected a pinned control archive with its double-build receipt and a newer candidate.')
     unpack(previous, old, job/'runtime-control', files, launcher=update)
     unpack(package, receipt, job/'app', files, launcher=True)
     return dict(controlRevision=revision, controlPackageSha256=digest,
