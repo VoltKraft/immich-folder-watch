@@ -1,7 +1,9 @@
 from pathlib import Path
+import json
 import struct
 import tempfile
 import unittest
+from unittest.mock import patch
 
 import windows_codegen
 
@@ -41,3 +43,15 @@ class ReleaseImageTests(unittest.TestCase):
                 self.assertIn('--remap-path-prefix=' + str(root/vendor) + '=/ifw/gui-vendor', flags)
                 self.assertIn(str(root/vendor), roots)
                 self.assertEqual(targets, ['/ifw/source', '/ifw/gui-vendor', '/ifw/cargo-target'])
+
+    def test_windows_environment_copies_preserve_sdk_and_toolset_versions(self):
+        pin = json.loads((windows_codegen.ROOT/'rust/toolchain-inputs.json').read_bytes())
+        version = f'host: {windows_codegen.TARGET}\ncommit-hash: {pin["commit"]}\n'
+        for sdk, vc in [('WINDOWSSDKVERSION', 'VCTOOLSVERSION'), ('WindowsSDKVersion', 'VCToolsVersion')]:
+            env = {'Path': '/compiler', sdk: '10.0.26100.0\\', vc: '14.52'}
+            with patch('windows_codegen.shutil.which', return_value='/compiler/rustc.exe'), \
+                    patch('windows_codegen.subprocess.check_output', side_effect=[version, '/toolchain']), \
+                    patch('windows_codegen.sha', return_value=windows_codegen.LLD_SHA256):
+                child, receipt, _, _ = windows_codegen.release(env)
+            self.assertEqual((receipt['windowsSdk'], receipt['vcToolsVersion']), ('10.0.26100.0', '14.52'))
+            self.assertIn('CARGO_ENCODED_RUSTFLAGS', child)

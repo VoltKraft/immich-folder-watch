@@ -37,6 +37,8 @@ def arguments(root, target_dir=None, gui_vendor=None):
 
 
 def release(env, *, target_dir=None, gui_vendor=None):
+    # os.environ is case-insensitive on Windows, but the GUI passes a modified plain dictionary.
+    env = {key.upper(): value for key, value in env.items()}
     pin = json.loads((ROOT / 'rust/toolchain-inputs.json').read_bytes())
     rustc = shutil.which('rustc.exe', path=env['PATH'])
     if not rustc:
@@ -59,7 +61,7 @@ def release(env, *, target_dir=None, gui_vendor=None):
     receipts = {'rustc': version, 'rustDistributionSha256': pin['targets'][TARGET]['rust']['sha256'],
                 'linker': linker.name, 'linkerSha256': LLD_SHA256, 'linkerFlavor': 'lld-link',
                 'linkFlags': LINK_FLAGS, 'debugInfo': 0, 'remappedSourceRoots': mapped,
-                'windowsSdk': env['WindowsSDKVersion'].strip('\\/'), 'vcToolsVersion': env['VCToolsVersion']}
+                'windowsSdk': env['WINDOWSSDKVERSION'].strip('\\/'), 'vcToolsVersion': env['VCTOOLSVERSION']}
     return environment, receipts, roots, linker
 
 
