@@ -21,9 +21,9 @@ def stage(name):
     return DESKTOP['admin_stage'](name, WORK, STATE, expected_exit=codes[name])
 
 
-def installed_visits(editor, stages):
-    media = WORK/'After installed upgrade'
-    profile = Path(os.environ['LOCALAPPDATA'])/'IFW-QA'/'Installed Rust profile'
+def installed_visits(editor, stages, attempt):
+    media = WORK/f'After installed upgrade {attempt}'
+    profile = Path(os.environ['LOCALAPPDATA'])/'IFW-QA'/f'Installed Rust profile {attempt}'
     worker = editor.with_name('immich-folder-watch-worker.exe')
     assert all(DESKTOP['sha'](editor.with_name(n))==stages['commit']['files'][n] for n in DESKTOP['EXES'])
     fixture = WPF['FIXTURE']
@@ -45,11 +45,8 @@ def installed_visits(editor, stages):
     return dict(firstRustTransfer=first,rustRestart=current,installedSessions=visits,privateRustProfile=str(profile))
 
 
-def trial(editor):
-    spec=json.loads((HERE/'manifest.json').read_bytes())
-    identity=DESKTOP['powershell']('identity',editor,WORK)
-    (WORK/'install-vc-runtime.request').touch(exist_ok=True)
-    stages={'install':stage('install')}
+def previous_sessions():
+    stages = {'install': stage('install')}
     seed=WPF['seed'](installed_worker=HERE/'app/immich-folder-watch-worker.exe',powershell_zip=HERE/'powershell.zip')
     def assert_donor():
         assert WPF['rows'](WPF['SOURCE'],stopped=True)==seed['before']
@@ -76,22 +73,40 @@ def trial(editor):
     stages['commit']=stage('commit')
     assert WPF['fingerprints']()==before
     assert_donor()
+    return dict(stages=stages, seedWpf=seed['wpf'], activeWpf=active, restoredWpf=restored,
+                shippingUploads=seed['uploads'], shippingRows=seed['before'], shippingFiles=before,
+                shippingMediaId=seed['mediaIdentity'])
+
+
+def trial(editor, attempt):
+    spec = json.loads((HERE/'manifest.json').read_bytes())
+    identity = DESKTOP['powershell']('identity', editor, WORK)
+    checkpoint = WORK/'verified-wpf-sessions.json'
+    if attempt == '1':
+        (WORK/'install-vc-runtime.request').touch(exist_ok=True)
+        previous = previous_sessions()
+        with checkpoint.open('x', encoding='utf-8') as stream:
+            json.dump(previous, stream)
+    else:
+        previous = json.loads(checkpoint.read_bytes())
+        for name, receipt in previous['stages'].items():
+            assert json.loads((STATE/(name+'.json')).read_bytes()) == receipt
+    def verify_original():
+        assert WPF['fingerprints']() == previous['shippingFiles']
+        assert WPF['rows'](WPF['SOURCE'], stopped=True) == previous['shippingRows']
+        assert (WPF['MEDIA']/'from-dotnet.jpg').stat().st_ino == previous['shippingMediaId']
+    verify_original()
     refused_destination = WORK/'private import destination'
     refused = subprocess.run([editor.with_name('immich-folder-watch-worker.exe'), '--profile', refused_destination,
                               'import-legacy', WPF['SOURCE']], capture_output=True, timeout=40)
     assert refused.returncode != 0 and not refused_destination.exists()
     refusal = json.loads(refused.stderr.splitlines()[-1])
     assert 'MSI' in refusal['error'] and 'uninstall' in refusal['error']
-    # The supported ordinary writer for this successor is a separate private
-    # profile. The .NET profile remains available for an explicit handover.
-    successor=installed_visits(editor,stages)
-    assert WPF['fingerprints']()==before
-    assert_donor()
-    return dict(**identity,sourceRevision=spec['sourceRevision'],sha256=spec['packageExecutables'],
-                architecture=platform.machine(),standardUser=True,stages=stages,
-                seedWpf=seed['wpf'], activeWpf=active, restoredWpf=restored, shippingUploads=seed['uploads'],
-                shippingRows=seed['before'], shippingFiles=before, shippingMediaId=seed['mediaIdentity'],
-                originalProfileRetained=True, installedImportRefusal=refusal['error'], **successor)
+    successor = installed_visits(editor, previous['stages'], attempt)
+    verify_original()
+    return dict(**identity, sourceRevision=spec['sourceRevision'], sha256=spec['packageExecutables'],
+                architecture=platform.machine(), standardUser=True, originalProfileRetained=True,
+                installedImportRefusal=refusal['error'], **previous, **successor)
 
 
 if __name__=='__main__':
@@ -99,4 +114,6 @@ if __name__=='__main__':
     parser.add_argument('editor',type=Path)
     parser.add_argument('--output',type=Path,required=True)
     args=parser.parse_args()
-    args.output.write_text(json.dumps(trial(args.editor),indent=2)+'\n',encoding='utf-8')
+    attempt = args.output.stem.removeprefix('result-')
+    assert attempt in ('1','2','3','4')
+    args.output.write_text(json.dumps(trial(args.editor, attempt),indent=2)+'\n',encoding='utf-8')

@@ -16,6 +16,7 @@ import winreg
 
 HERE = Path(__file__).resolve().parent
 S = runpy.run_path(str(HERE/'msi_support.py'))
+EVENTS = runpy.run_path(str(HERE/'cutover_events.py'))
 STATE = HERE.parent/'msi-state'
 BIN = Path(os.environ['ProgramFiles'])
 WPF = BIN/'Immich Folder Watch/bin/ImmichFolderWatch.exe'
@@ -51,8 +52,15 @@ def image():
 
 
 def installer_logs():
-    directories = {Path(os.environ['TEMP']), Path(os.environ['SystemRoot'])/'Temp'}
-    return {path for directory in directories for path in directory.glob('MSI*.log')}
+    windows = Path(os.environ['SystemRoot'])
+    directories = {Path(os.environ['TEMP']), Path(os.environ['TMP']), windows/'Temp',
+                   windows/'System32/config/systemprofile/AppData/Local/Temp'}
+    timestamps = {}
+    for directory in directories:
+        for path in directory.glob('MSI*.log'):
+            stat = path.stat()
+            timestamps[path] = (stat.st_size, stat.st_mtime_ns)
+    return timestamps
 
 
 def rollback_trial(client, msi, volume):
@@ -65,6 +73,7 @@ def rollback_trial(client, msi, volume):
         except FileNotFoundError:
             previous = None
         before = installer_logs()
+        event_baseline = max((x['recordId'] for x in EVENTS['records'](EVENTS['installer_xml']())), default=0)
         winreg.SetValueEx(key, 'Logging', 0, winreg.REG_SZ, 'voicewarmupx')
         try:
             result = invoke_client(client, msi, rollback=True)
@@ -74,7 +83,14 @@ def rollback_trial(client, msi, volume):
             else:
                 winreg.SetValueEx(key, 'Logging', 0, previous[1], previous[0])
     observations = []
-    for path in sorted(installer_logs() - before):
+    raw_events = EVENTS['installer_xml']()
+    (volume/'rollback-events.xml').write_bytes(raw_events)
+    result['eventBaseline'] = event_baseline
+    result['rollbackEvents'] = EVENTS['rollback_events'](raw_events, event_baseline)
+    result['verboseLog'] = False
+    for path, stamp in installer_logs().items():
+        if before.get(path) == stamp:
+            continue
         raw = path.read_bytes()
         encoding = 'utf-16' if raw.startswith((b'\xff\xfe', b'\xfe\xff')) else 'mbcs'
         log = raw.decode(encoding, errors='replace')
@@ -83,11 +99,14 @@ def rollback_trial(client, msi, volume):
         failure = log.find('Requested private successor rollback after InstallExecute.', executed + 1)
         if 0 <= removal < executed < failure:
             (volume/'rollback.log').write_bytes(raw)
-            result['rollbackAction'] = 'TrialFailure after InstallExecute'
-            return result
+            result['verboseLog'] = True
+            break
         observations.append(dict(file=path.name, removal=removal, execute=executed, failure=failure))
         if NEW_CODE.casefold() in log.casefold():
             (volume/'rollback-unconfirmed.log').write_bytes(raw)
+    if result['verboseLog'] or result['rollbackEvents']:
+        result['rollbackAction'] = 'TrialFailure after InstallExecute'
+        return result
     raise RuntimeError(f'The rollback action was absent from the native installer logs: {result}, {observations}')
 
 

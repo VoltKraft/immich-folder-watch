@@ -42,6 +42,8 @@ in the `old` and `new` directories. The combined check is
 `43d4e6477d1de048250596d7dced23d41d6a62e5a82b7210e24560eefca05294`.
 A production upgrade of the shipping .NET MSI remains a separate gate.
 
+### Guarded upgrade from the installed Windows x64 WPF desktop
+
 The private shipping-family successor uses the eleven files from the
 `8c1996c2` ZIP. Its first native client, `5f845935`, refused an unrelated
 MSI and an already running WPF desktop. It also held the installed WPF
@@ -51,6 +53,32 @@ same MSI with `MsiOpenPackageW` by drive-letter path and received 1619
 using the volume-GUID path. Both paths returned identical original bytes.
 The guest shut down normally. See
 `5f84593/checks/windows-installed-cutover/observer-failure-2.json`.
+
+The corrected client at `23caf4e4` passed a drive-letter path bound to
+that same verified file. On Server 2025 the native Installer provider
+recorded event 1013 for the requested failure after `InstallExecute`,
+then event 1033 for the private 3.0.5 product with status 1603.
+The installed WPF image retained its original NTFS file ID. This run
+stopped at the rollback because the first observer expected an MSI text
+log. See `23caf4e/checks/windows-installed-cutover-2/observer-failure-2.json`.
+
+The next local 2 GiB Server 2025 x64 guest used the same client and
+shipping 3.0.4 MSI. The rollback restored the registered WPF component
+with its original NTFS file ID and SHA-256. The standard user reopened
+WPF and saw the saved transfer. On the next attempt Windows Installer
+returned 0, retired WPF and installed all eleven files from the verified
+Rust ZIP. The installed Rust desktop uploaded one photo using a separate
+private profile and reopened the same database, mapping and clock with
+zero repeated uploads. The original .NET profile retained its files and
+account time. Direct writable adoption of that profile by the installed Rust
+application remains open. [Local guest procedure](../tools/rust-qa/windows-local/desktop-connection/README.md#upgrade-the-installed-wpf-desktop-with-the-private-rust-client).
+
+The private MSI has SHA-256 `9573ca2cb3384b5c93df2389655deca0e8c113706338e93eba2aa23b3be09687`.
+The guest shut down normally. The verifier compared the installed payload
+and bound client, checked the native rollback records and confirmed the
+VM slot had been released. The archived result is
+`artifacts/rust/prototype/23caf4e/checks/windows-installed-cutover-3/verified.json`,
+SHA-256 `f7d24104b67dbb2a6b93767a174009a42af36ca68f679cdc8e9e1f5f305c2425`.
 
 ### Windows short temporary paths and literal source names
 

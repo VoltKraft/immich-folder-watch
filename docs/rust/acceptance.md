@@ -147,6 +147,13 @@ The installed binaries, repair, refusal during live monitoring, completed
 upgrade and ordinary removal were observed on the local Server 2025 guest.
 Its standard-user profile retained three uploads and its account time.
 
+Using the original 3.0.4 MSI and a private successor in the shipping family,
+the native Rust client at `23caf4e4` guarded the registered WPF image.
+The local guest reopened restored WPF after an intentional rollback, then
+completed the upgrade and reopened the installed Rust desktop with one new
+transfer in a separate profile. Installed writable admission for the
+original donor remains open. [Windows x64 transaction and receipts](../status.md#guarded-upgrade-from-the-installed-windows-x64-wpf-desktop).
+
 ### Installed Rust desktop on GNOME x64
 
 The private `a99869d` Flatpak update started the ordinary Rust editor and

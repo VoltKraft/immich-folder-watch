@@ -27,6 +27,7 @@ def stage(root, seed, package, client_archive, sdk, extension, shipping):
         raise ValueError('The compiler ZIP differs from its verified GitHub origin.')
     files = {'release.msi': shipping, 'new.zip': package, 'wix.nupkg': sdk, 'util.nupkg': extension,
              'prototype_msi_system.py': HERE/'cutover_system.py', 'msi_support.py': HERE/'prototype_msi_system.py',
+             'cutover_events.py': HERE/'cutover_events.py',
              'prototype_msi_launch.ps1': HERE/'prototype_msi_launch.ps1'}
     for n in ('build.py', 'seal_client.py', 'ShippingSuccessor.wxs', 'Prototype.wxs'):
         files[n] = BUILDER/n
@@ -56,10 +57,17 @@ def stage(root, seed, package, client_archive, sdk, extension, shipping):
 
 def observers(job):
     job.mkdir(parents=True, exist_ok=True)
-    if job.name.startswith('retry-inputs-') and (job.parent/'observe-cutover-paths').is_file():
-        target = job / 'cutover_user.py'
-        shutil.copyfile(HERE / 'cutover_paths.py', target)
-        return {target.name: SHA(target)}
+    if job.name.startswith('retry-inputs-'):
+        for marker, script in [('observe-cutover-paths', 'cutover_paths.py'), ('observe-cutover-log', 'cutover_log_observer.py')]:
+            if (job.parent/marker).is_file():
+                target = job / 'cutover_user.py'
+                shutil.copyfile(HERE / script, target)
+                files = {target.name: SHA(target)}
+                if script == 'cutover_log_observer.py':
+                    helper = job/'cutover_events.py'
+                    shutil.copyfile(HERE/helper.name, helper)
+                    files[helper.name] = SHA(helper)
+                return files
     files = {}
     local = ('prototype_msi_user.ps1', 'prototype_msi_user.py', 'cutover_user.py')
     for src, name in [(HERE/n,n) for n in local] + [
@@ -103,11 +111,11 @@ def retrieve(root, out, required):
     disk=root/'msi-results.fat'
     dest=out/'installer'
     dest.mkdir()
-    results=['started.json','runtime.json','compile.log','direct.log','shipping-install.log','rollback.log',
+    results=['started.json','runtime.json','compile.log','direct.log','shipping-install.log','rollback-events.xml',
              'candidate/build.json','candidate/prototype.msi','candidate/'+UPGRADE,
              'candidate/wix-1.log','candidate/wix-2.log',*(v+'.json' for v in STAGES)]
     failures=[]
-    for name in [*results, 'error.txt', 'rollback-unconfirmed.log']:
+    for name in [*results, 'error.txt', 'rollback.log', 'rollback-unconfirmed.log']:
         p=dest/name
         p.parent.mkdir(exist_ok=True)
         if subprocess.run(['mcopy','-i',disk,'::'+name,p],capture_output=True).returncode:
@@ -135,6 +143,13 @@ def verify_installer(out):
     assert bound['embeddedMsiSha256'] == build['sha256']
     assert bound['compilerReceiptSha256'] == inputs['cutoverInputs']['files']['client-build.json']
     assert native['stages']['commit']['files'] == build['files']
+    rollback = native['stages']['rollback']
+    if rollback['rollbackEvents']:
+        parser = runpy.run_path(str(HERE/'cutover_events.py'))
+        assert parser['rollback_events']((dest/'rollback-events.xml').read_bytes(), rollback['eventBaseline']) == rollback['rollbackEvents']
+    if rollback['verboseLog']:
+        assert (dest/'rollback.log').is_file()
+    assert rollback['verboseLog'] or rollback['rollbackEvents']
     SUPPORT['read_cabinet'](dest/'candidate/prototype.msi',build['files'])
 
 
@@ -157,8 +172,10 @@ def verify_trial(out):
     with (Path.home()/'.local/share/ifw-qa/server2025-x64/guest-slot.lock').open('rb') as slot:
         fcntl.flock(slot, fcntl.LOCK_EX | fcntl.LOCK_NB)
     build = json.loads((out/'installer/candidate/build.json').read_bytes())
-    receipts = [native, out/'installation.json', out/'inputs.json', out/'installer/rollback.log',
+    receipts = [native, out/'installation.json', out/'inputs.json', out/'installer/rollback-events.xml',
                 *(out/'installer'/(name+'.json') for name in STAGES)]
+    if (out/'installer/rollback.log').is_file():
+        receipts.append(out/'installer/rollback.log')
     verified = dict(client=build['client'], revision=inputs['revision'], candidateSha256=build['sha256'],
                     compilerArchiveSha256=inputs['cutoverInputs']['compilerArchiveSha256'], originalMsiSha256=WPF_MSI,
                     originalImage=result['stages']['rollback']['after'], guestRamMiB=ram, guestSlotAvailable=True,

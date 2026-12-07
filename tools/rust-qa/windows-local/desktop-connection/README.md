@@ -653,6 +653,13 @@ normal launch, and the eleven installed Rust files after the commit.
 The standard user also starts the installed Rust editor with a separate
 private profile, uploads a photo, and reopens its saved mapping. The
 original WPF profile, account clock and test photo are checked again.
+The rollback receipt identifies the new Windows Installer event 1013 for
+the requested failure after InstallExecute and the following product result
+1033, or the successful RemoveExistingProducts and InstallExecute actions
+before the failure in the verbose MSI log. The host checks both event
+record IDs against the captured Application log XML when it provides the
+receipt. A retry of the standard-user Rust session checks each completed
+privileged stage against its protected receipt and uses a fresh test profile.
 
 If Windows Installer rejects the package before the rollback action, the
 running guest can compare its DOS path and volume-GUID path. After the failure
@@ -660,3 +667,5 @@ receipt arrives, create `observe-cutover-paths` and `retry-ui` in the printed
 scratch directory. The standard account opens both paths for hashing and
 calls `MsiOpenPackageW` on each. Its read-only results appear in the next
 observer failure receipt. This diagnostic leaves the trial marked failed.
+Use `observe-cutover-log` with `retry-ui` to read the current installer
+events and list accessible MSI logs from the failed guest instead.
