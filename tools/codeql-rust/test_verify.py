@@ -8,6 +8,8 @@ from verify import read_coverage
 WINDOWS_PATH = "rust/crates/safe-fs/src/legacy_config_path.rs"
 SHARED_PATH = "rust/crates/ifw-persistence/src/config_yaml/sources.rs"
 WINDOWS_ONLY = {
+    "rust/apps/immich-folder-watch/src/worker/legacy_import/service.rs",
+    "rust/apps/immich-folder-watch/src/worker/legacy_import/service_windows.rs",
     "rust/apps/immich-folder-watch/src/worker/legacy_import/windows.rs",
     "rust/apps/immich-folder-watch/src/upgrade/windows.rs",
     "rust/apps/immich-folder-watch/src/upgrade/windows/minor.rs",
@@ -66,6 +68,7 @@ TRACKED = WINDOWS_ONLY | LINUX_ONLY | {
     "rust/desktop/src/appearance.rs",
     "rust/apps/immich-folder-watch/src/storage_session/published_restart_tests.rs",
     "rust/apps/immich-folder-watch/src/worker/legacy_import/successor.rs",
+    "rust/apps/immich-folder-watch/src/worker/legacy_import/service_copy.rs",
     "rust/crates/safe-fs/src/unlink_windows.rs",
 }
 

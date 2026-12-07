@@ -13,6 +13,8 @@ from zipfile import ZipFile
 ROOT = Path(__file__).resolve().parents[2]
 CFG_SKIPPED = {
     "x86_64-unknown-linux-gnu": {
+        "apps/immich-folder-watch/src/worker/legacy_import/service.rs",
+        "apps/immich-folder-watch/src/worker/legacy_import/service_windows.rs",
         "apps/immich-folder-watch/src/worker/legacy_import/windows.rs",
         "apps/immich-folder-watch/src/upgrade/windows.rs",
         "apps/immich-folder-watch/src/upgrade/windows/minor.rs",
