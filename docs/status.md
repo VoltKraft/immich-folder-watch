@@ -44,6 +44,31 @@ A production upgrade of the shipping .NET MSI remains a separate gate.
 
 ### Guarded upgrade from the installed Windows x64 WPF desktop
 
+The local 2 GiB Server 2025 x64 VM upgraded the shipping 3.0.4 MSI to
+the private `e3342ff6` Rust MSI. In the original standard account the
+installed editor imported a writable copy of the WPF profile. It reopened
+the WPF mapping, uploaded a second photo once, then reopened both mappings
+and their saved account time. A separately copied worker was refused.
+
+While the installed worker watched the copy, the original WPF executable
+was started from a retained directory. WPF displayed its configuration
+read failure, opened defaults and uploaded nothing. The original settings
+returned Windows sharing violation 32 on both WPF-style read and write opens,
+including after a refused MSI downgrade (1603). After Rust quit, both opens
+succeeded. The retained .NET profile preserved its original files.
+
+After exporting the latest pair and reinstalling WPF, the shipping desktop
+opened both asset IDs with the original Rust transfer time
+`2026-12-07T03:14:40.6239792+00:00`. It uploaded just the third photo.
+On the next launch all three IDs survived with no repeat transfers. The
+guest shut down normally. This exercises the installed worker with a copied
+profile. Direct writable adoption of the original donor remains open.
+[Local trial](../tools/rust-qa/windows-local/desktop-connection/README.md#upgrade-the-installed-wpf-desktop-with-the-private-rust-client).
+
+The private MSI has SHA-256 `64fdc39111643fc27f09d8b8a12e743923431fc8fa9e308c6c999ad9cd916864`.
+The receipt is `artifacts/rust/prototype/e3342ff/checks/windows-installed-profile/verified.json`,
+SHA-256 `a3bb9893debb5e540ae71dfc1dc19fec9e9595fbd36e30fb163a31a86facf929`.
+
 The private shipping-family successor uses the eleven files from the
 `8c1996c2` ZIP. Its first native client, `5f845935`, refused an unrelated
 MSI and an already running WPF desktop. It also held the installed WPF

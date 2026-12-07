@@ -130,6 +130,10 @@ Use
 `--rollback-trial` for the intentional failure after `InstallExecute`,
 verify the restored WPF installation, then run the ordinary transaction.
 The installed Rust desktop can open a separate synthetic Rust profile.
+In the `--installed-profile` trial it imports a writable copy of the WPF
+profile from the original user's Start menu launch. While monitoring the
+copy, its worker holds the original settings against WPF reads and writes.
+After export and return, the reinstalled WPF desktop opens the updated pair.
 The package installs files and a shortcut. It has no action that copies
 user data or starts a watcher during installation.
 

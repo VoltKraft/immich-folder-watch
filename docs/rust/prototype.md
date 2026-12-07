@@ -603,11 +603,15 @@ watched folders.
 
 1. Choose **Quit** in the .NET application, including any other login sessions.
    Closing its window leaves the watcher running.
-2. On Windows, remove **Immich Folder Watch** from Installed apps. On GNOME,
-   uninstall the Flatpak and keep its application data. For a per-user
-   installation, run `flatpak uninstall --user io.github.voltkraft.immich-folder-watch`.
+2. For the portable Windows package, remove the .NET **Immich Folder Watch**
+   from Installed apps. For a private Windows installer trial, use the
+   [guarded upgrade from the shipping MSI](../../tools/rust-qa/prototype/msi/README.md)
+   to replace WPF. Leave the Rust successor installed. On GNOME, uninstall the
+   .NET Flatpak and keep its application data. For a per-user installation,
+   run `flatpak uninstall --user io.github.voltkraft.immich-folder-watch`.
    Keep the Flatpak command-line tools installed for the Rust startup check.
-3. Start the extracted Rust desktop normally. **Import your .NET profile?**
+3. In the account that used .NET, start the extracted Rust desktop, or open
+   the installed Windows successor from the Start menu. **Import your .NET profile?**
    shows the detected source and proposed destination. The suggested name is
    `immich-folder-watch-imported` beside the ordinary Rust profile. When the
    name already exists, the desktop displays an available numbered sibling
@@ -711,7 +715,8 @@ after new transfers, take the following steps in the disposable account:
    verified `config.yaml` and `sync-state.db` together in a fresh private
    directory at the original .NET path. An old WAL or SHM belongs only to its
    own database generation. Keep it with the retired directory.
-3. Reinstall and open .NET. Check its watch folders, last transfer time
+3. If you used the private Windows installer, uninstall the Rust successor
+   after quitting it. Reinstall and open .NET. Check its watch folders, last transfer time
    and media inventory before resuming normal work. Keep Rust closed throughout
    the return and subsequent .NET use.
 
