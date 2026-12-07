@@ -39,6 +39,7 @@ CFG_SKIPPED = {
         "apps/immich-folder-watch/src/flatpak_upgrade/linux.rs",
         "apps/immich-folder-watch/src/flatpak_profile.rs",
         "apps/immich-folder-watch/src/flatpak_upgrade/handover.rs",
+        "apps/immich-folder-watch/src/flatpak_upgrade/writer_update.rs",
         "apps/immich-folder-watch/src/flatpak_upgrade/origin.rs",
         "desktop/src/picker/document_labels.rs",
         "desktop/src/platform_linux.rs",
