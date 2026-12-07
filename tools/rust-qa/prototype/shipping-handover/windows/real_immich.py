@@ -2,6 +2,7 @@
 import argparse
 import base64
 from contextlib import ExitStack, closing, nullcontext
+from email import message_from_bytes, policy
 import hashlib
 import http.client
 import json
@@ -258,10 +259,24 @@ def forward(origin, key, msg, uploads):
         response = peer.getresponse()
         raw = response.read(65537)
         assert len(raw) <= 65536
-        # .NET and Rust can quote the multipart field name differently.
+        # Both clients check permission with an empty multipart POST to this same
+        # endpoint. Count only requests that actually carried the original field.
         if (msg['method'] == 'POST' and path == '/api/assets'
                 and (msg['contentType'] or '').partition(';')[0].strip().lower() == 'multipart/form-data'):
-            uploads.append({'status': response.status, 'id': json.loads(raw)['id']})
+            form = message_from_bytes(b'Content-Type: ' + msg['contentType'].encode('ascii') + b'\r\n\r\n' + data,
+                                      policy=policy.default)
+            if any(part.get_content_disposition() == 'form-data'
+                   and part.get_param('name', header='content-disposition') == 'assetData'
+                   for part in form.iter_parts()):
+                asset_id = None
+                if 200 <= response.status < 300:
+                    try:
+                        result = json.loads(raw)
+                    except (ValueError, UnicodeDecodeError):
+                        result = None
+                    if isinstance(result, dict):
+                        asset_id = result.get('id')
+                uploads.append({'status': response.status, 'id': asset_id})
         return dict(status=response.status, contentType=response.getheader('Content-Type'), body=base64.b64encode(raw).decode())
 
 

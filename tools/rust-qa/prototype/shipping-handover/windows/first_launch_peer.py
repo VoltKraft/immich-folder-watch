@@ -73,6 +73,7 @@ def attempt(port, stream, sample, inputs, out, *, socket_path):
         from service_migration_connected_peer import ServiceAlbum
         assert inputs['trial'] == 'prototype-msi' and 'service-successor.json' in inputs['msiBuildInputs']
         connected = ServiceAlbum(sample)
+    final_phase = 'complete' if connected is not None and inputs.get('serviceProfileGuards') else 'restart'
     with ready_server(sample, inputs, out) as (api, key, receipt):
         port.sendall(b'IFW-IMMICH HOST-READY\n')
         origin = urlsplit(api.url)
@@ -94,12 +95,21 @@ def attempt(port, stream, sample, inputs, out, *, socket_path):
                 checks['untrusted'] = dict(requests=0, uploads=0, assets=assets)
                 save(out / 'untrusted.json', checks['untrusted'])
                 reply = {'verified': 'untrusted'}
+            elif final_phase == 'complete' and msg == {'check': 'complete'}:
+                # The repair trial opens the ordinary desktop again after its first
+                # restart. Re-read the same two originals and album from Immich.
+                earlier = {phase: checks[phase] for phase in ('service-old', 'upload')}
+                remote = connected.verify(api, key, earlier, 'restart', checks['restart']['local'], uploads)
+                assert remote == checks['restart']['remote'] and len(uploads) == 2
+                save(out / 'server.json', dict(receipt, checks=checks, uploads=uploads, requests=requests,
+                                                final=dict(remote=remote, uploads=len(uploads))))
+                reply = {'verified': 'complete'}
             elif connected is not None and 'check' in msg:
                 phase, snapshot = msg['check'], msg['snapshot']
                 remote = connected.verify(api, key, checks, phase, snapshot, uploads)
                 checks[phase] = dict(remote=remote, local=snapshot, requests=len(requests), uploads=len(uploads))
                 save(out / (phase + '.json'), checks[phase])
-                if phase == 'restart':
+                if phase == final_phase:
                     save(out / 'server.json', dict(receipt, checks=checks, uploads=uploads, requests=requests))
                 reply = {'verified': phase}
             elif 'check' in msg:
@@ -118,10 +128,16 @@ def attempt(port, stream, sample, inputs, out, *, socket_path):
                     save(out / 'server.json', dict(receipt, checks=checks, uploads=uploads, requests=requests))
                 reply = {'verified': phase}
             else:
+                before = len(uploads)
                 reply = forward(origin, key, msg, uploads)
                 requests.append([msg['method'], urlsplit(msg['path']).path, reply['status']])
+                if connected is not None and msg['method'] == 'POST' and msg['path'] == '/api/assets':
+                    with (out / 'asset-posts.jsonl').open('a', encoding='utf-8') as log:
+                        json.dump(dict(request=len(requests), status=reply['status'],
+                                       fileSubmitted=len(uploads) > before), log)
+                        log.write('\n')
             port.sendall(json.dumps(reply, separators=(',', ':')).encode() + b'\n')
-            if 'restart' in checks:
+            if reply == {'verified': final_phase}:
                 return True
 
 
