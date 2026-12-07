@@ -255,6 +255,23 @@ executables byte for byte. The installed observer accepts the new source
 manifest with the measured executable for each architecture.
 [Original Ubuntu archives](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46329148149).
 
+## Local Windows x64 result at `7660ed35`
+
+The local trial verified all three Actions ZIP digests and their compiler inputs. A freshly
+installed 3 GiB Windows Server 2025 guest ran both combined executables under a standard account.
+Their storage results and five legacy upload cases matched. The ordinary editor and wgpu control
+each restored the edited window and changed 177 pixels on the next edit. The guest also verified
+the long and 8.3 NTFS paths of the saved log directory and shut down normally.
+[Combined compiler archives](https://github.com/VoltKraft/immich-folder-watch/actions/runs/47824085090) ·
+[Tray compiler archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/47824085272).
+
+The local evidence is under `artifacts/rust/prototype/1e88621/combined-native-windows/7660ed35/`.
+`github-verified-inputs.json` identifies the original archives. `guest-fresh/verified.json` records
+the desktop results. Under `sbom/x64/`, `baseline-verified.json` covers the separate baseline
+executable and `ordinary-verified.json` covers both executables from the dual build. Two runs
+produced identical SPDX documents and original notices for each build. The three executables each
+contained the five reviewed Noto font files.
+
 ## Native Windows ARM64 editor and combined storage trial
 
 The ARM64 selection from the same original Fedora receipt has 251 normal/build package
