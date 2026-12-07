@@ -2,13 +2,60 @@
 import json
 import os
 from pathlib import Path
+import signal
+import subprocess
+import time
 
 from guarded_flatpak import deployment
 from import_profile import stopped_rows
-from installed_profile_successor import UPDATE, command, identity, witness_files
+from installed_profile_successor import HOST, UPDATE, command, identity, witness_files
 from run import sha
 from same_profile import worker
-from signed_origin import REMOTE, REF, USER_REPO, policy
+from session import wait_for
+from signed_origin import REMOTE, REF, REPO, USER_REPO, policy
+
+
+PRIOR_HOST = Path('/prior-profile-successor-upgrade')
+PRIOR_UPDATE = [*HOST[:-1], str(PRIOR_HOST), '--update-imported-profile', '--from-origin']
+
+
+def interrupt_after_witness(marker, source_name):
+    # This host fsyncs and rereads the receipt before starting this flatpak
+    # info child. Stop the parent while it is checking the origin again.
+    receipt = marker / source_name
+    with subprocess.Popen(PRIOR_UPDATE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) as host:
+        proc = Path('/proc', str(host.pid))
+        children = proc / 'task' / str(host.pid) / 'children'
+        deadline = time.monotonic() + 40
+        query = None
+        try:
+            while time.monotonic() < deadline and query is None:
+                if host.poll() is not None:
+                    raise RuntimeError(f'The original host exited before its origin check: {host.communicate()}')
+                if receipt.exists():
+                    for child in children.read_text().split():
+                        try:
+                            argv = Path('/proc', child, 'cmdline').read_bytes().rstrip(b'\0').split(b'\0')
+                        except FileNotFoundError:
+                            continue
+                        if (argv[:3] == [b'/usr/bin/flatpak', b'info', b'--user'] and len(argv) == 5
+                                and argv[3] in (b'--show-origin', b'--show-location') and argv[4] == REF.encode()):
+                            host.send_signal(signal.SIGSTOP)
+                            query = [os.fsdecode(arg) for arg in argv]
+                            break
+                time.sleep(.001)
+            if query is None:
+                raise TimeoutError('No origin query was observed after publication of the source receipt')
+            wait_for(lambda: '\nState:\tT' in (proc / 'status').read_text(), 5, 'The fixture host did not stop')
+            assert PRIOR_HOST.samefile(proc / 'exe') and receipt.is_file() and not (marker / 'returning.json').exists()
+            recorded = json.loads(receipt.read_bytes())
+            fingerprint = witness_files(marker, [source_name])[source_name]
+        finally:
+            if host.poll() is None:
+                host.kill()
+            host.communicate(timeout=10)
+        assert host.returncode == -signal.SIGKILL
+    return dict(observedOriginQuery=query, exit=host.returncode, source=recorded, sourceFile=fingerprint)
 
 
 def package(expected):
@@ -32,7 +79,17 @@ def recover(initial, successor, marker, destination, selection, installed_worker
     keyring = USER_REPO / (REMOTE + '.trustedkeys.gpg')
     signing = dict(policy=policy(), keyring=sha(keyring))
     assert signing['policy'] == {'gpg-verify': 'true', 'gpg-verify-summary': 'true'}
-    assert 'returning.json' not in receipts and not (marker / f"source-deployment-{successor['commit']}.json").exists()
+    source_name = f"source-deployment-{successor['commit']}.json"
+    assert 'returning.json' not in receipts and not (marker / source_name).exists()
+    result = dict(before=package(initial), histories=history, trust=signing)
+    if PRIOR_HOST.exists():
+        interrupted = interrupt_after_witness(marker, source_name)
+        assert interrupted['source']['intent']['state'] == 'updating'
+        assert interrupted['source']['intent']['fromCommit'] == initial['commit']
+        assert interrupted['source']['intent']['toCommit'] == successor['commit']
+        confirmed_source(marker, successor, result['before']['ref'])
+        receipts[source_name] = interrupted['sourceFile']
+        result['interruptedSource'] = interrupted
 
     def unchanged():
         assert sorted(path.name for path in marker.iterdir() if path.is_file()) == sorted(receipts)
@@ -43,7 +100,7 @@ def recover(initial, successor, marker, destination, selection, installed_worker
         assert stopped_rows(state) == rows and peer.uploads == expected_bodies
         assert policy() == signing['policy'] and sha(keyring) == signing['keyring']
 
-    result = dict(before=package(initial), histories=history, trust=signing)
+    unchanged()
     result['ordinaryUpdate'] = command([*update, REF], expect_success=True)
     result['ordinaryPackage'] = package(successor)
     unchanged()
@@ -71,6 +128,34 @@ def recover(initial, successor, marker, destination, selection, installed_worker
     assert scan['lastSuccessfulSync'] == rows['sync_account_status'][0]['last_successful_sync_utc']
     unchanged()
     result.update(afterRollback=scan, selection=chosen)
+    if 'interruptedSource' in result:
+        assert result['restoredPackage']['ref'] != result['before']['ref']
+        rejected = command(PRIOR_UPDATE, expect_success=False)
+        assert 'handover receipt changed' in rejected['message'], rejected
+        assert package(initial) == result['restoredPackage']
+        unchanged()
+        result['previousHostAfterRollback'] = rejected
+        # B remains the signed tip. With only A's detached signature absent
+        # on that origin, the corrected host must preserve the stale receipt.
+        source_commit = initial['commit']
+        signature = REPO / 'objects' / source_commit[:2] / (source_commit[2:] + '.commitmeta')
+        saved = REPO / 'prior-rust-signature-on-hold'
+        tip = command(['flatpak', '--user', 'remote-info', '--show-commit', REMOTE, REF], expect_success=True)
+        assert tip['message'] == successor['commit'], tip
+        source_proof = dict(commit=source_commit, signature=sha(signature),
+                            tip=tip['message'], summary=sha(REPO / 'summary.sig'), origin=REMOTE)
+        assert not saved.exists()
+        signature.rename(saved)
+        try:
+            rejected = command(UPDATE, expect_success=False)
+            assert 'Cannot verify the Flatpak origin' in rejected['message'], rejected
+            assert package(initial) == result['restoredPackage']
+            unchanged()
+        finally:
+            saved.rename(signature)
+        assert sha(signature) == source_proof['signature'] and sha(REPO / 'summary.sig') == source_proof['summary']
+        source_proof['whenHistoricalSignatureMissing'] = rejected
+        result['historicalOrigin'] = source_proof
     return result
 
 

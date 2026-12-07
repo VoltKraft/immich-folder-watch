@@ -98,6 +98,13 @@ def run(args):
         if args.recover_ordinary_update:
             reader_pins['recoverOrdinaryUpdate'] = True
             test_sources.append(HERE.parent / 'flatpak/ordinary_profile_update.py')
+        if args.interrupted_source_updater:
+            previous = args.interrupted_source_updater.resolve(strict=True)
+            previous_sha = sha(previous)
+            if previous_sha != 'd7320e269e721041a38dddce1a9dd4faecdd8e8a813dfe344dbce7d1dcc2a7d4':
+                raise ValueError('The source-receipt control requires the original 3ec1f6a7 host executable')
+            reader_pins['interruptedSourceUpdater'] = previous_sha
+            reader_mounts.append((previous, '/prior-profile-successor-upgrade'))
     if args.album_poll:
         test_sources.append(HERE / 'album_poll.py')
     if args.import_profile:
@@ -187,6 +194,8 @@ if __name__ == '__main__':
                         help='Verified host executable for the update from the first installed Rust version')
     parser.add_argument('--recover-ordinary-update', action='store_true',
                         help='Recover after the regular Flatpak updater already installed the successor')
+    parser.add_argument('--interrupted-source-updater', type=Path, metavar='OLD_HOST',
+                        help='interrupt the original host after its source receipt and recover after a signed rollback')
     operation = parser.add_mutually_exclusive_group()
     operation.add_argument('--retired-yaml-control', action='store_true',
                            help='Open the signed shipping desktop with its YAML preserved under the retirement name')
@@ -239,6 +248,8 @@ if __name__ == '__main__':
         parser.error('--installed-profile-successor requires --installed-profile-copy')
     if args.recover_ordinary_update and not args.installed_profile_successor:
         parser.error('--recover-ordinary-update requires --installed-profile-successor')
+    if args.interrupted_source_updater and not args.recover_ordinary_update:
+        parser.error('--interrupted-source-updater requires --recover-ordinary-update')
     if args.legacy_stage_worker and not args.guided_import:
         parser.error('--legacy-stage-worker requires --guided-import')
     if (args.import_file_logs or args.ordinary_launch or args.guided_import or args.repeat_import or args.desktop_export) and not args.import_profile:

@@ -195,6 +195,13 @@ def update_and_watch(root, initial, successor, result, marker, destination, init
     recovered_ref = identity(installed_ref)
     if recover_ordinary:
         recovery['witnessedSourceRef'] = ordinary_profile_update.confirmed_source(marker, successor, recovery['restoredPackage']['ref'])
+        if 'interruptedSource' in recovery:
+            original_source = recovery['interruptedSource']
+            archived, = marker.glob('unused-source-*.json')
+            assert witness_files(marker, [archived.name])[archived.name] == original_source['sourceFile']
+            assert json.loads(archived.read_bytes()) == original_source['source']
+            assert recovery['witnessedSourceRef'] != original_source['source']['predecessorRef']
+            recovery['retainedSource'] = archived.name
     else:
         assert ready_identity != result['interruption']['pendingFile'] and prior_ref == recovered_ref
         assert ready == dict(result['interruption']['pending'], state='ready')

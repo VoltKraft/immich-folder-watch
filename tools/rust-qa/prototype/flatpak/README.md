@@ -149,6 +149,40 @@ The local receipt is
 `artifacts/rust/prototype/f0659ba/checks/regular-update-rollback-1/result.json`
 with SHA-256 `ae1369abc320302f2635870fb55d0f88bea1d06c8edcd5d259bf840410356bdd`.
 
+### Recover after the helper recorded the previous deployment
+
+The original `3ec1f6a7` helper can stop after recording the identity of
+the installed Flatpak and before suspending transfers. A later regular
+package update followed by a signed rollback can give the earlier
+package a different deployment marker. The original helper then refuses
+to continue. Keep the profile, its donor and the receipt in place. With
+the signed earlier package installed and the same origin advertising the
+successor, run `--update-imported-profile --from-origin` with the
+`20e4581` host. It checks the signature on the earlier release before
+replacing the unused receipt and retains that original receipt in
+`unused-source-*.json`.
+
+To exercise this case in the private GNOME trial, supply the corrected
+host as `--profile-successor-updater` and add both
+`--recover-ordinary-update` and `--interrupted-source-updater OLD_HOST`.
+Use the archived `3ec1f6a7` executable for `OLD_HOST`. The observer stops
+that process during its first origin check after writing and flushing the
+source receipt. It verifies the absence of `returning.json`, performs the
+ordinary update and signed rollback, then runs the original helper again.
+A separate check temporarily removes the earlier commit's signature from
+the private origin and verifies that the corrected host also refuses.
+After the corrected helper updates the installation, the observer checks
+the archived receipt's bytes and inode, the new deployment identity and
+the same profile's transfer history through the return to .NET.
+
+On December 7 the signed rollback changed the earlier package's deployment
+inode from 3831 to 5089. The Ubuntu helper kept the original receipt at
+inode 4878, and the registered profile and database kept inodes 4206 and
+4211. The signed .NET desktop reopened all three existing mappings and
+uploaded the fourth original once. The result is
+`artifacts/rust/prototype/f0659ba/checks/interrupted-source-ubuntu-1/result.json`
+with SHA-256 `34e9e659223b88725303d59ea450ad8fc5fb09262bf968a627bf3703c16610a3`.
+
 ## Use an external test folder
 
 Select the folder in the editor's chooser. On a GNOME Documents portal
