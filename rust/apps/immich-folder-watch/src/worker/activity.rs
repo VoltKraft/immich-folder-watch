@@ -451,7 +451,8 @@ fn external_viewer(target: Value, command: &mut Command, open: bool) -> Value {
 }
 
 fn select_viewer(doc: DecodedConfig, base: &Path, latest: Option<&str>, open: bool) -> Value {
-    let target = doc.settings().logging.target();
+    let logging = doc.settings().desktop_logging();
+    let target = logging.target();
     #[cfg(windows)]
     if target == "eventLog"
         && !latest.is_some_and(|line| line.ends_with(SYSTEM_UNAVAILABLE))
@@ -893,10 +894,12 @@ mod tests {
         {
             let registered =
                 desktop_platform_log::EventLog::open(EVENT_SOURCE, EVENT_SOURCE).is_ok();
-            assert_eq!(
-                viewer(config("eventLog", Path::new("")), &p.0, None)["target"],
-                if registered { "eventLog" } else { "activity" }
-            );
+            for target in ["journald", "eventLog"] {
+                assert_eq!(
+                    viewer(config(target, Path::new("")), &p.0, None)["target"],
+                    if registered { "eventLog" } else { "activity" }
+                );
+            }
         }
     }
 

@@ -42,6 +42,26 @@ pub struct ConfigView<'a> {
 }
 
 impl ConfigView<'_> {
+    /// Settings shown by the native editor before any explicit save.
+    #[cfg(any(target_os = "linux", windows))]
+    pub fn desktop_logging(&self) -> Logging {
+        let mut logging = self.logging.clone();
+        logging.select_desktop_target();
+        logging
+    }
+
+    /// Sink selected by the shipping desktop host when starting from the saved profile.
+    pub fn worker_log_target(&self) -> &str {
+        match self.logging.target() {
+            #[cfg(target_os = "linux")]
+            "eventLog" => "journald",
+            // WPF starts its file provider for a journal target until the editor saves.
+            #[cfg(windows)]
+            "journald" => "file",
+            target => target,
+        }
+    }
+
     /// Return the scheduling fields rejected by the shipping runtime validator.
     pub fn scheduling_errors(&self) -> impl Iterator<Item = NonPositiveSetting> {
         validate_watch_and_retry(
@@ -357,22 +377,27 @@ mod tests {
         } else {
             "journald"
         };
-        for (stored, core, editor) in [
-            ("file", "file", "file"),
-            ("JOURNALD", "journald", native),
-            ("eventLog", "eventLog", native),
-            ("journal", "eventLog", native),
+        let journal_sink = if cfg!(windows) { "file" } else { "journald" };
+        for (stored, core, worker, editor) in [
+            ("target: file, ", "file", "file", "file"),
+            ("target: JOURNALD, ", "journald", journal_sink, native),
+            ("target: eventLog, ", "eventLog", native, native),
+            ("target: journal, ", "eventLog", native, native),
+            ("", "eventLog", native, native),
         ] {
-            let yaml = format!("logging: {{target: {stored}, logDirectory: old-logs}}");
+            let yaml = format!("logging: {{{stored}logDirectory: old-logs}}");
             let source = decode_with_profile(yaml.as_bytes(), profile).unwrap();
             let digest = source.original_sha256();
             assert_eq!(source.settings().logging.target(), core);
+            assert_eq!(source.settings().worker_log_target(), worker);
+            assert_eq!(source.settings().desktop_logging().target(), editor);
             let draft = source.into_desktop_draft().unwrap();
             assert_eq!(draft.document().settings().logging.target(), editor);
             let saved = draft.prepare_save().unwrap();
             assert_eq!(saved.original_sha256(), digest);
             let reopened = decode_with_profile(saved.yaml(), profile).unwrap();
             assert_eq!(reopened.settings().logging.target(), editor);
+            assert_eq!(reopened.settings().worker_log_target(), editor);
             assert_eq!(reopened.settings().logging.log_directory, "old-logs");
         }
     }

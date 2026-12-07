@@ -50,6 +50,64 @@ impl Drop for Home {
 }
 
 #[test]
+fn foreign_or_missing_log_target_is_displayed_natively_and_saved_only_on_request() {
+    use ifw_persistence::config_yaml::{LegacyTextProfile, decode_with_profile};
+    let home = Home::new("log-target");
+    for (name, target) in [("foreign", "target: eventLog, "), ("missing", "")] {
+        let profile = home.0.join(name);
+        let path = profile.to_str().unwrap();
+        home.read(&["--profile", path, "describe"]);
+        let config = profile.join("active/config.yaml");
+        let original = format!(
+            "immich: {{serverApiUrl: 'https://example.invalid/api'}}\nlogging: {{{target}logDirectory: old-logs}}\n"
+        );
+        fs::write(&config, &original).unwrap();
+
+        let shown = home.read(&["--profile", path, "describe"]);
+        assert_eq!(shown["logging"]["target"], "journald");
+        assert_eq!(shown["logging"]["logDirectory"], "old-logs");
+        assert_eq!(
+            home.read(&["--profile", path, "logs"])["viewer"]["target"],
+            "activity"
+        );
+        assert_eq!(fs::read(&config).unwrap(), original.as_bytes());
+        assert_eq!(fs::read_dir(profile.join("backups")).unwrap().count(), 0);
+
+        let edit = json!({
+            "revision": shown["revision"], "serverUrl": shown["serverUrl"],
+            "sources": shown["sources"], "maxAttempts": 12
+        });
+        let (reader, writer) = std::io::pipe().unwrap();
+        serde_json::to_writer(writer, &edit).unwrap();
+        let output = home
+            .command(&["--profile", path, "save"])
+            .stdin(reader)
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let reopened = home.read(&["--profile", path, "describe"]);
+        assert_eq!(reopened["logging"], shown["logging"]);
+        assert_eq!(reopened["maxAttempts"], 12);
+        let saved = decode_with_profile(
+            &fs::read(config).unwrap(),
+            LegacyTextProfile::IcuUnicode15_1,
+        )
+        .unwrap();
+        assert_eq!(saved.settings().logging.target(), "journald");
+        assert_eq!(saved.settings().logging.log_directory, "old-logs");
+        let revision = shown["revision"].as_str().unwrap();
+        assert_eq!(
+            fs::read(profile.join(format!("backups/settings-{revision}.yaml"))).unwrap(),
+            original.as_bytes()
+        );
+    }
+}
+
+#[test]
 fn saved_key_display_is_bound_to_the_profile_and_uses_only_the_private_reply() {
     use std::io::Read;
     let home = Home::new("key-display");

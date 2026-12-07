@@ -227,7 +227,7 @@ fn record(
             Ok(activity::record_into(
                 directory.directory(),
                 &profile.live,
-                settings.logging.target(),
+                settings.worker_log_target(),
                 settings.logging.level(),
                 &settings.logging.log_directory,
                 event,
@@ -377,7 +377,7 @@ async fn command(profile: &Profile, verb: &str, options: Options) -> Result<()> 
     }
     let mut settings = draft.settings();
     let mut export_logging;
-    if export && settings.logging.target().eq_ignore_ascii_case("file") {
+    if export && settings.worker_log_target() == "file" {
         // The shipping reader may still own the configured log directory.
         // Keep this scan's activity in Rust without editing the returned YAML.
         export_logging = settings.logging.clone();

@@ -192,10 +192,11 @@ impl Profile {
         &self,
         draft: &ifw_persistence::config_yaml::RuntimeConfig,
     ) -> Result<()> {
-        let logging = draft.settings().logging;
-        if logging.target().eq_ignore_ascii_case("file") && !logging.log_directory.is_empty() {
+        let settings = draft.settings();
+        let directory = &settings.logging.log_directory;
+        if settings.worker_log_target() == "file" && !directory.is_empty() {
             for former in &self.retired_profiles {
-                shipping::require_disjoint(former, Path::new(&logging.log_directory))?;
+                shipping::require_disjoint(former, Path::new(directory))?;
             }
         }
         Ok(())

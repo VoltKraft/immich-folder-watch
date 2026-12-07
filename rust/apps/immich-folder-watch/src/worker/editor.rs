@@ -120,7 +120,7 @@ pub fn describe(
         "batchIntervalSeconds": watch.batch_interval_seconds, "maxBatchSize": watch.max_batch_size,
         "fileReadyTimeoutSeconds": watch.file_ready_timeout_seconds, "transferOrder": watch.transfer_order(),
         "maxAttempts": settings.retry.max_attempts, "baseDelayMilliseconds": settings.retry.base_delay_milliseconds,
-        "logging": settings.logging, "localization": settings.localization,
+        "logging": settings.desktop_logging(), "localization": settings.localization,
         "defaultExtensions": EXTENSIONS.lines().collect::<Vec<_>>(),
     }))
 }
@@ -187,7 +187,8 @@ fn candidate(doc: &DecodedConfig, edit: &Value, profile: &Path) -> Result<Vec<u8
             config[section] = value.clone();
         }
     }
-    let normalized = decode_with_profile(&serde_json::to_vec(&config)?, TEXT)?.into_editable()?;
+    let normalized =
+        decode_with_profile(&serde_json::to_vec(&config)?, TEXT)?.into_desktop_draft()?;
     let runtime = normalized.runtime_settings(profile)?;
     if let Some(error) = runtime
         .server_url_error()

@@ -601,11 +601,12 @@ pub(super) fn import(
         }
         let former = successor::Previous::open(&record, &shipping)?;
         former.require_disjoint(&destination)?;
-        let logging = runtime.settings().logging;
-        if logging.target().eq_ignore_ascii_case("file") && !logging.log_directory.is_empty() {
-            former.require_disjoint(Path::new(&logging.log_directory))?;
+        let settings = runtime.settings();
+        let directory = &settings.logging.log_directory;
+        if settings.worker_log_target() == "file" && !directory.is_empty() {
+            former.require_disjoint(Path::new(directory))?;
         }
-        for folder in &runtime.settings().watch.sources {
+        for folder in &settings.watch.sources {
             if !folder.path.is_empty() {
                 former.require_disjoint(Path::new(&folder.path))?;
             }
