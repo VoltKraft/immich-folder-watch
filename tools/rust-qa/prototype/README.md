@@ -478,6 +478,20 @@ the source archive, dependency inputs, release profile, executable hashes and
 modes. The archive includes this receipt, the commit, the instructions from
 that commit and a checksum list.
 
+To move the build to another offline Linux x64 host, create a source kit
+from the verified Ubuntu portable archive and its independently recorded digest.
+
+```sh
+python3 -B tools/rust-qa/prototype/offline/kit.py --revision "$revision" \
+  --linux-package "$portable_archive" --sha256 "$archive_sha256" --output "$new_kit_tar"
+```
+
+Record the printed kit digest. The archive contains the selected Git commit,
+original Cargo archives, text and font inputs, notices, the Rust toolchain and
+the Ubuntu native build inputs. [Offline reconstruction and relinking](offline/README.md)
+explains how to restore the checkout, produce the original package from an
+empty build directory and link the GNOME editor with a modified dependency.
+
 The `--ubuntu` build reconstructs the Ubuntu 24.04.5 x64 native compiler
 userspace from the local base image and its 108 original compiler packages
 under `artifacts/rust/gui-noble-native`. It checks their SHA-256 values
