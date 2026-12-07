@@ -142,6 +142,22 @@ pub(in crate::legacy_import) fn verify(
     Ok(parent)
 }
 
+/// Discovery has no side effects; confirmation reopens and guards the same donor.
+fn inspect_offer_source(source: &ConfigDirectory) -> Result<(LegacyImport<'_>, bool)> {
+    #[cfg(target_os = "linux")]
+    if linux::inside_flatpak()? {
+        #[cfg(target_arch = "x86_64")]
+        if crate::flatpak_profile::ready(source.directory())? {
+            return Ok((
+                LegacyImport::open_parked_flatpak(source, profile::TEXT)?,
+                false,
+            ));
+        }
+        return Ok((LegacyImport::open(source, profile::TEXT)?, true));
+    }
+    Ok((LegacyImport::open(source, profile::TEXT)?, false))
+}
+
 pub(crate) fn discover() -> Result<Option<Value>> {
     let shipping = shipping::installed_package_profile()?;
     let default = profile::default_path()?;
@@ -159,7 +175,7 @@ pub(crate) fn discover() -> Result<Option<Value>> {
     }
     #[cfg(target_os = "linux")]
     linux::trusted_directory(&shipping)?;
-    let mut donor = LegacyImport::open(&source, profile::TEXT).map_err(|_| {
+    let (mut donor, requires_portable) = inspect_offer_source(&source).map_err(|_| {
         format!("Could not read the .NET profile at {}. Quit the old application and check its settings and database before trying again.", source.logical_path().display())
     })?;
     let mut previous = None;
@@ -213,8 +229,7 @@ pub(crate) fn discover() -> Result<Option<Value>> {
     let mut result = json!({"path":path, "selection":selection, "importOffer":{
         "source":shipping, "destination":destination, "token":token, "resume":resume
     }});
-    #[cfg(target_os = "linux")]
-    if linux::inside_flatpak()? {
+    if requires_portable {
         result["importOffer"]["requiresPortable"] = json!(true);
     }
     if let Some(previous) = previous {

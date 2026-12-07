@@ -25,6 +25,9 @@ use std::{
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
 const CONFIG: &str = "config.yaml";
+/// Name of the original YAML after the per-user Flatpak host handover.
+#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+pub const PARKED_FLATPAK_CONFIG: &str = "ifw-retired-config-v1";
 const DATABASE: &str = "sync-state.db";
 const WAL: &str = "sync-state.db-wal";
 const SHM: &str = "sync-state.db-shm";
@@ -100,6 +103,7 @@ impl Member {
 /// the old application from reopening independently.
 pub struct LegacyImport<'a> {
     source: &'a ConfigDirectory,
+    config_name: &'static str,
     members: std::collections::BTreeMap<&'static str, Member>,
     yaml: Vec<u8>,
     document: DecodedConfig,
@@ -109,12 +113,31 @@ pub struct LegacyImport<'a> {
 impl<'a> LegacyImport<'a> {
     /// Select the exact profile members and require a losslessly decodable YAML.
     pub fn open(source: &'a ConfigDirectory, text_profile: LegacyTextProfile) -> Result<Self> {
+        Self::open_named(source, text_profile, CONFIG)
+    }
+
+    /// Read the original YAML under its reserved sibling name. The caller
+    /// validates the Flatpak handover and holds its guard throughout a write.
+    #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+    pub fn open_parked_flatpak(
+        source: &'a ConfigDirectory,
+        text_profile: LegacyTextProfile,
+    ) -> Result<Self> {
+        Self::open_named(source, text_profile, PARKED_FLATPAK_CONFIG)
+    }
+
+    fn open_named(
+        source: &'a ConfigDirectory,
+        text_profile: LegacyTextProfile,
+        config_name: &'static str,
+    ) -> Result<Self> {
         let dir = source.directory();
         require_settings_transaction_absent(dir)?;
         let mut members = std::collections::BTreeMap::new();
         for name in MEMBERS {
-            if dir.entry_present(OsStr::new(name))? {
-                members.insert(name, Member::open(dir, name)?);
+            let physical = if name == CONFIG { config_name } else { name };
+            if dir.entry_present(OsStr::new(physical))? {
+                members.insert(name, Member::open(dir, physical)?);
             }
         }
         let config = members
@@ -144,6 +167,7 @@ impl<'a> LegacyImport<'a> {
         }
         let selected = Self {
             source,
+            config_name,
             members,
             yaml,
             document,
@@ -190,7 +214,12 @@ impl<'a> LegacyImport<'a> {
             }
         }
         for name in MEMBERS {
-            if dir.entry_present(OsStr::new(name))? != self.members.contains_key(name) {
+            let physical = if name == CONFIG {
+                self.config_name
+            } else {
+                name
+            };
+            if dir.entry_present(OsStr::new(physical))? != self.members.contains_key(name) {
                 return Err(CHANGED.into());
             }
         }
@@ -551,6 +580,26 @@ mod tests {
         let selection = ConfigDirectory::open(&f.source()).unwrap();
         let mut donor = LegacyImport::open(&selection, TEXT).unwrap();
         fs::write(f.source().join(CONFIG), b"retry: {maxAttempts: 3}").unwrap();
+        assert!(donor.recheck().is_err());
+    }
+
+    #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+    #[test]
+    fn parked_flatpak_settings_copy_to_config_and_reject_a_replaced_original() {
+        let fixture = Fixture::new();
+        let source = ConfigDirectory::open(&fixture.source()).unwrap();
+        let original = fixture.source().join(CONFIG);
+        let parked = fixture.source().join(PARKED_FLATPAK_CONFIG);
+        let yaml = fs::read(&original).unwrap();
+        fs::rename(&original, &parked).unwrap();
+        fs::create_dir(&original).unwrap();
+        assert!(LegacyImport::open(&source, TEXT).is_err());
+        let mut donor = LegacyImport::open_parked_flatpak(&source, TEXT).unwrap();
+        let writer = PrivateProfileWriter::acquire(&fixture.active()).unwrap();
+        donor.copy_to(&writer, &fixture.active()).unwrap();
+        assert_eq!(fs::read(fixture.active().join(CONFIG)).unwrap(), yaml);
+        fs::rename(&parked, fixture.source().join("original")).unwrap();
+        fs::write(&parked, yaml).unwrap();
         assert!(donor.recheck().is_err());
     }
 

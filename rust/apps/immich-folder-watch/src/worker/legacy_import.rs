@@ -28,20 +28,20 @@ pub(super) const SIGNATURE: &[u8] = b"Immich Folder Watch imported profile v1\n"
 const CLAIM: &str = "installed-profile-v1.json";
 const RECEIPT: &str = "legacy-import.json";
 
-/// Keep the installed Windows worker and the predecessor's configuration pinned
-/// from the first accepted donor snapshot through publication or worker shutdown.
+/// Hold the platform's installed handover from the first donor snapshot
+/// through publication or the end of the writer session.
 pub(super) struct Admission {
     #[cfg(windows)]
     guard: windows::Admission,
+    #[cfg(target_os = "linux")]
+    guard: linux::Admission,
 }
 
 impl Admission {
     fn acquire(source: &ConfigDirectory) -> Result<Self> {
-        #[cfg(not(windows))]
-        let _ = source;
-        #[cfg(target_os = "linux")]
-        linux::require_retired()?;
         Ok(Self {
+            #[cfg(target_os = "linux")]
+            guard: linux::Admission::acquire(source)?,
             #[cfg(windows)]
             guard: windows::Admission::acquire(source.logical_path(), source.directory())?,
         })
@@ -49,14 +49,25 @@ impl Admission {
 
     fn recheck(&self) -> Result<()> {
         #[cfg(target_os = "linux")]
-        linux::require_retired()?;
+        self.guard.recheck()?;
         self.check_writer()
     }
 
     pub(super) fn check_writer(&self) -> Result<()> {
         #[cfg(windows)]
         self.guard.check()?;
+        #[cfg(target_os = "linux")]
+        self.guard.check()?;
         Ok(())
+    }
+
+    fn donor<'a>(&self, source: &'a ConfigDirectory) -> Result<LegacyImport<'a>> {
+        #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+        if self.guard.parked() {
+            self.guard.check()?;
+            return LegacyImport::open_parked_flatpak(source, profile::TEXT);
+        }
+        LegacyImport::open(source, profile::TEXT)
     }
 }
 
@@ -67,9 +78,18 @@ pub(super) fn registry() -> Result<PathBuf> {
         .ok_or("Missing user data directory.")?
         .to_owned();
     #[cfg(target_os = "linux")]
-    let base = std::env::home_dir()
-        .ok_or("Missing user home directory.")?
-        .join(".local/share");
+    let base = if linux::inside_flatpak()? {
+        // Flatpak gives each invocation a fresh sandbox home. XDG_DATA_HOME
+        // is the application's persistent data directory across those homes.
+        profile::default_path()?
+            .parent()
+            .ok_or("Missing application data directory.")?
+            .to_owned()
+    } else {
+        std::env::home_dir()
+            .ok_or("Missing user home directory.")?
+            .join(".local/share")
+    };
     Ok(base.join("immich-folder-watch-imports"))
 }
 
@@ -198,7 +218,7 @@ fn verify_registered(
     }
     let selected = ConfigDirectory::open(&source)?;
     let admission = Admission::acquire(&selected)?;
-    let donor = LegacyImport::open(&selected, profile::TEXT)?;
+    let donor = admission.donor(&selected)?;
     check_generation(&record, &donor)?;
     Ok((record, source, parent, admission))
 }
@@ -463,7 +483,7 @@ pub(super) fn import(
         );
     }
     let admission = Admission::acquire(&source)?;
-    let mut donor = LegacyImport::open(&source, profile::TEXT)?;
+    let mut donor = admission.donor(&source)?;
     let destination = std::path::absolute(destination)?;
     shipping::require_separate_shipping(&destination)?;
     let name = destination

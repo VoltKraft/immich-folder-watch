@@ -7,6 +7,113 @@ use std::{
 
 const APP: &[u8] = b"io.github.voltkraft.immich-folder-watch";
 
+pub(super) enum Admission {
+    Retired,
+    #[cfg(target_arch = "x86_64")]
+    Installed {
+        source: safe_fs::Directory,
+        path: std::path::PathBuf,
+        guard: Box<crate::flatpak_profile::Guard>,
+    },
+}
+
+impl Admission {
+    pub(super) fn acquire(
+        source: &ifw_persistence::config_file::ConfigDirectory,
+    ) -> io::Result<Self> {
+        #[cfg(target_arch = "x86_64")]
+        if inside_flatpak()? && crate::flatpak_profile::ready(source.directory())? {
+            let (commit, digest) = installed_worker()?;
+            let guard = crate::flatpak_profile::Guard::acquire(source.directory())?;
+            guard.verify_successor(&commit, &digest)?;
+            return Ok(Self::Installed {
+                source: source.directory().clone(),
+                path: source.logical_path().to_owned(),
+                guard: Box::new(guard),
+            });
+        }
+        #[cfg(not(target_arch = "x86_64"))]
+        let _ = source;
+        require_retired()?;
+        Ok(Self::Retired)
+    }
+
+    #[cfg(target_arch = "x86_64")]
+    pub(super) fn parked(&self) -> bool {
+        matches!(self, Self::Installed { .. })
+    }
+
+    pub(super) fn check(&self) -> io::Result<()> {
+        #[cfg(target_arch = "x86_64")]
+        if let Self::Installed {
+            source,
+            path,
+            guard,
+        } = self
+        {
+            if !source.same_directory(&safe_fs::Directory::open_root(path)?)? {
+                return Err(io::Error::other(
+                    "The original Flatpak profile directory changed.",
+                ));
+            }
+            return guard.check(source);
+        }
+        Ok(())
+    }
+
+    pub(super) fn recheck(&self) -> io::Result<()> {
+        match self {
+            Self::Retired => require_retired(),
+            #[cfg(target_arch = "x86_64")]
+            Self::Installed { .. } => Ok(()),
+        }
+    }
+}
+
+#[cfg(target_arch = "x86_64")]
+fn installed_worker() -> io::Result<(String, String)> {
+    use safe_fs::{Directory, FileIdentity};
+    use std::{ffi::OsStr, io::Read, path::Path};
+
+    let bad_instance = || io::Error::other("Cannot verify the installed Flatpak worker.");
+    let mut metadata = String::new();
+    fs::File::open("/.flatpak-info")?
+        .take(1024 * 1024 + 1)
+        .read_to_string(&mut metadata)?;
+    if metadata.len() > 1024 * 1024 {
+        return Err(bad_instance());
+    }
+    let mut group = "";
+    let mut app = None;
+    let mut commit = None;
+    for line in metadata.lines() {
+        if line.starts_with('[') {
+            group = line;
+        } else if let Some((key, value)) = line.split_once('=') {
+            let field = match (group, key) {
+                ("[Application]", "name") => &mut app,
+                ("[Instance]", "app-commit") => &mut commit,
+                _ => continue,
+            };
+            if field.replace(value).is_some() {
+                return Err(bad_instance());
+            }
+        }
+    }
+    let commit = commit
+        .filter(|v| v.len() == 64 && v.bytes().all(|b| b.is_ascii_hexdigit()))
+        .ok_or_else(bad_instance)?;
+    let directory = Directory::open_root(Path::new("/app/bin"))?;
+    let expected = directory.open_file(OsStr::new("immich-folder-watch-worker"))?;
+    let image = fs::File::open("/proc/self/exe")?;
+    if app.map(str::as_bytes) != Some(APP)
+        || FileIdentity::from_file(&image)? != expected.identity()
+    {
+        return Err(bad_instance());
+    }
+    Ok((commit.into(), crate::flatpak_profile::file_digest(image)?))
+}
+
 pub(super) fn inside_flatpak() -> io::Result<bool> {
     std::path::Path::new("/.flatpak-info").try_exists()
 }

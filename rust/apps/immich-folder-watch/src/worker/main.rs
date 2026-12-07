@@ -2,6 +2,10 @@
 #![deny(unsafe_code)]
 mod activity;
 mod editor;
+#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+#[allow(unsafe_code)]
+#[path = "../flatpak_profile.rs"]
+mod flatpak_profile;
 mod legacy_import;
 mod legacy_inspection;
 mod profile;
