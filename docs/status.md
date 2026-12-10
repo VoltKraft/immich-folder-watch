@@ -2,6 +2,31 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
+### Portable login from a new directory at `b37c2c1d`
+
+On GNOME Shell 51.1 the portable update from `233e8242` reopened the
+original profile after the old program directory had been removed. GIO
+and the generated systemd user unit started the new editor and its sibling
+worker. The database kept inode 132656 in both launches. Private Immich
+received one photo before the update and one after each login. All three
+originals matched and each was sent once. In a separate run the new
+editor reopened a registered .NET import with its four existing mappings
+and added a fifth in the background. Job Notebook also kept its setting
+and completed its hidden job beside the product.
+
+With the old editor still running, a foreground launch of the new copy
+kept disabled login startup off. After startup was enabled, only a
+foreground launch for the same profile changed the registration. The
+next login used the new directory and sent one new photo. See
+`gnome-running-update/result.json` in the checks directory below.
+
+The two Ubuntu package builds matched SHA-256
+`46a06af35177a91023932c9da072c8013003b19f6ec8f8fd572736d94e3031d8`.
+See `artifacts/rust/prototype/b37c2c1/checks/gnome-portable-relocation/result.json`,
+`gnome-import-update-2/result.json` and `gnome-job-notebook/result.json` in
+the same checks directory. The Windows sign-in result below is for the
+previous package pair.
+
 ### Portable login from a new directory at `233e8242`
 
 The local Windows Server 2025 x64 VM updated from `d5d06cb0`. With
