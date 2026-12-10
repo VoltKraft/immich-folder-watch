@@ -279,6 +279,17 @@ Rust transfer time before adding D. All four originals arrived once.
 
 ### Login startup after moving a portable update
 
+The portable update from `40f2829a` to `6db0f777` passed on both x64
+desktops. At Windows sign-in, Explorer started the relocated editor. That
+editor's worker reopened the selected profile, retained its five asset
+IDs and uploaded one new original. Both processes were identified before
+and after that upload. In a private GNOME Wayland session the session
+manager launched the updated editor using the saved entry. The database
+retained its identity and the next photo arrived exactly once. A registered
+.NET import also kept its four mappings and added a fifth at login.
+Disabled startup stayed off on both systems.
+[Native desktop results](../status.md#portable-login-from-a-new-directory-at-6db0f777).
+
 After updating `b37c2c1d` to `40f2829a`, a real Windows sign-in started
 the new editor and worker with the old profile and all five mappings. One
 new original arrived once. GNOME started the new copy through GIO and the

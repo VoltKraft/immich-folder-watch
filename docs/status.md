@@ -2,6 +2,51 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
+### Portable login from a new directory at `6db0f777`
+
+GNOME Shell 51.1 reopened the profile from `40f2829a` after the old
+program directory was removed. GIO and the generated systemd user unit
+started the updated editor and worker. The database kept inode 281582.
+Private Immich received the original photo and the two photos added at
+successive background starts once each. With the old editor still open,
+the new copy preserved disabled startup. After enabling it, opening the
+update for the same profile retargeted the login entry. A separate .NET
+import kept all four mappings and added a fifth at login. See
+`artifacts/rust/prototype/6db0f77/checks/gnome-portable-relocation/result.json`,
+`gnome-running-update/result.json` and `gnome-import-update/result.json`.
+Two independent Ubuntu builds produced the same archive with SHA-256
+`dfed7110386298523dd4cffef1633831ead38bf0d4eed2dfc6ff77a9f15fc024`.
+Job Notebook completed its hidden job beside the product, reopened through
+the tray and retained its setting on restart. See `linux-package-repeat.json`
+and `gnome-job-notebook/result.json` in the same checks directory.
+
+The GNOME 51.0 session manager also read the changed desktop entry itself
+when opening a private Wayland session. Its application phase started the
+updated editor in the background. The worker opened the same database
+(inode 292519), uploaded a new original once and stayed active when the
+editor was brought forward. Both server originals matched. This run began
+at GNOME session initialization, after the display-manager login boundary.
+See `gnome-native-session/result.json` and the run with the old editor
+initially open, `gnome-native-session-active-old/result.json`, in the same
+checks directory.
+
+On local Windows Server 2025 x64 a new Explorer session started the editor
+from `C:\ifw-ui\Portable Größe 50%=Fotos` after sign-out and sign-in.
+The editor and worker both used the previous profile. The observer held
+handles to Explorer, the editor and its worker across the upload and
+compared the executable paths, creation times, parent processes and
+complete profile argument. The five existing asset IDs survived. Immich
+received `all-after-login.png` exactly once in `QA All`, taking the totals
+from three uploads and two downloads to four uploads and two downloads.
+The separate disabled-startup check and Job Notebook passed. The 3 GiB VM
+shut down normally. See `windows-portable-update/verified.json` (SHA-256
+`960ce7fccafa7e1ca9519a470ec9244b5eb85ba2e6cba7f8566bfec38321ae40`).
+The native record is `windows-portable-update/native-com1-result.json`
+and the independent server record is
+`windows-portable-update/immich/attempt-1/login-server.json` in the same
+checks directory. The two Windows archives matched SHA-256
+`53fa0808f207b2d5c1ebc031c69f288641c7d3649094e9e0b2f504eb1de4b9be`.
+
 ### Switch a named mirror to another album containing the same photo
 
 At `42b85db5`, GNOME's **Save and apply** retained the local photo when
@@ -20,7 +65,15 @@ shipping worker reuses the asset ID for the shared photo. Rust keeps the
 original mapping when the new album contains a different same-name asset.
 See `42b85db/checks/album-selection-change.json` and
 `40f2829/checks/album-selection-control/reference-summary.json` under
-`artifacts/rust/prototype`. The Windows x64 album switch is pending.
+`artifacts/rust/prototype`. The later `6db0f777` Ubuntu package also passed
+all 18 worker cases and the GNOME editor trial with the shared two-album
+fixture. The Windows x64 album switch is pending.
+
+The separate WARP editor and combined x64 executable compiled at
+`77f4e4d3` after the audit accepted the typed album settings source.
+Local inspection verified both executables, their imports and compiler
+inputs. See `artifacts/rust/prototype/6db0f77/warp-77f4e4d3/checks/windows-ordinary-combined.json`.
+[Windows build](https://github.com/VoltKraft/immich-folder-watch/actions/runs/48658994704/job/149554478823).
 
 ### Portable login from a new directory at `40f2829a`
 
@@ -172,8 +225,7 @@ and the packaged Rust worker. See
 Linux at `40f2829a` matched the signed worker on those edits and controls.
 It also retained an edit immediately before Stop, one during the first
 inventory of another source and one after a parent directory replacement.
-The next start uploaded each eligible original once. The native Windows
-in-place comparison with the MSI worker remains open. See
+The next start uploaded each eligible original once. See
 `artifacts/rust/prototype/3a7713c/checks/upload-new-in-place/retained-with-boundaries.json`
 (SHA-256 `8a8164af6cbf0f843c2f29b669660ee27259d24f539d9cd33069a30af22a3d2a`).
 
@@ -186,6 +238,14 @@ runs, the two-source startup and the parent-directory replacement. See
 (SHA-256 `2743f48dc444baaf60c2fdc8bacf20bbd5fafe46bc562318c8b65dc418950a07`).
 The Linux workspace passed 518 tests, including all 69 filesystem tests
 under a separate UID. Four other tests were explicitly ignored.
+
+On local Windows Server 2025 x64, the packaged `40f2829a` worker and
+the shipping 3.0.4 MSI worker uploaded the same edited NTFS original with
+its file ID, size and timestamp retained. Both accepted five files before
+restart and one new file after restart. Each retained six mappings and
+sent zero repeat uploads. See
+`artifacts/rust/prototype/40f2829/checks/windows-ntfs-in-place/native-ntfs-upload-new-in-place.json`
+(SHA-256 `e3deb7f42ccd86baae5204f46310a96f09bc469e359c0376f218f09ff80f3b66`).
 
 ### Windows 1.6.3 service import with an untouched default profile
 
