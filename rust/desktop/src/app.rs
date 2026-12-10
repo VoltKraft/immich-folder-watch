@@ -1466,7 +1466,7 @@ impl App {
                 let title = ui.label(tr(ui, "Local folder"));
                 ui.text_edit(
                     egui::TextEdit::singleline(&mut label)
-                        .id_salt("path")
+                        .id_salt("portal-display-path")
                         .desired_width(f32::INFINITY),
                 )
                 .labelled_by(title.id);
