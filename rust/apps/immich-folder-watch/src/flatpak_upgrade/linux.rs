@@ -106,7 +106,7 @@ const PROFILE_PACKAGE: Package = Package {
 };
 
 // Direct signed-origin import, including registered login, from d5d06cb0.
-const CURRENT_PROFILE_PACKAGE: Package = Package {
+const D5D06CB0_PROFILE_PACKAGE: Package = Package {
     commit: "33e9016ba963a9f051306e394189cd14f980b66ac496ca4002e7e05ba4dad769",
     bytes: 21_445_240,
     sha256: "6af766e9060aa30c8767ed583f520e06045991c8d38d1d1bb271c97e83de1ba6",
@@ -121,15 +121,36 @@ const CURRENT_PROFILE_PACKAGE: Package = Package {
         ),
     ],
 };
+// Direct signed-origin import and installed writer update from 6db0f777.
+const CURRENT_PROFILE_PACKAGE: Package = Package {
+    commit: "3f228449cc03d221cfffeff60abf395dc57fa42923d0810fc8cc57002ddc4e89",
+    bytes: 21_473_392,
+    sha256: "f3886cacf470ff6e66535539f5e40189b0795bac652e978585aaf03843e4c1e7",
+    images: &[
+        (
+            "immich-folder-watch",
+            "4fc6d18ba602227a686b32745bfd9979cfe1ef19e868ceb31b88753b402627af",
+        ),
+        (
+            "immich-folder-watch-worker",
+            "c45c6572ed3ca733d86f18d299e27f95020cd1df8f087f6dc032130cccf53d6e",
+        ),
+    ],
+};
+const SIGNED_INITIAL_UPDATES: &[Package] = &[D5D06CB0_PROFILE_PACKAGE, CURRENT_PROFILE_PACKAGE];
 const PROFILE_METADATA: &str = "743c2647f9d9a66c3af32f8fc83a1cb3c2f3a5a4a7b01200224f52c9faf53365";
 
+fn signed_initial_update(commit: &str) -> Option<&'static Package> {
+    SIGNED_INITIAL_UPDATES.iter().find(|p| p.commit == commit)
+}
+
 fn initial_profile_package(commit: &str) -> io::Result<&'static Package> {
-    [&PROFILE_PACKAGE, &CURRENT_PROFILE_PACKAGE]
-        .into_iter()
-        .find(|target| target.commit == commit)
-        .ok_or_else(|| {
-            io::Error::other("The signed origin does not advertise an approved initial profile successor for this app ref.")
-        })
+    if commit == PROFILE_PACKAGE.commit {
+        return Ok(&PROFILE_PACKAGE);
+    }
+    signed_initial_update(commit).ok_or_else(|| {
+        io::Error::other("The signed origin does not advertise an approved initial profile successor for this app ref.")
+    })
 }
 
 fn info(field: &str) -> io::Result<OsString> {
@@ -435,7 +456,7 @@ pub(super) fn install(path: Option<&Path>, prepare: bool) -> io::Result<()> {
             } else {
                 initial_profile_package(&origin.signed_ref()?)?
             };
-            if target.commit == CURRENT_PROFILE_PACKAGE.commit {
+            if signed_initial_update(target.commit).is_some() {
                 origin.verify_historical(SHIPPING)?;
             }
             origin.check_current()?;
@@ -471,7 +492,7 @@ fn verify_successor(
     package: &Package,
 ) -> io::Result<FileIdentity> {
     let next = deployment(package.commit)?;
-    if package.commit == CURRENT_PROFILE_PACKAGE.commit {
+    if signed_initial_update(package.commit).is_some() {
         check_images(&next, &[("metadata", PROFILE_METADATA)])?;
     }
     let next_files = next.open_directory(OsStr::new("files"))?;

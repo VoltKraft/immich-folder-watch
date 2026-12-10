@@ -2,8 +2,9 @@
 //! The first release stops writing as soon as returning.json is published.
 //! Later releases select their grant by its authenticated commit and worker.
 use super::super::{
-    CURRENT_PROFILE_PACKAGE, PROFILE_METADATA, PROFILE_PACKAGE, Package, REF, check_images,
-    deployment, info, lock_predecessor, origin::Origin, run_update, verify_successor,
+    CURRENT_PROFILE_PACKAGE, D5D06CB0_PROFILE_PACKAGE, PROFILE_METADATA, PROFILE_PACKAGE, Package,
+    REF, check_images, deployment, info, lock_predecessor, origin::Origin, run_update,
+    verify_successor,
 };
 use super::{Donor, invalid, profile, publish, read_receipt};
 use profile::{CONFIG, PARKED_CONFIG, READY, RETURNING, WriterState};
@@ -47,6 +48,7 @@ const APPROVED: &[Package] = &[
             ),
         ],
     },
+    D5D06CB0_PROFILE_PACKAGE,
     CURRENT_PROFILE_PACKAGE,
 ];
 

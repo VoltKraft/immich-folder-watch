@@ -513,7 +513,13 @@ mod tests {
     #[test]
     fn interrupted_initial_updates_only_resume_for_their_recorded_writer() {
         let current = super::super::CURRENT_PROFILE_PACKAGE;
-        for (target, other) in [(current, PROFILE_PACKAGE), (PROFILE_PACKAGE, current)] {
+        let previous = super::super::D5D06CB0_PROFILE_PACKAGE;
+        for (target, other) in [
+            (previous, PROFILE_PACKAGE),
+            (PROFILE_PACKAGE, previous),
+            (previous, current),
+            (current, previous),
+        ] {
             let (_fixture, donor, predecessor) = fixture();
             donor.prepare(&target, &predecessor, POLICY).unwrap();
             let marker = donor
