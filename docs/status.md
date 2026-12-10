@@ -59,6 +59,29 @@ desktop startup and checks imported media and file-log destinations.
 Successful native service handover is still outstanding. See
 `artifacts/rust/prototype/d5d06cb/checks/windows-service-portable/verified-product-refusal.json`.
 
+The installed `d5d06cb0` control reproduced the same refusal after the
+original 1.6.3 service had uploaded a photo over HTTPS to its configured
+album. MSI rollback and the subsequent commit completed before the user
+import. The 3 GiB VM shut down normally. See
+`windows-service-connected-3/installation.json` in the same checks directory.
+
+The follow-up review found two issues in the service migration path.
+`dc71b84d` derives the protected default directory from the original
+claim across later WPF imports. `9c6c81e1` lets an open standard editor
+acknowledge a previously completed migration without authorizing a new one.
+The source review confirmed both corrections. The Linux workspace passed
+507 tests, with four explicitly ignored. The 32 filesystem unit tests ran
+under a separate UID with available inotify quota. See
+`artifacts/rust/prototype/9c6c81e/checks/workspace-tests`. The Windows
+service import across console and RDP sessions still needs a native run.
+
+A separate GNOME regression trial at `9c6c81e1` reopened the ordinary
+second import after the signed 3.0.4 desktop had added a third photo.
+The first Rust scan counted three unchanged mappings, the old login entry
+was refused, and the next arrival produced a fourth mapping. See
+`artifacts/rust/prototype/9c6c81e/checks/gnome-guided-second-import/result.json`
+(SHA-256 `4640580a62995ca54bdbb3f991bace054a158dd97c4194133e58b2439d2e01ec`).
+
 ### Installed GNOME update at `d5d06cb0`
 
 In a private GNOME Shell 51.1 session, the update from `1311dc8c` to
