@@ -9,7 +9,10 @@ use ifw_persistence::{
     repair_model::{SourceSpellings, ValidatedEntry},
     worker::{MappingReadBudget, MappingSource, MappingWrite, Receipt, StorageHandle, SubmitError},
 };
-use safe_fs::{Directory, EntryKind, FileIdentity, VerifiedFile};
+use safe_fs::{
+    Directory, EntryKind, FileIdentity, VerifiedFile,
+    watch::{BaselineChanges, FileBaseline},
+};
 use std::{
     cell::Cell,
     collections::{HashMap, HashSet},
@@ -272,9 +275,9 @@ impl State {
 
 struct Observation {
     fingerprint: Fingerprint,
-    // Only the unmapped uploadNew baseline distinguishes a replacement from the
-    // existing file by its native identity. Persisted mappings use size and mtime.
-    baseline_identity: Option<FileIdentity>,
+    // The unmapped uploadNew baseline observes both atomic replacements and
+    // native modifications at this name. Persisted mappings use size and mtime.
+    baseline_file: Option<Arc<FileBaseline>>,
     state: State,
     from_previous_session: bool,
     queued: Option<QueuedUpload>,
@@ -282,13 +285,15 @@ struct Observation {
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 struct InventoryFile {
+    parent: FileIdentity,
     fingerprint: Fingerprint,
     identity: FileIdentity,
 }
 
 impl InventoryFile {
-    fn read(file: &VerifiedFile) -> io::Result<Self> {
+    fn read(file: &VerifiedFile, parent: FileIdentity) -> io::Result<Self> {
         Ok(Self {
+            parent,
             fingerprint: Fingerprint::read(file)?,
             identity: file.identity(),
         })
@@ -296,9 +301,10 @@ impl InventoryFile {
 
     fn differs_from(self, previous: &Observation) -> bool {
         self.fingerprint != previous.fingerprint
-            || previous
-                .baseline_identity
-                .is_some_and(|id| id != self.identity)
+            || previous.baseline_file.as_ref().is_some_and(|baseline| {
+                baseline.file() != self.identity
+                    || baseline.was_modified(self.parent, self.identity)
+            })
     }
 }
 
@@ -347,6 +353,7 @@ struct Source {
     root: Option<Directory>,
     root_path: PathBuf,
     baseline: bool,
+    baseline_changes: Arc<BaselineChanges>,
     ready_timeout: Duration,
     unreadable: HashMap<PathBuf, Unreadable>,
     upload_new: bool,
@@ -542,6 +549,7 @@ impl UploadWorker {
                 text_profile,
                 root: None,
                 baseline: false,
+                baseline_changes: Arc::default(),
                 ready_timeout: Duration::from_secs(
                     settings.watch.file_ready_timeout_seconds as u64,
                 ),
@@ -1098,7 +1106,7 @@ impl UploadWorker {
                 }
                 Ok(Outcome::Unchanged) => {
                     observation.state = State::Done;
-                    observation.baseline_identity = None;
+                    observation.baseline_file = None;
                     report.unchanged += 1;
                 }
                 Ok(Outcome::Uploaded(cleanup_error)) => {
@@ -1279,6 +1287,11 @@ impl Source {
         journal: Option<&mut pending::Journal>,
     ) -> io::Result<()> {
         let root = self.held_root()?;
+        // An unsuccessful first inventory may already have registered names.
+        // Discard its unowned marks even when the next inventory also fails.
+        if self.upload_new {
+            self.baseline_changes.prune();
+        }
         let mut inventory = HashMap::new();
         let mut inventory_order = 0;
         let limit = if self.sync {
@@ -1297,7 +1310,23 @@ impl Source {
             0,
             &limit,
             &mut |path, file| {
-                inventory.insert(path, (inventory_order, file));
+                // Register as soon as the handle-bound inventory selects the file.
+                // A slow first scan must retain changes while visiting later directories.
+                let baseline = if self.upload_new
+                    && (!self.baseline
+                        || self
+                            .unreadable
+                            .get(&path)
+                            .is_some_and(|wait| wait.baseline_only))
+                {
+                    file.as_ref().ok().map(|file| {
+                        self.baseline_changes
+                            .track(&path, file.parent, file.identity)
+                    })
+                } else {
+                    None
+                };
+                inventory.insert(path, (inventory_order, file, baseline));
                 inventory_order += 1;
             },
             report,
@@ -1323,7 +1352,7 @@ impl Source {
                 inventory.keys().map(PathBuf::as_path),
             );
         }
-        for (relative, (inventory_order, file)) in inventory {
+        for (relative, (inventory_order, file, baseline)) in inventory {
             if self.album_binding(&relative) == Some(None) {
                 continue;
             }
@@ -1375,8 +1404,24 @@ impl Source {
             } else {
                 initial
             };
+            if baseline
+                .as_ref()
+                .is_some_and(|mark| mark.was_modified(file.parent, file.identity))
+            {
+                baseline_only = false;
+            }
             if self.blocked.contains(&self.path_key(&relative)) {
                 continue;
+            }
+            if let Some(previous) = self.files.get_mut(&relative)
+                && let Some(mark) = &previous.baseline_file
+                && mark.needs_rebind(file.parent, file.identity)
+            {
+                previous.baseline_file =
+                    Some(
+                        self.baseline_changes
+                            .rebind(&relative, file.parent, file.identity, mark),
+                    );
             }
             let previous = self.files.get(&relative);
             let changed = previous.is_some_and(|old| file.differs_from(old));
@@ -1430,7 +1475,7 @@ impl Source {
                 .entry(relative.clone())
                 .or_insert_with(|| Observation {
                     fingerprint: file.fingerprint,
-                    baseline_identity: baseline_only.then_some(file.identity),
+                    baseline_file: if baseline_only { baseline } else { None },
                     from_previous_session,
                     queued: None,
                     state: State::Waiting {
@@ -1441,7 +1486,7 @@ impl Source {
                 });
             if changed {
                 observed.fingerprint = file.fingerprint;
-                observed.baseline_identity = None;
+                observed.baseline_file = None;
                 observed.from_previous_session = false;
                 // A duplicate does not replace an admitted request, but the
                 // current bytes must settle again before using that place.
@@ -1508,6 +1553,12 @@ impl Source {
                 pending_stamp: key.and_then(|k| journal.as_ref()?.entries.get(&k).map(|s| (k, *s))),
                 from_previous_session: observed.from_previous_session,
             });
+        }
+        if self.upload_new && !self.baseline_changes.finish_initial() {
+            report.error(
+                &self.path,
+                "The native file change queue overflowed. Some changes could not be observed.",
+            );
         }
         self.baseline = true;
         Ok(())
@@ -1647,6 +1698,7 @@ impl Source {
         if depth > 128 {
             return Err(io::Error::other("watch tree exceeds 128 levels"));
         }
+        let parent_identity = directory.directory_identity()?;
         directory.visit_entries(
             || limit.charge(),
             |entry| {
@@ -1680,7 +1732,7 @@ impl Source {
                         }
                         let selected = directory
                             .open_file(&entry.name)
-                            .and_then(|f| InventoryFile::read(&f));
+                            .and_then(|f| InventoryFile::read(&f, parent_identity));
                         visit(relative, selected);
                     }
                     _ => {}

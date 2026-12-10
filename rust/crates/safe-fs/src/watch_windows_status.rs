@@ -123,6 +123,73 @@ fn name(records: &mut &[u8], parent: FileIdentity) -> Option<(u32, Name)> {
     ))
 }
 
+// FILE_ACTION_MODIFIED is common to the ordinary and extended layouts. The
+// native filter already excludes reads and attribute-only changes on Windows.
+pub(super) fn modified_names(
+    mut records: &[u8],
+    volume: Option<u64>,
+    mut visit: impl FnMut(&str, Option<(FileIdentity, FileIdentity)>),
+) -> io::Result<()> {
+    while !records.is_empty() {
+        let invalid = || io::Error::other("invalid modified directory notification");
+        let u32_at = |offset| {
+            records
+                .get(offset..offset + 4)
+                .map(|bytes| u32::from_le_bytes(bytes.try_into().unwrap()))
+        };
+        let u64_at = |offset| {
+            records
+                .get(offset..offset + 8)
+                .map(|bytes| u64::from_le_bytes(bytes.try_into().unwrap()))
+        };
+        let next = u32_at(0).ok_or_else(invalid)? as usize;
+        let action = u32_at(4).ok_or_else(invalid)?;
+        let offset = if volume.is_some() { 84 } else { 12 };
+        let length = u32_at(offset - 4).ok_or_else(invalid)? as usize;
+        let end = offset.checked_add(length).ok_or_else(invalid)?;
+        let name = records.get(offset..end).ok_or_else(invalid)?;
+        if length == 0
+            || !length.is_multiple_of(2)
+            || next != 0 && (next < end || !next.is_multiple_of(4) || next >= records.len())
+        {
+            return Err(invalid());
+        }
+        if action == 3 {
+            let ids = volume.and_then(|volume| {
+                let file = u64_at(64)?;
+                let parent = u64_at(72)?;
+                (file != 0 && parent != 0 && u32_at(56)? & (0x10 | 0x40 | 0x400) == 0).then_some((
+                    FileIdentity {
+                        volume,
+                        file: parent.into(),
+                    },
+                    FileIdentity {
+                        volume,
+                        file: file.into(),
+                    },
+                ))
+            });
+            if (volume.is_none() || ids.is_some())
+                && let Ok(relative) = char::decode_utf16(
+                    name.as_chunks::<2>()
+                        .0
+                        .iter()
+                        .map(|bytes| u16::from_le_bytes(*bytes)),
+                )
+                .collect::<Result<String, _>>()
+                && !relative.contains(['/', ':', '\0'])
+                && relative
+                    .split('\\')
+                    .all(|part| !part.is_empty() && !matches!(part, "." | ".."))
+            {
+                visit(&relative, ids);
+            }
+        }
+        records = if next == 0 { &[] } else { &records[next..] };
+    }
+    Ok(())
+}
+
 pub(super) fn require_file_id(file_id: &[u8; 16]) -> io::Result<()> {
     // MS-FSCC FileIdInformation can succeed with zero when 128-bit IDs are
     // unsupported. Such a value cannot bind two independently opened objects.
@@ -201,6 +268,29 @@ mod tests {
         first[..4].copy_from_slice(&(offset as u32).to_le_bytes());
         first.extend_from_slice(second);
         first
+    }
+
+    #[test]
+    fn modified_actions_keep_only_safe_names_and_ordinary_extended_files() {
+        let mut directory = record(3, "directory");
+        directory[56..60].copy_from_slice(&0x10u32.to_le_bytes());
+        let mut records = directory;
+        for (action, name) in [(4, "renamed"), (3, r"..\escape"), (3, r"album\photo.jpg")] {
+            records = pair(record(action, name), &records);
+        }
+        let mut found = Vec::new();
+        modified_names(&records, Some(ROOT.volume), |name, ids| {
+            found.push((name.to_owned(), ids))
+        })
+        .unwrap();
+        assert_eq!(found, [(r"album\photo.jpg".to_owned(), Some((ROOT, FILE)))]);
+
+        let extended = record(3, "photo.jpg");
+        let basic = [&extended[..8], &extended[80..]].concat();
+        let mut found = Vec::new();
+        modified_names(&basic, None, |name, ids| found.push((name.to_owned(), ids))).unwrap();
+        assert_eq!(found, [("photo.jpg".to_owned(), None)]);
+        assert!(modified_names(&basic[..basic.len() - 1], None, |_, _| unreachable!()).is_err());
     }
 
     fn capable_source() -> Arc<Shared> {

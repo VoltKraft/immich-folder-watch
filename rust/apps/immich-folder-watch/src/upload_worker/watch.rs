@@ -113,6 +113,20 @@ impl WatchSources {
         inventories
     }
 
+    /// Deliver the kernel records preceding Stop before the final uploadNew inventory.
+    pub fn stop_and_drain(&mut self, worker: &UploadWorker) -> io::Result<()> {
+        let mut first = None;
+        for (slot, source) in self.slots.iter_mut().zip(&worker.sources) {
+            if source.upload_new
+                && let Some((watch, _)) = slot.armed.take()
+                && let Err(error) = watch.finish_baselines_on_exit(Duration::from_secs(5))
+            {
+                first.get_or_insert(error);
+            }
+        }
+        first.map_or(Ok(()), Err)
+    }
+
     pub fn coverage(&self) -> (usize, usize) {
         let active = self
             .slots
@@ -158,7 +172,11 @@ fn register(
         Scope::Direct
     };
     let sender = wake.clone();
-    let watch = root.watch_changes(&source.path, scope, move || {
+    let baselines = source.upload_new.then(|| {
+        source.baseline_changes.begin_registration();
+        source.baseline_changes.clone()
+    });
+    let watch = root.watch_changes_with_baselines(&source.path, scope, baselines, move || {
         let _ = sender.try_send(());
     })?;
     #[cfg(target_os = "linux")]

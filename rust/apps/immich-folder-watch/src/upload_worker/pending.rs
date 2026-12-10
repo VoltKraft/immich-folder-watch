@@ -320,7 +320,14 @@ impl Source {
                 );
             if !waiting {
                 let observed = observed?;
-                if !observed.differs_from(previous) {
+                let rebound_edit = previous.baseline_file.as_ref().is_some_and(|mark| {
+                    mark.needs_rebind(observed.parent, observed.identity)
+                        && self
+                            .baseline_changes
+                            .rebind(relative, observed.parent, observed.identity, mark)
+                            .was_modified(observed.parent, observed.identity)
+                });
+                if !rebound_edit && !observed.differs_from(previous) {
                     return Ok(None);
                 }
                 // Bind a change to the same still-named version whose metadata distinguishes
@@ -328,9 +335,10 @@ impl Source {
                 let name = relative
                     .file_name()
                     .ok_or_else(|| io::Error::other("invalid upload filename"))?;
-                let file = self.parent(relative)?.open_file(name)?;
+                let parent = self.parent(relative)?;
+                let file = parent.open_file(name)?;
                 let change = file.change_stamp()?;
-                if InventoryFile::read(&file)? != observed
+                if InventoryFile::read(&file, parent.directory_identity()?)? != observed
                     || file.change_stamp()? != change
                     || !file.is_current_entry()?
                 {

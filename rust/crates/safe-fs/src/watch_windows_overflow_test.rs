@@ -98,7 +98,7 @@ fn exercise(path: &Path) -> io::Result<()> {
     assert!(lost.contains(Reason::QueueFull) && lost.peak_queued == 1);
     let source = loss_result.expect("missing native loss from the submitted or completed read");
 
-    let mut replacement = Watch::start(notification()?, Scope::Direct, 1, || {})?;
+    let mut replacement = Watch::start(notification()?, Scope::Direct, 1, None, || {})?;
     let mut expected: BTreeSet<_> = (0..FILES).map(filename).collect();
     expected.insert("prime.jpg".into());
     inventory(&replacement, path, &expected)?;

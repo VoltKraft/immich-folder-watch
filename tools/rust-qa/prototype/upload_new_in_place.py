@@ -5,7 +5,6 @@ import json
 import os
 from pathlib import Path
 import shutil
-import signal
 import stat
 import subprocess
 import sys
@@ -13,6 +12,7 @@ import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import overlapping_uploads as shared
+import upload_new_in_place_boundaries as boundaries
 from native_watch_container import IMAGE
 from upload_new_replacement import settled
 from upload_queue_order import state, wait, worker_session
@@ -36,20 +36,11 @@ def registered_child(command, directory):
     # worker_session directly spawns this command. Only stop a child of this test thread
     # after checking its full argv and its inotify registration for the source directory.
     argv = b'\0'.join(os.fsencode(arg) for arg in command) + b'\0'
-    source = directory.stat()
-    # fdinfo prints the kernel dev_t (20 minor bits), not libc's st_dev encoding.
-    device = os.major(source.st_dev) << 20 | os.minor(source.st_dev)
     for pid in Path('/proc/thread-self/children').read_text().split():
-        process = Path('/proc') / pid
         try:
-            if (process / 'cmdline').read_bytes() != argv:
-                continue
-            for fd in (process / 'fdinfo').iterdir():
-                for line in fd.read_text().splitlines():
-                    if line.startswith('inotify wd:'):
-                        fields = dict(item.split(':', 1) for item in line.split()[1:])
-                        if int(fields['ino'], 16) == source.st_ino and int(fields['sdev'], 16) == device:
-                            return dict(pid=int(pid), inode=source.st_ino, kernelDevice=device, mask=fields['mask'])
+            if (Path('/proc') / pid / 'cmdline').read_bytes() == argv:
+                if watch := boundaries.registration(pid, directory):
+                    return watch
         except FileNotFoundError:
             continue
     return None
@@ -58,10 +49,7 @@ def registered_child(command, directory):
 def make_changes(pid, media):
     # Kernel events accumulate while *all* watcher threads are stopped. Neither
     # watcher can sample the temporary mtime between the write and its restoration.
-    os.kill(pid, signal.SIGSTOP)
-    child, status = os.waitpid(pid, os.WUNTRACED)
-    assert child == pid and os.WIFSTOPPED(status) and os.WSTOPSIG(status) == signal.SIGSTOP
-    try:
+    with boundaries.stopped(pid):
         with (media / 'edited.jpg').open('r+b', buffering=0) as stream:
             assert stream.write(ORIGINALS['edited.jpg']) == len(BEFORE['edited.jpg'])
             os.utime(stream.fileno(), ns=(STAMP, STAMP))
@@ -75,8 +63,6 @@ def make_changes(pid, media):
         # Removing only that name updates ctime and the link count of the original.
         (media.parent / 'outside-link.jpg').unlink()
         (media / 'arrival.jpg').write_bytes(ORIGINALS['arrival.jpg'])
-    finally:
-        os.kill(pid, signal.SIGCONT)
 
 
 def trial(root, *, shipping, expect_older):
@@ -178,7 +164,8 @@ def compare(args):
         shutil.copyfile(args.worker, payload / 'worker')
         (payload / 'worker').chmod(0o555)
         for script in ('overlapping_uploads.py', 'upload_queue_order.py', 'upload_new_replacement.py',
-                       'native_watch_container.py', Path(__file__).name):
+                       'native_watch_container.py', 'upload_new_in_place_boundaries.py', 'upload_new_final_inventory.py',
+                       'upload_new_stop.py', 'worker_flow.py', Path(__file__).name):
             shutil.copyfile(HERE / script, payload / script)
         command = ['docker', 'run', '--rm', '--pull=never', '--network=none', '--read-only', '--user', '65532:65532',
                    '--cap-drop=ALL', '--security-opt=no-new-privileges', '--pids-limit=96', '--cpus=1', '--memory=512m',
@@ -187,7 +174,7 @@ def compare(args):
                    IMAGE, 'python', '-IB', '/inputs/' + Path(__file__).name, '--inside']
         if args.previous:
             command.append('--previous')
-        raw = subprocess.check_output(command, timeout=150)
+        raw = subprocess.check_output(command, timeout=240)
         return dict(image=IMAGE, workerSha256=shared.digest(payload / 'worker'), signedAssemblies=release,
                     **json.loads(raw))
 
@@ -204,6 +191,8 @@ if __name__ == '__main__':
     if args.inside:
         result = {k: trial(Path('/tmp') / k, shipping=(k == 'shipping'), expect_older=args.previous)
                   for k in ('shipping', 'rust')}
+        if not args.previous:
+            result['linuxBoundaries'] = boundaries.run(Path('/inputs/worker'), Path('/tmp/boundaries'))
     else:
         if not (args.worker and args.sdk and args.signed_package):
             parser.error('Supply the packaged Linux worker, --sdk and --signed-package.')

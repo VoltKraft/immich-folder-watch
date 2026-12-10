@@ -3,6 +3,9 @@
 //! observable when the queue fills. The caller always schedules periodic inventories.
 
 use super::{Directory, FileIdentity};
+#[path = "watch_baselines.rs"]
+mod baselines;
+pub use baselines::{BaselineChanges, FileBaseline};
 use std::collections::VecDeque;
 #[cfg(target_os = "linux")]
 use std::fs::File;
@@ -162,6 +165,7 @@ struct State {
 
 struct Shared {
     state: Mutex<State>,
+    baselines: Option<Arc<BaselineChanges>>,
     wake: Condvar,
     notify: Option<Box<dyn Fn() + Send + Sync>>,
 }
@@ -186,6 +190,7 @@ impl Shared {
                 rename_capable: false,
                 rename: None,
             }),
+            baselines: None,
             wake: Condvar::new(),
             notify: None,
         }
@@ -200,6 +205,11 @@ impl Shared {
         reason: Reason,
         rename: Option<(RenameObservation, Option<u64>)>,
     ) -> u64 {
+        if reason == Reason::NativeOverflow
+            && let Some(names) = &self.baselines
+        {
+            names.note_native_overflow();
+        }
         let mut state = self.state.lock().expect("watch state poisoned");
         let generation = state.snapshot.generation.saturating_add(1);
         // A failed server request may abort an inventory. Only a native change
@@ -328,6 +338,17 @@ impl Directory {
         scope: Scope<'_>,
         notify: impl Fn() + Send + Sync + 'static,
     ) -> io::Result<Watch> {
+        self.watch_changes_with_baselines(configured_root, scope, None, notify)
+    }
+
+    /// Keep observations of registered file names across this source's watch replacement.
+    pub fn watch_changes_with_baselines(
+        &self,
+        configured_root: &Path,
+        scope: Scope<'_>,
+        baselines: Option<Arc<BaselineChanges>>,
+        notify: impl Fn() + Send + Sync + 'static,
+    ) -> io::Result<Watch> {
         #[cfg(windows)]
         let directory = {
             let mut bound = NotificationDirectory::bind(
@@ -347,7 +368,7 @@ impl Directory {
             let _ = configured_root;
             &self.0.file
         };
-        Watch::start(directory, scope, 1, notify)
+        Watch::start(directory, scope, 1, baselines, notify)
     }
 }
 
@@ -362,6 +383,7 @@ impl Watch {
         #[cfg(windows)] directory: NotificationDirectory,
         scope: Scope<'_>,
         capacity: usize,
+        baselines: Option<Arc<BaselineChanges>>,
         notify: impl Fn() + Send + Sync + 'static,
     ) -> io::Result<Self> {
         if !(1..=256).contains(&capacity) {
@@ -382,6 +404,7 @@ impl Watch {
         }
         let mut shared = Shared::new(capacity);
         shared.notify = Some(Box::new(notify));
+        shared.baselines = baselines;
         let shared = Arc::new(shared);
         #[cfg(target_os = "linux")]
         if matches!(scope, Scope::Tree { .. }) {
@@ -512,6 +535,30 @@ impl Watch {
             ));
         }
         self.join()
+    }
+
+    /// At process exit the caller still has to save proven uploads after an
+    /// incomplete drain. The provider thread owns its native buffer, outstanding
+    /// I/O and handles until its own return, including when it outlives this call.
+    pub fn finish_baselines_on_exit(mut self, timeout: Duration) -> io::Result<()> {
+        if let Err(error) = self.stop_and_join(timeout) {
+            // A second blocking join in Drop would prevent persistence on timeout.
+            self.thread.take();
+            return Err(error);
+        }
+        let snapshot = self.snapshot();
+        if snapshot.contains(Reason::NativeOverflow)
+            || self
+                .shared
+                .baselines
+                .as_ref()
+                .is_some_and(|names| names.overflowed())
+        {
+            return Err(io::Error::other(
+                "native file change queue overflowed; the final uploadNew inventory may miss changes",
+            ));
+        }
+        Ok(())
     }
 
     fn join(&mut self) -> io::Result<()> {

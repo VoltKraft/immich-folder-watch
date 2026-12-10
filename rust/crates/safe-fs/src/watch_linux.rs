@@ -1,10 +1,11 @@
 use super::{Reason, Scope, Shared};
+use crate::FileIdentity;
 use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::{CString, c_char, c_int, c_short, c_ulong};
 use std::fs::File;
 use std::io::{self, PipeReader, PipeWriter, Read};
 use std::os::fd::{AsRawFd, FromRawFd};
-use std::os::unix::fs::MetadataExt;
+use std::os::unix::{ffi::OsStrExt, fs::MetadataExt};
 use std::sync::Arc;
 use std::sync::mpsc::SyncSender;
 
@@ -39,17 +40,19 @@ struct PollFd {
 unsafe extern "C" {
     fn inotify_init1(flags: c_int) -> c_int;
     fn inotify_add_watch(fd: c_int, path: *const c_char, mask: u32) -> c_int;
+    fn ioctl(fd: c_int, request: c_ulong, ...) -> c_int;
     fn poll(fds: *mut PollFd, count: c_ulong, timeout_ms: c_int) -> c_int;
 }
 
-fn add(events: &File, directory: &File) -> io::Result<()> {
+fn add(events: &File, directory: &File) -> io::Result<c_int> {
     // The only name resolved is the live descriptor in this process's procfs.
     let path = CString::new(format!("/proc/self/fd/{}", directory.as_raw_fd())).unwrap();
     // SAFETY: both descriptors and the NUL-terminated string live across the call.
-    if unsafe { inotify_add_watch(events.as_raw_fd(), path.as_ptr(), MASK) } == -1 {
+    let wd = unsafe { inotify_add_watch(events.as_raw_fd(), path.as_ptr(), MASK) };
+    if wd == -1 {
         return Err(io::Error::last_os_error());
     }
-    Ok(())
+    Ok(wd)
 }
 
 pub(super) struct Stop(Option<PipeWriter>);
@@ -80,6 +83,7 @@ pub(super) struct Registration {
     root: Identity,
     // Retaining each registered inode prevents reuse while identities are compared.
     directories: BTreeMap<Identity, File>,
+    parents: BTreeMap<c_int, FileIdentity>,
 }
 
 impl Registration {
@@ -87,7 +91,9 @@ impl Registration {
         let key = identity(directory)?;
         if let std::collections::btree_map::Entry::Vacant(entry) = self.directories.entry(key) {
             let retained = directory.try_clone()?;
-            add(events, &retained)?;
+            let parent = FileIdentity::from_directory(&retained)?;
+            let wd = add(events, &retained)?;
+            self.parents.insert(wd, parent);
             entry.insert(retained);
         }
         Ok(())
@@ -124,6 +130,7 @@ pub(super) fn prepare(
     let mut registration = Registration {
         root: identity(directory)?,
         directories: BTreeMap::new(),
+        parents: BTreeMap::new(),
     };
     registration.add(&events, directory)?;
     let tree = matches!(scope, Scope::Tree { .. });
@@ -150,17 +157,32 @@ pub(super) fn prepare(
     ))
 }
 
-fn decode(mut data: &[u8], tree: bool, shared: &Shared) -> io::Result<()> {
+fn decode(
+    mut data: &[u8],
+    tree: bool,
+    parents: &BTreeMap<c_int, FileIdentity>,
+    shared: &Shared,
+) -> io::Result<()> {
     while !data.is_empty() {
         let header = data
             .get(..16)
             .ok_or_else(|| io::Error::other("truncated inotify header"))?;
         let mask = u32::from_ne_bytes(header[4..8].try_into().unwrap());
         let name_len = u32::from_ne_bytes(header[12..16].try_into().unwrap()) as usize;
-        data = data
-            .get(16 + name_len..)
+        let bytes = data
+            .get(16..16 + name_len)
             .ok_or_else(|| io::Error::other("truncated inotify name"))?;
-        // The source ID is implicit. An event name never crosses this boundary.
+        if mask & (MODIFY | ATTRIB) != 0
+            && mask & ISDIR == 0
+            && let Some(names) = shared.baselines.as_ref()
+            && let Some(parent) =
+                parents.get(&c_int::from_ne_bytes(header[..4].try_into().unwrap()))
+            && let Some(end) = bytes.iter().position(|byte| *byte == 0)
+        {
+            // Comparison only. A writable close alone does not establish a change.
+            names.modified(*parent, std::ffi::OsStr::from_bytes(&bytes[..end]));
+        }
+        data = &data[16 + name_len..];
         let reason = if mask & Q_OVERFLOW != 0 {
             Reason::NativeOverflow
         } else if mask & (DELETE_SELF | MOVE_SELF | UNMOUNT | IGNORED) != 0 {
@@ -176,6 +198,34 @@ fn decode(mut data: &[u8], tree: bool, shared: &Shared) -> io::Result<()> {
 }
 
 impl Backend {
+    fn drain_baselines(&mut self, buffer: &mut [u8], shared: &Shared) -> io::Result<()> {
+        if shared.baselines.is_none() {
+            return Ok(());
+        }
+        // FIONREAD takes a snapshot of the bytes already queued on this inotify
+        // fd. A busy producer cannot extend this shutdown boundary indefinitely.
+        let mut queued: c_int = 0;
+        // SAFETY: this live inotify descriptor accepts FIONREAD and receives
+        // a writable pointer to exactly one initialized native int.
+        if unsafe { ioctl(self.events.as_raw_fd(), 0x541b, &raw mut queued) } == -1 {
+            return Err(io::Error::last_os_error());
+        }
+        let mut remaining =
+            usize::try_from(queued).map_err(|_| io::Error::other("invalid inotify queue size"))?;
+        while remaining != 0 {
+            match self.events.read(buffer) {
+                Ok(0) => return Err(io::Error::other("inotify queue closed during drain")),
+                Ok(n) => {
+                    decode(&buffer[..n], self.tree, &self.registration.parents, shared)?;
+                    remaining = remaining.saturating_sub(n);
+                }
+                Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
+                Err(error) => return Err(error),
+            }
+        }
+        Ok(())
+    }
+
     pub(super) fn run(mut self, shared: &Shared, ready: SyncSender<()>) -> io::Result<()> {
         ready
             .send(())
@@ -203,14 +253,19 @@ impl Backend {
                 return Err(error);
             }
             if fds[0].revents != 0 {
-                return Ok(());
+                return self.drain_baselines(&mut buffer, shared);
             }
             if fds[1].revents != POLLIN {
                 return Err(io::Error::other("inotify subscription became unavailable"));
             }
             match self.events.read(&mut buffer) {
                 Ok(0) => return Err(io::Error::other("inotify subscription closed")),
-                Ok(len) => decode(&buffer[..len], self.tree, shared)?,
+                Ok(len) => decode(
+                    &buffer[..len],
+                    self.tree,
+                    &self.registration.parents,
+                    shared,
+                )?,
                 Err(e)
                     if matches!(
                         e.kind(),
@@ -233,7 +288,7 @@ mod tests {
         let mut header = [0; 16];
         header[..4].copy_from_slice(&(-1i32).to_ne_bytes());
         header[4..8].copy_from_slice(&Q_OVERFLOW.to_ne_bytes());
-        decode(&header, true, &shared).unwrap();
+        decode(&header, true, &BTreeMap::new(), &shared).unwrap();
         let state = shared.state.lock().unwrap().snapshot;
         assert!(state.contains(Reason::NativeOverflow));
         assert!(state.contains(Reason::QueueFull));
@@ -242,9 +297,169 @@ mod tests {
     }
 
     #[test]
+    fn only_a_named_edit_in_its_registered_parent_marks_a_live_baseline() {
+        let first = FileIdentity { volume: 5, file: 9 };
+        let other = FileIdentity {
+            volume: 5,
+            file: 10,
+        };
+        let photo = FileIdentity {
+            volume: 5,
+            file: 22,
+        };
+        let parents = BTreeMap::from([(1, first), (2, other)]);
+        let names = Arc::new(super::super::BaselineChanges::default());
+        let mark = names.track(std::path::Path::new("one/photo.jpg"), first, photo);
+        let sibling = names.track(std::path::Path::new("two/photo.jpg"), other, photo);
+        assert!(names.finish_initial());
+        let mut shared = Shared::new(1);
+        shared.baselines = Some(Arc::clone(&names));
+        let send = |wd: i32, mask: u32, name: &[u8]| {
+            let mut record = [0; 16].to_vec();
+            record[..4].copy_from_slice(&wd.to_ne_bytes());
+            record[4..8].copy_from_slice(&mask.to_ne_bytes());
+            record[12..16].copy_from_slice(&((name.len() + 1) as u32).to_ne_bytes());
+            record.extend_from_slice(name);
+            record.push(0);
+            decode(&record, true, &parents, &shared).unwrap();
+        };
+        send(1, CLOSE_WRITE, b"photo.jpg");
+        send(1, ATTRIB | ISDIR, b"photo.jpg");
+        send(1, MODIFY, b"unknown.jpg");
+        send(3, MODIFY, b"photo.jpg");
+        assert!(!mark.was_modified(first, photo));
+        send(1, MODIFY, b"photo.jpg");
+        assert!(mark.was_modified(first, photo));
+        assert!(!mark.was_modified(other, photo));
+        assert!(!mark.was_modified(first, other));
+        assert!(!sibling.was_modified(other, photo));
+        send(2, ATTRIB, b"photo.jpg");
+        assert!(sibling.was_modified(other, photo));
+        drop(mark);
+        names.prune();
+        let fresh = names.track(std::path::Path::new("one/photo.jpg"), first, photo);
+        assert!(!fresh.was_modified(first, photo));
+        assert!(
+            shared
+                .state
+                .lock()
+                .unwrap()
+                .snapshot
+                .contains(Reason::QueueFull)
+        );
+    }
+
+    #[test]
+    fn stop_decodes_the_record_already_waiting_before_the_provider_can_run() {
+        use std::{io::Write, os::fd::OwnedFd, path::Path};
+        let parent = FileIdentity { volume: 5, file: 8 };
+        let file = FileIdentity {
+            volume: 5,
+            file: 12,
+        };
+        let names = Arc::new(super::super::BaselineChanges::default());
+        let mark = names.track(Path::new("photo.jpg"), parent, file);
+        let mut shared = Shared::new(1);
+        shared.baselines = Some(names);
+        let (reader, mut writer) = io::pipe().unwrap();
+        let name = b"photo.jpg\0";
+        let mut record = vec![0; 16];
+        record[..4].copy_from_slice(&2i32.to_ne_bytes());
+        record[4..8].copy_from_slice(&MODIFY.to_ne_bytes());
+        record[12..16].copy_from_slice(&(name.len() as u32).to_ne_bytes());
+        record.extend_from_slice(name);
+        writer.write_all(&record).unwrap();
+        let (stop, sender) = io::pipe().unwrap();
+        drop(sender);
+        let backend = Backend {
+            events: File::from(OwnedFd::from(reader)),
+            stop,
+            tree: false,
+            registration: Arc::new(Registration {
+                root: (0, 0),
+                directories: BTreeMap::new(),
+                parents: BTreeMap::from([(2, parent)]),
+            }),
+        };
+        let (ready, _receiver) = std::sync::mpsc::sync_channel(1);
+        backend.run(&shared, ready).unwrap();
+        assert!(mark.was_modified(parent, file));
+    }
+
+    #[test]
+    fn exit_timeout_reaches_the_caller_while_the_native_provider_still_owns_its_resources() {
+        use std::{sync::mpsc, thread, time::Duration};
+        let (_stop_read, stop_write) = io::pipe().unwrap();
+        let (release, blocked) = mpsc::channel();
+        let (done, finished) = mpsc::channel();
+        let (retired, retired_rx) = mpsc::channel();
+        let provider = thread::spawn(move || {
+            blocked.recv().unwrap();
+            let _ = done.send(());
+            retired.send(()).unwrap();
+            Ok(())
+        });
+        let watch = super::super::Watch {
+            shared: Arc::new(Shared::new(1)),
+            stop: Stop(Some(stop_write)),
+            done: finished,
+            thread: Some(provider),
+            registration: Arc::new(Registration {
+                root: (0, 0),
+                directories: BTreeMap::new(),
+                parents: BTreeMap::new(),
+            }),
+        };
+        let (outcome, received) = mpsc::channel();
+        let caller = thread::spawn(move || {
+            outcome
+                .send(watch.finish_baselines_on_exit(Duration::from_millis(10)))
+                .unwrap()
+        });
+        let before_release = received.recv_timeout(Duration::from_secs(2));
+        release.send(()).unwrap();
+        caller.join().unwrap();
+        retired_rx.recv_timeout(Duration::from_secs(2)).unwrap();
+        assert_eq!(
+            before_release.unwrap().unwrap_err().kind(),
+            io::ErrorKind::TimedOut
+        );
+    }
+
+    #[test]
+    fn exit_reports_a_native_overflow_even_after_the_provider_finishes() {
+        use std::{sync::mpsc, time::Duration};
+        let (_reader, writer) = io::pipe().unwrap();
+        let (_done, finished) = mpsc::channel();
+        let shared = Shared::new(1);
+        let mut record = [0; 16];
+        record[..4].copy_from_slice(&(-1i32).to_ne_bytes());
+        record[4..8].copy_from_slice(&Q_OVERFLOW.to_ne_bytes());
+        decode(&record, false, &BTreeMap::new(), &shared).unwrap();
+        let watch = super::super::Watch {
+            shared: Arc::new(shared),
+            stop: Stop(Some(writer)),
+            done: finished,
+            thread: None,
+            registration: Arc::new(Registration {
+                root: (0, 0),
+                directories: BTreeMap::new(),
+                parents: BTreeMap::new(),
+            }),
+        };
+        assert!(
+            watch
+                .finish_baselines_on_exit(Duration::ZERO)
+                .unwrap_err()
+                .to_string()
+                .contains("overflow")
+        );
+    }
+
+    #[test]
     fn malformed_record_is_reported() {
         let mut record = [0; 16];
         record[12..16].copy_from_slice(&12u32.to_ne_bytes());
-        assert!(decode(&record, false, &Shared::new(1)).is_err());
+        assert!(decode(&record, false, &BTreeMap::new(), &Shared::new(1)).is_err());
     }
 }

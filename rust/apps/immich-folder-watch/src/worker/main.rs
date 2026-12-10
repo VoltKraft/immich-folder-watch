@@ -701,16 +701,22 @@ async fn command(profile: &Profile, verb: &str, options: Options) -> Result<()> 
             }
         }
         if verb == "watch" || export {
-            worker.preserve_uploads_on_stop().map_err(|error| {
-                let detail =
-                    activity::diagnostic(&error.to_string(), settings.immich.expose_api_key());
-                record(
-                    profile,
-                    settings,
-                    activity::Event::FileFailed(detail.clone()),
-                );
-                detail
-            })?;
+            let drained = watches
+                .as_mut()
+                .map_or(Ok(()), |w| w.stop_and_drain(&worker));
+            worker
+                .preserve_uploads_on_stop()
+                .and(drained)
+                .map_err(|error| {
+                    let detail =
+                        activity::diagnostic(&error.to_string(), settings.immich.expose_api_key());
+                    record(
+                        profile,
+                        settings,
+                        activity::Event::FileFailed(detail.clone()),
+                    );
+                    detail
+                })?;
         }
         if export && worker.has_pending_uploads()? {
             one_shot_failure = true;

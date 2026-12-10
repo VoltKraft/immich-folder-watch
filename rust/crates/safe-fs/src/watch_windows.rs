@@ -289,7 +289,7 @@ impl Backend {
         Ok(count)
     }
 
-    fn cancel_and_drain(&self, request: *mut Overlapped) -> io::Result<()> {
+    fn cancel_and_drain(&self, request: *mut Overlapped) -> io::Result<Option<u32>> {
         // SAFETY: this addresses only the outstanding request owned by this worker.
         let cancellation = if unsafe { CancelIoEx(self.directory.as_raw_handle(), request) } == 0 {
             let error = io::Error::last_os_error();
@@ -303,13 +303,9 @@ impl Backend {
             return Err(error);
         }
         match finished {
-            Ok(_) => Ok(()),
-            Err(e)
-                if e.raw_os_error() == Some(ERROR_OPERATION_ABORTED)
-                    || e.raw_os_error() == Some(ERROR_NOTIFY_ENUM_DIR) =>
-            {
-                Ok(())
-            }
+            Ok(bytes) => Ok(Some(bytes)),
+            Err(e) if e.raw_os_error() == Some(ERROR_OPERATION_ABORTED) => Ok(None),
+            Err(e) if e.raw_os_error() == Some(ERROR_NOTIFY_ENUM_DIR) => Ok(Some(0)),
             Err(e) => Err(e),
         }
     }
@@ -326,6 +322,7 @@ impl Backend {
     ) -> io::Result<()> {
         let mut ready = Some(ready);
         let mut decoder = windows_status::RenameDecoder::default();
+        let mut final_reads = 0;
         // DWORD alignment and a 32-KiB buffer also satisfy the documented remote limit.
         let mut buffer = [0u32; 8192];
         let handles = [self.stop.as_raw_handle(), self.completed.as_raw_handle()];
@@ -385,14 +382,32 @@ impl Backend {
             if let Some(announce) = ready.take()
                 && announce.send(()).is_err()
             {
-                return self.cancel_and_drain(pending);
+                return self.cancel_and_drain(pending).map(|_| ());
             }
             // SAFETY: both distinct unnamed events stay open for the whole wait.
             let signaled = unsafe { WaitForMultipleObjects(2, handles.as_ptr(), 0, u32::MAX) };
             match signaled {
-                0 => return self.cancel_and_drain(pending),
-                1 => {
-                    let completed = self.completion(pending);
+                0 | 1 => {
+                    let completed = if signaled == 0 {
+                        let delivered = self.cancel_and_drain(pending)?;
+                        if shared.baselines.is_none() {
+                            return Ok(());
+                        }
+                        let Some(bytes) = delivered else {
+                            return Ok(());
+                        };
+                        // Cancellation may lose a race to a delivered completion.
+                        // Decode it, then drain any changes buffered on this same handle.
+                        final_reads += 1;
+                        if final_reads > 256 {
+                            return Err(io::Error::other(
+                                "directory changes did not settle during shutdown",
+                            ));
+                        }
+                        Ok(bytes)
+                    } else {
+                        self.completion(pending)
+                    };
                     // No request is outstanding here. The native test adds an ordinary
                     // batch of files between reads on this same directory handle.
                     observe(
@@ -405,7 +420,7 @@ impl Backend {
                     ) {
                         continue;
                     }
-                    if let (Some((root, _)), Ok(count)) = (self.rename, &completed)
+                    if let Ok(count) = &completed
                         && *count > 0
                     {
                         let length = *count as usize;
@@ -416,8 +431,19 @@ impl Backend {
                         // buffer bytes were initialized before submitting the read.
                         let bytes =
                             unsafe { std::slice::from_raw_parts(buffer.as_ptr().cast(), length) };
-                        decoder.record(bytes, root, shared);
-                        continue;
+                        if let Some(names) = shared.baselines.as_ref() {
+                            windows_status::modified_names(
+                                bytes,
+                                self.rename.map(|(parent, _)| parent.volume),
+                                |relative, ids| {
+                                    names.modified(std::path::Path::new(relative), ids);
+                                },
+                            )?;
+                        }
+                        if let Some((root, _)) = self.rename {
+                            decoder.record(bytes, root, shared);
+                            continue;
+                        }
                     }
                     if windows_status::completed(completed, shared)? == Next::ReplaceAfterInventory
                     {
@@ -521,6 +547,48 @@ mod tests {
             assert_eq!(root.single_link_identity(new.as_os_str()).unwrap(), file);
             watch.stop_and_join(timeout).unwrap();
             assert!(!window.proves_since(&mark, old, new, parent, file));
+        });
+        std::fs::remove_dir_all(path).unwrap();
+        result.unwrap();
+    }
+
+    #[test]
+    fn native_modified_original_is_observed_through_immediate_stop_on_ntfs() {
+        use crate::{Directory, watch::BaselineChanges};
+        use std::{io::Write, path::Path, time::Duration};
+
+        let path = std::env::temp_dir().join(format!(
+            "ifw-watch-modified-{}-{}",
+            std::process::id(),
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::create_dir(&path).unwrap();
+        let result = std::panic::catch_unwind(|| {
+            let name = Path::new("original.jpg");
+            let file = path.join(name);
+            std::fs::write(&file, b"AAAA").unwrap();
+            let root = Directory::open_root(&path).unwrap();
+            root.require_local_ntfs().unwrap();
+            let parent = root.directory_identity().unwrap();
+            let identity = root.single_link_identity(name.as_os_str()).unwrap();
+            let names = Arc::new(BaselineChanges::default());
+            let mut watch = root
+                .watch_changes_with_baselines(&path, Scope::Direct, Some(names.clone()), || {})
+                .unwrap();
+            let mark = names.track(name, parent, identity);
+            assert!(names.finish_initial());
+            {
+                let mut writer = std::fs::OpenOptions::new().write(true).open(&file).unwrap();
+                let original = writer.metadata().unwrap().modified().unwrap();
+                writer.write_all(b"BBBB").unwrap();
+                writer.flush().unwrap();
+                writer.set_modified(original).unwrap();
+            }
+            watch.stop_and_join(Duration::from_secs(10)).unwrap();
+            assert!(mark.was_modified(parent, identity));
         });
         std::fs::remove_dir_all(path).unwrap();
         result.unwrap();

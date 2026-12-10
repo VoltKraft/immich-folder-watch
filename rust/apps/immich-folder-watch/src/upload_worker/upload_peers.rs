@@ -123,7 +123,12 @@ impl reconcile::OtherSources<'_> {
                 let row = rows.get(&peer.path_key(path));
                 let settled = match (&observed.state, row) {
                     (State::Initial, None) => {
-                        peer.upload_new && observed.baseline_identity == Some(id)
+                        let parent = dir.directory_identity()?;
+                        peer.upload_new
+                            && observed
+                                .baseline_file
+                                .as_ref()
+                                .is_some_and(|baseline| baseline.unchanged(parent, id))
                     }
                     (State::Done, Some(row)) => {
                         row.status == EntryStatus::Synchronized
