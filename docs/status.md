@@ -82,7 +82,7 @@ before handover.” The original settings and permissions survived.
 `233e8242` rechecks the held default profile before publishing the import.
 The later `c0482ebd` change also reserves the default profile name during
 desktop startup and checks imported media and file-log destinations.
-Successful native service handover is still outstanding. See
+The earlier portable refusal is recorded at
 `artifacts/rust/prototype/d5d06cb/checks/windows-service-portable/verified-product-refusal.json`.
 
 The installed `d5d06cb0` control reproduced the same refusal after the
@@ -90,6 +90,18 @@ original 1.6.3 service had uploaded a photo over HTTPS to its configured
 album. MSI rollback and the subsequent commit completed before the user
 import. The 3 GiB VM shut down normally. See
 `windows-service-connected-3/installation.json` in the same checks directory.
+
+The private MSI successor at `4b670043` passed this connected upgrade
+on the local 3 GiB Windows Server 2025 x64 guest. The standard account
+kept its untouched Rust default and selected the service import. The
+original 1.6.3 service had uploaded `service-original.png`; Rust added
+`windows-camera.png` to the same album. The server returned both original
+byte streams. After a second ordinary launch the two asset IDs, NTFS
+identities and saved account time matched, with no further upload. The
+installer rolled back once before the successful upgrade. Its final
+uninstall, private CA cleanup and normal guest shutdown completed. See
+`artifacts/rust/prototype/4b67004/checks/windows-service-connected-2/verified.json`
+(SHA-256 `35b66e8b9a0ba34924fbe489dc0126aabb976aaa55c6d0d0252027aea16d18b7`).
 
 The follow-up review found two issues in the service migration path.
 `dc71b84d` derives the protected default directory from the original

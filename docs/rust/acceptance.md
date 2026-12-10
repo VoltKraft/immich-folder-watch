@@ -45,6 +45,13 @@ the missing shortcut. This comparison covers a stopped predecessor. The
 Rust successor has a separate native upgrade and rollback trial.
 [Release MSI tables and standard-account evidence](../status.md#from-the-original-windows-163-service-to-the-published-304-desktop).
 
+The private Rust successor at `4b670043` completed rollback, upgrade
+and removal on local Windows x64 after the original service uploaded
+over HTTPS. The standard-account editor imported the service settings
+beside its unused default, added one photo to the original album, and
+reopened its Rust mapping without a repeat. The two server originals were
+verified against the server. [Native service handover](../status.md#windows-163-service-import-with-an-untouched-default-profile).
+
 ### Recovery of the imported profile after an acknowledged operation
 
 The `5418da6` Linux worker recovered the acknowledged import and a later
