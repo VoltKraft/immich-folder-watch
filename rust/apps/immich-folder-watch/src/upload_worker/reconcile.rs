@@ -2069,8 +2069,8 @@ impl Source {
             Path::new(""),
             0,
             &InventoryLimit::Bounded(Cell::new(SCAN_LIMIT)),
-            &mut |path, fingerprint| {
-                files.insert(path, fingerprint);
+            &mut |path, file| {
+                files.insert(path, file.map(|f| f.fingerprint));
             },
             &mut report,
         )?;

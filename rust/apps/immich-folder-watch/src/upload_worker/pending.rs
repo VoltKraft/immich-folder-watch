@@ -1,6 +1,6 @@
 //! Preserve observed uploadNew work through a normal Stop without waiting for the network.
 //! Digests select candidates from a fresh, filtered inventory. They never open a media path.
-use super::{Fingerprint, InventoryLimit, ScanReport, Source, State, UploadWorker};
+use super::{InventoryFile, InventoryLimit, ScanReport, Source, State, UploadWorker};
 use ifw_persistence::config_yaml::{DecodedConfig, RuntimeConfig};
 use safe_fs::{Directory, FileIdentity, VerifiedFile};
 use sha2::{Digest, Sha256};
@@ -268,16 +268,16 @@ impl Source {
             0,
             // Stop is already requested. Finish looking for late arrivals before saving the journal.
             &InventoryLimit::FinalUploadNew,
-            &mut |path, fingerprint| {
-                inventory.insert(path, fingerprint);
+            &mut |path, file| {
+                inventory.insert(path, file);
             },
             report,
         ) {
             report.error(&self.path, &error.to_string());
         }
         let mut admissions = Vec::new();
-        for (relative, fingerprint) in inventory {
-            match self.stopping_stamp(&root, &relative, fingerprint) {
+        for (relative, file) in inventory {
+            match self.stopping_stamp(&root, &relative, file) {
                 Ok(Some(stamp)) => {
                     admissions.push((key(&self.resume_scope, root_id, &relative), stamp))
                 }
@@ -300,14 +300,14 @@ impl Source {
         &self,
         root: &Directory,
         relative: &Path,
-        fingerprint: io::Result<Fingerprint>,
+        observed: io::Result<InventoryFile>,
     ) -> io::Result<Option<Token>> {
         if self
             .unreadable
             .get(relative)
             .is_some_and(|wait| wait.baseline_only)
         {
-            return fingerprint.map(|_| None);
+            return observed.map(|_| None);
         }
         if let Some(previous) = self.files.get(relative) {
             let waiting = !previous.from_previous_session
@@ -319,8 +319,8 @@ impl Source {
                     }
                 );
             if !waiting {
-                let fingerprint = fingerprint?;
-                if previous.fingerprint == fingerprint {
+                let observed = observed?;
+                if !observed.differs_from(previous) {
                     return Ok(None);
                 }
                 // Bind a change to the same still-named version whose metadata distinguishes
@@ -330,7 +330,7 @@ impl Source {
                     .ok_or_else(|| io::Error::other("invalid upload filename"))?;
                 let file = self.parent(relative)?.open_file(name)?;
                 let change = file.change_stamp()?;
-                if Fingerprint::read(&file)? != fingerprint
+                if InventoryFile::read(&file)? != observed
                     || file.change_stamp()? != change
                     || !file.is_current_entry()?
                 {

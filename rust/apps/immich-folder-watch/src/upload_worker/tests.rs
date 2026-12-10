@@ -792,8 +792,8 @@ fn mirror_discovery_bounds_matching_files_but_deletion_evidence_counts_every_nam
             Path::new(""),
             0,
             &limit,
-            &mut |name, fingerprint| {
-                files.push((name, fingerprint.unwrap().size));
+            &mut |name, file| {
+                files.push((name, file.unwrap().fingerprint.size));
             },
             &mut ScanReport::default(),
         )?;
@@ -1045,6 +1045,8 @@ async fn final_inventory_preserves_filtered_arrivals_and_live_edits_only() {
     let fixture = Fixture::new();
     fixture.write("unchanged.jpg", b"already there");
     fixture.write("changed.jpg", b"old version");
+    let replaced_baseline = fixture.0.join("media/atomic.jpg");
+    write_upload_at(&replaced_baseline, b"AAAA", 1_720_000_000);
     let server = Server::default();
     let profile = fixture.0.join("profile");
     let open = |worker: &mut UploadWorker| {
@@ -1055,6 +1057,9 @@ async fn final_inventory_preserves_filtered_arrivals_and_live_edits_only() {
     let (mut worker, storage) = fixture.start("uploadNew", 1);
     open(&mut worker);
     worker.scan_with(&server).await.unwrap();
+    let staged = fixture.0.join("replacement.jpg");
+    write_upload_at(&staged, b"BBBB", 1_720_000_000);
+    fs::rename(staged, replaced_baseline).unwrap();
     fixture.write("holidays/late.jpg", b"late arrival");
     fixture.write("changed.jpg", b"new version before stop");
     fixture.write("replaced.jpg", b"original");
@@ -1070,7 +1075,7 @@ async fn final_inventory_preserves_filtered_arrivals_and_live_edits_only() {
     );
     assert!(server.uploads.borrow().is_empty());
     worker.preserve_uploads_on_stop().unwrap();
-    assert_eq!(worker.pending_uploads.as_ref().unwrap().entries.len(), 3);
+    assert_eq!(worker.pending_uploads.as_ref().unwrap().entries.len(), 4);
     assert!(fixture.mapping(&worker, "holidays/late.jpg").is_none());
     drop(worker);
     storage.shutdown().unwrap();
@@ -1087,12 +1092,13 @@ async fn final_inventory_preserves_filtered_arrivals_and_live_edits_only() {
     worker.scan_with(&server).await.unwrap();
     advance(&mut worker);
     let report = worker.scan_with(&server).await.unwrap();
-    assert_eq!((report.uploaded, report.failed), (2, 0));
+    assert_eq!((report.uploaded, report.failed), (3, 0));
     let mut bytes = server.uploads.take();
     bytes.sort();
     assert_eq!(
         bytes,
         [
+            b"BBBB".to_vec(),
             b"late arrival".to_vec(),
             b"new version before stop".to_vec()
         ]

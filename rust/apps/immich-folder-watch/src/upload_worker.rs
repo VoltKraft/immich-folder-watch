@@ -9,7 +9,7 @@ use ifw_persistence::{
     repair_model::{SourceSpellings, ValidatedEntry},
     worker::{MappingReadBudget, MappingSource, MappingWrite, Receipt, StorageHandle, SubmitError},
 };
-use safe_fs::{Directory, EntryKind, VerifiedFile};
+use safe_fs::{Directory, EntryKind, FileIdentity, VerifiedFile};
 use std::{
     cell::Cell,
     collections::{HashMap, HashSet},
@@ -272,9 +272,34 @@ impl State {
 
 struct Observation {
     fingerprint: Fingerprint,
+    // Only the unmapped uploadNew baseline distinguishes a replacement from the
+    // existing file by its native identity. Persisted mappings use size and mtime.
+    baseline_identity: Option<FileIdentity>,
     state: State,
     from_previous_session: bool,
     queued: Option<QueuedUpload>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct InventoryFile {
+    fingerprint: Fingerprint,
+    identity: FileIdentity,
+}
+
+impl InventoryFile {
+    fn read(file: &VerifiedFile) -> io::Result<Self> {
+        Ok(Self {
+            fingerprint: Fingerprint::read(file)?,
+            identity: file.identity(),
+        })
+    }
+
+    fn differs_from(self, previous: &Observation) -> bool {
+        self.fingerprint != previous.fingerprint
+            || previous
+                .baseline_identity
+                .is_some_and(|id| id != self.identity)
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -1073,6 +1098,7 @@ impl UploadWorker {
                 }
                 Ok(Outcome::Unchanged) => {
                     observation.state = State::Done;
+                    observation.baseline_identity = None;
                     report.unchanged += 1;
                 }
                 Ok(Outcome::Uploaded(cleanup_error)) => {
@@ -1270,8 +1296,8 @@ impl Source {
             Path::new(""),
             0,
             &limit,
-            &mut |path, fingerprint| {
-                inventory.insert(path, (inventory_order, fingerprint));
+            &mut |path, file| {
+                inventory.insert(path, (inventory_order, file));
                 inventory_order += 1;
             },
             report,
@@ -1297,13 +1323,13 @@ impl Source {
                 inventory.keys().map(PathBuf::as_path),
             );
         }
-        for (relative, (inventory_order, fingerprint)) in inventory {
+        for (relative, (inventory_order, file)) in inventory {
             if self.album_binding(&relative) == Some(None) {
                 continue;
             }
             let initial = !self.baseline && self.upload_new;
             let key = root_id.map(|id| pending::key(&self.resume_scope, id, &relative));
-            let fingerprint = match fingerprint {
+            let file = match file {
                 Ok(value) => value,
                 Err(error) => {
                     if !initial
@@ -1353,7 +1379,7 @@ impl Source {
                 continue;
             }
             let previous = self.files.get(&relative);
-            let changed = previous.is_some_and(|old| old.fingerprint != fingerprint);
+            let changed = previous.is_some_and(|old| file.differs_from(old));
             let waiting = previous.is_some_and(|o| {
                 !o.from_previous_session
                     && matches!(
@@ -1403,7 +1429,8 @@ impl Source {
                 .files
                 .entry(relative.clone())
                 .or_insert_with(|| Observation {
-                    fingerprint,
+                    fingerprint: file.fingerprint,
+                    baseline_identity: baseline_only.then_some(file.identity),
                     from_previous_session,
                     queued: None,
                     state: State::Waiting {
@@ -1412,8 +1439,9 @@ impl Source {
                         baseline_only,
                     },
                 });
-            if observed.fingerprint != fingerprint {
-                observed.fingerprint = fingerprint;
+            if changed {
+                observed.fingerprint = file.fingerprint;
+                observed.baseline_identity = None;
                 observed.from_previous_session = false;
                 // A duplicate does not replace an admitted request, but the
                 // current bytes must settle again before using that place.
@@ -1470,7 +1498,7 @@ impl Source {
                 already_unchanged: false,
                 source: index,
                 relative,
-                fingerprint,
+                fingerprint: file.fingerprint,
                 attempts,
                 queued: observed.queued,
                 eligible_at,
@@ -1613,7 +1641,7 @@ impl Source {
         parent: &Path,
         depth: usize,
         limit: &InventoryLimit<'_>,
-        visit: &mut impl FnMut(PathBuf, io::Result<Fingerprint>),
+        visit: &mut impl FnMut(PathBuf, io::Result<InventoryFile>),
         report: &mut ScanReport,
     ) -> io::Result<()> {
         if depth > 128 {
@@ -1652,7 +1680,7 @@ impl Source {
                         }
                         let selected = directory
                             .open_file(&entry.name)
-                            .and_then(|f| Fingerprint::read(&f));
+                            .and_then(|f| InventoryFile::read(&f));
                         visit(relative, selected);
                     }
                     _ => {}

@@ -122,7 +122,9 @@ impl reconcile::OtherSources<'_> {
                 let observed = peer.files.get(path).ok_or_else(ambiguous)?;
                 let row = rows.get(&peer.path_key(path));
                 let settled = match (&observed.state, row) {
-                    (State::Initial, None) => peer.upload_new,
+                    (State::Initial, None) => {
+                        peer.upload_new && observed.baseline_identity == Some(id)
+                    }
                     (State::Done, Some(row)) => {
                         row.status == EntryStatus::Synchronized
                             && row.file_size == fingerprint.size
