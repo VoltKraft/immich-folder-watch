@@ -1,4 +1,6 @@
 $ErrorActionPreference = 'Stop'
+# Only the console owns COM1. The opted-in RDP observer starts through Explorer.
+if ((Test-Path -LiteralPath 'C:\ifw-runtime\service_rdp.ps1') -and $env:SESSIONNAME -like 'RDP-*') { return }
 $port = [IO.Ports.SerialPort]::new('COM1', 115200, 'None', 8, 'One')
 $port.Open()
 try {
@@ -30,6 +32,9 @@ try {
                fs=$volume.FileSystem; label=$volume.VolumeName; runtimeVersion=$runtime.VersionInfo.FileVersion
                runtimeSha256=(Get-FileHash $runtime.FullName).Hash; ntBuild=[Environment]::OSVersion.Version.Build
                preparationMediumAbsent=$true; logonCleanup=$true}
+    if (Test-Path -LiteralPath 'C:\ifw-runtime\service_rdp.ps1') {
+        $ready.rdpCertificateSha256 = & 'C:\ifw-runtime\service_rdp.ps1' Certificate
+    }
     $port.WriteLine('IFW-DESKTOP READY ' + ($ready | ConvertTo-Json -Compress))
     $nextLogin='C:\ifw-ui\portable-next-login.json'
     $test = $media | Where-Object VolumeLabel -eq 'IFWGUIJOB'

@@ -141,6 +141,8 @@ def user_trial(work,spec):
 
 def verify(inputs,desktop,result):
     COMMON['verify_profile_guards'](inputs, result)
+    if inputs.get('serviceRdpGuard'):
+        runpy.run_path(str(HERE/'service_rdp.py'))['verify'](inputs, desktop, result)
     user=result['desktop']
     assert result['sourceRevision']==inputs['revision'] and result['packageSha256']==inputs['packageSha256']
     assert result['registeredServiceRefusal']['exit']!=0 and result['sourcePermissionRefusal']['exit']!=0

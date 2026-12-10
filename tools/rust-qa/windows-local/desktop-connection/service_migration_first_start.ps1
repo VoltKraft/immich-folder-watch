@@ -55,6 +55,9 @@ try {
         $app.Refresh()
         if($app.HasExited){throw 'The migration closed the unchanged editor.'}
         $r.stillOpen=$app.Id
+        if (Test-Path -LiteralPath 'C:\ifw-runtime\service_rdp.ps1') {
+            $r.otherSession = & 'C:\ifw-runtime\service_rdp.ps1' Check -ConsoleEditor $app.Id
+        }
     } elseif($start.Count -ne 1) {throw 'Expected exactly the previously enabled shortcut.'}
     $toggle=Wait-Toggle $names
     $toggle.Toggle()

@@ -23,6 +23,11 @@ try {
     if ($user.SID.Value -in $admins.SID.Value) { throw 'The test account has administrator rights.' }
     & icacls.exe $work /grant ('*' + $user.SID.Value + ':(OI)(CI)M') | Out-Null
     if ($LASTEXITCODE) { throw 'Cannot grant write access to the private QA directory.' }
+    if (Test-Path -LiteralPath (Join-Path $PSScriptRoot 'service_rdp.ps1')) {
+        Copy-Item (Join-Path $PSScriptRoot 'service_rdp.ps1') $runtime
+        Copy-Item (Join-Path $PSScriptRoot 'service-rdp-package.json') $runtime
+        & (Join-Path $runtime 'service_rdp.ps1') Setup
+    }
     $volumeSpec = Join-Path $PSScriptRoot 'hot-space.json'
     if ([IO.File]::Exists($volumeSpec)) {
         $binding = Get-Content -Raw -LiteralPath $volumeSpec | ConvertFrom-Json

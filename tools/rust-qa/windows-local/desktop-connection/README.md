@@ -965,6 +965,17 @@ After the same successful import and transfer, the observer tests explicit login
 repair against an empty slot and a foreign shortcut. The host checks both
 `firstStart` and `loginRepair` in the standard-account result.
 
+For the [simultaneous console and RDP trial](service_rdp.py), add
+`--service-rdp-guard --service-profile-guards` to the portable migration
+command. It requires `sdl-freerdp` on the host. The supervisor forwards one
+loopback TCP port into the disposable guest and pins the guest's RDP
+certificate from the console channel. Explorer in the RDP session launches
+the migration as `ifw-ui` while its console editor holds the unused default
+profile. `firstStart.enabled.otherSession` records the two active WTS session
+IDs, protocols, Explorer processes, editor digest and migration exit status.
+The ordinary successful migration, login shortcut and transfer after closing
+the console editor are checked in the same trial.
+
 For either Rust route, release the observer at `desktop-ready.json` and
 attach the [private Immich peer](../../prototype/shipping-handover/windows/first_launch_peer.py)
 to `$scratch/immich.sock` with `$new_evidence/sample.png` and

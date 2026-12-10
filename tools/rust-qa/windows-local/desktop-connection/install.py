@@ -313,7 +313,7 @@ def manifest(inputs, files):
                 packageExecutables={n: inputs['files']['app/' + n] for n in PACKAGE_FILES if n.endswith('.exe')},
                 files=files, **{key: inputs[key] for key in
                                 ('portableUpdate','runtimeControl','firstStartControl','batchControl','albumControl','syncInventoryControl','membershipControl','rollbackControl','connectionControl','hotJournalControl','logTargetControl',
-                                 'photoSha256','consumerSha256','installedProfile','serviceProfileGuards','checkUploadNewReplacement') if key in inputs})
+                                 'photoSha256','consumerSha256','installedProfile','serviceProfileGuards','serviceRdpGuard','checkUploadNewReplacement') if key in inputs})
 
 
 def add_worker_control(job, dirname, package, receipt_file, files, *, version=None):
@@ -388,7 +388,7 @@ def add_hot_control(job, control, files):
 
 def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=None, powershell=None, album_control=None,
             consumer_build=None, inventory_control=None, membership_control=None, rollback_control=None, connection_control=None,
-            hot_control=None, space_control=None, batch_control=None, first_start_control=None, runtime_control=None, portable_update=None, console_login=None, prototype_msi=None, cutover=None, installed_profile=False, check_launch_aliases=False, minor_update=None, minor_guard_probe=False, minor_guard_client=None, check_login_connection=False, minor_shortcut_starts=False, check_tray_restart=False, check_build_language=False, check_realtime_history=False, log_target_control=None, prototype_events=None, service_reference=None, service_successor=None, service_portable=None, connected_service=False, service_profile_guards=False, check_login_peer=False, check_upload_new_replacement=False):
+            hot_control=None, space_control=None, batch_control=None, first_start_control=None, runtime_control=None, portable_update=None, console_login=None, prototype_msi=None, cutover=None, installed_profile=False, check_launch_aliases=False, minor_update=None, minor_guard_probe=False, minor_guard_client=None, check_login_connection=False, minor_shortcut_starts=False, check_tray_restart=False, check_build_language=False, check_realtime_history=False, log_target_control=None, prototype_events=None, service_reference=None, service_successor=None, service_portable=None, connected_service=False, service_profile_guards=False, service_rdp_guard=False, check_login_peer=False, check_upload_new_replacement=False):
     if bootstrap.digest(iso) != bootstrap.ISO_SHA or bootstrap.digest(python) != bootstrap.PYTHON_SHA:
         raise ValueError('The ISO or Python runtime differs from the verified input.')
     receipt = json.loads(receipt_file.read_bytes())
@@ -413,6 +413,9 @@ def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=N
         runpy.run_path(str(HERE/'runtime_disc.py'))['stage_seed'](seed, redist)
         msi_inputs = runpy.run_path(str(HERE/'service_migration_candidate.py'))['stage'](
             root, seed, package, receipt_file, old, sdk, extension, pin, connected_sample=output/'sample.png' if connected_service else None)
+    if service_rdp_guard:
+        shutil.copyfile(HERE/'service_rdp.ps1', seed/'service_rdp.ps1')
+        write_json(seed/'service-rdp-package.json', dict(revision=receipt['revision'], sha256=receipt['entries']['immich-folder-watch.exe']))
     if service_portable:
         old, redist = service_portable
         runpy.run_path(str(HERE/'runtime_disc.py'))['stage_seed'](seed, redist)
@@ -495,6 +498,8 @@ def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=N
         inputs['checkUploadNewReplacement'] = True
     if service_profile_guards:
         inputs['serviceProfileGuards'] = True
+    if service_rdp_guard:
+        inputs['serviceRdpGuard'] = True
     if service_successor or service_portable:
         files['sample.png'] = bootstrap.digest(output/'sample.png')
     if portable:
@@ -604,7 +609,7 @@ class Monitor(bootstrap.Monitor):
         assert self.call('query-name') == {'name': 'ifw-desktop-connection'}
 
 
-def launch(root, iso, max_file, drive, trial, disk_options=(), *, hot_space=False, service_peer=False, guest_ram_mib=DEFAULT_GUEST_RAM_MIB):
+def launch(root, iso, max_file, drive, trial, disk_options=(), *, hot_space=False, service_peer=False, service_rdp_guard=False, guest_ram_mib=DEFAULT_GUEST_RAM_MIB):
     name = 'ifw-desktop-connection'
     args = ['qemu-system-x86_64', '-name', name, '-nodefaults', '-no-user-config',
             *disk_options, '-machine', 'q35,accel=kvm', '-cpu', 'host,hv-relaxed=on,hv-vapic=on,hv-time=on',
@@ -624,6 +629,9 @@ def launch(root, iso, max_file, drive, trial, disk_options=(), *, hot_space=Fals
             '-chardev', 'socket,id=console,path=console.sock,server=on,wait=off',
             '-mon', 'chardev=console,mode=control',
             '-serial', 'unix:finish.sock,server=on,wait=off']
+    if service_rdp_guard:
+        index = args.index('-nic')
+        args[index:index + 2] = ['-netdev', 'user,id=ifwrdp,restrict=on', '-device', 'e1000e,netdev=ifwrdp']
     if service_peer or trial in (*FIRST_LAUNCH, 'three-folders', 'real-immich-video'):
         rate = ',baudbase=9216000' if trial == 'real-immich-video' else ''
         args.extend(['-chardev', 'socket,id=immich,path=immich.sock,server=on,wait=off',
@@ -1091,10 +1099,12 @@ def observe(root, output, iso, inputs, stats, requested, backend, console_login=
     stats.update(diskFileLimit=max_file, vcpus=2, network='none', logicalDiskGiB=42,
                  imageIndex=2, compact=stats['storage'] == 'qcow2', minHostAvailable=bootstrap.available(),
                  minTmpfsFree=shutil.disk_usage(root).free, maxDiskAllocated=0)
+    if inputs.get('serviceRdpGuard'):
+        stats['network'] = 'restrict=on, loopback RDP only'
     started = time.monotonic()
     early = ExitStack()
     pid, channel, release = launch(root, iso, max_file, drive, inputs['trial'], disk_options,
-                                   guest_ram_mib=guest_ram_mib,
+                                   guest_ram_mib=guest_ram_mib, service_rdp_guard=inputs.get('serviceRdpGuard', False),
                                    service_peer=bool({'service-successor.json','service-portable.json'} & inputs.get('msiBuildInputs', {}).keys()),
                                    hot_space='firstStartControl' in inputs or 'spaceVolume' in inputs.get('hotJournalControl', {}))
     try:
@@ -1120,7 +1130,10 @@ def observe(root, output, iso, inputs, stats, requested, backend, console_login=
                 guard = stack.enter_context(independent_guard(root, output, pid)) if backend is not None else None
             next_log, next_screen, stop = 0, 0, None
             result = None
+            rdp_client = None
             while True:
+                if rdp_client is not None and rdp_client.poll() is not None and result is None:
+                    raise RuntimeError(f'The private RDP client exited before the guest result (status {rdp_client.returncode}).')
                 if requested:
                     raise InterruptedError(f'Supervisor received {requested[0]}.')
                 elapsed = time.monotonic()-started
@@ -1220,6 +1233,9 @@ def observe(root, output, iso, inputs, stats, requested, backend, console_login=
                         stats['seedEjected'] = True
                     if phase == b'READY' and 'desktop' not in stats:
                         stats['desktop'] = json.loads(details)
+                        if inputs.get('serviceRdpGuard'):
+                            rdp = runpy.run_path(str(HERE/'service_rdp.py'))
+                            rdp_client = stack.enter_context(rdp['client'](monitor, root, stats['desktop'], console_login))
                         write_json(output / 'desktop-ready.json', dict(desktop=stats['desktop'], scratch=str(root),
                                    availableHost=memory, freeTmpfs=free, elapsedSeconds=elapsed))
                     if phase == b'OBSERVER64':
@@ -1466,6 +1482,8 @@ def main():
                         help='Import the retired WPF profile using the registered successor and return its export to WPF.')
     parser.add_argument('--check-upload-new-replacement', action='store_true',
                         help='Also verify a same-size, same-time replacement with the portable worker on NTFS.')
+    parser.add_argument('--service-rdp-guard', action='store_true',
+                        help='Also refuse the first import from a simultaneous RDP session of the same standard account.')
     parser.add_argument('--service-profile-guards', action='store_true',
                         help='Check a prior blank desktop, quarantined WPF history and explicit login repair during service migration.')
     parser.add_argument('--connected-service',action='store_true',help='Use one private Immich server for the running released service and installed Rust successor.')
@@ -1544,6 +1562,8 @@ def main():
         parser.error('Use --minor-update with --installed-profile.')
     if args.installed_profile and not args.cutover_inputs:
         parser.error('Use --installed-profile with --trial installed-cutover and --cutover-inputs.')
+    if args.service_rdp_guard and not (args.service_portable_inputs and args.service_profile_guards):
+        parser.error('Use --service-rdp-guard with --service-portable-inputs and --service-profile-guards.')
     if args.check_upload_new_replacement and not args.service_portable_inputs:
         parser.error('Use --check-upload-new-replacement with --service-portable-inputs.')
     if args.service_profile_guards and not (args.service_successor_inputs or args.service_portable_inputs):
@@ -1604,7 +1624,7 @@ def main():
     output = args.output.resolve()
     output.mkdir(parents=True,exist_ok=False)
     # Use keys common to German and US layouts for the disposable account's second console sign-in.
-    console_login = secrets.token_hex(18) + 'Af91' if args.portable_update_from else None
+    console_login = secrets.token_hex(18) + 'Af91' if args.portable_update_from or args.service_rdp_guard else None
     stats = {'completed':False, 'storage':args.storage, 'trial':args.trial, 'ramMiB':args.guest_ram_mib}
     try:
         with tempfile.TemporaryDirectory(dir=TMP,prefix='ifw-de-') as name:
@@ -1654,7 +1674,7 @@ def main():
             inputs = prepare(root,iso,args.python_zip,args.package,args.receipt,args.storage,args.trial,output,
                              args.msi,args.powershell,args.album_control,args.consumer_build,args.sync_inventory_control,
                              args.membership_control,args.rollback_control,args.connection_control,args.hot_journal_control,
-                             args.hot_space_control,args.batch_control,args.first_start_control,args.runtime_control,args.portable_update_from,console_login,args.prototype_msi_inputs,args.cutover_inputs,args.installed_profile,args.check_launch_aliases,args.minor_update,args.minor_guard_probe,args.minor_guard_client,args.check_login_connection,args.minor_shortcut_starts,check_tray_restart=args.check_tray_restart,check_build_language=args.check_build_language,check_realtime_history=args.check_realtime_history,log_target_control=args.log_target_control,prototype_events=args.prototype_event_log_inputs,service_reference=args.service_reference,service_successor=args.service_successor_inputs,service_portable=args.service_portable_inputs,connected_service=args.connected_service,service_profile_guards=args.service_profile_guards,check_login_peer=args.check_portable_login_peer,check_upload_new_replacement=args.check_upload_new_replacement)
+                             args.hot_space_control,args.batch_control,args.first_start_control,args.runtime_control,args.portable_update_from,console_login,args.prototype_msi_inputs,args.cutover_inputs,args.installed_profile,args.check_launch_aliases,args.minor_update,args.minor_guard_probe,args.minor_guard_client,args.check_login_connection,args.minor_shortcut_starts,check_tray_restart=args.check_tray_restart,check_build_language=args.check_build_language,check_realtime_history=args.check_realtime_history,log_target_control=args.log_target_control,prototype_events=args.prototype_event_log_inputs,service_reference=args.service_reference,service_successor=args.service_successor_inputs,service_portable=args.service_portable_inputs,connected_service=args.connected_service,service_profile_guards=args.service_profile_guards,service_rdp_guard=args.service_rdp_guard,check_login_peer=args.check_portable_login_peer,check_upload_new_replacement=args.check_upload_new_replacement)
             write_json(output/'inputs.json',inputs)
             if requested:
                 raise InterruptedError(f'Supervisor received {requested[0]}.')
