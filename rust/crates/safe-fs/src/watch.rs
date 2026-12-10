@@ -32,11 +32,23 @@ use native::NotificationDirectory;
 )))]
 compile_error!("The native watch adapter requires Linux or Windows on x64 or ARM64");
 
+/// Enumerate admitted descendants through their currently held parent directories.
+#[cfg(target_os = "linux")]
+pub type DirectoryWalk<'a> =
+    dyn FnMut(&mut dyn FnMut(&Directory) -> io::Result<()>) -> io::Result<()> + 'a;
+
 /// Directory handles come from the caller's complete, handle-bound inventory.
 /// The Linux backend needs a watch per authorized directory. Windows can arm
 /// the kernel subtree watch on the root. Supply an empty slice for a flat source.
 pub enum Scope<'a> {
     Direct,
+    /// Arm one inotify queue without keeping an open file per descendant.
+    /// The caller receives the first coverage error even when the root still works.
+    #[cfg(target_os = "linux")]
+    StreamedTree {
+        walk: &'a mut DirectoryWalk<'a>,
+        incomplete: &'a mut Option<io::Error>,
+    },
     Tree {
         descendants: &'a [Directory],
         inventory_complete: bool,
@@ -159,6 +171,10 @@ struct State {
     capacity: usize,
     hints: VecDeque<Hint>,
     confirmation_pending: bool,
+    #[cfg(target_os = "linux")]
+    provider_lost: bool,
+    #[cfg(target_os = "linux")]
+    tree_generation: u64,
     rename_capable: bool,
     rename: Option<(u64, RenameObservation)>,
 }
@@ -187,6 +203,10 @@ impl Shared {
                 capacity,
                 hints: VecDeque::with_capacity(capacity),
                 confirmation_pending: false,
+                #[cfg(target_os = "linux")]
+                provider_lost: false,
+                #[cfg(target_os = "linux")]
+                tree_generation: 0,
                 rename_capable: false,
                 rename: None,
             }),
@@ -235,6 +255,12 @@ impl Shared {
         let native_generation = state.snapshot.native_generation;
         state.snapshot.generation = generation;
         state.snapshot.reasons |= reason as u16;
+        #[cfg(target_os = "linux")]
+        match reason {
+            Reason::WatchLost | Reason::NativeOverflow => state.provider_lost = true,
+            Reason::TreeChanged => state.tree_generation = generation,
+            _ => {}
+        }
         if matches!(
             reason,
             Reason::CoverageIncomplete
@@ -481,6 +507,35 @@ impl Watch {
                 outcome.map(|_| false)
             }
         }
+    }
+
+    /// Update an existing streamed registration, retaining healthy marks across
+    /// directory changes and temporary quota failures. A lost provider needs replacement.
+    #[cfg(target_os = "linux")]
+    pub fn extend_directory_tree(
+        &self,
+        root: &Directory,
+        walk: &mut DirectoryWalk<'_>,
+    ) -> io::Result<bool> {
+        let generation = {
+            let state = self.shared.state.lock().expect("watch state poisoned");
+            if state.provider_lost {
+                return Ok(false);
+            }
+            state.tree_generation
+        };
+        if !self.registration.extend_tree(&root.0.file, walk)? {
+            return Ok(false);
+        }
+        let mut state = self.shared.state.lock().expect("watch state poisoned");
+        if state.provider_lost {
+            return Ok(false);
+        }
+        if state.tree_generation != generation {
+            return Err(io::Error::other("watch tree changed during registration"));
+        }
+        state.snapshot.requires_registration = false;
+        Ok(true)
     }
 
     pub fn snapshot(&self) -> Snapshot {

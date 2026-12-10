@@ -74,17 +74,59 @@ impl WatchSources {
                 {
                     continue;
                 }
-                Ok(root) => register(source, &root, available, &self.wake),
+                Ok(root) => {
+                    #[cfg(target_os = "linux")]
+                    if source.recursive
+                        && source.upload_new
+                        && let Some((watch, _)) = &slot.armed
+                    {
+                        source.baseline_changes.begin_registration();
+                        let mut walk = |visit: &mut dyn FnMut(&Directory) -> io::Result<()>| {
+                            visit_tree(source, &root, Path::new(""), 0, visit)
+                        };
+                        match watch.extend_directory_tree(&root, &mut walk) {
+                            Ok(true) => {
+                                if slot.failure.is_none() {
+                                    self.registrations = self.registrations.saturating_add(1);
+                                }
+                                slot.failure = None;
+                                slot.retry = None;
+                                continue;
+                            }
+                            Err(error) if error.kind() != io::ErrorKind::InvalidData => {
+                                slot.failure = Some(error.to_string());
+                                slot.retry = Some(now + RETRY_AFTER_FAILURE);
+                                continue;
+                            }
+                            _ => {}
+                        }
+                    }
+                    let replacement = register(source, &root, available, &self.wake);
+                    #[cfg(target_os = "linux")]
+                    if source.recursive
+                        && source.upload_new
+                        && slot.armed.is_some()
+                        && let Err(error) = &replacement
+                        && matches!(error.raw_os_error(), Some(12 | 23 | 24 | 28))
+                    {
+                        // This root was just revalidated. Keep its existing queue if the
+                        // kernel cannot even allocate the replacement's first mark.
+                        slot.retry = Some(now + RETRY_AFTER_FAILURE);
+                        slot.failure = Some(error.to_string());
+                        continue;
+                    }
+                    replacement
+                }
                 Err(error) => Err(error),
             };
             match result {
-                Ok((watch, cost)) => {
+                Ok((watch, cost, incomplete)) => {
                     // Start and confirm the replacement before retiring the old provider.
                     slot.armed = Some((watch, cost));
                     occupied = occupied - old + cost;
                     self.registrations = self.registrations.saturating_add(1);
-                    slot.retry = None;
-                    slot.failure = None;
+                    slot.failure = incomplete.map(|error| error.to_string());
+                    slot.retry = slot.failure.as_ref().map(|_| now + RETRY_AFTER_FAILURE);
                 }
                 Err(error) => {
                     // Stop and join the obsolete provider. Events in the detached
@@ -155,9 +197,34 @@ fn register(
     root: &Directory,
     available: usize,
     wake: &Sender<()>,
-) -> io::Result<(Watch, usize)> {
+) -> io::Result<(Watch, usize, Option<io::Error>)> {
     if available == 0 {
         return Err(io::Error::other("native watch directory limit reached"));
+    }
+    #[cfg(target_os = "linux")]
+    if source.upload_new && source.recursive {
+        source.baseline_changes.begin_registration();
+        let mut incomplete = None;
+        let mut walk = |visit: &mut dyn FnMut(&Directory) -> io::Result<()>| {
+            visit_tree(source, root, Path::new(""), 0, visit)
+        };
+        let sender = wake.clone();
+        let watch = root.watch_changes_with_baselines(
+            &source.path,
+            Scope::StreamedTree {
+                walk: &mut walk,
+                incomplete: &mut incomplete,
+            },
+            Some(source.baseline_changes.clone()),
+            move || {
+                let _ = sender.try_send(());
+            },
+        )?;
+        if !root.same_directory(&source.held_root()?)? {
+            return Err(io::Error::other("native watch root changed"));
+        }
+        // Descendants use kernel marks and need no long-lived application handles.
+        return Ok((watch, 1, incomplete));
     }
     #[cfg(target_os = "linux")]
     let children = descendants(source, root, available - 1)?;
@@ -189,7 +256,7 @@ fn register(
     if watch.snapshot().requires_registration || !root.same_directory(&source.held_root()?)? {
         return Err(io::Error::other("native watch registration changed"));
     }
-    Ok((watch, 1 + children.len()))
+    Ok((watch, 1 + children.len(), None))
 }
 
 /// Walk only admitted directories through retained parents, with the source's
@@ -200,25 +267,39 @@ fn descendants(source: &Source, root: &Directory, limit: usize) -> io::Result<Ve
     if !source.recursive {
         return Ok(found);
     }
-    let mut pending = vec![(root.clone(), Path::new("").to_path_buf(), 0usize)];
-    while let Some((parent, prefix, depth)) = pending.pop() {
-        parent.visit_entries(
-            || check_inventory_stop(&source.stop_requested),
-            |entry| {
-                if entry.kind == EntryKind::Directory && entry.name.to_str().is_some() {
-                    let relative = prefix.join(&entry.name);
-                    if source.filter.may_contain_files(&relative) {
-                        if found.len() >= limit || depth >= 128 {
-                            return Err(io::Error::other("native watch tree limit reached"));
-                        }
-                        let directory = parent.open_directory(&entry.name)?;
-                        found.push(directory.clone());
-                        pending.push((directory, relative, depth + 1));
-                    }
-                }
-                Ok(())
-            },
-        )?;
-    }
+    visit_tree(source, root, Path::new(""), 0, &mut |child| {
+        if found.len() >= limit {
+            return Err(io::Error::other("native watch tree limit reached"));
+        }
+        found.push(child.clone());
+        Ok(())
+    })?;
     Ok(found)
+}
+
+#[cfg(target_os = "linux")]
+fn visit_tree(
+    source: &Source,
+    parent: &Directory,
+    prefix: &Path,
+    depth: usize,
+    visit: &mut dyn FnMut(&Directory) -> io::Result<()>,
+) -> io::Result<()> {
+    parent.visit_entries(
+        || check_inventory_stop(&source.stop_requested),
+        |entry| {
+            if entry.kind == EntryKind::Directory && entry.name.to_str().is_some() {
+                let relative = prefix.join(&entry.name);
+                if source.filter.may_contain_files(&relative) {
+                    if depth >= 128 {
+                        return Err(io::Error::other("native watch tree limit reached"));
+                    }
+                    let directory = parent.open_directory(&entry.name)?;
+                    visit(&directory)?;
+                    visit_tree(source, &directory, &relative, depth + 1, visit)?;
+                }
+            }
+            Ok(())
+        },
+    )
 }

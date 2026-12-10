@@ -6,8 +6,8 @@ use std::fs::File;
 use std::io::{self, PipeReader, PipeWriter, Read};
 use std::os::fd::{AsRawFd, FromRawFd};
 use std::os::unix::{ffi::OsStrExt, fs::MetadataExt};
-use std::sync::Arc;
 use std::sync::mpsc::SyncSender;
+use std::sync::{Arc, Mutex};
 
 const NONBLOCK: c_int = 0o4000;
 const CLOEXEC: c_int = 0o2000000;
@@ -28,6 +28,9 @@ const ISDIR: u32 = 0x4000_0000;
 const NAMES: u32 = MOVED_FROM | MOVED_TO | CREATE | DELETE;
 const MASK: u32 = NAMES | MODIFY | ATTRIB | CLOSE_WRITE | DELETE_SELF | MOVE_SELF | ONLYDIR;
 const MAX_DIRECTORIES: usize = 1024;
+// At most 16 product subscriptions can run. Limit each streamed table independently
+// so a large first source cannot consume every later source's mark allowance.
+const MAX_STREAMED_DIRECTORIES: usize = 4096;
 const POLLIN: c_short = 1;
 
 #[repr(C)]
@@ -40,6 +43,7 @@ struct PollFd {
 unsafe extern "C" {
     fn inotify_init1(flags: c_int) -> c_int;
     fn inotify_add_watch(fd: c_int, path: *const c_char, mask: u32) -> c_int;
+    fn inotify_rm_watch(fd: c_int, wd: c_int) -> c_int;
     fn ioctl(fd: c_int, request: c_ulong, ...) -> c_int;
     fn poll(fds: *mut PollFd, count: c_ulong, timeout_ms: c_int) -> c_int;
 }
@@ -53,6 +57,18 @@ fn add(events: &File, directory: &File) -> io::Result<c_int> {
         return Err(io::Error::last_os_error());
     }
     Ok(wd)
+}
+
+fn remove(events: &File, wd: c_int) -> io::Result<()> {
+    // SAFETY: this live inotify instance owns the supplied watch descriptor.
+    if unsafe { inotify_rm_watch(events.as_raw_fd(), wd) } == -1 {
+        let error = io::Error::last_os_error();
+        // EINVAL also means the kernel already retired a deleted inode.
+        if error.raw_os_error() != Some(22) {
+            return Err(error);
+        }
+    }
+    Ok(())
 }
 
 pub(super) struct Stop(Option<PipeWriter>);
@@ -79,11 +95,41 @@ fn identity(file: &File) -> io::Result<Identity> {
     Ok((metadata.dev(), metadata.ino()))
 }
 
+#[derive(Clone, Copy)]
+struct WatchedParent {
+    identity: FileIdentity,
+    ancestor: Option<c_int>,
+}
+
+impl WatchedParent {
+    fn root(identity: FileIdentity) -> Self {
+        Self {
+            identity,
+            ancestor: None,
+        }
+    }
+
+    fn under(parents: &BTreeMap<c_int, Self>, mut wd: c_int, ancestor: c_int) -> bool {
+        // Product inventory accepts at most 128 nested directories.
+        for _ in 0..=128 {
+            if wd == ancestor {
+                return true;
+            }
+            let Some(parent) = parents.get(&wd).and_then(|entry| entry.ancestor) else {
+                break;
+            };
+            wd = parent;
+        }
+        false
+    }
+}
+
 pub(super) struct Registration {
     root: Identity,
     // Retaining each registered inode prevents reuse while identities are compared.
     directories: BTreeMap<Identity, File>,
-    parents: BTreeMap<c_int, FileIdentity>,
+    parents: Mutex<BTreeMap<c_int, WatchedParent>>,
+    stream: Option<File>,
 }
 
 impl Registration {
@@ -93,10 +139,104 @@ impl Registration {
             let retained = directory.try_clone()?;
             let parent = FileIdentity::from_directory(&retained)?;
             let wd = add(events, &retained)?;
-            self.parents.insert(wd, parent);
+            self.parents
+                .get_mut()
+                .expect("watch parents poisoned")
+                .insert(wd, WatchedParent::root(parent));
             entry.insert(retained);
         }
         Ok(())
+    }
+
+    pub(super) fn extend_tree(
+        &self,
+        root: &File,
+        walk: &mut super::DirectoryWalk<'_>,
+    ) -> io::Result<bool> {
+        let Some(events) = self.stream.as_ref() else {
+            return Ok(false);
+        };
+        if identity(root)? != self.root {
+            return Ok(false);
+        }
+        let root_wd = add(events, root)?;
+        let mut selected =
+            BTreeMap::from([(FileIdentity::from_directory(root)?.to_bytes(), root_wd)]);
+        // The stream's marks hold the inodes. The walk keeps only ancestor
+        // directory handles open, even when the source has thousands of children.
+        let mut visited = 1;
+        let mut full_table = None;
+        walk(&mut |child| {
+            if visited >= MAX_STREAMED_DIRECTORIES {
+                return Err(io::Error::other("native watch tree mark limit reached"));
+            }
+            visited += 1;
+            let identity = child.directory_identity()?;
+            let held = child
+                .0
+                ._parent
+                .as_ref()
+                .ok_or_else(|| io::Error::other("missing watched parent"))?;
+            let ancestor = selected
+                .get(&held.directory_identity()?.to_bytes())
+                .copied()
+                .ok_or_else(|| io::Error::other("watched parent changed during registration"))?;
+            let mut parents = self.parents.lock().expect("watch parents poisoned");
+            if !parents.contains_key(&ancestor) {
+                return Err(io::Error::other(
+                    "watched parent detached during registration",
+                ));
+            }
+            if parents.len() >= MAX_STREAMED_DIRECTORIES {
+                let known = full_table.get_or_insert_with(|| {
+                    parents
+                        .values()
+                        .map(|parent| parent.identity.to_bytes())
+                        .collect::<BTreeSet<_>>()
+                });
+                if !known.contains(&identity.to_bytes()) {
+                    return Err(io::Error::other("native watch tree mark limit reached"));
+                }
+            }
+            let wd = add(events, &child.0.file)?;
+            if let Some(old) = parents.get(&wd) {
+                if old.identity != identity {
+                    return Err(io::Error::new(
+                        io::ErrorKind::InvalidData,
+                        "watch identity changed during registration",
+                    ));
+                }
+            } else {
+                if parents.len() >= MAX_STREAMED_DIRECTORIES {
+                    remove(events, wd)?;
+                    return Err(io::Error::other("native watch tree mark limit reached"));
+                }
+                parents.insert(
+                    wd,
+                    WatchedParent {
+                        identity,
+                        ancestor: Some(ancestor),
+                    },
+                );
+            }
+            selected.insert(identity.to_bytes(), wd);
+            Ok(())
+        })?;
+        // Confirm by a second authorized enumeration. Never allocate additional
+        // kernel marks in the confirmation pass, even if a path has been replaced.
+        let mut confirmed = BTreeSet::from([root_wd]);
+        walk(&mut |child| {
+            let wd = selected
+                .get(&child.directory_identity()?.to_bytes())
+                .ok_or_else(|| io::Error::other("watch tree changed during registration"))?;
+            confirmed.insert(*wd);
+            Ok(())
+        })?;
+        let parents = self.parents.lock().expect("watch parents poisoned");
+        if confirmed.len() != selected.len() || !parents.keys().eq(confirmed.iter()) {
+            return Err(io::Error::other("watch tree changed during registration"));
+        }
+        Ok(true)
     }
 
     pub(super) fn matches(
@@ -130,11 +270,25 @@ pub(super) fn prepare(
     let mut registration = Registration {
         root: identity(directory)?,
         directories: BTreeMap::new(),
-        parents: BTreeMap::new(),
+        parents: Mutex::default(),
+        stream: None,
     };
     registration.add(&events, directory)?;
-    let tree = matches!(scope, Scope::Tree { .. });
-    if let Scope::Tree { descendants, .. } = scope {
+    let tree = !matches!(scope, Scope::Direct);
+    if let Scope::StreamedTree { walk, incomplete } = scope {
+        registration.stream = Some(events.try_clone()?);
+        let covered = registration.extend_tree(directory, walk);
+        if !matches!(covered, Ok(true)) {
+            let error = covered
+                .err()
+                .unwrap_or_else(|| io::Error::other("watch tree changed during registration"));
+            if error.kind() == io::ErrorKind::Interrupted {
+                return Err(error);
+            }
+            *incomplete = Some(error);
+            shared.record(Reason::CoverageIncomplete);
+        }
+    } else if let Scope::Tree { descendants, .. } = scope {
         let remaining = MAX_DIRECTORIES - 1;
         let mut incomplete = descendants.len() > remaining;
         for child in descendants.iter().take(remaining) {
@@ -160,8 +314,9 @@ pub(super) fn prepare(
 fn decode(
     mut data: &[u8],
     tree: bool,
-    parents: &BTreeMap<c_int, FileIdentity>,
+    parents: &mut BTreeMap<c_int, WatchedParent>,
     shared: &Shared,
+    stream: Option<&File>,
 ) -> io::Result<()> {
     while !data.is_empty() {
         let header = data
@@ -172,20 +327,51 @@ fn decode(
         let bytes = data
             .get(16..16 + name_len)
             .ok_or_else(|| io::Error::other("truncated inotify name"))?;
+        let wd = c_int::from_ne_bytes(header[..4].try_into().unwrap());
+        data = &data[16 + name_len..];
+        if mask & Q_OVERFLOW == 0 && !parents.contains_key(&wd) {
+            // The queue may already contain moves or writes from a subtree
+            // whose entire registration was retired by an earlier record.
+            continue;
+        }
+        let lost = mask & (DELETE_SELF | MOVE_SELF | UNMOUNT | IGNORED) != 0;
+        let descendant = parents
+            .get(&wd)
+            .is_some_and(|parent| parent.ancestor.is_some());
+        if lost {
+            if stream.is_some() || descendant {
+                // Inotify follows a moved inode outside the source. Release the
+                // entire detached subtree, including its kernel quota, before
+                // interpreting any later named changes in this same queue.
+                let retired: Vec<_> = parents
+                    .keys()
+                    .copied()
+                    .filter(|child| WatchedParent::under(parents, *child, wd))
+                    .collect();
+                for child in retired {
+                    parents.remove(&child);
+                    if let Some(events) = stream {
+                        remove(events, child)?;
+                    }
+                }
+            } else {
+                parents.remove(&wd);
+            }
+        }
         if mask & (MODIFY | ATTRIB) != 0
             && mask & ISDIR == 0
             && let Some(names) = shared.baselines.as_ref()
-            && let Some(parent) =
-                parents.get(&c_int::from_ne_bytes(header[..4].try_into().unwrap()))
+            && let Some(parent) = parents.get(&wd)
             && let Some(end) = bytes.iter().position(|byte| *byte == 0)
         {
             // Comparison only. A writable close alone does not establish a change.
-            names.modified(*parent, std::ffi::OsStr::from_bytes(&bytes[..end]));
+            names.modified(parent.identity, std::ffi::OsStr::from_bytes(&bytes[..end]));
         }
-        data = &data[16 + name_len..];
         let reason = if mask & Q_OVERFLOW != 0 {
             Reason::NativeOverflow
-        } else if mask & (DELETE_SELF | MOVE_SELF | UNMOUNT | IGNORED) != 0 {
+        } else if lost && descendant {
+            Reason::TreeChanged
+        } else if lost {
             Reason::WatchLost
         } else if tree && mask & ISDIR != 0 && mask & NAMES != 0 {
             Reason::TreeChanged
@@ -216,7 +402,17 @@ impl Backend {
             match self.events.read(buffer) {
                 Ok(0) => return Err(io::Error::other("inotify queue closed during drain")),
                 Ok(n) => {
-                    decode(&buffer[..n], self.tree, &self.registration.parents, shared)?;
+                    decode(
+                        &buffer[..n],
+                        self.tree,
+                        &mut self
+                            .registration
+                            .parents
+                            .lock()
+                            .expect("watch parents poisoned"),
+                        shared,
+                        self.registration.stream.as_ref(),
+                    )?;
                     remaining = remaining.saturating_sub(n);
                 }
                 Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
@@ -263,8 +459,13 @@ impl Backend {
                 Ok(len) => decode(
                     &buffer[..len],
                     self.tree,
-                    &self.registration.parents,
+                    &mut self
+                        .registration
+                        .parents
+                        .lock()
+                        .expect("watch parents poisoned"),
                     shared,
+                    self.registration.stream.as_ref(),
                 )?,
                 Err(e)
                     if matches!(
@@ -288,7 +489,7 @@ mod tests {
         let mut header = [0; 16];
         header[..4].copy_from_slice(&(-1i32).to_ne_bytes());
         header[4..8].copy_from_slice(&Q_OVERFLOW.to_ne_bytes());
-        decode(&header, true, &BTreeMap::new(), &shared).unwrap();
+        decode(&header, true, &mut BTreeMap::new(), &shared, None).unwrap();
         let state = shared.state.lock().unwrap().snapshot;
         assert!(state.contains(Reason::NativeOverflow));
         assert!(state.contains(Reason::QueueFull));
@@ -307,21 +508,24 @@ mod tests {
             volume: 5,
             file: 22,
         };
-        let parents = BTreeMap::from([(1, first), (2, other)]);
+        let mut parents = BTreeMap::from([
+            (1, WatchedParent::root(first)),
+            (2, WatchedParent::root(other)),
+        ]);
         let names = Arc::new(super::super::BaselineChanges::default());
         let mark = names.track(std::path::Path::new("one/photo.jpg"), first, photo);
         let sibling = names.track(std::path::Path::new("two/photo.jpg"), other, photo);
         assert!(names.finish_initial());
         let mut shared = Shared::new(1);
         shared.baselines = Some(Arc::clone(&names));
-        let send = |wd: i32, mask: u32, name: &[u8]| {
+        let mut send = |wd: i32, mask: u32, name: &[u8]| {
             let mut record = [0; 16].to_vec();
             record[..4].copy_from_slice(&wd.to_ne_bytes());
             record[4..8].copy_from_slice(&mask.to_ne_bytes());
             record[12..16].copy_from_slice(&((name.len() + 1) as u32).to_ne_bytes());
             record.extend_from_slice(name);
             record.push(0);
-            decode(&record, true, &parents, &shared).unwrap();
+            decode(&record, true, &mut parents, &shared, None).unwrap();
         };
         send(1, CLOSE_WRITE, b"photo.jpg");
         send(1, ATTRIB | ISDIR, b"photo.jpg");
@@ -347,6 +551,61 @@ mod tests {
                 .snapshot
                 .contains(Reason::QueueFull)
         );
+    }
+
+    #[test]
+    fn moving_a_directory_does_not_attribute_its_descendants_writes_to_a_replacement() {
+        let root = FileIdentity { volume: 5, file: 1 };
+        let original = FileIdentity { volume: 5, file: 2 };
+        let nested = FileIdentity { volume: 5, file: 3 };
+        let replacement = FileIdentity { volume: 5, file: 4 };
+        let photo = FileIdentity { volume: 5, file: 9 };
+        let names = Arc::new(super::super::BaselineChanges::default());
+        let path = std::path::Path::new("source/deep/photo.jpg");
+        let before = names.track(path, nested, photo);
+        let after = names.track(path, replacement, photo);
+        let mut shared = Shared::new(1);
+        shared.baselines = Some(names);
+        let mut parents = BTreeMap::from([
+            (1, WatchedParent::root(root)),
+            (
+                2,
+                WatchedParent {
+                    identity: original,
+                    ancestor: Some(1),
+                },
+            ),
+            (
+                3,
+                WatchedParent {
+                    identity: nested,
+                    ancestor: Some(2),
+                },
+            ),
+            (
+                4,
+                WatchedParent {
+                    identity: replacement,
+                    ancestor: Some(1),
+                },
+            ),
+        ]);
+        let mut event = |wd: i32, mask: u32, name: &[u8]| {
+            let mut record = vec![0; 16];
+            record[..4].copy_from_slice(&wd.to_ne_bytes());
+            record[4..8].copy_from_slice(&mask.to_ne_bytes());
+            record[12..16].copy_from_slice(&(name.len() as u32).to_ne_bytes());
+            record.extend_from_slice(name);
+            decode(&record, true, &mut parents, &shared, None).unwrap();
+        };
+        event(2, MOVE_SELF, b"");
+        event(3, MOVE_SELF, b"");
+        event(3, MODIFY, b"photo.jpg\0");
+        assert!(!shared.state.lock().unwrap().provider_lost);
+        assert!(!before.was_modified(nested, photo));
+        assert!(!after.was_modified(replacement, photo));
+        event(4, MODIFY, b"photo.jpg\0");
+        assert!(after.was_modified(replacement, photo));
     }
 
     #[test]
@@ -378,7 +637,8 @@ mod tests {
             registration: Arc::new(Registration {
                 root: (0, 0),
                 directories: BTreeMap::new(),
-                parents: BTreeMap::from([(2, parent)]),
+                parents: Mutex::new(BTreeMap::from([(2, WatchedParent::root(parent))])),
+                stream: None,
             }),
         };
         let (ready, _receiver) = std::sync::mpsc::sync_channel(1);
@@ -407,7 +667,8 @@ mod tests {
             registration: Arc::new(Registration {
                 root: (0, 0),
                 directories: BTreeMap::new(),
-                parents: BTreeMap::new(),
+                parents: Mutex::default(),
+                stream: None,
             }),
         };
         let (outcome, received) = mpsc::channel();
@@ -435,7 +696,7 @@ mod tests {
         let mut record = [0; 16];
         record[..4].copy_from_slice(&(-1i32).to_ne_bytes());
         record[4..8].copy_from_slice(&Q_OVERFLOW.to_ne_bytes());
-        decode(&record, false, &BTreeMap::new(), &shared).unwrap();
+        decode(&record, false, &mut BTreeMap::new(), &shared, None).unwrap();
         let watch = super::super::Watch {
             shared: Arc::new(shared),
             stop: Stop(Some(writer)),
@@ -444,7 +705,8 @@ mod tests {
             registration: Arc::new(Registration {
                 root: (0, 0),
                 directories: BTreeMap::new(),
-                parents: BTreeMap::new(),
+                parents: Mutex::default(),
+                stream: None,
             }),
         };
         assert!(
@@ -460,6 +722,6 @@ mod tests {
     fn malformed_record_is_reported() {
         let mut record = [0; 16];
         record[12..16].copy_from_slice(&12u32.to_ne_bytes());
-        assert!(decode(&record, false, &BTreeMap::new(), &Shared::new(1)).is_err());
+        assert!(decode(&record, false, &mut BTreeMap::new(), &Shared::new(1), None).is_err());
     }
 }
