@@ -1537,3 +1537,20 @@ worker remain separate installed-profile requirements. The native result
 `artifacts/rust/rw03-flatpak-apphost-guard/fedora-04/result.json` has SHA-256
 `34dfa63a5c720cb0daf2e06f985b881a0cbec741a8636dd1038d8b7da2f5b512`.
 [Qualification and reproduction](../../tools/rust-qa/instance/flatpak-apphost/README.md).
+
+### Installed Linux handover on the updated local Flatpak runtime
+
+On Fedora 45 x64 the signed 3.0.4 Flatpak and the native test editor ran both
+start orders at `4c551ee2`. The second application yielded to the running
+instance in each order. Tray Restart replaced the Rust worker. The signed
+worker uploaded `signed-worker.png`, reopened the Rust-prepared database and
+uploaded `after-restore.png`. The returned database held the two asset IDs at
+row IDs 1 and 2, and the HTTP observer saw each file uploaded once. Both
+editors exited successfully and the private Flatpak installation was empty
+after uninstall. IPC peer credentials remain unmeasured by this trial.
+
+The local trial used `--local-runtime-update` with the pinned 26.08 Platform
+and GL deployments. Ubuntu and Fedora use their separately measured worker
+hashes for the same 23-source inventory. The report is
+`artifacts/rust/shipping-flatpak-interop/same-id-x08y4lhf/result.json`
+(SHA-256 `03f445d8f455f3fa965a59b06c8eec5320d619d06d6aa921dd844f189eb1866f`).
