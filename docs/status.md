@@ -2,6 +2,39 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
+### Portable login from a new directory at `233e8242`
+
+GNOME Shell 51.1 reopened a private profile after the portable update from
+`d5d06cb0`. The old program directory was removed before the first launch
+of the new editor. GIO and the generated systemd user service each started
+both executables from the new directory with the original profile database
+(inode 25080). The program and profile paths contained literal shell
+characters. Private Immich 3.4.2 received one photo before the update and
+one after each of the two background starts. All three original files
+matched byte for byte and each was uploaded once. See
+`artifacts/rust/prototype/233e824/checks/gnome-portable-relocation/result.json`
+(SHA-256 `935b1efa9a9e44be134e1a24f5eb1050e16155c3165117c5237d431a545993c9`).
+
+A second GNOME run reopened a registered .NET import from the new directory.
+The login command retained the original profile token. The editor reopened
+the database containing the three imported mappings and the pre-update
+photo. The watcher then uploaded one new photo in the background. See
+`gnome-portable-import-update/result.json` in the same checks directory
+(SHA-256 `dd65cd53071648e9460720f56c278d0b61fa2d374a06be9d4b35cf741635ca1d`).
+
+Opening the new program without arguments after removal of the old one
+reopened the default database (inode 60001). When the old editor was
+still running, opening the update kept disabled startup off. After
+enabling startup, only a foreground launch for the same profile retargeted
+the entry. The next login transferred one new original. See
+`gnome-portable-default-removed-update/result.json` and
+`gnome-portable-running-update/result.json` in the same checks directory.
+The repeated Ubuntu build produced the same portable archive (SHA-256
+`1bfe025861b3232a71ba38282ba112f0891717b922a9b2a008a2552c114051c9`).
+Job Notebook completed its hidden job and reopened its saved setting.
+Quitting the notebook left the product running in the same GNOME session.
+See `gnome-job-notebook/result.json` in that directory.
+
 ### Installed GNOME update at `d5d06cb0`
 
 In a private GNOME Shell 51.1 session, the update from `1311dc8c` to
