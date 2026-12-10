@@ -287,6 +287,16 @@ the same guest. The full receipt is
 `artifacts/rust/prototype/d5d06cb/checks/windows-portable-update-2/verified.json`,
 SHA-256 `dcd68c9edb4ec980f1e78f22690ec5990ea9671109e32c014bd6b9da39f44d7e`.
 
+On December 10, the same trial upgraded `d5d06cb0` to `233e8242`.
+Opening the new editor with login startup disabled left the Startup folder
+empty. With login startup enabled, the next Explorer session started the
+relocated editor from `Portable Größe 50%=Fotos` with the original profile.
+All five existing mappings and the account time survived sign-in. Immich
+confirmed the next photo in `QA All`, bringing uploads from three to four
+with downloads still at two. Job Notebook passed and the guest shut down
+normally. See `artifacts/rust/prototype/233e824/checks/windows-portable-update/verified.json`
+(SHA-256 `40bdb40588ea30814e2451a3665dceebe890e7ea4c5d8b51d117a4a25265c32b`).
+
 The guest then signs out of the standard account. After
 `relogin-requested.json` appears, inspect `console.py "$scratch" snapshot`,
 send `console.py "$scratch" key ctrl-alt-delete` when Windows requests it
