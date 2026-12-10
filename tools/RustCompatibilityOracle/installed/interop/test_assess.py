@@ -344,6 +344,21 @@ class IdentityTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, 'matching native Ubuntu worker'):
                 worker_digest(manifest, 'riscv64', True)
 
+    def test_checked_in_worker_inventory_has_platform_specific_measurements(self):
+        manifest_path = Path(__file__).resolve().parents[3] / 'rust-qa/performance/worker-inputs.json'
+        manifest = manifest_path.read_bytes()
+        ubuntu = {arch: worker_digest(manifest, arch, True) for arch in HOSTED_WORKERS}
+        for arch, measured in ubuntu.items():
+            with self.subTest(arch=arch):
+                self.assertNotEqual(measured, HOSTED_WORKERS[arch])
+        with patch('assess.platform.system', return_value='Linux'), \
+                patch('assess.platform.freedesktop_os_release', return_value={'ID': 'fedora', 'VERSION_ID': '45'}):
+            fedora = worker_digest(manifest, 'x86_64', False)
+            self.assertNotEqual(fedora, EXPECTED_WORKER)
+            self.assertEqual(len({fedora, *ubuntu.values()}), 3)
+            with self.assertRaisesRegex(RuntimeError, 'Fedora 45 x64'):
+                worker_digest(manifest, 'aarch64', False)
+
     def test_installed_worker_must_match_the_gui_binary_and_reviewed_sources(self):
         with TemporaryDirectory() as tmp:
             root = Path(tmp).resolve()
