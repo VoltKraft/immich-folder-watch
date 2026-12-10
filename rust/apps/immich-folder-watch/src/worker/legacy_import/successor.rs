@@ -58,10 +58,17 @@ fn check_link(old: &Value, new: &Value) -> Result<()> {
 }
 
 pub(super) fn current(store: &Directory) -> Result<Option<Value>> {
-    Ok(current_pair(store)?.map(|(current, _)| current))
+    Ok(registration(store)?.map(|r| r.current))
 }
 
-fn current_pair(store: &Directory) -> Result<Option<(Value, Option<Value>)>> {
+#[derive(Debug, PartialEq)]
+pub(super) struct Registration {
+    pub current: Value,
+    previous: Option<Value>,
+    pub from_service: bool,
+}
+
+pub(super) fn registration(store: &Directory) -> Result<Option<Registration>> {
     // A surviving successor still claims the user's installed profile when its
     // original or intermediate registry entry has been moved out for recovery.
     let mut links = BTreeSet::new();
@@ -76,6 +83,9 @@ fn current_pair(store: &Directory) -> Result<Option<(Value, Option<Value>)>> {
     let mut current = None;
     if store.entry_present(OsStr::new(CLAIM))? {
         let mut record = read_record(store, CLAIM)?;
+        // The original claim survives every switch. Ordinary WPF successors
+        // have their own receipts and must not become service repair targets.
+        let from_service = record["serviceMigration"] == true;
         let mut previous = None;
         loop {
             let name = key(&record)?;
@@ -86,7 +96,11 @@ fn current_pair(store: &Directory) -> Result<Option<(Value, Option<Value>)>> {
             check_link(&record, &next)?;
             previous = Some(std::mem::replace(&mut record, next));
         }
-        current = Some((record, previous));
+        current = Some(Registration {
+            current: record,
+            previous,
+            from_service,
+        });
     }
     if !links.is_empty() {
         return Err("The import registry has disconnected successor records. Restore its original and intermediate receipts before starting the desktop.".into());
@@ -106,7 +120,9 @@ pub(crate) fn retired_login_profile(
     linux::trusted_directory(&registry_path)?;
     let registry = ConfigDirectory::open(&registry_path)?;
     let election = PrivateProfileWriter::acquire_selected(&registry)?;
-    let (current, previous) = current_pair(registry.directory())?
+    let Registration {
+        current, previous, ..
+    } = registration(registry.directory())?
         .ok_or("There is no registered installed-profile handover.")?;
     if path(&current)? != selected || crate::selection::import_token(&current)? != expected {
         return Err(
@@ -118,7 +134,7 @@ pub(crate) fn retired_login_profile(
     if profile::Profile::signature(root.directory())? != SIGNATURE {
         return Err("The selected directory has no original import marker.".into());
     }
-    let (_, shipping, _, _admission) = verify_registered(&root, Some(&current))?;
+    let (_, shipping, _, _admission) = verify_registered(&root, &current)?;
     let active = root.directory().open_directory(OsStr::new("active"))?;
     let old = match previous {
         Some(record) => {
@@ -294,8 +310,19 @@ mod tests {
 
     #[test]
     fn earlier_writer_cannot_resume_after_a_durable_retirement_before_the_registry_link() {
-        let home =
-            std::env::temp_dir().join(format!("ifw-import-generations-{}", std::process::id()));
+        check_generations(false);
+    }
+
+    #[test]
+    fn ordinary_successors_remember_an_original_service_import() {
+        check_generations(true);
+    }
+
+    fn check_generations(from_service: bool) {
+        let home = std::env::temp_dir().join(format!(
+            "ifw-import-generations-{}-{from_service}",
+            std::process::id()
+        ));
         profile::private_dir(&home).unwrap();
         let base = ConfigDirectory::open(&home).unwrap();
         let store = base
@@ -312,7 +339,10 @@ mod tests {
             .unwrap();
         let active_path = old_path.join("active");
         let already_selected = ConfigDirectory::open(&active_path).unwrap();
-        let first = json!({"version":1,"destination":old_path,"source":home.join("shipping")});
+        let mut first = json!({"version":1,"destination":old_path,"source":home.join("shipping")});
+        if from_service {
+            first["serviceMigration"] = json!(true);
+        }
         let receipt = serde_json::to_vec(&first).unwrap();
         profile::publish_new(&store, CLAIM, &receipt).unwrap();
         profile::publish_new(&old, RECEIPT, &receipt).unwrap();
@@ -330,7 +360,14 @@ mod tests {
             json!({"version":1,"source":home.join("shipping"),"destination":home.join("second")});
         former.annotate(&mut next).unwrap();
         assert!(former.verify_retirement(&next).is_err());
-        assert_eq!(current_pair(&store).unwrap(), Some((first.clone(), None)));
+        assert_eq!(
+            registration(&store).unwrap(),
+            Some(Registration {
+                current: first.clone(),
+                previous: None,
+                from_service
+            })
+        );
         let fence = serde_json::to_vec(&json!({"format":KIND, "successor":next})).unwrap();
         profile::publish_new(&former.active, FENCE, &fence).unwrap();
         profile::sync_directory(&active_path, &former.active).unwrap();
@@ -344,14 +381,35 @@ mod tests {
         former.commit(&resumed, &store, &next).unwrap();
         drop(resumed);
         assert_eq!(
-            current_pair(&store).unwrap(),
-            Some((next.clone(), Some(first.clone())))
+            registration(&store).unwrap(),
+            Some(Registration {
+                current: next.clone(),
+                previous: Some(first.clone()),
+                from_service
+            })
         );
         assert_eq!(read_record(&store, CLAIM).unwrap(), first);
         assert!(PrivateProfileWriter::acquire_selected(&already_selected).is_err());
         fs::remove_file(old_path.join(RECEIPT)).unwrap();
         assert!(former.verify_retirement(&next).is_err());
-        assert_eq!(current(&store).unwrap(), Some(next));
+        assert_eq!(current(&store).unwrap(), Some(next.clone()));
+        // Historical ordinary successors did not copy the service marker.
+        // Even a later WPF generation still protects the first user's default.
+        let third = json!({
+            "version":1, "source":next["source"], "destination":home.join("third"),
+            "previousDestination":next["destination"], "previousSelection":crate::selection::import_token(&next).unwrap(),
+            "retainedDestinations":history(&next).unwrap()
+        });
+        profile::publish_new(
+            &store,
+            &key(&next).unwrap(),
+            &serde_json::to_vec(&third).unwrap(),
+        )
+        .unwrap();
+        let selection = registration(&store).unwrap().unwrap();
+        assert_eq!(selection.from_service, from_service);
+        assert_eq!(selection.current, third);
+        assert!(selection.current.get("serviceMigration").is_none());
         drop((former, store, old, base, already_selected));
         fs::remove_dir_all(home).unwrap();
     }

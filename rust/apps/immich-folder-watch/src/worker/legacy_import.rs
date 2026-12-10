@@ -111,6 +111,10 @@ fn read_record(directory: &Directory, name: &str) -> Result<Value> {
 
 /// Looking up an import never reserves its registry or finishes a staged import.
 pub(super) fn registered() -> Result<Option<Value>> {
+    Ok(read_registration()?.map(|entry| entry.current))
+}
+
+fn read_registration() -> Result<Option<successor::Registration>> {
     let path = registry()?;
     match std::fs::symlink_metadata(&path) {
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
@@ -119,7 +123,7 @@ pub(super) fn registered() -> Result<Option<Value>> {
         }
     }
     let directory = Directory::open_root(&path)?;
-    successor::current(&directory)
+    successor::registration(&directory)
 }
 
 pub(super) fn require_current(root: &Directory) -> Result<()> {
@@ -174,16 +178,17 @@ pub(super) fn check_imported(
     #[cfg(target_os = "linux")]
     linux::trusted_directory(&registry_path)?;
     let registry = ConfigDirectory::open(&registry_path)?;
-    let claimed = successor::current(registry.directory())?;
-    if expected.is_some() && expected != claimed.as_ref() {
+    let registration = successor::registration(registry.directory())?
+        .ok_or("The selected directory does not own this installed-profile handover.")?;
+    if expected.is_some_and(|record| record != &registration.current) {
         return Err("The selected directory does not own this installed-profile handover.".into());
     }
-    let (record, source, parent, admission) = verify_registered(root, claimed.as_ref())?;
+    let (record, source, parent, admission) = verify_registered(root, &registration.current)?;
     // A previous importer may have exited after the rename and before flushing
     // its parent. The ordinary editor can be the first process to see that name.
     profile::sync_directory(parent.logical_path(), parent.directory())?;
     let mut protected = successor::retained(&record)?;
-    if record["serviceMigration"] == true {
+    if registration.from_service {
         protected.push(service_default_path(&source));
     }
     Ok((source, protected, admission))
@@ -191,7 +196,7 @@ pub(super) fn check_imported(
 
 fn verify_registered(
     root: &ConfigDirectory,
-    claimed: Option<&Value>,
+    claimed: &Value,
 ) -> Result<(Value, PathBuf, ConfigDirectory, Admission)> {
     #[cfg(target_os = "linux")]
     for path in [root.logical_path(), &shipping::installed_package_profile()?] {
@@ -207,7 +212,7 @@ fn verify_registered(
     let parent_path = destination.parent().ok_or("Missing import parent.")?;
     let name = destination.file_name().ok_or("Missing import name.")?;
     let parent = ConfigDirectory::open(parent_path)?;
-    if claimed != Some(&record)
+    if claimed != &record
         || record["version"] != 1
         || record["source"] != json!(source)
         || record["destinationId"] != json!(root.directory().directory_identity()?.to_bytes())
@@ -551,8 +556,14 @@ fn import_checked(
     let store_path = registry()?;
     shipping::require_disjoint(&destination, &store_path)?;
     let runtime = donor.runtime_at(&shipping)?;
-    if matches!(origin, ImportOrigin::Service { .. }) {
+    let registration = read_registration()?;
+    if matches!(origin, ImportOrigin::Service { .. })
+        || registration
+            .as_ref()
+            .is_some_and(|entry| entry.from_service)
+    {
         let default = service_default_path(&shipping);
+        shipping::require_disjoint(&default, &destination)?;
         check_media_and_log_paths(&runtime, |path| shipping::require_disjoint(&default, path))?;
     }
     if !runtime.settings().watch.sources.is_empty()
@@ -577,16 +588,14 @@ fn import_checked(
             shipping::require_disjoint(private, folder)?;
         }
     }
-    let before = registered()?;
+    let before = registration.as_ref().map(|entry| &entry.current);
     if matches!(origin, ImportOrigin::Service { .. })
-        && before
-            .as_ref()
-            .is_some_and(|r| r["serviceMigration"] != true)
+        && before.is_some_and(|r| r["serviceMigration"] != true)
     {
         return Err("An independent profile is already registered.".into());
     }
     let confirmed_parent = if let Some(expected) = expected_offer {
-        let parent = offer::verify(expected, &source, &destination, &donor, before.as_ref())?;
+        let parent = offer::verify(expected, &source, &destination, &donor, before)?;
         if before.is_none() && std::fs::symlink_metadata(&destination).is_ok() {
             return Err(
                 "Choose a destination that does not yet exist. Existing profiles are preserved."
@@ -649,13 +658,13 @@ fn import_checked(
         linux::trusted_directory(parent_path)?;
         Ok(parent)
     };
-    let claim = successor::current(store)?;
-    if claim != before {
+    let claim = successor::registration(store)?;
+    if claim != registration {
         return Err(
             "The registered import changed. Review the current paths before importing.".into(),
         );
     }
-    let former = if let Some(record) = claim {
+    let former = if let Some(record) = claim.map(|entry| entry.current) {
         if record["destination"] == json!(destination) {
             check_generation(&record, &donor)?;
             profile::sync_directory(&store_path, store)?;
