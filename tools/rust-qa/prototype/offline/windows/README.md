@@ -7,6 +7,7 @@ ZIP and checks both original compiler archives for the same revision.
 |---|---|---|
 | `cb1668f976fc7ac9593d7769a20c7487e1959be0` | `6cfcd9ba8dd71e60d6c673a736c1206ec13f7f04c54de3fd433e3945f5cacf60` | Microsoft `link.exe` |
 | `6dc70469977e364a35faf196b97430897ff9f048` | `3ae545dd2ea8533ea7365c0a47857fb12cb3d5c9ed310f299c261720123056f0` | Rust 1.100.0 `rust-lld.exe` |
+| `589014bd62d2fed1c67958b826e7429aeced0bf1` | `2aae8a7b1de30c0b4a03389c8b4e2bb9022b8045b4a3af4c66dec699aae08bab` | Rust 1.100.0 `rust-lld.exe` |
 
 Each kit carries the original Git commit, four Cargo locks, 472 original registry
 archives, the reviewed GUI inputs including fonts, the private hyper-util
@@ -15,7 +16,7 @@ notices/SPDX, and the original native compiler receipts. The latter distinguish
 the 162 editor units and 159 worker units, including host-side build tools.
 `kit.json` lists hashes of the kit files. The archive's SHA-256 identifies
 that manifest and the complete distribution. The original executable images
-are available separately in the tested ZIP. For `6dc70469`,
+are available separately in the tested ZIP. For `6dc70469` and `589014bd`,
 `reference/portable-package.json` records both package assemblies, the native
 compiler archives, the package files and the executable hashes in the SPDX.
 
@@ -26,15 +27,17 @@ creator reads the original Git objects and the project input caches. The
 output file must be new.
 
 ```sh
-base=artifacts/rust/prototype/6dc7046
+base=artifacts/rust/prototype/589014b
 python3 -B tools/rust-qa/prototype/offline/windows/kit.py \
   --package "$base/windows-x64/immich-folder-watch-windows-x64.zip" \
   --package-receipt "$base/checks/windows-package.json" \
   --desktop "$base/windows-compiler/desktop.zip" \
   --worker "$base/windows-compiler/worker.zip" \
-  --output "$base/offline/windows-x64-sources.tar"
+  --output "$base/offline/windows-current/windows-x64-sources.tar"
 ```
 
+For the previous package use `base=artifacts/rust/prototype/6dc7046`.
+The assembly restores its original README and replay from `fa11ce32`.
 For the historical assembly set `base=artifacts/rust/prototype/cb1668f`
 and omit `--package-receipt`.
 
@@ -59,6 +62,13 @@ regenerates the worker's Windows source receipt, and resolves the desktop lock
 with frozen Cargo. It writes `sources.json` to the new directory. This step
 also runs on Linux x64 with the same Rust/Cargo release and the Windows target
 requested for dependency selection.
+
+For `589014bd`, the retained Windows package receipt records compiler artifacts
+`16469425686` (editor) and `16468895373` (worker and starter). The embedded
+SPDX SHA-256 is `0511dd4d78be01bd595e65d0dfa815cbe23843a421fc789646ba265f0e34886c`.
+The corresponding source kit can be assembled and checked on Linux. A cold
+MSVC build of this revision and comparison of all three rebuilt PE images
+with those in the tested portable ZIP remain outstanding.
 
 ## Native compilation and comparison
 

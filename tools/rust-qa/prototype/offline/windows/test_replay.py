@@ -6,6 +6,7 @@ import runpy
 import tempfile
 import tarfile
 import unittest
+import zipfile
 
 from replay import TARGET, check_kit, check_toolset, digest, unpack
 
@@ -18,9 +19,31 @@ class WindowsSourceKitTests(unittest.TestCase):
             source = root / 'different.json'
             source.write_text(json.dumps({'revision': kit['REPRODUCIBLE']}))
             destination = root / 'embedded.json'
-            with self.assertRaisesRegex(ValueError, 'receipt differs'):
-                kit['package_record'](source, destination, kit['REPRODUCIBLE'])
-            self.assertFalse(destination.exists())
+            for revision in (kit['REPRODUCIBLE'], kit['CURRENT']):
+                with self.subTest(revision=revision), self.assertRaisesRegex(ValueError, 'receipt differs'):
+                    kit['package_record'](source, destination, revision)
+                self.assertFalse(destination.exists())
+
+    def test_portable_package_receipt_checks_the_notice_archive_spdx_and_all_three_images(self):
+        kit = runpy.run_path(str(Path(__file__).with_name('kit.py')))
+        images = {name: hashlib.sha256(name.encode()).hexdigest() for name in kit['PROGRAMS'].values()}
+        packages = [{'name': name, 'checksums': [{'algorithm': 'SHA256', 'checksumValue': value}]}
+                    for name, value in images.items()]
+        spdx = json.dumps({'packages': packages}).encode()
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / 'third-party-notices.zip'
+            with zipfile.ZipFile(path, 'w') as notes:
+                notes.writestr('portable.spdx.json', spdx)
+            record = {'entries': {**images, path.name: digest(path)},
+                      'inventory': {'sha256': hashlib.sha256(spdx).hexdigest(), 'boundPrograms': images.copy()}}
+            verify = kit['verify_inventory']
+            verify(path, record)
+            for section, key, message in [('entries', path.name, 'notices differ'),
+                                          ('inventory', 'sha256', 'SPDX differs'),
+                                          ('entries', kit['PROGRAMS']['starter'], 'three packaged executables')]:
+                changed = {**record, section: {**record[section], key: '0' * 64}}
+                with self.subTest(key=key), self.assertRaisesRegex(ValueError, message):
+                    verify(path, changed)
 
     def test_selected_package_refuses_a_compiler_archive_from_another_revision(self):
         kit = runpy.run_path(str(Path(__file__).with_name('kit.py')))

@@ -17,9 +17,16 @@ from input_set import ROOT, git_blob, stage
 from replay import TARGET, digest, read
 
 HISTORICAL = 'cb1668f976fc7ac9593d7769a20c7487e1959be0'
-HISTORICAL_ASSEMBLER = 'fee1a9b7084d212a3e58f9e272da2aa5cf855766'
-PACKAGE_RECEIPT_SHA256 = 'd0bc1c972efab8fd395c7c4810564ec3f1748e53cf08d632427a6890773a907a'
 REPRODUCIBLE = '6dc70469977e364a35faf196b97430897ff9f048'
+CURRENT = '589014bd62d2fed1c67958b826e7429aeced0bf1'
+RECIPE_COMMITS = {
+    HISTORICAL: 'fee1a9b7084d212a3e58f9e272da2aa5cf855766',
+    REPRODUCIBLE: 'fa11ce32b72f5ac3832e1ebd013c995f776eb609',
+}
+PACKAGE_RECEIPTS = {
+    REPRODUCIBLE: 'd0bc1c972efab8fd395c7c4810564ec3f1748e53cf08d632427a6890773a907a',
+    CURRENT: '844f61cf10935643b015247f5f705a44665268c18537da030edfa76270eb7008',
+}
 ARCHIVES = {
     HISTORICAL: {
         'package': '6cfcd9ba8dd71e60d6c673a736c1206ec13f7f04c54de3fd433e3945f5cacf60',
@@ -30,6 +37,11 @@ ARCHIVES = {
         'package': '3ae545dd2ea8533ea7365c0a47857fb12cb3d5c9ed310f299c261720123056f0',
         'desktop': '49fea34cc13fee64d04b01998a02a882868f35be184f2285c7502868444e5438',
         'worker': 'e5b4c6a7fed1cb7e80dca3a3816bddea3e9af1694ed2b53d2cfc698359a917cc',
+    },
+    CURRENT: {
+        'package': '2aae8a7b1de30c0b4a03389c8b4e2bb9022b8045b4a3af4c66dec699aae08bab',
+        'desktop': '9cb5f32e28ffb8ad614270763fcf15911530e82314135d498b08b042b965359f',
+        'worker': 'fb0de494f7a98a6aa4512765365706d9950164f4943414be8edf224d0a2c5649',
     },
 }
 VENDOR_TARS = {
@@ -68,9 +80,24 @@ def reference(directory, package, desktop, worker):
     return revision
 
 
+def verify_inventory(notices, record):
+    inventory = record['inventory']
+    if digest(notices) != record['entries']['third-party-notices.zip']:
+        raise ValueError('The retained notices differ from the portable package receipt')
+    with zipfile.ZipFile(notices) as included:
+        spdx = included.read('portable.spdx.json')
+    if hashlib.sha256(spdx).hexdigest() != inventory['sha256']:
+        raise ValueError('The retained SPDX differs from the portable package receipt')
+    expected = {name: record['entries'][name] for name in PROGRAMS.values()}
+    described = {row['name']: item['checksumValue'] for row in json.loads(spdx)['packages']
+                 for item in row.get('checksums', []) if item['algorithm'] == 'SHA256' and row['name'] in expected}
+    if expected != inventory['boundPrograms'] or described != expected:
+        raise ValueError('The retained SPDX does not identify all three packaged executables')
+
+
 def package_record(src, dest, revision):
     data = src.read_bytes()
-    if hashlib.sha256(data).hexdigest() != PACKAGE_RECEIPT_SHA256:
+    if hashlib.sha256(data).hexdigest() != PACKAGE_RECEIPTS[revision]:
         raise ValueError('The portable package receipt differs from the qualified record')
     record = json.loads(data)
     archives = ARCHIVES[revision]
@@ -79,6 +106,7 @@ def package_record(src, dest, revision):
             or any(record['compilerInputs'][program]['digest'] != 'sha256:' + archives[program]
                    for program in ('desktop', 'worker'))):
         raise ValueError('The actual package or compiler archive differs from the package receipt')
+    verify_inventory(dest.parent / 'third-party-notices.zip', record)
     dest.write_bytes(data)
 
 
@@ -89,8 +117,8 @@ def create(output, package, desktop, worker, package_receipt=None):
         kit = work / 'kit'
         kit.mkdir()
         revision = reference(kit / 'reference', package, desktop, worker)
-        if revision == REPRODUCIBLE:
-            receipt = package_receipt or ROOT / 'artifacts/rust/prototype/6dc7046/checks/windows-package.json'
+        if revision in PACKAGE_RECEIPTS:
+            receipt = package_receipt or ROOT / 'artifacts/rust/prototype' / revision[:7] / 'checks/windows-package.json'
             package_record(receipt, kit / 'reference/portable-package.json', revision)
         elif package_receipt is not None:
             raise ValueError('The historical source kit predates the embedded portable package receipt')
@@ -115,9 +143,9 @@ def create(output, package, desktop, worker, package_receipt=None):
             if digest(packed) != VENDOR_TARS[name]:
                 raise ValueError(f'The {name} Cargo vendor files differ from the qualified Windows inputs')
         for name in ('README.md', 'replay.py'):
-            if revision == HISTORICAL:
+            if revision in RECIPE_COMMITS:
                 path = (HERE / name).relative_to(ROOT).as_posix()
-                (kit / name).write_bytes(git_blob(HISTORICAL_ASSEMBLER, path))
+                (kit / name).write_bytes(git_blob(RECIPE_COMMITS[revision], path))
             else:
                 shutil.copyfile(HERE / name, kit / name)
         files = {path.relative_to(kit).as_posix(): digest(path) for path in sorted(kit.rglob('*')) if path.is_file()}
@@ -134,5 +162,5 @@ if __name__ == '__main__':
     for name in ('package', 'desktop', 'worker', 'output'):
         parser.add_argument('--' + name, type=Path, required=True)
     parser.add_argument('--package-receipt', type=Path,
-                        help='original windows-package.json for the reproducible build (defaults to the project cache)')
+                        help='original windows-package.json for the selected package (defaults to the project cache)')
     create(**vars(parser.parse_args()))
