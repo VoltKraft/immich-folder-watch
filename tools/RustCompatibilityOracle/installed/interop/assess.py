@@ -208,7 +208,7 @@ def inventory_inputs(subject, root, revision, gui_hash, release, out, arch, host
 
 
 def outer(same_id, gui_build=None, inventory_subject=None, shipping_upload=False, backup_build=None, hosted_runtime=None,
-          tray_worker_restart=False):
+          tray_worker_restart=False, *, local_runtime_update=False):
     root = HERE.parents[3]
     art = root / 'artifacts/rust'
     revision = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=root, text=True).strip()
@@ -272,11 +272,13 @@ def outer(same_id, gui_build=None, inventory_subject=None, shipping_upload=False
     key = frozen / 'packaging/flatpak/repository-signing-key.asc'
     require(sha(bundle) == asset['sha256'] and bundle.stat().st_size == asset['bytes'] and sha(signed) == SIGNATURES[arch],
             'The original release asset and its public detached signature are required')
-    runtime, runtime_pin = deployment(hosted_runtime)
-    gl, graphics = graphics_deployment(hosted_runtime)
+    runtime, runtime_pin = deployment(hosted_runtime, local_refresh=local_runtime_update)
+    gl, graphics = graphics_deployment(hosted_runtime, local_refresh=local_runtime_update)
     pins = dict(asset=asset, release=release['commit'], platform=runtime_pin, signature=SIGNATURES[arch], publicKey=sha(key),
                 architecture=arch, ostree=COMMITS[arch], graphics=graphics,
                 glRef=graphics['ref'], glCommit=graphics['commit'], glMetadata=graphics['metadata_sha256'])
+    if local_runtime_update:
+        pins['localRuntimeUpdate'] = True
     compiler = art / 'toolchain/bin/rustc'
     rustc = subprocess.check_output([sys.executable, frozen_qa / 'check-toolchain.py', target, '--rustc', compiler], text=True).strip()
     print(rustc, flush=True)
@@ -395,7 +397,7 @@ def inside():
         os.umask(0o077)
         Path.home().mkdir()
         Path('/run/user/0').chmod(0o700)
-        prepare_runtime(pins['platform']['commit'])
+        prepare_runtime(pins['platform']['commit'], local_refresh=pins.get('localRuntimeUpdate', False))
         gl = Path('/tmp/private-flatpak-system') / pins['glRef'] / pins['glCommit']
         require(sha(gl / 'metadata') == pins['glMetadata'], 'Unexpected GL deployment')
         (gl.parent / 'active').symlink_to(gl.name)
@@ -547,7 +549,10 @@ if __name__ == '__main__':
         parser.add_argument('--tray-worker-restart', action='store_true')
         parser.add_argument('--shipping-upload', action='store_true')
         parser.add_argument('--rust-backup', type=Path)
-        parser.add_argument('--hosted-runtime', type=Path)
+        runtime = parser.add_mutually_exclusive_group()
+        runtime.add_argument('--hosted-runtime', type=Path)
+        runtime.add_argument('--local-runtime-update', action='store_true',
+                             help='Use the pinned updated local x64 Flatpak Platform and GL deployments.')
         args = parser.parse_args()
         if (args.inventory_subject or args.hosted_runtime) and not args.gui_build:
             parser.error('The inventory subject and hosted runtime options require --gui-build')
@@ -558,4 +563,4 @@ if __name__ == '__main__':
         if args.rust_backup and not args.shipping_upload:
             parser.error('--rust-backup requires --shipping-upload')
         outer(not args.different_id, args.gui_build, args.inventory_subject, args.shipping_upload,
-              args.rust_backup, args.hosted_runtime, args.tray_worker_restart)
+              args.rust_backup, args.hosted_runtime, args.tray_worker_restart, local_runtime_update=args.local_runtime_update)
