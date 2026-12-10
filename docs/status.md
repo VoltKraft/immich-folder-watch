@@ -4,6 +4,21 @@
 
 ### Portable login from a new directory at `233e8242`
 
+The local Windows Server 2025 x64 VM updated from `d5d06cb0`. With
+startup disabled the new copy kept the Startup folder free of a product
+shortcut. With startup enabled the shortcut retained its original profile
+argument and selected the editor in `Portable Größe 50%=Fotos` as its
+target and that directory as its working directory. After a real sign-out
+and sign-in, Explorer started that editor. Its sibling worker reopened all
+five asset IDs and the prior account time. Private Immich confirmed the
+sixth photo's exact bytes and membership in `QA All`. The totals went from
+three uploads and two downloads to four uploads and two downloads.
+Job Notebook passed and the 3 GiB VM shut down normally. The two Windows
+package builds matched SHA-256
+`97a879fbb413086e4b256a432116c16b4948fb49632d7a106032dd384bcc547f`.
+See `artifacts/rust/prototype/233e824/checks/windows-portable-update/verified.json`
+(SHA-256 `40bdb40588ea30814e2451a3665dceebe890e7ea4c5d8b51d117a4a25265c32b`).
+
 GNOME Shell 51.1 reopened a private profile after the portable update from
 `d5d06cb0`. The old program directory was removed before the first launch
 of the new editor. GIO and the generated systemd user service each started
