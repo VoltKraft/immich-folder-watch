@@ -171,7 +171,7 @@ pub(crate) fn run(unused_default: Option<&Path>) -> Result<()> {
     // Keep an accidentally opened blank profile at its original path. Both its
     // idle desktop and its original files must stay reserved through the import.
     let default_name = default.file_name().ok_or("Missing default profile name.")?;
-    let _unused = if claim.is_none() && local_dir.entry_present(default_name)? {
+    let unused = if claim.is_none() && local_dir.entry_present(default_name)? {
         if unused_default != Some(default.as_path()) || !service_has || (existing && !witnessed) {
             return Err("The independent Rust profile is already present. To import the service settings after an unused first launch, turn off startup for that profile, quit the editor and run the migration again. For an existing WPF profile, open the editor to review its import.".into());
         }
@@ -259,7 +259,10 @@ pub(crate) fn run(unused_default: Option<&Path>) -> Result<()> {
         &user_path,
         &destination,
         Some(token),
-        ImportOrigin::Service(proof.as_ref()),
+        ImportOrigin::Service {
+            proof: proof.as_ref(),
+            check_default: &|| profile::unused::check_before_selection(&default, unused.as_ref()),
+        },
     )?;
     enable_login(
         &journal,
