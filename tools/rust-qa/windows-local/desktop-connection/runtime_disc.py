@@ -9,6 +9,7 @@ import zipfile
 OLD_REVISION = '232be0d66636c77c5d8ce756a8c21a63bbc0bd8b'
 OLD_ZIP = 'c938d7a057c181399c029331218758768685f7d3cb42443260909367a35d2c42'
 UPDATE_CONTROLS = {
+    '6db0f777fa643773e802dbdd75d512fbf24802b5': '53fa0808f207b2d5c1ebc031c69f288641c7d3649094e9e0b2f504eb1de4b9be',
     '40f2829ac38cef1b35eb46cca7973a012f95220a': '1262c2e8233775062990484911a445f8e08e64e0a35d1fcaaf314c8a07949bde',
     'b37c2c1d9579771da50ba30476f1a2cae6598408': '655657102e81d27d7754afea131e8f0c1ac974511ec108c4913cba5d136acd16',
     '233e824254b506162ed8104c8b435bd8a5450500': '97a879fbb413086e4b256a432116c16b4948fb49632d7a106032dd384bcc547f',
@@ -22,6 +23,9 @@ UPDATE_CONTROLS = {
     '5fae0a1c166b32e5d5323eb722416df61aaa6eeb': 'd1220049632578c7892ae838c2d376a0ff9e77eef27bf5b4b3c746a1ebebcc43',
     '8c1996c23e1127bf22f6e94b9f0e0e60c5503477': '748edbfd4f5f783ddd4c1b2dae63bf7d41f92864fbe07c22fc6b377cc29b51b2',
     '6a25a83f9afa36127fb3617b2d3a152b0f38ed8a': '18f7ad016d02e13ff88fff5bde1c79b683ee5991fa530a4a3e16be6040316dbd',
+}
+UPDATE_RECEIPTS = {
+    '6db0f777fa643773e802dbdd75d512fbf24802b5': 'f550e9460f2e8dc3db64a8821a858c282c63ff0efa4131b73cdbb1004a90cc1b',
 }
 REDIST = '9c02c9ed120f671b900e6b9471d890e3b2414117a7e53f4ae2e855466fa2b7c9'
 START = 'Start-Immich-Folder-Watch.exe'
@@ -72,6 +76,8 @@ def stage_packages(job, control, package, receipt, files, *, update=False):
     revision = old['revision']
     allowed = UPDATE_CONTROLS if update else {OLD_REVISION: OLD_ZIP}
     digest = allowed.get(revision)
+    if revision in UPDATE_RECEIPTS and sha(receipt_file) != UPDATE_RECEIPTS[revision]:
+        raise ValueError('The portable control package uses a different build receipt.')
     if (digest is None or not sha(previous) == old['packageSha256'] == old['repeatSha256'] == digest
             or receipt['revision'] == revision):
         raise ValueError('Expected a pinned control archive with its double-build receipt and a newer candidate.')
