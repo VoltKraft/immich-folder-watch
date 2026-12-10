@@ -56,7 +56,11 @@ The portable ZIP at the same revision imported the retired service's
 settings on a fresh local Windows x64 guest. The standard account retained
 its independent default profile and reopened the import twice. One new
 original reached Immich and the second launch retained its mapping and
-transfer time. [Portable service result](../status.md#windows-163-service-import-with-an-untouched-default-profile).
+transfer time. On local Windows x64 at `40f2829a`, the same account's
+connected RDP session was refused an import while its console editor was
+open. After closing that editor, the import and repeat both succeeded and
+one original arrived across two worker launches.
+[Portable service results](../status.md#windows-163-service-import-with-an-untouched-default-profile).
 
 ### Recovery of the imported profile after an acknowledged operation
 
@@ -1059,6 +1063,12 @@ failed and zero pending.
 [Reproduce the trials](../../tools/rust-qa/prototype/README.md#local-mirror-deletion-with-independent-upload-inboxes).
 
 ### Pending uploadNew files after a normal Stop
+
+On Linux x64 the `201f47dc` package matched the signed worker for live
+in-place and attribute changes in recursive sources with 256 and 1,024
+subdirectories. Both sent the same six originals and reopened the same
+mapping history. The old Rust package missed three uploads at each size.
+[Native coverage and limits](../status.md#edits-in-recursive-linux-upload-new-folders-at-201f47dc).
 
 The x64 prototype at `245af6b` retains observed uploads across a regular
 Stop or Quit in the same private profile. On native Linux x64 and the

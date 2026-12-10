@@ -46,7 +46,7 @@ def registered_child(command, directory):
     return None
 
 
-def make_changes(pid, media):
+def make_changes(pid, media, *, outside_link=None):
     # Kernel events accumulate while *all* watcher threads are stopped. Neither
     # watcher can sample the temporary mtime between the write and its restoration.
     with boundaries.stopped(pid):
@@ -61,7 +61,7 @@ def make_changes(pid, media):
             pass
         # A name outside this inotify subscription shares the file identity.
         # Removing only that name updates ctime and the link count of the original.
-        (media.parent / 'outside-link.jpg').unlink()
+        (outside_link if outside_link is not None else media.parent / 'outside-link.jpg').unlink()
         (media / 'arrival.jpg').write_bytes(ORIGINALS['arrival.jpg'])
 
 
@@ -150,7 +150,7 @@ def trial(root, *, shipping, expect_older):
                     repeatedUploads=0)
 
 
-def compare(args):
+def compare(args, *, observer=Path(__file__).name, extra_args=()):
     with tempfile.TemporaryDirectory(prefix='ifw-in-place-inputs-') as name:
         work = Path(name)
         payload = work / 'inputs'
@@ -167,11 +167,13 @@ def compare(args):
                        'native_watch_container.py', 'upload_new_in_place_boundaries.py', 'upload_new_final_inventory.py',
                        'upload_new_stop.py', 'worker_flow.py', Path(__file__).name):
             shutil.copyfile(HERE / script, payload / script)
+        if observer != Path(__file__).name:
+            shutil.copyfile(HERE / observer, payload / observer)
         command = ['docker', 'run', '--rm', '--pull=never', '--network=none', '--read-only', '--user', '65532:65532',
                    '--cap-drop=ALL', '--security-opt=no-new-privileges', '--pids-limit=96', '--cpus=1', '--memory=512m',
                    '--env', 'HOME=/tmp', '--env', 'DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1',
                    '--tmpfs', '/tmp:rw,nodev,nosuid,noexec,size=128m,mode=1777', '--volume', f'{payload}:/inputs:ro,Z',
-                   IMAGE, 'python', '-IB', '/inputs/' + Path(__file__).name, '--inside']
+                   IMAGE, 'python', '-IB', '/inputs/' + observer, '--inside', *extra_args]
         if args.previous:
             command.append('--previous')
         raw = subprocess.check_output(command, timeout=240)

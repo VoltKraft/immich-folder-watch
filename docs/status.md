@@ -2,6 +2,42 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
+### Edits in recursive Linux upload-new folders at `201f47dc`
+
+In the `6db0f777` Ubuntu package, a recursive source with 256 or 1,024
+subdirectories lost native coverage. The signed .NET 3.0.4 worker observed
+edits in the last subdirectory even when a write preserved the original
+size and modification time. The old Rust package missed that write,
+a permissions change and an explicit write of the existing timestamp.
+Both workers found the three newly added files.
+
+The extracted `201f47dc` Ubuntu package kept a kernel watch on the last
+subdirectory at both sizes. It uploaded the same six originals as .NET,
+with matching bytes and no repeats after restart. Reads, an unused write
+handle and dropping a hard link outside the source produced no uploads.
+The portable archive SHA-256 is
+`ebe52633851920713934ecb3018aa559f635327d54bcaa6bd119d6b6c7ecf717`.
+See `artifacts/rust/prototype/201f47d/checks/recursive-upload-new-256.json`,
+`recursive-upload-new-1024.json` and `upload-new-in-place.json`.
+
+The native debug worker held 4,096 kernel marks and 19 process file
+descriptors with a 64-descriptor process limit. At 4,096 child directories
+plus the root, one directory was outside the watch limit. A separate
+injected quota failure kept existing registrations working and coverage
+expanded when the test released quota. Moving a watched subtree outside
+the source stopped its subsequent events from triggering an upload.
+See `recursive-upload-new-native-controls/receipt.json` in the same checks
+directory.
+
+The same archive passed a portable update from `6db0f777` with the old
+GNOME editor running. Disabled login startup stayed off. After enabling
+it, GNOME Session started the relocated editor in the background. Its
+worker reopened the original database (inode 342466). Private Immich 3.4.2
+returned the original bytes for both the photo from before the update and
+the new login upload. Each was sent once. See
+`gnome-portable-session/result.json` (SHA-256
+`4dbd27aa54a0bc14d88314e7ae1f4df9302b61707605108624c0d6d498f88a2e`).
+
 ### Installed GNOME update and registered login at `6db0f777`
 
 GNOME Shell 51.1 updated the privately installed Flatpak from `d5d06cb0`
@@ -335,8 +371,17 @@ acknowledge a previously completed migration without authorizing a new one.
 The source review confirmed both corrections. The Linux workspace passed
 507 tests, with four explicitly ignored. The 32 filesystem unit tests ran
 under a separate UID with available inotify quota. See
-`artifacts/rust/prototype/9c6c81e/checks/workspace-tests`. The Windows
-service import across console and RDP sessions still needs a native run.
+`artifacts/rust/prototype/9c6c81e/checks/workspace-tests`.
+
+At `40f2829a` the local x64 guest ran the same standard account in an
+active console and a connected RDP session. With the console editor open,
+the portable import of the retired 1.6.3 service from RDP exited with code
+1 and preserved the profile and startup links. After the console editor
+closed, the import and its repeat both exited with code 0. Private Immich
+received the original once and the worker reopened the same mapping after
+restart. Windows shut down normally. See
+`artifacts/rust/prototype/40f2829/checks/windows-service-portable-rdp-2/verified.json`
+(SHA-256 `bfdd9598a0ac7254b7a5125bc7ccc8b857e9393a1cb5686c4b8c7f3e882aff28`).
 
 A separate GNOME regression trial at `9c6c81e1` reopened the ordinary
 second import after the signed 3.0.4 desktop had added a third photo.

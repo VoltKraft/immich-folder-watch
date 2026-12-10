@@ -241,6 +241,9 @@ legacy queue left behind by a previously selected account or source, use
 For [large upload-new folders](tools/rust-qa/prototype/README.md#upload-new-arrivals-in-a-large-local-folder),
 check a live arrival and an arrival just before Stop on both x64 workers.
 On GNOME use `--large-upload-folder new` to verify the first baseline and restart against Immich.
+For [in-place changes in recursive Linux folders](tools/rust-qa/prototype/README.md#in-place-changes-in-a-large-recursive-upload-folder),
+compare the signed worker and the extracted Ubuntu package at 256 and 1,024
+subdirectories. Check same-size edits with the old timestamp and the upload history after restart.
 Exercise the normal Save and apply path with reordered filters on
 [GNOME](tools/rust-qa/prototype/gnome_pending_filters.py) and
 [Windows](tools/rust-qa/prototype/shipping-handover/windows/pending_filters.py).

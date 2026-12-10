@@ -1508,6 +1508,26 @@ to exercise the two packaged workers in the same standard-user NTFS session.
 The ordinary GNOME editor accepts `--named-mirror large-filtered` in the
 [named album trial](#named-bidirectional-album-on-gnome).
 
+## In-place changes in a large recursive upload folder
+
+Compare a recursive `uploadNew` source with the signed Linux 3.0.4 worker.
+Run from the repository root.
+
+```sh
+python3 -B tools/rust-qa/prototype/upload_new_recursive.py "$worker" \
+  --sdk "$dotnet_sdk" --signed-package "$signed_assemblies" \
+  --directories 256 --output recursive-256.json
+```
+
+Repeat with `--directories 1024 --output recursive-1024.json`.
+The test writes new bytes in place in the last child directory and restores
+the original modification time before the watcher can sample it. It also checks
+`chmod`, an unchanged `utime`, read-only access, opening a file for writing
+without changing it, and removal of a hard link outside the source. Compare
+the originals received, directory subscriptions and SQLite history across
+restart. For the archived `6db0f77` worker, add `--previous` to verify its
+three missing uploads. Use `--only rust` when the signed side has already run.
+
 ## Upload new arrivals in a large local folder
 
 Run [the large uploadNew trial](large_upload_new.py) on both packaged x64

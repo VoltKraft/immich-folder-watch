@@ -1044,7 +1044,12 @@ changes and retries on a later scan. Unassigned photos in the root can
 still transfer. The combined remote inventory allows 100,000 entries and
 64 MiB of estimated record data per pass. The first 16 sources can request
 native filesystem wakeups. Every configured folder participates in periodic
-scans. Some scan totals and
+scans. On Linux, a recursive **Upload new files** source can watch up to
+4,096 directories including its root. If the source exceeds that limit
+or the system runs short of filesystem watches, the worker keeps watching
+the directories it has registered and retries the others. In a directory
+covered only by scans, an in-place edit that preserves the file size and
+modification time can go undetected. Some scan totals and
 technical log messages appear in English with the German interface selected.
 
 Use a separate test profile throughout. On Windows x64 and Linux x64 the
