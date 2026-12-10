@@ -953,7 +953,7 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
             def state():
                 return json.loads(subprocess.check_output([worker, '--profile', profile, 'describe']))
 
-            with immich_server.disposable_server(low_memory=three_modes or https_first) as (_, api):
+            with immich_server.disposable_server(low_memory=three_modes or https_first or named_mirror == 'selection-change') as (_, api):
                 login_token, (api_key,) = immich_server.create_api_keys(api, immich_server.PERMISSIONS)
                 sensitive.extend((login_token, api_key))
                 def check_private_logs():
@@ -1014,6 +1014,9 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
                         activity = library_mirror if library_mirror in ('activity', 'activity-control') else None
                         result = gnome_library_mirror.verify(app, ui, media, profile, api, login_token, api_key,
                                                              activity, many_folders=library_mirror == 'many-folders')
+                    elif named_mirror == 'selection-change':
+                        from gnome_album_selection import verify
+                        result = verify(app, ui, media, profile, api, login_token, api_key)
                     elif named_mirror:
                         import gnome_named_mirror
                         result = gnome_named_mirror.verify(app, ui, media, profile, api, login_token, api_key, named_mirror, worker)
@@ -1550,7 +1553,7 @@ def main():
                             choices=('ordinary', 'reserved', 'reserved-control', 'separators', 'separators-control',
                                      'activity', 'activity-control', 'many-folders'),
                             help='sync the Immich library through a GNOME restart with the selected album titles')
-    real_cases.add_argument('--named-mirror', choices=('explained', 'checkbox-control', 'linux-backslash',
+    real_cases.add_argument('--named-mirror', choices=('explained', 'checkbox-control', 'linux-backslash', 'selection-change',
                                                        'linux-backslash-control', 'large-filtered',
                                                        'offline-removal', 'offline-removal-control', 'offline-upload-removal',
                                                        'interrupted-removal', 'interrupted-removal-control',

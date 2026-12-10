@@ -949,6 +949,14 @@ desktops run the same seven PNGs in separate empty accounts. See the
 
 ### Named bidirectional album on GNOME
 
+Use `--named-mirror selection-change` to change the album of an existing
+folder in the editor. The private server places a photo in both albums.
+Check its file identity, transfer time and both memberships after **Save and
+apply** and after restarting. The [worker comparison](album_selection_change.py)
+also exercises a different asset with the same name and recovery after a
+temporary inventory or database failure. Pass the extracted candidate
+worker and `--donor` with the previous worker to create the original mapping.
+
 Use the desktop and worker from one Linux x64 package. This case starts its
 own Immich 3.4.2 instance on a private Docker network and a private GNOME
 Wayland session. Supply a fresh evidence directory.

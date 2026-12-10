@@ -2,6 +2,26 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
+### Switch a named mirror to another album containing the same photo
+
+At `42b85db5`, GNOME's **Save and apply** retained the local photo when
+its bidirectional folder changed from one Immich album to another that
+already contained the same asset. The second launch kept the same inode,
+bytes, SQLite row and transfer time. Both memberships survived. Immich
+3.4.2 served the original twice, once for the first download and once for
+the comparison. The switch and restart sent zero uploads or album writes.
+See `artifacts/rust/prototype/42b85db/checks/gnome-album-selection/result.json`.
+
+All 18 packaged Linux worker cases passed with the previous `40f2829a`
+worker creating the first mapping. These include different same-name assets,
+an identical replacement file, a temporary SQLite lock and an incomplete
+remote inventory. The signed .NET 3.0.4 comparison confirmed that the
+shipping worker reuses the asset ID for the shared photo. Rust keeps the
+original mapping when the new album contains a different same-name asset.
+See `42b85db/checks/album-selection-change.json` and
+`40f2829/checks/album-selection-control/reference-summary.json` under
+`artifacts/rust/prototype`. The Windows x64 album switch is pending.
+
 ### Portable login from a new directory at `40f2829a`
 
 On GNOME Shell 51.1 the update from `b37c2c1d` reopened the same profile
