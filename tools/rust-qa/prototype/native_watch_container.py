@@ -21,6 +21,8 @@ def main():
                         help="check album polling, local scan deadlines and recovery of a refused upload")
     trials.add_argument("--final-inventory", action="store_true",
                         help="check uploadNew arrivals at shutdown with 16 native watch subscriptions")
+    trials.add_argument("--upload-new-replacement", action="store_true",
+                        help="replace an unmapped uploadNew baseline file with an equal-size, equal-time original")
     args = parser.parse_args()
     trial = "native_watch.py"
     scripts = ["worker_flow.py"]
@@ -33,6 +35,9 @@ def main():
     elif args.final_inventory:
         trial = "upload_new_final_inventory.py"
         scripts.append("upload_new_stop.py")
+    elif args.upload_new_replacement:
+        trial = "upload_new_replacement.py"
+        scripts = ["overlapping_uploads.py", "upload_queue_order.py"]
     scripts.append(trial)
     # The remote poll downloads one small original while retaining the 1 GiB free-space reserve.
     tmpfs_size = "1536m" if args.remote_poll else "128m"
