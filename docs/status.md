@@ -13,6 +13,10 @@ session with the lock-capable portal, the fourth original also arrived.
 The results are `gnome-flatpak-update/result.json` and
 `gnome-flatpak-update-locked/result.json` under
 `artifacts/rust/prototype/6db0f77/checks`.
+With the stock host portal, granting the application direct access to
+one external directory allowed its upload. Its sibling stayed hidden.
+The installed app reopened the saved folder after restart and ordinary
+uninstall retained the profile. See `gnome-flatpak-folder-grant/result.json`.
 
 The Linux x64 host helper from `edf5c22e` also switched the signed .NET
 3.0.4 test installation directly to this Flatpak. Launching the GNOME
@@ -30,6 +34,14 @@ opened that copy again. The returning .NET desktop read its Rust
 transfers and all five originals arrived once. See
 `gnome-imported-flatpak-update/result.json` (SHA-256
 `994178b7302be2882d81b5b4effa6a322514a8c280933897f3e1c49e2524bcc6`).
+
+A network-isolated rebuild from a fresh extraction of the Linux source
+kit reproduced both the portable archive and the installed Flatpak
+byte for byte. The Flatpak SHA-256 is
+`f3886cacf470ff6e66535539f5e40189b0795bac652e978585aaf03843e4c1e7`.
+The rebuilt bundle reimported with OSTree commit
+`3f228449cc03d221cfffeff60abf395dc57fa42923d0810fc8cc57002ddc4e89`.
+See `artifacts/rust/prototype/6db0f77/offline/linux-current/clean-build/result.json`.
 
 ### Portable login from a new directory at `6db0f777`
 
