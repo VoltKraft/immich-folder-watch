@@ -226,6 +226,23 @@ try {
                    elseif ($job.mode -in 'real-immich','real-immich-https','real-immich-video','guided-handover','guided-return','guided-repeat','three-folders','offline-membership','membership-interruption','offline-connection') { 900000 }
                    else { 360000 }
         if (-not $process.WaitForExit($timeout)) { throw 'The Windows UI observer timed out.' }
+        if ($job.checkUploadNewReplacement -and $attempt -eq 1) {
+            $report = Join-Path $work 'ntfs-upload-new.json'
+            try {
+                $diagnostic = Join-Path $work 'ntfs-upload-new.err'
+                $probe = Start-Process -FilePath 'C:\ifw-runtime\python.exe' -PassThru -NoNewWindow -RedirectStandardError $diagnostic -ArgumentList @(
+                    '-X','utf8','-IB',('"'+(Join-Path $jobs 'ntfs_upload_new.py')+'"'),'--output',('"'+$report+'"'))
+                if (-not $probe.WaitForExit(240000)) { $probe.Kill(); throw 'The NTFS uploadNew comparison timed out.' }
+                if ($probe.ExitCode) { throw ([IO.File]::ReadAllText($diagnostic)) }
+                $payload = [IO.File]::ReadAllBytes($report)
+                if ($payload.Length -gt 32768) { throw 'Unexpected NTFS comparison length.' }
+                $port.WriteLine('IFW-DESKTOP NTFS-UPLOAD-NEW '+[Convert]::ToBase64String($payload))
+            } catch {
+                $message = $_.Exception.Message
+                $message = $message.Substring([Math]::Max(0,$message.Length-3500))
+                $port.WriteLine('IFW-DESKTOP NTFS-UPLOAD-FAILURE '+[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($message)))
+            }
+        }
         if ($job.mode -ceq 'guided-handover' -and $job.membershipControl) {
             $trace = Join-Path $work 'membership-in-progress.trace.json'
             if ([IO.File]::Exists($trace)) {

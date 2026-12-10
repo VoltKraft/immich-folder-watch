@@ -947,6 +947,14 @@ original 1.6.3 MSI, checks a temporary file permission on its retained
 synthetic donor, restores the exact original permissions and opens the
 verified archive from a user-writable directory.
 
+Add `--check-upload-new-replacement` to the portable trial to run the extracted
+worker with a separate NTFS profile. The observer replaces an existing file
+while preserving its size and write time, then verifies both new uploads and
+the transfer history after restart. The host saves the standard user's report
+in `native-ntfs-upload-new.json` and records `uploadNewReplacementAccepted` in
+`installation.json`. A failure produces `ntfs-upload-new-failure.json` and
+the service handover still reports its own outcome.
+
 Add `--service-profile-guards` to either Rust command to exercise the ordinary
 first launch before import, refusal with the default window open or login
 enabled, and the saved YAML, database, backup and pending-file controls.
