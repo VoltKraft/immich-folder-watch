@@ -112,6 +112,11 @@ def observer_files(job, trial, output, *, compare_albums=False, compare_inventor
                    compare_rollback=False, compare_hot=False, compare_batch=False, first_start=False, runtime_control=False, portable_update=False,
                    check_login_connection=False, check_tray_restart=False, check_build_language=False, check_realtime_history=False, log_target=False, service_inputs=(), service_profile_guards=False, check_login_peer=False, check_upload_new_replacement=False):
     files = {}
+    if trial == 'upload-new-in-place':
+        job.mkdir(exist_ok=True)
+        helper = job/'upload_new_in_place.py'
+        shutil.copyfile(HERE/helper.name, helper)
+        return {helper.name: bootstrap.digest(helper)}
     if trial == 'build-language':
         return runpy.run_path(str(HERE/'three_folder_disc.py'))['language_observer'](QA, job)
     if trial == 'installed-cutover':
@@ -313,7 +318,7 @@ def manifest(inputs, files):
                 packageExecutables={n: inputs['files']['app/' + n] for n in PACKAGE_FILES if n.endswith('.exe')},
                 files=files, **{key: inputs[key] for key in
                                 ('portableUpdate','runtimeControl','firstStartControl','batchControl','albumControl','syncInventoryControl','membershipControl','rollbackControl','connectionControl','hotJournalControl','logTargetControl',
-                                 'photoSha256','consumerSha256','installedProfile','serviceProfileGuards','serviceRdpGuard','checkUploadNewReplacement') if key in inputs})
+                                 'photoSha256','consumerSha256','installedProfile','serviceProfileGuards','serviceRdpGuard','checkUploadNewReplacement','ntfsInputs') if key in inputs})
 
 
 def add_worker_control(job, dirname, package, receipt_file, files, *, version=None):
@@ -388,7 +393,7 @@ def add_hot_control(job, control, files):
 
 def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=None, powershell=None, album_control=None,
             consumer_build=None, inventory_control=None, membership_control=None, rollback_control=None, connection_control=None,
-            hot_control=None, space_control=None, batch_control=None, first_start_control=None, runtime_control=None, portable_update=None, console_login=None, prototype_msi=None, cutover=None, installed_profile=False, check_launch_aliases=False, minor_update=None, minor_guard_probe=False, minor_guard_client=None, check_login_connection=False, minor_shortcut_starts=False, check_tray_restart=False, check_build_language=False, check_realtime_history=False, log_target_control=None, prototype_events=None, service_reference=None, service_successor=None, service_portable=None, connected_service=False, service_profile_guards=False, service_rdp_guard=False, check_login_peer=False, check_upload_new_replacement=False):
+            hot_control=None, space_control=None, batch_control=None, first_start_control=None, runtime_control=None, portable_update=None, console_login=None, prototype_msi=None, cutover=None, installed_profile=False, check_launch_aliases=False, minor_update=None, minor_guard_probe=False, minor_guard_client=None, check_login_connection=False, minor_shortcut_starts=False, check_tray_restart=False, check_build_language=False, check_realtime_history=False, log_target_control=None, prototype_events=None, service_reference=None, service_successor=None, service_portable=None, connected_service=False, service_profile_guards=False, service_rdp_guard=False, check_login_peer=False, check_upload_new_replacement=False, ntfs_inputs=None):
     if bootstrap.digest(iso) != bootstrap.ISO_SHA or bootstrap.digest(python) != bootstrap.PYTHON_SHA:
         raise ValueError('The ISO or Python runtime differs from the verified input.')
     receipt = json.loads(receipt_file.read_bytes())
@@ -482,6 +487,9 @@ def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=N
     inputs = dict(revision=receipt['revision'], packageSha256=receipt['packageSha256'], trial=trial,
                   files=files, isoSha256=bootstrap.ISO_SHA, pythonSha256=bootstrap.PYTHON_SHA,
                   nativeImports=imports)
+    if ntfs_inputs:
+        inputs['ntfsInputs'] = runpy.run_path(str(HERE/'upload_new_in_place.py'))['stage'](
+            job, QA, *ntfs_inputs, package, receipt, files)
     if cutover:
         if bootstrap.digest(powershell) != PWSH_SHA:
             raise ValueError('Different PowerShell archive for the shipping WPF observer.')
@@ -736,6 +744,9 @@ def validate_result(inputs, desktop, result):
             or not desktop['session'] or not desktop['explorer']
             or not desktop['preparationMediumAbsent'] or not desktop['logonCleanup']):
         raise RuntimeError('Guest identity or runtime inputs do not match the pinned trial.')
+    if inputs['trial'] == 'upload-new-in-place':
+        runpy.run_path(str(HERE/'upload_new_in_place.py'))['verify'](inputs, result, QA)
+        return
     if inputs['trial'] == 'build-language':
         verify = runpy.run_path(str(QA/'shipping-handover/windows/build_language.py'))['verify']
         verify(result, inputs['revision'], dict(session=desktop['session'], startupTarget=r'C:\ifw-ui\app\immich-folder-watch.exe'),
@@ -891,7 +902,18 @@ def serial_records(root):
 def save_result(output, inputs, stats, details):
     payload = base64.b64decode(details, validate=True)
     result = json.loads(payload)
-    validate_result(inputs, stats['desktop'], result)
+    if inputs['trial'] == 'upload-new-in-place':
+        native = output/'native-ntfs-upload-new-in-place.json'
+        native.write_bytes(payload)
+        stats['nativeNtfsSha256'] = bootstrap.digest(native)
+        # Leave time for the normal COM2 shutdown even when the two workers disagree.
+        try:
+            validate_result(inputs, stats['desktop'], result)
+        except (AssertionError, KeyError, TypeError, IndexError, ValueError, RuntimeError) as error:
+            stats['ntfsComparisonError'] = str(error)
+        stats['ntfsComparisonAccepted'] = 'ntfsComparisonError' not in stats
+    else:
+        validate_result(inputs, stats['desktop'], result)
     if inputs['trial'] in GUIDED_STAGES and result['msi'] != stats.get('shippingReceipts'):
         raise RuntimeError('The desktop report differs from the native MSI operation receipts.')
     combined_membership = inputs['trial']=='guided-handover' and 'membershipControl' in inputs
@@ -908,7 +930,7 @@ def save_result(output, inputs, stats, details):
                 raise RuntimeError('The inventory comparison must follow this exact guided desktop result.')
             stats['inventoryComparisonAccepted'] = True
     write_json(output/'result.json', result)
-    stats['uiResultAccepted'] = True
+    stats['uiResultAccepted'] = stats.get('ntfsComparisonAccepted', True)
     return result
 
 
@@ -1470,7 +1492,7 @@ def main():
     parser.add_argument('--guest-ram-mib', type=int, choices=(2048, 3072, 4096), default=DEFAULT_GUEST_RAM_MIB,
                         help='fixed Windows guest RAM in MiB (default 2048)')
     parser.add_argument('--trial', choices=('connection-history','connection-details','log-target','tray-restart','real-immich','desktop-consumer','offline-membership',
-                                          'membership-interruption',*DEFERRED_OBSERVERS), default='connection-history')
+                                          'membership-interruption','upload-new-in-place',*DEFERRED_OBSERVERS), default='connection-history')
     parser.add_argument('--log-target-control', nargs=2, type=Path, metavar=('OLD_ZIP','OLD_RECEIPT'),
                         help='Compare the archived worker before the foreign-target editor trial')
     parser.add_argument('--check-tray-restart', action='store_true',
@@ -1496,6 +1518,8 @@ def main():
     parser.add_argument('--minor-guard-probe', action='store_true',
                         help='Qualify an NTFS directory admission guard on the private installed MSI update.')
     controls = parser.add_mutually_exclusive_group()
+    controls.add_argument('--upload-new-ntfs-inputs', nargs=2, type=Path, metavar=('MSI_KIT','INPUT_RECEIPT'),
+                          help='Compare in-place changes on NTFS using the authenticated MSI inputs and portable ZIP.')
     controls.add_argument('--cutover-inputs', nargs=4, type=Path, metavar=('CLIENT_ZIP','WIX','UTIL','VC_REDIST'),
                           help='Exercise the bound native client with the actual shipping x64 MSI.')
     controls.add_argument('--prototype-msi-inputs', nargs=4, type=Path, metavar=('OLD_ZIP','WIX','UTIL','VC_REDIST'),
@@ -1545,6 +1569,8 @@ def main():
     parser.add_argument('--ram-min-bytes', type=int, help='require a measured minimum backend budget before starting QEMU')
     parser.add_argument('--video', type=Path, help='Synthetic prototype-camera.mp4 next to its video.json receipt')
     args = parser.parse_args()
+    if bool(args.upload_new_ntfs_inputs) != (args.trial == 'upload-new-in-place'):
+        parser.error('Use --upload-new-ntfs-inputs with --trial upload-new-in-place.')
     if args.check_tray_restart and not args.portable_update_from:
         parser.error('Use --check-tray-restart with --portable-update-from.')
     if (args.check_launch_aliases or args.check_login_connection or args.check_build_language or args.check_realtime_history or args.check_portable_login_peer) and not args.portable_update_from:
@@ -1639,6 +1665,9 @@ def main():
                 # Source files coexist with their generated DVDs. Scripts, firmware,
                 # screenshots and the optional exchange volume use the margin.
                 staging = 2*(args.python_zip.stat().st_size + application) + 128*1024**2
+                if args.upload_new_ntfs_inputs:
+                    kit, _ = args.upload_new_ntfs_inputs
+                    staging += 2*(args.package.stat().st_size + (kit/'msi-worker.zip').stat().st_size + (kit/'runtime.zip').stat().st_size)
                 if portable:
                     old_zip, _, redist = portable
                     with zipfile.ZipFile(old_zip) as previous_zip, zipfile.ZipFile(args.package) as current_zip:
@@ -1674,7 +1703,7 @@ def main():
             inputs = prepare(root,iso,args.python_zip,args.package,args.receipt,args.storage,args.trial,output,
                              args.msi,args.powershell,args.album_control,args.consumer_build,args.sync_inventory_control,
                              args.membership_control,args.rollback_control,args.connection_control,args.hot_journal_control,
-                             args.hot_space_control,args.batch_control,args.first_start_control,args.runtime_control,args.portable_update_from,console_login,args.prototype_msi_inputs,args.cutover_inputs,args.installed_profile,args.check_launch_aliases,args.minor_update,args.minor_guard_probe,args.minor_guard_client,args.check_login_connection,args.minor_shortcut_starts,check_tray_restart=args.check_tray_restart,check_build_language=args.check_build_language,check_realtime_history=args.check_realtime_history,log_target_control=args.log_target_control,prototype_events=args.prototype_event_log_inputs,service_reference=args.service_reference,service_successor=args.service_successor_inputs,service_portable=args.service_portable_inputs,connected_service=args.connected_service,service_profile_guards=args.service_profile_guards,service_rdp_guard=args.service_rdp_guard,check_login_peer=args.check_portable_login_peer,check_upload_new_replacement=args.check_upload_new_replacement)
+                             args.hot_space_control,args.batch_control,args.first_start_control,args.runtime_control,args.portable_update_from,console_login,args.prototype_msi_inputs,args.cutover_inputs,args.installed_profile,args.check_launch_aliases,args.minor_update,args.minor_guard_probe,args.minor_guard_client,args.check_login_connection,args.minor_shortcut_starts,check_tray_restart=args.check_tray_restart,check_build_language=args.check_build_language,check_realtime_history=args.check_realtime_history,log_target_control=args.log_target_control,prototype_events=args.prototype_event_log_inputs,service_reference=args.service_reference,service_successor=args.service_successor_inputs,service_portable=args.service_portable_inputs,connected_service=args.connected_service,service_profile_guards=args.service_profile_guards,service_rdp_guard=args.service_rdp_guard,check_login_peer=args.check_portable_login_peer,check_upload_new_replacement=args.check_upload_new_replacement,ntfs_inputs=args.upload_new_ntfs_inputs)
             write_json(output/'inputs.json',inputs)
             if requested:
                 raise InterruptedError(f'Supervisor received {requested[0]}.')
@@ -1707,6 +1736,8 @@ def main():
                     media['retrieve'](root, output, stats.get('uiResultAccepted', False))
                     if stats.get('uiResultAccepted'):
                         stats['msiResults'] = media['verify_native_outputs'](output/'installer', inputs)
+            if args.upload_new_ntfs_inputs and not stats.get('ntfsComparisonAccepted'):
+                raise RuntimeError(stats.get('ntfsComparisonError', 'Missing native NTFS comparison.'))
             if args.album_control and not stats.get('albumComparisonAccepted'):
                 raise RuntimeError('The desktop did not return both verified album-directory results.')
             if args.sync_inventory_control and not stats.get('inventoryComparisonAccepted'):

@@ -142,6 +142,7 @@ try {
         'real-immich-https' { 'real_immich_guest.py' }
         'real-immich-video' { 'video_guest.py' }
         'three-folders' { 'three_folders.py' }
+        'upload-new-in-place' { 'upload_new_in_place.py' }
         'offline-membership' { 'offline_membership.py' }
         'offline-connection' { 'offline_connection_ui.py' }
         'membership-interruption' { 'membership_interruption.py' }
@@ -207,7 +208,7 @@ try {
         $port.WriteLine('IFW-DESKTOP ATTEMPT ' + $attempt)
         $script = Join-Path $jobs ('tools\rust-qa\prototype\shipping-handover\windows\' + $entry)
         if ($job.mode -ceq 'desktop-consumer') { $script = Join-Path $jobs ('tools\rust-qa\desktop-consumer\' + $entry) }
-        if ($job.mode -in 'offline-membership','membership-interruption','offline-connection','prototype-msi','installed-cutover') { $script = Join-Path $jobs $entry }
+        if ($job.mode -in 'offline-membership','membership-interruption','offline-connection','prototype-msi','installed-cutover','upload-new-in-place') { $script = Join-Path $jobs $entry }
         if ($comparison) { $script = Join-Path $jobs 'guided_with_albums.py' }
         if ($job.mode -ceq 'guided-handover' -and $job.membershipControl) {
             $script = Join-Path $jobs 'guided_with_membership.py'
@@ -228,7 +229,7 @@ try {
         $stderr = $process.StandardError.ReadToEndAsync()
         $timeout = if ($job.mode -in 'prototype-msi','installed-cutover') { 1500000 }
                    elseif ($job.syncInventoryControl) { 3300000 }
-                   elseif ($job.mode -in 'real-immich','real-immich-https','real-immich-video','guided-handover','guided-return','guided-repeat','three-folders','offline-membership','membership-interruption','offline-connection') { 900000 }
+                   elseif ($job.mode -in 'real-immich','real-immich-https','real-immich-video','guided-handover','guided-return','guided-repeat','three-folders','offline-membership','membership-interruption','offline-connection','upload-new-in-place') { 900000 }
                    else { 360000 }
         if (-not $process.WaitForExit($timeout)) { throw 'The Windows UI observer timed out.' }
         if ($job.checkUploadNewReplacement -and $attempt -eq 1) {
@@ -275,7 +276,7 @@ try {
             }
             $errorText = $stderr.GetAwaiter().GetResult()
             $message = $errorText.Substring([Math]::Max(0,$errorText.Length-3500))
-            if ($attempt -eq 4) { throw ('Observer exit ' + $process.ExitCode + ' ' + $message) }
+            if ($attempt -eq 4 -or $job.mode -ceq 'upload-new-in-place') { throw ('Observer exit ' + $process.ExitCode + ' ' + $message) }
             $encoded = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($message))
             $port.WriteLine('IFW-DESKTOP OBSERVER64 ' + $attempt + ' ' + $encoded)
             $expectedLabel = 'IFWGUIR0' + ($attempt+1)

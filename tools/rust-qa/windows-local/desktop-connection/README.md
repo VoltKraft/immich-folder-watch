@@ -955,6 +955,22 @@ in `native-ntfs-upload-new.json` and records `uploadNewReplacementAccepted` in
 `installation.json`. A failure produces `ntfs-upload-new-failure.json` and
 the service handover still reports its own outcome.
 
+To compare edits to the **same NTFS file** with the Windows 3.0.4 MSI worker,
+run the standalone trial in a fresh guest. Pass the original worker kit and
+the JSON from `upload_new_ntfs.py --check-inputs` for the candidate ZIP.
+
+```sh
+python3 -B install.py "$windows_iso" "$python_zip" "$windows_package" \
+  "$windows_receipt" "$new_evidence" --trial upload-new-in-place \
+  --upload-new-ntfs-inputs "$msi_worker_kit" "$checked_inputs" \
+  --storage encrypted-local --guest-ram-mib 3072
+```
+
+The standard account runs each worker with its own local HTTP peer and test
+profile. The observer retains file IDs, sizes, restored modification times,
+uploads and SQLite history across restart. Both worker reports are saved in
+`native-ntfs-upload-new-in-place.json`, including when the file selections differ.
+
 Add `--service-profile-guards` to either Rust command to exercise the ordinary
 first launch before import, refusal with the default window open or login
 enabled, and the saved YAML, database, backup and pending-file controls.
