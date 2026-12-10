@@ -29,6 +29,7 @@ SPEC.loader.exec_module(bootstrap)
 GIB = 1024**3
 MIB = 1024**2
 DEFAULT_GUEST_RAM_MIB = 2048
+RDP_ADAPTER_MAC = '52:54:00:49:46:57'
 CONTROL_REVISIONS = {
     'log-target-control': '1e88621dbe4f34af4f66a3edf59ae85e4b6780aa',
     'first-start-control': '86e55443788f9db9f22a7eab0224ec77ef5473d1',
@@ -420,7 +421,8 @@ def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=N
             root, seed, package, receipt_file, old, sdk, extension, pin, connected_sample=output/'sample.png' if connected_service else None)
     if service_rdp_guard:
         shutil.copyfile(HERE/'service_rdp.ps1', seed/'service_rdp.ps1')
-        write_json(seed/'service-rdp-package.json', dict(revision=receipt['revision'], sha256=receipt['entries']['immich-folder-watch.exe']))
+        write_json(seed/'service-rdp-package.json', dict(revision=receipt['revision'],
+                   sha256=receipt['entries']['immich-folder-watch.exe'], adapterMac=RDP_ADAPTER_MAC))
     if service_portable:
         old, redist = service_portable
         runpy.run_path(str(HERE/'runtime_disc.py'))['stage_seed'](seed, redist)
@@ -639,7 +641,8 @@ def launch(root, iso, max_file, drive, trial, disk_options=(), *, hot_space=Fals
             '-serial', 'unix:finish.sock,server=on,wait=off']
     if service_rdp_guard:
         index = args.index('-nic')
-        args[index:index + 2] = ['-netdev', 'user,id=ifwrdp,restrict=on', '-device', 'e1000e,netdev=ifwrdp']
+        args[index:index + 2] = ['-netdev', 'user,id=ifwrdp,restrict=on',
+                                 '-device', f'e1000e,netdev=ifwrdp,mac={RDP_ADAPTER_MAC}']
     if service_peer or trial in (*FIRST_LAUNCH, 'three-folders', 'real-immich-video'):
         rate = ',baudbase=9216000' if trial == 'real-immich-video' else ''
         args.extend(['-chardev', 'socket,id=immich,path=immich.sock,server=on,wait=off',
@@ -1153,9 +1156,24 @@ def observe(root, output, iso, inputs, stats, requested, backend, console_login=
             next_log, next_screen, stop = 0, 0, None
             result = None
             rdp_client = None
+            def shutdown_guest():
+                stats['shutdownAcknowledged'] = bootstrap.request_guest_shutdown(root)
+                if not stats['shutdownAcknowledged']:
+                    monitor.call('system_powerdown')
+                return time.monotonic()
+
+            def stop_failed_rdp(reason):
+                nonlocal stop
+                if stop is None:
+                    stats['rdpError'] = reason
+                    stop = shutdown_guest()
+
             while True:
-                if rdp_client is not None and rdp_client.poll() is not None and result is None:
-                    raise RuntimeError(f'The private RDP client exited before the guest result (status {rdp_client.returncode}).')
+                if rdp_client is not None and stop is None:
+                    reason = rdp['failure_before_shutdown'](rdp_client.poll(), bool(stats.get('observerFailures')),
+                                                           (root/'finish-rdp-trial').is_file())
+                    if reason is not None:
+                        stop_failed_rdp(reason)
                 if requested:
                     raise InterruptedError(f'Supervisor received {requested[0]}.')
                 elapsed = time.monotonic()-started
@@ -1271,7 +1289,10 @@ def observe(root, output, iso, inputs, stats, requested, backend, console_login=
                             write_json(output/f'observer-failure-{attempt}.json',failures[attempt])
                     if phase in (b'ERROR', b'ERROR64'):
                         diag = base64.b64decode(details, validate=True) if phase == b'ERROR64' else details
-                        raise RuntimeError(diag.decode('utf-8', errors='replace'))
+                        message = diag.decode('utf-8', errors='replace')
+                        if rdp_client is None:
+                            raise RuntimeError(message)
+                        stop_failed_rdp(message)
                     check_login = inputs.get('portableUpdate', {}).get('checkConnectionDetails')
                     check_tray = inputs.get('portableUpdate', {}).get('checkTrayRestart')
                     check_language = inputs.get('portableUpdate', {}).get('checkBuildLanguage')
@@ -1354,7 +1375,7 @@ def observe(root, output, iso, inputs, stats, requested, backend, console_login=
                         failure = base64.b64decode(details, validate=True).decode('utf-8')
                         write_json(output/'tray-restart-failure.json', failure)
                         stats['trayRestartAccepted'] = False
-                    if phase == b'RESULT' and result is None:
+                    if phase == b'RESULT' and result is None and 'rdpError' not in stats:
                         if check_language and 'buildLanguageAccepted' not in stats:
                             raise RuntimeError('Missing the build and language observation after Windows sign-in.')
                         if check_tray and 'trayRestartAccepted' not in stats:
@@ -1362,10 +1383,7 @@ def observe(root, output, iso, inputs, stats, requested, backend, console_login=
                         if check_login and not stats.get('connectionDetailsAccepted'):
                             raise RuntimeError('Missing connection check in the signed-in desktop session.')
                         result = save_result(output, inputs, stats, details)
-                        stats['shutdownAcknowledged'] = bootstrap.request_guest_shutdown(root)
-                        if not stats['shutdownAcknowledged']:
-                            monitor.call('system_powerdown')
-                        stop = time.monotonic()
+                        stop = shutdown_guest()
                 if exited(pid):
                     if guard:
                         stats['reserveWatcherExit'] = guard.wait(timeout=5)
@@ -1379,13 +1397,13 @@ def observe(root, output, iso, inputs, stats, requested, backend, console_login=
                         pass
                     stats['shutdownEvents'] = [event['data'] for event in
                         map(json.loads,(output/'qmp.jsonl').read_text().splitlines()) if event['event']=='SHUTDOWN']
-                    if result is None:
-                        raise RuntimeError('The guest exited before producing the UI result.')
                     if exit_record.si_code != os.CLD_EXITED or exit_record.si_status != 0:
                         raise RuntimeError('The desktop test completed but the QEMU helper exited abnormally.')
                     if not any(event.get('guest') is True and event.get('reason')=='guest-shutdown'
                                for event in stats['shutdownEvents']):
                         raise RuntimeError('The desktop test completed without a confirmed guest shutdown.')
+                    if result is None:
+                        raise RuntimeError(stats.get('rdpError', 'The guest exited before producing the UI result.'))
                     return
                 limit = 50*60 if inputs['trial'] in DEFERRED_OBSERVERS else 35*60
                 if 'syncInventoryControl' in inputs:

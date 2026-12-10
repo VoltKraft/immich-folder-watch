@@ -165,6 +165,10 @@ def retrieve(root,output,required):
 
 def verify_native_outputs(directory, inputs):
     user=json.loads((directory.parent/'native-com1-result.json').read_bytes())
+    if inputs.get('serviceRdpGuard'):
+        adapter = json.loads((directory/'runtime.json').read_bytes())['rdpAdapter']
+        assert adapter['mac'].upper() == '52-54-00-49-46-57'
+        assert adapter['pnp'].upper().startswith(r'PCI\VEN_8086&DEV_10D3&')
     bootstrap=json.loads((directory/'started.json').read_bytes())
     assert bootstrap['userSid']=='S-1-5-18' and bootstrap['builderSha256']==inputs['msiBuildInputs']['service_migration_portable.py']
     assert bootstrap['scriptSha256']==inputs['msiBuildInputs']['prototype_msi_system.py']

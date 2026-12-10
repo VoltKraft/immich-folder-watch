@@ -25,6 +25,13 @@ def observations():
 
 
 class ServiceRdpTests(unittest.TestCase):
+    def test_disconnect_always_fails_before_shutdown_and_stop_needs_a_guest_error(self):
+        for code in (0, 131):
+            self.assertIn(f'status {code}', service_rdp.failure_before_shutdown(code, False, False))
+        self.assertIsNone(service_rdp.failure_before_shutdown(None, True, False))
+        self.assertIsNone(service_rdp.failure_before_shutdown(None, False, True))
+        self.assertIn('observer failure', service_rdp.failure_before_shutdown(None, True, True))
+
     def test_requires_concurrent_distinct_sessions_and_specific_refusal(self):
         inputs, console, result = observations()
         service_rdp.verify(inputs, console, result)

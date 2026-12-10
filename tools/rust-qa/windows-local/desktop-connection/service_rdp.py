@@ -7,6 +7,14 @@ import socket
 import subprocess
 
 
+def failure_before_shutdown(client_exit, observer_failed, requested):
+    if client_exit is not None:
+        return f'The private RDP client exited before the guest result (status {client_exit}).'
+    if observer_failed and requested:
+        return 'The operator ended the RDP trial after the recorded guest observer failure.'
+    return None
+
+
 def forward(monitor):
     def hmp(command):
         return monitor.call('human-monitor-command', {'command-line': command})
