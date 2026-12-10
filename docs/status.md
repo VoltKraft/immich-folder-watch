@@ -24,8 +24,19 @@ The two Ubuntu package builds matched SHA-256
 `46a06af35177a91023932c9da072c8013003b19f6ec8f8fd572736d94e3031d8`.
 See `artifacts/rust/prototype/b37c2c1/checks/gnome-portable-relocation/result.json`,
 `gnome-import-update-2/result.json` and `gnome-job-notebook/result.json` in
-the same checks directory. The Windows sign-in result below is for the
-previous package pair.
+the same checks directory.
+
+On the local Windows Server 2025 x64 VM, opening the same update with
+login startup disabled left the Startup folder without a product shortcut.
+With startup enabled, a real sign-out and sign-in started the new editor
+from `C:\ifw-ui\Portable Größe 50%=Fotos` under the new Explorer process.
+Its worker reopened the same profile with all five asset IDs. Immich
+returned the exact original for a sixth photo. Uploads increased from
+three to four and downloads stayed at two. Job Notebook passed and the
+3 GiB VM shut down normally. The two Windows ZIPs matched SHA-256
+`655657102e81d27d7754afea131e8f0c1ac974511ec108c4913cba5d136acd16`.
+See `artifacts/rust/prototype/b37c2c1/checks/windows-portable-update/verified.json`
+(SHA-256 `2090c88208b766ffad5a9d5a7877ea054b695fd549df827161ceb211d3c81291`).
 
 ### Portable login from a new directory at `233e8242`
 
@@ -111,6 +122,16 @@ The next start uploaded each eligible original once. The native Windows
 in-place comparison with the MSI worker remains open. See
 `artifacts/rust/prototype/3a7713c/checks/upload-new-in-place/retained-with-boundaries.json`
 (SHA-256 `8a8164af6cbf0f843c2f29b669660ee27259d24f539d9cd33069a30af22a3d2a`).
+
+The worker extracted from the `40f2829a` Ubuntu release archive repeated
+the comparison with the signed .NET 3.0.4 worker. Both uploaded the same
+six originals, skipped the three negative controls and sent zero repeat
+requests on restart. The extracted worker also passed all three Stop
+runs, the two-source startup and the parent-directory replacement. See
+`artifacts/rust/prototype/40f2829/checks/upload-new-in-place-linux/result.json`
+(SHA-256 `2743f48dc444baaf60c2fdc8bacf20bbd5fafe46bc562318c8b65dc418950a07`).
+The Linux workspace passed 518 tests, including all 69 filesystem tests
+under a separate UID. Four other tests were explicitly ignored.
 
 ### Windows 1.6.3 service import with an untouched default profile
 
