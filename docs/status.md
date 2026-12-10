@@ -2,6 +2,35 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
+### Installed GNOME update and registered login at `6db0f777`
+
+GNOME Shell 51.1 updated the privately installed Flatpak from `d5d06cb0`
+to `6db0f777`. The two uploads and one download kept their asset IDs
+through restart. Ordinary uninstall retained the same profile and database.
+The host Documents portal returned `ENOSYS` when the worker tried to lock
+a fourth original in a chooser-granted folder. In a separate private
+session with the lock-capable portal, the fourth original also arrived.
+The results are `gnome-flatpak-update/result.json` and
+`gnome-flatpak-update-locked/result.json` under
+`artifacts/rust/prototype/6db0f77/checks`.
+
+The Linux x64 host helper from `edf5c22e` also switched the signed .NET
+3.0.4 test installation directly to this Flatpak. Launching the GNOME
+login entry selected the imported profile and uploaded a new original. After a
+return to .NET, the signed worker read the transferred rows, added one
+original and reopened all four without repeating an upload. The trial
+also resumed an interrupted installation using the originally selected
+signed commit. See `gnome-direct-flatpak-import-2/result.json` in the
+same checks directory (SHA-256
+`c7484c5deceb2bc1713b40b11b359b67b401132fe359634853a1deaec8f87f71`).
+
+A second trial started with the .NET profile already imported into
+`d5d06cb0`. After the update to `6db0f777`, the GNOME login entry
+opened that copy again. The returning .NET desktop read its Rust
+transfers and all five originals arrived once. See
+`gnome-imported-flatpak-update/result.json` (SHA-256
+`994178b7302be2882d81b5b4effa6a322514a8c280933897f3e1c49e2524bcc6`).
+
 ### Portable login from a new directory at `6db0f777`
 
 GNOME Shell 51.1 reopened the profile from `40f2829a` after the old

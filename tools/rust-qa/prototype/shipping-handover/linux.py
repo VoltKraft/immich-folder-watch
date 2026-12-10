@@ -16,6 +16,22 @@ ROOT = HERE.parents[3]
 QA = ROOT / 'tools/rust-qa'
 HOST = runpy.run_path(str(QA / 'instance/flatpak-apphost/check.py'))
 
+# Each direct import compares the previous helper and a different signed
+# successor with the package now offered by the private test origin.
+PROFILE_A75C82DC = 'aa8a8822c5d41b043d263283965e183af92b96391ab67b91382fbbfffa14c7d7'
+PROFILE_D5D06CB0 = '33e9016ba963a9f051306e394189cd14f980b66ac496ca4002e7e05ba4dad769'
+PROFILE_6DB0F777 = '3f228449cc03d221cfffeff60abf395dc57fa42923d0810fc8cc57002ddc4e89'
+DIRECT_CONTROLS = {
+    PROFILE_D5D06CB0: (
+        '8b4edb1fa64a102c242179bb588828c5a735bcda164cef86bff701b8d88274eb',
+        PROFILE_A75C82DC,
+        '783fae6e1c430d9f0536a28ffdf17583663fca6d9f1fae675925b31293620880'),
+    PROFILE_6DB0F777: (
+        '8e894fb67d5d85e187dfd51af0589b4594932d7762ced0284046a267e90daa71',
+        PROFILE_D5D06CB0,
+        '6af766e9060aa30c8767ed583f520e06045991c8d38d1d1bb271c97e83de1ba6'),
+}
+
 
 def run(args):
     if platform.machine() != 'x86_64':
@@ -91,12 +107,10 @@ def run(args):
     if args.direct_profile_controls:
         old_host, older_bundle = [p.resolve(strict=True) for p in args.direct_profile_controls]
         old_package = json.loads(older_bundle.with_name('build.json').read_bytes())
-        if (sha(old_host) != '8b4edb1fa64a102c242179bb588828c5a735bcda164cef86bff701b8d88274eb'
-                or sha(older_bundle) != '783fae6e1c430d9f0536a28ffdf17583663fca6d9f1fae675925b31293620880'
-                or old_package['bundleSha256'] != sha(older_bundle)
-                or old_package['commit'] != 'aa8a8822c5d41b043d263283965e183af92b96391ab67b91382fbbfffa14c7d7'
-                or receipt['commit'] != '33e9016ba963a9f051306e394189cd14f980b66ac496ca4002e7e05ba4dad769'):
-            raise ValueError('Direct handover controls require the verified f7b404a9 host, a75c82dc and d5d06cb0 Flatpaks')
+        controls = (sha(old_host), old_package['commit'], sha(older_bundle))
+        if (old_package['bundleSha256'] != controls[2]
+                or DIRECT_CONTROLS.get(receipt['commit']) != controls):
+            raise ValueError('The older helper and alternate bundle do not match this direct handover trial.')
         reader_pins['directProfileControls'] = dict(hostSha256=sha(old_host), alternate=old_package)
         reader_mounts += [(old_host, '/direct-control-host'), (older_bundle, '/direct-alternate.flatpak')]
         test_sources += [HERE / 'initial_profile.py', HERE / 'installed_profile_successor.py']
@@ -104,10 +118,11 @@ def run(args):
         successor = args.installed_profile_successor.resolve(strict=True)
         helper = args.profile_successor_updater.resolve(strict=True)
         later = json.loads(successor.with_name('build.json').read_bytes())
-        if (receipt['commit'] != 'aa8a8822c5d41b043d263283965e183af92b96391ab67b91382fbbfffa14c7d7'
+        if (receipt['commit'] not in (PROFILE_A75C82DC, PROFILE_D5D06CB0)
+                or (receipt['commit'] == PROFILE_D5D06CB0 and later['commit'] != PROFILE_6DB0F777)
                 or later['ref'] != receipt['ref'] or later['commit'] == receipt['commit']
                 or later['bundleSha256'] != sha(successor)):
-            raise ValueError('The second update requires the original installed-copy package and a distinct same-ID successor')
+            raise ValueError('The second update requires a known installed-copy package and a distinct same-ID successor')
         reader_pins.update(profileSuccessor=later, profileSuccessorUpdater=sha(helper))
         reader_mounts += [(successor, '/profile-successor.flatpak'), (helper, '/profile-successor-upgrade')]
         test_sources.append(HERE / 'installed_profile_successor.py')

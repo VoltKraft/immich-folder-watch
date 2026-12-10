@@ -800,7 +800,8 @@ with `--background`. A second launch activates the same desktop. Worker
 commands without `--profile` select the same copy. Run
 `immich-folder-watch-worker select-profile` to see the selection before opening it.
 For a direct switch from the signed .NET 3.0.4 Flatpak to the private
-`d5d06cb0` package, use the Linux x64 host helper from `27b98e9c`.
+`6db0f777` package, use the Linux x64 host helper from `edf5c22e`.
+For the earlier `d5d06cb0` package, use the helper from `27b98e9c`.
 Confirm the displayed profile in the newly installed editor. The helper
 can resume an interrupted installation using the originally selected signed
 package. [Direct Flatpak switch](../../tools/rust-qa/prototype/flatpak/README.md#switch-from-the-shipping-flatpak-in-the-test-account).

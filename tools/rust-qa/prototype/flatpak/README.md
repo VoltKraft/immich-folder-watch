@@ -40,10 +40,11 @@ the [return to .NET](../../../../docs/rust/prototype.md#switch-from-the-installe
 ## Switch from the shipping Flatpak in the test account
 
 Start with the per-user .NET 3.0.4 installation and its synthetic test
-profile. Use **Quit** in all its sessions. To switch directly to the Rust
-Flatpak from `d5d06cb0`, use the Linux x64 host helper from `27b98e9c`.
-The private signed origin must offer this exact build. The same helper
-also recognizes `a75c82dc` for installations using that earlier package.
+profile. Use **Quit** in all its sessions. For the Rust Flatpak from
+`6db0f777`, use the Linux x64 host helper from `edf5c22e`. The private
+signed origin must offer this exact build. For the earlier `d5d06cb0`
+package, use the helper from `27b98e9c`. That helper also recognizes
+`a75c82dc` for installations using that package.
 
 ```sh
 ./immich-folder-watch-flatpak-upgrade --prepare-profile-update --from-origin
@@ -89,8 +90,9 @@ pre-import YAML selects the original history.
 
 ## Update the installed Rust app with its imported profile
 
-For the private `d5d06cb0` Flatpak, use the Linux x64 host helper built
-from `f7b404a9`. Quit the installed editor. When the same signed private
+To update from `d5d06cb0` to `6db0f777`, use the Linux x64 host helper
+from `edf5c22e`. For an update to `d5d06cb0`, use the helper from
+`f7b404a9`. Quit the installed editor. When the same signed private
 origin offers this update, run the following as the user who imported the
 profile. The helper checks the installed editor, worker and origin before
 authorizing the new worker to open the existing profile.

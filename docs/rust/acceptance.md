@@ -217,6 +217,14 @@ all three IDs. Direct writable adoption of the original donor remains open.
 
 ### Installed Rust desktop on GNOME x64
 
+The `6db0f777` Flatpak reopened the same database across an ordinary
+application update and kept it after uninstall. The `edf5c22e` host
+helper passed both a direct import from signed .NET 3.0.4 and an update
+of a profile already imported into `d5d06cb0`. The GNOME login entry
+opened each registered profile. After returning to .NET, all four and
+five originals respectively retained one upload each.
+[GNOME package and login trials](../status.md#installed-gnome-update-and-registered-login-at-6db0f777).
+
 The installed `1311dc8c` to `d5d06cb0` update retained the profile and
 the three original asset IDs under stock GNOME. The worker reported the
 unavailable shared lock on a Documents portal grant. Granting access to a
