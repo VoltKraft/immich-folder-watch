@@ -55,6 +55,19 @@ The archive contains the following evidence.
 
 ## Reproduce or update the source index
 
+At `24cdd746`, a Linux x64 resolver using the retained registry and a second
+resolver using freshly extracted crate archives produced identical bytes for
+all 20 selection files. Both receipts have SHA-256
+`1a0e275bb80e427fcc6b6ccd2abb47a3466f7384272ece2e9fb92adb65605601`.
+Compared with `27b98e9c`, only the three first-party inventories changed.
+Seven safe-fs source digests reflect Windows default-profile reservation
+and filesystem notifications for edits to existing upload-new files.
+The Windows x64 inventory now contains 83 files and ARM64 contains 84.
+For each Windows target the verifier accepted the matching selection.
+Applying the old index to the new inventory or the new index to the old
+inventory reproduced the project-source mismatch.
+See `artifacts/rust/prototype/24cdd74/combined-selection/verified.json`.
+
 At `27b98e9c`, replaying the retained registry and independently unpacking
 the original crates produced the same 20 files and receipt SHA-256
 `13e876d00ecaa8bf39a3f66d0ec43d517f231aa04bd2e8b46783da759b9b2422`.
