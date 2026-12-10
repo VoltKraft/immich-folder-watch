@@ -245,11 +245,14 @@ def _user_trial(work,spec,peer=None):
     assert after_rollback['exit']!=0 and not any(p.exists() for p in (user_config,destination,selection))
     receive('commit')
     editor = Path(os.environ['ProgramW6432'])/'Immich Folder Watch Rust Successor/immich-folder-watch.exe'
-    observations = desktop_observations(editor, spec, recovery=backup, peer=peer)
-    receive('uninstall')
+    try:
+        observations = desktop_observations(editor, spec, recovery=backup, peer=peer)
+    finally:
+        receive('uninstall')
+        if peer:
+            cleanup=receive('trust-cleanup')
+            assert cleanup['removed'] and cleanup['actorSid']=='S-1-5-18'
     if peer:
-        cleanup=receive('trust-cleanup')
-        assert cleanup['removed'] and cleanup['actorSid']=='S-1-5-18'
         observations['desktop']['legacyAssetId']=result['install']['legacyStart']['assetId']
     return dict(stages=result,sourceRevision=spec['sourceRevision'],packageSha256=spec['packageSha256'],sha256=spec['packageExecutables'],
                 standardUser=True,architecture=platform.machine(),premature=premature,afterRollback=after_rollback,backup=saved,**observations)

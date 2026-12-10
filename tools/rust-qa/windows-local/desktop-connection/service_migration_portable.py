@@ -130,8 +130,10 @@ def user_trial(work,spec):
     stage_result('untrusted','retire')
     unsafe_source=refuse()
     stage_result('retired','restore')
-    observations=COMMON['desktop_observations'](editor,spec)
-    stage_result('finished','finished')
+    try:
+        observations=COMMON['desktop_observations'](editor,spec)
+    finally:
+        stage_result('finished','finished')
     return dict(stages=stages,sourceRevision=spec['sourceRevision'],packageSha256=spec['packageSha256'],
                 sha256=spec['packageExecutables'],standardUser=True,architecture=platform.machine(),
                 registeredServiceRefusal=active_service,sourcePermissionRefusal=unsafe_source,**observations)
