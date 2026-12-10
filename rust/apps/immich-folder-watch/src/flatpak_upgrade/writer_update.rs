@@ -2,9 +2,9 @@
 //! The first release stops writing as soon as returning.json is published.
 //! Later releases select their grant by its authenticated commit and worker.
 use super::super::{
-    CURRENT_PROFILE_PACKAGE, D5D06CB0_PROFILE_PACKAGE, PROFILE_METADATA, PROFILE_PACKAGE, Package,
-    REF, check_images, deployment, info, lock_predecessor, origin::Origin, run_update,
-    verify_successor,
+    ALBUM_SELECTION_PROFILE_PACKAGE, CURRENT_PROFILE_PACKAGE, D5D06CB0_PROFILE_PACKAGE,
+    PROFILE_METADATA, PROFILE_PACKAGE, Package, REF, check_images, deployment, info,
+    lock_predecessor, origin::Origin, run_update, verify_successor,
 };
 use super::{Donor, invalid, profile, publish, read_receipt};
 use profile::{CONFIG, PARKED_CONFIG, READY, RETURNING, WriterState};
@@ -49,6 +49,7 @@ const APPROVED: &[Package] = &[
         ],
     },
     D5D06CB0_PROFILE_PACKAGE,
+    ALBUM_SELECTION_PROFILE_PACKAGE,
     CURRENT_PROFILE_PACKAGE,
 ];
 
@@ -455,6 +456,25 @@ fn update_once(origin: &Origin, policy: &str, donor: &Donor, index: usize) -> io
 mod tests {
     use super::*;
     const NEXT: Package = APPROVED[1];
+
+    #[test]
+    fn advance_the_installed_album_selection_writer_to_the_portal_repair() {
+        let from = ALBUM_SELECTION_PROFILE_PACKAGE;
+        let to = CURRENT_PROFILE_PACKAGE;
+        let original = json!({"generation":"profile", "sourcePolicy":"signed",
+            "successor":from.commit, "workerSha256":from.images[1].1});
+        let ready = grant(&original, &from, &to, "ready");
+        let active = active_package(&original, &WriterState::Updated, &ready, APPROVED).unwrap();
+        assert_eq!(active.commit, to.commit);
+        assert_eq!(active.images, to.images);
+        for field in ["fromWorkerSha256", "toWorkerSha256", "toCommit"] {
+            let mut other = ready.clone();
+            other[field] = json!("unapproved");
+            assert!(active_package(&original, &WriterState::Updated, &other, APPROVED).is_none());
+        }
+        let backwards = grant(&original, &to, &from, "ready");
+        assert!(recorded_edge(&original, &backwards, "ready", APPROVED).is_none());
+    }
 
     #[test]
     fn authenticate_the_actual_predecessor_when_updating_across_releases() {

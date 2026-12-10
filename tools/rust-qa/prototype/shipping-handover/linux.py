@@ -21,6 +21,7 @@ HOST = runpy.run_path(str(QA / 'instance/flatpak-apphost/check.py'))
 PROFILE_A75C82DC = 'aa8a8822c5d41b043d263283965e183af92b96391ab67b91382fbbfffa14c7d7'
 PROFILE_D5D06CB0 = '33e9016ba963a9f051306e394189cd14f980b66ac496ca4002e7e05ba4dad769'
 PROFILE_6DB0F777 = '3f228449cc03d221cfffeff60abf395dc57fa42923d0810fc8cc57002ddc4e89'
+PROFILE_A9CC62D9 = 'fa95e8cb5a8493af45bf3292d0f5ff61a7d4f5b44a1432f97ff431f1c001d420'
 DIRECT_CONTROLS = {
     PROFILE_D5D06CB0: (
         '8b4edb1fa64a102c242179bb588828c5a735bcda164cef86bff701b8d88274eb',
@@ -30,6 +31,10 @@ DIRECT_CONTROLS = {
         '8e894fb67d5d85e187dfd51af0589b4594932d7762ced0284046a267e90daa71',
         PROFILE_D5D06CB0,
         '6af766e9060aa30c8767ed583f520e06045991c8d38d1d1bb271c97e83de1ba6'),
+    PROFILE_A9CC62D9: (
+        'a2a28eccf1ddb3ddd970a374084a45fbe05e3e10f728f7ce0555ff53112a923a',
+        PROFILE_6DB0F777,
+        'f3886cacf470ff6e66535539f5e40189b0795bac652e978585aaf03843e4c1e7'),
 }
 
 
@@ -118,8 +123,11 @@ def run(args):
         successor = args.installed_profile_successor.resolve(strict=True)
         helper = args.profile_successor_updater.resolve(strict=True)
         later = json.loads(successor.with_name('build.json').read_bytes())
-        if (receipt['commit'] not in (PROFILE_A75C82DC, PROFILE_D5D06CB0)
-                or (receipt['commit'] == PROFILE_D5D06CB0 and later['commit'] != PROFILE_6DB0F777)
+        known_pair = receipt['commit'] == PROFILE_A75C82DC or (receipt['commit'], later['commit']) in {
+            (PROFILE_D5D06CB0, PROFILE_6DB0F777),
+            (PROFILE_6DB0F777, PROFILE_A9CC62D9),
+        }
+        if (not known_pair
                 or later['ref'] != receipt['ref'] or later['commit'] == receipt['commit']
                 or later['bundleSha256'] != sha(successor)):
             raise ValueError('The second update requires a known installed-copy package and a distinct same-ID successor')

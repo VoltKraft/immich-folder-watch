@@ -122,7 +122,7 @@ const D5D06CB0_PROFILE_PACKAGE: Package = Package {
     ],
 };
 // Direct signed-origin import and installed writer update from 6db0f777.
-const CURRENT_PROFILE_PACKAGE: Package = Package {
+const ALBUM_SELECTION_PROFILE_PACKAGE: Package = Package {
     commit: "3f228449cc03d221cfffeff60abf395dc57fa42923d0810fc8cc57002ddc4e89",
     bytes: 21_473_392,
     sha256: "f3886cacf470ff6e66535539f5e40189b0795bac652e978585aaf03843e4c1e7",
@@ -137,7 +137,27 @@ const CURRENT_PROFILE_PACKAGE: Package = Package {
         ),
     ],
 };
-const SIGNED_INITIAL_UPDATES: &[Package] = &[D5D06CB0_PROFILE_PACKAGE, CURRENT_PROFILE_PACKAGE];
+// Direct signed-origin import and installed writer update from a9cc62d9.
+const CURRENT_PROFILE_PACKAGE: Package = Package {
+    commit: "fa95e8cb5a8493af45bf3292d0f5ff61a7d4f5b44a1432f97ff431f1c001d420",
+    bytes: 21_497_112,
+    sha256: "6aeaaad66d2c909b8486b4532a2d5bde965db84338307863d32f41a966f4b55d",
+    images: &[
+        (
+            "immich-folder-watch",
+            "8387a11b7bb94afe722bb93c1ef6661eb8747491291d122dc36c5e7bc5f0bbe2",
+        ),
+        (
+            "immich-folder-watch-worker",
+            "4ada532cdde82f372770a12cb6178d01934f1bfb407758861a742e66e2094793",
+        ),
+    ],
+};
+const SIGNED_INITIAL_UPDATES: &[Package] = &[
+    D5D06CB0_PROFILE_PACKAGE,
+    ALBUM_SELECTION_PROFILE_PACKAGE,
+    CURRENT_PROFILE_PACKAGE,
+];
 const PROFILE_METADATA: &str = "743c2647f9d9a66c3af32f8fc83a1cb3c2f3a5a4a7b01200224f52c9faf53365";
 
 fn signed_initial_update(commit: &str) -> Option<&'static Package> {
