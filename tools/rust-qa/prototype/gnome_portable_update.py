@@ -52,7 +52,7 @@ def extract(archive, directory):
 
 def selected_flags(args):
     flags = ('old_running', 'separate', 'reference', 'remove_old', 'config_link', 'special_paths',
-             'literal_paths', 'literal_program', 'check_refused_path', 'check_launch_aliases', 'english_import')
+             'literal_paths', 'literal_program', 'check_refused_path', 'check_launch_aliases', 'english_import', 'session_manager')
     return ['--' + name.replace('_', '-') for name in flags if getattr(args, name)]
 
 
@@ -192,7 +192,7 @@ def run(args):
                     subprocess.run(cmd, check=True, timeout=120, env=session_env, stdout=log, stderr=subprocess.STDOUT)
                 reports[stage] = json.loads((output / (stage + '.json')).read_bytes())
             expected = [original] if args.reference and args.remove_old else [original, after]
-            if args.special_paths and not (args.reference and args.remove_old):
+            if args.special_paths and not args.session_manager and not (args.reference and args.remove_old):
                 expected.append(media/'after systemd login.png')
             if args.check_refused_path:
                 expected.append(media/'after refused relocation.png')
@@ -582,36 +582,38 @@ def session(args):
             # Keep the new directory as the only available executable copy at its registered location.
             if old.parent.exists() and not args.reference:
                 old.parent.rename(work/'Old folder archived')
-            generated = work/'generated'
-            generated.mkdir()
-            generator = '/usr/lib/systemd/user-generators/systemd-xdg-autostart-generator'
-            run_generator = subprocess.run([generator, generated, generated, generated], check=True,
-                env={**os.environ, 'XDG_CONFIG_DIRS': str(work/'empty-config-dirs')}, text=True, capture_output=True)
+            unit = None
             versions = dict(glib=f'{GLib.MAJOR_VERSION}.{GLib.MINOR_VERSION}.{GLib.MICRO_VERSION}',
                             systemd=subprocess.check_output(['systemctl', '--version'], text=True).splitlines()[0])
-            units = list((generated/'xdg-desktop-autostart.target.wants').glob('*immich*.service'))
-            if args.reference and args.remove_old:
-                assert not old.exists() and not units
-                write(output/'login.json', dict(bus=bus_id, staleEntry=str(entry), argv=command(),
-                                                missingExecutable=str(old), generatedUnits=[]))
-                return
-            if not units:
-                try:
-                    GioUnix.DesktopAppInfo.new_from_filename(str(entry))
-                    lookup = 'found'
-                except (GLib.Error, TypeError) as error:
-                    lookup = str(error)
-                write(output/'refused-login.json', dict(entry=entry.read_text(), expected=command(),
-                      gioLookup=lookup, generatedUnits=[], generatorMessage=run_generator.stderr, versions=versions))
-                raise AssertionError('No generated autostart unit: ' + run_generator.stderr)
-            unit, = units
-            body = unit.read_text()
-            exec_start, = [line for line in body.splitlines() if line.startswith('ExecStart=:')]
-            assert f'SourcePath={entry}' in body
-            if not args.special_paths and not args.literal_program:
-                # The ordinary fixture paths need only space quoting in the generated unit.
-                assert exec_start == 'ExecStart=:' + ' '.join(f'"{arg}"' if ' ' in arg else arg for arg in command())
-            (output/'generated-autostart.service').write_text(body)
+            if not args.session_manager:
+                generated = work/'generated'
+                generated.mkdir()
+                generator = '/usr/lib/systemd/user-generators/systemd-xdg-autostart-generator'
+                run_generator = subprocess.run([generator, generated, generated, generated], check=True,
+                    env={**os.environ, 'XDG_CONFIG_DIRS': str(work/'empty-config-dirs')}, text=True, capture_output=True)
+                units = list((generated/'xdg-desktop-autostart.target.wants').glob('*immich*.service'))
+                if args.reference and args.remove_old:
+                    assert not old.exists() and not units
+                    write(output/'login.json', dict(bus=bus_id, staleEntry=str(entry), argv=command(),
+                                                    missingExecutable=str(old), generatedUnits=[]))
+                    return
+                if not units:
+                    try:
+                        GioUnix.DesktopAppInfo.new_from_filename(str(entry))
+                        lookup = 'found'
+                    except (GLib.Error, TypeError) as error:
+                        lookup = str(error)
+                    write(output/'refused-login.json', dict(entry=entry.read_text(), expected=command(),
+                          gioLookup=lookup, generatedUnits=[], generatorMessage=run_generator.stderr, versions=versions))
+                    raise AssertionError('No generated autostart unit: ' + run_generator.stderr)
+                unit, = units
+                body = unit.read_text()
+                exec_start, = [line for line in body.splitlines() if line.startswith('ExecStart=:')]
+                assert f'SourcePath={entry}' in body
+                if not args.special_paths and not args.literal_program:
+                    # The ordinary fixture paths need only space quoting in the generated unit.
+                    assert exec_start == 'ExecStart=:' + ' '.join(f'"{arg}"' if ' ' in arg else arg for arg in command())
+                (output/'generated-autostart.service').write_text(body)
             def starts():
                 return [line for file in (profile/'active/activity').glob('immich-folder-watch-*.log')
                         for line in file.read_text().splitlines() if
@@ -632,7 +634,14 @@ def session(args):
                 assert not any(node.get_role_name() == 'frame' for node in nodes(handle.pid))
                 return launched
             prior_starts = set(starts())
-            handle = launch_entry()
+            opening = None
+            if args.session_manager:
+                from gnome_login_session import launch_at_session_open
+                pid, opening = launch_at_session_open(stack, work, output, entry, bus)
+                handle = DesktopChild(pid, entry)
+                stack.callback(handle.close)
+            else:
+                handle = launch_entry()
             pid = handle.pid
             launched = observe_login(handle)
             started, *_ = wait_for(lambda: [line for line in starts() if line not in prior_starts],
@@ -657,7 +666,7 @@ def session(args):
             assert watcher_pid(handle, target.with_name(NAME+'-worker')) == launched['workerPid']
             quit_app(handle, log)
             service_launch = None
-            if args.special_paths:
+            if args.special_paths and unit:
                 before_systemd = state(database)
                 with generated_service(unit, work, target, wait_for) as (app, runtime_unit):
                     service_launch = observe_login(app)
@@ -692,10 +701,11 @@ def session(args):
                     assert watcher_pid(hidden, target.with_name(NAME+'-worker')) == session['workerPid']
                     quit_app(hidden, alias_log)
                     aliases.append(dict(arguments=options, session=session, hidden=True, activated=True))
-            write(output/'login.json', dict(bus=bus_id, generatedUnit=unit.name, desktopEntry=str(entry),
+            write(output/'login.json', dict(bus=bus_id, generatedUnit=unit.name if unit else None, desktopEntry=str(entry),
                  desktopEntrySha256=sha(entry), argv=command(), launched=launched, watchStarted=started,
                  reopenedRows=reopened_rows, reopenedClock=reopen_clock, systemdLaunch=service_launch, versions=versions,
-                 transferredWhileHidden=True, exit=0, **({'launchAliases': aliases} if aliases else {})))
+                 transferredWhileHidden=True, exit=0, **({'sessionOpening': opening} if opening else {}),
+                 **({'launchAliases': aliases} if aliases else {})))
 
 
 if __name__ == '__main__':
@@ -706,6 +716,7 @@ if __name__ == '__main__':
     profiles.add_argument('--imported-from', type=Path, help='retired synthetic Flatpak profile from the signed cbf4e11 trial')
     profiles.add_argument('--separate', action='store_true', help='use a named explicit profile instead of the default profile')
     parser.add_argument('--english-import', action='store_true', help='import an uppercase English preference, then sign in on a German GNOME session')
+    parser.add_argument('--session-manager', action='store_true', help='observe the installed GNOME session manager starting the updated entry as its application phase opens')
     parser.add_argument('--config-link', action='store_true', help='use a symlink to the private GNOME configuration directory')
     parser.add_argument('--special-paths', action='store_true', help='move into a directory containing a percent sign, quotes, equals and non-ASCII text, with an explicit profile containing the same characters')
     parser.add_argument('--literal-paths', action='store_true', help='also include literal backslashes, dollar signs and backticks in the program and profile directories')
@@ -720,6 +731,8 @@ if __name__ == '__main__':
     for option in ('old', 'new', 'work', 'profile'):
         parser.add_argument('--' + option, type=Path, help=argparse.SUPPRESS)
     arguments = parser.parse_args()
+    if arguments.session_manager and arguments.reference and arguments.remove_old:
+        parser.error('A removed reference executable cannot supply a session-manager launch signal')
     if arguments.english_import and not (arguments.imported_from or arguments.session):
         parser.error('--english-import uses a disposable copy of --imported-from')
     if arguments.check_refused_path and arguments.reference:

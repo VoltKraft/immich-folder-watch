@@ -561,6 +561,16 @@ again to check the folder change and the next background launch.
 
 Use `--separate --remove-old --config-link` for an explicit profile, a linked
 XDG configuration directory and an old executable that is already gone.
+
+Add `--session-manager` to observe GNOME Session itself starting the updated
+editor on a private Wayland display. The installed `gnome-session-service`
+reads the login entry and receives `gnome-session-ctl --signal-init`, the
+command in GNOME's initialization service. The observer matches its D-Bus
+launch signal to the editor PID, worker, saved database and upload while
+hidden. Fedora GNOME 51 uses this application phase for XDG autostart. This
+trial covers session initialization after authentication. GDM and PAM are
+outside the private session.
+
 For `--imported-from DONOR`, use
 `artifacts/rust/prototype/cbf4e11/gnome-guided-second-import/run/resumed-profile`
 from the signed Flatpak trial. This directory contains the later
