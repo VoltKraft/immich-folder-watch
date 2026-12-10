@@ -608,3 +608,13 @@ the feature sets, package rows, source and license inventory, shaders and
 fonts against the previously accepted evidence. The current digests are in
 the [GUI profile](../../rust/audit/gui-profile.json). Historical checkouts
 retain their matching report hashes.
+
+At `42b85db5`, the YAML source model gained a method to copy a watched
+folder's settings with a different album name. Eight of its nine source
+files matched `36104865` byte for byte. Offline reports for both Windows
+and Linux architectures reproduced all four previous hashes when the
+YAML package row was restored to its former revision and source digest.
+The combined graph also reproduced the reviewed profile SHA-256
+`7b9943a57a70b59e222d62e51f2b030703040c1612d9ebfd7a7846888195dc19`.
+See `artifacts/rust/prototype/42b85db/ordinary-gui-audit/verified.json` and
+`artifacts/rust/combined-profile/runs/42b85db-typed-album-yaml-01/result.json`.
