@@ -55,6 +55,26 @@ The archive contains the following evidence.
 
 ## Reproduce or update the source index
 
+The album selection change in `42b85db5` added a method to
+`tools/rust-qa/yaml/src/model.rs`. Both Windows renderers include that
+file in their retained source archive. At `5dfa11b0`, two offline runs on
+Linux x64 used the updated renderer pins. One run used the retained registry
+and the other unpacked the original crates. All 20 files and the receipts
+matched byte for byte. The receipt SHA-256 is
+`5f7acb8150742264e5d48134f71fdfb82a981c01cb0fd4642863d8e77636dbd3`.
+
+Compared with `24cdd746`, each of the three project inventories changed
+only the SHA-256 of the committed `model.rs`. The two Windows renderer archives also
+changed, along with the ARM64 record of its archive digest. Inside each
+renderer archive, the retained ZIP reproduced all 27 members with only
+`yaml/src/model.rs` changed. The x64 archive also carries the updated
+source directly, and the ARM64 archive carries its updated hash. Both
+Windows verifiers accepted the matching selections and rejected each
+changed file presented on its own with the opposite index. The former
+and current renderer pins also rejected the opposite retained archive.
+The complete comparison and original receipt are in
+`artifacts/rust/prototype/42b85db/combined-selection/`.
+
 At `24cdd746`, a Linux x64 resolver using the retained registry and a second
 resolver using freshly extracted crate archives produced identical bytes for
 all 20 selection files. Both receipts have SHA-256
