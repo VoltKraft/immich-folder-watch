@@ -62,6 +62,17 @@ only the control. The local NTFS run is outstanding. See
 `artifacts/rust/prototype/3a7713c/checks/upload-new-replacement/packaged-comparison.json`
 (SHA-256 `0be36012709dc99b38e958ea72f0337638dd529d001bb13796e5f6c20e0cf630`).
 
+On Linux, the signed 3.0.4 watcher also uploaded a baseline photo edited
+in place with the original inode, size and mtime. It uploaded a second
+photo after chmod and a third after its mtime was explicitly set to the
+same value. Rust at `3a7713c7` missed all three. Both workers skipped a
+read, an open for writing without a write, and removal of a hard link
+outside the watched directory. Both accepted new photos and preserved the
+committed rows through restart. Two native runs used the signed assemblies
+and the packaged Rust worker. See
+`artifacts/rust/prototype/3a7713c/checks/upload-new-in-place/signed-comparison-repeat.json`
+(SHA-256 `3cba2e8655dea8c1c54d07b2d1edc61dde5f15d3691e99f5f56af3ca6675596a`).
+
 ### Windows 1.6.3 service import with an untouched default profile
 
 In the local standard-user trial, the portable `d5d06cb0` worker
