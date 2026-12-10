@@ -243,22 +243,33 @@ pub(crate) struct StartupSelection {
 }
 
 #[cfg(all(windows, target_arch = "x86_64"))]
+fn reserve_service_default(
+    command: &mut Command,
+    default: &SelectedProfile,
+) -> Result<std::os::windows::io::OwnedHandle, String> {
+    // The election name stays the same when first launch creates the directory.
+    let guard = crate::platform_windows::reserve_closed_profile(&default.path)
+        .map_err(|error| error.to_string())?
+        .ok_or("The independent Rust profile is in use. Quit the editor before migrating the service settings.")?;
+    if default.path.is_dir()
+        && crate::autostart::status(default) == Ok(crate::autostart::Status::Known(false))
+    {
+        command.arg("--unused-default").arg(&default.path);
+    }
+    Ok(guard)
+}
+
+#[cfg(all(windows, target_arch = "x86_64"))]
 pub(crate) fn migrate_legacy_user(worker: &Path) -> Result<(), String> {
     let mut command = worker_command(worker);
     command.arg("migrate-legacy-user");
-    // A previous launch can have created a blank profile. Its editor must be
-    // closed and login disabled before the worker may check its contents.
-    let mut _idle_default = None;
-    if let Ok(startup) = select_profile(worker, None, None, true)
+    let _idle_default = if let Ok(startup) = select_profile(worker, None, None, true)
         && startup.profile.selection.as_deref() == Some("default")
-        && startup.profile.path.is_dir()
-        && let Ok(Some(guard)) =
-            crate::platform_windows::reserve_closed_profile(&startup.profile.path)
-        && crate::autostart::status(&startup.profile) == Ok(crate::autostart::Status::Known(false))
     {
-        command.arg("--unused-default").arg(&startup.profile.path);
-        _idle_default = Some(guard);
-    }
+        Some(reserve_service_default(&mut command, &startup.profile)?)
+    } else {
+        None
+    };
     let mut child = command
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -827,6 +838,37 @@ fn read_diagnostics(reader: impl Read) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(all(windows, target_arch = "x86_64"))]
+    #[test]
+    fn service_migration_reserves_the_same_desktop_before_and_after_first_creation() {
+        let parent =
+            std::env::temp_dir().join(format!("ifw-service-election-{}", std::process::id()));
+        std::fs::create_dir(&parent).unwrap();
+        let default = SelectedProfile {
+            path: parent.join("profile"),
+            selection: Some("default".into()),
+        };
+        let mut command = Command::new("unused-test-worker.exe");
+        let guard = reserve_service_default(&mut command, &default).unwrap();
+        assert_eq!(command.get_args().count(), 0);
+        std::fs::create_dir(&default.path).unwrap();
+        assert!(
+            crate::platform_windows::reserve_closed_profile(&default.path)
+                .unwrap()
+                .is_none()
+        );
+        assert!(reserve_service_default(&mut command, &default).is_err());
+        assert_eq!(command.get_args().count(), 0);
+        drop(guard);
+        assert!(
+            crate::platform_windows::reserve_closed_profile(&default.path)
+                .unwrap()
+                .is_some()
+        );
+        std::fs::remove_dir(&default.path).unwrap();
+        std::fs::remove_dir(&parent).unwrap();
+    }
 
     #[test]
     fn a_repeat_import_displays_three_distinct_absolute_paths() {

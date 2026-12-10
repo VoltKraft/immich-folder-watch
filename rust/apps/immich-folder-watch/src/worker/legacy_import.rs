@@ -182,7 +182,11 @@ pub(super) fn check_imported(
     // A previous importer may have exited after the rename and before flushing
     // its parent. The ordinary editor can be the first process to see that name.
     profile::sync_directory(parent.logical_path(), parent.directory())?;
-    Ok((source, successor::retained(&record)?, admission))
+    let mut protected = successor::retained(&record)?;
+    if record["serviceMigration"] == true {
+        protected.push(service_default_path(&source));
+    }
+    Ok((source, protected, admission))
 }
 
 fn verify_registered(
@@ -495,6 +499,29 @@ enum ImportOrigin<'a> {
     },
 }
 
+// The service importer admits only the default under the Windows known folder.
+// A later portable launch can have a different LOCALAPPDATA environment value.
+fn service_default_path(installed_profile: &Path) -> PathBuf {
+    installed_profile.with_file_name("immich-folder-watch-prototype")
+}
+
+fn check_media_and_log_paths(
+    runtime: &ifw_persistence::config_yaml::RuntimeConfig,
+    check: impl Fn(&Path) -> Result<()>,
+) -> Result<()> {
+    let settings = runtime.settings();
+    for folder in &settings.watch.sources {
+        if !folder.path.is_empty() {
+            check(Path::new(&folder.path))?;
+        }
+    }
+    let log_directory = &settings.logging.log_directory;
+    if settings.worker_log_target() == "file" && !log_directory.is_empty() {
+        check(Path::new(log_directory))?;
+    }
+    Ok(())
+}
+
 fn import_checked(
     selected: &Path,
     destination: &Path,
@@ -524,6 +551,10 @@ fn import_checked(
     let store_path = registry()?;
     shipping::require_disjoint(&destination, &store_path)?;
     let runtime = donor.runtime_at(&shipping)?;
+    if matches!(origin, ImportOrigin::Service { .. }) {
+        let default = service_default_path(&shipping);
+        check_media_and_log_paths(&runtime, |path| shipping::require_disjoint(&default, path))?;
+    }
     if !runtime.settings().watch.sources.is_empty()
         && !source
             .directory()
@@ -643,16 +674,7 @@ fn import_checked(
         }
         let former = successor::Previous::open(&record, &shipping)?;
         former.require_disjoint(&destination)?;
-        let settings = runtime.settings();
-        let directory = &settings.logging.log_directory;
-        if settings.worker_log_target() == "file" && !directory.is_empty() {
-            former.require_disjoint(Path::new(directory))?;
-        }
-        for folder in &settings.watch.sources {
-            if !folder.path.is_empty() {
-                former.require_disjoint(Path::new(&folder.path))?;
-            }
-        }
+        check_media_and_log_paths(&runtime, |path| former.require_disjoint(path))?;
         let lock = former.reserve()?;
         offer::verify(
             expected_offer.expect("confirmed successor"),
@@ -784,6 +806,38 @@ mod tests {
         fs,
         io::{Seek, SeekFrom, Write},
     };
+
+    #[test]
+    fn service_media_and_active_file_log_must_stay_outside_the_independent_profile() {
+        let home = std::env::temp_dir().join(format!("ifw-service-paths-{}", std::process::id()));
+        profile::private_dir(&home).unwrap();
+        let default = service_default_path(&home.join("Immich Folder Watch"));
+        profile::private_dir(&default).unwrap();
+        let inside = default.join("backups");
+        let outside = home.join("media");
+        let check = |folder: &Path, log: &Path, target: &str| {
+            let yaml = serde_json::to_vec(&json!({
+                "watch": {"sources": [{"path": folder, "mode": "syncBidirectional"}]},
+                "logging": {"target": target, "logDirectory": log}
+            }))
+            .unwrap();
+            let runtime = ifw_persistence::config_yaml::decode_with_profile(&yaml, profile::TEXT)
+                .unwrap()
+                .into_editable()
+                .unwrap()
+                .runtime_settings(&home)
+                .unwrap();
+            check_media_and_log_paths(&runtime, |path| shipping::require_disjoint(&default, path))
+        };
+        assert!(check(&inside, &outside, "file").is_err());
+        assert!(check(&home, &outside, "file").is_err());
+        assert!(check(&outside, &inside, "file").is_err());
+        check(&outside, &outside, "file").unwrap();
+        check(&outside, &inside, "eventLog").unwrap();
+        assert!(!inside.exists() && !outside.exists());
+        fs::remove_dir(&default).unwrap();
+        fs::remove_dir(&home).unwrap();
+    }
 
     #[test]
     fn unpublished_older_receipt_requires_the_original_standalone_database_bytes() {
