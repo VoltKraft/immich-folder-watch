@@ -2,6 +2,25 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
+### Portable login from a new directory at `40f2829a`
+
+On GNOME Shell 51.1 the update from `b37c2c1d` reopened the same profile
+after removal of the old program directory. GIO and the generated systemd
+user service each launched the new editor and worker. The database kept
+inode 186516, including with literal shell characters in both paths.
+Immich 3.4.2 received the photo before the update and the two photos added
+at successive background starts exactly once each. A separate registered
+.NET profile kept its four mappings, then added a fifth. Opening the new
+copy beside the old editor kept disabled login startup off. After enabling
+startup, a background start or opening a different profile left the original
+registration in place. Opening the new copy for the same profile updated it.
+See `artifacts/rust/prototype/40f2829/checks/gnome-portable-relocation/result.json`,
+`gnome-import-update-2/result.json` and `gnome-running-update/result.json`.
+Job Notebook completed its hidden job beside the product, reopened through
+the tray and retained its setting on restart (`gnome-job-notebook/result.json`).
+The two Ubuntu archives matched SHA-256
+`defd56a8404531818439010870bfbf3265a0159e579d97f79b3dcec89762185c`.
+
 ### Portable login from a new directory at `b37c2c1d`
 
 On GNOME Shell 51.1 the portable update from `233e8242` reopened the
