@@ -22,7 +22,7 @@ from unittest.mock import Mock, patch
 from assess import (EXPECTED_WORKER, FEDORA_45_WORKER, HOSTED_WORKERS, PROFILE_LOCK_HOSTED_WORKERS,
                     SETTINGS_DISCARD_HOSTED_WORKERS, SETTINGS_PUBLICATION_HOSTED_WORKERS,
                     SETTINGS_RESERVATION_HOSTED_WORKERS, SETTINGS_STAGE_HOSTED_WORKERS,
-                    WINDOWS_SETTINGS_APPLY_HOSTED_WORKERS, gui_source_snapshot,
+                    UPLOAD_NEW_WATCH_HOSTED_WORKERS, WINDOWS_SETTINGS_APPLY_HOSTED_WORKERS, gui_source_snapshot,
                     inventory_inputs, verify_paths, verify_siblings, worker_digest)
 from installed_backup import build_input, open_database_handle, snapshot
 from shipping_upload import empty_permission_probe, endpoint_tuple, FILENAME, IMAGE, multipart_image, verify_asset_posts
@@ -344,18 +344,24 @@ class IdentityTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, 'matching native Ubuntu worker'):
                 worker_digest(manifest, 'riscv64', True)
 
-    def test_checked_in_worker_inventory_has_platform_specific_measurements(self):
+    def test_earlier_upload_new_watcher_keeps_both_hosted_measurements(self):
+        manifest = b'earlier upload-new worker sources'
+        with patch('assess.UPLOAD_NEW_WATCH_SOURCES', hashlib.sha256(manifest).hexdigest()):
+            for arch in HOSTED_WORKERS:
+                with self.subTest(arch=arch):
+                    self.assertEqual(worker_digest(manifest, arch, True), UPLOAD_NEW_WATCH_HOSTED_WORKERS[arch])
+                    self.assertNotEqual(UPLOAD_NEW_WATCH_HOSTED_WORKERS[arch], HOSTED_WORKERS[arch])
+
+    def test_checked_in_worker_has_only_a_local_fedora_measurement(self):
         manifest_path = Path(__file__).resolve().parents[3] / 'rust-qa/performance/worker-inputs.json'
         manifest = manifest_path.read_bytes()
-        ubuntu = {arch: worker_digest(manifest, arch, True) for arch in HOSTED_WORKERS}
-        for arch, measured in ubuntu.items():
-            with self.subTest(arch=arch):
-                self.assertNotEqual(measured, HOSTED_WORKERS[arch])
+        for arch in HOSTED_WORKERS:
+            with self.subTest(arch=arch), self.assertRaisesRegex(RuntimeError, 'matching native Ubuntu worker'):
+                worker_digest(manifest, arch, True)
         with patch('assess.platform.system', return_value='Linux'), \
                 patch('assess.platform.freedesktop_os_release', return_value={'ID': 'fedora', 'VERSION_ID': '45'}):
             fedora = worker_digest(manifest, 'x86_64', False)
             self.assertNotEqual(fedora, EXPECTED_WORKER)
-            self.assertEqual(len({fedora, *ubuntu.values()}), 3)
             with self.assertRaisesRegex(RuntimeError, 'Fedora 45 x64'):
                 worker_digest(manifest, 'aarch64', False)
 
