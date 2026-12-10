@@ -158,6 +158,7 @@ pub(crate) fn text(german: bool, source: &str) -> &str {
         "Checking login startup…" => "Autostart wird geprüft…",
         "Checking the saved connection…" => "Gespeicherte Verbindung wird geprüft…",
         "Choose folder…" => "Ordner wählen…",
+        "Edit folder path manually" => "Ordnerpfad manuell bearbeiten",
         "Configuration saved" => "Konfiguration gespeichert",
         "Monitoring changed during the check. Apply the draft again." => {
             "Die Überwachung wurde während der Prüfung geändert. Bitte übernehmen Sie den Entwurf erneut."
@@ -406,10 +407,26 @@ pub(crate) fn missing_album_guidance(
     }
 }
 
-pub(crate) fn download_space_guidance(
+pub(crate) fn file_error_guidance(
     german: bool,
     message: std::borrow::Cow<'_, str>,
 ) -> std::borrow::Cow<'_, str> {
+    if german
+        && let Some((file_error, advice)) = message.rsplit_once(
+            ". This Documents portal could not provide a protected media read. The worker needs shared file locks. ",
+        )
+    {
+        let action = match advice {
+            "Grant the Flatpak access to this folder, reopen the app and enter the original path using Edit folder path manually." => {
+                "Gib den Ordner für das Flatpak frei. Öffne die App erneut und trage über „Ordnerpfad manuell bearbeiten“ den ursprünglichen Pfad ein."
+            }
+            "In the unpacked desktop, select the original folder directly." => {
+                "Wähle in der entpackten App den ursprünglichen Ordner direkt aus."
+            }
+            _ => return message,
+        };
+        return format!("{file_error}. Das Dokumentenportal unterstützt die zum Lesen benötigte gemeinsame Dateisperre nicht. {action}").into();
+    }
     let Some(path) =
         message.strip_suffix(": The download would exhaust the configured free-space reserve.")
     else {
@@ -604,7 +621,7 @@ mod tests {
     fn download_space_guidance_preserves_the_filename_and_only_translates_the_reserve() {
         let diagnostic = r"C:\Photos\Frühling 2026.jpg: The download would exhaust the configured free-space reserve.";
         for german in [true, false] {
-            let shown = download_space_guidance(german, diagnostic.into());
+            let shown = file_error_guidance(german, diagnostic.into());
             assert!(shown.starts_with(r"C:\Photos\Frühling 2026.jpg: "));
             assert!(shown.contains("1 GiB"));
             assert!(shown.contains(if german {
@@ -613,7 +630,31 @@ mod tests {
                 "destination drive"
             }));
             let refused = "/Photos/a.jpg: Immich request failed (Status(503))";
-            assert_eq!(download_space_guidance(german, refused.into()), refused);
+            assert_eq!(file_error_guidance(german, refused.into()), refused);
+        }
+    }
+
+    #[test]
+    fn portal_lock_guidance_keeps_the_failed_file_and_names_the_matching_control() {
+        let failure = "/home/Test/Größe.jpg: Function not implemented (os error 38)";
+        let reason = "This Documents portal could not provide a protected media read. The worker needs shared file locks.";
+        for (advice, german) in [
+            (
+                "Grant the Flatpak access to this folder, reopen the app and enter the original path using Edit folder path manually.",
+                text(true, "Edit folder path manually"),
+            ),
+            (
+                "In the unpacked desktop, select the original folder directly.",
+                "ursprünglichen Ordner direkt",
+            ),
+        ] {
+            let original = format!("{failure}. {reason} {advice}");
+            assert_eq!(
+                file_error_guidance(false, original.as_str().into()),
+                original
+            );
+            let shown = file_error_guidance(true, original.as_str().into());
+            assert!(shown.starts_with(failure) && shown.contains(german));
         }
     }
 

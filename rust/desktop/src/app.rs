@@ -100,6 +100,8 @@ pub struct App {
     )>,
     #[cfg(target_os = "linux")]
     folder_labels: crate::picker::document_labels::FolderLabels,
+    #[cfg(target_os = "linux")]
+    manual_path_editor: Option<u64>,
     running: Option<Running>,
     inspection: Option<Running>,
     stopping: bool,
@@ -286,6 +288,8 @@ impl App {
             picker: None,
             #[cfg(target_os = "linux")]
             folder_labels: Default::default(),
+            #[cfg(target_os = "linux")]
+            manual_path_editor: None,
             running: None,
             inspection: None,
             desktop,
@@ -659,6 +663,7 @@ impl App {
                                 #[cfg(target_os = "linux")]
                                 {
                                     self.folder_labels = Default::default();
+                                    self.manual_path_editor = None;
                                 }
                                 self.dirty = true;
                             }
@@ -983,6 +988,7 @@ impl App {
                         #[cfg(target_os = "linux")]
                         {
                             self.folder_labels = Default::default();
+                            self.manual_path_editor = None;
                         }
                         self.key_display = KeyDisplay::Hidden;
                         // A previous replacement may now be saved. Undo must not bring it
@@ -1252,7 +1258,7 @@ impl App {
         );
         #[cfg(windows)]
         let display = error.into();
-        crate::language::download_space_guidance(self.german(), display)
+        crate::language::file_error_guidance(self.german(), display)
     }
 
     fn overview(&mut self, ui: &mut Ui) {
@@ -1439,6 +1445,21 @@ impl App {
             let portal_label = source["path"]
                 .as_str()
                 .and_then(|p| self.folder_labels.display(p));
+            #[cfg(target_os = "linux")]
+            let portal_label = if let Some(label) = portal_label {
+                let mut manual = self.manual_path_editor == Some(editor_id);
+                if ui
+                    .check(true, &mut manual, tr(ui, "Edit folder path manually"))
+                    .changed()
+                {
+                    self.manual_path_editor = manual.then_some(editor_id);
+                }
+                // Manual editing starts with the stored grant. The host label
+                // is informational and never becomes the source of a new path.
+                (!manual).then_some(label)
+            } else {
+                None
+            };
             #[cfg(windows)]
             let portal_label: Option<&str> = None;
             if let Some(mut label) = portal_label {

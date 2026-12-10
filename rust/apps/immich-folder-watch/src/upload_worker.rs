@@ -334,9 +334,14 @@ fn media_read_error(path: &Path, error: &io::Error) -> String {
         && std::env::var_os("XDG_RUNTIME_DIR")
             .is_some_and(|dir| path.starts_with(Path::new(&dir).join("doc")))
     {
+        let guidance = if Path::new("/.flatpak-info").is_file() {
+            "Grant the Flatpak access to this folder, reopen the app and enter the original path using Edit folder path manually."
+        } else {
+            "In the unpacked desktop, select the original folder directly."
+        };
         return format!(
             "{error}. This Documents portal could not provide a protected media read. \
-             The worker needs shared file locks. In the unpacked desktop, select the original folder directly."
+             The worker needs shared file locks. {guidance}"
         );
     }
     error.to_string()
