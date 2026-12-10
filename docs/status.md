@@ -35,6 +35,30 @@ Job Notebook completed its hidden job and reopened its saved setting.
 Quitting the notebook left the product running in the same GNOME session.
 See `gnome-job-notebook/result.json` in that directory.
 
+### Replacement of an existing file in Upload new files
+
+On Linux x64 the signed 3.0.4 watcher and the Rust package at
+`3a7713c7` each uploaded the replacement of an unmapped baseline file
+while monitoring was active. Its path, four-byte length and modification
+time were the same. Its inode and contents changed. Both watchers also
+uploaded the control photo, retained both mappings and sent neither file
+again after restart. The previous Rust package at `d5d06cb0` uploaded
+only the control. The local NTFS run is outstanding. See
+`artifacts/rust/prototype/3a7713c/checks/upload-new-replacement/packaged-comparison.json`
+(SHA-256 `0be36012709dc99b38e958ea72f0337638dd529d001bb13796e5f6c20e0cf630`).
+
+### Windows 1.6.3 service import with an untouched default profile
+
+In the local standard-user trial, the portable `d5d06cb0` worker
+refused to select the service import after confirming the old profile
+and its permissions. It reported “An independent Rust profile appeared
+before handover.” The original settings and permissions survived.
+`233e8242` rechecks the held default profile before publishing the import.
+The later `c0482ebd` change also reserves the default profile name during
+desktop startup and checks imported media and file-log destinations.
+Successful native service handover is still outstanding. See
+`artifacts/rust/prototype/d5d06cb/checks/windows-service-portable/verified-product-refusal.json`.
+
 ### Installed GNOME update at `d5d06cb0`
 
 In a private GNOME Shell 51.1 session, the update from `1311dc8c` to
