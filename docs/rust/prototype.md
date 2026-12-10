@@ -800,7 +800,8 @@ with `--background`. A second launch activates the same desktop. Worker
 commands without `--profile` select the same copy. Run
 `immich-folder-watch-worker select-profile` to see the selection before opening it.
 For a direct switch from the signed .NET 3.0.4 Flatpak to the private
-`6db0f777` package, use the Linux x64 host helper from `edf5c22e`.
+`a9cc62d9` package, use the Linux x64 host helper from `5b3bf74e`.
+For `6db0f777`, use the helper from `edf5c22e`.
 For the earlier `d5d06cb0` package, use the helper from `27b98e9c`.
 Confirm the displayed profile in the newly installed editor. The helper
 can resume an interrupted installation using the originally selected signed
@@ -1064,9 +1065,12 @@ When GNOME supplies a Documents portal grant, the folder editor and sync
 errors on the overview show the original folder path once the portal identifies
 it. Until then the overview shows the access path. Saved settings and worker
 logs keep the grant path. Some Documents portal versions lack shared
-file locks. If the worker reports this error, select the original folder
-directly in the unpacked desktop. For the local Flatpak, you can
-[grant one test folder and enter its original path](../../tools/rust-qa/prototype/flatpak/README.md#use-an-external-test-folder).
+file locks. If the worker reports this error in the unpacked desktop,
+select the original folder directly. In the installed Flatpak,
+[grant the app access to that folder](../../tools/rust-qa/prototype/flatpak/README.md#use-an-external-test-folder)
+and reopen the editor. Select the existing source, check **Edit folder path
+manually** and replace the stored grant with the original absolute path.
+**Save and apply** keeps the other settings on the same row.
 On Windows the portable editor and profile
 import dialogs follow the active Windows contrast theme. Changing themes
 updates the open window. Start at login is available under

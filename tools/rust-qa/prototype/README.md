@@ -571,6 +571,14 @@ hidden. Fedora GNOME 51 uses this application phase for XDG autostart. This
 trial covers session initialization after authentication. GDM and PAM are
 outside the private session.
 
+For the `6db0f777` to `589014bd` update, use
+`linux-x64/immich-folder-watch-linux-x64.tar.gz` under
+`artifacts/rust/prototype/6db0f77` and `artifacts/rust/prototype/589014b`.
+Run `--old-running --session-manager` for the disabled and enabled startup
+settings. Run `--remove-old --imported-from DONOR --session-manager` in a
+fresh directory for a registered .NET profile. Compare its four mappings
+before the new login upload and its fifth mapping afterwards.
+
 For `--imported-from DONOR`, use
 `artifacts/rust/prototype/cbf4e11/gnome-guided-second-import/run/resumed-profile`
 from the signed Flatpak trial. This directory contains the later

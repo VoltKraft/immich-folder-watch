@@ -32,6 +32,9 @@ the December 4 backing-image checksum finding and its impact on the next guest r
 For the [local Rust Flatpak](tools/rust-qa/prototype/flatpak/README.md),
 use a fresh test installation to check the normal desktop launch, second
 activation, transfer history through an update and ordinary uninstall.
+For changes to an existing chooser-selected source, run the stock portal's
+[folder repair comparison](tools/rust-qa/prototype/flatpak/README.md#use-an-external-test-folder).
+Check the user's explicit folder grant, both originals and a normal restart.
 Use the
 [isolated Immich server fixture](tools/rust-qa/prototype/immich_server.py)
 to verify real transfer bytes and recoverable trash. Repeat the

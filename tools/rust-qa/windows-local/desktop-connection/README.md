@@ -274,10 +274,11 @@ python3 -B tools/rust-qa/windows-local/desktop-connection/install.py \
   --portable-update-from "$previous_zip" "$previous_receipt" "$vc_redist_x64"
 ```
 
-For the update from `6dc70469` to `1869f8e1`, use
+For the update from `6db0f777` to `589014bd`, use
 `windows-x64/immich-folder-watch-windows-x64.zip` and `checks/windows-package.json`
-under each revision's directory in `artifacts/rust/prototype`. The previous
-ZIP has SHA-256 `3ae545dd2ea8533ea7365c0a47857fb12cb3d5c9ed310f299c261720123056f0`.
+under `artifacts/rust/prototype/6db0f77` and `artifacts/rust/prototype/589014b`,
+respectively. The previous ZIP has SHA-256
+`53fa0808f207b2d5c1ebc031c69f288641c7d3649094e9e0b2f504eb1de4b9be`.
 The [accepted archive hashes](runtime_disc.py) also cover earlier controls.
 Use the signed offline runtime below and the private Immich peer above. With login
 disabled, the observer opens the new program while the original still runs

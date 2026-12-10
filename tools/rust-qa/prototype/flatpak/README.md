@@ -41,7 +41,8 @@ the [return to .NET](../../../../docs/rust/prototype.md#switch-from-the-installe
 
 Start with the per-user .NET 3.0.4 installation and its synthetic test
 profile. Use **Quit** in all its sessions. For the Rust Flatpak from
-`6db0f777`, use the Linux x64 host helper from `edf5c22e`. The private
+`a9cc62d9`, use the Linux x64 host helper from `5b3bf74e`. For
+`6db0f777`, use the helper from `edf5c22e`. The private
 signed origin must offer this exact build. For the earlier `d5d06cb0`
 package, use the helper from `27b98e9c`. That helper also recognizes
 `a75c82dc` for installations using that package.
@@ -90,7 +91,8 @@ pre-import YAML selects the original history.
 
 ## Update the installed Rust app with its imported profile
 
-To update from `d5d06cb0` to `6db0f777`, use the Linux x64 host helper
+To update from `6db0f777` to `a9cc62d9`, use the Linux x64 host helper
+from `5b3bf74e`. For `d5d06cb0` to `6db0f777`, use the helper
 from `edf5c22e`. For an update to `d5d06cb0`, use the helper from
 `f7b404a9`. Quit the installed editor. When the same signed private
 origin offers this update, run the following as the user who imported the
@@ -241,10 +243,12 @@ For example, for an existing test folder in Pictures, run
 flatpak override --user --filesystem="$HOME/Pictures/IFW-Test" io.github.voltkraft.immich-folder-watch
 ```
 
-Reopen the editor. In **Folders**, enter that folder's absolute path as
-text in **Local folder**, then choose **Save and apply**. The app can read
-and write the granted directory. A neighboring directory stayed inaccessible
-in the native trial.
+Reopen the editor. In **Folders**, select the existing source and check
+**Edit folder path manually**. **Local folder** now shows the stored
+Documents portal path. Replace it with the absolute path you granted, such
+as `/home/alex/Pictures/IFW-Test`, and choose **Save and apply**. This
+changes the path on that row and retains its mode, album and filters.
+For a new source, type the granted path directly into **Local folder**.
 
 ## Build from a portable archive
 
@@ -302,3 +306,18 @@ For the explicit single-directory grant, use
 python3 -B tools/rust-qa/prototype/flatpak/gnome_trial.py \
   --mode single-folder --output "$results/direct" "$newer_bundle"
 ```
+
+For an existing source saved through the chooser, run the archived
+`6db0f777` bundle and the corrected bundle in separate fresh test accounts.
+
+```sh
+python3 -B tools/rust-qa/prototype/flatpak/gnome_trial.py \
+  --mode repair-portal-control --output "$results/old-source" "$previous_bundle"
+python3 -B tools/rust-qa/prototype/flatpak/gnome_trial.py \
+  --mode repair-portal --output "$results/edited-source" "$corrected_bundle"
+```
+
+The stock Documents portal refuses the shared file lock. After granting
+direct access to the single test directory, check the existing source in
+**Folders**, its album and filters, the independent upload folder and
+the originals returned by Immich after restart.

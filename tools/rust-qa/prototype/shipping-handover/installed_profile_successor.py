@@ -99,7 +99,7 @@ def installer_child(process, commit):
         proc = Path('/proc', pid)
         try:
             argv = (proc / 'cmdline').read_bytes().split(b'\0')
-        except FileNotFoundError:
+        except (FileNotFoundError, ProcessLookupError):
             continue
         required = (b'update', b'--user', b'--commit=' + commit.encode(), REF.encode())
         if argv[0] == b'/usr/bin/flatpak' and all(arg in argv for arg in required):
