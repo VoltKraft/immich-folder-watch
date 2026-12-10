@@ -41,6 +41,21 @@ the tray and retained its setting on restart (`gnome-job-notebook/result.json`).
 The two Ubuntu archives matched SHA-256
 `defd56a8404531818439010870bfbf3265a0159e579d97f79b3dcec89762185c`.
 
+On the local Windows Server 2025 x64 VM, the same update kept disabled
+login startup off. With startup enabled, the new Explorer process after
+sign-out and sign-in launched the relocated editor from
+`C:\ifw-ui\Portable Größe 50%=Fotos`. Its worker selected the previous
+profile with all five asset IDs. Immich returned the exact sixth photo
+from `QA All`. Uploads rose from three to four and downloads stayed at
+two. Job Notebook passed in the same standard account. The 3 GiB VM shut
+down normally. Windows had reused a worker PID in the first attempt. The
+repeated trial identified processes by PID and creation time, with its own
+private profile and server. See
+`artifacts/rust/prototype/40f2829/checks/windows-portable-update/verified.json`
+(SHA-256 `83c59095816c976b325bfa555c9a141260cc15c52a572d00f71237bc5fee4721`).
+The two Windows archives matched SHA-256
+`1262c2e8233775062990484911a445f8e08e64e0a35d1fcaaf314c8a07949bde`.
+
 ### Portable login from a new directory at `b37c2c1d`
 
 On GNOME Shell 51.1 the portable update from `233e8242` reopened the

@@ -279,6 +279,14 @@ Rust transfer time before adding D. All four originals arrived once.
 
 ### Login startup after moving a portable update
 
+After updating `b37c2c1d` to `40f2829a`, a real Windows sign-in started
+the new editor and worker with the old profile and all five mappings. One
+new original arrived once. GNOME started the new copy through GIO and the
+generated systemd user unit with the same database. A registered .NET
+profile retained its selection and transfer history. Both platforms also
+kept a disabled login entry off.
+[Native desktop results](../status.md#portable-login-from-a-new-directory-at-40f2829a).
+
 The update from `233e8242` to `b37c2c1d` passed on both x64 desktops.
 Windows Explorer started the relocated editor after sign-out and sign-in.
 The worker kept all five mappings and added one upload. GNOME started the

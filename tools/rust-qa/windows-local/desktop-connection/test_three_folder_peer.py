@@ -1,9 +1,27 @@
 import hashlib
 import json
+from pathlib import Path
+import runpy
 import unittest
 from unittest.mock import Mock
 
 from three_folder_peer import ALBUMS, LOGIN_PHOTO, original, verify_login
+
+
+class SessionProcessTests(unittest.TestCase):
+    def test_windows_can_reuse_a_pid_after_the_held_process_exits(self):
+        trial = Path(__file__).resolve().parents[2]/'prototype/shipping-handover/windows/three_folders.py'
+        verify = runpy.run_path(str(trial))['verify_processes']
+        first = '2026-12-10T12:00:00.0000001Z'
+        second = '2026-12-10T12:00:00.0000002Z'
+        third = '2026-12-10T12:00:01.0000000Z'
+        configure = dict(editorPid=7, editorStart=first, workerPids=[101, 101], workerStarts=[first, second], exit=0)
+        restart = dict(editorPid=7, editorStart=second, workerPids=[101], workerStarts=[third], exit=0)
+        verify([configure, restart])
+        for change in (dict(editorStart=first), dict(workerStarts=[second]), dict(workerStarts=[]),
+                       dict(workerPids=[7]), dict(exit=None), dict(exit=1)):
+            with self.subTest(change=change), self.assertRaises(AssertionError):
+                verify([configure, {**restart, **change}])
 
 
 class LoginPeerTests(unittest.TestCase):

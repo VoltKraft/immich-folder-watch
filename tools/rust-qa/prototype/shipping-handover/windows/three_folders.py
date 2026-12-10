@@ -2,6 +2,7 @@
 import argparse
 from contextlib import closing
 import ctypes
+from datetime import datetime
 import hashlib
 import json
 import os
@@ -180,9 +181,7 @@ def trial(work, server, spec, editor, worker, disc):
         if session == 'restart':
             assert len(inventories) > reads, 'Restart did not read the mirror album'
             verify_host('restart')
-    assert all(s['exit'] == 0 for s in sessions) and len({s['editorPid'] for s in sessions}) == len(sessions_to_run)
-    pids = [pid for s in sessions for pid in s['workerPids']]
-    assert len(pids) == len(set(pids)) == len(sessions_to_run) + 1
+    verify_processes(sessions)
     assert results['initial'] == results['stopped']
     assert results['stopped']['rows'] == results['paused']['rows']
     assert results['stopped']['clock'] == results['paused']['clock'] < results['resumed']['clock'] < results['live']['clock']
@@ -194,6 +193,26 @@ def trial(work, server, spec, editor, worker, disc):
         assert all(right['files'][k] == v for k,v in left['files'].items())
     return dict(observations=results, sessions=sessions, publishedWhileStopped=published,
                 observedPauseSeconds=pause_seconds, restartInventoryReads=len(inventories)-reads)
+
+
+def verify_processes(sessions):
+    def identity(pid, start):
+        assert type(pid) is int and pid > 0 and start.endswith('Z')
+        datetime.fromisoformat(start)
+        return pid, start
+
+    editors = set()
+    workers = set()
+    for index, session in enumerate(sessions):
+        assert type(session['exit']) is int and session['exit'] == 0
+        ids = session['workerPids']
+        starts = session['workerStarts']
+        assert len(ids) == len(starts) == (2 if index == 0 else 1)
+        editors.add(identity(session['editorPid'], session['editorStart']))
+        for pid, start in zip(ids, starts):
+            assert pid != session['editorPid']
+            workers.add(identity(pid, start))
+    assert len(editors) == len(sessions) and len(workers) == len(sessions) + 1
 
 
 def main():

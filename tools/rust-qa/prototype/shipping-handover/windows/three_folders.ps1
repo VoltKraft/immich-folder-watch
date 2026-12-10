@@ -6,6 +6,7 @@ $mode="Three folders ($phase)"
 $area=$env:IFW_MODE_AREA
 $clocks=@{}
 $workers=[Collections.Generic.List[int]]::new()
+$workerTimes=[Collections.Generic.List[string]]::new()
 $runtimeImages=[Collections.Generic.List[object]]::new()
 $portableLaunch=$null
 
@@ -64,6 +65,7 @@ function Capture-Worker {
             $child=Get-Process -Id $found[0].ProcessId -ErrorAction Stop
             $null=$child.Handle
             $workers.Add($child.Id)
+            $workerTimes.Add($child.StartTime.ToUniversalTime().ToString('o'))
             Record-Runtime $child
             return $child
         }
@@ -115,6 +117,7 @@ if ($env:IFW_PORTABLE_UPDATE -and $phase -in 'login','restart') {
 }else{$proc=Start-Editor}
 $identity=Get-Process -Id $proc.Id
 $handle=$identity.Handle
+$editorStart=$identity.StartTime.ToUniversalTime().ToString('o')
 $child=$null
 $overview=$null
 try{
@@ -176,7 +179,8 @@ try{
     Use-Control 'quit'
     $exit=[NativeEditor]::ExitCode($handle,16000)
     if($exit -ne 0 -or -not $child.WaitForExit(16000)){throw 'Ordinary editor Quit failed'}
-    $report=@{editorPid=$proc.Id;workerPids=$workers.ToArray();exit=$exit;overview=$overview;visibleClocks=$clocks;
+    $report=@{editorPid=$proc.Id;editorStart=$editorStart;workerPids=$workers.ToArray();workerStarts=$workerTimes.ToArray();
+      exit=$exit;overview=$overview;visibleClocks=$clocks;
       actions=$actions.ToArray();uiCulture=[Globalization.CultureInfo]::CurrentUICulture.Name}
     if ($portableLaunch) {$report.portableLaunch=$portableLaunch;$report.runtimeImages=$runtimeImages.ToArray()}
     if ($env:IFW_PORTABLE_UPDATE) {
