@@ -85,10 +85,30 @@ def observe(report_path, proceed):
         return dict(before=previous, after=current, photo=sample, port=server.server_port, observedAlbumRead=True)
 
 
+def verify_raw_upload(server, before, after):
+    uploads = server['uploads']
+    assert len(uploads) == after['uploadCount'] == before['uploadCount'] + 1
+    assert len(server['downloads']) == before['downloadCount'] == after['downloadCount']
+    [new] = uploads[before['uploadCount']:]
+    expected = dict(name=PHOTO, id=after['history']['ids'][PHOTO], sha256=after['photo']['sha256'],
+                    status=201, result='created')
+    assert all(new[key] == value for key, value in expected.items())
+    assert all(old['name'] != PHOTO and old['id'] != new['id'] for old in uploads[:-1])
+    requests = server['requests']
+    count = after['requests'] - before['requests']
+    assert 0 < count <= len(requests)
+    successful_posts = [n for n, (method, path, status) in enumerate(requests)
+                        if method == 'POST' and urlsplit(path).path == '/api/assets' and 200 <= status < 300]
+    assert len(successful_posts) == 1
+    index = successful_posts[0]
+    assert index >= len(requests) - count and requests[index][2] == new['status']
+
+
 def verify(inputs, guest, server):
     assert inputs['portableUpdate']['checkLoginPeer'] and guest['standardUser']
     assert server['sourceRevision'] == guest['sourceRevision'] == inputs['revision']
     assert server['packageSha256'] == guest['packageSha256'] == inputs['packageSha256']
+    runpy.run_path(str(HERE/'portable_update.py'))['verify'](inputs, guest)
     signed_in = guest['windowsLogin']
     assert signed_in['previousLogon'] != signed_in['currentLogon'] and signed_in['parentPid'] == signed_in['explorer']
     process = signed_in['onlineProcess']
@@ -96,6 +116,7 @@ def verify(inputs, guest, server):
     assert process['exitedInTime'] is True and process['wroteResult'] is True
     online = signed_in['online']
     before, after = (server['checks'][stage] for stage in ('login-online', 'login-upload'))
+    verify_raw_upload(server, before, after)
     assert online['before'] == before['history'] == signed_in['history']
     assert online['after'] == after['history'] and online['port'] == guest['loginPeerPort']
     assert online['observedAlbumRead'] and online['after']['clock'] > online['before']['clock']

@@ -195,10 +195,16 @@ def trial(work, server, spec, editor, worker, disc):
                 observedPauseSeconds=pause_seconds, restartInventoryReads=len(inventories)-reads)
 
 
-def verify_processes(sessions):
+def verify_processes(sessions, *, allow_legacy=False):
+    # Older sealed media recorded only PIDs. Keep their original stricter PID check.
+    legacy = allow_legacy and all(
+        'editorStart' not in session and 'workerStarts' not in session for session in sessions)
+
     def identity(pid, start):
-        assert type(pid) is int and pid > 0 and start.endswith('Z')
-        datetime.fromisoformat(start)
+        assert type(pid) is int and pid > 0
+        if not legacy:
+            assert start.endswith('Z')
+            datetime.fromisoformat(start)
         return pid, start
 
     editors = set()
@@ -206,9 +212,9 @@ def verify_processes(sessions):
     for index, session in enumerate(sessions):
         assert type(session['exit']) is int and session['exit'] == 0
         ids = session['workerPids']
-        starts = session['workerStarts']
+        starts = [None] * len(ids) if legacy else session['workerStarts']
         assert len(ids) == len(starts) == (2 if index == 0 else 1)
-        editors.add(identity(session['editorPid'], session['editorStart']))
+        editors.add(identity(session['editorPid'], None if legacy else session['editorStart']))
         for pid, start in zip(ids, starts):
             assert pid != session['editorPid']
             workers.add(identity(pid, start))

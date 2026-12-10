@@ -518,6 +518,8 @@ def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=N
     if portable:
         key = 'portableUpdate' if portable_update else 'runtimeControl'
         inputs[key] = runtime['stage_packages'](job, portable, package, receipt, files, update=bool(portable_update))
+        if portable_update:
+            inputs[key]['checkProcessLifetime'] = True
         if check_launch_aliases:
             inputs[key]['checkLaunchAliases'] = True
         if check_login_peer:
@@ -864,7 +866,9 @@ def validate_result(inputs, desktop, result):
         if 'runtimeControl' in inputs:
             runpy.run_path(str(QA/'shipping-handover/windows/portable_runtime.py'))['verify'](inputs, result)
         expected = ('initial', 'stopped', 'paused', 'resumed', 'live', 'restart')
-        expected_workers = [2, 1, 1, 1] if 'portableUpdate' in inputs else [2, 1]
+        expected_sessions = 4 if 'portableUpdate' in inputs else 2
+        runpy.run_path(str(QA/'shipping-handover/windows/three_folders.py'))['verify_processes'](
+            sessions, allow_legacy=True)
         if 'portableUpdate' in inputs:
             runpy.run_path(str(QA/'shipping-handover/windows/portable_update.py'))['verify'](
                 inputs, result, require_disabled_check=True)
@@ -876,10 +880,7 @@ def validate_result(inputs, desktop, result):
         if (result['packageSha256'] != inputs['packageSha256'] or tuple(observations) != expected
                 or observations['initial'] != observations['stopped'] or observations['live'] != observations['restart']
                 or result['restartInventoryReads'] < 1 or result['observedPauseSeconds'] < 3
-                or len({s['editorPid'] for s in sessions}) != len(expected_workers)
-                or any(session['exit'] != 0 for session in sessions)
-                or [len(session['workerPids']) for session in sessions] != expected_workers
-                or len({pid for session in sessions for pid in session['workerPids']}) != sum(expected_workers)):
+                or len(sessions) != expected_sessions):
             raise RuntimeError('The three-folder session did not confirm pause, resume and an ordinary restart.')
     if inputs['trial'] in GUIDED_STAGES:
         stages = GUIDED_STAGES[inputs['trial']]

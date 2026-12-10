@@ -305,6 +305,14 @@ python3 -B tools/rust-qa/prototype/shipping-handover/windows/portable_login_peer
   "$new_evidence/immich/attempt-1/login-server.json"
 ```
 
+In a new trial, `windowsLogin.processLifetime` in the native receipt
+records Explorer, the editor and its worker before and after the transfer.
+The observer keeps handles to all three until the upload completes. Check
+their executable paths, creation times, parent processes and the complete
+profile argument. The two logon SIDs must differ. Windows can reuse a PID
+after a process exits. The server receipt must show exactly one new upload
+request and the corresponding asset ID and original bytes.
+
 The local Windows Server 2025 x64 trial on December 7 upgraded `1869f8e1`
 to `d5d06cb0`. Login startup remained off when the new executable first
 opened. With startup enabled, the new Explorer process launched the editor

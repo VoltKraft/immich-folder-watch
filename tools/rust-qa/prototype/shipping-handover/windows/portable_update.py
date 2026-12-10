@@ -1,9 +1,65 @@
 """Cross-check the archived donor, relocated shell link and editor processes observed by Windows."""
 from contextlib import closing
 import json
+import re
 from pathlib import Path, PureWindowsPath
 import sqlite3
 import sys
+
+
+def command_args(command):
+    # The fixture emits complete quoted paths or single unquoted words. Windows
+    # paths cannot contain a quote; reject other quoting instead of guessing.
+    token = r'"[^"\r\n]*"|[^"\s]+'
+    assert re.fullmatch(rf'(?:{token})(?:[ \t]+(?:{token}))*[ \t]*', command)
+    return [word.strip('"') for word in re.findall(token, command)]
+
+
+def editor_command(command, program, arguments):
+    image, *rest = command_args(command)
+    assert PureWindowsPath(image) == PureWindowsPath(program) and rest == arguments
+
+
+def worker_command(command, program, profile):
+    image, *args = command_args(command)
+    assert PureWindowsPath(image) == PureWindowsPath(program)
+    assert args[:2] == ['--profile', profile]
+    assert not any(word.lower().split('=', 1)[0] == '--profile' for word in args[2:])
+    assert args[2:3] == ['watch'] or args[2:5] == ['--expect-profile', 'default', 'watch']
+
+
+def process_sample(sample, editor, profile):
+    shell, app, child = (sample[key] for key in ('explorer', 'editor', 'worker'))
+    assert all(type(p['pid']) is int and p['pid'] > 0 for p in (shell, app, child))
+    assert len({p['pid'] for p in (shell, app, child)}) == 3
+    assert 0 < shell['session'] == app['session'] == child['session']
+    assert app['parent'] == shell['pid'] and child['parent'] == app['pid']
+    # Win32 FILETIME ticks preserve the precision of GetProcessTimes.
+    assert all(type(p['started']) is int for p in (shell, app, child))
+    assert 0 < shell['started'] <= app['started'] <= child['started']
+    assert PureWindowsPath(shell['image']) == PureWindowsPath(r'C:\Windows\explorer.exe')
+    worker = PureWindowsPath(editor).with_name('immich-folder-watch-worker.exe')
+    assert PureWindowsPath(app['image']) == PureWindowsPath(editor) and PureWindowsPath(child['image']) == worker
+    editor_command(app['command'], editor, ['--autostart', '--profile', profile])
+    worker_command(child['command'], worker, profile)
+
+
+def signin_commands(signin, editor, profile):
+    worker = PureWindowsPath(editor).with_name('immich-folder-watch-worker.exe')
+    assert signin['parentPid'] == signin['explorer']
+    editor_command(signin['editorCommand'], editor, ['--autostart', '--profile', profile])
+    worker_command(signin['workerCommand'], worker, profile)
+
+
+def verify_lifetime(signin, editor, profile, required):
+    if not required and 'processLifetime' not in signin:
+        return
+    before, after = (signin['processLifetime'][phase] for phase in ('before', 'after'))
+    assert before == after and signin['previousSid'] == signin['sid']
+    process_sample(before, editor, profile)
+    for role, pid, raw in (('editor', 'editorPid', 'editorCommand'), ('worker', 'workerPid', 'workerCommand')):
+        assert before[role]['pid'] == signin[pid] and before[role]['command'] == signin[raw]
+    assert before['explorer']['pid'] == signin['explorer'] and before['explorer']['session'] == signin['session']
 
 
 def verify(inputs, result, *, require_disabled_check=False):
@@ -29,7 +85,8 @@ def verify(inputs, result, *, require_disabled_check=False):
     elif require_disabled_check:
         detail = disabled['error'] if disabled else 'The guest did not record the observation.'
         raise ValueError(f'Could not verify disabled login startup: {detail}')
-    profile = old['arguments'].split('"')[1]
+    profile = result['profile']
+    assert command_args(old['arguments']) == ['--autostart', '--profile', profile]
     for session, phase in [(opened, 'update'), (login, 'login'), (restarted, 'restart')]:
         evidence = session['relocation']
         entry = evidence['after']
@@ -38,10 +95,11 @@ def verify(inputs, result, *, require_disabled_check=False):
         assert PureWindowsPath(entry['directory']) == PureWindowsPath(newer).parent
         assert evidence['editor'].lower() == entry['target'].lower() == newer.lower()
         assert PureWindowsPath(evidence['worker']) == PureWindowsPath(newer).with_name('immich-folder-watch-worker.exe')
-        assert evidence['phase'] == phase and profile in evidence['workerCommand']
+        assert evidence['phase'] == phase
+        worker_command(evidence['workerCommand'], evidence['worker'], profile)
         assert evidence['neighbour'] == configured['relocation']['neighbour']
         if phase != 'update':
-            assert old['arguments'] in evidence['editorCommand']
+            editor_command(evidence['editorCommand'], newer, ['--autostart', '--profile', profile])
     assert result['observations']['live'] == result['observations']['restart']
     assert {r['assetId'] for r in result['observations']['resumed']['rows'].values()} < {
         r['assetId'] for r in result['observations']['live']['rows'].values()}
@@ -50,13 +108,15 @@ def verify(inputs, result, *, require_disabled_check=False):
     assert all(image['runtime'].lower() == installer['systemDll'].lower() for session in result['sessions']
                for image in session['runtimeImages'])
     signin = result['windowsLogin']
-    assert signin['previousLogon'] != signin['currentLogon'] and signin['previousExplorer'] != signin['explorer']
+    assert all(re.fullmatch(r'S-1-5-5-\d+-\d+', signin[key]) for key in ('previousLogon', 'currentLogon'))
+    assert signin['previousLogon'] != signin['currentLogon']
     assert signin['session'] > 0 and signin['editorPid'] != signin['workerPid'] and signin['quit']
     assert len(signin['shortcutSha256']) == 64 and signin['startupArguments'] == old['arguments']
     assert PureWindowsPath(signin['startupTarget']) == PureWindowsPath(newer)
     assert PureWindowsPath(signin['startupDirectory']) == PureWindowsPath(newer).parent
-    assert signin['editor'].lower() == newer.lower() and old['arguments'] in signin['editorCommand']
-    assert result['profile'] == profile and profile in signin['workerCommand']
+    assert signin['editor'].lower() == newer.lower() and result['profile'] == profile
+    signin_commands(signin, newer, profile)
+    verify_lifetime(signin, newer, profile, donor.get('checkProcessLifetime', False))
     prior = result['observations']['restart']
     assert signin['history']['clock'] == prior['clock'] and signin['history']['ids'] == {
         name: row['assetId'] for name, row in prior['rows'].items()}
@@ -71,7 +131,9 @@ def verify(inputs, result, *, require_disabled_check=False):
             assert run['editorPid'] != run['workerPid'] and run['activatedSameWorker'] and run['quit']
             assert PureWindowsPath(run['editor']) == PureWindowsPath(newer)
             assert PureWindowsPath(run['worker']) == PureWindowsPath(newer).with_name('immich-folder-watch-worker.exe')
-            assert flag in run['editorCommand'] and profile in run['workerCommand']
+            args = ['--profile', profile, flag] if run is direct else [flag, '--profile', profile]
+            editor_command(run['editorCommand'], entry, args)
+            worker_command(run['workerCommand'], run['worker'], profile)
         assert direct['entryPid'] == direct['editorPid'] and starter['entryPid'] != starter['editorPid']
 
 
@@ -90,7 +152,9 @@ def main():
     # Keep SQLite clocks and NTFS identities in the original Python JSON representation.
     action, report_file, *paths = sys.argv[1:]
     report = json.loads(Path(report_file).read_bytes())
-    if action == 'history' and len(paths) == 1:
+    if action == 'history' and len(paths) in (1, 2):
+        if len(paths) == 2:
+            process_sample(json.loads(Path(paths[0]).read_bytes()), report['sessions'][-1]['relocation']['editor'], report['profile'])
         result = history(report)
     elif action == 'merge' and len(paths) in (3, 4):
         login = json.loads(Path(paths[0]).read_bytes())

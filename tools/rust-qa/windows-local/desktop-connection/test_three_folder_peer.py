@@ -9,6 +9,33 @@ from three_folder_peer import ALBUMS, LOGIN_PHOTO, original, verify_login
 
 
 class SessionProcessTests(unittest.TestCase):
+    def test_host_accepts_new_processes_with_recycled_ids_and_replays_older_media(self):
+        install = runpy.run_path(str(Path(__file__).with_name('install.py')))
+        executables = {name: 'a'*64 for name in install['PACKAGE_FILES'] if name.endswith('.exe')}
+        inputs = dict(trial='three-folders', revision='rev', packageSha256='zip',
+                      files={'app/'+name: digest for name, digest in executables.items()})
+        desktop = dict(fs='NTFS', label='IFWDesktop', user='ifw-ui', administrator=False,
+                       session=1, explorer=11, preparationMediumAbsent=True, logonCleanup=True)
+        first, second, third = [f'2026-12-10T12:00:0{i}.0000000Z' for i in range(3)]
+        sessions = [dict(editorPid=7, editorStart=first, workerPids=[101, 101],
+                         workerStarts=[first, second], exit=0),
+                    dict(editorPid=7, editorStart=second, workerPids=[101], workerStarts=[third], exit=0)]
+        result = dict(sourceRevision='rev', sha256=executables, standardUser=True, architecture='AMD64',
+                      packageSha256='zip', observedPauseSeconds=3, restartInventoryReads=1, sessions=sessions,
+                      observations=dict.fromkeys(('initial', 'stopped', 'paused', 'resumed', 'live', 'restart'), {}))
+        validate = install['validate_result']
+        validate(inputs, desktop, result)
+        sessions[1]['workerStarts'] = [second]
+        with self.assertRaises(AssertionError):
+            validate(inputs, desktop, result)
+        for session in sessions:
+            del session['editorStart'], session['workerStarts']
+        with self.assertRaises(AssertionError):
+            validate(inputs, desktop, result)
+        sessions[0]['workerPids'] = [101, 102]
+        sessions[1].update(editorPid=8, workerPids=[103])
+        validate(inputs, desktop, result)
+
     def test_windows_can_reuse_a_pid_after_the_held_process_exits(self):
         trial = Path(__file__).resolve().parents[2]/'prototype/shipping-handover/windows/three_folders.py'
         verify = runpy.run_path(str(trial))['verify_processes']
