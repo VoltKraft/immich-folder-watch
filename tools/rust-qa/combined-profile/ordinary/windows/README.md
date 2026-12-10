@@ -55,6 +55,16 @@ The archive contains the following evidence.
 
 ## Reproduce or update the source index
 
+For the recursive Linux upload-new watcher at `201f47dc`, two offline
+resolvers on Linux x64 produced the same 20 files. One used the retained
+registry and the other extracted the original crate archives. Both receipts
+have SHA-256 `e080eb67aedad2121245c87ea1a6d90d2eddffbf0ca55ac03747c473d9721f21`.
+Compared with `5dfa11b0`, only the three project inventories changed.
+Each records the new Git contents of `safe-fs/src/watch.rs` and
+`safe-fs/src/watch_linux.rs`. Both Windows verifiers accepted the matching
+inventories and rejected the previous and current inventories against each
+other's index. See `artifacts/rust/prototype/201f47d/combined-selection/verified.json`.
+
 The album selection change in `42b85db5` added a method to
 `tools/rust-qa/yaml/src/model.rs`. Both Windows renderers include that
 file in their retained source archive. At `5dfa11b0`, two offline runs on
