@@ -83,9 +83,15 @@ while monitoring was active. Its path, four-byte length and modification
 time were the same. Its inode and contents changed. Both watchers also
 uploaded the control photo, retained both mappings and sent neither file
 again after restart. The previous Rust package at `d5d06cb0` uploaded
-only the control. The local NTFS run is outstanding. See
+only the control. See
 `artifacts/rust/prototype/3a7713c/checks/upload-new-replacement/packaged-comparison.json`
 (SHA-256 `0be36012709dc99b38e958ea72f0337638dd529d001bb13796e5f6c20e0cf630`).
+
+On the local Windows x64 guest the `4b670043` portable worker uploaded
+the replacement with its new NTFS file ID, equal size and restored time.
+It also uploaded the control photo. Both mappings survived restart with
+zero repeated requests. See `artifacts/rust/prototype/4b67004/checks/windows-service-portable/native-ntfs-upload-new.json`
+(SHA-256 `5a777dfff05dc5a1c01601a1f419d181f234af6ad8b29b61cad1f082212e36bc`).
 
 On Linux, the signed 3.0.4 watcher also uploaded a baseline photo edited
 in place with the original inode, size and mtime. It uploaded a second
@@ -97,6 +103,14 @@ committed rows through restart. Two native runs used the signed assemblies
 and the packaged Rust worker. See
 `artifacts/rust/prototype/3a7713c/checks/upload-new-in-place/signed-comparison-repeat.json`
 (SHA-256 `3cba2e8655dea8c1c54d07b2d1edc61dde5f15d3691e99f5f56af3ca6675596a`).
+
+Linux at `40f2829a` matched the signed worker on those edits and controls.
+It also retained an edit immediately before Stop, one during the first
+inventory of another source and one after a parent directory replacement.
+The next start uploaded each eligible original once. The native Windows
+in-place comparison with the MSI worker remains open. See
+`artifacts/rust/prototype/3a7713c/checks/upload-new-in-place/retained-with-boundaries.json`
+(SHA-256 `8a8164af6cbf0f843c2f29b669660ee27259d24f539d9cd33069a30af22a3d2a`).
 
 ### Windows 1.6.3 service import with an untouched default profile
 
@@ -127,6 +141,16 @@ installer rolled back once before the successful upgrade. Its final
 uninstall, private CA cleanup and normal guest shutdown completed. See
 `artifacts/rust/prototype/4b67004/checks/windows-service-connected-2/verified.json`
 (SHA-256 `35b66e8b9a0ba34924fbe489dc0126aabb976aaa55c6d0d0252027aea16d18b7`).
+
+The direct portable `4b670043` trial also passed on a fresh local x64
+guest. While the 1.6.3 service was registered the migration was refused.
+After removal, restoring the original ProgramData permissions allowed the
+standard account to import the service settings. Its other default profile
+stayed intact. The portable editor reopened the import in two ordinary
+launches with one new upload, the same saved account time and no repeated
+transfer. The guest shut down normally. See
+`artifacts/rust/prototype/4b67004/checks/windows-service-portable/verified.json`
+(SHA-256 `72324e0f2bc330633a52eefaea2db2150ed4210068e03250e5e5e2e8453fc0ca`).
 
 The follow-up review found two issues in the service migration path.
 `dc71b84d` derives the protected default directory from the original

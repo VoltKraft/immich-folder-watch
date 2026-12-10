@@ -966,8 +966,11 @@ has been verified with both an offline service and a 1.6.3 service that
 had already uploaded to Immich over HTTPS. On local Windows x64 the
 standard user reopened the imported settings and uploaded one further
 photo to the same album. Both originals were present after restart.
-Keep the original ProgramData permissions. The direct portable route
-is undergoing a separate native check.
+The portable ZIP also imported the retired service's settings after the
+original MSI was removed. The standard account opened the same imported
+profile twice and its new photo was uploaded once. Keep the original
+ProgramData permissions. The importer refuses a file writable by another
+ordinary account.
 
 On Linux, a photo named `Roll One\Slide Two.jpg` in Immich downloads as
 one file with that exact name. On Windows, the same name cannot represent

@@ -52,6 +52,12 @@ beside its unused default, added one photo to the original album, and
 reopened its Rust mapping without a repeat. The two server originals were
 verified against the server. [Native service handover](../status.md#windows-163-service-import-with-an-untouched-default-profile).
 
+The portable ZIP at the same revision imported the retired service's
+settings on a fresh local Windows x64 guest. The standard account retained
+its independent default profile and reopened the import twice. One new
+original reached Immich and the second launch retained its mapping and
+transfer time. [Portable service result](../status.md#windows-163-service-import-with-an-untouched-default-profile).
+
 ### Recovery of the imported profile after an acknowledged operation
 
 The `5418da6` Linux worker recovered the acknowledged import and a later
