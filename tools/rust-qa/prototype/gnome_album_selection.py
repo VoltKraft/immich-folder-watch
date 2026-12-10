@@ -7,32 +7,42 @@ from gnome_named_mirror import digest, observe_transfers, publish
 from immich_server import SERVER, png
 
 
-def verify(app, ui, media, profile, api, login, key):
+def prepare_shared_photo(api, login, donor):
     headers = {'Authorization': 'Bearer ' + login}
-    access = {'x-api-key': key}
     titles = ('Original album', 'Second album')
     albums = [api.call('POST', '/albums', {'albumName': title}, headers)['id'] for title in titles]
     assert albums[0] != albums[1]
-    donor = media.parent/'shared-photo.png'
-    donor.write_bytes(png())
     asset = publish(api, login, albums[0], donor)
     added, = api.call('PUT', '/albums/' + albums[1] + '/assets', {'ids': [asset]}, headers)
     assert added.get('success') and added['id'] == asset
+    return dict(zip(titles, albums)), asset
+
+
+def check_memberships(api, key, donor, asset, albums):
+    access = {'x-api-key': key}
+    result = {}
+    for album in (None, *albums):
+        query = {'page': 1, 'size': 100}
+        if album:
+            query['albumIds'] = [album]
+        page = api.call('POST', '/search/metadata', query, access)['assets']
+        members = [(item['id'], item['originalFileName']) for item in page['items']]
+        assert page.get('nextPage') is None and members == [(asset, donor.name)]
+        result[album or 'library'] = members
+    assert api.call('GET', '/assets/' + asset + '/original', headers=access, raw=True) == donor.read_bytes()
+    return result
+
+
+def verify(app, ui, media, profile, api, login, key):
+    donor = media.parent/'shared-photo.png'
+    donor.write_bytes(png())
+    album_ids, asset = prepare_shared_photo(api, login, donor)
+    titles, albums = tuple(album_ids), tuple(album_ids.values())
     photo = media/donor.name
     database = profile/'active/sync-state.db'
 
     def memberships():
-        result = {}
-        for album in (None, *albums):
-            query = {'page': 1, 'size': 100}
-            if album:
-                query['albumIds'] = [album]
-            page = api.call('POST', '/search/metadata', query, access)['assets']
-            members = [(item['id'], item['originalFileName']) for item in page['items']]
-            assert page.get('nextPage') is None and members == [(asset, donor.name)]
-            result[album or 'library'] = members
-        assert api.call('GET', '/assets/' + asset + '/original', headers=access, raw=True) == donor.read_bytes()
-        return result
+        return check_memberships(api, key, donor, asset, albums)
 
     def mapped(title):
         mapped = rows(database)
@@ -40,7 +50,7 @@ def verify(app, ui, media, profile, api, login, key):
             return mapped[0]
         return None
 
-    version = api.call('GET', '/server/version', headers=access)
+    version = api.call('GET', '/server/version', headers={'x-api-key': key})
     assert (version['major'], version['minor'], version['patch']) == (3, 4, 2)
     initial_members = memberships()
     assignments = []

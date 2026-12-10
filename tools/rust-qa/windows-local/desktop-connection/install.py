@@ -285,7 +285,10 @@ def observer_files(job, trial, output, *, compare_albums=False, compare_inventor
             shutil.copyfile(source,dest)
             files[name] = bootstrap.digest(dest)
         return files
-    sources = IMMICH_FILES if trial == 'real-immich' else UI_FILES
+    sources = IMMICH_FILES if trial in ('real-immich', 'album-selection') else UI_FILES
+    if trial == 'album-selection':
+        sources = (*sources, 'shipping-handover/windows/album_selection.py',
+                   'shipping-handover/windows/album_selection.ps1')
     if trial == 'log-target':
         sources = ('worker_flow.py', 'windows_editor.py', 'shipping-handover/windows/launch_controls.ps1',
                    'shipping-handover/windows/settings_controls.ps1', 'shipping-handover/windows/log_target.py',
@@ -302,7 +305,7 @@ def observer_files(job, trial, output, *, compare_albums=False, compare_inventor
         destination.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(QA / source, destination)
         files[name] = bootstrap.digest(destination)
-    if trial == 'real-immich':
+    if trial in ('real-immich', 'album-selection'):
         shutil.copyfile(output / 'sample.png', job / 'sample.png')
         files['sample.png'] = bootstrap.digest(job / 'sample.png')
     return files
@@ -412,7 +415,7 @@ def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=N
         runpy.run_path(str(HERE/'runtime_disc.py'))['stage_seed'](seed, redist)
         cutover_inputs = runpy.run_path(str(HERE/'cutover_disc.py'))['stage'](
             root, seed, package, client, sdk, extension, msi, installed_profile=installed_profile, minor_update=minor_update, minor_guard_probe=minor_guard_probe, minor_guard_client=minor_guard_client, minor_shortcut_starts=minor_shortcut_starts)
-    if trial == 'real-immich' or service_successor or service_portable:
+    if trial in ('real-immich', 'album-selection') or service_successor or service_portable:
         (output / 'sample.png').write_bytes(runpy.run_path(str(QA / 'immich_server.py'))['png']())
     if service_successor:
         old, sdk, extension, redist, pin = service_successor
@@ -643,7 +646,7 @@ def launch(root, iso, max_file, drive, trial, disk_options=(), *, hot_space=Fals
         index = args.index('-nic')
         args[index:index + 2] = ['-netdev', 'user,id=ifwrdp,restrict=on',
                                  '-device', f'e1000e,netdev=ifwrdp,mac={RDP_ADAPTER_MAC}']
-    if service_peer or trial in (*FIRST_LAUNCH, 'three-folders', 'real-immich-video'):
+    if service_peer or trial in (*FIRST_LAUNCH, 'three-folders', 'real-immich-video', 'album-selection'):
         rate = ',baudbase=9216000' if trial == 'real-immich-video' else ''
         args.extend(['-chardev', 'socket,id=immich,path=immich.sock,server=on,wait=off',
                      '-device', 'isa-serial,index=2,irq=5,chardev=immich'+rate])
@@ -749,6 +752,9 @@ def validate_result(inputs, desktop, result):
         raise RuntimeError('Guest identity or runtime inputs do not match the pinned trial.')
     if inputs['trial'] == 'upload-new-in-place':
         runpy.run_path(str(HERE/'upload_new_in_place.py'))['verify'](inputs, result, QA)
+        return
+    if inputs['trial'] == 'album-selection':
+        runpy.run_path(str(HERE/'album_selection_peer.py'))['verify_guest'](inputs, result)
         return
     if inputs['trial'] == 'build-language':
         verify = runpy.run_path(str(QA/'shipping-handover/windows/build_language.py'))['verify']
@@ -921,7 +927,7 @@ def save_result(output, inputs, stats, details):
         raise RuntimeError('The desktop report differs from the native MSI operation receipts.')
     combined_membership = inputs['trial']=='guided-handover' and 'membershipControl' in inputs
     if ('firstStartControl' in inputs or 'batchControl' in inputs or 'albumControl' in inputs or 'syncInventoryControl' in inputs or 'hotJournalControl' in inputs or combined_membership or inputs['trial'] in
-            ('three-folders', 'build-language', 'log-target', 'real-immich-https', 'real-immich-video', 'guided-return', 'desktop-consumer', 'tray-restart',
+            ('three-folders', 'album-selection', 'build-language', 'log-target', 'real-immich-https', 'real-immich-video', 'guided-return', 'desktop-consumer', 'tray-restart',
              'offline-membership', 'membership-interruption', 'offline-connection', 'prototype-msi', 'installed-cutover')):
         original = output/'native-com1-result.json'
         original.write_bytes(payload)
@@ -1510,7 +1516,7 @@ def main():
     parser.add_argument('--guest-ram-mib', type=int, choices=(2048, 3072, 4096), default=DEFAULT_GUEST_RAM_MIB,
                         help='fixed Windows guest RAM in MiB (default 2048)')
     parser.add_argument('--trial', choices=('connection-history','connection-details','log-target','tray-restart','real-immich','desktop-consumer','offline-membership',
-                                          'membership-interruption','upload-new-in-place',*DEFERRED_OBSERVERS), default='connection-history')
+                                          'membership-interruption','upload-new-in-place','album-selection',*DEFERRED_OBSERVERS), default='connection-history')
     parser.add_argument('--log-target-control', nargs=2, type=Path, metavar=('OLD_ZIP','OLD_RECEIPT'),
                         help='Compare the archived worker before the foreign-target editor trial')
     parser.add_argument('--check-tray-restart', action='store_true',

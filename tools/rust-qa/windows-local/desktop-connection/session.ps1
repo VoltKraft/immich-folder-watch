@@ -142,6 +142,7 @@ try {
         'real-immich-https' { 'real_immich_guest.py' }
         'real-immich-video' { 'video_guest.py' }
         'three-folders' { 'three_folders.py' }
+        'album-selection' { 'album_selection.py' }
         'upload-new-in-place' { 'upload_new_in_place.py' }
         'offline-membership' { 'offline_membership.py' }
         'offline-connection' { 'offline_connection_ui.py' }
@@ -229,7 +230,7 @@ try {
         $stderr = $process.StandardError.ReadToEndAsync()
         $timeout = if ($job.mode -in 'prototype-msi','installed-cutover') { 1500000 }
                    elseif ($job.syncInventoryControl) { 3300000 }
-                   elseif ($job.mode -in 'real-immich','real-immich-https','real-immich-video','guided-handover','guided-return','guided-repeat','three-folders','offline-membership','membership-interruption','offline-connection','upload-new-in-place') { 900000 }
+                   elseif ($job.mode -in 'real-immich','real-immich-https','real-immich-video','guided-handover','guided-return','guided-repeat','three-folders','album-selection','offline-membership','membership-interruption','offline-connection','upload-new-in-place') { 900000 }
                    else { 360000 }
         if (-not $process.WaitForExit($timeout)) { throw 'The Windows UI observer timed out.' }
         if ($job.checkUploadNewReplacement -and $attempt -eq 1) {

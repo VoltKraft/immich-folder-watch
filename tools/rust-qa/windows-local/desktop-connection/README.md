@@ -193,6 +193,36 @@ original against the guest's NTFS file and persisted mapping. Read the
 per-attempt `probe.json`, `stream.json` and `server.json` with the guest's
 `result.json` and `installation.json`.
 
+## Change the selected album of a Windows mirror
+
+Start the portable editor trial on a fresh NTFS guest. Use a new evidence directory.
+
+```sh
+python3 -B tools/rust-qa/windows-local/desktop-connection/install.py \
+  "$windows_iso" "$python_zip" "$windows_package" "$windows_receipt" "$new_evidence" \
+  --trial album-selection --storage ram-zstd
+```
+
+Once the installer prints its scratch directory and creates `immich.sock`,
+connect the peer in a second terminal. The test image is the sealed
+`sample.png` next to `inputs.json`.
+
+```sh
+python3 -B tools/rust-qa/windows-local/desktop-connection/album_selection_peer.py \
+  "$scratch/immich.sock" "$new_evidence/sample.png" "$new_evidence/immich"
+```
+
+The host puts one PNG into two albums of a private Immich 3.4.2 instance.
+The standard user's editor receives it from the first album, changes that
+folder to the second album with **Save and apply**, quits and starts again.
+Check the three phases in `result.json` against the host's
+`immich/attempt-1/server.json` and the shutdown in `installation.json`.
+The original download and the byte comparison each read the same asset once.
+The restart preserves its NTFS file ID, SQLite row ID, transfer time and both
+memberships with zero additional reads of the original and zero uploads.
+The [GNOME trial](../../prototype/README.md#named-bidirectional-album-on-gnome)
+uses the same Immich setup and checks.
+
 ## Three folder modes
 
 Start a fresh desktop and use one standard-account profile for Upload all,
