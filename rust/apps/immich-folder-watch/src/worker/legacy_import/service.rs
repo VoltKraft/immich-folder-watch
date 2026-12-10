@@ -94,6 +94,24 @@ pub(crate) fn run(mode: crate::ServiceMigration) -> Result<()> {
     if !local_dir.same_directory(&Directory::open_machine_directory(parent)?)? {
         return Err("The default profile is outside the current account's LocalAppData.".into());
     }
+    // Take the account-wide reservation before reading the registration or the
+    // completion receipts. A child worker owns this handle through acknowledgement
+    // even if the desktop that launched it disappears.
+    let reservation = if matches!(mode, crate::ServiceMigration::Import { .. }) {
+        let directory = crate::service_default::directory(&local_dir)?;
+        match directory.try_lock_private_file(OsStr::new(crate::service_default::DEFAULT_LOCK)) {
+            Ok(lock) => Some(lock),
+            Err(error) if error.kind() == io::ErrorKind::WouldBlock => None,
+            Err(error) => return Err(error.into()),
+        }
+    } else {
+        None
+    };
+    let mode = if reservation.is_some() {
+        mode
+    } else {
+        crate::ServiceMigration::RepairOnly
+    };
     let ignore = || crate::emit(json!({"enable":null}));
     if !local_dir.entry_present(OsStr::new(JOURNAL))? {
         match registered()? {
@@ -130,7 +148,12 @@ pub(crate) fn run(mode: crate::ServiceMigration) -> Result<()> {
                 .ok_or("Missing registered import destination.")?,
         );
         match std::fs::symlink_metadata(path) {
-            Ok(_) => return enable_login(&journal, &journal_path, Some(record), &completion),
+            Ok(_) => {
+                if completion.record.is_none() {
+                    mode.unused_default_for_import()?;
+                }
+                return enable_login(&journal, &journal_path, Some(record), &completion);
+            }
             Err(e) if e.kind() == io::ErrorKind::NotFound => (),
             Err(e) => return Err(e.into()),
         }
@@ -181,10 +204,19 @@ pub(crate) fn run(mode: crate::ServiceMigration) -> Result<()> {
         if unused_default != Some(default.as_path()) || !service_has || (existing && !witnessed) {
             return Err("The independent Rust profile is already present. To import the service settings after an unused first launch, turn off startup for that profile, quit the editor and run the migration again. For an existing WPF profile, open the editor to review its import.".into());
         }
-        Some(profile::unused::UnusedProfile::hold(
+        let held = profile::unused::UnusedProfile::hold(
             &default,
             &local_dir.open_directory(default_name)?,
-        )?)
+        )?;
+        // The frontend can inspect the Windows login shortcut. Check it again
+        // now that another session cannot open the default and enable startup.
+        crate::emit(json!({"confirmUnusedDefault":default}))?;
+        let mut reply = [0; 3];
+        io::stdin().read_exact(&mut reply)?;
+        if reply != *b"OK\n" {
+            return Err("The independent Rust profile's login setting changed.".into());
+        }
+        Some(held)
     } else {
         None
     };

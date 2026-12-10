@@ -21,6 +21,11 @@ pub(super) fn import_token(record: &Value) -> Result<String> {
 }
 
 impl Selection {
+    #[cfg(all(windows, target_arch = "x86_64"))]
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+
     fn ordinary(path: PathBuf, token: Option<&str>) -> Self {
         Self {
             path,

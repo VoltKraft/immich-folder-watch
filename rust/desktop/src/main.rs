@@ -15,6 +15,9 @@ mod platform;
 mod platform_linux;
 #[cfg(windows)]
 mod platform_windows;
+#[cfg(all(windows, target_arch = "x86_64"))]
+#[path = "../../apps/immich-folder-watch/src/service_default.rs"]
+mod service_default;
 mod startup;
 mod window;
 
@@ -93,17 +96,26 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     });
     let scheduled = background;
     let mut election = None;
-    let (profile, desktop, login_update) = loop {
-        let controller::StartupSelection {
-            profile,
-            offer,
-            warning,
-        } = match controller::select_profile(
-            &worker,
-            selected.as_deref(),
-            expected.as_deref(),
-            scheduled,
-        ) {
+    let (profile, desktop, login_update, _default_reservation) = loop {
+        let choose = || {
+            controller::select_profile(&worker, selected.as_deref(), expected.as_deref(), scheduled)
+        };
+        #[cfg(all(windows, target_arch = "x86_64"))]
+        let selection = service_default::select(
+            choose,
+            |s| s.profile.path.as_path(),
+            |path| service_default::share(path).map_err(|error| error.to_string()),
+        );
+        #[cfg(not(all(windows, target_arch = "x86_64")))]
+        let selection = choose().map(|value| (value, ()));
+        let (
+            controller::StartupSelection {
+                profile,
+                offer,
+                warning,
+            },
+            reservation,
+        ) = match selection {
             Ok(selection) => selection,
             Err(error) => {
                 if !startup::retry(error)? {
@@ -137,7 +149,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
         };
         if offer.is_none() && warning.is_none() {
-            break (profile, desktop, login_update);
+            break (profile, desktop, login_update, reservation);
         }
         let (action, desktop) = startup::import(&worker, offer, warning, desktop)?;
         match action {
@@ -146,7 +158,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 let update = (!scheduled)
                     .then(|| autostart::relocate(&profile).err())
                     .flatten();
-                break (profile, desktop, update);
+                break (profile, desktop, update, reservation);
             }
             startup::ImportDecision::Review => {}
             startup::ImportDecision::Imported(destination, token) => {

@@ -11,6 +11,9 @@ mod legacy_inspection;
 mod profile;
 mod recovery;
 mod selection;
+#[cfg(all(windows, target_arch = "x86_64"))]
+#[path = "../service_default.rs"]
+mod service_default;
 
 use ifw_http::AccessHttp;
 use ifw_immich::access::{CheckState, connection::AccessTarget};
@@ -881,6 +884,8 @@ async fn run() -> Result<()> {
             Some(path) => path,
             None => profile::default_path()?,
         };
+        #[cfg(all(windows, target_arch = "x86_64"))]
+        let _default_reservation = service_default::share(&destination)?;
         let mut result = legacy_import::import(&source, &destination, offer.as_deref())?;
         if offer.is_some() {
             result["selection"] = json!(selection::import_token(&result["importedProfile"])?);
@@ -889,6 +894,17 @@ async fn run() -> Result<()> {
     }
     let select = |scheduled| {
         selection::Selection::resolve(profile.as_deref(), expected.as_deref(), scheduled)
+    };
+    let open = |existing_only| -> Result<_> {
+        #[cfg(all(windows, target_arch = "x86_64"))]
+        let (selected, reservation) = service_default::select(
+            || select(false),
+            selection::Selection::path,
+            |path| service_default::share(path).map_err(Into::into),
+        )?;
+        #[cfg(not(all(windows, target_arch = "x86_64")))]
+        let (selected, reservation) = (select(false)?, ());
+        Ok((selected.open(existing_only)?, reservation))
     };
     if verb == "editor-key-view" {
         // Only this operation uses the desktop's private response pipe. Keep
@@ -906,7 +922,8 @@ async fn run() -> Result<()> {
                 return Err(USAGE.into());
             }
             let reply = editor::key_reply_pipe()?;
-            editor::show_saved_key(&select(false)?.open(true)?, &profile_id, &revision, reply)
+            let (opened, _reservation) = open(true)?;
+            editor::show_saved_key(&opened, &profile_id, &revision, reply)
         })()
         .map_err(|_| {
             "Could not show the saved API key. Reload the saved profile and try again.".into()
@@ -942,10 +959,8 @@ async fn run() -> Result<()> {
     }
     if verb == "restore-copy" {
         let sequence = restore_sequence(args)?;
-        return emit(recovery::restore_copy(
-            &select(false)?.open(true)?,
-            sequence,
-        )?);
+        let (opened, _reservation) = open(true)?;
+        return emit(recovery::restore_copy(&opened, sequence)?);
     }
     if !matches!(
         verb.as_str(),
@@ -965,7 +980,7 @@ async fn run() -> Result<()> {
     }
     let options = Options::parse(&verb, args)?;
     if verb == "logs" {
-        let profile = select(false)?.open(true)?;
+        let (profile, _reservation) = open(true)?;
         if options.follow_logs {
             return activity::follow(&profile);
         }
@@ -985,8 +1000,8 @@ async fn run() -> Result<()> {
                            "releaseUrl": release.url, "available": release.newer}),
         );
     }
-    let profile =
-        select(false)?.open(options.expected_revision.is_some() || verb == "export-for-dotnet")?;
+    let (profile, _reservation) =
+        open(options.expected_revision.is_some() || verb == "export-for-dotnet")?;
     command(&profile, &verb, options).await
 }
 

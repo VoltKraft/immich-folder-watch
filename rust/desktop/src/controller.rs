@@ -267,7 +267,7 @@ fn reserve_service_default(
 pub(crate) fn migrate_legacy_user(worker: &Path) -> Result<(), String> {
     let mut command = worker_command(worker);
     command.arg("migrate-legacy-user");
-    let _idle_default = if let Ok(startup) = select_profile(worker, None, None, true)
+    let idle_default = if let Ok(startup) = select_profile(worker, None, None, true)
         && startup.profile.selection.as_deref() == Some("default")
     {
         reserve_service_default(&mut command, &startup.profile)?
@@ -281,19 +281,42 @@ pub(crate) fn migrate_legacy_user(worker: &Path) -> Result<(), String> {
         .spawn()
         .map_err(|e| e.to_string())?;
     let operation = (|| {
-        let mut line = Vec::new();
         let stdout = child
             .stdout
             .take()
             .ok_or("Missing migration response pipe")?;
-        BufReader::new(stdout)
-            .take(65537)
-            .read_until(b'\n', &mut line)
-            .map_err(|e| e.to_string())?;
-        if line.len() > 65536 || !line.ends_with(b"\n") {
-            return Err("Missing migration response".to_owned());
+        let mut reader = BufReader::new(stdout);
+        let mut read = || -> Result<Value, String> {
+            let mut line = Vec::new();
+            Read::by_ref(&mut reader)
+                .take(65537)
+                .read_until(b'\n', &mut line)
+                .map_err(|e| e.to_string())?;
+            if line.len() > 65536 || !line.ends_with(b"\n") {
+                return Err("Missing migration response".to_owned());
+            }
+            serde_json::from_slice(&line).map_err(|e| e.to_string())
+        };
+        let mut result = read()?;
+        if let Some(path) = result.get("confirmUnusedDefault") {
+            let current = select_profile(worker, None, None, true)?.profile;
+            if idle_default.is_none()
+                || current.selection.as_deref() != Some("default")
+                || path.as_str().map(Path::new) != Some(current.path.as_path())
+                || crate::autostart::status(&current) != Ok(crate::autostart::Status::Known(false))
+            {
+                return Err(
+                    "The independent Rust profile's login setting or selection changed.".into(),
+                );
+            }
+            child
+                .stdin
+                .as_mut()
+                .ok_or("Missing migration acknowledgement pipe")?
+                .write_all(b"OK\n")
+                .map_err(|e| e.to_string())?;
+            result = read()?;
         }
-        let result: Value = serde_json::from_slice(&line).map_err(|e| e.to_string())?;
         let choice = result.get("enable").ok_or("Missing migration decision")?;
         if choice.is_null() {
             return Ok(());

@@ -720,22 +720,35 @@ impl Directory {
     /// Every cooperating writer must use the same name and leave it in place
     /// across shutdown. The caller prevents rebinding of this private entry.
     pub fn try_lock_file(&self, name: &OsStr) -> io::Result<FileLock> {
-        self.lock_file(name, FileAccess::WriterLock, false)
+        self.lock_file(name, FileAccess::WriterLock, false, File::try_lock)
     }
 
     /// Acquire an existing empty single-link lock without ever creating it.
     pub fn try_lock_existing_file(&self, name: &OsStr) -> io::Result<FileLock> {
-        self.lock_file(name, FileAccess::ExistingWriterLock, false)
+        self.lock_file(name, FileAccess::ExistingWriterLock, false, File::try_lock)
     }
 
     /// Claim the persistent writer lock after verifying the private file's
     /// ownership, permissions and Linux mount on the handle that will be locked.
     pub fn try_lock_private_file(&self, name: &OsStr) -> io::Result<FileLock> {
         self.check_private_file_if_present(name)?;
-        self.lock_file(name, FileAccess::WriterLock, true)
+        self.lock_file(name, FileAccess::WriterLock, true, File::try_lock)
     }
 
-    fn lock_file(&self, name: &OsStr, access: FileAccess, private: bool) -> io::Result<FileLock> {
+    /// Share a private persistent lock with other readers. An exclusive
+    /// `try_lock_private_file` on this name conflicts until every reader exits.
+    pub fn try_lock_private_file_shared(&self, name: &OsStr) -> io::Result<FileLock> {
+        self.check_private_file_if_present(name)?;
+        self.lock_file(name, FileAccess::WriterLock, true, File::try_lock_shared)
+    }
+
+    fn lock_file(
+        &self,
+        name: &OsStr,
+        access: FileAccess,
+        private: bool,
+        lock: fn(&File) -> Result<(), std::fs::TryLockError>,
+    ) -> io::Result<FileLock> {
         let held = self.file_lease(name, access)?;
         if private {
             native::require_private_member(&self.0.file, &held.file)?;
@@ -743,7 +756,7 @@ impl Directory {
         if held.metadata()?.len() != 0 || !held.is_current_single_link()? {
             return Err(denied("expected an empty single-link writer lock"));
         }
-        held.file.try_lock()?;
+        lock(&held.file)?;
         if !held.is_current_single_link()? {
             return Err(denied("writer lock entry changed"));
         }
@@ -835,7 +848,7 @@ pub struct VerifiedFile {
     name: OsString,
 }
 
-/// The exclusive OS lock ends on drop. The empty file remains for the next writer.
+/// The OS lock ends on drop. The empty file remains for the next acquisition.
 pub struct FileLock {
     held: VerifiedFile,
 }
@@ -1043,6 +1056,41 @@ impl TimeRepairFile {
 #[cfg(test)]
 mod identity_tests {
     use super::*;
+
+    #[test]
+    fn shared_profile_reservations_exclude_a_writer_until_the_last_reader_exits() {
+        let fixture = test_support::Synthetic::new();
+        let root = fixture.root();
+        let markers = root
+            .ensure_private_directory(OsStr::new("reservations"))
+            .unwrap();
+        let name = OsStr::new("default.lock");
+        let first = markers.try_lock_private_file_shared(name).unwrap();
+        let second = markers.try_lock_private_file_shared(name).unwrap();
+        assert_eq!(first.identity(), second.identity());
+        assert!(
+            matches!(markers.try_lock_private_file(name), Err(e) if e.kind() == io::ErrorKind::WouldBlock)
+        );
+        drop(first);
+        assert!(
+            matches!(markers.try_lock_private_file(name), Err(e) if e.kind() == io::ErrorKind::WouldBlock)
+        );
+        let identity = second.identity();
+        drop(second);
+        let writer = markers.try_lock_private_file(name).unwrap();
+        assert_eq!(writer.identity(), identity);
+        assert!(
+            matches!(markers.try_lock_private_file_shared(name), Err(e) if e.kind() == io::ErrorKind::WouldBlock)
+        );
+        drop(writer);
+        assert_eq!(
+            markers
+                .try_lock_private_file_shared(name)
+                .unwrap()
+                .identity(),
+            identity
+        );
+    }
 
     #[test]
     fn identities_require_the_requested_handle_kind() {
