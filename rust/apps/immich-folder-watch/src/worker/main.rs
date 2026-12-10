@@ -48,6 +48,39 @@ struct Options {
     checkpoint: bool,
 }
 
+#[cfg(any(test, all(windows, target_arch = "x86_64")))]
+enum ServiceMigration {
+    Import { unused_default: Option<PathBuf> },
+    RepairOnly,
+}
+
+#[cfg(any(test, all(windows, target_arch = "x86_64")))]
+impl ServiceMigration {
+    fn parse(mut args: impl Iterator<Item = OsString>) -> Result<Self> {
+        let mode = match args.next() {
+            None => Self::Import {
+                unused_default: None,
+            },
+            Some(arg) if arg == "--repair-only" => Self::RepairOnly,
+            Some(arg) if arg == "--unused-default" => Self::Import {
+                unused_default: Some(args.next().filter(|s| !s.is_empty()).ok_or(USAGE)?.into()),
+            },
+            _ => return Err(USAGE.into()),
+        };
+        if args.next().is_some() {
+            return Err(USAGE.into());
+        }
+        Ok(mode)
+    }
+
+    fn unused_default_for_import(&self) -> Result<Option<&Path>> {
+        match self {
+            Self::Import { unused_default } => Ok(unused_default.as_deref()),
+            Self::RepairOnly => Err("The independent Rust profile is in use. Quit the editor before migrating the service settings.".into()),
+        }
+    }
+}
+
 impl Options {
     fn parse(verb: &str, mut args: impl Iterator<Item = OsString>) -> Result<Self> {
         let mut options = Self::default();
@@ -769,18 +802,7 @@ async fn run() -> Result<()> {
     #[cfg(all(windows, target_arch = "x86_64"))]
     if args.peek().is_some_and(|arg| arg == "migrate-legacy-user") {
         args.next();
-        let unused_default = if args.peek().is_some_and(|s| s == "--unused-default") {
-            args.next();
-            Some(PathBuf::from(
-                args.next().filter(|s| !s.is_empty()).ok_or(USAGE)?,
-            ))
-        } else {
-            None
-        };
-        if args.next().is_some() {
-            return Err(USAGE.into());
-        }
-        return legacy_import::service::run(unused_default.as_deref());
+        return legacy_import::service::run(ServiceMigration::parse(args)?);
     }
     if args.peek().is_some_and(|s| s == "inspect-legacy") {
         args.next();
@@ -974,6 +996,32 @@ mod tests {
 
     fn args(values: &[&str]) -> impl Iterator<Item = OsString> {
         values.iter().map(OsString::from)
+    }
+
+    #[test]
+    fn service_repair_only_cannot_admit_a_first_import_even_without_a_default_directory() {
+        let busy = ServiceMigration::parse(args(&["--repair-only"])).unwrap();
+        assert!(
+            busy.unused_default_for_import()
+                .unwrap_err()
+                .to_string()
+                .contains("profile is in use")
+        );
+        assert!(
+            ServiceMigration::parse(args(&["--repair-only", "--unused-default", "unused"]))
+                .is_err()
+        );
+        assert!(
+            ServiceMigration::parse(args(&["--unused-default", "unused", "--repair-only"]))
+                .is_err()
+        );
+        let fresh = ServiceMigration::parse(args(&[])).unwrap();
+        assert_eq!(fresh.unused_default_for_import().unwrap(), None);
+        let idle = ServiceMigration::parse(args(&["--unused-default", "unused"])).unwrap();
+        assert_eq!(
+            idle.unused_default_for_import().unwrap(),
+            Some(Path::new("unused"))
+        );
     }
 
     #[test]

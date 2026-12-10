@@ -79,7 +79,7 @@ fn read_optional(journal: &Directory, name: &str) -> Result<Option<Value>> {
         .transpose()
 }
 
-pub(crate) fn run(unused_default: Option<&Path>) -> Result<()> {
+pub(crate) fn run(mode: crate::ServiceMigration) -> Result<()> {
     let sid = safe_fs::windows_login_user_sid()?;
     let installed = machine::successor_installed()?;
     // Refuse a different portable worker beside an installed successor before
@@ -95,10 +95,15 @@ pub(crate) fn run(unused_default: Option<&Path>) -> Result<()> {
         return Err("The default profile is outside the current account's LocalAppData.".into());
     }
     let ignore = || crate::emit(json!({"enable":null}));
-    if registered()?.is_some_and(|r| r["serviceMigration"] != true)
-        && !local_dir.entry_present(OsStr::new(JOURNAL))?
-    {
-        return ignore();
+    if !local_dir.entry_present(OsStr::new(JOURNAL))? {
+        match registered()? {
+            Some(record) if record["serviceMigration"] != true => return ignore(),
+            None => {
+                // There is no prior import or default receipt to repair.
+                mode.unused_default_for_import()?;
+            }
+            _ => (),
+        }
     }
     let journal_path = local.join(JOURNAL);
     let journal = local_dir.ensure_private_directory(OsStr::new(JOURNAL))?;
@@ -170,6 +175,7 @@ pub(crate) fn run(unused_default: Option<&Path>) -> Result<()> {
     }
     // Keep an accidentally opened blank profile at its original path. Both its
     // idle desktop and its original files must stay reserved through the import.
+    let unused_default = mode.unused_default_for_import()?;
     let default_name = default.file_name().ok_or("Missing default profile name.")?;
     let unused = if claim.is_none() && local_dir.entry_present(default_name)? {
         if unused_default != Some(default.as_path()) || !service_has || (existing && !witnessed) {

@@ -246,17 +246,21 @@ pub(crate) struct StartupSelection {
 fn reserve_service_default(
     command: &mut Command,
     default: &SelectedProfile,
-) -> Result<std::os::windows::io::OwnedHandle, String> {
+) -> Result<Option<std::os::windows::io::OwnedHandle>, String> {
     // The election name stays the same when first launch creates the directory.
-    let guard = crate::platform_windows::reserve_closed_profile(&default.path)
+    let Some(guard) = crate::platform_windows::reserve_closed_profile(&default.path)
         .map_err(|error| error.to_string())?
-        .ok_or("The independent Rust profile is in use. Quit the editor before migrating the service settings.")?;
+    else {
+        // The worker can still acknowledge an older completed migration.
+        command.arg("--repair-only");
+        return Ok(None);
+    };
     if default.path.is_dir()
         && crate::autostart::status(default) == Ok(crate::autostart::Status::Known(false))
     {
         command.arg("--unused-default").arg(&default.path);
     }
-    Ok(guard)
+    Ok(Some(guard))
 }
 
 #[cfg(all(windows, target_arch = "x86_64"))]
@@ -266,7 +270,7 @@ pub(crate) fn migrate_legacy_user(worker: &Path) -> Result<(), String> {
     let _idle_default = if let Ok(startup) = select_profile(worker, None, None, true)
         && startup.profile.selection.as_deref() == Some("default")
     {
-        Some(reserve_service_default(&mut command, &startup.profile)?)
+        reserve_service_default(&mut command, &startup.profile)?
     } else {
         None
     };
@@ -850,16 +854,27 @@ mod tests {
             selection: Some("default".into()),
         };
         let mut command = Command::new("unused-test-worker.exe");
-        let guard = reserve_service_default(&mut command, &default).unwrap();
+        let guard = reserve_service_default(&mut command, &default)
+            .unwrap()
+            .unwrap();
         assert_eq!(command.get_args().count(), 0);
+        let check_busy = || {
+            let mut command = Command::new("unused-test-worker.exe");
+            assert!(
+                reserve_service_default(&mut command, &default)
+                    .unwrap()
+                    .is_none()
+            );
+            assert!(command.get_args().eq(["--repair-only"]));
+        };
+        check_busy();
         std::fs::create_dir(&default.path).unwrap();
         assert!(
             crate::platform_windows::reserve_closed_profile(&default.path)
                 .unwrap()
                 .is_none()
         );
-        assert!(reserve_service_default(&mut command, &default).is_err());
-        assert_eq!(command.get_args().count(), 0);
+        check_busy();
         drop(guard);
         assert!(
             crate::platform_windows::reserve_closed_profile(&default.path)
