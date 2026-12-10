@@ -345,6 +345,7 @@ fn media_read_error(path: &Path, error: &io::Error) -> String {
 struct Source {
     stop_requested: Arc<AtomicBool>,
     resume_scope: pending::Token,
+    membership_source: Option<ifw_persistence::config_yaml::WatchSource>,
     membership_error: Option<String>,
     path: PathBuf,
     mapping: Option<MappingSource>,
@@ -456,6 +457,7 @@ pub struct UploadWorker {
     stop_requested: Arc<AtomicBool>,
     pending_uploads: Option<pending::Journal>,
     membership: Option<pending::Journal>,
+    previous_memberships_pending: bool,
     removals: Option<pending::Journal>,
     removal_history: Option<AlbumRemovalHistory>,
     layout_journal: Option<layout_receipt::Journal>,
@@ -538,10 +540,10 @@ impl UploadWorker {
             sources.push(Source {
                 stop_requested: Arc::clone(&stop_requested),
                 membership_error: None,
-                resume_scope: {
-                    use sha2::{Digest, Sha256};
-                    Sha256::digest(serde_json::to_vec(source)?).into()
-                },
+                resume_scope: membership::source_scope(source)?,
+                membership_source: (source.sync_mode() == "sync"
+                    && !source.album_name().is_empty())
+                .then(|| source.clone()),
                 root_path: path.clone(),
                 path,
                 mapping,
@@ -600,6 +602,7 @@ impl UploadWorker {
             stop_requested,
             pending_uploads: None,
             membership: None,
+            previous_memberships_pending: false,
             removals: None,
             removal_history: None,
             layout_journal: None,
@@ -705,8 +708,10 @@ impl UploadWorker {
                 profile_id,
                 &self.account,
             ) {
-                Ok(mut journal) => {
-                    journal.retain_sources(&named);
+                // The first sync pass retains only current sources and former
+                // configurations still represented by active mappings.
+                Ok(journal) => {
+                    self.previous_memberships_pending = true;
                     self.membership = Some(journal);
                 }
                 Err(error) => {

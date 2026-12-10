@@ -431,6 +431,14 @@ fn read_extensions<'de, D: serde::Deserializer<'de>>(input: D) -> Result<Arc<[St
 }
 
 impl Source {
+    /// Preserve the source's serialized settings when checking a previous named album.
+    pub fn with_album_name(&self, name: &str) -> Self {
+        Self {
+            album_name: name.to_owned(),
+            ..self.clone()
+        }
+    }
+
     pub fn include_subdirectories(&self) -> bool {
         self.include_subdirectories
     }

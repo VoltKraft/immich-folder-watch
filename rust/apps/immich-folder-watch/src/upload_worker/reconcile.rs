@@ -7,6 +7,7 @@ use std::{
     io::{Read, Write},
 };
 mod literal_albums;
+mod selection;
 pub(super) use literal_albums::GuardedAlbums;
 
 const DISK_RESERVE: u64 = 1024 * 1024 * 1024;
@@ -218,6 +219,7 @@ struct Pull {
     remote: RemoteFile,
     rowid: Option<i64>,
     compare_existing: bool,
+    previous_album: Option<String>,
     retry: Option<PullRetry>,
 }
 
@@ -320,18 +322,24 @@ impl Plan {
         root: &Path,
         remote: RemoteFile,
         row: Option<&SyncEntry>,
+        previous_album: Option<&str>,
     ) -> Result<(), Failure> {
         self.budget.add(
             1,
-            remote.bytes() + root.as_os_str().len() + remote.path.as_os_str().len(),
+            remote.bytes()
+                + root.as_os_str().len()
+                + remote.path.as_os_str().len()
+                + previous_album.map_or(0, str::len),
         )?;
-        let compare_existing =
-            remote.present && row.is_none_or(|r| r.status != EntryStatus::Synchronized);
+        let compare_existing = remote.present
+            && (previous_album.is_some()
+                || row.is_none_or(|r| r.status != EntryStatus::Synchronized));
         self.pulls.push(Pull {
             source,
             remote,
             rowid: row.map(|r| r.rowid),
             compare_existing,
+            previous_album: previous_album.map(str::to_owned),
             retry: None,
         });
         Ok(())
@@ -430,6 +438,16 @@ impl UploadWorker {
         let inventories_complete = complete;
         complete &= inventories.iter().all(|(_, i)| i.former_layouts.is_empty());
         let (held_layouts, guarded_peers) = GuardedAlbums::conflicts(&self.sources);
+        if self.previous_memberships_pending
+            && let Some(journal) = &mut self.membership
+        {
+            match selection::retain_receipts(&self.sources, &self.storage, journal) {
+                Ok(()) => self.previous_memberships_pending = false,
+                Err(error) => {
+                    report.deferred(Path::new("Album membership history"), &error.to_string())
+                }
+            }
+        }
         for (index, inventory) in inventories {
             let (before, rest) = self.sources.split_at_mut(index);
             let (source, after) = rest.split_first_mut().expect("inventoried source");
@@ -566,7 +584,8 @@ impl UploadWorker {
         let mut available = self.batch;
         let mut failed_attempts = Vec::new();
         for item in pulls {
-            let source = &mut self.sources[item.source];
+            let (before_sources, rest) = self.sources.split_at_mut(item.source);
+            let (source, after_sources) = rest.split_first_mut().expect("inventoried source");
             let root = source.root.as_ref().expect("inventoried root").clone();
             position += usize::from(!item.remote.present);
             let progress = CandidateProgress {
@@ -581,8 +600,30 @@ impl UploadWorker {
                     .is_some_and(|slot| slot < self.batch);
             let before = available;
             let previous_wait = item.retry.and_then(|retry| retry.space);
-            let result = match source.planned_row(&self.storage, &item.remote.path, item.rowid) {
-                Ok(row) => {
+            let row = source.planned_row(&self.storage, &item.remote.path, item.rowid);
+            let result = match (row, item.previous_album.as_deref()) {
+                (Ok(Some(row)), Some(previous)) => {
+                    if allow_comparison {
+                        source
+                            .adopt_album_selection(
+                                http,
+                                &self.storage,
+                                &root,
+                                &item.remote,
+                                &row,
+                                previous,
+                                self.membership.as_mut(),
+                                OtherSources {
+                                    before: before_sources,
+                                    after: after_sources,
+                                },
+                            )
+                            .await
+                    } else {
+                        Ok(PullOutcome::Deferred)
+                    }
+                }
+                (Ok(row), None) => {
                     source
                         .pull_file(
                             http,
@@ -599,7 +640,8 @@ impl UploadWorker {
                         )
                         .await
                 }
-                Err(error) => Err(error),
+                (Ok(None), Some(_)) => Err(problem("previous album mapping no longer exists")),
+                (Err(error), _) => Err(error),
             };
             let used_slot = before != available;
             if !item.remote.present && (used_slot || result.is_err()) {
@@ -613,7 +655,10 @@ impl UploadWorker {
             };
             match result {
                 Ok(PullOutcome::Downloaded) => report.downloaded += 1,
-                Ok(PullOutcome::Existing) => continue,
+                Ok(PullOutcome::Existing) => {
+                    self.previous_memberships_pending |= item.previous_album.is_some();
+                    continue;
+                }
                 Ok(PullOutcome::Deferred) => {
                     report.pending += 1;
                     if previous_wait.is_some() {
@@ -1466,6 +1511,7 @@ impl Source {
             ..
         } = inventory;
         let allow_changes = allow_changes && !self.folder_handles_limited;
+        let named_albums = selection::named_albums(&albums);
         let flat_album = if complete && flat_found {
             albums
                 .iter()
@@ -1632,6 +1678,23 @@ impl Source {
             if let Some(row) = row
                 .filter(|r| !self.selects_sync_mapping(Path::new(&r.relative_path), &r.album_name))
             {
+                if allow_changes
+                    && flat_album.is_some()
+                    && remote.present
+                    && names[&canonical].0 == 1
+                    && row.status == EntryStatus::Synchronized
+                    && row.tombstone_expires_at_utc.is_none()
+                    && row.asset_id.as_deref() == Some(&remote.asset.id)
+                    && !tombstones.contains(&remote.asset.id)
+                    && mapped_ids.get(&remote.asset.id) == Some(&1)
+                    && locations.get(&remote.asset.id) == Some(&1)
+                    && Path::new(&row.relative_path) == remote.path
+                    && !others.owns_mapping(self, row)
+                    && let Some(Some(previous)) = named_albums.get(row.album_name.as_str())
+                {
+                    plan.pull(index, &self.root_path, remote, Some(row), Some(previous))?;
+                    continue;
+                }
                 self.blocked.insert(canonical);
                 if !others.owns_mapping(self, row) {
                     report.error(&self.path.join(&remote.path), "local mapping belongs to the previous sync selection; both originals retained");
@@ -1684,7 +1747,7 @@ impl Source {
                 continue;
             }
             self.missing_since.remove(&canonical);
-            plan.pull(index, &self.root_path, remote, row)?;
+            plan.pull(index, &self.root_path, remote, row, None)?;
         }
         for row in mappings
             .values()
@@ -2676,6 +2739,7 @@ mod planning_tests {
             },
             rowid: None,
             compare_existing: false,
+            previous_album: None,
             retry: None,
         };
         let mut report = ScanReport::default();

@@ -4,7 +4,13 @@ use super::*;
 use ifw_persistence::SyncEntry;
 use sha2::{Digest, Sha256};
 
-fn mapping_key(
+pub(super) fn source_scope(
+    source: &ifw_persistence::config_yaml::WatchSource,
+) -> io::Result<pending::Token> {
+    Ok(Sha256::digest(serde_json::to_vec(source)?).into())
+}
+
+pub(super) fn mapping_key(
     source: &pending::Token,
     parent: safe_fs::FileIdentity,
     album: &str,
@@ -207,15 +213,68 @@ impl Source {
             return Ok(None);
         };
         let key = mapping_key(&self.resume_scope, parent.directory_identity()?, album, row);
-        let Some(expected) = journal.entries.get(&key) else {
-            return Ok(None);
+        Ok(matches_member(journal, &key, parent, file)?.map(|(_, matched)| matched))
+    }
+}
+
+/// A stored proof cannot be established by this read. Return the original
+/// digest as well so the caller can bind the same observed object to a new row.
+pub(super) fn matches_member(
+    journal: &pending::Journal,
+    key: &pending::Key,
+    parent: &Directory,
+    file: &VerifiedFile,
+) -> io::Result<Option<(pending::Token, bool)>> {
+    let Some(expected) = journal.entries.get(key) else {
+        return Ok(None);
+    };
+    let stamp = object_stamp(
+        parent.recorded_generation()?,
+        file.identity(),
+        file.recorded_generation()?,
+        file.change_stamp()?,
+    );
+    Ok(Some((*expected, stamp.as_ref() == Some(expected))))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ifw_persistence::config_yaml::{LegacyTextProfile, decode_with_profile};
+
+    #[test]
+    fn former_album_scope_matches_the_original_typed_source_only() {
+        let config = |album: &str, extensions: &str| {
+            let yaml = format!(
+                "watch:\n  sources:\n    - path: 'Sample photos'\n      syncMode: sync\n      albumName: '{album}'\n      extensions: [{extensions}]\n"
+            );
+            decode_with_profile(yaml.as_bytes(), LegacyTextProfile::IcuUnicode15_1)
+                .unwrap()
+                .into_editable()
+                .unwrap()
+                .runtime_settings(&std::env::temp_dir())
+                .unwrap()
         };
-        let stamp = object_stamp(
-            parent.recorded_generation()?,
-            file.identity(),
-            file.recorded_generation()?,
-            file.change_stamp()?,
+        let old = config("Old album", "jpg");
+        let selected = config("New album", "jpg");
+        let previous = &old.settings().watch.sources[0];
+        let historical: pending::Token =
+            Sha256::digest(serde_json::to_vec(previous).unwrap()).into();
+        let recovered = selected.settings().watch.sources[0].with_album_name("Old album");
+        assert_eq!(
+            serde_json::to_vec(&recovered).unwrap(),
+            serde_json::to_vec(previous).unwrap()
         );
-        Ok(Some(stamp.as_ref() == Some(expected)))
+        assert_eq!(source_scope(&recovered).unwrap(), historical);
+        assert_ne!(
+            source_scope(&selected.settings().watch.sources[0]).unwrap(),
+            historical
+        );
+        let different = config("New album", "jpg, png");
+        assert_ne!(
+            source_scope(&different.settings().watch.sources[0].with_album_name("Old album"))
+                .unwrap(),
+            historical
+        );
     }
 }
