@@ -148,8 +148,8 @@ def seed(work, python, build):
     start_provision = "& (Join-Path $PSScriptRoot 'desktop-provision.ps1')\n"
     if build.hosted_checkout:
         # Provisioning can initially run off the optical D:. Find its new letter after the data partition is assigned.
-        start_provision = ("& (Join-Path $PSScriptRoot 'guest_checkout_layout.ps1')\n"
-                           "$seed = (Get-Volume -FileSystemLabel IFWGUISEED -ErrorAction Stop).DriveLetter + ':\\'\n"
+        start_provision = (". (Join-Path $PSScriptRoot 'guest_checkout_layout.ps1')\n"
+                           "$seed = Initialize-HostedCheckout\n"
                            "& (Join-Path $seed 'desktop-provision.ps1')\n")
     (folder/'provision.ps1').write_text(
         "$ErrorActionPreference='Stop'\n"
