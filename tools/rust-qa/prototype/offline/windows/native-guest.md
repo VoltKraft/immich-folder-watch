@@ -176,7 +176,8 @@ identifier. The editor identifier changed from `7d9a4428fa7808f6` to
 `8a0a2e1b3f58e59b`. At matching positions in the linker argument list, 118 of
 175 editor input hashes and 124 of 176 worker input hashes agreed. These
 measurements place the first observed difference before the final link.
-Which compiler input caused the crate identifiers to differ remains open.
+The [checkout comparison](#compare-the-checkout-directory-used-by-the-original-compiler)
+below recovered both original crate identifiers.
 
 The guest acknowledged shutdown and QEMU exited with code 0. The private
 disk and its key were removed. The closed output volume matched the serial
@@ -223,6 +224,38 @@ can also move from D to R. The script refuses an unknown device at D and
 an occupied R. Run `test_guest_vm.py` on a Linux host with
 PowerShell to exercise the mount changes and the failed assignment rollback
 with simulated volumes.
+
+On December 11 the third diagnostic guest moved the bound result disk to R
+and compiled on the dedicated NTFS partition at D. Cargo resolved all ten
+local worker packages and all seven local editor packages under the original
+checkout path. The starter and editor matched their original PE files byte
+for byte. The worker had the original size of 11,944,960 bytes and SHA-256
+`a0253dcb0c4f5729742b2142ce195b1fc3a39ff80f20197cb4f02ccd9a4d5455`.
+The hash mismatch stopped packaging with exit code 1. Windows acknowledged
+shutdown, QMP recorded `guest-shutdown`, QEMU exited with code 0 and the
+supervisor removed the encrypted disk and its key.
+
+All 176 worker linker inputs had the same basename at the same position.
+Their hashes matched in 167 positions. The nine differing objects were the
+worker executable's own code generation units 00, 01, 02, 04, 08, 09, 10,
+12 and 15. Every dependency archive matched. The editor matched 138 of
+175 input hashes and reproduced its complete executable.
+
+The worker embeds `rust/apps/immich-folder-watch/src/worker/default-extensions.txt`
+through `include_str!` in `editor.rs`. At file offset 9,119,970 the original
+worker contains the complete 402-byte list with 65 CRLF endings. The rebuilt
+worker contains the 337-byte Git blob with LF endings at the same offset.
+Each sequence occurs exactly once in its respective image and is absent
+from the other. The source kit checks out with `core.autocrlf=false` and
+revision `589014bd` leaves the line endings of that file unspecified. To
+isolate the effect, repeat the D drive build with just that file checked out
+as CRLF and compare the nine objects, the full PE and the resulting ZIP.
+
+In `checkout-path-diagnostic/native-03`, the SHA-256 of
+`native-comparison.json` is
+`a950daf103078d5f9cf4e535444822eaf934aecd2107ac0820f6a25c5d96225d`.
+The SHA-256 of `hosted-coff-comparison.json` is
+`d6c63089c2178849f67964545d87dad9ab6ee9abb30ff4d0135c3f4660b226d7`.
 
 ## Result for revision `6dc70469`
 

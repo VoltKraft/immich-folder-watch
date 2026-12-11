@@ -1,8 +1,10 @@
 import hashlib
 import io
 import json
+import os
 from pathlib import Path
 import runpy
+import subprocess
 import tempfile
 import tarfile
 import unittest
@@ -12,6 +14,31 @@ from replay import TARGET, check_kit, check_toolset, digest, unpack
 
 
 class WindowsSourceKitTests(unittest.TestCase):
+    def test_worker_embeds_the_same_extension_list_with_both_checkout_policies(self):
+        project = Path(__file__).resolve().parents[5]
+        name = 'rust/apps/immich-folder-watch/src/worker/default-extensions.txt'
+        original = (project / name).read_bytes()
+        self.assertIn(b'\n', original)
+        self.assertNotIn(b'\r', original)
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / name).parent.mkdir(parents=True)
+            (root / name).write_bytes(original)
+            (root / '.gitattributes').write_bytes((project / '.gitattributes').read_bytes())
+            env = {k: v for k, v in os.environ.items() if not k.startswith('GIT_')}
+            env.update(GIT_CONFIG_NOSYSTEM='1', GIT_CONFIG_GLOBAL=os.devnull, GIT_ATTR_NOSYSTEM='1')
+
+            def git(*args):
+                subprocess.run(['git', '-c', 'core.attributesFile=' + os.devnull, *args],
+                               cwd=root, check=True, capture_output=True, env=env)
+
+            git('init', '--quiet', '--template=')
+            git('-c', 'core.autocrlf=false', 'add', '--', '.gitattributes', name)
+            for mode in ('false', 'true'):
+                with self.subTest(autocrlf=mode):
+                    git('-c', 'core.autocrlf=' + mode, 'checkout-index', '--prefix=' + mode + '/', '--', name)
+                    self.assertEqual((root / mode / name).read_bytes(), original)
+
     def test_altered_package_receipt_cannot_enter_the_new_kit(self):
         kit = runpy.run_path(str(Path(__file__).with_name('kit.py')))
         with tempfile.TemporaryDirectory() as temp:

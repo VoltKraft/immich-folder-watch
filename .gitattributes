@@ -22,6 +22,8 @@ rust/crates/ifw-persistence/tests/repair_clr_depth.tsv text eol=lf
 # Rustfmt and the native compiler installer use identical source on all runners.
 rust/**/*.rs text eol=lf
 rust/**/*.toml text eol=lf
+# Embedded verbatim in the portable worker by include_str!.
+rust/apps/immich-folder-watch/src/worker/default-extensions.txt text eol=lf
 rust/Cargo.lock text eol=lf
 rust/desktop/Cargo.lock text eol=lf
 tools/rust-qa/desktop-consumer/Cargo.* text eol=lf

@@ -283,8 +283,7 @@ hashes. The offline Windows x64 guest then compiled all three executables.
 The starter matched the packaged bytes. The editor and worker differed as
 early as the first object emitted for each Rust application crate. Both the
 original hosted and local guest linker recordings independently reproduced
-their corresponding executables. Exact offline reconstruction of the editor
-and worker remains open. See `verified.json` and the two comparisons in
+their corresponding executables. See `verified.json` and the two comparisons in
 `guest-build/native-01` under
 `artifacts/rust/prototype/589014b/offline/windows-current`.
 
@@ -312,6 +311,22 @@ The third guest moved the bound FAT volume from D to R, verified its
 releasing the installation seed. See `native-03/return-volume.com1` under
 `checkout-path-diagnostic` (SHA-256
 `1e269b7500aba4c32be910fb7b24be1104af9c055e3defb7e86a82c9222daa00`).
+
+With the original checkout on D, the offline guest reproduced the
+`589014bd` editor and starter byte for byte. Of the 176 worker linker
+inputs, 167 matched, up from 124 in the first build. The worker executable
+still differed, so the build stopped before ZIP creation. The Windows
+guest shut down normally. See the [native comparison](../tools/rust-qa/prototype/offline/windows/native-guest.md#compare-the-checkout-directory-used-by-the-original-compiler)
+and `native-03/native-comparison.json` (SHA-256
+`a950daf103078d5f9cf4e535444822eaf934aecd2107ac0820f6a25c5d96225d`).
+
+The worker embeds `default-extensions.txt` at compile time. The Windows
+archives for `6dc70469`, `589014bd`, `170eb55a` and `e9113400` each contain
+the 402-byte CRLF version once. The offline build at `589014bd` contains
+the 337-byte LF version. An explicit LF rule now gives both Git checkout
+policies the same 65 entries and the same 337 bytes. The previous rules
+produced both lengths. See `artifacts/rust/prototype/e911340/offline/checkout-eol.json`.
+The effect on all nine differing linker inputs still needs a native build.
 
 ### Album inventories served with HTTP compression
 
