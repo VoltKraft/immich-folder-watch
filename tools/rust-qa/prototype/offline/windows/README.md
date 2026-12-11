@@ -8,15 +8,23 @@ ZIP and checks both original compiler archives for the same revision.
 | `cb1668f976fc7ac9593d7769a20c7487e1959be0` | `6cfcd9ba8dd71e60d6c673a736c1206ec13f7f04c54de3fd433e3945f5cacf60` | Microsoft `link.exe` |
 | `6dc70469977e364a35faf196b97430897ff9f048` | `3ae545dd2ea8533ea7365c0a47857fb12cb3d5c9ed310f299c261720123056f0` | Rust 1.100.0 `rust-lld.exe` |
 | `589014bd62d2fed1c67958b826e7429aeced0bf1` | `2aae8a7b1de30c0b4a03389c8b4e2bb9022b8045b4a3af4c66dec699aae08bab` | Rust 1.100.0 `rust-lld.exe` |
+| `170eb55a178f121aa570d42730b572cfc4bf9093` | `b8fa6dcfc16b6400d06d31f4da1ab8de7a82872d492c2953077ff629b9643db8` | Rust 1.100.0 `rust-lld.exe` |
 
-Each kit carries the original Git commit, four Cargo locks, 472 original registry
+Each kit carries the original Git commit, four Cargo locks, original registry
 archives, the reviewed GUI inputs including fonts, the private hyper-util
 source and patch inputs, both filtered Cargo vendor trees, the exact portable
-notices/SPDX, and the original native compiler receipts. The latter distinguish
-the 162 editor units and 159 worker units, including host-side build tools.
+notices/SPDX, and the original native compiler receipts. For the first three
+revisions the kits contain 472 registry archives. The compiler receipts
+identify the Cargo units for each program, including host-side build tools.
+`170eb55a` supplies 475 registry archives. Its worker uses 168 compiler
+units and the reviewed gzip, deflate and Brotli sources. The worker vendor
+archive SHA-256 is `4ae43d7f64c8e3ccb0f098dd647f26348d7805e92d2cecd36048792eba82b594`.
+The original Brotli BSD and MIT notices are included in the portable
+notices ZIP. The Git pack retains the separate upstream license files for
+the Brotli dictionary and the standard allocator.
 `kit.json` lists hashes of the kit files. The archive's SHA-256 identifies
 that manifest and the complete distribution. The original executable images
-are available separately in the tested ZIP. For `6dc70469` and `589014bd`,
+are available separately in the tested ZIP. From `6dc70469` onward,
 `reference/portable-package.json` records both package assemblies, the native
 compiler archives, the package files and the executable hashes in the SPDX.
 
@@ -27,7 +35,7 @@ creator reads the original Git objects and the project input caches. The
 output file must be new.
 
 ```sh
-base=artifacts/rust/prototype/589014b
+base=artifacts/rust/prototype/170eb55
 python3 -B tools/rust-qa/prototype/offline/windows/kit.py \
   --package "$base/windows-x64/immich-folder-watch-windows-x64.zip" \
   --package-receipt "$base/checks/windows-package.json" \
@@ -36,8 +44,9 @@ python3 -B tools/rust-qa/prototype/offline/windows/kit.py \
   --output "$base/offline/windows-current/windows-x64-sources.tar"
 ```
 
-For the previous package use `base=artifacts/rust/prototype/6dc7046`.
-The assembly restores its original README and replay from `fa11ce32`.
+For `589014bd` and `6dc70469` select their respective package directories.
+The assembler restores their original README and replay script from
+`aecc876c` and `fa11ce32`, respectively.
 For the historical assembly set `base=artifacts/rust/prototype/cb1668f`
 and omit `--package-receipt`.
 
@@ -62,6 +71,12 @@ regenerates the worker's Windows source receipt, and resolves the desktop lock
 with frozen Cargo. It writes `sources.json` to the new directory. This step
 also runs on Linux x64 with the same Rust/Cargo release and the Windows target
 requested for dependency selection.
+
+For `170eb55a`, the retained Windows compiler artifacts are `16475405426`
+(editor) and `16474590890` (worker and starter). The portable SPDX SHA-256 is
+`2a024ae5caa5b1de2ea72d4f3756d29549e2db9e1da22e46b74e8ad9731c3fe3`.
+The source check compares the Windows compiler's worker source receipt
+byte for byte with the receipt it recreates from the kit.
 
 For `589014bd`, the retained Windows package receipt records compiler artifacts
 `16469425686` (editor) and `16468895373` (worker and starter). The embedded

@@ -19,7 +19,7 @@ class WindowsSourceKitTests(unittest.TestCase):
             source = root / 'different.json'
             source.write_text(json.dumps({'revision': kit['REPRODUCIBLE']}))
             destination = root / 'embedded.json'
-            for revision in (kit['REPRODUCIBLE'], kit['CURRENT']):
+            for revision in kit['PACKAGE_RECEIPTS']:
                 with self.subTest(revision=revision), self.assertRaisesRegex(ValueError, 'receipt differs'):
                     kit['package_record'](source, destination, revision)
                 self.assertFalse(destination.exists())

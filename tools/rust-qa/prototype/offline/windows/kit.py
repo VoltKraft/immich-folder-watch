@@ -18,14 +18,17 @@ from replay import TARGET, digest, read
 
 HISTORICAL = 'cb1668f976fc7ac9593d7769a20c7487e1959be0'
 REPRODUCIBLE = '6dc70469977e364a35faf196b97430897ff9f048'
-CURRENT = '589014bd62d2fed1c67958b826e7429aeced0bf1'
+WATCH_TREE = '589014bd62d2fed1c67958b826e7429aeced0bf1'
+CONTENT_DECODERS = '170eb55a178f121aa570d42730b572cfc4bf9093'
 RECIPE_COMMITS = {
     HISTORICAL: 'fee1a9b7084d212a3e58f9e272da2aa5cf855766',
     REPRODUCIBLE: 'fa11ce32b72f5ac3832e1ebd013c995f776eb609',
+    WATCH_TREE: 'aecc876c2b0f3bde5d3e9aa59a67ea61c1f4fadd',
 }
 PACKAGE_RECEIPTS = {
     REPRODUCIBLE: 'd0bc1c972efab8fd395c7c4810564ec3f1748e53cf08d632427a6890773a907a',
-    CURRENT: '844f61cf10935643b015247f5f705a44665268c18537da030edfa76270eb7008',
+    WATCH_TREE: '844f61cf10935643b015247f5f705a44665268c18537da030edfa76270eb7008',
+    CONTENT_DECODERS: '4f3164164d952f8c597d7bdb4e6c13c4adc195fe4d463f1989144a515a59e18d',
 }
 ARCHIVES = {
     HISTORICAL: {
@@ -38,15 +41,22 @@ ARCHIVES = {
         'desktop': '49fea34cc13fee64d04b01998a02a882868f35be184f2285c7502868444e5438',
         'worker': 'e5b4c6a7fed1cb7e80dca3a3816bddea3e9af1694ed2b53d2cfc698359a917cc',
     },
-    CURRENT: {
+    WATCH_TREE: {
         'package': '2aae8a7b1de30c0b4a03389c8b4e2bb9022b8045b4a3af4c66dec699aae08bab',
         'desktop': '9cb5f32e28ffb8ad614270763fcf15911530e82314135d498b08b042b965359f',
         'worker': 'fb0de494f7a98a6aa4512765365706d9950164f4943414be8edf224d0a2c5649',
     },
+    CONTENT_DECODERS: {
+        'package': 'b8fa6dcfc16b6400d06d31f4da1ab8de7a82872d492c2953077ff629b9643db8',
+        'desktop': 'b5f33c0ae781c2d34bd33248c63eb4dc3565b077c006a8b5f61c68bed0fe8481',
+        'worker': '5faaebb4702a9beebd83b713f3bbf86efb0fe66e9c6edf9b0142fe59049a2538',
+    },
 }
-VENDOR_TARS = {
-    'desktop': 'abc6d4486579a692a2cbbefa05a8d3ae6eb79b001294eb25949793a483d89020',
-    'worker': 'beecc249dda4e78b1db8fbe084b703a1a36dbd52394b9ca5b37b123d0bd7c9f3',
+DESKTOP_VENDOR_TAR = 'abc6d4486579a692a2cbbefa05a8d3ae6eb79b001294eb25949793a483d89020'
+WORKER_VENDOR_TARS = {
+    **dict.fromkeys((HISTORICAL, REPRODUCIBLE, WATCH_TREE),
+                    'beecc249dda4e78b1db8fbe084b703a1a36dbd52394b9ca5b37b123d0bd7c9f3'),
+    CONTENT_DECODERS: '4ae43d7f64c8e3ccb0f098dd647f26348d7805e92d2cecd36048792eba82b594',
 }
 PROGRAMS = {'desktop': 'immich-folder-watch.exe', 'worker': 'immich-folder-watch-worker.exe',
             'starter': 'Start-Immich-Folder-Watch.exe'}
@@ -130,17 +140,18 @@ def create(output, package, desktop, worker, package_receipt=None):
         core = read(kit / 'reference/worker-sources.json')
         gui_dir = ROOT / 'artifacts/rust/gui-registry' / gui['registryReceiptSha256']
         core_dir = ROOT / 'artifacts/rust/workspace-sources' / core['filteredSourceManifestSha256']
-        for name, directory, evidence, expected in [
+        for name, directory, evidence, expected, tar_digest in [
             ('desktop', gui_dir / 'registry/src/reviewed', gui_dir / 'registry-sources.json',
-             gui['registryReceiptSha256']),
-            ('worker', core_dir / 'vendor', core_dir / 'source-manifest.json', core['filteredSourceManifestSha256'])
+             gui['registryReceiptSha256'], DESKTOP_VENDOR_TAR),
+            ('worker', core_dir / 'vendor', core_dir / 'source-manifest.json', core['filteredSourceManifestSha256'],
+             WORKER_VENDOR_TARS[revision])
         ]:
             if digest(evidence) != expected:
                 raise ValueError(f'The prepared {name} vendor manifest differs from the native receipt')
             shutil.copyfile(evidence, kit / 'reference' / (name + '-vendor.json'))
             packed = kit / (name + '-vendor.tar')
             archive(directory, packed)
-            if digest(packed) != VENDOR_TARS[name]:
+            if digest(packed) != tar_digest:
                 raise ValueError(f'The {name} Cargo vendor files differ from the qualified Windows inputs')
         for name in ('README.md', 'replay.py'):
             if revision in RECIPE_COMMITS:
