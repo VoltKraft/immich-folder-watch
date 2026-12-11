@@ -43,7 +43,9 @@ def prepare_cache(fetch: bool) -> None:
     homes = sources.local_caches()
     locations = sorted({d for home in homes for d in (home / "registry/cache").glob("*")
                         if d.is_dir()})
-    catalog = sources.catalog()
+    # The offline resolver also reads the standalone realtime lock while
+    # reproducing the benchmark graph, including its extra HTTP decoders.
+    catalog = sources.catalog(standalone=True)
 
     def acquire(item):
         (name, version), checksum = item

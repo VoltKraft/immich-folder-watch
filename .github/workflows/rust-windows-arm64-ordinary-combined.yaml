@@ -20,6 +20,7 @@ on:
       - 'tools/rust-qa/combined-profile/ordinary/windows/arm64-source-index.json'
       - 'tools/rust-qa/gui/**'
       - 'tools/rust-qa/realtime/**'
+      - 'tools/rust-qa/native-notice-input.py'
       - 'tools/rust-qa/windows-warm-window/**'
       - 'tools/rust-qa/windows-desktop/**'
       - 'tools/rust-qa/enter-windows-build.ps1'

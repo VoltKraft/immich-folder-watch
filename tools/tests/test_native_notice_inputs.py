@@ -58,6 +58,17 @@ class AcquisitionTests(unittest.TestCase):
         original.assert_called_once_with(secondary, False)
         replay.assert_called_once_with(cached, assessment.hyper_util_source.SOURCE)
 
+    def test_acquisition_includes_every_locked_standalone_realtime_archive(self):
+        standalone = assessment.sources.locked(assessment.sources.QA / "realtime")
+        with (patch.object(assessment.sources, "ROOT", self.cache),
+              patch.object(assessment, "ensure_archive", return_value=False) as acquire,
+              patch.object(assessment.hyper_util_source, "original", return_value=self.filename),
+              patch.object(assessment.hyper_util_source, "reconstruct", return_value={"treeSha256": self.digest}),
+              redirect_stdout(io.StringIO())):
+            assessment.prepare_cache(True)
+        acquired = {call.args[:2]: call.args[2] for call in acquire.call_args_list}
+        self.assertEqual({key: acquired.get(key) for key in standalone}, standalone)
+
     def test_failed_acquisition_leaves_no_partial_input(self):
         def interrupted(name, staged, checksum):
             staged.write_bytes(b"partial fixture")

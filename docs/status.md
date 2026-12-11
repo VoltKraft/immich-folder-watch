@@ -62,6 +62,14 @@ originals were uploaded once. On each final .NET restart the server recorded
 only connectivity checks. See `gnome-direct-flatpak-handover/result.json`
 and `gnome-existing-flatpak-update/result.json` in the same checks directory.
 
+A clean native dependency cache also needs the three separately reviewed
+Brotli crates to replay the standalone realtime lock. The Windows ARM64
+workflow reached the offline resolver without them at `bbca3f90`. Starting
+from just the 472 benchmark archives reproduced the missing input locally.
+Acquisition added the three archives from the frozen source kit and the
+offline resolver reproduced the original benchmark compiler-tree digest.
+See `native-cache-decoder-replay.json` in the same checks directory.
+
 ### Portable login from a new directory at `589014bd`
 
 The Windows ZIP and the Ubuntu archive were built from the same
