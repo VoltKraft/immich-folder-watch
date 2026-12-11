@@ -291,6 +291,15 @@ Rust transfer time before adding D. All four originals arrived once.
 
 ### Login startup after moving a portable update
 
+On GNOME Shell 51.1, the update from `589014bd` to `170eb55a` reopened
+the same profile at session startup and read a gzip-compressed Immich
+album list and search result. It downloaded the original published while
+the desktop was closed and uploaded the new local photo once. After removal
+of the old program directory, a registered .NET import retained its original
+token and all four mappings. An explicit profile containing shell characters
+also reopened through GIO and the systemd user unit. Both launches used the
+same database. [Native update results](../status.md#portable-login-from-a-new-directory-at-170eb55a).
+
 The portable update from `6db0f777` to `589014bd` passed on both x64
 desktops. At Windows sign-in, Explorer launched the updated editor and
 worker with the same profile. Immich received the sixth photo once.

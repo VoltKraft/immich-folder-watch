@@ -41,7 +41,8 @@ the [return to .NET](../../../../docs/rust/prototype.md#switch-from-the-installe
 
 Start with the per-user .NET 3.0.4 installation and its synthetic test
 profile. Use **Quit** in all its sessions. For the Rust Flatpak from
-`a9cc62d9`, use the Linux x64 host helper from `5b3bf74e`. For
+`170eb55a`, use the Linux x64 host helper from `2bcc140a`.
+For `a9cc62d9`, use the helper from `5b3bf74e`. For
 `6db0f777`, use the helper from `edf5c22e`. The private
 signed origin must offer this exact build. For the earlier `d5d06cb0`
 package, use the helper from `27b98e9c`. That helper also recognizes
@@ -91,8 +92,9 @@ pre-import YAML selects the original history.
 
 ## Update the installed Rust app with its imported profile
 
-To update from `6db0f777` to `a9cc62d9`, use the Linux x64 host helper
-from `5b3bf74e`. For `d5d06cb0` to `6db0f777`, use the helper
+To update a registered profile from `a9cc62d9` to `170eb55a`, use the
+Linux x64 host helper from `2bcc140a`. For `6db0f777` to `a9cc62d9`,
+use the helper from `5b3bf74e`. For `d5d06cb0` to `6db0f777`, use the helper
 from `edf5c22e`. For an update to `d5d06cb0`, use the helper from
 `f7b404a9`. Quit the installed editor. When the same signed private
 origin offers this update, run the following as the user who imported the

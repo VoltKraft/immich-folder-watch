@@ -2,6 +2,66 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
+### Portable login from a new directory at `170eb55a`
+
+On GNOME Shell 51.1 the update from `589014bd` to `170eb55a` retargeted
+the enabled login entry to the new directory. At the next private session,
+GNOME started the updated editor and its worker against Immich 3.4.2. An original was published in a named album while both editor
+sessions were closed. The new watcher read the album and asset IDs from the
+gzip replies and fetched that original once. Immich also recorded the
+pre-update photo and the new local arrival once each. In a separate check,
+the packaged worker retained the original and its database row across all eight
+damaged or truncated album inventories.
+See `artifacts/rust/prototype/170eb55/checks/gnome-portable-compressed-session/result.json`
+and `encoded-album-retained.json` in the same checks directory.
+
+A second GNOME run used the registered profile imported from signed .NET.
+The old program directory was removed before the update opened. At session
+startup the new editor used the original import token, and the worker reopened
+the same database with all four mappings. The next upload added the fifth.
+Immich received the photos added before and after the update once each.
+See `gnome-portable-imported-removed/result.json` in the same directory
+(SHA-256 `dad9da96113f58d3d1c40566a767bcec2e74ba8df60fb7578cf4ba2097781419`).
+
+A third run used an explicit profile and a new program directory containing
+spaces, quotes, `%`, a backslash, backticks and a literal `${USER}`. After
+removing the previous directory, both GIO and the generated systemd user unit
+started the updated editor and worker. Both reopened database inode 519357.
+Each background launch uploaded its own new photo once. See
+`gnome-portable-explicit-literal/result.json` in the same directory
+(SHA-256 `9f908c89c75639297cd6e3ec7a3d065686c63a6722e96dddecabbab93137402e`).
+
+A clean offline Ubuntu build from the `170eb55a` source kit reproduced the
+entire 30,016,541-byte portable archive, including its binaries and notices
+(SHA-256 `c10b8c6552609eb28a8a2ea5463e5e39dfc7889cc53f53e01d8ce30cef89c86c`).
+See `artifacts/rust/prototype/170eb55/offline/clean-build/result.json`.
+
+Two independent assemblies produced the Windows x64 ZIP at `170eb55a`
+(SHA-256 `b8fa6dcfc16b6400d06d31f4da1ab8de7a82872d492c2953077ff629b9643db8`).
+Its source kit was rebuilt with the compiler inputs in a different directory.
+Both outputs had SHA-256 `54a47a7feecd2f4531ccd33ad1cd7b1d0aabbc2e924b190e8bf203b1fdfc45ff`.
+An isolated offline replay checked 475 registry archives and reproduced the
+native worker's source manifest. An independent native compilation of this
+revision from that kit remains open. See
+`artifacts/rust/prototype/170eb55/offline/windows-current/verified.json`.
+
+The installed Flatpak also passed an ordinary GNOME update from `a9cc62d9`
+to `170eb55a`. A second launch activated the existing editor in each of three
+sessions. Immich received one upload before the update and one afterwards,
+and the worker downloaded one original. Ordinary uninstall retained the
+profile. The stock Documents portal's shared-lock refusal was also observed.
+See `artifacts/rust/prototype/170eb55/checks/gnome-flatpak-update/result.json`
+(SHA-256 `866268608aeacf5b2e0092a424e9fd904b20fc6a690831996439e964cf034c00`).
+
+With the host helper built at `2bcc140a`, the signed .NET 3.0.4 test
+installation switched directly to this Flatpak. GNOME login reopened the
+import and the return to .NET preserved its transfers. All four originals
+were uploaded once. Updating a profile already registered for `a9cc62d9`
+also preserved its mappings through GNOME login and return to .NET. All five
+originals were uploaded once. On each final .NET restart the server recorded
+only connectivity checks. See `gnome-direct-flatpak-handover/result.json`
+and `gnome-existing-flatpak-update/result.json` in the same checks directory.
+
 ### Portable login from a new directory at `589014bd`
 
 The Windows ZIP and the Ubuntu archive were built from the same
@@ -65,15 +125,6 @@ then removed it. The peer recorded identity requests for original bytes.
 See the [trial](../tools/rust-qa/prototype/encoded_inventory.py) and the
 two reports `current-negotiated.json` and `shipping-negotiated.json` in
 `artifacts/rust/prototype/589014b/checks/encoded-album-response`.
-
-The Ubuntu x64 package at `170eb55a` passed the same transfer and recovery
-checks. GNOME Shell 51.1 then started the relocated editor against private
-Immich 3.4.2. An original was published in a named album while both editor
-sessions were closed. The new watcher read the album and asset IDs from the
-gzip replies and fetched that original once. Immich also recorded the
-pre-update photo and the new local arrival once each.
-See `artifacts/rust/prototype/170eb55/checks/gnome-portable-compressed-session/result.json`
-and `encoded-album-retained.json` in the same checks directory.
 
 ### Repair an existing chooser-selected folder in the GNOME Flatpak
 
