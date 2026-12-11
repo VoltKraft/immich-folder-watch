@@ -65,7 +65,7 @@ try {
         $observeLogin=Join-Path $jobs 'tools\rust-qa\prototype\shipping-handover\windows\portable_signin.ps1'
         $checked=& $observeLogin -Pending $nextLogin -Edition $ready -CheckLaunchAliases:([bool]$job.portableUpdate.checkLaunchAliases)
         $bytes=[IO.File]::ReadAllBytes($checked)
-        if ($bytes.Length -gt 131072) {throw 'Unexpected portable sign-in result size.'}
+        if ($bytes.Length -gt 131072) {throw "Portable sign-in result has $($bytes.Length) bytes; maximum is 131072."}
         if ($job.portableUpdate.checkConnectionDetails -or $job.portableUpdate.checkTrayRestart -or $job.portableUpdate.checkBuildLanguage -or $job.portableUpdate.checkRealtimeHistory -or $job.logTargetControl) {
             $port.WriteLine('IFW-DESKTOP LOGINPROOF ' + [Convert]::ToBase64String($bytes))
             $login = Get-Content -Raw -Encoding UTF8 -LiteralPath $checked | ConvertFrom-Json

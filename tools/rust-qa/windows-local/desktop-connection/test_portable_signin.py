@@ -1,9 +1,12 @@
 """The Windows sign-in receipt ties the selected watcher to the one new original."""
 from copy import deepcopy
+import base64
 import gzip
 import hashlib
+import json
 from pathlib import Path, PureWindowsPath
 import runpy
+import tempfile
 import unittest
 
 OBSERVERS = Path(__file__).resolve().parents[2] / 'prototype/shipping-handover/windows'
@@ -13,6 +16,26 @@ encode = runpy.run_path(str(OBSERVERS / 'encoded_update.py'))['compress_reply']
 
 
 class EncodedLogin(unittest.TestCase):
+    def test_complete_comparison_fits_the_signin_frame_and_round_trips_over_com1(self):
+        from install import serial_records
+
+        row = {'fileId': str(2**128 - 1), 'path': r'C:\Portable Größe 50%=Fotos\album\photo.jpg',
+               'sha256': 'e' * 64, 'requests': [['GET', '/api/albums'], ['GET', '/api/assets/asset/original']]}
+        matrix = {'cases': [row] * 200}
+        report = {'windowsLogin': {'profile': r'C:\Users\ifw-ui\profile'},
+                  'encodedInventory': {'previous': matrix, 'updated': matrix}}
+        self.assertGreater(len(json.dumps(report, indent=2).encode()), 131072)
+        payload = portable['encoded_result_bytes'](report)
+        self.assertLessEqual(len(payload), 131072)
+        wire = b'IFW-DESKTOP RESULT ' + base64.b64encode(payload) + b'\r\n'
+        with tempfile.TemporaryDirectory() as name:
+            root = Path(name)
+            (root / 'serial.log').write_bytes(b'IFW-DESKTOP READY {}\r\n' + wire)
+            (_, _), (phase, details) = serial_records(root)
+        self.assertEqual(phase, b'RESULT')
+        self.assertEqual(base64.b64decode(details, validate=True), payload)
+        self.assertEqual(json.loads(payload), report)
+
     def test_returned_asset_id_belongs_to_the_actual_compressed_response(self):
         recorded = {}
         payload = b'{"id":"mapped-photo"}'

@@ -148,6 +148,11 @@ def history(report):
     return {'clock': clocks[0], 'ids': ids}
 
 
+def encoded_result_bytes(report):
+    # Keep both complete worker matrices within the standard COM1 result frame.
+    return (json.dumps(report, separators=(',', ':')) + '\n').encode('utf-8')
+
+
 def main():
     # Keep SQLite clocks and NTFS identities in the original Python JSON representation.
     action, report_file, *paths = sys.argv[1:]
@@ -170,7 +175,10 @@ def main():
         result = report
     else:
         raise ValueError('Expected history REPORT OUT or merge REPORT LOGIN HISTORY OUT.')
-    Path(paths[-1]).write_text(json.dumps(result, indent=2)+'\n', encoding='utf-8')
+    if action == 'merge-encoded':
+        Path(paths[-1]).write_bytes(encoded_result_bytes(result))
+    else:
+        Path(paths[-1]).write_text(json.dumps(result, indent=2)+'\n', encoding='utf-8')
 
 
 if __name__ == '__main__':
