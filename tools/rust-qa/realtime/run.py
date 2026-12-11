@@ -31,7 +31,8 @@ def verify_graph(graph, inputs, metadata, cargo_home):
     canonical = canonical_digest(graph)
     if canonical != inputs["graphs"][graph["target"]]["sha256"]:
         raise ValueError("Resolved target graph does not match the reviewed graph")
-    reviewed = {(p["name"], p["version"]): p for p in inputs["packages"]}
+    decoders = workspace_http.decoder_packages(workspace_http.DECODERS.read_bytes())
+    reviewed = {(p["name"], p["version"]): p for p in [*inputs["packages"], *decoders]}
     sources = {(p["name"], p["version"]): Path(p["manifest_path"]).parent for p in metadata["packages"]
                if p["source"]}
     count = files = notices = rebuilt = 0
@@ -138,6 +139,10 @@ def main():
             ["cargo", "metadata", "--frozen", "--format-version", "1", "--manifest-path", manifest], cwd=HERE, env=env))
         graph = json.loads((output / "graph.json").read_text(encoding="utf-8"))
         record["inputs"] = verify_graph(graph, inputs, metadata, cargo_home)
+        decoders = workspace_http.decoder_packages(workspace_http.DECODERS.read_bytes())
+        supplemental = workspace_http.supplemental_notices(decoders)
+        workspace_http.retain_notices(output, supplemental)
+        record["decoderUpstreamNotices"] = supplemental
         source_args = ["--archive-home", cargo_home, "--output", output / "http-unit-sources.json"]
         if not args.offline:
             source_args.append("--fetch")

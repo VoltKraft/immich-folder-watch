@@ -8,7 +8,7 @@ from pathlib import Path
 import re
 import subprocess
 
-from sources import (FIRST_PARTY, HERE, HYPER_KEY, HYPER_ROOT, QA, ROOT, catalog, hyper_util_source, locked,
+from sources import (FIRST_PARTY, HERE, HYPER_KEY, HYPER_ROOT, QA, ROOT, catalog, decoder_inputs, hyper_util_source, locked,
                      read, sha256, source_config, source_profile, write)
 from gui.startup.audit_profile import StartupAudit
 from gui.startup.vendor import CORRECTED_RECEIPT_SHA256, selected_inputs, verify_sources
@@ -30,9 +30,10 @@ def feature_map(sets):
     return {f"{name} v{version}": sorted(groups) for (name, version), groups in sorted(sets.items())}
 
 
-def normal_build(cargo, directory, target):
+def normal_build(cargo, directory, target, *, prune=()):
+    pruned = [arg for name in prune for arg in ("--prune", name)]
     data = cargo("tree", directory, ["--target", target, "--edges", "normal,build", "--prefix", "none",
-                                     "--format", "{p}|{f}"])
+                                     "--format", "{p}|{f}", *pruned])
     sets = defaultdict(set)
     for line in data.splitlines():
         if line == "[build-dependencies]":
@@ -116,6 +117,12 @@ def resolve(vendor, env, output, toolchain):
     combined_meta = metadata(HERE)
     packages = {(p["name"], p["version"]): p for p in combined_meta["packages"]}
     checksums = {(name, version, REGISTRY): value for (name, version), value in combined.items()}
+    decoders = decoder_inputs()
+    for package in metadata(QA / "realtime")["packages"]:
+        key = package["name"], package["version"]
+        if key in decoders and key not in packages:
+            packages[key] = package
+            checksums[*key, REGISTRY] = decoders[key]["archiveSha256"]
     members = {p.resolve(): p.relative_to(ROOT).as_posix() for p in (ROOT / "rust/crates" / n / "Cargo.toml" for n in FIRST_PARTY)}
     # The standalone transport consumes this library. The combined benchmark
     # links its own HTTP client and keeps its original first-party graph.
@@ -182,9 +189,7 @@ def resolve(vendor, env, output, toolchain):
         sets_by_spike = {}
         for name in scope_for(target):
             directory = QA / name
-            sets = sets_by_spike[name] = normal_build(cargo, directory, target)
-            for key in sets:
-                sources_by_key[key].add(name)
+            sets = normal_build(cargo, directory, target)
             if name in ("gui", "realtime"):
                 gui_source = StartupAudit.for_canonical(directory / "Cargo.toml", vendor, target) if name == "gui" else None
                 report = {"target": target, "lockSha256": sha256(directory / "Cargo.lock"),
@@ -197,6 +202,18 @@ def resolve(vendor, env, output, toolchain):
                         raise ValueError(f"GUI source/notice/feature baseline differs on {target}")
                 elif fingerprint(report) != inputs[name]["graphs"][target]["sha256"]:
                     raise ValueError(f"Realtime source/notice/feature baseline differs on {target}")
+            if name == "realtime":
+                # The combined assessment's HTTP implementation does not read
+                # coded bodies. Preserve the separately verified full graph.
+                shared = normal_build(cargo, directory, target, prune=("brotli-decompressor", "flate2"))
+                if sets.keys() - shared.keys() != decoders.keys() or not shared.keys() <= sets.keys():
+                    raise ValueError(f"Unexpected dependencies outside the benchmark transport on {target}")
+                write(output / (target+".realtime.json"), dict(complete=fingerprint(report), packages=len(sets),
+                      benchmarkProjection=len(shared), standaloneDecoderInputs=feature_map({key: sets[key] for key in decoders})))
+                sets = shared
+            sets_by_spike[name] = sets
+            for key in sets:
+                sources_by_key[key].add(name)
             if name in ("storage", "yaml"):
                 if target_graph(metadata(directory, target)) != inputs[name]["target_graphs"][target]:
                     raise ValueError(f"Reviewed {name} metadata differs on {target}")

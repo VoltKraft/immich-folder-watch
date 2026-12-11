@@ -46,6 +46,7 @@ def source_witness():
     files.extend(unix_adapter.reconstruction_inputs())
     files += [p for d in SPIKES for p in [QA / d / "Cargo.toml", QA / d / "Cargo.lock"]]
     files += [QA / d / "inputs.json" for d in ("storage", "yaml", "realtime")]
+    files += [QA / "workspace_http.py", QA / "workspace-http/content-decoders.json"]
     for name in ("gui", "yaml"):
         files.extend(p for p in (QA / name / "src").rglob("*") if p.is_file())
     for name in (*FIRST_PARTY, "ifw-http"):

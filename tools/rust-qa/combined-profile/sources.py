@@ -21,6 +21,7 @@ SPIKES = ("gui", "linux-services", "portal-dialog", "windows-services", "storage
 sys.path.insert(0, str(QA))
 from gui import source_profile
 from realtime import hyper_util_source
+import workspace_http
 from storage.evidence import sha256
 accesskit_source = importlib.import_module("gui.flatpak-accessibility.accesskit_source")
 spec = importlib.util.spec_from_file_location("rw02_yaml_prepare", QA / "yaml/prepare.py")
@@ -28,6 +29,10 @@ yaml_prepare = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(yaml_prepare)
 HYPER_KEY = ("hyper-util", "0.1.21")
 HYPER_ROOT = hyper_util_source.SOURCE
+
+
+def decoder_inputs():
+    return {(p["name"], p["version"]): p for p in workspace_http.decoder_packages(workspace_http.DECODERS.read_bytes())}
 
 
 def hyper_tree(receipt):
@@ -55,10 +60,15 @@ def locked(directory):
     return result
 
 
-def catalog():
+def catalog(*, standalone=False):
     result = {}
+    decoders = decoder_inputs()
     for name in SPIKES:
         for key, checksum in locked(QA / name).items():
+            # The benchmark implements its own HTTP client. Shared decoder
+            # dependencies such as flate2 still enter through the GUI lock.
+            if name == "realtime" and key in decoders and not standalone:
+                continue
             if result.setdefault(key, checksum) != checksum:
                 raise ValueError(f"Conflicting input hashes for {key}")
     return result
@@ -88,12 +98,18 @@ def prepare(work, homes, fetch, *, stock=False):
     for item in supplements:
         if sha256(ROOT / "rust" / item["path"]) != item["sha256"]:
             raise ValueError(f"Changed GUI notice or font: {item['path']}")
-    allowed = catalog()
+    allowed = catalog(standalone=True)
     hyper = next(p for p in read(QA / "realtime/inputs.json")["packages"] if (p["name"], p["version"]) == HYPER_KEY)
     if hyper["archiveSha256"] != hyper_util_source.ARCHIVE_SHA:
         raise ValueError("The realtime archive review differs from its source reconstruction")
     allowed[HYPER_KEY] = hyper["archiveSha256"]
     vendor, inputs = prepare_registry(work, [home / "registry" for home in homes], fetch, allowed, stock=stock)
+    comparison_only = allowed.keys() - (catalog().keys() | {HYPER_KEY})
+    for key in comparison_only:
+        # Keep the sources available for the independent Cargo resolution,
+        # but do not describe them as benchmark compiler inputs.
+        if inputs.pop("-".join(key)) != decoder_inputs()[key]["compilerTree"]:
+            raise ValueError(f"Unreviewed standalone HTTP decoder source {key}")
     return vendor, inputs, approved_text
 
 
@@ -166,6 +182,6 @@ def source_config(vendor):
 
 def local_caches():
     area = ROOT / "artifacts/rust"
-    return [area / name for name in ("assessment-cache", "realtime-assessment/cargo-home",
+    return [area / name for name in ("assessment-cache", "cargo-home", "realtime-assessment/cargo-home",
                                      "storage-assessment/cargo-home", "realtime-cargo", "storage-cargo-home",
                                      "yaml-assessment/private-cache")]

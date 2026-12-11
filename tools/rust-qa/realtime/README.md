@@ -73,6 +73,21 @@ the isolated Cargo cache or `artifacts/rust/realtime-sources`. The runner
 verifies all 62 compiler files and the original MIT notice before building.
 [HTTPS reference, source and native evidence](../../../docs/rust/rw02-linux-tls-basic-proxy.md).
 
+The standalone probe builds the ordinary HTTP adapter with its gzip, deflate
+and Brotli metadata readers. The [decoder source review](../workspace-http/content-decoders.json)
+pins the eight additional archives. The runner compares their native Cargo
+source files with those archives and retains the two separately supplied
+upstream grants in `upstream-notices/`. The standalone normal/build graph
+contains 122 packages on Windows x64, 125 on Windows ARM64 and 123 on each
+Linux architecture.
+
+The combined benchmark implements its own HTTP client. Its graph comparison
+checks the complete standalone graph first, then asks Cargo to prune the
+two decoder roots from the standalone comparison. Each
+`<target>.realtime.json` in the combined run records both counts and the
+eight packages removed from that comparison. Shared packages still enter
+the benchmark through dependencies that actually use them, including the GUI.
+
 After abrupt loss of an upgraded connection the peer expects the next
 request to open a WebSocket without the old SID. It sends a fresh
 Engine.IO OPEN and verifies the masked namespace join and second event.
