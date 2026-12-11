@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import platform
+import runpy
 import shutil
 import subprocess
 import sys
@@ -12,6 +13,12 @@ import zipfile
 
 REVISION = '6dc70469977e364a35faf196b97430897ff9f048'
 PACKAGE = '3ae545dd2ea8533ea7365c0a47857fb12cb3d5c9ed310f299c261720123056f0'
+CURRENT = '589014bd62d2fed1c67958b826e7429aeced0bf1'
+PACKAGE_REFERENCES = {
+    REVISION: ('d0bc1c972efab8fd395c7c4810564ec3f1748e53cf08d632427a6890773a907a', PACKAGE),
+    CURRENT: ('844f61cf10935643b015247f5f705a44665268c18537da030edfa76270eb7008',
+              '2aae8a7b1de30c0b4a03389c8b4e2bb9022b8045b4a3af4c66dec699aae08bab'),
+}
 SDK = '10.0.26100.0'
 TARGET = 'x86_64-pc-windows-msvc'
 
@@ -25,7 +32,20 @@ def read(path):
     return json.loads(path.read_bytes())
 
 
+def qualified_package(kit):
+    source = kit / 'reference/portable-package.json'
+    original = read(source)
+    if original['revision'] not in PACKAGE_REFERENCES:
+        raise ValueError('Unknown portable build')
+    receipt, expected = PACKAGE_REFERENCES[original['revision']]
+    if (sha(source) != receipt or original['byteIdentical'] is not True
+            or original['packageSha256'] != expected or original['repeatSha256'] != expected):
+        raise ValueError('Expected the original qualified portable package receipt')
+    return original
+
+
 def package(project, programs, kit, work, env):
+    original = qualified_package(kit)
     names = [('desktop', [('immich-folder-watch.exe', 'compiler.json')]),
              ('worker', [('immich-folder-watch-worker.exe', 'build.json'),
                          ('Start-Immich-Folder-Watch.exe', 'launcher-compiler.json')])]
@@ -42,15 +62,51 @@ def package(project, programs, kit, work, env):
                     '--notices', project / 'artifacts/rust/combined-profile/qualified-notices-7517e3b/first/windows-x64.zip',
                     '--output', work / 'portable'], cwd=project, env=env, check=True)
     artifact = work / 'portable/immich-folder-watch-windows-x64.zip'
-    original = read(kit / 'reference/portable-package.json')
     with zipfile.ZipFile(artifact) as packed:
         members = {n.rsplit('/',1)[1]:hashlib.sha256(packed.read(n)).hexdigest() for n in packed.namelist()}
     members.pop('SHA256SUMS')
     actual = sha(artifact)
-    return dict(expected=PACKAGE, actual=actual, identical=actual==PACKAGE,
+    expected = original['packageSha256']
+    return dict(expected=expected, actual=actual, identical=actual==expected,
                 sameUncompressedMembers=members==original['entries'],
                 differentMembers=sorted(n for n in members.keys() | original['entries'].keys()
                                         if members.get(n) != original['entries'].get(n)))
+
+
+def compile_captured(kit, work):
+    """Run the immutable source-kit compiler and relink each captured final Cargo image."""
+    from coff_inputs import index
+
+    replay = runpy.run_path(str(kit/'replay.py'))
+    manifest = replay['check_kit'](kit)
+    if manifest['revision'] != CURRENT or qualified_package(kit)['revision'] != CURRENT:
+        raise ValueError('The source kit and package reference must identify this build')
+    work.mkdir()
+    project, worker, gui, sources = replay['prepare'](kit, work, manifest)
+    (work/'sources.json').write_text(json.dumps(sources, indent=2)+'\n', encoding='utf-8')
+    # Use the ordinary product workflow's target layout and a private GUI vendor
+    # with the same r/registry, h, t structure as gui/windows_build.py.
+    from gui.startup import vendor
+    from prototype import windows_codegen
+    gui_private = work/'gui'
+    (gui_private/'r').mkdir(parents=True)
+    (work/'registry').rename(gui_private/'r/registry')
+    (gui_private/'h').mkdir()
+    vendor.configure_cargo_home(gui_private/'h', gui_private/'r/registry/src/reviewed')
+    worker = {**worker, 'CARGO_TARGET_DIR':str(project/'artifacts/rust/prototype-worker-build'),
+              'LLD_REPRODUCE':str(work/'worker.tar')}
+    gui = {**gui, 'CARGO_HOME':str(gui_private/'h'), 'CARGO_TARGET_DIR':str(gui_private/'t'),
+           'LLD_REPRODUCE':str(work/'desktop.tar')}
+    pe = replay['native'](project, work, worker, gui, sources)
+    (work/'pe-comparison.json').write_text(json.dumps(pe, indent=2)+'\n', encoding='utf-8')
+    _, facts, _, linker = windows_codegen.release(worker)
+    with zipfile.ZipFile(work/'coff.zip', 'x', compression=zipfile.ZIP_DEFLATED) as evidence:
+        for role, name in [('worker','immich-folder-watch-worker.exe'),('desktop','immich-folder-watch.exe')]:
+            directory = work/role
+            record = index(work/(role+'.tar'), work/'programs'/name, linker, facts['linkerSha256'], directory)
+            if record['imageSha256'] != pe[role]['actual']:
+                raise ValueError('Captured relink differs from the original native invocation')
+            evidence.write(directory/'index.json', role+'/index.json')
 
 
 def main(media, work):
@@ -59,7 +115,7 @@ def main(media, work):
     if set(p.name.lower() for p in work.iterdir()) != {'python'}:
         raise ValueError('Expected only the freshly extracted private Python in the workspace')
     record = read(media/'inputs.json')
-    if record['revision'] != REVISION:
+    if record['revision'] != CURRENT:
         raise ValueError('The source kit belongs to another build')
     tools = work/'tools'
     tools.mkdir()
@@ -112,13 +168,14 @@ def main(media, work):
     with (work/'compiler-smoke.json').open('x') as out:
         json.dump({'tools':tools_used, 'compilerJobs':1, 'sourceKit':record['files']['sources.tar']},out,indent=2)
     build = work/'build'
-    subprocess.run([sys.executable,'-B',kit/'replay.py','--work',build,'--compile'],cwd=work,env=env,check=True)
+    subprocess.run([sys.executable,'-B',Path(__file__).resolve(),'--compile',kit,build],
+                   cwd=work,env=env,check=True)
     programs = read(build/'pe-comparison.json')
     if set(programs) != {'worker','starter','desktop'} or not all(p['identical'] for p in programs.values()):
         raise ValueError('At least one native executable differs from the original')
     result = package(build/'project',build/'programs',kit,work,env)
     with (work/'result.json').open('x') as stream:
-        json.dump(dict(revision=REVISION, cpu=platform.machine(), compilerJobs=1, programs=programs,
+        json.dump(dict(revision=CURRENT, cpu=platform.machine(), compilerJobs=1, programs=programs,
                        sourcesSha256=sha(build/'sources.json'), tools=tools_used, package=result),stream,indent=2)
     if not result['identical'] or not result['sameUncompressedMembers']:
         raise SystemExit('Rebuilt portable ZIP differs; see result.json and the original source kit')
@@ -126,4 +183,7 @@ def main(media, work):
 
 
 if __name__ == '__main__':
-    main(Path(__file__).resolve().parent,Path(sys.argv[1]).resolve())
+    if sys.argv[1:2] == ['--compile']:
+        compile_captured(Path(sys.argv[2]).resolve(), Path(sys.argv[3]).resolve())
+    else:
+        main(Path(__file__).resolve().parent,Path(sys.argv[1]).resolve())

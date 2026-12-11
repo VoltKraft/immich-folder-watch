@@ -8,7 +8,7 @@ import re
 import struct
 from zipfile import ZipFile
 
-from guest_vm import PORTABLE_SHA, PROGRAMS, REFERENCE_SHA, REV, SHA, read
+from guest_vm import BUILDS, PROGRAMS, SHA, read
 
 
 def digest(data):
@@ -76,9 +76,18 @@ def compare_pe(old, new):
 
 def compare(guest, archive, reference):
     returned = guest/'returned'
-    if SHA(reference) != REFERENCE_SHA or SHA(archive) != PORTABLE_SHA:
-        raise ValueError('Unexpected original package or reference receipt')
     original = read(reference)
+    revision = original['revision']
+    build = BUILDS.get(revision)
+    if build is None or SHA(reference) != build.reference:
+        raise ValueError('Unexpected original package receipt')
+    expected_zip = build.portable
+    if SHA(archive) != expected_zip:
+        raise ValueError('Original ZIP does not match the selected package receipt')
+    inputs = read(guest/'inputs.json')
+    if (inputs['revision'] != revision or inputs['originalPackage'] != expected_zip or inputs['network'] != 'none'
+            or inputs['dvd'] != build.dvd or inputs['mediaReceipt'] != build.manifest):
+        raise ValueError('Expected an offline guest for this portable package')
     report = read(returned/'guest.json')
     serial = [json.loads(line[len('IFW-COLD FINISHED '):]) for line in (guest/'serial.log').read_text(errors='replace').splitlines()
               if line.startswith('IFW-COLD FINISHED ')]
@@ -86,9 +95,15 @@ def compare(guest, archive, reference):
     if (serial != [report] or report['actor'] != actor or actor['administrator'] is not False
             or actor['token'] != (returned/'BOUND.ID').read_text()):
         raise ValueError('Standard user, serial report or output volume differs')
+    required = {'pe.json', 'smoke.json', 'sources.json', *(role+suffix for role in PROGRAMS for suffix in ('.json', '.exe'))}
+    if not required.issubset(report['files']):
+        raise ValueError('Missing native build output in the guest report')
     for filename, sha in report['files'].items():
         if filename != Path(filename).name or SHA(returned/filename) != sha:
             raise ValueError('Returned file differs from its guest report')
+    sources = read(returned/'sources.json')
+    if sources['revision'] != revision or sources['target'] != 'x86_64-pc-windows-msvc':
+        raise ValueError('Restored sources differ from the selected native target')
     programs = {}
     images = read(returned/'pe.json')
     with ZipFile(archive) as source:
@@ -101,6 +116,10 @@ def compare(guest, archive, reference):
                 raise ValueError('Independent comparison differs from the original or the native report')
             previous_receipt = json.loads(source.read('immich-folder-watch-windows-x64/'+name[:-4]+'-compiler.json'))
             fresh_receipt = read(returned/(role+'.json'))
+            image_hash = 'executableSha256' if role == 'desktop' else 'sha256'
+            if (fresh_receipt['revision'] != revision or fresh_receipt['target'] != sources['target']
+                    or fresh_receipt[image_hash] != facts['actualSha256']):
+                raise ValueError(f'{role} compiler receipt differs from the returned executable or target')
             facts['differentCompilerFields'] = sorted(k for k in previous_receipt.keys() | fresh_receipt.keys()
                                                       if previous_receipt.get(k) != fresh_receipt.get(k))
             programs[role] = facts
@@ -109,12 +128,24 @@ def compare(guest, archive, reference):
     if (not lifecycle['keyDestroyed'] or not lifecycle['removed'] or shutdown['exitCode'] or
             not any(e.get('guest') is True and e.get('reason') == 'guest-shutdown' for e in shutdown['events'])):
         raise ValueError('Closed guest and disposable storage cleanup were not confirmed')
-    return dict(revision=REV, originalPackageSha256=PORTABLE_SHA, guestBuildExitCode=report['exitCode'],
+    result = dict(revision=revision, originalPackageSha256=expected_zip, guestBuildExitCode=report['exitCode'],
                 allPEsIdentical=all(r['identical'] for r in programs.values()), programs=programs,
                 guestEvidence=dict(standardAccount=actor['username'], session=actor['session'], osBuild=actor['build'],
                                    sourcesSha256=SHA(returned/'sources.json'), peComparisonSha256=SHA(returned/'pe.json'),
                                    toolSmokeSha256=SHA(returned/'smoke.json'), guestShutdown=shutdown,
                                    removedDisk=lifecycle['removed'], destroyedKey=lifecycle['keyDestroyed']))
+    if 'portable.zip' in report['files']:
+        if 'result.json' not in report['files']:
+            raise ValueError('Missing packaging receipt for the returned ZIP')
+        rebuilt = SHA(returned/'portable.zip')
+        identical = rebuilt == expected_zip
+        package = read(returned/'result.json')['package']
+        if (package['expected'], package['actual'], package['identical']) != (expected_zip, rebuilt, identical):
+            raise ValueError('Returned ZIP differs from the packaging receipt')
+        result['portablePackage'] = dict(actualSha256=rebuilt, identical=identical)
+    if report['exitCode'] == 0 and not (result['allPEsIdentical'] and result.get('portablePackage', {}).get('identical')):
+        raise ValueError('Successful guest build requires the original executables and complete ZIP')
+    return result
 
 
 if __name__ == '__main__':

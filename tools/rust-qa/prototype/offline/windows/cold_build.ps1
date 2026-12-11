@@ -7,7 +7,7 @@ if (Test-Path -LiteralPath $Work) { throw 'Choose an empty new build directory.'
 $binding = Join-Path $PSScriptRoot 'inputs.json'
 if ((Get-FileHash -LiteralPath $binding).Hash -ine $InputsSha256) { throw 'Unexpected DVD receipt.' }
 $inputs = Get-Content -LiteralPath $binding -Raw | ConvertFrom-Json
-foreach ($name in @('cold_build.ps1','cold_build.py','python.zip','sources.tar','tools.zip')) {
+foreach ($name in @('cold_build.ps1','cold_build.py','coff_inputs.py','python.zip','sources.tar','tools.zip')) {
     if ((Get-FileHash -LiteralPath (Join-Path $PSScriptRoot $name)).Hash -ine $inputs.files.$name) {
         throw "Changed DVD input: $name"
     }

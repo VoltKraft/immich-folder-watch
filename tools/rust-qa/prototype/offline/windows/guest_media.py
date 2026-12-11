@@ -3,7 +3,9 @@ import argparse
 from collections import defaultdict
 import hashlib
 import json
+import os
 from pathlib import Path, PurePosixPath
+import runpy
 import shutil
 import stat
 import subprocess
@@ -16,6 +18,12 @@ CACHE = HERE.parents[4] / 'artifacts/rust'
 TARGET = 'x86_64-pc-windows-msvc'
 REVISION = '6dc70469977e364a35faf196b97430897ff9f048'
 SOURCES_SHA = 'b72dccad9a1e6e9287b6172b60bd0bfd1c2b4091521c0cdbf3a86fe101a00088'
+CURRENT = '589014bd62d2fed1c67958b826e7429aeced0bf1'
+SOURCE_KITS = {
+    REVISION: ('6dc7046/offline', SOURCES_SHA),
+    CURRENT: ('589014b/offline/windows-current', '11213caebcc34c8c84e7f8b73965694fd8a4504064b7b81d4906529ec2997fd8'),
+}
+HISTORICAL_DRIVER = '2d465443003fbe0577222dbb9c297677db6c2874'
 NATIVE_RECORD = 'c7a34fc74a79d9b0f2053c6d07951c8b7b4cc7f0c773fa04f47bf9d8ada2c530'
 RUST_RECORD = '25877a171aa87857999e71788a9683a8e9e51381b5d6401fa82c681726009494'
 MINGIT = 'e9a9cad9be796c049d2bf709aadb728d85615011675b8e0c67548bda66f30d28'
@@ -126,15 +134,45 @@ def native_tools(stage, root, record):
                 checked(sdk_path, row['sha256'])
 
 
-def create(output, python_zip, mingit_zip):
+def stage_drivers(media, revision):
+    if revision not in SOURCE_KITS:
+        raise ValueError('Unknown Windows compiler DVD revision')
+    if revision == REVISION:
+        # Preserve the original DVD input receipt for its independent control.
+        for name in ('cold_build.ps1', 'cold_build.py'):
+            relative = (HERE / name).relative_to(CACHE.parents[1]).as_posix()
+            data = subprocess.check_output(['git', 'show', HISTORICAL_DRIVER + ':' + relative], cwd=HERE)
+            (media / name).write_bytes(data)
+    else:
+        for name in ('cold_build.ps1', 'cold_build.py', 'coff_inputs.py'):
+            shutil.copyfile(HERE / name, media / name)
+
+
+def package_from_build(revision, project, programs, kit, work, env):
+    """Repack returned PEs using the same packaging driver as the selected DVD."""
+    reference = kit / 'reference/portable-package.json'
+    if json.loads(reference.read_bytes())['revision'] != revision:
+        raise ValueError('Portable package reference belongs to another revision')
+    if revision == REVISION:
+        # The former driver predates the explicit reference check in cold_build.py.
+        checked(reference, 'd0bc1c972efab8fd395c7c4810564ec3f1748e53cf08d632427a6890773a907a')
+    with tempfile.TemporaryDirectory() as tmp:
+        directory = Path(tmp)
+        stage_drivers(directory, revision)
+        driver = runpy.run_path(str(directory/'cold_build.py'))
+        return driver['package'](project, programs, kit, work, env)
+
+
+def create(output, python_zip, mingit_zip, revision=REVISION):
     original = CACHE / 'prototype/cb1668f/offline'
     native = original / 'windows-native-inputs'
     native_record = json.loads(checked(native / 'verified.json', NATIVE_RECORD).read_bytes())
     rust_record = json.loads(checked(original / 'rust-windows-distribution.json', RUST_RECORD).read_bytes())
-    sources = checked(CACHE / 'prototype/6dc7046/offline/windows-x64-sources.tar', SOURCES_SHA)
+    location, source_sha = SOURCE_KITS[revision]
+    sources = checked(CACHE / 'prototype' / location / 'windows-x64-sources.tar', source_sha)
     checked(mingit_zip, MINGIT)
     checked(python_zip, PYTHON)
-    output.parent.mkdir(parents=True, exist_ok=True)
+    output.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     if output.exists():
         raise FileExistsError(output)
     with tempfile.TemporaryDirectory(dir=output.parent) as tmp:
@@ -163,13 +201,13 @@ def create(output, python_zip, mingit_zip):
                 with archive.open(path.relative_to(stage).as_posix()) as stream:
                     if hashlib.file_digest(stream, 'sha256').hexdigest() != sha(path):
                         raise ValueError(f'Changed while packing: {path}')
-        for src, name in [(sources, 'sources.tar'), (python_zip, 'python.zip'),
-                          (HERE / 'cold_build.ps1', 'cold_build.ps1'), (HERE / 'cold_build.py', 'cold_build.py')]:
+        for src, name in [(sources, 'sources.tar'), (python_zip, 'python.zip')]:
             shutil.copyfile(src, media / name)
+        stage_drivers(media, revision)
         hashes = {p.name: sha(p) for p in sorted(media.iterdir())}
-        if (hashes['sources.tar'], hashes['python.zip']) != (SOURCES_SHA, PYTHON):
+        if (hashes['sources.tar'], hashes['python.zip']) != (source_sha, PYTHON):
             raise ValueError('Changed original while staging the DVD')
-        summary = dict(revision=REVISION, files=hashes, toolFiles=len(files), toolBytes=sum(p.stat().st_size for p in files),
+        summary = dict(revision=revision, files=hashes, toolFiles=len(files), toolBytes=sum(p.stat().st_size for p in files),
                        nativePackages=len(native_record['archives']), sdkVersion=SDK, vcVersion=MSVC,
                        nativeInputsReceipt=NATIVE_RECORD, rustInputsReceipt=RUST_RECORD, minGitZip=MINGIT,
                        rustArchives={n:r['archiveSha256'] for n,r in rust_record['componentComparison'].items()},
@@ -179,10 +217,35 @@ def create(output, python_zip, mingit_zip):
     print(output / 'inputs.json', sha(output / 'inputs.json'))
 
 
+def write_iso(media, output):
+    """Create the private IFWCOLD DVD with fixed volume, directory and file metadata."""
+    if output.exists():
+        raise FileExistsError(output)
+    env = {**os.environ, 'LC_ALL':'C', 'TZ':'UTC', 'SOURCE_DATE_EPOCH':'946684800'}
+    with tempfile.TemporaryDirectory(dir=output.parent) as tmp:
+        image = Path(tmp)/'compiler.iso'
+        subprocess.run(['xorriso', '-as', 'mkisofs', '-quiet', '-iso-level', '3', '-J', '-r',
+                        '-uid','0','-gid','0','-dir-mode','0555','-file-mode','0444',
+                        '--modification-date=2000010100000000', '--set_all_file_dates', '2000010100000000',
+                        '-V','IFWCOLD','-o',image,media], check=True, env=env)
+        restored = Path(tmp)/'dvd'
+        subprocess.run(['xorriso','-osirrox','on','-indev',image,'-extract','/',restored],
+                       check=True, stdout=subprocess.DEVNULL, env=env)
+        if ({p.name:sha(p) for p in restored.iterdir()} != {p.name:sha(p) for p in media.iterdir()}):
+            raise ValueError('The completed Windows DVD differs from its stage')
+        image.chmod(0o600)
+        os.link(image, output)
+    return sha(output)
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--python', type=Path, required=True)
     parser.add_argument('--mingit', type=Path, required=True)
+    parser.add_argument('--revision', choices=SOURCE_KITS, default=REVISION)
+    parser.add_argument('--iso', type=Path, help='also write and read back a deterministic build DVD')
     args = parser.parse_args()
-    create(args.output.resolve(), args.python.resolve(), args.mingit.resolve())
+    create(args.output.resolve(), args.python.resolve(), args.mingit.resolve(), args.revision)
+    if args.iso:
+        print(args.iso, write_iso(args.output.resolve(), args.iso.resolve()))

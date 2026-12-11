@@ -85,6 +85,24 @@ compiler receipts, verifies the ZIP contents and reports the full ZIP digest.
 `--prepare-only` exercises the installation input hashes, seed creation and
 output disk preparation before the VM slot is available.
 
+For `589014bd`, prepare the matching compiler DVD with the full product
+revision. Pass the same revision to the VM supervisor:
+
+```sh
+python3 -B tools/rust-qa/prototype/offline/windows/guest_vm.py \
+  --revision 589014bd62d2fed1c67958b826e7429aeced0bf1 \
+  --windows-iso "$windows_iso" --compiler-iso "$compiler_iso" \
+  --python "$python_zip" --output "$new_run" --ram 3072
+```
+
+The supervisor checks the selected DVD, its input manifest and the reference
+portable package receipt for that revision. The standard account builds in
+`C:\q\n`. The current DVD also captures the inputs of the final worker and
+editor links. After shutdown the host reads their indexes from `returned/coff.zip`,
+checks their image and linker digests against the corresponding native files,
+and records the result in `coff-indexes.json`. If a PE differs, the independent
+PE comparison can still read the returned images and compiler records.
+
 During installation the supervisor periodically captures the private setup
 screen under its temporary directory. If the Windows Boot Manager displays
 the recognized default Windows Setup entry, it sends Enter once. The second

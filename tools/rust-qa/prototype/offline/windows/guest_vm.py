@@ -1,6 +1,7 @@
 """Install the private Windows guest, build offline as its standard user, and read the closed output disk."""
 import argparse
 from contextlib import ExitStack
+from dataclasses import dataclass
 import hashlib
 import json
 import os
@@ -30,6 +31,34 @@ INPUT_SHA = 'b074febcc671e43853e7a296ec771c9f3503287af8f40c85d7ca2c7a28554a79'
 PORTABLE_SHA = '3ae545dd2ea8533ea7365c0a47857fb12cb3d5c9ed310f299c261720123056f0'
 REFERENCE_SHA = 'd0bc1c972efab8fd395c7c4810564ec3f1748e53cf08d632427a6890773a907a'
 BASE = HERE.parents[4] / 'artifacts/rust/prototype/6dc7046'
+CURRENT_REV = '589014bd62d2fed1c67958b826e7429aeced0bf1'
+
+
+@dataclass(frozen=True)
+class Build:
+    revision: str
+    dvd: str
+    manifest: str
+    portable: str
+    reference: str
+    isolated: Path
+    capture_coff: bool = False
+
+    @property
+    def base(self):
+        return HERE.parents[4] / 'artifacts/rust/prototype' / self.revision[:7]
+
+
+HISTORICAL = Build(REV, DVD_SHA, INPUT_SHA, PORTABLE_SHA, REFERENCE_SHA, Path('offline/isolated'))
+BUILDS = {
+    REV: HISTORICAL,
+    CURRENT_REV: Build(CURRENT_REV,
+                       '43721820a01c614192ee302ddce5691d2cc217847c4dee253fb2dfa14a90896d',
+                       '2eb2614db64c460e6d74c945c7598ba4abf28f930646a8f40757e75c4fee2981',
+                       '2aae8a7b1de30c0b4a03389c8b4e2bb9022b8045b4a3af4c66dec699aae08bab',
+                       '844f61cf10935643b015247f5f705a44665268c18537da030edfa76270eb7008',
+                       Path('offline/windows-current/isolated'), capture_coff=True),
+}
 PROGRAMS = {'desktop':'immich-folder-watch.exe', 'worker':'immich-folder-watch-worker.exe',
             'starter':'Start-Immich-Folder-Watch.exe'}
 GUEST_FILES = {'stdout.log', 'stderr.log','result.json','smoke.json','sources.json','pe.json','portable.zip',
@@ -50,12 +79,12 @@ def setup_boot_menu(path):
             or heading=='9708ef26758c968a341a4a7fa49073b75322eb50aa3cd2726c3006cb11ef199b')
 
 
-def extract_inputs(args, output):
-    for path, digest in [(args.windows_iso, BOOT.ISO_SHA), (args.compiler_iso, DVD_SHA), (args.python, BOOT.PYTHON_SHA)]:
+def extract_inputs(args, output, build):
+    for path, digest in [(args.windows_iso, BOOT.ISO_SHA), (args.compiler_iso, build.dvd), (args.python, BOOT.PYTHON_SHA)]:
         if SHA(path) != digest:
             raise ValueError(f'Unexpected archived VM input {path.name}')
-    SAVE(output / 'inputs.json', dict(revision=REV, windowsIso=BOOT.ISO_SHA, dvd=DVD_SHA, python=BOOT.PYTHON_SHA,
-                                      mediaReceipt=INPUT_SHA, originalPackage=PORTABLE_SHA, memoryMiB=args.ram,
+    SAVE(output / 'inputs.json', dict(revision=build.revision, windowsIso=BOOT.ISO_SHA, dvd=build.dvd, python=BOOT.PYTHON_SHA,
+                                      mediaReceipt=build.manifest, originalPackage=build.portable, packageReceipt=build.reference, memoryMiB=args.ram,
                                       user='ifw-ui', network='none',
                                       drivers={str(path.relative_to(HERE.parents[4])):SHA(path) for path in (
                                           HERE/'guest_vm.py', HERE/'guest_session.ps1', VM/'guest_slot.py',
@@ -65,13 +94,13 @@ def extract_inputs(args, output):
                                           VM/'publication-powercut/supervisor.py')}))
 
 
-def seed(work, python):
+def seed(work, python, build):
     folder = work/'seed'
     folder.mkdir()
     DESKTOP['answer'](folder, True)
     FAT['create_evidence_disk'](work, folder)
     token = (folder/'BOUND.ID').read_text(encoding='ascii')
-    session = (HERE/'guest_session.ps1').read_text().replace('@VOLUME_TOKEN@',token).replace('@INPUTS_SHA@',INPUT_SHA)
+    session = (HERE/'guest_session.ps1').read_text().replace('@VOLUME_TOKEN@',token).replace('@INPUTS_SHA@',build.manifest)
     (folder/'session.ps1').write_text(session,encoding='ascii')
     parent = VM/'desktop-connection'
     shutil.copyfile(parent/'clear-logon.ps1',folder/'clear-logon.ps1')
@@ -114,7 +143,7 @@ def qemu(work, os_iso, compiler_iso, disk, ram):
             '-serial','unix:finish.sock,server=on,wait=off']
 
 
-def native(args, work, output, disk, slot_fd, token):
+def native(args, work, output, disk, slot_fd, token, build):
     argv = qemu(work,args.windows_iso,args.compiler_iso,disk,args.ram)
     slot = SHARED['SLOT']
     slot.validate(argv)
@@ -165,7 +194,7 @@ def native(args, work, output, disk, slot_fd, token):
                     reports=[line[15:] for line in lines if line.startswith('IFW-COLD START ')]
                     if reports:
                         started=json.loads(reports[-1])
-                        if (not ejected or started['token']!=token or started['inputsSha256']!=INPUT_SHA
+                        if (not ejected or started['token']!=token or started['inputsSha256']!=build.manifest
                                 or started['username'].lower()!='ifw-ui' or started['administrator'] is not False
                                 or started['session']<1 or started['build']!=26100 or not re.fullmatch(r'S-1-5-21-(\d+-){3}\d+',started['sid'])):
                             raise ValueError('Wrong guest, account, medium or session')
@@ -210,7 +239,26 @@ def native(args, work, output, disk, slot_fd, token):
     raise TimeoutError('The guest did not return a result by the build deadline')
 
 
-def readback(work, output, report, token, reference):
+def check_link_indexes(directory):
+    """Bind the two guest relinks to the actual returned PEs and original linker."""
+    roles = ('worker', 'desktop')
+    with zipfile.ZipFile(directory/'coff.zip') as archive:
+        if sorted(archive.namelist()) != sorted(f'{role}/index.json' for role in roles):
+            raise ValueError('Unexpected guest COFF index members')
+        summary = {}
+        for role in roles:
+            index = json.loads(archive.read(f'{role}/index.json'))
+            if (index['imageSha256'] != SHA(directory/(role+'.exe'))
+                    or index['linkerSha256'] != read(directory/(role+'.json'))['codegen']['linkerSha256']
+                    or not index['orderedResponse'] or not index['rawResponseLines']
+                    or set(index['capturedFileOrder']) != set(index['files']) or not index['files']):
+                raise ValueError('Unbound guest COFF index: '+role)
+            summary[role] = dict(image=index['imageSha256'], linker=index['linkerSha256'],
+                                 capture=index['captureSha256'], inputs=len(index['files']))
+    return summary
+
+
+def readback(work, output, report, token, reference, build):
     dest=output/'returned'
     dest.mkdir()
     disk=work/'msi-results.fat'
@@ -222,18 +270,21 @@ def readback(work, output, report, token, reference):
     if not report:
         raise ValueError('No completed build reported on COM1')
     copy('guest.json')
-    if read(dest/'guest.json')!=report or not set(report['files']) <= GUEST_FILES:
+    expected_files = GUEST_FILES | ({'coff.zip'} if build.capture_coff else set())
+    if read(dest/'guest.json')!=report or not set(report['files']) <= expected_files:
         raise ValueError('Guest report differs between COM1 and the closed output disk')
     for name,value in report['files'].items():
         copy(name)
         if SHA(dest/name)!=value:
             raise ValueError('Guest readback hash differs: '+name)
-    if not GUEST_FILES <= set(report['files']):
+    if build.capture_coff and 'coff.zip' in report['files']:
+        SAVE(output/'coff-indexes.json', check_link_indexes(dest))
+    if not expected_files <= set(report['files']):
         raise RuntimeError('The Windows build stopped before it could return every artifact. See the saved logs.')
     ref=read(reference)
     comparison=read(dest/'pe.json')
     native_result=read(dest/'result.json')
-    if set(comparison)!=set(PROGRAMS) or native_result['programs']!=comparison or native_result['revision']!=REV:
+    if set(comparison)!=set(PROGRAMS) or native_result['programs']!=comparison or native_result['revision']!=build.revision:
         raise ValueError('The native result does not cover the expected three programs')
     for role, name in PROGRAMS.items():
         fresh=SHA(dest/(role+'.exe'))
@@ -251,25 +302,25 @@ def readback(work, output, report, token, reference):
         member_count=len(archive.infolist())
     if member_count!=len(expected_members) or members!=expected_members:
         raise ValueError('The contents of the returned native portable ZIP differ')
-    native_zip_matches=guest_zip==PORTABLE_SHA
+    native_zip_matches=guest_zip==build.portable
     if (native_result['package']['actual']!=guest_zip or native_result['package']['identical']!=native_zip_matches
             or native_result['package']['sameUncompressedMembers'] is not True
             or native_result['compilerJobs']!=1 or native_result['cpu'].lower() not in ('amd64','x86_64')
             or native_result['sourcesSha256']!=SHA(dest/'sources.json') or read(dest/'smoke.json')['compilerJobs']!=1
-            or report['exitCode'] != (0 if native_zip_matches else 1)):
+            or type(report['exitCode']) is not int or report['exitCode'] != (0 if native_zip_matches else 1)):
         raise ValueError('Guest package or process status differs from the independent readback')
-    return dict(revision=REV,sourceCheck=read(dest/'sources.json'),rawNativeImages=comparison,
-                nativeZipSha256=guest_zip,expectedZipSha256=PORTABLE_SHA,nativeZipByteIdentical=native_zip_matches,
+    return dict(revision=build.revision,sourceCheck=read(dest/'sources.json'),rawNativeImages=comparison,
+                nativeZipSha256=guest_zip,expectedZipSha256=build.portable,nativeZipByteIdentical=native_zip_matches,
                 allReturnedMembersIdentical=True,standardAccount=report['actor'],files=report['files'])
 
-def repack_native_output(directory):
+def repack_native_output(directory, build):
     # The qualified ZIP was assembled on Linux from Windows compiler archives.
     # Preserve the guest's verdict separately when the native ZIP compressor
     # encodes identical members differently, then replay that original boundary.
-    original = BASE/'offline/isolated'
+    original = build.base/build.isolated
     repo = original/'replay/project'
-    if (subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=repo, text=True).strip() != REV
-            or SHA(original/'kit/reference/portable-package.json') != REFERENCE_SHA):
+    if (subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=repo, text=True).strip() != build.revision
+            or SHA(original/'kit/reference/portable-package.json') != build.reference):
         raise ValueError('The restored checkout or package reference differs from the original build')
     subprocess.run(['git', 'diff', '--quiet', 'HEAD', '--', 'tools/rust-qa', 'rust'], cwd=repo, check=True)
     repack = directory/'host-package'
@@ -279,12 +330,13 @@ def repack_native_output(directory):
     for role, receipt in [('desktop','compiler.json'),('worker','build.json'),('starter','launcher-compiler.json')]:
         shutil.copyfile(directory/'returned'/(role+'.exe'), programs/PROGRAMS[role])
         shutil.copyfile(directory/'returned'/(role+'.json'), programs/receipt)
-    return runpy.run_path(str(HERE/'cold_build.py'))['package'](
-        repo, programs, original/'kit', repack, {**os.environ,'CARGO_NET_OFFLINE':'true'})
+    return runpy.run_path(str(HERE/'guest_media.py'))['package_from_build'](
+        build.revision, repo, programs, original/'kit', repack, {**os.environ,'CARGO_NET_OFFLINE':'true'})
 
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--revision', choices=BUILDS, default=REV, help='exact product revision to rebuild')
     parser.add_argument('--windows-iso',type=Path,required=True)
     parser.add_argument('--compiler-iso',type=Path,required=True)
     parser.add_argument('--python',type=Path,required=True)
@@ -296,16 +348,17 @@ def main():
         setattr(args,key,getattr(args,key).resolve())
     os.umask(0o077)
     args.output.mkdir(parents=True,exist_ok=False)
-    reference=BASE/'checks/windows-package.json'
-    if SHA(reference)!=REFERENCE_SHA:
+    build=BUILDS[args.revision]
+    reference=build.base/'checks/windows-package.json'
+    if SHA(reference)!=build.reference:
         raise ValueError('Unexpected original native package reference')
-    extract_inputs(args,args.output)
+    extract_inputs(args,args.output,build)
     lifecycle={}
     with tempfile.TemporaryDirectory(prefix='ifw-cold-',dir='/tmp') as tmp:
         work=Path(tmp)
         if not args.prepare_only:
             DESKTOP['encrypted_headroom'](work,guest_ram_mib=args.ram)
-        token=seed(work,args.python)
+        token=seed(work,args.python,build)
         if args.prepare_only:
             SAVE(args.output/'preparation.json',dict(seedCreated=(work/'seed.iso').is_file(),
                  fatBytes=(work/'msi-results.fat').stat().st_size,guestStarted=False))
@@ -314,16 +367,16 @@ def main():
             with SHARED['SHARED']['shared_slot'](SHARED['SLOT']) as fd:
                 with DISK['encrypted_disk'](work,lifecycle) as backing:
                     try:
-                        report=native(args,work,args.output,backing,fd,token)
+                        report=native(args,work,args.output,backing,fd,token,build)
                     finally:
                         if (work/'serial.log').exists():shutil.copyfile(work/'serial.log',args.output/'serial.log')
-                result=readback(work,args.output,report,token,reference)
+                result=readback(work,args.output,report,token,reference,build)
         finally:
             SAVE(args.output/'encrypted-disk.json',lifecycle)
     if not lifecycle.get('keyDestroyed') or not lifecycle.get('removed') or work.exists():
         raise ValueError('The private Windows guest did not release its temporary storage')
     if not result['nativeZipByteIdentical']:
-        result['originalPackagingHost'] = repack_native_output(args.output)
+        result['originalPackagingHost'] = repack_native_output(args.output,build)
     SAVE(args.output/'verified.json',result)
     print(args.output/'verified.json',SHA(args.output/'verified.json'))
     if not result['nativeZipByteIdentical'] and not result['originalPackagingHost']['identical']:
