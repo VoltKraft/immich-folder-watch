@@ -125,6 +125,8 @@ $evidence=Join-Path (Split-Path $Pending -Parent) 'portable-signin.json'
 [IO.File]::WriteAllText($evidence,($signin | ConvertTo-Json -Compress -Depth 6),[Text.UTF8Encoding]::new($false))
 $onlineFile=@()
 if($onlinePassed){$onlineFile=@($peerResult)}
-& $python -IB $helper merge $previous.report $evidence $history @onlineFile $out
+$merge='merge'
+if($onlinePassed -and (Test-Path -LiteralPath (Join-Path $PSScriptRoot 'encoded_update.py'))){$merge='merge-encoded'}
+& $python -X utf8 -IB $helper $merge $previous.report $evidence $history @onlineFile $out | Out-Null
 if($LASTEXITCODE){throw 'The sign-in result could not be combined with the original native report.'}
 return $out

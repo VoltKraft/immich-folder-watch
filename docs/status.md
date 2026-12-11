@@ -66,6 +66,15 @@ See the [trial](../tools/rust-qa/prototype/encoded_inventory.py) and the
 two reports `current-negotiated.json` and `shipping-negotiated.json` in
 `artifacts/rust/prototype/589014b/checks/encoded-album-response`.
 
+The Ubuntu x64 package at `170eb55a` passed the same transfer and recovery
+checks. GNOME Shell 51.1 then started the relocated editor against private
+Immich 3.4.2. An original was published in a named album while both editor
+sessions were closed. The new watcher read the album and asset IDs from the
+gzip replies and fetched that original once. Immich also recorded the
+pre-update photo and the new local arrival once each.
+See `artifacts/rust/prototype/170eb55/checks/gnome-portable-compressed-session/result.json`
+and `encoded-album-retained.json` in the same checks directory.
+
 ### Repair an existing chooser-selected folder in the GNOME Flatpak
 
 The stock Documents portal refuses shared file locks on this host. In

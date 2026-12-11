@@ -265,10 +265,11 @@ def invalid_inventory(worker, home, peer, coding):
         peer.responses.clear()
         report = session.call('scan', ok=False)[-1]
         assert report['failed'] and not report['downloaded'] and not report['uploaded'] and not peer.mutations
-        assert snapshot(media, db) == before
+        retained = snapshot(media, db)
+        assert retained == before
         responses = [r for r in peer.responses if r['path']=='/api/search/metadata']
         assert responses and all(r['payload']=='0' and r['coding']==coding and r['damage']==fault for r in responses)
-        outcomes[fault] = {'report': report, 'replies': responses}
+        outcomes[fault] = {'report': report, 'replies': responses, 'retained': retained}
     peer.damage = None
     peer.responses.clear()
     final = session.call('scan')[-1]
@@ -282,14 +283,14 @@ def invalid_inventory(worker, home, peer, coding):
     return dict(before=before, cases=outcomes)
 
 
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('worker', type=Path, help='local native worker, Ubuntu x64 TAR or Windows x64 ZIP')
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--old', action='store_true', help='expect the previous package to refuse encoded inventories')
     parser.add_argument('--sdk', type=Path, help='.NET 10.0.401 Linux SDK for the signed shipping comparison')
     parser.add_argument('--signed-package', type=Path, help='extracted signed .NET Linux 3.0.4 application')
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     if bool(args.sdk) != bool(args.signed_package) or args.sdk and os.name == 'nt':
         parser.error('Supply both --sdk and --signed-package for the Linux AppHost comparison')
     if args.output.exists():

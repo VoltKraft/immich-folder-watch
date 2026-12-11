@@ -13,7 +13,8 @@ SCRIPTS = ('windows_guest.py', 'windows_editor.py', 'shipping-handover/windows/t
            'shipping-handover/windows/first_immich_controls.ps1', 'shipping-handover/windows/launch_controls.ps1')
 
 
-def assemble(qa, job, output, runtime_control=False, portable_update=False, check_build_language=False, check_login_peer=False):
+def assemble(qa, job, output, runtime_control=False, portable_update=False, check_build_language=False, check_login_peer=False,
+             check_encoded_inventory=False):
     sys.path.insert(0, str(qa))
     try:
         scenario = runpy.run_path(str(qa/'three_modes.py'))
@@ -51,6 +52,9 @@ def assemble(qa, job, output, runtime_control=False, portable_update=False, chec
         extra += ('shipping-handover/windows/portable_login_peer.py',)
     if check_build_language:
         files.update(language_observer(qa, job))
+    if check_encoded_inventory:
+        extra += ('encoded_inventory.py', 'download_order.py', 'sync_flow.py',
+                  'shipping-handover/windows/encoded_update.py')
     for source in (*SCRIPTS, *extra):
         name = 'tools/rust-qa/prototype/' + source
         dest = job/name

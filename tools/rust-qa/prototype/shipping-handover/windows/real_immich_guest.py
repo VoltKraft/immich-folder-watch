@@ -67,8 +67,13 @@ class Relay(BaseHTTPRequestHandler):
         if hook := getattr(self.server, 'after_forward', None):
             hook(self.command, self.path, raw, reply)
         data = base64.b64decode(reply['body'], validate=True)
+        coding = None
+        if transform := getattr(self.server, 'encode_metadata', None):
+            coding, data = transform(self.command, self.path, self.headers, reply['status'], data)
         self.send_response(reply['status'])
         self.send_header('Content-Length', str(len(data)))
+        if coding:
+            self.send_header('Content-Encoding', coding)
         if reply['contentType']:
             self.send_header('Content-Type', reply['contentType'])
         self.end_headers()

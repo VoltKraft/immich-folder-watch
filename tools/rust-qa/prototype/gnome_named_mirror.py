@@ -22,7 +22,8 @@ def digest(body):
 
 
 @contextmanager
-def observe_transfers(api, assigned=None, *, server_factory=ThreadingHTTPServer, request_limit=1048576, read_body=None):
+def observe_transfers(api, assigned=None, *, server_factory=ThreadingHTTPServer, request_limit=1048576, read_body=None,
+                      encode_inventory=None):
     """Forward only to the fixture's fixed private origin and count actual original-file requests."""
     origin = urlsplit(api.url)
     transfers = []
@@ -68,9 +69,15 @@ def observe_transfers(api, assigned=None, *, server_factory=ThreadingHTTPServer,
                 match = re.fullmatch(r'/api/albums/([0-9a-fA-F-]{36})/assets', path.path)
                 if match:
                     assigned(match[1], json.loads(body)['ids'])
+            encoding = None
+            if encode_inventory and 200 <= status < 300 and (self.command, path.path) in (
+                    ('GET', '/api/albums'), ('POST', '/api/search/metadata')):
+                data, encoding = encode_inventory(path.path, self.headers.get('Accept-Encoding'), data)
             self.send_response(status)
             if kind:
                 self.send_header('Content-Type', kind)
+            if encoding:
+                self.send_header('Content-Encoding', encoding)
             self.send_header('Content-Length', str(len(data)))
             self.end_headers()
             self.wfile.write(data)

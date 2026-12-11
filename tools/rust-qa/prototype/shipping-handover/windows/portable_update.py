@@ -156,12 +156,17 @@ def main():
         if len(paths) == 2:
             process_sample(json.loads(Path(paths[0]).read_bytes()), report['sessions'][-1]['relocation']['editor'], report['profile'])
         result = history(report)
-    elif action == 'merge' and len(paths) in (3, 4):
+    elif action in ('merge', 'merge-encoded') and len(paths) in (3, 4):
         login = json.loads(Path(paths[0]).read_bytes())
         login['history'] = json.loads(Path(paths[1]).read_bytes())
         if len(paths) == 4:
             login['online'] = json.loads(Path(paths[2]).read_bytes())
         report['windowsLogin'] = login
+        if action == 'merge-encoded':
+            import runpy
+            comparison = Path(__file__).resolve().with_name('encoded_update.py')
+            spec = json.loads((Path(comparison.anchor)/'manifest.json').read_bytes())
+            report['encodedInventory'] = runpy.run_path(str(comparison))['compare_workers'](spec, report)
         result = report
     else:
         raise ValueError('Expected history REPORT OUT or merge REPORT LOGIN HISTORY OUT.')

@@ -280,6 +280,20 @@ under `artifacts/rust/prototype/6db0f77` and `artifacts/rust/prototype/589014b`,
 respectively. The previous ZIP has SHA-256
 `53fa0808f207b2d5c1ebc031c69f288641c7d3649094e9e0b2f504eb1de4b9be`.
 The [accepted archive hashes](runtime_disc.py) also cover earlier controls.
+
+To compare a server that compresses its album inventories, use the
+`589014bd` ZIP as the previous package and add
+`--check-portable-login-peer --check-encoded-inventory`.
+The post-login relay returns the real private Immich JSON with gzip and
+records the asset ID in its compressed upload reply. Match that ID with
+the sixth local mapping and the server's original. After the editor quits,
+the same standard user runs both packaged workers on new NTFS profiles.
+The [worker comparison](../../prototype/encoded_inventory.py) checks seven
+valid responses across restarts. Truncated and damaged inventories must
+preserve the mapped file until the peer supplies a complete inventory and
+confirms the asset is trashed. The native receipt includes both worker
+hashes, the local file identities, mapping rows and response hashes.
+
 Use the signed offline runtime below and the private Immich peer above. With login
 disabled, the observer opens the new program while the original still runs
 and verifies the shortcut list, disabled setting and original watcher. The

@@ -580,6 +580,12 @@ again to check the folder change and the next background launch.
 Use `--separate --remove-old --config-link` for an explicit profile, a linked
 XDG configuration directory and an old executable that is already gone.
 
+Use `--old-running --session-manager --compressed-inventory` with the
+`589014bd` and `170eb55a` archives to test a named album across the update.
+While the editors are closed, the fixture publishes a new original. The new
+session must receive that asset ID in the compressed search response, download
+the original once and upload the new local photo into the same album.
+
 Add `--session-manager` to observe GNOME Session itself starting the updated
 editor on a private Wayland display. The installed `gnome-session-service`
 reads the login entry and receives `gnome-session-ctl --signal-init`, the

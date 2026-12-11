@@ -1,5 +1,7 @@
 """The Windows sign-in receipt ties the selected watcher to the one new original."""
 from copy import deepcopy
+import gzip
+import hashlib
 from pathlib import Path, PureWindowsPath
 import runpy
 import unittest
@@ -7,6 +9,27 @@ import unittest
 OBSERVERS = Path(__file__).resolve().parents[2] / 'prototype/shipping-handover/windows'
 portable = runpy.run_path(str(OBSERVERS / 'portable_update.py'))
 peer = runpy.run_path(str(OBSERVERS / 'portable_login_peer.py'))
+encode = runpy.run_path(str(OBSERVERS / 'encoded_update.py'))['compress_reply']
+
+
+class EncodedLogin(unittest.TestCase):
+    def test_returned_asset_id_belongs_to_the_actual_compressed_response(self):
+        recorded = {}
+        payload = b'{"id":"mapped-photo"}'
+        coding, wire = encode(recorded, 'POST', '/api/assets', {'Accept-Encoding':'br, gzip'}, 201, payload)
+        self.assertEqual((coding, gzip.decompress(wire)), ('gzip', payload))
+        entry = recorded['/api/assets']
+        self.assertEqual(entry['assetId'], 'mapped-photo')
+        self.assertEqual(entry['wireSha256'], hashlib.sha256(wire).hexdigest())
+        self.assertEqual(entry['plainSha256'], hashlib.sha256(payload).hexdigest())
+
+    def test_originals_permission_failures_and_clients_requesting_identity(self):
+        recorded = {}
+        for route, status, offered in [('/api/assets/id/original', 200, 'gzip'),
+                                       ('/api/assets', 400, 'gzip'), ('/api/albums', 200, 'identity')]:
+            self.assertEqual(encode(recorded, 'GET', route, {'Accept-Encoding':offered}, status, b'data'),
+                             (None, b'data'))
+        self.assertEqual(recorded, {})
 
 
 class SigninProcesses(unittest.TestCase):

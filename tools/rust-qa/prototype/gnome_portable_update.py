@@ -1,6 +1,7 @@
 """Reopen an existing GNOME profile from the XDG login entry after moving a portable update."""
 import argparse
 from contextlib import ExitStack, contextmanager, nullcontext
+import gzip
 import hashlib
 import json
 import os
@@ -17,7 +18,7 @@ from urllib.parse import urlsplit
 
 from first_profile_start import state
 from gnome_key_display import DONOR
-from gnome_named_mirror import observe_transfers
+from gnome_named_mirror import observe_transfers, publish
 from immich_server import PERMISSIONS, SERVER, Peer, create_api_keys, disposable_server, png
 
 QA = Path(__file__).resolve().parents[1]
@@ -26,6 +27,7 @@ ARCHIVE_DIR = NAME + '-linux-x64'
 START_AT_LOGIN = 'Start in background at login'
 UNSUPPORTED_PATH = 'GNOME login startup cannot use a backslash, dollar sign or backtick in the application or profile path.'
 TABS = ('button', 'toggle button', 'radio button', 'check box')
+REMOTE_NAME = 'published while logged out.png'
 
 
 def write(path, data):
@@ -52,7 +54,8 @@ def extract(archive, directory):
 
 def selected_flags(args):
     flags = ('old_running', 'separate', 'reference', 'remove_old', 'config_link', 'special_paths',
-             'literal_paths', 'literal_program', 'check_refused_path', 'check_launch_aliases', 'english_import', 'session_manager')
+             'literal_paths', 'literal_program', 'check_refused_path', 'check_launch_aliases', 'english_import',
+             'session_manager', 'compressed_inventory')
     return ['--' + name.replace('_', '-') for name in flags if getattr(args, name)]
 
 
@@ -79,7 +82,7 @@ def import_namespace(args):
         subprocess.run([*cmd, '--fixture-ip', urlsplit(api.url).hostname], check=True, timeout=300)
 
 
-def configure(worker, home_env, profile, media, url, key):
+def configure(worker, home_env, profile, media, url, key, album=None):
     def command(action, draft=None):
         output = subprocess.run([worker, '--profile', profile, action], input=json.dumps(draft) if draft else '',
                                 env=home_env, text=True, capture_output=True, timeout=30)
@@ -87,8 +90,10 @@ def configure(worker, home_env, profile, media, url, key):
             raise RuntimeError(json.loads(output.stderr)['error'])
         return json.loads(output.stdout)
     draft = command('describe')
-    draft.update(serverUrl=url, apiKey=key, allowInsecureHttp=True, batchIntervalSeconds=1,
-                 sources=[dict(path=str(media), mode='uploadAll', extensions=['.png'])])
+    source = dict(path=str(media), mode='uploadAll', extensions=['.png'])
+    if album:
+        source.update(mode='sync', albumName=album)
+    draft.update(serverUrl=url, apiKey=key, allowInsecureHttp=True, batchIntervalSeconds=1, sources=[source])
     command('save', draft)
 
 
@@ -171,16 +176,35 @@ def run(args):
         original.write_bytes(png())
         after = media/'after login.png'
         server = nullcontext((None, Peer(args.fixture_ip))) if args.fixture_ip else disposable_server(low_memory=True)
-        with server as (_, api), observe_transfers(api) as (url, transfers, _):
-            _, (key,) = create_api_keys(api, PERMISSIONS)
+        coding_records = []
+        stage = 'setup'
+        def encode_inventory(path, accepted, data):
+            if stage != 'login':
+                return data, None
+            wire = gzip.compress(data, mtime=0)
+            parsed = json.loads(data)
+            entries = parsed if path == '/api/albums' else parsed['assets']['items']
+            coding_records.append(dict(path=path, accepted=accepted, ids=[item['id'] for item in entries],
+                                       originalGetsBeforeReply=[r['id'] for r in transfers if r['method'] == 'GET'],
+                                       sha256=hashlib.sha256(data).hexdigest(),
+                                       wireSha256=hashlib.sha256(wire).hexdigest()))
+            return wire, 'gzip'
+        with server as (_, api), observe_transfers(api, encode_inventory=encode_inventory if args.compressed_inventory else None) as (url, transfers, _):
+            token, (key,) = create_api_keys(api, PERMISSIONS)
             access = {'x-api-key': key}
             version = api.call('GET', '/server/version', headers=access)
-            configure(worker, env, profile, media, url, key)
+            album = api.call('POST', '/albums', {'albumName':'GNOME login inventory'}, access) if args.compressed_inventory else None
+            configure(worker, env, profile, media, url, key, album['albumName'] if album else None)
             reports = {}
             stages = ['update', 'login']
             if args.check_refused_path:
                 stages.append('refusal')
             for stage in stages:
+                if album and stage == 'login':
+                    donor = work/REMOTE_NAME
+                    donor.write_bytes(png())
+                    remote_id = publish(api, token, album['id'], donor)
+                    assert not (media/REMOTE_NAME).exists()
                 runtime = work / (stage + '-runtime')
                 runtime.mkdir(mode=0o700)
                 env['XDG_RUNTIME_DIR'] = str(runtime)
@@ -196,11 +220,26 @@ def run(args):
                 expected.append(media/'after systemd login.png')
             if args.check_refused_path:
                 expected.append(media/'after refused relocation.png')
-            assert [(r['name'], r['result']) for r in transfers] == [(p.name, 'created') for p in expected]
+            uploads = [r for r in transfers if r['method'] == 'POST']
+            downloads = [r for r in transfers if r['method'] == 'GET']
+            assert [(r['name'], r['result']) for r in uploads] == [(p.name, 'created') for p in expected]
             rows, clocks = state(profile/'active/sync-state.db')
             assets = api.call('POST', '/search/metadata', {'page': 1, 'size': 100}, access)['assets']
             assert {a['id'] for a in assets['items']} == {r['id'] for r in transfers} and not assets.get('nextPage')
-            for transfer in transfers:
+            if album:
+                downloaded, = downloads
+                assert downloaded == dict(method='GET', id=remote_id, sha256=sha(donor), status=200)
+                assert (media/REMOTE_NAME).read_bytes() == donor.read_bytes()
+                assert [tuple(row[1:]) for row in rows if row[2] == remote_id] == [(REMOTE_NAME, remote_id, donor.stat().st_size)]
+                assert all('gzip' in (record['accepted'] or '').split(', ') for record in coding_records)
+                for path, match in [('/api/albums', album['id']), ('/api/search/metadata', remote_id)]:
+                    assert any(record['path'] == path and match in record['ids']
+                               and remote_id not in record['originalGetsBeforeReply'] for record in coding_records)
+                album_assets = api.call('POST', '/search/metadata', {'albumIds':[album['id']], 'page':1, 'size':100}, access)['assets']
+                assert {r['id'] for r in album_assets['items']} == {r['id'] for r in transfers} and not album_assets.get('nextPage')
+            else:
+                assert not downloads
+            for transfer in uploads:
                 name, asset = transfer['name'], transfer['id']
                 contents = (media/name).read_bytes()
                 assert api.call('GET', '/assets/' + asset + '/original', headers=access, raw=True) == contents
@@ -223,6 +262,8 @@ def run(args):
                       separateProfile=args.separate, oldFolderRemovedBeforeUpdate=args.remove_old, oldRunningDuringUpdate=args.old_running,
                       importedDonor=donor_hashes if args.imported_from else None, profile=str(profile),
                       originalRequests=transfers, mappings=rows, accountClock=clocks, unchangedReference=args.reference)
+        if args.compressed_inventory:
+            report['compressedInventory'] = dict(coding='gzip', albumId=album['id'], remoteId=remote_id, replies=coding_records)
         write(output/'result.json', report)
 
 
@@ -634,6 +675,9 @@ def session(args):
                 assert not any(node.get_role_name() == 'frame' for node in nodes(handle.pid))
                 return launched
             prior_starts = set(starts())
+            before_login = state(database)
+            assert [list(row) for row in before_login[0]] == update['previousRows']
+            assert [list(row) for row in before_login[1]] == update['clock']
             opening = None
             if args.session_manager:
                 from gnome_login_session import launch_at_session_open
@@ -647,9 +691,17 @@ def session(args):
             started, *_ = wait_for(lambda: [line for line in starts() if line not in prior_starts],
                                    16, 'No new monitoring session in the saved activity log')
             assert not any(node.get_role_name() == 'frame' for node in nodes(pid))
+            if args.compressed_inventory:
+                # The remote photo was published after the previous session quit.
+                # Startup can finish its download before its tray appears.
+                wait_for(lambda: any(r[1] == REMOTE_NAME for r in state(database)[0]),
+                         25, 'No remote original on opening the compressed album')
             reopened_rows, reopen_clock = state(database)
-            assert [list(row) for row in reopened_rows] == update['previousRows']
-            assert [list(row) for row in reopen_clock] == update['clock']
+            if args.compressed_inventory:
+                existing = [list(row) for row in reopened_rows if row[1] != REMOTE_NAME]
+                assert existing == update['previousRows'] and len(reopened_rows) == len(existing) + 1
+            else:
+                assert (reopened_rows, reopen_clock) == before_login
             assert sha(profile/'active/config.yaml') == update['configSha256']
             (work/'My test photos/after login.png').write_bytes(png())
             wait_for(lambda: len(state(database)[0]) == len(reopened_rows) + 1, 18, 'New arrival after background login')
@@ -717,6 +769,7 @@ if __name__ == '__main__':
     profiles.add_argument('--separate', action='store_true', help='use a named explicit profile instead of the default profile')
     parser.add_argument('--english-import', action='store_true', help='import an uppercase English preference, then sign in on a German GNOME session')
     parser.add_argument('--session-manager', action='store_true', help='observe the installed GNOME session manager starting the updated entry as its application phase opens')
+    parser.add_argument('--compressed-inventory', action='store_true', help='publish a photo while logged out and serve the real Immich album inventory with gzip at login')
     parser.add_argument('--config-link', action='store_true', help='use a symlink to the private GNOME configuration directory')
     parser.add_argument('--special-paths', action='store_true', help='move into a directory containing a percent sign, quotes, equals and non-ASCII text, with an explicit profile containing the same characters')
     parser.add_argument('--literal-paths', action='store_true', help='also include literal backslashes, dollar signs and backticks in the program and profile directories')
@@ -731,6 +784,8 @@ if __name__ == '__main__':
     for option in ('old', 'new', 'work', 'profile'):
         parser.add_argument('--' + option, type=Path, help=argparse.SUPPRESS)
     arguments = parser.parse_args()
+    if arguments.compressed_inventory and (not arguments.session_manager or not arguments.old_running or arguments.reference):
+        parser.error('--compressed-inventory checks a running old package and its updated GNOME login using --old-running --session-manager')
     if arguments.session_manager and arguments.reference and arguments.remove_old:
         parser.error('A removed reference executable cannot supply a session-manager launch signal')
     if arguments.english_import and not (arguments.imported_from or arguments.session):

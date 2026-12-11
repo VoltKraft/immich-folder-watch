@@ -47,6 +47,7 @@ def observe(report_path, proceed):
     assert spec['files'][PHOTO] == digest and image.startswith(b'\x89PNG\r\n\x1a\n')
     assert 1024 <= report['loginPeerPort'] <= 65535
     online = threading.Event()
+    compressed = {}
 
     def track(method, request_path, request, reply):
         route = urlsplit(request_path).path
@@ -55,6 +56,10 @@ def observe(report_path, proceed):
 
     def prepare(server):
         server.after_forward = track
+        if spec['portableUpdate'].get('checkEncodedInventory'):
+            from functools import partial
+            encode = runpy.run_path(str(HERE/'encoded_update.py'))['compress_reply']
+            server.encode_metadata = partial(encode, compressed)
 
     bridge = runpy.run_path(str(HERE/'real_immich_guest.py'))['bridge']
     with bridge(fresh=True, listen_port=report['loginPeerPort'], prepare_listener=prepare) as server:
@@ -82,7 +87,10 @@ def observe(report_path, proceed):
         assert len(set(current['ids'].values())) == 6 and photo.stat().st_ino == stat.st_ino
         sample = dict(name=PHOTO, sha256=digest, fileId=stat.st_ino)
         assert server.exchange(dict(check='login-upload', history=current, photo=sample)) == {'verified': 'login-upload'}
-        return dict(before=previous, after=current, photo=sample, port=server.server_port, observedAlbumRead=True)
+        result = dict(before=previous, after=current, photo=sample, port=server.server_port, observedAlbumRead=True)
+        if spec['portableUpdate'].get('checkEncodedInventory'):
+            result['compressedMetadata'] = compressed.copy()
+        return result
 
 
 def verify_raw_upload(server, before, after):
