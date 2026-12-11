@@ -51,12 +51,16 @@ class WindowsSourceKitTests(unittest.TestCase):
             root = Path(temp)
             package = root / 'selected.zip'
             package.write_bytes(b'qualified package')
-            foreign = root / 'different.zip'
-            foreign.write_bytes(b'other desktop')
-            kit['ARCHIVES']['fixture'] = {'package': digest(package), 'desktop': 'f' * 64}
-            with self.assertRaisesRegex(ValueError, 'desktop archive differs'):
-                kit['reference'](root / 'reference', package, foreign, foreign)
-            self.assertFalse((root / 'reference').exists())
+            desktop, worker, previous = (root / f'{name}.zip' for name in ('desktop', 'worker', 'previous'))
+            for archive in (desktop, worker, previous):
+                archive.write_bytes(archive.name.encode())
+            kit['ARCHIVES']['fixture'] = {
+                'package': digest(package), 'desktop': digest(desktop), 'worker': digest(worker),
+            }
+            for name, gui, core in [('desktop', previous, worker), ('worker', desktop, previous)]:
+                with self.subTest(name=name), self.assertRaisesRegex(ValueError, f'{name} archive differs'):
+                    kit['reference'](root / 'reference', package, gui, core)
+                self.assertFalse((root / 'reference').exists())
 
     def test_replay_checks_rust_lld_sdk_libraries_and_toolset_against_native_receipt(self):
         with tempfile.TemporaryDirectory() as temp:

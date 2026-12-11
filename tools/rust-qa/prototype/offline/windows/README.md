@@ -9,6 +9,7 @@ ZIP and checks both original compiler archives for the same revision.
 | `6dc70469977e364a35faf196b97430897ff9f048` | `3ae545dd2ea8533ea7365c0a47857fb12cb3d5c9ed310f299c261720123056f0` | Rust 1.100.0 `rust-lld.exe` |
 | `589014bd62d2fed1c67958b826e7429aeced0bf1` | `2aae8a7b1de30c0b4a03389c8b4e2bb9022b8045b4a3af4c66dec699aae08bab` | Rust 1.100.0 `rust-lld.exe` |
 | `170eb55a178f121aa570d42730b572cfc4bf9093` | `b8fa6dcfc16b6400d06d31f4da1ab8de7a82872d492c2953077ff629b9643db8` | Rust 1.100.0 `rust-lld.exe` |
+| `e9113400d4e150fac369a431801442f0998f385a` | `1726ade08d78cf0509643404b57b890d93d93e892278e0a2e2afbb2ff54ba47e` | Rust 1.100.0 `rust-lld.exe` |
 
 Each kit carries the original Git commit, four Cargo locks, original registry
 archives, the reviewed GUI inputs including fonts, the private hyper-util
@@ -16,9 +17,10 @@ source and patch inputs, both filtered Cargo vendor trees, the exact portable
 notices/SPDX, and the original native compiler receipts. For the first three
 revisions the kits contain 472 registry archives. The compiler receipts
 identify the Cargo units for each program, including host-side build tools.
-`170eb55a` supplies 475 registry archives. Its worker uses 168 compiler
-units and the reviewed gzip, deflate and Brotli sources. The worker vendor
-archive SHA-256 is `4ae43d7f64c8e3ccb0f098dd647f26348d7805e92d2cecd36048792eba82b594`.
+`170eb55a` and `e9113400` each supply 475 registry archives. Their workers
+use 168 compiler units and the reviewed gzip, deflate and Brotli sources.
+The worker vendor archive SHA-256 is
+`4ae43d7f64c8e3ccb0f098dd647f26348d7805e92d2cecd36048792eba82b594`.
 The original Brotli BSD and MIT notices are included in the portable
 notices ZIP. The Git pack retains the separate upstream license files for
 the Brotli dictionary and the standard allocator.
@@ -35,7 +37,7 @@ creator reads the original Git objects and the project input caches. The
 output file must be new.
 
 ```sh
-base=artifacts/rust/prototype/170eb55
+base=artifacts/rust/prototype/e911340
 python3 -B tools/rust-qa/prototype/offline/windows/kit.py \
   --package "$base/windows-x64/immich-folder-watch-windows-x64.zip" \
   --package-receipt "$base/checks/windows-package.json" \
@@ -44,9 +46,10 @@ python3 -B tools/rust-qa/prototype/offline/windows/kit.py \
   --output "$base/offline/windows-current/windows-x64-sources.tar"
 ```
 
-For `589014bd` and `6dc70469` select their respective package directories.
-The assembler restores their original README and replay script from
-`aecc876c` and `fa11ce32`, respectively.
+For earlier packages, select the directory of the corresponding build.
+The assembler restores the original README and replay script for
+`170eb55a` from `1d5c6a06`, for `589014bd` from `aecc876c` and for
+`6dc70469` from `fa11ce32`.
 For the historical assembly set `base=artifacts/rust/prototype/cb1668f`
 and omit `--package-receipt`.
 
@@ -72,16 +75,21 @@ with frozen Cargo. It writes `sources.json` to the new directory. This step
 also runs on Linux x64 with the same Rust/Cargo release and the Windows target
 requested for dependency selection.
 
+For `e9113400`, the retained Windows compiler artifacts are `16486452362`
+(editor) and `16485576605` (worker and starter). The portable SPDX SHA-256 is
+`df555df42557af46b6f17e7bda35989262074aa25fef30711080f12223652ce4`.
+The source check compares the Windows compiler's worker source receipt
+byte for byte with the receipt it recreates from the kit. A native build
+is a separate check.
+
 For `170eb55a`, the retained Windows compiler artifacts are `16475405426`
 (editor) and `16474590890` (worker and starter). The portable SPDX SHA-256 is
 `2a024ae5caa5b1de2ea72d4f3756d29549e2db9e1da22e46b74e8ad9731c3fe3`.
-The source check compares the Windows compiler's worker source receipt
-byte for byte with the receipt it recreates from the kit.
 
 For `589014bd`, the retained Windows package receipt records compiler artifacts
 `16469425686` (editor) and `16468895373` (worker and starter). The embedded
 SPDX SHA-256 is `0511dd4d78be01bd595e65d0dfa815cbe23843a421fc789646ba265f0e34886c`.
-The [native cold build](native-guest.md#result-for-revision-589014bd)
+The first native cold build
 reproduced the starter exactly. The editor and worker differed in the first
 Rust object passed to the linker. The separate checkout comparison uses the
 original compiler directory on a disposable NTFS partition.
@@ -113,8 +121,11 @@ contains the three expected and observed full-image hashes. A difference
 returns failure and leaves the images for examination. The `cb1668f9` images contain link-time timestamps. Its editor and worker
 also contain CodeView identifiers and absolute compiler source paths. Each
 `6dc70469` program uses a zero COFF timestamp, an empty PE debug directory
-and remapped source paths. The [December 7 guest comparison](native-guest.md#result-for-revision-6dc70469)
-matched the starter and found different worker and editor images.
+and remapped source paths. The December 7 guest comparison matched the
+starter and found different worker and editor images. The `e9113400`
+checkout includes both historical comparisons in
+`project/tools/rust-qa/prototype/offline/windows/native-guest.md` under the
+replay work directory.
 The portable ZIP and the MSI remain separate deliverables.
 
 ### Archived Windows x64 build inputs

@@ -41,20 +41,72 @@ modes and reopening the editor. Each primary start attempted one release
 check at the refusing test proxy. Secondary launches attempted none.
 See `gnome-startup-settings/result.json`.
 
-On GNOME the old watcher stayed active while the user opened the update
-from `170eb55a` to `e9113400` with the registered .NET test profile.
+### Portable login from a new directory at `e9113400`
+
+The [portable update](rust/prototype.md#update-a-portable-installation)
+from `170eb55a` to `e9113400` was exercised with three separate GNOME
+profiles. The reports below are under `artifacts/rust/prototype/e911340/checks`.
+In both trials with the previous watcher running, opening the update
+kept disabled startup off. With startup enabled, opening the new copy
+for the same profile updated the program path in all three trials.
+
+The old watcher stayed active while the user opened the update with the
+registered .NET test profile.
 The new login command preserved every argument after the
 executable. The first hidden upload added exactly one row to the four
 reopened mappings. With an explicit profile and the old folder removed,
 GNOME and the generated systemd user unit both started the new editor in
 a directory with literal shell characters. See
 `gnome-portable-imported/result.json` and `gnome-portable-removed/result.json`.
+
+With the default profile, a separate client added a photo to a named album
+while both editors were closed. GNOME Session started the new editor in a
+private Wayland session after authentication. The worker read the gzip
+album inventory and fetched the new original once. Immich 3.4.2 received
+the pre-update and post-login uploads once each. The three IDs and original
+bytes matched the saved files. See `gnome-portable-compressed/result.json`
+(SHA-256 `8b0c135c2ebc7a529820b57e6ccf078568520f6c8afebd084e6e6dbdd0e71e78`).
+
 The new Linux archive has SHA-256
 `6ffc8104b1b544c2180fdb4ccb2a6f76fe3a04e2e6066b3a3b9e5a41665a98e5`.
+A build from the [offline sources](../tools/rust-qa/prototype/offline/README.md)
+with an empty Cargo target directory reproduced all eight members and
+the entire 30,016,987-byte archive. See `offline/clean-build/result.json`
+under `artifacts/rust/prototype/e911340`. The source tar has SHA-256
+`2ca85f24734e04058b12a895fd64d67dd2e68d87b760ab9bb94d6ade388e2144`.
+
 The two local Windows ZIP assemblies from the same compiler inputs matched
 at `1726ade08d78cf0509643404b57b890d93d93e892278e0a2e2afbb2ff54ba47e`.
 The [Windows login and permission trial](../tools/rust-qa/windows-local/desktop-connection/README.md#updating-the-portable-directory-with-login-startup-enabled)
 is pending for this package.
+
+The [Windows source kit](../tools/rust-qa/prototype/offline/windows/README.md)
+assembled twice from different input directories with SHA-256
+`2e70e5e9a4c73253ef76a1d5090491be1e205a8c4e872fcf6d5b37d0a87ad539`.
+Offline restoration on Linux x64 for the Windows target verified the
+475 registry archives, four Cargo locks and the original worker source
+receipt. Substituting either compiler archive or the package receipt
+from `170eb55a` was refused. Repeating the previous kit produced its
+original bytes. See `artifacts/rust/prototype/e911340/offline/windows-current/verified.json`.
+Native compilation from the new Windows source kit remains open.
+
+### Reopening a test profile after the last writer exits
+
+The Linux recovery suite intermittently reported `WouldBlock` during
+parallel runs. Five of fifteen runs failed when the damaged-journal test
+reopened the same writer. A child forked by another test can retain the
+open file description until it starts its own executable. The damaged-page
+checks now keep one lease. Tests that require an immediate last close and
+reopen run in a separate process. The application still uses its original
+writer exclusion rules.
+
+At `24879d83` the 40 recovery tests passed three serial runs and 60 parallel
+runs. The Linux Rust workspace passed all 528 ordinary tests. The 44
+filesystem tests used an isolated user in a networkless container because
+the host user had exhausted its inotify quota. All four additional HTTP
+tests passed with the [private TLS peer](../tools/rust-qa/config-validation/apply-connection/README.md).
+See `journal-proof.json`, `worker-workspace-final.log`, `tls-apply/result.json`
+and `tls-refused/result.json` in `artifacts/rust/prototype/e911340/checks`.
 
 ### Portable login from a new directory at `170eb55a`
 
