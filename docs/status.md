@@ -55,6 +55,18 @@ Each background launch uploaded its own new photo once. See
 `gnome-portable-explicit-literal/result.json` in the same directory
 (SHA-256 `9f908c89c75639297cd6e3ec7a3d065686c63a6722e96dddecabbab93137402e`).
 
+The fourth GNOME run combined a registered .NET import with the old
+watcher still in the tray. A background launch and a different profile
+both preserved the existing entry. Opening the new copy in the foreground
+changed only the executable argument. GNOME Session resolved the literal
+dollar sign, backslash, backticks, quotes and percent sign in the new
+directory. The updated editor and worker reopened database inode 64 with
+the original selection token, four mappings and the exact transfer time.
+One upload while hidden added the fifth mapping. Both mixed-case startup
+options also opened the same profile hidden and allowed foreground activation.
+See `gnome-portable-imported-running/result.json` in the same directory
+(SHA-256 `092ebb7e46bcd5432c403b170701e0b9df2b24620860cd1e68b3b302f22222e1`).
+
 A clean offline Ubuntu build from the `170eb55a` source kit reproduced the
 entire 30,016,541-byte portable archive, including its binaries and notices
 (SHA-256 `c10b8c6552609eb28a8a2ea5463e5e39dfc7889cc53f53e01d8ce30cef89c86c`).

@@ -589,6 +589,13 @@ For the same package pair, use `--remove-old --imported-from DONOR --session-man
 in a fresh run to check the registered profile, and `--literal-paths --remove-old --config-link`
 to check an explicit profile through GIO and the systemd user unit.
 
+For a registered .NET profile with the previous watcher still running, use
+`--old-running --session-manager --literal-program --imported-from DONOR --check-launch-aliases`.
+Check that a background launch and a different profile preserve the old
+entry. Opening the update in the foreground must change the program path
+and preserve every other argument, including the import token. Compare
+the reopened rows and clock before the first upload in the new session.
+
 Add `--session-manager` to observe GNOME Session itself starting the updated
 editor on a private Wayland display. The installed `gnome-session-service`
 reads the login entry and receives `gnome-session-ctl --signal-init`, the
