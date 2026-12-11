@@ -827,6 +827,13 @@ other peer received no request, and the next worker process reopened the
 mapping without a second upload. See `live-watch-http.json` and
 `live-watch-https.json` beside the archived connection results.
 
+With the test server's minimum TLS version set to 1.2, the `170eb55a`
+Linux worker passed the HTTPS comparisons with signed .NET 3.0.4 for
+two interface names, four numeric scopes and two live interface renames.
+The next start retained each mapping. See `ipv6-tls-named.json`,
+`ipv6-tls-numeric.json` and `ipv6-tls-live.json` under
+`artifacts/rust/prototype/170eb55/checks/`.
+
 The Linux archive SHA-256 is `75416b145243e8205bc8ddf341acb8aa2060a3d7677cf18b9715cf96b1c6655f`.
 See `artifacts/rust/prototype/1012973/checks/ipv6-link-local/verified.json`
 (SHA-256 `21d005a5c0d4cf052dbf91b929bcfffcca254f5601b866ed8dcc054c5471ed85`).
