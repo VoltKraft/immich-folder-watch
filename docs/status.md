@@ -2,6 +2,101 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
+### Portable login from a new directory at `589014bd`
+
+The Windows ZIP and the Ubuntu archive were built from the same
+revision. On GNOME Shell 51.1 the old editor was still running when the
+new copy opened. With startup disabled, this left it disabled. With
+startup enabled, opening the new copy for the same profile changed the
+executable in the login entry and preserved the profile argument. A
+background launch and a launch for a different profile left the entry alone.
+
+At the next private Wayland session, GNOME Session started the relocated
+editor and worker. The worker reopened database inode 399951 and the
+original asset ID. Immich 3.4.2 received the pre-update photo and the
+photo added at login once each. The session test starts after authentication.
+See `artifacts/rust/prototype/589014b/checks/gnome-portable-session/result.json`
+(SHA-256 `69a829c721bf54b681bcbda9a8b183f04d4817f609e3d0712e79c24063e50520`).
+
+A second run used a registered import from the signed .NET Flatpak
+and removed the old program directory before opening the update. GNOME
+Session launched the new editor with the original import token. The
+worker reopened the same database and all four mappings, then recorded
+the fifth for the new photo. Immich received each test upload once.
+See `gnome-portable-imported-removed/result.json` in the same checks
+directory (SHA-256
+`d472b5a9291f24f9fb315dce59cbc1179c423c9ba8b11ecfe6bf33a5d1453fec`).
+
+On the local Windows Server 2025 x64 VM the standard user signed out
+and back in. The new Explorer session started the editor from
+`C:\ifw-ui\Portable Größe 50%=Fotos` with the previous profile. The
+worker from that directory reopened all five mappings. Explorer, the
+editor and the worker retained their process identities across the sixth
+photo. Immich received `all-after-login.png` once in `QA All`. The totals
+went from three uploads and two downloads to four uploads and two
+downloads. A separate launch with startup disabled left the Startup
+folder empty. Job Notebook passed and the 3 GiB guest shut down normally.
+See `windows-portable-update/verified.json` in the same checks directory
+(SHA-256 `eeeaf7c331dc51e97f1d1a0771e7bf95bf942e592a76df770f16ac41199f242d`).
+
+Two assemblies produced the same Windows ZIP (SHA-256
+`2aae8a7b1de30c0b4a03389c8b4e2bb9022b8045b4a3af4c66dec699aae08bab`).
+Two Ubuntu builds produced the same tarball (SHA-256
+`5163c2e1f9b2b6c021e5fe667ee6194f7f561dd7efd2da3a10a0f78798eb1f27`).
+See `windows-package.json` and `ubuntu-package-repeat.json` in the same
+checks directory. An isolated replay of the Windows source kit verified
+both source trees, compiler inventories and the three packaged executable
+hashes. The native offline MSVC rebuild for this revision is still open.
+See `artifacts/rust/prototype/589014b/offline/windows-current/verified.json`.
+
+### Repair an existing chooser-selected folder in the GNOME Flatpak
+
+The stock Documents portal refuses shared file locks on this host. In
+the installed `6db0f777` editor the user could see the original folder
+name but could not replace the grant path in the saved row. After granting
+the Flatpak access to the single test directory, the `a9cc62d9` editor
+let the user choose **Edit folder path manually** for that row. The edit
+began with its stored grant. **Save and apply** accepted the original
+absolute path and preserved the folder mode, album, filters and second
+source. A neighboring host directory remained inaccessible.
+
+Immich 3.4.2 received the independent photo before the repair and the
+camera photo in the selected album after it. Both originals matched the
+local bytes. The next ordinary launch reopened the same database and
+uploaded neither file again. Uninstall preserved the profile. See
+`artifacts/rust/prototype/a9cc62d/checks/gnome-flatpak-repair-existing-3/result.json`
+and the comparison at
+`artifacts/rust/prototype/6db0f77/checks/gnome-flatpak-repair-control-3/result.json`.
+
+The installed editor also received an edit and four Ctrl+Z presses from
+the private GNOME seat. Each undo retained or restored the stored portal
+path. The displayed host label stayed out of the editable value until
+the user entered it. See `gnome-flatpak-portal-undo-final/result.json`
+under the `a9cc62d` checks (SHA-256
+`22cfccd8fb481ef7dcb0848318fc48f3c3d84910588bb6af9b109b2af2ca94af`).
+
+The host helper built from `5b3bf74e` opened a registered profile after
+a direct update from the signed .NET 3.0.4 test installation to this
+Flatpak. The desktop started from its GNOME login entry and uploaded the
+next original. The returning .NET desktop read those transfers, added a
+fourth original and reopened without a repeat upload. See
+`artifacts/rust/prototype/a9cc62d/checks/gnome-direct-flatpak-handover/result.json`
+(SHA-256 `301bc991f646084c96b1f580e1cdc1b30344cbe2ecea1065d9aa93d88c39c22f`).
+
+A separate run updated the copy already imported into `6db0f777`. After
+an interruption during the package transaction, the helper completed the
+update to `a9cc62d9`. Its registered login opened that profile. The
+returning .NET desktop reopened all five originals without another upload.
+See `gnome-existing-flatpak-update-2/result.json` in the same checks
+directory (SHA-256
+`c76d41710a132382510c444b9133049691e9392a0fcac3ea028a45c466021b57`).
+
+A network-isolated Ubuntu rebuild from a fresh extraction of the source
+kit reproduced the `a9cc62d9` portable archive and Flatpak byte for byte.
+The Flatpak reimported with OSTree commit
+`fa95e8cb5a8493af45bf3292d0f5ff61a7d4f5b44a1432f97ff431f1c001d420`.
+See `artifacts/rust/prototype/a9cc62d/offline/linux-current/clean-build/result.json`.
+
 ### Edits in recursive Linux upload-new folders at `201f47dc`
 
 In the `6db0f777` Ubuntu package, a recursive source with 256 or 1,024
@@ -144,7 +239,17 @@ See `42b85db/checks/album-selection-change.json` and
 `40f2829/checks/album-selection-control/reference-summary.json` under
 `artifacts/rust/prototype`. The later `6db0f777` Ubuntu package also passed
 all 18 worker cases and the GNOME editor trial with the shared two-album
-fixture. The Windows x64 album switch is pending.
+fixture.
+
+On the local Windows Server 2025 x64 VM, the same `6db0f777` desktop
+switched the saved mirror from **Original album** to **Second album**.
+The first download, **Save and apply**, and a normal restart kept the
+same NTFS file ID, original bytes and Immich asset ID. Immich served the
+original once for download and once for comparison. Restart added no
+original request, and the trial sent no upload or album mutation. The
+3 GiB VM shut down normally. See
+`artifacts/rust/prototype/6db0f77/checks/windows-album-selection/verified.json`
+(SHA-256 `2b45b93388c5b08babd30740e7f408825a0dee6965277f97caebebf892b1db63`).
 
 The separate WARP editor and combined x64 executable compiled at
 `77f4e4d3` after the audit accepted the typed album settings source.

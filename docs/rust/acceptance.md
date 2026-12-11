@@ -291,6 +291,15 @@ Rust transfer time before adding D. All four originals arrived once.
 
 ### Login startup after moving a portable update
 
+The portable update from `6db0f777` to `589014bd` passed on both x64
+desktops. At Windows sign-in, Explorer launched the updated editor and
+worker with the same profile. Immich received the sixth photo once.
+GNOME Session started the relocated editor after the old program
+directory had been removed, preserving the registered .NET import and
+its four mappings before the next upload. A separate launch with the
+old editor running kept disabled startup off on each platform.
+[Packages and native login results](../status.md#portable-login-from-a-new-directory-at-589014bd).
+
 The portable update from `40f2829a` to `6db0f777` passed on both x64
 desktops. At Windows sign-in, Explorer started the relocated editor. That
 editor's worker reopened the selected profile, retained its five asset
@@ -908,6 +917,11 @@ and all ten original NTFS files kept their identity and bytes. [Native results](
 
 ### New upload folders and imported .NET exclusions on x64
 
+Changing a named mirror to another album containing the same asset passed
+through **Save and apply** and restart on both packaged `6db0f777`
+desktops. The existing file and asset IDs survived, with zero uploads or
+server mutations. [GNOME and NTFS results](../status.md#switch-a-named-mirror-to-another-album-containing-the-same-photo).
+
 At `81f5b6b`, a new upload source on both x64 desktops inherits its first
 local folder name as the suggested destination album. The native editors
 preserved an explicit name or a cleared selection after restart. The
@@ -1209,6 +1223,11 @@ The Windows receipt and the returned file archive are in
 The archive has SHA-256 `852bcb5ce2899da920e3049ce52d962745f42a1f8c4361b1b7648a820272a6f6`.
 
 ### Local x64 prototype with independent sources and GNOME portal paths
+
+The installed `a9cc62d9` GNOME editor repaired an existing chooser-selected
+source after the user granted the Flatpak direct access to one folder. It
+retained the other row settings and the independent source. Both originals
+reopened without a repeat upload. [Stock portal and Immich trial](../status.md#repair-an-existing-chooser-selected-folder-in-the-gnome-flatpak).
 
 At `77977c7` the portable worker used two flat mirrors and an independent
 active upload inbox on an isolated Immich 3.4.2 server. Removing one album
