@@ -40,6 +40,12 @@ fn staged() -> (
 
 #[test]
 fn begin_clears_only_the_witnessed_copy_and_resume_confirms_the_same_object_after_restart() {
+    #[cfg(unix)]
+    if super::run_in_own_process(
+        "settings_discard::begin_clears_only_the_witnessed_copy_and_resume_confirms_the_same_object_after_restart",
+    ) {
+        return;
+    }
     let (p, worker, area, stage) = staged();
     let proposed = area.join("proposed.yaml");
     let witness = area.join("proposed.witness");
@@ -91,6 +97,12 @@ fn begin_clears_only_the_witnessed_copy_and_resume_confirms_the_same_object_afte
 
 #[test]
 fn a_restarted_owner_requires_the_exact_source_and_generation_before_resuming_a_recorded_discard() {
+    #[cfg(unix)]
+    if super::run_in_own_process(
+        "settings_discard::a_restarted_owner_requires_the_exact_source_and_generation_before_resuming_a_recorded_discard",
+    ) {
+        return;
+    }
     let (p, worker, area, stage) = staged();
     let original = area.join("proposed.yaml");
     let pending = area.join("discarding.yaml");
@@ -202,6 +214,12 @@ fn discard_refuses_unrecognized_content_inventory_and_foreign_files_even_with_eq
 
 #[test]
 fn continuation_checks_all_stages_and_retains_its_owner_after_refusal() {
+    #[cfg(unix)]
+    if super::run_in_own_process(
+        "settings_discard::continuation_checks_all_stages_and_retains_its_owner_after_refusal",
+    ) {
+        return;
+    }
     use ifw_persistence::initialization::ContinueError;
     let (p, mut worker, first, _) = staged();
     let directory = super::ConfigDirectory::open(&p.profile()).unwrap();
@@ -499,6 +517,12 @@ fn a_repair_callback_can_close_its_own_session_and_the_connection_keeps_the_leas
 
 #[test]
 fn rejecting_a_callback_that_owns_the_worker_releases_admission_before_its_drop() {
+    #[cfg(unix)]
+    if super::run_in_own_process(
+        "settings_discard::rejecting_a_callback_that_owns_the_worker_releases_admission_before_its_drop",
+    ) {
+        return;
+    }
     use ifw_persistence::worker::{QUEUE_CAPACITY, SubmitError};
     use std::sync::mpsc;
     struct Dropping(mpsc::Sender<()>);

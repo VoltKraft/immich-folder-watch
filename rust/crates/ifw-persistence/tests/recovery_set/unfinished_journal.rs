@@ -30,6 +30,12 @@ fn open_storage(
 
 #[test]
 fn leased_restart_seals_every_original_row_with_an_unpublished_journal() {
+    #[cfg(unix)]
+    if super::run_in_own_process(
+        "unfinished_journal::leased_restart_seals_every_original_row_with_an_unpublished_journal",
+    ) {
+        return;
+    }
     let (profile, journal) = unpublished_profile();
     let state = State::standalone(&profile.database());
     let log = profile.profile().join("sync-state.db-journal");
@@ -50,6 +56,12 @@ fn leased_restart_seals_every_original_row_with_an_unpublished_journal() {
 
 #[test]
 fn refusal_preserves_the_original_pair_and_backup_sequence() {
+    #[cfg(unix)]
+    if super::run_in_own_process(
+        "unfinished_journal::refusal_preserves_the_original_pair_and_backup_sequence",
+    ) {
+        return;
+    }
     let (profile, journal) = unpublished_profile();
     let db = fs::read(profile.database()).unwrap();
     let log = profile.profile().join("sync-state.db-journal");
@@ -95,6 +107,12 @@ fn refusal_preserves_the_original_pair_and_backup_sequence() {
 
 #[test]
 fn a_competing_sqlite_reservation_leaves_the_journal_and_backup_for_retry() {
+    #[cfg(unix)]
+    if super::run_in_own_process(
+        "unfinished_journal::a_competing_sqlite_reservation_leaves_the_journal_and_backup_for_retry",
+    ) {
+        return;
+    }
     let (profile, journal) = unpublished_profile();
     let original_db = fs::read(profile.database()).unwrap();
     let mut writer = PrivateProfileWriter::acquire(&profile.profile()).unwrap();

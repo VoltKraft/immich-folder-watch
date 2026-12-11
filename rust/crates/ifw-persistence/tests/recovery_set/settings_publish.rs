@@ -15,27 +15,6 @@ const PENDING: &str = "settings-transactions";
 const HISTORY: &str = "ifw-applied-0000000000000002";
 const EXCHANGE: &str = "exchange.yaml";
 
-// Last-close observations need a process without concurrent forks from the
-// wider SQLite suite, which could retain a writer descriptor until exec.
-fn run_in_own_process(case: &str) -> bool {
-    const CHILD: &str = "IFW_PUBLICATION_CASE";
-    if std::env::var(CHILD).as_deref() == Ok(case) {
-        return false;
-    }
-    let name = format!("settings_publish::{case}");
-    let result = std::process::Command::new(std::env::current_exe().unwrap())
-        .args(["--exact", &name])
-        .env(CHILD, case)
-        .output()
-        .unwrap();
-    assert!(
-        result.status.success() && String::from_utf8_lossy(&result.stdout).contains("1 passed"),
-        "{}",
-        String::from_utf8_lossy(&result.stdout)
-    );
-    true
-}
-
 #[test]
 fn a_published_edit_retires_the_original_inode_and_leaves_its_rollback_generation_intact() {
     let p = Profile::new();
@@ -73,9 +52,9 @@ fn a_published_edit_retires_the_original_inode_and_leaves_its_rollback_generatio
 
 #[test]
 fn restart_after_reservation_or_an_unacknowledged_exchange_finishes_exactly_the_approved_edit() {
-    if run_in_own_process(stringify!(
-        restart_after_reservation_or_an_unacknowledged_exchange_finishes_exactly_the_approved_edit
-    )) {
+    if super::run_in_own_process(
+        "settings_publish::restart_after_reservation_or_an_unacknowledged_exchange_finishes_exactly_the_approved_edit",
+    ) {
         return;
     }
     for after_exchange in [false, true] {
@@ -131,9 +110,9 @@ fn restart_after_reservation_or_an_unacknowledged_exchange_finishes_exactly_the_
 
 #[test]
 fn recovery_preserves_a_foreign_same_byte_file_replaced_lock_or_colliding_history() {
-    if run_in_own_process(stringify!(
-        recovery_preserves_a_foreign_same_byte_file_replaced_lock_or_colliding_history
-    )) {
+    if super::run_in_own_process(
+        "settings_publish::recovery_preserves_a_foreign_same_byte_file_replaced_lock_or_colliding_history",
+    ) {
         return;
     }
     for change in [
@@ -246,9 +225,9 @@ fn an_unresolved_proposal_prevents_another_edit_from_reserving_the_live_name() {
 
 #[test]
 fn withdrawal_can_release_only_an_unexchanged_profile_and_keeps_the_checked_proposal_private() {
-    if run_in_own_process(stringify!(
-        withdrawal_can_release_only_an_unexchanged_profile_and_keeps_the_checked_proposal_private
-    )) {
+    if super::run_in_own_process(
+        "settings_publish::withdrawal_can_release_only_an_unexchanged_profile_and_keeps_the_checked_proposal_private",
+    ) {
         return;
     }
     use ifw_persistence::recovery::withdraw_settings_publication;

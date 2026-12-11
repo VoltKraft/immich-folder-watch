@@ -65,6 +65,12 @@ fn private_start(profile: &Profile, seq: u64) -> Result<(), InitializationError>
 
 #[test]
 fn native_pager_recovers_a_hot_mapping_transaction_and_retains_the_original_files() {
+    #[cfg(unix)]
+    if super::run_in_own_process(
+        "hot_journal::native_pager_recovers_a_hot_mapping_transaction_and_retains_the_original_files",
+    ) {
+        return;
+    }
     let p = Profile::new();
     let expected = State::standalone(&p.database());
     let committed = fs::read(p.database()).unwrap();
@@ -108,6 +114,9 @@ fn partial_or_inconsistent_published_records_require_inspection() {
     trailer.extend_from_slice(&journal[..8]);
     let mut bad_page = journal.clone();
     bad_page[sector..sector + 4].copy_from_slice(&0u32.to_be_bytes());
+    // Inspect each journal under one lease. A child forked by a sibling
+    // test could retain the previous file description until exec.
+    let mut writer = PrivateProfileWriter::acquire(&p.profile()).unwrap();
     for bytes in [
         bad_crc,
         trailer,
@@ -115,7 +124,6 @@ fn partial_or_inconsistent_published_records_require_inspection() {
         journal[..sector + size].to_vec(),
     ] {
         fs::write(&log, &bytes).unwrap();
-        let mut writer = PrivateProfileWriter::acquire(&p.profile()).unwrap();
         assert_eq!(
             writer.detect_storage_journal(),
             Err(BackupError::UnsafeJournal)
@@ -128,20 +136,29 @@ fn partial_or_inconsistent_published_records_require_inspection() {
 
 #[test]
 fn a_live_external_writer_keeps_its_lock_and_can_rollback_after_refusal() {
+    #[cfg(unix)]
+    if super::run_in_own_process(
+        "hot_journal::a_live_external_writer_keeps_its_lock_and_can_rollback_after_refusal",
+    ) {
+        return;
+    }
     let p = Profile::new();
     let original = fs::read(p.database()).unwrap();
     let mut child = spill(&p, true);
-    let mut owner = PrivateProfileWriter::acquire(&p.profile()).unwrap();
-    // Windows can refuse a raw read while the native writer holds its exclusive range.
-    if let Ok(mode) = owner.detect_storage_journal() {
-        let (config, _) =
-            ActiveConfigFile::open(owner.directory(), LegacyTextProfile::IcuUnicode15_1).unwrap();
-        let failure = owner
-            .initialize_storage(&config, mode, &p.backups(), 1, ID)
-            .err()
-            .unwrap();
-        assert_eq!(failure.cause, InitializationFailure::Busy);
-        assert_eq!(failure.outcome, SourceOutcome::Unchanged);
+    {
+        let mut owner = PrivateProfileWriter::acquire(&p.profile()).unwrap();
+        // Windows can refuse a raw read while the native writer holds its exclusive range.
+        if let Ok(mode) = owner.detect_storage_journal() {
+            let (config, _) =
+                ActiveConfigFile::open(owner.directory(), LegacyTextProfile::IcuUnicode15_1)
+                    .unwrap();
+            let failure = owner
+                .initialize_storage(&config, mode, &p.backups(), 1, ID)
+                .err()
+                .unwrap();
+            assert_eq!(failure.cause, InitializationFailure::Busy);
+            assert_eq!(failure.outcome, SourceOutcome::Unchanged);
+        }
     }
     assert_eq!(fs::read_dir(p.backups()).unwrap().count(), 0);
     child
@@ -157,6 +174,12 @@ fn a_live_external_writer_keeps_its_lock_and_can_rollback_after_refusal() {
 
 #[test]
 fn an_unrecognized_recovered_layout_releases_the_rehearsal_and_leaves_the_hot_pair() {
+    #[cfg(unix)]
+    if super::run_in_own_process(
+        "hot_journal::an_unrecognized_recovered_layout_releases_the_rehearsal_and_leaves_the_hot_pair",
+    ) {
+        return;
+    }
     let p = Profile::new();
     Connection::open(p.database())
         .unwrap()
@@ -183,6 +206,12 @@ fn an_unrecognized_recovered_layout_releases_the_rehearsal_and_leaves_the_hot_pa
 
 #[test]
 fn an_occupied_raw_archive_retains_the_sealed_backup_and_all_originals() {
+    #[cfg(unix)]
+    if super::run_in_own_process(
+        "hot_journal::an_occupied_raw_archive_retains_the_sealed_backup_and_all_originals",
+    ) {
+        return;
+    }
     let p = Profile::new();
     let expected = State::standalone(&p.database());
     assert!(spill(&p, false).wait().unwrap().success());

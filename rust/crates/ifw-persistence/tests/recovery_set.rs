@@ -479,27 +479,32 @@ fn a_settings_transaction_blocks_both_initializers_before_the_journal_or_backup(
     assert_eq!(fs::read_dir(p.backups()).unwrap().count(), 0);
 }
 
+// Last-close observations need a process without concurrent forks from the
+// wider SQLite suite, which could retain a writer descriptor until exec.
+fn run_in_own_process(name: &str) -> bool {
+    const CHILD: &str = "IFW_RECOVERY_CASE";
+    if std::env::var(CHILD).as_deref() == Ok(name) {
+        return false;
+    }
+    let result = std::process::Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", name])
+        .env(CHILD, name)
+        .output()
+        .unwrap();
+    assert!(
+        result.status.success() && String::from_utf8_lossy(&result.stdout).contains("1 passed;"),
+        "isolated writer trial failed: {}{}",
+        String::from_utf8_lossy(&result.stdout),
+        String::from_utf8_lossy(&result.stderr),
+    );
+    true
+}
+
 #[test]
 fn leased_startup_refuses_identical_bytes_from_a_different_file() {
-    // Measure the last close in a process running only this case. A fork in a
-    // sibling test can retain an open file description until its child execs.
-    const CHILD: &str = "IFW_TEST_LEASED_STARTUP_CHILD";
-    if std::env::var_os(CHILD).is_none() {
-        let output = std::process::Command::new(std::env::current_exe().unwrap())
-            .args([
-                "--exact",
-                stringify!(leased_startup_refuses_identical_bytes_from_a_different_file),
-            ])
-            .env(CHILD, "1")
-            .output()
-            .unwrap();
-        assert!(
-            output.status.success()
-                && String::from_utf8_lossy(&output.stdout).contains("1 passed;"),
-            "isolated writer trial failed: {}{}",
-            String::from_utf8_lossy(&output.stdout),
-            String::from_utf8_lossy(&output.stderr),
-        );
+    if run_in_own_process(stringify!(
+        leased_startup_refuses_identical_bytes_from_a_different_file
+    )) {
         return;
     }
     let selected = Profile::new();
