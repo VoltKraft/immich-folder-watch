@@ -89,7 +89,7 @@ def compare(guest, archive, reference, *, hosted_checkout=False):
     if (inputs['revision'] != revision or inputs['originalPackage'] != expected_zip or inputs['network'] != 'none'
             or inputs['dvd'] != build.dvd or inputs['mediaReceipt'] != build.manifest):
         raise ValueError('Expected an offline guest for this portable package')
-    if hosted_checkout:
+    if build.hosted_checkout:
         if inputs.get('hostedCheckout') != str(guest_checkout.HOSTED) or inputs.get('packageReceipt') != build.reference:
             raise ValueError('Expected the diagnostic checkout path and original package receipt')
     elif 'hostedCheckout' in inputs:
@@ -103,7 +103,7 @@ def compare(guest, archive, reference, *, hosted_checkout=False):
             or actor['token'] != (returned/'BOUND.ID').read_text()):
         raise ValueError('Standard user, serial report or output volume differs')
     required = {'pe.json', 'smoke.json', 'sources.json', *(role+suffix for role in PROGRAMS for suffix in ('.json', '.exe'))}
-    if hosted_checkout:
+    if build.hosted_checkout:
         required.update(('checkout.json', 'coff.zip'))
     if not required.issubset(report['files']):
         raise ValueError('Missing native build output in the guest report')
@@ -143,9 +143,9 @@ def compare(guest, archive, reference, *, hosted_checkout=False):
                                    sourcesSha256=SHA(returned/'sources.json'), peComparisonSha256=SHA(returned/'pe.json'),
                                    toolSmokeSha256=SHA(returned/'smoke.json'), guestShutdown=shutdown,
                                    removedDisk=lifecycle['removed'], destroyedKey=lifecycle['keyDestroyed']))
-    if hosted_checkout:
+    if build.hosted_checkout:
         proof = read(returned/'checkout.json')
-        guest_checkout.verify(proof)
+        guest_checkout.verify(proof, revision)
         result['guestEvidence']['hostedCheckout'] = dict(path=proof['checkout'], proofSha256=report['files']['checkout.json'],
                                                          linkIndexes=check_link_indexes(returned))
     if 'portable.zip' in report['files']:

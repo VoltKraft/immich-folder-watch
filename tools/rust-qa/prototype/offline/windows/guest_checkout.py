@@ -1,4 +1,4 @@
-"""Measure the 589014bd Cargo checkout on the isolated Windows guest's real D: volume."""
+"""Measure the Cargo checkout on the isolated Windows guest's real D: volume."""
 import ctypes
 import hashlib
 from ctypes import wintypes
@@ -13,7 +13,8 @@ import subprocess
 import sys
 from urllib.parse import unquote, urlsplit
 
-REVISION = '589014bd62d2fed1c67958b826e7429aeced0bf1'
+PREVIOUS = '589014bd62d2fed1c67958b826e7429aeced0bf1'
+REVISION = '170eb55a178f121aa570d42730b572cfc4bf9093'
 HOSTED = PureWindowsPath('D:/a/immich-folder-watch/immich-folder-watch')
 TARGET = 'x86_64-pc-windows-msvc'
 ROOTS = {
@@ -88,7 +89,7 @@ def observe(project, work, worker, gui):
         packages[role] = paths_from_metadata(json.loads(raw), role)
     mounted = json.loads(Path('C:/q/checkout-volume.json').read_bytes())
     proof = dict(revision=head, checkout=str(project), volume=volume, mount=mounted, packages=packages)
-    verify(proof)
+    verify(proof, REVISION)
     with (work/'checkout.json').open('x') as out:
         json.dump(proof, out, indent=2)
 
@@ -132,10 +133,10 @@ def prepare(kit, work):
     return project, {**os.environ, **row['worker']}, {**os.environ, **row['desktop']}, row['sources']
 
 
-def verify(proof):
+def verify(proof, revision=PREVIOUS):
     mount = proof['mount']
     volume = proof['volume']
-    if (proof['revision'] != REVISION or proof['checkout'] != str(HOSTED)
+    if (revision not in (PREVIOUS, REVISION) or proof['revision'] != revision or proof['checkout'] != str(HOSTED)
             or volume['filesystem'] != 'NTFS' or volume['label'] != 'IFWCHECKOUT'
             or not re.fullmatch(r'\\Device\\HarddiskVolume[0-9]+', volume['device'])
             or type(volume['serial']) is not int or mount['disk'] != 0

@@ -19,11 +19,14 @@ TARGET = 'x86_64-pc-windows-msvc'
 REVISION = '6dc70469977e364a35faf196b97430897ff9f048'
 SOURCES_SHA = 'b72dccad9a1e6e9287b6172b60bd0bfd1c2b4091521c0cdbf3a86fe101a00088'
 CURRENT = '589014bd62d2fed1c67958b826e7429aeced0bf1'
+UPDATE = '170eb55a178f121aa570d42730b572cfc4bf9093'
 SOURCE_KITS = {
     REVISION: ('6dc7046/offline', SOURCES_SHA),
     CURRENT: ('589014b/offline/windows-current', '11213caebcc34c8c84e7f8b73965694fd8a4504064b7b81d4906529ec2997fd8'),
+    UPDATE: ('170eb55/offline/windows-current', '54a47a7feecd2f4531ccd33ad1cd7b1d0aabbc2e924b190e8bf203b1fdfc45ff'),
 }
 HISTORICAL_DRIVER = '2d465443003fbe0577222dbb9c297677db6c2874'
+CHECKOUT_DRIVER = '6d431f5ac1320869c0d67300290cf3d89758b476'
 NATIVE_RECORD = 'c7a34fc74a79d9b0f2053c6d07951c8b7b4cc7f0c773fa04f47bf9d8ada2c530'
 RUST_RECORD = '25877a171aa87857999e71788a9683a8e9e51381b5d6401fa82c681726009494'
 MINGIT = 'e9a9cad9be796c049d2bf709aadb728d85615011675b8e0c67548bda66f30d28'
@@ -134,16 +137,23 @@ def native_tools(stage, root, record):
                 checked(sdk_path, row['sha256'])
 
 
+def archived_driver(commit, name):
+    relative = (HERE / name).relative_to(CACHE.parents[1]).as_posix()
+    return subprocess.check_output(['git', 'show', commit + ':' + relative], cwd=HERE)
+
+
 def stage_drivers(media, revision):
     if revision not in SOURCE_KITS:
         raise ValueError('Unknown Windows compiler DVD revision')
+    if revision == UPDATE:
+        for name in ('cold_build.ps1', 'cold_build.py', 'coff_inputs.py', 'guest_checkout.py'):
+            shutil.copyfile(HERE / name, media / name)
+        return
     # Keep both previously measured comparison DVDs byte reproducible.
     commit = HISTORICAL_DRIVER if revision == REVISION else 'ff558f75c418290821096abe8f9f74555edf3244'
     names = ('cold_build.ps1', 'cold_build.py') if revision == REVISION else ('cold_build.ps1', 'cold_build.py', 'coff_inputs.py')
     for name in names:
-        relative = (HERE / name).relative_to(CACHE.parents[1]).as_posix()
-        data = subprocess.check_output(['git', 'show', commit + ':' + relative], cwd=HERE)
-        (media / name).write_bytes(data)
+        (media / name).write_bytes(archived_driver(commit, name))
 
 
 def checkout_media(original, output):
@@ -159,9 +169,9 @@ def checkout_media(original, output):
             shutil.copyfile(original/name, output/name)
             checked(output/name, digest)
     for name in ('cold_build.py', 'guest_checkout.py'):
-        shutil.copyfile(HERE/name, output/name)
+        (output/name).write_bytes(archived_driver(CHECKOUT_DRIVER, name))
         binding['files'][name] = sha(output/name)
-    binding['hostedCheckout'] = str(runpy.run_path(str(HERE/'guest_checkout.py'))['HOSTED'])
+    binding['hostedCheckout'] = str(runpy.run_path(str(output/'guest_checkout.py'))['HOSTED'])
     (output/'inputs.json').write_text(json.dumps(binding,indent=2)+'\n', encoding='utf-8', newline='\n')
 
 
@@ -229,6 +239,8 @@ def create(output, python_zip, mingit_zip, revision=REVISION):
                        nativeInputsReceipt=NATIVE_RECORD, rustInputsReceipt=RUST_RECORD, minGitZip=MINGIT,
                        rustArchives={n:r['archiveSha256'] for n,r in rust_record['componentComparison'].items()},
                        nativeBuilt=False)
+        if revision == UPDATE:
+            summary['hostedCheckout'] = str(runpy.run_path(str(media/'guest_checkout.py'))['HOSTED'])
         (media / 'inputs.json').write_text(json.dumps(summary, indent=2)+'\n', encoding='utf-8', newline='\n')
         media.rename(output)
     print(output / 'inputs.json', sha(output / 'inputs.json'))

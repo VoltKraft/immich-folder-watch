@@ -23,6 +23,11 @@ try {
     })
     if ($out.Count -ne 1) { throw 'The disposable output volume is missing.' }
     $vol = $out[0].RootDirectory
+    $layout = 'C:\q\checkout-volume.json'
+    if (Test-Path -LiteralPath $layout) {
+        $mount = Get-Content -LiteralPath $layout -Raw | ConvertFrom-Json
+        if ($mount.movedReturn -and $vol.Name -ne 'R:\') { throw 'The relocated bound output did not retain R: after restart.' }
+    }
     $scope = @{username=$env:USERNAME; sid=$id.User.Value; session=$sessionId; administrator=$admin; token=$token;
                inputsSha256=$pin; edition=(Get-CimInstance Win32_OperatingSystem).Caption; build=[Environment]::OSVersion.Version.Build}
     $port.WriteLine('IFW-COLD START ' + ($scope | ConvertTo-Json -Compress))

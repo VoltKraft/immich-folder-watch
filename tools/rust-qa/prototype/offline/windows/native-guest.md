@@ -1,7 +1,7 @@
 # Cold native Windows x64 build in the local test VM
 
 The local guest builds the three Windows x64 portable programs for
-`589014bd` and `6dc70469` from their [original source archives](README.md).
+`170eb55a`, `589014bd` and `6dc70469` from their [original source archives](README.md).
 The separate private DVD carries the compiler and libraries from the project's
 local caches. The Windows SDK and Visual C++ files are for the isolated local
 test. Keep this medium in the private test cache.
@@ -19,6 +19,10 @@ xorriso -as mkisofs -quiet -iso-level 3 -J -R -V IFWCOLD \
   -o "$new_iso" "$new_directory"
 sha256sum "$new_directory/inputs.json" "$new_iso"
 ```
+
+The default revision is `6dc70469`. For a supervised run, use the assembler's
+`--iso` option as shown below. It normalizes the DVD metadata, extracts the
+finished image and verifies every file against the staging directory.
 
 The assembler checks all 38 original Microsoft payload hashes against the
 previously verified input receipt and reads each selected member back from
@@ -114,6 +118,38 @@ under `artifacts/rust/prototype/6dc7046/offline/isolated`. That comparison
 uses the actual programs and compiler receipts returned by this Windows guest.
 The result keeps each ZIP digest and identifies the packaging host.
 
+## Rebuild the portable update at `170eb55a`
+
+Use the [source kit for the update](README.md#create-the-kit-in-the-project-checkout)
+and a fresh output directory for each command. The two original compiler jobs
+used the same physical checkout on D. The supervisor prepares that layout
+automatically for this revision.
+
+```sh
+revision=170eb55a178f121aa570d42730b572cfc4bf9093
+base=artifacts/rust/prototype/170eb55
+qa=tools/rust-qa/prototype/offline/windows
+python3 -B "$qa/guest_media.py" --revision "$revision" \
+  --output "$new_directory" --iso "$new_iso" \
+  --python "$python_zip" --mingit "$mingit_zip"
+python3 -B "$qa/guest_vm.py" --revision "$revision" \
+  --windows-iso "$windows_iso" --compiler-iso "$new_iso" \
+  --python "$python_zip" --output "$new_run" --ram 3072
+python3 -B "$qa/compare_native.py" "$new_run" \
+  "$base/windows-x64/immich-folder-watch-windows-x64.zip" \
+  "$base/checks/windows-package.json"
+```
+
+Check the full DVD SHA-256
+`f1832cb31ce51dac34b3d7ea850ef8888069cf486b7adc43b630626d6ad6b026`
+and `inputs.json` SHA-256
+`8ce4af4a8700f168766d2fa8aa7cfb21bce8d9db971a7ad0078d5119c649714a`.
+The original Windows ZIP SHA-256 is
+`b8fa6dcfc16b6400d06d31f4da1ab8de7a82872d492c2953077ff629b9643db8`.
+The [checkout comparison](#compare-the-checkout-directory-used-by-the-original-compiler)
+checks the actual NTFS partition and local Cargo package IDs. The two
+versions have distinct source kits, installation media and package receipts.
+
 ## Result for revision `589014bd`
 
 On December 11 the interactive standard account in a fresh Windows Server
@@ -177,6 +213,16 @@ the partition's access paths before accepting drive D. The host checks both
 the resulting volume receipt and Cargo's actual paths. The simulated layout
 checks and first guest error are in `seed-layout-controls.json` and
 `first-layout-failure.json` under `checkout-path-diagnostic`.
+
+The next guest confirmed the 8 GiB NTFS partition on W. Windows had assigned
+D to the removable result disk. The provisioning script checks its volume GUID,
+FAT layout, label and installation marker before moving it to R. It checks
+the same disk again after the move. The standard account verifies the marker
+and drive letter after the provisioning reboot. The three known test DVDs
+can also move from D to R. The script refuses an unknown device at D and
+an occupied R. Run `test_guest_vm.py` on a Linux host with
+PowerShell to exercise the mount changes and the failed assignment rollback
+with simulated volumes.
 
 ## Result for revision `6dc70469`
 

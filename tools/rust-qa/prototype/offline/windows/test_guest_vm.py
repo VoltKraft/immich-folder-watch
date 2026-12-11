@@ -4,6 +4,9 @@ import hashlib
 from dataclasses import replace
 import json
 from pathlib import Path
+import shutil
+import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -164,6 +167,17 @@ class HostedCheckoutTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 guest_checkout.verify(row)
 
+    def test_update_requires_its_own_checkout_even_when_paths_match(self):
+        old = self.proof()
+        build = vm.BUILDS[vm.UPDATE_REV]
+        self.assertTrue(build.hosted_checkout)
+        self.assertTrue(build.capture_coff)
+        new = dict(old, revision=build.revision)
+        guest_checkout.verify(new, build.revision)
+        for proof, revision in [(old, build.revision), (new, vm.CURRENT_REV), (dict(new, revision=vm.REV), vm.REV)]:
+            with self.subTest(revision=revision), self.assertRaises(ValueError):
+                guest_checkout.verify(proof, revision)
+
     def test_separate_partition_is_in_existing_empty_os_disk(self):
         with tempfile.TemporaryDirectory() as name:
             path = Path(name)
@@ -182,6 +196,14 @@ class HostedCheckoutTests(unittest.TestCase):
             self.assertIsNone(item('ModifyPartitions')[-1].find('{*}Letter'))
             with self.assertRaises(ValueError):
                 vm.partition_answer(answer)
+
+    @unittest.skipUnless(sys.platform.startswith('linux'), 'The simulated volume test runs only on the Linux host')
+    def test_bound_return_moves_only_its_own_volume_and_rechecks_afterward(self):
+        pwsh = shutil.which('pwsh') or vm.HERE.parents[4]/'artifacts/rust/qa-powershell/7.7.0/pwsh'
+        if not Path(pwsh).is_file():
+            self.skipTest('PowerShell is optional for the local provisioning simulation')
+        subprocess.run([pwsh, '-NoProfile', '-NonInteractive', '-File', vm.HERE/'test_checkout_layout.ps1'],
+                       cwd=vm.HERE, check=True, timeout=25)
 
     def test_media_modes_keep_independent_pins(self):
         original = vm.BUILDS[vm.CURRENT_REV]

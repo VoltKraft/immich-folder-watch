@@ -36,6 +36,61 @@ function Get-CheckoutVolume {
     return $volume
 }
 
+function Assert-CheckoutReturn($Volume, [string]$Letter, [string]$ExpectedId, [string]$Binding) {
+    # The 160 MiB FAT16 test disk has 40915 complete 4096-byte data clusters.
+    if ($Volume.DriveLetter -ne $Letter -or $Volume.DriveType -ne 2 -or
+        $Volume.Label -cne 'IFWMSIBUILD' -or $Volume.FileSystem -ne 'FAT' -or
+        $Volume.Capacity -notin @(167587840, 167772160) -or $Volume.DeviceID -ne $ExpectedId -or
+        $Volume.DeviceID -notmatch '^\\\\\?\\Volume\{[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\}\\$') {
+        throw "Unexpected return device at $Letter type=$($Volume.DriveType), fs=$($Volume.FileSystem), label=$($Volume.Label), bytes=$($Volume.Capacity)."
+    }
+    $marker = Get-Content -LiteralPath ($Letter + '\BOUND.ID') -Raw -Encoding Ascii -ErrorAction Stop
+    if ($Binding -cnotmatch '^[a-f0-9]{48}$' -or $marker -cne $Binding) {
+        throw "The return volume at $Letter is not bound to this installation."
+    }
+}
+
+function Move-CheckoutReturn($Volume) {
+    $id = $Volume.DeviceID
+    $binding = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'BOUND.ID') -Raw -Encoding Ascii
+    Assert-CheckoutReturn $Volume 'D:' $id $binding
+    if (Get-CimInstance Win32_Volume -Filter "DriveLetter = 'R:'") { throw 'The target R: is already occupied.' }
+    # Keep the filesystem mounted. Only the two drive-letter mount points change.
+    & mountvol.exe 'D:\' /D | Out-Null
+    if ($LASTEXITCODE) { throw "Cannot release the bound return drive letter, exit $LASTEXITCODE." }
+    & mountvol.exe 'R:\' $id | Out-Null
+    if ($LASTEXITCODE) {
+        $errorCode = $LASTEXITCODE
+        & mountvol.exe 'D:\' $id | Out-Null
+        throw "Cannot assign R: to the bound return volume, exit $errorCode. Restore exit $LASTEXITCODE."
+    }
+    $until = [DateTime]::UtcNow.AddSeconds(12)
+    do {
+        $moved = Get-CimInstance Win32_Volume -Filter "DriveLetter = 'R:'"
+        $old = Get-CimInstance Win32_Volume -Filter "DriveLetter = 'D:'"
+        if ($moved -and -not $old) { break }
+        Start-Sleep -Milliseconds 250
+    } while ([DateTime]::UtcNow -lt $until)
+    if ($old -or -not $moved) { throw 'Return mount change did not complete.' }
+    Assert-CheckoutReturn $moved 'R:' $id $binding
+    Write-CheckoutSetupLine ('IFW-COLD RETURN ' + (@{from='D:';to='R:';device=$id;
+        bytes=$moved.Capacity;fileSystem=$moved.FileSystem;bindingVerified=$true} | ConvertTo-Json -Compress))
+}
+
+function Move-CheckoutOccupant($Volume) {
+    if ($Volume.DriveType -ne 5) {
+        Move-CheckoutReturn $Volume
+        return $true
+    }
+    $labels = @('SSS_X64FREE_DE-DE_DV9','IFWCOLD','IFWGUISEED')
+    if ($Volume.DriveLetter -ne 'D:' -or $Volume.Label -cnotin $labels) {
+        throw 'D is occupied by an unexpected optical volume.'
+    }
+    if (Get-CimInstance Win32_Volume -Filter "DriveLetter = 'R:'") { throw 'The target R: is already occupied.' }
+    Set-CimInstance -InputObject $Volume -Property @{DriveLetter='R:'} -ErrorAction Stop | Out-Null
+    return $false
+}
+
 function Set-HostedCheckoutVolume {
     $ErrorActionPreference = 'Stop'
     $os = Get-Partition -DriveLetter C
@@ -58,16 +113,10 @@ function Set-HostedCheckoutVolume {
     if ($part.AccessPaths -notcontains $target.DeviceID -or $os.AccessPaths -contains $target.DeviceID) {
         throw 'Checkout volume GUID is not bound exclusively to the 8-GiB data partition.'
     }
+    $movedReturn = $false
     if ($target.DriveLetter -ne 'D:') {
         $occupied = Get-CimInstance Win32_Volume -Filter "DriveLetter = 'D:'"
-        if ($occupied) {
-            $labels = @('SSS_X64FREE_DE-DE_DV9','IFWCOLD','IFWGUISEED')
-            if ($occupied.DriveType -ne 5 -or $occupied.Label -notin $labels -or
-                (Get-CimInstance Win32_Volume -Filter "DriveLetter = 'R:'")) {
-                throw "D is occupied by unexpected volume type=$($occupied.DriveType), label=$($occupied.Label)."
-            }
-            Set-CimInstance -InputObject $occupied -Property @{DriveLetter='R:'} -ErrorAction Stop | Out-Null
-        }
+        if ($occupied) { $movedReturn = Move-CheckoutOccupant $occupied }
         if ($target.DriveLetter) {
             Set-Partition -DiskNumber 0 -PartitionNumber 4 -NewDriveLetter D -ErrorAction Stop
         } else {
@@ -93,6 +142,7 @@ function Set-HostedCheckoutVolume {
     & icacls.exe $parent.FullName /grant ('*'+$account.SID.Value+':(OI)(CI)M') | Out-Null
     if ($LASTEXITCODE) { throw 'Cannot prepare the private standard-user checkout parent.' }
     @{disk=$verified.DiskNumber; osPartition=$os.PartitionNumber; checkoutPartition=$verified.PartitionNumber;
+      movedReturn=$movedReturn;
       letter=[string]$verified.DriveLetter; fileSystem=$volume.FileSystem; volumeLabel=$volume.Label;
       differentPhysicalVolumes=($os.AccessPaths -notcontains $volume.DeviceID)
     } | ConvertTo-Json | Set-Content -Encoding Ascii -LiteralPath 'C:\q\checkout-volume.json'

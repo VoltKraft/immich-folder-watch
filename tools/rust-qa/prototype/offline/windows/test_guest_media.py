@@ -8,18 +8,19 @@ from unittest.mock import patch
 import zipfile
 
 from cold_build import PACKAGE_REFERENCES, qualified_package
-from guest_media import CURRENT, REVISION, add, checked, package_from_build, sha, stage_drivers, write_iso, zip_tree
+from guest_media import CURRENT, REVISION, UPDATE, add, checked, package_from_build, sha, stage_drivers, write_iso, zip_tree
 
 
 class LocalCompilerMediaTests(unittest.TestCase):
     def test_driver_selection_preserves_the_original_control(self):
         with tempfile.TemporaryDirectory() as name:
             root = Path(name)
-            for revision in (REVISION, CURRENT):
+            for revision in (REVISION, CURRENT, UPDATE):
                 directory = root / revision
                 directory.mkdir()
                 stage_drivers(directory, revision)
-                self.assertEqual((directory/'coff_inputs.py').exists(), revision == CURRENT)
+                self.assertEqual((directory/'coff_inputs.py').exists(), revision != REVISION)
+                self.assertEqual((directory/'guest_checkout.py').exists(), revision == UPDATE)
             self.assertEqual(sha(root/REVISION/'cold_build.py'),
                              'ec160173a9c4c11ec89f1ae0ccf084ccb7734f8b982bd3b0f3d5504e5bc625ae')
             self.assertEqual(sha(root/REVISION/'cold_build.ps1'),

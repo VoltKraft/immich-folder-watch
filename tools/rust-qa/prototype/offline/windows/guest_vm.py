@@ -33,6 +33,7 @@ PORTABLE_SHA = '3ae545dd2ea8533ea7365c0a47857fb12cb3d5c9ed310f299c261720123056f0
 REFERENCE_SHA = 'd0bc1c972efab8fd395c7c4810564ec3f1748e53cf08d632427a6890773a907a'
 BASE = HERE.parents[4] / 'artifacts/rust/prototype/6dc7046'
 CURRENT_REV = '589014bd62d2fed1c67958b826e7429aeced0bf1'
+UPDATE_REV = '170eb55a178f121aa570d42730b572cfc4bf9093'
 
 
 @dataclass(frozen=True)
@@ -60,6 +61,12 @@ BUILDS = {
                        '2aae8a7b1de30c0b4a03389c8b4e2bb9022b8045b4a3af4c66dec699aae08bab',
                        '844f61cf10935643b015247f5f705a44665268c18537da030edfa76270eb7008',
                        Path('offline/windows-current/isolated'), capture_coff=True),
+    UPDATE_REV: Build(UPDATE_REV,
+                      'f1832cb31ce51dac34b3d7ea850ef8888069cf486b7adc43b630626d6ad6b026',
+                      '8ce4af4a8700f168766d2fa8aa7cfb21bce8d9db971a7ad0078d5119c649714a',
+                      'b8fa6dcfc16b6400d06d31f4da1ab8de7a82872d492c2953077ff629b9643db8',
+                      '4f3164164d952f8c597d7bdb4e6c13c4adc195fe4d463f1989144a515a59e18d',
+                      Path('offline/windows-current/isolated'), capture_coff=True, hosted_checkout=True),
 }
 HOSTED_DIAGNOSTIC = replace(BUILDS[CURRENT_REV], dvd='6496343e61c45e780503570080d95423f012ca1ef7460b72d167f946e2104698',
                             manifest='b5337cdf4fb2064b40b4ea08da81cc82552817ae68ec985370bfadef03122de3', hosted_checkout=True)
@@ -150,7 +157,7 @@ def seed(work, python, build):
     shutil.copyfile(python,folder/'python.zip')
     start_provision = "& (Join-Path $PSScriptRoot 'desktop-provision.ps1')\n"
     if build.hosted_checkout:
-        # Provisioning can initially run off the optical D:. Find its new letter after the data partition is assigned.
+        # Locate the provisioning DVD again after assigning the checkout volume.
         start_provision = (". (Join-Path $PSScriptRoot 'guest_checkout_layout.ps1')\n"
                            "$seed = Initialize-HostedCheckout\n"
                            "& (Join-Path $seed 'desktop-provision.ps1')\n")
@@ -327,7 +334,7 @@ def readback(work, output, report, token, reference, build):
         if SHA(dest/name)!=value:
             raise ValueError('Guest readback hash differs: '+name)
     if build.hosted_checkout and 'checkout.json' in report['files']:
-        runpy.run_path(str(HERE/'guest_checkout.py'))['verify'](read(dest/'checkout.json'))
+        runpy.run_path(str(HERE/'guest_checkout.py'))['verify'](read(dest/'checkout.json'), build.revision)
     if build.capture_coff and 'coff.zip' in report['files']:
         SAVE(output/'coff-indexes.json', check_link_indexes(dest))
     if not expected_files <= set(report['files']):

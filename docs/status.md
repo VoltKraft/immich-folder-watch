@@ -91,6 +91,17 @@ native worker's source manifest. An independent native compilation of this
 revision from that kit remains open. See
 `artifacts/rust/prototype/170eb55/offline/windows-current/verified.json`.
 
+The original [worker](https://github.com/VoltKraft/immich-folder-watch/actions/runs/48685397583/job/149646692236)
+and [editor](https://github.com/VoltKraft/immich-folder-watch/actions/runs/48685397498/job/149646692245)
+compiler logs confirm the checkout at `D:\a\immich-folder-watch\immich-folder-watch`.
+Two independent assemblies of the [offline compiler DVD](../tools/rust-qa/prototype/offline/windows/native-guest.md#rebuild-the-portable-update-at-170eb55a)
+matched byte for byte. The supervisor verified the input hashes and prepared
+the installation and return media. A separate network-isolated Linux
+control fed the original compiler outputs into the restored packaging script.
+It reproduced the full Windows ZIP, including the SPDX and notices.
+See `guest-build/hosted-checkouts.json`, `guest-build/dual-layout-preparation/inputs.json`
+and `guest-build/packaging-control/control.json` under the same Windows kit.
+
 The installed Flatpak also passed an ordinary GNOME update from `a9cc62d9`
 to `170eb55a`. A second launch activated the existing editor in each of three
 sessions. Immich received one upload before the update and one afterwards,
@@ -180,6 +191,21 @@ volume layout and checks the checkout partition against its volume GUID.
 The read-back seed passed two accepted and eight refused simulated layouts.
 See `guest-build/checkout-path-diagnostic/first-layout-failure.json` and
 `seed-layout-controls.json` under the same Windows kit directory.
+
+The second guest confirmed the separate 8 GiB NTFS partition. Windows had
+assigned D to the test's removable FAT result disk. A readback of the
+revised installation DVD verified the per-run marker against the mounted
+disk image. Two simulated layouts passed and eleven were refused. See
+`checkout-path-diagnostic/seed-bound-return-controls.json` under `guest-build`.
+Recreating the earlier compiler DVD with the archived drivers from
+`6d431f5a` reproduced SHA-256
+`6496343e61c45e780503570080d95423f012ca1ef7460b72d167f946e2104698`.
+
+The third guest moved the bound FAT volume from D to R, verified its
+167,587,840 usable bytes and assigned D to the checkout partition before
+releasing the installation seed. See `native-03/return-volume.com1` under
+`checkout-path-diagnostic` (SHA-256
+`1e269b7500aba4c32be910fb7b24be1104af9c055e3defb7e86a82c9222daa00`).
 
 ### Album inventories served with HTTP compression
 
