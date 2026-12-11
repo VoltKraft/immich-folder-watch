@@ -705,6 +705,15 @@ their order restored its original SHA-256. The two historical Windows
 builds retained no such captures, so the cause of their difference remains
 open. [Reproduction and input comparison](../tools/rust-qa/prototype/offline/windows/coff-inputs.md).
 
+Comparing the archived `6dc70469` binaries with their native rebuild
+found that the byte length of each program's executable code section
+matched. Individual code ranges appeared in a different order. A
+control compiled two crates in different physical checkout and build
+directories. The same logical path mappings produced identical libraries
+and executable in that control. The original and rebuilt Cargo
+unit lists and linker versions also agreed. See
+`artifacts/rust/prototype/589014b/checks/windows-rebuild-diagnosis/verified.json`.
+
 ### GNOME login after moving the `3b70decd` portable update
 
 After removal of the `2c104c74` program directory, the new editor updated
@@ -3249,9 +3258,9 @@ same 20 files, including identical dependency and license inputs.
 
 ### Try the local packages
 
-The [Windows and GNOME update results](#portable-login-from-a-new-directory-at-d5d06cb0)
-give the checksums for the tested x64 pair at `d5d06cb0`. Under
-`artifacts/rust/prototype/d5d06cb`, use
+The [Windows and GNOME update results](#portable-login-from-a-new-directory-at-589014bd)
+give the checksums for the tested x64 pair at `589014bd`. Under
+`artifacts/rust/prototype/589014b`, use
 `windows-x64/immich-folder-watch-windows-x64.zip` or
 `linux-x64/immich-folder-watch-linux-x64.tar.gz`. Extract the whole
 archive into one directory. For an existing installation, follow the

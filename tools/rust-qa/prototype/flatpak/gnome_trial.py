@@ -94,12 +94,17 @@ def run(args):
     cmd.extend(['--ro-bind', str(observer), '/app/prototype/flatpak/gnome_trial.py'])
     sources = {}
     if args.mode.startswith('login-') or args.mode in REPAIR_MODES:
-        helper = output/('repair_portal.py' if args.mode in REPAIR_MODES else 'login_profiles.py')
-        helper.write_bytes((HERE/helper.name).read_bytes())
-        sources[helper.name] = sha(helper)
-        cmd.extend(['--ro-bind',str(helper),'/app/prototype/flatpak/'+helper.name])
+        names = ['repair_portal.py'] if args.mode in REPAIR_MODES else ['login_profiles.py']
+        if args.check_portal_history:
+            names.append('mapped_portal.py')
+        for name in names:
+            helper = output/name
+            helper.write_bytes((HERE/name).read_bytes())
+            sources[name] = sha(helper)
+            cmd.extend(['--ro-bind',str(helper),'/app/prototype/flatpak/'+name])
     write(output/'inputs.json', dict(runtime=pins, bundles=bundles, mode=args.mode, patchedDocuments=portal,
-                                   observer=sha(observer), helpers=sources, checkPortalUndo=args.check_portal_undo))
+                                   observer=sha(observer), helpers=sources, checkPortalUndo=args.check_portal_undo,
+                                   checkPortalHistory=args.check_portal_history))
     cmd += ['--unsetenv', 'DISPLAY', '--unsetenv', 'DBUS_SESSION_BUS_ADDRESS', '--dir', str(RUNTIME_DIR),
             '--setenv', 'XDG_RUNTIME_DIR', str(RUNTIME_DIR), '--setenv', 'FLATPAK_SYSTEM_DIR', str(SYSTEM),
             '--setenv', 'FLATPAK_USER_DIR', '/tmp/home/.local/share/flatpak',
@@ -516,7 +521,10 @@ def inside(ip):
             if pins['mode'] == 'update':
                 exercise_update(report, ip, grant, media)
             if pins['mode'] in REPAIR_MODES:
-                from repair_portal import trial
+                if pins['checkPortalHistory']:
+                    from mapped_portal import trial
+                else:
+                    from repair_portal import trial
                 trial(report, ip, grant, media)
             if pins['mode'] == 'single-folder':
                 single_folder(report, ip)
@@ -527,6 +535,8 @@ def inside(ip):
                     assert files_at(Path(report['profile'])) == report['finalProfile']
                     report['retainedOnUninstall'] = True
         assert sha(Path(__file__)) == pins['observer']
+        if pins['checkPortalHistory']:
+            assert report['mappedPathRetained'], 'Existing transfer history changed during the portal path edit; see phases.'
         report['passed'] = True
     except Exception as error:
         report['error'] = repr(error)
@@ -542,13 +552,17 @@ if __name__ == '__main__':
         parser = argparse.ArgumentParser(description=__doc__)
         parser.add_argument('--mode', choices=('preflight','denied','update','single-folder','login-control','login-profiles',*REPAIR_MODES), required=True)
         parser.add_argument('--check-portal-undo', action='store_true', help='require native Mutter keyboard Undo during portal path correction')
+        parser.add_argument('--check-portal-history', choices=('uploadAll', 'sync'),
+                            help='compare existing transfers through a supported chooser grant and its direct folder')
         parser.add_argument('--patched-documents', type=Path, help='bind the qualified flock-capable portal only inside the private desktop')
         parser.add_argument('--output', type=Path, required=True)
         parser.add_argument('bundles', nargs='*', type=Path)
         args = parser.parse_args()
         if args.check_portal_undo and args.mode != 'repair-portal':
             parser.error('--check-portal-undo requires --mode repair-portal')
-        if args.mode in REPAIR_MODES and args.patched_documents:
+        if args.check_portal_history and (args.mode != 'repair-portal' or not args.patched_documents or args.check_portal_undo):
+            parser.error('--check-portal-history requires --mode repair-portal and the qualified --patched-documents')
+        if args.mode in REPAIR_MODES and args.patched_documents and not args.check_portal_history:
             parser.error('This trial requires the stock Documents portal')
         if len(args.bundles) != {**dict.fromkeys(REPAIR_MODES,1),'preflight':0,'denied':1,'update':2, 'single-folder':1, 'login-control':1, 'login-profiles':2}[args.mode]:
             parser.error('Supply one control bundle, or the two successive bundles for an update')

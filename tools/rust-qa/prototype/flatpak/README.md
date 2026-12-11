@@ -250,6 +250,14 @@ as `/home/alex/Pictures/IFW-Test`, and choose **Save and apply**. This
 changes the path on that row and retains its mode, album and filters.
 For a new source, type the granted path directly into **Local folder**.
 
+If the chooser grant already works and the folder has synchronized photos,
+you can keep the saved path when granting direct access. Changing the saved
+path can repeat transfers for those photos. In the tested upload-all folder,
+Immich received the photos again and returned their existing asset IDs.
+In a named bidirectional folder, the worker fetched the existing originals
+again. The files on disk and the Immich album kept their identities in both
+trials. [Existing transfer history after a path change](#existing-transfer-history-after-a-path-change).
+
 ## Build from a portable archive
 
 The local builder sets both the OSTree commit time and the unsigned bundle's
@@ -327,3 +335,34 @@ host path, switch to manual editing and type into the stored grant.
 The private GNOME session delivers four Ctrl+Z presses. Each must
 restore or retain the original grant before the path is replaced
 and saved.
+
+### Existing transfer history after a path change
+
+Use the qualified lock-capable Documents portal to give a source real transfer
+history before editing it. Run each mode in a fresh private GNOME installation.
+
+```sh
+for mode in uploadAll sync; do
+  python3 -B tools/rust-qa/prototype/flatpak/gnome_trial.py \
+    --mode repair-portal --check-portal-history "$mode" \
+    --patched-documents "$documents_binary" \
+    --output "$results/history-$mode" "$corrected_bundle"
+done
+```
+
+In the installed `a9cc62d9` bundle with Immich 3.4.2, granting access while
+keeping the saved path transferred only the newly added photo. After the path
+edit, upload-all resent both existing photos and the named mirror fetched all
+three existing originals. Each acquired a second active database row under
+the direct path. The next launch transferred only its new photo. Both reports
+record all four phases through `direct-reopened` and exit with a failed
+`mappedPathRetained` check because the original rows still use the grant.
+The reports are under `artifacts/rust/prototype/a9cc62d/checks/` in
+`gnome-mapped-portal-uploadall` and `gnome-mapped-portal-sync`.
+
+The corresponding signed .NET worker controls used two bind-mount paths for
+the same directory and a local HTTP peer. They also recorded new rows under
+the changed path and resent the existing upload-all photos. The .NET named
+mirror made no additional original requests. These controls cover the worker's
+path handling. The installed GNOME runs above also cover the chooser grant and
+the editor's **Save and apply** action.
