@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -13,6 +14,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOWS = ROOT / ".github" / "workflows"
+WINDOWS_REFERENCE_LINK = "rust-windows-x64-reference-link.yaml"
 PWSH = os.environ.get("IFW_TEST_PWSH") or shutil.which("pwsh")
 
 
@@ -249,12 +251,13 @@ class WorkflowSecurityPolicyTests(unittest.TestCase):
         tray_compiler = "rust-windows-x64-tray-build.yaml"
         storage_compiler = "rust-windows-x64-storage-build.yaml"
         yaml_compiler = "rust-windows-x64-yaml-build.yaml"
+        x64_workflows = (compiler, gui_compiler, combined_compiler, tray_compiler, storage_compiler,
+                         yaml_compiler, WINDOWS_REFERENCE_LINK)
         for path in WORKFLOWS.glob("rust-*.yaml"):
             source = path.read_text()
             # Look at runner selections, including inline matrix rows.
             windows = re.findall(r"(?:runs-on|runner|os):\s*['\"]?(windows-[\w.-]+)", source)
-            allowed = {"windows-2025"} if path.name in (
-                compiler, gui_compiler, combined_compiler, tray_compiler, storage_compiler, yaml_compiler) else {"windows-11-arm"}
+            allowed = {"windows-2025"} if path.name in x64_workflows else {"windows-11-arm"}
             self.assertLessEqual(set(windows), allowed, path.name)
         source = (WORKFLOWS / compiler).read_text()
         commands = re.findall(r"^          python -B (.+)$", source, re.M)
@@ -290,6 +293,7 @@ class WorkflowSecurityPolicyTests(unittest.TestCase):
         notebook_filters = {"tools/rust-qa/desktop-consumer/Cargo.*", "tools/rust-qa/desktop-consumer/src/**",
                             "tools/rust-qa/desktop-consumer/graph.py"}
         portable_inputs = {
+            "tools/rust-qa/workspace_sources.py", "tools/rust-qa/workspace_http.py", "tools/rust-qa/workspace-http/**",
             "tools/rust-qa/prototype/build_windows_launcher.py", "tools/rust-qa/windows-imports/formats.py",
             "tools/rust-qa/prototype/windows_codegen.py",
             "tools/rust-qa/prototype/portable_units.py", "tools/rust-qa/prototype/portable_notices.py",
@@ -332,6 +336,44 @@ class WorkflowSecurityPolicyTests(unittest.TestCase):
         activation = (WORKFLOWS / "rust-windows-msi-interop.yaml").read_text()
         self.assertIn("        arch: [arm64]\n        primary: [Rust, WPF]", activation)
         self.assertIn("arch: arm64-private-input, sdkArch: arm64, primary: WPF", activation)
+
+    def test_archived_windows_reference_runs_only_the_original_compilers_and_linker(self):
+        self.check_rust_workflow(WINDOWS_REFERENCE_LINK, {"actions/checkout", "actions/upload-artifact"})
+        source = (WORKFLOWS / WINDOWS_REFERENCE_LINK).read_text()
+        trigger, job = source.split("\njobs:\n", 1)
+        self.assertEqual(re.findall(r"^  ([a-z_]+):$", trigger, re.M), ["push", "workflow_dispatch"])
+        self.assertEqual(re.findall(r"^      - '([^']+)'$", trigger, re.M), [
+            ".github/workflows/" + WINDOWS_REFERENCE_LINK, "tools/rust-qa/prototype/offline/windows/reference_link.py",
+        ])
+        self.assertIn("    runs-on: windows-2025\n", job)
+        self.assertIn("        role: [desktop, worker]\n", job)
+        self.assertIn("      NATIVE_TARGET: x86_64-pc-windows-msvc\n", job)
+        self.assertEqual(re.findall(r"^          git (.+)$", job, re.M),
+                         ["switch --detach 589014bd62d2fed1c67958b826e7429aeced0bf1"])
+        self.assertIn('run: bash tools/rust-qa/install-toolchain.sh "$NATIVE_TARGET"', job)
+        self.assertEqual(re.findall(r"^          python -B (.+)$", job, re.M), [
+            '"$env:RUNNER_TEMP/ifw-link-observer/reference_link.py" ${{ matrix.role }} '
+            'artifacts/rust/reference-link/${{ matrix.role }} --index-python "$($version.FullName)/x64/python.exe"',
+        ])
+        output = "artifacts/rust/reference-link/${{ matrix.role }}/"
+        paths = job.split("          path: |\n", 1)[1].split("          if-no-files-found:", 1)[0]
+        self.assertEqual([line.strip() for line in paths.splitlines()], [output + "comparison.json", output + "index.json"])
+        # The historical reference may run only the reviewed shell steps. A new step,
+        # job or alternate shell needs review even if the commands above remain present.
+        normalized = re.sub(r"^(      - uses: actions/[\w-]+)@[0-9a-f]{40}(?: # [^\n]*)?$",
+                            r"\1@PINNED", source, flags=re.M)
+        self.assertEqual(hashlib.sha256(normalized.encode("utf-8")).hexdigest(),
+                         "d8a6f201915479fb9ab863ce9390ce1152e85aabac774607e195c84e2da04996")
+        # Only these two Python files come from the triggering revision. Review their
+        # executable behavior before allowing a change to this hosted compiler exception.
+        observers = ROOT / "tools/rust-qa/prototype/offline/windows"
+        for name, digest in {
+            "reference_link.py": "d87aa735e008da37b549647fa8accbbf82d14dc06dfc9aacc52cf57ac7703853",
+            "coff_inputs.py": "3976b137a1b03a8b3aeaf7adee09513e189fb56f3092b2cd62da30ce643ff318",
+        }.items():
+            with self.subTest(observer=name):
+                source_bytes = (observers / name).read_text(encoding="utf-8").encode("utf-8")
+                self.assertEqual(hashlib.sha256(source_bytes).hexdigest(), digest)
 
     def test_native_linux_notification_workflow_is_branch_bound_and_cannot_publish(self):
         self.check_rust_workflow("rust-linux-notification.yaml", {"actions/checkout", "actions/upload-artifact"})
