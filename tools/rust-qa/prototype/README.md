@@ -585,6 +585,9 @@ Use `--old-running --session-manager --compressed-inventory` with the
 While the editors are closed, the fixture publishes a new original. The new
 session must receive that asset ID in the compressed search response, download
 the original once and upload the new local photo into the same album.
+For the same package pair, use `--remove-old --imported-from DONOR --session-manager`
+in a fresh run to check the registered profile, and `--literal-paths --remove-old --config-link`
+to check an explicit profile through GIO and the systemd user unit.
 
 Add `--session-manager` to observe GNOME Session itself starting the updated
 editor on a private Wayland display. The installed `gnome-session-service`

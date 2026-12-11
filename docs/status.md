@@ -4,10 +4,34 @@
 
 ### Portable login from a new directory at `170eb55a`
 
+The portable update from `589014bd` to `170eb55a` passed on both x64
+desktops. Open the extracted update once with the same profile before signing
+out. Both desktops redirected an enabled login entry and left disabled startup off.
+
+On the local Windows Server 2025 x64 VM, the standard user signed out and
+back in. Explorer launched the updated editor from `C:\ifw-ui\Portable Größe 50%=Fotos`.
+Its worker ran from that directory with the original profile argument and
+reopened all five mappings and their saved transfer time. The server still
+counted three uploads and two downloads. Adding `all-after-login.png` made
+that four uploads and two downloads. The sixth asset ID matched the gzip
+reply and the local NTFS mapping. Explorer, editor and worker kept their
+process identities throughout. The 3 GiB guest shut down normally.
+See `artifacts/rust/prototype/170eb55/checks/windows-portable-update-2/verified.json`
+(SHA-256 `4470ebb7edbda6fcf9e13134242ec214153110ce740366736b540875985e292f`).
+
+The first Windows trial reached the new upload but its indented observer
+report exceeded the serial message limit. The complete repeat sent the same
+fields as compact JSON (101,265 bytes). Both packaged workers were also
+compared in fresh NTFS profiles. The updated worker handled all seven
+identity and compression scenarios and retained the mapped file across all
+eight malformed inventories. See `encoded-inventory.json` in the same
+directory (SHA-256 `52e909962ea96f27d05429c979d32e2bc9995cb87603f9ca624f79c968a4a00d`).
+
 On GNOME Shell 51.1 the update from `589014bd` to `170eb55a` retargeted
 the enabled login entry to the new directory. At the next private session,
-GNOME started the updated editor and its worker against Immich 3.4.2. An original was published in a named album while both editor
-sessions were closed. The new watcher read the album and asset IDs from the
+GNOME started the updated editor and its worker against Immich 3.4.2. An
+original was published in a named album while both editor sessions were
+closed. The new watcher read the album and asset IDs from the
 gzip replies and fetched that original once. Immich also recorded the
 pre-update photo and the new local arrival once each. In a separate check,
 the packaged worker retained the original and its database row across all eight
@@ -68,7 +92,9 @@ workflow reached the offline resolver without them at `bbca3f90`. Starting
 from just the 472 benchmark archives reproduced the missing input locally.
 Acquisition added the three archives from the frozen source kit and the
 offline resolver reproduced the original benchmark compiler-tree digest.
-See `native-cache-decoder-replay.json` in the same checks directory.
+See `native-cache-decoder-replay.json` in the same checks directory. At
+`d18a9b3c` both the [native Windows ARM64 compiler and editor trial](https://github.com/VoltKraft/immich-folder-watch/actions/runs/48691791235)
+and the [repository CI checks](https://github.com/VoltKraft/immich-folder-watch/actions/runs/48691798604) passed.
 
 ### Portable login from a new directory at `589014bd`
 
@@ -3349,9 +3375,9 @@ same 20 files, including identical dependency and license inputs.
 
 ### Try the local packages
 
-The [Windows and GNOME update results](#portable-login-from-a-new-directory-at-589014bd)
-give the checksums for the tested x64 pair at `589014bd`. Under
-`artifacts/rust/prototype/589014b`, use
+The [Windows and GNOME update results](#portable-login-from-a-new-directory-at-170eb55a)
+give the checksums for the tested x64 pair at `170eb55a`. Under
+`artifacts/rust/prototype/170eb55`, use
 `windows-x64/immich-folder-watch-windows-x64.zip` or
 `linux-x64/immich-folder-watch-linux-x64.tar.gz`. Extract the whole
 archive into one directory. For an existing installation, follow the

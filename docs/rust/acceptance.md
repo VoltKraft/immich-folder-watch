@@ -291,6 +291,12 @@ Rust transfer time before adding D. All four originals arrived once.
 
 ### Login startup after moving a portable update
 
+The local Windows Server 2025 x64 guest passed the `589014bd` to `170eb55a`
+portable update on a real standard-user sign-in. Explorer started the editor
+and its worker from the new directory with the same profile. The five
+existing mappings survived, the next upload added one, and disabled startup
+stayed off. [Native Windows and GNOME evidence](../status.md#portable-login-from-a-new-directory-at-170eb55a).
+
 On GNOME Shell 51.1, the update from `589014bd` to `170eb55a` reopened
 the same profile at session startup and read a gzip-compressed Immich
 album list and search result. It downloaded the original published while
