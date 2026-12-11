@@ -1,0 +1,57 @@
+name: Record the original Windows x64 package link inputs
+
+on:
+  push:
+    branches: [rewrite/rust]
+    paths:
+      - '.github/workflows/rust-windows-x64-reference-link.yaml'
+      - 'tools/rust-qa/prototype/offline/windows/reference_link.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compile:
+    if: github.ref == 'refs/heads/rewrite/rust'
+    runs-on: windows-2025
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        role: [desktop, worker]
+    env:
+      NATIVE_TARGET: x86_64-pc-windows-msvc
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Keep the observer separate from the archived compiler checkout
+        shell: pwsh
+        run: |
+          $observer = New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP 'ifw-link-observer')
+          Copy-Item tools/rust-qa/prototype/offline/windows/reference_link.py,tools/rust-qa/prototype/offline/windows/coff_inputs.py -Destination $observer
+          git switch --detach 589014bd62d2fed1c67958b826e7429aeced0bf1
+          exit $LASTEXITCODE
+
+      - name: Install the pinned compiler
+        shell: bash
+        run: bash tools/rust-qa/install-toolchain.sh "$NATIVE_TARGET"
+
+      - name: Compile the archived product and record its native linker inputs
+        shell: pwsh
+        run: |
+          . ./tools/rust-qa/enter-windows-build.ps1 -Architecture x64
+          python -B "$env:RUNNER_TEMP/ifw-link-observer/reference_link.py" ${{ matrix.role }} artifacts/rust/reference-link/${{ matrix.role }}
+          exit $LASTEXITCODE
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-x64-link-589014bd-${{ matrix.role }}-${{ github.sha }}
+          path: |
+            artifacts/rust/reference-link/${{ matrix.role }}/comparison.json
+            artifacts/rust/reference-link/${{ matrix.role }}/index.json
+          if-no-files-found: error
+          retention-days: 14

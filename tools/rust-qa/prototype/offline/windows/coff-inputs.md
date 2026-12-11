@@ -63,6 +63,18 @@ and records the count of each member name seen in the verbose replay.
 The map gives output offsets. The TAR order alone does not establish which
 member supplied a particular output instruction.
 
+## Compare the hosted compiler with the local Windows guest
+
+The [Windows x64 reference build](../../../../../.github/workflows/rust-windows-x64-reference-link.yaml)
+compiles the archived `589014bd` editor and worker at the ordinary hosted
+compiler checkout path. For each program it compares the new image to the
+hash in the tested portable package and links the captured inputs again.
+Only `comparison.json` and `index.json` are retained in the candidate
+artifact. A `matchesOriginal` value of `false` identifies a new compiler
+sample. Compare its ordered inputs with the local guest, and report
+separately whether either image matches the original ZIP. The private
+compiler DVD and raw Microsoft library files stay on their build machines.
+
 ## Offline AMD64-COFF controls
 
 The Linux-hosted Rust compiler at the same commit and its LLVM 23.1.5 linker
