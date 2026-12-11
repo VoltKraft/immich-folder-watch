@@ -106,8 +106,14 @@ Two Ubuntu builds produced the same tarball (SHA-256
 See `windows-package.json` and `ubuntu-package-repeat.json` in the same
 checks directory. An isolated replay of the Windows source kit verified
 both source trees, compiler inventories and the three packaged executable
-hashes. The native offline MSVC rebuild for this revision is still open.
-See `artifacts/rust/prototype/589014b/offline/windows-current/verified.json`.
+hashes. The offline Windows x64 guest then compiled all three executables.
+The starter matched the packaged bytes. The editor and worker differed as
+early as the first object emitted for each Rust application crate. Both the
+original hosted and local guest linker recordings independently reproduced
+their corresponding executables. Exact offline reconstruction of the editor
+and worker remains open. See `verified.json` and the two comparisons in
+`guest-build/native-01` under
+`artifacts/rust/prototype/589014b/offline/windows-current`.
 
 ### Album inventories served with HTTP compression
 

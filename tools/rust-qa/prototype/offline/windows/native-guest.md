@@ -1,7 +1,7 @@
 # Cold native Windows x64 build in the local test VM
 
-For revision `6dc70469977e364a35faf196b97430897ff9f048`, the guest can
-compile the three portable programs from the [original source archive](README.md).
+The local guest builds the three Windows x64 portable programs for
+`589014bd` and `6dc70469` from their [original source archives](README.md).
 The separate private DVD carries the compiler and libraries from the project's
 local caches. The Windows SDK and Visual C++ files are for the isolated local
 test. Keep this medium in the private test cache.
@@ -113,6 +113,44 @@ also runs the package script in the verified Linux-side source restoration
 under `artifacts/rust/prototype/6dc7046/offline/isolated`. That comparison
 uses the actual programs and compiler receipts returned by this Windows guest.
 The result keeps each ZIP digest and identifies the packaging host.
+
+## Result for revision `589014bd`
+
+On December 11 the interactive standard account in a fresh Windows Server
+2025 x64 guest compiled the starter, worker and editor from the archived
+revision. QEMU provided 3 GiB of RAM and no network adapter. Cargo used
+one job. The starter and its compiler receipt matched the portable package
+byte for byte. The worker and editor differed, so the build returned code
+1 before packaging. The independent host comparison confirmed the three
+PE digests. The only differing field in each affected compiler receipt
+was the executable hash.
+
+| Program | Original portable SHA-256 | Cold guest SHA-256 |
+|---|---|---|
+| Starter | `ff2b67b58482f29a85600fb48ed37fd0338b0660558fdf256830f92b9a6e3d45` | `ff2b67b58482f29a85600fb48ed37fd0338b0660558fdf256830f92b9a6e3d45` |
+| Worker | `9aa45e395d6d6195ca79dd4a98bf2add2f6ad0a1208cc12ff8a48be8d6223caa` | `0477744837ce2015ce57ffda002c4fc8194fbb71e0cf5b759b178fbbb54c08b0` |
+| Editor | `9c31f2f63b5fc31d95afa62ac4980f6e78d397708130a1bbbfcbb7014183fff9` | `3f6ff2772c6bb85ff999d2a32fbef811df6ce482b2d51cd3db1ee2e8978a5649` |
+
+For each affected program the hosted reference rebuild reproduced the original
+PE, and the same LLD reproduced the guest PE from the guest's own COFF inputs.
+In both comparisons the first explicit input, `symbols.o`, matched. The next
+input, the Rust executable's `cgu.00.rcgu.o`, differed in its bytes and crate
+identifier. The editor identifier changed from `7d9a4428fa7808f6` to
+`599b82fe85201792`, and the worker identifier from `465a721bf1248d31` to
+`8a0a2e1b3f58e59b`. At matching positions in the linker argument list, 118 of
+175 editor input hashes and 124 of 176 worker input hashes agreed. These
+measurements place the first observed difference before the final link.
+Which compiler input caused the crate identifiers to differ remains open.
+
+The guest acknowledged shutdown and QEMU exited with code 0. The private
+disk and its key were removed. The closed output volume matched the serial
+report. Results are under
+`artifacts/rust/prototype/589014b/offline/windows-current/guest-build/native-01`.
+The SHA-256 of `native-comparison.json` is
+`ac0c7a0312cb007a02cb8d9f35715ad49f5b47c73ef964a0a00e2e578bcb01aa`.
+The [COFF comparison](coff-inputs.md) against the original reference indexes
+is in `hosted-coff-comparison.json`, SHA-256
+`8967ac1a29f7daf98de10dfdb673146af9b03b198893498d72816f431b405523`.
 
 ## Result for revision `6dc70469`
 
