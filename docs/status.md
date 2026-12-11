@@ -72,6 +72,16 @@ entire 30,016,541-byte portable archive, including its binaries and notices
 (SHA-256 `c10b8c6552609eb28a8a2ea5463e5e39dfc7889cc53f53e01d8ce30cef89c86c`).
 See `artifacts/rust/prototype/170eb55/offline/clean-build/result.json`.
 
+A second Ubuntu x64 build started with an empty Cargo target directory
+and restored both formats offline. The portable tarball and GNOME Flatpak
+each matched the tested package byte for byte. The Flatpak SHA-256 is
+`bb2f235a69a88dbc2166436086206309b91156f3b61f4cb70644c98361d2d34e`.
+Under `artifacts/rust/prototype/170eb55/offline/linux-with-flatpak/`,
+`source-kit.tar` has SHA-256
+`a50f93a87d1c2b562b1357bd28adf0a214273ae2f12629157f3b7b6cf57e59e8`
+and `clean-build/result.json` has SHA-256
+`b4c63e9af45cc5dde454f8a407a10eb88676da820b25d45634f7eaca007571eb`.
+
 Two independent assemblies produced the Windows x64 ZIP at `170eb55a`
 (SHA-256 `b8fa6dcfc16b6400d06d31f4da1ab8de7a82872d492c2953077ff629b9643db8`).
 Its source kit was rebuilt with the compiler inputs in a different directory.
@@ -160,6 +170,16 @@ their corresponding executables. Exact offline reconstruction of the editor
 and worker remains open. See `verified.json` and the two comparisons in
 `guest-build/native-01` under
 `artifacts/rust/prototype/589014b/offline/windows-current`.
+
+The first attempt to repeat the hosted checkout path on a separate NTFS
+partition stopped during guest setup. The original check combined volume
+identity, label, filesystem and partition roles in a single error. The
+guest shut down and released its encrypted disk before compilation.
+At `63de721c` the guest reserves a separate recovery partition, reports the
+volume layout and checks the checkout partition against its volume GUID.
+The read-back seed passed two accepted and eight refused simulated layouts.
+See `guest-build/checkout-path-diagnostic/first-layout-failure.json` and
+`seed-layout-controls.json` under the same Windows kit directory.
 
 ### Album inventories served with HTTP compression
 
@@ -1734,6 +1754,41 @@ Both default packaging commands also reproduced their archives at
 `7dd1ec5/checks/portable-inventory-{linux,windows}.json` for the digests.
 
 ### Private Windows x64 installer
+
+The local Windows Server 2025 x64 guest upgraded the private 0.1.3 MSI
+from `cb1668f9` to 0.1.4 from the same `170eb55a` ZIP used for the portable
+login trial. Two independent WiX builds produced identical MSI bytes.
+Both cabinets contained the eleven portable files and the native event
+message DLL. The standard user launched each version from the Start menu.
+Windows Installer refused the update while the watcher was running (1603).
+That same process uploaded the second photo. After **Quit**, the update
+succeeded and the updated watcher uploaded the third photo.
+
+Repair of each version restored the removed worker and event message DLL.
+The installed component owner changed to the new ProductCode at upgrade.
+Windows rendered a Unicode message from the installed resource each time.
+After the second repair, restart and uninstall, the three originals,
+their mappings, configuration and NTFS database identity `2251799813840475`
+were intact. The saved transfer time remained
+`2026-12-11T02:48:48.8233328+00:00`. The loopback peer received each photo
+once. Uninstall removed the product, shortcut and event source. The 3 GiB
+guest shut down normally and released its encrypted disk.
+
+The files are in `artifacts/rust/prototype/170eb55/checks/windows-msi-update-1/`.
+
+| File | SHA-256 |
+|---|---|
+| `installer/new/prototype.msi` | `229326ecac51f4f6ad9d2dad862c733888819040630ac8cee1e45757c9e46374` |
+| `installer/new/build.json` | `98825d05037674437010d7e57cb9e111467c591a55ba8a4d46b88c4112afc54a` |
+| `verified.json` | `302cb196e8e488dff3b606b3caa52463a796176df86042e1e3a9d6bb4af6ac37` |
+| `installer-notices.zip` | `aa973dc0c40db11061a32c887ed6c28824c4fd066b7a338da300536fbc3f330a` |
+
+Two independent notice assemblies matched. The installer and portable
+SPDX 2.3 documents both passed the schema check in `verified-notices.json`.
+The [WiX custom action review](../tools/rust-qa/prototype/msi/inventory.md)
+remains open.
+
+#### Earlier installer pair
 
 The [private MSI](../tools/rust-qa/prototype/msi/README.md) packages the
 tested portable ZIP under its own Windows Installer product family. The

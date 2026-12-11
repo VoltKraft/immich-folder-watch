@@ -12,6 +12,15 @@ NS = {'w':'http://wixtoolset.org/schemas/v4/wxs'}
 
 
 class EventResource(unittest.TestCase):
+    def test_isolated_standalone_candidate_keeps_the_historical_versions(self):
+        new = runpy.run_path(str(Path(__file__).with_name('build_event_update.py')))
+        recipe = new['_base_recipe']()
+        self.assertEqual(recipe.VERSIONS, {new['ARCHIVE']: ('0.1.4', new['RESOURCE']['revision'])})
+        self.assertNotIn(new['ARCHIVE'], build['VERSIONS'])
+        self.assertNotIn(new['ARCHIVE'], build['EVENT_PACKAGES'])
+        self.assertEqual(recipe.guid('product 0.1.4'), '{AE770D0F-3583-512C-9B5A-12A7ED6CE2AE}')
+        self.assertEqual(recipe.guid('product 0.1.3'), '{9015D383-314B-5531-824A-48CD9A7CDEEC}')
+
     def test_native_source_belongs_to_one_shared_component_in_each_package(self):
         for template in ('WXS','SUCCESSOR_WXS','MINOR_WXS'):
             with self.subTest(template=template), tempfile.TemporaryDirectory() as work:

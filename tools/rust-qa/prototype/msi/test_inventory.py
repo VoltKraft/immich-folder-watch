@@ -8,6 +8,20 @@ import inventory
 
 
 class InstallerInventory(unittest.TestCase):
+    def test_new_standalone_resource_is_bound_to_its_family_version_and_recipe(self):
+        import build_event_update as update
+        facts = dict(archiveSha256=update.ARCHIVE, version=update.VERSION,
+                     productCode=inventory.build.guid('product 0.1.4'), upgradeCode=str(inventory.build.FAMILY),
+                     baseBuilderSha256=update.BASE_FILES['build.py'], fileManifestSha256=update.BASE_FILES['Prototype.wxs'],
+                     builderSha256=inventory.build.digest(Path(update.__file__)),
+                     eventMessages=dict(templateSha256=update.BASE_FILES['NativeEventLog.wxs']))
+        self.assertEqual(inventory.resource_pin(facts), update.RESOURCE)
+        for field, wrong in [('version', '0.1.3'), ('productCode', inventory.build.guid('product 0.1.3')),
+                             ('upgradeCode', str(inventory.build.SHIPPING_FAMILY)), ('archiveSha256', '0'*64),
+                             ('baseBuilderSha256', '0'*64), ('builderSha256', '0'*64)]:
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                inventory.resource_pin({**facts, field: wrong})
+
     def test_receipt_version_and_identity_must_come_from_the_installer(self):
         family = str(inventory.build.FAMILY)
         code = '{5B6E62DE-02B0-4805-A943-18C13821C33F}'

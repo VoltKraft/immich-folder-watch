@@ -87,43 +87,85 @@ def protected_result(name, result, volume):
     temporary.replace(path)
 
 
-def exercise(volume):
+def event_provider(events, resource, build):
+    registration = events['powershell']('registration')['rust']
+    values = (registration or {}).get('values', {})
+    clients = events['clients'](events['COMPONENT'])
+    if build:
+        assert clients == [build['productCode']]
+        assert values == {'EventMessageFile': ['String', str(resource)], 'TypesSupported': ['DWord', 7]}
+        formatted = events['format_from_installed_resource'](resource)
+        assert formatted['sha256'] == build['eventMessages']['sha256']
+    else:
+        assert not clients and not values and not resource.exists()
+        formatted = None
+    return dict(clients=clients, values=values, formatted=formatted)
+
+
+def build_generation(version, volume, update):
+    target = STATE/version
+    export = volume/version
+    export.mkdir()
+    if update and version == 'old':
+        target.mkdir()
+        for source, name in [('old.msi', 'prototype.msi'), ('old-build.json', 'build.json')]:
+            shutil.copyfile(HERE/source, target/name)
+            shutil.copyfile(target/name, export/name)
+    else:
+        builder = 'build_event_update.py' if update else 'build.py'
+        command = [sys.executable, '-IB', HERE/builder, HERE/(version+'.zip'), HERE/'wix.nupkg',
+                   HERE/'util.nupkg', target]
+        if update:
+            command.extend(['--event-resource', HERE/'ImmichFolderWatchMessages.dll', HERE/'message-compiler.json'])
+        log = STATE/(version+'-compiler.log')
+        try:
+            with log.open('wb') as stdout:
+                subprocess.run(command, cwd=STATE, stdout=stdout, stderr=subprocess.STDOUT, check=True, timeout=850)
+        finally:
+            shutil.copyfile(log, export/'compiler.log')
+            for name in ('prototype.msi', 'build.json', 'wix-1.log', 'wix-2.log',
+                         'differing-build-1.msi', 'differing-build-2.msi'):
+                if (target/name).is_file():
+                    shutil.copyfile(target/name, export/name)
+    facts = json.loads((target/'build.json').read_bytes())
+    assert facts['productCode'] == CODES[version] and facts['version'] == VERSIONS[version]
+    assert sha(target/'prototype.msi') == facts['sha256'] == facts['repeatedSha256']
+    return facts
+
+
+def exercise(volume, *, update=False):
     runtime_receipt = RUNTIME/'vc-runtime.json'
     wait_file(runtime_receipt)
     runtime = json.loads(runtime_receipt.read_bytes())
     assert runtime['signature'] == 'Valid' and runtime['exitCode'] == 0
     shutil.copyfile(runtime_receipt, volume/'runtime.json')
-    facts = {}
-    for v in CODES:
-        target = STATE/v
-        export = volume/v
-        export.mkdir()
-        log = STATE/(v+'-compiler.log')
-        try:
-            with log.open('wb') as stdout:
-                subprocess.run([sys.executable, '-IB', HERE/'build.py', HERE/(v+'.zip'), HERE/'wix.nupkg',
-                                HERE/'util.nupkg', target], cwd=STATE, stdout=stdout, stderr=subprocess.STDOUT, check=True, timeout=850)
-        finally:
-            shutil.copyfile(log, export/'compiler.log')
-            for n in ('prototype.msi', 'build.json', 'wix-1.log', 'wix-2.log','differing-build-1.msi','differing-build-2.msi'):
-                if (target/n).is_file():
-                    shutil.copyfile(target/n, export/n)
-        facts[v] = json.loads((target/'build.json').read_bytes())
-        assert facts[v]['productCode'] == CODES[v] and facts[v]['version'] == VERSIONS[v]
-        assert sha(target/'prototype.msi') == facts[v]['sha256'] == facts[v]['repeatedSha256']
+    if update:
+        import runpy
+        CODES.update(old='{9015D383-314B-5531-824A-48CD9A7CDEEC}', new='{AE770D0F-3583-512C-9B5A-12A7ED6CE2AE}')
+        VERSIONS.update(old='0.1.3', new='0.1.4')
+        events = runpy.run_path(str(HERE/'prototype_msi_events.py'))
+        resource = Path(os.environ['CommonProgramFiles'])/'Immich Folder Watch'/events['DLL']
+        event_provider(events, resource, None)
+    facts = {generation: build_generation(generation, volume, update) for generation in CODES}
     assert not products() and not BIN.exists() and not LINK.exists()
-    for stage in STAGES:
+    phases = (*STAGES[:-1], 'repair-update', 'uninstall') if update else STAGES
+    for stage in phases:
         if stage != 'install':
             wait_file(Path('C:/ifw-ui')/('msi-'+stage+'.request'))
         op, version = {'install':('/i','old'), 'repair':('/fa','old'), 'blocked':('/i','new'),
-                       'upgrade':('/i','new'), 'uninstall':('/x','new')}[stage]
+                       'upgrade':('/i','new'), 'repair-update':('/fa','new'), 'uninstall':('/x','new')}[stage]
         detail = {'stage': stage, 'before': products(), 'msiSha256': facts[version]['sha256'], 'actorSid': 'S-1-5-18'}
-        if stage == 'repair':
+        if stage in ('repair', 'repair-update'):
             damaged = BIN/'immich-folder-watch-worker.exe'
-            assert sha(damaged) == facts['old']['files'][damaged.name]
+            assert sha(damaged) == facts[version]['files'][damaged.name]
             damaged.unlink()
             assert not damaged.exists()
             detail['removedForRepair'] = damaged.name
+            if update:
+                assert sha(resource) == facts[version]['eventMessages']['sha256']
+                resource.unlink()
+                assert not resource.exists()
+                detail['removedResourceForRepair'] = resource.name
         msi = STATE/version/'prototype.msi'
         log = STATE/(stage+'.log')
         status = subprocess.run([SYSTEM/'msiexec.exe', op, msi, '/qn', '/norestart', '/l*v', log], cwd=STATE, timeout=240)
@@ -138,9 +180,11 @@ def exercise(volume):
         elif status.returncode:
             raise RuntimeError(f'{stage} returned {status.returncode}.')
         after = products()
-        expected = [] if stage == 'uninstall' else ['new' if stage == 'upgrade' else 'old']
+        expected = [] if stage == 'uninstall' else ['new' if stage in ('upgrade', 'repair-update') else 'old']
         assert sorted(after) == expected
         detail.update(after=after, shortcut=str(LINK), files=verify_files(facts[expected[0]]) if expected else {})
+        if update:
+            detail['eventProvider'] = event_provider(events, resource, facts[expected[0]] if expected else None)
         if not expected:
             assert not BIN.exists() and not LINK.exists()
         protected_result(stage, detail, volume)
@@ -178,6 +222,8 @@ def main():
         elif (HERE/'legacy-service.msi').is_file():
             import runpy
             runpy.run_path(str(HERE/'service_migration.py'))['system_trial'](globals(), volume)
+        elif (HERE/'old.msi').is_file():
+            exercise(volume, update=True)
         elif (HERE/'NativeEventLog.wxs').is_file():
             import runpy
             runpy.run_path(str(HERE/'prototype_msi_events.py'))['system_trial'](globals(), volume)

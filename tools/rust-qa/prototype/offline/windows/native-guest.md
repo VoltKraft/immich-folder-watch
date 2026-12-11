@@ -168,8 +168,15 @@ paths for each. This guest uses a real D: NTFS partition on the disposable
 encrypted disk. It records Cargo's package paths for the worker and editor
 before their builds. The exact commands, media hashes and four hosted log
 excerpts are in `checkout-path-diagnostic` under the same `guest-build`
-directory. Both diagnostic DVD builds matched. Comparison of the resulting
-Windows executables still requires this guest run.
+directory. Both diagnostic DVD builds matched.
+
+The first diagnostic guest stopped at the partition check before compilation.
+The revised seed reserves 8 GiB for partition 4 and a separate partition for
+recovery. Check the `IFW-COLD LAYOUT` line and the native volume GUID in
+the partition's access paths before accepting drive D. The host checks both
+the resulting volume receipt and Cargo's actual paths. The simulated layout
+checks and first guest error are in `seed-layout-controls.json` and
+`first-layout-failure.json` under `checkout-path-diagnostic`.
 
 ## Result for revision `6dc70469`
 

@@ -181,6 +181,23 @@ def product_directory(msi, facts):
             build.SHIPPING_FAMILY: '[ProgramFiles64Folder]/Immich Folder Watch Rust Successor'}[family]
 
 
+def resource_pin(facts):
+    archive = facts['archiveSha256']
+    if archive in build.EVENT_PACKAGES:
+        return build.EVENT_PACKAGES[archive]
+    import build_event_update as update
+    require(archive == update.ARCHIVE and facts['version'] == update.VERSION
+            and facts['productCode'] == build.guid('product ' + update.VERSION)
+            and uuid.UUID(facts['upgradeCode']) == build.FAMILY,
+            'Unexpected standalone event-log update identity')
+    require(facts['baseBuilderSha256'] == update.BASE_FILES['build.py']
+            and facts['fileManifestSha256'] == update.BASE_FILES['Prototype.wxs']
+            and facts['eventMessages']['templateSha256'] == update.BASE_FILES['NativeEventLog.wxs']
+            and facts['builderSha256'] == build.digest(Path(update.__file__)),
+            'Unexpected standalone event-log build recipe')
+    return update.RESOURCE
+
+
 def inventory(msi, receipt, portable, util, sources, event_compiler=None):
     facts = json.loads(receipt.read_bytes())
     digest = build.digest(msi)
@@ -212,7 +229,7 @@ def inventory(msi, receipt, portable, util, sources, event_compiler=None):
                             int(r['Type']) & 0x3f == 1 for r in actions), 'Unexpected executable action')
     installed, portable_spdx = portable_members(portable, facts)
     if resource := facts.get('eventMessages'):
-        pin = build.EVENT_PACKAGES[facts['archiveSha256']]
+        pin = resource_pin(facts)
         require(resource['sha256'] == pin['dllSha256'] and resource['compilerSha256'] == pin['compilerSha256']
                 and revision == pin['revision'], 'Unrecognized native message resource')
         installed[MESSAGE] = resource['sha256']

@@ -270,6 +270,9 @@ For changes to portable login startup, register the previous archive, then
 open the update from a different directory on [GNOME](tools/rust-qa/prototype/README.md#moving-a-portable-update-with-login-startup-enabled)
 and [Windows x64](tools/rust-qa/windows-local/desktop-connection/README.md#updating-the-portable-directory-with-login-startup-enabled).
 Check the executable and profile selected by the native startup entry.
+For a [private MSI update with native event messages](tools/rust-qa/windows-local/desktop-connection/README.md#update-an-installation-with-native-event-messages),
+compare the installed shortcut and message component owner with each MSI.
+Check both repairs, the live update refusal and the saved history after removal.
 For changes to the first-import dialog, exercise `--guided-import` with
 the signed Flatpak donor and the guided switch on the local Windows guest.
 Check the source and destination shown before consent, refusal while the old

@@ -47,6 +47,44 @@ eleven original files from its portable ZIP.
 | 0.1.1 | `37e3c37` | `2c13d4ee7d4ae65523da971e2b34371574f7538c693124fe5ee83f81b60c8c6c` |
 | 0.1.2 | `d97ff1e` | `ae65980160834a11b2262589028468befdf570cda1c804250e8296b364e195f9` |
 
+## Prepare the 0.1.3 to 0.1.4 standalone update
+
+The private 0.1.4 installer takes the Windows x64 archive from `170eb55a`
+and its native Event Log message resource. The resource compiler was run on
+the same Git revision. Its DLL matches the previously installed 0.1.3 DLL
+byte for byte. The two compiler receipts identify their respective builds.
+The [local upgrade and repair results](../../../../docs/status.md#private-windows-x64-installer)
+include both the 0.1.4 MSI digest and the notice archive digest.
+
+Keep `build_event_update.py`, `build.py`, `Prototype.wxs` and
+`NativeEventLog.wxs` together with their original file bytes. Run the
+input check on the host. It checks the three compiler receipts, eleven
+portable files, message DLL, resource compiler receipt and installer sources.
+
+```sh
+python3 -B build_event_update.py new.zip --check-input --event-resource ImmichFolderWatchMessages.dll compiler.json
+```
+
+In the disposable Windows x64 guest, build with the same WiX 6.0.2 SDK and
+Util packages used for 0.1.3. The output directory must be new.
+
+```powershell
+python.exe -IB build_event_update.py new.zip wix.nupkg util.nupkg C:\IFW-MsiBuild\next --event-resource ImmichFolderWatchMessages.dll compiler.json
+```
+
+After both builds agree, `build.json` identifies the package, its twelve
+installed files, both builder scripts and the resource compiler receipt.
+For the upgrade trial use the original 0.1.3 installer from `cb1668f9`,
+SHA-256 `09ec368137a3e4b04446d457c506ac0cab8acd03b89a49db05e2a3d088d2a88c`.
+Its accompanying native `build.json` has SHA-256
+`3a784f4dd57b39a54bb8d8e512ce0670a93602706b2a5e358fcbba13043fdbec`.
+The 0.1.4 ProductCode is `{AE770D0F-3583-512C-9B5A-12A7ED6CE2AE}`.
+Both installers belong to the same private standalone family. Use the
+[local Windows update trial](../../windows-local/desktop-connection/README.md#update-an-installation-with-native-event-messages)
+to exercise the archived installer and the new package. Run the
+[cabinet and SPDX inventory](inventory.md) with the returned native MSI,
+its build receipt, the `170eb55a` archive and its message compiler receipt.
+
 ## Exercise an installed update
 
 Install the old package on the private Windows desktop. In the standard

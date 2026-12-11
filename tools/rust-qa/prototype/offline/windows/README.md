@@ -81,9 +81,10 @@ byte for byte with the receipt it recreates from the kit.
 For `589014bd`, the retained Windows package receipt records compiler artifacts
 `16469425686` (editor) and `16468895373` (worker and starter). The embedded
 SPDX SHA-256 is `0511dd4d78be01bd595e65d0dfa815cbe23843a421fc789646ba265f0e34886c`.
-The corresponding source kit can be assembled and checked on Linux. A cold
-MSVC build of this revision and comparison of all three rebuilt PE images
-with those in the tested portable ZIP remain outstanding.
+The [native cold build](native-guest.md#result-for-revision-589014bd)
+reproduced the starter exactly. The editor and worker differed in the first
+Rust object passed to the linker. The separate checkout comparison uses the
+original compiler directory on a disposable NTFS partition.
 
 ## Native compilation and comparison
 
@@ -112,8 +113,8 @@ contains the three expected and observed full-image hashes. A difference
 returns failure and leaves the images for examination. The `cb1668f9` images contain link-time timestamps. Its editor and worker
 also contain CodeView identifiers and absolute compiler source paths. Each
 `6dc70469` program uses a zero COFF timestamp, an empty PE debug directory
-and remapped source paths. A complete cold compilation in an offline native
-Windows guest is outstanding for both revisions.
+and remapped source paths. The [December 7 guest comparison](native-guest.md#result-for-revision-6dc70469)
+matched the starter and found different worker and editor images.
 The portable ZIP and the MSI remain separate deliverables.
 
 ### Archived Windows x64 build inputs

@@ -185,6 +185,15 @@ their own data.
 
 ### Private Windows x64 MSI
 
+The local x64 guest installed the archived 0.1.3 Rust MSI and upgraded it
+to 0.1.4 from `170eb55a`. Both repairs restored the worker and native message
+DLL. The active watcher survived the refused upgrade and uploaded another
+photo. The updated Start menu shortcut launched the new binaries. Three
+originals, their mappings and the exact account time survived restart and
+removal. The component client, message path and rendered Unicode text were
+checked after each installation change, and the final uninstall released
+the provider. [Local installer results and hashes](../status.md#private-windows-x64-installer).
+
 The package-bound client at `81b3af89` refused an already active imported
 watcher. It then restored eleven installed files on rollback and replaced
 all eleven on commit, with the same profile and database across two Rust
@@ -220,6 +229,11 @@ all three IDs. Direct writable adoption of the original donor remains open.
 [Windows x64 transaction and receipts](../status.md#guarded-upgrade-from-the-installed-windows-x64-wpf-desktop).
 
 ### Installed Rust desktop on GNOME x64
+
+An isolated Ubuntu rebuild of `170eb55a` from the same source kit reproduced
+both the tested portable tarball and the GNOME Flatpak byte for byte.
+Import into a fresh OSTree repository returned the original commit.
+[GNOME sessions and offline packages](../status.md#portable-login-from-a-new-directory-at-170eb55a).
 
 The `6db0f777` Flatpak reopened the same database across an ordinary
 application update and kept it after uninstall. The `edf5c22e` host

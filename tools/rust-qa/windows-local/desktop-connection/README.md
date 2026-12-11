@@ -754,6 +754,35 @@ after shutdown. It reads both MSI cabinets using 7-Zip, checks all contained
 file digests, compares the SYSTEM receipts with the standard user's copies
 and records the released VM slot in `verified.json`.
 
+### Update an installation with native event messages
+
+Use the [original private 0.1.3 installer and build receipt](../../prototype/msi/README.md)
+and the complete Windows x64 ZIP from `170eb55a`. Supply the message DLL and
+its compiler receipt from that same revision. The two versions have identical
+message bytes, so the trial also checks which installed product owns the
+component and which path Windows uses to render its messages.
+
+```sh
+python3 -B tools/rust-qa/windows-local/desktop-connection/install.py \
+  "$windows_iso" "$python_zip" "$new_package" "$new_package_receipt" "$new_evidence" \
+  --trial prototype-msi --storage encrypted-local --guest-ram-mib 3072 \
+  --prototype-event-update-inputs "$old_msi" "$old_build_json" "$wix_sdk_nupkg" \
+    "$wix_util_nupkg" "$message_dll" "$message_compiler_json" "$vc_redist"
+```
+
+Follow the same desktop and observer steps as above. The guest builds 0.1.4
+twice and installs the archived 0.1.3 package. Each repair removes the test
+worker and message DLL first. After the live update refusal, check that the
+same watcher uploads the second photo. Quit, complete the upgrade and launch
+the updated desktop from the Start menu. Check the third transfer, then
+repair the update and reopen its profile before uninstalling.
+
+Run the same host verifier after shutdown. Compare the six operation receipts
+with the standard user's report. Check all twelve files in each cabinet,
+the message component's owner after each operation, and its removal at
+uninstall. Check that the database, all three original files, their asset
+IDs and the account time survive the final repair and uninstall.
+
 ### Upgrade the installed WPF desktop with the private Rust client
 
 Use the original x64 3.0.4 release MSI, the repeated portable build from

@@ -180,7 +180,7 @@ def transfer(profile, media, peer, index):
     return wait_for(committed, 90, f'The watcher did not commit exactly {index + 1} distinct uploads.')
 
 
-def trial(editor, work, spec):
+def trial(editor, work, spec, *, update=False):
     profile = Path(os.environ['LOCALAPPDATA'])/'immich-folder-watch-prototype'
     state = Path(r'C:\ifw-runtime\msi-state')
     identity = powershell('identity', editor, profile)
@@ -212,6 +212,9 @@ def trial(editor, work, spec):
                     generations['new'] = installed('new', editor, link, state)
                     assert generations['new']['revision'] == spec['sourceRevision']
                     assert {name:generations['new']['images'][name] for name in EXES[1:]} == spec['packageExecutables']
+                if phase == 'restarted' and update:
+                    stages['repair-update'] = admin_stage('repair-update', work, state)
+                    assert installed('new', editor, link, state) == generations['new']
                 count = len(peer.uploads)
                 ui = powershell('open', editor, profile, unchanged=count)
                 pid = ui['editorPid']
@@ -264,14 +267,17 @@ def verify(inputs, desktop, result):
         assert entry['path'] == result['shortcut'] and entry['productCode'] == generation['productCode']
         assert PureWindowsPath(entry['target']).name == EXES[0]
     assert old['entry']['target'] == new['entry']['target']
-    for stage in STAGES:
+    update = 'old.msi' in inputs['msiBuildInputs']
+    phases = (*STAGES[:-1], 'repair-update', 'uninstall') if update else STAGES
+    assert set(result['stages']) == set(phases)
+    for stage in phases:
         receipt = result['stages'][stage]
         assert receipt['stage'] == stage and receipt['actorSid'] == 'S-1-5-18'
         assert (receipt['exitCode'] != 0) == (stage == 'blocked')
         if stage == 'uninstall':
             assert not receipt['files']
         else:
-            images = new['images'] if stage == 'upgrade' else old['images']
+            images = new['images'] if stage in ('upgrade', 'repair-update') else old['images']
             assert all(receipt['files'][name].lower() == digest for name, digest in images.items())
     history = result['history']
     assert history['uninstalled'] == history['restarted'] == history['upgraded']
@@ -317,6 +323,8 @@ def main():
         report = runpy.run_path(str(HERE/'service_migration_candidate.py'))['user_trial'](args.output.parent, spec)
     elif Path('C:/ifw-runtime/prototype-msi/legacy-service.msi').is_file():
         report = runpy.run_path(str(HERE/'service_migration.py'))['user_trial'](globals(), args.output.parent, spec)
+    elif Path('C:/ifw-runtime/prototype-msi/old.msi').is_file():
+        report = trial(expected, args.output.parent, spec, update=True)
     elif Path('C:/ifw-runtime/prototype-msi/NativeEventLog.wxs').is_file():
         report = runpy.run_path(str(HERE/'prototype_msi_events.py'))['user_trial'](globals(), expected, args.output.parent, spec)
     else:
