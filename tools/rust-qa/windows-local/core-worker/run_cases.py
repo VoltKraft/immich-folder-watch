@@ -37,7 +37,17 @@ def main():
         with tempfile.TemporaryDirectory(dir=work, prefix='case-') as tmp:
             out = Path(tmp) / 'result.json'
             print('IFW-CORE CASE ' + case, flush=True)
-            if case in ('watch', 'stop', 'connection-history', 'connection-stop', 'connection-deadline', 'large-album-directories', 'realtime-history'):
+            if case == 'encoded-inventory':
+                script = disc / 'encoded_inventory.py'
+                sys.argv = [str(script), str(worker), '--output', str(out)]
+                if job['previous']:
+                    sys.argv.append('--old')
+                runpy.run_path(str(script), run_name='__main__')
+                result = json.loads(out.read_bytes())
+                assert result['package']['workerSha256'] == job['files'][worker.name]
+                assert result['old'] == job['previous']
+                result.update(case=case, sourceRevision=job['revision'])
+            elif case in ('watch', 'stop', 'connection-history', 'connection-stop', 'connection-deadline', 'large-album-directories', 'realtime-history'):
                 if case == 'large-album-directories':
                     source = Path(tmp) / 'albums'
                     source.mkdir()

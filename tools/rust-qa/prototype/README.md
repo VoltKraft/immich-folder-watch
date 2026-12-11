@@ -27,6 +27,24 @@ and a successful correction without restarting the watcher. To observe the
 released .NET desktop with the same long batch interval, use the
 [private Flatpak comparison](shipping-handover/README.md).
 
+### Download from an album served with HTTP compression
+
+Run the [encoded inventory trial](encoded_inventory.py) against the extracted
+worker or the complete x64 archive on its native system.
+
+```sh
+python3 -B tools/rust-qa/prototype/encoded_inventory.py "$archive" --output "$new_report"
+```
+
+The private server serves the album list and paged search with identity,
+gzip, deflate and Brotli. It also serves encoded metadata without negotiation.
+Check the full original bytes and the saved IDs before and after restart.
+The incomplete-inventory control truncates or damages a response. The
+mapped photo must survive until the server supplies a complete empty inventory
+and confirms the asset is in its trash. Use `--old` for the
+`589014bd` regression control. The Linux trial also accepts `--sdk` and
+`--signed-package` to run the shipping .NET reader on the same responses.
+
 ### Recover a download after freeing disk space
 
 Run these commands from this directory with the extracted Linux x64 package.

@@ -17,6 +17,7 @@ impl AccessHttp<'_> {
         let mut request = self
             .transport
             .request(method, url)?
+            .header(header::ACCEPT_ENCODING, crate::content_coding::ACCEPT)
             .header(header::USER_AGENT, &self.worker_agent)
             .timeout(REQUEST_TIMEOUT + body_budget);
         if let Some(payload) = payload {

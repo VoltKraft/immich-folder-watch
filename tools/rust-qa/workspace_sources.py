@@ -20,7 +20,7 @@ STORAGE = QA / "storage/inputs.json"
 YAML = QA / "yaml/inputs.json"
 
 CRATES_IO = "registry+https://github.com/rust-lang/crates.io-index"
-MANIFEST_SHA256 = "2d2eb97bb14d33334b074d64e538a037a5d8cf4df3048263bf63945bd599f1e4"
+MANIFEST_SHA256 = "e254e358221d4d1b10b59d963b6ff58f6d6b1365f9988ae6fe828efd1515dde6"
 DIRECTORY = Path("..", "artifacts", "rust", "workspace-sources", MANIFEST_SHA256, "vendor")
 
 

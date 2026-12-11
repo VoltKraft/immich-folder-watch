@@ -242,6 +242,7 @@ impl AccessHttp<'_> {
             Ok(self
                 .transport
                 .request(Method::POST, url.clone())?
+                .header(header::ACCEPT_ENCODING, crate::content_coding::ACCEPT)
                 .header(header::USER_AGENT, &self.worker_agent)
                 .header(
                     header::CONTENT_TYPE,

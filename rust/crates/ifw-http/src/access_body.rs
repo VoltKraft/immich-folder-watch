@@ -1,5 +1,6 @@
 //! Bounded diagnostic bodies for the Immich access checker.
 
+use crate::content_coding::{self, BodyLimit};
 use ifw_immich::access::connection::AccessFailure;
 use reqwest::{Response, header::CONTENT_TYPE};
 use std::time::Duration;
@@ -21,15 +22,35 @@ pub(crate) async fn metadata(mut response: Response) -> Result<String, crate::Er
     }
     let encoding = encoding(response.headers().get(CONTENT_TYPE).map(|h| h.as_bytes()))
         .map_err(|_| Error::Protocol)?;
+    if let Some(coding) = content_coding::from_headers(response.headers())? {
+        let bytes = content_coding::body(
+            response,
+            coding,
+            BodyLimit::Complete(METADATA_LIMIT),
+            INACTIVITY,
+            TOTAL,
+        )
+        .await?;
+        return Ok(decode(encoding, &bytes));
+    }
     let end = Instant::now() + TOTAL;
+    let mut idle_end = Instant::now() + INACTIVITY;
     let mut bytes = Vec::new();
-    while let Some(chunk) =
-        timeout_at(end.min(Instant::now() + INACTIVITY), response.chunk()).await??
-    {
+    loop {
+        let deadline = end.min(idle_end);
+        if Instant::now() >= deadline {
+            return Err(Error::Timeout);
+        }
+        let Some(chunk) = timeout_at(deadline, response.chunk()).await?? else {
+            break;
+        };
         if chunk.len() > METADATA_LIMIT - bytes.len() {
             return Err(Error::Limit);
         }
-        bytes.extend_from_slice(&chunk);
+        if !chunk.is_empty() {
+            bytes.extend_from_slice(&chunk);
+            idle_end = Instant::now() + INACTIVITY;
+        }
     }
     Ok(decode(encoding, &bytes))
 }
@@ -47,6 +68,22 @@ async fn read_with_timeouts(
     let end = start + total;
     let mut idle_end = start + inactivity;
     let encoding = encoding(response.headers().get(CONTENT_TYPE).map(|h| h.as_bytes()));
+    let read_error = |error| match error {
+        crate::Error::Timeout => timeout_error(),
+        _ => AccessFailure::Failed("Could not read the Immich response body.".into()),
+    };
+    if let Some(coding) = content_coding::from_headers(response.headers()).map_err(read_error)? {
+        let bytes = content_coding::body(
+            response,
+            coding,
+            BodyLimit::Prefix(LIMIT),
+            inactivity,
+            total,
+        )
+        .await
+        .map_err(read_error)?;
+        return Ok(decode(encoding?, &bytes));
+    }
     let mut bytes = Vec::new();
     while bytes.len() < LIMIT {
         let deadline = end.min(idle_end);
@@ -263,6 +300,58 @@ mod tests {
             assert_eq!(body.len(), LIMIT);
             assert_eq!(body.as_bytes()[LIMIT - 1], b'y');
         }
+    }
+
+    #[tokio::test]
+    async fn a_compressed_diagnostic_stops_at_the_decoded_prefix() {
+        use flate2::{Compression, write::GzEncoder};
+        use std::io::Write;
+        let mut writer = GzEncoder::new(Vec::new(), Compression::fast());
+        writer.write_all(&vec![b'x'; LIMIT + 1]).unwrap();
+        let mut response = unfinished(vec![writer.finish().unwrap().into()], false);
+        response
+            .headers_mut()
+            .insert(reqwest::header::CONTENT_ENCODING, "gzip".parse().unwrap());
+        assert!(matches!(read(response).await, Ok(body) if body == "x".repeat(LIMIT)));
+    }
+
+    #[tokio::test]
+    async fn an_interrupted_compressed_diagnostic_obeys_the_deadline() {
+        let mut response = unfinished(vec![Bytes::from_static(&[0x1f, 0x8b])], true);
+        response
+            .headers_mut()
+            .insert(reqwest::header::CONTENT_ENCODING, "gzip".parse().unwrap());
+        let short = Duration::from_millis(20);
+        let result = read_with_timeouts(response, short, Duration::from_secs(30)).await;
+        assert!(matches!(result, Err(AccessFailure::Failed(text)) if text.contains("Timed out")));
+    }
+
+    #[tokio::test]
+    async fn empty_data_frames_do_not_renew_a_compressed_response_deadline() {
+        struct EmptyFrames(usize);
+        impl Body for EmptyFrames {
+            type Data = Bytes;
+            type Error = Infallible;
+            fn poll_frame(
+                mut self: Pin<&mut Self>,
+                _: &mut Context<'_>,
+            ) -> Poll<Option<Result<Frame<Bytes>, Infallible>>> {
+                if self.0 == 0 {
+                    return Poll::Ready(None);
+                }
+                self.0 -= 1;
+                std::thread::sleep(Duration::from_millis(5));
+                Poll::Ready(Some(Ok(Frame::data(Bytes::new()))))
+            }
+        }
+        let response = hyper::Response::builder()
+            .header(reqwest::header::CONTENT_ENCODING, "gzip")
+            .body(reqwest::Body::wrap(EmptyFrames(20)))
+            .unwrap()
+            .into();
+        let result =
+            read_with_timeouts(response, Duration::from_millis(15), Duration::from_secs(2)).await;
+        assert!(matches!(result, Err(AccessFailure::Failed(text)) if text.contains("Timed out")));
     }
 
     #[tokio::test]

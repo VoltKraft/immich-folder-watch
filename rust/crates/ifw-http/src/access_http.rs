@@ -179,6 +179,7 @@ impl<'a> AccessHttp<'a> {
         };
         let body_budget = Duration::from_secs(300);
         let request = request
+            .header(header::ACCEPT_ENCODING, crate::content_coding::ACCEPT)
             .header(header::USER_AGENT, &self.user_agent)
             .timeout(REQUEST_TIMEOUT + body_budget);
         tokio::time::timeout(

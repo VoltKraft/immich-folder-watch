@@ -49,6 +49,23 @@ both source trees, compiler inventories and the three packaged executable
 hashes. The native offline MSVC rebuild for this revision is still open.
 See `artifacts/rust/prototype/589014b/offline/windows-current/verified.json`.
 
+### Album inventories served with HTTP compression
+
+The `589014bd` portable worker downloaded the photo when the private
+server selected identity. With an already encoded gzip, deflate or Brotli
+album list it stopped before requesting the original. The signed Linux
+.NET 3.0.4 worker downloaded it in all three cases.
+
+The corrected Linux development worker negotiated each coding, read
+the complete original and preserved its mapping. A second photo arrived
+on the next launch. A third launch transferred neither again. Damaging
+or truncating the follow-up search response preserved the existing photo
+and mapping. A complete empty result and a confirmed trashed server ID
+then removed it. The peer recorded identity requests for original bytes.
+See the [trial](../tools/rust-qa/prototype/encoded_inventory.py) and the
+two reports `current-negotiated.json` and `shipping-negotiated.json` in
+`artifacts/rust/prototype/589014b/checks/encoded-album-response`.
+
 ### Repair an existing chooser-selected folder in the GNOME Flatpak
 
 The stock Documents portal refuses shared file locks on this host. In

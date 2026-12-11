@@ -1,0 +1,140 @@
+{
+  "packages": [
+    {
+      "name": "adler2",
+      "version": "2.0.1",
+      "archiveSha256": "320119579fcad9c21884f5c4861d16174d0e06250625266f50fe6898340abefa",
+      "declared": "0BSD OR MIT OR Apache-2.0",
+      "selected": "MIT",
+      "notices": {
+        "LICENSE-0BSD": "861399f8c21c042b110517e76dc6b63a2b334276c8cf17412fc3c8908ca8dc17",
+        "LICENSE-APACHE": "8ada45cd9f843acf64e4722ae262c622a2b3b3007c7310ef36ac1061a30f6adb",
+        "LICENSE-MIT": "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3"
+      }
+    },
+    {
+      "name": "alloc-no-stdlib",
+      "version": "3.0.0",
+      "archiveSha256": "c2fb6cfd47bf496ff64095c20eaba0c201404ee38714d4142fcfa1dc334fcc7a",
+      "declared": "BSD-3-Clause",
+      "selected": "BSD-3-Clause",
+      "notices": {
+        "LICENSE": "c0c56f26d9c051cac4d200c34c84e7ae9aaa853e01a982a1df08b09931e518ae"
+      },
+      "upstreamCommit": "c87781251c135aa8d099da54b60287f4ff0ccf1c",
+      "compilerTree": {
+        "compilerTreeSha256": "bdb6495b97897414b19751b3aabee46298c5069c42fc16b9bd61022240c00150",
+        "files": 20,
+        "originalSha256": "c2fb6cfd47bf496ff64095c20eaba0c201404ee38714d4142fcfa1dc334fcc7a",
+        "transformations": []
+      }
+    },
+    {
+      "name": "alloc-stdlib",
+      "version": "0.3.0",
+      "archiveSha256": "0b5c1865780388bfa186411ab5f247819487fc4864c6e9c3106611fa347586e1",
+      "declared": "BSD-3-Clause",
+      "selected": "BSD-3-Clause",
+      "notices": {},
+      "upstreamCommit": "0a81fd6928ea3b33c8cd484aa4575d50ffb98012",
+      "upstreamNotices": {
+        "https://raw.githubusercontent.com/dropbox/rust-alloc-no-stdlib/0a81fd6928ea3b33c8cd484aa4575d50ffb98012/LICENSE": {
+          "file": "alloc-stdlib-LICENSE",
+          "sha256": "c0c56f26d9c051cac4d200c34c84e7ae9aaa853e01a982a1df08b09931e518ae"
+        }
+      },
+      "compilerTree": {
+        "compilerTreeSha256": "ec1af8abaac923d068018ae1559e6cb315b06d3b1ab89d92d3f21386fcf9dd83",
+        "files": 12,
+        "originalSha256": "0b5c1865780388bfa186411ab5f247819487fc4864c6e9c3106611fa347586e1",
+        "transformations": []
+      }
+    },
+    {
+      "name": "brotli-decompressor",
+      "version": "6.4.2",
+      "archiveSha256": "968e28b51837a735d00f25c8d10cca6ab376cec4813a65bb8eab1bbce97502c2",
+      "declared": "BSD-3-Clause/MIT",
+      "selected": "BSD-3-Clause AND MIT",
+      "notices": {
+        "LICENSE": "c0c56f26d9c051cac4d200c34c84e7ae9aaa853e01a982a1df08b09931e518ae"
+      },
+      "upstreamCommit": "e41b4179f5c500f1d7d4df8c38ac8d6d616fab4e",
+      "upstreamNotices": {
+        "https://raw.githubusercontent.com/google/brotli/ed738e842d2fbdf2d6459e39267a633c4a9b2f5d/LICENSE": {
+          "file": "google-brotli-LICENSE",
+          "sha256": "3d180008e36922a4e8daec11c34c7af264fed5962d07924aea928c38e8663c94"
+        }
+      },
+      "sourceAttributions": {
+        "src/context.rs": {
+          "sha256": "8fe7865962916fa7ce820b9fb407e6a2dd9b9c373191ad4a41c507b6be373e40",
+          "ranges": [
+            {
+              "start": 93,
+              "bytes": 169,
+              "sha256": "5395155e88c8736f4ea46123bf481894fae46665e740e73571055e36bb95da94"
+            }
+          ]
+        }
+      },
+      "compilerTree": {
+        "compilerTreeSha256": "0270ba50a9b027f2986efa5be48deefd35ec7a7f190aad6f5c20a7bd129fa8f0",
+        "files": 50,
+        "originalSha256": "968e28b51837a735d00f25c8d10cca6ab376cec4813a65bb8eab1bbce97502c2",
+        "transformations": []
+      },
+      "standardDictionary": {
+        "rustPath": "src/dictionary/mod.rs",
+        "upstream": "https://raw.githubusercontent.com/google/brotli/ed738e842d2fbdf2d6459e39267a633c4a9b2f5d/c/common/dictionary.bin",
+        "bytes": 122784,
+        "sha256": "20e42eb1b511c21806d4d227d07e5dd06877d8ce7b3a817f378f313653f35c70"
+      }
+    },
+    {
+      "name": "crc32fast",
+      "version": "1.5.5",
+      "archiveSha256": "2b929dd2a135771f40afabd1073f85eed59c800b7c61901e5c254270497dad64",
+      "declared": "MIT OR Apache-2.0",
+      "selected": "MIT",
+      "notices": {
+        "LICENSE-APACHE": "c6596eb7be8581c18be736c846fb9173b69eccf6ef94c5135893ec56bd92ba08",
+        "LICENSE-MIT": "61d383b05b87d78f94d2937e2580cce47226d17823c0430fbcad09596537efcf"
+      }
+    },
+    {
+      "name": "flate2",
+      "version": "1.1.11",
+      "archiveSha256": "626d4928326b646e70f65ed36fc7cf9f206bdb68a0019ee7c6b4709da4e084c4",
+      "declared": "MIT OR Apache-2.0",
+      "selected": "MIT",
+      "notices": {
+        "LICENSE-APACHE": "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2",
+        "LICENSE-MIT": "025436edff4cfcdde17a5811fdea78892d8482efd1abdec5a17872d07a4f2112"
+      }
+    },
+    {
+      "name": "miniz_oxide",
+      "version": "0.9.1",
+      "archiveSha256": "b63fbc4a50860e98e7b2aa7804ded1db5cbc3aff9193adaff57a6931bf7c4b4c",
+      "declared": "MIT OR Zlib OR Apache-2.0",
+      "selected": "MIT",
+      "notices": {
+        "LICENSE": "4108245a1f2df9d4e94df8abed5b4ba0759bb2f9b40a6b939f1be141077ae50b",
+        "LICENSE-APACHE.md": "0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594",
+        "LICENSE-MIT.md": "799e9ca9d179295ef372f25d3769cdda7d25bb2668add6a6a1e22d1e4c678b8d",
+        "LICENSE-ZLIB.md": "0a54e647fe54104658b5e563c04c6f9edf251710e47bce692e0bd990a4ddaa39"
+      }
+    },
+    {
+      "name": "simd-adler32",
+      "version": "0.3.10",
+      "archiveSha256": "3a219298ac11a56ea9a6d2120044824d6f01aeb034955e7af7bc16858527deea",
+      "declared": "MIT",
+      "selected": "MIT",
+      "notices": {
+        "LICENSE.md": "42a35170233e83e18856792e748de4c1ce4a63b2afce9a370c89ef3fe23f9f2d"
+      }
+    }
+  ]
+}

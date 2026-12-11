@@ -2,6 +2,7 @@
 #![deny(unsafe_code)]
 
 mod access_body;
+mod content_coding;
 #[cfg(target_os = "linux")]
 mod digest_proxy;
 mod local_time;

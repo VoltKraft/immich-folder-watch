@@ -17,19 +17,27 @@ yaml_source = importlib.util.module_from_spec(_yaml_spec)
 _yaml_spec.loader.exec_module(yaml_source)
 
 REVIEW = QA / "workspace-http/review.json"
+DECODERS = QA / "workspace-http/content-decoders.json"
+DECODERS_SHA256 = "2c8d0e9e578403e4c76dded9d3c633c27f5c2d9ebfbbf1068160d5f9d8c8bde7"
 REALTIME = QA / "realtime/inputs.json"
 HYPER_PATH = Path("../artifacts/rust/realtime-sources/hyper-util")
 
 
 def sources():
     """Files required to reproduce the resolution-only sources and HTTP audit."""
-    return [REVIEW, REALTIME, QA / "workspace_http.py", QA / "realtime/hyper_util_source.py",
+    return [REVIEW, REALTIME, DECODERS, QA / "workspace_http.py", QA / "realtime/hyper_util_source.py",
             QA / "realtime/hyper-util-connect.patch", *sorted((REVIEW.parent / "notices").iterdir())]
+
+
+def decoder_packages(raw):
+    if hashlib.sha256(raw).hexdigest() != DECODERS_SHA256:
+        raise ValueError("Unreviewed metadata decoder archives, compiler trees or notices")
+    return json.loads(raw)["packages"]
 
 
 def package_reviews(persistence, transport, review):
     packages = {(p["name"], p["version"]): dict(p) for p in persistence}
-    for item in transport["packages"]:
+    for item in [*transport["packages"], *decoder_packages(DECODERS.read_bytes())]:
         key = item["name"], item["version"]
         if key == ("hyper-util", "0.1.21"):
             if (item["archiveSha256"] != hyper_util_source.ARCHIVE_SHA
@@ -46,6 +54,10 @@ def package_reviews(persistence, transport, review):
             if notices.setdefault(name, checksum) != checksum:
                 raise ValueError("Conflicting original HTTP notice " + name)
         pin["notices"] = [dict(path=k, sha256=v) for k, v in sorted(notices.items())]
+        if "upstreamNotices" in item:
+            pin["upstreamNotices"] = item["upstreamNotices"]
+        if "compilerTree" in item:
+            pin["filtered_tree_sha256"] = item["compilerTree"]["compilerTreeSha256"]
 
     for name, item in review["resolutionOnly"].items():
         key = name, item["version"]

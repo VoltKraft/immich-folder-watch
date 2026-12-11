@@ -11,6 +11,8 @@ realtime = ["dep:serde", "dep:futures-util", "dep:tokio-tungstenite"]
 
 [dependencies]
 base64 = { version = "=0.23.1", default-features = false, features = ["alloc"] }
+brotli-decompressor = { version = "=6.4.2", default-features = false, features = ["std"] }
+flate2 = { version = "=1.1.11", default-features = false, features = ["rust_backend"] }
 ifw-immich = { path = "../ifw-immich" }
 ifw-legacy = { path = "../ifw-legacy" }
 futures-util = { version = "=0.3.34", optional = true, default-features = false, features = ["sink", "std"] }

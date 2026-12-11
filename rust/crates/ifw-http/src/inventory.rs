@@ -141,6 +141,7 @@ impl AccessHttp<'_> {
         let request = self
             .transport
             .request(Method::GET, url)?
+            .header(header::ACCEPT_ENCODING, "identity")
             .header(header::USER_AGENT, &self.worker_agent)
             .timeout(DOWNLOAD_TIMEOUT);
         let mut response = tokio::time::timeout(

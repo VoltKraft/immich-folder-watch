@@ -40,6 +40,25 @@ package. Submit the same case with the corrected package and omit
 `--previous`. Compare the transfers with 512 and 513 directories, the
 recorded album ownership and the result of reopening the profile.
 
+For compressed Immich album inventories, run the archived `589014bd` package
+and then the candidate in the same private Core guest.
+
+```sh
+python3 -B "$core/trial.py" "$scratch" "$previous_package" "$previous_receipt" "$old_results" \
+  --case encoded-inventory --previous
+python3 -B "$core/trial.py" "$scratch" "$current_package" "$current_receipt" "$new_results" \
+  --case encoded-inventory
+```
+
+The guest checks gzip, deflate and Brotli with negotiated and fixed server
+responses, plus an uncompressed control. Each profile receives a new original
+after restart. Compare the returned bytes, NTFS file identity, SQLite mapping
+and request headers in `encoded-inventory.json`. A separate control damages
+an empty inventory while Immich reports the tracked asset is in its trash.
+Only the complete empty inventory may remove the local file. The archived
+worker receives uncompressed inventories from the negotiating peer and
+refuses all three fixed encodings before downloading an original.
+
 For a Windows workspace test under a short temporary directory name, use the
 original `rust-workspace-windows-x64-<commit>` compiler ZIP and its Actions
 SHA-256. Run the two commands in turn on the same guest, with distinct result

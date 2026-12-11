@@ -19,6 +19,7 @@ import sbom
 import source_notices
 import unix_adapter
 from gui.startup import vendor
+import workspace_http
 
 CACHE = ROOT / "artifacts/rust"
 COMBINED = CACHE / "combined-profile"
@@ -32,6 +33,29 @@ BASELINES = {
     "windows-x64": {"f22e570504e3cfc892779afe05c08fa247e4cc0c35bbaccd5f359ac56de76a4c",
                     "59c882e7b690ca74e645417cac5e76d02ab07f4ab03864d0f072671f0b592502"},
 }
+BROTLI_PACKAGES = {"alloc-no-stdlib v3.0.0", "alloc-stdlib v0.3.0", "brotli-decompressor v6.4.2"}
+
+
+def decoder_inventory(revision, selected, inventory):
+    """Supplement the historical GUI inventory only for the newly linked worker crates."""
+    if not selected:
+        return {}
+    source = workspace_http.DECODERS.relative_to(ROOT)
+    review = workspace_http.decoder_packages(sbom.blob(revision, source.as_posix()))
+    rows = {}
+    for item in review:
+        key = item["name"] + " v" + item["version"]
+        if key not in selected:
+            continue
+        supplemental = {(source.parent / "notices" / notice["file"]).as_posix(): notice["sha256"]
+                        for notice in item.get("upstreamNotices", {}).values()}
+        for path, digest in supplemental.items():
+            sbom.require(inventory["originalNoticeFiles"].setdefault(path, digest) == digest,
+                         "Conflicting original decoder notice: " + path)
+        rows[key] = dict(item, source="registry+https://github.com/rust-lang/crates.io-index",
+                         supplementalNotices=supplemental, native={}, shaders={})
+    sbom.require(rows.keys() == selected, "Missing source review for a linked metadata decoder")
+    return rows
 
 
 def source_manifests(revision):
@@ -188,6 +212,12 @@ def source_record(key, row, inventory, revision, target, caches, reuse, text_rev
                   archiveSha256=row["archiveSha256"], upstreamArchive=source["upstreamArchive"],
                   compilerTree=source["compilerTree"], sourceInfo=source["upstreamArchive"],
                   notices=sorted(names))
+    if "standardDictionary" in row:
+        # The exact crate declares slash-separated alternatives. Its retained Google inputs
+        # carry MIT, while its implementation and binary redistribution notice carry BSD.
+        record.update(licenseDeclared="BSD-3-Clause OR MIT", licenseConcluded=row["selected"],
+                      standardDictionary=row["standardDictionary"])
+        record["sourceInfo"] += " with the RFC 7932 dictionary, SHA-256 " + row["standardDictionary"]["sha256"]
     if reconstructed:
         record["verifiedReconstruction"] = reconstructed
         record["sourceInfo"] += " with reviewed changes; " + sbom.canonical(reconstructed)
@@ -236,6 +266,9 @@ def assemble(platform, revision, components, baseline):
     inventory = json.loads(raw)
     external = {r["name"] + " v" + r["version"]: r for r in inventory["packages"]}
     local, locked = source_manifests(revision)
+    decoder_rows = decoder_inventory(revision, components & locked.keys() & BROTLI_PACKAGES, inventory)
+    sbom.require(not decoder_rows.keys() & external.keys(), "Duplicate reviewed decoder source")
+    external.update(decoder_rows)
     packages, members = {}, {}
     unknown = components - (local.keys() | external.keys()) | (components - locked.keys())
     sbom.require(not unknown, "Unreviewed portable Cargo packages: " + ", ".join(sorted(unknown)))
@@ -261,8 +294,8 @@ def assemble(platform, revision, components, baseline):
                 sbom.require(bool(row.get("reconstructedSource")), "Unreviewed path dependency: " + key)
             else:
                 sbom.require(locked[key] == (row["source"], row["archiveSha256"]), "Changed Cargo source: " + key)
-            sbom.require(key in previous["packages"] or target in row.get("compressionSourceByTarget", {}),
-                         "Package not reviewed for this platform: " + key)
+            sbom.require(key in previous["packages"] or key in decoder_rows
+                         or target in row.get("compressionSourceByTarget", {}), "Package not reviewed for this platform: " + key)
             content, packages[key] = source_record(key, row, inventory, revision, target, caches, reuse, text_review)
             for path, data in content.items():
                 sbom.require(members.setdefault(path, data) == data, "Conflicting notice source: " + path)

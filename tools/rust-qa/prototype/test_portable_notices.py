@@ -17,6 +17,12 @@ PREVIOUS_CONNECTOR_REVISION = "3b70decdd2cb701c06cb5feae087ee677c643c9d"
 
 
 class PortableSourceIdentity(unittest.TestCase):
+    def test_unreviewed_decoder_manifest_is_refused(self):
+        source = portable.workspace_http.DECODERS.read_bytes()
+        with patch.object(portable.sbom, "blob", return_value=source + b" "):
+            with self.assertRaisesRegex(ValueError, "Unreviewed metadata decoder"):
+                portable.decoder_inventory(HEAD, portable.BROTLI_PACKAGES, {"originalNoticeFiles": {}})
+
     def test_first_party_names_come_from_git_manifests(self):
         local, locked = portable.source_manifests(HEAD)
         self.assertEqual(local["ifw-yaml-assessment v0.0.0"], "tools/rust-qa/yaml/Cargo.toml")
@@ -36,6 +42,20 @@ class PortableSourceIdentity(unittest.TestCase):
 @unittest.skipUnless(portable.INVENTORY.is_file() and (BASELINES / "linux-x64.zip").is_file()
                      and (BASELINES / "windows-x64.zip").is_file(), "Requires the reviewed offline source cache")
 class ReviewedSourceNotices(unittest.TestCase):
+    def test_brotli_original_and_supplemental_grants_on_both_portable_targets(self):
+        for target in portable.TARGETS:
+            files, records, _ = portable.assemble(target, HEAD, portable.BROTLI_PACKAGES, BASELINES / (target + ".zip"))
+            self.assertEqual(records.keys(), portable.BROTLI_PACKAGES)
+            brotli = records["brotli-decompressor v6.4.2"]
+            self.assertEqual(brotli["licenseDeclared"], "BSD-3-Clause OR MIT")
+            self.assertEqual(brotli["licenseConcluded"], "BSD-3-Clause AND MIT")
+            self.assertIn(b"Copyright 2013 Google Inc.", b"".join(files[path] for path in brotli["notices"]))
+            self.assertTrue(any(path.endswith("/google-brotli-LICENSE") for path in brotli["notices"]))
+            self.assertEqual(brotli["standardDictionary"]["bytes"], 122784)
+            alloc = records["alloc-stdlib v0.3.0"]
+            self.assertEqual(alloc["licenseConcluded"], "BSD-3-Clause")
+            self.assertEqual(len(alloc["notices"]), 1)
+            self.assertIn(b"Copyright (c) 2016 Dropbox", files[alloc["notices"][0]])
     def test_historical_package_uses_its_own_connector_and_leaves_the_active_tree_intact(self):
         helper = portable.source_notices.hyper_util_source
         if helper.PATCH_SHA != portable.HYPER_DNS_PATCH_SHA or subprocess.run(
