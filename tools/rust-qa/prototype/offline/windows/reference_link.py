@@ -7,9 +7,6 @@ import subprocess
 import sys
 import tempfile
 
-from coff_inputs import index
-
-
 REVISION = '589014bd62d2fed1c67958b826e7429aeced0bf1'
 TARGET = 'x86_64-pc-windows-msvc'
 IMAGES = {
@@ -52,7 +49,7 @@ def compile_desktop(root, capture):
     return root/'artifacts/rust/local-vm-inputs/prototype-desktop', 'compiler.json'
 
 
-def main(role, output):
+def main(role, output, index_python):
     root = Path.cwd()
     if os.name != 'nt' or subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip() != REVISION:
         raise ValueError('Expected the archived Windows x64 compiler checkout')
@@ -71,7 +68,11 @@ def main(role, output):
             raise ValueError('Native compiler receipt selected different sources, target or linker')
         # Replay the linker response before recording hashes. No product executable runs here.
         indexed = work/'indexed'
-        facts = index(capture, directory/name, linker, compiler['linkerSha256'], indexed)
+        # Use the same Python minor as the offline guest for Windows path validation.
+        # The archived Cargo/compiler drivers above retain the runner's default Python.
+        subprocess.run([index_python, '-B', Path(__file__).with_name('coff_inputs.py'), 'index',
+                        capture, directory/name, linker, indexed, '--linker-sha256', compiler['linkerSha256']], check=True)
+        facts = json.loads((indexed/'index.json').read_bytes())
         if facts['imageSha256'] != recorded[image_field]:
             raise ValueError('The link inputs and compiler receipt describe different executables')
         output.mkdir(parents=True, exist_ok=False)
@@ -86,5 +87,6 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('role', choices=IMAGES)
     parser.add_argument('output', type=Path)
+    parser.add_argument('--index-python', type=Path, required=True)
     args = parser.parse_args()
-    main(args.role, args.output.resolve())
+    main(args.role, args.output.resolve(), args.index_python)

@@ -44,7 +44,11 @@ jobs:
         shell: pwsh
         run: |
           . ./tools/rust-qa/enter-windows-build.ps1 -Architecture x64
-          python -B "$env:RUNNER_TEMP/ifw-link-observer/reference_link.py" ${{ matrix.role }} artifacts/rust/reference-link/${{ matrix.role }}
+          $version = Get-ChildItem "$env:RUNNER_TOOL_CACHE/Python" -Directory |
+            Where-Object { $_.Name -match '^3\.13\.\d+$' } |
+            Sort-Object { [Version]$_.Name } -Descending | Select-Object -First 1
+          if (-not $version) { throw 'Python 3.13 is required for the Windows COFF index.' }
+          python -B "$env:RUNNER_TEMP/ifw-link-observer/reference_link.py" ${{ matrix.role }} artifacts/rust/reference-link/${{ matrix.role }} --index-python "$($version.FullName)/x64/python.exe"
           exit $LASTEXITCODE
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
