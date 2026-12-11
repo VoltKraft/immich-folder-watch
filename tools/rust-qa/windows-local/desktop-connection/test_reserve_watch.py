@@ -70,8 +70,15 @@ class ReserveWatchTests(unittest.TestCase):
                 # lease owner disappears without closing the pipe itself.
                 def member_pinned():
                     member = (area/'member').read_text()
-                    return any(('Pid:\t'+member+'\n') in entry.read_text()
-                               for entry in Path(f'/proc/{guard.pid}/fdinfo').iterdir())
+                    for entry in Path(f'/proc/{guard.pid}/fdinfo').iterdir():
+                        try:
+                            info = entry.read_text()
+                        except FileNotFoundError:
+                            # The monitor closes transient descriptors between listing and reading.
+                            continue
+                        if f'Pid:\t{member}\n' in info:
+                            return True
+                    return False
                 wait_until(member_pinned)
                 owner.kill()
                 owner.wait(timeout=3)

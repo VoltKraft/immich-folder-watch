@@ -174,9 +174,11 @@ class HostedCheckoutTests(unittest.TestCase):
             item = lambda name: xml.find('.//{*}'+name)
             self.assertEqual([(p.findtext('{*}Order'),p.findtext('{*}Size'),p.findtext('{*}Extend'))
                               for p in item('CreatePartitions')],
-                             [('1','260',None),('2','16',None),('3','32768',None),('4',None,'true')])
+                             [('1','260',None),('2','16',None),('3','32768',None),('4','8192',None),('5',None,'true')])
             self.assertEqual(item('InstallTo').findtext('{*}PartitionID'), '3')
-            self.assertEqual(item('ModifyPartitions')[-1].findtext('{*}Label'), 'IFWCHECKOUT')
+            self.assertEqual(item('ModifyPartitions')[-2].findtext('{*}Label'), 'IFWCHECKOUT')
+            self.assertEqual(item('ModifyPartitions')[-2].findtext('{*}Letter'), 'W')
+            self.assertEqual(item('ModifyPartitions')[-1].findtext('{*}TypeID'), 'de94bba4-06d1-4d40-a16a-bfd50179d6ac')
             self.assertIsNone(item('ModifyPartitions')[-1].find('{*}Letter'))
             with self.assertRaises(ValueError):
                 vm.partition_answer(answer)

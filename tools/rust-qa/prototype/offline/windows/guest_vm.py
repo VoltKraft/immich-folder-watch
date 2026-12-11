@@ -120,8 +120,11 @@ def partition_answer(path):
     create[-1].remove(create[-1].find(tag('Extend')))
     ET.SubElement(create[-1], tag('Size')).text = '32768'
     for parent, element, values in [
-        (create,'CreatePartition',dict(Order='4',Type='Primary',Extend='true')),
-        (modify,'ModifyPartition',dict(Order='3',PartitionID='4',Format='NTFS',Label='IFWCHECKOUT')),
+        (create,'CreatePartition',dict(Order='4',Type='Primary',Size='8192')),
+        (create,'CreatePartition',dict(Order='5',Type='Primary',Extend='true')),
+        (modify,'ModifyPartition',dict(Order='3',PartitionID='4',Format='NTFS',Label='IFWCHECKOUT',Letter='W')),
+        (modify,'ModifyPartition',dict(Order='4',PartitionID='5',Format='NTFS',Label='IFWRecovery',
+                                        TypeID='de94bba4-06d1-4d40-a16a-bfd50179d6ac')),
     ]:
         entry = ET.SubElement(parent,tag(element),{f'{{{wcm}}}action':'add'})
         for name, value in values.items():
