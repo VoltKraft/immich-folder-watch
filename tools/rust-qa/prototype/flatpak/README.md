@@ -321,3 +321,9 @@ The stock Documents portal refuses the shared file lock. After granting
 direct access to the single test directory, check the existing source in
 **Folders**, its album and filters, the independent upload folder and
 the originals returned by Immich after restart.
+
+Add `--check-portal-undo` to the corrected run to focus the displayed
+host path, switch to manual editing and type into the stored grant.
+The private GNOME session delivers four Ctrl+Z presses. Each must
+restore or retain the original grant before the path is replaced
+and saved.

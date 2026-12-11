@@ -1,4 +1,5 @@
 """Repair one saved Documents portal source through the ordinary installed GNOME editor."""
+from contextlib import ExitStack, contextmanager, nullcontext
 import errno
 import fcntl
 import json
@@ -12,9 +13,9 @@ from gi.repository import Atspi, Gio, GLib
 
 from first_profile_start import state
 from gnome_named_mirror import observe_transfers
-from gnome_trial import APP, OUT, REF, command, control, desktop, files_at, installed_worker, sha
+from gnome_trial import APP, OUT, REF, RUNTIME_DIR, command, control, desktop, files_at, installed_worker, sha
 from immich_server import Peer, PERMISSIONS, create_api_keys, png
-from session import wait_for
+from session import check_alive, checked_start, wait_for
 
 CONTROL = '6db0f777fa643773e802dbdd75d512fbf24802b5'
 BUTTONS = ('button', 'toggle button', 'radio button', 'check box')
@@ -39,77 +40,183 @@ def type_value(name, value):
     wait_for(lambda: text(name) == value, 8, f'{name} did not retain the entered value')
 
 
-def focus_path():
-    Atspi.Component.grab_focus(field('Local folder'))
-    try:
-        wait_for(path_focused, 1.5, 'No AT-SPI focus on the path field')
-    except TimeoutError:
-        return False
-    return True
-
-
-def path_focused():
-    return field('Local folder').get_state_set().contains(Atspi.StateType.FOCUSED)
-
-
-def undo_path_edit(observed, grant):
-    """Send real Mutter key events and prove that the marker was both typed and undone."""
-    service = 'org.gnome.Mutter.RemoteDesktop'
+@contextmanager
+def wayland_input(observed):
+    """Use only the disposable compositor and the mapped product surface in this run."""
+    assert RUNTIME_DIR == Path('/run/user/0') and Path.home() == Path('/tmp/home')
+    remote = 'org.gnome.Mutter.RemoteDesktop'
+    screen = 'org.gnome.Mutter.ScreenCast'
+    display = 'org.gnome.Mutter.DisplayConfig'
     bus = Gio.bus_get_sync(Gio.BusType.SESSION)
+    log = OUT/'edit-existing-desktop.log'
+
     def call(owner, path, interface, method, params=None):
         return bus.call_sync(owner, path, interface, method, params, None,
                              Gio.DBusCallFlags.NONE, 3000, None).unpack()
-    session, = call(service, '/org/gnome/Mutter/RemoteDesktop', service, 'CreateSession')
-    def send(method, params=None):
-        return call(service, session, service+'.Session', method, params)
-    def key(symbol, down):
-        send('NotifyKeyboardKeysym', GLib.Variant('(ub)', (symbol, down)))
-    def tap(symbol):
-        key(symbol, True)
-        key(symbol, False)
-    def overview():
-        return call('org.gnome.Shell', '/org/gnome/Shell', 'org.freedesktop.DBus.Properties',
-                    'Get', GLib.Variant('(ss)', ('org.gnome.Shell', 'OverviewActive')))[0]
-    send('Start')
-    try:
-        tap(0xffe1)  # Introduce the virtual keyboard to the private seat.
-        if overview():
-            tap(0xff1b)
-            wait_for(lambda: not overview(), 5, 'The overview still covers the editor')
-        if not focus_path():
-            # A private seat may accept the access-action without moving its
-            # keyboard focus. Tab through real controls and observe the recipient.
-            for _ in range(32):
-                tap(0xff09)
-                time.sleep(.12)
-                if path_focused():
-                    break
-            else:
-                raise AssertionError('The private keyboard did not focus the editable path')
-        time.sleep(1.2)
-        tap(0xff57)  # End
-        tap(ord('x'))
-        wait_for(lambda: text('Local folder') == str(grant)+'x', 5, 'The native edit did not reach the raw path')
-        time.sleep(1.2)
-        values = []
-        for _ in range(4):
-            assert field('Local folder').get_state_set().contains(Atspi.StateType.FOCUSED)
-            key(0xffe3, True)
-            try:
-                tap(ord('z'))
-            finally:
-                key(0xffe3, False)
-            if not values:
-                wait_for(lambda: text('Local folder') != str(grant)+'x', 5, 'Ctrl+Z did not undo the native edit')
+
+    with ExitStack() as stack:
+        if not (RUNTIME_DIR/'pipewire-0').is_socket():
+            audio_log = OUT/'undo-pipewire.log'
+            pw = checked_start(stack, ['pipewire'], audio_log)
+            wait_for(lambda: check_alive(pw, audio_log) or (RUNTIME_DIR/'pipewire-0').is_socket(),
+                     8, 'The private PipeWire server did not start')
+            checked_start(stack, ['wireplumber'], OUT/'undo-wireplumber.log')
+        session, = call(remote, '/org/gnome/Mutter/RemoteDesktop', remote, 'CreateSession')
+
+        def send(method, signature=None, *values):
+            return call(remote, session, remote+'.Session', method,
+                        GLib.Variant(signature, values) if signature else None)
+
+        monitor = call(display, '/org/gnome/Mutter/DisplayConfig', display, 'GetCurrentState')[1][0][0][0]
+        session_id, = call(remote, session, 'org.freedesktop.DBus.Properties', 'Get',
+                           GLib.Variant('(ss)', (remote+'.Session', 'SessionId')))
+        capture, = call(screen, '/org/gnome/Mutter/ScreenCast', screen, 'CreateSession',
+                        GLib.Variant('(a{sv})', ({'remote-desktop-session-id': GLib.Variant('s', session_id)},)))
+        stream, = call(screen, capture, screen+'.Session', 'RecordMonitor',
+                       GLib.Variant('(sa{sv})', (monitor, {})))
+        streams = []
+        subscription = bus.signal_subscribe(screen, screen+'.Stream', 'PipeWireStreamAdded', stream, None,
+                Gio.DBusSignalFlags.NONE, lambda *args: streams.append(args[5].unpack()[0]))
+        stack.callback(bus.signal_unsubscribe, subscription)
+        send('Start')
+        stack.callback(send, 'Stop')
+
+        def key(code, down):
+            # Linux evdev codes, independent of temporary keysym mappings.
+            send('NotifyKeyboardKeycode', '(ub)', code, down)
+            time.sleep(.08)
+
+        def tap(code):
+            key(code, True)
+            key(code, False)
+
+        def move(x, y):
+            send('NotifyPointerMotionAbsolute', '(sdd)', stream, float(x), float(y))
             time.sleep(.15)
-            values.append(text('Local folder'))
-        assert values == [str(grant)]*4, values
-        observed['nativeUndoValues'] = values
-    finally:
-        send('Stop')
+
+        def button():
+            for down in (True, False):
+                send('NotifyPointerButton', '(ib)', 0x110, down)
+                time.sleep(.10)
+
+        tap(42)  # Shift activates the virtual keyboard.
+        def leave_overview():
+            for _ in range(3):
+                active, = call('org.gnome.Shell', '/org/gnome/Shell', 'org.freedesktop.DBus.Properties',
+                               'Get', GLib.Variant('(ss)', ('org.gnome.Shell', 'OverviewActive')))
+                if not active:
+                    return
+                tap(1)  # Escape the initial GNOME overview.
+                time.sleep(.35)
+            raise RuntimeError('The private GNOME overview still covers the window')
+
+        leave_overview()
+        def locate():
+            leave_overview()
+            def stream_node():
+                context = GLib.MainContext.default()
+                while context.pending():
+                    context.iteration(False)
+                return streams
+            video, = wait_for(stream_node, 6, 'The private GNOME monitor did not deliver a capture node')
+            monitor_log = OUT/'undo-capture.log'
+            captured = OUT/'undo-desktop.png'
+            renderer = checked_start(stack, ['gst-launch-1.0', '-q', 'pipewiresrc', f'path={video}', '!',
+                        'videoconvert', '!', 'pngenc', '!', 'multifilesink', 'max-files=2',
+                        'location=/tmp/undo-monitor-%07d.png'], monitor_log)
+            def picture():
+                check_alive(renderer, monitor_log)
+                for frame in sorted(Path('/tmp').glob('undo-monitor-*.png'), reverse=True):
+                    try:
+                        data = frame.read_bytes()
+                    except FileNotFoundError:
+                        continue
+                    if data.endswith(b'IEND\xaeB`\x82'):
+                        captured.write_bytes(data)
+                        return True
+            wait_for(picture, 8, 'No frame from the private GNOME monitor')
+            surface = re.search(r'get_xdg_surface\(new id xdg_surface[#@]\d+, (wl_surface[#@]\d+)\)',
+                                log.read_text()).group(1)
+            # Wayland does not expose a global window origin. Measure it with two
+            # monitor motions and the coordinates delivered to this exact surface.
+            move(500, 376)
+            prefix = len(log.read_text(errors='replace'))
+            move(512, 384)
+
+            def motion():
+                trace = log.read_text(errors='replace')
+                entries = re.findall(r'wl_pointer[#@]\d+\.enter\(\d+, (wl_surface[#@]\d+),', trace)
+                coords = re.findall(r'wl_pointer[#@]\d+\.motion\(\d+, ([\d.]+), ([\d.]+)\)', trace[prefix:])
+                if entries and entries[-1] == surface and coords:
+                    return tuple(map(float, coords[-1]))
+            sx, sy = wait_for(motion, 5, 'The product did not receive monitor motion on its Wayland surface')
+            origin = (512-sx, 384-sy)
+            observed['screenInput'] = dict(monitor=monitor, surface=surface, windowOrigin=origin)
+
+            def point(node):
+                rect = Atspi.Component.get_extents(node, Atspi.CoordType.WINDOW)
+                move(origin[0]+rect.x+rect.width/2, origin[1]+rect.y+rect.height/2)
+                button()
+
+            return point
+
+        move(512, 384)
+        yield locate, key, tap
+        observed['waylandKeyboardEvents'] = {
+            event: len(re.findall(r'wl_keyboard[#@]\d+\.' + event + r'\(', log.read_text()))
+            for event in ('enter', 'leave', 'key')
+        }
+        assert observed['waylandKeyboardEvents']['key'] > 0
 
 
-def edit_existing(report, media, grant, baseline, config, legacy, check_undo):
+def undo_path_edit(observed, grant, toggle, keyboard):
+    def focused():
+        return field('Local folder').get_state_set().contains(Atspi.StateType.FOCUSED)
+
+    locate, key, tap = keyboard
+    point = locate()
+    point(field('Local folder'))
+    wait_for(focused, 5, 'The read-only Local folder field did not take keyboard focus')
+    shown = text('Local folder')
+    observed.update(displayHadKeyboardFocus=True, focusedDisplayAttempt=shown,
+                    distinctHostDisplay=shown != str(grant))
+    assert observed['distinctHostDisplay'], 'The native Undo comparison requires a distinct host label'
+    time.sleep(1.2)
+    point(control(MANUAL, ('check box',)))
+    toggle()
+    point(field('Local folder'))
+    wait_for(focused, 5, 'The editable Local folder field did not take keyboard focus')
+    time.sleep(1.2)
+    log = OUT/'edit-existing-desktop.log'
+    start = len(log.read_text(errors='replace'))
+    tap(107)  # End
+    tap(45)   # x
+    wait_for(lambda: text('Local folder') == str(grant)+'x', 5, 'The native edit did not reach the raw path')
+    observed['nativeTyped'] = text('Local folder')
+    time.sleep(1.2)
+    values = []
+    for _ in range(4):
+        assert focused()
+        key(29, True)  # Ctrl+Z
+        try:
+            tap(44)
+        finally:
+            key(29, False)
+        if not values:
+            wait_for(lambda: text('Local folder') != str(grant)+'x', 5, 'Ctrl+Z did not undo the native edit')
+        values.append(text('Local folder'))
+    assert values == [str(grant)]*4, values
+    observed['nativeUndoValues'] = values
+    expected = [(107, 1), (107, 0), (45, 1), (45, 0)] + [(29, 1), (44, 1), (44, 0), (29, 0)]*4
+    by_keyboard = {}
+    trace = log.read_text(errors='replace')[start:]
+    for keyboard_id, code, down in re.findall(r'wl_keyboard[#@](\d+)\.key\(\d+, \d+, (\d+), ([01])\)', trace):
+        by_keyboard.setdefault(keyboard_id, []).append((int(code), int(down)))
+    observed['verifiedWaylandKeyboards'] = [device for device, events in by_keyboard.items() if events == expected]
+    assert observed['verifiedWaylandKeyboards'], 'No Wayland keyboard delivered the complete End, x and Ctrl+Z sequence'
+
+
+def edit_existing(report, media, grant, baseline, config, legacy, keyboard):
     click('Folders')
     # A stock portal may return an original name or just the capability path.
     click(f'(?:{re.escape(str(media))}|{re.escape(str(grant))})', pattern=True)
@@ -128,28 +235,22 @@ def edit_existing(report, media, grant, baseline, config, legacy, check_undo):
         type_value('Immich album', baseline['albumName'] + ' temporary')
         type_value('Immich album', baseline['albumName'])
     else:
-        observed['undoRequested'] = check_undo
-        if check_undo:
-            observed['displayHadKeyboardFocus'] = focus_path()
-            time.sleep(1.2)
-            observed['focusedDisplayAttempt'] = text('Local folder')
-            observed['distinctHostDisplay'] = observed['focusedDisplayAttempt'] != str(grant)
+        observed['undoRequested'] = bool(keyboard)
         toggle = control(MANUAL, ('check box',))
         assert not toggle.get_state_set().contains(Atspi.StateType.CHECKED)
-        click(MANUAL)
-        wait_for(lambda: text('Local folder') == str(grant), 8, 'The edit field did not expose the original grant')
-        observed['rawBeforeTyping'] = text('Local folder')
-        assert sha(config) == observed['initialYamlSha256'] and installed_worker('describe')['sources'][0] == baseline
-        observed['unchangedOnToggle'] = True
-        if check_undo:
-            try:
-                undo_path_edit(observed, grant)
-            finally:
-                trace = (OUT/'edit-existing-desktop.log').read_text(errors='replace')
-                observed['waylandKeyboardEvents'] = {
-                    event: len(re.findall(r'wl_keyboard[#@]\d+\.' + event + r'\(', trace))
-                    for event in ('enter', 'leave', 'key')
-                }
+
+        def manual_path():
+            wait_for(lambda: text('Local folder') == str(grant), 8, 'The edit field did not expose the original grant')
+            assert control(MANUAL, ('check box',)).get_state_set().contains(Atspi.StateType.CHECKED)
+            observed['rawBeforeTyping'] = text('Local folder')
+            assert sha(config) == observed['initialYamlSha256'] and installed_worker('describe')['sources'][0] == baseline
+            observed['unchangedOnToggle'] = True
+
+        if keyboard:
+            undo_path_edit(observed, grant, manual_path, keyboard)
+        else:
+            click(MANUAL)
+            manual_path()
         type_value('Local folder', str(media))
         assert sha(config) == observed['initialYamlSha256'], 'Typing saved the draft before Save and apply'
     click('Save and apply')
@@ -222,8 +323,10 @@ def trial(report, ip, grant, media):
         names = {independent.name} if legacy else {independent.name, camera.name}
         def complete():
             return {r[1] for r in rows()} == names
-        report['sessions'].append(desktop('edit-existing', report['first'], complete, profile, transfers,
-            after_map=lambda: edit_existing(report, media, grant, initial[0], active/'config.yaml', legacy, pins['checkPortalUndo'])))
+        test_input = wayland_input(report.setdefault('waylandInput', {})) if pins['checkPortalUndo'] else nullcontext()
+        with test_input as keyboard:
+            report['sessions'].append(desktop('edit-existing', report['first'], complete, profile, transfers,
+                after_map=lambda: edit_existing(report, media, grant, initial[0], active/'config.yaml', legacy, keyboard)))
         saved = installed_worker('describe')['sources']
         assert saved == expected
         after = files_at(profile)
