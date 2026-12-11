@@ -55,6 +55,18 @@ The archive contains the following evidence.
 
 ## Reproduce or update the source index
 
+At `77ecfed4`, the retained registry and a fresh extraction of the cached
+crates produced the same 20 files for the four targets on Linux x64.
+Both offline runs recorded receipt SHA-256
+`4838c22faba4dc01cda122779122a08c1c9d7a379d38193952fcbef03312387d`.
+Compared with `201f47dc`, only the three project inventories changed.
+Each records the new hashes of `permissions.rs` and `requirements.rs`
+under `rust/crates/ifw-immich/src/access/` from `e9113400`. Both Windows
+indices accepted the two matching selections. Each verifier rejected
+the other revision's inventory in both directions. See
+`artifacts/rust/prototype/77ecfed/combined-selection/verified.json`.
+This comparison covers source selection before native compilation.
+
 For the recursive Linux upload-new watcher at `201f47dc`, two offline
 resolvers on Linux x64 produced the same 20 files. One used the retained
 registry and the other extracted the original crate archives. Both receipts
@@ -246,6 +258,8 @@ python3 -B tools/rust-qa/combined-profile/ordinary/windows/source_index.py --ori
 ```
 
 The generator verifies the supplied receipt digest and every x64 file before printing the index.
+For the ARM64 index, repeat the command with `--target aarch64-pc-windows-msvc`
+using the same selection and receipt.
 Review source, graph and notice differences against the previous selection before committing an
 updated index. The native compiler always reads the checked-in index. For the
 selection at `41f4c91` both Windows indexes derive from receipt SHA-256
