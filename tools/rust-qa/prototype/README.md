@@ -767,6 +767,29 @@ survive refusal and restart. The earlier `c0ad020` package uses
 to exercise delayed results while connection settings are being edited.
 [Windows x64 procedure](shipping-handover/windows/README.md#optional-and-required-album-permissions-on-windows).
 
+Repeat with `--check-permission-draft cleanup-read` and
+`--check-permission-draft cleanup-download`, using a fresh output directory
+each time. The editor first accepts an upload folder despite one denied
+permission. Switch on **Permanently delete local files after verified upload**.
+The same denial must now block Apply. Check that the previous watcher,
+saved YAML, local original and single upload mapping survive. A delayed
+denial for the earlier draft must disappear when local deletion is disabled.
+
+Run the [worker comparison](cleanup_permissions.py) against a disposable
+Immich server. The first command checks an offline save. The second lets the
+older Rust worker at `170eb55a` apply the same settings in a new profile.
+
+```sh
+python3 -B tools/rust-qa/prototype/cleanup_permissions.py "$worker"
+python3 -B tools/rust-qa/prototype/cleanup_permissions.py "$worker" --previous "$old_worker"
+```
+
+In both modes, check each missing permission separately. After correcting
+the key, verify the existing server ID for an upload-all retry and add a new
+photo after the upload-new watcher finishes its initial scan. Compare the
+originals and active asset IDs after restarting the worker. The key for
+this recovery has only `asset.upload`, `asset.read` and `asset.download`.
+
 Run the [ordinary worker trial](permission_diagnostics.py) to compare saved
 and edited checks, both final Apply results, an inconclusive endpoint and
 HTTP failures. The [signed .NET comparison](permission_oracle.py) accepts

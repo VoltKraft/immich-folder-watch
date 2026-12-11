@@ -756,6 +756,16 @@ the real Immich 3.4.2 API. [Packages, controls and native receipts](../status.md
 
 ### Permission results in the x64 prototype editor
 
+At `e9113400` the local deletion option requires `asset.read` and
+`asset.download` for both upload modes. This extends the .NET check to cover
+the Rust worker's verification of active server originals. The isolated
+Immich 3.4.2 comparison confirmed that each right is necessary. For an
+unnamed upload folder, these two permissions and `asset.upload` sufficed.
+On GNOME, changing just the cleanup option turned the same permission
+denial into a blocking error. The saved watcher, photo and transfer history
+survived. The [package comparisons](../status.md#permission-checks-before-local-deletion)
+record the GNOME, previous-worker and offline-save results separately.
+
 The package at `9c115b9` continued to display a successful upload permission
 after a key edit on both GNOME and the local Windows x64 desktop. A GNOME
 trial also observed all ten previous successful rows after changes to the

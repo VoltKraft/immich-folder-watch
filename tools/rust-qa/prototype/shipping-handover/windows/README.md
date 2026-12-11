@@ -1094,6 +1094,28 @@ reported both files unchanged on restart. The receipt is
 
 ### Optional and required album permissions on Windows
 
+On a fresh Server 2025 x64 VM, run the
+[local installer](../../../windows-local/desktop-connection/README.md)
+with the selected ZIP and the receipt for its two matching package builds.
+
+```sh
+python3 -B tools/rust-qa/windows-local/desktop-connection/install.py \
+  "$windows_iso" "$python_zip" "$windows_package" "$windows_receipt" "$new_evidence" \
+  --trial cleanup-permissions --storage encrypted-local --guest-ram-mib 3072
+```
+
+The standard account uses separate profiles for `album.update`, `asset.read`
+and `asset.download`. A private HTTP peer refuses one permission per profile.
+For the last two, the only edit that makes the denial blocking is enabling
+local deletion after upload. The [live settings check](../../windows_live_apply.py)
+holds an earlier key's successful response while the user changes the key.
+Also check the delayed denial while the folder settings change. After each
+restart compare the saved folder, NTFS identity, bytes, upload count, database
+row and account clock with the successful upload before the refused edit.
+
+For the historical album-only comparison on the original disposable overlay,
+use the following procedure.
+
 Follow the [local Windows first-launch procedure](#windows-first-launch-against-immich-342)
 with a new output directory. Add `--permission-report fixed` when preparing
 the DVD with [real_immich.py](real_immich.py). Use `--permission-report control`

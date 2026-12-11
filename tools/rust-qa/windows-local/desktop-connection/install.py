@@ -1,6 +1,7 @@
 """Install a fresh Desktop Experience guest and collect an ordinary editor trial."""
 import argparse
 import base64
+import hashlib
 from contextlib import contextmanager, ExitStack, nullcontext
 import importlib.util
 import json
@@ -111,7 +112,8 @@ def answer(seed, compact, standard=None):
 
 def observer_files(job, trial, output, *, compare_albums=False, compare_inventory=False, compare_membership=False,
                    compare_rollback=False, compare_hot=False, compare_batch=False, first_start=False, runtime_control=False, portable_update=False,
-                   check_login_connection=False, check_tray_restart=False, check_build_language=False, check_realtime_history=False, log_target=False, service_inputs=(), service_profile_guards=False, check_login_peer=False, check_upload_new_replacement=False, check_encoded_inventory=False):
+                   check_login_connection=False, check_tray_restart=False, check_build_language=False, check_realtime_history=False, log_target=False, service_inputs=(), service_profile_guards=False, check_login_peer=False, check_upload_new_replacement=False, check_encoded_inventory=False,
+                   check_cleanup_permissions=False):
     files = {}
     if trial == 'upload-new-in-place':
         job.mkdir(exist_ok=True)
@@ -227,6 +229,8 @@ def observer_files(job, trial, output, *, compare_albums=False, compare_inventor
             files.update(observer_files(job, 'connection-details', output))
         if log_target:
             files.update(observer_files(job, 'log-target', output))
+        if check_cleanup_permissions:
+            files.update(observer_files(job, 'cleanup-permissions', output))
         return files
     if trial in GUIDED_STAGES:
         names = json.loads((HERE / 'guided-observer.json').read_bytes())
@@ -293,6 +297,10 @@ def observer_files(job, trial, output, *, compare_albums=False, compare_inventor
         sources = ('worker_flow.py', 'windows_editor.py', 'shipping-handover/windows/launch_controls.ps1',
                    'shipping-handover/windows/settings_controls.ps1', 'shipping-handover/windows/log_target.py',
                    'shipping-handover/windows/log_target.ps1')
+    if trial == 'cleanup-permissions':
+        sources = ('worker_flow.py', 'windows_editor.py', 'windows_guest.py', 'windows_live_apply.py',
+                   'shipping-handover/windows/launch_controls.ps1', 'shipping-handover/windows/permission_report.py',
+                   'shipping-handover/windows/permission_report.ps1')
     if trial == 'tray-restart':
         files.update(observer_files(job, 'desktop-consumer', output))
         sources = ('worker_flow.py', 'shipping-handover/windows/tray_restart.py',
@@ -397,7 +405,8 @@ def add_hot_control(job, control, files):
 
 def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=None, powershell=None, album_control=None,
             consumer_build=None, inventory_control=None, membership_control=None, rollback_control=None, connection_control=None,
-            hot_control=None, space_control=None, batch_control=None, first_start_control=None, runtime_control=None, portable_update=None, console_login=None, prototype_msi=None, cutover=None, installed_profile=False, check_launch_aliases=False, minor_update=None, minor_guard_probe=False, minor_guard_client=None, check_login_connection=False, minor_shortcut_starts=False, check_tray_restart=False, check_build_language=False, check_realtime_history=False, log_target_control=None, prototype_events=None, service_reference=None, service_successor=None, service_portable=None, connected_service=False, service_profile_guards=False, service_rdp_guard=False, check_login_peer=False, check_upload_new_replacement=False, ntfs_inputs=None, check_encoded_inventory=False, prototype_event_update=None):
+            hot_control=None, space_control=None, batch_control=None, first_start_control=None, runtime_control=None, portable_update=None, console_login=None, prototype_msi=None, cutover=None, installed_profile=False, check_launch_aliases=False, minor_update=None, minor_guard_probe=False, minor_guard_client=None, check_login_connection=False, minor_shortcut_starts=False, check_tray_restart=False, check_build_language=False, check_realtime_history=False, log_target_control=None, prototype_events=None, service_reference=None, service_successor=None, service_portable=None, connected_service=False, service_profile_guards=False, service_rdp_guard=False, check_login_peer=False, check_upload_new_replacement=False, ntfs_inputs=None, check_encoded_inventory=False, prototype_event_update=None,
+            check_cleanup_permissions=False):
     if bootstrap.digest(iso) != bootstrap.ISO_SHA or bootstrap.digest(python) != bootstrap.PYTHON_SHA:
         raise ValueError('The ISO or Python runtime differs from the verified input.')
     receipt = json.loads(receipt_file.read_bytes())
@@ -539,6 +548,8 @@ def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=N
             inputs[key]['checkRealtimeHistory'] = True
         if check_build_language:
             inputs[key]['checkBuildLanguage'] = True
+        if check_cleanup_permissions:
+            inputs[key]['checkCleanupPermissions'] = True
         if check_tray_restart:
             inputs[key]['checkTrayRestart'] = True
     if consumer_build:
@@ -767,6 +778,9 @@ def validate_result(inputs, desktop, result):
     if inputs['trial'] == 'album-selection':
         runpy.run_path(str(HERE/'album_selection_peer.py'))['verify_guest'](inputs, result)
         return
+    if inputs['trial'] == 'cleanup-permissions':
+        runpy.run_path(str(QA/'shipping-handover/windows/permission_report.py'))['verify'](inputs, desktop, result)
+        return
     if inputs['trial'] == 'build-language':
         verify = runpy.run_path(str(QA/'shipping-handover/windows/build_language.py'))['verify']
         verify(result, inputs['revision'], dict(session=desktop['session'], startupTarget=r'C:\ifw-ui\app\immich-folder-watch.exe'),
@@ -920,6 +934,29 @@ def serial_records(root):
             yield phase, details
 
 
+def save_cleanup_permissions(output, inputs, stats, phase, details):
+    """Keep the original login receipt and guest shutdown independent of this extra check."""
+    try:
+        payload = base64.b64decode(details, validate=True)
+        if len(payload) > 131072:
+            raise ValueError('Unexpected permission report length.')
+        if phase == b'CLEANUPFAILURE':
+            raise RuntimeError(payload.decode('utf-8', errors='replace'))
+        if phase != b'CLEANUPPERMISSIONS' or 'portableLoginSha256' not in stats:
+            raise ValueError('Expected the verified Windows sign-in before the permission report.')
+        native = output/'cleanup-permissions.json'
+        native.write_bytes(payload)
+        stats['cleanupPermissionsSha256'] = bootstrap.digest(native)
+        desktop = dict(stats['desktop'], session=stats['portableLoginSession'],
+                       explorer=stats['portableLoginExplorer'], startupTarget=stats['portableLoginTarget'])
+        validate_result(dict(inputs, trial='cleanup-permissions'), desktop, json.loads(payload))
+    except (AssertionError, AttributeError, IndexError, KeyError, OSError, RuntimeError, TypeError, ValueError) as error:
+        write_json(output/'cleanup-permissions-failure.json', f'{type(error).__name__}: {error}')
+        stats['cleanupPermissionsAccepted'] = False
+    else:
+        stats['cleanupPermissionsAccepted'] = True
+
+
 def save_result(output, inputs, stats, details):
     payload = base64.b64decode(details, validate=True)
     result = json.loads(payload)
@@ -939,11 +976,17 @@ def save_result(output, inputs, stats, details):
         raise RuntimeError('The desktop report differs from the native MSI operation receipts.')
     combined_membership = inputs['trial']=='guided-handover' and 'membershipControl' in inputs
     if ('firstStartControl' in inputs or 'batchControl' in inputs or 'albumControl' in inputs or 'syncInventoryControl' in inputs or 'hotJournalControl' in inputs or combined_membership or inputs['trial'] in
-            ('three-folders', 'album-selection', 'build-language', 'log-target', 'real-immich-https', 'real-immich-video', 'guided-return', 'desktop-consumer', 'tray-restart',
+            ('three-folders', 'album-selection', 'build-language', 'log-target', 'cleanup-permissions', 'real-immich-https', 'real-immich-video', 'guided-return', 'desktop-consumer', 'tray-restart',
              'offline-membership', 'membership-interruption', 'offline-connection', 'prototype-msi', 'installed-cutover')):
         original = output/'native-com1-result.json'
         original.write_bytes(payload)
         stats['nativeDesktopSha256'] = bootstrap.digest(original)
+        if inputs.get('portableUpdate', {}).get('checkCleanupPermissions') and (
+                'cleanupPermissionsAccepted' not in stats or stats.get('portableLoginSha256') != stats['nativeDesktopSha256']):
+            if stats.get('cleanupPermissionsAccepted') is not False:
+                write_json(output/'cleanup-permissions-failure.json',
+                           'Missing permission report or different final Windows sign-in receipt.')
+            stats['cleanupPermissionsAccepted'] = False
         if combined_membership and stats['nativeDesktopSha256'] != stats.get('membershipGuidedSha256'):
             raise RuntimeError('The membership and guided results came from different desktop runs.')
         if 'syncInventoryControl' in inputs:
@@ -1314,6 +1357,7 @@ def observe(root, output, iso, inputs, stats, requested, backend, console_login=
                     check_login = inputs.get('portableUpdate', {}).get('checkConnectionDetails')
                     check_tray = inputs.get('portableUpdate', {}).get('checkTrayRestart')
                     check_language = inputs.get('portableUpdate', {}).get('checkBuildLanguage')
+                    check_cleanup = inputs.get('portableUpdate', {}).get('checkCleanupPermissions')
                     check_realtime = inputs.get('portableUpdate', {}).get('checkRealtimeHistory')
                     if (inputs.get('checkUploadNewReplacement') and phase in (b'NTFS-UPLOAD-NEW', b'NTFS-UPLOAD-FAILURE')
                             and 'uploadNewReplacementAccepted' not in stats):
@@ -1348,12 +1392,19 @@ def observe(root, output, iso, inputs, stats, requested, backend, console_login=
                         write_json(output/'realtime-history-failure.json', base64.b64decode(details, validate=True).decode('utf-8'))
                         stats['realtimeHistoryAccepted'] = False
                     check_target = 'logTargetControl' in inputs and 'portableUpdate' in inputs
-                    if (check_login or check_tray or check_language or check_realtime or check_target) and phase == b'LOGINPROOF' and 'portableLoginSession' not in stats:
-                        login = json.loads(base64.b64decode(details, validate=True))
+                    if (check_login or check_tray or check_language or check_realtime or check_target or check_cleanup) and phase == b'LOGINPROOF' and 'portableLoginSession' not in stats:
+                        login_bytes = base64.b64decode(details, validate=True)
+                        login = json.loads(login_bytes)
                         validate_result(inputs, stats['desktop'], login)
                         write_json(output/'portable-signin.json', login)
                         stats['portableLoginSession'] = login['windowsLogin']['session']
                         stats['portableLoginExplorer'] = login['windowsLogin']['explorer']
+                        if check_cleanup:
+                            stats['portableLoginTarget'] = login['windowsLogin']['startupTarget']
+                            stats['portableLoginSha256'] = hashlib.sha256(login_bytes).hexdigest()
+                    if (check_cleanup and phase in (b'CLEANUPPERMISSIONS', b'CLEANUPFAILURE')
+                            and 'cleanupPermissionsAccepted' not in stats):
+                        save_cleanup_permissions(output, inputs, stats, phase, details)
                     if check_target and phase == b'LOGTARGET':
                         payload = base64.b64decode(details, validate=True)
                         observation = json.loads(payload)
@@ -1446,6 +1497,7 @@ def observe(root, output, iso, inputs, stats, requested, backend, console_login=
                                                           service_inputs=inputs.get('msiBuildInputs', {}), service_profile_guards=inputs.get('serviceProfileGuards', False),
                                                           check_upload_new_replacement=inputs.get('checkUploadNewReplacement', False),
                                                           check_build_language=bool(inputs.get('portableUpdate', {}).get('checkBuildLanguage')),
+                                                          check_cleanup_permissions=bool(inputs.get('portableUpdate', {}).get('checkCleanupPermissions')),
                                                           check_tray_restart=bool(inputs.get('portableUpdate', {}).get('checkTrayRestart')),
                                                           check_encoded_inventory=bool(inputs.get('portableUpdate', {}).get('checkEncodedInventory')),
                                                           check_login_peer=bool(inputs.get('portableUpdate', {}).get('checkLoginPeer')),
@@ -1474,6 +1526,7 @@ def observe(root, output, iso, inputs, stats, requested, backend, console_login=
                                                             service_inputs=inputs.get('msiBuildInputs', {}), service_profile_guards=inputs.get('serviceProfileGuards', False),
                                                             check_upload_new_replacement=inputs.get('checkUploadNewReplacement', False),
                                                             check_build_language=bool(inputs.get('portableUpdate', {}).get('checkBuildLanguage')),
+                                                            check_cleanup_permissions=bool(inputs.get('portableUpdate', {}).get('checkCleanupPermissions')),
                                                             check_tray_restart=bool(inputs.get('portableUpdate', {}).get('checkTrayRestart')),
                                                             check_encoded_inventory=bool(inputs.get('portableUpdate', {}).get('checkEncodedInventory')),
                                                             check_login_peer=bool(inputs.get('portableUpdate', {}).get('checkLoginPeer')),
@@ -1530,7 +1583,7 @@ def main():
     parser.add_argument('--guest-ram-mib', type=int, choices=(2048, 3072, 4096), default=DEFAULT_GUEST_RAM_MIB,
                         help='fixed Windows guest RAM in MiB (default 2048)')
     parser.add_argument('--trial', choices=('connection-history','connection-details','log-target','tray-restart','real-immich','desktop-consumer','offline-membership',
-                                          'membership-interruption','upload-new-in-place','album-selection',*DEFERRED_OBSERVERS), default='connection-history')
+                                          'membership-interruption','upload-new-in-place','album-selection','cleanup-permissions',*DEFERRED_OBSERVERS), default='connection-history')
     parser.add_argument('--log-target-control', nargs=2, type=Path, metavar=('OLD_ZIP','OLD_RECEIPT'),
                         help='Compare the archived worker before the foreign-target editor trial')
     parser.add_argument('--check-tray-restart', action='store_true',
@@ -1582,6 +1635,8 @@ def main():
                         help='Observe mixed-case hidden starts directly and through the portable starter after sign-in.')
     parser.add_argument('--check-realtime-history', action='store_true',
                         help='Compare the two packaged workers’ saved realtime activity before Windows signs out.')
+    parser.add_argument('--check-cleanup-permissions', action='store_true',
+                        help='Check upload cleanup permissions in separate profiles after portable Windows sign-in.')
     parser.add_argument('--check-build-language', action='store_true',
                         help='Read the offline build and saved language in the relocated editor after sign-in.')
     parser.add_argument('--check-login-connection', action='store_true',
@@ -1616,7 +1671,7 @@ def main():
         parser.error('Use --upload-new-ntfs-inputs with --trial upload-new-in-place.')
     if args.check_tray_restart and not args.portable_update_from:
         parser.error('Use --check-tray-restart with --portable-update-from.')
-    if (args.check_launch_aliases or args.check_login_connection or args.check_build_language or args.check_realtime_history or args.check_portable_login_peer) and not args.portable_update_from:
+    if (args.check_launch_aliases or args.check_login_connection or args.check_cleanup_permissions or args.check_build_language or args.check_realtime_history or args.check_portable_login_peer) and not args.portable_update_from:
         parser.error('Use post-login checks with --portable-update-from.')
     if args.check_encoded_inventory and not args.check_portable_login_peer:
         parser.error('Use --check-encoded-inventory with --check-portable-login-peer.')
@@ -1752,7 +1807,8 @@ def main():
             inputs = prepare(root,iso,args.python_zip,args.package,args.receipt,args.storage,args.trial,output,
                              args.msi,args.powershell,args.album_control,args.consumer_build,args.sync_inventory_control,
                              args.membership_control,args.rollback_control,args.connection_control,args.hot_journal_control,
-                             args.hot_space_control,args.batch_control,args.first_start_control,args.runtime_control,args.portable_update_from,console_login,args.prototype_msi_inputs,args.cutover_inputs,args.installed_profile,args.check_launch_aliases,args.minor_update,args.minor_guard_probe,args.minor_guard_client,args.check_login_connection,args.minor_shortcut_starts,check_tray_restart=args.check_tray_restart,check_build_language=args.check_build_language,check_realtime_history=args.check_realtime_history,log_target_control=args.log_target_control,prototype_events=args.prototype_event_log_inputs,service_reference=args.service_reference,service_successor=args.service_successor_inputs,service_portable=args.service_portable_inputs,connected_service=args.connected_service,service_profile_guards=args.service_profile_guards,service_rdp_guard=args.service_rdp_guard,check_login_peer=args.check_portable_login_peer,check_upload_new_replacement=args.check_upload_new_replacement,ntfs_inputs=args.upload_new_ntfs_inputs,check_encoded_inventory=args.check_encoded_inventory,prototype_event_update=args.prototype_event_update_inputs)
+                             args.hot_space_control,args.batch_control,args.first_start_control,args.runtime_control,args.portable_update_from,console_login,args.prototype_msi_inputs,args.cutover_inputs,args.installed_profile,args.check_launch_aliases,args.minor_update,args.minor_guard_probe,args.minor_guard_client,args.check_login_connection,args.minor_shortcut_starts,check_tray_restart=args.check_tray_restart,check_build_language=args.check_build_language,check_realtime_history=args.check_realtime_history,log_target_control=args.log_target_control,prototype_events=args.prototype_event_log_inputs,service_reference=args.service_reference,service_successor=args.service_successor_inputs,service_portable=args.service_portable_inputs,connected_service=args.connected_service,service_profile_guards=args.service_profile_guards,service_rdp_guard=args.service_rdp_guard,check_login_peer=args.check_portable_login_peer,check_upload_new_replacement=args.check_upload_new_replacement,ntfs_inputs=args.upload_new_ntfs_inputs,check_encoded_inventory=args.check_encoded_inventory,prototype_event_update=args.prototype_event_update_inputs,
+                             check_cleanup_permissions=args.check_cleanup_permissions)
             write_json(output/'inputs.json',inputs)
             if requested:
                 raise InterruptedError(f'Supervisor received {requested[0]}.')
@@ -1795,6 +1851,8 @@ def main():
                 raise RuntimeError('The packaged workers did not confirm both realtime log histories.')
             if args.portable_update_from and args.log_target_control and not stats.get('logTargetAccepted'):
                 raise RuntimeError('The log target comparison after the portable sign-in did not pass.')
+            if args.check_cleanup_permissions and not stats.get('cleanupPermissionsAccepted'):
+                raise RuntimeError('The permission trial after Windows sign-in did not pass. See cleanup-permissions-failure.json.')
             if args.check_build_language and not stats.get('buildLanguageAccepted'):
                 raise RuntimeError('The signed-in desktop did not verify both local versions and language selections.')
             if args.check_tray_restart and not stats.get('trayRestartAccepted'):

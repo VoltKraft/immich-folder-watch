@@ -66,7 +66,7 @@ try {
         $checked=& $observeLogin -Pending $nextLogin -Edition $ready -CheckLaunchAliases:([bool]$job.portableUpdate.checkLaunchAliases)
         $bytes=[IO.File]::ReadAllBytes($checked)
         if ($bytes.Length -gt 131072) {throw "Portable sign-in result has $($bytes.Length) bytes; maximum is 131072."}
-        if ($job.portableUpdate.checkConnectionDetails -or $job.portableUpdate.checkTrayRestart -or $job.portableUpdate.checkBuildLanguage -or $job.portableUpdate.checkRealtimeHistory -or $job.logTargetControl) {
+        if ($job.portableUpdate.checkConnectionDetails -or $job.portableUpdate.checkTrayRestart -or $job.portableUpdate.checkBuildLanguage -or $job.portableUpdate.checkRealtimeHistory -or $job.logTargetControl -or $job.portableUpdate.checkCleanupPermissions) {
             $port.WriteLine('IFW-DESKTOP LOGINPROOF ' + [Convert]::ToBase64String($bytes))
             $login = Get-Content -Raw -Encoding UTF8 -LiteralPath $checked | ConvertFrom-Json
         }
@@ -95,6 +95,30 @@ try {
             $observed = [IO.File]::ReadAllBytes($out)
             if ($observed.Length -gt 131072) {throw 'Unexpected connection diagnostics result size.'}
             $port.WriteLine('IFW-DESKTOP CONNECTIONDETAILS ' + [Convert]::ToBase64String($observed))
+        }
+        if ($job.portableUpdate.checkCleanupPermissions) {
+            # Keep the original sign-in result deliverable even if this independent observation fails.
+            $script=Join-Path $jobs 'tools\rust-qa\prototype\shipping-handover\windows\permission_report.py'
+            $out='C:\ifw-ui\cleanup-permissions.json'
+            $diagnostic='C:\ifw-ui\cleanup-permissions.err'
+            $observer=$null
+            try {
+                $observer=Start-Process -FilePath 'C:\ifw-runtime\python.exe' -PassThru -NoNewWindow -RedirectStandardError $diagnostic -ArgumentList @(
+                    '-X','utf8','-IB',('"'+$script+'"'),('"'+$login.windowsLogin.startupTarget+'"'),'--output',('"'+$out+'"'))
+                $null=$observer.Handle
+                if (-not $observer.WaitForExit(900000)) {
+                    $observer.Kill()
+                    throw 'The permission observer did not finish in 15 minutes.'
+                }
+                if ($observer.ExitCode -ne 0) { throw ('Permission observer failed. '+[IO.File]::ReadAllText($diagnostic)) }
+                $observed=[IO.File]::ReadAllBytes($out)
+                if ($observed.Length -gt 131072) {throw 'Unexpected permission report size.'}
+                $port.WriteLine('IFW-DESKTOP CLEANUPPERMISSIONS '+[Convert]::ToBase64String($observed))
+            } catch {
+                $message=$_.Exception.Message
+                $message=$message.Substring([Math]::Max(0,$message.Length-3500))
+                $port.WriteLine('IFW-DESKTOP CLEANUPFAILURE '+[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($message)))
+            } finally { if ($observer) { $observer.Dispose() } }
         }
         if ($job.portableUpdate.checkBuildLanguage) {
             $script=Join-Path $jobs 'tools\rust-qa\prototype\shipping-handover\windows\build_language.py'
@@ -136,6 +160,7 @@ try {
         'connection-history' { 'connection_history_ui.py' }
         'connection-details' { 'connection_history_ui.py' }
         'log-target' { 'log_target.py' }
+        'cleanup-permissions' { 'permission_report.py' }
         'tray-restart' { 'tray_restart.py' }
         'build-language' { 'build_language.py' }
         'real-immich' { 'real_immich_guest.py' }
@@ -230,7 +255,7 @@ try {
         $stderr = $process.StandardError.ReadToEndAsync()
         $timeout = if ($job.mode -in 'prototype-msi','installed-cutover') { 1500000 }
                    elseif ($job.syncInventoryControl) { 3300000 }
-                   elseif ($job.mode -in 'real-immich','real-immich-https','real-immich-video','guided-handover','guided-return','guided-repeat','three-folders','album-selection','offline-membership','membership-interruption','offline-connection','upload-new-in-place') { 900000 }
+                   elseif ($job.mode -in 'real-immich','real-immich-https','real-immich-video','guided-handover','guided-return','guided-repeat','three-folders','album-selection','cleanup-permissions','offline-membership','membership-interruption','offline-connection','upload-new-in-place') { 900000 }
                    else { 360000 }
         if (-not $process.WaitForExit($timeout)) { throw 'The Windows UI observer timed out.' }
         if ($job.checkUploadNewReplacement -and $attempt -eq 1) {

@@ -14,6 +14,20 @@ import time
 HERE = Path(__file__).resolve().parent
 
 
+def delayed_inspection(request, accepted_key, receipts, respond):
+    """Keep the original draft's ping open until the native editor changes its key."""
+    request.server.delayed_requests.append([request.command, request.path])
+    if request.path == "/api/server/ping" and not (receipts / "inspection-started").exists():
+        (receipts / "inspection-started").touch()
+        deadline = time.monotonic() + 25
+        while not (receipts / "release-inspection").exists():
+            if time.monotonic() >= deadline:
+                return request.respond(503, {})
+            time.sleep(0.05)
+    request.headers.replace_header("x-api-key", accepted_key)
+    return respond()
+
+
 def trial(gui, worker, profile, connection_tools=False):
     gui, worker = Path(gui).resolve(strict=True), Path(worker).resolve(strict=True)
     if gui.name != "immich-folder-watch.exe" or worker != gui.with_name("immich-folder-watch-worker.exe"):
@@ -42,15 +56,7 @@ def trial(gui, worker, profile, connection_tools=False):
         def dispatch(self):
             key = self.headers.get("x-api-key")
             if key == delayed_key:
-                self.server.delayed_requests.append([self.command, self.path])
-                if self.path == "/api/server/ping" and not (receipts / "inspection-started").exists():
-                    (receipts / "inspection-started").touch()
-                    deadline = time.monotonic() + 25
-                    while not (receipts / "release-inspection").exists():
-                        if time.monotonic() >= deadline:
-                            return self.respond(503, {})
-                        time.sleep(0.05)
-                self.headers.replace_header("x-api-key", fixture["KEY"])
+                return delayed_inspection(self, fixture["KEY"], receipts, super().request)
             elif key == "valid-during-initial-check-only":
                 if self.path == "/api/server/ping":
                     self.server.transient += 1

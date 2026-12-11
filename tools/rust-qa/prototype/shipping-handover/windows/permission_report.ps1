@@ -4,6 +4,11 @@ $mode=$phase
 $gui=$env:IFW_EDITOR_EXE
 $fixed=$case -eq 'fixed'
 $blocked=$phase -eq 'blocked'
+$permission=$env:IFW_PERMISSION_NAME
+$photo=$env:IFW_HAS_PHOTO -eq '1'
+$cleanup='Permanently delete local files after verified upload'
+$editorStart=$identity.StartTime.ToUniversalTime().ToString('o')
+$editorSession=$identity.SessionId
 $sep=' '+[char]0xb7+' '
 Add-Type -TypeDefinition @'
 using System;
@@ -30,7 +35,8 @@ function Names {
         try {
             $s=$n.Current
             if($s.ProcessId -eq $proc.Id -and -not $s.IsOffscreen -and $s.Name){
-                if($s.Name.Contains($env:IFW_PRIVATE_REPLY_MARKER) -or $s.Name.Contains($env:IFW_PRIVATE_KEY_MARKER)){
+                if($s.Name.Contains($env:IFW_PRIVATE_REPLY_MARKER) -or $s.Name.Contains($env:IFW_PRIVATE_KEY_MARKER) -or
+                   $s.Name.Contains($env:IFW_DELAYED_KEY) -or $s.Name.Contains($env:IFW_EDITOR_BAD)){
                     throw 'A private fixture value appeared in ordinary status'
                 }
                 $s.Name
@@ -49,8 +55,9 @@ function Read-Report {
     # The detail expander is below the connection fields on the retained x64 desktop.
     Wheel -3000
     $heading='Last permission check'
-    $failed='album.update'+$sep+'Failed'
-    if(-not (@(Names) -contains $failed)){
+    $failed=$permission+$sep+'Failed'
+    # Scrolling to the end can hide a refused row in the middle of an open list.
+    if(-not (@(Names) -match '^[a-zA-Z.]+ \u00b7 (Passed|Failed)$')){
         Click-Control $heading
     }
     Wheel 3000
@@ -64,13 +71,13 @@ function Read-Report {
         }
         Wheel -240
     }
-    if(-not $seen.Contains($failed)){throw 'Missing the failed album.update row'}
+    if(-not $seen.Contains($failed)){throw "Missing the failed $permission row"}
     $passed=@($seen | Where-Object {$_ -match '^[a-zA-Z.]+ \u00b7 Passed$'})
     if($passed.Count -ne 9){throw "Expected nine passed permission rows, found $($passed.Count)"}
     $scope=if($blocked){'Required for these settings'}else{'Optional for these settings'}
-    $reason='Update albums is not permitted for this API key.'
+    $reason=$env:IFW_OPERATION+' is not permitted for this API key.'
     $cause=$following.Contains($reason)
-    if($following.Contains($scope) -ne $fixed -or $cause -ne $fixed){throw 'Wrong applicability or denial reason next to album.update'}
+    if($following.Contains($scope) -ne $fixed -or $cause -ne $fixed){throw "Wrong scope or reason next to $permission"}
     if($fixed){
         $status=if($blocked){'Permissions (Failed)'}else{'Permissions (Warning)'}
         $impact=if($blocked){'A required permission is missing or could not be verified. These settings cannot be applied.'}
@@ -78,7 +85,7 @@ function Read-Report {
         if(-not $seen.Contains($status) -or -not $seen.Contains($impact)){throw 'Missing the overall permission status or its consequence for Apply'}
     }
     Wheel 3000
-    $result=@{openedDetails=$true;ninePassed=$true;specificScopeAndCause=$fixed;summary=$summary}
+    $result=@{openedDetails=$true;ninePassed=$true;specificScopeAndCause=$fixed;summary=$summary;row=$failed}
     if($fixed){$result.scope=$scope;$result.reason=$reason;$result.permissionStatus=$status;$result.applyMeaning=$impact}
     return $result
 }
@@ -97,59 +104,104 @@ function Pick-Mirror {
     Click-Control 'Immich album' 'Edit'
     [NativeEditor]::Replace($proc.Id,'trial')
 }
-function Check-LateScope {
+function Set-Required([bool]$required){
+    if($permission -eq 'album.update'){
+        if($required){Pick-Mirror}else{Choose-Mode 'Upload all files'}
+    }else{
+        Click-Control $cleanup 'CheckBox'
+        $check=Find-Control $cleanup 'CheckBox'
+        $toggle=$check.GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern)
+        if(($toggle.Current.ToggleState -eq [Windows.Automation.ToggleState]::On) -ne $required){
+            throw 'The local removal checkbox did not change'
+        }
+    }
+}
+function Check-Late([switch]$KeyEdit) {
     $gate=$env:IFW_GATE_DIRECTORY
-    [IO.File]::WriteAllText((Join-Path $gate 'arm'),'')
+    $waiting='waiting'
+    $resume='resume'
+    if($KeyEdit){
+        $waiting='inspection-started'
+        $resume='release-inspection'
+        Type-Key $env:IFW_DELAYED_KEY
+    }else{
+        [IO.File]::WriteAllText((Join-Path $gate 'arm'),'')
+    }
     Click-Control 'Check edited connection' 'Button'
     try {
         $end=(Get-Date).AddSeconds(10)
-        while(-not (Test-Path (Join-Path $gate 'waiting'))){
-            if((Get-Date) -ge $end){throw 'The last permission probe did not reach the private peer'}
+        while(-not (Test-Path (Join-Path $gate $waiting))){
+            if((Get-Date) -ge $end){throw 'The delayed check did not reach the private peer'}
             Start-Sleep -Milliseconds 100
         }
         $worker=Join-Path ([IO.Path]::GetDirectoryName($gui)) 'immich-folder-watch-worker.exe'
         $readers=@(Get-CimInstance Win32_Process -Filter ('ParentProcessId = '+$proc.Id) | Where-Object {
-            $_.ExecutablePath -ieq $worker -and $_.CommandLine -match '\s"?inspect-connection"?(?:\s|$)'
+            $_.ExecutablePath -ieq $worker -and $_.CommandLine.Contains($env:IFW_EDITOR_PROFILE) -and
+                $_.CommandLine -match '\s"?inspect-connection"?(?:\s|$)'
         })
         if($readers.Count -ne 1){throw 'Expected one active draft checker'}
         $held=Get-Process -Id $readers[0].ProcessId
         $null=$held.Handle
-        Click-Control 'Folders'
-        Choose-Mode 'Upload all files'
-        Click-Control 'Connection'
+        if($KeyEdit){Type-Key $env:IFW_EDITOR_BAD}
+        else{
+            Click-Control 'Folders'
+            Set-Required $false
+            Click-Control 'Connection'
+        }
         $null=Find-Control 'Permissions have not been checked for these settings'
-        if($held.HasExited){throw 'Draft checker ended before its original folder mode changed'}
-    } finally {[IO.File]::WriteAllText((Join-Path $gate 'resume'),'')}
+        if($held.HasExited){throw 'Draft checker ended before the edit'}
+    } finally {[IO.File]::WriteAllText((Join-Path $gate $resume),'')}
     if(-not $held.WaitForExit(15000)){throw 'The old draft checker continued after the private peer replied'}
     $held.Dispose()
     Start-Sleep -Milliseconds 350
     $null=Find-Control 'Permissions have not been checked for these settings'
-    if(@(Names | Where-Object {$_.StartsWith('album.update') -or $_.StartsWith('Connection check failed')}).Count){
-        throw 'A previous mirror refusal appeared on the new upload-only draft'
+    if(@(Names | Where-Object {$_.StartsWith($permission) -or $_.StartsWith('Connection check ')}).Count){
+        throw 'A stale permission result appeared on the new draft'
     }
-    Click-Control 'Folders'
-    Choose-Mode 'Bidirectional sync'
-    Click-Control 'Connection'
+    if($KeyEdit){
+        Click-Control 'Check edited connection' 'Button'
+        $null=Find-Control 'Immich did not accept'
+        Wheel 3000
+        Type-Key ''
+        $null=Find-Control 'Permissions have not been checked for these settings'
+    }else{
+        Click-Control 'Folders'
+        Set-Required $true
+        Click-Control 'Connection'
+    }
 }
 try {
     $null=Find-Control 'Stop watching' 'Button'
     $null=[PermissionWindow]::ShowWindow($proc.MainWindowHandle,3)
+    if($photo){
+        $null=(New-Object -ComObject WScript.Shell).AppActivate($proc.Id)
+        $expected=if($phase -eq 'optional'){'1 uploaded'}else{'1 unchanged'}
+        $null=Wait-Label $proc @($expected) -Text
+    }
+    if($blocked -and $fixed){
+        $watchers=@(Watcher $proc)
+        if($watchers.Count -ne 1 -or -not $watchers[0].CommandLine.Contains($env:IFW_EDITOR_PROFILE)){
+            throw 'Expected exactly one original saved watcher'
+        }
+        $old=Get-Process -Id $watchers[0].ProcessId
+        $null=$old.Handle
+    }
     if($phase -ne 'reopened'){
         Click-Control 'Folders'
         Click-Control $env:IFW_TEST_FOLDER
-        if($blocked){Pick-Mirror}else{Click-Control 'Include subfolders' 'CheckBox'}
+        if($blocked){Set-Required $true}else{Click-Control 'Include subfolders' 'CheckBox'}
     }
     Click-Control 'Connection'
     $check=if($phase -eq 'reopened'){'Check saved connection'}else{'Check edited connection'}
     Click-Control $check 'Button'
     $report=Read-Report
     if($fixed -and $blocked){
-        $watchers=@(Watcher $proc)
-        if($watchers.Count -ne 1){throw 'Expected exactly one original saved watcher'}
-        $old=Get-Process -Id $watchers[0].ProcessId
-        $null=$old.Handle
-        Check-LateScope
+        Check-Late
         $report.lateScopeIgnored=$true
+        if($photo){
+            Check-Late -KeyEdit
+            $report.lateKeyIgnored=$true
+        }
     }
     if($phase -ne 'reopened'){
         $config=Join-Path $env:IFW_EDITOR_PROFILE 'active\config.yaml'
@@ -161,8 +213,9 @@ try {
                 $null=Read-Report
                 $watchers=@(Watcher $proc)
                 if($watchers.Count -ne 1 -or $old.HasExited -or $watchers[0].ProcessId -ne $old.Id){throw 'A refused Apply replaced the saved watcher'}
-                $old.Dispose()
                 $report.keptWatcher=$true
+                $report.watcherPid=$old.Id
+                $report.watcherStart=$old.StartTime.ToUniversalTime().ToString('o')
             }
             if($before -cne (Get-FileHash -Algorithm SHA256 $config).Hash){throw 'Apply replaced the stored settings after a required refusal'}
         }else{
@@ -175,9 +228,13 @@ try {
     Click-Control 'Quit' 'Button'
     if($blocked){Click-Control 'Discard and quit' 'Button'}
     $report.quitExit=[NativeEditor]::ExitCode($heldProcess,12000)
+    if($old -and -not $old.WaitForExit(12000)){throw 'The original watcher did not exit on Quit'}
     $report.editorPid=$proc.Id
+    $report.editorStart=$editorStart
+    $report.sessionId=$editorSession
     $report|ConvertTo-Json -Compress
 }finally{
+    if($old){$old.Dispose()}
     if(-not $proc.HasExited){$proc.Kill();$null=$proc.WaitForExit(12000)}
     [NativeEditor]::Restore($cursor)
     $null=[NativeEditor]::SetThreadDpiAwarenessContext($prior)

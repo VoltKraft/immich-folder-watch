@@ -55,7 +55,8 @@ class DesktopPeer(Peer):
         return self.respond(400, {})
 
     def dispatch(self):
-        if self.command == 'PATCH' and self.path == '/api/albums/not-a-valid-id':
+        probe = getattr(self.server, 'permission_probe', ('PATCH', '/api/albums/not-a-valid-id'))
+        if (self.command, self.path) == probe:
             gate = getattr(self.server, 'permission_gate', None)
             if gate:
                 entered, resume, status = gate
@@ -63,6 +64,7 @@ class DesktopPeer(Peer):
                 if not resume.wait(getattr(self.server, 'permission_gate_timeout', 8)):
                     return self.respond(503, {})
                 if status != 200:
+                    self.rfile.read(int(self.headers.get('Content-Length', 0)))
                     return self.respond(status, {})
         if getattr(self.server, 'tray_offline', False) and self.path in ('/api/server/ping', '/api/server-info/ping', '/api/server-info'):
             return self.respond(503, {})
@@ -841,6 +843,7 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
                 return app
             ui = SimpleNamespace(click=click, select=select, type_field=type_field, control=control, pointer=pointer, tap=tap,
                                  nodes=nodes, worker_pid=worker_pid, wait=wait_for, relaunch=reopen_permissions,
+                                 checked=lambda name: control(name, ('check box',)).get_state_set().contains(Atspi.StateType.CHECKED),
                                  active_check=lambda: worker_pid((b'check', b'check-draft', b'inspect-connection', b'apply')))
             if check_permission_draft == 'draft':
                 result = verify_draft(app, peer, url, profile, media, ui, Atspi)
@@ -1569,7 +1572,7 @@ def main():
                         help='check one release query per primary launch and preserve hidden folder preferences across mode changes')
     parser.add_argument('--check-permission-draft', nargs='?', const='draft',
                         choices=('draft', 'explained', 'unexplained-control', 'offline-folder', 'offline-folder-control',
-                                 'tray-restart', 'tray-restart-control'),
+                                 'cleanup-read', 'cleanup-download', 'tray-restart', 'tray-restart-control'),
                         help='check permission results, draft attribution or tray restart during an open check')
     parser.add_argument('--check-album-failure', action='store_true',
                         help='observe unresolved local uploads between album polls and verify recovery')

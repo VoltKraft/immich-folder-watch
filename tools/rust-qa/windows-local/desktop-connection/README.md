@@ -281,6 +281,19 @@ respectively. The previous ZIP has SHA-256
 `53fa0808f207b2d5c1ebc031c69f288641c7d3649094e9e0b2f504eb1de4b9be`.
 The [accepted archive hashes](runtime_disc.py) also cover earlier controls.
 
+For the update from `170eb55a` to `e9113400`, add
+`--check-launch-aliases --check-portable-login-peer --check-cleanup-permissions`.
+Pass the [Job Notebook build](../../desktop-consumer/README.md) from the
+new revision with `--consumer-build DIRECTORY`. The console signs in again
+and Explorer starts the relocated editor. Check the original profile, all
+five asset IDs, the unchanged transfer clock and one subsequent upload.
+After the editor quits, the guest runs the
+[permission checks](../../prototype/shipping-handover/windows/README.md#optional-and-required-album-permissions-on-windows)
+from that same executable in three separate test profiles. Compare
+`cleanup-permissions.json` with the logged-in editor path and session.
+The host records the login and permission checks separately. A failure in
+the second check leaves the login result available for inspection.
+
 To compare a server that compresses its album inventories, use the
 `589014bd` ZIP as the previous package and add
 `--check-portable-login-peer --check-encoded-inventory`.

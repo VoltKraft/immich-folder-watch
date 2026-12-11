@@ -16,7 +16,45 @@ private Immich 3.4.2. Each upload reached Immich and left its local file
 in place when verification failed. The updated development worker refused
 both drafts in both upload modes and preserved the saved YAML. After granting
 the two read permissions, both upload-all retries verified the same server
-IDs and removed the local copies. The next checks use both packaged editors.
+IDs and removed the local copies.
+
+The Linux x64 package at `e9113400` passed both the earlier-worker upgrade
+and the offline-save comparison against separate disposable Immich servers.
+With only upload, read and download rights, both upload-new folders verified
+a new arrival after the baseline. Both upload-all folders recovered the
+previously accepted original. Each server retained one active copy per
+photo after restart. The 704 HTTP cases from the signed .NET checker matched
+all 7,040 permission rows and 8,628 requests. The HTTP comparison excludes
+40 transport exceptions. See `cleanup-live-upgrade.json`,
+`cleanup-live-offline.json` and `permission-oracle.json` in
+`artifacts/rust/prototype/e911340/checks`.
+
+On GNOME Shell 51.1 the editor explained both denials in English and German.
+Each trial switched the same right from optional to required using the
+local deletion checkbox. A rejected edit preserved the original watcher,
+YAML, photo and single upload mapping. The old response after disabling
+local deletion did not appear on the new draft. The album update and delayed
+key controls passed separately. See `gnome-cleanup-read`,
+`gnome-cleanup-download`, `gnome-draft` and `gnome-explained` in the same
+checks directory. The folder retained its cleanup setting after switching
+modes and reopening the editor. Each primary start attempted one release
+check at the refusing test proxy. Secondary launches attempted none.
+See `gnome-startup-settings/result.json`.
+
+On GNOME the old watcher stayed active while the user opened the update
+from `170eb55a` to `e9113400` with the registered .NET test profile.
+The new login command preserved every argument after the
+executable. The first hidden upload added exactly one row to the four
+reopened mappings. With an explicit profile and the old folder removed,
+GNOME and the generated systemd user unit both started the new editor in
+a directory with literal shell characters. See
+`gnome-portable-imported/result.json` and `gnome-portable-removed/result.json`.
+The new Linux archive has SHA-256
+`6ffc8104b1b544c2180fdb4ccb2a6f76fe3a04e2e6066b3a3b9e5a41665a98e5`.
+The two local Windows ZIP assemblies from the same compiler inputs matched
+at `1726ade08d78cf0509643404b57b890d93d93e892278e0a2e2afbb2ff54ba47e`.
+The [Windows login and permission trial](../tools/rust-qa/windows-local/desktop-connection/README.md#updating-the-portable-directory-with-login-startup-enabled)
+is pending for this package.
 
 ### Portable login from a new directory at `170eb55a`
 
