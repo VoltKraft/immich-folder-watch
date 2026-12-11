@@ -75,6 +75,14 @@ sample. Compare its ordered inputs with the local guest, and report
 separately whether either image matches the original ZIP. The private
 compiler DVD and raw Microsoft library files stay on their build machines.
 
+The [archived-revision compiler run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/48681725048)
+reproduced the exact editor and worker from the tested `589014bd` ZIP.
+The SHA-256 values were `9c31f2f63b5fc31d95afa62ac4980f6e78d397708130a1bbbfcbb7014183fff9`
+and `9aa45e395d6d6195ca79dd4a98bf2add2f6ad0a1208cc12ff8a48be8d6223caa`.
+Each captured link also reproduced its own image. The verified GitHub
+archives, compiler receipts and ordered indexes are in
+`artifacts/rust/prototype/589014b/offline/windows-current/guest-build/hosted-reference`.
+
 ## Offline AMD64-COFF controls
 
 The Linux-hosted Rust compiler at the same commit and its LLVM 23.1.5 linker
