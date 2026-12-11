@@ -513,13 +513,16 @@ mod tests {
     #[test]
     fn interrupted_initial_updates_only_resume_for_their_recorded_writer() {
         let current = super::super::CURRENT_PROFILE_PACKAGE;
-        let previous = super::super::ALBUM_SELECTION_PROFILE_PACKAGE;
+        let previous = super::super::PORTAL_PATH_PROFILE_PACKAGE;
+        let album_selection = super::super::ALBUM_SELECTION_PROFILE_PACKAGE;
         let older = super::super::D5D06CB0_PROFILE_PACKAGE;
         for (target, other) in [
             (older, PROFILE_PACKAGE),
             (PROFILE_PACKAGE, older),
-            (older, previous),
-            (previous, older),
+            (older, album_selection),
+            (album_selection, older),
+            (album_selection, previous),
+            (previous, album_selection),
             (previous, current),
             (current, previous),
         ] {

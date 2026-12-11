@@ -22,6 +22,7 @@ PROFILE_A75C82DC = 'aa8a8822c5d41b043d263283965e183af92b96391ab67b91382fbbfffa14
 PROFILE_D5D06CB0 = '33e9016ba963a9f051306e394189cd14f980b66ac496ca4002e7e05ba4dad769'
 PROFILE_6DB0F777 = '3f228449cc03d221cfffeff60abf395dc57fa42923d0810fc8cc57002ddc4e89'
 PROFILE_A9CC62D9 = 'fa95e8cb5a8493af45bf3292d0f5ff61a7d4f5b44a1432f97ff431f1c001d420'
+PROFILE_170EB55A = '7ea6833a31e87174c9aaea5f767366d8cdc5c42373271a0025ad1542b4d990fe'
 DIRECT_CONTROLS = {
     PROFILE_D5D06CB0: (
         '8b4edb1fa64a102c242179bb588828c5a735bcda164cef86bff701b8d88274eb',
@@ -35,6 +36,10 @@ DIRECT_CONTROLS = {
         'a2a28eccf1ddb3ddd970a374084a45fbe05e3e10f728f7ce0555ff53112a923a',
         PROFILE_6DB0F777,
         'f3886cacf470ff6e66535539f5e40189b0795bac652e978585aaf03843e4c1e7'),
+    PROFILE_170EB55A: (
+        '154ece3463ab43ab9358edc3da8b5c1996f4bf91325890d52873a0b935bd8c5e',
+        PROFILE_A9CC62D9,
+        '6aeaaad66d2c909b8486b4532a2d5bde965db84338307863d32f41a966f4b55d'),
 }
 
 
@@ -126,6 +131,7 @@ def run(args):
         known_pair = receipt['commit'] == PROFILE_A75C82DC or (receipt['commit'], later['commit']) in {
             (PROFILE_D5D06CB0, PROFILE_6DB0F777),
             (PROFILE_6DB0F777, PROFILE_A9CC62D9),
+            (PROFILE_A9CC62D9, PROFILE_170EB55A),
         }
         if (not known_pair
                 or later['ref'] != receipt['ref'] or later['commit'] == receipt['commit']

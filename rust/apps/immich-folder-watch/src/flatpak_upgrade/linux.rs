@@ -138,7 +138,7 @@ const ALBUM_SELECTION_PROFILE_PACKAGE: Package = Package {
     ],
 };
 // Direct signed-origin import and installed writer update from a9cc62d9.
-const CURRENT_PROFILE_PACKAGE: Package = Package {
+const PORTAL_PATH_PROFILE_PACKAGE: Package = Package {
     commit: "fa95e8cb5a8493af45bf3292d0f5ff61a7d4f5b44a1432f97ff431f1c001d420",
     bytes: 21_497_112,
     sha256: "6aeaaad66d2c909b8486b4532a2d5bde965db84338307863d32f41a966f4b55d",
@@ -153,9 +153,26 @@ const CURRENT_PROFILE_PACKAGE: Package = Package {
         ),
     ],
 };
+// Direct signed-origin import and installed writer update for 170eb55a.
+const CURRENT_PROFILE_PACKAGE: Package = Package {
+    commit: "7ea6833a31e87174c9aaea5f767366d8cdc5c42373271a0025ad1542b4d990fe",
+    bytes: 21_638_224,
+    sha256: "bb2f235a69a88dbc2166436086206309b91156f3b61f4cb70644c98361d2d34e",
+    images: &[
+        (
+            "immich-folder-watch",
+            "d81bc0468c0196655b09ce207e95b0508f5d1f307af516c273e0240e4552317e",
+        ),
+        (
+            "immich-folder-watch-worker",
+            "bcb5edd2dc075b7d0ffd8ca99a46957bf078139e251580ecfd201d8d4ec4bbb3",
+        ),
+    ],
+};
 const SIGNED_INITIAL_UPDATES: &[Package] = &[
     D5D06CB0_PROFILE_PACKAGE,
     ALBUM_SELECTION_PROFILE_PACKAGE,
+    PORTAL_PATH_PROFILE_PACKAGE,
     CURRENT_PROFILE_PACKAGE,
 ];
 const PROFILE_METADATA: &str = "743c2647f9d9a66c3af32f8fc83a1cb3c2f3a5a4a7b01200224f52c9faf53365";

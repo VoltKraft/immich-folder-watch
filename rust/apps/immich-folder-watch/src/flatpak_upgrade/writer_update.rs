@@ -3,8 +3,8 @@
 //! Later releases select their grant by its authenticated commit and worker.
 use super::super::{
     ALBUM_SELECTION_PROFILE_PACKAGE, CURRENT_PROFILE_PACKAGE, D5D06CB0_PROFILE_PACKAGE,
-    PROFILE_METADATA, PROFILE_PACKAGE, Package, REF, check_images, deployment, info,
-    lock_predecessor, origin::Origin, run_update, verify_successor,
+    PORTAL_PATH_PROFILE_PACKAGE, PROFILE_METADATA, PROFILE_PACKAGE, Package, REF, check_images,
+    deployment, info, lock_predecessor, origin::Origin, run_update, verify_successor,
 };
 use super::{Donor, invalid, profile, publish, read_receipt};
 use profile::{CONFIG, PARKED_CONFIG, READY, RETURNING, WriterState};
@@ -50,6 +50,7 @@ const APPROVED: &[Package] = &[
     },
     D5D06CB0_PROFILE_PACKAGE,
     ALBUM_SELECTION_PROFILE_PACKAGE,
+    PORTAL_PATH_PROFILE_PACKAGE,
     CURRENT_PROFILE_PACKAGE,
 ];
 
@@ -458,9 +459,12 @@ mod tests {
     const NEXT: Package = APPROVED[1];
 
     #[test]
-    fn advance_the_installed_album_selection_writer_to_the_portal_repair() {
-        let from = ALBUM_SELECTION_PROFILE_PACKAGE;
-        let to = CURRENT_PROFILE_PACKAGE;
+    fn advance_only_to_the_authenticated_writer_after_an_installed_update() {
+        verify_installed_update(ALBUM_SELECTION_PROFILE_PACKAGE, PORTAL_PATH_PROFILE_PACKAGE);
+        verify_installed_update(PORTAL_PATH_PROFILE_PACKAGE, CURRENT_PROFILE_PACKAGE);
+    }
+
+    fn verify_installed_update(from: Package, to: Package) {
         let original = json!({"generation":"profile", "sourcePolicy":"signed",
             "successor":from.commit, "workerSha256":from.images[1].1});
         let ready = grant(&original, &from, &to, "ready");
