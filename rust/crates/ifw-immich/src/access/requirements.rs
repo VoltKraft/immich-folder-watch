@@ -5,13 +5,25 @@ use super::{AccessCheckResult, CheckOutcome, CheckState, PermissionCheckResult};
 pub struct PermissionRequirements {
     pub(super) album: bool,
     pub(super) sync: bool,
+    pub(super) verify_original: bool,
 }
 
 impl PermissionRequirements {
     /// Album rights are required for a named album. Sync rights are required
     /// when any source uses the two-way sync mode.
     pub const fn new(album: bool, sync: bool) -> Self {
-        Self { album, sync }
+        Self {
+            album,
+            sync,
+            verify_original: sync,
+        }
+    }
+
+    /// Removing local originals requires checking both the server bytes and
+    /// the asset's trash status. It never requires deleting a remote asset.
+    pub const fn with_upload_cleanup(mut self, enabled: bool) -> Self {
+        self.verify_original = self.sync || enabled;
+        self
     }
 
     /// Builds the ten permission rows in the order shown by the shipping checker.

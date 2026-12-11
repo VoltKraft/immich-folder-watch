@@ -10,6 +10,7 @@ use super::{
 enum RequiredFor {
     Upload,
     Album,
+    VerifyOriginal,
     Sync,
 }
 
@@ -65,7 +66,7 @@ pub(super) const PERMISSIONS: [Permission; 10] = [
         name: "asset.download",
         display: "Asset Download",
         operation: "Download assets",
-        required: Sync,
+        required: VerifyOriginal,
         first: DownloadInvalidAsset,
         allowed: INVALID_ID_STATUSES,
     },
@@ -73,7 +74,7 @@ pub(super) const PERMISSIONS: [Permission; 10] = [
         name: "asset.read",
         display: "Asset Read",
         operation: "Read assets",
-        required: Sync,
+        required: VerifyOriginal,
         first: SearchAssets,
         allowed: &[200, 201, 204, 400, 422],
     },
@@ -124,6 +125,7 @@ impl Permission {
             blocks_config_verification: match self.required {
                 Upload => true,
                 Album => needed.album,
+                VerifyOriginal => needed.verify_original,
                 Sync => needed.sync,
             },
         }
@@ -200,13 +202,16 @@ impl Permission {
 
 fn summary(rows: &[PermissionCheckResult], needed: PermissionRequirements) -> CheckOutcome {
     let extended = needed.album || needed.sync;
+    let cleanup = needed.verify_original && !needed.sync;
     if rows
         .iter()
         .any(|p| p.blocks_config_verification && p.outcome.state == CheckState::Failed)
     {
         return outcome(
             CheckState::Failed,
-            if extended {
+            if cleanup {
+                "A required permission is missing for uploads with local cleanup."
+            } else if extended {
                 "A permission required for uploads or album placement is missing."
             } else {
                 "A permission required for uploads is missing."
@@ -216,10 +221,25 @@ fn summary(rows: &[PermissionCheckResult], needed: PermissionRequirements) -> Ch
     if rows.iter().all(|p| p.outcome.state == CheckState::Passed) {
         return outcome(
             CheckState::Passed,
-            if extended {
+            if cleanup {
+                "All required permissions for uploads with local cleanup are available."
+            } else if extended {
                 "All required Immich permissions for uploads and album placement are available."
             } else {
                 "All required Immich permissions for uploads are available."
+            },
+        );
+    }
+    if cleanup {
+        return outcome(
+            CheckState::Warning,
+            if rows
+                .iter()
+                .any(|p| p.blocks_config_verification && p.outcome.state != CheckState::Passed)
+            {
+                "Immich could not verify every required permission for uploads with local cleanup."
+            } else {
+                "Some optional permissions are missing or could not be verified."
             },
         );
     }

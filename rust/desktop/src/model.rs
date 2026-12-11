@@ -2,6 +2,13 @@ use serde_json::{Map, Value, json};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 #[derive(Debug, PartialEq, Eq)]
+pub enum AssetScope {
+    Upload,
+    VerifyOriginal,
+    Sync,
+}
+
+#[derive(Debug, PartialEq, Eq)]
 pub struct ServerCheck {
     pub checked_at_local: Option<String>,
     failure: Option<(&'static str, ProbeFailure)>,
@@ -352,15 +359,25 @@ impl Draft {
         sources.len() - 1
     }
 
-    /// Album and bidirectional permissions are shared by all watched folders.
-    pub fn permission_scope(&self) -> (bool, bool) {
+    /// A check remains valid while the combined rights of all folders match.
+    pub fn permission_scope(&self) -> (bool, AssetScope) {
         let album = self.sources().iter().any(|source| {
             source["albumName"]
                 .as_str()
                 .is_some_and(|name| !name.trim().is_empty())
         });
-        let sync = self.sources().iter().any(|source| source["mode"] == "sync");
-        (album, sync)
+        let assets = if self.sources().iter().any(|source| source["mode"] == "sync") {
+            AssetScope::Sync
+        } else if self
+            .sources()
+            .iter()
+            .any(|source| source["deleteAfterUpload"] == true)
+        {
+            AssetScope::VerifyOriginal
+        } else {
+            AssetScope::Upload
+        };
+        (album, assets)
     }
 
     pub fn connection_payload(&self) -> Result<Value, &'static str> {
@@ -606,7 +623,7 @@ mod tests {
         suggestion.finish_path_edit();
         draft.set_picked_path(index, r"C:\Pictures\Other".into());
         assert_eq!(draft.sources()[index]["albumName"], "Sommer 2026");
-        assert_eq!(draft.permission_scope(), (true, false));
+        assert_eq!(draft.permission_scope(), (true, AssetScope::Upload));
 
         let (_, source, suggestion) = draft.edit_source(index).unwrap();
         source.insert("mode".into(), json!("sync"));
@@ -615,7 +632,7 @@ mod tests {
         source.insert("mode".into(), json!("uploadAll"));
         suggestion.mode_changed(source);
         draft.set_picked_path(index, "/last".into());
-        assert_eq!(draft.permission_scope(), (false, false));
+        assert_eq!(draft.permission_scope(), (false, AssetScope::Upload));
     }
 
     #[test]
@@ -741,15 +758,30 @@ mod tests {
         assert!(draft.connection_payload().is_ok());
         assert!(draft.save_payload().is_err());
         draft.sources_mut()[0]["albumName"] = json!("  ");
-        assert_eq!(draft.permission_scope(), (false, false));
+        assert_eq!(draft.permission_scope(), (false, AssetScope::Upload));
+        draft.sources_mut()[0]["deleteAfterUpload"] = json!(true);
+        assert_eq!(
+            draft.permission_scope(),
+            (false, AssetScope::VerifyOriginal)
+        );
+        draft.sources_mut()[1]["deleteAfterUpload"] = json!(true);
+        draft.sources_mut()[0]["deleteAfterUpload"] = json!(false);
+        assert_eq!(
+            draft.permission_scope(),
+            (false, AssetScope::VerifyOriginal)
+        );
+        draft.sources_mut()[1]["deleteAfterUpload"] = json!(false);
+        assert_eq!(draft.permission_scope(), (false, AssetScope::Upload));
         draft.sources_mut()[0]["albumName"] = json!("Photos");
         draft.sources_mut()[1]["mode"] = json!("sync");
-        assert_eq!(draft.permission_scope(), (true, true));
+        assert_eq!(draft.permission_scope(), (true, AssetScope::Sync));
+        draft.sources_mut()[0]["deleteAfterUpload"] = json!(true);
+        assert_eq!(draft.permission_scope(), (true, AssetScope::Sync));
         draft.sources_mut()[1]["albumName"] = json!("Trip");
         draft.remove_source(0);
-        assert_eq!(draft.permission_scope(), (true, true));
+        assert_eq!(draft.permission_scope(), (true, AssetScope::Sync));
         draft.sources_mut()[0]["mode"] = json!("uploadAll");
-        assert_eq!(draft.permission_scope(), (true, false));
+        assert_eq!(draft.permission_scope(), (true, AssetScope::Upload));
     }
 
     #[test]

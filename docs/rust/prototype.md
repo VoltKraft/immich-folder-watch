@@ -118,8 +118,10 @@ with transfer history has its own [import procedure](#switch-from-the-installed-
    folders require that permission. For example, an account that cannot
    update albums can still upload to a folder without an album. The same
    denial blocks applying a bidirectional album configuration.
-   You can continue
-   editing during this check. Changing the server URL, replacement key,
+   If any upload folder deletes local files after upload, **Save and apply**
+   also requires `asset.read` and `asset.download` so the worker can verify
+   the original on Immich. This option needs no permission to trash assets.
+   You can continue editing during this check. Changing the server URL, replacement key,
    HTTP setting or the permissions required by your folders clears the
    result. Run the check again for the new settings. The current watcher
    continues with its saved settings. **Save and apply** shows the result

@@ -71,6 +71,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The Rust editor now checks whether it can read and download the Immich original before applying automatic local deletion. If either permission is denied, the saved folders keep running with their previous settings.
 - Open a portable Rust update once from its new folder to keep login startup pointed at the same profile on Windows and GNOME. GNOME now handles folders such as `Fotos 50%=Größe` and shows a message if the new path cannot be used at login.
 - The Rust worker on Windows can upload from a folder with a literal tilde in its name and reopen the same transfer history after restart.
 - Reopen the same private Rust profile after an interrupted first launch. Setup resumes after space is freed and preserves existing profiles whose origin it cannot verify.

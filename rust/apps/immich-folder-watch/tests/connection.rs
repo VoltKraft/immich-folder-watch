@@ -308,6 +308,52 @@ fn full_apply_checks_optional_rights_and_tries_only_the_fixed_album_shapes() {
 }
 
 #[test]
+fn local_cleanup_requires_only_upload_and_verification_across_the_whole_draft() {
+    for mode in ["uploadAll", "uploadNew"] {
+        let document = draft(&format!(
+            "immich: {{serverApiUrl: 'https://example.invalid/api', apiKey: synthetic}}\n\
+             watch: {{extensions: [jpg], sources: [{{path: second}}, {{path: Média, syncMode: {mode}, deleteAfterUpload: true}}]}}"
+        ));
+        for (index, permission, status, expected) in [
+            (6, "asset.download", 403, CheckState::Failed),
+            (7, "asset.read", 403, CheckState::Failed),
+            (7, "asset.read", 405, CheckState::Warning),
+            (8, "asset.delete", 403, CheckState::Warning),
+        ] {
+            let mut replies = [200, 200, 400, 200, 400, 400, 404, 422, 404, 404, 404, 404];
+            replies[index] = status;
+            let mut transport = Transport {
+                replies: replies.into_iter().map(Ok).collect(),
+                ..Default::default()
+            };
+            let checked = ready(check_apply_access(&document, exists, &mut transport)).unwrap();
+            let result = checked.result();
+            let required: Vec<_> = result
+                .permission_results
+                .iter()
+                .filter(|row| row.blocks_config_verification)
+                .map(|row| row.permission_name.as_str())
+                .collect();
+            assert_eq!(required, ["asset.upload", "asset.download", "asset.read"]);
+            assert_eq!(result.permissions_summary.state, expected);
+            assert_eq!(
+                result.blocking_errors().count(),
+                usize::from(expected == CheckState::Failed)
+            );
+            assert_eq!(
+                result
+                    .permission_results
+                    .iter()
+                    .find(|row| row.outcome.state != CheckState::Passed)
+                    .unwrap()
+                    .permission_name,
+                permission
+            );
+        }
+    }
+}
+
+#[test]
 fn full_apply_stops_on_cancellation_at_every_request_including_fallbacks() {
     let d = draft(
         "immich: {serverApiUrl: 'https://example.invalid/api', apiKey: synthetic}\nwatch: {extensions: [jpg], sources: [{path: second}]}",

@@ -2,6 +2,22 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
+### Permission checks before local deletion
+
+The editor and worker now require `asset.read` and `asset.download` when an
+upload folder removes local files after verification. Both rights remain
+optional for a plain upload. Remote trash and album deletion permissions
+remain independent. The shipping checker only requires these two rights for
+bidirectional sync. The Rust worker also checks the active server original
+against the local bytes before deleting the file.
+
+The Linux worker at `170eb55a` applied both incomplete configurations on
+private Immich 3.4.2. Each upload reached Immich and left its local file
+in place when verification failed. The updated development worker refused
+both drafts in both upload modes and preserved the saved YAML. After granting
+the two read permissions, both upload-all retries verified the same server
+IDs and removed the local copies. The next checks use both packaged editors.
+
 ### Portable login from a new directory at `170eb55a`
 
 The portable update from `589014bd` to `170eb55a` passed on both x64

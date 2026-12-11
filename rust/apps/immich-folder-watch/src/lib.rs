@@ -96,6 +96,11 @@ fn connection_parameters(draft: &RuntimeConfig) -> (PermissionRequirements, Acce
     let requirements = PermissionRequirements::new(
         sources.iter().any(|s| !s.album_name().is_empty()),
         sources.iter().any(|s| s.sync_mode() == "sync"),
+    )
+    .with_upload_cleanup(
+        sources
+            .iter()
+            .any(|s| s.sync_mode() != "sync" && s.delete_after_upload()),
     );
     let target = AccessTarget::new(
         model.immich.server_api_url(),
