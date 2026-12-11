@@ -44,6 +44,7 @@ try {
         'C:\q\n\result.json'='result.json'; 'C:\q\n\compiler-smoke.json'='smoke.json';
         'C:\q\n\build\sources.json'='sources.json'; 'C:\q\n\build\pe-comparison.json'='pe.json';
         'C:\q\n\build\coff.zip'='coff.zip';
+        'C:\q\n\build\checkout.json'='checkout.json';
         'C:\q\n\build\programs\immich-folder-watch.exe'='desktop.exe';
         'C:\q\n\build\programs\immich-folder-watch-worker.exe'='worker.exe';
         'C:\q\n\build\programs\Start-Immich-Folder-Watch.exe'='starter.exe';

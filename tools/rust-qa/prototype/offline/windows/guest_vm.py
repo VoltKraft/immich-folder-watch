@@ -1,7 +1,7 @@
 """Install the private Windows guest, build offline as its standard user, and read the closed output disk."""
 import argparse
 from contextlib import ExitStack
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import hashlib
 import json
 import os
@@ -14,6 +14,7 @@ import subprocess
 import tempfile
 import time
 import zipfile
+import xml.etree.ElementTree as ET
 from PIL import Image
 
 HERE = Path(__file__).resolve().parent
@@ -43,6 +44,7 @@ class Build:
     reference: str
     isolated: Path
     capture_coff: bool = False
+    hosted_checkout: bool = False
 
     @property
     def base(self):
@@ -59,6 +61,8 @@ BUILDS = {
                        '844f61cf10935643b015247f5f705a44665268c18537da030edfa76270eb7008',
                        Path('offline/windows-current/isolated'), capture_coff=True),
 }
+HOSTED_DIAGNOSTIC = replace(BUILDS[CURRENT_REV], dvd='6496343e61c45e780503570080d95423f012ca1ef7460b72d167f946e2104698',
+                            manifest='b5337cdf4fb2064b40b4ea08da81cc82552817ae68ec985370bfadef03122de3', hosted_checkout=True)
 PROGRAMS = {'desktop':'immich-folder-watch.exe', 'worker':'immich-folder-watch-worker.exe',
             'starter':'Start-Immich-Folder-Watch.exe'}
 GUEST_FILES = {'stdout.log', 'stderr.log','result.json','smoke.json','sources.json','pe.json','portable.zip',
@@ -83,21 +87,55 @@ def extract_inputs(args, output, build):
     for path, digest in [(args.windows_iso, BOOT.ISO_SHA), (args.compiler_iso, build.dvd), (args.python, BOOT.PYTHON_SHA)]:
         if SHA(path) != digest:
             raise ValueError(f'Unexpected archived VM input {path.name}')
+    drivers = [HERE/'guest_vm.py', HERE/'guest_session.ps1', VM/'guest_slot.py',
+               VM/'desktop-connection/encrypted_disk.py', VM/'desktop-connection/install.py',
+               VM/'desktop-connection/provision.ps1', VM/'desktop-connection/reserve_watch.py',
+               VM/'core-worker/finish.ps1', VM/'core-worker/unattend.xml', VM/'publication-powercut/supervisor.py']
+    options = {}
+    if build.hosted_checkout:
+        observer = runpy.run_path(str(HERE/'guest_checkout.py'))
+        options['hostedCheckout'] = str(observer['HOSTED'])
+        drivers.extend([HERE/'guest_checkout.py', HERE/'guest_checkout_layout.ps1'])
     SAVE(output / 'inputs.json', dict(revision=build.revision, windowsIso=BOOT.ISO_SHA, dvd=build.dvd, python=BOOT.PYTHON_SHA,
-                                      mediaReceipt=build.manifest, originalPackage=build.portable, packageReceipt=build.reference, memoryMiB=args.ram,
-                                      user='ifw-ui', network='none',
-                                      drivers={str(path.relative_to(HERE.parents[4])):SHA(path) for path in (
-                                          HERE/'guest_vm.py', HERE/'guest_session.ps1', VM/'guest_slot.py',
-                                          VM/'desktop-connection/encrypted_disk.py', VM/'desktop-connection/install.py',
-                                          VM/'desktop-connection/provision.ps1', VM/'desktop-connection/reserve_watch.py',
-                                          VM/'core-worker/finish.ps1', VM/'core-worker/unattend.xml',
-                                          VM/'publication-powercut/supervisor.py')}))
+                                     mediaReceipt=build.manifest, originalPackage=build.portable, packageReceipt=build.reference,
+                                     memoryMiB=args.ram, user='ifw-ui', network='none',
+                                     drivers={str(p.relative_to(HERE.parents[4])):SHA(p) for p in drivers}, **options))
+
+
+def partition_answer(path):
+    ns = 'urn:schemas-microsoft-com:unattend'
+    wcm = 'http://schemas.microsoft.com/WMIConfig/2002/State'
+    ET.register_namespace('', ns)
+    ET.register_namespace('wcm', wcm)
+    def tag(name):
+        return f'{{{ns}}}{name}'
+    tree = ET.parse(path)
+    disk = tree.find('.//' + tag('DiskConfiguration') + '/' + tag('Disk'))
+    create, modify = disk.find(tag('CreatePartitions')), disk.find(tag('ModifyPartitions'))
+    if (disk.findtext(tag('DiskID')) != '0' or disk.findtext(tag('WillWipeDisk')) != 'true'
+            or [e.findtext(tag('Order')) for e in create] != ['1','2','3']
+            or create[-1].findtext(tag('Extend')) != 'true'
+            or tree.findtext('.//' + tag('InstallTo') + '/' + tag('PartitionID')) != '3'):
+        raise ValueError('Unexpected disposable Windows setup partition layout')
+    create[-1].remove(create[-1].find(tag('Extend')))
+    ET.SubElement(create[-1], tag('Size')).text = '32768'
+    for parent, element, values in [
+        (create,'CreatePartition',dict(Order='4',Type='Primary',Extend='true')),
+        (modify,'ModifyPartition',dict(Order='3',PartitionID='4',Format='NTFS',Label='IFWCHECKOUT')),
+    ]:
+        entry = ET.SubElement(parent,tag(element),{f'{{{wcm}}}action':'add'})
+        for name, value in values.items():
+            ET.SubElement(entry,tag(name)).text = value
+    tree.write(path, encoding='utf-8', xml_declaration=True)
 
 
 def seed(work, python, build):
     folder = work/'seed'
     folder.mkdir()
     DESKTOP['answer'](folder, True)
+    if build.hosted_checkout:
+        partition_answer(folder/'Autounattend.xml')
+        shutil.copyfile(HERE/'guest_checkout_layout.ps1', folder/'guest_checkout_layout.ps1')
     FAT['create_evidence_disk'](work, folder)
     token = (folder/'BOUND.ID').read_text(encoding='ascii')
     session = (HERE/'guest_session.ps1').read_text().replace('@VOLUME_TOKEN@',token).replace('@INPUTS_SHA@',build.manifest)
@@ -107,13 +145,19 @@ def seed(work, python, build):
     shutil.copyfile(VM/'core-worker/finish.ps1',folder/'finish.ps1')
     shutil.copyfile(parent/'provision.ps1',folder/'desktop-provision.ps1')
     shutil.copyfile(python,folder/'python.zip')
+    start_provision = "& (Join-Path $PSScriptRoot 'desktop-provision.ps1')\n"
+    if build.hosted_checkout:
+        # Provisioning can initially run off the optical D:. Find its new letter after the data partition is assigned.
+        start_provision = ("& (Join-Path $PSScriptRoot 'guest_checkout_layout.ps1')\n"
+                           "$seed = (Get-Volume -FileSystemLabel IFWGUISEED -ErrorAction Stop).DriveLetter + ':\\'\n"
+                           "& (Join-Path $seed 'desktop-provision.ps1')\n")
     (folder/'provision.ps1').write_text(
         "$ErrorActionPreference='Stop'\n"
         "$account = Get-LocalUser -Name ifw-ui\n"
         "New-Item -ItemType Directory 'C:\\q' | Out-Null\n"
         "& icacls.exe 'C:\\q' /grant ('*'+$account.SID.Value+':(OI)(CI)M') | Out-Null\n"
         "if ($LASTEXITCODE) { throw 'Cannot give the test account a fresh build directory.' }\n"
-        "& (Join-Path $PSScriptRoot 'desktop-provision.ps1')\n", encoding='ascii')
+        + start_provision, encoding='ascii')
     DESKTOP['make_dvd'](work/'seed.iso','IFWGUISEED',folder)
     shutil.rmtree(folder)
     return token
@@ -271,12 +315,16 @@ def readback(work, output, report, token, reference, build):
         raise ValueError('No completed build reported on COM1')
     copy('guest.json')
     expected_files = GUEST_FILES | ({'coff.zip'} if build.capture_coff else set())
+    if build.hosted_checkout:
+        expected_files.add('checkout.json')
     if read(dest/'guest.json')!=report or not set(report['files']) <= expected_files:
         raise ValueError('Guest report differs between COM1 and the closed output disk')
     for name,value in report['files'].items():
         copy(name)
         if SHA(dest/name)!=value:
             raise ValueError('Guest readback hash differs: '+name)
+    if build.hosted_checkout and 'checkout.json' in report['files']:
+        runpy.run_path(str(HERE/'guest_checkout.py'))['verify'](read(dest/'checkout.json'))
     if build.capture_coff and 'coff.zip' in report['files']:
         SAVE(output/'coff-indexes.json', check_link_indexes(dest))
     if not expected_files <= set(report['files']):
@@ -342,13 +390,16 @@ def main():
     parser.add_argument('--python',type=Path,required=True)
     parser.add_argument('--output',type=Path,required=True)
     parser.add_argument('--ram',type=int,choices=(3072,4096),default=3072)
+    parser.add_argument('--hosted-checkout',action='store_true',help='use the independent 589014bd D: checkout diagnostic')
     parser.add_argument('--prepare-only',action='store_true',help='check original inputs and prepare disposable media without a guest')
     args=parser.parse_args()
+    if args.hosted_checkout and args.revision != CURRENT_REV:
+        parser.error('--hosted-checkout is qualified only for the 589014bd comparison')
     for key in ('windows_iso','compiler_iso','python','output'):
         setattr(args,key,getattr(args,key).resolve())
     os.umask(0o077)
     args.output.mkdir(parents=True,exist_ok=False)
-    build=BUILDS[args.revision]
+    build=HOSTED_DIAGNOSTIC if args.hosted_checkout else BUILDS[args.revision]
     reference=build.base/'checks/windows-package.json'
     if SHA(reference)!=build.reference:
         raise ValueError('Unexpected original native package reference')

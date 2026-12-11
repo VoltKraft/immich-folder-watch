@@ -152,6 +152,25 @@ The [COFF comparison](coff-inputs.md) against the original reference indexes
 is in `hosted-coff-comparison.json`, SHA-256
 `8967ac1a29f7daf98de10dfdb673146af9b03b198893498d72816f431b405523`.
 
+### Compare the checkout directory used by the original compiler
+
+The original and repeated hosted builds of both programs read path dependencies
+under `D:\a\immich-folder-watch\immich-folder-watch`. The first offline guest
+compiled under `C:\q\n\build\project`. A small offline Linux Cargo experiment
+changed only the checkout directory. The compiler identifiers changed for an
+external path dependency and its consumer, then returned to their original
+values when the first directory was used again.
+
+For the separate Windows comparison, pass `--checkout-from` with the original
+`589014bd` compiler media staging directory to `guest_media.py`, then pass
+`--hosted-checkout` to `guest_vm.py` and `compare_native.py`. Use new output
+paths for each. This guest uses a real D: NTFS partition on the disposable
+encrypted disk. It records Cargo's package paths for the worker and editor
+before their builds. The exact commands, media hashes and four hosted log
+excerpts are in `checkout-path-diagnostic` under the same `guest-build`
+directory. Both diagnostic DVD builds matched. Comparison of the resulting
+Windows executables still requires this guest run.
+
 ## Result for revision `6dc70469`
 
 The December 7 cold build used Windows Server 2025 x64 build 26100, 3 GiB

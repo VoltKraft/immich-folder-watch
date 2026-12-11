@@ -8,7 +8,8 @@ import re
 import struct
 from zipfile import ZipFile
 
-from guest_vm import BUILDS, PROGRAMS, SHA, read
+import guest_checkout
+from guest_vm import BUILDS, HOSTED_DIAGNOSTIC, PROGRAMS, SHA, check_link_indexes, read
 
 
 def digest(data):
@@ -74,12 +75,12 @@ def compare_pe(old, new):
                     onlyActual=sorted(p.decode() for p in new_paths-original_paths)))
 
 
-def compare(guest, archive, reference):
+def compare(guest, archive, reference, *, hosted_checkout=False):
     returned = guest/'returned'
     original = read(reference)
     revision = original['revision']
-    build = BUILDS.get(revision)
-    if build is None or SHA(reference) != build.reference:
+    build = HOSTED_DIAGNOSTIC if hosted_checkout else BUILDS.get(revision)
+    if build is None or build.revision != revision or SHA(reference) != build.reference:
         raise ValueError('Unexpected original package receipt')
     expected_zip = build.portable
     if SHA(archive) != expected_zip:
@@ -88,14 +89,22 @@ def compare(guest, archive, reference):
     if (inputs['revision'] != revision or inputs['originalPackage'] != expected_zip or inputs['network'] != 'none'
             or inputs['dvd'] != build.dvd or inputs['mediaReceipt'] != build.manifest):
         raise ValueError('Expected an offline guest for this portable package')
+    if hosted_checkout:
+        if inputs.get('hostedCheckout') != str(guest_checkout.HOSTED) or inputs.get('packageReceipt') != build.reference:
+            raise ValueError('Expected the diagnostic checkout path and original package receipt')
+    elif 'hostedCheckout' in inputs:
+        raise ValueError('Diagnostic checkout requires its own pinned medium')
     report = read(returned/'guest.json')
     serial = [json.loads(line[len('IFW-COLD FINISHED '):]) for line in (guest/'serial.log').read_text(errors='replace').splitlines()
               if line.startswith('IFW-COLD FINISHED ')]
     actor = read(guest/'standard-account.json')
     if (serial != [report] or report['actor'] != actor or actor['administrator'] is not False
+            or actor['inputsSha256'] != build.manifest
             or actor['token'] != (returned/'BOUND.ID').read_text()):
         raise ValueError('Standard user, serial report or output volume differs')
     required = {'pe.json', 'smoke.json', 'sources.json', *(role+suffix for role in PROGRAMS for suffix in ('.json', '.exe'))}
+    if hosted_checkout:
+        required.update(('checkout.json', 'coff.zip'))
     if not required.issubset(report['files']):
         raise ValueError('Missing native build output in the guest report')
     for filename, sha in report['files'].items():
@@ -134,6 +143,11 @@ def compare(guest, archive, reference):
                                    sourcesSha256=SHA(returned/'sources.json'), peComparisonSha256=SHA(returned/'pe.json'),
                                    toolSmokeSha256=SHA(returned/'smoke.json'), guestShutdown=shutdown,
                                    removedDisk=lifecycle['removed'], destroyedKey=lifecycle['keyDestroyed']))
+    if hosted_checkout:
+        proof = read(returned/'checkout.json')
+        guest_checkout.verify(proof)
+        result['guestEvidence']['hostedCheckout'] = dict(path=proof['checkout'], proofSha256=report['files']['checkout.json'],
+                                                         linkIndexes=check_link_indexes(returned))
     if 'portable.zip' in report['files']:
         if 'result.json' not in report['files']:
             raise ValueError('Missing packaging receipt for the returned ZIP')
@@ -153,5 +167,7 @@ if __name__ == '__main__':
     parser.add_argument('guest', type=Path)
     parser.add_argument('original_zip', type=Path)
     parser.add_argument('reference', type=Path)
+    parser.add_argument('--hosted-checkout', action='store_true',
+                        help='require the pinned 589014bd diagnostic disc and the physical hosted checkout for both Cargo builds')
     args = parser.parse_args()
-    print(json.dumps(compare(args.guest, args.original_zip, args.reference), indent=2))
+    print(json.dumps(compare(args.guest, args.original_zip, args.reference, hosted_checkout=args.hosted_checkout), indent=2))

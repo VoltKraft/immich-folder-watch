@@ -1,0 +1,154 @@
+"""Measure the 589014bd Cargo checkout on the isolated Windows guest's real D: volume."""
+import ctypes
+import hashlib
+from ctypes import wintypes
+import json
+import os
+from pathlib import Path, PureWindowsPath
+import re
+import runpy
+import shutil
+import stat
+import subprocess
+import sys
+from urllib.parse import unquote, urlsplit
+
+REVISION = '589014bd62d2fed1c67958b826e7429aeced0bf1'
+HOSTED = PureWindowsPath('D:/a/immich-folder-watch/immich-folder-watch')
+TARGET = 'x86_64-pc-windows-msvc'
+ROOTS = {
+    'worker': {'hyper-util': 'artifacts/rust/realtime-sources/hyper-util',
+               'immich-folder-watch': 'rust/apps/immich-folder-watch', 'ifw-yaml-assessment': 'tools/rust-qa/yaml',
+               **{name:'rust/crates/'+name for name in ('desktop-lifecycle', 'desktop-platform-log',
+                   'ifw-http', 'ifw-immich', 'ifw-legacy', 'ifw-persistence', 'safe-fs')}},
+    'desktop': {'immich-folder-watch-desktop': 'rust/desktop', 'safe-fs': 'rust/crates/safe-fs',
+                'desktop-lifecycle':'rust/crates/desktop-lifecycle', 'desktop-tray':'rust/desktop-tray',
+                **{name:'tools/rust-qa/gui/artifacts/text/'+name for name in ('egui', 'epaint', 'unicode-bidi')}},
+}
+
+
+def volume_info():
+    kernel = ctypes.WinDLL('kernel32', use_last_error=True)
+    label, fs, device = (ctypes.create_unicode_buffer(260) for _ in range(3))
+    serial = wintypes.DWORD()
+    if not kernel.GetVolumeInformationW('D:\\', label, len(label), ctypes.byref(serial),
+                                        None, None, fs, len(fs)):
+        raise ctypes.WinError(ctypes.get_last_error())
+    if not kernel.QueryDosDeviceW('D:', device, len(device)):
+        raise ctypes.WinError(ctypes.get_last_error())
+    if (fs.value != 'NTFS' or label.value != 'IFWCHECKOUT'
+            or not re.fullmatch(r'\\Device\\HarddiskVolume[0-9]+', device.value)):
+        raise ValueError('The D: checkout requires the dedicated local NTFS partition')
+    return dict(label=label.value, filesystem=fs.value, device=device.value, serial=serial.value)
+
+
+def paths_from_metadata(metadata, role):
+    expected = ROOTS[role]
+    result = {}
+    for package in metadata['packages']:
+        if package['source'] is not None:
+            continue
+        name = package['name']
+        manifest = PureWindowsPath(package['manifest_path'])
+        ident = package['id']
+        url = urlsplit(ident.removeprefix('path+'))
+        if (not ident.startswith('path+file:///') or url.netloc or not url.path.startswith('/D:/')
+                or PureWindowsPath(unquote(url.path[1:])) != manifest.parent
+                or not manifest.is_relative_to(HOSTED) or name in result):
+            raise ValueError(f'Cargo resolved an unexpected local package identity: {role}/{name}')
+        result[name] = dict(id=ident, manifest=str(manifest))
+    if set(expected) != set(result):
+        raise ValueError(f'The local Cargo package set differs from the original projection: {role}')
+    for name, path in expected.items():
+        if name not in result or PureWindowsPath(result[name]['manifest']) != HOSTED / path / 'Cargo.toml':
+            raise ValueError(f'Missing original local Cargo dependency: {role}/{name}')
+    return result
+
+
+def observe(project, work, worker, gui):
+    if project.resolve(strict=True) != Path(HOSTED):
+        raise ValueError('The native checkout path differs from the original hosted jobs')
+    for part in (project, *project.parents):
+        if part.lstat().st_file_attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT:
+            raise ValueError('A reparse point aliases the hosted checkout')
+    volume = volume_info()
+    top = Path(subprocess.check_output(['git', 'rev-parse', '--show-toplevel'], cwd=project, text=True).strip())
+    head = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=project, text=True).strip()
+    if top != project or head != REVISION:
+        raise ValueError('Unexpected physical Git checkout or revision')
+    subprocess.run(['git', 'diff', '--quiet', 'HEAD', '--'], cwd=project, check=True)
+    packages = {}
+    for role, location, env in [('worker', 'rust', worker), ('desktop', 'rust/desktop', gui)]:
+        # Match the working directory of each archived compiler. Starting the GUI
+        # under rust/ would import the worker's separate .cargo/config.toml.
+        cwd = project/'rust' if role == 'worker' else project
+        raw = subprocess.check_output(['cargo', 'metadata', '--format-version', '1', '--frozen',
+                                       '--filter-platform', TARGET, '--manifest-path', project/location/'Cargo.toml'],
+                                      cwd=cwd, env=env)
+        packages[role] = paths_from_metadata(json.loads(raw), role)
+    mounted = json.loads(Path('C:/q/checkout-volume.json').read_bytes())
+    proof = dict(revision=head, checkout=str(project), volume=volume, mount=mounted, packages=packages)
+    verify(proof)
+    with (work/'checkout.json').open('x') as out:
+        json.dump(proof, out, indent=2)
+
+
+def stage(kit, work):
+    # Keep the kit's verified staging tree on C:. The compiler starts in another
+    # process, using only the independently checked physical copy on D:.
+    volume_info()
+    project = Path(HOSTED)
+    if project.exists() or project.parent.resolve(strict=True) != project.parent:
+        raise ValueError('Expected an unused checkout on the dedicated data volume')
+    replay = runpy.run_path(str(kit/'replay.py'))
+    manifest = replay['check_kit'](kit)
+    if manifest['revision'] != REVISION:
+        raise ValueError('Incorrect source kit for checkout diagnosis')
+    source, worker, gui, sources = replay['prepare'](kit, work, manifest)
+    if source != work/'project':
+        raise ValueError('Unexpected staging layout in original source kit')
+    def copy_checked(origin, destination):
+        shutil.copy2(origin, destination)
+        with open(origin, 'rb') as before, open(destination, 'rb') as after:
+            if hashlib.file_digest(before, 'sha256').digest() != hashlib.file_digest(after, 'sha256').digest():
+                raise ValueError(f'The copied checkout file differs: {destination}')
+        return destination
+    shutil.copytree(source, project, copy_function=copy_checked)
+    if project.resolve(strict=True) != project:
+        raise ValueError('The checkout was not physically copied to D:')
+    # Only the original helper's selected Cargo locations cross this process
+    # boundary. Never persist the complete process environment.
+    keys = ('CARGO_HOME', 'CARGO_TARGET_DIR', 'CARGO_NET_OFFLINE', 'PYTHONDONTWRITEBYTECODE')
+    row = dict(worker={k:worker[k] for k in keys}, desktop={k:gui[k] for k in keys}, sources=sources)
+    with (work/'prepared-checkout.json').open('x') as out:
+        json.dump(row, out)
+
+
+def prepare(kit, work):
+    subprocess.run([sys.executable, '-B', Path(__file__).resolve(), kit, work], check=True)
+    row = json.loads((work/'prepared-checkout.json').read_bytes())
+    project = Path(HOSTED).resolve(strict=True)
+    sys.path.insert(0, str(project/'tools/rust-qa'))
+    return project, {**os.environ, **row['worker']}, {**os.environ, **row['desktop']}, row['sources']
+
+
+def verify(proof):
+    mount = proof['mount']
+    volume = proof['volume']
+    if (proof['revision'] != REVISION or proof['checkout'] != str(HOSTED)
+            or volume['filesystem'] != 'NTFS' or volume['label'] != 'IFWCHECKOUT'
+            or not re.fullmatch(r'\\Device\\HarddiskVolume[0-9]+', volume['device'])
+            or type(volume['serial']) is not int or mount['disk'] != 0
+            or mount['osPartition'] != 3 or mount['checkoutPartition'] != 4
+            or mount['letter'] != 'D' or mount['fileSystem'] != volume['filesystem']
+            or mount['volumeLabel'] != volume['label'] or mount['differentPhysicalVolumes'] is not True
+            or set(proof['packages']) != set(ROOTS)):
+        raise ValueError('Insufficient physical checkout evidence')
+    for role in ROOTS:
+        rows = [{'name':name, 'id':p['id'], 'manifest_path':p['manifest'], 'source':None}
+                for name,p in proof['packages'][role].items()]
+        paths_from_metadata({'packages':rows}, role)
+
+
+if __name__ == '__main__':
+    stage(Path(sys.argv[1]).resolve(strict=True), Path(sys.argv[2]).resolve(strict=True))

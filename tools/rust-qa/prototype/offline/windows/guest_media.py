@@ -137,15 +137,32 @@ def native_tools(stage, root, record):
 def stage_drivers(media, revision):
     if revision not in SOURCE_KITS:
         raise ValueError('Unknown Windows compiler DVD revision')
-    if revision == REVISION:
-        # Preserve the original DVD input receipt for its independent control.
-        for name in ('cold_build.ps1', 'cold_build.py'):
-            relative = (HERE / name).relative_to(CACHE.parents[1]).as_posix()
-            data = subprocess.check_output(['git', 'show', HISTORICAL_DRIVER + ':' + relative], cwd=HERE)
-            (media / name).write_bytes(data)
-    else:
-        for name in ('cold_build.ps1', 'cold_build.py', 'coff_inputs.py'):
-            shutil.copyfile(HERE / name, media / name)
+    # Keep both previously measured comparison DVDs byte reproducible.
+    commit = HISTORICAL_DRIVER if revision == REVISION else 'ff558f75c418290821096abe8f9f74555edf3244'
+    names = ('cold_build.ps1', 'cold_build.py') if revision == REVISION else ('cold_build.ps1', 'cold_build.py', 'coff_inputs.py')
+    for name in names:
+        relative = (HERE / name).relative_to(CACHE.parents[1]).as_posix()
+        data = subprocess.check_output(['git', 'show', commit + ':' + relative], cwd=HERE)
+        (media / name).write_bytes(data)
+
+
+def checkout_media(original, output):
+    """Build a separate diagnostic DVD stage from the already authenticated 589014bd input set."""
+    recorded = checked(original/'inputs.json', '2eb2614db64c460e6d74c945c7598ba4abf28f930646a8f40757e75c4fee2981')
+    binding = json.loads(recorded.read_bytes())
+    if binding['revision'] != CURRENT or not output.parent.is_dir():
+        raise ValueError('Expected the original 589014bd stage and an existing destination parent')
+    output.mkdir()
+    for name, digest in binding['files'].items():
+        checked(original/name, digest)
+        if name != 'cold_build.py':
+            shutil.copyfile(original/name, output/name)
+            checked(output/name, digest)
+    for name in ('cold_build.py', 'guest_checkout.py'):
+        shutil.copyfile(HERE/name, output/name)
+        binding['files'][name] = sha(output/name)
+    binding['hostedCheckout'] = str(runpy.run_path(str(HERE/'guest_checkout.py'))['HOSTED'])
+    (output/'inputs.json').write_text(json.dumps(binding,indent=2)+'\n', encoding='utf-8', newline='\n')
 
 
 def package_from_build(revision, project, programs, kit, work, env):
@@ -241,11 +258,19 @@ def write_iso(media, output):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path, required=True)
-    parser.add_argument('--python', type=Path, required=True)
-    parser.add_argument('--mingit', type=Path, required=True)
+    parser.add_argument('--python', type=Path)
+    parser.add_argument('--mingit', type=Path)
+    parser.add_argument('--checkout-from', type=Path, help='build the separate hosted-path diagnostic from the pinned 589014bd stage')
     parser.add_argument('--revision', choices=SOURCE_KITS, default=REVISION)
     parser.add_argument('--iso', type=Path, help='also write and read back a deterministic build DVD')
     args = parser.parse_args()
-    create(args.output.resolve(), args.python.resolve(), args.mingit.resolve(), args.revision)
+    if args.checkout_from:
+        if args.revision != CURRENT or args.python or args.mingit:
+            parser.error('--checkout-from takes the 589014bd revision and its existing authenticated stage')
+        checkout_media(args.checkout_from.resolve(), args.output.resolve())
+    else:
+        if not (args.python and args.mingit):
+            parser.error('--python and --mingit are required to prepare the original compiler media')
+        create(args.output.resolve(), args.python.resolve(), args.mingit.resolve(), args.revision)
     if args.iso:
         print(args.iso, write_iso(args.output.resolve(), args.iso.resolve()))

@@ -73,7 +73,7 @@ def package(project, programs, kit, work, env):
                                         if members.get(n) != original['entries'].get(n)))
 
 
-def compile_captured(kit, work):
+def compile_captured(kit, work, *, hosted_checkout=False):
     """Run the immutable source-kit compiler and relink each captured final Cargo image."""
     from coff_inputs import index
 
@@ -82,7 +82,11 @@ def compile_captured(kit, work):
     if manifest['revision'] != CURRENT or qualified_package(kit)['revision'] != CURRENT:
         raise ValueError('The source kit and package reference must identify this build')
     work.mkdir()
-    project, worker, gui, sources = replay['prepare'](kit, work, manifest)
+    if hosted_checkout:
+        import guest_checkout
+        project, worker, gui, sources = guest_checkout.prepare(kit, work)
+    else:
+        project, worker, gui, sources = replay['prepare'](kit, work, manifest)
     (work/'sources.json').write_text(json.dumps(sources, indent=2)+'\n', encoding='utf-8')
     # Use the ordinary product workflow's target layout and a private GUI vendor
     # with the same r/registry, h, t structure as gui/windows_build.py.
@@ -97,6 +101,8 @@ def compile_captured(kit, work):
               'LLD_REPRODUCE':str(work/'worker.tar')}
     gui = {**gui, 'CARGO_HOME':str(gui_private/'h'), 'CARGO_TARGET_DIR':str(gui_private/'t'),
            'LLD_REPRODUCE':str(work/'desktop.tar')}
+    if hosted_checkout:
+        guest_checkout.observe(project, work, worker, gui)
     pe = replay['native'](project, work, worker, gui, sources)
     (work/'pe-comparison.json').write_text(json.dumps(pe, indent=2)+'\n', encoding='utf-8')
     _, facts, _, linker = windows_codegen.release(worker)
@@ -168,12 +174,22 @@ def main(media, work):
     with (work/'compiler-smoke.json').open('x') as out:
         json.dump({'tools':tools_used, 'compilerJobs':1, 'sourceKit':record['files']['sources.tar']},out,indent=2)
     build = work/'build'
-    subprocess.run([sys.executable,'-B',Path(__file__).resolve(),'--compile',kit,build],
+    compile_args = [sys.executable, '-B', Path(__file__).resolve(), '--compile', kit, build]
+    checkout = build/'project'
+    if 'hostedCheckout' in record:
+        if sha(media/'guest_checkout.py') != record['files']['guest_checkout.py']:
+            raise ValueError('Unexpected checkout diagnostic observer')
+        from guest_checkout import HOSTED
+        if record['hostedCheckout'] != str(HOSTED):
+            raise ValueError('Unexpected diagnostic checkout path')
+        compile_args.append('--hosted-checkout')
+        checkout = Path(HOSTED)
+    subprocess.run(compile_args,
                    cwd=work,env=env,check=True)
     programs = read(build/'pe-comparison.json')
     if set(programs) != {'worker','starter','desktop'} or not all(p['identical'] for p in programs.values()):
         raise ValueError('At least one native executable differs from the original')
-    result = package(build/'project',build/'programs',kit,work,env)
+    result = package(checkout,build/'programs',kit,work,env)
     with (work/'result.json').open('x') as stream:
         json.dump(dict(revision=CURRENT, cpu=platform.machine(), compilerJobs=1, programs=programs,
                        sourcesSha256=sha(build/'sources.json'), tools=tools_used, package=result),stream,indent=2)
@@ -184,6 +200,7 @@ def main(media, work):
 
 if __name__ == '__main__':
     if sys.argv[1:2] == ['--compile']:
-        compile_captured(Path(sys.argv[2]).resolve(), Path(sys.argv[3]).resolve())
+        compile_captured(Path(sys.argv[2]).resolve(), Path(sys.argv[3]).resolve(),
+                         hosted_checkout=sys.argv[4:] == ['--hosted-checkout'])
     else:
         main(Path(__file__).resolve().parent,Path(sys.argv[1]).resolve())

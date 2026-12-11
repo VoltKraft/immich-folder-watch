@@ -1,4 +1,5 @@
 """Exercise the closed-disk readback independently of a running VM."""
+import copy
 import hashlib
 from dataclasses import replace
 import json
@@ -9,6 +10,7 @@ from unittest.mock import patch
 import zipfile
 
 import guest_vm as vm
+import guest_checkout
 
 
 class ReadbackTests(unittest.TestCase):
@@ -120,6 +122,74 @@ class ReadbackTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, 'before it could return every artifact'):
                 self.exercise(root, source, ref, digest, build)
             self.assertEqual(vm.SHA(root/'out/returned/worker.exe'), vm.SHA(source/'worker.exe'))
+
+
+class HostedCheckoutTests(unittest.TestCase):
+    def proof(self):
+        packages = {}
+        for role, expected in guest_checkout.ROOTS.items():
+            rows = {}
+            for name, relative in expected.items():
+                root = guest_checkout.HOSTED / relative
+                rows[name] = dict(id='path+file:///' + root.as_posix() + '#' + name + '@0.0.0',
+                                  manifest=str(root / 'Cargo.toml'))
+            packages[role] = rows
+        return dict(revision=vm.CURRENT_REV, checkout=str(guest_checkout.HOSTED), packages=packages,
+                    mount=dict(disk=0, osPartition=3, checkoutPartition=4, letter='D', fileSystem='NTFS',
+                               volumeLabel='IFWCHECKOUT', differentPhysicalVolumes=True),
+                    volume=dict(label='IFWCHECKOUT', filesystem='NTFS', serial=123,
+                                device=r'\Device\HarddiskVolume4'))
+
+    def test_requires_physical_volume_and_all_original_local_package_ids(self):
+        good = self.proof()
+        guest_checkout.verify(good)
+        self.assertEqual([len(good['packages'][r]) for r in ('worker', 'desktop')], [10, 7])
+        invalid = [
+            ('volume', 'device', r'\??\C:\aliased'),
+            ('volume', 'filesystem', 'FAT'),
+            ('mount', 'checkoutPartition', 3),
+            ('mount', 'differentPhysicalVolumes', False),
+        ]
+        for group, field, value in invalid:
+            row = copy.deepcopy(good)
+            row[group][field] = value
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                guest_checkout.verify(row)
+        for role, name in [('worker','hyper-util'), ('desktop','egui'), ('desktop','safe-fs')]:
+            row = copy.deepcopy(good)
+            row['packages'][role][name]['id'] = row['packages'][role][name]['id'].replace('/D:/','/C:/')
+            with self.subTest(role=role, name=name), self.assertRaises(ValueError):
+                guest_checkout.verify(row)
+            del row['packages'][role][name]
+            with self.assertRaises(ValueError):
+                guest_checkout.verify(row)
+
+    def test_separate_partition_is_in_existing_empty_os_disk(self):
+        with tempfile.TemporaryDirectory() as name:
+            path = Path(name)
+            vm.DESKTOP['answer'](path, True)
+            answer = path/'Autounattend.xml'
+            vm.partition_answer(answer)
+            xml = vm.ET.parse(answer)
+            item = lambda name: xml.find('.//{*}'+name)
+            self.assertEqual([(p.findtext('{*}Order'),p.findtext('{*}Size'),p.findtext('{*}Extend'))
+                              for p in item('CreatePartitions')],
+                             [('1','260',None),('2','16',None),('3','32768',None),('4',None,'true')])
+            self.assertEqual(item('InstallTo').findtext('{*}PartitionID'), '3')
+            self.assertEqual(item('ModifyPartitions')[-1].findtext('{*}Label'), 'IFWCHECKOUT')
+            self.assertIsNone(item('ModifyPartitions')[-1].find('{*}Letter'))
+            with self.assertRaises(ValueError):
+                vm.partition_answer(answer)
+
+    def test_media_modes_keep_independent_pins(self):
+        original = vm.BUILDS[vm.CURRENT_REV]
+        diagnostic = vm.HOSTED_DIAGNOSTIC
+        self.assertFalse(original.hosted_checkout)
+        self.assertTrue(diagnostic.hosted_checkout)
+        self.assertNotEqual(original.manifest, diagnostic.manifest)
+        self.assertNotEqual(original.dvd, diagnostic.dvd)
+        self.assertEqual(original.reference, diagnostic.reference)
+        self.assertEqual(original.portable, diagnostic.portable)
 
 
 if __name__=='__main__':
