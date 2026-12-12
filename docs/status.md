@@ -1,5 +1,24 @@
 # Project Status
 
+## Rust candidate work in Codex Cloud on 2026-12-12
+
+The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`
+from `f520698af7fe8b8aa94688797eabefbc40911054`. The clean checkout,
+origin's `rewrite/rust` and open [draft PR #46](https://github.com/VoltKraft/immich-folder-watch/pull/46)
+matched. The restored desktop and worker matched the handoff hashes.
+The [offline checks](rust/codex-cloud.md#start-a-task-in-the-saved-environment)
+passed with 594 tests, four additional HTTP cases, interrupted uploads and
+download order. The four legacy sockets still need a trusted Linux root
+and Job Notebook's mount test needs a private mount namespace.
+
+Both consumers of `service_default.rs` require Windows x64. Adding the
+source to the target test reproduced the Linux CodeQL coverage mismatch.
+The corrected verifier passed the two-target test including inverted rows
+(`python3 -B -m unittest discover -s tools/codeql-rust`). The PR scan and
+[Digest findings](rust/acceptance.md#linux-digest-proxy-findings) remain
+separate. Release qualification is open. Next protect edits during remote
+trash reconciliation and isolate media from migration inputs.
+
 ## Codex Cloud handoff on 2026-12-12
 
 The [development setup](rust/codex-cloud.md) targets a private Linux x64
