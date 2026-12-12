@@ -7,6 +7,9 @@ The [guest commands and suites](../tools/rust-qa/windows-local/README.md) cover
 native evidence, package checks and test inputs. GitHub compiles x64 inputs for the
 VM and tests Windows ARM64, Linux x64 and Linux ARM64 on their native runners.
 This routing also applies to the shipping-reference tests on the rewrite PR.
+For the [Rust release](project.md#rust-release-targets), both ARM64 targets
+are experimental. Record successful package builds separately from any
+optional ARM64 test runs. Native x64 tests remain required.
 
 ### Encrypted SMB without an external network
 

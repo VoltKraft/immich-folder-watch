@@ -10,7 +10,7 @@
   [Directory.Build.props](../Directory.Build.props), delivers the verified MSI
   protection and WinGet metadata correction. Deployed installations remain
   separate evidence.
-- Brief revision: `IFW-BRIEF-20261201-03`.
+- Brief revision: `IFW-BRIEF-20261212-01`.
 - Rust rewrite branch: `rewrite/rust`, selected by the user on 2026-11-14 for
   all subsequent rewrite work. Planning commit `c123ce9` is preserved there;
   local `main` retains the preceding shipping baseline `19dcbaf`.
@@ -21,8 +21,9 @@
   gate on 2026-11-20. RW-02 platform qualification and independent RW-03
   foundation work are in progress under the same milestone.
 - Implementation request / scope: The attached 2026-11-14 implementation request
-  supersedes the earlier analysis-only boundary for RW-01 through RW-07. Its fixed
-  contract follows below. Historical scope: On 2026-11-14 the user requested repository
+  supersedes the earlier analysis-only boundary for RW-01 through RW-07. The
+  [Rust release targets](#rust-release-targets) reflect the user's subsequent
+  decision on ARM64. Historical scope: On 2026-11-14 the user requested repository
   analysis, GUI evaluation, architecture, a reusable technical standard and a
   stepwise full Rust migration plan, explicitly without implementation. See the
   selected analysis contract below. The follow-up selects moving these changes
@@ -96,9 +97,8 @@ Known cosmetic defects and platform-specific refinements can accompany the
 prototype. Errors that lose user data, delete the wrong asset or silently
 discard saved settings require a fix or safe failure in the affected flow.
 Use the local Windows x64 VM and a native x64 GNOME desktop to verify it.
-The broader platform matrix, second desktop consumer and full upgrade and
-rollback qualification belong to the later release candidate. Its original
-goal contract and publication boundary are recorded below.
+The [release matrix](#rust-release-targets), second desktop consumer and
+full x64 upgrade and rollback qualification belong to the later release candidate.
 
 ## M-RUST-IMPLEMENTATION-20261114
 
@@ -106,12 +106,13 @@ Selected on 2026-11-14 by the user's explicit full implementation request.
 This is one overall milestone with RW-01 through RW-07 as ordered work packages,
 not seven separately selected goals. The [rewrite plan](rust-rewrite-plan.md)
 owns their detailed prerequisites and exit evidence; the
-[acceptance record](rust/acceptance.md) maps them to actual checks. Complete the
-next eligible package autonomously under the sequencing decision below. The goal
-must not complete at a prototype, partial feature, or merely prepared workflow.
+[acceptance record](rust/acceptance.md) maps them to actual checks. Complete
+the next eligible package autonomously under the
+[current target requirements](#rust-release-targets). The goal must not
+complete at a prototype, partial feature, or merely prepared workflow.
 
-Outcome: a fully functional Rust release candidate for Windows x64/ARM64 and
-Linux x64/ARM64, preserving product behavior/data/security and proving a reusable
+Outcome: a fully functional Rust release candidate for Windows and Linux x64
+with experimental ARM64 builds, preserving product behavior/data/security and proving a reusable
 desktop foundation through an isolated second consumer. The existing .NET app
 remains a behavioral oracle throughout; the candidate cannot require its runtime.
 egui/eframe is the preferred candidate, subject to the [RW-02 feasibility decision](rust/rw02-stack-decision.md). Normal
@@ -137,31 +138,51 @@ On December 6 the user allowed up to 4 GiB of RAM for the local Windows VM
 when a test needs it. The usual allocation is 2 GiB. Keep the host memory
 reserve in place and record the actual guest allocation with each run.
 
-On November 28 the user selected continued Rust implementation while a suitable
-Windows ARM64 test desktop is unavailable. Independent implementation can use
-components with verified prerequisites. Run the outstanding ARM64 observations
-on the candidate when a suitable system becomes available. They remain required
-for candidate acceptance. [Deferred tests and execution conditions](rust/acceptance.md#deferred-windows-arm64-tests).
-
 On November 29 the user selected continued compatibility with Linux HTTP
 Digest proxies offering MD5 or SHA-256. Both CodeQL password-hashing
 findings for the protocol response remain open for candidate acceptance.
 The Rust CodeQL gate continues to fail on reported findings.
 [Decision and evidence](rust/acceptance.md#linux-digest-proxy-findings).
 
-The following acceptance criteria are fixed for this run. Their evidence is
-conjunctive: a missing required platform/test/artifact remains open.
+### Rust release targets
+
+On 2026-12-12 the user designated **Windows ARM64 and Linux ARM64 as
+experimental** because suitable test systems are unavailable. This replaces
+the original four-platform runtime requirement. The November 28 decision
+had postponed Windows ARM64 tests but still required them before acceptance.
+
+| Rust target | Release status | Required platform evidence |
+| --- | --- | --- |
+| Windows x64 | Primary | Successful MSI build and native application, desktop and installer checks on the local x64 VM |
+| Linux x64 | Primary | Successful x86_64 Flatpak build and native application, desktop and package checks, with GNOME first |
+| Windows ARM64 | Experimental | Successful ARM64 MSI build only |
+| Linux ARM64 | Experimental | Successful aarch64 Flatpak build only |
+
+Build all four packages from the same release revision. A missing or failed
+ARM64 package build blocks release. ARM64 runtime, GUI, migration, installation,
+performance and second-consumer tests are optional throughout RW-01–RW-07.
+Missing or failed ARM64-only tests do not block acceptance. Record their
+actual results separately from build success. Label both ARM64 packages
+experimental in release notes and download listings.
+
+The x64 checks, shared security and licensing requirements, and publication
+boundaries remain unchanged. This decision applies only to the Rust rewrite.
+
+### Rust acceptance criteria
+
+Apply the [target requirements](#rust-release-targets) to each criterion
+below. A missing required result keeps the criterion open.
 
 | ID | Required result and evidence |
 | --- | --- |
 | RI-AC01 | RW-01 through RW-07 meet every prerequisite/exit gate in the plan; all PAR-01 through PAR-10 behaviors are implemented and verified against synthetic baseline cases. Test doubles never substitute for production functionality. |
-| RI-AC02 | All first-party application/GUI runtime code is Rust; no WebView, JavaScript frontend, Electron or .NET runtime. Reviewed native OS libraries and SQLite are allowed. Four native Windows/Linux x64/ARM64 candidates are built from one revision. |
+| RI-AC02 | All first-party application and GUI runtime code is Rust. No WebView, JavaScript frontend, Electron or .NET runtime. Reviewed native OS libraries and SQLite are allowed. Build the Windows and Linux x64 and ARM64 packages from one revision. |
 | RI-AC03 | Existing YAML and all SQLite state survive both C#→Rust and Rust→C# reads/writes: identities, repairs, tombstones, exact album provenance and transfer history. Consistent backups include WAL; crash, write failure and full-disk recovery pass. Unknown formats fail without destructive bootstrap. |
 | RI-AC04 | Handle-bound authorization covers reads, enumeration, absence, deletion, staging, publication, rename and timestamps, with no path fallback. Complete inventory and exact-ID authorization gates, startup revocation, live-file deletion authority, HTTPS/explicit HTTP, origin/redirect and streaming/time/message limits meet or exceed the reference. Independent boundary and call-site review plus adversarial native tests pass. |
 | RI-AC05 | One controlled per-user writer, including same Windows user across sessions and old/new interoperation; bounded channels, supervised tasks, durable shutdown and DB ownership. Native tray/reconnect, autostart, notifications, background/activation and logging pass platform tests. |
-| RI-AC06 | Full UI/draft/apply/status/error/log flows, DE/EN, keyboard, accessibility, DPI and Unicode/IME pass. Hidden startup, close/reopen/Quit, tray/portal denial, GPU failure and actually tested fallbacks pass on all targets. Visible/hidden resource budgets are selected from same-machine baseline measurements and verified. |
-| RI-AC07 | Generic desktop crates stay independent of Immich/its profile. An isolated second desktop application proves lifecycle, settings, logs and synthetic background work on all four targets. Domain/sync/storage/platform interfaces remain independent of egui types. |
-| RI-AC08 | Automated builds produce four candidate packages, with native tests on the assigned hosts; offline reconstruction and actual installation, upgrade, repair, uninstall and rollback after synthetic upload/download/deletion/repair activity pass. A database restore is never represented as undoing external side effects. |
+| RI-AC06 | Full UI/draft/apply/status/error/log flows, DE/EN, keyboard, accessibility, DPI and Unicode/IME pass. Hidden startup, close/reopen/Quit, tray/portal denial, GPU failure and actually tested fallbacks pass on both x64 targets. Visible/hidden resource budgets are selected from same-machine baseline measurements and verified. |
+| RI-AC07 | Generic desktop crates stay independent of Immich/its profile. An isolated second desktop application proves lifecycle, settings, logs and synthetic background work on both x64 targets. Domain/sync/storage/platform interfaces remain independent of egui types. |
+| RI-AC08 | Automated builds produce four candidate packages. On both x64 targets, offline reconstruction and actual installation, upgrade, repair, uninstall and rollback after synthetic upload/download/deletion/repair activity pass. A database restore is never represented as undoing external side effects. |
 | RI-AC09 | Exact compiler, lockfile, feature/transitive/native/font graph and build inputs are pinned/audited for AGPL-3.0-only distribution. Notices, license inventory, SBOM and source/reconstruction artifacts exist. No inspection/control server is included in production. |
 | RI-AC10 | Independent migration and final integration reviews have no unresolved acceptance-blocking findings. Documentation, commits, draft PR, artifact manifest and acceptance matrix accurately distinguish executed/pass/fail/unavailable evidence. |
 
@@ -182,7 +203,7 @@ Authorization and boundaries for this goal:
 - Existing .NET rules continue to govern the reference implementation; Rust
   follows the [desktop standard](rust-desktop-standard.md). No product version
   bump is selected; implementation checkpoints remain under Unreleased.
-- Unavailable native environments or external prerequisites are explicit missing
+- Unavailable required native environments or external prerequisites are explicit missing
   evidence. Continue independent work but do not bypass gates or mark the goal
   complete. The actual Goal controls own active/blocked/complete state; status
   records the run reference rather than implicitly activating future chats.

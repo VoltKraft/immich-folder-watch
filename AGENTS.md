@@ -12,11 +12,11 @@ do not restart template onboarding or infer a new product plan from maintenance.
 The [Rust rewrite plan](docs/rust-rewrite-plan.md) and
 [desktop standard](docs/rust-desktop-standard.md) govern the selected
 `M-RUST-IMPLEMENTATION-20261114` goal: RW-01 through RW-07 form one complete
-implementation assignment. Follow its fixed contract in the project brief, the
-[acceptance record](docs/rust/acceptance.md) and the
-[sequencing decision for Windows ARM64](docs/rust/acceptance.md#deferred-windows-arm64-tests).
-Continue independent Rust implementation while the required ARM64 desktop is
-unavailable. Record each outstanding native result before candidate acceptance.
+implementation assignment. Follow the [Rust release targets](docs/project.md#rust-release-targets)
+and [acceptance record](docs/rust/acceptance.md). Windows ARM64 and Linux ARM64
+are experimental. Only a successful release package build is required for
+each. The ARM64 runtime procedures below are optional. Record observations
+separately from build results and keep native x64 checks mandatory.
 For changes to the reusable tray and desktop lifecycle, run
 [Job Notebook](tools/rust-qa/desktop-consumer/README.md) beside the ordinary
 product on GNOME and the local Windows VM. Check the hidden job, saved setting,
@@ -521,8 +521,8 @@ to reconcile project decisions, defaults, and recorded state.
   is development-only. Use synthetic isolated profiles; do not read personal
   configuration/media or connect to production Immich. Audit exact dependencies,
   features, native libraries and fonts before adoption; pin compiler and lockfile.
-  Required native runtime/GUI evidence on four targets cannot be replaced by a
-  cross-build. Independently review filesystem, migration and final integration.
+  A build cannot replace required native x64 runtime or GUI evidence.
+  Independently review filesystem, migration and final integration.
   Use the [worker activity reference](docs/development.md#download-activity-backups-and-restart)
   and [native Rust backup trials](tools/rust-qa/storage/README.md#restore-after-a-synthetic-download)
   for synthetic downloads, uploads, deletions and interrupted timestamp repairs.

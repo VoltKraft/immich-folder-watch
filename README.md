@@ -231,8 +231,11 @@ settings, and deletion behavior for each mode.
 
 The full Rust candidate and reusable desktop foundation are being developed on
 `rewrite/rust`. The released application continues to use .NET/WPF/Avalonia.
-The acceptance record distinguishes implemented behavior from outstanding native
-validation; publication and replacement of the shipping product require a separate decision.
+The Rust prototype is tested on Windows x64 and Linux x64 with GNOME.
+**Windows ARM64 and Linux ARM64 are experimental for Rust.** Each requires
+a successful package build. Runtime and upgrade testing on ARM64 is optional.
+See the [Rust release targets](./docs/project.md#rust-release-targets).
+Publication and replacement of the shipping product require a separate decision.
 
 For Codex-assisted work, start at [AGENTS.md](./AGENTS.md). Discuss an idea or
 request a concrete change; Codex maintains the plan and status. Once a milestone

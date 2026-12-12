@@ -1,5 +1,19 @@
 # Project Status
 
+## Rust release targets as of 2026-12-12
+
+The user designated Windows ARM64 and Linux ARM64 as **experimental**
+because suitable ARM64 test systems are unavailable. The
+[release requirements](project.md#rust-release-targets) supersede earlier
+entries that treated ARM64 runtime results as blockers. Existing results
+remain useful for diagnostics. Native x64 validation continues on the local
+Windows VM and Linux with GNOME first.
+
+At RW-07, record successful builds of the Windows ARM64 MSI and Linux
+aarch64 Flatpak from the release revision in the
+[acceptance record](rust/acceptance.md#experimental-arm64-builds).
+Both ARM64 release builds are pending.
+
 ## Local Windows x64 and GNOME x64 prototype
 
 ### Permission checks before local deletion
@@ -9045,11 +9059,11 @@ figures apply to static analysis on the host. The Windows test VM uses 3072 MiB.
 ## Current Rust implementation goal
 
 Milestone `M-RUST-IMPLEMENTATION-20261114` is selected on `rewrite/rust` in chat
-`01a1db8f-b8ef-7903-8dfc-932f9b39c743`. RW-01 is accepted. On November 28
-the user authorized independent Rust implementation while the remaining
-Windows ARM64 desktop tests await a suitable system. RW-02 continues desktop
+`01a1db8f-b8ef-7903-8dfc-932f9b39c743`. RW-01 is accepted. The
+[current target policy](project.md#rust-release-targets) makes runtime
+tests optional on both ARM64 targets. RW-02 continues x64 desktop
 qualification. RW-03 is implementing persistence and the settings checks that precede migration.
-The shipping reference is .NET 3.0.4. [Fixed contract](project.md#m-rust-implementation-20261114) ·
+The shipping reference is .NET 3.0.4. [Current contract](project.md#m-rust-implementation-20261114) ·
 [Acceptance matrix](rust/acceptance.md#work-package-gates) · [Draft PR 46](https://github.com/VoltKraft/immich-folder-watch/pull/46).
 
 Two abrupt stops of the local Windows Server 2025 x64 guest reproduced a
@@ -9989,7 +10003,8 @@ local x64 guest ran the ordinary editor and its wgpu control. Both Windows
 architectures passed the combined storage trial and five upload-body retries
 with the updated filesystem sources. The 3 GiB guest shut down after testing.
 
-Windows ARM64 desktop observations remain required. [Pre-migration backup](rust/acceptance.md#rw-03-backup-before-initializing-an-older-profile) ·
+Windows ARM64 desktop observations were required at this checkpoint.
+They became optional on December 12. [Pre-migration backup](rust/acceptance.md#rw-03-backup-before-initializing-an-older-profile) ·
 [Product WAL backup evidence](rust/acceptance.md#rw-03-product-wal-backup) ·
 [Repair transaction evidence](rust/acceptance.md#rw-03-timestamp-repair-transactions) ·
 [Timestamp observations](rust/acceptance.md#rw-03-timestamp-repair-decoding) ·

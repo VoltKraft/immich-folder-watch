@@ -435,10 +435,10 @@ Exact local command, with the pinned Rust `bin` directory on `PATH`:
 CC=/usr/bin/cc python3 tools/rust-qa/storage/run.py x86_64-unknown-linux-gnu --output artifacts/rust/storage-native/maintained-linux-x64-02 --cargo-home artifacts/rust/storage-assessment/cargo-home --dotnet artifacts/flatpak-local-2.11.2/sdk/dotnet --offline
 ```
 
-Use a fresh output name when repeating it. These are Linux x64 results only;
-Windows x64/ARM64 and Linux ARM64 must execute this maintained assessment before
-its four-target gate can pass. Earlier scalar-probe results do not substitute for
-these real SQLite/JSON/SHA and C# reverse-readback results.
+Use a fresh output name when repeating it. These results cover Linux x64 only.
+Windows x64 also requires this SQLite/JSON/SHA assessment and C# reverse
+readback. Earlier scalar probes cannot establish those results. Both ARM64
+runs are optional under the [Rust release targets](../project.md#rust-release-targets).
 
 ## Exact resolved archive inventory
 

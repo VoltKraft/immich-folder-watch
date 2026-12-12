@@ -6,6 +6,13 @@ authorization; the [rewrite plan](rust-rewrite-plan.md) applies this standard to
 Immich Folder Watch. Existing .NET engineering rules remain applicable to the
 shipping reference product; Rust uses this standard under the selected milestone.
 
+**Immich Folder Watch exception, 2026-12-12.** The project's
+[Rust release targets](project.md#rust-release-targets) override the
+all-target testing rules in RDS-08 through RDS-10. Windows ARM64 and Linux
+ARM64 require successful package builds only. Native runtime, installation
+and second-consumer checks apply to both x64 targets. The reusable standard
+below retains its general requirements for other projects.
+
 ## Purpose and boundaries
 
 Provide a reusable foundation for per-user Windows and Linux desktop applications

@@ -1,5 +1,10 @@
 # Running the Rust desktop prototype
 
+This guide covers Windows x64 and Linux x64 with GNOME. The Rust builds
+for **Windows ARM64 and Linux ARM64 are experimental**. Their
+[release requirement](../project.md#rust-release-targets) is a successful
+package build. Desktop operation, synchronization and upgrades may be untested.
+
 Extract the entire archive into one directory and start it as your normal user.
 On Linux x64, run `./immich-folder-watch`. On Windows x64, double-click
 `Start-Immich-Folder-Watch.exe`. Keep the starter, editor and worker together.

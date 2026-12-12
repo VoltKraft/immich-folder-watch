@@ -8,10 +8,11 @@ of historical release/catalog status was needed for this analysis.
 
 **Selection update, 2026-11-14:** the user explicitly selected RW-01 through RW-07
 under `M-RUST-IMPLEMENTATION-20261114`, including the reusable desktop foundation.
-The [fixed goal contract](project.md#m-rust-implementation-20261114) supersedes the
+The [goal contract](project.md#m-rust-implementation-20261114) supersedes the
 original analysis-only boundary. RW-08/publication remains excluded. The original
 assessment created no prototype/dependency graph or runtime evidence; all stage
-gates below still require execution. See the [acceptance record](rust/acceptance.md).
+gates below follow the [Rust release targets](project.md#rust-release-targets).
+See the [acceptance record](rust/acceptance.md).
 
 The [project brief](project.md) owns requirements/selection and [status](status.md)
 owns completion evidence. [Rust Desktop Standard](rust-desktop-standard.md) defines
@@ -75,7 +76,7 @@ Each row becomes fixture/test IDs during RW-01. An unchecked row blocks cutover.
 | PAR-06 | Overview/Folders/Connection/Settings, folder editor, logs, drafts, Save and Apply, status/error/progress, update link | Keyboard and GUI flows; failed validation does not write; applied restart failures are explicit |
 | PAR-07 | English/German, OS detection/live switching, theme, DPI, path display versus portal identity | Translated labels/menus, long paths, Unicode input, scaling and accessibility evidence |
 | PAR-08 | Per-user locations, single instance, background/tray, autostart, CLI, native log targets | Old/new versions cannot both synchronize; window close and Quit remain different |
-| PAR-09 | Windows MSI x64/ARM64; Flatpak x86_64/aarch64; signed Pages; catalog metadata | Real old-to-new install/update/uninstall preserves data and permissions; all four assets match one revision |
+| PAR-09 | Windows MSI x64/ARM64; Flatpak x86_64/aarch64; signed Pages; catalog metadata | All four packages build from one revision. On x64, real old-to-new install/update/uninstall preserves data and permissions. Both ARM64 packages are experimental. |
 | PAR-10 | Native notifications requested for the new standard | Explicit event policy and platform tests; do not claim an already equivalent Windows notification implementation |
 
 Notifications need a defined product policy: actionable persistent failure,
@@ -110,7 +111,7 @@ The assessed egui/eframe 0.37.0 requires Rust 1.95; freeze an exact reviewed sta
 toolchain meeting that and the resolved graph's other requirements in RW-02.
 
 Prefer wgpu initially. Assess actual adapter selection and device-loss behavior
-on Windows/Linux x64/ARM64, virtual machines, RDP and lower-end GPUs. `glow` is
+on Windows and Linux x64, virtual machines, RDP and lower-end GPUs. `glow` is
 a separately tested fallback candidate, not an automatic software-rendering
 guarantee. Do not promise lower RAM/startup/idle CPU than .NET before measurement.
 egui 0.37's `App::logic` can process wakeups while hidden; synchronization must
@@ -365,7 +366,8 @@ privileged actor or an equivalent process reading user credentials; hard-link
 checks are observations; free-space checks do not reserve blocks; safe failed
 restoration may retain quarantine contents. Never recursively “clean” reserved
 `.ifw-internal-` directories without their proven ownership/identity contract.
-Native ARM64/UNC and portal/FUSE evidence must be obtained, not inferred from x64.
+Verify UNC and portal/FUSE behavior on the relevant x64 systems. Never
+infer ARM64 behavior from x64 observations.
 
 ## Native integration and distribution
 
@@ -380,19 +382,17 @@ the current installer references a .NET Framework `EventLogMessages.dll`. A Rust
 runtime must not accidentally depend on that legacy resource. Preserve Event Log,
 journald and file log semantics and default target selection.
 
-| Build/test lane | Rust target | Candidate runner / required package |
+| Build/test lane | Rust target | Package and platform checks |
 | --- | --- | --- |
-| Windows x64 | `x86_64-pc-windows-msvc` | Pinned Windows x64 image; x64 MSI and installed upgrade test |
-| Windows ARM64 | `aarch64-pc-windows-msvc` | `windows-11-arm` availability/toolchain checked at execution; native tests and ARM64 MSI |
-| Linux x64 | `x86_64-unknown-linux-gnu` | Pinned Ubuntu x64 plus exact Flatpak SDK/runtime/container; x86_64 bundle |
-| Linux ARM64 | `aarch64-unknown-linux-gnu` | `ubuntu-24.04-arm` plus matching native Flatpak toolchain; aarch64 bundle |
+| Windows x64 | `x86_64-pc-windows-msvc` | x64 MSI and native checks on the local Windows x64 VM |
+| Windows ARM64 (experimental) | `aarch64-pc-windows-msvc` | Successful ARM64 MSI build only |
+| Linux x64 | `x86_64-unknown-linux-gnu` | x86_64 Flatpak and native checks on Linux x64, starting with GNOME |
+| Linux ARM64 (experimental) | `aarch64-unknown-linux-gnu` | Successful aarch64 Flatpak build only |
 
-These four triples are currently supported by Rust. GitHub documents the ARM
-runner labels, but availability is not evidence that an interactive GPU/desktop
-test passes there. Add real desktop/VM acceptance for Wayland/X11, GNOME/KDE,
-Windows sessions, RDP and ARM64. If a native lane cannot execute required checks,
-record the missing evidence and block that release gate; do not label cross-builds
-as runtime acceptance.
+The [release matrix](project.md#rust-release-targets) applies across all stages.
+Keep real x64 desktop and VM checks for Wayland/X11, GNOME/KDE, Windows
+sessions and RDP. Report each ARM64 package build separately from any
+optional tests. A successful build establishes no runtime result.
 
 Pull requests run format/Clippy, domain/compatibility/security tests, Rust CodeQL,
 dependency/license/source checks and candidate packaging with no publication
@@ -400,7 +400,7 @@ credentials. Keep .NET tests while they still supply the oracle. Add Cargo
 Dependabot coverage when the workspace exists; retain manual reviewed merges.
 
 Generate exact Cargo vendor/offline sources and compiler/native-tool inputs for
-both Flatpak architectures; verify reconstruction without network access. Retain
+both Flatpak architectures. Verify offline reconstruction on x64. Retain
 the Flatpak app ID/branch and GPG identity. Wayland support is an explicit new
 desktop acceptance row; do not widen filesystem or D-Bus permissions to make a
 candidate work. Flathub requires its source manifest/dependency inputs, not only
@@ -408,12 +408,13 @@ an upstream bundle or updated tag.
 
 Preserve MSI product/upgrade-family identities and architecture separation. Keep
 close-or-abort before removal, removal inside rollback, compiled-MSI contract
-checks, and real upgrades while the old .NET process is running. Test both
-architectures, data preservation, no-runtime-required startup, uninstall, repair,
+checks, and real upgrades while the old .NET process is running. Test x64
+data preservation, no-runtime-required startup, uninstall, repair,
 reboot-required outcomes and cross-user process handling. No automatic shutdown
 claim is inherited from the historical safe-refusal-plus-retry test.
 
-Publication remains all four verified artifacts from one immutable revision.
+Any separately authorized publication uses all four packages from one
+immutable revision and identifies both ARM64 downloads as experimental.
 Build jobs remain read-only; signing/publishing and downstream dispatch stay
 separate. Candidate builds never feed stable Pages. WinGet/Flathub submission is
 distinct from external acceptance. Preserve existing release assets/tags.
@@ -433,23 +434,21 @@ the shipping reference throughout the migration. Track fixes made to that baseli
 after RW-01 in the parity corpus before cutting over. A work package may prepare
 independent later evidence, but its prerequisites cannot be declared passed by inference.
 
-On 2026-11-28 the user authorized independent Rust implementation while the
-remaining Windows ARM64 desktop tests await a suitable system. RW-03 may use
-the verified storage interfaces while RW-02 desktop qualification continues.
-Apply the same rule to later work whose own prerequisites have been verified.
-Run the outstanding tests when that desktop becomes available and record each
-native result before candidate acceptance. [Execution conditions](rust/acceptance.md#deferred-windows-arm64-tests).
+RW-03 may use verified storage interfaces while RW-02 desktop qualification
+continues. Apply the same rule to later work with verified prerequisites.
+Since 2026-12-12, [ARM64 runtime observations](rust/acceptance.md#experimental-arm64-builds)
+are optional at every stage. Both ARM64 package builds remain required at RW-07.
 
 | Stage | Deliverable and dependency | Exit evidence / stop condition |
 | --- | --- | --- |
 | **RW-00 — assessment** | This plan, reusable standard, brief/status links | Repository/primary-source review, explicit scope, reviewed docs; no implementation |
 | **RW-01 — freeze compatibility** | Selected implementation scope; inventory PAR-01…10; synthetic YAML/SQLite/API/lifecycle fixtures and baseline runs | Fixture provenance and expected results from C#; every public feature/security rule mapped; no real-user data |
-| **RW-02 — prove feasibility** | Minimal Rust GUI/native integration, licensed font/feature graph, filesystem primitive spike, legacy codec and realtime transport spikes; depends on RW-01 | Four-target native results; GUI gates pass; exact license graph; no impossible FS/realtime requirement hidden; choose/freeze stack and effort estimate |
+| **RW-02 — prove feasibility** | Minimal Rust GUI/native integration, licensed font/feature graph, filesystem primitive spike, legacy codec and realtime transport spikes; depends on RW-01 | Native results and GUI checks on both x64 targets, exact license graph, explicit FS/realtime limitations, stack selection and effort estimate |
 | **RW-03 — foundation and storage** | Workspace boundaries, supervisor, desktop adapters, safe-fs, config/SQLite compatibility and backup tooling, using the verified RW-02 components for each part | Cross-language read/write fixtures; single-instance interop including cross-session exclusion; crash recovery and independently reviewed adversarial filesystem tests |
 | **RW-04 — upload engine** | API adapter, all upload modes, filters, readiness, ordering, retries, permissions, durable history; depends on RW-03 | Fake-server differential traces; verified cleanup only after security gates; crash/no-op-restart/changed-file scenarios |
 | **RW-05 — bidirectional engine** | Downloads, membership, unassigned media, realtime/polling, tombstones, album ownership, renames and timestamp repairs; depends on RW-04 | Complete/truncated inventory tests; all deletion/race/crash gates; deterministic parity against C# across modes |
 | **RW-06 — complete UI and reuse** | All existing GUI flows/localization/status; notifications policy; second isolated foundation consumer; uses RW-03 interfaces and finishes after RW-05 | PAR-06…08/10 and real accessibility/desktop performance gates; second app imports no Immich code; screenshot and keyboard evidence |
-| **RW-07 — package and migration rehearsal** | Four packages, offline reconstruction, native upgrade/rollback rehearsals, license/SBOM/source artifacts; depends on RW-05/06 | Old .NET → Rust → compatible rollback after activity, same-SID two-session handover, clean-install/repair/uninstall and sandbox evidence; independent security review |
+| **RW-07 — package and migration rehearsal** | Four packages, x64 offline reconstruction and native upgrade/rollback rehearsals, license/SBOM/source artifacts. Depends on RW-05/06 | Both experimental ARM64 packages build. On x64 verify .NET → Rust → compatible rollback after activity, same-SID two-session handover, clean install, repair, uninstall and sandbox behavior. Complete independent security review. |
 | **RW-08 — selected release and retirement** | Separate publication selection after RW-07; final docs/version ownership, production Rust builds; remove active .NET app dependencies only after acceptance | Exact-revision CI plus actual installed-package acceptance; publish under authorized release workflow; preserve history/oracles/recovery documentation |
 
 GUI completion and packaging preparation can proceed in parallel after interfaces
@@ -466,7 +465,7 @@ security, parity and recovery are the dominant work, not drawing the settings UI
 | Codec/key/timestamp drift | Full reupload, lost mapping or bad Last Sync | Exact legacy codecs and two-way fixtures, RW-01/03 |
 | Concurrent old/new instances | Conflicting remote changes despite SQLite locking | Existing IPC/ownership interop and staged exclusive cutover, RW-02/03/07 |
 | eframe lifecycle/accessibility/GPU gaps | Inaccessible or unreachable background app | Native spike and measured acceptance; iced fallback review, RW-02/06 |
-| Native API/ARM64/UNC/FUSE differences | Works in CI but unsafe or unusable on actual systems | Native adversarial/package/desktop tests, RW-02/03/07 |
+| Native API/ARM64/UNC/FUSE differences | Works in CI but unsafe or unusable on actual systems | Native adversarial, package and desktop tests on x64. Disclose limited ARM64 coverage. |
 | Cargo feature/asset/license surprises | AGPL-incompatible distribution | Font defaults disabled, exact graph and artifact inventory, RW-02/07 |
 | Socket.IO library cannot enforce current policy | Credential leak, unbounded memory or stale reconnect | Early transport audit/protocol tests; reviewed fork/adapter if necessary, RW-02/05 |
 | Baseline evolves during long rewrite | Newly fixed C# defects reappear in Rust | Maintain fixture/change ledger and refresh baseline before cutover, every stage |
