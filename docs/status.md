@@ -322,6 +322,134 @@ Windows ARM64 held-link test returned OS error 998 on the first query
 of the original object. This is separate from the MSI build result.
 Repeat the local Windows x64 NTFS test before accepting deletion behavior.
 
+### Private x64 candidate at `cf96c667`
+
+Use [the package and source manifest](rust/candidate-artifacts.md) with
+[the native checklist](rust/candidate-checks.md). The [draft PR](https://github.com/VoltKraft/immich-folder-watch/pull/46)
+remains open on `rewrite/rust`. No release, tag, distribution, merge or
+change to the shipping application occurred. RW-01 remains accepted.
+RW-02 and RW-03 remain in progress.
+
+The offline checks passed again at `cf96c667` with 599 tests, four
+additional HTTP cases and six loopback comparisons. In a separate
+private namespace the four legacy socket tests and one Job Notebook
+mount test passed. The GNOME observer passed four tests and the workflow
+policy passed 28. The Rust tree was unchanged from `480342ef`. Independent
+review of the profile and recovery changes found no new data loss in
+the checked Linux cases. Replacing a watched album with a private
+profile left its row ID, time and original intact. Saving the other
+source after a conflict delivered one pending upload. A new photo at
+the old path survived alongside a still-open edit in the recovery folder.
+The Cloud overlay lacks a persistent generation for that rollback.
+The worker safely refused the ambiguous recovery there. The three
+location cases passed on tmpfs.
+
+The Cloud Debian x64 build used the retained compiler and crate originals.
+A second build in a networkless namespace with a new target directory
+and the same staging basename reproduced all six outputs. The tarball
+had SHA-256 `6950e850a972f54e1e15807c7af27e51bf59cb02c8d17e20a8dacbdd441ff82a`.
+The Flatpak and its receipt also matched byte for byte
+(bundle `6bc7ea4b037d37864ee0aa894696d533755182250729e09477679f4e8b4f8103`).
+The private `--no-deps` install, update, repair and removal preserved the
+marker. Reconstruct the separate Ubuntu package with its exact build inputs.
+Ubuntu image and snapshot downloads returned HTTP 403 in Cloud.
+
+The private GNOME 48.7 sessions on Debian passed opening the editor from
+both failure notifications, restoring notification delivery, download
+permission denial, filter entry, queue order, final inventory and tray
+checks. For contrast, the first environment lacked the Settings portal.
+The next run timed out on the switch from high-contrast dark to light.
+Two further runs passed all five states with the same watcher. GNOME
+46.0 passed after providing Ubuntu's session portal configuration. Repeat
+rapid changes on the target GPU. Ubuntu's AT-SPI 2.52 permission test
+and the log viewer also passed on `480342ef` with the revised observers.
+The latter needed Nautilus 46 and its matching GTK libraries.
+
+The [Linux workflow](https://github.com/VoltKraft/immich-folder-watch/actions/runs/48994759256)
+built and reimported both Flatpaks. The x64 worker matched the package
+inventory and all four hosted JSON reports. Both profile comparisons and
+ten permissions passed. Immich 3.4.2 delivered one event in 1.122 seconds
+and the restricted poll in 10.785 seconds. The five lost-reply cases
+included process loss after server acceptance in each mode and with inbox
+cleanup, plus one response without the asset ID. Each retained its local
+state until retry, recovered a single original with the correct membership
+and clock and required no further transfer on the next scan.
+
+GNOME Shell 46.0 on the Ubuntu runner passed both checks against Immich
+3.4.2. The native chooser returned the expected directory. The portable
+editor uploaded 378 bytes and exited normally twice. The second launch
+reported one unchanged file with no pending transfers or failures.
+The installed Flatpak used the signed Freedesktop runtime and GL extension.
+A direct grant exposed one external folder for read and write. The
+neighboring directory remained hidden. The original, mapping and clock
+survived restart. Uninstall preserved the test profile. The installed
+commit and both executable hashes matched the downloaded build record.
+The stock Documents portal's file locking limitation remains open.
+
+The downloaded x64 worker passed 70 local comparisons, including the
+64 above and six additional clock, cleanup and deletion cases. Concurrent
+writes, album changes, rejected drafts, 100,001-entry inventories, the
+three separator upgrades and independently pending arrivals all passed.
+The 17 interruption observations passed again with the same outcomes.
+Separate checks passed for WAL handover, three flush errors, the full
+disk test, reserve retries and inotify coverage through 1,024 folders.
+The 18 GNOME product checks and the separate release Job Notebook passed
+on the first attempt with the Ubuntu archive in private GNOME Shell 48.7
+sessions on Debian. Earlier AT-SPI read and button failures did not recur.
+The Cloud evidence under `artifacts/rust/prototype/cf96c667483b4b6d4bffa360eac7872e8fbd4976/checks/ubuntu`
+includes `test-index.json` with SHA-256
+`903ef405391ccc63de3fa8dad4564c9a5e5e8672701749af125dbcf82f7213bd`
+and `fresh.json` with SHA-256
+`55c3b7d74d35d67f69ac7835a28990af412af4fb3e8ecdb1f5b4246d7d474b5e`.
+
+The [Windows workflow](https://github.com/VoltKraft/immich-folder-watch/actions/runs/48994759253)
+built x64 and experimental ARM64 installer version `0.2.1870`. The two
+portable assemblies and two WiX links matched per architecture. The x64
+source kit passed the offline input replay. In Cloud both ZIPs reproduced
+byte for byte from the compiler outputs and notice inventory. Both passed
+checksum and PE architecture checks. The x64 ZIP matched the VM staging
+receipt and SPDX digest. Both installer companion ZIPs reproduced from
+the final MSIs and the original source inputs. Both action streams matched
+the [WiX evidence](../tools/rust-qa/prototype/msi/linked-inputs.md).
+Review of the linked Microsoft objects, licensing, Windows offline
+compilation and native VM execution remains open.
+
+The [native feasibility workflow](https://github.com/VoltKraft/immich-folder-watch/actions/runs/48994759238)
+passed on both Linux architectures. Each compared 1,112,064 Unicode
+scalars and passed 40 C# assertions over Rust-written databases and live
+WAL backups on Ubuntu 24.04.5. The optional Windows ARM64 NTFS query
+again returned 998. Its runtime result does not determine ARM64 package
+acceptance. The x64 NTFS follow-up remains mandatory.
+
+The [PR CI](https://github.com/VoltKraft/immich-folder-watch/actions/runs/48994764953)
+passed at `cf96c667`. The [CodeQL reports](rust/acceptance.md#linux-digest-proxy-findings)
+covered all 240 Rust files per target. Windows passed. Linux reported
+two Digest findings and an HTTP URL from a proxy test. A traced repeat
+used only loopback. All three alerts remain visible and the Linux gate
+still fails.
+
+The [read-only PowerShell comparison](rust/candidate-checks.md#verify-the-windows-installation)
+accepted all twelve files in an extracted test copy and rejected a modified
+copy of the event message DLL. This checks the comparison itself. Repeat
+it on the installed and repaired MSI in the local VM.
+
+### Installed Linux handover measurements
+
+The older hosted Ubuntu handover stopped before starting the installed
+pair because the recursive inventory worker lacked an Ubuntu measurement.
+The [first build](https://github.com/VoltKraft/immich-folder-watch/actions/runs/48986273605)
+and [second build](https://github.com/VoltKraft/immich-folder-watch/actions/runs/48988315593)
+retained the same worker receipts per architecture. All four desktop
+archive digests matched Actions. The integrated receipt hashes matched
+the worker and GUI receipts, the GUI matched the performance run and all
+24 source hashes matched both Git revisions and the candidate manifest
+(`189b8fdbe03e5501a2f1a583353957898428b3ea2776b51687b533d6cbf27f8e`).
+The [installed assessment](../tools/RustCompatibilityOracle/installed/interop/assess.py)
+now selects the measured x86_64 or aarch64 worker. All 30 interop tests
+passed, including rejection of inconsistent worker, GUI and source
+inputs. The pins affect only the separate inventory test program. The
+installed handover rerun and product migration checks remain open.
+
 ## Codex Cloud handoff on 2026-12-12
 
 The [development setup](rust/codex-cloud.md) targets a private Linux x64

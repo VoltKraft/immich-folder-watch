@@ -5,13 +5,18 @@ for **Windows ARM64 and Linux ARM64 are experimental**. Their
 [release requirement](../project.md#rust-release-targets) is a successful
 package build. Desktop operation, synchronization and upgrades may be untested.
 
-Extract the entire archive into one directory and start it as your normal user.
+For the [private candidate](candidate-artifacts.md), use a disposable account,
+synthetic photos and an isolated Immich server. Verify each download
+before extracting it. Unpack each Actions ZIP separately. For the portable
+app, extract the inner program archive and keep all its files together.
+See the [native checklist](candidate-checks.md) for installer and upgrade tests.
+
+Start the app as your normal user.
 On Linux x64, run `./immich-folder-watch`. On Windows x64, double-click
 `Start-Immich-Folder-Watch.exe`. Keep the starter, editor and worker together.
 The Windows local trial uses Server 2025 Desktop Experience. The Linux
 desktop uses Vulkan and has been exercised in a native x64 GNOME Wayland
-session. Use a private test account on an isolated Immich server and synthetic
-media. Each platform archive includes the third-party notices. Current packages
+session. Each platform archive includes the third-party notices. Current packages
 include an inventory of their executable hashes, compiled dependencies and
 embedded fonts in `third-party-notices.zip/portable.spdx.json`. For an existing installation,
 see [updating the portable app in a new directory](#update-a-portable-installation).
@@ -23,13 +28,19 @@ package. Choose test folders through the Documents portal. See the
 [local Flatpak procedure](../../tools/rust-qa/prototype/flatpak/README.md)
 for installation, updates and removal.
 
+If the activity log reports missing shared file locks, quit the app and
+grant the Flatpak access to [only the test folder](../../tools/rust-qa/prototype/flatpak/README.md#use-an-external-test-folder).
+Reopen **Folders**, enable **Edit folder path manually** and enter the
+absolute path to that folder. Choose **Save and apply**. Keep a working
+portal path if photos have already synced. Changing it can repeat transfers.
+
 On a private Windows x64 test system you can also install the local Rust
 MSI and open **Immich Folder Watch Rust Prototype** from the Start menu.
 Quit the application before an MSI update. Turn off login startup before
 removing the installed app, or open its portable replacement once with the
 same profile. The package uses its own product family. See the
 [MSI test instructions](../../tools/rust-qa/prototype/msi/README.md)
-and [local package checksums](../status.md#private-windows-x64-installer).
+and [current package checksums](candidate-artifacts.md#installer-files).
 
 On a fresh Windows system the starter checks for the x64 Microsoft Visual
 C++ v14 runtime. If it is missing, choose **OK** to open Microsoft's

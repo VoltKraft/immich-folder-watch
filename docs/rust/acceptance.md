@@ -19,8 +19,8 @@ establish that the Rust release package built successfully.
 
 | Experimental target | Required build | Rust release evidence |
 | --- | --- | --- |
-| Windows ARM64 | ARM64 MSI | Pending release build |
-| Linux ARM64 | aarch64 Flatpak | Pending release build |
+| Windows ARM64 | ARM64 MSI | [Private build and inventory](candidate-artifacts.md) passed at `cf96c667` |
+| Linux ARM64 | aarch64 Flatpak | [Private build and reimport](candidate-artifacts.md) passed at `cf96c667` |
 
 Keep ARM64 test failures, unavailable environments and untested behavior
 visible as diagnostics. They do not block release on their own. Never
@@ -38,11 +38,34 @@ Both workflows are confined to the rewrite branch and retain temporary
 artifacts for 14 days. The two Windows runner types compile and link only.
 Use a fresh Windows x64 VM and GNOME x64 test account for acceptance.
 
+The [artifact manifest](candidate-artifacts.md) records the package digests,
+compiler inputs, source kits and test reports. Use the [native checklist](candidate-checks.md)
+for Windows Server 2025 x64 and Linux x64 with GNOME. The experimental
+build requirement applies again if the release revision changes.
+
+The [`cf96c667` test history](../status.md#private-x64-candidate-at-cf96c667)
+records both Ubuntu GNOME 46.0 checks with Immich 3.4.2, a separate
+networkless Debian rebuild and the Windows package comparisons.
+The two hosted GNOME runs used the portable editor and the installed
+Flatpak with one direct folder grant. Signed installed handover, login
+and rollback on the target systems remain open. See the [WiX input
+review](../../tools/rust-qa/prototype/msi/linked-inputs.md) before any
+distribution decision.
+
+At `480342ef` both [Windows MSI builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/48992419914)
+passed duplicate link and inventory checks. The local VM unpacker accepted
+the x64 payload. Both installer companions were independently reconstructed
+byte for byte from the downloaded packages and pinned inputs. The action
+streams matched the reviewed WiX binaries. Both [Linux Flatpaks](https://github.com/VoltKraft/immich-folder-watch/actions/runs/48992419851)
+passed reimport. See [the protected profile and recovery results](../status.md#protected-profiles-and-recovery-at-480342ef)
+for the worker, the two hosted GNOME failures, the corrected observer and
+the optional Windows ARM64 link query. The newer package series keeps
+the same Rust sources.
+
 The Linux x64 build trial with the original `f520698a` source exposed a
 difference in the order of two Flatpak lists. The packager now canonicalizes
 only the known orderings, then verifies the reimported x64 metadata against
-the original digest. No permission was added. This trial and the Windows
-desktop cross-checks leave the four release builds open.
+the original digest. No permission was added. The later runs above supersede the original packaging trial.
 
 ### Cloud GNOME Wayland at `4137b47b`
 
@@ -2465,6 +2488,24 @@ original report is
 [Windows x64 compiler archives](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46257896577).
 
 #### Linux Digest proxy findings
+
+At `cf96c667` the [CodeQL run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/48994764883)
+covered 240 Rust source files and ran 40 queries per configuration without
+analysis errors. Both retained SARIF hashes and Rust trees matched the
+reports. [Windows](https://github.com/VoltKraft/immich-folder-watch/actions/runs/48994764883/artifacts/16626175392)
+reported zero alerts. [Linux](https://github.com/VoltKraft/immich-folder-watch/actions/runs/48994764883/artifacts/16625899324)
+failed the gate with three alerts across two rules.
+
+- The two `rust/weak-sensitive-data-hashing` alerts point to
+  [MD5 and SHA-256](../../rust/crates/ifw-http/src/digest_proxy.rs#L28-L29)
+  in the Digest protocol. Both remain supported and open for review.
+- The `rust/non-https-url` alert at [request construction](../../rust/crates/ifw-http/src/transport.rs#L493)
+  traces to the explicit HTTP target in a [Linux proxy replay test](../../rust/crates/ifw-http/src/transfer_tests.rs#L246).
+  The test uses a synthetic key, a reserved invalid destination and a
+  loopback proxy to challenge and replay an identical multipart request.
+  Running `proxy_auth_int_replays_the_exact_multiblock_multipart` alone
+  under `strace -f -e trace=connect,bind` passed. One bind and both
+  connection attempts used only `127.0.0.1`. The alert remains visible.
 
 At `a2a725f` both CodeQL configurations covered 120 Rust sources and ran
 40 queries with zero analysis errors. The Linux results at lines 28 and 29
@@ -5421,13 +5462,13 @@ file reads. [Ubuntu desktop evidence](rw02-native-gui.md#ubuntu-native-results-a
 | Criteria | Current result | Evidence needed for completion |
 | --- | --- | --- |
 | RI-AC01 / PAR-01…10 | Open | Complete package and feature matrix with actual Rust results |
-| RI-AC02 | Open | Four candidate builds from one revision and dependency/runtime inventory. See [experimental ARM64 builds](#experimental-arm64-builds). |
+| RI-AC02 | Open | [Four private builds from one revision](candidate-artifacts.md) passed. Complete dependency and runtime review remains open. |
 | RI-AC03 | Open | [Exact-row updates on copies of three C# writer profiles](rw02-legacy.md#updating-a-known-row-on-finalized-copies), WAL/crash and native full-volume results. [New Rust insertions](rw02-legacy.md#c-readback-of-newly-inserted-rust-rows) showed a lookup mismatch across casing profiles on Linux x64. The [first C# writes after rollback](rw02-legacy.md#first-c-upsert-after-rollback) produced eight duplicate entries across four synthetic copies. A [three-profile insertion check](rw02-legacy.md#inserting-a-new-row-across-three-qualified-rollback-profiles) then preserved 24 new rows through 144 C# upserts without duplicates. [Detached YAML readback](rw02-yaml.md#reading-the-original-yaml-file-bytes) covers BOM selection and malformed data. On all four targets the [shipping worker resumed from a Rust backup](rw01-storage-contract.md#four-worker-restarts-on-each-native-target) after download, upload, deletion and interrupted timestamp repair. Production write policy, migration and rollback after Rust engine activity remain open. |
 | RI-AC04 | Open | Independent native safe-fs and integration reviews, adversarial failures and sentinels |
 | RI-AC05 | Open | Both start orders passed with active inventory and upload workers on [Fedora](rw02-instance.md#rust-startup-during-a-signed-worker-upload) and [native Ubuntu x64 and ARM64](rw01-storage-contract.md#installed-ubuntu-worker-restart-at-3d67a46). On [both Windows targets](rw02-instance.md#installed-windows-activation-at-d7c084c) the ordinary secondary reactivated the original primary in either order. Both Rust-primary and the x64 WPF-primary trials included orderly shutdown. The [ARM64 private WPF-primary trial](rw02-instance.md#installed-arm64-wpf-activation-and-quit-at-972adc6) completed through the shipping Quit and desktop restoration. On ARM64 Default the Quit was covered. The [Server 2025 x64 guard](rw02-cross-session.md#standard-user-console-and-rdp-handover-on-windows-server-2025-x64) excluded the same standard user's second Rust writer in both directions. With the installed x64 MSI, a new WPF process in the other session uploaded while Rust held both guards. Rust refused admission when WPF owned the pipe first. The [separate config-handle trial](rw02-cross-session.md#an-exclusive-configuration-handle-during-wpf-startup) prevented startup of the configured worker for the observed interval. The x64 candidate still needs complete old/new cross-session handover and durable shutdown checks. The ARM64 standard-user guard trial is optional. |
 | RI-AC06 | Open | The installed test Flatpak's notification appeared in GNOME Shell and disappeared from its open message list on [Fedora x64 and Ubuntu ARM64](rw02-portal-dialog.md#visible-gnome-notifications-on-linux-arm64). The [Server 2025 x64 GUI](rw02-windows-display.md#local-windows-server-2025-x64-display-trial) passed mixed DPI and RDP. The [x64 contrast trial](rw02-appearance.md#reversible-windows-server-2025-x64-contrast-on-a-named-scheme) passed both directions with exact restoration. The [x64 console](rw02-windows-services.md#visible-winrt-banner-on-the-local-windows-server-2025-x64-console) showed the ordinary WinRT notification and both labels. The [local x64 Explorer](rw02-windows-services.md#both-explorer-starts-on-windows-server-2025) activated both start modes. The x64 candidate’s assistive-technology, resource and graphics checks remain open. ARM64 display, contrast and Shell observations are optional. |
-| RI-AC07 | Open | Independent consumer on both x64 targets and dependency/profile isolation verification |
-| RI-AC08 | Open | The [installed 3.0.4 reference](rw01-installed-packages.md#installed-reference-on-all-four-hosts) passed native install, repair and uninstall on Windows and Ubuntu x64/ARM64. After a real upload, installed shipping workers resumed from Rust's live backup on both [Ubuntu](rw01-storage-contract.md#installed-ubuntu-worker-restart-at-3d67a46) and [Windows](rw01-storage-contract.md#installed-windows-worker-restart-at-c4d05b6) architectures. Four Rust package builds remain required. On x64, offline reconstruction, native upgrades and rollback after Rust sync activity remain open. |
+| RI-AC07 | Open | [Job Notebook and product together on GNOME x64](../status.md#private-x64-candidate-at-cf96c667). Repeat on Windows x64 and complete dependency and profile isolation review. |
+| RI-AC08 | Open | The [installed 3.0.4 reference](rw01-installed-packages.md#installed-reference-on-all-four-hosts) passed native install, repair and uninstall on Windows and Ubuntu x64/ARM64. After a real upload, installed shipping workers resumed from Rust's live backup on both [Ubuntu](rw01-storage-contract.md#installed-ubuntu-worker-restart-at-3d67a46) and [Windows](rw01-storage-contract.md#installed-windows-worker-restart-at-c4d05b6) architectures. The [four private packages](candidate-artifacts.md) built at `cf96c667`. On x64, offline reconstruction, native upgrades and rollback after Rust sync activity remain open. |
 | RI-AC09 | Open | [Four development-build SPDX inventories](rw02-combined-sbom.md) and [corrected notice archives](rw02-combined-notices.md) reproduced from native Cargo logs and original sources. Independent review at `9f68c58` closed the Wayland, Plasma and ring findings. The [ordinary x64 portable packages](../status.md#portable-x64-programs-at-6a25a83f) ship their own SPDX and original notices verified against both sets of executable hashes. For `624609e7` the [Linux x64 source kit](../status.md#offline-build-of-the-portable-linux-archive) reproduced the portable archive and the complete Flatpak tested on GNOME from a clean Cargo build without network access. A GNOME editor relinked with a changed LGPL protocol uploaded to private Immich and reopened its saved mapping. The [private x64 MSI inventory and Windows source kit](../status.md#installed-x64-packages-at-cb1668f9) identify the cabinet, installed message resource and embedded WiX custom action. The extracted Windows source kit matched the original compiler source records. Final candidate inventories, object-level linkage and the remaining targets’ source and relink material are open. |
 | RI-AC10 | Open | Independent final review with no unresolved acceptance blocker and truthful complete handoff |
 
@@ -5623,10 +5664,10 @@ remain open. [Native feasibility](https://github.com/VoltKraft/immich-folder-wat
 
 | Environment | Baseline oracle | Rust runtime/security | GUI/accessibility | Install/upgrade/rollback |
 | --- | --- | --- | --- | --- |
-| Windows x64 | Core and worker reference passed (562 passed, nine Linux-only skips) | [35 local workspace tests](../../tools/rust-qa/windows-local/README.md#workspace-execution-on-server-2025-at-30e2a9c), 16 local filesystem checks, 14 watch scenarios, five traces and 5,844 scalar comparisons per casing mode. Encrypted SMB 3.1.1 passed at `6af7100`. NTFS alias gate, eight recoveries and 208 C# assertions passed. | DX12 recovery, Startup, NVDA, Unicode editing, masking, clipboard and Japanese IME passed. At `4e3dbc4` both retained Mailbox profiles met all eleven WPF limits, both ordinary and keyboard launches restored focus, and the native WinRT history trial passed. At `989bb33` each Mailbox profile met nine limits, and none of the 256 sampled Explorer points showed the registered tray icon’s marker. On Server 2022, Explorer opened the hidden-start GUI at `3c4d62c` and reopened the window after close at `29ce1c0`. Each passed when tested first. [Server 2025 Explorer](rw02-windows-services.md#both-explorer-starts-on-windows-server-2025) passed both starts on one local desktop. The [local Server 2025 test](rw02-windows-display.md#local-windows-server-2025-x64-display-trial) passed RDP and mixed DPI on the archived CPU renderer. The [named-scheme contrast trial](rw02-appearance.md#reversible-windows-server-2025-x64-contrast-on-a-named-scheme) passed. On the [local x64 console](rw02-windows-services.md#visible-winrt-banner-on-the-local-windows-server-2025-x64-console), both WinRT labels were visible 133 ms after the ordinary send. | Original 3.0.4 MSI passed native install, repair and removal with 439 files verified. Candidate pending. |
-| Windows ARM64 (experimental) | Core and worker reference passed (562 passed, nine Linux-only skips) | 34 workspace tests, 16 local filesystem checks, 14 watch scenarios, five traces and 5,844 scalar comparisons per casing mode. Encrypted SMB 3.1.1 passed at `6af7100`. NTFS alias gate, eight recoveries and 208 C# assertions passed. | DX12 recovery, Startup, NVDA, Unicode editing, masking, clipboard and Japanese IME passed. At `4e3dbc4` and `989bb33` both retained Mailbox profiles met all eleven WPF limits and WinRT history passed. A keyboard launch restored focus. The ordinary WPF and retained Rust windows reopened in the background. At `989bb33` Explorer declined icon registration. Visible notifications, contrast, mixed DPI and RDP remain open. | Original 3.0.4 MSI passed native install, repair and removal with 438 files verified. Candidate pending. |
-| Linux x64 | Core and worker reference passed (571 passed) | 38 workspace tests at `e2f161b`, 19 filesystem checks, 15 watch scenarios, five policy traces and 5,844 scalar comparisons per casing mode. Real grants, distro lock refusal and private upstream repair. Eight native storage fault cases. | X11/Wayland lifecycle, native Orca speech and masks, IME, clipboard, monitor changes and installed Flatpak grants. X11 passed all eleven resource limits. The [Plasma menu](rw02-plasma.md#native-ubuntu-tray-menu-and-worker-restart-at-9487dbe) passed Open, Restart and Quit. The installed Flatpak proxy passed watcher replacement, Open and Quit. Live appearance changes passed separately. | Original 3.0.4 Flatpak installed, repaired and removed on Fedora and Ubuntu. Candidate pending. |
-| Linux ARM64 (experimental) | Core and worker reference passed (571 passed) | 38 workspace tests at `e2f161b`, 19 filesystem checks, 15 watch scenarios, five traces and 5,844 scalar comparisons per casing mode. Six journal records, eight storage fault recoveries and the combined offline relink. | X11/Wayland lifecycle, native Orca speech and masks, Mozc, integrated text/glyphs, monitor changes and installed Flatpak grants. X11 met all eleven resource limits at `1b95ba0`. At `9487dbe` the [Plasma panel](rw02-plasma.md#native-ubuntu-tray-menu-and-worker-restart-at-9487dbe) passed double activation, watcher reload, Open, Restart and Quit. | Original 3.0.4 Flatpak installed, repaired and removed on Ubuntu. Candidate pending. |
+| Windows x64 | Core and worker reference passed (562 passed, nine Linux-only skips) | [35 local workspace tests](../../tools/rust-qa/windows-local/README.md#workspace-execution-on-server-2025-at-30e2a9c), 16 local filesystem checks, 14 watch scenarios, five traces and 5,844 scalar comparisons per casing mode. Encrypted SMB 3.1.1 passed at `6af7100`. NTFS alias gate, eight recoveries and 208 C# assertions passed. | DX12 recovery, Startup, NVDA, Unicode editing, masking, clipboard and Japanese IME passed. At `4e3dbc4` both retained Mailbox profiles met all eleven WPF limits, both ordinary and keyboard launches restored focus, and the native WinRT history trial passed. At `989bb33` each Mailbox profile met nine limits, and none of the 256 sampled Explorer points showed the registered tray icon’s marker. On Server 2022, Explorer opened the hidden-start GUI at `3c4d62c` and reopened the window after close at `29ce1c0`. Each passed when tested first. [Server 2025 Explorer](rw02-windows-services.md#both-explorer-starts-on-windows-server-2025) passed both starts on one local desktop. The [local Server 2025 test](rw02-windows-display.md#local-windows-server-2025-x64-display-trial) passed RDP and mixed DPI on the archived CPU renderer. The [named-scheme contrast trial](rw02-appearance.md#reversible-windows-server-2025-x64-contrast-on-a-named-scheme) passed. On the [local x64 console](rw02-windows-services.md#visible-winrt-banner-on-the-local-windows-server-2025-x64-console), both WinRT labels were visible 133 ms after the ordinary send. | Original 3.0.4 MSI passed native install, repair and removal with 439 files verified. [Candidate MSI](candidate-artifacts.md) built. Local x64 installation, upgrade and rollback remain open. |
+| Windows ARM64 (experimental) | Core and worker reference passed (562 passed, nine Linux-only skips) | 34 workspace tests, 16 local filesystem checks, 14 watch scenarios, five traces and 5,844 scalar comparisons per casing mode. Encrypted SMB 3.1.1 passed at `6af7100`. NTFS alias gate, eight recoveries and 208 C# assertions passed. | DX12 recovery, Startup, NVDA, Unicode editing, masking, clipboard and Japanese IME passed. At `4e3dbc4` and `989bb33` both retained Mailbox profiles met all eleven WPF limits and WinRT history passed. A keyboard launch restored focus. The ordinary WPF and retained Rust windows reopened in the background. At `989bb33` Explorer declined icon registration. Visible notifications, contrast, mixed DPI and RDP remain open. | Original 3.0.4 MSI passed native install, repair and removal with 438 files verified. [Experimental MSI](candidate-artifacts.md) built. Runtime checks are optional. |
+| Linux x64 | Core and worker reference passed (571 passed) | 38 workspace tests at `e2f161b`, 19 filesystem checks, 15 watch scenarios, five policy traces and 5,844 scalar comparisons per casing mode. Real grants, distro lock refusal and private upstream repair. Eight native storage fault cases. | X11/Wayland lifecycle, native Orca speech and masks, IME, clipboard, monitor changes and installed Flatpak grants. X11 passed all eleven resource limits. The [Plasma menu](rw02-plasma.md#native-ubuntu-tray-menu-and-worker-restart-at-9487dbe) passed Open, Restart and Quit. The installed Flatpak proxy passed watcher replacement, Open and Quit. Live appearance changes passed separately. | Original 3.0.4 Flatpak installed, repaired and removed on Fedora and Ubuntu. [Candidate Flatpak](candidate-artifacts.md) passed reimport and hosted GNOME with an explicit grant. Native upgrade and rollback after sync remain open. |
+| Linux ARM64 (experimental) | Core and worker reference passed (571 passed) | 38 workspace tests at `e2f161b`, 19 filesystem checks, 15 watch scenarios, five traces and 5,844 scalar comparisons per casing mode. Six journal records, eight storage fault recoveries and the combined offline relink. | X11/Wayland lifecycle, native Orca speech and masks, Mozc, integrated text/glyphs, monitor changes and installed Flatpak grants. X11 met all eleven resource limits at `1b95ba0`. At `9487dbe` the [Plasma panel](rw02-plasma.md#native-ubuntu-tray-menu-and-worker-restart-at-9487dbe) passed double activation, watcher reload, Open, Restart and Quit. | Original 3.0.4 Flatpak installed, repaired and removed on Ubuntu. [Experimental Flatpak](candidate-artifacts.md) built and passed reimport. Runtime checks are optional. |
 
 At `6af7100` all four feasibility jobs passed and both Ubuntu desktops met
 all eleven limits during independent readback. The original Windows x64
