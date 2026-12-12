@@ -34,6 +34,16 @@ The Cloud proxy returned HTTP 403 for both standards websites. Changelog
 entries use the project's recorded Keep a Changelog 1.1.0 and SemVer 2.0.0
 references. No version changes are planned for this candidate.
 
+Next, use the [local x64 checklist](rust/candidate-checks.md) with the
+`182d21a4` packages and the `c131bf72` observer. A healthy local Windows
+Server 2025 VM and a disposable GNOME login on target hardware are still
+needed. The Cloud host has no KVM device. Keep the [installed reference
+comparison](https://github.com/VoltKraft/immich-folder-watch/actions/runs/48998684679),
+the [candidate assessment](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49001733243),
+[Linux findings](rust/acceptance.md#linux-digest-proxy-findings), linked
+inputs and final independent reviews open until verified. RW-01 remains
+accepted. The remaining release gates are open.
+
 ### Import recovery after independent review
 
 At `cf96c667` a fresh Linux home could lose newly created directory names
@@ -130,6 +140,18 @@ The [revised observer](https://github.com/VoltKraft/immich-folder-watch/commit/0
 chooses the folder first, then seeds the photos before Save and apply.
 The corrected dialog comparison passed on GNOME 46.0 and 48.7. The
 workflow verifies all six digests before testing the pinned packages.
+
+The [full replay at `c131bf72`](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49005101660)
+passed both rebuilds and all three GNOME sessions. All six package hashes
+matched. The [three-mode result](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49005101660/artifacts/16630243608)
+identifies the same `182d21a4` worker and editor as the Ubuntu archive.
+GNOME Shell 46.0 on Wayland and Immich 3.4.2 transferred two originals
+before Stop and none while paused. Resume caught up one upload and one
+download. Upload new files sent only the next live photo. Restart kept
+five identical mappings, repeated no transfer and reported seven unchanged,
+zero pending and zero failed. Installed update and path repair also passed
+again. The [PR CI](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49005106870)
+passed with this observer. See the [five replay receipts](rust/candidate-artifacts.md#gnome-replay-receipts).
 
 The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49001733236)
 produced private x64 and experimental ARM64 MSIs at version `0.2.1877`.

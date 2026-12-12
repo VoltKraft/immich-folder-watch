@@ -53,8 +53,12 @@ and 19 additional GNOME sessions including Job Notebook. The [import
 recovery checks](../status.md#import-recovery-after-independent-review)
 cover the previously unprotected interval before registering a successor.
 The local Windows VM, GNOME login, signed handover and rollback remain
-mandatory. Keep the two failed three-mode chooser trials separate from
-the successful first-launch trial.
+mandatory. After two failed native chooser trials the [corrected
+observer](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49005101660)
+verified all three folder modes against Immich 3.4.2 through pause,
+resume and restart. The five mappings and transfer counts survived
+restart. Both installed trials passed again using the pinned packages.
+See the [replay receipts](candidate-artifacts.md#gnome-replay-receipts).
 
 The [`cf96c667` test history](../status.md#private-x64-candidate-at-cf96c667)
 records both Ubuntu GNOME 46.0 checks with Immich 3.4.2, a separate

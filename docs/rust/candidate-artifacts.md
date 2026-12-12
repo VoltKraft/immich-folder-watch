@@ -85,3 +85,20 @@ They cannot recover expired files.
 | [rust-linux-inputs-x86_64](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49001733318/artifacts/16629250490) | 117434502 | `9f8e14848a10a0f43e159c39556e572d3974bc9fb683b95ce8840b4af8146676` |
 | [rust-portable-aarch64-experimental](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49001733318/artifacts/16628787430) | 28635056 | `ee6a539b31a64cb38f4ab8a3411772553fd2520e5030498ad80f67e5776e7cae` |
 | [rust-portable-x86_64](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49001733318/artifacts/16629020869) | 29756115 | `86dc58d0e2f1643a9675920e4a64188e02d164f7f9e7a388b16a6c00683b355b` |
+
+## GNOME replay receipts
+
+The [independent Ubuntu run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49005101660)
+used the `c131bf72` test driver with packages built from `182d21a4`
+and the `cf96c667` control. All six package digests matched before the
+desktop trials. The links below identify separate Actions ZIPs, outside
+the original package checksum list and the Cloud test copies. Save them
+before 26 December 2026.
+
+| Report | ZIP SHA-256 |
+| --- | --- |
+| [checksums-candidate](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49005101660/artifacts/16629544154) | `9c1622937e879dd18f17a68718a47ad62f0fb97c37f372807ba70ee0f8bb0162` |
+| [checksums-control](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49005101660/artifacts/16629857855) | `d1ac2520d78a6d17d58f5cf369dbfe0a8ef1287117141be67304462ffa27407b` |
+| [gnome-repair-portal](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49005101660/artifacts/16630601520) | `f0b9a28c4affc82f2244163a29bfa9ca6055c24694f4cb2424f8fb99aa43b0eb` |
+| [gnome-three-modes](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49005101660/artifacts/16630243608) | `e743daa59be34fb5e574fc2af6b5a0d9e926b9bf53d6c86b1211cced184ee147` |
+| [gnome-update](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49005101660/artifacts/16630536648) | `75c0fd377157fdbb6222b409cece3fa4427779b2f49e6e881da69719d8c37dbb` |
