@@ -1,0 +1,906 @@
+//! Cut over a retired MSI or Flatpak profile to one private writable desktop profile.
+#[cfg(target_os = "linux")]
+mod linux;
+pub(super) mod offer;
+#[cfg(all(windows, target_arch = "x86_64"))]
+pub(super) mod service;
+mod service_copy;
+#[cfg(all(windows, target_arch = "x86_64"))]
+#[allow(unsafe_code)]
+mod service_windows;
+mod successor;
+pub(crate) use successor::{retained as retained_destinations, retired_login_profile};
+#[cfg(windows)]
+#[allow(unsafe_code)]
+mod windows;
+
+use super::{
+    Result, editor,
+    profile::{self, MARKER, shipping},
+};
+use ifw_persistence::{
+    config_file::{ActiveConfigFile, ConfigDirectory, PrivateProfileWriter},
+    legacy_import::LegacyImport,
+};
+use safe_fs::Directory;
+use serde_json::{Value, json};
+use std::{
+    ffi::OsStr,
+    io::Read,
+    path::{Path, PathBuf},
+};
+
+pub(super) const SIGNATURE: &[u8] = b"Immich Folder Watch imported profile v1\n";
+const CLAIM: &str = "installed-profile-v1.json";
+const RECEIPT: &str = "legacy-import.json";
+
+/// Hold the platform's installed handover from the first donor snapshot
+/// through publication or the end of the writer session.
+pub(super) struct Admission {
+    #[cfg(windows)]
+    guard: windows::Admission,
+    #[cfg(target_os = "linux")]
+    guard: linux::Admission,
+}
+
+impl Admission {
+    fn acquire(source: &ConfigDirectory) -> Result<Self> {
+        Ok(Self {
+            #[cfg(target_os = "linux")]
+            guard: linux::Admission::acquire(source)?,
+            #[cfg(windows)]
+            guard: windows::Admission::acquire(source.logical_path(), source.directory())?,
+        })
+    }
+
+    fn recheck(&self) -> Result<()> {
+        #[cfg(target_os = "linux")]
+        self.guard.recheck()?;
+        self.check_writer()
+    }
+
+    pub(super) fn check_writer(&self) -> Result<()> {
+        #[cfg(windows)]
+        self.guard.check()?;
+        #[cfg(target_os = "linux")]
+        self.guard.check()?;
+        Ok(())
+    }
+
+    fn donor<'a>(&self, source: &'a ConfigDirectory) -> Result<LegacyImport<'a>> {
+        #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+        if self.guard.parked() {
+            self.guard.check()?;
+            return LegacyImport::open_parked_flatpak(source, profile::TEXT);
+        }
+        LegacyImport::open(source, profile::TEXT)
+    }
+}
+
+pub(super) fn registry() -> Result<PathBuf> {
+    #[cfg(windows)]
+    let base = shipping::installed_package_profile()?
+        .parent()
+        .ok_or("Missing user data directory.")?
+        .to_owned();
+    #[cfg(target_os = "linux")]
+    let base = if linux::inside_flatpak()? {
+        // Flatpak gives each invocation a fresh sandbox home. XDG_DATA_HOME
+        // is the application's persistent data directory across those homes.
+        profile::default_path()?
+            .parent()
+            .ok_or("Missing application data directory.")?
+            .to_owned()
+    } else {
+        std::env::home_dir()
+            .ok_or("Missing user home directory.")?
+            .join(".local/share")
+    };
+    Ok(base.join("immich-folder-watch-imports"))
+}
+
+fn read_record(directory: &Directory, name: &str) -> Result<Value> {
+    let mut file = directory.open_single_link_file(OsStr::new(name))?;
+    let mut bytes = Vec::new();
+    (&mut file).take(65537).read_to_end(&mut bytes)?;
+    if bytes.len() > 65536 || !file.is_current_single_link()? {
+        return Err("The import receipt changed or exceeds its size limit.".into());
+    }
+    Ok(serde_json::from_slice(&bytes)?)
+}
+
+/// Looking up an import never reserves its registry or finishes a staged import.
+pub(super) fn registered() -> Result<Option<Value>> {
+    Ok(read_registration()?.map(|entry| entry.current))
+}
+
+fn read_registration() -> Result<Option<successor::Registration>> {
+    let path = registry()?;
+    match std::fs::symlink_metadata(&path) {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        result => {
+            result?;
+        }
+    }
+    let directory = Directory::open_root(&path)?;
+    successor::registration(&directory)
+}
+
+pub(super) fn require_current(root: &Directory) -> Result<()> {
+    let claim = registered()?;
+    if claim.as_ref() != Some(&read_record(root, RECEIPT)?) {
+        return Err(
+            "The selected directory does not own the current installed-profile handover.".into(),
+        );
+    }
+    Ok(())
+}
+
+/// A saved connection check can finish without owning the SQLite writer. Hold the
+/// import election while recording its result so an old check cannot append after retirement.
+pub(super) fn guard_activity(root: &Directory) -> Result<PrivateProfileWriter> {
+    let store = ConfigDirectory::open(&registry()?)?;
+    let guard = PrivateProfileWriter::acquire_selected(&store)?;
+    require_current(root)?;
+    if root
+        .open_directory(OsStr::new("active"))?
+        .entry_present(OsStr::new(
+            ifw_persistence::config_file::SETTINGS_TRANSACTION_RESERVATION,
+        ))?
+    {
+        return Err("The previous Rust profile is reserved for recovery.".into());
+    }
+    Ok(guard)
+}
+
+pub(super) fn open_registered(path: &Path, record: &Value) -> Result<profile::Profile> {
+    // A readable claim may reserve its named path against bootstrap. Only a trusted
+    // registry may direct a process to open that location.
+    #[cfg(target_os = "linux")]
+    linux::trusted_directory(&registry()?)?;
+    let root = ConfigDirectory::open(path).map_err(|error| {
+        format!(
+            "Restore the registered import directory at {}. {error}",
+            path.display()
+        )
+    })?;
+    profile::Profile::open_existing(&root, Some(record)).map_err(|error| {
+        format!("Check the registered import at {}. {error}", path.display()).into()
+    })
+}
+
+/// A copied or moved profile cannot independently start a second worker on the imported folders.
+pub(super) fn check_imported(
+    root: &ConfigDirectory,
+    expected: Option<&Value>,
+) -> Result<(PathBuf, Vec<PathBuf>, Admission)> {
+    let registry_path = registry()?;
+    #[cfg(target_os = "linux")]
+    linux::trusted_directory(&registry_path)?;
+    let registry = ConfigDirectory::open(&registry_path)?;
+    let registration = successor::registration(registry.directory())?
+        .ok_or("The selected directory does not own this installed-profile handover.")?;
+    if expected.is_some_and(|record| record != &registration.current) {
+        return Err("The selected directory does not own this installed-profile handover.".into());
+    }
+    let (record, source, parent, admission) = verify_registered(root, &registration.current)?;
+    // A previous importer may have exited after the rename and before flushing
+    // its parent. The ordinary editor can be the first process to see that name.
+    profile::sync_directory(parent.logical_path(), parent.directory())?;
+    let mut protected = successor::retained(&record)?;
+    if registration.from_service {
+        protected.push(service_default_path(&source));
+    }
+    Ok((source, protected, admission))
+}
+
+fn verify_registered(
+    root: &ConfigDirectory,
+    claimed: &Value,
+) -> Result<(Value, PathBuf, ConfigDirectory, Admission)> {
+    #[cfg(target_os = "linux")]
+    for path in [root.logical_path(), &shipping::installed_package_profile()?] {
+        linux::trusted_directory(path)?;
+    }
+    let record = read_record(root.directory(), RECEIPT)?;
+    let destination = Path::new(
+        record["destination"]
+            .as_str()
+            .ok_or("invalid import destination")?,
+    );
+    let source = shipping::installed_package_profile()?;
+    let parent_path = destination.parent().ok_or("Missing import parent.")?;
+    let name = destination.file_name().ok_or("Missing import name.")?;
+    let parent = ConfigDirectory::open(parent_path)?;
+    if claimed != &record
+        || record["version"] != 1
+        || record["source"] != json!(source)
+        || record["destinationId"] != json!(root.directory().directory_identity()?.to_bytes())
+        || !root
+            .directory()
+            .same_directory(&parent.directory().open_directory(name)?)?
+    {
+        return Err("The selected directory does not own this installed-profile handover.".into());
+    }
+    if root
+        .directory()
+        .open_directory(OsStr::new("active"))?
+        .entry_present(OsStr::new(
+            ifw_persistence::config_file::SETTINGS_TRANSACTION_RESERVATION,
+        ))?
+    {
+        return Err("Inspect the reserved previous profile before resuming the handover.".into());
+    }
+    let selected = ConfigDirectory::open(&source)?;
+    let admission = Admission::acquire(&selected)?;
+    let donor = admission.donor(&selected)?;
+    check_generation(&record, &donor)?;
+    Ok((record, source, parent, admission))
+}
+
+fn check_generation(record: &Value, donor: &LegacyImport<'_>) -> Result<()> {
+    if record["sourceGeneration"] != editor::hex(donor.source_generation()?) {
+        return Err("The .NET profile changed since handover. Reconcile its newer state before resuming the imported profile.".into());
+    }
+    Ok(())
+}
+
+fn stage_name(record: &Value) -> Result<&OsStr> {
+    let stage_name = record["stagingName"]
+        .as_str()
+        .ok_or("missing import staging name")?;
+    if !stage_name
+        .strip_prefix("ifw-import-")
+        .is_some_and(|s| !s.is_empty() && s.bytes().all(|c| c.is_ascii_digit() || c == b'-'))
+    {
+        return Err("Invalid import staging name.".into());
+    }
+    Ok(OsStr::new(stage_name))
+}
+
+/// Bind the private SQLite files after their first clean close. Only unpublished
+/// staging is checked against these bytes; normal activity can change the live database.
+fn staged_database(active: &Directory) -> Result<Value> {
+    use sha2::{Digest, Sha256};
+    let mut files = serde_json::Map::new();
+    for name in [
+        "sync-state.db",
+        "sync-state.db-wal",
+        "sync-state.db-shm",
+        "sync-state.db-journal",
+    ] {
+        let entry = OsStr::new(name);
+        if name != "sync-state.db" && !active.entry_present(entry)? {
+            continue;
+        }
+        let mut file = active.open_single_link_file(entry)?;
+        let stamp = file.change_stamp()?;
+        let size = file.metadata()?.len();
+        let mut hash = Sha256::new();
+        let mut reader = (&mut file).take(size);
+        let mut buffer = [0; 32 * 1024];
+        while reader.limit() != 0 {
+            let count = reader.read(&mut buffer)?;
+            if count == 0 {
+                return Err("The staged database ended before its recorded size.".into());
+            }
+            hash.update(&buffer[..count]);
+        }
+        if file.metadata()?.len() != size
+            || file.change_stamp()? != stamp
+            || !file.is_current_single_link()?
+        {
+            return Err("The staged database changed while verifying the imported profile.".into());
+        }
+        files.insert(
+            name.into(),
+            json!({"id":file.identity().to_bytes(), "sha256": editor::hex(hash.finalize().into())}),
+        );
+    }
+    Ok(Value::Object(files))
+}
+
+const IMPORT_CHECKPOINT: &str = "import-mapping-checkpoint-v1.json";
+
+#[derive(Default)]
+pub(super) struct ImportCheckpoint {
+    pub sequence: Option<u64>,
+    receipt: Option<Value>,
+}
+
+impl ImportCheckpoint {
+    pub(super) fn record(self, profile: &profile::Profile) -> Result<()> {
+        if let Some(record) = self.receipt {
+            profile::publish_new(
+                &profile.root_directory,
+                IMPORT_CHECKPOINT,
+                &serde_json::to_vec(&record)?,
+            )?;
+            profile::sync_directory(
+                profile.live.parent().ok_or("missing profile root")?,
+                &profile.root_directory,
+            )?;
+        }
+        Ok(())
+    }
+}
+
+/// Keep the sequence of the startup backup that captured the exact registered
+/// .NET database family. Later startups may already have changed its live copy.
+pub(super) fn initial_mapping_checkpoint(
+    profile: &profile::Profile,
+    sequence: u64,
+) -> Result<ImportCheckpoint> {
+    if profile.config_base == profile.live {
+        return Ok(ImportCheckpoint::default());
+    }
+    let root = &profile.root_directory;
+    let name = IMPORT_CHECKPOINT;
+    let import = read_record(root, RECEIPT)?;
+    if root.entry_present(OsStr::new(name))? {
+        let saved = read_record(root, name)?;
+        if saved["profile"] != editor::hex(profile.id)
+            || saved["donor"] != import["sourceGeneration"]
+        {
+            return Err(
+                "The initial mapping checkpoint does not belong to this imported profile.".into(),
+            );
+        }
+        let sequence = saved["sequence"]
+            .as_u64()
+            .ok_or("Invalid imported mapping checkpoint sequence.")?;
+        return Ok(ImportCheckpoint {
+            sequence: Some(sequence),
+            receipt: None,
+        });
+    }
+    // Already-used legacy imports may not have this optional provenance. Avoid
+    // repeatedly hashing their live database on ordinary monitoring starts.
+    if !profile
+        .backup_directory
+        .entries(0)
+        .is_ok_and(|rows| rows.is_empty())
+    {
+        return Ok(ImportCheckpoint::default());
+    }
+    let Some(staged) = import.get("stagedDatabase") else {
+        return Ok(ImportCheckpoint::default());
+    };
+    if *staged != staged_database(profile.active_directory()?.directory())? {
+        return Ok(ImportCheckpoint::default());
+    }
+    let record = json!({"profile": editor::hex(profile.id), "donor": import["sourceGeneration"], "sequence": sequence});
+    Ok(ImportCheckpoint {
+        sequence: Some(sequence),
+        receipt: Some(record),
+    })
+}
+
+fn original_database_matches(
+    active: &Directory,
+    record: &Value,
+    donor: &mut LegacyImport<'_>,
+) -> Result<bool> {
+    let Some((source_id, original)) = donor.standalone_database()? else {
+        return Ok(false);
+    };
+    // These are the only entries the original importer created in a standalone copy.
+    // Exclude journals, aliases and unrecognized companions before SQLite can open them.
+    let plain = || -> Result<bool> {
+        let entries = active.entries(3)?;
+        Ok(entries.len() == 3
+            && entries.iter().all(|entry| {
+                entry.kind == safe_fs::EntryKind::File
+                    && matches!(
+                        entry.name.to_str(),
+                        Some("config.yaml" | "writer.lock" | "sync-state.db")
+                    )
+            }))
+    };
+    if !plain()? {
+        return Ok(false);
+    }
+    let copy = staged_database(active)?;
+    check_generation(record, donor)?;
+    Ok(copy["sync-state.db"]["id"] != json!(source_id.to_bytes())
+        && copy["sync-state.db"]["sha256"] == editor::hex(original)
+        && plain()?)
+}
+
+fn matches_stage(held: &Directory, record: &Value, donor: &mut LegacyImport<'_>) -> Result<bool> {
+    if json!(held.directory_identity()?.to_bytes()) != record["destinationId"]
+        || read_record(held, RECEIPT)? != *record
+        || profile::Profile::signature(held)? != SIGNATURE
+    {
+        return Ok(false);
+    }
+    let active = held.open_directory(OsStr::new("active"))?;
+    held.open_directory(OsStr::new("backups"))?;
+    let (_, config) = ActiveConfigFile::open(&active, profile::TEXT)?;
+    let mut db = active.open_single_link_file(OsStr::new("sync-state.db"))?;
+    let mut header = [0; 16];
+    db.read_exact(&mut header)?;
+    if header != *b"SQLite format 3\0"
+        || db.metadata()?.len() < 100
+        || !db.is_current_single_link()?
+        || record["configSha256"] != editor::hex(config.original_sha256())
+    {
+        return Ok(false);
+    }
+    match record.get("stagedDatabase") {
+        Some(original) => Ok(*original == staged_database(&active)?),
+        None => original_database_matches(&active, record, donor),
+    }
+}
+
+fn require_stage(
+    held: &Directory,
+    path: &Path,
+    record: &Value,
+    donor: &mut LegacyImport<'_>,
+) -> Result<()> {
+    if matches_stage(held, record, donor).unwrap_or(false) {
+        return Ok(());
+    }
+    if record.get("stagedDatabase").is_none() {
+        return Err(format!("This older staged import lacks a database checksum. Its copy could not be verified against the unchanged standalone .NET database. Quit both applications and keep the original .NET profile. Move the unpublished stage at {} and its registration at {} into a private recovery directory, then import the retained original into a new destination.",
+            path.display(), registry()?.join(CLAIM).display()).into());
+    }
+    Err(format!(
+        "Restore the original staged profile at {} before finishing the import.",
+        path.display()
+    )
+    .into())
+}
+
+fn publish_selected(
+    parent: &ConfigDirectory,
+    destination: &Path,
+    record: &Value,
+    donor: &mut LegacyImport<'_>,
+) -> Result<()> {
+    let directory = parent.directory();
+    let stage = stage_name(record)?;
+    let name = destination.file_name().ok_or("Missing destination name.")?;
+    let witness = directory.observe_child_directory(stage)?;
+    let held = directory.open_directory(stage)?;
+    if !held.matches_observation(&witness)? {
+        return Err("The reserved import directory changed. Keep it for recovery.".into());
+    }
+    require_stage(&held, &parent.logical_path().join(stage), record, donor)?;
+    #[cfg(target_os = "linux")]
+    directory.publish_staged_directory(stage, &held, name)?;
+    #[cfg(windows)]
+    {
+        drop(held);
+        directory.rename_child_directory_noreplace(stage, name, &witness)?;
+        profile::sync_directory(parent.logical_path(), directory)?;
+    }
+    if !Directory::open_root(destination)?.matches_observation(&witness)? {
+        return Err("The imported profile changed before admission.".into());
+    }
+    Ok(())
+}
+
+pub(super) fn import(
+    selected: &Path,
+    destination: &Path,
+    expected_offer: Option<&str>,
+) -> Result<Value> {
+    import_checked(
+        selected,
+        destination,
+        expected_offer,
+        ImportOrigin::Ordinary,
+    )
+}
+
+enum ImportOrigin<'a> {
+    Ordinary,
+    #[cfg_attr(not(all(windows, target_arch = "x86_64")), allow(dead_code))]
+    Service {
+        proof: Option<&'a service_copy::Provenance>,
+        check_default: &'a dyn Fn() -> Result<()>,
+    },
+}
+
+// The service importer admits only the default under the Windows known folder.
+// A later portable launch can have a different LOCALAPPDATA environment value.
+fn service_default_path(installed_profile: &Path) -> PathBuf {
+    installed_profile.with_file_name("immich-folder-watch-prototype")
+}
+
+fn check_media_and_log_paths(
+    runtime: &ifw_persistence::config_yaml::RuntimeConfig,
+    check: impl Fn(&Path) -> Result<()>,
+) -> Result<()> {
+    let settings = runtime.settings();
+    for folder in &settings.watch.sources {
+        if !folder.path.is_empty() {
+            check(Path::new(&folder.path))?;
+        }
+    }
+    let log_directory = &settings.logging.log_directory;
+    if settings.worker_log_target() == "file" && !log_directory.is_empty() {
+        check(Path::new(log_directory))?;
+    }
+    Ok(())
+}
+
+fn import_checked(
+    selected: &Path,
+    destination: &Path,
+    expected_offer: Option<&str>,
+    origin: ImportOrigin<'_>,
+) -> Result<Value> {
+    let shipping = shipping::installed_package_profile()?;
+    let source = ConfigDirectory::open(&shipping)?;
+    if !source
+        .directory()
+        .same_directory(&Directory::open_root(&std::path::absolute(selected)?)?)?
+    {
+        return Err(
+            "Select the data directory of the current user's installed MSI or Flatpak.".into(),
+        );
+    }
+    let admission = Admission::acquire(&source)?;
+    let mut donor = admission.donor(&source)?;
+    let destination = std::path::absolute(destination)?;
+    shipping::require_separate_shipping(&destination)?;
+    let name = destination
+        .file_name()
+        .ok_or("Select a new profile directory.")?;
+    let parent_path = destination
+        .parent()
+        .ok_or("Select a new profile directory.")?;
+    let store_path = registry()?;
+    shipping::require_disjoint(&destination, &store_path)?;
+    let runtime = donor.runtime_at(&shipping)?;
+    let registration = read_registration()?;
+    if matches!(origin, ImportOrigin::Service { .. })
+        || registration
+            .as_ref()
+            .is_some_and(|entry| entry.from_service)
+    {
+        let default = service_default_path(&shipping);
+        shipping::require_disjoint(&default, &destination)?;
+        check_media_and_log_paths(&runtime, |path| shipping::require_disjoint(&default, path))?;
+    }
+    if !runtime.settings().watch.sources.is_empty()
+        && !source
+            .directory()
+            .entry_present(OsStr::new("sync-state.db"))?
+    {
+        let ImportOrigin::Service {
+            proof: Some(proof), ..
+        } = origin
+        else {
+            return Err("The configured profile has no synchronization database. Restore its database before switching.".into());
+        };
+        proof.check(&source, donor.settings().original_sha256())?;
+    }
+    for folder in &runtime.settings().watch.sources {
+        if folder.path.is_empty() {
+            continue;
+        }
+        let folder = Path::new(&folder.path);
+        for private in [&destination, &shipping, &store_path] {
+            shipping::require_disjoint(private, folder)?;
+        }
+    }
+    let before = registration.as_ref().map(|entry| &entry.current);
+    if matches!(origin, ImportOrigin::Service { .. })
+        && before.is_some_and(|r| r["serviceMigration"] != true)
+    {
+        return Err("An independent profile is already registered.".into());
+    }
+    let confirmed_parent = if let Some(expected) = expected_offer {
+        let parent = offer::verify(expected, &source, &destination, &donor, before)?;
+        if before.is_none() && std::fs::symlink_metadata(&destination).is_ok() {
+            return Err(
+                "Choose a destination that does not yet exist. Existing profiles are preserved."
+                    .into(),
+            );
+        }
+        Some(parent)
+    } else {
+        None
+    };
+    let store_parent = store_path.parent().ok_or("Missing user data directory.")?;
+    if expected_offer.is_some() {
+        // The standard data directories may be absent on a fresh user account.
+        #[cfg(target_os = "linux")]
+        {
+            let (_, missing) = profile::resolve_source(store_parent)?;
+            linux::trusted_directory(
+                store_parent
+                    .ancestors()
+                    .nth(missing.components().count())
+                    .ok_or("Missing import registry ancestor.")?,
+            )?;
+        }
+        shipping::open_separate(store_parent)?;
+    }
+    #[cfg(target_os = "linux")]
+    for path in [store_parent, &shipping] {
+        linux::trusted_directory(path)?;
+    }
+    let store_base = shipping::open_separate(store_parent)?;
+    let store_name = store_path
+        .file_name()
+        .ok_or("Missing import registry name.")?;
+    if !store_base.directory().entry_present(store_name)? {
+        match store_base
+            .directory()
+            .create_private_directory_new(store_name)
+        {
+            Ok(_) => (),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => (),
+            Err(e) => return Err(e.into()),
+        }
+    }
+    let lease = PrivateProfileWriter::acquire(&store_path)?;
+    let store = lease.directory();
+    if !store.same_directory(&store_base.directory().open_directory(store_name)?)? {
+        return Err("The import registry changed before handover.".into());
+    }
+    // The registry can be on a different filesystem from the writable copy.
+    // An existing name can also belong to a previous, interrupted creation.
+    profile::sync_directory(store_parent, store_base.directory())?;
+    // Missing components belong to the approved destination. Create them only
+    // after checking the registry, retained trees and any earlier writer.
+    let open_parent = || -> Result<ConfigDirectory> {
+        let parent = match &confirmed_parent {
+            Some(confirmed) => confirmed.open(parent_path)?,
+            None => ConfigDirectory::open(parent_path)?,
+        };
+        #[cfg(target_os = "linux")]
+        linux::trusted_directory(parent_path)?;
+        Ok(parent)
+    };
+    let claim = successor::registration(store)?;
+    if claim != registration {
+        return Err(
+            "The registered import changed. Review the current paths before importing.".into(),
+        );
+    }
+    let former = if let Some(record) = claim.map(|entry| entry.current) {
+        if record["destination"] == json!(destination) {
+            check_generation(&record, &donor)?;
+            profile::sync_directory(&store_path, store)?;
+            let parent = open_parent()?;
+            if !parent.directory().entry_present(name)? {
+                admission.recheck()?;
+                publish_selected(&parent, &destination, &record, &mut donor)?;
+            }
+            check_imported(&ConfigDirectory::open(&destination)?, None)?;
+            return Ok(json!({"importedProfile": record, "alreadyImported":true}));
+        }
+        if expected_offer.is_none()
+            || record["sourceGeneration"] == editor::hex(donor.source_generation()?)
+        {
+            return Err("An installed-profile handover already exists for this user. Open its original destination.".into());
+        }
+        let former = successor::Previous::open(&record, &shipping)?;
+        former.require_disjoint(&destination)?;
+        check_media_and_log_paths(&runtime, |path| former.require_disjoint(path))?;
+        let lock = former.reserve()?;
+        offer::verify(
+            expected_offer.expect("confirmed successor"),
+            &source,
+            &destination,
+            &donor,
+            Some(&record),
+        )?;
+        if let Some(next) = former.pending()? {
+            check_generation(&next, &donor)?;
+            if next["destination"] != json!(destination) {
+                return Err(
+                    "The staged successor destination changed. Restore it before switching.".into(),
+                );
+            }
+            let parent = open_parent()?;
+            if parent.directory().entry_present(name)? {
+                return Err(
+                    "The staged successor destination changed. Restore it before switching.".into(),
+                );
+            }
+            let stage = parent.directory().open_directory(stage_name(&next)?)?;
+            require_stage(
+                &stage,
+                &parent_path.join(stage_name(&next)?),
+                &next,
+                &mut donor,
+            )?;
+            drop(stage);
+            donor.recheck()?;
+            admission.recheck()?;
+            lease.check_current()?;
+            former.commit(&lock, store, &next)?;
+            profile::sync_directory(&store_path, store)?;
+            publish_selected(&parent, &destination, &next, &mut donor)?;
+            return Ok(json!({"importedProfile": next, "alreadyImported":false}));
+        }
+        Some((former, lock))
+    } else {
+        None
+    };
+    let parent = open_parent()?;
+    if parent.directory().entry_present(name)? {
+        return Err(
+            "Choose a destination that does not yet exist. Existing profiles are preserved.".into(),
+        );
+    }
+    // The marker is assembled inside a private staging directory. Its final name
+    // becomes visible atomically. Only the matching durable claim admits a writer.
+    let nonce = super::now()?.ticks();
+    let stage_name = format!("ifw-import-{}-{nonce}", std::process::id());
+    let stage_name = OsStr::new(&stage_name);
+    let stage_path = parent_path.join(stage_name);
+    let stage = parent
+        .directory()
+        .create_private_directory_new(stage_name)?;
+    let witness = parent.directory().observe_child_directory(stage_name)?;
+    if !stage.matches_observation(&witness)? {
+        return Err("The import staging directory changed.".into());
+    }
+    let active = stage.create_private_directory_new(OsStr::new("active"))?;
+    let backups = stage.create_private_directory_new(OsStr::new("backups"))?;
+    let live_path = stage_path.join("active");
+    let writer = PrivateProfileWriter::acquire(&live_path)?;
+    if !active.same_directory(writer.directory())? {
+        return Err("The import staging directory changed.".into());
+    }
+    donor.copy_to(&writer, &live_path)?;
+    let mut record = json!({
+        "version":1, "source":shipping, "sourceId":source.directory().directory_identity()?.to_bytes(),
+        "destination":destination, "destinationId":stage.directory_identity()?.to_bytes(),
+        "stagedDatabase": staged_database(&active)?,
+        "configSha256":editor::hex(donor.settings().original_sha256()),
+        "sourceGeneration":editor::hex(donor.source_generation()?), "stagingName":stage_name.to_str().ok_or("invalid staging name")?,
+        "watchFolders":runtime.settings().watch.sources.len(),
+    });
+    if matches!(origin, ImportOrigin::Service { .. }) {
+        record["serviceMigration"] = json!(true);
+    }
+    if let Some((former, _)) = &former {
+        former.annotate(&mut record)?;
+    }
+    let bytes = serde_json::to_vec(&record)?;
+    profile::publish_new(&stage, RECEIPT, &bytes)?;
+    profile::publish_new(&stage, MARKER, SIGNATURE)?;
+    profile::sync_directory(&live_path, &active)?;
+    profile::sync_directory(&stage_path.join("backups"), &backups)?;
+    profile::sync_directory(&stage_path, &stage)?;
+    drop((writer, active, backups, stage));
+    donor.recheck()?;
+    if let ImportOrigin::Service {
+        proof: Some(proof), ..
+    } = origin
+    {
+        proof.check(&source, donor.settings().original_sha256())?;
+    }
+    admission.recheck()?;
+    lease.check_current()?;
+    if !source
+        .directory()
+        .same_directory(&Directory::open_root(&shipping)?)?
+        || !parent
+            .directory()
+            .same_directory(&Directory::open_root(parent_path)?)?
+    {
+        return Err("The selected profile location changed before handover.".into());
+    }
+    // First make the private stage and its parent entry durable. The claim
+    // names its original identity so an interrupted rename can be retried.
+    profile::sync_directory(parent_path, parent.directory())?;
+    if let ImportOrigin::Service { check_default, .. } = origin {
+        check_default()?;
+    }
+    if let Some((former, lock)) = &former {
+        former.commit(lock, store, &record)?;
+    } else {
+        profile::publish_new(store, CLAIM, &bytes)?;
+    }
+    profile::sync_directory(&store_path, store)?;
+    publish_selected(&parent, &destination, &record, &mut donor)?;
+    Ok(json!({"importedProfile":record, "alreadyImported":false}))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ifw_persistence::pre_migration::create_fresh_database;
+    use std::{
+        fs,
+        io::{Seek, SeekFrom, Write},
+    };
+
+    #[test]
+    fn service_media_and_active_file_log_must_stay_outside_the_independent_profile() {
+        let home = std::env::temp_dir().join(format!("ifw-service-paths-{}", std::process::id()));
+        profile::private_dir(&home).unwrap();
+        let default = service_default_path(&home.join("Immich Folder Watch"));
+        profile::private_dir(&default).unwrap();
+        let inside = default.join("backups");
+        let outside = home.join("media");
+        let check = |folder: &Path, log: &Path, target: &str| {
+            let yaml = serde_json::to_vec(&json!({
+                "watch": {"sources": [{"path": folder, "mode": "syncBidirectional"}]},
+                "logging": {"target": target, "logDirectory": log}
+            }))
+            .unwrap();
+            let runtime = ifw_persistence::config_yaml::decode_with_profile(&yaml, profile::TEXT)
+                .unwrap()
+                .into_editable()
+                .unwrap()
+                .runtime_settings(&home)
+                .unwrap();
+            check_media_and_log_paths(&runtime, |path| shipping::require_disjoint(&default, path))
+        };
+        assert!(check(&inside, &outside, "file").is_err());
+        assert!(check(&home, &outside, "file").is_err());
+        assert!(check(&outside, &inside, "file").is_err());
+        check(&outside, &outside, "file").unwrap();
+        check(&outside, &inside, "eventLog").unwrap();
+        assert!(!inside.exists() && !outside.exists());
+        fs::remove_dir(&default).unwrap();
+        fs::remove_dir(&home).unwrap();
+    }
+
+    #[test]
+    fn unpublished_older_receipt_requires_the_original_standalone_database_bytes() {
+        let home = std::env::temp_dir().join(format!("ifw-legacy-stage-{}", std::process::id()));
+        profile::private_dir(&home).unwrap();
+        let source_path = home.join("source");
+        profile::private_dir(&source_path).unwrap();
+        let config = b"logging: {target: file}\n";
+        fs::write(source_path.join("config.yaml"), config).unwrap();
+        {
+            let writer = PrivateProfileWriter::acquire(&source_path).unwrap();
+            create_fresh_database(&writer, &source_path).unwrap();
+        }
+        let source = ConfigDirectory::open(&source_path).unwrap();
+        let mut donor = LegacyImport::open(&source, profile::TEXT).unwrap();
+        let stage = home.join("ifw-import-1234");
+        let active = stage.join("active");
+        fs::create_dir_all(&active).unwrap();
+        fs::create_dir(stage.join("backups")).unwrap();
+        fs::write(active.join("config.yaml"), config).unwrap();
+        fs::write(active.join("writer.lock"), b"").unwrap();
+        let database = active.join("sync-state.db");
+        fs::copy(source_path.join("sync-state.db"), &database).unwrap();
+        let held = Directory::open_root(&stage).unwrap();
+        let record = json!({
+            "version":1, "destinationId":held.directory_identity().unwrap().to_bytes(),
+            "configSha256":editor::hex(donor.settings().original_sha256()),
+            "sourceGeneration":editor::hex(donor.source_generation().unwrap())
+        });
+        fs::write(stage.join(RECEIPT), serde_json::to_vec(&record).unwrap()).unwrap();
+        fs::write(stage.join(MARKER), SIGNATURE).unwrap();
+        assert!(matches_stage(&held, &record, &mut donor).unwrap());
+        // A different SQLite application ID retains a valid header and file identity.
+        let mut file = fs::OpenOptions::new().write(true).open(&database).unwrap();
+        file.seek(SeekFrom::Start(68)).unwrap();
+        file.write_all(&[1, 2, 3, 4]).unwrap();
+        drop(file);
+        assert!(require_stage(&held, &stage, &record, &mut donor).is_err());
+        assert_eq!(&fs::read(&database).unwrap()[68..72], &[1, 2, 3, 4]);
+        fs::copy(source_path.join("sync-state.db"), &database).unwrap();
+        fs::write(active.join("sync-state.db-wal"), b"extra staged WAL").unwrap();
+        assert!(require_stage(&held, &stage, &record, &mut donor).is_err());
+        drop((donor, held));
+        for suffix in ["-wal", "-shm"] {
+            fs::write(
+                source_path.join(format!("sync-state.db{suffix}")),
+                [0u8; 96],
+            )
+            .unwrap();
+        }
+        let mut with_wal = LegacyImport::open(&source, profile::TEXT).unwrap();
+        assert!(with_wal.standalone_database().unwrap().is_none());
+        drop(with_wal);
+        drop(source);
+        fs::remove_dir_all(&home).unwrap();
+    }
+}

@@ -1,0 +1,40 @@
+[package]
+name = "immich-folder-watch-desktop"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.100"
+license = "AGPL-3.0-only"
+publish = false
+
+[workspace]
+resolver = "3"
+
+[[bin]]
+name = "immich-folder-watch"
+path = "src/main.rs"
+
+[dependencies]
+desktop-lifecycle = { path = "../crates/desktop-lifecycle" }
+desktop-tray = { path = "../desktop-tray" }
+eframe = { version = "=0.37.0", default-features = false, features = ["accesskit", "clipboard", "wgpu_no_default_features"] }
+raw-window-handle = "=0.6.2"
+safe-fs = { path = "../crates/safe-fs" }
+serde_json = "=1.0.154"
+wgpu = { version = "=30.0.0", default-features = false, features = ["std", "parking_lot", "wgsl"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+async-io = "=2.6.0"
+blocking = "=1.7.0"
+futures-lite = "=2.6.1"
+percent-encoding = "=2.3.2"
+zbus = { version = "=5.19.0", default-features = false, features = ["async-io"] }
+eframe = { version = "=0.37.0", default-features = false, features = ["wayland", "x11"] }
+wgpu = { version = "=30.0.0", default-features = false, features = ["vulkan"] }
+
+[target.'cfg(target_os = "windows")'.dependencies]
+windows = { version = "=0.62.2", default-features = false, features = ["std", "Win32_Foundation", "Win32_Storage_FileSystem", "Win32_System_Com", "Win32_Graphics_Gdi", "Win32_System_LibraryLoader", "Win32_System_Threading", "Win32_UI_Accessibility", "Win32_UI_WindowsAndMessaging", "Win32_UI_Shell"] }
+wgpu = { version = "=30.0.0", default-features = false, features = ["dx12"] }
+
+[patch.crates-io]
+egui = { path = "../../tools/rust-qa/gui/artifacts/text/egui" }
+epaint = { path = "../../tools/rust-qa/gui/artifacts/text/epaint" }

@@ -1,0 +1,5741 @@
+# Rust implementation acceptance record
+
+Goal: [M-RUST-IMPLEMENTATION-20261114](../project.md#m-rust-implementation-20261114).
+The brief owns RI-AC01 through RI-AC10 and the
+[Rust release targets](../project.md#rust-release-targets). The
+[plan](../rust-rewrite-plan.md) owns PAR-01 through PAR-10 and stage prerequisites.
+This record owns the evidence matrix. A planned test, compiled artifact or existing
+C# test name does not establish a Rust/native pass. Only synthetic isolated data
+is permitted. The C# oracle is development tooling, never a candidate runtime.
+
+## Experimental ARM64 builds
+
+The user's decision of 2026-12-12 applies to every work package and
+acceptance row below. Both ARM64 targets require a successful package
+build from the same revision as the x64 packages. Record the revision,
+build result and artifact for each. A failed or missing package build
+blocks release. A compiler probe or a previous .NET package cannot
+establish that the Rust release package built successfully.
+
+| Experimental target | Required build | Rust release evidence |
+| --- | --- | --- |
+| Windows ARM64 | ARM64 MSI | Pending release build |
+| Linux ARM64 | aarch64 Flatpak | Pending release build |
+
+Keep ARM64 test failures, unavailable environments and untested behavior
+visible as diagnostics. They do not block release on their own. Never
+report a runtime pass from a build result. Both x64 targets still require
+native acceptance. The [Windows ARM64 observations](#deferred-windows-arm64-tests)
+remain available for follow-up.
+
+## Native x64 prototype evidence
+
+For new Windows x64 evidence, record the local guest run, source revision,
+input digest and observed results. The [test host instructions](../../tools/rust-qa/windows-local/README.md)
+identify the remaining GitHub targets and the x64 compiler archives.
+
+The ordinary Windows x64 editor at `f997ee8` selected the CPU painter on the local Server 2025 WARP adapter. It produced 146 complete GDI frames and showed the filename edit on its original window. The separately compiled wgpu control rendered its edit on the same host. Both GUI processes and their workers exited through the visible Quit button. Five native test executables passed 32 tests. The ordinary editor also showed edited pixels at 96 and 192 DPI on the same window in a connected RDP session. [Native GUI inputs and guest records](../../tools/rust-qa/windows-local/cpu-painter.md#local-windows-server-2025-result-at-f997ee8) · [Native RDP and mixed DPI](rw02-windows-display.md#ordinary-x64-editor-on-two-rdp-displays-at-f997ee8).
+
+## Manual x64 handover from the installed .NET desktop
+
+The portable `b559a55` binaries implement a switch from the current user's
+retired 3.0.4 MSI or Flatpak installation into one private writable Rust
+profile. The original source remains in place. The packaged GNOME desktop
+and the Windows Server 2025 x64 guest both used data produced by the shipping
+desktop. The first Rust scan recognized its original transfer and a subsequent
+new photo uploaded once. Restart retained both mappings and the account clock.
+Linux additionally exercised a relative watch path and recovery
+after an interrupted directory rename. The negative trials preserved the donor
+database, settings and unrelated destination entries. The reinstalled Flatpak
+and WPF applications both read the current Rust checkpoint. On Windows, WPF
+then uploaded one further original with zero repeats.
+
+This manual cutover requires the previous application to stay uninstalled
+while Rust monitors. The original directory and the imported directory must
+remain at their recorded locations. Keep the latest checkpoint when returning
+to .NET after Rust transfers. Automatic installer migration, abrupt system
+loss across every cutover step and the wider release-candidate platform matrix
+remain open. [Operator instructions](prototype.md#switch-from-the-installed-net-application) ·
+[Native receipts and package hashes](../status.md#installed-profile-switch-on-x64).
+
+### Published Windows service upgrade reference
+
+On local Windows x64 the 3.0.4 MSI removed the original 1.6.3 service and
+retained its ProgramData file. The standard desktop account received the
+settings and login shortcut when it explicitly invoked WPF's migration
+command. With an existing user YAML, WPF preserved its contents and restored
+the missing shortcut. This comparison covers a stopped predecessor. The
+Rust successor has a separate native upgrade and rollback trial.
+[Release MSI tables and standard-account evidence](../status.md#from-the-original-windows-163-service-to-the-published-304-desktop).
+
+The private Rust successor at `4b670043` completed rollback, upgrade
+and removal on local Windows x64 after the original service uploaded
+over HTTPS. The standard-account editor imported the service settings
+beside its unused default, added one photo to the original album, and
+reopened its Rust mapping without a repeat. The two server originals were
+verified against the server. [Native service handover](../status.md#windows-163-service-import-with-an-untouched-default-profile).
+
+The portable ZIP at the same revision imported the retired service's
+settings on a fresh local Windows x64 guest. The standard account retained
+its independent default profile and reopened the import twice. One new
+original reached Immich and the second launch retained its mapping and
+transfer time. On local Windows x64 at `40f2829a`, the same account's
+connected RDP session was refused an import while its console editor was
+open. After closing that editor, the import and repeat both succeeded and
+one original arrived across two worker launches.
+[Portable service results](../status.md#windows-163-service-import-with-an-untouched-default-profile).
+
+### Recovery of the imported profile after an acknowledged operation
+
+The `5418da6` Linux worker recovered the acknowledged import and a later
+transfer checkpoint across two abrupt stops of an Ubuntu x64 VM. The
+registry and the writable destination were on separate ext4 filesystems.
+The host kept the import receipt and the selected checkpoint across boots.
+The restored database contained both expected asset IDs and the exact
+acknowledged account clock. The next scan sent zero uploads. The signed
+Flatpak donor and the ordinary GNOME Wayland desktop were also exercised
+together on this binary revision. Six targeted directory flush failures
+were refused before the same imported directory was successfully reopened.
+[Receipts and checksums](../status.md#abrupt-guest-loss-after-the-installed-profile-switch)
+· [Linux guest procedure](../../tools/rust-qa/prototype/shipping-handover/powercut-linux/README.md).
+
+The Windows Server 2025 x64 guest also recovered after both acknowledged
+operations. The ordinary packaged editor reopened the imported profile after
+the second stop. Both scans found the old and new photos unchanged and the
+peer received no duplicate. The host retained the selected checkpoint across
+the stop and verified its sequence, profile ID and both digests. Each of the
+four abrupt stops across the two platforms used a cleanly retired donor.
+[Windows guest procedure](../../tools/rust-qa/prototype/shipping-handover/windows/README.md#power-loss-after-the-acknowledged-import-and-the-first-rust-transfer).
+
+### Upload accepted before the local mapping
+
+The `7599ce2` ordinary worker recovered a server-accepted upload whose
+first response never reached the process. On the local Windows Server 2025
+x64 and Ubuntu x64 guests, the host accepted the full original and stopped
+QEMU before acknowledging the request. On reboot the imported SQLite state
+still matched each stopped .NET donor. The repeated multipart upload received
+the same asset ID, the new
+mapping and account clock survived a further worker restart, and the peer
+saw two bodies for one new asset. The separate real Immich 3.4.2 trial
+verified HTTP 201 and HTTP 200, the original and the album on the server
+in all three sync modes. It also exercised a reply that omitted the ID
+with local deletion enabled. This covers the cut before receipt of the
+response. That version wrote the account clock and mapping in separate
+transactions.
+[Source revisions, native evidence and package hashes](../status.md#recovering-an-upload-accepted-before-its-local-mapping).
+
+After acknowledgement, the packaged `8fb49b5` worker was stopped with its
+clock committed and its new mapping still missing on Linux and Windows x64.
+The later `d11bd8f` worker commits the successful transfer's mapping and
+account time in the same SQLite transaction. Existing-file adoption in a
+bidirectional folder compares the local and remote bytes and preserves the
+account time. The released .NET worker also retained its previous time
+when SQLite refused the upload mapping.
+[Comparative results and native package revisions](../status.md#transfer-history-after-an-acknowledged-upload).
+
+### Reading logs from the saved profile
+
+On the local Windows x64 VM at `cb1668f9`, a standard user opened Event
+Viewer and read the actual worker's start and stop messages from the installed
+Rust source. Native MSI repair restored its deleted message DLL. Installing
+the published WPF desktop added its own source in the same log. In both orders,
+removing one package preserved the other source and its formatted event.
+[Windows installation, repair and removal](../status.md#installed-x64-packages-at-cb1668f9).
+
+On GNOME x64 the packaged worker at `624609e7` wrote its first upload
+to the native systemd journal with a Windows log target still present in
+YAML. The editor reopened the committed activity after saving a different
+setting. Its backup retained the original Windows target. On the local
+Windows x64 VM a saved Linux target wrote the first upload to the file
+selected by the shipping worker's policy. Save retained the prior YAML
+in its backup. When the source was unregistered, the next watcher recorded
+its startup in the session log and retained the original mapping.
+[Both native desktops and previous-worker comparisons](../status.md#native-log-target-when-opening-a-profile-from-another-platform).
+
+The `11351e8` native GNOME Wayland editor read a timestamped worker entry
+from its previous session while the current watcher was running. The saved
+YAML and an unsaved URL edit survived the action. GNOME Files subsequently
+opened the exact directory resolved from a relative saved file-logging path.
+The Windows .NET profile retained `eventLog` in its settings after the
+shipping MSI removed the associated event source.
+[Native application and file manager observations](../status.md#opening-the-saved-log-destination).
+
+On GNOME at `5586e83`, the released .NET 3.0.4 client wrote its real daily
+file before the switch. Two Rust GUI launches and a checkpoint wrote a
+separate Rust daily file beside it. The SHA-256 and inode of the .NET
+file matched the pre-import values. On return, .NET opened both transfer
+mappings from the Rust checkpoint. The same product revision on the local
+Windows x64 VM displayed the previous upload after MSI removal. Its two
+Explorer windows showed the correct saved relative directories for an
+imported and a fresh profile. The WPF daily file retained its NTFS file
+ID and digest beside the day's Rust file. All three native editors quit
+normally.
+[Native package and daily log receipts](../status.md#keeping-the-net-and-rust-daily-logs-in-the-same-folder).
+
+On GNOME and Windows x64 at `a4696af`, Open logs displayed two uploads
+and two downloads from the previous desktop session. Each line identified
+the corresponding file and Immich asset, including photos with the same
+basename. A subsequent upload accepted by Immich but refused by the local
+mapping store produced only an error for that file. Both installed .NET
+donors retained their daily logs after the switch.
+[Native package and reopened activity results](../status.md#individual-uploads-and-downloads-in-the-activity-log).
+
+At `7ae4fb7` the open session log displayed a newly committed transfer
+in the original GNOME window and in the local Windows x64 editor. The
+displayed file and asset ID agreed with the on-disk entry and SQLite.
+On GNOME, closing or hiding the log released the reader while the watcher
+continued. Quitting with it open released both. The Linux worker also
+showed the first completed upload while its peer held the second upload.
+[Native package and open-window checks](../status.md#live-activity-in-the-open-session-log).
+
+### Ordinary desktop launch after an explicit import
+
+The `52b44ec` Linux x64 package reopened the registered .NET 3.0.4
+Flatpak profile on GNOME Wayland through foreground launch, background
+launch and secondary activation. The running worker held the imported
+SQLite file. A missing destination made the generated login command open
+its recovery window. Retry after restoration reopened the same profile.
+The signed desktop subsequently read both transfer mappings when the
+checkpoint was returned to .NET.
+On the local Windows Server 2025 x64 VM the same source revision displayed
+the original WPF clock and an unchanged photo after an ordinary launch.
+Two secondary launches reached one HWND and watcher. Normal launch and the
+Windows Startup command both displayed the missing-profile error. Retry
+after restoring the destination's import receipt reopened the original state in the same
+process. The separate explicit profile and the retired WPF donor retained
+their own data.
+[Source, package hashes and native receipts](../status.md#opening-the-imported-profile-from-the-normal-desktop-launcher).
+
+### Private Windows x64 MSI
+
+The local x64 guest installed the archived 0.1.3 Rust MSI and upgraded it
+to 0.1.4 from `170eb55a`. Both repairs restored the worker and native message
+DLL. The active watcher survived the refused upgrade and uploaded another
+photo. The updated Start menu shortcut launched the new binaries. Three
+originals, their mappings and the exact account time survived restart and
+removal. The component client, message path and rendered Unicode text were
+checked after each installation change, and the final uninstall released
+the provider. [Local installer results and hashes](../status.md#private-windows-x64-installer).
+
+The package-bound client at `81b3af89` refused an already active imported
+watcher. It then restored eleven installed files on rollback and replaced
+all eleven on commit, with the same profile and database across two Rust
+starts and the return to WPF. A late user launch during file replacement
+remains open because the second-session observer did not become ready.
+[Local Windows x64 receipts](../status.md#guarded-upgrade-from-the-installed-windows-x64-wpf-desktop).
+
+The installed Rust 3.0.5 to 3.0.6 update on local Windows x64 retained
+the writable WPF import and its two earlier transfers. A hidden watcher
+prevented replacement. After a requested rollback and a successful update,
+the new runtime uploaded the third original and reopened the same database.
+Reinstalled WPF read the three IDs and the exact Rust transfer time, then
+uploaded a fourth photo and reopened all four without a repeat transfer.
+[Private MSI and native results](../status.md#guarded-upgrade-from-the-installed-windows-x64-wpf-desktop).
+
+The [private Windows MSI lifecycle](../status.md#private-windows-x64-installer)
+contributed x64 installer evidence for a separate Rust product family.
+The installed binaries, repair, refusal during live monitoring, completed
+upgrade and ordinary removal were observed on the local Server 2025 guest.
+Its standard-user profile retained three uploads and its account time.
+
+Using the original 3.0.4 MSI and a private successor in the shipping family,
+the native Rust client at `23caf4e4` guarded the registered WPF image.
+The local guest reopened restored WPF after an intentional rollback, then
+completed the upgrade and reopened the installed Rust desktop with one new
+transfer in a separate profile. At `e3342ff6` the installed Windows x64
+successor imported a writable copy, retained WPF's initial mapping and
+protected the donor settings while monitoring the copy. A retained WPF
+executable opened defaults and transferred nothing. The reinstalled WPF
+desktop reopened the exported pair, retained both transfer IDs and the
+exact Rust clock, and uploaded one new original. Its next launch retained
+all three IDs. Direct writable adoption of the original donor remains open.
+[Windows x64 transaction and receipts](../status.md#guarded-upgrade-from-the-installed-windows-x64-wpf-desktop).
+
+### Installed Rust desktop on GNOME x64
+
+An isolated Ubuntu rebuild of `170eb55a` from the same source kit reproduced
+both the tested portable tarball and the GNOME Flatpak byte for byte.
+Import into a fresh OSTree repository returned the original commit.
+[GNOME sessions and offline packages](../status.md#portable-login-from-a-new-directory-at-170eb55a).
+
+The `6db0f777` Flatpak reopened the same database across an ordinary
+application update and kept it after uninstall. The `edf5c22e` host
+helper passed both a direct import from signed .NET 3.0.4 and an update
+of a profile already imported into `d5d06cb0`. The GNOME login entry
+opened each registered profile. After returning to .NET, all four and
+five originals respectively retained one upload each.
+[GNOME package and login trials](../status.md#installed-gnome-update-and-registered-login-at-6db0f777).
+
+The installed `1311dc8c` to `d5d06cb0` update retained the profile and
+the three original asset IDs under stock GNOME. The worker reported the
+unavailable shared lock on a Documents portal grant. Granting access to a
+single external directory on stock GNOME allowed the photo to upload. A
+separate update with the qualified Documents portal transferred all four
+originals and retained their IDs at restart. On the private signed origin,
+helper `f7b404a9` also updated an existing writable .NET import to this
+package. The registered login launched the new editor with the same
+profile. The signed .NET desktop reopened its five transfers, added a
+sixth original and restarted without another upload.
+[Native results](../status.md#installed-gnome-update-at-d5d06cb0).
+
+The direct first switch from signed .NET 3.0.4 to `d5d06cb0` passed
+with helper `27b98e9c`. After interruption between package installation
+and profile confirmation, the helper verified the historical signature
+for the originally selected build. Login resumed the imported profile
+and the returning .NET desktop read its three mappings before the fourth
+photo. All four originals arrived once.
+[Installed profile switch and recovery](../status.md#installed-gnome-update-at-d5d06cb0).
+
+Updating the installed editor from `1311dc8c` to `1e88621d` retained its
+configuration, database identity and all committed transfers through
+restart and uninstall. The GNOME stock portal reported the external file
+lock refusal. A separate local update with the qualified Documents portal
+transferred that additional original and reopened all four asset IDs.
+[Package and native GNOME observations](../status.md#installed-gnome-update-at-1e88621d).
+
+The private `a99869d` Flatpak update started the ordinary Rust editor and
+worker using the shipping application ID. Its Wayland window reported the
+ID of the exported desktop entry to GNOME. The installed app resumed the
+previous Rust profile, activated one editor on a second launch and retained
+the Immich mappings through restart and uninstall. This Rust-to-Rust update
+contributes local x64 evidence to PAR-08 and PAR-09.
+At `4a6d0d91` the installed GNOME dialog showed the retained signed .NET
+profile and the portable import procedure in English and German. After an
+ordinary uninstall the portable worker imported the donor. Two GNOME launches
+and the return to the signed application retained the existing transfer rows.
+At `234ea978` the host-side Rust updater guarded the original per-user deployment
+through a private Flatpak transaction. Repeating the command verified the installed
+successor. The signed 3.0.4 origin separately refused the unsigned candidate
+and reopened its original transfer history. At `210c03bb` the updater
+accepted the exact Rust commit from a separately signed private user origin.
+Eight refusal cases, a repeat update, two concurrent old launches and a
+return to the original .NET database passed on GNOME x64. At `a75c82dc`
+the installed successor on a private signed origin imported a writable copy
+of the 3.0.4 profile, uploaded the next photo and reopened both transfer
+records in a second Flatpak session. The host helper at `418e5113` held
+the donor apart from the active Rust copy. A second signed 3.0.4 desktop
+could not save over the parked configuration. The public shipping signature
+and direct writable adoption of the original donor remain open. On the
+return to 3.0.4, the signed desktop opened the exported pair with both
+asset IDs and the Rust account time, uploaded a third photo and reopened
+all three rows. The HTTP peer counted one upload per photo.
+At `f0659bae` the next installed Rust package reopened the same imported
+profile after interruption of the host helper between the Flatpak commit
+and writer authorization. The old Rust installation refused another scan.
+The new version uploaded C, and signed .NET reopened A/B/C with the exact
+Rust transfer time before adding D. All four originals arrived once.
+[Install, update and sandbox observations](../status.md#install-the-rust-desktop-as-a-gnome-flatpak).
+
+### Login startup after moving a portable update
+
+The local Windows Server 2025 x64 guest passed the `589014bd` to `170eb55a`
+portable update on a real standard-user sign-in. Explorer started the editor
+and its worker from the new directory with the same profile. The five
+existing mappings survived, the next upload added one, and disabled startup
+stayed off. [Native Windows and GNOME evidence](../status.md#portable-login-from-a-new-directory-at-170eb55a).
+
+On GNOME Shell 51.1, the update from `589014bd` to `170eb55a` reopened
+the same profile at session startup and read a gzip-compressed Immich
+album list and search result. It downloaded the original published while
+the desktop was closed and uploaded the new local photo once. After removal
+of the old program directory, a registered .NET import retained its original
+token and all four mappings. An explicit profile containing shell characters
+also reopened through GIO and the systemd user unit. Both launches used the
+same database. With the old watcher in the tray and an imported profile,
+only a foreground launch for that profile redirected the entry. GNOME
+Session started the new editor in a directory with literal shell characters
+and the worker added one mapping to the original four.
+[Native update results](../status.md#portable-login-from-a-new-directory-at-170eb55a).
+
+The portable update from `6db0f777` to `589014bd` passed on both x64
+desktops. At Windows sign-in, Explorer launched the updated editor and
+worker with the same profile. Immich received the sixth photo once.
+GNOME Session started the relocated editor after the old program
+directory had been removed, preserving the registered .NET import and
+its four mappings before the next upload. A separate launch with the
+old editor running kept disabled startup off on each platform.
+[Packages and native login results](../status.md#portable-login-from-a-new-directory-at-589014bd).
+
+The portable update from `40f2829a` to `6db0f777` passed on both x64
+desktops. At Windows sign-in, Explorer started the relocated editor. That
+editor's worker reopened the selected profile, retained its five asset
+IDs and uploaded one new original. Both processes were identified before
+and after that upload. In a private GNOME Wayland session the session
+manager launched the updated editor using the saved entry. The database
+retained its identity and the next photo arrived exactly once. A registered
+.NET import also kept its four mappings and added a fifth at login.
+Disabled startup stayed off on both systems.
+[Native desktop results](../status.md#portable-login-from-a-new-directory-at-6db0f777).
+
+After updating `b37c2c1d` to `40f2829a`, a real Windows sign-in started
+the new editor and worker with the old profile and all five mappings. One
+new original arrived once. GNOME started the new copy through GIO and the
+generated systemd user unit with the same database. A registered .NET
+profile retained its selection and transfer history. Both platforms also
+kept a disabled login entry off.
+[Native desktop results](../status.md#portable-login-from-a-new-directory-at-40f2829a).
+
+The update from `233e8242` to `b37c2c1d` passed on both x64 desktops.
+Windows Explorer started the relocated editor after sign-out and sign-in.
+The worker kept all five mappings and added one upload. GNOME started the
+new editor and worker through both GIO and the generated systemd user unit
+after removal of the old program directory. A registered .NET import kept
+its profile token and history. Disabled login startup stayed off on both
+platforms. [Packages and sign-in results](../status.md#portable-login-from-a-new-directory-at-b37c2c1d).
+
+The portable update from `d5d06cb0` to `233e8242` passed on both x64
+desktops. Explorer started the relocated Windows editor at the next login.
+Its worker kept the five previous IDs and uploaded one new original.
+GNOME started the updated editor and worker through GIO and the generated
+systemd service with the original database. The default profile and a
+registered .NET import also reopened successfully. Both platforms kept
+disabled startup off.
+[Packages and native sign-in results](../status.md#portable-login-from-a-new-directory-at-233e8242).
+
+The update from `1869f8e1` to `d5d06cb0` passed on both x64 platforms.
+On the local Windows VM the second Explorer session launched the relocated
+editor. Its worker reopened the original five mappings. The guest mapped
+a sixth file and the server confirmed its original bytes and exactly one
+additional upload in the existing album. GNOME reopened the default profile,
+an explicit profile and a registered .NET import from the new folder, including the
+original transfer history. Both platforms preserved disabled startup.
+[Native package hashes and sign-in results](../status.md#portable-login-from-a-new-directory-at-d5d06cb0).
+
+On GNOME x64 the later update from `2c104c74` to `3b70decd` reopened
+an explicit profile and a registered .NET import after the old program
+directory was removed. The two profiles retained their database identities,
+and the imported profile retained its selection and all three inherited
+asset IDs. Each new photo was uploaded once.
+[GNOME package and native results](../status.md#gnome-login-after-moving-the-3b70decd-portable-update).
+
+The update from `6dc70469` to `1869f8e1` passed on both x64 platforms.
+On the local Windows VM, Explorer started the editor from the new folder
+after a real sign-out and sign-in. Its worker reopened the original profile
+with all five asset IDs. On GNOME the default, explicit and registered
+imported profiles each reopened after removing the old program directory.
+Both platforms kept disabled startup off and preserved transfer history.
+[Package hashes and native observations](../status.md#portable-login-from-a-new-directory-at-1869f8e1).
+
+The portable update from `661a100e` to `6dc70469` passed on both x64
+desktops. After a real sign-out and sign-in on the local Windows VM, Explorer
+started the updated editor and its worker reopened the original profile with
+five asset IDs. On GNOME, GIO and the generated systemd user service started
+the updated editor from its new directory after removal of the old copy.
+The registered .NET import retained its original selection in a separate
+GNOME trial. Both systems kept disabled startup off.
+[Native package and profile evidence](../status.md#portable-login-from-a-new-directory-at-6dc70469).
+
+The `624609e7` to `661a100e` portable update passed on GNOME x64 and the
+local Windows x64 VM. With startup off, opening the update preserved both
+the disabled setting and the existing watcher. With startup enabled, the
+next launch used the new editor and worker with the original profile.
+Windows verified the parent Explorer after a real sign-in and retained
+five asset IDs. GNOME verified both native launch paths and reopened the
+registered .NET import in a separate trial.
+[Package hashes and native observations](../status.md#portable-login-from-a-new-directory-at-661a100e).
+
+The portable update from `1e88621d` to `624609e7` passed on both x64
+desktops. The local Windows VM signed the standard user out and back in.
+Explorer started the relocated editor with the original profile argument,
+five asset IDs and the same last transfer time. GNOME reopened the original
+database through both GIO and the generated systemd user service. It also
+reopened a registered .NET import with the original selection token.
+Both platforms preserved disabled login startup.
+[Native package results](../status.md#portable-login-from-a-new-directory-at-624609e7).
+
+For the installed GNOME Flatpak, two simultaneously open profiles exercised
+the portal entry after the `f0659bae` to `1311dc8c` update. GIO launched
+the selected profile twice with its original database. Its photo reached
+private Immich once. A stale toggle in the other window preserved the
+selected login entry. [GNOME package evidence](../status.md#install-the-rust-desktop-as-a-gnome-flatpak).
+
+On GNOME x64 the installed portal also reopened the registered .NET import
+after a direct update and after an interrupted update through a third
+release. The signed .NET desktop subsequently read all four saved asset
+IDs and the exact Rust account time. The private peer observed five
+distinct uploads in each round trip.
+
+The `585aef44` portable archives passed with the old profile on both x64
+systems. Explorer launched the updated Windows editor after a real sign-out
+and sign-in. In a private GNOME session, GIO and the generated systemd user
+service each launched the updated pair after the old program directory was
+removed. The existing database and mappings survived, and every original
+transferred once. [Package checksums and native trials](../status.md#login-startup-after-moving-a-portable-update).
+
+At `e3342ff6` a new Windows Explorer session launched the relocated
+editor and worker with the old profile, all five asset IDs and the
+previous account time. GNOME reopened the default, explicit and registered
+.NET profiles. The explicit profile retained its database after both GIO
+and the generated systemd user service delivered a fresh background start.
+The portable packages, Job Notebook and the private transfer counts were
+verified on both x64 platforms. [Archives and results](../status.md#login-startup-after-moving-a-portable-update).
+
+The `8c1996c2` portable editor also reopened an explicit GNOME profile
+with a literal backslash, dollar sign and backtick after the old program
+folder was removed. GDesktopAppInfo and the generated systemd user service
+each started the new editor and worker with the original database. Private
+Immich received the two new photos in the background. In a separate run GIO
+passed the original .NET import token through the new login command.
+The same revision passed a real sign-out and sign-in on the local Windows
+Server 2025 x64 desktop. Explorer started the updated editor and the worker
+retained all five asset IDs. [Native update trials](../status.md#login-startup-after-moving-a-portable-update).
+
+At `1e88621d`, the GNOME and local Windows x64 editors preserved disabled
+login startup when the new copy was opened. With startup enabled, Windows
+Explorer launched the relocated editor after a real sign-out and sign-in.
+The original profile retained its five asset IDs and transfer clock. GNOME
+reopened an explicit profile through GIO and the generated systemd service.
+A registered import kept the same selection token. The first hidden upload
+ran from the new folder on both systems.
+[Archives and native results](../status.md#portable-login-and-realtime-album-history-at-1e88621d).
+
+The `9b4e8e5d` portable update passed on both x64 platforms. On Windows,
+a new Explorer session launched the relocated editor with the previous
+profile and retained all five asset IDs and the account clock. On GNOME,
+GIO reopened the registered .NET import and its selection token. The
+generated systemd user service also reopened an explicit profile and
+uploaded a new original in the background. [Package checksums and observations](../status.md#portable-update-and-imported-language-at-9b4e8e5d).
+
+At `d97ff1e` the local Windows x64 guest signed in from the updated folder
+`Portable Größe 50%=Fotos` and retained the five mappings and their account
+time. The GNOME archive reopened the default, explicit and registered .NET
+profiles. GDesktopAppInfo and the generated systemd service each launched
+the new Linux editor from a quoted path containing a percent sign. The
+worker used the original database and uploaded one new photo per start.
+That GNOME build reported a visible refusal for a backslash, dollar sign or backtick
+in a program or profile path and preserves the previous login entry.
+The native receipts are in `d97ff1e/checks/portable-update-x64.json`.
+
+The `bcd0876` editor updated an existing GNOME autostart entry and Windows
+Startup shortcut from the `5fae0a1` package. Opening the new copy while
+the old watcher was running kept the original profile. Both x64 desktops
+subsequently started the editor and worker from the new folder. A missing
+old executable was also covered. GNOME used the XDG entry in a private
+Wayland session and retained the .NET selection token for an imported
+profile. The local Windows guest completed a new interactive sign-in with
+the same account and all five original mappings.
+[Native package results](../status.md#login-startup-after-moving-a-portable-update).
+
+### First import from the packaged desktop
+
+The `f283d0e` desktop offers to copy the retained .NET profile on foreground
+launch. On Windows Server 2025 x64 a confirmed import reopened the original
+WPF clock and mapping and uploaded one new photo. The next launch recognized
+both photos. The separate installed-MSI case refused the import and allowed
+the user to continue with a separate profile. On NTFS, an actual pre-digest
+receipt from `52b44ec` admitted an intact unpublished copy. A different
+valid SQLite database and a WAL-only edit were both refused.
+On GNOME Shell 51.1 Wayland, an independent run started with the signed
+3.0.4 Flatpak and confirmed the visible offer in the Rust desktop. It reopened
+the .NET account clock and mapping and uploaded one new original. The next
+ordinary launch reported two unchanged files. Both donor files retained
+their contents. A separate GNOME run resumed both generations of interrupted
+import and reopened the Rust checkpoint in the signed .NET desktop.
+[Operator steps](prototype.md#switch-from-the-installed-net-application) ·
+[Package hashes and native results](../status.md#first-net-import-through-the-desktop).
+
+### Returning to Rust with further transfers from .NET
+
+The `cbf4e11` desktop offers a fresh destination when the installed profile
+has changed after its first handover. The confirmation shows the .NET
+directory, the former Rust copy and the new destination. The importer
+holds the registry and preceding writer locks while retiring that copy.
+The history begins at `installed-profile-v1.json`. Each subsequent receipt
+names the previous selection and is published under its digest. The former
+writer checks its durable reservation before and after taking its lock.
+
+On GNOME x64 the signed 3.0.4 Flatpak wrote a third mapping after a return
+from Rust. The next Rust import recognized three originals, uploaded a fourth
+and reopened all four. Earlier profile files retained their contents and
+identities. The local Windows x64 WPF handover also reopened its three
+original asset IDs and account clock, retained the earlier profile and
+recognized four unchanged files after the next upload and restart.
+The packaged Linux worker recovered the same directory after three
+injected flush failures. A separate review verified the corrected
+registry and parent-directory checks.
+[Prototype results](../status.md#import-again-after-newer-net-transfers) ·
+[Operator procedure](prototype.md#switch-back-to-rust-after-further-net-transfers).
+
+## Baseline and provenance
+
+The retained ordinary x64 editor at `4176ed7` passed all eleven WPF limits on
+the local Server 2025 guest. The detached reader replayed all six trials from
+the two native compiler archives and original guest ZIP. Each Rust idle trial
+kept one HWND and one WARP device. All 726 bounded reopens during verified
+file activity included a complete GDI mesh transfer. [Native measurements and inputs](../../tools/rust-qa/windows-local/performance.md#retained-ordinary-x64-editor-at-4176ed7).
+
+Its five native test executables passed 35 tests. With that same ordinary
+GUI and worker, the visible editor recovered the draft and focus after
+destruction of its WARP device. The original HWND also rendered both edits
+at 96 and 192 DPI on two displays in one active RDP session. On Windows
+ARM64 both display qualifications remain open. [Local tests and GUI controls](../../tools/rust-qa/windows-local/cpu-painter.md#retained-ordinary-editor-at-4176ed7) ·
+[Native recovery](rw02-windows-window.md#device-recovery-in-the-ordinary-x64-editor-at-4176ed7) ·
+[RDP and mixed DPI](rw02-windows-display.md#retained-ordinary-x64-editor-on-two-rdp-displays-at-4176ed7).
+
+The complete local WPF comparison for the ordinary `f997ee8` x64 editor measured
+all eleven metrics. Seven passed. Visible memory, idle close, idle reopen and
+scan reopen exceeded the WPF limits. Each Rust run recreated its window and
+device during the idle cycles and completed both 100,000-file passes with the
+original worker. [Original WPF and Rust observations](../../tools/rust-qa/windows-local/performance.md#complete-repeat-with-the-file-observer).
+
+- Starting rewrite revision: `009246552cb4c0091196bab9a58cd64d44e5b629`, clean tree.
+- Shipping/reference revision: `19dcbaf63be583c4cf9071302abeb9ccdc2bd3dc`, product 3.0.4.
+- Local and live GitHub `main` both inspected at that reference on 2026-11-14.
+- SDK contract: .NET 10.0.401, unchanged `global.json`; exact executable availability
+  and test executions must be recorded separately.
+- Keep synthetic fixture inputs and generator sources in Git; put binary databases,
+  test results, screenshots, packages and resource measurements in ignored
+  `artifacts/rust/` or Actions artifacts with source revision and hashes.
+- Refresh this corpus for any later shipping fix before candidate cutover.
+
+## Work-package gates
+
+The [RW-01 feature/lifecycle mapping](rw01-parity.md),
+[storage contract](rw01-storage-contract.md),
+[behavior contract](rw01-behavior-contract.md) and
+[security mapping](rw01-security-contract.md) own individual reference cases.
+
+| Package | State | Required evidence / next dependency |
+| --- | --- | --- |
+| RW-01 | Accepted 2026-11-20 | [Four native reference runs and reviewed corpora](rw01-native-reference.md), plus the feature, security and lifecycle cases above |
+| RW-02 | In progress | [Four native filesystem, lifecycle-policy and scalar runs](rw02-filesystem.md#four-native-hosts), [legacy codecs](rw02-legacy.md), [storage and WAL](rw02-storage-inputs.md), [fault recovery](rw02-storage-faults.md), [combined graph and offline relink](rw02-combined-profile.md), [native Windows](rw02-windows-window.md#windows-results-at-ead9fb3), [native Ubuntu](rw02-native-gui.md#ubuntu-native-results-at-ead9fb3) and [realtime transport](rw02-realtime-transport.md). The [Documents grant trials](rw02-portal-noble.md#native-ubuntu-grant-replay-at-e796d30) completed all 110 operations per architecture. The [installed Ubuntu x64 comparison](rw02-portal-noble.md#installed-patch-and-rollback-on-the-same-native-guest) passed upgrade, contention and rollback. The [stack decision](rw02-stack-decision.md) records the remaining native requirements. |
+| RW-03 | In progress | The [product adapter](#rw-03-album-ownership-and-repair-records) reads all four v1 tables and exchanges album writes with C# on four native targets. [Repair transaction trials](#rw-03-timestamp-repair-transactions) exercise the pending journal and original mapping. The [pinned WAL backup](#rw-03-product-wal-backup) preserves both committed generations, and the [initializer](#rw-03-initialization-of-existing-databases) holds its SQLite writer reservation across the [legacy backup](#rw-03-backup-before-initializing-an-older-profile), schema changes and one-time history backfill. The [bounded database worker](#rw-03-recording-successful-transfers) records completion times and [expires tombstones](#rw-03-expiration-of-stored-tombstones) on all four targets. The product [inserts and updates mappings](#rw-03-ordinary-file-mapping-writes) and [reads a source or a single file](#rw-03-source-and-file-mapping-reads). Its [application storage session](#rw-03-storage-startup-on-the-initialized-sqlite-connection) starts the worker on the connection that initialized the admitted profile. The [settings session](#holding-the-profile-through-an-application-check) retains the original configuration through a connection check and can publish an approved change on [private Linux](#applying-checked-settings-on-a-private-linux-profile) and [private Windows](#applying-checked-settings-on-a-private-windows-profile) profiles. The [paired recovery API](#rw-03-paired-configuration-and-database-recovery) restores an original configuration and database into a fresh private profile. The [ordinary x64 worker](#paired-recovery-after-ordinary-x64-transfers) exports settings and state after real transfers on a private profile. [Installed 3.0.4 desktops resumed the latest export](#installed-net-desktop-resumes-a-current-rust-checkpoint-on-x64) on both x64 targets. Existing-profile admission, rollback after intervening changes, independent safe-fs review and remaining native results are open. |
+| RW-04 | Not started | RW-03 accepted; all upload modes/order/filter/retry/history and differential protocol/crash evidence |
+| RW-05 | Not started | RW-04 accepted; complete bidirectional reconciliation, repairs, tombstones, realtime and deletion gates |
+| RW-06 | Not started | RW-03 interfaces and RW-05 acceptance; full GUI/DE/EN/accessibility/performance plus isolated second desktop consumer |
+| RW-07 | Not started | RW-05/06 accepted. Four package builds, x64 offline reconstruction and installed migration/rollback, notices/SBOM and independent final review |
+
+The table tracks formal release-candidate gates. The portable x64 prototype
+already exercises uploads, bidirectional sync and both desktop interfaces
+while their full stage evaluations are pending. RW-08 is outside this goal.
+
+### Inspecting and protecting an installed profile from the portable worker
+
+The explicit `inspect-legacy DIRECTORY` command opens the selected
+configuration for reading and reports the occupied SQLite names. On Linux
+x64 the `16f8c53` package preserved a concurrent WAL writer's files, and
+the signed 3.0.4 Flatpak read both mappings after the controlled two-way
+handover. In the startup regression, normal profile creation refused both a
+casefold alias and the original location of a subtree mounted below an
+installed data directory. A neighboring private profile opened on the same
+filesystem. A read-only inspection grants no writer admission.
+[Package results](../status.md#portable-profile-protection-at-16f8c53) ·
+[Command and output](prototype.md#inspect-a-net-test-profile).
+
+### Starting the Windows portable package before the runtime is installed
+
+The `5fae0a1` Windows archive includes a native Rust starter alongside the
+editor and worker. The starter's compiled image imports twelve functions
+from `kernel32.dll`, `shell32.dll` and `user32.dll`. The two product
+programs continue to use the x64 Microsoft Visual C++ v14 runtime.
+The native fresh-guest trial showed the German dialog with the runtime
+absent, verified Cancel and the Microsoft URL passed to the default
+browser, and opened the ordinary desktop after separate installation.
+Windows and GNOME each retained their uploads and downloads after restart.
+[Portable startup and native observations](../status.md#starting-the-windows-portable-package-on-a-fresh-desktop).
+
+### Restarting an interrupted first launch on x64
+
+The portable packages at `232be0d` record which files the worker created
+before publishing a fresh profile. After an interrupted initialization,
+the next launch can finish the same directory if the files and their
+recorded identities still match. An unrelated lock, a replaced file or
+an established profile with a missing marker leaves the directory intact.
+A filesystem without durable file identities can complete a fresh profile
+in one run. If that run is interrupted, the editor asks for an empty
+directory. The existing .NET import uses its own handover procedure.
+
+On GNOME x64 the worker completed an 8,192-byte SQLite prefix. The
+desktop reopened an interrupted profile, uploaded one original to Immich
+3.4.2 and retained its mapping after restart. A separate library mirror
+uploaded two originals and downloaded two. Reopening kept all four
+identities and sent no further transfers. The switch from the signed
+3.0.4 Flatpak preserved its donor mapping and the returning .NET desktop
+read the first Rust transfer.
+
+On local Windows Server 2025 x64, NTFS returned error 112 with 24 KiB
+free. After space was freed, the desktop completed the same database
+file. A second launch retained its identity, and a subsequent upload
+survived restart without repetition. The standard account opened its
+default profile twice with the same protected marker. Switching from
+installed WPF 3.0.4 to Rust and back preserved the original mapping,
+the new Rust transfer and the account time. A second local guest
+exercised the three folder modes against Immich 3.4.2. The server and
+desktop agreed on the three uploads and two downloads. The next editor
+queried the inventory twice and repeated zero transfers.
+[Native package results](../status.md#restart-after-interrupted-first-profile-creation) ·
+[GNOME first-start trial](../../tools/rust-qa/prototype/README.md#restart-an-interrupted-first-launch-on-gnome).
+
+### Upload dispatch at the configured batch size or interval
+
+The continuous x64 watcher at `86e5544` counts ready originals that need
+an upload. A full batch can start early. An undersized batch is sent when
+the configured interval expires. A manual scan can send a single file
+immediately after its stability check. On Linux x64 a 16-second interval
+and a three-file batch produced a first upload after 15.97 seconds, a full
+batch after 0.77 seconds and the next single upload 16.01 seconds after
+the full batch. On the local Windows x64 desktop a full batch took
+1.12 seconds and the next partial batch waited 16.05 seconds. The signed
+Linux worker and installed WPF application reproduced the same dispatch
+order. Both Rust editors reopened five unchanged mappings.
+The [native timing results](../status.md#upload-batch-interval-and-size)
+record the HTTP arrivals, cold restart and manual scan.
+
+### Remote album polling on a long local batch interval
+
+The worker at `660cb1d` queried the test album at startup. When the peer
+refused its Socket.IO routes and added a photo after that query, the photo
+stayed on the server for the next 14 seconds of the 120-second local
+batch interval. A real filesystem wakeup then delivered the same original.
+
+At `14ffc19` the worker schedules album-only pulls every ten seconds while
+idle. A full scan still inventories local files and acknowledges the native
+watch generations it observed. An album-only pass retains the local deadline,
+pending count and unchecked local failure count. It records errors encountered
+during that pass. Native filesystem events can also request a full scan.
+The [timing fixture](../../tools/rust-qa/prototype/remote_poll.py) places
+the synthetic inbox and mirror outside the range of native watch registrations
+to measure each timer independently.
+
+On the packaged Linux worker, two profiles followed one new PNG on an
+isolated Immich 3.4.2 instance. Its realtime-capable key received the photo
+1.463 seconds after the uploader started. The profile with ten scoped permissions
+recorded a refused realtime connection and received identical bytes 10.861
+seconds after its first inventory. The signed .NET 3.0.4 test Flatpak also
+downloaded an original with a refused socket and a 120-second batch interval.
+In a second trial its successful album inventories were 10.060 seconds apart.
+A new file in a separate upload folder remained queued during the album pull.
+The released worker sent its exact bytes on normal Quit. The Rust prototype
+can also wake a full scan on a native local event, and it preserves observed
+pending uploads across a normal Stop.
+[Real-server comparison](../../tools/rust-qa/prototype/immich_server.py) ·
+[Shipping observer](../../tools/rust-qa/prototype/shipping-handover/album_poll.py).
+
+The packaged GNOME editor at `1e88621d` logged a warning when private
+Immich 3.4.2 ended the scoped key's subscription after initially accepting
+the connection. Its next poll downloaded the original after 10.347 seconds.
+The two realtime-capable runs logged the connection at Information and
+received their respective originals in under 0.21 seconds. The Debug run
+also logged the change event. A subsequent launch reopened the three
+asset IDs and the six observed session-log lines.
+[Native package results](../status.md#portable-login-and-realtime-album-history-at-1e88621d).
+
+On the local Windows Server 2025 x64 VM, the same native worker at
+`14ffc19` received its first polled original after 10.088 seconds. Across
+two album polls in a 28-second batch it uploaded the pending local photo
+at 28.804 seconds. A previously rejected local upload remained visible and
+produced one log entry. The subsequent corrected upload succeeded.
+
+### Keeping a late uploadNew arrival across an orderly Stop
+
+At `14ffc19`, the portable test package could stop after a new local file
+arrived but before the next scheduled inventory. With 16 native watches,
+the file in the 17th source then became part of the next startup baseline.
+The peer received zero uploads for it after either a Stop command or EOF.
+
+At `286048c`, the worker observes its filtered `uploadNew` folders once
+more under the existing writer lease. It records pending file identities
+before reporting a successful Stop. The next process checks the root,
+file identity and change stamp before admitting the upload. A missing
+source reports a Stop error after pending work from other sources is saved.
+Files first added after Stop, offline replacements and offline edits stay
+out of the upload queue.
+
+On GNOME Wayland, a new file in the 17th folder produced no media request
+before the user stopped the worker. After two starts, the peer had one copy
+of the file and SQLite contained its single mapping. The Ubuntu-built
+worker repeated the trial using both ways to stop the process and checked
+an unavailable source alongside a healthy source. On Windows Server 2025
+x64 with NTFS, Stop returned in 0.120 seconds and EOF in 0.066 seconds.
+The peer received one original after each restart and no duplicates.
+An abrupt process exit
+can bypass the final inventory. A directory can also receive a new file
+after its final observation.
+[Worker stop and restart trial](../../tools/rust-qa/prototype/upload_new_final_inventory.py) ·
+[Ordinary desktop control](../../tools/rust-qa/prototype/gnome_final_inventory.py).
+
+### Showing the saved API key in the x64 prototype editor
+
+The `8ebadc8` Windows and GNOME editors could reveal a newly entered key.
+After restart they could not reveal the key already saved in a profile.
+On both x64 desktops at `c0ad020`, **Show API key** revealed the expected
+saved value. **Copy saved API key** placed that value on the test clipboard.
+An external edit to the saved settings required an explicit reload before
+the new value could be shown. Normal worker reports and activity logs
+omitted the tested keys. The GNOME Flatpak and Windows WPF 3.0.4 donor
+profiles retained their mapping history and transfer clocks. The Windows
+original kept its NTFS identity and neither Rust launch sent it again.
+[Packages, imported profiles and native results](../status.md#show-the-saved-api-key-after-reopening-or-importing-a-profile).
+
+### Manual scans from the x64 prototype editor
+
+The GNOME and local Windows x64 desktops at `8ebadc8` refused a scan after
+a separate worker saved different settings. The editors kept the displayed
+folder until explicit reload. The first subsequent manual scan uploaded only
+the new folder's original. On restart both desktops retained its asset ID and
+transfer clock. On GNOME the destination server was also changed and neither
+server received a connection from the refused scan. The Windows test used
+the real Immich 3.4.2 API. [Packages, controls and native receipts](../status.md#manual-scan-after-a-change-to-the-saved-settings).
+
+### Permission results in the x64 prototype editor
+
+At `e9113400` the local deletion option requires `asset.read` and
+`asset.download` for both upload modes. This extends the .NET check to cover
+the Rust worker's verification of active server originals. The isolated
+Immich 3.4.2 comparison confirmed that each right is necessary. For an
+unnamed upload folder, these two permissions and `asset.upload` sufficed.
+On GNOME, changing just the cleanup option turned the same permission
+denial into a blocking error. The saved watcher, photo and transfer history
+survived. The [package comparisons](../status.md#permission-checks-before-local-deletion)
+record the GNOME, previous-worker and offline-save results separately.
+
+The package at `9c115b9` continued to display a successful upload permission
+after a key edit on both GNOME and the local Windows x64 desktop. A GNOME
+trial also observed all ten previous successful rows after changes to the
+server, HTTP policy, first album and first sync folder.
+
+On GNOME Wayland at `660cb1d`, a private peer held the last request while
+the user edited the draft. Neither the delayed saved-check success nor the
+late draft-check denial appeared against the edited settings. A completed
+denial cleared after a key edit. Changing recursion or switching tabs kept
+the current rows. The worker PID and saved YAML stayed the same until the
+user explicitly stopped monitoring. Save and Apply locked the fields both
+while monitoring and while paused. A worker check with an older saved
+revision opened zero TCP connections. The current revision reached the peer
+and returned all ten rows.
+
+On the local Windows Server 2025 x64 desktop, the ordinary editor opened
+the successful permission report, then removed its upload row when the key
+changed. During a separate check the observer held the actual child process
+and edited the key before releasing the private peer. The previous request
+finished, the new draft still showed its unchecked state, and a fresh check
+at the peer rejected the new key. The original watcher and YAML survived.
+[GNOME observation](../../tools/rust-qa/prototype/gnome_permissions.py) ·
+[Windows observation](../../tools/rust-qa/prototype/windows_live_apply.ps1) ·
+[Saved-revision cases](../../tools/rust-qa/prototype/settings_races.py) ·
+[Packages and native receipts](../status.md#local-windows-x64-and-gnome-x64-prototype).
+
+At `32bf9ce` both x64 editors explained a refusal of `album.update`.
+The optional case allowed saving an upload-only folder without an album.
+The named bidirectional case kept the previous watcher and saved revision.
+Both editors reopened the saved upload configuration and discarded an
+outdated result after the folder mode changed. On GNOME the package also
+uploaded one original with the limited key. A separate GNOME run accepted
+the precheck and rejected the key during final Apply. The visible report
+showed the final refusal and the resumed watcher used the previous settings.
+[Controls, packages and native receipts](../status.md#optional-and-required-permissions-in-the-connection-editor).
+
+The signed .NET connection checker still contacted Immich after the watched
+folder was disconnected. At `b6435a0` the saved Rust check stopped on the
+local path. The next packaged Linux worker reproduced .NET's twelve requests
+for an accepted key and two for a revoked key. The GNOME editor also showed a
+denied optional permission with the folder absent. Reattaching the folder
+delivered one photo using the same watcher and saved settings.
+On the local Windows x64 desktop the saved source disappeared when the
+standard user disconnected its private drive letter. The connection
+button distinguished the two keys while that path was unavailable. The
+reopened profile retained the uploaded file's NTFS identity and transfer
+clock and sent zero repeat uploads.
+[Disconnected-folder comparison](../status.md#check-the-saved-immich-connection-with-a-disconnected-folder).
+
+### Same-folder renames in a 257-photo x64 prototype
+
+The earlier packaged worker at `245af6b` downloaded 257 distinct originals.
+Renaming one of its 256 held photos retained the original row. Renaming
+the last arrival instead uploaded the bytes again and reassigned the album.
+The peer deduplicated the bytes, but the original and new names occupied
+rows 257 and 258 for the same asset. Two independent Linux trials observed
+that result through a normal Stop.
+
+At `9c115b9` the ordinary Linux worker retained row 257 and the original
+asset ID on tmpfs and Btrfs. It read back the one active remote original.
+The peer saw zero media or album writes during the rename. Both controls
+showed 256 open photos. A same-length incorrect remote body retained the
+old row and the local file. The subsequent correct response allowed the
+move. A separate local copy with identical bytes and dates kept a distinct
+file identity and did not take the original row. The extra observation
+permits a local mapping change and grants no deletion authority.
+
+On the local Server 2025 x64 guest, a standard account repeated the same
+257-file trial on NTFS. The extended notification identified both names
+directly in the watched root. Matching parent and file references, the
+single active original and its contents allowed the original row to move.
+One wrong remote body retained the old row, and a byte-identical copy
+received its own row. The source account and original album stayed intact.
+The guest ran with 2048 MiB. In both desktop packages, missed observations,
+unsupported filesystems and conflicting ownership limit move propagation.
+[Native trial](../../tools/rust-qa/prototype/large_folder_moves.py) ·
+[Desktop packages and target-specific results](../status.md#local-windows-x64-and-gnome-x64-prototype).
+
+### Recoverable local deletion in a 257-photo sync album
+
+The x64 package sources at `1260a87` observe removal of the last name of a
+mapped photo within the existing session memory budget. Before sending the
+soft-trash request, the worker verifies the local directory, complete album
+inventory and exclusive asset ID. The Linux native trials distinguish a
+last unlink from a move outside, a surviving hard link, an independently
+restored copy and a changed original with matching size and timestamps.
+An observed reoccupation of the deleted name invalidates the old proof
+through subsequent inventory and retry.
+
+On local NTFS both a cancellable disposition and an ordinary unlink can
+report zero accessible names. The standard-account experiment cancelled
+the first disposition and read the same file after moving it. The
+worker requires a detached volume-relative NTFS name on the open original
+and rechecks the accessible and total link counts on that handle. The
+conservative refusal releases the pin so Windows can finish a traditional
+delete-on-close. The source review also checked restoration of the
+original synchronized row after a failed final filesystem check.
+
+At `1260a87` Windows could first acquire the 257th photo on an inventory
+after its download. The original staging handle excluded the worker's own
+data reader. The revised handoff at `8db87c0` keeps that handle through
+the database commit, pins the file identity independently, then reopens
+the same single-link object with shared read access. An unsuccessful handoff
+reserves the original mapping within the session's existing index budget.
+A later scan of the same mapping cannot grant the detected replacement
+permission to remove the original asset. The native immediate-move
+case checks for the worker's actual file handle at the first successful
+download report and again before moving the file outside.
+[Large-album and Windows controls](../../tools/rust-qa/prototype/large_folder_deletion.py) ·
+[Packages and platform results](../status.md#local-removal-in-an-album-with-more-than-256-photos).
+
+### Remote membership removal in a 257-photo sync album
+
+The `5c2d535` worker binds the active asset and its named album to the
+observed local file and its parent. A change to the selected album ID
+invalidates earlier membership evidence for that source. Files beyond
+the first 256 use the existing bounded observation index. Recovery opens
+the original single-link file, verifies the complete album inventory and
+compares its bytes with the server original. The final membership read
+and filesystem checks run while the worker still holds that file.
+
+With the Linux x64 package and private Immich 3.4.2, removing the memberships for
+SQLite rows 1 and 257 retained both original local objects under their
+original filenames in recovery. All 257 server originals remained active
+and members of a second album. In a separate GNOME Wayland trial, the
+restarted watcher read three fresh second pages and reported 256 unchanged,
+zero pending and zero failed after the 257th membership was removed.
+The .NET 10.0.12 reader also reopened a restored checkpoint after that removal.
+On the local Windows x64 VM the original NTFS file moved to recovery.
+An independent file matching its bytes, size and timestamp retained its
+own name. The editor started a new worker that read three fresh second
+pages and reported zero failures. Neither desktop issued a server mutation
+for the removal of an album membership.
+[Native package results](../status.md#removing-the-257th-photo-from-an-immich-album) ·
+[Reproduce the trials](../../tools/rust-qa/prototype/README.md#removing-a-photo-from-a-large-immich-album).
+
+At `5ec834d` the prototype also records a confirmed membership for the next
+worker. The GNOME editor recovered former members previously downloaded or
+uploaded while preserving the original in its other album. The local
+Windows editor recovered the same NTFS object and reported zero failures.
+Both workers also recovered file 257. A separate ext4 remount preserved
+the recovered file identity. At this revision, a process exit between
+the SQLite mark and the move could add the photo back to the album.
+[Original x64 results](../status.md#album-changes-while-the-application-is-closed).
+
+At `7de7cdf`, GNOME and local Windows x64 recovered the same file after
+the worker stopped before the move. Two subsequent starts kept the other
+album membership and sent zero uploads or assignments. Both x64 workers
+also made a readable Stop checkpoint after a blocked move was retried
+successfully. On Windows, stopping the worker during the subsequent
+SQLite commit left the original in recovery and preserved the database
+and rollback journal. The next start requested inspection before scanning.
+Both x64 packages at `b6435a0` reopened that retained pair and preserved its
+four tables, row IDs and account clock. A new termination after the actual
+NTFS move also left a 4,612-byte journal. Both restarts of that original
+profile kept the recovered file and the surviving album member with zero
+repeat transfers. At that revision, hot journals containing changed pages
+required inspection. [GNOME and Windows results](../status.md#restart-with-a-rollback-journal-left-by-the-worker).
+The later [changed-page recovery trial](../status.md#restart-after-sqlite-has-written-database-pages)
+compares the live recovery with the independently rolled-back database,
+the original rows and their transfer clocks.
+[Native package results](../status.md#recover-an-album-move-across-process-termination).
+
+### Shared originals in overlapping upload folders
+
+With a recursive `uploadAll` parent and a nested `uploadAll` source, the
+`84103aa` worker and .NET 3.0.4 sent a common photo once, under the first
+eligible source in either order. The next scan kept its SQLite mapping and
+added the other album. An isolated Immich 3.4.2 test checked the actual server
+bytes, asset IDs and both album memberships. The ordinary GNOME watcher also
+admitted one new photo after Stop watching and Start watching. Older Rust
+profiles kept both original row IDs through a file edit. A disagreement over
+local removal, conflicting saved asset IDs or a matching pending repair
+preserves the local original. On the local Windows x64 desktop both folder
+orders selected the same photo on NTFS. A new arrival after Quit and relaunch
+produced one upload and one additional row. Editing and changing the case
+of a historically duplicated NTFS filename kept its original two row IDs.
+[Native results](../status.md#uploading-a-photo-watched-by-a-parent-and-a-child-folder) ·
+[Reproduce the cases](../../tools/rust-qa/prototype/README.md#one-original-selected-by-two-upload-folders).
+
+### Editing extension and exclusion lists in the x64 prototype
+
+The `57ffd9e` desktop implements the released .NET editor's four separators
+for edited lists. GNOME sent only the two allowed JPEG originals where
+`c4c56a7` also sent two excluded filenames and two files from excluded
+directories. Editing a separate extension list admitted PNG and WebP files.
+The lists and their effects on new uploads survived relaunch. Separate model
+checks cover untouched arrays containing literal commas or semicolons when
+another field changes. On the Windows x64 desktop the same lists survived
+three launches. The peer and SQLite identified the four allowed uploads
+and all ten original NTFS files kept their identity and bytes. [Native results](../status.md#entering-several-folder-filters-in-the-desktop).
+
+### New upload folders and imported .NET exclusions on x64
+
+Changing a named mirror to another album containing the same asset passed
+through **Save and apply** and restart on both packaged `6db0f777`
+desktops. The existing file and asset IDs survived, with zero uploads or
+server mutations. [GNOME and NTFS results](../status.md#switch-a-named-mirror-to-another-album-containing-the-same-photo).
+
+At `81f5b6b`, a new upload source on both x64 desktops inherits its first
+local folder name as the suggested destination album. The native editors
+preserved an explicit name or a cleared selection after restart. The
+GNOME fixture verified the original bytes and exact album membership of
+three photos against a private Immich 3.4.2 instance. The Windows fixture
+compared four saved choices with the original NTFS files, SQLite mappings
+and album requests after relaunch. A separate local Windows run created
+the suggested album on Immich 3.4.2, uploaded one original, and verified
+the same server asset and complete membership after a normal restart.
+[Package results and native reports](../status.md#destination-albums-for-newly-added-upload-folders).
+
+The `c4c56a7` editor starts a new source with Include subfolders cleared.
+Under GNOME the first upload and SQLite mapping belonged to the file in
+the selected directory. Enabling the option admitted a new child photo
+both before and after restart. A separate imported shipping profile kept
+its saved recursion flag, filename and directory exclusions, and existing
+SQLite history. The tests identify each uploaded original from its bytes.
+On the local Server 2025 x64 desktop the saved checkbox, original NTFS
+files and four SQLite rows agreed with the two root uploads, the child
+upload after opt-in and the new child upload after relaunch. The worker
+also respected both Unicode exclusions from the MSI writer's YAML.
+An isolated Immich mirror also checks the same filters on downloads and
+verifies excluded server originals and album memberships after restart.
+[Native package results](../status.md#new-upload-folders-start-at-the-selected-level-only) ·
+[Shipping filter and transfer comparison](../../tools/rust-qa/prototype/README.md#filename-and-directory-exclusions-from-a-net-profile).
+
+### Reserved album titles in the library mirror
+
+The x64 prototype checks each Immich album title against its selected
+filesystem. A reserved component or an overlong title prevents using
+that album directory. Existing album files and mappings survive while
+independently attributable transfers can continue. A working directory
+name from a different album does not authorize an old folder's pending
+upload. If the local directory of a worker-created album was replaced,
+removing its replacement must preserve the original Immich album and its
+memberships.
+[Platform evidence and package revisions](../status.md#reserved-album-titles-in-the-library-mirror) ·
+[Worker and desktop trials](../../tools/rust-qa/prototype/README.md#reserved-album-titles-in-the-library-mirror).
+
+### Handover of distinct Linux album directories
+
+The `8fb49b5` native GNOME desktop kept `Family\2026` and `Family_2026`
+separate through upload, download and restart against Immich 3.4.2.
+The signed .NET Linux worker produced the two-folder donor and later
+resumed a copy of the six Rust mappings. Two new originals arrived, and
+the next .NET start kept all eight. Earlier Rust folders were exercised
+with outstanding SQLite writes, an aliased source, independent edits and
+an occupied destination. The private move receipt identifies the original
+after a metadata change and withholds sync when a replacement is present.
+The same build on Windows x64 reopened its NTFS folder without creating an
+album from its local spelling. With a conflicting album left by the former
+Rust build, independent photos continued to arrive. Renaming that album in
+Immich delivered its original. The next launch retained all four files.
+The guided switches on GNOME and the local Windows guest both retained the
+shipping profile's first transfer and uploaded the next original exactly once.
+[Native package results](../status.md#literal-backslashes-in-linux-album-directories) ·
+[Worker and desktop trials](../../tools/rust-qa/prototype/README.md#backslashes-in-linux-album-directories).
+
+### Independent transfers while two albums share a directory
+
+At `2184247` the local x64 prototype isolates ambiguous first-level album
+directories. The native GNOME editor retained its original photo and mapping
+through Stop and Start. The packaged worker deferred the disputed local
+upload while independent files synchronized and the private Immich 3.4.2
+trial retained all four originals. A name conflict in a second album listing
+and a same-name local directory replacement both preserved the original album.
+All seven worker cases also passed on local Windows x64. After normal Stop
+and Start the existing NTFS file and its SQLite row survived the conflict.
+Once the second title changed, the desktop downloaded its missing member
+and reported four unchanged files and zero failures on the next inventory.
+[Native package results](../status.md#independent-transfers-while-two-albums-share-a-directory) ·
+[Test procedure](../../tools/rust-qa/prototype/README.md#albums-sharing-a-local-directory).
+
+### Bidirectional source layout and unavailable originals
+
+The `18f3d65` editor describes the folder layout for a named album and
+for an entire library. In the GNOME trial against Immich 3.4.2 a remote
+original and a new local PNG reached both ends. A nested file stayed local
+and reopening the named mirror preserved its two mappings and transfer
+clock. An exclusion affecting a literal backslash in a Linux filename
+remained editable in the flat mirror after restart. The separate one-file
+batch trial observed two missing originals
+across two albums. Three new photos downloaded in date order and the
+running worker recovered a fourth as soon as the peer served it again.
+[Native results and package revisions](../status.md#bidirectional-album-downloads-when-an-original-is-unavailable).
+
+On local Windows x64 the named mirror received an independently published
+photo and uploaded a second root photo to the same album. Its nested PNG
+stayed local. The fourth desktop launch preserved all three NTFS identities,
+the mapped assets and the account clock. With the album field empty, each
+x64 desktop downloaded two photos and uploaded two others. Both preserved
+the album and unassigned memberships, original bytes, local identities and
+mapping rows across a fresh editor and worker process. Neither repeated an
+original transfer.
+[Native library and album results](../status.md#bidirectional-sync-of-album-folders-and-unassigned-photos).
+
+### Original filenames and partial inventories on x64
+
+The `21ace17` worker checks the entire supplied filename using the native
+directory rules before reserving a download. It also checks a selected
+leaf when the local album folder is still missing. A reserved or unusable
+name retains its asset ID while healthy originals in that source can
+download. The isolated Linux worker kept a mapped original through two
+scans with incomplete inventory, then recovered the missing download after
+a usable name became available. In a separate profile import, the signed
+3.0.4 Linux worker's literal backslash filename, asset IDs, complete SQLite
+mapping rows and account clock survived two Rust processes.
+The local NTFS trials repeated the two incomplete inventories and checked
+an older server's POSIX path. The Windows desktop showed the skipped name
+and downloaded its ordinary sibling. Replacing the previous prototype pair
+on the same Windows profile preserved all three file identities and SQL
+rows, including the shortened filename that version had already mapped.
+[Native package results](../status.md#syncing-original-filenames-on-windows-and-linux) ·
+[Filename and recovery trial](../../tools/rust-qa/prototype/README.md#a-reserved-original-filename-in-a-library-mirror).
+
+### Different camera originals sharing a mirror filename
+
+At `3983dde` a free mirror filename goes to one asset in the configured
+download order. The Linux package retained the selected bytes, file identity,
+SQLite row and account clock across a new worker process. The ordinary GNOME
+editor confirmed the mapping after Stop and Start. Both transfer orders
+passed against private Immich 3.4.2. An existing untracked file and an
+ambiguous later membership change both preserved the local original.
+The same twelve worker cases passed on local Windows x64. Case-only variants
+shared one NTFS file, with the original spelling selected by transfer order.
+The installed .NET core confirmed the two orders and stable tie. The
+ordinary Windows editor restarted its worker and reported two unchanged
+files and zero failures after three fresh inventories.
+[Native package results](../status.md#different-camera-originals-sharing-a-mirror-filename) ·
+[Test procedure](../../tools/rust-qa/prototype/README.md#different-originals-sharing-a-filename).
+
+### Recoverable local deletion with independent upload inboxes
+
+At `91b2f5c` the x64 worker distinguishes a witnessed local deletion from a
+move into an upload inbox or another sync mirror. It checks pending transfers,
+physical directory identities and cross-source asset IDs. When an inbox file
+has the size of the deleted original, the worker compares its held bytes
+with the exact active server asset. It rechecks directory membership and
+file identities after that comparison and the global album inventory.
+
+On Linux x64 the private API peer observed exactly one soft-trash request
+with both inboxes active. The GNOME editor then restarted monitoring with
+three unchanged files and zero failures. A later source change during the
+membership query preserved the original. The shipping .NET readers reopened
+the exported YAML, all four individual mappings, the three source lists and
+the account history. On private Immich 3.4.2 the worker left three assets active
+and all four PNG originals recoverable. The same twelve worker cases passed
+on the local Windows x64 guest. Removing an NTFS hard link or junction that
+had prevented the deletion allowed exactly one trash request. After a normal
+Stop and Start the editor retained the three surviving files and showed zero
+failed and zero pending.
+[Native results](../status.md#local-deletion-with-two-independent-upload-inboxes) ·
+[Reproduce the trials](../../tools/rust-qa/prototype/README.md#local-mirror-deletion-with-independent-upload-inboxes).
+
+### Pending uploadNew files after a normal Stop
+
+On Linux x64 the `201f47dc` package matched the signed worker for live
+in-place and attribute changes in recursive sources with 256 and 1,024
+subdirectories. Both sent the same six originals and reopened the same
+mapping history. The old Rust package missed three uploads at each size.
+[Native coverage and limits](../status.md#edits-in-recursive-linux-upload-new-folders-at-201f47dc).
+
+The x64 prototype at `245af6b` retains observed uploads across a regular
+Stop or Quit in the same private profile. On native Linux x64 and the
+local Windows x64 VM, the wire peer received the three remaining files
+after the first of four had uploaded and all four after a temporary 503.
+A file replaced or rewritten during Stop kept its new bytes locally.
+The original watcher's four in-place edits were all sent with their new
+bytes. Every session exited normally and the original startup file
+generated zero upload requests. The result covers a running watcher
+that had already observed the arrivals.
+[Peer and restart cases](../../tools/rust-qa/prototype/upload_new_stop.py) ·
+[Qualified builds and native receipts](../status.md#local-windows-x64-and-gnome-x64-prototype).
+
+The private upload queue is bound to the profile, account, source and
+original file observation. The two SQLite/YAML files in an exported
+recovery copy remain readable by the shipping application. The queue
+stays in the original Rust profile. The review included a temporarily
+unreadable file at startup, pruning only after a complete source inventory,
+and changing a pending file during the original watch session.
+
+### Opening the original database after a clean WAL shutdown
+
+The shipping .NET store requests SQLite WAL mode. After an orderly last
+close the main file can still use WAL format with no WAL or shared index.
+The ordinary Rust worker classifies this case inside its private writer
+lease. It checks both journal format bytes, the regular file identity and
+the associated names. A lone WAL or shared index requires inspection.
+Callers must establish that the profile is complete and quiescent. A main
+file separated from a lost WAL cannot establish the latest committed state.
+[Shipping store](../../src/ImmichFolderWatch.Core/Services/SqliteSyncStateStore.cs) ·
+[SQLite WAL file lifetime](https://sqlite.org/wal.html#the_wal_file).
+
+For a clean close, the initializer reads the original through an immutable
+SQLite connection. It verifies the catalog and integrity and saves the
+full original through the backup API. The profile initializer also seals
+the approved YAML and manifest before the writable open can create sidecars.
+Under the ensuing write reservation it rechecks the original file identity,
+layout, row IDs and values in all present shipping tables against the backup.
+An existing WAL and shared index follow the ordinary WAL reader so a
+transaction committed only in the WAL is included. After a settings change
+the retained writer checks which WAL files remain before the worker restarts.
+[Initializer](../../rust/crates/ifw-persistence/src/initialization/stopped_wal.rs) ·
+[SQLite immutable reads](https://sqlite.org/uri.html#recognized_query_parameters).
+
+The [integration tests](../../rust/crates/ifw-persistence/tests/stopped_wal.rs)
+cover clean v0/v1, a newer transfer clock in the WAL, an occupied backup
+sequence, incomplete sidecars, unknown catalogs and future versions.
+The [worker journey](../../tools/rust-qa/prototype/worker_flow.py) checks
+the clock before startup, file retention, the same transfer after restart,
+and the editor response while a separate connection reads the active WAL.
+These operations use exclusively controlled synthetic profiles. The
+installed .NET writer still needs exclusion across upgrades and rollback.
+
+### Portable x64 inbox protection and tray status
+
+The x64 prototype at `2261254` can recover an uploaded inbox file left
+behind by a temporary OS error. Both the GNOME and local Windows desktops
+showed the recorded transfer time while unlink was blocked. The same
+worker later verified the server original and removed the inbox copy.
+A second eligible upload
+folder receives the freshly confirmed asset ID when a replacement has the
+same length and timestamp. HTTP 403 on that assignment preserved the
+local replacement and the previous mapping.
+[Package trials and results](../status.md#retrying-local-cleanup-after-an-acknowledged-upload).
+
+The two portable archives use `0184a2370ce0d5fe4850fc4cbf9d50348df3015c`.
+For an upload folder with deletion enabled, the worker requires an identified
+active asset, its complete original and any requested album assignment
+before removing a local file. The Linux package preserved the original in
+nine independent failure cases. With a verified original it removed the
+inbox copy. A normal upload with deletion disabled also succeeded against
+a peer that omitted the asset ID. The real Immich 3.4.2 trial retained the
+inbox when its key lacked original-read permission.
+[Worker scenarios](../../tools/rust-qa/prototype/worker_flow.py) ·
+[Real-server trial](../../tools/rust-qa/prototype/immich_server.py).
+
+The GNOME Wayland desktop indicated a lost and restored connection, one
+queued upload and its completion while the window was hidden. A second
+test used the normal GNOME folder dialog and settings editor against a
+fresh Immich 3.4.2 instance. After a full restart the server retained one
+378-byte original with the same ID and digest. The worker and desktop
+trials used separate disposable instances. The receipt is
+`artifacts/rust/prototype/0184a23/real-server-regression-02/verification.json`,
+SHA-256 `4b91f83c22b170fe453a7c0b0f191cccf64befba8fe551075b901ceecc3ceb39`.
+[GNOME first-launch procedure](../../tools/rust-qa/prototype/README.md#gnome-first-launch-with-immich-342).
+
+On the local Windows x64 guest the same nine rejected confirmations
+preserved the inbox file. The worker removed it after a verified original.
+At the real Explorer icon the accessibility button under the pointer
+reported zero queued files, then one while the HTTP peer held the upload,
+then zero and the account's committed UTC time. The original editor
+remained hidden during those transitions. Its native tray menu reopened
+the editor and Quit exited with code 0. The observation identifies the
+button's current status. A separate rendered hover popup remains unverified.
+[Explorer observer](../../tools/rust-qa/prototype/windows_tray.py).
+
+Both installed 3.0.4 desktop applications repeated the writable handover
+below using fresh exports from this build. Each resumed the latest state
+after a remote date correction, downloaded one further original and kept
+the account clock unchanged on its second start. The Linux result at
+`artifacts/rust/prototype/0184a23/end-to-end/shipping-handover/result.json`
+has SHA-256 `6cd33d9546f1876f25b6279b6277c85106d273ecf01473aa26d3a5703b57fc02`.
+The Windows archive at
+`artifacts/rust/local-windows-server-2025-x64/20261130/prototype-win-0184a23/handover/guest-evidence.zip`
+has SHA-256 `f1b7122229b5972bbc0fb62c2284ffafde9e2dc28cd75d68a502a2a55860970f`.
+
+### Installed .NET desktop resumes a current Rust checkpoint on x64
+
+The portable Rust worker at `77977c7` uploaded a photo, downloaded a second
+photo, moved the first asset to recoverable trash after its observed local
+deletion, and repaired the surviving download's timestamps after a remote
+date edit. It sealed settings and SQLite together after that last scan.
+The account clock and both mapping row IDs survived the repair. The observer
+checked the state through the shipping readers, copied the selected pair
+into a private installed profile, and added one new remote original to the
+same loopback API fixture.
+
+| Installed 3.0.4 desktop | Evidence on the disposable x64 system |
+| --- | --- |
+| Linux Flatpak | The signature of OSTree commit `abeebe13b83cc4b8246fb4a8715daddce7f3dd4bf52861ae4ca33b06755104da` and the visible X11 process identified the shipping application. Both starts kept the repaired file's modification time at `1623931994000000000` Unix nanoseconds. The first start advanced the account clock to `639316519919932016` ticks. |
+| Windows Server 2025 Desktop Experience | Windows Installer installed the original release MSI, whose SHA-256 matched the published asset. The MSI reports Authenticode `NotSigned`. WPF opened the restored profile twice under the standard test account. Both processes exited with code 0 through the Explorer tray. The first start advanced the account clock to `639316522396725012` ticks. The VM was shut down and released its 3072 MiB slot. |
+
+Both installed desktops downloaded the new 44-byte original exactly once.
+The second start preserved all three mappings and the first start's updated
+clock. The observers verified the original database and repaired file
+identities, the tombstone, the unchanged synthetic media and server bytes,
+and the original checkpoint. This covers a fresh copy of the latest
+checkpoint after a controlled stop. Replacing an existing installed
+profile under a cross-session writer lock and reconciling an older state
+after intervening local or server changes remain open.
+[Linux procedure](../../tools/rust-qa/prototype/shipping-handover/README.md) ·
+[Windows procedure](../../tools/rust-qa/prototype/shipping-handover/windows/README.md).
+
+The Linux evidence is `artifacts/rust/prototype/77977c7/linux-x64/handover-04/result.json`
+(SHA-256 `48d13d6ebe090cee38d26b7a3cb9ac88d538cbdb97375fd857291a36833943aa`).
+The Windows receipt and the returned file archive are in
+`artifacts/rust/local-windows-server-2025-x64/20261130/installed-handover-77977c7/test04`.
+The archive has SHA-256 `852bcb5ce2899da920e3049ce52d962745f42a1f8c4361b1b7648a820272a6f6`.
+
+### Local x64 prototype with independent sources and GNOME portal paths
+
+The installed `a9cc62d9` GNOME editor repaired an existing chooser-selected
+source after the user granted the Flatpak direct access to one folder. It
+retained the other row settings and the independent source. Both originals
+reopened without a repeat upload. [Stock portal and Immich trial](../status.md#repair-an-existing-chooser-selected-folder-in-the-gnome-flatpak).
+
+At `77977c7` the portable worker used two flat mirrors and an independent
+active upload inbox on an isolated Immich 3.4.2 server. Removing one album
+membership moved just its local mirror to the recovery directory. The other
+mirror, server original, inbox photo and its separate server asset kept
+their original bytes. The six additional Linux filesystem trials checked
+late file and directory binds, a flat sync alias, a second volume reached
+through a directory or file, and a 129-level tree. The worker retained the
+originals on ambiguity. A stable unsafe peer caused zero repeat downloads
+of the full original. The native Windows run exercises the same ordinary
+operations on NTFS, including a directory junction.
+[Ordinary worker cases](../../tools/rust-qa/prototype/album_unassign.py) ·
+[Isolated server trial](../../tools/rust-qa/prototype/immich_server.py).
+
+The packaged GNOME desktop showed the original host directory for a Documents
+grant and reopened the same label after restart. The selected grant stayed in
+YAML. Fedora 45 Documents 1.22.1 returned ENOSYS for a shared lock and the
+worker explained the refusal. An explicit second selection of the original
+host directory transferred the file. With the qualified private Documents
+service the worker transferred identical bytes directly through the grant.
+Both trials used the same desktop and worker. The observer waited for the
+draft to change before saving the second selection because the on-screen
+label is identical in both cases.
+[GNOME grant trial](../../tools/rust-qa/prototype/README.md#gnome-documents-portal-folder-labels).
+
+The real-server receipt `artifacts/rust/prototype/77977c7/end-to-end/immich_server.json`
+has SHA-256 `417b61f0f3aa9251ac1ad40c956673b6e90f78dbaa47fb345da877d83f8db9c7`.
+The two GNOME service runs in `gnome-documents/verified.json` have combined
+receipt SHA-256 `8f2227a685a9c15e7e2cf78f3408638f34afabacf82cc87dbd152ac982ede1b6`.
+The [project status](../status.md) identifies both portable archives and the
+standard-user Windows guest report. Distribution of a patched system portal
+and migration of installed .NET profiles remain separate decisions and gates.
+
+### Deferred Windows ARM64 tests
+
+The [ARM64 workspace run at `d551680d`](https://github.com/VoltKraft/immich-folder-watch/actions/runs/47917418745)
+reported Windows error 998 while querying the link count on a newly
+opened NTFS original, before any rename or unlink. The watcher discards
+that observation as evidence of deletion. The cause on this target is
+open. The local Windows x64 tests distinguished the final unlink, a
+surviving hard link and a cancelled delete disposition with the same
+link-query code.
+
+The November 28 decision deferred these tests pending access to a suitable
+desktop. Under the [December 12 decision](#experimental-arm64-builds) they
+are optional. The following procedures describe how to collect evidence if
+a suitable Windows ARM64 system becomes available.
+
+| Optional observation | Environment and evidence |
+| --- | --- |
+| Mixed DPI and connected RDP | Move the ordinary editor between two active displays at different scales. Also exercise it in a connected RDP session. Keep the window identity, measured DPI and rendered editor content for each test. [Display procedure](rw02-windows-display.md#required-observations-on-a-disposable-native-desktop) |
+| Explorer tray activation | Activate the app through its visible icon on the user's Explorer desktop and observe the original editor. [Shell observations](rw02-windows-services.md) |
+| Visible notification | Match the on-screen banner title and body to the ordinary sender in the same session. [Notification observer](../../tools/rust-qa/windows-services/toast-history.md#visible-normal-winrt-popup) |
+| System contrast | Observe the editor using the changed contrast scheme and verify restoration of the desktop's original scheme. [Contrast procedure](rw02-appearance.md) |
+
+Same-user writer exclusion and installed WPF handover remain required on
+Windows x64. Additional ARM64 observations can use two interactive sessions
+of the same standard account. [Writer and handover evidence](rw02-cross-session.md).
+
+At `0e4eda9` GitHub marked the ARM64 desktop assessment as failed.
+Its job record has no assigned runner, steps or log. A request to retry
+that job was refused while the parent run was pending. This attempt supplies
+no desktop observation. [Job record](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46251014138/job/141309025149).
+
+At `bbf7ac1` the ARM64 installed-worker backup and restore passed on the
+private input desktop. On the ordinary hosted desktop each sampled point on
+the WPF client hit a different process's foreground window. The observer
+stopped before the tray Quit. This repeat still needs an unobstructed desktop.
+[Both observations](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46193732826).
+At `9390302` the installed WPF worker trial passed again on the private
+ARM64 input desktop. On the ordinary desktop the sampled foreground window
+belonged to Windows CloudExperienceHost, and the WPF observation stopped.
+[Original job pair](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46219708183).
+At `5a1afc1` the ordinary ARM64 desktop again reached the live backup
+after the installed WPF worker's upload (16 WAL frames). At the physical
+Quit position Windows identified its full-screen CloudExperienceHost window.
+The ordinary run stopped there. The complete trial passed on the private
+input desktop. [Ordinary desktop](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46227368214/job/141235325047) ·
+[Private desktop](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46227368214/job/141235325261).
+At `41f4c91` the [ordinary WPF trial](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46229948738/job/141243293275)
+retained the first upload and its 16 WAL frames. All 16 points sampled before
+Quit belonged to the full-screen CloudExperienceHost. The observer stopped
+before moving the pointer. The [private desktop](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46229948738/job/141243293450)
+completed both uploads and normal Quits and returned to the original desktop.
+
+At `854bbdd` the installed WPF backup trial again passed on the private ARM64
+desktop. On the ordinary desktop the foreground window belonged to
+CloudExperienceHost when the observer attempted the tray Quit. That observation
+still requires an unobstructed interactive desktop.
+[Original job pair](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46246098439).
+
+At `ea8b464` the private ARM64 desktop again completed the installed WPF
+upload and restore. On the ordinary desktop, the foreground window at Quit
+belonged to the full-screen CloudExperienceHost in session 2. The original
+observer stopped there. [Native WPF jobs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46268269198).
+
+At `fc86f79` the signed ARM64 WPF worker uploaded the first file on both
+desktops. On the ordinary desktop Rust returned a backup with 16 WAL frames.
+All 16 sampled points on the WPF window belonged to CloudExperienceHost,
+so the observer stopped before sending input. On the private desktop both
+tray Quits completed and the restored worker added the second row. Its
+original input desktop was restored. Both outcomes repeated at `3c89efc`.
+[Original ARM64 observations](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46317825712) ·
+[Repeat on the corrected revision](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46319793357).
+
+### RW-03 transfer history reader
+
+The product crate `ifw-persistence` reads `sync_entries` and the optional
+`sync_account_status` from a caller-owned, detached SQLite v1 backup. It
+preserves signed rowids, stored keys, nullable asset IDs, tombstone expiry and
+100-nanosecond UTC timestamps. The reader checks its SQLite build and the table
+layouts before scanning. A historical v1 database can lack the account table.
+[Library](../../rust/crates/ifw-persistence/src/lib.rs) · [Reviewed SQLite inputs](rw02-storage-inputs.md#native-sqlite-and-build-boundaries).
+
+On Fedora x64 the product reader matched all 28 entries and 14 account rows
+from four C# corpus cases and six original post-Quit backups from the signed
+3.0.4 Flatpak on Fedora x64 and Ubuntu x64/ARM64. A historical v1 variant
+retained its stored keys and negative rowid. The reader refused a future
+schema and a main file whose WAL held the version change. All inputs and
+sidecars remained byte-identical. These first comparisons covered transfer
+history. [Reproduction and fixture provenance](../../tools/rust-qa/storage/README.md#rw-03-product-snapshot-reader).
+
+The Fedora release executable had SHA-256
+`b7e5db91808dc3dbbb3d88fd0b08aefc63b6bb759445105edc754965d8d68166`.
+Its full comparison receipt, including the six signed-worker backups, had
+SHA-256 `2581ecb3d2804b8be55d32613ebe73c43d8f93c4f8f5366ed57b93e6f48634f9`.
+The native Fedora workspace also passed all 46 Rust tests, formatting and Clippy.
+
+At `bbf7ac1` the local Windows Server 2025 x64 VM ran all 12 harnesses from
+the original compiler ZIP. All 40 tests passed, including the five Windows
+snapshot integration tests. The separate release executable also matched all
+four C# fixtures, the six signed-worker backups and the three additional cases.
+Its SHA-256 was `133e42d14bc0fa60a52aef5ff6cf0e99a8e3e8e3413847381038eaf351ceb252`.
+The VM used 3072 MiB and shut down after the run. The signed-backup comparison
+receipt had SHA-256 `6cab66bbbebfec1086cbe9ea0bf806b48d03d3b23199988a08ab5db2e20513ab`.
+[Original Windows compiler archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46193732833/artifacts/15283220736) ·
+[Guest procedure](../../tools/rust-qa/windows-local/README.md#workspace-and-network).
+
+The same revision passed all 46 workspace tests on each native Ubuntu
+architecture and all 40 on Windows ARM64. Each release reader ran the four C# corpus cases
+and three additional cases. The two six-backup replays above additionally
+used the sealed after-Quit databases on Fedora x64 and Windows x64.
+[Three native results](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46193732929) ·
+[Rust CodeQL](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46193737969) ·
+[PR checks](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46193738061).
+
+### RW-03 album ownership and repair records
+
+The full snapshot reader streams all four v1 tables. It preserves each
+ownership tuple, signed rowid and original repair JSON, including the casing
+of opaque IDs and the original string escapes. The three optional tables are
+detected individually. All eight v1 combinations from the C# corpus were
+read on Fedora x64. There were eight ownership rows and four populated
+repair records across the four reference databases. All six signed-worker
+restart backups also matched, with empty ownership and repair tables.
+[Four-table reader and fixture comparison](../../tools/rust-qa/storage/README.md#rw-03-product-snapshot-reader).
+
+The product album adapter borrows the initialized writer's SQLite transaction.
+It stores the supplied account and original source and directory keys.
+Insertions preserve existing bindings, renames and removals match the exact
+album ID, and revocation spans an account's sources. On Fedora x64 the shipping
+C# store opened the Rust-written databases in both path modes and found the
+moved and new bindings. It performed a wrong-ID removal, revoked the primary
+account and added a binding for the control account. Rust read back the two
+control-account bindings from the returned backup. Transfer mappings, clocks
+and repair rows matched the original row streams. Deployment still needs the
+profile writer admission protocol. Typed repair decoding, compare-and-swap
+completion and crash recovery remain separate acceptance cases.
+[Transaction operations](../../rust/crates/ifw-persistence/src/album_store.rs) ·
+[Shipping readback](../../tools/rust-qa/storage/dotnet/ProductAlbumReadback.cs).
+
+At `0fc0be9` the native Ubuntu x64 and ARM64 workspaces passed 55 tests each.
+Windows ARM64 passed 49. On each host the Rust/C#/Rust album exchange passed in both
+path modes, the SQLite assessment passed 40 C# assertions, and the C# worker
+restarted after download, upload, deletion and interrupted timestamp repair.
+[Three native jobs and original artifacts](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46211270015) ·
+[PR CI](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46211274497) ·
+[Rust CodeQL](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46211274454).
+
+The local Windows Server 2025 x64 VM passed 49 tests in 14 harnesses from
+the original workspace compiler ZIP. Its release reader matched all four C#
+corpora, eight historical layouts and six signed-worker backups. The separate
+storage compiler ZIP passed the 40 C# assertions and both album exchanges on
+that VM. Each returned database contained four mappings, two account clocks,
+two album bindings and one original repair. The guest used 3072 MiB and shut down.
+The local verification receipt has SHA-256
+`ca0c9bbd204a838e87232749eab27fbf41bfe5daad18520c921cc1337df4d089`.
+[Workspace compiler archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46211270032/artifacts/15290012921) ·
+[Storage compiler archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46211270088/artifacts/15289872486).
+
+The Fedora x64 product reader also replayed twelve actual C# worker databases
+from the original four-target interruption trial. Each worker supplied a
+backup before interruption, with the repair pending and after completion.
+Both Rust snapshot views matched the SQLite rows and the repair table held
+zero, one and zero rows in that order on every target. The Fedora readback
+receipt has SHA-256 `58c04f9e42c59b3a388487dcad4937438cf09639609b19b234aa805dc36ee3f7`.
+[Original worker run and database archives](https://github.com/VoltKraft/immich-folder-watch/actions/runs/45257863767).
+
+### RW-03 timestamp repair decoding
+
+The shipping store read 113 synthetic journal variants on Fedora x64 and
+repeated five in a second time zone. It checked each occurrence of a typed
+JSON member before applying the final value. A wrong type in an earlier
+duplicate caused a read error even when the last value was valid. An earlier
+string with an invalid digest could be replaced by a valid digest before
+model validation. Missing numeric properties and explicit nulls also behaved
+differently. [Development fixture and commands](../../tools/rust-qa/storage/repair-codec/README.md).
+
+The Rust scalar reader matched the C# store on 17 UTC readings and five
+New York readings with the winter offset supplied. It handled explicit offsets,
+day rollover and fractions through 16 digits with 100 ns precision. A separate
+Fedora replay matched 356 UTC observations, including range limits and
+malformed inputs. A value with no zone returns a local wall time for the native
+caller to resolve. Host offset selection at daylight-saving transitions, full
+typed journal comparison and the atomic mapping update remain open.
+[Rust scalar](../../rust/crates/ifw-legacy/src/timestamp/repair.rs) ·
+[C# comparison](../../tools/rust-qa/storage/repair-codec/compare_times.py).
+
+At `9186965` native Ubuntu x64 and ARM64 each passed 58 workspace tests
+and reproduced the 113 UTC and five New York shipping reads and all 22
+Rust scalar comparisons. The Windows ARM64 workspace passed all 52 tests.
+Fedora x64 passed 58 workspace tests and all 19 steps of the combined
+album and repair-codec assessment. The two original Ubuntu ZIPs matched
+their Actions digests. Each contained 191 of the 192 original source files.
+The archived manifest and the tested Git revision agree on the missing
+`rust/.cargo/config.toml` (SHA-256
+`b09b43ad0d110cfb35d1029a42a55574b7cce4cacf0c7be9fa80623b8e2ea832`).
+The worker artifact upload now includes the hidden configuration.
+[Ubuntu x64 archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46212451757/artifacts/15290885071) ·
+[Ubuntu ARM64 archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46212451757/artifacts/15290790724).
+
+The local Windows Server 2025 x64 guest ran the 14 original harnesses at
+`9186965`. All 52 tests passed, including the three new repair timestamp
+cases. The guest also read the four C# corpora and eight historical layouts.
+It shut down and released the 3072 MiB slot. The local receipt has SHA-256
+`2493cdd1cfb7ba40da56f4a5c24f4ce48d7f146763343f479676dffa31a0d8dc`.
+[Verified original compiler archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46212451810/artifacts/15290437245).
+
+### RW-03 timestamp repair transactions
+
+The product persistence crate compares all eleven fields of the original
+mapping before completing an update. An immediate SQLite transaction covers
+the mapping update and the pending journal removal. A retry of a matching
+save retains the original journal bytes and rowid. Clearing a matching intent
+without an update preserves the current mapping. Resolving the stored keys can
+require scanning an account's mappings and journals when a profile may contain
+more than one historical case table. An unexplained identity prevents a write.
+[Product writer](../../rust/crates/ifw-persistence/src/repair_store.rs).
+
+On Fedora x64 the Rust writer and shipping .NET store agreed on 15 operations
+in the sensitive profile and 14 in the insensitive profile. Seven rejections
+in each mode preserved the rows. A separate SQLite reader verified both
+intermediate journals, the final mappings, timestamps, rowids and the other
+account across ten closed databases. The initial debug-run receipt under
+`artifacts/rust/rw03-repair-transactions/rust-native-01/result.json` has SHA-256
+`bdd2b18a24e3545ced7a05f23df7382b0d0932309006ce6e7a6634bbcaf512ea`.
+[Native exchange](../../tools/rust-qa/storage/README.md#product-timestamp-repair-transactions).
+
+With a second SQLite reader holding a rollback-journal database open, the
+product writer executed its mapping update and journal delete. COMMIT returned
+BUSY. Both connections observed the original rows in all four tables, including
+mapping rowid -17 and journal rowid 27. After the reader released its lock the
+retry succeeded, and repeating completion made no further changes.
+In WAL/FULL mode a concurrent reader observed the old snapshot and later both
+committed changes. Four unsafe journal/synchronization configurations refused
+both operations before either table changed.
+[Native rollback test](../../rust/crates/ifw-persistence/tests/repair_store.rs).
+
+At `2898ef2` native Ubuntu x64, Ubuntu ARM64 and Windows ARM64 each passed the
+29 repair operations and the 40 original C# storage assertions. The Linux hosts
+passed 75 Rust workspace tests each and Windows ARM64 passed 70. The local
+Windows Server 2025 x64 VM passed all 70 tests in 18 harnesses, the same 29
+operations and the 40 C# assertions. Its original output was checked again
+after shutdown. The local `verified.json` SHA-256 is
+`bfdaf93abaeb33aa6d82730595ca8bbc735d41360fd4cd9a1294f2afe42eac51`.
+Both CodeQL configurations completed with zero findings. The separate ordinary
+installed-WPF trial on ARM64 could not reach the original client's Quit menu.
+Its private-desktop backup control completed.
+[Hosted native tests](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46215084482) ·
+[Windows x64 workspace input](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46215084479/artifacts/15291497871) ·
+[Windows x64 storage input](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46215084430/artifacts/15291312954) ·
+[CodeQL](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46215089037) ·
+[Installed-WPF trial](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46215084476).
+
+The frozen product graph contains 22 registry archives. The source audit
+checked 1,586 files and 43 original notices, including archives inactive on
+the selected targets. Ordinary builds select 16 external libraries or build
+dependencies. The repair decoder uses serde_core and serde_json without
+derive macros. The Windows path model still needs original-host resolution
+for 8.3 short-name aliases, and offset-free dates require a qualified time
+zone resolver. Filesystem timestamp changes, worker recovery after interruption
+and profile admission have separate product checks.
+[Locked inputs](../../rust/Cargo.lock) · [Source and feature checks](../../tools/rust-qa/workspace_sources.py).
+
+### RW-03 backup before initializing an older profile
+
+The product API `PreMigrationBackup` inspects a single read transaction and
+uses it to back up the existing v0 or v1 layout. It checks the catalog against
+the schema emitted by the shipping store, including constraints and indexes.
+It accepts missing optional tables in the combinations recorded by the C#
+oracle. The backup retains the original version, catalog, values and row IDs.
+Future versions, unknown layouts and failed integrity checks prevent creation
+of the backup directory. The caller must already control the profile and its
+journal mode. Initialization, migration of settings and admission of an active
+application profile require separate evidence.
+[Product source](../../rust/crates/ifw-persistence/src/pre_migration.rs) ·
+[Native test cases](../../rust/crates/ifw-persistence/tests/pre_migration.rs).
+
+On Fedora x64 the pilot compared 64 configurations from the native C# corpora,
+six databases saved after the signed Flatpak worker quit and nine databases
+from C# worker restart trials. All 79 backups matched the original catalog,
+typed values and row IDs. All source files kept their original hashes.
+The independent readback is in
+`artifacts/rust/rw03-pre-migration-pilot/independent-replay.json`, SHA-256
+`c330c55774108ab6ef7523c23c95f0a66d9aea71fcd34e81628201ca147a0b61`.
+The native suite also covers a concurrent WAL schema change, 16 refusals and
+C# catalog text with Windows line endings.
+
+On Fedora x64 the shipping C# store initialized separate copies of each
+original and Rust backup in all 64 corpus cases. The resulting schema,
+four tables and row IDs matched after initialization. A second C# process
+reopened the copies after a synthetic change to a mapping's last-sync time.
+Account history stayed at its original initialized value. All 128 original
+inputs retained their hashes. The paired `csharp-reopen/verified.json`
+under the pilot evidence directory has SHA-256
+`d0404e125461f293411c549b22e0a1c3e86b3e7c456f0e159c031bf5fdfa4b9e`.
+
+At `e7eb65e` the local Windows Server 2025 x64 guest passed all four new tests
+among 82 workspace tests. It also repeated all four worker restarts against
+the product backup. The verified guest receipt has SHA-256
+`884bc8855933dc5ffc2c386abe2362fe2b0c0f8f0ac3cf7f891b98551df9a577`.
+[Workspace compiler archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46219580001/artifacts/15292823902) ·
+[Storage compiler archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46219579977/artifacts/15293930323).
+
+The four pre-migration tests at the same revision also ran on the native
+Windows ARM64 runner and on Ubuntu x64 and ARM64. Each Windows workspace
+passed 82 tests and each Linux workspace passed 89. The ARM64 worker restart
+phase in that run stopped at the separate Windows path assertion. The
+independent hosted archive record under `artifacts/rust/rw03-worker-hosted/e7eb65e/verified.json`
+has SHA-256 `b8372ba365cca1f9aa4388f8ac2065a040703042f6cf69bf6344b100f9f1ca47`.
+[Original native jobs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46219579981).
+
+A separate Fedora x64 trial used a Python SQLite writer on disposable copies
+to hold `BEGIN IMMEDIATE` across the Rust backup and example schema changes.
+In rollback-journal and WAL modes, all five Rust backups completed. A third
+process received `SQLITE_BUSY` in all 15 attempts made before, during and after
+the backup while the reservation was held. Two constraint failures and a
+commit blocked by a reader rolled back the full original state. The original
+backups remained available. The receipt in
+`artifacts/rust/rw03-pre-migration-pilot/writer-reservation-9390302/verified.json`
+has SHA-256 `1c1c6e962ee9eec80205375d9f1352dd5d5d85c666a7915fab64292b595847d1`.
+The product initializer below now holds this reservation through commit.
+Platform ownership, stable database identity and legacy worker handover
+have independent gates.
+
+### Paired recovery after ordinary x64 transfers
+
+At `76381e6` the packaged worker accepted `scan --checkpoint` and
+`watch --checkpoint` on private x64 Linux and Windows profiles. An ordinary
+upload and download took the SQLite history from zero mappings to two.
+After the worker stopped, a new process exported each selected generation
+with `restore-copy`. Both shipping .NET 10.0.12 readers reopened both
+generations. They reproduced the saved YAML, the list and individual mapping
+reads, the empty repair queue and the account clock at 100 ns resolution.
+The live files, media and sealed originals retained their original bytes.
+[Reproduce the paired transfer trial](../../tools/rust-qa/prototype/checkpoint.py).
+
+Eight recovery cases per host included independent exports with absent live
+files and with malformed live YAML. An unknown profile, a prospective watched
+export path, an interrupted settings transaction, a foreign profile and an
+incomplete generation were refused before any output directory was created.
+On NTFS the new directory had a protected DACL for its owner, SYSTEM and
+Administrators. Both exported files inherited those entries. An additional
+Guests entry granted on the synthetic parent did not reach the copy.
+[Damaged-profile cases](../../tools/rust-qa/prototype/checkpoint_recovery.py) ·
+[NTFS access checks](../../tools/rust-qa/prototype/checkpoint_acl.py).
+
+On Linux two actual bind mounts exposing the profile through a watch source
+blocked export. An unrelated nsfs mount with a non-path kernel root allowed it
+in four fresh trials. The earlier `52bf81d` worker rejected that valid export.
+In a separate trial the server received the upload but SQLite refused the mapping
+write. Stopping the watcher then failed and left only its startup backup.
+[Linux mount test](../../tools/rust-qa/prototype/checkpoint_mount.py).
+
+A separate [recoverable deletion trial](../../tools/rust-qa/prototype/checkpoint_deletion.py)
+used the same two packaged x64 workers. Moving the uploaded original out of
+the watched folder preserved the active Immich asset. After the observer kept
+an independent copy of the bytes and removed the original, the server
+received one trash request for that asset with `force=false`. Both platforms
+exported the before and after generations. C# read back the same mapping
+row ID and asset ID, a tombstone with expiry exactly 120 seconds after the
+deletion, the unchanged account clock and the untouched control file. Neither
+export made an API request. The Linux `checkpoint-deletion/result.json`
+has SHA-256 `84d8f2f84f1fd9e26494198996404fd60af332768c037f82188478f5967fcda5`.
+The Windows `deletion/guest.json` has SHA-256
+`24cdaafeb7110819961cf84661a9ccc12df945a52ada25504e1814359ebf9b3a`.
+
+The Linux receipt `artifacts/rust/prototype/76381e6/checkpoint/checkpoint-result.json`
+has SHA-256 `7c03d1a086e284a905739999a076f5334bea34593128649bba317fcb02598ed6`.
+In `artifacts/rust/local-windows-server-2025-x64/20261130/prototype-win-76381e6/checkpoint/`
+the standard-user report has SHA-256
+`e2087c8942b4d5892e0fb287017f70ca4b119aec7e919fbc86544dd1273efef1` and its raw
+evidence ZIP has SHA-256 `3bed68b046e4f06938d8389b3b5cc963a47d27c5f98e73dd99a248eb210861d1`.
+The private copy can be inspected independently. Resuming an installed
+writer after intervening server or media changes requires separate trials.
+
+### RW-03 paired configuration and database recovery
+
+`initialize_profile` holds the SQLite writer reservation across backup and
+schema initialization. It binds the original single-link `config.yaml` and a
+standalone SQLite snapshot from that reservation to a caller-supplied profile
+identity and sequence. The 132-byte `IFWREC01` manifest records the v0/v1
+layout, byte lengths and SHA-256 of both files. A verifier requires exactly
+those three members, compares the actual database schema and runs SQLite's
+integrity check. A complete set can survive a subsequent schema rollback.
+The manifest identifies the donor and leaves the source transaction outcome
+to the recovery caller.
+
+`restore_profile_copy` reopens a verified donor, reserves a fresh directory
+in a disjoint private root and copies from the verified file handles. It checks
+both files and the SQLite layout before publishing the database at its shipping
+name, then reopens the final pair. An occupied destination is preserved.
+An interrupted copy remains available for inspection. The caller supplies
+exclusive control of the roots, their ancestors and the live profile. Linux
+flushes files and directory entries. The Windows path relies on private
+inherited ACLs and a volume that supports hard links. Its directory durability
+across power loss still requires qualification.
+
+The [native comparison](../../tools/rust-qa/storage/README.md#restoring-the-configuration-and-database-together)
+checks the original bytes, legacy state, shipping reads and rejected donors.
+The application still needs to establish a trustworthy profile identity and
+writer ownership across versions, validate the configuration in Rust, select a donor
+after interruption and reconcile intervening sync activity before permitting
+deletions.
+
+The paired initializer now requires the SHA-256 of the exact configuration
+bytes its caller approved. It checks the held file before opening SQLite
+or reserving a backup sequence. The synthetic native comparison uses the
+shipping loader and validator to supply that digest. It also submits the old
+approval after a valid, same-length edit to a comment or the language. Rust
+checks the same open file again when sealing the generation. Production
+semantic validation and cross-version writer ownership remain open.
+
+The Rust persistence crate checks the five numeric settings used for watch
+batches, file readiness and retries. Each value must be positive. Callers
+receive every failing field in the order reported by the shipping validator.
+The [typed YAML comparison](../../tools/rust-qa/config-validation/README.md)
+exercises the values after legacy parsing, defaulting and normalization.
+On Fedora x64 the Rust and signed 3.0.4 readers agreed on all 38 UTF-16LE
+profiles and the order of all 82 messages. Two inputs failed during typed
+parsing. The remaining 36 reached the numeric checks. The comparison in
+`artifacts/rust/rw03-config-validation/verified.json` has SHA-256
+`a7ffd6be0f12eb5490332cc994832d1d0c5e9800833f65fd90c1676c610f435a`.
+Source directory admission, server settings and logging have separate rules.
+
+The production workspace now reads the captured configuration through
+`ifw_persistence::config_yaml`. It exposes the normalized sections, original
+byte digest, file encoding and decoding-error flag. A document with encoding
+replacements can be inspected. The API requires a lossless decode before
+granting an editable value. For an independently identified source installation,
+callers can select one of three embedded Unicode profiles. The native Fedora
+x64 release library matched 39 shipping reads (13 inputs under all three
+profiles) for normalization of extensions, names and related fields.
+The offline inputs and original notice are documented in the
+[profile guide](../../tools/rust-qa/yaml/text-profiles/README.md).
+The comparison in
+`artifacts/rust/yaml-assessment/runtime-text-34bd4ad/product-adapter/receipts/result.json`
+has SHA-256 `6827885e78560cc414a55e8ae23032a78bb9862235afffbe6e2d06c6ef91d886`.
+
+The shared parser now checks indentation on physical continuations of
+double-quoted scalars and on plain scalar content in flow collections. On
+Fedora x64 the signed 3.0.4 reader and Rust agreed on all 4,146 generated
+inputs in both default ICU and managed invariant modes. In each mode 3,221
+inputs produced the expected values and 925 failed parsing. The signed reader
+also consumed the existing Rust output in 268 editing and runtime checks.
+The comparison in
+`artifacts/rust/yaml-assessment/physical-break-indent-34bd4ad/verified.json`
+has SHA-256 `e19f7929f692297c3e67cc5a44fb350a9735d5a4888c623e897b37d0f188f773`.
+Selecting the appropriate rules for an unknown installation, full runtime
+validation and replacing the original configuration remain open.
+
+Twelve of the indentation cases now run in the standard native exchange.
+Five must fail typed loading and seven check the resulting text. On Fedora
+x64 the larger corpus preserved all 122 originals, passed 522 Rust comparisons
+including 366 byte checks, and passed 296 signed C# readbacks. Ten documents
+with decoding errors remained read-only. An independent review found that
+sources inheriting global extensions each copied every default string. The
+reader now shares one immutable list and keeps source-specific overrides
+separate. The same signed exchange passed with the revised model.
+`artifacts/rust/yaml-assessment/shared-extensions-a957181/verified.json`
+has SHA-256 `ab6978d58d44d98af8cdac6276fac4423d58e06b76c7f5c8cc188c6e95199719`.
+
+At `649b970` all four native targets agreed with C# on the twelve
+configuration inputs, reopened four recovered profiles and refused the
+fourteen damaged donors both at verification and restore. Ubuntu x64 and
+ARM64 each passed 126 workspace checks. The hosted Windows ARM64 workspace
+passed 118. The native Windows x64 guest passed all 117 runtime tests in its
+28 compiled harnesses and the four worker restarts. Its standalone YAML
+exchange retained 122 originals. The offline 3 GiB guest shut down with its
+base image intact and both temporary overlays removed. The three hosted
+results in `artifacts/rust/rw03-yaml-admission-hosted/649b970/verified.json`
+have SHA-256 `15f5220f8cd3953dfa13f0d0bad0d624b3f648594cbc214b13ac6469cd9e57d6`.
+The x64 guest replay in
+`artifacts/rust/local-windows-server-2025-x64/20261129/rw03-native-yaml/verified.json`
+has SHA-256 `12f1df87279083e2707c84b538aa903a81188ff1696bba65626dbfc262577057`.
+[Native jobs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46237594956) ·
+[Local x64 YAML compiler](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46237594981).
+
+The product can prepare a normalized UTF-8 save from a losslessly decoded
+editing model. It returns the original file's SHA-256 with the new bytes.
+The writer traverses borrowed fields into a bounded buffer and checks that
+the resulting document also fits the reader's limits. The explicit save
+expands the original global extensions into per-source lists, as the
+shipping writer does. The sealed recovery pair retains the original spelling,
+unknown properties, comments and encoding. Applying the settings and replacing
+the live file still require complete validation and exclusive ownership.
+
+On Fedora x64 the product emitted 148 original and edited variants from
+74 writable configurations. The signed 3.0.4 assemblies read every
+variant in editing and runtime modes (296 comparisons) and passed another
+72 Unicode and control-character comparisons. Ten documents with decoding
+errors and 38 rejected inputs produced no output. The 148 output files also
+matched the earlier assessment writer byte for byte. The isolated source,
+compiler, signed reader and tests in
+`artifacts/rust/rw03-yaml-save-649b970/verified.json` have receipt SHA-256
+`a002b06de4342f5503765f6d40313ac18f249db6b95f30c4b6511ea3ea2a1092`.
+The [paired native test](../../tools/rust-qa/storage/README.md#restoring-the-configuration-and-database-together)
+also prepares four edits from its own UTF-8 and UTF-16 originals. On Fedora
+both shipping read paths recovered retry values 18 and 19 from the four
+new copies. The original and recovery files kept their initial bytes.
+An independent replay of these four files used the original signed 3.0.4
+Flatpak runtime and assemblies. Its receipt in
+`artifacts/rust/rw03-prepare-save-readback/signed-readback/verified.json`
+has SHA-256 `7ad92791c92de47c908516bffbfbc476898483bd0dc07a4f699f79b2b2fbc3e2`.
+
+The [shipping apply service](../../src/ImmichFolderWatch.App.Shared/Services/ConfigApplyService.cs)
+validates and serializes a runtime copy with resolved paths. The Rust
+`EditableConfig::runtime_settings` operation retains the draft spellings,
+resolves the source and log paths relative to the explicit profile directory,
+and preserves the original file identity on serialization. The runtime model
+bounds the total size of the resolved paths. The path strings grant no
+filesystem authority. Live publication and restart require the remaining
+local, access and writer-ownership checks.
+
+On Fedora x64, four synthetic UTF-8/UTF-16 originals passed through the
+runtime editing and serialization sequence. The signed 3.0.4 loader
+reopened every output from a different directory and recovered the complete
+normalized model. Five additional source path spellings were checked on
+that host. The [paired comparison](../../tools/rust-qa/storage/README.md#restoring-the-configuration-and-database-together)
+retains these checks separately from the original byte-preserving backup.
+The signed replay in `artifacts/rust/rw03-prepare-save-readback/runtime-signed-readback/verified.json`
+has SHA-256 `a9645cc1f94e7b5feb592963e982187e6ed8b5e531b645ad9b5862faa0d6cec8`.
+
+At `e8543b4` the earlier editing-model saves also passed on Ubuntu x64,
+Ubuntu ARM64, Windows ARM64 and the local Windows Server 2025 x64 guest. On each host
+the original UTF-8 and UTF-16 generations produced retry counts 18 and 19
+in both path modes. The local Windows replay verified all 1,014 returned
+files and both C# reads of all four edits. Its receipt in
+`artifacts/rust/local-windows-server-2025-x64/20261129/rw03-prepared-save-e8543b4/verified.json`
+has SHA-256 `b0175b2553c49db2b08100fc5af458d75fa25668b6d1748d10bd1e3ff8570e32`.
+The independent replay checked all twelve saves from the six hosted ZIPs.
+Its receipt in `artifacts/rust/rw03-prepared-config-hosted/e8543b4/verified.json`
+has SHA-256 `0dabbc11f5db2534472363d78e18a2c0f7fce01f30d5857f4854e9bc2fa7bceb`.
+[Hosted comparison](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46239248481) ·
+[Local guest compiler](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46239248495).
+
+The runtime-save comparison now opens `config.yaml` through a held profile
+directory, keeps that file open through serialization, and rechecks its
+current identity, link count and exact bytes before returning the result.
+On Fedora x64 all 18 persistence library tests passed, including an editor
+replacing the name with a new file containing identical bytes. The guard
+does not acquire exclusive ownership or publish a replacement.
+
+On Windows the runtime configuration adapter queries existing short-name
+metadata on the source volume. A missing suffix stays attached to the
+expanded existing parent. Canonical extended inputs preserve their original
+spelling. A lookup stops at the volume or share root and allows at most 64
+native queries per path. The native test records the actual short name
+issued by the provisioned volume. [Shipping path normalizer](https://github.com/dotnet/runtime/blob/v10.0.12/src/libraries/System.Private.CoreLib/src/System/IO/PathHelper.Windows.cs) ·
+[Win32 metadata lookup](https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-getlongpathnamew).
+
+At `e933eb4` the clean Fedora workspace passed all 135 tests and all 16
+validation steps. On Ubuntu x64 and ARM64, each workspace also passed 135 tests.
+Both Ubuntu storage runs verified the original held files, four normalized
+runtime saves, five further path spellings and four real C# worker restarts.
+The Windows ARM64 workspace encountered a different spelling of its temporary
+directory. The product expanded the existing short name and the unit test
+expected the original alias. The lexical test now uses a synthetic directory
+under the volume root. [Native runs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46241041976).
+
+The separate Windows ARM64 storage run completed all four held-file saves.
+Both Windows architectures matched the two C# loaders on 13 path spellings,
+including a real NTFS alias, a trailing separator, a missing descendant
+and a slash-spelled device prefix. On the local Server 2025 x64 VM all 127
+workspace tests passed, including the three required short-name observations.
+The VM also completed the 122-file YAML exchange. The hosted replay has
+SHA-256 `f281047ab91ad2f6880e0db122dc405901b72b6421ab3fca4a0cf32ed57128e0`
+in `artifacts/rust/rw03-runtime-paths-hosted/e933eb4/verified.json`.
+The local guest replay in
+`artifacts/rust/local-windows-server-2025-x64/20261129/rw03-runtime-paths-e933eb4/verified.json`
+has SHA-256 `7164b058d1bf932f4bb5965adc676be67e6ace4d7571849ab6ea70bff4cd780d`.
+
+The product runtime model also checks that watch sources are present and
+reports each missing path, unavailable directory and empty extension list
+in shipping order. The host supplies directory existence. Runtime validation
+uses the per-source extensions after inheritance and normalization.
+All six Fedora x64 fixtures matched the complete signed 3.0.4 validator,
+including eight ordered messages and two accepted profiles. The six original
+configurations retained their digests. The signed comparison in
+`artifacts/rust/rw03-watch-source-validation/signed/verified.json` has SHA-256
+`41183bf52ab848d7e44cb6deb9b864f56f98ccf467c72c12e382b7240dcdd4aa`.
+Source grants for synchronization, server and logging validation, checking
+Immich permissions and publishing the configuration still require integration.
+
+At `c792aa0` each of the four native targets also passed all six watch-source
+profiles with the exact eight C# diagnostics. The two Ubuntu workspaces each
+passed 138 tests. Windows ARM64 passed 131, including the corrected TEMP case,
+and the local Windows x64 guest passed 130. Both Windows targets passed all
+13 path spellings and the four held-file runtime saves. ARM64 also verified
+the three short-name observations across its encrypted SMB 3.1.1 test share.
+The replay of the six original hosted archives in
+`artifacts/rust/rw03-watch-source-hosted/c792aa0/verified.json` has SHA-256
+`f18de8f9e83f952605161e3734f888b2bb42af9ec434a4b21a91e6f9bfd56e3e`.
+The local x64 receipt in
+`artifacts/rust/local-windows-server-2025-x64/20261129/rw03-watch-sources-c792aa0/verified.json`
+has SHA-256 `7a09fd70235e1f820f25fd2d33a616317e549ea78fddbaccc662e9d16aac2b52`.
+[Native workspace and storage results](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46241852237).
+
+To prepare the server-settings check, the signed Fedora x64 validator
+processed 88 synthetic URLs with HTTP enabled and disabled and 21 synthetic
+API keys. The existing Rust transport URL parser and path normalizer made
+30 different accept-or-reject decisions across the 176 URL trials. The 21
+key decisions matched the shipping whitespace and case-sensitive placeholder
+rules. Three accepted keys failed later when encoded as HTTP headers. The
+original diagnostics and native comparisons in
+`artifacts/rust/rw03-immich-settings-oracle/verified.json` have SHA-256
+`85d31b2eb3f102511c18d0ecdb20397df1348d18522fc5becd71f2c76f8b5b3f`.
+
+At `58de610` the native workspace passed 118 tests on each Ubuntu target
+and 110 on each Windows target. Each host checked four original approvals
+and four same-length replacements. Database, WAL, SHM and prior backup
+hashes matched across every refusal where those files existed. The two
+case modes produced four valid pairs, four parse or runtime rejections,
+and fourteen invalid donors, each refused by verification and restore.
+The independent replay checked the compiler archives, source hashes,
+C# verdicts, embedded manifest fields, SQLite row IDs and committed WAL
+state. The three hosted results in
+`artifacts/rust/rw03-config-approval-hosted/58de610/verified.json`
+have SHA-256 `cc52ed7372e3806be09e7b4e639111cce8bed2635adc38667fd292cc9a99688c`.
+The local x64 guest result in
+`artifacts/rust/local-windows-server-2025-x64/20261129/rw03-migration-config/verified.json`
+has SHA-256 `1a62187c804647881668c409d0509d8fecb314e5eb76d2592865891542798ecc`.
+The 3 GiB guest shut down and released its slot.
+[Three native jobs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46234121623) ·
+[Windows x64 workspace compiler](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46234121631/artifacts/15299615593) ·
+[Windows x64 storage compiler](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46234121734/artifacts/15299302901).
+
+On Fedora x64 at `34bd4ad` the signed 3.0.4 Flatpak assemblies agreed
+with all twelve source-built configuration verdicts. They reopened the
+four resulting profiles and read the expected language, account history
+and all four SQLite tables, including row IDs. The four worker restart
+scenarios passed at the same revision. An earlier run on this checkout
+compiled the worker at a later Git revision than its recorded start and
+the verifier rejected those assembly identities. An interrupted retry
+produced a partial result. The completed run in
+`artifacts/rust/storage-native/config-34bd4ad-recovery/result.json`
+has SHA-256 `c5ae915962ce2918f1fedb12d6283c0ffdac40119bb49c7083a1f2d7d74cd0e3`.
+Its signed readback at
+`artifacts/rust/rw03-config-approval-signed/native-34bd4ad-01/verified.json`
+has SHA-256 `6a81932f2ff0eeb24f69d293ec7237878f30eface4cd41388275625b64eb1c3f`.
+The local workspace passed 118 tests at this clean revision.
+
+At `41f4c91` the native Fedora x64 workspace passed 115 tests. Nine cover
+the paired recovery API. The Linux-only case uses a second SQLite process
+to verify that refusing a configuration hard link to an already reserved
+database preserves the first writer's reservation. Each of the four product
+dependency graphs matched its reviewed source archives and 62 original notices.
+
+The exact Fedora build produced four verified pairs in the two path case
+modes. The packaged configuration and database readers from the signed Linux
+x64 3.0.4 Flatpak reopened copies of all four original Rust results. They
+read the same languages, sources, mapping sizes and account histories as the
+source-built reference. Every resulting table and row ID matched that run.
+The observer reverified the OSTree signature, the bundle digest and the
+loaded product assembly. The result under
+`artifacts/rust/rw03-paired-signed-41f4c91/native-01/verified.json` has
+SHA-256 `c775042138b3ca27cb14b5eba195a84da2a146655ea5cddf38ac3e8b7dc1b009`.
+
+Four Fedora runs terminated the initializer after it published the manifest
+and before SQLite could commit. The original v0 database kept its rows and
+row IDs. A second trial limited the restoring process to 4,096 bytes per
+file. The YAML copy completed, the staging database retained the first 4,096
+original bytes, and the final database name was absent. A fresh destination
+restored both files. The 3.0.4 C# reader then opened a separate copy from
+each trial, recovered the original pending timestamp repair and backfilled
+the expected history. The original backups remained byte-identical. See
+`artifacts/rust/rw03-recovery-native-pilot/interruption/native-02/result.json`
+(SHA-256 `dc2c12bd76fea18294d7527d504d8106cb63f5ddf85418dcc0ad6f7bce340934`)
+and its sibling `shipping-readback.json`
+(`2501786f7506c2acd3e8ed0041ee25a3d90ac1f3caaaeb9e5c9f8b73a2740148`).
+Another trial imposed the limit during the initial backup of a large
+configuration. The database snapshot survived, the configuration copy was
+partial and the verifier refused the directory without a manifest. Its
+receipt under `artifacts/rust/rw03-recovery-set-tests/loss-41f4c91/result.json`
+has SHA-256 `8c32b98cd04523c3a89e7e7a204c0d550c87ab4fe7629affbf7f7537d19c3558`.
+
+A separate Fedora admission experiment at the same revision compared 14
+configurations with the signed 3.0.4 configuration loader and validator.
+Two valid BOM-marked inputs reached the paired backup with their original
+bytes. An absent file, an empty file and an explicit YAML null produced
+distinct startup or loader outcomes. A nonnumeric retry limit failed during
+parsing. A numeric zero could be edited but failed runtime validation.
+The private prototype also detected a configuration replaced after validation
+by comparing its expected digest with the bytes admitted for backup. The
+twelve unsuccessful cases preserved the v0 database. The run under
+`artifacts/rust/rw03-config-admission-41f4c91/result.json` has SHA-256
+`d7fbac292c7d3e9cdca1f2d52f45ef738ff6cceb74952d328ff5ede24a6b71ea`.
+Product adoption still requires the reviewed YAML graph, native casing
+inputs and runtime validation of paths, URLs and numeric settings.
+
+An isolated copy of the product workspace subsequently compiled the assessed
+YAML reader and the existing SQLite library together from reviewed offline
+sources. Across the four target resolutions the union added 17 pinned
+archive versions. The audit verified 48 original archives and 103 original
+notice files. The actual Fedora x64 compiler used all 47 registry packages
+in its target graph, including build-time procedural macros. The consumer
+decoded the UTF-16LE fixture and refused the mistyped retry setting.
+`artifacts/rust/rw03-config-product-graph-41f4c91/result.json` has SHA-256
+`4228a138e1617d6298b9e4cab4ec57b4cd5aeff074f4eae8291797595547775a`.
+The product branch still uses the original persistence graph.
+
+At the same revision the [hosted native comparisons](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46229948803)
+passed on Windows ARM64 and Ubuntu x64/ARM64. Each Ubuntu runner passed
+115 workspace tests and Windows ARM64 passed 107. On every target Rust
+restored four pairs, C# opened each one, and both entry points refused
+all fourteen damaged or mismatched donors. Independent replay read the
+original databases and WALs, the two file hashes for every restored profile
+and the shipping observations. Its report at
+`artifacts/rust/rw03-recovery-hosted/41f4c91/verified.json` has SHA-256
+`d1802206757eb5098d60512d89a94ebbbf272a9461206640bf0d2fc0f6ea94c7`.
+The local Windows x64 VM passed 107 workspace tests, the same four
+restores and fourteen negative cases using the original
+[workspace](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46229948780)
+and [storage compilers](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46229948702).
+It shut down and released its 3 GiB slot. Its independent receipt at
+`artifacts/rust/local-windows-server-2025-x64/20261129/rw03-recovery-set/verified.json`
+has SHA-256 `6303e41ef482c3f596f3ccaa4f917264dbe13f3d951ae6459d88ea5a4ab8b430`.
+The [Rust CodeQL run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46229952341)
+analyzed 52 active sources in the Linux configuration and 53 in Windows.
+Both completed 40 queries with zero alerts and zero analysis errors.
+
+The ordinary Windows compiler initially rejected the updated first-party
+filesystem sources against its previous index. At `84d31f7` both Windows
+indexes bind the three changed files to the four-target Fedora selection.
+The original package graphs, source archives and notices reproduced exactly.
+The [ordinary Windows ARM64 job](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46230889660)
+subsequently built and exercised the combined program and editor. The same
+ARM64 window became visible again after Close and Open. The storage program
+reopened the SQLite value and rewound all five upload bodies. The original
+compiler and runtime archive replay under
+`artifacts/rust/rw03-ordinary-84d31f7/verified.json` has SHA-256
+`e81186b6b929377d3a5798b98a652804d2f487949da9182368a2ae58bf654ed1`.
+The two original index comparisons are recorded in
+`artifacts/rust/rw03-ordinary-84d31f7/selection-verified.json`
+(`8d40da3c0d96ae344713ea0c49ee2974592296702f8d41a4698bb6505ab0f035`).
+
+The local Windows x64 guest ran both executables from the
+[same-revision compiler archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46230889689).
+The combined executable reopened its SQLite value and retried all five
+upload bodies from the held files. The ordinary editor and its wgpu control
+showed 209 and 177 changed pixels respectively. All 156 observed GDI mesh
+transfers completed. Both windows and workers exited, the original desktop
+was restored and the isolated 3 GiB guest shut down. The independent replay
+at `artifacts/rust/local-windows-server-2025-x64/20261129/ordinary-dual-84d31f7/verified.json`
+has SHA-256 `e215bee246252388342bb36aa74401876e2f32ab8d529a4f7637d18bd583b3ae`.
+
+### RW-03 local Save and Apply validation
+
+The Rust persistence crate evaluates the normalized server URL and API key
+before watch sources, numeric settings and logging. It returns typed errors
+in the shipping editor's display order. For HTTP the explicit opt-in takes
+precedence over the credentials, query, fragment and path checks. An
+unresolved URI returns an error before the caller probes watch directories.
+The URI reader inspects text locally and produces a settings diagnostic.
+Live server access and exclusive replacement of the active profile remain open.
+[Shipping validator](../../src/ImmichFolderWatch.Core/Configuration/AppConfigValidator.cs) ·
+[Rust validator](../../rust/crates/ifw-persistence/src/config_yaml/local.rs) ·
+[Native fixture](../../tools/rust-qa/storage/README.md).
+
+The original Windows x64 MSI and the signed Linux Flatpak supply the 3.0.4
+reference libraries. On the local Windows x64 guest both libraries agreed on
+all 373 observations from 88 URLs in four modes and 21 API keys. Comparison
+with Linux found one platform-specific spelling. For `/fixture/api` the Linux
+validator reports a disallowed scheme and Windows reports an invalid absolute
+URL. Both reject the setting. The local VM receipt in
+`artifacts/rust/local-windows-server-2025-x64/20261129/rw03-immich-settings-reference/verified.json`
+has SHA-256 `597cc8b671c1c12352c2daf17210b90d88b0ac5259a82a4242f93023893add5a`.
+The Fedora comparison of 21 key and 11 logging settings in
+`artifacts/rust/rw03-local-key-logging-7220ea7/final/verified.json` has SHA-256
+`f61e39dd053bc4f5052237529465d26e21006699983ad7afd794c60010abbdf9`.
+
+The signed Fedora x64 comparison passed all 14 full configurations, including
+one draft with 13 ordered diagnostics. The paired recovery trial retained its
+four generations and all 14 damaged-donor refusals. The signed replay in
+`artifacts/rust/rw03-local-settings-native-5197125/paired-02/signed-verified.json`
+has SHA-256 `ccfae3ded082b1e0e9b859d44f76dca38f71bc6704b2b316209dd002e72bcca2`.
+An additional 396 UTF-8 and percent-encoded path cases used the same original
+validator. Both readers accepted 276, returned the API-path diagnostic for
+108 and the query diagnostic for 12. The receipt in
+`artifacts/rust/rw03-local-settings-native-5197125/iri-01/result.json` has
+SHA-256 `5719e45eac362414399430a5bb43398cfca97d2ed373938854c9e4779d66c3ca`.
+
+At `9141965` the native Fedora x64 workspace passed 151 tests and all 16
+validation steps with clean product sources. The ordinary Rust executable and
+the signed 3.0.4 loader agreed on all 176 normalized URL settings from 88
+spellings with both HTTP policies. A further 138 path comparisons passed on
+the same executable. The full
+[reproduction](../../tools/rust-qa/config-validation/README.md#normalized-server-url-diagnostics-on-linux-x64)
+in `artifacts/rust/rw03-server-uri-comparison/final-01/verified.json` has
+SHA-256 `7fd5a81a64ab0db565fc8cfcddfbb46c1665f7880eb6c32962c1f371681f1a6c`.
+A separate host-name comparison exercised 74,319 Unicode strings. Rust
+returned a matching diagnostic for 73,888 and explicitly deferred 431.
+In 5,033 other host and port spellings Rust returned 2,840 matching verdicts
+and deferred 2,193. The integrated comparison has SHA-256
+`04c7524d5fc5b3def70b2c4133666f6e4756ee0fa6033e9d82c96c05f916d4e8`
+in `artifacts/rust/rw03-server-authority/integrated-result.json`.
+Support for the deferred forms, including extended IPv6 syntax, remains open.
+
+At `854bbdd` both Ubuntu architectures, hosted Windows ARM64 and the local
+Windows Server 2025 x64 VM passed all 14 complete settings profiles. The
+Ubuntu workspaces each passed 151 tests, Windows ARM64 passed 144, and the
+local Windows x64 VM passed 143. All four targets also exercised the four
+restored configuration/database pairs. The hosted archive comparison in
+`artifacts/rust/rw03-local-settings-hosted/854bbdd/verified.json` has SHA-256
+`362c036417d2cb5da77d439ebcc1eaa1bc5df5b376163f168ce248a8553b946b`.
+The local guest matched all 176 Windows URL diagnostics and passed the
+122-file YAML exchange. It shut down and released its 3072 MiB after the run.
+Its receipt in
+`artifacts/rust/local-windows-server-2025-x64/20261129/rw03-local-settings/verified.json`
+has SHA-256 `a712da4dad6b31ddcfe4d97aa569f52fc44976e01d886d1af189e89e5279f75f`.
+[Native feasibility](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46246098402) ·
+[Local guest procedure](../../tools/rust-qa/windows-local/storage.md).
+
+#### Blocking messages from the access check
+
+At `36a59dc` the Rust Immich adapter preserves the URL and key outcomes, the
+permissions summary and the individual permission rows returned by an access
+check. Its message iterator reports a failed URL and key first, followed by
+each failed required permission in input order. An unchecked result can also
+yield an empty list. Save and Apply must obtain a fresh result for the
+normalized draft before using these diagnostics to decide whether to write.
+[Shipping apply sequence](../../src/ImmichFolderWatch.App.Shared/Services/ConfigApplyService.cs) ·
+[Rust result type](../../rust/crates/ifw-immich/src/access.rs).
+
+On Fedora x64 all 1,280 synthetic result objects produced the same 695 messages
+as the original signed 3.0.4 libraries, including duplicate and empty
+permission labels. Both implementations skipped the same 25 blank characters
+when checking failure messages across all 1,112,064 Unicode scalar values.
+The comparison in `artifacts/rust/rw03-immich-blocking-errors/product-01/verified.json`
+has SHA-256 `cbb8b06a3909a7604d30baee8cf8dfe28d6b57a00f27f8ea48b0ea4dc07d4345`.
+The trial evaluated in-memory results. Issuing the access check and connecting
+its result to the live writer remain open.
+
+The `e90fa6a` native workspaces added the same three result-model tests on all
+four targets. Both Ubuntu architectures passed 154 tests, Windows ARM64 passed
+147 and the local Windows x64 VM passed 146. Each set contains all tests from
+`854bbdd`. The original hosted archive comparison in
+`artifacts/rust/rw03-access-workspace-hosted/e90fa6a/verified.json` has SHA-256
+`12e89c2a1beedf64f4a1145d7c0af6a51ce78cdc76f8177c992e57d608a4e6e5`.
+The local guest shut down after all 28 original test executables passed.
+Its receipt in
+`artifacts/rust/local-windows-server-2025-x64/20261129/rw03-access-e90fa6a/verified.json`
+has SHA-256 `1900b6bcc2543aac381f67baa9d4b51987c0841473119ee90feae201e710ddf6`.
+[Native workspaces](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46247512314) ·
+[Windows x64 compiler inputs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46247512368).
+
+#### Reachability and first key check on the apply draft
+
+At `0b5bdc7` the product starts the connection check on the same immutable
+draft that passed local validation. Album names and synchronization modes
+across its normalized watch sources determine which permission rows are
+required. A local settings error stops before the first request. A URL or key
+failure returns diagnostics for that draft. An inconclusive key requires the
+shipping fallback. A recognized key still requires the individual permission
+checks, including when the album route returns HTTP 403.
+[Product entry point](../../rust/apps/immich-folder-watch/src/lib.rs) ·
+[Read-only request sequence](../../rust/crates/ifw-immich/src/access/connection.rs).
+
+The signed Linux x64 3.0.4 libraries supplied 54 synthetic cases for the
+reachability and first key decisions, with 90 in-memory GETs. The observer
+stopped 15 cases at the transition to further requests. Separately, all 52
+permission results matched the original ten rows and their ordered messages
+for all four combinations of album and synchronization requirements.
+The original public checker can report a URL failure after cancellation.
+The Rust entry point returns a distinct cancellation outcome so an abandoned
+draft cannot supply the next check's diagnostics.
+The local receipts are `artifacts/rust/rw03-get-decision-oracle/trial-02/verified.json`
+(SHA-256 `4c5deb61b54e30ed7347ca92098400caaec6534f99d4a425333caf4e27b7eb4d`)
+and `artifacts/rust/rw03-immich-permission-requirements/run-02/verified.json`
+(SHA-256 `a2bb1ba3a8b1d140a93e76b9d2f6bc33ccee6e8e0134957a1201172972126da1`).
+
+On Fedora x64 the reviewed HTTP client passed 13 synthetic wire scenarios.
+The isolated peers observed 22 GETs with the expected path, user agent and
+key. The redirect target received no connection, the untrusted TLS peer saw no
+HTTP request and a 64 KiB diagnostic returned while the peer held the body
+open. The response reader also agreed with the signed reader on 312 cases
+and six raw HTTP headers. Credentials reflected in diagnostics are withheld.
+Transport failures use bounded, credential-free messages. Control characters,
+queries and fragments in the configured API base are refused by this adapter.
+Some locally accepted host spellings also require further URI support in the
+HTTP adapter, including a numeric final DNS label and IPv6 zone identifiers.
+[Native wire comparison](../../tools/rust-qa/realtime/README.md#settings-connection-check) ·
+`artifacts/rust/rw03-immich-access-body/verified.json`
+(SHA-256 `d62832627456d0f96b158e65b7e8b1a6eccacc4bd67ef1278316d37da703fc66`).
+
+At `10129734` the packaged Linux worker also reached the correct link
+using a saved numeric interface index after the interface names changed.
+The signed .NET connection action and Rust agreed on both HTTP and HTTPS.
+A fresh worker reopened the uploaded photo without a duplicate. The
+Windows scoped network result remains open.
+[Package, two-link comparison and GNOME first launch](../status.md#ipv6-connections-using-a-saved-interface-index).
+
+At `2c104c74` the packaged Linux worker reached a link-local IPv6 address
+with a named interface. Two private interfaces used the same address
+and port. For each profile the original .NET client and the Rust worker
+reached only the selected peer, over both HTTP and HTTPS. The persisted
+upload survived restart. Numeric indices, scoped endpoints on Windows and
+forwarding a scoped endpoint through a proxy remain outside this result.
+[Source, package and native results](../status.md#linux-ipv6-link-local-addresses-on-a-named-interface).
+
+The frozen Fedora transport run passed its compiler, source audit, format,
+30 unit tests, Clippy, release build, 13 access scenarios and 76 existing
+transport scenarios. Every first-party file in its source receipt matched
+`0b5bdc7`. The receipt is
+`artifacts/rust/realtime-assessment/apply-connection-0b5bdc7/result.json`
+(SHA-256 `0d3468ced670186903c2a00936032ee72d0116b5c86fd76ed4aea2cfe235730a`).
+
+A separate Fedora x64 process linked the product apply entry point and the
+HTTP client against the same Rust connection library. It opened UTF-8 and
+UTF-16 profiles from different directories. Two private TLS peers observed
+two and three GETs, respectively, with their own key and API path. A third
+profile failed local validation and its listener received no TCP connection.
+Each result remained bound to its original draft. The trial preserved all
+three original YAML files.
+[Reproduction](../../tools/rust-qa/config-validation/apply-connection/README.md) ·
+`artifacts/rust/rw03-apply-loopback-build/final-run/result.json`
+(SHA-256 `7b8f73cf9db48520f57a55848b0fe9084950b4c960ac5924802d5b0ae7654b6d`).
+
+The signed 3.0.4 public checker opened three TCP connections and sent zero
+HTTP bytes with a synthetic non-ASCII key. The ASCII control sent two GETs.
+The Rust HTTP adapter rejects a non-ASCII key before opening a connection
+and returns the original request-header diagnostic. The signed receipt is
+`artifacts/rust/rw03-access-header-oracle/trial-02/verified.json`
+(SHA-256 `6b0d6cde1a1c9b56a8ed29f62f084531f964541d1f960430aee88c451fea062a`).
+
+At `0e4eda9` the clean native Fedora workspace passed all 166 tests and 16
+validation steps. The transport passed 30 unit tests, all 14 access scenarios
+and 76 existing transport scenarios. The extra case sent zero TCP and HTTP
+traffic and produced the original non-ASCII header diagnostic. The joined
+local receipt is `artifacts/rust/rw03-access-connection/native-final-local.json`
+(SHA-256 `be7519ef6779f0beddf418f9370a5c937d8f03131c52cb3f790e57b6eca70571`).
+
+An isolated application build at the same revision resolved the original
+sources together in a single Cargo graph. The existing reviewed directory
+supplied all 173 registry archives. On Fedora x64 the same three-profile
+trial passed with this executable. The other three target graphs were
+resolved offline. Exposing the HTTP adapter in the ordinary product build
+remains an integration step. The comparison is recorded in
+`artifacts/rust/rw03-ordinary-https-library/0e4eda9e64d644699b9fa6640b8da24c55e26072/verified-wire.json`
+(SHA-256 `9768c19b855bf4b4472892b66dea75ee3833d4b4bc84382dbc499d92ab92554a`).
+
+All four native targets ran the product workspace and the real transport at
+`0e4eda9`. The two Ubuntu architectures each passed 166 workspace tests and
+76 transport scenarios. Windows ARM64 passed 159 workspace tests and the
+local Windows Server 2025 x64 guest passed 158. Both Windows targets passed
+24 transport unit tests and 53 transport scenarios. All four peers observed
+the same 22 GETs in 14 access cases, including zero requests for the non-ASCII
+key. The local guest also passed 16 system-proxy cases, restored its original
+settings, exchanged the 122 YAML fixtures with C# and shut down. Its receipt
+is `artifacts/rust/local-windows-server-2025-x64/20261129/rw03-connection-0e4eda9/verified.json`
+(SHA-256 `6bf4b174fd39b815f4f4e182647f9835a7ba889eb0b97da0f4eda3e9cc03921e`).
+[Native workspace jobs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46251014311) ·
+[Native transport jobs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46251014257) ·
+[Local Windows compiler inputs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46251014271).
+
+The nine original hosted archives for the workspace and transport matched
+their GitHub artifact digests at `0e4eda9`. At `0945fc4` the Python TLS
+test peers gained an explicit TLS 1.2 minimum. The same 14 settings cases
+and all transport scenarios passed again on both Ubuntu architectures and
+Windows ARM64. CodeQL reported no new alerts in the PR diff after analyzing
+the updated Python fixture.
+[Hosted TLS repeat](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46252468868) ·
+[CodeQL](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46252470430).
+
+The local Windows x64 guest repeated 24 unit tests, all 14 access cases and
+all 53 other transport cases from the matching compiler archive. Both test
+server contexts reported TLS 1.2 as their minimum at runtime. The guest
+shut down and released its memory. Its receipt is
+`artifacts/rust/local-windows-server-2025-x64/20261129/rw03-tls-0945fc4/verified.json`
+(SHA-256 `1e11986f99a3bdebd82b4d81db4cce48657e12ff0c58020cd0d1aeb3ae42299e`).
+[Windows compiler inputs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46252468678).
+
+The [key fallback](#shipping-api-key-fallback) now runs in the ordinary Rust
+check. Individual permission requests, applying their result in the editor,
+configuration replacement and worker restart remain open.
+
+### Ordinary HTTP adapter for Save and Apply
+
+The normal Cargo application exports `check_apply_connection_http`. It checks
+the draft locally, builds a client using that draft's URL, API key, scheme and
+the OS trust settings, and returns the connection result bound to the same
+immutable draft. The default build uses HTTP. The separate Realtime probe
+uses the same library with its WebSocket feature enabled.
+[Application entry point](../../rust/apps/immich-folder-watch/src/lib.rs) ·
+[Native adapter](../../rust/crates/ifw-http/src/lib.rs).
+
+On Fedora the ordinary integration executable read a UTF-8 and a UTF-16 YAML
+draft. The private peers observed two and four authenticated GETs respectively.
+An invalid retry setting on a third draft produced zero TCP connections.
+The test compared the original bytes of each YAML after the check. Both
+reachable drafts still required permission checks. The archived executable
+also passed under an isolated Python observer. Its result SHA-256 was
+`9ca7f660ecf8f384ecb19ce6b05a60218fe6bc1f9a18e28907ef25986853ed33`.
+The Fedora Realtime probe passed its original 30 unit tests, 14 access cases
+and 76 transport cases after the move. The workspace source check resolved
+the ordinary and optional feature sets for all four targets and compiled
+the application offline from a fresh directory on Fedora. All 18 steps of the
+native Fedora workspace driver passed, including 183 Cargo tests and the
+explicit TLS run. CodeQL extraction accounted for all 87 tracked Rust files
+in both the Linux and Windows configurations. The combined desktop compiler
+inputs matched all 20 original files when regenerated with this adapter.
+[Native peer procedure](../../tools/rust-qa/config-validation/apply-connection/README.md) ·
+[Locked source and notice review](../../tools/rust-qa/workspace-http/review.json).
+
+The clean Fedora run at `6789414` passed all 18 steps and 183 workspace tests.
+Both native Ubuntu architectures also passed the ordinary TLS test with 2/4/0
+authenticated GETs across the three drafts. The three hosted transport programs
+matched all 14 GET scenarios. Each Ubuntu target passed 30 transport unit tests
+and 76 wire scenarios. Windows ARM64 passed 24 and 53 respectively.
+[Native workspace runs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46254986730) ·
+[Native transport runs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46254986659).
+
+The first Windows ARM64 workspace at that commit resolved its sources. Its
+dependency check could not start the checkout's `rustc.exe`. The run stopped
+before the application TLS test. The original Windows CodeQL report identified
+two fixed test passwords and two dereferences of the output pointer from
+the IP Helper API. The Linux scan also reported fixed test nonces and the
+MD5 and SHA-256 calculations for the negotiated HTTP Digest response.
+The adapter reads credentials from the selected proxy URL and calculates
+the response in memory. When a proxy offers both algorithms the adapter
+prefers SHA-256. Captured challenges and responses on an unencrypted proxy hop
+can expose weak passwords to offline guessing. The signed 3.0.4 comparisons
+include proxies offering either algorithm independently.
+[Native proxy comparisons](rw02-linux-basic-proxy.md#digest-for-explicitly-enabled-http-origins) ·
+[HTTP Digest protocol](https://www.rfc-editor.org/rfc/rfc7616.html#section-5.7).
+
+[Windows workspace and compiler logs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46254986730) ·
+[CodeQL report](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46254990259).
+
+The local Windows Server 2025 x64 guest at `6789414` passed 170 tests across
+32 workspace executables, 14 access cases, 53 transport cases, 16 system
+proxy cases, and the 122-file YAML exchange. The storage readback verified
+1,204 files. The interactive import of the temporary public CA timed out in
+two trials. Both trials verified its absence afterwards. The guest shut down
+and released its 3072 MiB. The local receipt is
+`artifacts/rust/local-windows-server-2025-x64/20261129/rw03-http-apply/verified.json`
+(SHA-256 `e652651258ba7fdc35c8fc46800b83b6118f1c370f2dce28eab607bbbdae1fbd`).
+
+At `9a96660` Fedora and Ubuntu x64 and ARM64 each passed 183 workspace
+tests and all 18 native steps, including the same 2/4/0 application trial.
+Each Ubuntu transport program passed 30 unit tests and 76 wire cases. Windows
+ARM64 passed 24 unit tests and 53 wire cases. Each of the three transport
+programs passed all 14 API access scenarios. The Windows ARM64 workspace
+start succeeded with its pinned compiler. Clippy then stopped on an unused
+URL import in the ordinary Windows build before the test for an untrusted
+issuer. The import is needed by the Linux and Realtime configurations.
+Limiting the import to those two configurations cleared the original Clippy
+diagnostic for both Windows target architectures in the isolated module check.
+The four ordinary target selections and both Windows source indices
+reproduced the previously archived inputs.
+[Native workspace](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46256791324) ·
+[Transport](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46256791349).
+
+The local Windows x64 guest ran 170 workspace tests at `9a96660`. The
+disposable Windows account confirmed the exact public certificate on import
+and removal. The valid application drafts sent two and four authenticated
+GETs. The locally invalid draft opened zero connections. In a separate
+trial the Windows verifier refused an unknown issuer on all three TLS
+handshakes before any HTTP request. The guest passed 24 transport unit
+tests, 14 access cases and 53 Realtime scenarios. Its separate WinINet
+system-proxy test stopped at the HTTP wildcard bypass. In a repeat that
+case passed with 13 direct requests and zero proxy connections. The repeat
+record ends after the HTTPS bypass case. The next scheduled case was the
+HTTPS wildcard bypass. Its outcome and the source of the extra proxy
+activity in the first run are unknown. Both runs verified restoration of
+the original proxy settings. The guest shut down and
+released its 3072 MiB. The original local result is
+`artifacts/rust/local-windows-server-2025-x64/20261129/rw03-http-guard-9a96660/verified.json`
+(SHA-256 `1afca9c1cb6bac77cae63e1e33f8a053e2a67bee009db53b8dbcf47253a4265a`).
+
+At `fdd1daa` the corrected import passed on the native Windows ARM64
+compiler. All 18 workspace steps passed, including 171 regular tests and
+the separate ordinary application trial. The peer recorded three ClientHellos,
+three unknown-CA alerts and zero authenticated requests. The new issuer
+was absent from the Windows root store before and after the trial. Fedora
+and both Ubuntu targets repeated all 183 workspace tests and the successful
+2/4/0 application TLS trial. Realtime passed the 14 access cases with
+22 requests on Windows ARM64 and both Ubuntu targets. The three programs
+also passed their respective 53 or 76 transport scenarios.
+[Workspace and original Windows ARM64 archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46257896564/artifacts/15309580469) ·
+[Native transport run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46257896665).
+
+The local Windows x64 guest at `fdd1daa` passed 170 workspace tests, both
+ordinary TLS trials and all 16 Windows system-proxy cases. The two valid
+drafts sent two and four authenticated GETs. The invalid draft opened zero
+connections. The peer with an unknown issuer recorded three TLS alerts and
+zero HTTP requests. The disposable account confirmed the matching certificate
+on both import and removal. The final checks confirmed removal of that CA
+and restoration of the Windows proxy settings. The same guest also passed
+24 transport unit tests, 14 access cases and 53 Realtime scenarios. Its
+original report is
+`artifacts/rust/local-windows-server-2025-x64/20261129/rw03-http-native-fdd1daa/verified.json`
+(SHA-256 `a7c1d0cf4c0b733313e02c311399f8d12735b12a2bfd1ff2d8c4dc1a60cc9772`).
+[Windows x64 compiler archives](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46257896577).
+
+#### Linux Digest proxy findings
+
+At `a2a725f` both CodeQL configurations covered 120 Rust sources and ran
+40 queries with zero analysis errors. The Linux results at lines 28 and 29
+of `digest_proxy.rs` matched both original fingerprints. Windows reported
+zero findings. Both Digest algorithms stay supported and the two Linux
+findings remain open for acceptance.
+[Linux and Windows reports](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46339969903). The analysis at
+`aa7c895` reproduced both fingerprints on the same 120 sources and
+reported zero Windows findings. [Repeat analysis](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46341714830).
+
+At `25249dd`, `5304299` and `a1e11e5` each configuration covered all 118 Rust source
+files and executed 40 queries. Both original Linux findings retained their
+SARIF fingerprints. Windows reported zero findings. The November 29 decision
+keeps both Digest algorithms supported and both findings open for acceptance.
+[First analysis](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46329730259) ·
+[Selected-name sharing tests](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46331633675) ·
+[Native SMB test revision](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46334860898).
+
+At `3d82948` and `e5978bf` both configurations again covered 116 Rust
+sources and executed all 40 queries without an analysis error. Both Linux
+results kept the original rule, source locations and SARIF fingerprints
+for MD5 and SHA-256. Windows reported zero findings. The gate remains open.
+[Analysis before the NTFS change](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46322307244) ·
+[Analysis with the NTFS change](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46323150207).
+
+The repeat at `6df95bd` matched both Linux fingerprints and the empty
+Windows result with the same query coverage. [CodeQL reports](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46324882981).
+
+At `3c89efc` both analyses ran all 40 queries on 116 Rust sources with
+zero analysis errors. Windows passed with zero findings. Linux reported
+only the two original Digest findings at lines 28 and 29 of
+`digest_proxy.rs`. The account-logging finding cleared. The original SARIF
+ZIPs matched the Actions SHA-256 values `54b80fe91ea37ae1e35f148b9704c86c38cbaa35b94c817c199e5352b4c16696`
+for Linux and `2430f4720901952fe3b8b438d75ddbd27ce5f403029894ae190de1eec3d0070c`
+for Windows. [Original analyses and coverage](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46319799845).
+
+At `fc86f79` Linux detected an additional `rust/cleartext-logging` finding
+in the new storage example's editor readback. The example printed the
+account identifier derived from its synthetic credentials. It now compares
+the identifier in memory with an independent SHA-256 reference for the
+fixed test account and reports a boolean match. The fresh-editor observer
+requires that boolean and the approved configuration digest. The Fedora
+DELETE and WAL shipping-reader comparisons passed with the corrected
+output, as did all twelve fresh-editor fault cases. The Windows SARIF from
+the original revision had zero findings. Its coverage verifier omitted the
+three new Linux-only publication modules from its Windows expectations.
+Both original 116-file coverage reports now match the reviewed expectations.
+The modules must be active in the Linux analysis. The two Linux Digest
+findings remain open.
+[Original analysis](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46317830992).
+
+At `767eb8e` Fedora exercised the application's HTTP transport and the
+signed C# reference in private network namespaces. The trials recorded 16
+cases for an HTTP origin and 16 for a tunneled HTTPS origin. With both
+MD5 and SHA-256 the Rust client completed the inventory and received its
+realtime event with the correct test credentials. Every wrong-password
+control stopped at the proxy. The HTTPS verifier also checked the nonce
+counts on the original connections. The two reports under
+`artifacts/rust/rw03-settings-reservation/` are
+`digest-http-767eb8e.json` (SHA-256 `12f8b02b95c5ec9200918d5bdc2d701ef98f38efb34a5bcd66432c6a903a8d8d`)
+and `digest-https-767eb8e.json` (SHA-256 `e564e10c9b08f8f607d745065fc9406e2d37479dabc58b5b16c3f06fbe5fc338`).
+[Proxy comparison](rw02-linux-basic-proxy.md).
+
+At `cc3e8a1` both analyses again completed all 40 queries on the 113
+tracked Rust sources with zero analysis errors. Linux reported only the two
+open Digest findings, and Windows reported zero. The original SARIF archive
+digests are `00bb21818665d61ebb1f8928ee307614642c8a8c5ec7a8149b1d2db2c2b02f38`
+for Linux and `51a10247e3102455ddbf5c3028d5b4e42e9ac66ad5c6263bd40a1ddbf3a53d2b`
+for Windows. The finding rule and acceptance gate retain their original configuration.
+[CodeQL for the tested continuation](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46312208052).
+
+At `68c1cfc` CodeQL completed all 40 queries on 113 tracked sources in
+each configuration with zero analysis errors. The two Linux findings are
+`rust/weak-sensitive-data-hashing` at lines 28 and 29 of `digest_proxy.rs`.
+The Windows scan reported zero findings. The Windows-only junction assertion
+is now fully scoped to Windows, restoring the Linux extraction diagnostic
+that was missing at `2fa06ef`. Each original SARIF archive was checked against
+its Actions SHA-256 and every reported source against the Git object.
+[Original Linux and Windows CodeQL run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46308770793).
+
+CodeQL completed all 40 queries on 110 tracked Rust sources on each target
+at `767eb8e`. Neither target reported analysis errors. Windows reported
+zero findings. Linux reported the two open `rust/weak-sensitive-data-hashing`
+findings at lines 28 and 29 of `digest_proxy.rs`. Both original SARIF files
+and their Actions archive digests are recorded under
+`artifacts/rust/rw03-settings-reservation/codeql/767eb8e581a5/`.
+[CodeQL run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46301295982).
+
+On November 29 the user retained compatibility with existing HTTP Digest
+proxies and left both `rust/weak-sensitive-data-hashing` findings open.
+They block acceptance. Independent review traced both Linux findings from
+the configured proxy password to the digest used in the proxy response.
+The proxy authorization header carries the response, username and parameters
+for the negotiated challenge. The nonce cache holds a hash of the server
+nonce, a random client nonce and a counter. The process computes the
+password-dependent protocol hash in memory. A party that observes an exchange
+on an unencrypted proxy hop can still try candidate passwords offline.
+The adapter prefers SHA-256 when the proxy also offers MD5.
+The original client also supports a proxy offering either
+algorithm alone. The Linux report at `9a96660` contains exactly these two
+findings at lines 28 and 29 of `digest_proxy.rs`. The previous six other
+Linux findings cleared. The Windows report has zero findings. Both scans
+covered all 87 tracked files and completed 40 queries without extraction
+errors. The scan of the Windows import fix at `fdd1daa` reproduced both
+results with the same coverage. The two Linux findings keep the overall gate red.
+[Protocol definition](https://www.rfc-editor.org/rfc/rfc7616.html#section-3.4.2) ·
+[CodeQL rule](https://codeql.github.com/codeql-query-help/rust/rust-weak-sensitive-data-hashing/) ·
+[Original Linux scan](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46254990259) ·
+[Follow-up scan](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46256796331) ·
+[Scan at fdd1daa](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46257901561).
+
+At `2923ac6` both configurations extracted all 88 tracked Rust files and
+ran all 40 queries. Windows reported zero findings. Linux reported the
+same two protocol hashes at lines 28 and 29. [Original scans](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46261503003).
+
+At `0c8a6b9` both scans checked 104 tracked Rust files, ran 40 queries and
+reported zero extraction errors. Linux again reported the MD5 and SHA-256
+branches at lines 28 and 29. Windows reported zero findings. The verified
+SARIF summary in `artifacts/rust/rw03-platform-http-hosted/0c8a6b9/verified-codeql.json`
+has SHA-256 `72c33f1a4957189c6e411c069b03f2a450f80a63cb12751abe85b04217a7bab5`.
+[CodeQL run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46286224064).
+
+At `9797c78` both scans covered the two new access-check modules and all
+104 previously tracked Rust files. All 40 queries ran without extraction
+errors on each configuration. Windows reported zero findings. The two
+Linux findings still point to the same MD5 and SHA-256 branches. The
+verified SARIF summary in
+`artifacts/rust/rw03-platform-http-hosted/9797c78/verified-codeql.json` has
+SHA-256 `0c078306fffda0161bcdde9fe3cdd88feb13cfe9106eb6d5ed8eff0220839f84`.
+[CodeQL run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46288342020).
+
+At `018151c` both CodeQL configurations analyzed 110 tracked files and
+completed 40 queries. Linux reported the two open Digest findings. Windows
+reported zero security findings, but the type-inference consistency query
+reported an error. Querying its original relation against the Windows
+database identified two `Self` references in the Linux-only
+`LegacyRuntime::for_current_process` implementation, at lines 37 and 39 of
+`linux_launch_path.rs`. The same class of error occurred at `6c2c0bb`.
+The implementation now names the receiver type explicitly in both places.
+[Original scan](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46294409581).
+
+On `091de62` the same query returned zero such references. Both local
+Windows-configuration databases contained the exact 110 tracked source
+files at their respective revisions. Only the Linux launch-path file
+differed. The verified query readback in
+`artifacts/rust/rw03-codeql-type-018151c/verified.json` has SHA-256
+`4ca9eb366f64eb4a13846a1114d371704ed730f561f6b85186193811a891a2de`.
+Both hosted configurations then completed all 40 queries with zero
+diagnostic errors. The Windows job passed with zero security findings.
+Linux still reported exactly the two Digest protocol hashes. The
+two-target SARIF readback has SHA-256
+`d702562919155178f06d51aa33d9a6b45a205819c29149dcb8780ce09bfbaf8a`.
+[Full scan of the corrected source](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46296864339).
+
+#### Editing connection settings before Apply
+
+The product editing model accepts new URL and API key text from the editor.
+Both shipping configuration builders trim these two fields and copy the HTTP
+opt-in from the loaded profile. Rust preserves the opt-in, the source digest
+and earlier runtime snapshots when a later draft changes either value.
+The updated TLS fixture starts with an earlier path and key in the UTF-16
+file. On Fedora the second peer observed four GETs on the edited path using
+the edited key. The Rust reader reopened the serialized edit with the same
+values, and the original file retained its bytes.
+[Shipping view model](../../src/ImmichFolderWatch.App.Shared/ViewModels/MainWindowViewModel.cs) ·
+[Native test procedure](../../tools/rust-qa/config-validation/apply-connection/README.md).
+
+On Fedora x64, the signed 3.0.4 view model and the Rust editing API at
+`0cab3e5` agreed on the connection values and local diagnostics in two
+sets of 88 edits. Each set included 75 locally accepted and 13 rejected
+drafts. The signed reader reopened both writers' YAML. With a stored
+`journald` target all typed fields agreed. With the unknown spelling
+`journal` the Linux desktop selected `journald` as soon as it loaded
+the profile. The core reader gave the normalized value `eventLog`.
+The log target accounted for the sole typed difference in those 88 edits.
+The original comparisons are in
+`artifacts/rust/rw03-edited-connection-reference/{rust-native-01,rust-03}/`.
+The Rust desktop now selects the host's supported system log or retains
+file logging when creating a settings draft. Generic YAML loading keeps
+the original core reader behavior for migration.
+[Shipping target selection](../../src/ImmichFolderWatch.App.Shared/ViewModels/MainWindowViewModel.cs) ·
+[Rust desktop draft](../../rust/crates/ifw-persistence/src/config_yaml.rs).
+
+At `faf3255` the signed reader compared all typed fields in the serialized
+desktop draft for all 176 cases. Both sets passed, including the 88 with
+the unknown target. Formatting differed between the YAML writers. The two
+readbacks under `artifacts/rust/rw03-edited-connection-reference/` are
+`desktop-faf3255-unknown/verified.json` (SHA-256 `69e680b60e36621524d487df60dfda364642c146f484f2605a5acd6987bcd367`)
+and `desktop-faf3255-native/verified.json` (SHA-256 `b24cc80a295b01dbb2625c09ef35ed91635a9d21b2cce0b65df7296d86e1c703`).
+Two independent offline selections of the final GUI profile reproduced
+all 21 files, including the Windows source archives. Both source indices
+and the four target reports passed their checks. The final profile receipt
+has SHA-256 `63b05863c6bc694c6a1eb83d7a0cb5d2d3c11230927d3fed7c78550e24cb11ae`.
+
+#### Holding the profile through an application check
+
+The Rust application's `SettingsSession` opens the file relative to the
+directory handle already checked by its host. It keeps that directory
+and the original file open while a check uses its own runtime snapshot.
+A profile with decoding errors remains inspectable. The session refuses
+to edit it or produce a runtime snapshot. The logical base path is used
+for normalization. Platform selection and admission of the user's private
+profile still belong to the desktop host.
+[Application session](../../rust/apps/immich-folder-watch/src/settings_session.rs) ·
+[Profile and file handles](../../rust/crates/ifw-persistence/src/config_file.rs).
+
+On Fedora x64 the original held directory continued to supply its own
+configuration after a different directory replaced it at the selected
+name. A fresh selection read the replacement. Replacing just the file
+with identical bytes also failed the original session's identity check.
+The TLS fixture polled the second check until it was pending, changed
+the session's URL and key, and observed four GETs for the earlier snapshot.
+All sessions verified their original files after the checks.
+[Native application fixture](../../tools/rust-qa/config-validation/apply-connection/README.md).
+
+At `d5c51be` Fedora and both Ubuntu targets passed 195 workspace tests.
+The archived Ubuntu Cargo logs include all three session tests and the
+separate TLS trial. Windows ARM64 stopped in Clippy before the workspace
+tests. The temporary directory builder was mutable only in its Unix
+configuration. The fixture now uses each host's directory creation API.
+The Windows log and both Ubuntu readbacks are recorded under
+`artifacts/rust/rw03-settings-session-hosted/d5c51be/partial.json`
+(SHA-256 `c1d30ef08d95274fdd1b1be884bc0349f799cc7793325799afbd4651067fab77`).
+[First three native runs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46263062412).
+
+At `e08a20b` Fedora and both Ubuntu architectures passed 195 workspace
+tests each. The local Windows x64 VM passed 181 tests across 32 executables
+and the two separate application TLS trials. After another edit the pending
+check used the preceding snapshot, and a later check of the original
+file succeeded. Windows rejected the untrusted issuer on all three
+attempts. The temporary trusted issuer was absent before and after its
+trial. The guest shut down and released its 3072 MiB. The local readback
+under `artifacts/rust/local-windows-server-2025-x64/20261129/rw03-editor-session-e08a20b/verified.json`
+has SHA-256 `ed0017d77db599d8779cd6ae73c15a78f323fe211024d680c48a6710da064f3a`.
+[Original x64 workspace archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46263747591/artifacts/15311476864).
+
+Windows ARM64 passed Clippy and the lossy-input session test on that
+revision. The file-replacement test stopped when the expanded watch path
+used `runneradmin` and the fixture's temporary path used its 8.3 alias.
+It had compared the two spellings before reaching the replacement check.
+The fixture now creates the watched directory and resolves both paths
+through that existing directory. The original archive and failure are
+in `artifacts/rust/rw03-settings-session-hosted/e08a20b/partial.json`
+(SHA-256 `734d453f32c936ae59d51ecae2c97471894fefa9671055e52dcf9b760404950b`).
+[Native ARM64 result](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46263747680/artifacts/15310764359).
+
+At `a8b23f0` the local Windows x64 VM passed 181 regular tests and both
+separate TLS trials. It then reran the file-replacement test with its own
+temporary directory entered via a genuine NTFS 8.3 alias. Windows resolved
+the alias and long name to the same directory. A directory notification
+confirmed activity there, and the directory was empty at the end. The
+VM shut down and released its 3072 MiB. The result in
+`artifacts/rust/local-windows-server-2025-x64/20261129/rw03-editor-session-a8b23f0/verified.json`
+has SHA-256 `2804c5c787c423a7377ccab58adb4aac39a8a5573b4296c73b67e357e9712a1e`.
+[Original Windows x64 compiler archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46264899153/artifacts/15311438963).
+
+Windows ARM64 passed all 18 steps on the same commit, including 182
+workspace tests. The file-replacement test completed both the identity
+and content-change checks. The TLS peer recorded three rejected handshakes
+and zero HTTP requests for its untrusted issuer. Fedora and both Ubuntu
+architectures passed 195 tests each. The three hosted archives were
+checked against their Actions digests. Their readback in
+`artifacts/rust/rw03-settings-session-hosted/a8b23f0/verified.json`
+has SHA-256 `5c2ec73acb72a59e73adb0e1b3eb182050000e6329302f61e4cad94b7588cd33`.
+The Windows and Linux CodeQL analyses covered 89 files each. Windows
+reported zero findings and Linux reported the two open Digest findings.
+[Native results](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46264899171) ·
+[CodeQL](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46264902929) ·
+[PR CI](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46264902947).
+
+#### Shipping API key fallback
+
+An in-process HTTP handler exercised the public access checker from the signed
+3.0.4 Linux x64 package. Across 72 response sequences the checker accepted
+39 keys, reported five rejections and returned its inconclusive diagnostic in
+28 cases. For all 68 sequences with an inconclusive album GET it sent a POST
+to `assets` under the original API base. The multipart body contained no
+media or fields. Its opening and closing delimiters surrounded one CRLF and
+used the same fresh boundary as the quoted Content-Type parameter. The
+original requests, bodies, responses and CLR provenance check are recorded in
+`artifacts/rust/rw03-key-fallback-reference/original-01/`. Receipt SHA-256
+`42f6d64e370bed3bbea49e7978d92203685162c60af1e0debb2e17ccca370b49`.
+The ordinary Rust checker now performs this request and returns the same
+key decision in all 72 cases. On Fedora, 17 native HTTP/TLS scenarios
+observed 32 requests. The four upload probes each contained only the
+opening and closing delimiters for their own UUID boundary, used the
+configured reverse-proxy path and supplied the synthetic API key.
+The redirect target received no connection. A peer that held the last
+response chunk open still completed the bounded read. The 36 focused
+tests and Clippy passed. The Fedora comparison in
+`artifacts/rust/rw03-key-fallback/verified.json` has SHA-256
+`de9e44ddb2c97075e41c2eb03ab76219fbb55af93d64afb64d81c2289beafa6f`.
+[Portable native check](../../tools/rust-qa/realtime/README.md#settings-connection-check).
+
+The independent Fedora system-proxy comparison exercised the empty upload
+with a 407 challenge using `auth-int` for both MD5 and SHA-256. Each proxy
+verified the absolute request target and response digest. Both attempts
+carried the same multipart bytes and boundary within a retry. Both keys
+advanced to permission checks, and the direct origin received no connection.
+The result in `artifacts/rust/rw03-key-fallback-review/verified.json`
+has SHA-256 `65606153c1757f64c8759c6677dfda2918421bc7fae9140708f729fd71dbfe27`.
+The ARM64 relink verifier now checks each program's captured boundary and
+body, then compares its observable request sequence, result and redirect
+outcome. Two independent Fedora runs passed this comparison across all 17
+scenarios using eight distinct boundaries for eight empty uploads.
+
+At `0c8a6b9` Ubuntu x64, Ubuntu ARM64 and Windows ARM64 each observed the
+same 17 access scenarios and 32 requests. Four POSTs per host used four
+distinct UUID-v4 multipart boundaries. The resulting normalized access
+report on each host has SHA-256
+`4c397fc92d9bd4ccf1e0cf4675f3de65a1b81e651348e538827a29fd32af5ea3`.
+Each Ubuntu host also passed 76 Realtime scenarios. Windows ARM64 passed
+53. All three original archives matched the Actions digests and their 86
+input file hashes matched the source revision.
+[Native transport results](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46286218236).
+
+The local Windows Server 2025 x64 guest passed all 17 access scenarios and
+observed four distinct empty multipart POSTs at the original API base. It
+also passed 230 workspace tests, both application TLS trials, 53 Realtime
+scenarios and 16 Windows system-proxy cases. The guest restored its proxy
+settings, removed the public test CA and shut down. The report at
+`artifacts/rust/local-windows-server-2025-x64/20261129/rw03-upload-probe-0c8a6b9/verified.json`
+has SHA-256 `6c46357e0617d6aad63df8ebe6e76c4929da319bda66092fda722b8a6ca87f65`.
+
+#### Individual Immich permissions
+
+The signed .NET 3.0.4 checker
+ran 744 request sequences against an in-memory HTTP handler. Across the four
+combinations of album and sync requirements it produced 7,440 permission
+rows from 9,108 requests. Those requests included 180 retries on alternate
+album routes. The overall permission result was Passed in 345 cases, Warning
+in 161 and Failed in 238. The receipt at
+`artifacts/rust/rw03-permission-requests/signed-01/verified.json` has
+SHA-256 `92472f4cd09356e0c515d6b30a2ab25fc44c2075363a974bc5540d19c6cc6448`.
+
+The normal Rust application now checks all ten permissions after accepting
+the key. On Fedora the domain checker matched the original methods, paths,
+fixed JSON, permission rows, summaries and 238 blocking errors in all 744
+cases. An independent HTTP peer also verified 564 requests in 44 of those
+cases, including 44 distinct empty multipart uploads. The replay in
+`artifacts/rust/rw03-permission-requests/product-01/replay.json` has SHA-256
+`02a036bd7f5c326dfd005ed17f3e116aaa4ff6a0d8b49efc70389a57a24ef58e`.
+
+The application returns the report together with the immutable configuration
+it verified. The native TLS test changed the editor again before checking
+that snapshot. Its peer received fifteen requests with the original key,
+including the four album routes. The report identified asset deletion as
+the one blocking permission. The original YAML retained its digest.
+The result in `artifacts/rust/rw03-permission-requests/tls-01/result.json`
+has SHA-256 `32c16e3042ed2d550c8fe396862d4d0695862eedd9e86150ad4083e0906e545d`.
+[Repeat the application TLS test](../../tools/rust-qa/config-validation/apply-connection/README.md).
+
+The same fifteen requests reached the private TLS application peer on both
+Ubuntu architectures and on the local Windows Server 2025 x64 VM at
+`9797c78`. Only `DELETE /second/api/assets` received HTTP 403. All three
+peers verified the edited key, body bytes and four album candidates. The
+UTF-16 file retained the original URL and key. Fedora and each Ubuntu
+workspace passed 248 tests. The x64 guest passed 234 workspace tests and
+all three separately invoked TLS tests, including the untrusted issuer.
+It removed the temporary CA and shut down. The local report in
+`artifacts/rust/local-windows-server-2025-x64/20261129/rw03-permissions-9797c78/verified.json`
+has SHA-256 `5c2eadc82eda9b7c3a562f77559b8d1ae9edcc63994c64f1af04695182d45db4`.
+[Native workspace results](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46288335056).
+
+On Windows ARM64 the original workspace archive contains 235 passing tests,
+including all four new permission tests. With native default trust, the
+application refused the private issuer before issuing an HTTP request.
+The verified workspace readback at
+`artifacts/rust/rw03-apply-permissions-hosted/9797c786940f/checked-workspace-aarch64-pc-windows-msvc.json`
+has SHA-256 `0b7412be5ddbb9b1f3a7ab6f65a92c12407b9e982a5e32f9756b74e714f1e683`.
+
+The connection and transport suites passed on Ubuntu x64, Ubuntu ARM64 and
+Windows ARM64. Each peer observed 32 requests across 17 access cases.
+Both Ubuntu targets passed 76 Realtime scenarios and Windows ARM64 passed
+53. The original archives and their 88 source hashes are recorded in
+`artifacts/rust/rw03-permissions-implementation/hosted-9797c78/collection.json`
+(SHA-256 `b95b50ee14baf6bba49bc6543f3a1a5ab43bd8665d34ce197bd6c341691fd963`).
+[Native transport results](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46288335037).
+
+On Fedora, two independent synthetic proxies challenged the complete
+sequence with Digest `auth-int`. Both the MD5 and the SHA-256 proxy verified
+all fifteen authenticated retries, including the five request methods and
+original body bytes. Neither trial contacted the direct origin.
+The report in `artifacts/rust/rw03-permissions-implementation/proxy-replay.json`
+has SHA-256 `f32442c029f0f8bbc90c487de1800cdd6173ec5c69069fcfffc5c81eb46474dc`.
+
+The signed 3.0.4 Linux apply service also ran seventeen synthetic save
+and restart sequences. A denied optional permission and a warning on a
+required permission both allowed saving. A denied required permission
+preserved the original bytes and skipped restart. Cancellation during
+the saving callback preserved the original file. An exception or
+cancellation during restart left the newly saved file readable. In all
+five cases that reached restart, the callback received the same normalized
+configuration object as the access checker. These results describe the
+shipping reference for the pending Rust write and restart operation.
+`artifacts/rust/rw03-checked-apply-sequence/signed-03/verified.json`
+has SHA-256 `79d867da433e33c09d3629fcfafbee08a9b151219e32d2cb0bfb61ac50d33a63`.
+
+To repeat the 17 cases on Linux, provide the native SDK 10.0.401, the
+3.0.4 Flatpak and its public commit signature in the layout used by the
+[signed launch comparison](rw02-instance.md#linux-launch-endpoint-in-the-product).
+The observer compiles against the extracted release assemblies, runs on
+the package's CoreCLR and records the configuration digest at each callback.
+It keeps the original profiles and checks the final file on disk. On
+Fedora the rerun matched the previous 17 results, exceptions and callback
+sequences, including the five cases that wrote the file and reached restart.
+The result has SHA-256 `f343414eccbacae2186479c9da6cd0f0ad62b3357954d6a759774b8809cfc8c8`.
+
+```sh
+python3 -B tools/rust-qa/config-validation/apply-sequence/check.py \
+  --sdk "$NATIVE_DOTNET_SDK" --inputs artifacts/rust \
+  --output "$NEW_EVIDENCE_DIRECTORY"
+```
+
+The signed desktop view model also supplied the indicator state for 708
+completed permission reports. In 91 cases the checker passed the required
+permissions and the view still showed a warning for an optional permission.
+An empty passed report displayed as unchecked. An isolated Rust comparison
+matched those indicator states, 7,080 ordered rows and 1,828 blocking messages.
+Recheck these observations when the editor receives results from a real
+permission check for its current draft. The comparison is recorded in
+`artifacts/rust/rw03-permission-display-9a96660/trial-03/verified.json`
+(SHA-256 `411617524c7e054ed62d03cca9e5cfae6984cce89df02f371b7c37a9deff31b0`).
+
+#### Preparing the checked editor draft
+
+The host can cancel a particular pending attempt while keeping the editor
+open. On Fedora, cancellation after a successful complete access report
+made the report unusable. Repeating the cancellation or delivering it
+after a fresh attempt left the new attempt available. The original file
+retained its bytes. A cancellation issued for a different editor with the
+same file also left the pending attempt available.
+
+The [settings session](../../rust/apps/immich-folder-watch/src/settings_session.rs)
+pins the normalized configuration of each apply attempt. Only the complete
+access report for that attempt can prepare the edited YAML. A new attempt,
+an intervening edit (including editing back to the same value), or another
+session with identical settings cannot authorize the earlier result.
+Ordered blocking errors stop preparation. An optional denial permits it.
+The prepared value borrows the editor exclusively and rechecks the original
+directory, file identity and bytes. A failed recheck consumes the preparation.
+The original file stays in place until the separate publication step.
+
+The [application tests](../../rust/apps/immich-folder-watch/src/settings_session/tests.rs)
+also cover lossy input and a replacement containing the original bytes.
+The signed shipping caller's save and restart outcomes are recorded above.
+Publishing under established legacy-writer exclusion and restarting the
+worker on the saved configuration remain open.
+
+The native Fedora TLS test ran the complete sequence twice. The peer
+returned HTTP 403 for asset deletion on both sets of fifteen requests.
+The editor refused the superseded sync attempt and prepared the current
+upload-only draft where deletion was optional. In a third trial the
+untrusted issuer blocked preparation before any HTTP request. The input
+files retained their original digests throughout.
+[Native test and reports](../../tools/rust-qa/config-validation/apply-connection/README.md).
+
+#### Reserved settings entry in the active profile
+
+The application reserves the immediate child name `settings-transactions`
+in each selected profile. The native lookup is relative to the held profile
+directory. A file, directory or link at that name stops normal admission,
+including when the YAML still has one link and its approved bytes. A lookup
+error also stops admission. An occupied name requires inspection of the
+original profile. Its presence alone cannot identify a particular transaction
+or authorize cleanup.
+
+The editor checks at open, before starting an apply attempt and when validating
+a prepared edit. Storage checks before creating the writer lock, after taking
+it and after the first status callback before opening SQLite. Direct database
+and paired-profile initialization and post-drain backups also check the
+profile. Application startup passes the writer's original directory to
+initialization and compares the YAML file used for the recovery set with
+the held file from which it derived the sync account. The initialized
+connection takes ownership of the writer lock and carries it through the
+running worker and its drained state. The Fedora regression observed lock
+contention in all three states. A second writer acquired the lock after the
+drained connection closed. A marker present before the backup prevents
+reservation of its sequence. The host still has to exclude legacy writers
+throughout. The separate replacement experiment below used its own private ledger.
+[Storage fixture](../../tools/rust-qa/storage/README.md#starting-and-restarting-application-storage).
+
+On Fedora x64 the rollback-journal and WAL profiles each ran two starts.
+Each start first encountered a pre-existing marker, and in a separate run
+the first status callback created one. Tracing all eight refused processes
+observed no access to SQLite or the backup directory and no worker thread
+creation. After draining, both backup APIs refused the reservation. Moving
+the fixture marker aside allowed the same sequence on all four starts. The
+shipping store reopened all four post-activity snapshots. The traced results
+are in `artifacts/rust/rw03-reservation-native/trace-receipt.json`
+(SHA-256 `280ddcbb64bb2daa84946994ee711d63f1a5f8a304413f4c74a30b5b081972cb`).
+The application at `94515f9` passed all 266 Fedora workspace tests and all
+18 native validation steps. Its four original C# readbacks are recorded in
+`artifacts/rust/rw03-startup-oracle-local/reserved-settings-94515f9/product-startup/result.json`
+(SHA-256 `4a21d09bd5bf9dc23cb93b1de5f3f30918260eb9a4fb7a172f44b8aaa8e582b6`).
+
+At `982a756` the same eight traced refusals and four C# readbacks passed
+with the lease held by the storage object. One parallel Fedora test saw
+the lock still busy on immediate reacquisition after refusing a foreign
+file. The same test executable then passed 35 isolated and 35 full-suite
+runs. The lock-lifetime assertion now runs in a dedicated test process
+so sibling tests cannot inherit its file descriptors while spawning.
+The trace receipt is in `artifacts/rust/rw03-reservation-native-982a756/trace-receipt.json`
+(SHA-256 `0cd83ac150bd5e3cd031df21c8769af8ebce8b17fba428596088da28ed7cfe6c`).
+With the isolated lifetime trial, Fedora passed all 266 workspace tests
+and all 18 validation steps at `36c3a0a`. On Ubuntu x64 and ARM64,
+the ordinary inventory workers built from the 14 reviewed source inputs
+at `94515f9` both matched their compiler receipts and were accepted by
+the installed-application oracle.
+[Native Ubuntu worker builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46299889528).
+
+At `94515f9` all four native platforms exercised the reserved configuration
+with both journal modes. On each platform eight startup refusals left the
+database and backups intact, four post-activity snapshots reopened in C#,
+and the post-drain refusal preserved both backup sequences. On the local
+Windows x64 guest the independent NTFS observer recorded 406 name events,
+including both parent directory IDs for the fixture's reservation moves.
+[Ubuntu and Windows ARM64 results](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46299889658).
+
+On Windows x64 the local Server 2025 guest at `767eb8e` ran 36 original
+test executables, passed 244 ordinary tests and passed the four separately
+exercised TLS cases. The five reservation and lease-lifetime cases are in
+the guest logs. The readback is
+`artifacts/rust/local-windows-server-2025-x64/20261129/rw03-settings-reservation-767eb8e/verified.json`
+(SHA-256 `c26ad46c6e12a1086eae4e7d319879948c7974be89d172c8675bd5d01c9278da`).
+In a separate local guest run at that revision, both journal modes retained
+the writer lock after drain and released it after close. All eight refused
+starts and eight refused backups preserved the fixtures. C# reopened the four
+post-activity generations. The independent NTFS observer recorded 406 events.
+The guest shut down and its four base files matched their original hashes.
+The readback is
+`artifacts/rust/local-windows-server-2025-x64/20261129/rw03-storage-767eb8e/verified.json`
+(SHA-256 `41f594f8a417c5cf7fc5425a0ab3020184564bcf86c26470dc509c8df3676de6`).
+
+The local x64 guest also ran both ordinary executables from the
+[combined compiler](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46301290136).
+The storage and transport program exercised SQLite, a WebSocket ping and
+five upload retries. The ordinary CPU editor showed the file edit on screen
+and produced 148 GDI blits containing meshes. Explorer's Open, Restart and
+Quit menu selections reopened the editor, retired the original worker and
+then stopped its replacement. The guest readback is
+`artifacts/rust/local-windows-server-2025-x64/20261129/ordinary-dual-767eb8e/verified.json`
+(SHA-256 `6c528bbbfca39a6c89973512b70b8f6781225e29a1c2aef504bb28c01513c63f`).
+
+At the same revision both native Ubuntu workspace archives passed 266 tests,
+including the leased worker regression. The ordinary editor opened on X11
+and Wayland on both architectures. The Windows ARM64 workspace passed 246
+regular tests, including the five reservation cases. Its ordinary editor
+rendered through DX12 WARP and retained HWND 590220 across Close and Open.
+The companion ARM64 executable read back SQLite timestamps at 100 ns
+precision, exchanged a WebSocket ping and exercised five uploads. These
+desktop observations do not cover mixed-DPI monitors or a connected RDP
+session on Windows ARM64.
+[Native workspace and storage](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46301290324) ·
+[Ubuntu ordinary editor and transport](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46301290201) ·
+[Windows ARM64 ordinary editor and transport](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46301290140).
+
+For restart, `verify_generation` takes a private backup root, profile ID
+and exact sequence supplied by the caller. The startup backup and a later
+settings backup use different sequences for the same profile. Even a sole
+valid generation does not identify which edit was interrupted. Abandoning a
+stage requires a durable record independent of the reserved profile entry
+that identifies the settings generation and the staged file.
+[Generation verifier](../../rust/crates/ifw-persistence/src/recovery.rs) ·
+[Settings backup](../../rust/apps/immich-folder-watch/src/settings_session.rs).
+
+#### Private copy of a checked settings change
+
+`BackedUpSettingsApply::stage` rechecks the editor and its original file
+under the drained worker's private lease. It reserves a fresh directory
+next to the specific post-activity backup and writes the proposed YAML there.
+`proposed.yaml` and `proposed.witness` are two hard links to the file created
+by that operation. The 204-byte `settings.manifest` contains the eight-byte
+`IFWSTG01` identifier, the original IFWREC01 manifest, the proposed byte
+count and SHA-256, and the file's 24-byte volume and object ID. The sealed
+backup retains its original three members.
+
+After restart, `verify_settings_stage` takes the owner's stable private
+backup root, profile ID and exact sequence. It verifies the original backup,
+the entire stage inventory, both links, the recorded identity and the
+proposed bytes. Failure leaves the observed entries available for inspection.
+The Linux writer syncs the files and affected directories. On Windows the
+host supplies a private inherited ACL and file flushes are part of the
+process-restart check. Windows power-loss durability remains unverified.
+Writing a stage leaves the live configuration in place. Publication under
+exclusion of the installed C# writer remains open.
+[Stage format and verifier](../../rust/crates/ifw-persistence/src/recovery/settings_stage.rs) ·
+[Native procedure](../../tools/rust-qa/storage/README.md#starting-and-restarting-application-storage).
+
+When creating the Windows proposal's second name, Rust checks the ordinary
+output handle against `proposed.yaml` in the held staging directory. It
+creates `proposed.witness` through that file object and directory with
+NTFS replacement disabled. The stage still reopens and verifies both names
+before writing its receipt. The native regression cases use the same
+write-only creation mode as the application and check an occupied witness
+and a source name rebound to a different file containing identical bytes.
+[Windows adapter](../../rust/crates/safe-fs/src/windows.rs) ·
+[Native file tests](../../rust/crates/safe-fs/tests/handles.rs).
+
+A separate API trial on the local Server 2025 x64 VM used the same
+directory access and synchronously reopened the held output for attributes.
+NTFS created the second name and returned Win32 error 183 for an occupied
+name. The host verified both file identities, contents and link counts.
+The original guest ZIP has SHA-256
+`653b6f2065973aed135596f1b1db3e46d5557fb5f98db6112b68f3d44e4f365f`.
+Independent source review of `1a9bce5` found no blocking defect in the
+private stage operation. The installed Windows profile and its recovery
+after power loss still require separate evidence.
+
+At `e5978bf` all 18 native workspace checks and 291 regular tests passed
+on Fedora x64. The signed 3.0.4 Flatpak and Rust editor ran on a private
+desktop with the inventory worker built from the new 14-file source list.
+The tray replaced worker 12 with worker 63 and Quit stopped the latter.
+The shipping GUI reopened and the disposable user installation was empty
+after removal. The Fedora workspace report in
+`artifacts/rust/feasibility/rw03-windows-proposal-e5978bf/result.json`
+has SHA-256 `30a9168eb6b241681441f71986873e83d68e558f4c336d7217bfc8842e735d5c`.
+The installed trial in `artifacts/rust/shipping-flatpak-interop/same-id-joba2tzw/result.json`
+has SHA-256 `cbf59125ec66e7768700b697a9d3cdc5b16939e6736d7396d6e49337e4af3d8a`.
+
+Both native Ubuntu compilers also reproduced the previous worker and GUI
+binaries from the updated inventory. Each worker receipt matched all 14 Git
+sources. The original x64 and ARM64 archives and separate compiler-stream
+checks are recorded in `artifacts/rust/rw03-nt-proposal-workers-e5978bf/verified.json`
+(SHA-256 `27002702412d24638638833e92156967908bc7dfb770a802489d273738d49c8f`).
+[Ubuntu native builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46323143303).
+
+The native Windows x64 workspace at `e5978bf` passed 258 tests and four
+separate TLS and permission cases. Both new NTFS tests passed. A fresh
+local 3072 MiB guest ran the archived Rust storage executable through
+four product stages. Across DELETE and WAL, 28 fresh verifier processes
+checked the staged files and their identities. The shipping C# loader
+read four staged configurations and reopened all four continuation backups.
+The workspace and storage reports in
+`artifacts/rust/local-windows-server-2025-x64/20261130/rw03-witness-e5978bf-{workspace,storage}/verified.json`
+have SHA-256 `5fc5668202de3eb0c35a2f2db4eeffe6c7c35aba7725cc24d9c1500e3a727c66`
+and `710d5caeb30c7b5f8791aa6e42fedb1aa2bc4d678dd90862b804f49eec6ac59e`.
+[Native Windows x64 storage procedure](../../tools/rust-qa/windows-local/storage.md).
+
+The same x64 compiler revision passed SQLite, WebSocket and five upload
+retries on the held files. The ordinary CPU editor and its wgpu control
+changed 209 and 177 filename pixels respectively. Explorer opened the
+editor, stopped worker 3480 on Restart and stopped its replacement 3808
+on Quit. The offline guest returned to Default and released its slot
+after shutdown. Its original 49-member ZIP has SHA-256
+`8aae19b286a79d9a91fe2774fc262353fed2e6b60be6f145f223b5d7de2366cf`.
+The host replay in
+`artifacts/rust/local-windows-server-2025-x64/20261130/ordinary-dual-e5978bf/verified.json`
+has SHA-256 `ee21c52935ac45f2c3bb583035343ce29b7f1c452ab734081bef11a0d0f136fa`.
+[Local VM procedure](../../tools/rust-qa/windows-local/README.md#ordinary-editor-and-transportstorage-from-one-windows-x64-build).
+
+The three hosted native jobs at `e5978bf` passed. Windows ARM64 ran both
+new NTFS tests among its 260 passing workspace tests. Each Ubuntu target
+passed 291. On each host the shipping reader reopened four staged YAML
+files and four SQLite snapshots in DELETE and WAL modes. The verifier
+reopened the proposal 28 times per host and the four worker continuations
+preserved the SQLite row IDs. The two Ubuntu hosts also passed the private
+Linux publication and restart in each journal mode. The six original native
+archives matched their Actions digests. Their combined verification in
+`artifacts/rust/rw03-windows-stage-witness-hosted-e5978bf/native-summary.json`
+has SHA-256 `83fddf5d0d54654d04dfdc08c125ca0758cc8bb6e8993262419fe8d09b6ee071`.
+[Native workspace and shipping reader comparisons](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46323143626).
+
+On Fedora x64 four stages passed 28 fresh-process checks. C# reopened four
+copies of the proposed YAML and four corresponding database snapshots.
+The original 604-byte YAML and 45,056-byte database compared byte for byte
+before and after each stage. In WAL mode the independent reader also compared
+the 32,768-byte SHM and the WAL (53,592 or 24,752 bytes). Both rollback-journal
+snapshots had no sidecars at those observation points. The result is
+`artifacts/rust/rw03-startup-oracle-local/checked-private-stage-03/product-startup/result.json`
+(SHA-256 `17912a7fd794babd16d475ee34d03dd53b5513c2fcdcc3bf40b3a7bdfbb3917d`).
+
+At `2fa06ef` Fedora x64 passed all 18 workspace checks and 269 regular
+tests. Its separate startup exchange reproduced all four stages and each
+C# readback (result SHA-256
+`f53c9c25ac4e49922ca8914da89d9f2ac11b5cfca4c1777b738fffd38c1d9104`).
+Both native Ubuntu machines passed 269 regular tests. Each independently
+produced four stages, 28 verifier calls, four successful C# YAML reads and
+four C# snapshot reads. The Windows ARM64 workspace passed 249 regular
+tests. On the local 3 GiB Windows x64 VM, 36 native test executables passed
+247 regular tests and the four separately executed TLS cases. Each target
+exercised the native hard-link identity checks. The original native Plasma
+compiler archives also bound each Ubuntu inventory worker to the same
+14 reviewed source inputs.
+[Hosted native storage and workspace checks](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46306102483) ·
+[Ubuntu worker compilers](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46306102306) ·
+[Local Windows x64 procedure](../../tools/rust-qa/windows-local/storage.md).
+
+The Windows ARM64 storage archive at `2fa06ef` passed the same 28 verifier
+calls and eight C# reads as each Ubuntu archive. The independent replay
+checked the four settings manifests and both PE machine types. The combined
+hosted replay is `artifacts/rust/rw03-settings-stage-hosted-2fa06ef/native-summary.json`
+(SHA-256 `c56579303526439c13dc864638bfabc988f11cc0055c43f734a23d9f063d46ea`).
+
+The same Windows x64 compiler revision ran the full storage comparison in
+the local guest. Four stages passed all 28 restart calls. The shipping C#
+reader reopened all four proposed YAML files and all four corresponding
+database snapshots. An independent NTFS trace matched 634 events against
+the four original pairs, substitutions and restorations. The Windows run
+retained the original VM archive (SHA-256
+`deaabb92b617cef4977a4c71684c17f6009ad38b64112810fa29141f6790dca4`).
+The cross-target record is
+`artifacts/rust/rw03-settings-stage-hosted-2fa06ef/four-targets.json`
+(SHA-256 `5aa65b4e821ea8178fa3bff8b3f7f5aa620f172d46a540d1e2e37a635cff27b3`).
+
+#### Discarding a private settings proposal
+
+The drained writer or a freshly opened editor can discard the selected
+proposal. After restart the editor requires the existing empty profile lock
+and the approved live YAML. The host supplies the private backup root, profile
+ID and sequence. It protects that root and excludes the shipping writer.
+An ordinary resume leaves the proposal available for review. Explicit
+discard renames its original link to `discarding.yaml` without replacing an
+existing entry. That name records the decision for the next process. The
+owner checks the original generation, both aliases, file ID and payload
+before it truncates and flushes the file. A completed discard retains both
+empty links and the original 204-byte receipt. The original readable
+proposal and an already empty file are the two legal payload states after
+the rename. Any other contents require inspection.
+[Recovery implementation](../../rust/crates/ifw-persistence/src/recovery/settings_stage/discard.rs) ·
+[Native startup and restart checks](../../tools/rust-qa/storage/README.md#starting-and-restarting-application-storage).
+
+A Fedora x64 fault trial used the production persistence path on seven fresh
+stages. Six owners stopped under an external debugger and were killed on
+either side of rename, directory sync, truncate or file sync. Each process
+held the profile lock at termination. The seventh run was a normal control.
+In every case a reader opened before the discard observed EOF on its
+original handle after completion, and the original active profile and both
+backup generations retained their contents. The captured source hashes,
+breakpoint addresses, process exits and file identities are in
+`artifacts/rust/rw03-settings-discard-product/death/runs/fedora01/result.json`
+(SHA-256 `ffd6e2b052bd863386808ebd102566d22b6d6ada33236bdd79de52f90202e1df`).
+The trial covers process termination on that filesystem. Power-loss behavior
+on Windows and publication of settings to an installed application remain open.
+
+The release-mode Fedora application also exercised four independent discard
+stages with the shipping YAML and SQLite readers. Two proposals were
+discarded by the original drained writer. Two were explicitly discarded
+after reopening the editor. Eight fresh editor calls checked the prepared
+or completed states. All four final inventories bound both empty aliases
+to their original identity with exactly two links. The original staged
+proposals used for the C# comparison remained separately available.
+`artifacts/rust/rw03-startup-oracle-local/discard-owned-01/product-startup/result.json`
+has SHA-256 `67a74d049f54805c19291831d72d5c31d367eb4a45756255c24d2b8d28ebafe2`.
+
+At `68c1cfc` a second Fedora supervisor ran those six termination points
+against the ordinary `storage_startup --begin-discard` editor entry point.
+The debugger controlled only the six fixture processes. Each held the
+original profile lock at termination. A fresh editor finished the recorded
+discard, or waited for an explicit decision when the interrupted owner had
+yet to rename the link. The live profile, three independent backups and the
+separate discard stage retained their contents and identities. All seven
+readers, including the uninterrupted control, reached EOF. The original
+debug executable, compiler input hashes, GDB events and kernel lock probes
+are bound by the receipt at
+`artifacts/rust/rw03-settings-discard-application-death-68c1cfc/runs/fedora01/result.json`
+(SHA-256 `8ef1fc7f87b762615717ac740b2b77fba20126f76c1611cf0a46adb77cc0a075`).
+
+The shipping Apply service invokes its restart callback after successfully
+writing the normalized settings. A failed access check, cancellation before
+the write, or a write error leaves that callback uncalled. If the restart
+itself fails, the written settings remain on disk. At `68c1cfc` all 15
+existing C# service tests passed in a fresh build. The internal Rust discard
+trial therefore compares the original configuration and store independently
+of a successful Apply or a restart in the shipping application.
+[Shipping service tests](../../src/ImmichFolderWatch.Tests.Core/Services/ConfigApplyServiceTests.cs).
+
+In the local Windows x64 guest at `68c1cfc`, the NTFS directory notification
+reported removal of the original name and addition of `discarding.yaml`.
+The observer terminated the still-running editor at that point. A read
+handle that permitted rename and denied writing kept the file at its
+original 1,125 bytes. Both names identified NTFS file ID 562949953620892
+after process exit. Once the reader released its handle, the freshly opened
+editor finished the discard. Both names then identified the same empty
+file, and the recovery manifest remained intact. The normal guest exchange
+had also passed four discard stages and eight fresh editor calls.
+`artifacts/rust/local-windows-server-2025-x64/20261129/rw03-discard-storage/process-termination.json`
+has SHA-256 `454ab2fa78b33af6f0426476d1ba6e39c07786d37c1dd04e2918f9957ec4d4dd`.
+[Local Windows storage procedure](../../tools/rust-qa/windows-local/storage.md).
+
+At `68c1cfc` both Ubuntu targets and Windows ARM64 completed the same
+four discard trials, 28 original stage verifier calls and eight additional
+editor calls as the local Windows x64 guest. On each target the shipping
+reader reopened four original proposals and four corresponding snapshots.
+The archived terminal inventories identify two empty links to the original
+file in each case. All six hosted workspace and storage archives are bound
+by `artifacts/rust/rw03-settings-discard-hosted-68c1cfc/native-summary.json`
+(SHA-256 `8a5df5caca149244f41c598c0c7e17df7abd7a29cbf5bc79bb0c3dc5b5594cd0`).
+[Native workspace and storage run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46308764902).
+
+The local Windows x64 workspace also passed 252 regular tests in 36
+executables and the four separately run TLS cases. Both 3 GiB guest runs
+shut down and released their overlays. The cross-target receipt
+`artifacts/rust/rw03-settings-discard-hosted-68c1cfc/four-targets.json`
+has SHA-256 `d6fe5ca0e0fc99b0926b071e7077451d8e7c5e20f215401f6f4770a4ad280e96`.
+
+#### Continuing the original storage session after discard
+
+A storage owner that has drained its queue can explicitly call
+`QuiescedStorage::continue_after_discard` while the host still owns the
+original logical session. The method checks the active YAML, lock, independent
+backup generations and the completed discard of every proposal created by
+that drain. A partially created stage requires inspection. When those checks
+pass, the new queue takes the original SQLite connection, path comparison
+mode, account context, album ownership generation and cumulative write
+failure count. The original queue stays closed. An actual host restart performs the normal
+last-sync callbacks, tombstone expiry and revocation of owned albums.
+[Application entry point](../../rust/apps/immich-folder-watch/src/storage_session.rs) ·
+[Ownership and failure tests](../../rust/crates/ifw-persistence/tests/recovery_set/settings_discard.rs).
+
+Four release-mode Fedora trials continued storage on SQLite DELETE and WAL.
+The C# reference reopened each corresponding post-activity snapshot. The
+comparison retained the schema, all four tables and physical row IDs. It
+also checked the original album token and the single startup clock call.
+An independent Fedora fault trial exhausted the thread limit before the
+new queue could start. The caller recovered its drained owner, retained its
+lock and retried using the same database connection. A file-size limit
+interrupted a proposal after its directory was reserved. Discarding a newer
+complete proposal left the earlier incomplete operation pending. The
+release-mode exchange after the callback fix is
+`artifacts/rust/rw03-startup-oracle-local/continued-worker-lease-01/product-startup/result.json`
+(SHA-256 `aad9d7155bbed0a463081167e3c91a056ca990f5a885d249256bb8447157c2b0`).
+The two fault cases are in `artifacts/rust/rw03-resume-drained/native-observed-01/native.json`
+(SHA-256 `c5e0a11ec9ac36a234b7034d24a8062d5457c23232a3f911b89982a22dc75315`).
+
+A repair callback can own the last reference to its storage session. If it
+closes that session on the database thread, the worker closes admission and
+allows accepted work to drain after the callback returns. An explicit request
+to wait for that same thread returns `ShutdownError::CalledFromWorker`.
+The thread keeps the writer lock with the SQLite connection, including when
+a callback panics or the detached thread's return value is dropped. A job
+rejected by a full queue drops its callback after releasing the queue mutex.
+The Fedora suite exercised all three paths. An independent source review
+checked the connection and lease drop order in both normal return and
+unwinding.
+[Worker lifecycle](../../rust/crates/ifw-persistence/src/worker.rs) ·
+[Callback shutdown cases](../../rust/crates/ifw-persistence/tests/recovery_set/settings_discard.rs).
+
+At `e35fa3c` the storage comparison passed on all four targets. In the
+local Windows x64 guest the shipping reader additionally opened independent
+copies of each generation 301 and 302 from each journal mode. The active
+album, synchronization clock, four tables and row IDs agreed with the
+original snapshot. The source bound to the native executable transfers the
+original SQLite connection to the replacement queue. The Windows ARM64
+workspace initially refused a lexical album source derived from its
+temporary directory. At `cc3e8a1` the test uses an ordinary native source
+label and the corrected Windows ARM64 workspace passed 258 regular tests.
+Both Ubuntu workspaces and Fedora passed 279 each. The original four-target
+comparison, including the initial workspace failure, is
+`artifacts/rust/rw03-contained-resume-hosted-e35fa3c/four-targets.json`
+(SHA-256 `2edb979866ecacdf0354864ea04822605ca2fb0d686e85fa762486c631b91bcf`).
+[Original native comparison](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46311114821) ·
+[Corrected native comparison](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46312201591).
+
+The corrected release-mode native comparison at `cc3e8a1` passed all four
+continuations on each target. In the local Windows x64 guest, four additional
+invocations of the shipping C# reader opened copies of precisely the
+generation 301/302 snapshots. Their tables and row IDs matched. The same
+guest passed the original stage and discard cases. Its complete storage
+receipt is `artifacts/rust/local-windows-server-2025-x64/20261129/rw03-continued-cc3e8a1-storage/verified.json`
+(SHA-256 `3db1fa03e491204a4fa581e815a5411864d1c8b37768ca8f80931042509e3b17`).
+The separate Windows x64 workspace passed 256 regular tests and four TLS
+cases, including the corrected album case and both callback regressions.
+Both guests shut down and released the single 3 GiB slot.
+The aggregate receipt for all four native targets is
+`artifacts/rust/rw03-contained-resume-hosted-cc3e8a1/four-targets.json`
+(SHA-256 `3f4fd1f4b5e8703976d072212f23d854eb72455319b962a2131ee6eee1af8501`).
+
+#### Applying checked settings on a private Linux profile
+
+`BackedUpSettingsApply::publish` consumes the checked edit after its original
+worker has drained. The host owns the private profile, separate private rollback
+root and their stable names and excludes legacy writers throughout. A normal
+startup samples the database identity through a metadata-only descriptor.
+The publisher checks that identity again before preparing the replacement.
+The separate rollback generation still contains the original YAML and complete
+SQLite snapshot. [Application entry](../../rust/apps/immich-folder-watch/src/settings_session.rs) ·
+[Publication and recovery](../../rust/crates/ifw-persistence/src/recovery/settings_publish.rs).
+
+The private preparation contains `apply.manifest` and `exchange.yaml`. The
+324-byte big-endian `IFWAPL01` record embeds the sealed recovery manifest,
+the checked YAML length and SHA-256, and the native identities of the profile,
+backup root, live database, writer lock, original YAML and proposed YAML.
+Both files and their directories are flushed. A no-replacement rename publishes
+the complete directory at `settings-transactions`. An interrupted preparation
+stays under its unique `ifw-preparing-<sequence>` name for inspection and
+cannot authorize a save. Ordinary startup refuses a pending transaction.
+
+Under the same lock, the Linux adapter atomically exchanges the two ordinary
+single-link files using their held parent directories. The old reader retains
+the original bytes. The proposed inode becomes `config.yaml`. After comparing
+both files again and flushing both directories, a no-replacement rename retires
+the reservation to `ifw-applied-<sequence>`. Its private `exchange.yaml`
+retains the original inode. The host must protect these history directories
+along with the profile and rollback backups, including previous API keys.
+
+After an interrupted call the host supplies the expected profile ID, sequence
+and approved YAML digest independently. Recovery reacquires the persistent
+writer lock and compares the original rollback generation, file contents and
+both identities. It can complete either side of an interrupted exchange and
+read back an already completed history while its configuration is still active.
+Before the exchange the owner can also withdraw approval explicitly, for
+example if the filesystem refuses the native operation. Its private
+`ifw-withdrawn-<sequence>` retains the proposed bytes for inspection.
+A withdrawn sequence cannot authorize a subsequent exchange.
+[Recovery tests](../../rust/crates/ifw-persistence/tests/recovery_set/settings_publish.rs).
+
+After publication `QuiescedStorage::restart_after_publication` verifies the
+completed history, closes the old connection and carries the original writer
+lock into normal startup. A fresh rollback sequence records the published
+configuration before the new worker revokes old album authority, restores
+the saved account's clock and expires tombstones. A restart failure leaves
+the published YAML in place. The application tests observed lock contention
+during the old connection's closure, the new connection's startup and expiry.
+The old queue stayed closed and the new worker refused the old album token.
+[Application restart tests](../../rust/apps/immich-folder-watch/src/storage_session/published_restart_tests.rs).
+
+On Fedora x64 the native release example applied the checked edit and restarted
+the worker with each SQLite journal mode. The original reader still saw the
+original inode. A fresh Rust editor and the shipping C# reader opened the
+published configuration. Generations 402 and 502 contained the original and
+new YAML respectively. Each standalone SQLite image matched the independent
+control for the schema and every row ID in the four state tables. In both
+cases the old queue and its album token were refused after restart. The
+original run is `artifacts/rust/rw03-startup-oracle-local/private-publication-restart-01/product-startup/result.json`
+(SHA-256 `e9a1d190c05c54c2b4208dde25c60adc7a1e26df4a556b7e5517d9128e85cc98`).
+[Native exchange](../../tools/rust-qa/storage/README.md#starting-and-restarting-application-storage).
+
+On Btrfs an external observer killed that release executable ten times across
+the reservation, exchange and final archive renames in DELETE and WAL modes.
+Four additional fresh recovery processes received a kernel flush error before
+the exchange and preserved the active YAML and backups. Subsequent recovery
+reopened the correct result. The workspace and the fault trial used the same
+release ELF (SHA-256 `cb876228bcd89a20c01f419856408315a8da920c0793a5de1b8d9b96320f7ea3`).
+The original observations are in
+`artifacts/rust/rw03-linux-publication-faults/final01/result.json`
+(SHA-256 `172b9b018d5224c14c2d2e0cbfd6cec1e9e5a4a252d091e60fabc0fc64a69c3a`).
+The shipping reader opened the active YAML and separate copies of all twelve
+backup controls, preserving their physical row IDs. The detached C# readback
+`final01/shipping-after/verified.json` has SHA-256
+`2e7723f1a3e3b2735d8b4a2065deafe50f264f7e9c133e686b35089fd12a0ba2`.
+[Native process and flush faults](../../tools/rust-qa/storage/publication-faults/README.md).
+
+At `fc86f79` Ubuntu x64 and ARM64 each ran the publication and worker
+restart with both SQLite journal modes. The shipping reader opened the new
+YAML and its store reopened a rollback copy. An independent reader compared
+six databases per case, including both backup generations, against the
+expected contents and row IDs. Fedora and both Ubuntu hosts passed 291
+regular workspace tests each. Fedora passed all 18 native checks.
+Windows ARM64 passed 258 regular tests and exercised its four staging,
+discard and continuation cases. The six original hosted archives are
+bound by `artifacts/rust/rw03-linux-settings-publication-hosted-fc86f79/native-summary.json`
+(SHA-256 `c56b7643d15c5c630477ecbb32f7840bf685273a01f9c842e8dd4daec3c0b83c`).
+[Ubuntu workspace and storage archives](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46317825740).
+
+The corrected editor readback at `3c89efc` matched both journal modes on
+both Ubuntu targets. Each report contained the expected boolean and the
+approved YAML digest. The six native source and runtime archives were
+verified against their Actions digests. The aggregate
+`artifacts/rust/rw03-linux-settings-publication-hosted-3c89efc/native-summary.json`
+has SHA-256 `16fbc75bf9730c652dd74091d2714c09d10813ee7295217e00d6a34e1939fb33`.
+[Corrected native workspace and storage comparison](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46319793296).
+
+The local Server 2025 x64 VM passed 256 regular tests from 36 native
+test programs plus four separate TLS cases at `fc86f79`. On a fresh
+3072 MiB guest the storage comparison covered four stages, 28 verifier
+calls, four discards and four worker continuations. The shipping C#
+reader opened all four returned continuation backups. Both guests shut
+down and their base media matched the original hashes. The workspace
+and storage validation reports under
+`artifacts/rust/local-windows-server-2025-x64/20261129/rw03-publication-fc86f79-{workspace,storage}/`
+have SHA-256 `8e65fc602e6ba3629b4b537df5f726b228e3c08514b6add8e24f9d9ca4611b72`
+and `62f8953e2d5bb9348c701a327c68fa1bab63e2c486ab08258535a15a4956d3c0`.
+[Local x64 storage observer](../../tools/rust-qa/windows-local/storage.md).
+
+At `3c89efc` the local Windows Server 2025 x64 guest also verified the
+combined SQLite and WebSocket executable, all five held-file upload retries,
+and filename edits in both the ordinary CPU editor and its wgpu control.
+The native Explorer menu reopened the editor, replaced its inventory worker
+on Restart and stopped the replacement on Quit.
+[Original x64 guest and compiler receipts](../../tools/rust-qa/windows-local/README.md#editor-uploads-and-explorer-menu-at-3c89efc).
+
+On Fedora 45 x64 the signed 3.0.4 Flatpak and the Rust editor used two
+private branches of the same application ID. The tray restarted inventory
+worker 12 as worker 63. Both workers scanned the synthetic files and exited
+cleanly. The signed GUI reopened after Rust quit, and the disposable user
+installation was empty after cleanup. The original observer result in
+`artifacts/rust/shipping-flatpak-interop/same-id-0v6xe03w/result.json`
+has SHA-256 `707d30c92e871528b0730b8e8dba21b3fa124bd4daf7da45ecc12a7283b181e0`.
+[Installed tray observer](rw02-instance.md#restart-and-quit-from-the-installed-rust-tray-with-live-inventory).
+
+Both Ubuntu Plasma archives bound their native GUI and worker to the
+same 14 worker sources as Fedora. The installed observer selects the
+measured worker for the compiler host. The independent archive readback
+`artifacts/rust/rw03-private-publication-workers-fc86f79/verified.json`
+has SHA-256 `7516104c3416925a6a0fa9e135d6c7c2e4e3d3310577e3f7730f32a71a910521`.
+[Original Ubuntu worker builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46317825975).
+
+Independent review of the product at `342d3ff` covered the private
+namespace, pending and archived acknowledgements, both sides of the
+exchange, and writer lifetime across the new SQLite connection. The review
+found no blocking defect within that scope.
+
+At `3c89efc` a native Ubuntu x64 guest acknowledged a settings save in
+each SQLite journal mode. The host terminated its own QEMU process and
+booted the same ext4 disks again. In both cases Rust rejected an incorrect
+digest, confirmed the original receipt and reopened the edited account.
+Both original backups, six bound filesystem identities and every row ID
+in the four tables survived. In WAL mode the test committed an edit to
+a 4,152-byte WAL while the main database still had its original hash.
+A separate offline read of the final disks matched the live database and
+both backups to the expected change. The records in
+`artifacts/rust/rw03-linux-publication-powercut-91fybr4x/` are bound by
+`result.json` (SHA-256 `016b3bad1c3ff7e4873dd9232e5f57a98f44d6cb85eed996c3ba7710879a5987`)
+and `offline-result.json` (SHA-256 `5848762d0562402307394e2fda7b992325373ce65b3819d82f1a8764904c260c`).
+The host remained powered and the guest device numbering was stable.
+[Abrupt guest shutdown and offline disk comparison](../../tools/rust-qa/storage/publication-powercut/README.md).
+
+Installed-profile admission and power loss during the exchange remain open. The separate [NTFS comparison](rw02-cross-session.md#retaining-the-original-reader-across-an-ntfs-settings-replacement)
+identifies the tested sharing and replacement flags on the local x64 VM.
+The [Windows original reservation](#reserving-the-original-configuration-on-a-private-ntfs-profile)
+binds the real writer and configuration handles before replacement.
+The [private NTFS apply](#applying-checked-settings-on-a-private-windows-profile)
+also binds the replacement and the surviving original after its readers close.
+
+#### Reserving the original configuration on a private NTFS profile
+
+The Windows settings session can reserve the original YAML after checking
+the edit, draining the worker and sealing its SQLite and configuration
+generation. The host controls both private directories and their ancestors,
+supplies the profile ID, sequence and approved proposal digest, and keeps
+legacy writers excluded. The profile uses local NTFS. Its canonical name
+check has room for 4,096 entries including the witness.
+
+The backup root holds the normal checked proposal and a separate
+`ifw-original-<16-digit-hex-sequence>.manifest`. Its fixed `IFWORG01`
+record includes the sealed generation, approved proposal digest and seven
+native identities in order. These identify the profile directory, backup
+directory, writer lock, live database, proposal, live receipt and original
+configuration. Rust writes the same record to a unique live receipt,
+flushes both copies and reads them back. It hard-links the live receipt
+to `settings-transactions` to block ordinary startup, then links the held
+original configuration to `ifw-rollback.yaml`. An earlier reservation
+for the same unchanged configuration has its own receipt identity.
+
+A fresh process claims the existing writer lock and verifies the sealed
+generation, the staged proposal, both receipts and the two pairs of names.
+It reads the original bytes through the rollback name. Withdrawal opens
+that name itself and removes its link. After checking the surviving
+single-link original it removes the guard belonging to the same receipt.
+It can also finish withdrawal if the first process stopped between the two
+link operations. If both links are absent, withdrawal confirms the surviving original
+and receipt. This state also occurs if preparation stopped before the first
+link. The confirmation makes no claim about which transition occurred. A partial preparation can leave private files for inspection.
+A foreign guard or a mismatch requires inspection under the original ownership.
+
+On the local x64 NTFS guest at `25249dd` both product recovery tests passed,
+including two successive saves and a guard left after rollback-name removal.
+A filesystem test expected error 32 while another reader denied delete
+sharing on the original name. NTFS allowed removal of the other name.
+A separate five-case check opened each name in turn. With delete sharing
+denied on the witness itself the selected open returned a sharing violation
+and both names survived. With sharing allowed on either name removal
+succeeded. Marking the file read-only caused disposition to return error 5
+and preserved both names. The regression test now checks the original
+reader and the witness reader independently.
+
+At `25249dd` the local Server 2025 x64 guest ran the original application
+storage executable in both DELETE and WAL modes. Eight process IDs covered
+reservation, inspection, withdrawal and confirmation. In each journal mode
+the native directory observer saw guard creation before rollback-link
+creation and rollback-link removal before guard removal. Both original
+file IDs survived with one remaining link. Independent reconstruction
+matched both 340-byte manifests to all seven observed IDs and the sealed
+generation. Four shipping C# reads reopened the active and sealed copies.
+The netless 3072 MiB guest shut down and released the slot. Its
+`artifacts/rust/local-windows-server-2025-x64/20261130/rw03-original-reservation-25249dd-storage/original-reservations-verified.json`
+has SHA-256 `042809e5170e51604a52147232cbc9d6149a34bd8c63d47321699cc681267bf1`.
+[Original x64 compiler](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46329724707/artifacts/15338385365).
+
+On the same disposable x64 guest, `5304299` passed 262 regular tests
+and four separately executed TLS and permission cases across 36 native
+test executables. The corrected sharing test and both reservation tests
+passed. The test certificate was removed and the guest shut down.
+The local `artifacts/rust/local-windows-server-2025-x64/20261130/rw03-original-reservation-5304299-workspace/verified.json`
+has SHA-256 `5c8c9334fe250255e3d47da557eea888c23f26f42305c49d672616eb35e86fea`.
+[Original x64 workspace compiler](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46331627407/artifacts/15337644575).
+
+The local x64 guest also ran the ordinary binaries from the `6f62fab`
+combined compiler. SQLite and all five held-file upload cases passed.
+After reopening the filename editor the wgpu build showed 209 changed
+pixels and the CPU build showed 177. Explorer Open, Restart and Quit
+reopened the editor and replaced and stopped the worker. The guest restored
+its original desktop and shut down. Its
+`artifacts/rust/local-windows-server-2025-x64/20261130/ordinary-dual-6f62fab/verified.json`
+has SHA-256 `b501b57192c6c225468c5de8b7e0d3936a1137b0da74b4e7133165f2a4c77820`.
+
+The corrected `5304299` workspace on Windows ARM64 passed 264 native
+tests. These included the two selected-name sharing outcomes and both
+application recovery cases. Native Ubuntu x64 and ARM64 each passed 291
+workspace tests. The ARM64 Windows test log has SHA-256
+`6144325a962287abc7c1d323c35d520ceb9d2c985c22adc3e84540b543baf8ee`.
+[Original ARM64 workspace archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46331627451/artifacts/15339540439) ·
+[Native Ubuntu jobs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46331627451).
+
+At `5304299` the separate encrypted loopback SMB run on Windows ARM64
+returned error 3 when the two local-profile tests tried to reserve a
+file on the UNC path. The local NTFS workspace and both journal-mode
+storage checks passed. The SMB fixture now checks that an intact single
+file stays single on refusal and that both names of a pre-existing pair
+survive a refused withdrawal. It requires an observation for each case.
+The host removes its private share and backing directory after testing.
+
+At `a1e11e5` the local Windows x64 guest and hosted Windows ARM64 each
+passed all 18 file-handle tests on an encrypted SMB 3.1.1 share. Each
+log recorded one reservation refusal and one withdrawal refusal. The tests
+checked the surviving names, native identities and bytes. On x64
+the same executable also passed the 18 cases on local NTFS. It ran as
+a standard user. The client's private share and the server's open marker
+matched over `::1`. The guest removed the share, its backing directory
+and its temporary Microsoft loopback adapter before shutdown. The x64
+archive `artifacts/rust/local-windows-server-2025-x64/20261130/smb-handles-a1e11e5/qualified-inputs-and-evidence.zip`
+has SHA-256 `7090f4f149d56e11183631b2b37e0475e052cda70482fb21e81288ff031539a4`.
+On ARM64 the native workspace passed 264 tests. Its separate UNC run
+passed five unit and 18 integration tests and confirmed share and directory
+removal. The original ARM64 archive has SHA-256
+`cf4f1dd5317018e31b586e0b95a98c27015c3a5c8504be746406376b10c548a6`.
+[Windows x64 compiler archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46334852795/artifacts/15339638514) ·
+[Windows ARM64 native results](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46334852881/artifacts/15340041931).
+
+The Windows ARM64 storage job at `25249dd` also passed. The original
+archive matched all 435 selected source files. Independent readback
+reconstructed both receipts from the seven native identities, the sealed
+generation and the approved proposal. Fresh processes inspected and
+withdrew each reservation. The four shipping reads preserved all row IDs
+for five mappings, two accounts, an album and a repair in each journal mode.
+The local readback `artifacts/rust/rw03-original-reservation-hosted-25249dd/original-aarch64-pc-windows-msvc.json`
+has SHA-256 `efd9e4ab1cf51fbec42af2cd5177931b5b776bb03b0e7aea2defde869acde4d1`.
+[Original ARM64 storage archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46329724659/artifacts/15338582002).
+
+On Fedora x64 the `5304299` workspace passed 291 tests and all 18 native
+checks. The `25249dd` storage comparison covered 32 synthetic
+initializations with 64 generations. The original shipping readback
+passed all 40 assertions, including committed WAL contents. Its
+`artifacts/rust/storage-native/original-reservation-25249dd/result.json`
+has SHA-256 `c452abae142da6e1be6b104ee6270b68525855c86bb97690fd94bf10cf5e45d9`.
+Both Windows targets type-checked the persistence library, its integration
+tests and the application example after the missing seek trait was imported.
+The independent review of the corrected private reservation identified no
+remaining blocking source defect within its ownership and restart contract.
+
+This original-only operation covers reservation and withdrawal before Windows
+replaces the active YAML. The separately versioned application operation below
+authorizes a specific replacement. Installed-profile admission and power-loss
+durability remain open.
+
+#### Replacing a two-link original through its held NTFS directory
+
+A separate local x64 experiment selected the active name relative to the
+held profile directory. The NTFS original already had its rollback link.
+The private writer kept its existing lock and directory sharing throughout.
+With delete sharing on the active file, replacement installed the native
+ID of the candidate at `config.yaml`, removed the candidate name and
+preserved the old ID and bytes at the rollback name. A fresh process read
+both files after the original readers closed. Denying delete sharing on
+the active name made Windows return error 32 and preserved all three names.
+Denying it on the rollback name allowed replacement and preserved the
+original there. Across the three cases six peer lock attempts were refused
+and three fresh processes acquired the same lock after the owner exited.
+
+The fixture used information class 65 and the replace and POSIX flags on
+one local NTFS volume. The self-contained
+`artifacts/rust/local-windows-server-2025-x64/20261130/ntfs-relative-replacement-01/qualified-inputs-and-evidence.zip`
+has SHA-256 `54f5b4b56458d6ed61e41b8cad37917cdcd9a1088e01b4b3fe43037080a6a3f9`.
+The product now uses this NTFS operation under the private publication
+contract below. Power-loss and installed-profile cutover remain open.
+[Windows file information classes](https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/wdm/ne-wdm-_file_information_class) ·
+[Rename structure and sharing flags](https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/ntifs/ns-ntifs-_file_rename_information).
+
+#### Applying checked settings on a private Windows profile
+
+The settings session publishes the approved YAML after the original worker
+has drained and sealed a generation. The host owns the private directories
+and their ancestors, excludes other writers and supplies the profile ID,
+sequence and approved digest independently. The profile must reside on
+local NTFS. The backup directory may be on a separate volume that supports
+the private staging and backup operations.
+
+The backup root contains the sealed YAML and SQLite generation, checked
+proposal and `ifw-apply-<sequence>.manifest` (16 lowercase hexadecimal
+digits). Its 372-byte `IFWAPW01` record holds the 132-byte generation,
+proposal length and SHA-256, followed by eight 24-byte native identities.
+In order these identify the profile directory, backup directory, writer
+lock, admitted database, staged proposal, live receipt, original YAML and
+new YAML. The new YAML is copied onto the profile volume and read back.
+The checked names in the profile share the same per-sequence prefix.
+
+| State | Active YAML and rollback | Approval |
+| --- | --- | --- |
+| Prepared | The candidate has its own ID. The rollback name links to the original. | `.receipt` and `settings-transactions` name the same record. The guard is created first. |
+| Replaced, awaiting confirmation | `config.yaml` has the candidate ID. The rollback name holds the original ID and bytes. | The guard still blocks ordinary startup. |
+| Applied | Both survivors have one link each. The candidate name is absent. | The guard has been renamed to `.applied` and still shares the receipt ID. |
+| Withdrawn before replacement | The active original and the uninstalled candidate each have one name. | The receipt was renamed to `.withdrawn` before removal of the rollback link and guard. |
+
+A fresh owner checks both identities even for identical YAML. It can finish
+an acknowledged decision after a process exit. After replacement it may
+only confirm that replacement. If retiring the guard fails after the active
+file has changed, the caller receives `PublicationUncertain` and can recover
+with the same approval. An older approval cannot withdraw a later
+save. A successfully drained session can reopen the published settings and
+start a worker under its existing lock, with a fresh backup sequence.
+The earlier `IFWORG01` format still authorizes only its original reservation.
+See the [native storage checks](../../tools/rust-qa/storage/README.md#starting-and-restarting-application-storage).
+
+At `86b95dc` the native ARM64 storage trial found a diagnostic error after
+replacement. A reader held `settings-transactions` without delete sharing.
+The worker kept the approved YAML at the active name, the original at the
+rollback name and the guard intact, but reported `InvalidFile`. A fresh
+process completed the save in both DELETE and WAL mode. At `a2a725f` the
+product reports `PublicationUncertain` if it cannot retire the guard after
+confirming the replacement. This gives the caller a specific recovery action
+before it restarts the worker.
+[Original ARM64 storage archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46338582770/artifacts/15342315848).
+
+At `a2a725f`, Windows ARM64 and the local Windows Server 2025 x64 guest
+both returned `PublicationUncertain` for the two actual sharing failures
+in DELETE and WAL mode. The first failure left the original active. The
+second left the approved file active, retained the original rollback link
+and kept ordinary startup blocked. A stale approval was refused and two
+fresh processes confirmed the same receipt. In the ordinary save a new
+worker held the original lock, refused the old queue and album handle,
+read the edited account and sealed generation 502. The shipping editor
+read the new configuration, and shipping storage opened a private copy
+of the pre-change generation 402. The SQLite catalog and every row ID in
+its four tables matched the independent control.
+
+The x64 guest independently reopened all eight native identities in each
+journal mode and matched the 372 receipt bytes, the two names of the
+archived acknowledgement and both surviving configurations. Its compiler
+archive was `15341851913`. The original guest transfer had SHA-256
+`df490012feb882c9dcd819e999cfa31e1f293168a153220e9beedc1b342425d0`.
+The independent x64 replay under
+`artifacts/rust/local-windows-server-2025-x64/20261130/private-ntfs-publication-a2a725f-storage/publication-verified.json`
+had SHA-256 `811d4cc9ff1fdb355fd02b7ec7a209e8d9490aa7f4f34475c695ef6a3e2df56d`.
+Windows x64 passed 273 regular tests and four separate TLS checks. Windows
+ARM64 passed 275 regular tests and the 27 checks over encrypted SMB 3.1.1.
+Fedora and Ubuntu x64 and ARM64 passed 291 regular tests each. Both Ubuntu
+targets also verified the shipping worker's download, upload, delete and
+timestamp-repair restarts from the Rust backups. The combined readback
+`artifacts/rust/rw03-windows-apply-a2a725f-evidence/native-summary.json`
+has SHA-256 `4c7885f75cf8c2e36fec0c1d283bc4b67a4da2bafdeb8258306263da1b9068cf`.
+[Native Windows ARM64 and Ubuntu checks](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46339963285) ·
+[Local x64 compiler inputs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46339963294).
+
+On the local x64 VM the same recovery test executable also published
+settings with the backup on a second NTFS volume. The standard account
+could create files with the fixture's initial device permissions but could
+neither rename nor delete a control file. SQLite then refused the initial
+backup before application. On a second fresh VHD, adding delete access at
+the device allowed both controls and the complete product test to pass.
+The staged and sealed copies stayed on the backup volume. The new active
+YAML and the original rollback file stayed on the profile volume. The
+marker survived and both test VHDs were removed. The paired guest ZIP under
+`artifacts/rust/local-windows-server-2025-x64/20261130/private-ntfs-publication-a2a725f-volume-rights/`
+has SHA-256 `90b3f0dc85b7f9b64f4830affc66de02b19f9eb0539ac3b679f8d07a8112a665`.
+
+The installed Linux interop observer accepts the three worker executables
+measured with this change. On Fedora x64 the installed Rust tray restarted
+its inventory worker and quit, then the signed 3.0.4 app reopened. On both
+Ubuntu architectures the original worker tracked the changed inventory
+while its GUI was hidden, then drained on Quit. The ARM64 Plasma menu also
+replaced the worker (PID 100 to 280). The x64 Plasma guest could not be
+reconstructed in this run because the Ubuntu snapshot returned HTTP 503.
+The jobs retained the separate desktop and worker results. All three
+binaries were refused by the preceding observer and accepted after pinning
+their native receipts. The archive comparison is
+`artifacts/rust/rw03-ntfs-application-workers/verified.json` (SHA-256
+`e992f094ad491966f7cdb0070466e144158df61023de3d0c10f356148549ce8e`).
+[Native Ubuntu worker and menu observations](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46338582954).
+
+#### Abrupt guest loss after an acknowledged Windows save
+
+**Failed on local Windows Server 2025 x64 at `a2a725f`.** The standard
+account used the same native storage executable as the ordinary publication
+trial (SHA-256 `f696a1f54fef6dd9737d70f47f5629f8262cadd44447ad46ac10a8c5465d0220`).
+Each disposable guest committed a synthetic row edit, applied the known
+YAML proposal and acknowledged sequence 402. The host checked its approval,
+the receipt and both sealed generations, then terminated its own QEMU process
+with SIGKILL. The guest had one private OS overlay, 3072 MiB and no network.
+
+| SQLite mode | Time from observed acknowledgement to SIGKILL | Result after restart |
+| --- | ---: | --- |
+| DELETE | 33.724 ms | Windows failed to open the rollback name. An independent unmounted NTFS read after that boot found the original bytes at `config.yaml`, the approved bytes in the candidate and no rollback or `.applied` name. |
+| WAL | 25.570 ms | Windows saw the original file ID at `config.yaml` with one link and 604 zero bytes. The rollback name, guard and `.applied` were absent. The candidate and stage held the approved bytes. The two surviving receipt copies matched the original acknowledgement. |
+
+For both runs all six file hashes across sealed generations 2 and 402
+matched their pre-cut values. The WAL edit had committed in a 4,152-byte
+WAL while the main database hash stayed unchanged. The three additional
+diagnostic copies in `before-publication` also contained only zero bytes
+in the WAL guest. These are separate from the two sealed product backups.
+The native observers stopped before invoking application recovery or the
+C# reader because the expected rollback file was missing. The DELETE guest
+needed a copy of the original test firmware variables to boot the same OS
+overlay. Its first recovery boot had stalled before an OS disk read.
+The WAL test preserved a copy of the OS overlay before any recovery boot.
+
+The native WAL publication and recovery serial streams have SHA-256
+`97a7e1c429c315e38b33c0fb7281bd0c08eb511efbd112db4e51854501e6227f` and
+`17d79032d92ef8d13626634d32189c7a2bcd5b5f34b84aedc7ac0482c5ffbc1e`.
+The DELETE publication and recovery control streams have SHA-256
+`7dbff37e70f7c2179d1587ba841922deef23552ab84ec6d41e705ae160bde15f` and
+`6a31e5b9b8363305c37c76fe79598148a90340f67cab9110c7fba76c40eb285f`.
+The independent DELETE inventory is retained under
+`artifacts/rust/rw03-windows-apply-a2a725f-evidence/delete-post-control-ntfs/result.json`
+(SHA-256 `a27ad0f1570c4d9e6e7d2c3c9b94bfbe9fab76e9341d14cdc7f1f4f697475607`).
+For WAL, the unmounted reader could not enumerate the synthetic directory
+on the untouched pre-boot disk. After Windows had mounted it on the recovery
+boot, the same reader on a separate frozen copy found the 604 zero bytes and
+the missing rollback name. SQLite integrity, schema and every row ID in all
+four tables matched the independent control, including the size of 8,742
+committed in the WAL. The two offline results are in `wal-pristine-ntfs-r2`
+and `wal-post-control-ntfs` beside the DELETE inventory. Their SHA-256 digests
+are `9d7cc4993774804413672d67c6d5420f941ca5142b25a61606c243ab8c208b37`
+and `c57cf1af0a04a7655da00016566b665e9bf4b82a406a77ec32f72959c4bfbe34`.
+Windows acceptance requires a corrected executable to retain the acknowledged
+active YAML, original rollback, receipts and SQLite generations across
+both abrupt guest stops and reopen them in Rust and the shipping reader.
+
+The corrected storage path flushes the admitted original, its rollback name
+and the guard before replacing the active file. Before returning success it
+flushes both surviving files, the decision name and the local backup
+directories. A fresh process repeats the checks against the approved digest
+and the recorded NTFS IDs. New publication requires both roots on local NTFS.
+An existing V1 transaction with a remote backup and an already installed
+local replacement can be reconciled explicitly. The return value describes
+the observed backup bytes. The remote host controls their durability.
+The Windows x64 compiler type check for `recovery_set` and `storage_startup`
+and all 29 Fedora recovery tests passed.
+
+**Passed on local Windows Server 2025 x64 at `ab0ea09`.** After a successful
+Save, the host terminated two independent disposable guests, 61.231 ms after
+observing the acknowledgement for DELETE and 57.699 ms for WAL. At the
+first inventory after reboot the approved active YAML and the 604-byte
+original rollback retained their expected NTFS identities and
+contents. Rust confirmed the saved state and both sealed backup generations.
+The shipping reader reopened the active and rollback configurations and
+observed the synthetic committed size of 8,742. Before the WAL cut its main
+database was unchanged and the committed edit was in the 4,152-byte WAL.
+All seven original disk and firmware files retained their full digests in
+each trial. This result covers the checked storage publication operation on
+the private local NTFS profile.
+
+The two `result.json` files under
+`artifacts/rust/local-windows-server-2025-x64/20261130/ntfs-cut-ab0ea09-storage/`
+bind the compiler, media, serial and recovery evidence. Their SHA-256 values
+are `98693e1007343df55bb38421c7204ffd35bb7277f1585f096f3e68f756531155`
+for DELETE and `8948955b44f19efe7ac3de33c7a4e333a7416f0cf7cd5c3631218fa582d8394d`
+for WAL. [Local abrupt-restart fixture](../../tools/rust-qa/windows-local/publication-powercut/README.md).
+
+The same local desktop also ran 26 handle tests on NTFS and all 26 on an
+encrypted SMB 3.1.1 loopback share. The standard user verified that a remote
+profile refuses settings publication before staging and reconciled the V1
+record for a remote backup only after the observed local NTFS replacement.
+The server independently identified the open marker for the same account.
+The supervisor confirmed removal of the private share, its data and the
+loopback adapter. The local `ntfs-cut-ab0ea09-smb/verified.json` receipt has
+SHA-256 `bf83c1c9bd03d296a29d608a66e60b41a2e32625ac4b157d53dc4006ba932ca7`.
+
+#### Linux configuration replacement after process termination
+
+A separate Fedora x64 experiment applied the proposed replacement to private
+synthetic profiles on Btrfs and tmpfs. Recovery opened the profile in a new
+process and checked its original sealed YAML and SQLite generation. It could
+identify the active YAML after termination before or after rename, including
+interruptions while removing either auxiliary hard link. On each filesystem
+119 cases included 269 actual process kills. Recovery confirmed 30 original
+files, 24 replacements and eight previously completed transactions. All 57
+ambiguous cases preserved the observed entries, identities and file contents.
+The raw observations under `artifacts/rust/rw03-linux-config-cleanup/native/`
+are bound by `result.json` with SHA-256
+`085482e308207af0d728eae8b34d71f867d040d793f8d8d4e5f494ea8d3a646e`.
+
+The experiment requires an exclusive writer, a private transaction directory
+on the same filesystem, stable file handles on the same mount, and the
+filesystem's support for hard links and unnamed temporary files. The product
+still requires a durable format decision, evidence across reboot or remount,
+and safe admission of an installed profile before it can publish an edit.
+
+### RW-03 initialization of existing databases
+
+The [initializer](../../rust/crates/ifw-persistence/src/initialization.rs)
+takes an existing, admitted v0/v1 database and its known journal mode. It
+reserves the SQLite writer, publishes a consistent backup from a second
+connection, creates missing optional tables, backfills newly created account
+history from synchronized entries and commits under the same reservation.
+A later failure retains any confirmed backup. The returned error reports
+whether the source transaction rolled back or requires inspection. Callers
+must own the profile and keep its database and journal names stable throughout
+the operation. Establishing that ownership during live application handover
+remains a separate requirement.
+[Native comparison procedure](../../tools/rust-qa/storage/README.md#initialization-of-existing-databases).
+
+On Fedora x64, the package passed all six new integration tests. Every
+one of the 64 C# layouts was exercised under both rollback journal and WAL.
+A reader blocked an actual commit after the original backup was published.
+Rust reported the rollback and the backup path, and a retry succeeded.
+Separately, the shipping C# store and the Rust initializer produced the same
+four tables, values and row IDs in 32 native fixture cases. Both starts were
+checked, including the account clock after a metadata-only edit. Independent
+review verified every original and both generations against the shipping store.
+The Fedora receipt under `artifacts/rust/rw03-initialization-local/differential-02/result.json`
+has SHA-256 `251f20dcd9e1cb645882f834737852a2ec5e8d98342b8039db479f76ed25effd`.
+The same directory retains the Rust executable and both C# assemblies.
+
+At `025a367` the Fedora workspace passed 95 tests. An additional process
+interruption trial held a reader until the Rust initializer had published
+its backup and created a rollback journal for the pending write. The trial
+terminated the Rust process in all 30 layouts that required a write. The two
+complete v1 inputs served as controls. After termination, a second Rust start
+reported the unfinalized journal and left the original database and journal
+bytes intact. In each case a fresh profile restored from the published backup
+initialized successfully. The shipping C# store reopened those profiles and
+the controls and matched all 32 independently initialized references across
+the four tables, including row IDs. The Fedora receipt under
+`artifacts/rust/rw03-initialization-interruption/025a367-02/result.json`
+has SHA-256 `b401b14d727a848d352847f1e64116cdb3e9c22e3da50129a67b7a125c0e2ec3`.
+This trial exercised process termination before commit in rollback-journal mode.
+
+A second Fedora trial at `a93ba03` interrupted a larger backfill after
+SQLite had written pages to the main database. The file grew from 37,445,632
+to 37,502,976 bytes, and the 5,632-byte journal retained its recovery header.
+The initializer refused the interrupted pair without changing either file.
+Starting a new profile from the published backup preserved all 80,004 mappings
+and produced the same 80,002 account records as shipping C#. On a separate
+copy, SQLite replayed the journal and recovered the exact original v0 file
+hash. On another copy the shipping C# store recovered the pair and reached
+the same v1 state as Rust. Both receipts and the original files are under
+`artifacts/rust/rw03-initialization-interruption/`. The
+`spill-a93ba03-01/result.json` digest is
+`95bdaa24aa12427643174eee7e029ce3c02cd3dc8cc8b3220540692983a1e591`.
+The `legacy-recovery-a93ba03-01/result.json` digest is
+`1434a82d77f84f9c3ee2b2aea8579861a1656a520d6a4109f28f90be30aedbad`.
+Independent inspection verified the journal checksum and reconstructed the
+original v0 hash from the saved first page and original 9,142-page length.
+Live recovery still needs a durable record tying the profile, configuration
+and backup to the interrupted migration under exclusive writer ownership.
+Restoring an older generation after transfer activity also requires
+reconciliation before deletion resumes. [Cutover protocol](../rust-rewrite-plan.md#cutover-protocol).
+
+On Fedora x64 the shipping 3.0.4 configuration writer replaced `config.yaml`
+while another process held `BEGIN IMMEDIATE` on the sibling database.
+The second SQLite writer returned `SQLITE_BUSY` before, during and after
+the save. A held configuration handle continued to read the original 646
+bytes. Reopening the same name returned a different inode with a changed
+configuration of the same length. The database hash, row IDs, four tables and schema version stayed
+unchanged. This establishes why a migration must own both files and bind the
+original configuration bytes to its specific SQLite backup before changing
+the schema. The native shipping observation under
+`artifacts/rust/rw03-config-generation-5a1afc1/native/result.json`
+has SHA-256 `816707562621d16a52eccbbb687264e3bd7c94577e26f84395611f08bdddd818`.
+
+An offline dependency trial added the previously qualified SHA-256 reader's
+`sha2` 0.11.1 dependency to a private copy of the persistence package.
+The four target graphs reproduced the reviewed features and notices. All
+existing registry entries stayed pinned. The trial added nine registry
+entries, including the conditional Linux ARM64 `libc` dependency. The
+receipt under `artifacts/rust/rw03-recovery-graph-5a1afc1/01/result.json`
+has SHA-256 `bb4fe60b55137b1910f519ec5e95aa0bba2460d2ed02dd1f8406f8a304c3ddab`.
+The [paired recovery implementation](#rw-03-paired-configuration-and-database-recovery) uses this graph. Exclusive application admission remains open.
+
+Six Fedora backup attempts ran the initializer with per-process file size
+limits of 0, 4,096 and 8,192 bytes. Each reported a backup failure and
+rolled back, leaving the original file hash and directory contents intact.
+Without the limit each retry successfully reused the same backup sequence.
+The `file-limit-a93ba03/result.json` digest under the same directory is
+`dfc7f9389b4af43b33b53e47aef481cde26021198c913fbddad7f7e085edfd00`.
+
+At `025a367` the three hosted runners selected .NET 10.0.15 by default.
+They each completed the first set of shipping reads before the reference
+identity check stopped the run. The local x64 VM used its pinned 10.0.12
+runtime and completed both generations and all four worker restarts.
+Its independent result under
+`artifacts/rust/local-windows-server-2025-x64/20261129/rw03-atomic-initialization/verified.json`
+has SHA-256 `0d38553c577da48f74f3f5aa5cb791b892151f5eb15dc61be04b815873689639`.
+At `423e80d` the observer began requesting runtime 10.0.12 explicitly.
+Both Ubuntu architectures and Windows ARM64 then completed all 192 backup
+generations, 384 C# readbacks and twelve worker restarts across the three
+hosts. Independent replay read 864 original database files.
+[Original hosted comparison](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46223311397) ·
+[Pinned runtime comparison](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46223689157) ·
+[Local x64 storage inputs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46223311350/artifacts/15294139627).
+
+At `a93ba03` the initializer passes only a fixed table definition to SQLite
+and backfills history immediately after creating its table. Independent review
+traced the previous CodeQL alert to a tuple containing a presence flag and
+static SQL. Both new configurations checked all 46 source hashes, with 44
+active Rust sources on Linux and 45 on Windows. Each executed 40 queries
+and reported zero findings. [Rust CodeQL results](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46224126406).
+
+The local Windows Server 2025 x64 guest ran all 88 workspace tests from
+the `a93ba03` compiler archive. Rust and the pinned C# reference agreed on
+all 32 native profiles and 64 generations. All four worker restarts passed.
+The guest ran with 3,072 MiB and shut down after collection. The verified
+result under `artifacts/rust/local-windows-server-2025-x64/20261129/rw03-atomic-initialization-a93ba03/verified.json`
+has SHA-256 `07332470ce2112d1e4cd3c72eb19418d3e358dfbb34bf04c22831479dce903d1`.
+[Windows x64 workspace archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46224121142/artifacts/15295750073) ·
+[Windows x64 storage archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46224121125/artifacts/15295257481).
+
+On the same revision, Ubuntu x64 and ARM64 each passed 95 workspace tests,
+and Windows ARM64 passed 88. Each hosted target passed all six initializer
+tests, both starts for 32 native profiles and the four worker restarts.
+Independent replay checked the original compiler outputs, all 192 backup
+generations and 384 C# readbacks across those three targets.
+The result under `artifacts/rust/rw03-initialization-hosted/a93ba03/verified.json`
+has SHA-256 `72ee0a90c34da34cfb336f8b293e29aa4b507d87d1eabece7e331d0a85dff1fa`.
+[All hosted jobs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46224121137) ·
+[Regular PR CI](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46224126308).
+
+For the next RW-03 transfer-history write, seven existing C# store tests
+passed at `a93ba03`. The shipping worker records successful uploads and
+downloads explicitly. Metadata reconciliation and tombstone expiry preserve
+that history. A separately inserted timestamp with a nonzero UTC offset
+moved the recorded instant backwards when shipping SQL compared it lexically
+with a canonical UTC string. The Fedora reference receipt at
+`artifacts/rust/rw03-account-clock-a93ba03/verified.json` has SHA-256
+`7d91877410561cb979217efcdef7cc39809952234e219a77943e346936787146`.
+[Shipping store tests](../../src/ImmichFolderWatch.Tests.Core/Services/SqliteSyncStateStoreTests.cs).
+
+### RW-03 storage startup on the initialized SQLite connection
+
+The Rust application's `StorageSession::start` accepts an existing, admitted
+private profile. It claims the persistent empty `writer.lock` and matches the
+original YAML bytes against the approved digest. The account comes from the
+loaded server URL and key. Startup clears the previous status and hands the
+committed SQLite connection directly from paired backup and initialization to
+the worker. Its first requests revoke album ownership for this account, read
+and report the account clock, and expire tombstones across accounts using the
+UTC time sampled after status publication. Each write has its own commit.
+An error after migration returns its stage and original recovery receipt.
+Normal and implicit shutdown drain accepted jobs and close the connection
+while still holding the profile lock.
+
+The caller controls the directory, its aliases, its ancestors and the backup
+root for the whole session, supplies private Windows ACLs and excludes legacy
+writers. Admission of an installed profile shared with the shipping application
+and wiring to its watcher lifecycle remain open.
+[Application API](../../rust/apps/immich-folder-watch/src/storage_session.rs) ·
+[Native fixture](../../tools/rust-qa/storage/README.md#starting-and-restarting-application-storage).
+
+#### Recovery after draining the application worker
+
+The application can stop admission, finish every accepted operation and keep
+the original SQLite connection and writer lock while creating a new recovery
+generation. The persistence API holds the initialization's configuration file,
+database and private recovery destination together through start, drain and
+capture. The caller sees the number of failed writes. A recovery generation
+contains the committed state, including a successful final operation for
+which the caller collected its receipt after drain.
+
+On Fedora x64 four private starts covered both DELETE and WAL. Each repeated
+backup sequence collided. A second process still encountered the writer lock.
+A different YAML file containing the approved bytes was refused, then
+restoring the original entry allowed capture using the same available
+sequence. In the second phase of each journal a blank account was rejected
+and the drained worker reported one failed write. The shipping C# store
+opened copies of all four post-activity snapshots. The checks compared the
+original YAML, catalog, every row and its row ID, and preserved all eight
+pre-start and post-activity generations across restart. The readback is
+`artifacts/rust/rw03-startup-oracle-local/candidate-03-opaque/product-startup/result.json`
+(SHA-256 `cc0ae14e51107fe191ae40fa449892ae7917b372ef559ede3061f00707b6b050`).
+[Native comparison](../../tools/rust-qa/storage/README.md#starting-and-restarting-application-storage).
+
+A prepared settings edit can now request the recovery generation from its
+drained worker. The application compares both held directories, both
+original file identities and the digests approved by the editor and worker.
+The returned value borrows the editor and writer together. On four Fedora
+starts, both a same-directory substitution and a second profile with
+byte-identical YAML were rejected. The correct editor then used the same
+unoccupied backup sequence. All four shipping post-activity reads and
+eight original generations passed again. The local result at
+`artifacts/rust/rw03-startup-oracle-local/candidate-04-editor/product-startup/result.json`
+has SHA-256 `c79bcf152e227cb12f4305a13a33c14049963faefad426c77c5ca86bb498ab43`.
+
+On the local Windows x64 VM at `018151c`, a separate observer recorded
+334 NTFS events during the four starts. Every start refused the replacement
+at the original name and the copy in a different profile. Both contained
+the approved bytes but had different file IDs. Restoring the original file
+ID allowed the correct editor to reserve the same sequence. C# reopened
+all four post-activity snapshots. The original guest archive has SHA-256
+`2402be356e69d2f48b8708a8e39d89472e8f883e046bf185649c497b29a9e30a`.
+[Native x64 compiler inputs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46294403576).
+
+At the same revision Ubuntu x64, Ubuntu ARM64 and Windows ARM64 each
+completed the four start sequences, preserved eight generations and
+reopened four post-activity databases with C#. The synthetic observer in
+every start required both editor identity refusals. Ubuntu passed 260
+workspace tests on each architecture and Windows ARM64 passed 241. The
+independent readback of the six hosted archives has SHA-256
+`125c64f5ba03f0f7aeb92b3e6e6cc8096be3f5d8c77d004fca67508e083c83f3`.
+[Native workspace and storage results](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46294403523).
+
+The local x64 Windows guest also passed all 239 ordinary workspace tests
+and four separate TLS tests at `018151c`. A progress observer lost a
+temporary directory during the first run. A repeat with the same compiler
+inputs recorded all test results, workspace exit 0, test CA removal and
+guest shutdown. The original repeat archive has SHA-256
+`40ec83c896c9a940bc8d2a058320de1985a3193a7772a75ba7f5b0a35ff4fc6b`.
+[x64 workspace compiler](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46294403564).
+
+At `9ae7773` both Ubuntu architectures and Windows ARM64 each completed
+four starts with the drained worker. The C# store reopened all four
+post-activity snapshots on each target. All eight original generations
+retained their YAML bytes, database digests and sequence numbers. The
+independent comparison checked the four tables and every row ID against
+the C# readbacks. Both Ubuntu targets passed 254 workspace tests each and
+Windows ARM64 passed 240. The verified six-archive readback has SHA-256
+`5fd8dbcde973ca85e26e667fbba09257d5622e3be9a8dfe18564ad975f5476fc`.
+[Native workspace and storage run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46291641349).
+
+On the local Windows Server 2025 x64 VM at the same revision the workspace
+passed 238 tests, three separate TLS tests and four repeated short-path
+tests. Both journal families preserved the eight generations and four C#
+post-activity readbacks. The writer remained held after drain. The guest
+shut down and all four base files retained their original hashes. The
+returned archive has SHA-256 `9923b74c68cbe342d26df3bf0fb4880b9bff93df705c32389421bc33f4844cc3`.
+[Workspace compiler](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46291641357) ·
+[Storage compiler](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46291641386).
+
+At `6c2c0bb` the same native comparison verified all eight generations per
+host on Ubuntu x64, Ubuntu ARM64 and Windows ARM64. Both Ubuntu targets
+passed 259 workspace tests and Windows ARM64 passed 240. On both Ubuntu
+targets and the separate local Windows x64 guest, the TLS peer recorded
+15 requests against each checked draft. The sync report marked the 403 on
+asset deletion as blocking. The upload-only draft prepared after the same 403. The six
+hosted archive readbacks have SHA-256
+`def9ea37e5420b098921bcf999b050ba380174cef0e73d6f51a54e8cdef481e2`.
+[Native run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46292593672) ·
+[Windows x64 compiler](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46292593457).
+
+#### Earlier startup observations
+
+| Native host at `18ef06a` | Workspace tests | Storage startup and restart |
+| --- | ---: | --- |
+| Fedora x64 | 211 | Four starts, including the transfer clock retrieved by a new process |
+| Ubuntu x64 | 211 | Four starts and recovery generations |
+| Ubuntu ARM64 | 211 | Four starts and recovery generations |
+| Local Windows Server 2025 x64 | 196 | Four starts and recovery generations, both TLS trials on the offline guest |
+| Windows ARM64 | 197 | Four starts and recovery generations |
+
+Each host ran both journal families. The first process revoked one album
+binding and removed two expired entries. The second restored the recorded
+transfer time, revoked zero bindings and expired the remaining entry exactly
+100 ns later. Both contenders were rejected on each start. The shipping
+store, raw tables, row IDs, original configurations and paired recovery
+generations agreed. On x64 Windows the 3072 MiB guest shut down and all
+four base files retained their original hashes. Its returned archive SHA-256
+is `65707665a8c75eade8e995138c097e7d203dd1353be32382cc14d4d6cf6e6ec0`.
+[Native Linux and Windows ARM64 runs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46271665457) ·
+[Windows x64 workspace compiler](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46271665426) ·
+[Windows x64 storage compiler](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46271665596).
+
+At `66f3f59` the revised synthetic observer checked all four startups on
+each native target. Ubuntu x64 and ARM64 each passed 211 workspace tests
+and Windows ARM64 passed 197. Each of these three original storage archives
+bound 398 source files, four callback and four separate-process lock
+refusals, and four shipping worker restarts. On the local x64 VM the
+returned storage archive contained 1,325 verified files and all four
+original recovery generations. Its SHA-256 was
+`a1a03071140a1a05077152b282bd0ed2a34acce0a53ae3ff71d2c98fb5b070f9`.
+The three hosted archive readbacks are bound in
+`artifacts/rust/rw03-app-storage-hosted/66f3f59e0f1e/verified.json` (SHA-256
+`073ca1d3a8c46797d8f28acd9678776e1b87d32b06f6de32dde9e733f99cd26e`).
+[Native workspace and storage run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46273856517).
+
+At `18ef06a`, the signed 3.0.4 worker supplied 76 storage observations across
+eleven private startup profiles on Fedora x64. Seven runs reached their first
+watch-source query after a watcher I/O diagnostic. For both WAL and rollback
+journals, Rust matched the status sequence, all four tables and their row IDs,
+including rejection of a future schema, write contention during revocation,
+an invalid stored clock and contention during expiry. The expiry failure
+retained the published clock and earlier committed revocation. Other accounts
+kept their album ownership and clocks.
+
+Four shutdown trials held a competing SQLite transaction while a previously
+accepted write drained. Both explicit shutdown and drop closed admission,
+retained the original writable file and excluded a second Rust writer until
+the queued write finished. Six additional trials covered contention, stale
+approval, a same-length configuration edit and unwinding from status or clock
+callbacks. Callback panics propagate to the host. In a separate real Linux
+thread-creation failure, the OS returned `EAGAIN` after migration. The
+original configuration and v0 snapshot verified, the live database was v1
+and the process released the database and profile lock.
+
+The independent comparison of 32 Rust invocations is recorded in
+`artifacts/rust/rw03-storage-startup-signed/verified-18ef06a.json`
+(SHA-256 `10d9ce49245a5a84341d4cf04e34e2fc4945e791eaa5c4c1395a50f3c1a84e9a`).
+The thread-refusal observations are under
+`artifacts/rust/rw03-worker-startup-thread-refusal/`.
+
+On Fedora, eight further application processes were terminated at observed
+boundaries in a v0 profile, four each with WAL and rollback journals. The
+boundaries were the initial status reset, the restored clock after revocation,
+successful expiry, and a transfer-time commit acknowledged by the worker.
+After each process exit, the OS released the lock. A second application run
+restored the expected clock and performed exactly the writes still due.
+The recovery API restored all fourteen published generations into fresh
+directories. The configuration bytes, SQLite catalog, table contents and
+row IDs matched their respective original states, including the absent
+history table in v0. The six interruptions after migration preserved the first
+generation through the retry. These were process terminations, with the
+host and storage device remaining powered.
+`artifacts/rust/rw03-startup-interrupt/exact-01/verified.json` records the
+checkpoints and readbacks (SHA-256
+`9883dfadb367492f1eb5268e54a52a478b43b4662cb79117822ad1cdcd2c1d35`).
+
+The signed 3.0.4 worker then opened each of fourteen fresh profiles returned
+by the Rust restore API. All reached their first source query after running
+the original initialization, revocation, history and expiry methods. In both
+journal families the generation captured after the acknowledged transfer
+restored its newer clock. The original backups remained byte-identical, the
+four final tables and row IDs matched the signed reference, and the transport
+observer counted zero calls.
+`artifacts/rust/rw03-startup-interrupt/signed-01/verified.json` records each
+restore and signed runtime trace (SHA-256
+`6bf4a6eca532e78a091108c03bffa8e0c6d016b591be771ed16b9caeca0d0fe7`).
+
+### RW-03 source and file mapping reads
+
+The shipping worker loads state for one configured watch source at a time.
+A signed 3.0.4 reference made 90 source queries and 204 individual file
+queries on six initialized Fedora profiles in both path comparison modes and
+all three SQLite text encodings. The source query returned mappings and
+tombstones in stored key order. A malformed timestamp failed the whole
+selected source query while a neighboring file remained readable on its own.
+All SELECTs left the main and WAL bytes intact through the read, including
+failure cases. The comparison data is in
+`artifacts/rust/rw03-source-read-signed/signed-02/verified.json`
+(SHA-256 `6b3f862eab29ad04197a3d22c6bf49df47a0bc00f3a93573cda1f04984abcdb8`).
+For the sync worker, a miss under one uppercase table still requires checking
+the stored display identity. For example, an older profile can store `ƛ`
+under that same key while a newer writer would derive `Ƛ`. Querying just
+the different uppercase forms of `Ƛ` misses the older record. A source
+read must report an error if the identity, complete result or resource
+bound cannot be established. Stored paths remain database values.
+
+The Rust storage worker now exposes a complete source listing and an optional
+single-file result on its original SQLite connection. The application derives
+the account from the approved configuration and resolves ordinary relative
+source labels against that configuration's directory. Each receipt uses one
+committed view, checks the selected records against its row and byte budgets
+and decodes all eleven shipping fields. A failed read publishes no rows.
+SQLite orders the list in the database's own text encoding. A prior check
+of the source identities can serve subsequent indexed file lookups on the
+same worker. It checks for external commits on every lookup and revalidates
+after a local write that could have changed its conclusions. The worker
+retains one source identity and version.
+[Rust reader](../../rust/crates/ifw-persistence/src/mapping_read.rs) ·
+[Focused storage tests](../../rust/crates/ifw-persistence/tests/storage_worker/mapping_read.rs).
+
+On Fedora x64 the final reader matched all 294 signed queries across the
+six original database images. All six copies retained their original bytes.
+The five focused Rust tests cover malformed and oversized rows, exact budget
+boundaries, historical aliases, external commits in both journal families
+and database-native ordering. All 138 persistence tests passed. In three
+16,384-entry trials the median of 120 mixed hit and miss lookups following
+a complete list fell from 312 ms to 0.236 ms. The initial list took
+0.96–1.14 s. A commit on another connection caused one fresh scan before
+subsequent indexed lookups. The independent replay rebuilt the reader from the clean
+`95e6c19` checkout and verified its input files against the Git objects.
+Its receipt is `artifacts/rust/rw03-source-read-replay/exact-95e6c19/report.json`
+(SHA-256 `dd09bcd9d595197013e5af34a01649dd5f7a01147f4285162a531418863c82f0`).
+The source and timing receipt is
+`artifacts/rust/rw03-source-read-implementation/verified.json` (SHA-256
+`59d4465190382c043fdd4b9b10d74fc181ec73ff9527319b4e86057a2c620205`).
+
+The permanent Fedora fixture also exercised the native default path mode.
+Both libraries ran 411 queries over nine profiles. Rust checked every
+returned column, physical key and row ID. The four application starts
+resolved a relative source with surrounding whitespace against the approved
+configuration and selected the right account when both contained the same
+filename. Both observers rejected an intentionally incorrect expected file
+size before reporting success.
+[Native comparison and commands](../../tools/rust-qa/storage/README.md#reading-a-source-and-individual-files).
+
+Independent source review identified two cases at `10fe134`. The reader
+could report an empty result when no qualified uppercase table explained
+a source key in the account or a file key in the selected source. It could
+also refuse a legitimate file match because it considered a table that
+could not have produced the row's source key. The corrected lookup checks
+the source and file together under each table. A plausible alternative
+spelling still blocks an absence claim. After establishing that a different
+source is disjoint under every qualified table, the lookup can skip its files.
+The separate migration and repair checks also examine standalone journals.
+
+On Fedora, the original executable failed all three targeted cases and
+the corrected executable passed them with identical input database bytes.
+The expanded permanent fixture passed 432 queries per language across nine
+profiles. All 144 persistence tests passed, including the corresponding
+deletion and foreign-account cases. The independent reviewer checked the
+corrected source and both example identities. The before-and-after receipt is
+`artifacts/rust/rw03-source-read-replay/paired-negative-02/result.json` (SHA-256
+`41752acc8283a362418fa006f8ec3482a3bb055ebf1ca22159c7f72e826b49bf`).
+
+At `e1416ec`, eight Fedora trials paused the real worker inside a pinned
+SQLite read transaction. The peer changed three rows on a second
+connection. Its WAL commit completed while the original source listing
+or indexed file lookup was paused. That lookup returned the old values.
+The next request saw the committed rows or refused a newly unexplained
+file key. With a rollback journal the peer's commit returned SQLITE_BUSY.
+After the peer rolled back, both requests returned the original state.
+All worker connections reported zero writes. The per-case rows and native
+program hashes are in `artifacts/rust/rw03-source-read-replay/inflight/native-02/result.json`
+(SHA-256 `5366ea86a996e184de18d05464fa6c16ce93725f331d1472a99c880b6d8a2126`).
+
+### RW-03 album ownership on the active storage worker
+
+The application starts its album session by revoking the configured account's
+previous ownership and committing that change. The returned session binds
+subsequent requests to the worker, account and selected legacy casing table.
+Each request checks the database generation inside its SQLite transaction.
+An external commit invalidates the session. A rename requires the exact ID
+and preserves the original row ID. A mismatched removal leaves the binding
+in place. [Album worker](../../rust/crates/ifw-persistence/src/worker/albums.rs) ·
+[Application startup](../../rust/apps/immich-folder-watch/src/storage_session.rs).
+
+On Fedora, the worker exercised the signed 3.0.4 store's 37 operations under
+both path modes and all three SQLite encodings. All 222 database generations
+matched, including schema, row IDs, transfer history and pending repairs.
+The two programs returned equivalent outcomes on 216 calls. The other six
+attempted reads from another account. The released store found no match,
+and Rust rejected the request because the token belonged to the active account.
+All six database states were unchanged. The signed result in
+`artifacts/rust/rw03-album-queue-signed/signed-01/verified.json` has SHA-256
+`c718624ba3e9d8f9516f8505fffe99ccbd146dc6246b8987002b9457bb526270`.
+The Rust replay in `artifacts/rust/rw03-album-queue-signed/reviewed-03/verified.json`
+has SHA-256 `9ce486148787e63114ae9a58c503d25dda45cd051552200f9e8d7b0473ddf34c`.
+
+Four Fedora application starts exercised rollback and WAL profiles. The
+first process bound a directory from the approved configuration, preserved
+its ID through a mismatched removal and moved the binding. The shipping
+store reopened that ID. On restart the backup contained the moved row and
+the active store revoked it. The other account's original row survived.
+All four tables and row IDs agreed with a separate C# control after each
+start. The result in
+`artifacts/rust/rw03-album-queue-signed/product-startup/reviewed-04/result.json`
+has SHA-256 `9ceed62a3060c5ff1b224ccb0e0b095dddb8d3da1bf68ab9b70954019aca2911`.
+[Native startup comparison](../../tools/rust-qa/storage/README.md#starting-and-restarting-application-storage).
+
+The independent review also compared invalid arguments during writer
+contention. Rust now rejects an invalid ID or directory before reserving
+the database. A valid call still reports a busy database. The signed store
+confirmed that the supplied `ſ:moved` can produce the stored key `S:MOVED`.
+The worker validates the supplied name before applying the casing table.
+Its native Windows test also checks that a caller cannot supply a literal
+drive-relative name. Fedora passed 165 persistence tests and Clippy on
+the application and persistence crates.
+
+At `6bbfe33` the local Windows Server 2025 x64 VM passed 229 workspace
+tests and both application TLS trials. In both DELETE and WAL modes,
+the second backup retained `S:MOVED` under its original row ID 2.
+After restart the binding was revoked and the other account kept row ID 1.
+The signed store agreed on both profiles. Four tests also passed with an
+actual NTFS short temporary path, including both corrected journal cases.
+The verified guest readback in
+`artifacts/rust/local-windows-server-2025-x64/20261129/rw03-owned-albums-6bbfe33/verified.json`
+has SHA-256 `6490b319aef48ad732d071cd0ac3478a60ae542485cef4ca443a3f11292a5adb`.
+
+At `0c8a6b9` Ubuntu x64, Ubuntu ARM64 and Windows ARM64 repeated the
+DELETE and WAL comparisons. The second backup kept row ID 2 for the moved
+album on every host. Its physical name was `ſ:moved` on Ubuntu and
+`S:MOVED` on Windows. After restart all three hosts revoked the selected
+account's binding and preserved the other owner's row. The six original
+compiler and worker archives are bound in
+`artifacts/rust/rw03-source-reads-hosted/0c8a6b992382/verified.json`
+(SHA-256 `ad389efe0771d22f58573b0814e30999e0c26c244b53b5a8e5400c936eef06eb`).
+[Three native runs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46286218260).
+
+The worker limits identity fields to 128 KiB per supported encoding.
+If an oversized index entry belongs to another account, a session whose
+account is provably empty can still report missing bindings. Operations
+that require updating such an index return a resource-limit error before
+changing ownership. The native tests also cover a failed commit, incorrect
+session and independently changed database. Album reconciliation with
+the remote Immich API remains a separate work package.
+
+### RW-03 queued timestamp repair writes
+
+The initialized Rust storage worker accepts journal saves and completions on
+its owned SQLite connection. A retry of an identical pending save retains
+the journal. Completion with a replacement mapping checks the original
+mapping and commits both the update and the journal deletion together.
+Completion without a replacement clears the journal and leaves the mapping
+in place. [Queued operation](../../rust/crates/ifw-persistence/src/worker/repair_write.rs) ·
+[Worker regressions](../../rust/crates/ifw-persistence/tests/storage_worker/repair_write.rs).
+
+The signed .NET 3.0.4 store ran 19 operations per profile across six Fedora
+databases covering both path modes and all three SQLite encodings. Each
+operation has its own saved database generation. Across all six profiles,
+the store recorded 78 successes, 12 journal conflicts, 12 stale or missing mappings and
+12 invalid replacement identities. The signed reference in
+`artifacts/rust/rw03-repair-mutations-signed/signed-01/verified.json`
+has SHA-256 `e0bfd566b43d6c81c43fb2aefa9aeed261ef8d5497026ab9dc1355b851138913`.
+
+An independent review identified three differences in which records a write
+must inspect and which error it returns. The released store cleared a valid
+repair despite a disjoint source containing malformed, oversized or offset-free
+journal data. Under ICU 17 it accepted a repeated completion for an absent
+repair whose replacement filename used an equivalent uppercase spelling. A
+conflicting pending repair was reported before reading a large album field in
+the selected mapping. Each difference was reproduced in the original binary.
+The Rust worker now qualifies physical journal keys before decoding their
+payloads, validates the active identity before a repeated completion and checks
+the pending intent before reading the mapping for an update.
+
+With the corrected worker, all 114 receipts and database generations matched
+the signed reference, including the catalog, row IDs, mapping fields and
+journal contents. The 36 rejected writes preserved every table. All six
+additional comparisons, including the wrong-file control, returned the same
+outcome and final rows in both programs. Fedora passed all 160 persistence
+tests. The comparison in
+`artifacts/rust/rw03-repair-mutations-signed/final-03/verified.json`
+has SHA-256 `8e1c39b43ff8bf830060d4b46189622a3a7e2c20bd71e36012ff3dc1ef6a95dc`.
+The six additional results in
+`artifacts/rust/rw03-repair-mutations-signed/fixed-controls-final/result.json`
+have SHA-256 `282239bb4019f869760467b08875e102edb88102687b166d46b57e79cdac085d`.
+The reviewer confirmed closure of all three findings on the corrected worker.
+The portable comparison exercises the 29 repair operations through the queued
+API and the direct adapter separately. The worker run retains its 29 actual
+receipts and 87 before, after and shipping-reference databases. The Fedora
+fixture verified 15 successful requests, six journal conflicts, four stale
+mappings and four wrong replacement identities. [Native procedure](../../tools/rust-qa/storage/README.md#product-timestamp-repair-transactions).
+
+The signed 3.0.4 release reopened each of the 114 actual Rust database
+generations and issued both a file lookup and a journal lookup. All 228
+responses matched the signed reference. Every schema, row ID and table
+survived the two reads. The result in
+`artifacts/rust/rw03-repair-mutations-signed/signed-reopen-01/verified.json`
+has SHA-256 `08994cd58b38a92805b379863e2cd5fa74bb65de96e33b4760667a9524043116`.
+
+At `280c62d` the clean Fedora workspace passed 238 tests and 18 checks.
+Its offline storage archive bound 309 compiler sources. Both native
+executables checked 540 requests each, including 108 journal queries.
+The original C# reader checked the 29 queued repair operations alongside
+the direct adapter. All 87 closed database generations matched.
+[Native comparison](../../tools/rust-qa/storage/README.md#product-timestamp-repair-transactions).
+The complete verified receipt in
+`artifacts/rust/rw03-source-read-replay/280c62d-local-storage.json`
+has SHA-256 `e67808bc4ab60e49fd5532d76f6109b2eda881e27c8af00d8f7cd20540199a9c`.
+
+Both Ubuntu workspaces passed all 238 tests. The local Windows x64 guest
+passed 223 workspace tests and both TLS trials. Each of the four native
+storage runs passed its 29 queued repair cases and 29 direct controls.
+Independent readback checked all 87 archived database generations per
+target. The local result in
+`artifacts/rust/local-windows-server-2025-x64/20261129/rw03-queued-repairs-280c62d/verified.json`
+has SHA-256 `0bbaa430c1502ff8ce2b50f2bdee9288f5eeeb79cb6057589233bc4b5bc3a0d1`.
+The hosted result in
+`artifacts/rust/rw03-source-reads-hosted/280c62daeadb/final-observation.json`
+has SHA-256 `3ebf4ee7816e3ce57727aaa1d9b6e722bb9edb2a0ab02701b2e9e0a60b224034`.
+
+Two Windows ARM64 workspace tests at this revision failed during fixture
+setup. One passed a real temporary directory as a media source and the
+other tried to resolve a historical relative label against that directory.
+Windows reported `UnresolvedMappingKey` and `UnsupportedSourcePath` before
+the intended assertions. The native archive records both errors but does
+not record the spelling of TEMP. Both repair suites now use an explicit
+native logical working directory for synthetic media labels. The SQLite
+files reside in the operating system's temporary directory.
+[Original Windows ARM64 run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46282787977).
+
+### RW-03 reading pending timestamp repairs
+
+The storage worker lists a source's pending repairs in a single SQLite read
+transaction on its initialized connection. A journal can outlive its file
+mapping. Source and account selection therefore use the journal itself. The
+reader checks the selected row count and byte sizes before sorting the file
+keys and decoding the JSON. A malformed last row fails the entire request.
+A relative source in the stored JSON requires the original writer's working
+directory. This read returns labels and performs no filesystem operations on
+them. [Worker implementation](../../rust/crates/ifw-persistence/src/mapping_read/repairs.rs) ·
+[Resource and identity tests](../../rust/crates/ifw-persistence/tests/storage_worker/repair_read.rs).
+
+On Fedora x64, six synthetic databases covered sensitive and insensitive
+paths in UTF-8, UTF-16LE and UTF-16BE. The Rust worker agreed with all 108
+queries to the signed 3.0.4 store, including the order and contents of 414
+returned repairs and 30 rejected requests. The comparison checked every
+timestamp at 100 ns resolution. Expected errors distinguished invalid
+arguments, malformed JSON and an invalid fingerprint. All six original Rust
+database copies retained their bytes. The signed reference receipt in
+`artifacts/rust/rw03-repair-list-signed/signed-01/verified.json` has SHA-256
+`1354d4b183c7a8c25bf7622d3bc1477557829088471fe1d8e5f23e3887f0db9a`.
+The corrected worker replay in
+`artifacts/rust/rw03-repair-list-replay/selected-profile-fixed/result.json`
+has SHA-256 `62e0311213c39b16b2b4b862a906b35d0f8549900909bebdecbd4d2f2a2bca2c`.
+
+An independent review identified a source identity mismatch. A newer writer
+can store the source character `ƛ` under `Ƛ`. A reader whose active table
+distinguishes them must refuse a repair from the other source even if the
+stored key matches the request. The regression failed on the original
+implementation and passed when the selected reader also checked the decoded
+source. A historically valid filename from the correct source remains
+readable. All 152 Fedora persistence tests passed, including the 2 MiB
+SQLite heap test with unrelated 4 MiB records.
+
+The permanent native fixture also runs twelve journal reads on each of nine
+profiles alongside the existing mapping reads. On Fedora the two native
+executables each checked 540 requests, including 108 journal requests. They
+compared normalized UTC values, null fields, original large file sizes and
+stored order in each SQLite encoding. The Rust reader refused the marked
+relative journal when the original working directory was withheld.
+[Native fixture](../../tools/rust-qa/storage/product_journal_reads.py).
+
+The clean `c1f6afb` Fedora build passed all 230 workspace tests and 18
+native checks. Its offline storage archive included 307 source files and
+1,873 verified evidence files. The two executables each checked 432 mapping
+queries and 108 journal queries. The same build also passed four application
+starts, 29 direct repair transactions and 16 deletion generations.
+The independent readback in
+`artifacts/rust/rw03-source-read-replay/c1f6afb-local-storage.json`
+has SHA-256 `ad6e2f78e987e14be541810fd616c9f8bfe7c2598c74881e62665b06e3b1020a`.
+Two more trials paused the worker at the first repair's local-time conversion.
+A WAL writer changed the second record and added a third during the read.
+The first receipt returned the two original records and the next returned
+the three committed records. With a rollback journal the writer received
+SQLITE_BUSY and rolled back. Both receipts then returned the original two.
+The observer and per-record results in
+`artifacts/rust/rw03-repair-list-replay/concurrent/native-01/result.json`
+have SHA-256 `b45eefe702882f15a7b39df428119ab407ef37b93938f167a2c552cdaab0fc86`.
+
+At `c1f6afb`, the two native Ubuntu workspaces passed 230 tests each and
+Windows ARM64 passed 216. The two Ubuntu storage jobs checked 537 queries
+per language and Windows ARM64 checked 543, including the same 108 journal
+queries per target. The local Windows x64 guest passed 215 workspace
+tests, both TLS trials, 543 queries per language and four application starts.
+The hosted receipt in
+`artifacts/rust/rw03-source-reads-hosted/c1f6afb34811/verified.json`
+has SHA-256 `8f7108cb03250471fc229625623ebc8ee366fb876823de4207be16d118901283`.
+The guest receipt in
+`artifacts/rust/local-windows-server-2025-x64/20261129/rw03-journal-reads-c1f6afb/verified.json`
+has SHA-256 `4bae3d0fdb93fd6a5d726626cf567bbae43d196e146091448cf5cec3e687c821`.
+[Hosted native tests](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46280321344).
+
+### RW-03 removing one file mapping
+
+The shipping worker calls `DeleteAsync` during a rename or after successful
+local upload cleanup. The corresponding Rust operation removes the mapping
+identified by its account, source and relative file key. It resolves the key
+and mutates the row in a single IMMEDIATE transaction. The receipt returns
+true after a committed removal, and false after a committed lookup with no
+matching row. A historical alias or a failed commit returns an error. The
+operation changes only `sync_entries`. A pending timestamp repair can
+therefore outlive its mapping, as it can in the shipping store.
+[Shipping implementation](../../src/ImmichFolderWatch.Core/Services/SqliteSyncStateStore.cs) ·
+[Rust implementation](../../rust/crates/ifw-persistence/src/mapping.rs) ·
+[Transaction and row-preservation tests](../../rust/crates/ifw-persistence/tests/storage_worker/mapping_delete.rs).
+
+On Fedora x64 the signed 3.0.4 store and Rust agreed on 84 database states.
+The four sequences contained 28 removals, 32 misses, 20 rejected inputs and
+four initial states. The original store opened each Rust database after the
+worker closed it. It made 1,008 individual reads, 252 source queries, 252
+repair queries, 168 album queries and 168 transfer-time queries. All four
+tables, their row IDs and the catalog matched throughout. Rust preserved
+the original rollback or WAL journal family. The shipping store selected
+WAL on open in both cases.
+`artifacts/rust/rw03-delete-signed/differential-final/result.json` has SHA-256
+`4ab3a8f5aba2d6f44e172415e76ca62a13db76a1f41d3b0459140c6bbb08142d`.
+The same 84 states matched on the reviewed product sources at `e1416ec`.
+The signed comparison and the 65 source and manifest hashes are bound in
+`artifacts/rust/rw03-delete-signed/bound-e1416ec.json` (SHA-256
+`5fc9ad55faae5fbae775318e03071760bc5eba9dad5f400e3d0fef5143c765d2`).
+
+The permanent native comparison extends both writer orders with a repaired
+active mapping, a tombstone and their repeated deletions. Each of its 16
+closed databases was reopened by the shipping store on Fedora. Eight first
+deletions removed a row and eight repeats reported absence. Matching files
+in the other account and source, plus the original repair, survived every
+operation. An independent SQLite reader compared their physical row IDs,
+columns and catalog with the prior generation.
+[Native procedure](../../tools/rust-qa/storage/README.md#exchanging-ordinary-mapped-entries).
+
+The directory-rename path in the shipping worker alternates a removal and
+an upsert for each moved file. At `10fe134` each operation discarded the
+other operation's identity check. The corrected worker can retain its
+account check after a successful removal. After an upsert it can retain
+the source check for an unaffected account or an unambiguous update under
+the same source label. A write failure discards the affected checks.
+An external commit still requires reassessing the committed database view.
+The asset index spans accounts and has a separate size check.
+
+Each Fedora reference database contained 16,384 file mappings. Sixteen
+successive delete/upsert pairs produced the same new row IDs and complete
+four-table state before and after the change. Excluding the first full
+check, the median pair took 14.2 ms with the rollback journal and 7.46 ms
+with WAL, down from 823 and 945 ms respectively in the unoptimized build.
+All 146 persistence tests passed. The programs, ordered measurements and
+physical rows are bound in `artifacts/rust/rw03-rename-sequence/verified.json`
+(SHA-256 `50e62d21efe4ef85523a6221c1a08f773b9a0f8e220943b191fd968142cc6b6d`).
+
+### RW-03 ordinary file mapping writes
+
+The shipping worker uses `SqliteSyncStateStore.UpsertAsync` to insert a
+mapping or replace its file metadata. A separate call records a successful
+transfer. The Rust storage worker accepts the same eleven typed fields on an
+initialized v1 profile. The physical identity consists of the account scope,
+source key and relative path key. The writer preserves the row ID when
+updating a mapping and returns its receipt after committing. A new key
+in case-insensitive mode requires agreement among all three qualified
+uppercase tables. An ambiguous historical identity prevents the write.
+[Shipping store](../../src/ImmichFolderWatch.Core/Services/SqliteSyncStateStore.cs) ·
+[Product implementation](../../rust/crates/ifw-persistence/src/mapping.rs) ·
+[Native exchange](../../tools/rust-qa/storage/README.md#exchanging-ordinary-mapped-entries).
+
+The tables for ICU Unicode 15.1, ICU Unicode 17.0 and managed .NET 10.0.12
+reproduced the reviewed uppercase data from the pinned Unicode releases. The
+managed comparison also decoded the original CoreLib casing table. Native
+build receipts bind the three runtime inputs and the original Unicode
+notice to their SHA-256 hashes.
+[ICU derivation](../../tools/rust-qa/legacy/casing_profiles.py) ·
+[Managed profile and provenance](../../tools/rust-qa/legacy-invariant/README.md) ·
+[Original notice](../../rust/crates/ifw-persistence/src/config_yaml/profiles/Unicode-LICENSE.txt).
+
+On Fedora x64 the signed .NET 3.0.4 assemblies supplied 66 reference states
+across both path modes, including 44 successful writes and 22 refusals.
+The reader checked case variants, distinct accounts, sorted source listings,
+null and empty asset IDs, UTC offsets and the transition from active to
+tombstoned to active. The reference retained the negative row ID of a mapped
+file with an outstanding timestamp repair. The reference receipt is
+`artifacts/rust/rw03-mapping-upsert-reference/signed-01/verified.json`
+(SHA-256 `ae795175ed82609b7ec1c127731830b94e31011bed1973c058a0ff7690610948`).
+
+On its first write to an account the worker checks the stored spellings and
+keys of its mappings and repair journals. When every key agrees across the
+selected profiles, the next ordinary write on that account can use the
+primary key index. The worker checks the SQLite data version under its write
+reservation. A commit from another connection requires a fresh inspection.
+Accounts with mixed historical casing continue to use the full comparison.
+Identity fields are limited to 128 KiB and stored repair JSON to 2 MiB. The
+worker checks field lengths before materializing those values. Unresolved
+historical paths, including unsupported Windows source spellings, and
+out-of-budget records still require migration work.
+
+At `ea8b464` the Fedora x64 build matched all 66 signed reference states.
+The independent comparison checked 1,254 single-entry reads, 594 sorted
+source lists and 330 account clocks on the Rust-written databases. In 318
+historical cases, it checked the catalog and all four tables after each of
+two attempts, observing 480 commits and 156 expected refusals. Eight cases
+using a second SQLite connection showed that a committed change invalidates
+the previous account check. With 16,384 existing rows, the first debug-build
+write took 118 ms in sensitive mode and 380 ms in insensitive mode. Median
+subsequent writes on the same connection took 2.60 ms and 1.72 ms.
+The independent receipt is
+`artifacts/rust/rw03-mapping-upsert-reference/verified-ea8b464.json`
+(SHA-256 `c075464bc50306047b0c375d38268a3aabda981878361ec1e5252055358a91bd`).
+
+In four separate Fedora x64 trials a test observer stopped the writer after
+the first successful write to the original main database. The main-file
+bytes had changed, the rollback journal had a valid header and the caller
+had received no success result. After process termination, a normal SQLite
+reopen recovered the original database byte for byte. The ordinary writer
+then retried both an insert and a replacement in each path mode. A second
+retry preserved the same rows in all four tables. The raw main/journal
+pairs and exact compiler stream are retained with
+`artifacts/rust/rw03-mapping-interruption/ea8b464/verified.json`
+(SHA-256 `cd25bf3c6edfc25314400ab6ea0d94cbc432df7517f6dece54ea5e54ad38c030`).
+
+The same revision passed 203 workspace tests on Fedora and each Ubuntu
+architecture, 190 on Windows ARM64 and 189 on the local Windows x64 VM.
+Each target exchanged 24 writes in both writer orders and reopened eight
+database generations with the shipping store. Direct SQL readback checked
+row IDs and values in all four tables, including the unchanged pending
+journal. The local Windows x64 application also passed both TLS trials.
+The VM shut down and released its 3072 MiB. CI passed. CodeQL ran 40 queries
+over 92 Rust files per configuration. Windows reported zero findings and
+Linux reported the two open Digest findings.
+[Native jobs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46268269243) ·
+[CI](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46268273665) ·
+[CodeQL](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46268273641).
+
+The original hosted archives and their independent SQLite comparisons are
+indexed in `artifacts/rust/rw03-mappings-hosted/ea8b464390d9/verified.json`
+(SHA-256 `41ed925297870a11fe5ca53f2c01307c51546c4961463817e3a4cc802ce7a73e`).
+The local Windows x64 receipt is
+`artifacts/rust/local-windows-server-2025-x64/20261129/rw03-mapping-ea8b464/verified.json`
+(SHA-256 `795595357ca4b5400daa1b9976c21cf93b079a2b87a9e96ebd2328f48e6b9a82`).
+
+### RW-03 expiration of stored tombstones
+
+The shipping worker expires tombstones at startup across all accounts and
+sources. The Rust storage worker accepts the same inclusive UTC cutoff on an
+initialized v1 database. Its receipt reports the number of expired mappings
+after commit. It validates the schema and stored expiry times under the same
+SQLite write reservation. A blocked commit rolls back the deletion. A retry
+sees the current expiry, including extensions committed by another writer.
+The ordinary sync daemon still needs to submit this operation at startup.
+[Shipping call site](../../src/ImmichFolderWatch.Core/Services/FolderWatchWorker.cs) ·
+[Rust operation](../../rust/crates/ifw-persistence/src/tombstones.rs).
+
+On Fedora x64 the signed 3.0.4 store and the Rust worker agreed on all 24
+paired calls across two path comparison modes and two journal modes. The
+cutoffs included exact equality, changes of one 100 ns tick, equivalent
+instants with different UTC offsets and repeated calls. After each call the
+observer compared the catalog, values and row IDs in all four tables.
+The permanent worker tests also use the host's original shipping SQL and
+operation fixtures. The signed comparison is recorded in
+`artifacts/rust/rw03-tombstone-expiry-signed/compare-03/verified.json`
+(SHA-256 `b56516225910753024f66a27bd6a7f4790be071c718171dbe91d9b7802354bc6`).
+All 114 persistence tests passed on this host, including nine worker tests
+and seven account history tests.
+[Worker regressions](../../rust/crates/ifw-persistence/tests/storage_worker.rs).
+
+Independent review found that reading a damaged, oversized expiry could
+exhaust SQLite's memory before returning the invalid-value diagnostic.
+The writer now checks the stored type and byte length before reading the
+timestamp. In a separate process with a 2 MiB SQLite heap, two 4 MiB
+values (text and blob) produced the expected storage error and both
+database files retained their original bytes. Valid timestamps expired at
+the same tick in UTF-8, UTF-16LE and UTF-16BE databases. All eleven worker
+tests passed on Fedora x64 after the correction.
+
+The same bound also applies to a damaged status field. With a 4 MiB blob
+in that column the worker reported the invalid status and preserved the
+original file. The 24 signed comparisons also passed with the final
+projection (`compare-04/verified.json`, SHA-256
+`f79e9b349aab2d5bc9c2cbb7844d89a6b87232e6781af0b7693c71c5adb8f7b7`).
+
+At `2923ac6` a Fedora reader held a shared lock during an actual worker
+commit on each of two synthetic databases in rollback-journal mode. The
+kernel reported the worker's pending and reserved locks, and a new reader
+reported busy. The journal held the original entry and index pages. After
+terminating the worker at that point, reopening both databases preserved
+all four tables and their row IDs. The next ordinary worker call removed
+one expired row per database. A second call removed zero. This trial
+observed the commit before the first write to the main database. Its
+original process and journal observations are in
+`artifacts/rust/rw03-tombstone-interruption-2923ac6/trial-01/verified.json`
+(SHA-256 `f352ede4cd6329b0fc565bdc4f85be788bea47a174e9383590fba947e80d5666`).
+
+The same source passed 192 workspace tests on Fedora and each native
+Ubuntu architecture, 180 on Windows ARM64 and 179 in the local Windows
+x64 VM. The eleven storage worker tests passed on every target. Each
+hosted architecture completed four restores followed by a shipping worker
+restart. Independent readback checked nine original hosted archives
+(`artifacts/rust/rw03-edited-settings-hosted/2923ac6/verified.json`,
+SHA-256 `3c3992811c52693f8fbe440aea3d355d998c0708859f3248319e0b2125dbb267`).
+[Native workspace and worker results](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46261497687).
+
+The local offline Windows x64 guest also completed the 122-input YAML
+exchange, 32 legacy schema initializations, both application TLS trials
+and the storage comparisons from its original compiler archives. Its
+result under `artifacts/rust/local-windows-server-2025-x64/20261129/rw03-draft-tombstones/verified.json`
+has SHA-256 `2923c1443c0847f735625cbc68127471f2791639873309d8accb3df039687c66`.
+The guest released its 3072 MiB after shutdown.
+[Windows x64 workspace compiler](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46261497675) ·
+[YAML compiler](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46261497631) ·
+[Storage compiler](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46261497871).
+
+### RW-03 recording successful transfers
+
+The [account history API](../../rust/crates/ifw-persistence/src/account_history.rs)
+reads and records the completion time on a caller-admitted v1 connection.
+A writer checks the stored time and applies the shipping UTC maximum in the
+same SQLite transaction. Account identities retain their original bytes.
+A noncanonical timestamp or unexpected storage type in the selected row
+stops the write and preserves the value for recovery.
+The [storage worker](../../rust/crates/ifw-persistence/src/worker.rs) owns
+that connection on a dedicated thread. Up to 16 jobs can wait behind the
+active job. Submission returns immediately when the queue is busy. Shutdown
+closes submission for every handle, drains accepted jobs in order and
+returns the original connection with the count of failed write attempts.
+A discarded receipt still contributes to that count if its write fails.
+
+On Fedora x64, seven integration tests passed. These included concurrent
+writers in rollback and WAL modes, a reader blocking commit and a successful
+retry. Four additional worker tests covered saturation, draining with live
+handles, discarded receipts and shutdown after an unsuccessful write and retry.
+Rust and shipping C# also exchanged transfer completions in both
+directions on four profiles. In two trials, both stores reported SQLite
+contention while a third connection held the writer. Once the reservation
+was released, both retries finished and the greater timestamp survived.
+The observer reopened each database and checked all four tables and row IDs.
+[Native procedure](../../tools/rust-qa/storage/README.md#recording-successful-transfers).
+The sync worker still needs to call this API at successful transfer boundaries.
+
+At `e1416ec` the Ubuntu x64 clock test observed both competing writers exit
+while their last three committed frames remained in the WAL. The later
+timestamp existed only in those frames. At `3846fd9` the corrected fixture
+retained the original database, WAL and SHM. Independent copies read with the
+two original executables returned the later timestamp. A separate copy
+checkpointed and retained all four tables and row IDs. Seven incomplete or
+damaged generations failed the new check. The original job still records the
+standalone-file assertion that failed.
+[Original job](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46277973173/job/141394926846) ·
+[Native clock procedure](../../tools/rust-qa/storage/README.md#recording-successful-transfers).
+
+At `5a1afc1` both native Ubuntu targets passed 106 workspace tests each.
+Windows ARM64 and the local Server 2025 x64 VM passed 99 each. The eleven
+account and worker tests passed on every target. Each target also ran four
+two-language profiles. In both contention cases per host C# reported SQLite
+code 5 and Rust reported Busy. On each retry both writers completed and the
+later timestamp survived. On every host the ten Rust processes reported
+eight shutdowns with zero failed write attempts and two with one each.
+Independent replay checked the six hosted archives, including 54 closed
+clock databases and the original Cargo and C# outputs.
+`artifacts/rust/rw03-account-history-hosted/5a1afc1/verified.json` has SHA-256
+`901a83d02e414561317123bbe8dec6d95ba22d5faa1ab5ddda4898f9e5ae4821`.
+[Native hosted runs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46227368237) ·
+[PR CI](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46227372127).
+
+The local Windows x64 run used 27 test programs from the original
+[workspace compiler archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46227368167/artifacts/15297095417)
+and the original [storage programs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46227368172/artifacts/15297280154).
+Its 3072 MiB guest ran offline, shut down and released the VM slot. The
+original guest ZIP has SHA-256
+`17464c7de5f1531dcb2b58f589f6542b7c4c2ba3df71d864dea729ba6efcab25`.
+The host readback in
+`artifacts/rust/local-windows-server-2025-x64/20261129/rw03-account-clock/verified.json`
+has SHA-256 `6d7c9663c023c60a63687d2990795fa4b4ac646cbc022d839bd07edc6580939f`.
+
+At `5a1afc1` the Fedora workspace passed 106 tests. Two native readers also
+opened nine databases from the shipping worker's synthetic download, upload,
+deletion and interrupted repair runs. Rust and C# agreed on all 18 reads
+per implementation. Download and upload populated an empty history. The
+deletion and all three repair phases retained their preceding transfer time.
+The nine originals and all Rust copies stayed byte-identical. Initializing
+each C# copy changed four SQLite header bytes while retaining the schema,
+row IDs and all table values. The independent readback under
+`artifacts/rust/rw03-clock-worker-profiles-5a1afc1/original/result.json`
+has SHA-256 `e61bb9b5cf0b51f5a08d2162282e2d1e79b5451583e14eef70e3a1530ac309dc`.
+
+A separate Fedora process-interruption trial held a read transaction in
+rollback-journal mode across an account update and a new account insertion
+in each path mode. Once the Rust process had written the journal and before
+it acknowledged a commit, the observer killed the process. Both stores
+reopened each profile with its preceding value or missing row. Retrying
+with both languages produced exactly one row with the new tick. The
+observer preserved the interrupted pairs and checked all four tables before
+and after retry. The receipt under
+`artifacts/rust/rw03-clock-interruption-5a1afc1/trial-02/result.json`
+has SHA-256 `7c0834d0be2d8a000aa1e9ad03412fa820987ca1b7ef7aa89892f2b98d4d8cf5`.
+
+Both [Rust CodeQL configurations](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46227372123)
+checked all 51 source hashes at this commit. The Linux configuration extracted
+49 active files and Windows extracted 50. Both returned zero alerts and zero
+analysis errors. The two original SARIF results and their Git source bindings
+are indexed by `artifacts/rust/rw03-clock-codeql-5a1afc1/verified.json`,
+SHA-256 `42d006df7bf1d477c15992f5869010361119b482a1c3eee5d8dcc05dd4d744e1`.
+
+### RW-03 product WAL backup
+
+The product backup reader pins a v1 SQLite read transaction before copying
+pages from an admitted source. In the Fedora x64 trial, C# committed an
+account clock and album binding into the WAL, then Rust pinned its snapshot.
+C# subsequently completed a timestamp repair, changed the binding and advanced
+the clock. The first Rust backup reflected the original four tables and the
+second reflected the later commits in both case modes.
+
+The source main file stayed byte-identical while the WAL grew from 20,632 to
+65,952 bytes. The two WAL generations contained five and sixteen complete
+frames. The later WAL started with all five original frames. A separate
+process preserved both pairs. SQLite replay of those pairs matched every row
+and rowid in the Rust backups. The shipping store read private copies of all
+four backups. The initial Fedora receipt under
+`artifacts/rust/rw03-backup-2898ef2/cross-03/result.json` has SHA-256
+`216c8086cf6317917b87e668d43c538bb01adc582397cb16b65dceb3530b29d4`.
+Ten Fedora integration tests also covered native write contention, competing
+reservations, rejected versions in the WAL and failed final integrity checks.
+[Backup source and requirements](../../rust/crates/ifw-persistence/src/backup.rs) ·
+[Native trial](../../tools/rust-qa/storage/README.md#product-wal-backups).
+
+At `e2caa31` the same live-WAL trial passed on Ubuntu x64/ARM64, Windows
+ARM64 and the local Windows x64 guest. Both generations were distinguished by
+a single 100 ns tick in account history and by the completed repair, asset and
+album binding. Each Linux target passed 85 workspace tests. The local Windows
+x64 guest passed 78 tests in 20 original harnesses. Its `verified.json` digest
+is `671dc06ec1e0cd13e339babb9360d6bf49efbf3410e8ed176eba72b3491cfc0c`.
+The separate workspace step on Windows ARM64 stopped at Clippy's unused
+mutable directory builder. Its product backup step completed independently.
+[Native comparison](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46216322274) ·
+[Windows x64 workspace input](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46216322691/artifacts/15292545273) ·
+[Windows x64 storage input](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46216322252/artifacts/15291649564).
+
+On Fedora x64 at `e2caa31`, the existing C# worker test restarted from
+a 45,056-byte backup made by the product API after a synthetic interrupted
+timestamp repair. The pre-repair donor was rejected. The test received the
+product's backup through a hard link, verified the copy in its restart profile
+and completed the pending repair without another transfer. The journal row
+count went from zero to one and back to zero. The restored file time was
+`2004-02-04T06:08:10.0000000+00:00`. The backup SHA-256 was
+`77a5177e1cb6f38fa08d0ea451dc56d3080970353efc1c8cfda1863766ad0f22`.
+The local `artifacts/rust/rw03-worker-product-e2caa31/product-worker.json`
+binds the QA adapter, worker test assembly, returned bytes and original TRX.
+Using the same adapter, independent Fedora x64 runs also handed the product
+backup to the C# worker after a synthetic download, upload and deletion. Each
+case rejected its earlier donor. For all four cases the returned file matched
+the product output by inode and SHA-256. The independent comparison read
+every column and rowid in the four tables. The per-scenario receipts and
+worker TRX files are retained beside the repair result. The four-case
+`four-restarts.zip` archive has 428 verified members and SHA-256
+`601b7112061dd72b5652aaa3fbce6943b630306b59352b587dcc781bb81eccf4`.
+At `6270de9` the checked-in product handoff also passed all four cases on
+Fedora x64 and on native Ubuntu x64 and ARM64. The independent Ubuntu replay
+verified the Actions digests, compiled executable identities, C# test results
+and physical rows in the donor, product backup and returned file. The
+Windows ARM64 job stopped in a Python test that compared the expanded
+executable path against its Windows short name. That job produced no worker
+restart results. The test now compares the resolved paths.
+[Original native run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46218659467) ·
+[Windows path correction](https://github.com/VoltKraft/immich-folder-watch/commit/939030284990f2298fddca3d4abae954d51a7ca6).
+
+The local Server 2025 x64 guest passed all four worker restarts with the
+complete storage compiler archive at `2eea43a`. The earlier archive omitted
+a hidden file listed by its own manifest and was rejected before boot. NTFS
+confirmed the returned file and the product snapshot were the same file
+before each handoff. The offline guest also passed all 78 workspace tests at
+`6270de9` and shut down after the run. Its verified receipt has SHA-256
+`54e2c56b9d45869cfc866848b0e7c32748134514c8d65ad6bd8acb126d3717ed`.
+[Local storage procedure](../../tools/rust-qa/windows-local/storage.md) ·
+[Windows x64 compiler archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46219189389/artifacts/15293079136).
+
+At `9390302` all twelve worker restarts passed on native Ubuntu x64, Ubuntu
+ARM64 and Windows ARM64. Each of the three original storage archives binds
+304 tracked sources, both native executables and the C# assembly. Independent
+replay checked each stale-donor refusal, the catalog and row IDs in every
+table, the product file and the exact bytes consumed by the restarted worker.
+The corresponding native workspaces passed 89, 89 and 82 tests. Windows x64
+passed the same four scenarios at `e7eb65e`; the only change from that commit
+to `9390302` was the Python test for equivalent executable paths. The
+independent hosted receipt `artifacts/rust/rw03-worker-hosted/9390302/verified.json`
+has SHA-256 `a185e8b78b19313a36f10c276e7c74926804706ce678a24c942a35d107bec624`.
+The CodeQL analyses retained all 43 tracked Rust sources. Each executed 40
+queries with zero findings. [Native worker restarts](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46219708187) ·
+[Linux and Windows CodeQL](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46219712125).
+
+The corrected directory reservation at `b87dcf5` passed Clippy and all 78
+native Windows ARM64 workspace tests. Ubuntu x64 and ARM64 and Fedora x64
+each passed 85. The local Windows x64 guest passed 78 tests, including the
+eight backup tests. It also completed the two-generation C# exchange, shut
+down and released its memory. The local receipt SHA-256 is
+`2d22571af7fadfab0442ace56760c5d47d98275fd84df20f20ec98d22b924fb1`.
+Both CodeQL configurations checked 39 source files with zero findings.
+All three hosted backup runs passed both case modes. The eight verified
+workspace, storage and CodeQL archives are indexed by the local receipt
+`artifacts/rust/rw03-hosted/b87dcf5/verified.json` (SHA-256
+`28fc3a71be37d0c14536534ea72f11e45d14ce4f01721bc109895b413bc4f2ae`).
+[Native workspace and backup runs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46217065973) ·
+[Local x64 workspace input](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46217066028/artifacts/15292485999) ·
+[Local x64 storage input](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46217065933/artifacts/15292456198) ·
+[CodeQL](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46217071040).
+
+## Overall acceptance
+
+The ordinary Linux x64 editor and the storage and transport assessment
+linked as separate executables from one frozen resolution at `7caa663`.
+The original GUI ELF passed native input and lifecycle trials on Fedora
+X11 and Wayland. The other ELF passed the five legacy upload-identity
+and retry-body cases. [Native compiler, programs and both desktop results](rw02-combined-profile.md#two-native-fedora-x64-executables-at-7caa663).
+The five original font files were individually located by their complete
+contents within a read-only segment of each executable.
+[Ten source-bound ELF offsets](rw02-combined-sbom.md#font-bytes-in-both-ordinary-fedora-x64-executables-at-7caa663).
+
+On Fedora x64 at `1e769b4`, both X11 and Wayland retired the original
+window when its native Close coincided with destruction of the Vulkan
+device. Its original worker processed a file before explicit Open and a
+second file afterward. Both visible-loss controls also recovered the
+focused draft and accepted another key.
+[Original graphics observations](rw02-graphics.md#native-close-during-device-loss).
+
+At `8357fe7` Windows x64 passed visible, already hidden and simultaneous
+Close/device-loss trials on the local guest. Both closed HWNDs were
+destroyed before explicit Open. Each original worker continued while
+closed and after the new editor accepted input.
+[Native windows, frame counts and original archives](rw02-windows-window.md#native-window-destruction-before-an-explicit-open-at-8357fe7).
+
+The same x64 GUI passed 37 native tests, four launch/Explorer cases and the
+96/192-DPI edit on one window in a connected RDP session. Eight of eleven
+same-host WPF resource limits passed. Idle reopen exceeded its 17.603 ms
+limit at 18.6807 ms. All three second calibration reopens finished drawing
+before the observer reported the visible window, leaving the two idle
+presentation rates unqualified. All 798 bounded scan reopens contained
+file-qualified full frames.
+[Resource comparison](../../tools/rust-qa/windows-local/performance.md#retained-ordinary-x64-editor-at-8357fe7) ·
+[RDP window](rw02-windows-display.md#local-x64-rdp-and-both-displays-at-8357fe7).
+
+A separate comparison of the unchanged x64 executable met all eleven
+same-run WPF limits. A direct native observer found the original visible
+window before three complete transfers on each of the six calibration
+reopens. All six scans completed both 100,000-file passes. Two detached
+readbacks produced the same SHA-256 for the complete result.
+[Three WPF and three Rust trials](../../tools/rust-qa/windows-local/performance.md#direct-observation-of-the-same-hwnd-during-the-two-calibration-reopens).
+
+On Windows ARM64 the ordinary retained editor at `483283e` passed all
+eleven same-host resource limits. Six original file traces cover all
+twelve 100,000-file passes. Each Rust idle trial recorded zero presentations
+in the visible and hidden intervals and a positive DXGI control at each
+reopen. At `483283e` and `3478f92`, private-desktop edits confirmed focus
+and the backwards selection on the original HWND after ordinary second
+launch. The hidden-HWND query was absent from both originals. Four
+Default-desktop trials stopped when another window covered the field.
+[Native ARM64 comparison](../../tools/rust-qa/gui/windows-arm64/performance.md) ·
+[Private selections](rw02-windows-text.md#backward-selection-on-the-ordinary-retained-arm64-editor) ·
+[Native editor crops](rw02-windows-display.md#stationary-frames-from-the-ordinary-retained-arm64-editor).
+
+The second ordinary ARM64 comparison at `19bcd33` also met all eleven
+limits. Three idle and three scan records trace the original DX12
+renderer. Of 582 successful scan presentations, 561 occurred wholly
+inside a qualified reopen interval with file activity before and after
+the call. The private keyboard trial at that revision directly confirmed
+the original hidden HWND and its owner before reopening. Both private
+96-DPI display controls changed 645 pixels on their respective original
+fields. The two Default fields remained covered.
+[Native ARM64 timing and original ETW traces](../../tools/rust-qa/gui/windows-arm64/performance.md) ·
+[Hidden HWND and native input](rw02-windows-text.md#original-hwnd-while-hidden-at-19bcd33).
+
+The ordinary editor and the combined storage/transport assessment have
+now each run on all four native targets from the reviewed target-specific
+graphs. The x64 Windows guest ran the original programs compiled at
+`ecd4ed4`; the native ARM64 console ran the pair built at `0bd198c`.
+Ubuntu x64 and ARM64 ran both programs at `2980ed1`, including native
+X11 and Wayland editor input. All eight executables contain the five
+original font files. A subsequent complete native comparison ran all
+eight feasibility executables from `0bd198c` and reproduced all four
+original notice bundles. The four candidate packages under RI-AC02/08
+remain open. [Same-revision compiler and runtime results](rw02-combined-profile.md#four-native-targets-at-one-revision).
+[Windows x64](rw02-combined-profile.md#two-native-windows-x64-programs-at-ecd4ed4) ·
+[Windows ARM64](rw02-combined-profile.md#two-native-windows-arm64-programs-at-0bd198c) ·
+[Ubuntu pair](rw02-combined-profile.md#native-ubuntu-source-archives-and-desktop-replay-at-2980ed1) ·
+[SPDX and original notices](rw02-combined-sbom.md#ordinary-ubuntu-editor-and-combined-executable-at-2980ed1).
+
+On the local Windows x64 guest at `6eb3a12` all eleven WPF resource limits
+passed in three paired trials. All 827 bounded reopens recorded a full
+editor mesh transfer before the next Close. In 826 intervals a transfer
+also met the independent file-activity timing condition.
+[Six native trials and the independently replayed intervals](../../tools/rust-qa/windows-local/performance.md#retained-ordinary-x64-editor-at-6eb3a12).
+
+At `3422432` the realtime client stopped retrying a rejected Socket.IO
+namespace join and kept reading albums. The local Windows x64 guest and
+native Windows ARM64 each passed 20 unit and 53 wire cases. Both native
+Ubuntu architectures passed 26 unit and 76 wire cases. The Fedora replay
+of the signed client, previous Rust executable and corrected Rust
+executable covered 24 cases on the original server libraries.
+[Signed 3.0.4 comparison and wire controls](rw02-realtime-transport.md#server-rejects-a-namespace-join).
+
+The Windows startup language uses the Rust reader for shipping YAML and
+the process UI culture before the first editor and Explorer menu. Windows
+x64 and ARM64 source graphs and compiler type checks passed. At `2e938b1`,
+the offline Server 2025 x64 guest displayed German for automatic and
+saved German. Both English configurations displayed English in the first
+editor and first Explorer menu. Its real account UI culture was `de-DE`.
+On Windows 11 ARM64 at `5570c18`, automatic and saved English opened an
+English editor on the `en-US` console. Saved German opened a German editor.
+The observer verified four accessible controls and password masking in
+each fresh window. The ARM64 Explorer menu remains unverified.
+[Windows trial](../../tools/rust-qa/gui/windows-language/README.md) ·
+[Compiler inputs](rw02-gui-dependencies.md#windows-startup-language-and-compiler-inputs).
+
+For the desktop accessibility requirement, the Fedora x64 private Flatpak
+at `9cbbf41` exposed four focused controls to the external reader in each
+saved language. Orca spoke all eight labels. The ordinary GUI integrated
+the saved startup language at `c361c69`. At `048b0d7` the normal Ubuntu
+x64 and ARM64 builds each spoke the four focused controls in German and
+English through the installed application's existing proxy. Both test
+refs also started and exited with the accessibility bus absent.
+[Installed reader and compiler controls](../../tools/rust-qa/gui/flatpak/README.md#installed-reader-from-the-ordinary-compiler-directory) ·
+[Ubuntu x64 archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46141403406/artifacts/15262595804) ·
+[Ubuntu ARM64 archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46141403406/artifacts/15262181425).
+
+For RI-AC03, all four native targets at `9d4d550` preserved the complete
+original SQLite family for two refused version-99 profiles in the WAL
+and checked effective write access on a supported profile. Both Windows
+architectures and both Ubuntu architectures independently recovered the
+three committed version/value pairs. The x64 Windows trial ran in the
+local VM. Live-writer handoff and production migration remain open.
+[Quiescent WAL results](rw02-storage-inputs.md#schema-version-in-a-quiescent-wal).
+
+At `fc2738f` the native Windows ARM64 recovery fixture opened each restored
+profile through the reviewed adapter. Both readers recovered eight cases,
+including two full FAT16 volumes. On the local Windows x64 guest the
+reinstalled 3.0.4 WPF editor displayed the original Unicode album edited by
+Rust and preserved all four synthetic profile files through Quit.
+[ARM64 recovery and detached images](rw02-storage-faults.md#recovery-through-the-existing-profile-opener-at-fc2738f-2026-11-28) ·
+[Installed WPF readback](../../tools/rust-qa/instance/cross-session/transaction/rust-return.md#local-windows-x64-result).
+
+The ordinary visible Quit after tray loss passed on Fedora x64 at
+`c268a82`. The observer measured the focused button and pressed Space.
+The original worker had found a second file while hidden and exited
+successfully before the primary drained and released the bus name.
+Windows x64 also passed the visible window-Quit trial on the local
+Server 2025 VM with a real refusal from the Shell, successful worker
+exit, final GUI drain and restored input desktop. The partial-registration
+API sequence has separate model coverage. The Windows ARM64 repeat at
+`07c0d70` passed the window-Quit trial on its private console desktop.
+RW-02 remains open.
+[Fedora X11 evidence](../../tools/rust-qa/gui/tray-loss-quit.md) ·
+[Local Windows x64 results](../../tools/rust-qa/windows-local/README.md#visible-quit-when-the-windows-tray-is-unavailable) ·
+[Windows adapter record](rw02-windows-services.md#partial-windows-tray-registration).
+
+On native Ubuntu ARM64 the same ordinary editor at `245a921` passed all
+40 unit tests and four lifecycle cases per desktop. Orca spoke the
+focused Quit button in German and English on both X11 and Wayland. The
+original primary retained the field, caret and backwards selection after
+its second launch. [Original observations and compiler archive](rw02-native-gui.md#ubuntu-arm64-selection-and-quit-focus-at-245a921).
+
+On Fedora x64 the installed portal client at `c7c614f` opened both selected
+directory grants and retained the literal percent escape in the second
+folder name. After its revocation, a new process read the control grant
+and observed `ENOENT` for the revoked URI on both X11 and Wayland.
+Native Ubuntu ARM64 reproduced both installed trials with the same sources.
+At `3116139` both installed desktops on Fedora x64 displayed the host
+label. On Ubuntu ARM64, Documents v4 yielded the grant path on both
+desktops. Each client retained grant-relative access.
+[Native folder labels](rw02-portal-dialog.md#resolving-the-display-name-inside-the-installed-flatpak).
+On Fedora x64 two fresh installed clients also reopened a saved subfolder
+through its parent grant. With an unreachable session bus the directory's
+own label remained available. Revoking the parent removed subfolder
+access on both desktops. Both native Ubuntu ARM64 clients also passed
+using the Documents v4 grant label. [Saved subfolder trials](rw02-portal-dialog.md#reopening-a-subfolder-of-an-existing-grant).
+The editor at `b71b573` also retained keyboard focus and its directional
+Unicode selection after an ordinary reopen on both backends.
+Two Windows x64 console runs also recovered the original selection in
+the replacement HWND, extended the left edge and replaced the selected
+text without refocusing the field. The native ARM64 trial at `d8386a0`
+also preserved the selection on its private console and restored the
+original desktop. [Windows x64 editor and native input](rw02-windows-text.md#backward-filename-selection-across-an-ordinary-x64-second-launch) ·
+[ARM64 editor readback](rw02-windows-text.md#arm64-filename-selection-on-the-private-console).
+[Selected grants and revocation](rw02-portal-dialog.md#opening-and-revoking-a-directory-with-an-escaped-name) ·
+[Native editor measurements](rw02-native-gui.md#filename-selection-after-a-normal-close-and-second-launch).
+
+Ubuntu x64 and ARM64 passed all eleven paired resource limits during the
+native three-trial inventory with the GUI and worker from `9487dbe`.
+On Windows ARM64 a normal WinRT send succeeded in application mode and
+the Shell retained the notification. The repeat at `bc41f49` covered the
+visible foreground window 87 times. Neither screen nor accessibility
+observations confirmed the banner.
+[Ubuntu resource measurements](rw02-performance.md#retained-worker-budget-on-ubuntu-x64-and-arm64-at-9487dbe) ·
+[ARM64 sender and desktop observations](../../tools/rust-qa/windows-services/toast-history.md#foreground-and-desktop-root-coverage-on-windows-arm64).
+
+The local standard user's x64 RDP and console sessions verified a
+WPF-to-Rust handover after one committed upload. The original WPF process
+exited through tray Quit before the Rust endpoint and writer guard were
+acquired. The reverse launch order still permits a WPF upload with Rust
+already admitted, leaving RI-AC05 open.
+On x64, a read-only preflight identified the still-installed shipping
+MSI and returned the same veto both before WPF first launched and while
+its editor was open. With WPF already stopped, a private major upgrade
+removed the ordinary installed launch paths. Its failure path restored
+the original executable through Windows Installer rollback. After reinstall,
+the original WPF started and quit normally in RDP using the unchanged
+profile. On two fresh x64 guests, the private successor refused to start
+its transaction while WPF was already open in RDP. The original window
+and tray survived until a normal Quit. A later launch during the transaction
+remains unverified.
+[Installed WPF during the MSI refusal](../../tools/rust-qa/instance/cross-session/transaction/running-wpf.md#windows-server-2025-x64-results) ·
+[Native MSI transaction and limits](../../tools/rust-qa/instance/cross-session/installed-writer.md#server-2025-x64-result-at-2ba4006) ·
+[Installed MSI preflight](rw02-cross-session.md#identifying-a-still-installed-wpf-before-the-next-launch) ·
+[WPF-first handover](../../tools/rust-qa/instance/cross-session/wpf-handover.md#local-server-2025-handover-at-bfd99b2) ·
+[Both launch orders](rw02-cross-session.md#installed-304-worker-in-another-session).
+
+On the local 4 GiB Server 2025 x64 guest, the ordinary Explorer surface
+opened the background-start editor and reopened its original HWND after
+close. Both cases preserved the inventory worker, acquired keyboard
+focus and removed the tray icon on Quit.
+[Native callbacks and raw guest archive](rw02-windows-services.md#both-explorer-starts-on-windows-server-2025).
+
+In a separate local x64 session, the three physical Explorer menu selections
+at `56b7ae8` focused the original GUI, replaced its worker and drained both
+processes on Quit. The observer verified both worker exit codes, the final
+empty process job and removal of the original Shell icon. On Fedora x64 the
+background GUI accepted only the two current accepting watchers across five
+different owners and kept its window hidden through both delayed replies.
+[Explorer menu and replay](../../tools/rust-qa/windows-launcher/tray-menu.md#local-server-2025-result-at-56b7ae8) ·
+[Linux bus and process observations](rw02-linux-services.md#watcher-handover-in-the-original-background-gui).
+
+At `d4641e5`, the Fedora x64 GUI registered with the original watcher
+after its late interface export, reopened the original X11 window and
+drained the original worker on Quit. The retained control missed that export.
+[Delayed-watcher comparison](rw02-linux-services.md#tray-watcher-that-exports-its-interface-late).
+
+Both Ubuntu architectures repeated the late export and four X11 argument
+cases at `f0f1b61`. On Fedora the signed 3.0.4 Linux application and the
+Rust GUI both stayed hidden for a nonleading mixed-case autostart argument
+when a watcher was present and opened when it was absent.
+[Signed and native startup observations](rw02-instance.md#linux-background-arguments-on-the-primary-and-secondary).
+
+Both native Ubuntu desktops passed physical Open, Restart and Quit at
+`9487dbe` after KDED reloaded its watcher. Open focused the original
+window, Restart replaced the original worker, and each replacement
+completed both inventories before Quit. Both panel menus changed from
+German to English. Independent readback verified both Actions archives.
+[Native Plasma menu, bus and worker observations](rw02-plasma.md#native-ubuntu-tray-menu-and-worker-restart-at-9487dbe).
+
+On Fedora x64 the installed test Flatpak kept its original D-Bus proxy
+when the external watcher changed. An independent client's menu Open
+restored the original window and Quit ended the GUI, its wrappers and
+the proxy. The private installation was empty after uninstall.
+[Installed Flatpak menu and process evidence](rw02-instance.md#tray-watcher-replacement-and-menu-delivery-through-the-installed-flatpak).
+
+The same GUI-only trial passed on native Ubuntu x64 and ARM64 at
+`e772fd0`. Each original ZIP, signed runtime and loaded driver matched
+its receipt. The separate installed Fedora trial replaced its live worker
+through the exported menu, verified both scans by the new worker and
+returned the original profile to the signed 3.0.4 GUI after Quit.
+[Ubuntu archives](rw02-instance.md#tray-watcher-replacement-and-menu-delivery-through-the-installed-flatpak) ·
+[Fedora worker lifetimes](rw02-instance.md#restart-and-quit-from-the-installed-rust-tray-with-live-inventory).
+
+Windows Server 2022 x64 at `47fe26d` showed the registered background-start
+icon and its acknowledged color change at the same point. At `3c4d62c` the
+same hosted image delivered the Shell callback, showed and focused the
+background-start GUI, and preserved the worker. At `29ce1c0` a fresh x64
+desktop passed reopening the original window after closing to the tray,
+with focus, the same worker and clean Quit. Each second GUI lacked a
+usable icon rectangle on its desktop. ARM64 activation remains open.
+[Hidden start](rw02-windows-services.md#explorer-activation-after-a-hidden-start-at-3c4d62c) ·
+[Reopen after close](rw02-windows-services.md#explorer-reopened-the-original-closed-window-at-29ce1c0).
+
+At `3d55500` on Windows Server 2022 x64, a second ordinary launch opened
+the background-start primary when Explorer reported no usable icon rectangle.
+The original worker survived, the primary received foreground and keyboard
+focus, and the secondary exited zero. The same condition after a manual
+close still needs a native observation.
+[Original HWND, worker and second launch](rw02-windows-services.md#ordinary-launch-when-the-registered-icon-has-no-rectangle).
+
+At `20dfb10` the x64 Explorer left quiet time after 48 minutes. The
+classic sender received a show callback, and WinRT history contained
+the normal and suppressed entries with their exact text. None of the
+96 classic or 93 WinRT screen samples showed the expected title and body.
+A later [local x64 console trial](rw02-windows-services.md#visible-winrt-banner-on-the-local-windows-server-2025-x64-console) captured the expected title and body. Windows ARM64 presentation remains open.
+[Original Windows notification archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46034955133/artifacts/15221500889).
+
+On Fedora x64 the Rust realtime adapter kept one application session after
+the server ended its namespace or closed the WebSocket. Authenticated
+inventory continued. At `d97eb33` the root and named subscriptions also
+recovered after abrupt loss against the server versions pinned by Immich
+3.4.2. Refused initial upgrades admitted zero events. The Fedora x64
+suite passed 35 wire cases and six unit tests. Hosted repeats are pending.
+[Paired shipping-client and Rust trials](rw02-realtime-transport.md#server-closes-an-established-websocket) ·
+[Initial admission and original server comparison](rw02-realtime-transport.md#pausing-polling-before-the-initial-websocket-upgrade).
+
+On Fedora x64 at `12400d8` all 39 wire scenarios and six unit tests
+passed. Rust and the signed shipping assemblies used either an isolated
+Linux CA bundle or a hashed directory for authenticated inventory and a
+WebSocket session. Both rejected a foreign issuer and an incorrect host
+identity, including during the WebSocket upgrade after a valid polling join.
+[Private CA and peer results](rw02-realtime-transport.md#linux-platform-trust-with-private-certificates).
+
+On Fedora x64 the HTTPS proxy comparison qualified authenticated REST,
+polling and the WebSocket upgrade. Rust and signed .NET 3.0.4 both honored
+the configured proxy and the direct-host exception. The fixed relay saw
+zero API headers on CONNECT. The Rust suite passed 44 wire scenarios and
+nine unit tests. The subsequent [Linux plaintext comparison](rw02-realtime-transport.md#opted-in-plaintext-websocket-through-a-linux-http-proxy) passed all 49 wire cases and thirteen unit tests. At `00443e0` the Linux transport passed 72 wire cases and 24 unit cases, including a UTF-8 Digest realm. The local Windows x64 VM completed 16 system proxy cases and restored its settings at `a2e54f5`. [Linux Digest](rw02-linux-basic-proxy.md#localized-digest-realm) · [Windows guest tests](../../tools/rust-qa/windows-local/README.md#workspace-realtime-and-combined-on-the-same-server-2025-guest).
+[Proxy requests and TLS controls](rw02-realtime-transport.md#linux-proxy-selection-for-rest-and-realtime).
+
+At `6cd7757` all five C# multipart retry cases passed on Windows and Ubuntu,
+x64 and ARM64. On those four targets and on Fedora x64 the combined Rust
+executable independently reproduced every identifier and retry body from
+the original open file after each synthetic name was replaced. The Rust
+comparison reads the body locally. Installed candidate uploads and migration
+remain open.
+[C# and Rust comparison](rw02-legacy.md#legacy-upload-identities-from-the-held-file) ·
+[Original native upload results](rw02-combined-profile.md#offline-reconstruction-with-the-legacy-upload-comparison).
+
+At `9313f39` the x64 display observer ran the same PE that previously passed
+the CPU timing and device-recovery tests. A 640 × 400 GDI frame accompanied
+a visible edit on the 96-DPI console. The later [Server 2025 x64 trial](rw02-windows-display.md#local-windows-server-2025-x64-display-trial) passed both RDP and mixed-DPI checks.
+[Display evidence](rw02-windows-display.md#display-checks-with-the-measured-x64-cpu-executable).
+
+On Windows and Ubuntu, x64 and ARM64, the YAML comparison at `9313f39`
+passed all 87 inputs and 228 C# readbacks per platform. Rust rejects invalid
+earlier values in repeated properties. On Fedora x64 the previous 82 cases
+also preserved all 112 output files byte for byte.
+[Repeated properties and signed 3.0.4 comparison](rw02-yaml.md#repeated-properties-in-the-shipping-configuration).
+
+At `1d9f94d` Rust omitted the API key and private endpoint from debug
+output while preserving all 114 emitted YAML files byte for byte on
+Fedora x64. All 228 C# readbacks passed. Thirty watch- and log-path
+comparisons matched the signed release's editable and resolved values.
+[Diagnostic and path checks](rw02-yaml.md#configuration-diagnostics-and-native-path-comparisons).
+
+At `dddb21a` the private Windows x64 CPU renderer met all eleven WPF
+limits. All 421 file-qualified reopens drew a complete editor frame
+before the next close. The ordinary retained renderer met eight limits
+on that host. A second native run at `972adc6` also met all eleven
+limits with 171 full frames across 172 eligible reopen intervals.
+Automatic WARP selection at `3b488ca` met all eleven limits on a third
+host and drew a complete frame on each of 246 eligible reopens. The
+separate sampler-handoff example stopped before the first visible sample
+on that revision. At `10ab0b8` automatic selection again met all eleven
+limits. The example switched from CPU painting to wgpu on the original
+window. All three screen captures preserved the expected texture colors.
+The separate device-loss trial stopped before requesting destruction.
+At `483f053` the same measured executable passed a real WARP device
+loss. Its new window showed the existing edit, accepted the next edit
+and retained the original worker through another inventory and normal Quit.
+[First native CPU trial](rw02-windows-window.md#native-windows-x64-cpu-renderer-at-dddb21a) ·
+[Second native CPU trial](rw02-windows-window.md#native-windows-x64-cpu-repeat-at-972adc6) ·
+[Automatic selection](rw02-windows-window.md#automatic-warp-selection-on-windows-x64-at-3b488ca) ·
+[Visible texture handoff](rw02-windows-window.md#visible-texture-handoff-on-windows-x64-at-10ab0b8) ·
+[WARP recovery](rw02-windows-window.md#warp-device-recovery-on-windows-x64-at-483f053).
+
+The native foreground F24 checks at `de3eec4` restored focus on both Windows
+architectures and preserved the original workers. The x64 observation
+resolved equal resume and SHOW timestamps using the original HWND's
+hidden state immediately after resume. Explorer activation remains open.
+[Native keyboard observations](rw02-instance.md#ordering-a-fast-foreground-keyboard-launch).
+
+At `c4d05b6` the installed 3.0.4 Windows worker consumed the Rust-returned
+database on both architectures. On the x64 Default desktop and the ARM64
+private input desktop, the second WPF process preserved ROWID 1 and
+uploaded only the new PNG as ROWID 2. Both processes quit through the
+shipping menu on each desktop. The ARM64 Default trial verified the
+first upload and live backup, then stopped with another process covering
+all 16 candidate points for Quit. All three MSIs were removed.
+[Native runs and independent SQLite readbacks](rw01-storage-contract.md#installed-windows-worker-restart-at-c4d05b6).
+
+At `d7c084c` the installed WPF secondary reopened the original Rust window
+on both Windows architectures. Both Rust inventory workers completed the
+two file queries. The opposite order passed on x64. On ARM64 the Rust
+secondary reactivated WPF and exited normally, but the observer could
+not select Quit on that Default desktop. Both Rust-primary runs passed
+again at `69b3ddd`. All four x64 ETW snapshots and the completed trace
+reported zero loss. Standard-user cross-session writer exclusion remains open.
+[Both launch orders](rw02-instance.md#installed-windows-activation-at-d7c084c) ·
+[Native trace evidence](../../tools/rust-qa/windows-msi-interop/file-trace.md).
+
+At `0bb39bf` all sixteen native C# worker restarts used the expected
+Rust-returned SQLite backup. Detached replay matched the four original
+tables and the external state for each activity on each target.
+[Native recovery and archived inputs](rw01-storage-contract.md#native-worker-recovery-at-0bb39bf).
+
+Both native Ubuntu architectures reopened the same signed shipping window
+after an ordinary secondary Flatpak launch at `5b6cebf`. All four original
+3.0.4 packages also passed installation, repair, removal and retained-profile
+readback. The paired Ubuntu Rust desktop measurements at `ead9fb3` met all
+eleven resource limits on each architecture.
+[Shipping packages](rw01-installed-packages.md#two-signed-launches-on-both-ubuntu-architectures-at-5b6cebf) ·
+[Linux measurements](rw02-native-gui.md#ubuntu-native-results-at-ead9fb3).
+
+On Fedora x64 and on both native Ubuntu architectures the installed
+Flatpak trial exercised both launch orders. On Ubuntu at `3d67a46`
+five observations followed each Rust inventory worker. The signed
+3.0.4 worker reopened Rust’s backup after a real upload to the isolated
+peer, kept the original row and uploaded only the new image. Independent
+replay checked both request bodies, 16 WAL frames and final ROWIDs 1
+and 2 on each host. Installed migration of the complete Rust sync engine
+remains an RW-07 requirement.
+[Native Ubuntu handover](rw01-storage-contract.md#installed-ubuntu-worker-restart-at-3d67a46) ·
+[Fedora handover and earlier Ubuntu failure](rw01-storage-contract.md#native-linux-handover-and-backup-observer).
+
+At `2dd5f93` the installed Windows x64 worker reopened its live
+Rust backup after a real upload. Only the second PNG was uploaded at
+restart. Native ARM64 confirmed the first upload and live backup before
+its Quit observer stopped. Both original Windows MSIs were removed.
+[Installed Windows recovery and source archives](rw01-storage-contract.md#installed-windows-worker-restart-at-2dd5f93).
+The second x64 run at `f8cf6b1` passed the complete installed worker
+restart again. The ARM64 observer captured a foreign foreground window
+over its selected point before the first Quit.
+[Second Windows recovery run](rw01-storage-contract.md#installed-windows-worker-restart-at-f8cf6b1).
+
+At `1d3af9a` a normal start of the installed WPF 3.0.4 executable on
+Windows x64 and ARM64 reopened the retained Rust primary in the same
+session. Each original Rust inventory worker read the new file twice.
+Both installations were removed. On ARM64 the foreground request was
+declined. At `ef28520` both start orders reopened the original window on
+each architecture. The reverse WPF trials stopped at the subsequent Quit
+selection. Standard-user cross-session writer exclusion remains open.
+[Native Windows activation and independent readbacks](rw02-instance.md#installed-windows-secondary-at-1d3af9a).
+[Both start orders and native Quit outcome](rw02-instance.md#both-installed-windows-launch-orders-at-ef28520).
+The installed x64 WPF primary passed through orderly Quit at both
+`2dd5f93` and `f8cf6b1`. ARM64 reopened the WPF window at both
+commits. With Rust primary the ARM64 worker passed twice and the two
+recent x64 kernel traces lost events.
+[Repeated native measurements](rw02-instance.md#installed-windows-activation-at-f8cf6b1).
+
+On Fedora x64 the Rust YAML adapter preserved the physical line and paragraph
+separators written by .NET 3.0.4 in paths, album names and filters. Known
+values retain their own anchors when later unknown properties reuse a
+name. All 74 profiles and 204 C# readbacks passed. The Windows and Linux
+managed release assemblies each reopened 34 Unicode outputs and 22 alias
+outputs on that Linux host.
+The correction at `0bb39bf` matched the shipping reader on the three
+compact mappings it rejected. Windows and Ubuntu x64 and ARM64 each
+passed all 82 profiles and 224 C# readbacks. Independent replay checked
+all 448 generated YAML files.
+[Physical separators](rw02-yaml.md#physical-unicode-breaks-in-shipping-saves) ·
+[Property and alias controls](rw02-yaml.md#anchors-on-recognized-and-skipped-properties) ·
+[Four native compact mapping runs](rw02-yaml.md#four-native-anchor-and-compact-mapping-exchanges-at-0bb39bf).
+
+At `e2f161b` each of the four native hosts passed 59 YAML cases including
+160 C# readback comparisons. All four preserved the leading U+FEFF in a
+saved album and passed 20 realtime scenarios, including namespace
+acknowledgement over either transport and peer-observed disconnects.
+On both Ubuntu architectures the original and relinked Rust builds read
+the expected sub-microsecond timestamp from the held file.
+[Four-host YAML](rw02-yaml.md#native-format-mark-exchange-at-e2f161b) ·
+[Four-host transport](rw02-realtime-transport.md#four-native-transport-results-at-e2f161b) ·
+[Offline relinks](rw02-combined-profile.md).
+
+At `ead9fb3` each Windows host completed all three WPF reference trials.
+Both retained ARM64 Mailbox profiles met all eleven same-host limits.
+An ordinary second launch reopened the original ARM64 window in the
+background. Both retained x64 Mailbox profiles exceeded the scan-close
+and scan-reopen limits. On x64 an ordinary second launch focused the
+retained window. Both architectures passed the ordinary and reopened
+filename trials. Visible tray activation and notification, reversible
+contrast, standard-user cross-session ownership, mixed DPI and RDP
+remain open.
+[Windows timing and archive details](rw02-windows-window.md#windows-results-at-ead9fb3).
+
+The `0bb39bf` repeat gave eleven of eleven limits for both Windows ARM64
+Mailbox profiles and eight for each x64 profile. The x64 idle close also
+exceeded its limit on this host. Both foreground keyboard trials passed.
+The ordinary ARM64 second launch reopened the window without foreground
+focus. Both Ubuntu desktop jobs at `3d67a46` passed the eleven resource
+limits and the installed handover.
+[Windows repeat](rw02-windows-window.md#windows-results-at-0bb39bf) ·
+[Ubuntu repeat](rw02-native-gui.md#ubuntu-native-results-at-3d67a46).
+
+At `de3eec4` the focused x64 workflow completed both native DWM trials.
+Disabling transitions on the original HWND left scan close and reopen
+above their WPF ceilings. The three ordinary retained trials met eight of
+eleven limits. RW-02 remains open.
+[WPF limits, file activity, editor pixels and archive](../../tools/rust-qa/windows-warm-window/dwm-transitions.md#native-windows-x64-result-at-de3eec4).
+
+At `c52da2d` the x64 GUI processed 238 close requests during a pending
+frame wait and hid the original window before the frame was available.
+It met nine of eleven same-host WPF limits. Under inventory load, close
+p95 was 22.03 ms against 19.77 ms and reopen was 45.88 ms against
+21.70 ms. The Rust worker completed two scans of 100,000 files. The
+archive also confirms the reopened editor's pixels and clean shutdown.
+[Native measurement and original traces](rw02-windows-window.md#one-shot-frame-readiness-on-windows-x64-at-c52da2d).
+
+Every native host at `4e3dbc4` added one case-compatible Rust row in
+each of its two C# databases. Both subsequent C# upserts preserved its
+ROWID and every existing row. Independent readback covered 32 SQLite
+files. This closes the native insertion trial under RI-AC03.
+[Four-target originals and runtime versions](rw02-legacy.md#native-sqlite-insert-and-two-c-upserts-at-4e3dbc4).
+
+At `5efe1f1` Rust opened ordinary .NET saves with 100 and 300 watch
+folders and wrote unchanged and edited copies on all four targets. The
+C# loader read both. The 301-folder result was identical across targets
+and the original UTF-8 and UTF-32LE files retained their hashes.
+[Four native YAML exchanges](rw02-yaml.md#four-native-saved-folder-exchanges-at-5efe1f1).
+
+On Fedora x64, Rust backed up a configured, signed 3.0.4 process's live
+WAL after an upload. A new signed process opened the returned database
+and successfully uploaded a second image. The peer observed the original
+image once across both lifetimes. This adds installed evidence for a
+shipping worker consuming Rust's backup under RI-AC03.
+[Installed backup, restart and readback](rw01-storage-contract.md#installed-fedora-worker-resumes-from-a-live-rust-backup).
+
+At `e2f161b` both Ubuntu desktops passed all eleven resource checks. The
+GUI answered all 117 x64 and 184 ARM64 requests issued during observed
+file reads. [Ubuntu desktop evidence](rw02-native-gui.md#ubuntu-native-results-at-e2f161b).
+
+| Criteria | Current result | Evidence needed for completion |
+| --- | --- | --- |
+| RI-AC01 / PAR-01…10 | Open | Complete package and feature matrix with actual Rust results |
+| RI-AC02 | Open | Four candidate builds from one revision and dependency/runtime inventory. See [experimental ARM64 builds](#experimental-arm64-builds). |
+| RI-AC03 | Open | [Exact-row updates on copies of three C# writer profiles](rw02-legacy.md#updating-a-known-row-on-finalized-copies), WAL/crash and native full-volume results. [New Rust insertions](rw02-legacy.md#c-readback-of-newly-inserted-rust-rows) showed a lookup mismatch across casing profiles on Linux x64. The [first C# writes after rollback](rw02-legacy.md#first-c-upsert-after-rollback) produced eight duplicate entries across four synthetic copies. A [three-profile insertion check](rw02-legacy.md#inserting-a-new-row-across-three-qualified-rollback-profiles) then preserved 24 new rows through 144 C# upserts without duplicates. [Detached YAML readback](rw02-yaml.md#reading-the-original-yaml-file-bytes) covers BOM selection and malformed data. On all four targets the [shipping worker resumed from a Rust backup](rw01-storage-contract.md#four-worker-restarts-on-each-native-target) after download, upload, deletion and interrupted timestamp repair. Production write policy, migration and rollback after Rust engine activity remain open. |
+| RI-AC04 | Open | Independent native safe-fs and integration reviews, adversarial failures and sentinels |
+| RI-AC05 | Open | Both start orders passed with active inventory and upload workers on [Fedora](rw02-instance.md#rust-startup-during-a-signed-worker-upload) and [native Ubuntu x64 and ARM64](rw01-storage-contract.md#installed-ubuntu-worker-restart-at-3d67a46). On [both Windows targets](rw02-instance.md#installed-windows-activation-at-d7c084c) the ordinary secondary reactivated the original primary in either order. Both Rust-primary and the x64 WPF-primary trials included orderly shutdown. The [ARM64 private WPF-primary trial](rw02-instance.md#installed-arm64-wpf-activation-and-quit-at-972adc6) completed through the shipping Quit and desktop restoration. On ARM64 Default the Quit was covered. The [Server 2025 x64 guard](rw02-cross-session.md#standard-user-console-and-rdp-handover-on-windows-server-2025-x64) excluded the same standard user's second Rust writer in both directions. With the installed x64 MSI, a new WPF process in the other session uploaded while Rust held both guards. Rust refused admission when WPF owned the pipe first. The [separate config-handle trial](rw02-cross-session.md#an-exclusive-configuration-handle-during-wpf-startup) prevented startup of the configured worker for the observed interval. The x64 candidate still needs complete old/new cross-session handover and durable shutdown checks. The ARM64 standard-user guard trial is optional. |
+| RI-AC06 | Open | The installed test Flatpak's notification appeared in GNOME Shell and disappeared from its open message list on [Fedora x64 and Ubuntu ARM64](rw02-portal-dialog.md#visible-gnome-notifications-on-linux-arm64). The [Server 2025 x64 GUI](rw02-windows-display.md#local-windows-server-2025-x64-display-trial) passed mixed DPI and RDP. The [x64 contrast trial](rw02-appearance.md#reversible-windows-server-2025-x64-contrast-on-a-named-scheme) passed both directions with exact restoration. The [x64 console](rw02-windows-services.md#visible-winrt-banner-on-the-local-windows-server-2025-x64-console) showed the ordinary WinRT notification and both labels. The [local x64 Explorer](rw02-windows-services.md#both-explorer-starts-on-windows-server-2025) activated both start modes. The x64 candidate’s assistive-technology, resource and graphics checks remain open. ARM64 display, contrast and Shell observations are optional. |
+| RI-AC07 | Open | Independent consumer on both x64 targets and dependency/profile isolation verification |
+| RI-AC08 | Open | The [installed 3.0.4 reference](rw01-installed-packages.md#installed-reference-on-all-four-hosts) passed native install, repair and uninstall on Windows and Ubuntu x64/ARM64. After a real upload, installed shipping workers resumed from Rust's live backup on both [Ubuntu](rw01-storage-contract.md#installed-ubuntu-worker-restart-at-3d67a46) and [Windows](rw01-storage-contract.md#installed-windows-worker-restart-at-c4d05b6) architectures. Four Rust package builds remain required. On x64, offline reconstruction, native upgrades and rollback after Rust sync activity remain open. |
+| RI-AC09 | Open | [Four development-build SPDX inventories](rw02-combined-sbom.md) and [corrected notice archives](rw02-combined-notices.md) reproduced from native Cargo logs and original sources. Independent review at `9f68c58` closed the Wayland, Plasma and ring findings. The [ordinary x64 portable packages](../status.md#portable-x64-programs-at-6a25a83f) ship their own SPDX and original notices verified against both sets of executable hashes. For `624609e7` the [Linux x64 source kit](../status.md#offline-build-of-the-portable-linux-archive) reproduced the portable archive and the complete Flatpak tested on GNOME from a clean Cargo build without network access. A GNOME editor relinked with a changed LGPL protocol uploaded to private Immich and reopened its saved mapping. The [private x64 MSI inventory and Windows source kit](../status.md#installed-x64-packages-at-cb1668f9) identify the cabinet, installed message resource and embedded WiX custom action. The extracted Windows source kit matched the original compiler source records. Final candidate inventories, object-level linkage and the remaining targets’ source and relink material are open. |
+| RI-AC10 | Open | Independent final review with no unresolved acceptance blocker and truthful complete handoff |
+
+All four native targets confirmed old/new local activation in both directions and exclusion
+between two cooperative Rust writers. The shipping coordinator could still
+start with the new guard held. Both Windows targets observed both lock refusal
+directions and reacquisition in sessions 2 and 0 of the same elevated account.
+At `1b95ba0` the system listed Basic User in the original console on both
+hosts. Its attempt to start the participant at that level returned exit
+code 1 with zero output bytes. Neither hosted trial started an ordinary-user
+writer. On November 27 five native Rust writers subsequently demonstrated
+refusal in both directions and reacquisition in the same standard user's
+console and RDP sessions on Server 2025 x64. The unchanged managed oracle
+read the SID. In ARM64 runs at `b0fb23c` and `8505dad`, five native
+Rust writers under one standard SID refused in both directions and
+reacquired the same file. Session 2 used interactive logon type 2 and
+session 0 used batch logon type 4. Both jobs failed their separate
+profile cleanup check. Two interactive sessions on ARM64 and the installed
+old/new cutover remain open. [Native ARM64 lock events and cleanup](../../tools/rust-qa/instance/cross-session/hosted-arm64/README.md).
+[Native process evidence](rw02-instance.md) and [cross-session assessment](rw02-cross-session.md).
+
+At `13e4af8` the private consoles in sessions 2 and 0 listed Basic User
+on both Windows architectures. All four launches returned zero from the
+utility, but none produced a participant identity or writer event. Each
+elevated control recorded the expected eight lock events from five writers.
+[Native Basic User results](rw02-cross-session.md#native-basic-user-console-results-at-13e4af8).
+
+On Fedora x64, the installed Rust GUI also kept its original read-only
+inventory worker while a signed 3.0.4 launch saw the live Rust socket and
+exited. The same worker found a new file before and after that launch.
+The two synthetic inputs were read-only inside the Rust Flatpak and absent
+from the 3.0.4 sandbox. A subsequent Rust launch reopened the original
+window. This covers same-session worker continuity. Installed migration
+and recovery after application sync remain open.
+[Installed interoperation with a running worker](rw02-instance.md#installed-shipping-launch-during-a-rust-inventory).
+
+On Fedora x64 the configured signed 3.0.4 worker also sent a synthetic PNG
+while a worker-enabled Rust launch exited at the occupied endpoint. The
+test peer held its response across that launch. The signed process retained
+the same TCP connection and persisted the expected asset ID exactly once.
+After Quit the row reopened from its SQLite backup.
+[Configured upload and process lifetime](rw02-instance.md#rust-startup-during-a-signed-worker-upload).
+
+The `13e4af8` canonical Windows tray and launcher trials stopped before
+worker startup on both architectures. Their harness held DELETE access on
+the directory the worker needed to open. At `4e3dbc4` both canonical
+launchers kept their original workers through reopen and drained on Quit.
+The x64 window obtained foreground. The ARM64 window reopened in the
+background. Neither tray trial demonstrated an actual Shell activation.
+[Original logs and correction](rw02-windows-services.md#canonical-gui-startup-on-the-staged-windows-desktop-at-13e4af8) ·
+[Corrected native runs](rw02-windows-services.md#corrected-canonical-windows-launcher-at-4e3dbc4).
+
+At `3b4854d` the [watch adapter](rw02-watch-events.md) passed fifteen
+filesystem scenarios on each Ubuntu architecture and thirteen on each
+Windows architecture. The Windows nonrecursive watch reported a modification
+of the direct child directory, then an addition and a modification of the
+direct child file. Its inventory excluded the file below the child directory.
+At `7517e3b` both Windows targets also observed a real zero-byte completion
+after the notification buffer filled. The replacement registration recovered
+all 514 files and took the Windows total to fourteen scenarios. Both Ubuntu
+targets repeated fifteen. [Native overflow receipts](rw02-watch-events.md#windows-notification-loss-and-recovery-trial).
+
+At `8091469` all four targets repeated these watch and filesystem checks.
+Both Windows architectures also completed the separate direct Rust adapter
+trial on FAT16 after their eight recovery cases. The 45-byte file remained
+readable through the original handle after rename. Opening the new name and
+reading it independently via the volume GUID confirmed the same content.
+The independent review matched the four detached images to the expected
+database bytes and verified the original backups after cleanup.
+[Native FAT16 results](rw02-filesystem.md#ordinary-fat16-adapter-on-native-windows-2026-11-22)
+· [Recovery archives](rw02-storage-faults.md#native-windows-fat16-follow-up-at-8091469-2026-11-22).
+
+The Windows
+[retained-window variant](rw02-windows-window.md) held the same DX12 device
+across an ordinary close and passed the native idle and memory limits on
+both architectures in earlier trials. Its Mailbox variant met all eleven
+WPF-derived limits on ARM64 four times. Windows x64 met eight, nine, seven
+and eight. At `8091469` the x64 scan reopen took 119.95 ms at p95
+against 21.987 ms. The dispatch trace located two successful presentations
+inside each of 439 independently confirmed hidden-window intervals on x64.
+The [native follow-up](rw02-windows-window.md#native-retained-window-results-at-0a2b5ca) qualified the revised retained policy on both Windows targets. Its integration with the actual Shell icon and ordinary activation has separate checks.
+
+At `0a2b5ca` all four hosted C# references matched the 29 baseline files
+and 215 semantic assertions. Linux passed 37 Rust workspace tests per
+architecture and Windows passed 34, including 19 and 16 filesystem checks
+respectively. The ordinary scalar comparison passed 5,844 cases per host.
+The managed comparison rejected the hosted runtime patch on all four
+targets. Both Windows SMB steps consequently skipped. Each Windows target
+still completed its independent eight recovery cases, 208 C# assertions
+and FAT16 readback. The corrected two-process runtime selection passed on
+Fedora x64. [Native feasibility](https://github.com/VoltKraft/immich-folder-watch/actions/runs/45077818246)
+· [C# reference](https://github.com/VoltKraft/immich-folder-watch/actions/runs/45077818262)
+· [Runtime qualification](rw02-legacy.md#managed-globalization-invariant-casing-in-net-10012).
+
+At `93ecc35` the four native jobs passed all fourteen steps with the pinned
+10.0.12 scalar oracle. Each architecture passed 5,844 requests in each of
+the two casing modes. Both Windows hosts also passed their encrypted SMB
+and eight recovery cases. The independent replay checked the published
+digests of all ten native archives, the original source and both complete
+mapping tables. The separate C# reference run used 10.0.15 and again
+matched 29 fixture files and 215 assertions per target. Its TRX results
+show 566 passed tests on each Ubuntu host and 557 passed with nine
+platform-specific skips on each Windows host. [Native jobs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/45083264215)
+· [C# reference jobs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/45083264125).
+
+## Native evidence matrix
+
+These are observations from individual revisions. Runtime results in
+the ARM64 rows document optional coverage. The [ARM64 package build record](#experimental-arm64-builds)
+tracks the two experimental release requirements separately.
+
+At `e2f161b` all fourteen recorded foundation steps passed on every target.
+The native workspace ran 34 tests per Windows host and 38 per Ubuntu host.
+Separate replay of the downloaded worker-backup archives matched all sixteen
+C# restarts to the databases returned by Rust after download, upload, deletion
+and interrupted timestamp repair. Each archive included 161 first-party
+sources. The four-host exchange index has SHA-256
+`ef9ac7d6257c70e0e74bab2bedc4fcf480488c5979c9017ae3661a7cdef68fff`.
+[Foundation and backup archives](https://github.com/VoltKraft/immich-folder-watch/actions/runs/45565563616) ·
+[Worker restart contract](rw01-storage-contract.md#four-worker-restarts-on-each-native-target).
+
+At `13e4af8` all four native runners passed the filesystem watch and
+rescan checks and restarted the shipping worker from Rust backups after
+download, upload, deletion and interrupted timestamp repair. Both Windows
+hosts also passed the loopback SMB and FAT recovery checks. All 20 checks
+on the draft PR passed for this revision. The separate desktop assessment
+covers GUI and platform behavior. [Native jobs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/45476186668) · [Desktop assessment](https://github.com/VoltKraft/immich-folder-watch/actions/runs/45476186847).
+
+At `21e794f` both Ubuntu desktop jobs passed. Both Windows jobs finished
+with outstanding requirements. A foreground keyboard launch restored the
+existing GUI and its keyboard focus on both Windows hosts. ARM64 met all
+eleven WPF limits in both retained Mailbox profiles. The default x64 profile
+met nine, exceeding idle close and scan reopen. The x64 reader announced
+all seven expected cues. ARM64 timed out at the German filename editor.
+Both contrast supervisors stopped before the first palette change. The
+hosted desktops each supplied one 96-DPI console output. The [local x64 trial](rw02-windows-display.md#local-windows-server-2025-x64-display-trial) followed on November 27.
+[Windows keyboard](rw02-instance.md#retained-windows-on-the-original-desktop-at-21e794f)
+· [Rendering timings](rw02-windows-window.md#native-results-at-21e794f)
+· [Ubuntu desktops](rw02-native-gui.md#ubuntu-native-results-at-21e794f)
+· [Windows display requirements](rw02-windows-display.md#required-observations-on-a-disposable-native-desktop).
+
+At `e796d30` the Ubuntu desktops each met all eleven X11 limits and
+completed all three portal service comparisons. The Windows desktop jobs
+failed. On both hosts the new keyboard-launch trial stopped before its
+secondary process started and WinRT stopped before showing a notification.
+The separate four-target feasibility jobs passed.
+[Ubuntu comparisons](rw02-native-gui.md#ubuntu-native-results-at-e796d30) ·
+[Desktop jobs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/45271221266).
+
+On November 23, one offline Ubuntu x64 guest passed the installed
+Documents package upgrade and downgrade with the same ordinary Flatpak
+user. The original package refused the lock, the backport enforced it in
+both directions, and restoring the original package restored its refusal.
+The user selected feasibility only. Distribution and the four installed
+Rust candidate packages remain open.
+[Installed portal evidence](rw02-portal-noble.md#installed-patch-and-rollback-on-the-same-native-guest).
+
+At `6084b23` both Ubuntu desktops and the retained Windows ARM64 Mailbox
+GUI met all eleven resource limits. Both x64 Mailbox depths met eight.
+The two Windows display observers recorded one 96-DPI console monitor
+each. Mixed DPI and RDP remain open. Both WinRT history trials verified
+their installed shortcut and cleanup. Each sender stopped before showing
+a notification. [Windows timing](rw02-windows-window.md#native-results-at-6084b23)
+· [Display and session](rw02-windows-display.md#both-retained-windows-display-inventories-at-6084b23)
+· [Notification history](rw02-windows-services.md#native-winrt-senders-at-6084b23).
+
+At `1904be7` both Windows targets passed all three mixed-direction edits
+in the ordinary window and after reopening the retained window. All four
+glyph images matched. The default retained x64 GUI passed nine of eleven
+limits. Its scan close and reopen exceeded the same-host WPF limits. ARM64
+passed eleven of eleven at both Mailbox frame depths. RI-AC06 remains open.
+[Native timing](rw02-windows-window.md#native-results-at-1904be7) · [Original text and glyph evidence](rw02-windows-text.md#captured-ordinary-and-reopened-filenames-at-1904be7).
+
+At `1904be7` all four native targets passed four shipping-worker restarts
+from Rust-produced SQLite backups. Detached replay matched the 16 reports,
+including the peer's retained upload and trash, the pending repair journal
+and the completed repair after restart. The installed Rust sync engine's own
+rollback still requires RW-07. [Original archives and counts](rw01-storage-contract.md#four-worker-restarts-on-each-native-target).
+
+At `653f255`, all four targets passed the shipping reference suite and both
+cross-language backup exchanges. In each upload case the separate peer
+retained the eight original bytes and asset ID. Each restarted C# worker
+reconciled the same album from Rust's backup and made zero further transfers.
+All eight readbacks reproduced the reporting process's exact original bytes.
+At `e558b42` the C# references also preserved an actual timestamp change
+and a peer deletion across database restores on all four targets. The same
+revision passed the separate four-target feasibility run. Its eight upload
+and download reports reproduced byte-for-byte, including the returned
+databases and transfer counts. The four archives retained 156 first-party
+sources each. The installed Rust candidate's own sync and rollback
+remain open. [Native feasibility](https://github.com/VoltKraft/immich-folder-watch/actions/runs/45220170042).
+[Hosted reference](https://github.com/VoltKraft/immich-folder-watch/actions/runs/45216595572) · [Upload and download](rw01-storage-contract.md#peer-content-after-a-synthetic-upload) · [Repair and deletion](rw01-storage-contract.md#external-state-after-deletion-and-timestamp-repair).
+
+| Environment | Baseline oracle | Rust runtime/security | GUI/accessibility | Install/upgrade/rollback |
+| --- | --- | --- | --- | --- |
+| Windows x64 | Core and worker reference passed (562 passed, nine Linux-only skips) | [35 local workspace tests](../../tools/rust-qa/windows-local/README.md#workspace-execution-on-server-2025-at-30e2a9c), 16 local filesystem checks, 14 watch scenarios, five traces and 5,844 scalar comparisons per casing mode. Encrypted SMB 3.1.1 passed at `6af7100`. NTFS alias gate, eight recoveries and 208 C# assertions passed. | DX12 recovery, Startup, NVDA, Unicode editing, masking, clipboard and Japanese IME passed. At `4e3dbc4` both retained Mailbox profiles met all eleven WPF limits, both ordinary and keyboard launches restored focus, and the native WinRT history trial passed. At `989bb33` each Mailbox profile met nine limits, and none of the 256 sampled Explorer points showed the registered tray icon’s marker. On Server 2022, Explorer opened the hidden-start GUI at `3c4d62c` and reopened the window after close at `29ce1c0`. Each passed when tested first. [Server 2025 Explorer](rw02-windows-services.md#both-explorer-starts-on-windows-server-2025) passed both starts on one local desktop. The [local Server 2025 test](rw02-windows-display.md#local-windows-server-2025-x64-display-trial) passed RDP and mixed DPI on the archived CPU renderer. The [named-scheme contrast trial](rw02-appearance.md#reversible-windows-server-2025-x64-contrast-on-a-named-scheme) passed. On the [local x64 console](rw02-windows-services.md#visible-winrt-banner-on-the-local-windows-server-2025-x64-console), both WinRT labels were visible 133 ms after the ordinary send. | Original 3.0.4 MSI passed native install, repair and removal with 439 files verified. Candidate pending. |
+| Windows ARM64 (experimental) | Core and worker reference passed (562 passed, nine Linux-only skips) | 34 workspace tests, 16 local filesystem checks, 14 watch scenarios, five traces and 5,844 scalar comparisons per casing mode. Encrypted SMB 3.1.1 passed at `6af7100`. NTFS alias gate, eight recoveries and 208 C# assertions passed. | DX12 recovery, Startup, NVDA, Unicode editing, masking, clipboard and Japanese IME passed. At `4e3dbc4` and `989bb33` both retained Mailbox profiles met all eleven WPF limits and WinRT history passed. A keyboard launch restored focus. The ordinary WPF and retained Rust windows reopened in the background. At `989bb33` Explorer declined icon registration. Visible notifications, contrast, mixed DPI and RDP remain open. | Original 3.0.4 MSI passed native install, repair and removal with 438 files verified. Candidate pending. |
+| Linux x64 | Core and worker reference passed (571 passed) | 38 workspace tests at `e2f161b`, 19 filesystem checks, 15 watch scenarios, five policy traces and 5,844 scalar comparisons per casing mode. Real grants, distro lock refusal and private upstream repair. Eight native storage fault cases. | X11/Wayland lifecycle, native Orca speech and masks, IME, clipboard, monitor changes and installed Flatpak grants. X11 passed all eleven resource limits. The [Plasma menu](rw02-plasma.md#native-ubuntu-tray-menu-and-worker-restart-at-9487dbe) passed Open, Restart and Quit. The installed Flatpak proxy passed watcher replacement, Open and Quit. Live appearance changes passed separately. | Original 3.0.4 Flatpak installed, repaired and removed on Fedora and Ubuntu. Candidate pending. |
+| Linux ARM64 (experimental) | Core and worker reference passed (571 passed) | 38 workspace tests at `e2f161b`, 19 filesystem checks, 15 watch scenarios, five traces and 5,844 scalar comparisons per casing mode. Six journal records, eight storage fault recoveries and the combined offline relink. | X11/Wayland lifecycle, native Orca speech and masks, Mozc, integrated text/glyphs, monitor changes and installed Flatpak grants. X11 met all eleven resource limits at `1b95ba0`. At `9487dbe` the [Plasma panel](rw02-plasma.md#native-ubuntu-tray-menu-and-worker-restart-at-9487dbe) passed double activation, watcher reload, Open, Restart and Quit. | Original 3.0.4 Flatpak installed, repaired and removed on Ubuntu. Candidate pending. |
+
+At `6af7100` all four feasibility jobs passed and both Ubuntu desktops met
+all eleven limits during independent readback. The original Windows x64
+desktop accepted both ordinary launchers and gave the retained HWND keyboard
+focus. On ARM64 both ordinary launchers recovered the visible window. The
+foreground and keyboard checks failed on that desktop. Private restart and
+cleanup passed on both hosts. The elevated cross-session writer check passed.
+The standard-user trial requires two eligible sessions.
+[Four feasibility jobs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/45144662890) · [Native desktop observations](rw02-native-gui.md#native-follow-up-at-6af7100).
+
+Independent read-only SQL replay at the same revision verified the four
+native storage jobs, 32 database files and 296 rows. The 160 shipping
+C# assertions, eight committed-WAL backups, eight untouched version-99
+controls and 120 stored-key lookups passed. Each OS's two architectures
+produced byte-identical files for all eight database comparisons. The
+four-host readback SHA-256 at `6af7100` is `40c83d49c55b62d1c2068546c62a8ce5a3a6be1a1590d40175663b3f9e10e68e`.
+At `8566f81`, independent replay of all 32 databases again verified the
+296 rows, eight online WAL backups and 160 C# assertions. The four-host
+readback SHA-256 is `1e5fa911c03d013b6ddb035da86ddfbcc8f48eb520668415c6d6404248b11683`.
+[Originals at 8566f81](https://github.com/VoltKraft/immich-folder-watch/actions/runs/45159516037).
+[Native storage archives](https://github.com/VoltKraft/immich-folder-watch/actions/runs/45144662858) · [Storage checks and schema](rw02-legacy.md#native-desktop-storage-at-93ecc35).
+
+At `93ecc35`, both Ubuntu targets repeated all eleven X11 budgets and the
+sixteen transport scenarios. All four native targets passed direct SQL
+readback of both WAL backups, 30 stored-key lookups and ten controls per
+host. All four native input ZIPs, notice ZIPs and SPDX documents reproduced
+byte-for-byte from the archived build evidence. Both Ubuntu jobs repeated
+the resource and desktop checks at `1e58541`. All four native feasibility
+archives at that revision recorded 5,844 checks against each of the two
+casing profiles. The two Windows hosts again observed an encrypted SMB 3.1.1
+connection on the synthetic share.
+[Ubuntu native results](rw02-native-gui.md#native-follow-up-at-1e58541)
+· [Native filesystem and compatibility jobs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/45124494628)
+· [Notice and SPDX receipts](rw02-combined-notices.md#native-notices-at-93ecc35)
+· [Four-host SQL matrix](rw02-legacy.md#native-desktop-storage-at-93ecc35).
+
+The [two native launcher archives at `0a2b5ca`](rw02-instance.md#native-desktop-selection-and-ordinary-reopening-at-0a2b5ca)
+identify the private window's actual desktop and the worker retained during
+ordinary reopening. The [four archives at `8091469`](rw02-native-gui.md#native-follow-up-at-8091469)
+and [previous four archives](rw02-native-gui.md#native-follow-up-at-7517e3b)
+bind each hosted result to its revision. The [Plasma panel](rw02-plasma.md),
+[system appearance](rw02-appearance.md), [native storage faults](rw02-storage-faults.md)
+and [four combined offline builds](rw02-combined-profile.md) have separate
+source and runtime evidence. Both Ubuntu hosts completed the private Noble
+backport, eight WAL recovery cases and offline combined relinks. Both Windows
+targets passed the combined build, Clippy and native smoke. Each hosted
+console offered one 96-DPI output. Both private Shell hosts refused their
+initial icon registration. Their FAT volumes reached zero free bytes and the
+storage worker rejected the supervisor's line ending before recovery. Both
+Windows targets then restored the database in both path comparison modes at
+`7517e3b` and detached their full private volumes. Both Windows hosts also
+passed the [IME with profile cleanup](rw02-windows-ime.md). At `1e58541` Windows x64 again exceeded three window-response limits. Windows tray
+activation, mixed-DPI/RDP, installed migration and ordinary-user writer
+exclusion still need native evidence. [Native launcher and Shell observations](rw02-instance.md#native-windows-launcher-at-1e58541).
+
+The [four verified archives at `8a8adaa`](rw02-native-gui.md#native-follow-up-at-8a8adaa) record both Ubuntu jobs passing. Each Windows host met six of nine measured idle/startup budgets. Visible memory and idle close/reopen exceeded their limits on both. The new [paired workload](rw02-windows-performance.md) adds real Windows scan observations.
+
+At `72fff40`, both Ubuntu hosts again met all eleven X11 limits, and both
+Windows hosts passed the private-desktop keyboard and native Event Log checks.
+Windows x64 also passed ordinary mixed-direction editing. Separate Ubuntu
+and Fedora x64 observations verified actual Orca speech and synthetic
+password masking under X11 and Wayland. [Hosted follow-up](rw02-native-gui.md#native-follow-up-at-72fff40)
+and [Orca audio receipts](rw02-ubuntu-reader.md).
+
+All four also passed two live WAL backups, 40 production C# readback assertions,
+15 native loopback transport cases and six old/new activation and file-lock
+observations per host. Windows ARM64 repeated all 15 transport cases after a
+confirmed link against the reconstructed import library.
+[Four-host archives](rw02-native-gui.md#four-native-assessment-archives),
+[native activation](rw02-instance.md#native-results-on-all-four-targets)
+and [ARM64 reconstruction](rw02-windows-imports.md).
+
+Both Windows targets passed all 13 filesystem cases over a verified, encrypted
+SMB 3.1.1 loopback share. On Fedora x64 the distribution's document portal
+returned `ENOSYS` for the required upload lock. The private upstream backport
+enforced it across the actual grant and backing views. [SMB results](rw02-filesystem.md#four-native-hosts)
+and [portal and tray results](rw02-linux-services.md).
+
+Ubuntu Noble's published portal and its pristine rebuild also refused the
+cooperating lock on a native x64 Noble userspace and Fedora kernel. The
+private source backport passed all 42 lock operations with both the ordinary
+C# and Rust readers. Subsequent tests on native Ubuntu x64 and ARM64
+confirmed the original refusal and the backport's lock enforcement. On
+x64 the complete package also passed installation and rollback with the
+installed Flatpak. Ubuntu package distribution remains open.
+[Noble controls and installed results](rw02-portal-noble.md).
+
+Three native Intel-to-software Wayland recoveries preserved editing and
+worker progress. The measured visible and hidden idle intervals recorded
+zero application buffer commits. [Fedora x64 results](rw02-wayland-recovery.md).
+
+On Fedora x64 an installed test Flatpak selected a real Documents grant
+through a parented GTK chooser under both X11 and Wayland. A fresh process
+received `ENOENT` after revocation. Private GNOME Shell displayed and withdrew
+the notification. The Background portal created and removed the app's autostart
+file, then refused a new request after explicit denial.
+[Installed Flatpak and GNOME evidence](rw02-portal-dialog.md).
+
+Fedora x64 exercised native Orca speech output and three protected keystrokes
+on X11 and Wayland. X11 also produced an actual Anthy composition and Japanese
+commit in the Rust filename field. [IME and screen-reader observations](rw02-native-gui.md#native-composition-and-screen-reader-output).
+
+Fedora x64 matched the shipping log file payloads and journal stream for
+all six levels. A separate native journal also recovered each priority and
+message. The Windows Event Log steps passed natively on x64 and ARM64 at `72fff40`. A private Ubuntu 24.04 journal also passed locally after receiving a read-only view of the test process’s cgroup.
+[Platform log observation and scope](rw02-platform-logs.md).
+
+GNOME Wayland on Fedora x64 committed the same Japanese character from Anthy
+with Mesa Mailbox. The same window presented 640 × 400, 1280 × 800 and 800 × 500
+buffers as its monitor changed. The integrated GUI now selects the observed
+surface mode itself for this Mesa software backend. Both Fedora Anthy and
+the signed Ubuntu Mozc engine committed `あ` on the Fedora compositor with
+the ordinary application settings. [Native protocol, field and buffer observations](rw02-wayland-input.md). Both native Ubuntu hosts then passed the separate Mozc field and monitor-transition checks, plus installed Flatpak grant and revocation on X11 and Wayland. [Hosted results at `8a8adaa`](https://github.com/VoltKraft/immich-folder-watch/actions/runs/44941845642).
+
+The released egui 0.37 text editor deleted the wrong visible Arabic character
+in two mixed-direction cases. A narrowly scoped upstream correction passed
+the same pointer, keyboard and GPU readback tests on Linux x64, including
+numbers inside a right-to-left run. The integrated Linux x64 GUI also passed
+the tests in its ordinary filename field. Ubuntu x64 and ARM64 subsequently
+passed the same checks at `8b071ab`. Windows DX12 rendered the first control
+on both hosts. Complete editing evidence on both Windows targets remains
+open. [Comparative font tests](rw02-font-coverage.md) and
+[integrated source and field observations](rw02-gui-dependencies.md).
+
+The isolated Fedora graphics variant passed 14 cases across X11 and Wayland.
+It recovered from a process-local Vulkan device loss and a controlled Intel
+to CPU transition while retaining the worker, edited value and focused field.
+[Real adapters, driver events and frame evidence](rw02-graphics.md).
+
+The [YAML probe](rw02-yaml.md) passed on all four native targets at
+`11e4e6f`. Each produced 183 Rust assertions and 116 production C# readback
+assertions across 38 paired cases and the same offline source tar.
+
+Hosted runners can supply native process evidence but are not assumed to provide
+interactive screen-reader, GPU, multi-session, UNC or portal/FUSE acceptance.
+Record capabilities actually exercised and unsupported checks explicitly.
+
+## RW-01 local execution record (2026-11-14)
+
+Reference application source remains exactly `19dcbaf`; oracle/test additions were
+reviewed over selection checkpoint `8d51734`. Platform: native Fedora 45 x86_64,
+.NET SDK 10.0.401, runtime 10.0.12. No production application startup or profile access.
+
+| Check | Actual result | Evidence / limit |
+| --- | --- | --- |
+| Existing Core suite | 503 passed, zero failed/skipped | `artifacts/rust/baseline-results/core-baseline.trx` |
+| Existing Linux GUI/protocol suite | 60 passed, zero failed/skipped | `artifacts/rust/baseline-results/linux-reference.trx`; isolated headless views/D-Bus, not real desktop acceptance |
+| New behavior corpus | 63 passed, zero failed/skipped | `artifacts/rust/behavior/results/rw01-behavior-linux-x64.trx` |
+| New window corpus | Five passed, zero failed/skipped | `artifacts/rust/baseline-results/rw01-lifecycle.trx` |
+| Storage/config export and independent verify | 29 files, 215 assertions, all source/payload hashes match | Checked-in Linux manifest; native Windows output pending |
+| Architecture negative control | ARM64 requirement on x64 refused before generation | No emulated native-pass claim |
+| Reduced Avalonia provenance | Passed | Exact rebuilt package/assembly hashes against Linux test restore |
+| Workflow security | Seven passed, four PowerShell-only skipped | Existing and new publication-isolation regressions; native Windows run pending |
+| Independent test/workflow review | No open blocking finding | Read-only source/hash audit; actual Rust security review remains open |
+
+Existing obsolete D-Bus/Bitmap API warnings and an unavailable NuGet advisory
+fetch during oracle restore are recorded; no dependency update is inferred.

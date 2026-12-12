@@ -1,0 +1,157 @@
+"""Portable notices retain source-level rights for exactly the selected components."""
+import hashlib
+import json
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+from unittest.mock import patch
+
+import portable_notices as portable
+
+
+ROOT = portable.ROOT
+BASELINES = portable.COMBINED / "qualified-notices-7517e3b/first"
+HEAD = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
+PREVIOUS_CONNECTOR_REVISION = "3b70decdd2cb701c06cb5feae087ee677c643c9d"
+
+
+class PortableSourceIdentity(unittest.TestCase):
+    def test_unreviewed_decoder_manifest_is_refused(self):
+        source = portable.workspace_http.DECODERS.read_bytes()
+        with patch.object(portable.sbom, "blob", return_value=source + b" "):
+            with self.assertRaisesRegex(ValueError, "Unreviewed metadata decoder"):
+                portable.decoder_inventory(HEAD, portable.BROTLI_PACKAGES, {"originalNoticeFiles": {}})
+
+    def test_first_party_names_come_from_git_manifests(self):
+        local, locked = portable.source_manifests(HEAD)
+        self.assertEqual(local["ifw-yaml-assessment v0.0.0"], "tools/rust-qa/yaml/Cargo.toml")
+        self.assertEqual(local["immich-folder-watch-desktop v0.0.0"], "rust/desktop/Cargo.toml")
+        self.assertNotIn("ifw-combined-assessment v0.0.0", local)
+        self.assertNotIn("hyper-util v0.1.21", local)
+        self.assertEqual(locked["hyper-util v0.1.21"], (None, None))
+
+    def test_unreviewed_archive_fails_before_loading_any_cache(self):
+        with tempfile.TemporaryDirectory() as work:
+            path = Path(work) / "notices.zip"
+            path.write_bytes(b"other notice material")
+            with self.assertRaisesRegex(ValueError, "reviewed original notices"):
+                portable.assemble("linux-x64", HEAD, set(), path)
+
+
+@unittest.skipUnless(portable.INVENTORY.is_file() and (BASELINES / "linux-x64.zip").is_file()
+                     and (BASELINES / "windows-x64.zip").is_file(), "Requires the reviewed offline source cache")
+class ReviewedSourceNotices(unittest.TestCase):
+    def test_brotli_original_and_supplemental_grants_on_both_portable_targets(self):
+        for target in portable.TARGETS:
+            files, records, _ = portable.assemble(target, HEAD, portable.BROTLI_PACKAGES, BASELINES / (target + ".zip"))
+            self.assertEqual(records.keys(), portable.BROTLI_PACKAGES)
+            brotli = records["brotli-decompressor v6.4.2"]
+            self.assertEqual(brotli["licenseDeclared"], "BSD-3-Clause OR MIT")
+            self.assertEqual(brotli["licenseConcluded"], "BSD-3-Clause AND MIT")
+            self.assertIn(b"Copyright 2013 Google Inc.", b"".join(files[path] for path in brotli["notices"]))
+            self.assertTrue(any(path.endswith("/google-brotli-LICENSE") for path in brotli["notices"]))
+            self.assertEqual(brotli["standardDictionary"]["bytes"], 122784)
+            alloc = records["alloc-stdlib v0.3.0"]
+            self.assertEqual(alloc["licenseConcluded"], "BSD-3-Clause")
+            self.assertEqual(len(alloc["notices"]), 1)
+            self.assertIn(b"Copyright (c) 2016 Dropbox", files[alloc["notices"][0]])
+    def test_historical_package_uses_its_own_connector_and_leaves_the_active_tree_intact(self):
+        helper = portable.source_notices.hyper_util_source
+        if helper.PATCH_SHA != portable.HYPER_DNS_PATCH_SHA or subprocess.run(
+                ["git", "cat-file", "-e", PREVIOUS_CONNECTOR_REVISION], cwd=ROOT, capture_output=True).returncode:
+            self.skipTest("Requires both connector revisions")
+        key = "hyper-util v0.1.21"
+        active = portable.source_notices.HYPER_ROOT / portable.HYPER_DNS
+        self.assertEqual(helper.sha(active), portable.HYPER_DNS_CHANGE["patchedSha256"])
+        for target in portable.TARGETS:
+            files, records, _ = portable.assemble(target, PREVIOUS_CONNECTOR_REVISION, {key}, BASELINES / (target + ".zip"))
+            receipt = records[key]["verifiedReconstruction"]
+            self.assertNotIn(portable.HYPER_DNS, receipt["changes"])
+            self.assertEqual(receipt["treeSha256"], "acd12c39160b6bfe7d7872fcbb6b7974ae880b23e01936576934c23127f4d4a4")
+            self.assertEqual(receipt["patchSha256"], hashlib.sha256(files["repository/" + portable.HYPER_PATCH]).hexdigest())
+        self.assertEqual(helper.sha(active), portable.HYPER_DNS_CHANGE["patchedSha256"])
+
+    def test_hyper_review_keeps_the_old_row_and_rejects_unknown_changes(self):
+        row = next(r for r in json.loads(portable.INVENTORY.read_bytes())["packages"] if r["name"] == "hyper-util")
+        previous = row["reconstructedSource"]
+        with patch.object(portable.sbom, "sha", return_value=previous["patchSha256"]):
+            self.assertIs(portable.hyper_source_row(row, HEAD), row)
+        with patch.object(portable.sbom, "blob", return_value=b"unreviewed changes"):
+            with self.assertRaisesRegex(ValueError, "Unreviewed hyper-util patch"):
+                portable.hyper_source_row(row, HEAD)
+        with patch.object(portable.sbom, "sha", return_value=portable.HYPER_DNS_PATCH_SHA):
+            for changed in ({"notices": {}}, {"changes": {}}, {"archiveSha256": "0" * 64}):
+                receipt = {**previous, "patchSha256": portable.HYPER_DNS_PATCH_SHA,
+                           "treeSha256": portable.HYPER_DNS_TREE_SHA,
+                           "changes": {**previous["changes"], portable.HYPER_DNS: portable.HYPER_DNS_CHANGE},
+                           **changed}
+                with self.subTest(changed=changed), patch.object(portable.source_notices.hyper_util_source,
+                        "verify", return_value=receipt), self.assertRaisesRegex(ValueError, "reviewed DNS update"):
+                    portable.hyper_source_row(row, HEAD)
+
+    def test_linux_digest_texts_and_accesskit_changes(self):
+        keys = {"md-5 v0.11.0", "accesskit_unix v0.24.1"}
+        members, packages, fonts = portable.assemble("linux-x64", HEAD, keys, BASELINES / "linux-x64.zip")
+        self.assertEqual(packages.keys(), keys)
+        self.assertEqual(fonts, {})
+        digest = packages["md-5 v0.11.0"]
+        self.assertEqual(digest["licenseDeclared"], "MIT OR Apache-2.0")
+        for filename, expected in {
+                "LICENSE-APACHE": "a9040321c3712d8fd0b09cf52b17445de04a23a10165049ae187cd39e5c86be5",
+                "LICENSE-MIT": "831e0f43ad0bf014c1c4fec5767aae470434c1d66d6e671be2d823e729063e25",
+        }.items():
+            data = members["crates/md-5-0.11.0/" + filename]
+            self.assertEqual(hashlib.sha256(data).hexdigest(), expected)
+        self.assertIn("src/compress/soft.rs", digest["compressionSource"]["files"])
+        correction = packages["accesskit_unix v0.24.1"]["verifiedReconstruction"]
+        self.assertEqual(set(correction["files"]), {"src/atspi/bus.rs", "src/context.rs"})
+        self.assertIn("repository/rust/audit/notices/accesskit-Chromium-BSD", members)
+        self.assertNotIn("repository/LICENSE", members)
+
+    def test_independent_protocol_retains_its_referenced_full_license(self):
+        key = "wayland-protocols-misc v0.3.12"
+        members, packages, _ = portable.assemble("linux-x64", HEAD, {key}, BASELINES / "linux-x64.zip")
+        self.assertEqual(set(packages), {key})
+        grant, = (g for g in packages[key]["protocolGrants"].values() if g["license"] == "LGPL-2.1-or-later")
+        self.assertIn(b"GNU LESSER GENERAL PUBLIC LICENSE", members[grant["text"]])
+
+    def test_windows_patched_http_text_font_and_native_inputs(self):
+        keys = {"hyper-util v0.1.21", "egui v0.37.0", "epaint v0.37.0", "unicode-bidi v0.3.18",
+                "immich-folder-watch-desktop v0.0.0", "granit-parser v2.2.0",
+                "ring v0.17.14", "libsqlite3-sys v0.40.0"}
+        members, packages, fonts = portable.assemble("windows-x64", HEAD, keys, BASELINES / "windows-x64.zip")
+        self.assertEqual(packages.keys(), keys)
+        self.assertNotIn("md-5 v0.11.0", packages)
+        for key in ["hyper-util v0.1.21", "egui v0.37.0", "epaint v0.37.0", "unicode-bidi v0.3.18"]:
+            self.assertTrue(packages[key]["verifiedReconstruction"])
+        reconstruction = packages["hyper-util v0.1.21"]["verifiedReconstruction"]
+        patch_sha = hashlib.sha256(members["repository/" + portable.HYPER_PATCH]).hexdigest()
+        self.assertEqual(reconstruction["patchSha256"], patch_sha)
+        self.assertEqual(reconstruction["treeSha256"], {
+            "761b075d5fbf1d5c98c478bcc6f443898a1171973d4dcc557380ce45d84f9cd0":
+                "acd12c39160b6bfe7d7872fcbb6b7974ae880b23e01936576934c23127f4d4a4",
+            portable.HYPER_DNS_PATCH_SHA: portable.HYPER_DNS_TREE_SHA,
+        }[patch_sha])
+        self.assertEqual(reconstruction["changes"].get(portable.HYPER_DNS),
+                         portable.HYPER_DNS_CHANGE if patch_sha == portable.HYPER_DNS_PATCH_SHA else None)
+        self.assertEqual(hashlib.sha256(members["crates/hyper-util-0.1.21/LICENSE"]).hexdigest(),
+                         "9e0a97848ea543aef745c98e84fde696a9a3e0735538f6daefdd3cb1942effc1")
+        self.assertEqual(len(fonts), 5)
+        self.assertTrue(all(f["notice"] in members for f in fonts.values()))
+        self.assertIn(packages["libsqlite3-sys v0.40.0"]["sqlitePublicDomainHeader"], members)
+        self.assertIn("crates/ring-0.17.14/build.rs", members)
+        self.assertTrue(packages["ring v0.17.14"]["ringTargetSelection"]["archSourceCandidates"])
+        self.assertTrue(packages["granit-parser v2.2.0"]["extractedLicenses"])
+        self.assertTrue(all(set(r["notices"]) <= members.keys() for r in packages.values()))
+
+    def test_wrong_platform_or_unrecognized_project_name(self):
+        baseline = BASELINES / "windows-x64.zip"
+        for key, message in [("md-5 v0.11.0", "not reviewed for this platform"),
+                             ("ifw-combined-assessment v0.0.0", "Unreviewed portable Cargo packages")]:
+            with self.subTest(key=key), self.assertRaisesRegex(ValueError, message):
+                portable.assemble("windows-x64", HEAD, {key}, baseline)
+
+
+if __name__ == "__main__":
+    unittest.main()

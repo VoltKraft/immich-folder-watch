@@ -1,0 +1,594 @@
+use safe_fs::{Directory, FileIdentity};
+use sha2::{Digest, Sha256};
+use std::{
+    ffi::{OsStr, OsString},
+    fs::File,
+    io::{self, Read, Seek},
+    os::{
+        fd::{AsRawFd, FromRawFd},
+        unix::{
+            ffi::OsStringExt,
+            fs::{MetadataExt, OpenOptionsExt},
+            process::CommandExt,
+        },
+    },
+    path::{Path, PathBuf},
+    process::Command,
+};
+
+#[path = "handover.rs"]
+mod handover;
+#[path = "origin.rs"]
+mod origin;
+#[path = "../flatpak_profile.rs"]
+mod profile;
+
+pub(super) fn profile_command(park: bool, confirm_original: bool) -> io::Result<()> {
+    if Path::new("/.flatpak-info").try_exists()? {
+        return Err(io::Error::other("Run this client on the Linux host."));
+    }
+    if park {
+        handover::park()
+    } else {
+        handover::restore(confirm_original)
+    }
+}
+
+pub(super) fn update_imported() -> io::Result<()> {
+    if Path::new("/.flatpak-info").try_exists()? {
+        return Err(io::Error::other("Run this client on the Linux host."));
+    }
+    handover::update_imported()
+}
+
+const FLATPAK: &str = "/usr/bin/flatpak";
+const REF: &str = "app/io.github.voltkraft.immich-folder-watch/x86_64/master";
+// Shipping 3.0.4 was signed by 4ED65AC1C14D559C721C7A8B44B33451708EAD7D.
+const SHIPPING: &str = "abeebe13b83cc4b8246fb4a8715daddce7f3dd4bf52861ae4ca33b06755104da";
+const SHIPPING_IMAGES: &[(&str, &str)] = &[
+    (
+        "immich-folder-watch",
+        "7ab8468b11feaa1876e7cbc68ac0c1116c964d5bd3c4a6bbabdd29c410a19b05",
+    ),
+    (
+        "immich-folder-watch.dll",
+        "026341cb1d2d8eb8aa8d3a64ba5107c3315397950ee37f4b497f11ad7c48aa59",
+    ),
+    (
+        "ImmichFolderWatch.Core.dll",
+        "22fd3d96b18f11a6bd018a3d378cbf7903140e1aed5bee2eb5a39c9a730a8e03",
+    ),
+];
+// Private same-ID candidate built from 4a6d0d9195d29bdf1ce6c05e5e272f0c24cef88f.
+const SUCCESSOR: &str = "af4cbfe4a93739d9873bdfcaa157df220a6733e7eda07abb76ce8d44be2370e4";
+const BUNDLE_SHA256: &str = "f0324cf2f051b7d66c1b5b2a74f38d5eac70225d97ff666b5c05aaa3809e470f";
+const BUNDLE_BYTES: u64 = 21_392_272;
+const SUCCESSOR_IMAGES: &[(&str, &str)] = &[
+    (
+        "immich-folder-watch",
+        "0b69a5a2cf9ec387f82bd7914adad2ffcefa2f6de64f6c2f48a2c3a89af11ba7",
+    ),
+    (
+        "immich-folder-watch-worker",
+        "c70449e9799a55790d12dae0c1b255ef1776d14f79cf42fe5b3c7a7f022fb262",
+    ),
+];
+
+#[derive(Clone, Copy)]
+struct Package {
+    commit: &'static str,
+    bytes: u64,
+    sha256: &'static str,
+    images: &'static [(&'static str, &'static str)],
+}
+
+const BUNDLE_PACKAGE: Package = Package {
+    commit: SUCCESSOR,
+    bytes: BUNDLE_BYTES,
+    sha256: BUNDLE_SHA256,
+    images: SUCCESSOR_IMAGES,
+};
+// Includes the installed handover dialog and durable writer lease from a75c82dc.
+const PROFILE_PACKAGE: Package = Package {
+    commit: "aa8a8822c5d41b043d263283965e183af92b96391ab67b91382fbbfffa14c7d7",
+    bytes: 21_395_176,
+    sha256: "783fae6e1c430d9f0536a28ffdf17583663fca6d9f1fae675925b31293620880",
+    images: &[
+        (
+            "immich-folder-watch",
+            "9b491d3bbf3521dda01002b959b1386f6ed00b24136f474eefa88cab56e53390",
+        ),
+        (
+            "immich-folder-watch-worker",
+            "dd9fa5082008fbb98cc581fcd581b3d5a606d157f670e51840033fb19b5742c9",
+        ),
+    ],
+};
+
+// Direct signed-origin import, including registered login, from d5d06cb0.
+const D5D06CB0_PROFILE_PACKAGE: Package = Package {
+    commit: "33e9016ba963a9f051306e394189cd14f980b66ac496ca4002e7e05ba4dad769",
+    bytes: 21_445_240,
+    sha256: "6af766e9060aa30c8767ed583f520e06045991c8d38d1d1bb271c97e83de1ba6",
+    images: &[
+        (
+            "immich-folder-watch",
+            "a602ceee3845c7700de3283e843eaf853ec36a5244f12ebf9d81a72532a71860",
+        ),
+        (
+            "immich-folder-watch-worker",
+            "8f53c7a53e5145dc2303dcf036c1f3d45886b85a2c64db46694ccaf4ec3311d0",
+        ),
+    ],
+};
+// Direct signed-origin import and installed writer update from 6db0f777.
+const ALBUM_SELECTION_PROFILE_PACKAGE: Package = Package {
+    commit: "3f228449cc03d221cfffeff60abf395dc57fa42923d0810fc8cc57002ddc4e89",
+    bytes: 21_473_392,
+    sha256: "f3886cacf470ff6e66535539f5e40189b0795bac652e978585aaf03843e4c1e7",
+    images: &[
+        (
+            "immich-folder-watch",
+            "4fc6d18ba602227a686b32745bfd9979cfe1ef19e868ceb31b88753b402627af",
+        ),
+        (
+            "immich-folder-watch-worker",
+            "c45c6572ed3ca733d86f18d299e27f95020cd1df8f087f6dc032130cccf53d6e",
+        ),
+    ],
+};
+// Direct signed-origin import and installed writer update from a9cc62d9.
+const PORTAL_PATH_PROFILE_PACKAGE: Package = Package {
+    commit: "fa95e8cb5a8493af45bf3292d0f5ff61a7d4f5b44a1432f97ff431f1c001d420",
+    bytes: 21_497_112,
+    sha256: "6aeaaad66d2c909b8486b4532a2d5bde965db84338307863d32f41a966f4b55d",
+    images: &[
+        (
+            "immich-folder-watch",
+            "8387a11b7bb94afe722bb93c1ef6661eb8747491291d122dc36c5e7bc5f0bbe2",
+        ),
+        (
+            "immich-folder-watch-worker",
+            "4ada532cdde82f372770a12cb6178d01934f1bfb407758861a742e66e2094793",
+        ),
+    ],
+};
+// Direct signed-origin import and installed writer update for 170eb55a.
+const CURRENT_PROFILE_PACKAGE: Package = Package {
+    commit: "7ea6833a31e87174c9aaea5f767366d8cdc5c42373271a0025ad1542b4d990fe",
+    bytes: 21_638_224,
+    sha256: "bb2f235a69a88dbc2166436086206309b91156f3b61f4cb70644c98361d2d34e",
+    images: &[
+        (
+            "immich-folder-watch",
+            "d81bc0468c0196655b09ce207e95b0508f5d1f307af516c273e0240e4552317e",
+        ),
+        (
+            "immich-folder-watch-worker",
+            "bcb5edd2dc075b7d0ffd8ca99a46957bf078139e251580ecfd201d8d4ec4bbb3",
+        ),
+    ],
+};
+const SIGNED_INITIAL_UPDATES: &[Package] = &[
+    D5D06CB0_PROFILE_PACKAGE,
+    ALBUM_SELECTION_PROFILE_PACKAGE,
+    PORTAL_PATH_PROFILE_PACKAGE,
+    CURRENT_PROFILE_PACKAGE,
+];
+const PROFILE_METADATA: &str = "743c2647f9d9a66c3af32f8fc83a1cb3c2f3a5a4a7b01200224f52c9faf53365";
+
+fn signed_initial_update(commit: &str) -> Option<&'static Package> {
+    SIGNED_INITIAL_UPDATES.iter().find(|p| p.commit == commit)
+}
+
+fn initial_profile_package(commit: &str) -> io::Result<&'static Package> {
+    if commit == PROFILE_PACKAGE.commit {
+        return Ok(&PROFILE_PACKAGE);
+    }
+    signed_initial_update(commit).ok_or_else(|| {
+        io::Error::other("The signed origin does not advertise an approved initial profile successor for this app ref.")
+    })
+}
+
+fn info(field: &str) -> io::Result<OsString> {
+    let output = Command::new(FLATPAK)
+        .args(["info", "--user", field, REF])
+        .output()?;
+    if !output.status.success() {
+        return Err(io::Error::other(format!(
+            "Cannot query the installed per-user {REF} ({field}): {}",
+            String::from_utf8_lossy(&output.stderr).trim_end()
+        )));
+    }
+    let mut value = output.stdout;
+    if value.pop() != Some(b'\n')
+        || value.is_empty()
+        || value.contains(&0)
+        || value.contains(&b'\n')
+    {
+        return Err(io::Error::other(
+            "Unexpected Flatpak deployment information.",
+        ));
+    }
+    Ok(OsString::from_vec(value))
+}
+
+fn deployment(commit: &str) -> io::Result<Directory> {
+    let installed = info("--show-commit")?;
+    if installed != commit {
+        return Err(io::Error::other(format!(
+            "Expected installed per-user commit {commit}, found {}.",
+            installed.to_string_lossy()
+        )));
+    }
+    let location = PathBuf::from(info("--show-location")?);
+    if !location.ends_with(Path::new(REF).join(commit)) {
+        return Err(io::Error::other(
+            "The selected Flatpak deployment location does not match the commit.",
+        ));
+    }
+    Directory::open_root(&location)
+}
+
+fn digest(mut input: impl Read) -> io::Result<String> {
+    let mut hash = Sha256::new();
+    let mut buf = [0; 65536];
+    loop {
+        let n = input.read(&mut buf)?;
+        if n == 0 {
+            break;
+        }
+        hash.update(&buf[..n]);
+    }
+    Ok(hash.finalize().iter().map(|b| format!("{b:02x}")).collect())
+}
+
+fn check_images(dir: &Directory, images: &[(&str, &str)]) -> io::Result<()> {
+    for &(name, expected) in images {
+        let mut held = dir.open_file(OsStr::new(name))?;
+        if digest(&mut held)? != expected || !held.is_current_entry()? {
+            return Err(io::Error::other(format!(
+                "Unexpected installed Flatpak image {name}."
+            )));
+        }
+    }
+    Ok(())
+}
+
+fn fd_path(file: &File) -> PathBuf {
+    format!("/proc/self/fd/{}", file.as_raw_fd()).into()
+}
+
+/// Copy the bytes before authenticating them. Holding an ordinary read descriptor
+/// protects against a renamed path but allows another process to edit the same inode.
+fn sealed_bundle(path: &Path, package: &Package) -> io::Result<File> {
+    let parent = Directory::open_root(
+        path.parent()
+            .ok_or_else(|| io::Error::other("Missing bundle parent."))?,
+    )?;
+    let input = parent.open_file(
+        path.file_name()
+            .ok_or_else(|| io::Error::other("Missing bundle name."))?,
+    )?;
+    if input.metadata()?.len() != package.bytes {
+        return Err(io::Error::other(
+            "Incorrect size for the approved Rust bundle.",
+        ));
+    }
+    seal_and_verify(input, package.bytes, package.sha256)
+}
+
+fn seal_and_verify(input: impl Read, expected_bytes: u64, expected_hash: &str) -> io::Result<File> {
+    // SAFETY: name is a static C string. The fresh descriptor has no other owner.
+    let fd = unsafe {
+        libc::memfd_create(
+            c"ifw-flatpak".as_ptr(),
+            libc::MFD_CLOEXEC | libc::MFD_ALLOW_SEALING,
+        )
+    };
+    if fd < 0 {
+        return Err(io::Error::last_os_error());
+    }
+    let mut snapshot = unsafe { File::from_raw_fd(fd) };
+    if io::copy(&mut input.take(expected_bytes + 1), &mut snapshot)? != expected_bytes {
+        return Err(io::Error::other("The selected bundle changed size."));
+    }
+    let seals = libc::F_SEAL_WRITE | libc::F_SEAL_SHRINK | libc::F_SEAL_GROW | libc::F_SEAL_SEAL;
+    // SAFETY: F_ADD_SEALS takes an integer bitmask on this live memfd.
+    if unsafe { libc::fcntl(fd, libc::F_ADD_SEALS, seals) } < 0 {
+        return Err(io::Error::last_os_error());
+    }
+    snapshot.rewind()?;
+    if digest(&snapshot)? != expected_hash {
+        return Err(io::Error::other(
+            "SHA-256 differs from the approved Rust bundle.",
+        ));
+    }
+    snapshot.rewind()?;
+    Ok(snapshot)
+}
+
+fn lock_predecessor(root: &Directory, package_name: &str) -> io::Result<File> {
+    let files = root.observe_child_directory(OsStr::new("files"))?;
+    // Inspect the inode without opening a device or following a symlink.
+    let observed = File::options()
+        .read(true)
+        .custom_flags(libc::O_PATH | libc::O_NOFOLLOW)
+        .open(fd_path(&files).join(".ref"))?;
+    let meta = observed.metadata()?;
+    if !meta.is_file()
+        || meta.len() != 0
+        || meta.nlink() != 1
+        || meta.uid() != unsafe { libc::geteuid() }
+    {
+        return Err(io::Error::other(
+            "Unexpected ownership, type, link count or size for the per-user deployment marker.",
+        ));
+    }
+    let guard = File::options()
+        .read(true)
+        .write(true)
+        .open(fd_path(&observed))?;
+    // bubblewrap holds a POSIX read lock on /app/.ref. A whole-file OFD write
+    // lock conflicts with it across namespaces and survives unrelated close() calls.
+    let lock = libc::flock {
+        l_type: libc::F_WRLCK as _,
+        l_whence: libc::SEEK_SET as _,
+        l_start: 0,
+        l_len: 0,
+        l_pid: 0,
+    };
+    if unsafe { libc::fcntl(guard.as_raw_fd(), libc::F_OFD_SETLK, &lock) } < 0 {
+        let error = io::Error::last_os_error();
+        return Err(match error.raw_os_error() {
+            Some(libc::EAGAIN | libc::EACCES) => io::Error::other(format!(
+                "Close the {package_name} in every session and retry."
+            )),
+            _ => error,
+        });
+    }
+    Ok(guard)
+}
+
+fn run_update(
+    snapshot: Option<&File>,
+    guard: &File,
+    writer_guard: Option<&File>,
+    commit: &str,
+) -> io::Result<()> {
+    let mut install = Command::new(FLATPAK);
+    let mut inherited = vec![guard.as_raw_fd()];
+    if let Some(writer_guard) = writer_guard {
+        inherited.push(writer_guard.as_raw_fd());
+    }
+    if let Some(snapshot) = snapshot {
+        inherited.push(snapshot.as_raw_fd());
+        install
+            .args([
+                "install",
+                "--user",
+                "--bundle",
+                "--or-update",
+                "--noninteractive",
+                "--no-deps",
+                "--no-related",
+            ])
+            .arg(fd_path(snapshot));
+    } else {
+        install.args([
+            "update",
+            "--user",
+            "--noninteractive",
+            "--no-deps",
+            "--no-related",
+            &format!("--commit={commit}"),
+            REF,
+        ]);
+    }
+    // SAFETY: both descriptors stay open through status(). fcntl is async-signal-safe.
+    // Inherit the guard with the bundle so loss of this parent during the transaction
+    // does not immediately release the writer lock under a still-running installer.
+    unsafe {
+        install.pre_exec(move || {
+            for &fd in &inherited {
+                if libc::fcntl(fd, libc::F_SETFD, 0) < 0 {
+                    return Err(io::Error::last_os_error());
+                }
+            }
+            Ok(())
+        });
+    }
+    let status = install.status()?;
+    if !status.success() {
+        let selected = info("--show-commit")
+            .map(|v| v.to_string_lossy().into_owned())
+            .unwrap_or_else(|_| "unknown".into());
+        return Err(io::Error::other(format!(
+            "Flatpak transaction returned {status}. Current per-user commit: {selected}."
+        )));
+    }
+    Ok(())
+}
+
+pub(super) fn install(path: Option<&Path>, prepare: bool) -> io::Result<()> {
+    if Path::new("/.flatpak-info").try_exists()? {
+        return Err(io::Error::other("Run this client on the Linux host."));
+    }
+    let default = if prepare {
+        &PROFILE_PACKAGE
+    } else {
+        &BUNDLE_PACKAGE
+    };
+    let snapshot = path.map(|path| sealed_bundle(path, default)).transpose()?;
+    let origin = if snapshot.is_none() {
+        Some(origin::Origin::selected()?)
+    } else {
+        None
+    };
+    let policy = if let Some(origin) = &origin {
+        origin.profile_binding()?
+    } else {
+        format!("bundle:{}", default.sha256)
+    };
+    // A repeat may acknowledge only the already installed target recorded for
+    // this donor. An advancing origin cannot choose a different initial grant.
+    let installed = info("--show-commit")?;
+    if installed != SHIPPING {
+        let target = if prepare && origin.is_some() {
+            initial_profile_package(installed.to_str().ok_or_else(profile::invalid)?)?
+        } else {
+            default
+        };
+        let commit = target.commit;
+        let donor = prepare.then(handover::Donor::open).transpose()?;
+        if let Some(origin) = &origin {
+            let pending = match &donor {
+                Some(donor) => donor.pending_target(&policy)?,
+                None => None,
+            };
+            if let Some(recorded) = pending {
+                if recorded.commit != commit {
+                    return Err(profile::invalid());
+                }
+                origin.verify_historical(commit)?;
+            } else {
+                origin.verify_ref(commit)?;
+            }
+        }
+        let successor_ref = verify_successor(None, target)?;
+        if let Some(origin) = &origin {
+            origin.check_current()?;
+        }
+        if let Some(donor) = donor {
+            donor.confirm_update(target, &policy, successor_ref)?;
+            donor.explain();
+            println!("To authorize parking this original YAML, run --park-profile.");
+        }
+        println!("Already installed and verified {REF} at {commit} for the current user.");
+        return Ok(());
+    }
+    let source = deployment(SHIPPING)?;
+    let files = source.open_directory(OsStr::new("files"))?;
+    let images = files
+        .open_directory(OsStr::new("lib"))?
+        .open_directory(OsStr::new("immich-folder-watch"))?;
+    check_images(&images, SHIPPING_IMAGES)?;
+    let guard = lock_predecessor(&source, "shipping Flatpak")?;
+    let selected = deployment(SHIPPING)?;
+    let current_files = selected.open_directory(OsStr::new("files"))?;
+    if !source.same_directory(&selected)?
+        || !files.same_directory(&current_files)?
+        || FileIdentity::from_file(&guard)? != current_files.file_identity(OsStr::new(".ref"))?
+    {
+        return Err(io::Error::other(
+            "The shipping deployment changed while acquiring the upgrade lock.",
+        ));
+    }
+    let donor = prepare.then(handover::Donor::open).transpose()?;
+    let package = match (&origin, &donor) {
+        (Some(origin), Some(donor)) => {
+            let target = if let Some(recorded) = donor.pending_target(&policy)? {
+                origin.verify_historical(recorded.commit)?;
+                recorded
+            } else {
+                initial_profile_package(&origin.signed_ref()?)?
+            };
+            if signed_initial_update(target.commit).is_some() {
+                origin.verify_historical(SHIPPING)?;
+            }
+            origin.check_current()?;
+            target
+        }
+        (Some(origin), None) => {
+            origin.verify_ref(default.commit)?;
+            default
+        }
+        (None, _) => default,
+    };
+    let commit = package.commit;
+    if let Some(donor) = &donor {
+        donor.explain();
+        handover::no_shipping_process()?;
+        donor.prepare(package, &guard, &policy)?;
+    }
+    run_update(snapshot.as_ref(), &guard, None, commit)?;
+    let successor_ref = verify_successor(Some(FileIdentity::from_file(&guard)?), package)?;
+    if let Some(origin) = &origin {
+        origin.check_current()?;
+    }
+    println!("Installed and verified {REF} at {commit} for the current user.");
+    if let Some(donor) = donor {
+        donor.confirm_update(package, &policy, successor_ref)?;
+        println!("To authorize parking this original YAML, run --park-profile.");
+    }
+    Ok(())
+}
+
+fn verify_successor(
+    predecessor_marker: Option<FileIdentity>,
+    package: &Package,
+) -> io::Result<FileIdentity> {
+    let next = deployment(package.commit)?;
+    if signed_initial_update(package.commit).is_some() {
+        check_images(&next, &[("metadata", PROFILE_METADATA)])?;
+    }
+    let next_files = next.open_directory(OsStr::new("files"))?;
+    let marker = next_files.file_identity(OsStr::new(".ref"))?;
+    if Some(marker) == predecessor_marker {
+        return Err(io::Error::other(
+            "The Rust deployment reused the shipping deployment marker.",
+        ));
+    }
+    check_images(
+        &next_files.open_directory(OsStr::new("bin"))?,
+        package.images,
+    )?;
+    let active = deployment(package.commit)?;
+    let active_files = active.open_directory(OsStr::new("files"))?;
+    if !next.same_directory(&active)?
+        || !next_files.same_directory(&active_files)?
+        || active_files.file_identity(OsStr::new(".ref"))? != marker
+    {
+        return Err(io::Error::other(
+            "The Rust deployment changed during verification.",
+        ));
+    }
+    Ok(marker)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Write;
+
+    #[test]
+    fn authenticated_bytes_stay_immutable_when_reopened_by_flatpak() -> io::Result<()> {
+        let mut original = b"original".to_vec();
+        let expected = digest(&original[..])?;
+        let held = seal_and_verify(&original[..], 8, &expected)?;
+        original.copy_from_slice(b"attacker");
+        let reopened = File::options()
+            .read(true)
+            .write(true)
+            .open(fd_path(&held))?;
+        assert_eq!(
+            (&reopened).write(&original).unwrap_err().raw_os_error(),
+            Some(libc::EPERM)
+        );
+        assert_eq!(
+            reopened.set_len(0).unwrap_err().raw_os_error(),
+            Some(libc::EPERM)
+        );
+        assert_eq!(digest(reopened)?, expected);
+        Ok(())
+    }
+
+    #[test]
+    fn refuses_changed_short_and_long_inputs() -> io::Result<()> {
+        let expected = digest(&b"approved"[..])?;
+        for bytes in [&b"modified"[..], b"approve", b"approved+"] {
+            assert!(seal_and_verify(bytes, 8, &expected).is_err());
+        }
+        Ok(())
+    }
+}

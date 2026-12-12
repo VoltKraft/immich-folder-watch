@@ -1,0 +1,370 @@
+# Local Rust Flatpak on GNOME x64
+
+The test bundle uses the shipping ID `io.github.voltkraft.immich-folder-watch`
+and the `master` Flatpak branch. Use a fresh GNOME test account or VM with
+Freedesktop Platform 26.08 (x86_64). Use a synthetic folder and a private
+Immich server for transfers. The editor runs `/app/bin/immich-folder-watch`
+and starts the worker beside it.
+
+## Install in the test account
+
+Open a terminal in the directory containing the bundle. Install the
+bundle and launch the editor from the application menu or with Flatpak.
+
+```sh
+flatpak install --user --bundle ./immich-folder-watch.flatpak
+flatpak run --user io.github.voltkraft.immich-folder-watch
+```
+
+In the editor, save the private Immich connection and a synthetic watched
+folder. To update, use **Quit**, then run the following command from the
+directory containing the newer bundle.
+
+```sh
+flatpak install --user --bundle --or-update ./immich-folder-watch.flatpak
+```
+
+Reopen the editor from the application menu. To remove the test application
+and keep its settings and transfer history, use the ordinary uninstall command.
+
+```sh
+flatpak uninstall --user io.github.voltkraft.immich-folder-watch
+```
+
+If an ordinary bundle update was installed over the .NET Flatpak, open the editor to
+see the existing profile path. Quit all sessions, use the uninstall
+command above to retain your test data, then open the portable Rust
+application and confirm **Import profile**. Keep the donor directory for
+the [return to .NET](../../../../docs/rust/prototype.md#switch-from-the-installed-net-application).
+
+## Switch from the shipping Flatpak in the test account
+
+Start with the per-user .NET 3.0.4 installation and its synthetic test
+profile. Use **Quit** in all its sessions. For the Rust Flatpak from
+`170eb55a`, use the Linux x64 host helper from `2bcc140a`.
+For `a9cc62d9`, use the helper from `5b3bf74e`. For
+`6db0f777`, use the helper from `edf5c22e`. The private
+signed origin must offer this exact build. For the earlier `d5d06cb0`
+package, use the helper from `27b98e9c`. That helper also recognizes
+`a75c82dc` for installations using that package.
+
+```sh
+./immich-folder-watch-flatpak-upgrade --prepare-profile-update --from-origin
+./immich-folder-watch-flatpak-upgrade --park-profile
+flatpak run --user io.github.voltkraft.immich-folder-watch
+```
+
+The first command verifies the package transaction and prints both YAML
+paths. The second explicitly moves the original YAML to
+`ifw-retired-config-v1` in its own directory. A directory now occupies
+the old `config.yaml` name, so the former .NET desktop cannot save there.
+The original SQLite database, media and relative folder paths retain
+their locations. If a watched folder is outside the Flatpak's own data,
+check that the test account has [granted access to that folder](#use-an-external-test-folder).
+In the new editor, check the source and destination and
+choose **Import profile**. An ordinary launch then opens the registered
+writable copy. Its worker verifies the installed Flatpak commit and image
+against the handover receipt each time it starts. For the next Rust version
+use the [installed profile update](#update-the-installed-rust-app-with-its-imported-profile).
+
+If the helper stops during the first command, rerun it in the same
+account. It resumes the package selected for that profile. If the origin
+has since advertised a different version, the original signed commit
+must still be available. After the command succeeds, continue with
+`--park-profile` and confirm the import in the editor.
+
+To return with the latest transfers, prepare a return copy in Rust
+Settings and keep the exported pair. Choose **Quit**. The first command
+below explains which original will be restored. The second restores
+the pre-import YAML and retains the Rust copy.
+
+```sh
+./immich-folder-watch-flatpak-upgrade --restore-parked-profile
+./immich-folder-watch-flatpak-upgrade --restore-parked-profile --original-donor-keep-rust-copy
+```
+
+With both apps stopped, retain the original donor directory separately
+and place the exported settings and database together at the .NET
+profile location. Preserve any relative media or log directories at
+their configured paths. Reopen the signed .NET application with that
+pair to continue from the Rust transfer history. Restoring only the
+pre-import YAML selects the original history.
+
+## Update the installed Rust app with its imported profile
+
+To update a registered profile from `a9cc62d9` to `170eb55a`, use the
+Linux x64 host helper from `2bcc140a`. For `6db0f777` to `a9cc62d9`,
+use the helper from `5b3bf74e`. For `d5d06cb0` to `6db0f777`, use the helper
+from `edf5c22e`. For an update to `d5d06cb0`, use the helper from
+`f7b404a9`. Quit the installed editor. When the same signed private
+origin offers this update, run the following as the user who imported the
+profile. The helper checks the installed editor, worker and origin before
+authorizing the new worker to open the existing profile.
+
+```sh
+./immich-folder-watch-flatpak-upgrade --update-imported-profile --from-origin
+flatpak run --user io.github.voltkraft.immich-folder-watch
+```
+
+The private GNOME Flatpak from `1311dc8c` records the profile selected in
+Settings for GNOME's Background portal. The portal starts the installed
+editor with `--portal-login`. The app retrieves the directory and, for an
+imported profile, its registered selection token at startup. When upgrading
+from an older per-profile confirmation, open the desired profile and choose
+**Use this profile at login**. Other open profiles show their login setting
+as off. Turning it off from an older window preserves the selected entry.
+
+The `13e470e9` host helper accepts this Flatpak from an installation at
+`a75c82dc` or `f0659bae` using the command below. If an earlier update
+was interrupted, it verifies the signed intermediate commit and finishes
+that transition before authorizing the latest package.
+It can also resume when a signed intermediate release was installed between
+the first attempt to update to this version and the retry.
+
+To reproduce the update with two profiles, run the following on Linux x64.
+Both commands require fresh output directories. The second uses a private
+Immich server and invokes the login entry through GIO twice.
+
+```sh
+python3 -B tools/rust-qa/prototype/flatpak/gnome_trial.py \
+  --mode login-control --output "$old_results" "$old_bundle"
+python3 -B tools/rust-qa/prototype/flatpak/gnome_trial.py \
+  --mode login-profiles --output "$new_results" "$old_bundle" "$new_bundle"
+```
+
+For the original private GNOME x64 update from `a75c82dc` to `f0659bae`, use the
+host helper built from `3ec1f6a7`. Keep the registered profile, its donor
+and the per-user Flatpak installation in their original locations. Once
+the same signed test origin offers the next version, choose **Quit** in
+the running editor and use the following command on the host.
+
+```sh
+./immich-folder-watch-flatpak-upgrade --update-imported-profile --from-origin
+flatpak run --user io.github.voltkraft.immich-folder-watch
+```
+
+The helper checks the release offered by the original repository, the
+installed binaries and the existing profile. It blocks the former worker
+before asking Flatpak to replace the application. After the update, an
+ordinary launch opens the same Rust profile with its current transfer
+history. Keep the matching helper for a later return to .NET.
+
+If the helper was interrupted, run the same command again. It checks which
+package Flatpak installed before enabling its worker. An unfinished update
+retains the profile and suspends transfers. Use this host command for
+the package change when the imported profile is in use. The normal Flatpak
+update command above applies to independent Rust profiles.
+
+### Recover after Flatpak updated the application first
+
+These commands apply to the private x64 packages above when regular Flatpak
+updates have already installed `f0659bae` over `a75c82dc` and the profile
+helper has never started that update. Quit Immich Folder Watch in each
+session. Keep the existing per-user installation, registered Rust profile
+and parked .NET donor. The same signed origin must retain the previous
+commit and advertise the approved successor.
+
+```sh
+ref=app/io.github.voltkraft.immich-folder-watch/x86_64/master
+flatpak --user info --show-origin "$ref"
+flatpak --user info --show-commit "$ref"
+flatpak --user update --no-deps --no-related \
+  --commit=aa8a8822c5d41b043d263283965e183af92b96391ab67b91382fbbfffa14c7d7 "$ref"
+./immich-folder-watch-flatpak-upgrade --update-imported-profile --from-origin
+flatpak run --user "$ref"
+```
+
+The initial installed commit for this recovery is
+`4719695a8c04b8c41d13a0cce4232c84b38983b4ade4a65c833709e846f61870`.
+The explicit package rollback puts the authorized writer back in the
+same installation. The helper can then verify the redeployed version,
+record its actual deployment marker and update the existing profile.
+If the signed earlier commit is unavailable, preserve the profile and
+its donor until that package is available again.
+
+To reproduce the native check, add `--recover-ordinary-update` to the
+[two-package signed GNOME trial](../shipping-handover/README.md#update-the-installed-rust-profile-a-second-time).
+The observer uses the regular Flatpak command to install the advertised
+successor, checks the refused scan and host confirmation, redeploys the
+earlier signed commit and repeats the protected update. The new Rust
+desktop and returning .NET desktop each contribute one further original.
+
+The December 7 run retained the registered profile and SQLite inodes
+4205 and 4210. The earlier package's original deployment marker had
+inode 3831. The authenticated rollback produced inode 5020, which the
+host recorded when starting the protected update. The earlier worker
+read two existing mappings with zero uploads. Four distinct originals
+reached the private server across the full return to .NET.
+The local receipt is
+`artifacts/rust/prototype/f0659ba/checks/regular-update-rollback-1/result.json`
+with SHA-256 `ae1369abc320302f2635870fb55d0f88bea1d06c8edcd5d259bf840410356bdd`.
+
+### Recover after the helper recorded the previous deployment
+
+The original `3ec1f6a7` helper can stop after recording the identity of
+the installed Flatpak and before suspending transfers. A later regular
+package update followed by a signed rollback can give the earlier
+package a different deployment marker. The original helper then refuses
+to continue. Keep the profile, its donor and the receipt in place. With
+the signed earlier package installed and the same origin advertising the
+successor, run `--update-imported-profile --from-origin` with the
+`20e4581` host. It checks the signature on the earlier release before
+replacing the unused receipt and retains that original receipt in
+`unused-source-*.json`.
+
+To exercise this case in the private GNOME trial, supply the corrected
+host as `--profile-successor-updater` and add both
+`--recover-ordinary-update` and `--interrupted-source-updater OLD_HOST`.
+Use the archived `3ec1f6a7` executable for `OLD_HOST`. The observer stops
+that process during its first origin check after writing and flushing the
+source receipt. It verifies the absence of `returning.json`, performs the
+ordinary update and signed rollback, then runs the original helper again.
+A separate check temporarily removes the earlier commit's signature from
+the private origin and verifies that the corrected host also refuses.
+After the corrected helper updates the installation, the observer checks
+the archived receipt's bytes and inode, the new deployment identity and
+the same profile's transfer history through the return to .NET.
+
+On December 7 the signed rollback changed the earlier package's deployment
+inode from 3831 to 5089. The Ubuntu helper kept the original receipt at
+inode 4878, and the registered profile and database kept inodes 4206 and
+4211. The signed .NET desktop reopened all three existing mappings and
+uploaded the fourth original once. The result is
+`artifacts/rust/prototype/f0659ba/checks/interrupted-source-ubuntu-1/result.json`
+with SHA-256 `34e9e659223b88725303d59ea450ad8fc5fb09262bf968a627bf3703c16610a3`.
+
+## Use an external test folder
+
+Select the folder in the editor's chooser. On a GNOME Documents portal
+which supports shared file locks, the watcher can use the resulting grant.
+If the activity log reports that the folder lacks shared file locks, quit
+the app and grant this test account's Flatpak access to the specific folder.
+For example, for an existing test folder in Pictures, run
+
+```sh
+flatpak override --user --filesystem="$HOME/Pictures/IFW-Test" io.github.voltkraft.immich-folder-watch
+```
+
+Reopen the editor. In **Folders**, select the existing source and check
+**Edit folder path manually**. **Local folder** now shows the stored
+Documents portal path. Replace it with the absolute path you granted, such
+as `/home/alex/Pictures/IFW-Test`, and choose **Save and apply**. This
+changes the path on that row and retains its mode, album and filters.
+For a new source, type the granted path directly into **Local folder**.
+
+If the chooser grant already works and the folder has synchronized photos,
+you can keep the saved path when granting direct access. Changing the saved
+path can repeat transfers for those photos. In the tested upload-all folder,
+Immich received the photos again and returned their existing asset IDs.
+In a named bidirectional folder, the worker fetched the existing originals
+again. The files on disk and the Immich album kept their identities in both
+trials. [Existing transfer history after a path change](#existing-transfer-history-after-a-path-change).
+
+## Build from a portable archive
+
+The local builder sets both the OSTree commit time and the unsigned bundle's
+creation time to the Git commit time. It uses the system Python's GLib
+bindings to read the OSTree superblock. The finished bundle is imported
+and verified before the build directory becomes available.
+[OSTree static delta format](https://ostreedev.github.io/ostree/formats/).
+
+To supply the installed package as well as the portable archive for an
+offline rebuild, add `--flatpak "$bundle" "$bundle_sha256"` when
+[assembling the Linux x64 source kit](../README.md). The kit checks the
+original bundle against the portable programs, revision, compiler receipt
+and license files. For an older bundle it also records its original creation
+time. [Offline build instructions](../offline/README.md).
+
+Use the [Linux portable build](../README.md) to produce an archive from
+the desired Git revision. Supply the SHA-256 from the corresponding
+package record and a fresh output directory.
+
+```sh
+python3 -B tools/rust-qa/prototype/flatpak/build.py \
+  --archive "$archive" --revision "$revision" --sha256 "$expected_sha256" \
+  --output "$output"
+```
+
+The build requires Git, Flatpak, OSTree and `desktop-file-validate`.
+It creates `immich-folder-watch.flatpak`, a local OSTree repository and
+`build.json`. The latter records the immutable commit, bundle checksum,
+installed files and sandbox permissions after reimporting the bundle.
+
+## Exercise an installed update
+
+On the x64 GNOME QA host, use two bundles and their adjacent `build.json`
+files. The harness starts a private GNOME Shell, session bus and Immich
+server, installs both versions in sequence and checks the retained profile.
+The isolated runtime uses the installed Freedesktop Platform and GL
+extension. Use two builds of the installed editor (for example
+`1311dc8c` and `1e88621d`). Both must advertise the Flatpak application
+ID on Wayland. The historical control at `27f96a54` can also be used as
+the predecessor and is checked against its original portable Wayland ID.
+Select a fresh output directory for each run.
+
+```sh
+python3 -B tools/rust-qa/prototype/flatpak/gnome_trial.py \
+  --mode update --output "$results/stock" "$older_bundle" "$newer_bundle"
+```
+
+For comparison with the reviewed lock-capable Documents portal, repeat with
+`--patched-documents "$documents_binary"` and a new output directory.
+The test binds that binary inside the private desktop namespace.
+For the explicit single-directory grant, use
+
+```sh
+python3 -B tools/rust-qa/prototype/flatpak/gnome_trial.py \
+  --mode single-folder --output "$results/direct" "$newer_bundle"
+```
+
+For an existing source saved through the chooser, run the archived
+`6db0f777` bundle and the corrected bundle in separate fresh test accounts.
+
+```sh
+python3 -B tools/rust-qa/prototype/flatpak/gnome_trial.py \
+  --mode repair-portal-control --output "$results/old-source" "$previous_bundle"
+python3 -B tools/rust-qa/prototype/flatpak/gnome_trial.py \
+  --mode repair-portal --output "$results/edited-source" "$corrected_bundle"
+```
+
+The stock Documents portal refuses the shared file lock. After granting
+direct access to the single test directory, check the existing source in
+**Folders**, its album and filters, the independent upload folder and
+the originals returned by Immich after restart.
+
+Add `--check-portal-undo` to the corrected run to focus the displayed
+host path, switch to manual editing and type into the stored grant.
+The private GNOME session delivers four Ctrl+Z presses. Each must
+restore or retain the original grant before the path is replaced
+and saved.
+
+### Existing transfer history after a path change
+
+Use the qualified lock-capable Documents portal to give a source real transfer
+history before editing it. Run each mode in a fresh private GNOME installation.
+
+```sh
+for mode in uploadAll sync; do
+  python3 -B tools/rust-qa/prototype/flatpak/gnome_trial.py \
+    --mode repair-portal --check-portal-history "$mode" \
+    --patched-documents "$documents_binary" \
+    --output "$results/history-$mode" "$corrected_bundle"
+done
+```
+
+In the installed `a9cc62d9` bundle with Immich 3.4.2, granting access while
+keeping the saved path transferred only the newly added photo. After the path
+edit, upload-all resent both existing photos and the named mirror fetched all
+three existing originals. Each acquired a second active database row under
+the direct path. The next launch transferred only its new photo. Both reports
+record all four phases through `direct-reopened` and exit with a failed
+`mappedPathRetained` check because the original rows still use the grant.
+The reports are under `artifacts/rust/prototype/a9cc62d/checks/` in
+`gnome-mapped-portal-uploadall` and `gnome-mapped-portal-sync`.
+
+The corresponding signed .NET worker controls used two bind-mount paths for
+the same directory and a local HTTP peer. They also recorded new rows under
+the changed path and resent the existing upload-all photos. The .NET named
+mirror made no additional original requests. These controls cover the worker's
+path handling. The installed GNOME runs above also cover the chooser grant and
+the editor's **Save and apply** action.

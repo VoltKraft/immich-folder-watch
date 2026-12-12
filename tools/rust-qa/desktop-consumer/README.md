@@ -1,0 +1,72 @@
+# Independent desktop consumer
+
+Job Notebook exercises the shared Rust desktop code with its own window, tray
+menu, settings, log and background job. It accepts an explicit, existing test
+directory. Its files live in the `job-notebook` child directory. Its activation
+endpoint derives from the physical identity of that child. A second foreground
+launch for the same directory opens the existing notebook.
+
+On reopen, the notebook checks the directory, settings, log and lock file
+before taking the writer lock. Linux checks ownership, private permissions
+and mount identity. Windows checks the owner and protected access rules on
+the directory and the inherited rules on its files. Use an empty test parent
+when trying the notebook for the first time.
+
+Launch `job-notebook --profile ABSOLUTE_TEST_PARENT` on Linux or
+`job-notebook.exe --profile ABSOLUTE_TEST_PARENT` on Windows. Select **Use long
+batches**, save and start a job. **Hide window** leaves the job running.
+Open the notebook from its tray menu to see the result. A long job computes
+the sum of squares from 1 to 40 and records 22140 in `activity.log`.
+Quit, restart with the same profile and check the saved selection.
+`--background` requests a hidden start when the tray is available.
+
+The [lifecycle](../../../rust/crates/desktop-lifecycle), [tray](../../../rust/desktop-tray),
+[platform log](../../../rust/crates/desktop-platform-log) and
+[filesystem](../../../rust/crates/safe-fs) crates are the first-party
+dependencies. [graph.py](graph.py) follows Cargo's resolved dependency graph
+for the selected target, checks the paths of all local packages and compares
+third-party features with the product desktop. The notebook has its own lock
+file. Its eframe build uses the same reviewed text sources as the product.
+
+## Native checks
+
+Use the repository's [verified compiler and GUI directory source](../gui/startup/vendor.py).
+To build the Linux product and notebook from the same commit, run
+`python3 -B tools/rust-qa/prototype/build_linux.py COMMIT --ubuntu --consumer --output DIRECTORY`.
+The output includes the portable product archive, the separate `job-notebook`
+executable and its `consumer-compiler.json` receipt.
+With that offline Cargo configuration active, run the checks from the repository root.
+
+```sh
+cargo build --frozen --manifest-path tools/rust-qa/desktop-consumer/Cargo.toml
+cargo test --frozen --manifest-path tools/rust-qa/desktop-consumer/Cargo.toml
+python3 -B tools/rust-qa/desktop-consumer/graph.py x86_64-unknown-linux-gnu
+python3 -B tools/rust-qa/desktop-consumer/gnome_trial.py \
+  --exe "$notebook" --product "$product_editor" --output "$new_directory"
+```
+
+The GNOME trial uses a private session bus, GNOME Shell, a test
+StatusNotifierWatcher, accessibility controls and the compositor's window events.
+Supply the product editor with its sibling worker to check coexistence in that
+session. The [Windows compiler](../../../.github/workflows/rust-windows-x64-gui-build.yaml)
+builds the notebook and product GUI. Retrieve the corresponding
+`desktop-consumer-windows-x64-<commit>` artifact and verify its Actions digest.
+Use its extracted directory with the [local Windows supervisor](../windows-local/desktop-connection/README.md).
+The product ZIP and receipt must describe the same revision as the notebook.
+
+```sh
+python3 -B tools/rust-qa/windows-local/desktop-connection/install.py \
+  "$windows_iso" "$python_zip" "$product_zip" "$package_receipt" "$new_directory" \
+  --trial desktop-consumer --consumer-build "$notebook_compiler_output" --storage encrypted-local
+```
+
+The guest runs both programs in one standard-user console session. Its observer
+operates the window controls and native tray menu, checks the written log and
+reopens the saved setting. It compares the product's YAML and SQLite files
+before and after the notebook actions. It also checks the notebook's reaction
+to broader NTFS access on the log file and on the profile directory.
+The host verifies the three executable hashes and the guest shutdown.
+The guest has 2 GiB RAM. Its disposable system disk uses local storage
+under `/var/tmp` with a fresh encryption key. The supervisor closes the
+anonymous disk file and key when the guest exits. See the
+[Windows test storage modes](../windows-local/desktop-connection/README.md).

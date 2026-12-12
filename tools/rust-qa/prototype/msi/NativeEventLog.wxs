@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Fragment>
+    <StandardDirectory Id="CommonFiles64Folder">
+      <Directory Id="EventResourceDirectory" Name="Immich Folder Watch">
+        <Component Id="NativeEventLog" Guid="6F1882D0-CAD8-5D56-A7DD-FD0641674E2F" Bitness="always64">
+          <File Id="EventMessages" Source="$(var.EventMessages)" Name="ImmichFolderWatchMessages.dll" KeyPath="yes" />
+          <RegistryKey Root="HKLM" Key="SYSTEM\CurrentControlSet\Services\EventLog\Immich Folder Watch\Immich Folder Watch Rust">
+            <RegistryValue Name="EventMessageFile" Type="string" Value="[#EventMessages]" />
+            <RegistryValue Name="TypesSupported" Type="integer" Value="7" />
+          </RegistryKey>
+        </Component>
+      </Directory>
+    </StandardDirectory>
+  </Fragment>
+</Wix>

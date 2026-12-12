@@ -1,0 +1,312 @@
+"""Supply the offline MSI build inputs and retrieve approved files after the guest stops."""
+import hashlib
+import json
+from pathlib import Path
+import runpy
+import secrets
+import shutil
+import subprocess
+import tempfile
+
+
+HERE = Path(__file__).resolve().parent
+BUILDER = HERE.parents[1] / 'prototype' / 'msi'
+EXPECTED = {
+    'old.zip': '8cb9d94242de355f62a84a8083ec690cc258a48342e8a7c4e347cc723e37d098',
+    'new.zip': 'eea68b9c88c3569aaf3f74bc6bb28e711547eee867cd047c4a14e7deadadbeb2',
+    'wix.nupkg': 'bbb8627d4914333b6b4b91e6d1fc94eea96e28349968550248d8da95cfe80ca0',
+    'util.nupkg': '19166934d5bcb47857869e943bc55822955d95a0cac17c9dd9956a4705335b3b',
+}
+BUILD_RESULTS = ('prototype.msi', 'build.json', 'wix-1.log', 'wix-2.log',
+                 'compiler.log', 'differing-build-1.msi', 'differing-build-2.msi')
+STAGES = ('install', 'repair', 'blocked', 'upgrade', 'uninstall')
+UPDATE_STAGES = (*STAGES[:-1], 'repair-update', 'uninstall')
+EVENT_DLL = 'ImmichFolderWatchMessages.dll'
+OLD_EVENT_INPUTS = {
+    'old.msi': '09ec368137a3e4b04446d457c506ac0cab8acd03b89a49db05e2a3d088d2a88c',
+    'old-build.json': '3a784f4dd57b39a54bb8d8e512ce0670a93602706b2a5e358fcbba13043fdbec',
+}
+
+
+def sha(path):
+    with path.open('rb') as stream:
+        return hashlib.file_digest(stream, 'sha256').hexdigest()
+
+
+def stage(root, seed, package, old, sdk, extension):
+    directory = seed/'prototype-msi'
+    directory.mkdir()
+    for name, source in [('old.zip', old), ('new.zip', package), ('wix.nupkg', sdk), ('util.nupkg', extension),
+                         ('build.py', BUILDER/'build.py'), ('Prototype.wxs', BUILDER/'Prototype.wxs'),
+                         ('prototype_msi_system.py', HERE/'prototype_msi_system.py'),
+                         ('prototype_msi_launch.ps1', HERE/'prototype_msi_launch.ps1')]:
+        target = directory/name
+        shutil.copyfile(source, target)
+        if name in EXPECTED and sha(target) != EXPECTED[name]:
+            raise ValueError(f'Unexpected MSI input {name}.')
+    create_evidence_disk(root, directory)
+    return {entry.name: sha(entry) for entry in directory.iterdir()}
+
+
+def windows_event_template(base, area):
+    # ElementTree writes the platform newline in the guest. The combined WiX
+    # template must still match the original Windows event MSI byte for byte.
+    template = base.package_source(area, base.WXS, event_resource=True).read_bytes()
+    windows_template = template.replace(b'\r\n', b'\n').replace(b'\n', b'\r\n')
+    return hashlib.sha256(windows_template).hexdigest()
+
+
+def stage_event_update(root, seed, package, old, old_receipt, sdk, extension, messages, compiler):
+    directory = seed/'prototype-msi'
+    directory.mkdir()
+    recipe = runpy.run_path(str(BUILDER/'build_event_update.py'))
+    sources = {'old.msi': old, 'old-build.json': old_receipt, 'new.zip': package,
+               'wix.nupkg': sdk, 'util.nupkg': extension, EVENT_DLL: messages, 'message-compiler.json': compiler}
+    sources.update({name: BUILDER/name for name in (*recipe['BASE_FILES'], 'build_event_update.py')})
+    sources.update({name: HERE/name for name in ('prototype_msi_system.py', 'prototype_msi_launch.ps1',
+                                                'prototype_msi_events.py', 'prototype_msi_event_read.ps1')})
+    pins = {**OLD_EVENT_INPUTS, **recipe['BASE_FILES'],
+        'new.zip': recipe['ARCHIVE'], 'wix.nupkg': EXPECTED['wix.nupkg'], 'util.nupkg': EXPECTED['util.nupkg'],
+        EVENT_DLL: recipe['RESOURCE']['dllSha256'], 'message-compiler.json': recipe['RESOURCE']['compilerSha256']}
+    for name, source in sources.items():
+        target = directory/name
+        shutil.copyfile(source, target)
+        if name in pins and sha(target) != pins[name]:
+            raise ValueError(f'Unexpected event update input {name}.')
+    with tempfile.TemporaryDirectory(dir=root) as work:
+        area = Path(work)
+        facts = recipe['prepare'](directory/'new.zip', area/'files', [directory/EVENT_DLL, directory/'message-compiler.json'])
+        base = recipe['_base_recipe']()
+        template_hash = windows_event_template(base, area)
+        if template_hash != json.loads((directory/'old-build.json').read_bytes())['templateSha256']:
+            raise ValueError('The combined event template differs from the native Windows build.')
+        facts.update(templateSha256=template_hash, sdkSha256=pins['wix.nupkg'], utilSha256=pins['util.nupkg'])
+        parts = (facts['archiveSha256'], facts['templateSha256'], facts['baseBuilderSha256'], facts['builderSha256'],
+                 facts['sdkSha256'], facts['utilSha256'], pins[EVENT_DLL], pins['message-compiler.json'])
+        facts['packageCode'] = base.guid(' '.join(parts))
+    create_evidence_disk(root, directory)
+    return {entry.name: sha(entry) for entry in directory.iterdir()}, facts
+
+
+def create_evidence_disk(root, directory):
+    disk = root/'msi-results.fat'
+    with disk.open('xb') as stream:
+        stream.truncate(160*1024**2)
+    marker = directory/'BOUND.ID'
+    marker.write_text(secrets.token_hex(24), encoding='ascii')
+    subprocess.run(['mkfs.fat', '-F', '16', '-n', 'IFWMSIBUILD', disk], check=True, capture_output=True)
+    subprocess.run(['mcopy', '-i', disk, marker, '::BOUND.ID'], check=True, capture_output=True)
+
+
+
+def retrieve(root, output, required):
+    disk = root/'msi-results.fat'
+    destination = output/'installer'
+    destination.mkdir()
+    # Read a closed local copy so lingering VM disk locks cannot hide diagnostic files.
+    local_disk = output/'installer-results.fat'
+    subprocess.run(['cp', '--sparse=always', '--', disk, local_disk], check=True)
+    missing = {}
+    inputs = json.loads((output/'inputs.json').read_bytes())['msiBuildInputs']
+    update = 'old.msi' in inputs
+    old_results = ('prototype.msi', 'build.json') if update else BUILD_RESULTS
+    for name in [*(f'old/{item}' for item in old_results), *(f'new/{item}' for item in BUILD_RESULTS),
+                 *(stage+suffix for stage in (UPDATE_STAGES if update else STAGES) for suffix in ('.log', '.json')),
+                 'error.txt', 'runtime.json', 'started.json', 'preflight.json', *(['BOUND.ID'] if update else [])]:
+        target = destination/name
+        target.parent.mkdir(exist_ok=True)
+        result = subprocess.run(['mcopy', '-i', local_disk, '::'+name, target], capture_output=True)
+        if result.returncode and name != 'error.txt' and 'differing-build-' not in name:
+            missing[name] = result.stderr.decode(errors='replace')[-600:]
+    if missing:
+        (destination/'missing.json').write_text(json.dumps(missing, indent=2)+'\n', encoding='utf-8')
+    if required:
+        if missing:
+            raise RuntimeError(f'Missing guest MSI output: {list(missing)}')
+        if update:
+            assert sha(destination/'BOUND.ID') == inputs['BOUND.ID']
+            verify_old_event_inputs(destination/'old', inputs)
+        for variant in (('new',) if update else ('old', 'new')):
+            built = destination/variant
+            facts = json.loads((built/'build.json').read_bytes())
+            assert sha(built/'prototype.msi') == facts['sha256'] == facts['repeatedSha256']
+            assert facts['archiveSha256'] == (inputs['new.zip'] if update else EXPECTED[variant+'.zip'])
+        local_disk.unlink()
+
+
+def verify_old_event_inputs(directory, media):
+    for source, name in [('old.msi', 'prototype.msi'), ('old-build.json', 'build.json')]:
+        assert sha(directory/name) == media[source] == OLD_EVENT_INPUTS[source]
+
+
+def verify_event_provider(observed, build):
+    if build is None:
+        assert observed == dict(clients=[], values={}, formatted=None)
+        return
+    resource = build['eventMessages']
+    assert resource['name'] == EVENT_DLL
+    path = r'C:\Program Files\Common Files\Immich Folder Watch' + '\\' + EVENT_DLL
+    assert observed == dict(clients=[build['productCode']],
+                            values={'EventMessageFile': ['String', path], 'TypesSupported': ['DWord', 7]},
+                            formatted=dict(module=EVENT_DLL, sha256=resource['sha256'], eventId=1,
+                                           locale=1033, text='Native event resource: Grüße 二'))
+
+
+def verify_native_outputs(directory, inputs):
+    """Match the returned media with the exact source inputs and Installed Product records."""
+    start = json.loads((directory/'started.json').read_bytes())
+    assert start['userSid'] == 'S-1-5-18'
+    assert start['scriptSha256'] == inputs['msiBuildInputs']['prototype_msi_system.py']
+    media = inputs['msiBuildInputs']
+    update = 'old.msi' in media
+    assert start['builderSha256'] == media['build_event_update.py' if update else 'build.py']
+    preflight = json.loads((directory/'preflight.json').read_bytes())
+    assert preflight['actorSid'] == 'S-1-5-18' and preflight['utf8Mode'] == 1
+    builds = {}
+    registrations = {}
+    versions = (
+        ('old', '0.1.1', '37e3c37c34615a39285dd168b948ee133ca76ac7', '{05D4DFF1-D616-5CD2-880E-760E0CEC3676}'),
+        ('new', '0.1.2', inputs['revision'], '{0E974178-92D9-51C6-A606-DB548D43B689}'),
+    )
+    if update:
+        verify_old_event_inputs(directory/'old', media)
+        assert sha(directory/'BOUND.ID') == media['BOUND.ID']
+        expected = inputs['msiEventUpdateBuild']
+        assert expected['archiveSha256'] == inputs['packageSha256'] == media['new.zip']
+        assert expected['builderSha256'] == media['build_event_update.py']
+        assert expected['baseBuilderSha256'] == media['build.py']
+        assert expected['fileManifestSha256'] == media['Prototype.wxs']
+        assert expected['eventMessages'] == dict(name=EVENT_DLL, sha256=media[EVENT_DLL],
+                    compilerSha256=media['message-compiler.json'], templateSha256=media['NativeEventLog.wxs'])
+        versions = (('old', '0.1.3', 'cb1668f976fc7ac9593d7769a20c7487e1959be0', '{9015D383-314B-5531-824A-48CD9A7CDEEC}'),
+                    ('new', '0.1.4', '170eb55a178f121aa570d42730b572cfc4bf9093', '{AE770D0F-3583-512C-9B5A-12A7ED6CE2AE}'))
+        assert inputs['revision'] == versions[1][2]
+    for variant, version, revision, code in versions:
+        build = builds[variant] = json.loads((directory/variant/'build.json').read_bytes())
+        if update and variant == 'new':
+            assert {k: v for k, v in build.items() if k not in ('sha256', 'repeatedSha256')} == expected
+            assert build['templateSha256'] == builds['old']['templateSha256']
+            assert build['eventMessages']['sha256'] == builds['old']['eventMessages']['sha256']
+            assert build['eventMessages']['compilerSha256'] != builds['old']['eventMessages']['compilerSha256']
+        elif not update:
+            assert build['archiveSha256'] == EXPECTED[variant+'.zip']
+            assert build['builderSha256'] == media['build.py']
+            assert build['templateSha256'] == media['Prototype.wxs']
+        assert build['sdkSha256'] == EXPECTED['wix.nupkg'] and build['utilSha256'] == EXPECTED['util.nupkg']
+        assert build['version'] == version and build['revision'] == revision and build['productCode'] == code
+        assert build['upgradeCode'] == '5cc2816a-e16b-505c-9063-12526abf607f'
+        package = directory/variant/'prototype.msi'
+        with package.open('rb') as binary:
+            assert binary.read(8) == bytes.fromhex('d0cf11e0a1b11ae1')
+        assert sha(package) == build['sha256'] == build['repeatedSha256']
+        registrations[variant] = dict(productCode=code, name='Immich Folder Watch Rust Prototype (x64)', version=version)
+    assert builds['old']['packageCode'] != builds['new']['packageCode']
+    assert builds['old']['sha256'] != builds['new']['sha256']
+    stages = {}
+    before = {}
+    for stage in (UPDATE_STAGES if update else STAGES):
+        package = 'old' if stage in ('install', 'repair') else 'new'
+        active = None if stage == 'uninstall' else ('old' if stage == 'blocked' else package)
+        row = stages[stage] = json.loads((directory/(stage+'.json')).read_bytes())
+        after = {active: registrations[active]} if active else {}
+        assert row['stage'] == stage and row['msiSha256'] == builds[package]['sha256'] and row['actorSid'] == 'S-1-5-18'
+        assert (row['before'], row['after']) == (before, after)
+        assert row['files'] == (builds[active]['files'] if active else {})
+        assert row['exitCode'] == (1603 if stage == 'blocked' else 0)
+        if stage == 'blocked':
+            log = (directory/'blocked.log').read_bytes()
+            assert row['refusal'] == 'Quit the Rust prototype in every session before changing this installation.'
+            assert any(row['refusal'].encode(encoding) in log for encoding in ['ascii','utf-16le'])
+        if stage in ('repair', 'repair-update'):
+            assert row['removedForRepair'] == 'immich-folder-watch-worker.exe'
+            if update:
+                assert row['removedResourceForRepair'] == EVENT_DLL
+        if update:
+            verify_event_provider(row['eventProvider'], builds.get(active))
+        before = after
+    return dict(builds={key: row['sha256'] for key,row in builds.items()},
+                productCodes={key: row['productCode'] for key,row in builds.items()},
+                returnCodes={stage: row['exitCode'] for stage,row in stages.items()},
+                files={str(file.relative_to(directory)): sha(file) for file in sorted(directory.rglob('*')) if file.is_file()})
+
+
+def read_cabinet(msi, expected):
+    import re
+    from collections import Counter
+    with tempfile.TemporaryDirectory() as work:
+        area = Path(work)
+        cabinet = area/'prototype.cab'
+        with cabinet.open('xb') as stream:
+            subprocess.run(['7z','x','-so','-tCompound',msi,'prototype.cab'], stdout=stream, check=True)
+        listing = subprocess.check_output(['7z','l','-ba','-slt','-tCab',cabinet], text=True)
+        ids = [line.removeprefix('Path = ') for line in listing.splitlines() if line.startswith('Path = ')]
+        if len(set(ids)) != len(expected) or len(ids) != len(expected) or any(
+                not re.fullmatch(r'[A-Za-z0-9._]{1,72}', ident) or ident in ('.','..') for ident in ids):
+            raise ValueError('Unexpected MSI cabinet file identifiers.')
+        payload = area/'payload'
+        payload.mkdir()
+        subprocess.run(['7z','x','-tCab',f'-o{payload}',cabinet], capture_output=True, check=True)
+        hashes = {ident: sha(payload/ident) for ident in ids}
+        if Counter(hashes.values()) != Counter(expected.values()):
+            raise ValueError('The desktop MSI cabinet differs from the original verified archive.')
+        return hashes
+
+
+def verify_shortcut_installation(generation, build):
+    """Bind the standard user's shortcut and all three images to the returned MSI."""
+    assert generation['productCode'] == generation['entry']['productCode'] == build['productCode']
+    assert generation['revision'] == build['revision']
+    assert generation['images'] == {name: digest for name, digest in build['files'].items()
+                                    if name.endswith('.exe')}
+
+
+def verify_trial(output):
+    import fcntl
+    inputs = json.loads((output/'inputs.json').read_bytes())
+    installation = json.loads((output/'installation.json').read_bytes())
+    native = output/'native-com1-result.json'
+    result = json.loads(native.read_bytes())
+    assert inputs['trial'] == installation['trial'] == 'prototype-msi'
+    assert installation['completed'] and installation['uiResultAccepted'] and installation['shutdownAcknowledged']
+    ram_mib = installation['ramMiB']
+    assert ram_mib in (2048, 3072, 4096) and installation['scratchRemoved']
+    assert installation['qemuMemory']['base-memory'] == ram_mib*1024**2
+    assert installation['qemuMemory'].get('plugged-memory', 0) == 0
+    assert installation['encryptedDisk']['keyDestroyed'] and installation['encryptedDisk']['removed']
+    assert any(event.get('guest') is True and event.get('reason') == 'guest-shutdown'
+               for event in installation['shutdownEvents'])
+    assert installation['nativeDesktopSha256'] == sha(native)
+    runpy.run_path(str(HERE/'prototype_msi_user.py'))['verify'](inputs, installation['desktop'], result)
+    verified = verify_native_outputs(output/'installer', inputs)
+    cabinets = {}
+    for version in ('old', 'new'):
+        directory = output/'installer'/version
+        build = json.loads((directory/'build.json').read_bytes())
+        verify_shortcut_installation(result['generations'][version], build)
+        files = build['files'].copy()
+        if 'old.msi' in inputs['msiBuildInputs']:
+            files[EVENT_DLL] = build['eventMessages']['sha256']
+        cabinets[version] = read_cabinet(directory/'prototype.msi', files)
+        if EVENT_DLL in files:
+            assert cabinets[version]['EventMessages'] == files[EVENT_DLL]
+    verified['cabinetFileDigests'] = cabinets
+    for stage in (UPDATE_STAGES if 'old.msi' in inputs['msiBuildInputs'] else STAGES):
+        assert json.loads((output/'installer'/(stage+'.json')).read_bytes()) == result['stages'][stage]
+    with (Path.home()/'.local/share/ifw-qa/server2025-x64/guest-slot.lock').open('rb') as slot:
+        fcntl.flock(slot, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    verified.update(revision=inputs['revision'], nativeSha256=sha(native), inputsSha256=sha(output/'inputs.json'),
+                    installationSha256=sha(output/'installation.json'), actor=result['userSid'], profile=result['profile'],
+                    uploads=result['uploadedSha256'], guestSlotAvailable=True, guestRamMiB=ram_mib)
+    (output/'verified.json').write_text(json.dumps(verified, indent=2, sort_keys=True)+'\n', encoding='utf-8')
+    return verified
+
+
+if __name__ == '__main__':
+    import argparse
+    parser = argparse.ArgumentParser(description='Verify the native installer files and both independent result channels.')
+    parser.add_argument('evidence', type=Path)
+    evidence = parser.parse_args().evidence
+    if 'shipping.msi' in json.loads((evidence/'inputs.json').read_bytes())['msiBuildInputs']:
+        runpy.run_path(str(HERE/'prototype_msi_events.py'))['verify_trial'](evidence)
+    else:
+        verify_trial(evidence)

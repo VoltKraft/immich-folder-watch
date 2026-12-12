@@ -1,0 +1,464 @@
+//! Bridge a committed named-album mapping and recovery of its local original.
+//! The private journal supplies an identity, never a filesystem or database path.
+use super::*;
+use ifw_persistence::SyncEntry;
+use sha2::{Digest, Sha256};
+
+fn key_at(row: &SyncEntry, ticks: u64) -> pending::Key {
+    let mut sha = Sha256::new();
+    for field in [
+        &row.account_scope,
+        &row.source_key,
+        &row.source_path,
+        &row.relative_path_key,
+        &row.relative_path,
+        &row.album_name,
+        row.asset_id.as_deref().unwrap_or_default(),
+    ] {
+        sha.update((field.len() as u64).to_le_bytes());
+        sha.update(field);
+    }
+    sha.update(row.rowid.to_le_bytes());
+    sha.update(row.file_size.to_le_bytes());
+    sha.update((row.direction as i32).to_le_bytes());
+    sha.update(row.last_write_time_utc.ticks().to_le_bytes());
+    sha.update(ticks.to_le_bytes());
+    let mut key = [0; 88];
+    key[56..].copy_from_slice(&sha.finalize());
+    key
+}
+
+fn key(row: &SyncEntry) -> pending::Key {
+    key_at(row, row.last_synchronized_at_utc.ticks())
+}
+
+fn content_key(mut key: pending::Key) -> pending::Key {
+    key[0] = 1;
+    key
+}
+
+fn completion_key(row: &SyncEntry) -> pending::Key {
+    let mut key = key_at(row, 0);
+    key[0] = 2;
+    key
+}
+
+// Pair the exact synchronized row and the exact prospective tombstone. Retrying
+// a withheld move reuses this slot. A clock value alone cannot identify a file.
+fn note_completion(
+    journal: &mut pending::Journal,
+    row: &SyncEntry,
+    mark: &ValidatedEntry,
+) -> io::Result<()> {
+    let mut times = [0; 32];
+    times[..8].copy_from_slice(&row.last_synchronized_at_utc.ticks().to_le_bytes());
+    times[8..16].copy_from_slice(&mark.last_synchronized_at_utc().ticks().to_le_bytes());
+    journal.remember(completion_key(row), times)?;
+    journal.save()
+}
+
+// A zero witness permits the existing in-session, handle-proven move on a
+// filesystem without durable native generations. It grants no restart authority.
+const LIVE_ONLY: pending::Token = [0; 32];
+
+fn identity(
+    root: &Directory,
+    file: safe_fs::FileIdentity,
+    generation: Option<[u8; 32]>,
+) -> io::Result<pending::Token> {
+    let Some((parent, file_generation)) = root.recorded_generation()?.zip(generation) else {
+        return Ok(LIVE_ONLY);
+    };
+    Ok(Sha256::new()
+        .chain_update(root.directory_identity()?.to_bytes())
+        .chain_update(parent)
+        .chain_update(file.to_bytes())
+        .chain_update(file_generation)
+        .finalize()
+        .into())
+}
+
+pub(super) fn prepare(
+    journal: &mut pending::Journal,
+    root: &Directory,
+    row: &SyncEntry,
+    file: &VerifiedFile,
+    original: &str,
+    mark: &ValidatedEntry,
+) -> io::Result<pending::Token> {
+    let key = key(row);
+    let stamp = identity(root, file.identity(), file.recorded_generation()?)?;
+    if journal
+        .entries
+        .get(&key)
+        .is_some_and(|prior| *prior != stamp)
+    {
+        return Err(io::Error::other(
+            "the filename now identifies another original; both files retained",
+        ));
+    }
+    journal.remember(key, stamp)?;
+    journal.remember(content_key(key), Sha256::digest(original.as_bytes()).into())?;
+    note_completion(journal, row, mark)?;
+    Ok(journal.recovery_generation(&key))
+}
+
+fn recovered(
+    root: &Directory,
+    generation: &pending::Token,
+    leaf: &OsStr,
+    expected: &pending::Token,
+) -> io::Result<bool> {
+    match root.observe_album_recovery(generation, leaf) {
+        Err(err) if err.kind() == io::ErrorKind::NotFound => Ok(false),
+        result => {
+            let pin = result?;
+            if identity(root, pin.identity(), pin.recorded_generation()?)? != *expected {
+                return Err(io::Error::other(
+                    "a different file occupies the recorded recovery name; both originals retained",
+                ));
+            }
+            Ok(true)
+        }
+    }
+}
+
+fn cancel_unpublished(
+    journal: &mut pending::Journal,
+    row: &SyncEntry,
+    key: pending::Key,
+) -> io::Result<()> {
+    journal.forget(&key);
+    journal.forget(&content_key(key));
+    journal.forget(&completion_key(row));
+    journal.save()
+}
+
+/// Finalize a move found at its exact private destination, including when a
+/// previous database checkpoint is reopened. An open editor may have changed
+/// the moved file's bytes or times since its original identity was recorded.
+pub(super) fn reconcile(
+    journal: &mut pending::Journal,
+    restored: bool,
+    root: &Directory,
+    source: &Source,
+    storage: &StorageHandle,
+    row: &SyncEntry,
+) -> io::Result<bool> {
+    let key = key(row);
+    let Some(&stamp) = journal.entries.get(&key) else {
+        return Ok(false);
+    };
+    let leaf = OsStr::new(&row.relative_path);
+    safe_fs::validate_child(leaf)?;
+    if stamp == LIVE_ONLY {
+        // Only a continuous in-process observation can authorize this root.
+        let file = root.open_single_link_file(leaf)?;
+        if !source.matches_album_member(
+            &source.path_key(Path::new(leaf)),
+            row,
+            root,
+            file.identity(),
+            Fingerprint::read(&file)?,
+        )? {
+            return Err(io::Error::other(
+                "the filesystem cannot identify the original after interruption; inspect its original and recovery names",
+            ));
+        }
+        if restored {
+            cancel_unpublished(journal, row, key)?;
+        }
+        return Ok(false);
+    }
+    let generation = journal.recovery_generation(&key);
+    if !recovered(root, &generation, leaf, &stamp)? {
+        let pin = root.observe_child_file(leaf)?;
+        if root.single_link_identity(leaf)? == pin.identity()
+            && identity(root, pin.identity(), pin.recorded_generation()?)? == stamp
+        {
+            // The public original still exists. Recheck current server membership,
+            // bytes and the original change stamp through the ordinary scan.
+            if restored {
+                cancel_unpublished(journal, row, key)?;
+            }
+            return Ok(false);
+        }
+        return Err(io::Error::other(
+            "the recorded album original is missing or replaced; both originals retained",
+        ));
+    }
+    let leaf = leaf.to_owned();
+    let mark = reconcile::tombstone_record(row, source.mapping()?)?;
+    let source = source.path.clone();
+    let root = root.clone();
+    note_completion(journal, row, &mark)?;
+    committed(
+        storage.try_replace_mapping_with_move(row.clone(), mark, move || {
+            let check = || {
+                if root.same_directory(&Directory::open_root(&source)?)?
+                    && recovered(&root, &generation, &leaf, &stamp)?
+                {
+                    Ok(())
+                } else {
+                    Err(io::Error::other("the recovered album original changed"))
+                }
+            };
+            check().map_err(safe_fs::PublishError::AfterRename)
+        }),
+    )?;
+    Ok(true)
+}
+
+pub(super) type Replacement = (safe_fs::FileIdentity, [u8; 16]);
+
+/// A completed move may be followed by a genuinely different photo at the old
+/// name. Check its bytes against the original accepted by Immich, including
+/// when an editor has since modified the archived copy through an open handle.
+pub(super) fn replacement(
+    journal: &pending::Journal,
+    root: &Directory,
+    row: &SyncEntry,
+) -> io::Result<Option<Replacement>> {
+    let Some(times) = journal.entries.get(&completion_key(row)) else {
+        return Ok(None);
+    };
+    if times[8..16] != row.last_synchronized_at_utc.ticks().to_le_bytes() {
+        return Ok(None);
+    }
+    let prior = key_at(row, u64::from_le_bytes(times[..8].try_into().unwrap()));
+    let Some((&stamp, content)) = journal
+        .entries
+        .get(&prior)
+        .zip(journal.entries.get(&content_key(prior)))
+    else {
+        return Ok(None);
+    };
+    let leaf = OsStr::new(&row.relative_path);
+    let hold = || {
+        io::Error::other(
+            "the original or its duplicate still occupies the filename; both files retained",
+        )
+    };
+    if stamp == LIVE_ONLY || !recovered(root, &journal.recovery_generation(&prior), leaf, &stamp)? {
+        return Err(hold());
+    }
+    let mut visible = root.open_single_link_file(leaf)?;
+    let changed = visible.change_stamp()?;
+    if identity(root, visible.identity(), visible.recorded_generation()?)? == stamp
+        || <pending::Token>::from(Sha256::digest(repairs::digest(&mut visible)?.as_bytes()))
+            == *content
+        || changed != visible.change_stamp()?
+        || !visible.is_current_single_link()?
+    {
+        return Err(hold());
+    }
+    Ok(Some((visible.identity(), changed)))
+}
+
+#[derive(Clone)]
+pub struct AlbumRemovalHistory {
+    reader: Arc<Mutex<ifw_persistence::recovery::AlbumCheckpointHistory>>,
+    import: Option<u64>,
+}
+
+impl AlbumRemovalHistory {
+    pub fn new(backups: &Path, id: [u8; 32], import: Option<u64>) -> Self {
+        Self {
+            reader: Arc::new(Mutex::new(
+                ifw_persistence::recovery::AlbumCheckpointHistory::new(backups.into(), id),
+            )),
+            import,
+        }
+    }
+
+    fn imported(&self, row: &SyncEntry) -> bool {
+        self.import.is_some_and(|seq| {
+            self.reader
+                .lock()
+                .ok()
+                .and_then(|mut reader| reader.checkpoint_has_album_tombstone(seq, row).ok())
+                .unwrap_or(false)
+        })
+    }
+    /// The 5ec834d worker sampled UTC once for both tombstone columns.
+    /// Identical timing alone never proves that a removal should be completed.
+    pub(super) fn plausible(row: &SyncEntry) -> bool {
+        row.asset_id.is_some()
+            && row.tombstone_expires_at_utc.is_some_and(|end| {
+                end.ticks()
+                    .checked_sub(row.last_synchronized_at_utc.ticks())
+                    == Some(120 * 10_000_000)
+            })
+    }
+
+    pub(super) fn previous(&self, row: &SyncEntry) -> io::Result<Option<SyncEntry>> {
+        self.reader
+            .lock()
+            .map_err(|_| io::Error::other("album checkpoint reader interrupted"))?
+            .prior_album_mapping(row)
+            .map_err(io::Error::other)
+    }
+}
+
+pub(super) struct Inventory<'a> {
+    pub root: &'a Directory,
+    pub storage: &'a StorageHandle,
+    pub removals: Option<&'a mut pending::Journal>,
+    pub memberships: Option<&'a pending::Journal>,
+    pub history: Option<&'a AlbumRemovalHistory>,
+    pub album: Option<&'a str>,
+    pub assets: &'a HashSet<String>,
+    pub now: UtcTicks,
+}
+
+impl Inventory<'_> {
+    /// Return true when this scan must keep the filename out of both transfer plans.
+    pub(super) fn guard(
+        &mut self,
+        source: &mut Source,
+        local_key: &Path,
+        row: &mut SyncEntry,
+    ) -> io::Result<bool> {
+        if row.status == EntryStatus::Synchronized {
+            let Some(journal) = self
+                .removals
+                .as_deref_mut()
+                .filter(|j| !j.entries.is_empty())
+            else {
+                return Ok(false);
+            };
+            let restored = self.album.is_some()
+                && row
+                    .asset_id
+                    .as_ref()
+                    .is_some_and(|id| self.assets.contains(id));
+            return reconcile(journal, restored, self.root, source, self.storage, row);
+        }
+        let relative = Path::new(&row.relative_path);
+        if !AlbumRemovalHistory::plausible(row) || !entry_present(self.root, relative)? {
+            return Ok(false);
+        }
+        if let Some(journal) = self.removals.as_deref()
+            && let Some(file) = replacement(journal, self.root, row)?
+        {
+            source
+                .removal_replacements
+                .insert(local_key.to_owned(), file);
+            return Ok(row
+                .tombstone_expires_at_utc
+                .is_some_and(|end| end > self.now));
+        }
+        let history = self.history.ok_or_else(|| {
+            io::Error::other(
+                "the previous album removal requires its original profile and checkpoints",
+            )
+        })?;
+        if let Some(prior) = source.resume_old_album_removal(
+            history,
+            self.root,
+            self.storage,
+            self.memberships,
+            self.album,
+            row,
+        )? {
+            *row = prior;
+        }
+        Ok(false)
+    }
+}
+
+impl Source {
+    pub(super) fn resume_old_album_removal(
+        &self,
+        history: &AlbumRemovalHistory,
+        root: &Directory,
+        storage: &StorageHandle,
+        membership: Option<&pending::Journal>,
+        album: Option<&str>,
+        row: &SyncEntry,
+    ) -> io::Result<Option<SyncEntry>> {
+        let hold = || {
+            io::Error::other(
+                "a previous removal left the filename occupied; preserve or move this file before retrying",
+            )
+        };
+        if history.imported(row) || !AlbumRemovalHistory::plausible(row) {
+            return Ok(None);
+        }
+        let Some((journal, album)) = membership.zip(album) else {
+            return Err(hold());
+        };
+        let prior = history.previous(row)?.ok_or_else(hold)?;
+        let name = OsStr::new(&row.relative_path);
+        let file = root.open_single_link_file(name)?;
+        if self.recorded_member_matches(Some(journal), album, &prior, root, &file)? != Some(true) {
+            return Err(hold());
+        }
+        let entry = self
+            .mapping()?
+            .validate_stored(&prior)
+            .map_err(io::Error::other)?;
+        let expected = Fingerprint::read(&file)?;
+        let stamp = file.change_stamp()?;
+        let root = root.clone();
+        let path = self.path.clone();
+        committed(
+            storage.try_replace_mapping_with_move(row.clone(), entry, move || {
+                let check = || {
+                    if root.same_directory(&Directory::open_root(&path)?)?
+                        && file.is_current_single_link()?
+                        && file.change_stamp()? == stamp
+                        && Fingerprint::read(&file)? == expected
+                    {
+                        Ok(())
+                    } else {
+                        Err(hold())
+                    }
+                };
+                check().map_err(safe_fs::PublishError::BeforeRename)
+            }),
+        )?;
+        Ok(Some(prior))
+    }
+}
+
+impl UploadWorker {
+    pub fn use_album_checkpoints(&mut self, history: AlbumRemovalHistory) {
+        self.removal_history = Some(history);
+    }
+    /// An older worker could commit a tombstone before moving its original. Use
+    /// only configured roots for filesystem access. Unconfigured named sources
+    /// may be removable drives or another account, and cannot authorize expiry.
+    pub fn retain_interrupted_removals(
+        runtime: &RuntimeConfig,
+        account: String,
+        history: AlbumRemovalHistory,
+    ) -> ifw_persistence::worker::RetainTombstone {
+        let mut sources: HashMap<String, bool> = HashMap::new();
+        for source in &runtime.settings().watch.sources {
+            let named = source.sync_mode() == "sync" && !source.album_name().is_empty();
+            *sources.entry(source.path.clone()).or_default() |= named;
+        }
+        Box::new(move |row| {
+            let name = OsStr::new(&row.relative_path);
+            if !Self::candidate_legacy_name(row, name) {
+                return false;
+            }
+            if row.account_scope != account {
+                return true;
+            }
+            let Some((root, named)) = sources.get_key_value(&row.source_path) else {
+                return true;
+            };
+            *named
+                && Directory::open_root(Path::new(root))
+                    .and_then(|dir| dir.entry_present(name))
+                    .unwrap_or(true)
+                && !history.imported(row)
+        })
+    }
+
+    fn candidate_legacy_name(row: &SyncEntry, name: &OsStr) -> bool {
+        safe_fs::validate_child(name).is_ok() && AlbumRemovalHistory::plausible(row)
+    }
+}

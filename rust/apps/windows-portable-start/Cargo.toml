@@ -1,0 +1,18 @@
+[package]
+name = "ifw-windows-portable-start"
+version = "0.0.0"
+edition = "2024"
+publish = false
+license = "AGPL-3.0-only"
+
+[workspace]
+
+[[bin]]
+name = "ifw-windows-portable-start"
+path = "main.rs"
+
+[profile.dev]
+panic = "abort"
+
+[profile.release]
+panic = "abort"
