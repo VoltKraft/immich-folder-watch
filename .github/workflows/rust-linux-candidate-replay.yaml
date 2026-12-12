@@ -223,11 +223,11 @@ jobs:
           done
           bash tools/rust-qa/hosted-linux-namespace.sh prepare
 
-      - name: Update the installed control and check retained history through restart and uninstall
+      - name: Update, roll back, upload once and reapply the candidate before uninstall
         if: matrix.mode == 'update'
         run: |
           /usr/bin/python3 -B tools/rust-qa/prototype/flatpak/gnome_trial.py \
-            --mode update --output results control/flatpak/immich-folder-watch.flatpak candidate/flatpak/immich-folder-watch.flatpak
+            --check-rollback --mode update --output results control/flatpak/immich-folder-watch.flatpak candidate/flatpak/immich-folder-watch.flatpak
 
       - name: Repair an existing folder on the stock Documents portal
         if: matrix.mode == 'repair-portal'

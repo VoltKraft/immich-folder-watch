@@ -43,6 +43,18 @@ needed. The Cloud host has no KVM device. Keep the
 inputs and final independent reviews open until verified. RW-01 remains
 accepted. The remaining release gates are open.
 
+### GNOME rollback of the private Rust package
+
+The [rollback trial](rust/candidate-checks.md#linux-x64-with-gnome) adds
+a downgrade, one further upload with the earlier editor and reapplication
+of the candidate. A temporary offline Flatpak installation in Cloud
+selected both expected commits and verified both executable hashes
+after each switch. Nested sandbox helpers reported permission errors.
+This local check covered the package changes only. The separate GNOME
+run must confirm the actual transfers, retained profile and uninstall.
+All ten GNOME fixture tests, seven replay checks and 28 workflow tests
+passed.
+
 ### Linux x64 build from the retained archive
 
 The [archive procedure](../tools/rust-qa/prototype/flatpak/README.md#rebuild-x64-from-the-archived-candidate-inputs)

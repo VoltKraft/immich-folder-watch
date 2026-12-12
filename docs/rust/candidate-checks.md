@@ -154,8 +154,8 @@ and the bundle SHA-256 is
 Set `older_bundle` and `newer_bundle` to the extracted Flatpaks at
 `cf96c667` and `182d21a4`, each beside its own `build.json`. The control
 predates the import recovery fixes. Use it only to test package
-replacement and retention. Use the separate migration trials
-for older application formats.
+replacement, rollback and retention in this disposable Rust profile.
+Use the separate migration trials for older application formats.
 
 1. Run the [native GNOME harness](../../tools/rust-qa/prototype/README.md#gnome-first-launch-with-immich-342)
    and [second desktop application](../../tools/rust-qa/desktop-consumer/README.md#native-checks)
@@ -176,8 +176,14 @@ for older application formats.
    python3 -B "$qa/gnome_desktop.py" --exe "$bin/immich-folder-watch" --output "$results/modes" --real-server --three-modes
    python3 -B "$qa/flatpak/gnome_trial.py" --mode single-folder --output "$results/direct" "$newer_bundle"
    python3 -B "$qa/flatpak/gnome_trial.py" --mode repair-portal --output "$results/repair" "$newer_bundle"
-   python3 -B "$qa/flatpak/gnome_trial.py" --mode update --output "$results/update" "$older_bundle" "$newer_bundle"
+   python3 -B "$qa/flatpak/gnome_trial.py" --check-rollback --mode update --output "$results/update" "$older_bundle" "$newer_bundle"
    ```
+
+   Check `update/result.json` for both `rollback` and `reapply`. The control
+   must show the candidate's existing transfers, upload one more photo
+   and then yield to the same candidate commit. The final restart must
+   retain the extra mapping without another transfer. Verify that
+   uninstall retains the resulting profile.
 
 2. Follow the [installation and update guide](../../tools/rust-qa/prototype/flatpak/README.md#install-in-the-test-account).
    Start from the application menu, sign out and back in with startup

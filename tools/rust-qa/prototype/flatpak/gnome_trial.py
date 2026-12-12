@@ -104,7 +104,7 @@ def run(args):
             cmd.extend(['--ro-bind',str(helper),'/app/prototype/flatpak/'+name])
     write(output/'inputs.json', dict(runtime=pins, bundles=bundles, mode=args.mode, patchedDocuments=portal,
                                    observer=sha(observer), helpers=sources, checkPortalUndo=args.check_portal_undo,
-                                   checkPortalHistory=args.check_portal_history))
+                                   checkPortalHistory=args.check_portal_history, checkRollback=args.check_rollback))
     cmd += ['--unsetenv', 'DISPLAY', '--unsetenv', 'DBUS_SESSION_BUS_ADDRESS', '--dir', str(RUNTIME_DIR),
             '--setenv', 'XDG_RUNTIME_DIR', str(RUNTIME_DIR), '--setenv', 'FLATPAK_SYSTEM_DIR', str(SYSTEM),
             '--setenv', 'FLATPAK_USER_DIR', '/tmp/home/.local/share/flatpak',
@@ -120,7 +120,7 @@ def run(args):
     with server as (_, api), (output/'session.log').open('w') as log:
         if api:
             cmd.extend([urlsplit(api.url).hostname])
-        subprocess.run(cmd, check=True, timeout=260, stdout=log, stderr=subprocess.STDOUT)
+        subprocess.run(cmd, check=True, timeout=450 if args.check_rollback else 260, stdout=log, stderr=subprocess.STDOUT)
     print(output/'result.json')
 
 
@@ -134,6 +134,11 @@ def install(index, previous=None):
         command([*cmd, 'install', '--noninteractive', '--no-related', '--no-deps', 'fixture', REF])
     else:
         command([*cmd, 'update', '--noninteractive', '--no-related', '--no-deps', REF])
+    return deployment(index, previous)
+
+
+def deployment(index, previous):
+    cmd = ['flatpak', '--user']
     commit = command([*cmd, 'info', '--show-commit', REF])
     assert re.fullmatch('[a-f0-9]{64}', commit) and commit != previous
     location = Path(command([*cmd, 'info', '--show-location', REF]))
@@ -304,7 +309,30 @@ def desktop(start, build, wanted, profile, transfers, *, after_map=None):
                     busName=registered, exit=child.returncode, transfers=len(transfers), reopenedSummary=reopened_summary)
 
 
-def exercise_update(report, ip, grant, media):
+def media_identity(paths):
+    return {path.name: (path.stat().st_ino, sha(path)) for path in paths}
+
+
+def check_switch(report, index, profile, expected, originals, ready, transfers):
+    target, previous = (report['first'], report['second']) if index == 0 else (report['second'], report['first'])
+    phase = 'rollback' if index == 0 else 'reapply'
+    count = len(transfers)
+    files = media_identity(originals)
+    # Only the backward step selects a commit explicitly. The ordinary update
+    # must still resolve to the original candidate at the tip of the local remote.
+    options = ['--commit='+target['commit']] if index == 0 else []
+    command(['flatpak', '--user', 'update', '--noninteractive', '--no-deps', '--no-related', *options, REF])
+    actual = deployment(index, previous['commit'])
+    assert actual == target, f'Unexpected deployment after {phase}'
+    assert files_at(profile) == expected and media_identity(originals) == files
+    session = desktop(phase+'-restart', actual, ready, profile, transfers)
+    report['sessions'].append(session)
+    assert files_at(profile) == expected and media_identity(originals) == files
+    assert len(transfers) == count, f'Repeated transfer after {phase}'
+    report[phase] = dict(commit=actual['commit'], retained=expected, originals=files)
+
+
+def exercise_update(report, ip, grant, media, *, rollback=False):
     from immich_server import Peer, PERMISSIONS, create_api_keys, png
     from gnome_named_mirror import observe_transfers, publish
     from first_profile_start import state
@@ -378,6 +406,25 @@ def exercise_update(report, ip, grant, media):
         last_count=len(transfers)
         report['sessions'].append(desktop('restart',report['second'],ready,profile,transfers))
         assert files_at(profile)==after and len(transfers)==last_count
+        if rollback:
+            originals = [received, *all_uploads.values()]
+            check_switch(report, 0, profile, after, originals, ready, transfers)
+            name = 'during rollback.png'
+            new_photo(name)
+            report['sessions'].append(desktop('rollback-write', report['first'], ready, profile, transfers))
+            retained = files_at(profile)
+            assert retained['databaseInode'] == after['databaseInode'] and retained['yaml'] == after['yaml']
+            assert media_identity(originals) == report['rollback']['originals']
+            previous_rows, previous_clock = after['rowsAndClocks']
+            rows, clock = retained['rowsAndClocks']
+            assert len(transfers) == last_count + 1 and transfers[-1].get('name') == name
+            assert len(rows) == len(previous_rows) + 1 and set(previous_rows) < set(rows)
+            added, = set(rows) - set(previous_rows)
+            assert added[1:] == (name, transfers[-1]['id'], all_uploads[name].stat().st_size)
+            assert len(clock) == len(previous_clock) == 1
+            assert clock[0][0] == previous_clock[0][0] and clock[0][1] > previous_clock[0][1]
+            check_switch(report, 1, profile, retained, [*originals, all_uploads[name]], ready, transfers)
+            after = retained
         report['finalProfile']=after
         original_requests=[t for t in transfers if t['method']=='POST']
         assert len(original_requests)==len(all_uploads)
@@ -521,7 +568,7 @@ def inside(ip):
                 report['firstLaunch'] = dict(exit=p.returncode, log=p.stderr.strip())
                 assert p.returncode == 1 and p.stderr.strip() == 'Error: "org.freedesktop.DBus.Error.ServiceUnknown: org.freedesktop.DBus.Error.ServiceUnknown"', p.stderr
             if pins['mode'] == 'update':
-                exercise_update(report, ip, grant, media)
+                exercise_update(report, ip, grant, media, rollback=pins['checkRollback'])
             if pins['mode'] in REPAIR_MODES:
                 if pins['checkPortalHistory']:
                     from mapped_portal import trial
@@ -553,6 +600,8 @@ if __name__ == '__main__':
     else:
         parser = argparse.ArgumentParser(description=__doc__)
         parser.add_argument('--mode', choices=('preflight','denied','update','single-folder','login-control','login-profiles',*REPAIR_MODES), required=True)
+        parser.add_argument('--check-rollback', action='store_true',
+                            help='reopen the updated profile in the previous Flatpak, upload once and update again')
         parser.add_argument('--check-portal-undo', action='store_true', help='require native Mutter keyboard Undo during portal path correction')
         parser.add_argument('--check-portal-history', choices=('uploadAll', 'sync'),
                             help='compare existing transfers through a supported chooser grant and its direct folder')
@@ -560,6 +609,8 @@ if __name__ == '__main__':
         parser.add_argument('--output', type=Path, required=True)
         parser.add_argument('bundles', nargs='*', type=Path)
         args = parser.parse_args()
+        if args.check_rollback and args.mode != 'update':
+            parser.error('--check-rollback requires --mode update')
         if args.check_portal_undo and args.mode != 'repair-portal':
             parser.error('--check-portal-undo requires --mode repair-portal')
         if args.check_portal_history and (args.mode != 'repair-portal' or not args.patched_documents or args.check_portal_undo):

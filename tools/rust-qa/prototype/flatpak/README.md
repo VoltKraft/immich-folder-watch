@@ -34,7 +34,19 @@ revisions, digests and corresponding replay tests together. Compare
 the candidate's three SHA-256 values with the ordinary run's portable
 archive, Flatpak receipt and bundle before attributing the extra GNOME
 results to that build. The replay checks retained history across update,
-repair of a portal folder grant and all three sync modes. The hosted jobs
+package rollback, repair of a portal folder grant and all three sync modes.
+Run the [native checklist](../../../../docs/rust/candidate-checks.md#linux-x64-with-gnome)
+with `--check-rollback --mode update` for the extra package switches.
+The test restores the control commit on its private remote, reopens
+the existing profile and uploads one new photo using the older version.
+A normal update must then install the same candidate again. On both
+switches it checks file identities, settings, mappings, account clock,
+active editor and worker and the absence of repeated transfers.
+Only the package changes. Both the local and remote originals must survive.
+This covers two compatible Rust packages in an isolated installation.
+The signed .NET handover below has different prerequisites.
+
+The hosted jobs
 download the three pinned container images before the trials. The retry
 delays for registry throttling total at most 150 seconds per image.
 Desktop and worker failures stop their trial immediately.
