@@ -1,0 +1,97 @@
+name: Private Rust Flatpak candidates
+
+on:
+  push:
+    branches: [rewrite/rust]
+    paths:
+      - '.github/workflows/rust-candidate-linux.yaml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/rewrite/rust'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: x86_64
+            platform: linux-x64
+            label: x86_64
+          - runner: ubuntu-24.04-arm
+            arch: aarch64
+            platform: linux-arm64
+            label: aarch64-experimental
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    env:
+      ARCH: ${{ matrix.arch }}
+      NATIVE_TARGET: ${{ matrix.arch }}-unknown-linux-gnu
+      PLATFORM: ${{ matrix.platform }}
+      CARGO_HOME: ${{ github.workspace }}/artifacts/rust/cargo-home
+      REVIEW: artifacts/rust/combined-profile/runs/candidate
+      OUT: artifacts/rust/candidate
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install native build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends build-essential binutils pkg-config \
+            flatpak ostree desktop-file-utils python3-gi gir1.2-glib-2.0
+          bash tools/rust-qa/install-toolchain.sh "$NATIVE_TARGET"
+          echo "$GITHUB_WORKSPACE/artifacts/rust/toolchain/bin" >> "$GITHUB_PATH"
+
+      - name: Acquire authenticated originals and reconstruct the reviewed dependency graph
+        run: |
+          /usr/bin/python3 -B tools/rust-qa/workspace_sources.py "$NATIVE_TARGET" --fetch > /dev/null
+          /usr/bin/python3 -B -c 'import runpy; runpy.run_path("tools/codeql-rust/stage.py")["prepare_gui"](True)'
+          /usr/bin/python3 -B tools/rust-qa/native-notice-input.py cache --fetch-missing
+          /usr/bin/python3 -B tools/rust-qa/combined-profile/run.py --output "$REVIEW"
+          /usr/bin/python3 -B tools/rust-qa/prototype/test_portable_notices.py
+          /usr/bin/python3 -B tools/rust-qa/prototype/flatpak/test_bundle_time.py
+
+      - name: Compile the release pair offline and verify the reimported bundle
+        run: |
+          proto=tools/rust-qa/prototype
+          /usr/bin/python3 -B "$proto/build_linux.py" "$GITHUB_SHA" --arch "$ARCH" \
+            --notices "$REVIEW/inventory.json" --output "$OUT/portable"
+          archive="$OUT/portable/immich-folder-watch-$PLATFORM.tar.gz"
+          read -r digest _ < <(sha256sum "$archive")
+          /usr/bin/python3 -B "$proto/flatpak/build.py" --revision "$GITHUB_SHA" --arch "$ARCH" \
+            --archive "$archive" --sha256 "$digest" --notices "$REVIEW/inventory.json" --output "$OUT/flatpak"
+
+      - name: Retain the source revision, original inputs and native build versions
+        run: |
+          /usr/bin/python3 -B -c 'import os,sys,pathlib; sys.path.insert(0,"tools/rust-qa/prototype/offline"); import kit; kit.git_objects(pathlib.Path(os.environ["OUT"]),os.environ["GITHUB_SHA"])'
+          tar -cf "$OUT/originals.tar" \
+            --transform='s|^artifacts/rust/gui-registry/[^/]*/registry/cache/|artifacts/rust/assessment-cache/registry/cache/|' \
+            artifacts/rust/gui-source-inputs artifacts/rust/realtime-sources/*.crate \
+            artifacts/rust/gui-registry/*/registry/cache/reviewed/*.crate \
+            artifacts/rust/cargo-home/registry/cache/*/*.crate
+          dpkg-query -W > "$OUT/native-packages.txt"
+          cd "$OUT"
+          sha256sum project.pack originals.tar native-packages.txt portable/*.tar.gz flatpak/{build.json,*.flatpak} > SHA256SUMS
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rust-flatpak-${{ matrix.label }}-${{ github.sha }}
+          path: |
+            artifacts/rust/candidate/SHA256SUMS
+            artifacts/rust/candidate/project.pack
+            artifacts/rust/candidate/originals.tar
+            artifacts/rust/candidate/native-packages.txt
+            artifacts/rust/candidate/portable/*.tar.gz
+            artifacts/rust/candidate/flatpak/build.json
+            artifacts/rust/candidate/flatpak/*.flatpak
+            artifacts/rust/combined-profile/runs/candidate/
+          if-no-files-found: error
+          retention-days: 14

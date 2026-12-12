@@ -1,10 +1,107 @@
-# Local Rust Flatpak on GNOME x64
+# Private Rust Flatpak candidates
 
 The test bundle uses the shipping ID `io.github.voltkraft.immich-folder-watch`
 and the `master` Flatpak branch. Use a fresh GNOME test account or VM with
 Freedesktop Platform 26.08 (x86_64). Use a synthetic folder and a private
 Immich server for transfers. The editor runs `/app/bin/immich-folder-watch`
 and starts the worker beside it.
+
+## Native package builds
+
+The [candidate workflow](../../../../.github/workflows/rust-candidate-linux.yaml)
+builds x86_64 on Ubuntu 24.04 and experimental aarch64 on Ubuntu 24.04 ARM.
+It runs when its workflow file changes on `rewrite/rust`. It has no publication
+credentials. The unsigned candidate uses the shipping ID. **Use a disposable
+account only.** ARM64 requires a successful package build. All installation,
+desktop, migration and rollback checks below apply to x64.
+
+Use a clean checkout at the candidate revision. Install the native tools
+listed in the workflow, including the system Python GLib bindings. These
+commands also work in a prepared checkout with the matching Rust toolchain.
+For a fresh build, run `bash tools/rust-qa/install-toolchain.sh "$target"`
+after setting `target` and before checking the compiler.
+
+```sh
+revision=$(git rev-parse HEAD)
+arch=$(uname -m)
+case "$arch" in
+  x86_64) platform=linux-x64 ;;
+  aarch64) platform=linux-arm64 ;;
+  *) exit 1 ;;
+esac
+target="$arch-unknown-linux-gnu"
+export PATH="$PWD/artifacts/rust/toolchain/bin:$PATH"
+export CARGO_HOME="$PWD/artifacts/rust/cargo-home"
+qa=tools/rust-qa
+review=artifacts/rust/combined-profile/runs/candidate
+out="artifacts/rust/candidate-$revision"
+python3 -B "$qa/check-toolchain.py" "$target"
+python3 -B "$qa/workspace_sources.py" "$target" --fetch > /dev/null
+python3 -B -c 'import runpy; prepare = runpy.run_path("tools/codeql-rust/stage.py")["prepare_gui"]; prepare(True)'
+python3 -B "$qa/native-notice-input.py" cache --fetch-missing
+python3 -B "$qa/combined-profile/run.py" --output "$review"
+python3 -B "$qa/prototype/build_linux.py" "$revision" --arch "$arch" \
+  --notices "$review/inventory.json" --output "$out/portable"
+archive="$out/portable/immich-folder-watch-$platform.tar.gz"
+digest=$(sha256sum "$archive" | cut -d' ' -f1)
+/usr/bin/python3 -B "$qa/prototype/flatpak/build.py" --arch "$arch" \
+  --archive "$archive" --revision "$revision" --sha256 "$digest" \
+  --notices "$review/inventory.json" --output "$out/flatpak"
+```
+
+Select fresh `review` and `out` directories. For offline use remove `--fetch`
+and `--fetch-missing` and pass `False` to `prepare_gui`. Use a separate
+native checkout for each architecture. Both package commands accept the
+regenerated `inventory.json` with its adjacent target JSON. They verify the
+source review and target graph against the selected commit, then reconstruct
+the original notices and SPDX document from the actual compiler units. The
+older x64 archive procedure below still accepts its pinned notice ZIP.
+
+Each Actions artifact contains `candidate/` with the portable archive,
+Flatpak bundle, build receipt, native package versions and SHA-256 manifest.
+The source graph and reviewed inventory are under
+`combined-profile/runs/candidate/`. To restore the original sources, first
+verify the Actions artifact digest and compare the reported source revision
+with the intended commit. From the extracted `candidate/` directory, set
+`revision` to that full commit and choose a new directory for the checkout.
+
+```sh
+sha256sum --check SHA256SUMS
+git init --quiet --template= "$checkout"
+printf '%s\n' "$revision" > "$checkout/.git/shallow"
+git -C "$checkout" index-pack --stdin < project.pack
+git -C "$checkout" checkout --quiet --detach "$revision"
+tar -xf originals.tar -C "$checkout"
+```
+
+Use the matching [pinned compiler distribution](../../../../rust/toolchain-inputs.json)
+and native build tools before repeating the offline steps. These host builds
+record the native package set. For the separately qualified Ubuntu x64 compiler
+and byte-for-byte reconstruction, see the [offline kit](../offline/README.md).
+
+### Authorize an installed x64 successor
+
+A new candidate initially supports a clean installation. The existing upgrade
+helper only accepts specific verified bundles. Before the signed migration
+trial, compare the reimported x86_64 `build.json` with the bundle bytes,
+compiler receipt and expected sandbox permissions. Review `metadataSha256`
+against the existing metadata pin. Keep earlier packages and add the verified
+OSTree commit, bundle bytes, SHA-256 and both image digests to the
+[initial successors](../../../../rust/apps/immich-folder-watch/src/flatpak_upgrade/linux.rs)
+and [ordered writer updates](../../../../rust/apps/immich-folder-watch/src/flatpak_upgrade/writer_update.rs).
+Extend the transition tests before building a separate helper from that
+follow-up commit with the qualified Ubuntu x64 compiler.
+
+```sh
+python3 -B tools/rust-qa/prototype/build_linux.py "$helper_revision" \
+  --ubuntu --host-only --output "$helper_directory"
+```
+
+Use the new helper with the **original candidate bundle** in the
+[signed two-package GNOME trial](../shipping-handover/README.md#update-the-installed-rust-profile-a-second-time).
+Record both source revisions and digests, the refusal while the old watcher
+runs, restart on the imported profile and the returning .NET transfer.
+Keep this gate pending until the signed private-origin trial succeeds.
 
 ## Install in the test account
 
@@ -264,8 +361,11 @@ trials. [Existing transfer history after a path change](#existing-transfer-histo
 
 The local builder sets both the OSTree commit time and the unsigned bundle's
 creation time to the Git commit time. It uses the system Python's GLib
-bindings to read the OSTree superblock. The finished bundle is imported
-and verified before the build directory becomes available.
+bindings to read the OSTree superblock. Flatpak versions can emit the same shared resources and sockets in a different
+order. The builder preserves the authorized lists in the order used by the
+x64 upgrade helper. After import it checks the x64 metadata digest and
+verifies the permissions and files on both architectures before making the
+build directory available.
 [OSTree static delta format](https://ostreedev.github.io/ostree/formats/).
 
 To supply the installed package as well as the portable archive for an

@@ -14,6 +14,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOWS = ROOT / ".github" / "workflows"
+WINDOWS_CANDIDATE = "rust-candidate-windows.yaml"
 WINDOWS_REFERENCE_LINK = "rust-windows-x64-reference-link.yaml"
 PWSH = os.environ.get("IFW_TEST_PWSH") or shutil.which("pwsh")
 
@@ -258,7 +259,10 @@ class WorkflowSecurityPolicyTests(unittest.TestCase):
             # Look at runner selections, including inline matrix rows.
             windows = re.findall(r"(?:runs-on|runner|os):\s*['\"]?(windows-[\w.-]+)", source)
             allowed = {"windows-2025"} if path.name in x64_workflows else {"windows-11-arm"}
-            self.assertLessEqual(set(windows), allowed, path.name)
+            if path.name == WINDOWS_CANDIDATE:
+                self.assertEqual(set(windows), {"windows-2025", "windows-11-arm"})
+            else:
+                self.assertLessEqual(set(windows), allowed, path.name)
         source = (WORKFLOWS / compiler).read_text()
         commands = re.findall(r"^          python -B (.+)$", source, re.M)
         self.assertEqual(commands, [
@@ -336,6 +340,32 @@ class WorkflowSecurityPolicyTests(unittest.TestCase):
         activation = (WORKFLOWS / "rust-windows-msi-interop.yaml").read_text()
         self.assertIn("        arch: [arm64]\n        primary: [Rust, WPF]", activation)
         self.assertIn("arch: arm64-private-input, sdkArch: arm64, primary: WPF", activation)
+
+    def test_private_candidates_are_isolated_and_keep_windows_execution_local(self):
+        for name in (WINDOWS_CANDIDATE, "rust-candidate-linux.yaml"):
+            actions = {"actions/checkout", "actions/upload-artifact"}
+            if name == WINDOWS_CANDIDATE:
+                actions.add("actions/download-artifact")
+            self.check_rust_workflow(name, actions)
+            source = (WORKFLOWS / name).read_text()
+            trigger, jobs = source.split("\njobs:\n", 1)
+            self.assertEqual(re.findall(r"^  ([a-z_]+):$", trigger, re.M), ["push", "workflow_dispatch"])
+            self.assertEqual(re.findall(r"^      - '([^']+)'$", trigger, re.M), [".github/workflows/" + name])
+            self.assertIn("experimental", jobs)
+            self.assertNotRegex(jobs, r"(?m)^[ ]*(github-token|run-id|repository):")
+            self.assertEqual(jobs.count("uses: actions/checkout@"), jobs.count("persist-credentials: false"))
+        windows = (WORKFLOWS / WINDOWS_CANDIDATE).read_text().split("\njobs:\n", 1)[1]
+        jobs = dict(re.findall(r"^  ([a-z]+):\n(.*?)(?=^  [a-z]+:\n|\Z)", windows, re.M | re.S))
+        self.assertEqual(set(jobs), {"compile", "payload", "link", "inventory"})
+        for name in ("compile", "link"):
+            self.assertIn("runs-on: ${{ matrix.runner }}", jobs[name])
+            self.assertEqual(re.findall(r"arch: (\w+), runner: ([\w-]+)", jobs[name]),
+                             [("x64", "windows-2025"), ("arm64", "windows-11-arm")])
+            self.assertNotRegex(jobs[name], r"(?i)msiexec|cargo test|start-process|\.exe\b|unittest")
+        for name in ("payload", "inventory"):
+            self.assertIn("runs-on: ubuntu-24.04", jobs[name])
+        self.assertIn("tools/rust-qa/prototype/msi/candidate.py $env:ARCH $env:GITHUB_SHA", jobs["link"])
+        self.assertIn("tools/rust-qa/prototype/msi/inventory.py", jobs["inventory"])
 
     def test_archived_windows_reference_runs_only_the_original_compilers_and_linker(self):
         self.check_rust_workflow(WINDOWS_REFERENCE_LINK, {"actions/checkout", "actions/upload-artifact"})

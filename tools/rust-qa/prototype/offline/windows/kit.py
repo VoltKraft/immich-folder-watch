@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import subprocess
 import sys
 import tempfile
 import zipfile
@@ -79,6 +80,10 @@ def reference(directory, package, desktop, worker):
     for name, path in [('desktop', desktop), ('worker', worker)]:
         if digest(path) != ARCHIVES[revision][name]:
             raise ValueError(f'The {name} archive differs from the original Windows build')
+    return copy_receipts(directory, revision, package, desktop, worker)
+
+
+def copy_receipts(directory, revision, package, desktop, worker):
     directory.mkdir()
     with zipfile.ZipFile(package) as portable, zipfile.ZipFile(desktop) as gui, zipfile.ZipFile(worker) as core:
         for name, origin, receipt in [('desktop', gui, 'compiler.json'), ('worker', core, 'build.json'),
@@ -129,13 +134,21 @@ def package_record(src, dest, revision):
     dest.write_bytes(data)
 
 
-def create(output, package, desktop, worker, package_receipt=None):
+def create(output, package, desktop, worker, package_receipt=None, candidate_revision=None):
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=output.parent) as temp:
         work = Path(temp)
         kit = work / 'kit'
         kit.mkdir()
-        revision = reference(kit / 'reference', package, desktop, worker)
+        if candidate_revision:
+            head = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
+            if head != candidate_revision or head in ARCHIVES or package_receipt:
+                raise ValueError('Use the current candidate checkout or the separate historical archive recipe')
+            revision = copy_receipts(kit / 'reference', head, package, desktop, worker)
+            archives = dict(package=digest(package), desktop=digest(desktop), worker=digest(worker))
+        else:
+            revision = reference(kit / 'reference', package, desktop, worker)
+            archives = ARCHIVES[revision]
         if revision in PACKAGE_RECEIPTS:
             receipt = package_receipt or ROOT / 'artifacts/rust/prototype' / revision[:7] / 'checks/windows-package.json'
             package_record(receipt, kit / 'reference/portable-package.json', revision)
@@ -143,7 +156,7 @@ def create(output, package, desktop, worker, package_receipt=None):
             raise ValueError('The historical source kit predates the embedded portable package receipt')
         original = kit / 'inputs'
         original.mkdir()
-        inputs = stage(revision, original)
+        inputs = stage(revision, original, historical_notices=not candidate_revision)
         git_objects(kit, revision)
         gui = read(kit / 'reference/desktop.json')
         core = read(kit / 'reference/worker-sources.json')
@@ -153,7 +166,7 @@ def create(output, package, desktop, worker, package_receipt=None):
             ('desktop', gui_dir / 'registry/src/reviewed', gui_dir / 'registry-sources.json',
              gui['registryReceiptSha256'], DESKTOP_VENDOR_TAR),
             ('worker', core_dir / 'vendor', core_dir / 'source-manifest.json', core['filteredSourceManifestSha256'],
-             WORKER_VENDOR_TARS[revision])
+             WORKER_VENDOR_TARS[CLEANUP_ACCESS if candidate_revision else revision])
         ]:
             if digest(evidence) != expected:
                 raise ValueError(f'The prepared {name} vendor manifest differs from the native receipt')
@@ -169,7 +182,7 @@ def create(output, package, desktop, worker, package_receipt=None):
             else:
                 shutil.copyfile(HERE / name, kit / name)
         files = {path.relative_to(kit).as_posix(): digest(path) for path in sorted(kit.rglob('*')) if path.is_file()}
-        manifest = dict(revision=revision, target=TARGET, compilerArchives=ARCHIVES[revision], inputs=inputs, files=files)
+        manifest = dict(revision=revision, target=TARGET, compilerArchives=archives, inputs=inputs, files=files)
         (kit / 'kit.json').write_text(json.dumps(manifest, indent=2, sort_keys=True) + '\n', encoding='utf-8', newline='\n')
         finished = work / 'kit.tar'
         archive(kit, finished)
@@ -181,6 +194,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ('package', 'desktop', 'worker', 'output'):
         parser.add_argument('--' + name, type=Path, required=True)
+    parser.add_argument('--candidate-revision', help='build from fresh compiler outputs and the current revision')
     parser.add_argument('--package-receipt', type=Path,
                         help='original windows-package.json for the selected package (defaults to the project cache)')
     create(**vars(parser.parse_args()))

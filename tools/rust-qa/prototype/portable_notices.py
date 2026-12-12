@@ -1,4 +1,4 @@
-"""Reproduce the original notices for the Cargo units in an ordinary x64 portable build."""
+"""Reproduce the original notices for the Cargo units in a portable build."""
 from contextlib import contextmanager
 import hashlib
 import json
@@ -20,13 +20,13 @@ import source_notices
 import unix_adapter
 from gui.startup import vendor
 import workspace_http
+from package import TARGETS
 
 CACHE = ROOT / "artifacts/rust"
 COMBINED = CACHE / "combined-profile"
 # Byte digest of inventory.json identified by the later Linux notice archive's sourceInventorySha256.
 INVENTORY_SHA = "b635fdcf25d4b316fbcc49d8bc8a7f429cbb7d89cf8910018d9f44abc6ce9551"
 INVENTORY = COMBINED / "runs/windows-startup-source-review-01/inventory.json"
-TARGETS = {"linux-x64": "x86_64-unknown-linux-gnu", "windows-x64": "x86_64-pc-windows-msvc"}
 BASELINES = {
     "linux-x64": {"9bc581c723cee10b8b09b5ff2a12b08d8797cd183f54a816e4602ab4c9d25024",
                   "83d831bb30d23a9f8bec9393954b96692401992c951cfbdcff3b81d417eb5d30"},
@@ -252,18 +252,47 @@ def font_notices(revision, previous, inventory, text_review, members):
     return previous
 
 
-def assemble(platform, revision, components, baseline):
-    target = TARGETS[platform]
+def current_review(revision, target, path):
+    """Authenticate the regenerated source review and target graph against the selected commit."""
+    review = json.loads(sbom.blob(revision, "tools/rust-qa/combined-profile/review.json"))
+    inventory = json.loads(path.read_bytes())
+    sbom.require(sbom.sha(sbom.canonical(inventory).encode()) == review["inventorySha256"],
+                 "Unreviewed source and attribution inventory")
+    features = json.loads((path.parent / (target + ".json")).read_bytes())["features"]
+    fingerprint = review["targets"][target]["normalBuildFeatureSetsSha256"]
+    sbom.require(sbom.sha(sbom.canonical(features).encode()) == fingerprint, "Unreviewed target graph")
+    fonts = {font["name"]: dict(source=font["downloadLocation"], assetSha256=font["checksums"][0]["checksumValue"],
+                                version=font["versionInfo"], copyright=font["copyrightText"],
+                                trademark=font["attributionTexts"], license=font["licenseConcluded"])
+             for font in sbom.fonts(revision, inventory)}
+    text_fonts = json.loads(sbom.blob(revision, "rust/audit/gui-text-inputs.json"))["fonts"]
+    for name, font in fonts.items():
+        font["notice"] = "repository/rust/assets/fonts/" + text_fonts.get(name, {}).get("notice", "OFL-1.1.txt")
+    return inventory, features.keys(), fonts
+
+
+def historical_review(platform, baseline):
     with baseline.open("rb") as stream:
-        sbom.require(hashlib.file_digest(stream, "sha256").hexdigest() in BASELINES[platform],
+        sbom.require(hashlib.file_digest(stream, "sha256").hexdigest() in BASELINES.get(platform, set()),
                      "Expected reviewed original notices for " + platform)
-    # A portable offline input set can keep this reviewed inventory beside its notices ZIP.
     inventory_path = baseline.parent / "inventory.json"
     if not inventory_path.is_file():
         inventory_path = INVENTORY
     raw = inventory_path.read_bytes()
     sbom.require(sbom.sha(raw) == INVENTORY_SHA, "Unreviewed source and attribution inventory")
-    inventory = json.loads(raw)
+    with ZipFile(baseline) as archive:
+        previous = json.loads(archive.read("manifest.json"))
+        sbom.require(previous["target"] == TARGETS[platform] and previous["format"] == 2, "Unreviewed native notice target")
+    return json.loads(raw), previous["packages"].keys(), previous["fonts"]
+
+
+def assemble(platform, revision, components, baseline):
+    target = TARGETS[platform]
+    current = baseline.name == "inventory.json"
+    if current:
+        inventory, reviewed, assets = current_review(revision, target, baseline)
+    else:
+        inventory, reviewed, assets = historical_review(platform, baseline)
     external = {r["name"] + " v" + r["version"]: r for r in inventory["packages"]}
     local, locked = source_manifests(revision)
     decoder_rows = decoder_inventory(revision, components & locked.keys() & BROTLI_PACKAGES, inventory)
@@ -276,43 +305,44 @@ def assemble(platform, revision, components, baseline):
               *(CACHE / "cargo-home/registry/cache").glob("*")]
     reuse = source_notices.protocol_license_texts(inventory, external)
     text_review = json.loads(sbom.blob(revision, "rust/audit/gui-text-inputs.json"))
-    with ZipFile(baseline) as archive:
-        previous = json.loads(archive.read("manifest.json"))
-        sbom.require(previous["target"] == target and previous["format"] == 2, "Unreviewed native notice target")
-        for key in sorted(components):
-            if key in local:
-                sbom.require(key not in external and locked[key] == (None, None), "Ambiguous project source: " + key)
-                notice = "repository/LICENSE"
-                members[notice] = sbom.blob(revision, "LICENSE")
-                packages[key] = dict(licenseDeclared="AGPL-3.0-only", licenseConcluded="AGPL-3.0-only",
-                                     sourceInfo=f"Git {revision}, {local[key]}", notices=[notice])
-                continue
-            row = external[key]
-            if key == "hyper-util v0.1.21":
-                row = hyper_source_row(row, revision)
-            if locked[key] == (None, None):
-                sbom.require(bool(row.get("reconstructedSource")), "Unreviewed path dependency: " + key)
-            else:
-                sbom.require(locked[key] == (row["source"], row["archiveSha256"]), "Changed Cargo source: " + key)
-            sbom.require(key in previous["packages"] or key in decoder_rows
-                         or target in row.get("compressionSourceByTarget", {}), "Package not reviewed for this platform: " + key)
-            content, packages[key] = source_record(key, row, inventory, revision, target, caches, reuse, text_review)
-            for path, data in content.items():
-                sbom.require(members.setdefault(path, data) == data, "Conflicting notice source: " + path)
-        fonts = (font_notices(revision, previous["fonts"], inventory, text_review, members)
-                 if any(local.get(k) == "rust/desktop/Cargo.toml" for k in components) else {})
-        # A selected Wayland XML may refer to a full REUSE license carried by a different crate.
-        # Retain that text even when the crate providing the license was not compiled.
-        referenced = {path for record in packages.values() for path in record["notices"]}
-        for grant in reuse.values():
-            path = grant["path"]
-            if path in referenced and path not in members:
-                data = archive.read(path)
-                sbom.require(sbom.sha(data) == grant["sha256"], "Unexpected shared protocol grant: " + path)
-                members[path] = data
-        for path, data in members.items():
-            if path in previous["files"]:
-                sbom.require(archive.read(path) == data, "Changed historical notice bytes: " + path)
+    for key in sorted(components):
+        if key in local:
+            sbom.require(key not in external and locked[key] == (None, None), "Ambiguous project source: " + key)
+            notice = "repository/LICENSE"
+            members[notice] = sbom.blob(revision, "LICENSE")
+            packages[key] = dict(licenseDeclared="AGPL-3.0-only", licenseConcluded="AGPL-3.0-only",
+                                 sourceInfo=f"Git {revision}, {local[key]}", notices=[notice])
+            continue
+        row = external[key]
+        if key == "hyper-util v0.1.21":
+            row = hyper_source_row(row, revision)
+        if locked[key] == (None, None):
+            sbom.require(bool(row.get("reconstructedSource")), "Unreviewed path dependency: " + key)
+        else:
+            sbom.require(locked[key] == (row["source"], row["archiveSha256"]), "Changed Cargo source: " + key)
+        sbom.require(key in reviewed or key in decoder_rows
+                     or target in row.get("compressionSourceByTarget", {}), "Package not reviewed for this platform: " + key)
+        content, packages[key] = source_record(key, row, inventory, revision, target, caches, reuse, text_review)
+        for path, data in content.items():
+            sbom.require(members.setdefault(path, data) == data, "Conflicting notice source: " + path)
+    fonts = (font_notices(revision, assets, inventory, text_review, members)
+             if any(local.get(k) == "rust/desktop/Cargo.toml" for k in components) else {})
+    # A selected Wayland XML may refer to a full REUSE license carried by a different crate.
+    # Retain that text even when the crate providing the license was not compiled.
+    referenced = {path for record in packages.values() for path in record["notices"]}
+    for grant in reuse.values():
+        path = grant["path"]
+        if path in referenced and path not in members:
+            _, prefix, relative = path.split("/", 2)
+            package, version = prefix.rsplit("-", 1)
+            row = external[package + " v" + version]
+            members.update(notices.crate_members(prefix, row["archiveSha256"], {relative: grant["sha256"]}, caches))
+    if not current:
+        with ZipFile(baseline) as archive:
+            previous = json.loads(archive.read("manifest.json"))
+            for path, data in members.items():
+                if path in previous["files"]:
+                    sbom.require(archive.read(path) == data, "Changed historical notice bytes: " + path)
     for record in packages.values():
         sbom.require(set(record["notices"]) <= members.keys(), "Missing referenced original notice")
     return members, packages, fonts

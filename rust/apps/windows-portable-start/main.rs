@@ -1,4 +1,4 @@
-//! Explorer entry point for the portable Windows x64 package.
+//! Explorer entry point for the portable Windows package.
 #![cfg_attr(all(windows, not(test)), no_std)]
 #![cfg_attr(all(windows, not(test)), no_main)]
 #![deny(unsafe_op_in_unsafe_fn)]
@@ -146,9 +146,19 @@ mod win {
 
     fn missing_runtime() -> u32 {
         let answer = message(
+            #[cfg(target_arch = "aarch64")]
+            wide!(
+                "Immich Folder Watch needs the Microsoft Visual C++ v14 Redistributable (ARM64). Open Microsoft's download page? Install the ARM64 package, then start Immich Folder Watch again."
+            ),
+            #[cfg(not(target_arch = "aarch64"))]
             wide!(
                 "Immich Folder Watch needs the Microsoft Visual C++ v14 Redistributable (x64). Open Microsoft's download page? Install the x64 package, then start Immich Folder Watch again."
             ),
+            #[cfg(target_arch = "aarch64")]
+            wide!(
+                "Immich Folder Watch braucht die Microsoft Visual C++ v14-Laufzeit (ARM64). Die Downloadseite von Microsoft im Browser aufrufen? Installieren Sie das ARM64-Paket und starten Sie Immich Folder Watch danach erneut."
+            ),
+            #[cfg(not(target_arch = "aarch64"))]
             wide!(
                 "Immich Folder Watch braucht die Microsoft Visual C++ v14-Laufzeit (x64). Die Downloadseite von Microsoft im Browser aufrufen? Installieren Sie das x64-Paket und starten Sie Immich Folder Watch danach erneut."
             ),
@@ -219,7 +229,7 @@ mod win {
                 return incomplete();
             }
         }
-        // A system-installed x64 runtime must also be available on a later login, without this launcher or a test PATH.
+        // A system-installed runtime must also be available on a later login, without this launcher or a test PATH.
         let runtime = unsafe {
             LoadLibraryExW(
                 wide!("VCRUNTIME140.dll").as_ptr(),

@@ -13,6 +13,7 @@ import portable_notices as portable
 ROOT = portable.ROOT
 BASELINES = portable.COMBINED / "qualified-notices-7517e3b/first"
 HEAD = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
+CURRENT = portable.COMBINED / "runs/candidate/inventory.json"
 PREVIOUS_CONNECTOR_REVISION = "3b70decdd2cb701c06cb5feae087ee677c643c9d"
 
 
@@ -39,11 +40,47 @@ class PortableSourceIdentity(unittest.TestCase):
                 portable.assemble("linux-x64", HEAD, set(), path)
 
 
+@unittest.skipUnless(CURRENT.is_file(), "Requires a regenerated combined profile")
+class RegeneratedSourceNotices(unittest.TestCase):
+    def test_native_architecture_and_reconstructed_sources_on_all_targets(self):
+        names = {"immich-folder-watch-desktop v0.0.0", "ring v0.17.14", "hyper-util v0.1.21",
+                 "egui v0.37.0", "libsqlite3-sys v0.40.0", *portable.BROTLI_PACKAGES}
+        for platform in portable.TARGETS:
+            with self.subTest(platform=platform):
+                members, records, fonts = portable.assemble(platform, HEAD, names, CURRENT)
+                self.assertEqual(records.keys(), names)
+                self.assertEqual(len(fonts), 5)
+                self.assertTrue(all(f["notice"] in members for f in fonts.values()))
+                native = records["ring v0.17.14"]["ringTargetSelection"]["archSourceCandidates"]
+                self.assertEqual(len(native), 22 if platform.endswith("arm64") else 28)
+
+    def test_linux_reuse_and_windows_platform_exclusion(self):
+        key = "wayland-protocols-misc v0.3.12"
+        members, packages, _ = portable.assemble("linux-arm64", HEAD, {key}, CURRENT)
+        grant, = (g for g in packages[key]["protocolGrants"].values() if g["license"] == "LGPL-2.1-or-later")
+        self.assertIn(b"GNU LESSER GENERAL PUBLIC LICENSE", members[grant["text"]])
+        with self.assertRaisesRegex(ValueError, "not reviewed for this platform"):
+            portable.assemble("windows-arm64", HEAD, {key}, CURRENT)
+
+    def test_regenerated_inventory_and_target_graph_have_independent_pins(self):
+        with tempfile.TemporaryDirectory() as work:
+            inv = Path(work) / CURRENT.name
+            inv.write_bytes(b"{}")
+            with self.assertRaisesRegex(ValueError, "Unreviewed source"):
+                portable.assemble("linux-x64", HEAD, set(), inv)
+            inv.write_bytes(CURRENT.read_bytes())
+            target = portable.TARGETS["linux-x64"]
+            graph = inv.parent / (target + ".json")
+            graph.write_bytes((CURRENT.parent / (portable.TARGETS["linux-arm64"] + ".json")).read_bytes())
+            with self.assertRaisesRegex(ValueError, "Unreviewed target graph"):
+                portable.assemble("linux-x64", HEAD, set(), inv)
+
+
 @unittest.skipUnless(portable.INVENTORY.is_file() and (BASELINES / "linux-x64.zip").is_file()
                      and (BASELINES / "windows-x64.zip").is_file(), "Requires the reviewed offline source cache")
 class ReviewedSourceNotices(unittest.TestCase):
     def test_brotli_original_and_supplemental_grants_on_both_portable_targets(self):
-        for target in portable.TARGETS:
+        for target in portable.BASELINES:
             files, records, _ = portable.assemble(target, HEAD, portable.BROTLI_PACKAGES, BASELINES / (target + ".zip"))
             self.assertEqual(records.keys(), portable.BROTLI_PACKAGES)
             brotli = records["brotli-decompressor v6.4.2"]
@@ -64,7 +101,7 @@ class ReviewedSourceNotices(unittest.TestCase):
         key = "hyper-util v0.1.21"
         active = portable.source_notices.HYPER_ROOT / portable.HYPER_DNS
         self.assertEqual(helper.sha(active), portable.HYPER_DNS_CHANGE["patchedSha256"])
-        for target in portable.TARGETS:
+        for target in portable.BASELINES:
             files, records, _ = portable.assemble(target, PREVIOUS_CONNECTOR_REVISION, {key}, BASELINES / (target + ".zip"))
             receipt = records[key]["verifiedReconstruction"]
             self.assertNotIn(portable.HYPER_DNS, receipt["changes"])

@@ -1,4 +1,4 @@
-"""Describe the actual programs, compiler inputs and original notices in a portable x64 package."""
+"""Describe the actual programs, compiler inputs and original notices in a portable package."""
 from datetime import datetime, timezone
 import json
 from pathlib import Path
@@ -6,15 +6,14 @@ import re
 import subprocess
 import sys
 
-from package import NAMES, ROOT, WINDOWS_LAUNCHER, WINDOWS_LAUNCHER_SOURCE
+from package import NAMES, ROOT, TARGETS, WINDOWS_LAUNCHER, WINDOWS_LAUNCHER_SOURCE, linux_image
 
 sys.path.insert(0, str(ROOT / 'tools/rust-qa/combined-profile'))
 sys.path.insert(0, str(ROOT / 'tools/rust-qa/windows-imports'))
 import notices
 import sbom
-from formats import AMD64, pe_imports
+from formats import AMD64, ARM64, pe_imports
 
-TARGETS = {'linux-x64': 'x86_64-unknown-linux-gnu', 'windows-x64': 'x86_64-pc-windows-msvc'}
 SOURCE = 'https://github.com/VoltKraft/immich-folder-watch'
 LICENSE = 'AGPL-3.0-only'
 ROOT_ID = 'SPDXRef-PortablePackage'
@@ -31,7 +30,8 @@ def uses_package_inventory(revision):
 
 
 def program_inputs(stage, platform, revision):
-    windows = platform == 'windows-x64'
+    windows = platform.startswith('windows-')
+    machine = ARM64 if platform == 'windows-arm64' else AMD64
     programs = {}
     for stem in NAMES:
         name = stem + ('.exe' if windows else '')
@@ -45,8 +45,12 @@ def program_inputs(stage, platform, revision):
             field = 'executableSha256' if stem == NAMES[0] else 'sha256'
             expected = receipt[field].lower()
             units = receipt['compilerUnits']
-            imports = sorted({dll.lower() for dll in pe_imports(image, AMD64)})
+            imports = sorted({dll.lower() for dll in pe_imports(image, machine)})
         else:
+            with image.open('rb') as binary:
+                header = binary.read(20)
+            if not linux_image(header, platform):
+                raise ValueError(f'Wrong ELF architecture for {name}')
             expected = receipt['executables'][name]['sha256']
             units = receipt['compilerUnits'][name]
             imports = sorted(re.findall(r'\(NEEDED\).*?\[([^\]]+)\]', subprocess.check_output(
@@ -75,7 +79,7 @@ def program_inputs(stage, platform, revision):
         raw = (stage / filename).read_bytes()
         receipt = json.loads(raw)
         image = stage / WINDOWS_LAUNCHER
-        imports = {dll.lower(): sorted(names) for dll, names in pe_imports(image, AMD64).items()}
+        imports = {dll.lower(): sorted(names) for dll, names in pe_imports(image, machine).items()}
         digest = sbom.sha(image.read_bytes())
         if (receipt['revision'] != revision or receipt['target'] != TARGETS[platform] or
                 receipt['sha256'] != digest or receipt['imports'] != imports or
@@ -164,7 +168,7 @@ def create(stage, platform, revision, baseline, destination):
             packages.append(sbom.package(ident, info['source'], 'SOURCE', LICENSE, LICENSE,
                                          SOURCE + '/blob/' + revision + '/' + info['source'], info['sourceSha256']))
             edge(image, 'GENERATED_FROM', ident)
-    desktop = NAMES[0] + ('.exe' if platform == 'windows-x64' else '')
+    desktop = NAMES[0] + ('.exe' if platform.startswith('windows-') else '')
     image_bytes = (stage / desktop).read_bytes()
     for filename, info in sorted(fonts.items()):
         if filename in {'NotoSans-Regular.ttf', 'NotoSansMono-Regular.ttf'}:

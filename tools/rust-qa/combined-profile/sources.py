@@ -184,4 +184,4 @@ def local_caches():
     area = ROOT / "artifacts/rust"
     return [area / name for name in ("assessment-cache", "cargo-home", "realtime-assessment/cargo-home",
                                      "storage-assessment/cargo-home", "realtime-cargo", "storage-cargo-home",
-                                     "yaml-assessment/private-cache")]
+                                     "yaml-assessment/private-cache")] + sorted((area / "gui-registry").glob("*"))

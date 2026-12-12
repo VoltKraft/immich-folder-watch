@@ -101,3 +101,6 @@ rust/crates/ifw-persistence/src/config_yaml/profiles/* -text
 rust/crates/ifw-persistence/src/mapping/*.tsv -text
 rust/audit/yaml-text-profiles.json text eol=lf
 tools/rust-qa/legacy-invariant/managed-invariant-10.0.12.tsv text eol=lf
+
+tools/rust-qa/prototype/msi/*.py text eol=lf
+tools/rust-qa/prototype/msi/*.wxs text eol=lf

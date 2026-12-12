@@ -1,4 +1,16 @@
-# Files and sources in the Windows x64 test installer
+# Files and sources in the Windows test installers
+
+For the [current candidates](README.md#compile-a-current-x64-and-experimental-arm64-pair),
+run in the full checkout of the exact revision with the original payload.
+Keep the portable ZIP beside the directory `message-resource` containing
+`compiler.json` and `ImmichFolderWatchMessages.dll`. The current recipe
+is reconstructed from these files. The verifier checks the platform and
+package code, the executable refusal before validation and removal between
+initialization and finalization of the installer transaction. The ARM64
+custom action is `Binary.Wix4UtilCA_A64` from `wix-ir/utilca.dll`.
+The x64 action is `Binary.Wix4UtilCA_X64` from `wix-ir/utilca.dll-1`.
+Both are in the same pinned Util extension. The linked-input review below
+applies to x64 only.
 
 The MSI contains the portable programs and a WiX custom-action DLL. Windows
 Installer runs that DLL from the MSI's `Binary` table when checking for active
@@ -29,7 +41,7 @@ bytes can be compared separately. [Pinned WiX source archive](https://codeload.g
 The verifier opens the MSI database, resolves the File table through its
 components and directories, and reads every original from the embedded cabinet.
 It checks the size, SHA-256 and exact member set. It also reads the installer
-stream `Binary.Wix4UtilCA_X64`, compares it byte for byte with the image in the
+stream for the selected architecture, compares it byte for byte with the image in the
 NuGet extension and records the invoked entry points.
 
 The resulting ZIP is a detached companion to that exact MSI. It contains

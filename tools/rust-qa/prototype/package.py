@@ -16,10 +16,24 @@ ROOT = Path(__file__).resolve().parents[3]
 NAMES = ("immich-folder-watch", "immich-folder-watch-worker")
 WINDOWS_LAUNCHER = "Start-Immich-Folder-Watch.exe"
 WINDOWS_LAUNCHER_SOURCE = "rust/apps/windows-portable-start/main.rs"
+TARGETS = {
+    "linux-x64": "x86_64-unknown-linux-gnu",
+    "linux-arm64": "aarch64-unknown-linux-gnu",
+    "windows-x64": "x86_64-pc-windows-msvc",
+    "windows-arm64": "aarch64-pc-windows-msvc",
+}
+LINUX_PLATFORMS = {target.split("-")[0]: name for name, target in TARGETS.items() if name.startswith("linux-")}
+# Only the earlier x64 prototypes accepted unmodified historical notice archives.
 NOTICES = {
     "linux-x64": "9bc581c723cee10b8b09b5ff2a12b08d8797cd183f54a816e4602ab4c9d25024",
     "windows-x64": "f22e570504e3cfc892779afe05c08fa247e4cc0c35bbaccd5f359ac56de76a4c",
 }
+
+
+def linux_image(header, platform):
+    """Check little-endian ELF64 and the architecture of the actual program."""
+    machine = {"linux-x64": 62, "linux-arm64": 183}[platform]
+    return header[:7] == b"\x7fELF\x02\x01\x01" and header[18:20] == machine.to_bytes(2, "little")
 
 
 def sha(data):
@@ -46,14 +60,14 @@ def write_project_files(stage, revision, guide_revision):
         (stage / name).write_bytes(data)
 
 
-def windows_image(folder, archive, name, receipt_name, field):
+def windows_image(folder, archive, name, receipt_name, field, target):
     with zipfile.ZipFile(archive) as z:
         if z.namelist().count(receipt_name) != 1 or z.namelist().count(name) != 1:
             raise ValueError(f"Missing or ambiguous compiler input for {name}")
         manifest = z.read(receipt_name)
         receipt = json.loads(manifest)
         image = z.read(name)
-    if (receipt["target"] != "x86_64-pc-windows-msvc" or sha(image) != receipt[field].lower()
+    if (receipt["target"] != target or sha(image) != receipt[field].lower()
             or not re.fullmatch("[a-f0-9]{40}", receipt["revision"])):
         raise ValueError(f"Compiler receipt does not identify {name}")
     (folder / name).write_bytes(image)
@@ -61,14 +75,14 @@ def windows_image(folder, archive, name, receipt_name, field):
     return receipt["revision"]
 
 
-def add_windows_launcher(stage, worker_archive, revision):
+def add_windows_launcher(stage, worker_archive, revision, target=TARGETS["windows-x64"]):
     # Historical worker archives predate the launcher. Use the source revision
     # to distinguish them from an incomplete current compiler artifact.
     tracked = subprocess.check_output(
         ["git", "ls-tree", "--name-only", revision, "--", WINDOWS_LAUNCHER_SOURCE], cwd=ROOT, text=True)
     if not tracked.strip():
         return
-    built = windows_image(stage, worker_archive, WINDOWS_LAUNCHER, "launcher-compiler.json", "sha256")
+    built = windows_image(stage, worker_archive, WINDOWS_LAUNCHER, "launcher-compiler.json", "sha256", target)
     if built != revision:
         raise ValueError("Launcher and worker have different source revisions")
     manifest = json.loads((stage / (Path(WINDOWS_LAUNCHER).stem + "-compiler.json")).read_bytes())
@@ -92,9 +106,9 @@ def write_windows_zip(stage, out):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("platform", choices=("linux-x64", "windows-x64"))
+    parser.add_argument("platform", choices=sorted(TARGETS))
     parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--notices", type=Path, required=True, help="target-specific original third-party notices ZIP")
+    parser.add_argument("--notices", type=Path, required=True, help="combined-profile inventory.json or historical target notices ZIP")
     parser.add_argument("--desktop", type=Path, required=True, help="native executable on Linux or compiler ZIP on Windows")
     parser.add_argument("--worker", type=Path, required=True, help="native executable on Linux or compiler ZIP on Windows")
     parser.add_argument("--linux-build", type=Path, help="Linux release compiler receipt for the selected Git commit")
@@ -102,19 +116,20 @@ def main():
                         help="also emit a package-specific SPDX for earlier binaries with per-program compiler units")
     parser.add_argument("--guide-revision", help="later user guide commit with the same Rust sources")
     args = parser.parse_args()
-    if (args.guide_revision or args.portable_inventory) and args.platform == "linux-x64" and not args.linux_build:
-        parser.error("The guide revision and portable inventory options require the Linux compiler receipt")
+    target = TARGETS[args.platform]
+    win = args.platform.startswith("windows-")
+    if (args.guide_revision or args.portable_inventory or args.platform == "linux-arm64") and not win and not args.linux_build:
+        parser.error("Provide --linux-build for this Linux package")
     args.output.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=args.output) as tmp:
         stage = Path(tmp) / f"immich-folder-watch-{args.platform}"
         stage.mkdir()
-        win = args.platform == "windows-x64"
         if win:
-            desktop = windows_image(stage, args.desktop, NAMES[0] + ".exe", "compiler.json", "executableSha256")
-            worker = windows_image(stage, args.worker, NAMES[1] + ".exe", "build.json", "sha256")
+            desktop = windows_image(stage, args.desktop, NAMES[0] + ".exe", "compiler.json", "executableSha256", target)
+            worker = windows_image(stage, args.worker, NAMES[1] + ".exe", "build.json", "sha256", target)
             if desktop != worker:
                 raise ValueError("Worker and desktop have different source revisions")
-            add_windows_launcher(stage, args.worker, worker)
+            add_windows_launcher(stage, args.worker, worker, target)
             (stage / "REVISION.txt").write_bytes((desktop + "\n").encode("ascii"))
         else:
             for source, name in zip((args.desktop, args.worker), NAMES, strict=True):
@@ -122,7 +137,7 @@ def main():
                 (stage / name).chmod(0o755)
         if args.linux_build:
             data = json.loads(args.linux_build.read_bytes())
-            if win or data["target"] != "x86_64-unknown-linux-gnu" or data["profile"] != "release":
+            if win or data["target"] != target or data["profile"] != "release":
                 raise ValueError("The compiler receipt belongs to a different platform or profile")
             revision = data["revision"]
             for name in NAMES:
@@ -160,9 +175,13 @@ def main():
             if not revision and uses_package_inventory(
                     subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()):
                 raise ValueError("Supply --linux-build to identify this portable build and its original notices")
-            if sha(args.notices.read_bytes()) != NOTICES[args.platform]:
+            if sha(args.notices.read_bytes()) != NOTICES.get(args.platform):
                 raise ValueError("Expected the historical reviewed notice archive for this platform")
             shutil.copyfile(args.notices, stage / "third-party-notices.zip")
+        if args.platform.endswith("-arm64"):
+            with (stage / "README.md").open("a", encoding="utf-8", newline="\n") as notes:
+                notes.write("\n## Experimental ARM64 build\n\nOnly package creation is required on ARM64. "
+                            "Native runtime behavior remains unqualified.\n")
         checks = [f"{sha(p.read_bytes())}  {p.name}" for p in sorted(stage.iterdir(), key=lambda p: p.name)]
         (stage / "SHA256SUMS").write_text("\n".join(checks) + "\n", encoding="utf-8", newline="\n")
         out = Path(tmp) / (stage.name + (".zip" if win else ".tar.gz"))

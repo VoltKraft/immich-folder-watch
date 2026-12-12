@@ -1,4 +1,66 @@
-# Private Windows x64 prototype MSI
+# Private Rust installers for Windows
+
+## Compile a current x64 and experimental ARM64 pair
+
+[Build private Rust MSI candidates](../../../../.github/workflows/rust-candidate-windows.yaml)
+runs on a push touching that workflow on `rewrite/rust`. It also accepts
+manual dispatch on that branch where GitHub makes dispatch available.
+Use the same full commit as the [Linux candidates](../flatpak/README.md).
+The Windows runners only compile. The Linux jobs assemble two portable ZIPs
+per architecture from the compiler outputs, compare them, and verify the
+[MSI contents](inventory.md). No job installs, signs or publishes a package.
+
+The native compilers use the target in [toolchain-inputs.json](../../../../rust/toolchain-inputs.json).
+For ARM64 the SHA-256 of `rust-lld.exe` was measured in the matching
+`rustc` component, after verifying the archive against the same file.
+Each compiler records the target, linker and images. The MSI builder
+checks all three PE machines and the resource-only Event Log DLL. The
+x64 package can update the earlier private 0.1.4 standalone install.
+ARM64 has a separate private upgrade family, shortcut, directory and
+product code. Each new MSI checks for the other architecture before a
+fresh install. Use a disposable machine with only the intended family.
+The MSI version `0.2.N` uses the full checkout's first-parent commit
+count for N. This is a private installer sequence. It does not change
+the shipping version or upgrade the published WPF product.
+
+For each successful run retain the original Actions digests and artifacts
+with the run ID and full commit. Retention on Actions is 14 days.
+
+- `windows-compiler-<arch>-<sha>` contains the original images and receipts.
+- `windows-payload-<arch>-<sha>` contains the portable archive and message
+  compiler outputs. Use `x64` or `arm64` for `<arch>`.
+- `windows-x64-sources-<sha>` carries the [offline reconstruction kit](../offline/windows/README.md).
+- `private-rust-msi-x64-<sha>` and
+  `private-rust-msi-arm64-experimental-<sha>` each contain
+  `prototype.msi`, `build.json` and `companion.zip`. Only these last
+  artifacts have passed the [cabinet and transaction checks](inventory.md).
+  The earlier `windows-linked` artifacts are intermediate compiler output.
+
+To repeat a build on a disconnected Windows machine, unpack the verified
+payload artifact to `C:\IFW\payload` and provide the pinned WiX 6.0.2
+SDK and Util packages in `C:\IFW`. Use a full checkout of the exact
+revision, 64-bit Python 3.11 or later and a fresh destination. Run from
+the repository root on the matching architecture.
+
+```powershell
+$revision = git rev-parse HEAD
+python -B tools/rust-qa/prototype/msi/candidate.py x64 $revision C:\IFW\payload C:\IFW\wixtoolset.sdk.nupkg C:\IFW\wixtoolset.util.wixext.nupkg C:\IFW\rebuilt
+Get-FileHash C:\IFW\rebuilt\prototype.msi -Algorithm SHA256
+```
+
+Compare the digest with both recorded builds. A rebuild from an existing
+payload does not exercise the compiler. Also compare the three programs
+from the x64 source kit using its `replay.py --compile` procedure.
+
+On the [local Windows x64 VM](../../windows-local/README.md) repeat
+[install, repair, live refusal, update and removal](#exercise-an-installed-update)
+with synthetic data, including the [installed Event Log checks](../../windows-local/desktop-connection/README.md#update-an-installation-with-native-event-messages).
+Record native package hashes, the profile, mapping and clock comparisons,
+and any failures against the original revision. The separate WPF
+handover and rollback tests remain necessary. ARM64 requires a successful
+MSI build only.
+
+## Historical private x64 packages
 
 The MSI installs the contents of an approved portable Rust ZIP in
 `%ProgramW6432%\Immich Folder Watch Rust Prototype`. Its Start menu entry

@@ -62,6 +62,11 @@ for the prototype's folder, upload, download and restart checks. Build the
 Windows pair from the same commit on the local VM. The
 [local Windows VM guide](tools/rust-qa/windows-local/README.md) records
 the December 4 backing-image checksum finding and its impact on the next guest run.
+Build candidate packages from one commit on `rewrite/rust` with the
+[MSI](.github/workflows/rust-candidate-windows.yaml) and
+[Flatpak](.github/workflows/rust-candidate-linux.yaml) workflows. Both
+trigger on changes to their respective workflow file. Keep Windows x64
+execution on the local VM. Label both ARM64 builds experimental.
 For the [local Rust Flatpak](tools/rust-qa/prototype/flatpak/README.md),
 use a fresh test installation to check the normal desktop launch, second
 activation, transfer history through an update and ordinary uninstall.

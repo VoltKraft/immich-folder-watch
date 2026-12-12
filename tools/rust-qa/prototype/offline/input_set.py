@@ -79,7 +79,7 @@ def put(root, relative, digest, candidates, files):
     files[relative.as_posix()] = {"bytes": target.stat().st_size, "sha256": digest}
 
 
-def stage(revision: str, dest: Path):
+def stage(revision: str, dest: Path, *, historical_notices=True):
     """Populate an existing empty directory. Bytes and pins are checked before publishing artifacts/."""
     if not re.fullmatch(r"[a-f0-9]{40}", revision):
         raise ValueError("Expected the complete Git commit for the source inputs")
@@ -94,6 +94,7 @@ def stage(revision: str, dest: Path):
     pin(private, "hyper-util-" + hyper["version"] + ".crate", hyper["archiveSha256"])
     registry_dirs = [ROOT / ARTIFACTS / "combined-profile/ordinary-ubuntu-supply-01/registry/cache/reviewed",
                      *sorted((ROOT / CARGO_HOME / "registry/cache").glob("*")),
+                     *sorted((ROOT / ARTIFACTS / "gui-registry").glob("*/registry/cache/reviewed")),
                      *sorted((ROOT / ARTIFACTS / "cargo-home/registry/cache").glob("*"))]
     files = {}
     with tempfile.TemporaryDirectory(dir=dest) as scratch:
@@ -104,15 +105,16 @@ def stage(revision: str, dest: Path):
             put(root, GUI / name, digest, [ROOT / GUI / name], files)
         for name, digest in private.items():
             put(root, REALTIME / name, digest, [ROOT / REALTIME / name, *(d / name for d in registry_dirs)], files)
-        put(root, INVENTORY_PATH, INVENTORY_SHA, [ROOT / INVENTORY_PATH], files)
         notices = {}
-        for platform, digest in sorted(NOTICES.items()):
-            path = NOTICE_DIR / (platform + ".zip")
-            put(root, path, digest, [ROOT / path], files)
-            notices[platform] = path.as_posix()
+        if historical_notices:
+            put(root, INVENTORY_PATH, INVENTORY_SHA, [ROOT / INVENTORY_PATH], files)
+            for platform, digest in sorted(NOTICES.items()):
+                path = NOTICE_DIR / (platform + ".zip")
+                put(root, path, digest, [ROOT / path], files)
+                notices[platform] = path.as_posix()
         (root / "artifacts").rename(dest / "artifacts")
     return {"revision": revision, "locks": locks, "cargoHome": CARGO_HOME.as_posix(), "registry": REGISTRY.as_posix(),
             "registryArchives": len(archives), "guiOriginals": GUI.as_posix(), "guiInputCount": len(text),
             "guiReviewSha256": hashlib.sha256(text_profile).hexdigest(),
-            "hyperUtilArchive": (REALTIME / next(iter(private))).as_posix(), "noticeInventory": INVENTORY_PATH.as_posix(),
+            "hyperUtilArchive": (REALTIME / next(iter(private))).as_posix(), "noticeInventory": INVENTORY_PATH.as_posix() if historical_notices else None,
             "notices": notices, "files": files}

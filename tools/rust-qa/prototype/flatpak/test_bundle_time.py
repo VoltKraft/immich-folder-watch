@@ -2,10 +2,12 @@ import hashlib
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from gi.repository import GLib
 
 from bundle_time import bundle_time
+from build import APP, canonical_metadata, verify
 
 
 REF = 'app/io.github.voltkraft.immich-folder-watch/x86_64/master'
@@ -21,6 +23,25 @@ def full_bundle(ref, inline, timestamp):
               GLib.Variant('ay', b''), GLib.Variant('ay', checksum), commit,
               GLib.Variant('ay', b''), GLib.Variant('a(uayttay)', []), GLib.Variant('a(yaytt)', [])]
     return GLib.Variant.new_tuple(*fields).get_data_as_bytes().get_data(), checksum.hex()
+
+
+class InstalledMetadata(unittest.TestCase):
+    def test_native_list_order_variations_match_the_signed_update_policy(self):
+        for shared in ("network;ipc;", "ipc;network;"):
+            for sockets in ("wayland;x11;", "x11;wayland;"):
+                with self.subTest(shared=shared, sockets=sockets):
+                    raw = (f"[Application]\nname={APP}\nruntime=org.freedesktop.Platform/x86_64/26.08\n"
+                           "sdk=org.freedesktop.Sdk/x86_64/26.08\ncommand=immich-folder-watch\n\n"
+                           f"[Context]\nshared={shared}\nsockets={sockets}\ndevices=dri;\n\n"
+                           "[Session Bus Policy]\norg.kde.StatusNotifierWatcher=talk\n").encode()
+                    with patch("subprocess.check_output", return_value=canonical_metadata(raw)):
+                        _, digest = verify("repository", "commit", {}, "x86_64")
+                    source = Path(__file__).resolve().parents[4] / "rust/apps/immich-folder-watch/src/flatpak_upgrade/linux.rs"
+                    self.assertIn(f'const PROFILE_METADATA: &str = "{digest}";', source.read_text())
+                    changed = raw.replace(b"devices=dri;", b"devices=all;")
+                    with patch("subprocess.check_output", return_value=canonical_metadata(changed)):
+                        with self.assertRaisesRegex(ValueError, "signed upgrade policy"):
+                            verify("repository", "commit", {}, "x86_64")
 
 
 class BundleTime(unittest.TestCase):

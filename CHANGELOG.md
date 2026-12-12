@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Build test MSIs and Flatpaks for x64 and experimental ARM64 from the same Rust revision, with compiler records and third-party notices.
 - Prepare the Rust worker and desktop from a clean Linux x64 checkout for Codex Cloud and run offline checks with synthetic transfers.
 - Run the Rust worker checks independently when a cloud proxy blocks desktop inputs. Report the four Unix socket tests that require a trusted Linux filesystem separately.
 - A local GNOME x64 Flatpak packages the Rust editor and sync worker under the application's desktop ID.

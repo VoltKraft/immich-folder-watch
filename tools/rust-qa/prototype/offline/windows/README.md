@@ -1,6 +1,19 @@
 # Portable Windows x64 sources
 
-The assembler selects the source revision by the SHA-256 of the entire portable
+For [current private candidates](../../msi/README.md#compile-a-current-x64-and-experimental-arm64-pair)
+the workflow assembles `windows-x64-sources.tar` with
+`--candidate-revision "$GITHUB_SHA"` from the exact checkout, the two
+compiler directories archived separately with flat member names and the
+portable ZIP. It checks the three binaries and receipts against the ZIP
+and requires the same reviewed vendor tree digests as `e9113400`.
+Use the [offline check](#restore-and-check-the-sources-without-a-network-connection)
+and the native comparison below. The kit contains the package-specific
+notices and SPDX with the compiler records. For this recipe, the workflow's
+portable ZIP comparison and MSI inventory replace the historical
+`portable-package.json` and prior notice baselines. Keep the matching
+Actions digests and run ID with the kit.
+
+For historical packages the assembler selects the source revision by the SHA-256 of the entire portable
 ZIP and checks both original compiler archives for the same revision.
 
 | Portable revision | Windows ZIP SHA-256 | Release linker |

@@ -1,4 +1,4 @@
-"""Verify the private x64 MSI's cabinet and installer-only code, and emit its source and notice companion."""
+"""Verify the private Windows MSI's cabinet and installer-only code, and emit its source and notice companion."""
 import argparse
 import csv
 import hashlib
@@ -19,7 +19,8 @@ import build
 WIX_REVISION = 'b3f340393117094a75ea8ced77f2357e4aa095e7'
 WIX_SOURCE = '9490a024f2da5140605b87d8a9415e54029f4f2a5d4c7820fdd064a2ee80dd30'
 WIX_REPO = 'https://github.com/wixtoolset/wix'
-ACTION_STREAM = 'Binary.Wix4UtilCA_X64'
+ACTION_STREAMS = {'x64': 'Binary.Wix4UtilCA_X64', 'arm64': 'Binary.Wix4UtilCA_A64'}
+ACTION_IMAGES = {'x64': 'wix-ir/utilca.dll-1', 'arm64': 'wix-ir/utilca.dll'}
 MESSAGE = 'ImmichFolderWatchMessages.dll'
 ROOT = Path(__file__).resolve().parents[4]
 
@@ -48,13 +49,13 @@ def spdx_sha1(data):
     return hashlib.sha1(data, usedforsecurity=False).hexdigest()
 
 
-def wix_inputs(util, sources):
+def wix_inputs(util, sources, arch='x64'):
     require(build.digest(util) == build.UTIL and build.digest(sources) == WIX_SOURCE,
             'Unexpected WiX extension or original source archive')
     with zipfile.ZipFile(util) as nuget:
         # The managed extension carries a ZIP of its compiled WiX library as an embedded resource.
         with zipfile.ZipFile(io.BytesIO(nuget.read('wixext6/WixToolset.Util.wixext.dll'))) as library:
-            action = library.read('wix-ir/utilca.dll-1')
+            action = library.read(ACTION_IMAGES[arch])
         terms = nuget.read('OSMFEULA.txt')
     with tarfile.open(sources, 'r:gz') as source:
         license_text = source.extractfile(f'wix-{WIX_REVISION}/LICENSE.TXT').read()
@@ -122,7 +123,8 @@ def portable_members(portable, facts):
 def spdx_document(facts, files, action, portable_spdx, message_source=None):
     portable_doc = json.loads(portable_spdx)
     digest = facts['sha256']
-    name = 'immich-folder-watch-windows-x64-msi'
+    arch = facts.get('architecture', 'x64')
+    name = f'immich-folder-watch-windows-{arch}-msi'
     root = 'SPDXRef-Installer'
     relates = [dict(spdxElementId=root, relationshipType='GENERATED_FROM',
                     relatedSpdxElement='DocumentRef-Portable:'+portable_doc['documentDescribes'][0])]
@@ -149,8 +151,9 @@ def spdx_document(facts, files, action, portable_spdx, message_source=None):
                               licenseConcluded='NOASSERTION', copyrightText='NOASSERTION'))
             relates.append(dict(spdxElementId=identifier, relationshipType='GENERATED_FROM',
                                 relatedSpdxElement='SPDXRef-MessageSource'))
-    binary = add_file(ACTION_STREAM, sha(action), spdx_sha1(action), 'BINARY', 'Installer-only WiX 6.0.2 custom action. The identical x64 '
-             'image is wix-ir/utilca.dll-1 in the NuGet extension. The companion includes the pinned source '
+    binary = add_file(ACTION_STREAMS[arch], sha(action), spdx_sha1(action), 'BINARY',
+             f'Installer-only WiX 6.0.2 custom action. The identical {arch} image is {ACTION_IMAGES[arch]} '
+             'in the NuGet extension. The companion includes the pinned source '
              'archive and its MS-RL license. Native linked inputs require separate review.')
     wix_source = dict(name='WiX Toolset source', SPDXID='SPDXRef-WiXSource', versionInfo=WIX_REVISION,
                       primaryPackagePurpose='SOURCE', downloadLocation=WIX_REPO+'/archive/'+WIX_REVISION+'.tar.gz',
@@ -177,6 +180,10 @@ def product_directory(msi, facts):
     require(properties['ProductVersion'] == facts['version'] and family == uuid.UUID(facts['upgradeCode'])
             and uuid.UUID(properties['ProductCode']) == uuid.UUID(facts['productCode']),
             'MSI product identity differs from its native build receipt')
+    if facts.get('architecture') == 'arm64':
+        import candidate
+        require(family == candidate.FAMILIES['arm64'], 'Wrong experimental ARM64 family')
+        return '[ProgramFiles64Folder]/Immich Folder Watch Rust Prototype (ARM64 experimental)'
     return {build.FAMILY: '[ProgramFiles64Folder]/Immich Folder Watch Rust Prototype',
             build.SHIPPING_FAMILY: '[ProgramFiles64Folder]/Immich Folder Watch Rust Successor'}[family]
 
@@ -198,6 +205,28 @@ def resource_pin(facts):
     return update.RESOURCE
 
 
+def verify_candidate(msi, facts, portable, compiler):
+    """Repeat the recipe from the original portable ZIP and check the compiled transaction."""
+    import candidate
+    arch = facts['architecture']
+    require(compiler == portable.parent / 'message-resource/compiler.json', 'Use the original candidate inputs')
+    with tempfile.TemporaryDirectory() as work:
+        expected, _ = candidate.prepare(portable.parent, Path(work), arch, facts['revision'])
+    require(expected == {k: v for k, v in facts.items() if k not in ('sha256', 'repeatedSha256')},
+            'MSI recipe differs from the original product inputs')
+    summary = subprocess.check_output(['msiinfo', 'suminfo', msi], text=True, env={**os.environ, 'LC_ALL': 'C'})
+    require(re.search(rf'^template:\s*{arch};', summary, re.I | re.M) and
+            facts['packageCode'].lower() in summary.lower(), 'Unexpected MSI platform or package code')
+    sequence = {r['Action']: int(r['Sequence']) for r in table(msi, 'InstallExecuteSequence')}
+    suffix = ACTION_STREAMS[arch].rsplit('_', 1)[1]
+    require(sequence['Wix4CloseApplications_' + suffix] < sequence['RefuseActivePrototype']
+            < sequence['InstallValidate'] < sequence['InstallInitialize']
+            < sequence['RemoveExistingProducts'] < sequence['InstallFinalize'],
+            'Installer must refuse active applications before removal inside the rollback transaction')
+    return dict(revision=facts['revision'], dllSha256=expected['eventMessages']['sha256'],
+                compilerSha256=expected['eventMessages']['compilerSha256'])
+
+
 def inventory(msi, receipt, portable, util, sources, event_compiler=None):
     facts = json.loads(receipt.read_bytes())
     digest = build.digest(msi)
@@ -207,16 +236,18 @@ def inventory(msi, receipt, portable, util, sources, event_compiler=None):
     revision = facts['revision']
     require(re.fullmatch('[a-f0-9]{40}', revision), 'Expected a full product revision')
     directory = product_directory(msi, facts)
-    action, material = wix_inputs(util, sources)
+    arch = facts.get('architecture', 'x64')
+    action_stream = ACTION_STREAMS[arch]
+    action, material = wix_inputs(util, sources, arch)
     streams = subprocess.check_output(['msiinfo', 'streams', msi]).decode('utf-8').splitlines()
-    require(sorted(streams) == sorted(['prototype.cab', ACTION_STREAM, '\x05SummaryInformation']),
+    require(sorted(streams) == sorted(['prototype.cab', action_stream, '\x05SummaryInformation']),
             'Unexpected MSI stream inventory')
     with tempfile.TemporaryDirectory() as work:
         # Exporting a binary table writes its stream into the supplied directory.
         binary_rows = table(msi, 'Binary', work)
-        require(binary_rows == [{'Name': ACTION_STREAM.removeprefix('Binary.'), 'Data': ACTION_STREAM}],
+        require(binary_rows == [{'Name': action_stream.removeprefix('Binary.'), 'Data': action_stream}],
                 'Unexpected MSI Binary table')
-        require(action == (Path(work)/'Binary'/ACTION_STREAM).read_bytes(),
+        require(action == (Path(work)/'Binary'/action_stream).read_bytes(),
                 'Installer custom action differs from the WiX extension')
     actions = [row for row in table(msi, 'CustomAction') if int(row['Type']) != 19]
     if facts.get('servicePredecessor'):
@@ -225,11 +256,12 @@ def inventory(msi, receipt, portable, util, sources, event_compiler=None):
             ('ResetServiceGate', 'IFW_SERVICE_GATE', ''), ('ResetServiceProduct', 'IFW_SERVICE_163', '')],
             'Unexpected service trial property reset')
         actions = [r for r in actions if r not in resets]
-    require(actions and all(r['Source'] == ACTION_STREAM.removeprefix('Binary.') and
+    require(actions and all(r['Source'] == action_stream.removeprefix('Binary.') and
                             int(r['Type']) & 0x3f == 1 for r in actions), 'Unexpected executable action')
     installed, portable_spdx = portable_members(portable, facts)
     if resource := facts.get('eventMessages'):
-        pin = resource_pin(facts)
+        pin = (verify_candidate(msi, facts, portable, event_compiler)
+               if 'architecture' in facts else resource_pin(facts))
         require(resource['sha256'] == pin['dllSha256'] and resource['compilerSha256'] == pin['compilerSha256']
                 and revision == pin['revision'], 'Unrecognized native message resource')
         installed[MESSAGE] = resource['sha256']
@@ -248,7 +280,7 @@ def inventory(msi, receipt, portable, util, sources, event_compiler=None):
     material['portable.spdx.json'] = portable_spdx
     doc = spdx_document(facts, files, action, portable_spdx, material.get('project/Messages.mc'))
     report = dict(revision=revision, msiSha256=digest, portableSha256=facts['archiveSha256'],
-                  installed=files, installerAction=dict(stream=ACTION_STREAM, sha256=sha(action),
+                  installed=files, installerAction=dict(stream=action_stream, sha256=sha(action),
                   sourceCommit=WIX_REVISION, sourceUrl=WIX_REPO+'/tree/'+WIX_REVISION,
                   sourceSha256=WIX_SOURCE, nugetSha256=build.UTIL, entryPoints=sorted({r['Target'] for r in actions})))
     for leaf, obj in [('installer.spdx.json', doc), ('inventory.json', report)]:

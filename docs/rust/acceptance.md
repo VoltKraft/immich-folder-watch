@@ -28,6 +28,22 @@ report a runtime pass from a build result. Both x64 targets still require
 native acceptance. The [Windows ARM64 observations](#deferred-windows-arm64-tests)
 remain available for follow-up.
 
+## Candidate build evidence
+
+Use the [MSI recipe](../../tools/rust-qa/prototype/msi/README.md#compile-a-current-x64-and-experimental-arm64-pair)
+and [Flatpak recipe](../../tools/rust-qa/prototype/flatpak/README.md#native-package-builds)
+at the same Git commit. Record the Actions run, architecture, SHA-256,
+compiler inputs, source kit and reimport or installer inventory result.
+Both workflows are confined to the rewrite branch and retain temporary
+artifacts for 14 days. The two Windows runner types compile and link only.
+Use a fresh Windows x64 VM and GNOME x64 test account for acceptance.
+
+The Linux x64 build trial with the original `f520698a` source exposed a
+difference in the order of two Flatpak lists. The packager now canonicalizes
+only the known orderings, then verifies the reimported x64 metadata against
+the original digest. No permission was added. This trial and the Windows
+desktop cross-checks leave the four release builds open.
+
 ## Native x64 prototype evidence
 
 For new Windows x64 evidence, record the local guest run, source revision,

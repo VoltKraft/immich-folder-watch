@@ -98,6 +98,20 @@ a small private tmpfs. The earlier failed foreground run still needs a
 native rerun with the relocated editor, Explorer login and permission
 receipts from the same Windows session.
 
+### Package workflows
+
+The [package recipes](rust/acceptance.md#candidate-build-evidence) target
+one source revision. Workflow inspection and all 26 policy tests passed
+with PowerShell available. No signing, release, installer execution or
+publication step was added. The native Windows x64 runner builds inputs
+only. The new Windows launcher passed its unit and COFF checks. Both
+Windows desktop targets passed frozen Cargo checks. The Linux x64 trial
+at `f520698a` passed bundle reimport with the original metadata pin.
+The notice inventory used 475 registry originals. The Windows offline
+replay trial used synthetic images. Real builds, review of WiX inputs,
+both x64 installs and their [native checks](rust/codex-cloud.md#continue-work-and-return-native-checks)
+remain open.
+
 ## Codex Cloud handoff on 2026-12-12
 
 The [development setup](rust/codex-cloud.md) targets a private Linux x64

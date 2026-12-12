@@ -1,0 +1,219 @@
+name: Build private Rust MSI candidates
+
+on:
+  push:
+    branches: [rewrite/rust]
+    paths:
+      - '.github/workflows/rust-candidate-windows.yaml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compile:
+    if: github.ref == 'refs/heads/rewrite/rust'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x64, runner: windows-2025, target: x86_64-pc-windows-msvc }
+          - { arch: arm64, runner: windows-11-arm, target: aarch64-pc-windows-msvc }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    env:
+      NATIVE_TARGET: ${{ matrix.target }}
+      ARCH: ${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Install the pinned native compiler
+        shell: bash
+        run: bash tools/rust-qa/install-toolchain.sh "$NATIVE_TARGET"
+
+      - name: Compile the product desktop and event messages
+        shell: pwsh
+        run: |
+          . ./tools/rust-qa/enter-windows-build.ps1 -Architecture $env:ARCH
+          python -B tools/rust-qa/gui/prototype_build.py --product-only --target $env:NATIVE_TARGET
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -B tools/rust-qa/platform-logs/build_message_dll.py --revision $env:GITHUB_SHA --target $env:NATIVE_TARGET --output artifacts/rust/local-vm-inputs/message-resource
+          exit $LASTEXITCODE
+
+      - name: Compile the launcher and worker
+        shell: pwsh
+        run: |
+          . ./tools/rust-qa/enter-windows-build.ps1 -Architecture $env:ARCH
+          $out = New-Item -ItemType Directory -Path artifacts/rust/local-vm-inputs/prototype-worker
+          $env:CARGO_HOME = Join-Path $env:GITHUB_WORKSPACE 'artifacts/rust/cargo-home'
+          $env:CARGO_TARGET_DIR = Join-Path $env:GITHUB_WORKSPACE 'artifacts/rust/prototype-worker-build'
+          python -B tools/rust-qa/workspace_sources.py $env:NATIVE_TARGET --fetch --output (Join-Path $out.FullName 'sources.json') | Out-Null
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -B tools/rust-qa/prototype/build_windows_launcher.py $out.FullName --target $env:NATIVE_TARGET
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Set-Location rust
+          python -B ../tools/rust-qa/prototype/portable_units.py --windows-worker $out.FullName --revision $env:GITHUB_SHA --target $env:NATIVE_TARGET
+          exit $LASTEXITCODE
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-compiler-${{ matrix.arch }}-${{ github.sha }}
+          path: artifacts/rust/local-vm-inputs/
+          if-no-files-found: error
+          retention-days: 14
+
+  payload:
+    needs: compile
+    if: github.ref == 'refs/heads/rewrite/rust' && !cancelled()
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x64, arm64]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      ARCH: ${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: windows-compiler-${{ matrix.arch }}-${{ github.sha }}
+          path: artifacts/compiled
+
+      - name: Reconstruct the reviewed source inventory and compare two portable packages
+        shell: bash
+        run: |
+          bash tools/rust-qa/install-toolchain.sh x86_64-unknown-linux-gnu
+          export PATH="$PWD/artifacts/rust/toolchain/bin:$PATH"
+          export CARGO_HOME="$PWD/artifacts/rust/cargo-home"
+          python3 -B tools/rust-qa/workspace_sources.py x86_64-unknown-linux-gnu --fetch > /dev/null
+          python3 -B -c 'import runpy; runpy.run_path("tools/codeql-rust/stage.py")["prepare_gui"](True)'
+          python3 -B tools/rust-qa/native-notice-input.py cache --fetch-missing
+          python3 -B tools/rust-qa/combined-profile/run.py --output artifacts/rust/combined-profile/runs/candidate
+          for role in desktop worker; do
+            zip -qj "artifacts/$role.zip" "artifacts/compiled/prototype-$role/"*
+          done
+          for folder in payload repeat; do
+            python3 -B tools/rust-qa/prototype/package.py "windows-$ARCH" --desktop artifacts/desktop.zip \
+              --worker artifacts/worker.zip --notices artifacts/rust/combined-profile/runs/candidate/inventory.json \
+              --output "artifacts/$folder"
+          done
+          cmp artifacts/payload/*.zip artifacts/repeat/*.zip
+          cp -r artifacts/compiled/message-resource artifacts/payload/
+
+      - name: Reconstruct the x64 compiler inputs offline
+        if: matrix.arch == 'x64'
+        shell: bash
+        run: |
+          export PATH="$PWD/artifacts/rust/toolchain/bin:$PATH"
+          python3 -B tools/rust-qa/prototype/offline/windows/kit.py --candidate-revision "$GITHUB_SHA" \
+            --desktop artifacts/desktop.zip --worker artifacts/worker.zip \
+            --package artifacts/payload/immich-folder-watch-windows-x64.zip --output artifacts/windows-x64-sources.tar
+          mkdir artifacts/kit
+          tar -xf artifacts/windows-x64-sources.tar -C artifacts/kit
+          python3 -B artifacts/kit/replay.py --work "$RUNNER_TEMP/offline"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: matrix.arch == 'x64'
+        with:
+          name: windows-x64-sources-${{ github.sha }}
+          path: artifacts/windows-x64-sources.tar
+          if-no-files-found: error
+          retention-days: 14
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-payload-${{ matrix.arch }}-${{ github.sha }}
+          path: artifacts/payload/
+          if-no-files-found: error
+          retention-days: 14
+
+  link:
+    needs: payload
+    if: github.ref == 'refs/heads/rewrite/rust' && !cancelled()
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x64, runner: windows-2025 }
+          - { arch: arm64, runner: windows-11-arm }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    env:
+      ARCH: ${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: windows-payload-${{ matrix.arch }}-${{ github.sha }}
+          path: artifacts/payload
+
+      - name: Compile two matching private installers with the pinned WiX toolset
+        shell: pwsh
+        run: |
+          foreach ($pkg in 'wixtoolset.sdk', 'wixtoolset.util.wixext') {
+            Invoke-WebRequest "https://api.nuget.org/v3-flatcontainer/$pkg/6.0.2/$pkg.6.0.2.nupkg" -OutFile "artifacts/$pkg.nupkg"
+          }
+          python -B tools/rust-qa/prototype/msi/candidate.py $env:ARCH $env:GITHUB_SHA artifacts/payload artifacts/wixtoolset.sdk.nupkg artifacts/wixtoolset.util.wixext.nupkg artifacts/linked
+          exit $LASTEXITCODE
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-linked-${{ matrix.arch }}-${{ github.sha }}
+          path: artifacts/linked/
+          if-no-files-found: error
+          retention-days: 14
+
+  inventory:
+    needs: link
+    if: github.ref == 'refs/heads/rewrite/rust' && !cancelled()
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x64, label: x64 }
+          - { arch: arm64, label: arm64-experimental }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      ARCH: ${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: windows-payload-${{ matrix.arch }}-${{ github.sha }}
+          path: artifacts/payload
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: windows-linked-${{ matrix.arch }}-${{ github.sha }}
+          path: artifacts/linked
+
+      - name: Verify the MSI transaction and inventory every installed file
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends msitools p7zip-full
+          curl -fsSL --retry 3 https://api.nuget.org/v3-flatcontainer/wixtoolset.util.wixext/6.0.2/wixtoolset.util.wixext.6.0.2.nupkg -o artifacts/util.nupkg
+          curl -fsSL --retry 3 https://codeload.github.com/wixtoolset/wix/tar.gz/b3f340393117094a75ea8ced77f2357e4aa095e7 -o artifacts/wix.tar.gz
+          python3 -B tools/rust-qa/prototype/msi/inventory.py artifacts/linked/prototype.msi artifacts/linked/build.json \
+            "artifacts/payload/immich-folder-watch-windows-$ARCH.zip" artifacts/util.nupkg artifacts/wix.tar.gz \
+            artifacts/linked/companion.zip --event-compiler artifacts/payload/message-resource/compiler.json
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: private-rust-msi-${{ matrix.label }}-${{ github.sha }}
+          path: artifacts/linked/
+          if-no-files-found: error
+          retention-days: 14

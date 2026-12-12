@@ -1,4 +1,5 @@
-"""Compile the product desktop for the local Windows x64 guest using the acquired GUI sources."""
+"""Compile the product desktop on native Windows using the acquired GUI sources."""
+import argparse
 import json
 import os
 import runpy
@@ -24,7 +25,7 @@ def compile_desktop(package, binary, target, env, output, registry_digest, revis
         config = tomllib.loads((Path(env['CARGO_HOME'])/'config.toml').read_text(encoding='utf-8'))
         directory = Path(config['source']['combined-review']['directory'])
         env, codegen, roots, _ = windows_codegen.release(
-            env, target_dir=Path(env['CARGO_TARGET_DIR']), gui_vendor=directory)
+            env, target=target, target_dir=Path(env['CARGO_TARGET_DIR']), gui_vendor=directory)
         units = portable_units.build(command, target, binary, cwd=ROOT,
                                      env={**env, 'IFW_BUILD_REVISION': revision})
     image = Path(env['CARGO_TARGET_DIR']) / target / 'release' / binary
@@ -39,7 +40,7 @@ def compile_desktop(package, binary, target, env, output, registry_digest, revis
         evidence['dependencies'] = runpy.run_path(str(package/'graph.py'))['verify'](target, env)
     else:
         evidence['compilerUnits'] = units
-        evidence['codegen'] = {**codegen, **windows_codegen.verify_image(image, roots)}
+        evidence['codegen'] = {**codegen, **windows_codegen.verify_image(image, roots, target)}
         shared = ROOT/'rust/desktop-tray'
         evidence['sharedTraySha256'] = {
             p.relative_to(shared).as_posix(): source_profile.sha(p)
@@ -49,13 +50,17 @@ def compile_desktop(package, binary, target, env, output, registry_digest, revis
 
 def main():
     if os.name != 'nt':
-        raise SystemExit('Run with the native Windows x64 compiler')
+        raise SystemExit('Run with the native Windows compiler')
     package = ROOT / 'rust/desktop'
     gui = ROOT / 'tools/rust-qa/gui'
     cargo_home = ROOT / 'artifacts/rust/assessment-cache'
     consumer = ROOT / 'tools/rust-qa/desktop-consumer'
     output = ROOT / 'artifacts/rust/local-vm-inputs'
-    target = 'x86_64-pc-windows-msvc'
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--target', choices=windows_codegen.ARCHITECTURES, default=windows_codegen.TARGET)
+    parser.add_argument('--product-only', action='store_true', help='omit the independent desktop fixture')
+    args = parser.parse_args()
+    target = args.target
     subprocess.run([sys.executable, str(gui.parent / 'check-toolchain.py'), target], check=True)
     reviewed = vendor.locked(gui).items()
     if any(not vendor.locked(p).items() <= reviewed for p in (package, consumer)):
@@ -73,8 +78,9 @@ def main():
         revision = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
         compile_desktop(package, 'immich-folder-watch.exe', target, env, output/'prototype-desktop',
                         registry_digest, revision)
-        compile_desktop(consumer, 'job-notebook.exe', target, env, output/'desktop-consumer',
-                        registry_digest, revision)
+        if not args.product_only:
+            compile_desktop(consumer, 'job-notebook.exe', target, env, output/'desktop-consumer',
+                            registry_digest, revision)
 
 
 if __name__ == '__main__':

@@ -1,4 +1,4 @@
-"""Build the native x64 Linux prototype or its Flatpak upgrade host from one Git commit and reviewed offline inputs."""
+"""Build the native Linux prototype or its Flatpak upgrade host from one Git commit and reviewed offline inputs."""
 import argparse
 import fcntl
 import hashlib
@@ -15,11 +15,11 @@ import tarfile
 import tempfile
 import ubuntu_build
 import portable_units
+from package import LINUX_PLATFORMS, TARGETS
 
 
 ROOT = Path(__file__).resolve().parents[3]
 CACHE = ROOT / 'artifacts/rust'
-TARGET = 'x86_64-unknown-linux-gnu'
 
 
 def sha(path):
@@ -51,7 +51,7 @@ def stage_source(revision, source, work):
     return sha(archive)
 
 
-def checked_sources(source, work, env):
+def checked_sources(source, work, env, target):
     qa = source / 'tools/rust-qa'
     sys.path.insert(0, str(qa))
     from gui import source_profile
@@ -62,7 +62,7 @@ def checked_sources(source, work, env):
     directory = vendor.compiler_directory(CACHE / 'assessment-cache/registry').resolve()
     worker_receipt = work / 'worker-sources.json'
     with worker_receipt.open('wb') as log:
-        subprocess.run([sys.executable, '-B', str(qa / 'workspace_sources.py'), TARGET,
+        subprocess.run([sys.executable, '-B', str(qa / 'workspace_sources.py'), target,
                         '--archive-home', str(CACHE / 'cargo-home')],
                        cwd=source / 'rust', env=env, stdout=log, check=True)
     worker = json.loads(worker_receipt.read_bytes())
@@ -76,14 +76,16 @@ def checked_sources(source, work, env):
 
 def build(args, source, work, revision, env):
     qa = source / 'tools/rust-qa'
+    platform = LINUX_PLATFORMS[args.arch]
+    target = TARGETS[platform]
     source_hash = stage_source(revision, source, work)
-    run([sys.executable, '-B', str(qa / 'check-toolchain.py'), TARGET], source, env)
-    registry, inputs = checked_sources(source, work, env)
+    run([sys.executable, '-B', str(qa / 'check-toolchain.py'), target], source, env)
+    registry, inputs = checked_sources(source, work, env, target)
     if args.consumer:
         checker = runpy.run_path(str(source/'tools/rust-qa/desktop-consumer/graph.py'))
-        consumer_graph = checker['verify'](TARGET, env, str(CACHE/'toolchain/bin/cargo'), registry)
+        consumer_graph = checker['verify'](target, env, str(CACHE/'toolchain/bin/cargo'), registry)
     rust = source / 'rust'
-    options = ['--frozen', '--release', '--target', TARGET, '--jobs', str(args.jobs)]
+    options = ['--frozen', '--release', '--target', target, '--jobs', str(args.jobs)]
     cargo = str(CACHE / 'toolchain/bin/cargo')
     programs = [] if args.host_only else [('desktop', 'immich-folder-watch'), ('worker', 'immich-folder-watch-worker')]
     upgrade = 'immich-folder-watch-flatpak-upgrade'
@@ -108,13 +110,13 @@ def build(args, source, work, revision, env):
             if units is None:
                 run(cmd, cwd, build_env)
             else:
-                units[name] = portable_units.build(cmd, TARGET, name, cwd=cwd, env=build_env)
+                units[name] = portable_units.build(cmd, target, name, cwd=cwd, env=build_env)
     results = {}
     imports = {}
     for unit, name in programs:
         path = work / name
         subprocess.run(['strip', '--strip-all', '-o', str(path),
-                        str(args.target_dir / unit / TARGET / 'release' / name)], check=True)
+                        str(args.target_dir / unit / target / 'release' / name)], check=True)
         path.chmod(0o755)
         results[name] = {'sha256': sha(path), 'mode': oct(stat.S_IMODE(path.stat().st_mode))}
         symbols = subprocess.check_output(['readelf', '--version-info', str(path)], text=True)
@@ -123,7 +125,7 @@ def build(args, source, work, revision, env):
         imports[name] = {'highestGlibcImport': '.'.join(map(str, max(versions))),
                          'needed': re.findall(r'\(NEEDED\).*?\[([^\]]+)\]', needed)}
     receipt = {
-        'revision': revision, 'gitArchiveSha256': source_hash, 'target': TARGET,
+        'revision': revision, 'gitArchiveSha256': source_hash, 'target': target,
         'profile': 'release', 'strip': '--strip-all', 'executables': results, 'sources': inputs,
         'userspace': system, 'runtime': imports,
         'locks': {p: sha(rust / p) for p in ['Cargo.lock', 'desktop/Cargo.lock']},
@@ -141,9 +143,9 @@ def build(args, source, work, revision, env):
     if args.consumer:
         path = work/'job-notebook'
         subprocess.run(['strip', '--strip-all', '-o', str(path),
-                        str(args.target_dir/'desktop'/TARGET/'release/job-notebook')], check=True)
+                        str(args.target_dir/'desktop'/target/'release/job-notebook')], check=True)
         path.chmod(0o755)
-        consumer = {'revision': revision, 'target': TARGET, 'userspace': system, 'gitArchiveSha256': source_hash,
+        consumer = {'revision': revision, 'target': target, 'userspace': system, 'gitArchiveSha256': source_hash,
                     'compiler': receipt['compiler'], 'sources': inputs, 'executableSha256': sha(path),
                     'lockSha256': sha(source/'tools/rust-qa/desktop-consumer/Cargo.lock'),
                     'dependencies': consumer_graph}
@@ -158,6 +160,8 @@ def main():
     parser.add_argument('--output', type=Path, required=True, help='directory for binaries, bundle and receipt')
     parser.add_argument('--target-dir', type=Path,
                         help='dedicated local Cargo compilation cache')
+    parser.add_argument('--arch', choices=sorted(LINUX_PLATFORMS), default='x86_64',
+                        help='native compiler and host architecture (aarch64 is experimental)')
     parser.add_argument('--ubuntu', action='store_true', help='use the qualified Ubuntu 24.04 x64 native compiler userspace')
     parser.add_argument('--consumer', action='store_true', help='also build the separate desktop consumer on Ubuntu')
     parser.add_argument('--flatpak-upgrade', action='store_true', help='also build the separate host command for the private Flatpak upgrade')
@@ -166,6 +170,10 @@ def main():
     parser.add_argument('--notices', type=Path,
                         default=CACHE / 'combined-profile/qualified-notices-7517e3b/first/linux-x64.zip')
     args = parser.parse_args()
+    if args.arch != 'x86_64' and args.ubuntu:
+        parser.error('The reconstructed Ubuntu userspace is x64 only')
+    if args.arch != 'x86_64' and args.notices.name != 'inventory.json':
+        parser.error('Supply the regenerated combined profile with --notices PATH/inventory.json on ARM64')
     if (args.consumer or args.flatpak_upgrade or args.host_only) and not args.ubuntu:
         parser.error('--consumer, --flatpak-upgrade and --host-only require --ubuntu')
     if args.consumer and args.host_only:
@@ -192,11 +200,12 @@ def main():
             receipt = build(args, source, work, revision, env)
         outputs = list(receipt['executables'])
         if not args.host_only:
-            run([sys.executable, '-B', str(Path(__file__).with_name('package.py')), 'linux-x64',
+            platform = LINUX_PLATFORMS[args.arch]
+            run([sys.executable, '-B', str(Path(__file__).with_name('package.py')), platform,
                  '--desktop', str(work / 'immich-folder-watch'), '--worker', str(work / 'immich-folder-watch-worker'),
                  '--linux-build', str(work / 'compiler.json'), '--notices', str(args.notices.resolve()),
                  '--output', str(work / 'bundles')], source, env)
-            outputs += ['compiler.json', 'bundles/immich-folder-watch-linux-x64.tar.gz']
+            outputs += ['compiler.json', f'bundles/immich-folder-watch-{platform}.tar.gz']
             if args.flatpak_upgrade:
                 outputs.append('immich-folder-watch-flatpak-upgrade')
         if args.consumer:
