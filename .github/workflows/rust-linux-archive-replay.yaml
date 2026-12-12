@@ -1,0 +1,132 @@
+name: Reconstruct the private Linux x64 package from archived sources
+
+on:
+  push:
+    branches: [rewrite/rust]
+    paths:
+      - '.github/workflows/rust-linux-archive-replay.yaml'
+  workflow_dispatch:
+
+permissions:
+  actions: read
+
+jobs:
+  reconstruct:
+    if: github.ref == 'refs/heads/rewrite/rust'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      REVISION: 182d21a443d1ee9abe0ae5043bfc22d1c87e9c1d
+      NATIVE_TARGET: x86_64-unknown-linux-gnu
+      CARGO_HOME: ${{ github.workspace }}/artifacts/rust/cargo-home
+      REVIEW: artifacts/rust/combined-profile/runs/candidate
+      OUT: artifacts/rust/candidate
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Fetch only the original x64 input archive from run 49001733318
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd "$RUNNER_TEMP"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16629250490/zip" > inputs.zip
+          echo '9f8e14848a10a0f43e159c39556e572d3974bc9fb683b95ce8840b4af8146676  inputs.zip' | sha256sum --strict --check
+
+      - name: Restore one Git commit and the original crate and font caches
+        run: |
+          test "$PWD" = "$GITHUB_WORKSPACE"
+          test -z "$(ls -A)"
+          kit="$RUNNER_TEMP/inputs/candidate"
+          unzip -q "$RUNNER_TEMP/inputs.zip" 'candidate/*' -d "$RUNNER_TEMP/inputs"
+          (cd "$kit" && sha256sum --strict --check --ignore-missing SHA256SUMS)
+          git init --quiet --template=
+          printf '%s\n' "$REVISION" > .git/shallow
+          git index-pack --stdin < "$kit/project.pack"
+          git checkout --quiet --detach "$REVISION"
+          git fsck --full --no-dangling
+          tar -xf "$kit/originals.tar"
+          git diff --exit-code HEAD
+          test ! -e "$REVIEW"
+          test ! -e "$OUT"
+          mkdir tools/rust-qa/gui/artifacts
+
+      - name: Install native build tools
+        id: setup
+        run: |
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends build-essential binutils pkg-config \
+            bubblewrap flatpak ostree desktop-file-utils python3-gi gir1.2-glib-2.0 gir1.2-gdkpixbuf-2.0 librsvg2-common
+          /usr/bin/python3 -B - <<'PYTHON'
+          import gi
+          gi.require_version('GdkPixbuf', '2.0')
+          from gi.repository import GdkPixbuf
+          icon = 'packaging/flatpak/icons/scalable/apps/io.github.voltkraft.immich-folder-watch.svg'
+          GdkPixbuf.Pixbuf.new_from_file(icon)
+          PYTHON
+          bash tools/rust-qa/install-toolchain.sh "$NATIVE_TARGET"
+          echo "$GITHUB_WORKSPACE/artifacts/rust/toolchain/bin" >> "$GITHUB_PATH"
+          bash tools/rust-qa/hosted-linux-namespace.sh prepare
+
+      - name: Recreate the dependency graph and both packages in a networkless namespace
+        run: |
+          test "$(git rev-parse HEAD)" = "$REVISION"
+          test "$PWD" = "$GITHUB_WORKSPACE"
+          test ! -e artifacts/rust/prototype-release-target
+          # Both Cargo fingerprints and the source directory must match the ordinary build.
+          bwrap --unshare-all --clearenv --die-with-parent --new-session \
+            --ro-bind /usr /usr --ro-bind /etc /etc \
+            --symlink usr/bin /bin --symlink usr/lib /lib --symlink usr/lib64 /lib64 \
+            --proc /proc --dev /dev --tmpfs /tmp --tmpfs /run --dir /var/tmp --dir /tmp/home \
+            --ro-bind "$PWD" "$PWD" --bind "$PWD/artifacts/rust" "$PWD/artifacts/rust" \
+            --bind "$PWD/tools/rust-qa/gui/artifacts" "$PWD/tools/rust-qa/gui/artifacts" \
+            --setenv HOME /tmp/home --setenv TMPDIR /tmp --setenv LANG C.UTF-8 \
+            --setenv PATH "$PWD/artifacts/rust/toolchain/bin:/usr/bin:/bin" \
+            --setenv CARGO_HOME "$CARGO_HOME" --setenv CARGO_NET_OFFLINE true \
+            --chdir "$PWD" -- /bin/bash -euo pipefail -s -- "$REVISION" "$REVIEW" "$OUT" <<'OFFLINE'
+          revision=$1 review=$2 out=$3
+          /usr/bin/python3 -B -c 'import socket; assert {name for _, name in socket.if_nameindex()} == {"lo"}'
+          /usr/bin/python3 -B tools/rust-qa/workspace_sources.py x86_64-unknown-linux-gnu > /dev/null
+          /usr/bin/python3 -B -c 'import runpy; runpy.run_path("tools/codeql-rust/stage.py")["prepare_gui"](False)'
+          /usr/bin/python3 -B tools/rust-qa/native-notice-input.py cache
+          /usr/bin/python3 -B tools/rust-qa/combined-profile/run.py --output "$review"
+          proto=tools/rust-qa/prototype
+          /usr/bin/python3 -B "$proto/build_linux.py" "$revision" --arch x86_64 --consumer \
+            --replay-stage "ifw-prototype-build-${revision:0:8}" \
+            --notices "$review/inventory.json" --output "$out/portable"
+          archive="$out/portable/immich-folder-watch-linux-x64.tar.gz"
+          read -r digest _ < <(sha256sum "$archive")
+          /usr/bin/python3 -B "$proto/flatpak/build.py" --revision "$revision" --arch x86_64 \
+            --archive "$archive" --sha256 "$digest" --notices "$review/inventory.json" --output "$out/flatpak"
+          OFFLINE
+
+      - name: Remove the private namespace helper
+        if: always() && steps.setup.outcome != 'skipped'
+        run: bash tools/rust-qa/hosted-linux-namespace.sh cleanup
+
+      - name: Compare all three results with the original package and its archived manifest
+        run: |
+          output="$PWD/$OUT"
+          kit="$RUNNER_TEMP/inputs/candidate"
+          cd "$output"
+          sha256sum --strict --check - <<'SUMS'
+          b32341b8b740d0f217963ba171a928713ecd777223423aae62d189cb527f3ae5  portable/immich-folder-watch-linux-x64.tar.gz
+          c3c471b7184c65161e502e3c3422372828eedbeaa4fb6bdb88c01b5a6828a8e3  flatpak/build.json
+          e929ab3d70ebd9ebf2d841dd279d3c1e7f9b4d6d8ff89c3b66ed9e8d5e89f840  flatpak/immich-folder-watch.flatpak
+          SUMS
+
+          cp "$kit"/{project.pack,originals.tar,native-packages.txt,SHA256SUMS} .
+          sha256sum --strict --check SHA256SUMS
+          dpkg-query -W > replay-packages.txt
+          sha256sum SHA256SUMS replay-packages.txt
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux-x64-archive-comparison-${{ github.sha }}
+          path: |
+            artifacts/rust/candidate/SHA256SUMS
+            artifacts/rust/candidate/native-packages.txt
+            artifacts/rust/candidate/replay-packages.txt
+          if-no-files-found: error
+          retention-days: 14

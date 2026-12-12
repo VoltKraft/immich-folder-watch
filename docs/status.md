@@ -43,6 +43,16 @@ needed. The Cloud host has no KVM device. Keep the
 inputs and final independent reviews open until verified. RW-01 remains
 accepted. The remaining release gates are open.
 
+### Linux x64 build from the retained archive
+
+The [archive procedure](../tools/rust-qa/prototype/flatpak/README.md#rebuild-x64-from-the-archived-candidate-inputs)
+uses a fresh checkout from the project pack. A local rehearsal with
+repacked inputs restored `182d21a4`, checked the workspace sources and
+verified 475 registry archives without fetching dependencies. All seven
+replay checks and 28 workflow tests passed. The full hosted comparison
+uses the original retained archive. Check its three output hashes and
+manifest before recording a reconstruction pass.
+
 ### Private Windows upgrade media
 
 The [local VM procedure](rust/candidate-checks.md#repeat-the-private-msi-upgrade)

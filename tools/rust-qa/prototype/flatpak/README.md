@@ -129,6 +129,23 @@ and native build tools before repeating the offline steps. These host builds
 record the native package set. For the separately qualified Ubuntu x64 compiler
 and byte-for-byte reconstruction, see the [offline kit](../offline/README.md).
 
+### Rebuild x64 from the archived candidate inputs
+
+The [archive replay](../../../../.github/workflows/rust-linux-archive-replay.yaml)
+starts in an empty workspace. It checks the [original source ZIP](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49001733318/artifacts/16629250490)
+for `182d21a4` before restoring one Git commit and the archived inputs.
+It ignores the previously generated dependency review. The only other
+build prerequisites are the pinned Rust compiler and native Ubuntu tools.
+With the network disconnected it reconstructs the source trees, graph
+and notices before compiling, packaging and reimporting the Flatpak.
+
+Compare the portable archive, Flatpak and receipt with the three
+independently recorded digests and the full original manifest. The
+workflow retains that manifest and both native package lists. Identical
+outputs alone do not prove that the two host package lists match. After
+Actions retention expires, use the saved ZIP and the extraction commands
+above. Keep the checkout and temporary paths identical for comparison.
+
 ### Authorize an installed x64 successor
 
 A new candidate initially supports a clean installation. The existing upgrade
