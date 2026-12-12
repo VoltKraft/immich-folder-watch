@@ -368,7 +368,7 @@ class WorkflowSecurityPolicyTests(unittest.TestCase):
     def test_candidate_workflows_preserve_inputs_and_exercise_the_packaged_linux_worker(self):
         windows = (WORKFLOWS / WINDOWS_CANDIDATE).read_text()
         source_upload = windows.split("name: windows-x64-sources-", 1)[1].split("if-no-files-found", 1)[0]
-        for name in ("windows-x64-sources.tar", "desktop.zip", "worker.zip"):
+        for name in ("windows-x64-sources.tar", "desktop.zip", "worker.zip", "SHA256SUMS"):
             self.assertIn("artifacts/" + name, source_upload)
         linux = (WORKFLOWS / "rust-candidate-linux.yaml").read_text()
         self.assertIn("librsvg2-common", linux)
@@ -381,7 +381,7 @@ class WorkflowSecurityPolicyTests(unittest.TestCase):
     def test_gnome_trials_use_only_same_run_x64_packages_and_retain_only_results(self):
         source = (WORKFLOWS / "rust-candidate-linux.yaml").read_text()
         build, gnome = source.split("\n  gnome:\n", 1)
-        for script in ("profile_media", "profile_albums"):
+        for script in ("profile_media", "profile_albums", "accepted_upload"):
             self.assertIn(f'{script}.py "$dir/immich-folder-watch-worker"', build)
         self.assertIn('gnome_diagnostics.py results', gnome)
         self.assertNotIn("actions/download-artifact", build)

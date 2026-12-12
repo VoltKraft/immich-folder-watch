@@ -83,8 +83,11 @@ older x64 archive procedure below still accepts its pinned notice ZIP.
 After uploading the Linux x64 package, the native runner extracts it and
 checks the seven file hashes and source revision. It runs the extracted
 worker against a disposable [Immich server](../immich_server.py) with
-pinned images and an internal Docker network. Keep the separate
-`rust-immich-linux-x64-` result. A successful package upload alone does
+pinned images and an internal Docker network. In a second disposable
+server it [withholds a successful upload reply](../accepted_upload.py)
+or omits the returned ID. Verify a single original, its album, the retry
+and the account clock before allowing inbox cleanup. Keep the separate
+`rust-immich-linux-x64-` reports, including both profile comparisons. A successful package upload alone does
 not verify transfers.
 
 The native jobs keep three artifacts per architecture for 14 days. Match the

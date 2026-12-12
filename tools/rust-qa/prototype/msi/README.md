@@ -30,7 +30,9 @@ with the run ID and full commit. Retention on Actions is 14 days.
 - `windows-payload-<arch>-<sha>` contains the portable archive and message
   compiler outputs. Use `x64` or `arm64` for `<arch>`.
 - `windows-x64-sources-<sha>` carries the [offline reconstruction kit](../offline/windows/README.md)
-  and its two original compiler ZIP inputs. Use the x64 payload's
+  and its two original compiler ZIP inputs. Check the Actions digest and
+  run `sha256sum --check SHA256SUMS` before extracting the source tar.
+  Use the x64 payload's
   `windows-package.json` for the local VM and compare it with
   `reference/portable-package.json` inside the kit.
 - `private-rust-msi-x64-<sha>` and

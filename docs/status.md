@@ -264,6 +264,64 @@ held parents before transfer or publication and drains independent
 arrivals on stop. All eight passed in two separate temporary filesystems
 on the debug build. Use the subsequent corrected packages for native tests.
 
+### Protected profiles and recovery at `480342ef`
+
+The offline checks passed on the updated Rust sources, including 599
+tests, four more HTTP cases and six loopback comparisons. The
+[Ubuntu run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/48992419851)
+built and reimported both architectures. With x64 worker
+`9b8fe0e5399127a90303db5249fb1b067058461ce1de5198aa1d1581c61cdf8c`
+both profile comparisons passed, including all eight earlier failures.
+The isolated Immich 3.4.2 trial passed ten permission checks, original
+byte comparison, realtime delivery, restricted polling, restart, inbox
+retention, membership removal and recoverable trash.
+
+The x64 [portable archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/48992419851/artifacts/16624751459)
+had SHA-256 `01336e5718b7059fefc0e7658124be661d1290a7504bcefc1e36c1ae86dde445`.
+Both extracted workers (Ubuntu and a separate Cloud Debian build) passed
+49 ordinary loopback comparisons, six large inventory and clock cases,
+six more including download clock, timeout and low handle limits, and
+three album separator upgrades from a locally rebuilt `c432f31c` worker.
+Both passed the private journal, upload-new subscriptions, late profile
+claims, WAL and injected flush tests. Seventeen process interruptions
+per worker covered nine current, six upgrade and two journal or database
+sync cases. Each preserved the other album's original. The Ubuntu worker
+also passed the atomic upload clock and five cleanup or deletion guards.
+Both bundles passed a networkless install with `--no-deps`, update from
+`f520698a`, installed file and metadata comparison, user repair and
+uninstall with retained test data.
+
+The [new full-disk test](../tools/rust-qa/prototype/hot_journal_space.py)
+at `8ae56c6e` passed on the Ubuntu worker with `--fresh`. SQLite 3.53.1
+dirtied 386 account rows. The worker refused the busy database. Killing
+the writer left a 55,816-byte journal with ten published headers. Recovery
+matched SQLite. In separate 4 MiB tmpfs trials, staging, raw retention,
+YAML and manifest writes each ran out of space twice. Each preserved the
+original pair. Subsequent scans uploaded one file and then none. Report
+SHA-256 `da977ad52b50e98d68018dad2bf7a3583dac484e2786c3ade7ceed54afb96bb2`.
+Reserve streaming, low-space retries, two-volume operation and checkpoint
+mount refusal passed. The partial retry test needs `TMPDIR=/tmp` inside
+its private namespace. The original four historical capture pairs and
+the signed shipping reader were unavailable in this run.
+
+Both portable builds passed 18 product checks and the separate Job
+Notebook on private GNOME Shell 48.7 sessions with software Vulkan.
+The Ubuntu permission observer lost a node during enumeration and passed
+on the isolated repeat. Both hosted Ubuntu GNOME checks timed out on
+the first button. The unchanged Ubuntu archive reproduced this with
+GNOME Shell 46.0 and AT-SPI 2.52 on the Cloud Debian base. Role 43 is
+called `push button` there and `button` in AT-SPI 2.56. With the observer
+correction at `996b7afc` the chooser, four transfers, restart, German
+labels and bidirectional mode passed on the same GNOME 46 session type.
+The session used a synthetic peer. The hosted checks also require real
+Immich and an installed Flatpak.
+
+The [native feasibility run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/48992419924)
+passed on both Linux architectures. As at `2c57fe62`, the optional
+Windows ARM64 held-link test returned OS error 998 on the first query
+of the original object. This is separate from the MSI build result.
+Repeat the local Windows x64 NTFS test before accepting deletion behavior.
+
 ## Codex Cloud handoff on 2026-12-12
 
 The [development setup](rust/codex-cloud.md) targets a private Linux x64

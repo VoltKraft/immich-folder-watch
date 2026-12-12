@@ -143,6 +143,8 @@ jobs:
           /usr/bin/python3 -B tools/rust-qa/prototype/profile_albums.py "$dir/immich-folder-watch-worker" > "$OUT/profile_albums.json"
           /usr/bin/python3 -B tools/rust-qa/prototype/immich_server.py "$dir/immich-folder-watch-worker" \
             --output "$OUT/immich.json"
+          /usr/bin/python3 -B tools/rust-qa/prototype/accepted_upload.py "$dir/immich-folder-watch-worker" \
+            --output "$OUT/accepted_upload.json"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: matrix.arch == 'x86_64'
@@ -150,6 +152,7 @@ jobs:
           name: rust-immich-linux-x64-${{ github.sha }}
           path: |
             artifacts/rust/candidate/immich.json
+            artifacts/rust/candidate/accepted_upload.json
             artifacts/rust/candidate/profile_media.json
             artifacts/rust/candidate/profile_albums.json
           if-no-files-found: error
@@ -186,6 +189,7 @@ jobs:
             pipewire wireplumber gstreamer1.0-tools gstreamer1.0-pipewire \
             gstreamer1.0-plugins-good gstreamer1.0-plugins-base
           gnome-shell --version
+          /usr/bin/python3 -B -m unittest discover -s tools/rust-qa/prototype -p 'test_gnome*.py'
           docker compose version
 
       - name: Configure the portable application through the GNOME chooser and restart it

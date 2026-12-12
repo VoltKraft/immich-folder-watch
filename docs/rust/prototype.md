@@ -59,6 +59,14 @@ older configuration fails this check, change the folder in the editor and
 save again. Keep any unregistered copies and offline backups outside your
 media tree too.
 
+During an import the worker reserves directory names of the form
+`ifw-import-<number>-<number>`. Use a different name for media folders
+and albums. The worker also protects directories containing
+`prototype-v1` together with `active` or `backups`. If monitoring stops
+after a new profile appears, keep its files together. Choose a separate
+media location, review pending uploads, apply the change and restart
+monitoring. Never delete a profile marker to resume a transfer.
+
 Overview shows the saved server and folder count while you edit. To discard
 a draft while monitoring, choose **Stop watching and reload saved profile**.
 **Keep editing** leaves the watcher and draft intact. Confirming the reload
