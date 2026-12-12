@@ -222,6 +222,7 @@ settings, and deletion behavior for each mode.
 - [Architecture](./docs/architecture.md)
 - [Troubleshooting](./docs/troubleshooting.md)
 - [Development](./docs/development.md)
+- [Rust development in Codex Cloud](./docs/rust/codex-cloud.md)
 - [Project brief and selected scope](./docs/project.md)
 - [Project status and next action](./docs/status.md)
 - [Run the local Rust prototype on Windows x64 and GNOME Linux x64](./docs/rust/prototype.md)

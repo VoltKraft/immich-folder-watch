@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Prepare the Rust worker and desktop from a clean Linux x64 checkout for Codex Cloud and run offline checks with synthetic transfers.
 - A local GNOME x64 Flatpak packages the Rust editor and sync worker under the application's desktop ID.
 - The Linux x64 source kit can rebuild the portable archive and the installed GNOME Flatpak offline and check both against their original package digests.
 - The portable Windows x64 ZIP includes a starter that opens the editor or guides the user to Microsoft's x64 Visual C++ runtime when it is missing.

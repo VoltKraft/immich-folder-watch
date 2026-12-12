@@ -17,6 +17,39 @@ and [acceptance record](docs/rust/acceptance.md). Windows ARM64 and Linux ARM64
 are experimental. Only a successful release package build is required for
 each. The ARM64 runtime procedures below are optional. Record observations
 separately from build results and keep native x64 checks mandatory.
+
+RW-08/publication is excluded. Existing .NET rules continue to apply to the shipping reference product.
+Keep Rust rewrite planning and development on the dedicated `rewrite/rust` branch;
+`main` retains the shipping .NET baseline until a separately selected integration.
+
+Before substantive project work:
+
+1. Read [the project brief](docs/project.md) for scope, active milestone,
+   requirements, acceptance criteria, and project-specific boundaries.
+2. Read [the status](docs/status.md) for progress, evidence, blockers, and the
+   next action. Verify relevant live state before relying on recorded progress.
+3. Read the shared [documentation](docs/guidelines/documentation.md) and
+   [collaboration](docs/guidelines/collaboration.md) rules.
+4. Read every domain guide applicable to the task, including mixed work:
+   [software](docs/guidelines/software.md), [CAD](docs/guidelines/cad.md), and
+   [3D printing](docs/guidelines/3d-printing.md). CAD automation scripts also
+   require the software guide. Read applicable nested repository instructions.
+
+These are required reads, not optional links. Load detailed referenced evidence
+when needed; do not reread unrelated archives on every continuation.
+Use [document ownership and precedence](docs/guidelines/documentation.md#document-ownership-and-precedence)
+to reconcile project decisions, defaults, and recorded state.
+
+For Codex Cloud, follow the [Rust setup and handoff](docs/rust/codex-cloud.md).
+Use only this repository on `rewrite/rust` and the existing draft PR. Read
+the [working agreements](#working-agreements), [goal rules](#short-prompts-and-goals),
+[handoff rules](#validation-and-handoff) and applicable
+[engineering rules](#project-specific-engineering-rules) below even if the
+initial instruction excerpt ends early. Keep Windows x64 tests on the local
+VM and record native checks still needed for the exact revision.
+
+## Rust validation by change
+
 For changes to the reusable tray and desktop lifecycle, run
 [Job Notebook](tools/rust-qa/desktop-consumer/README.md) beside the ordinary
 product on GNOME and the local Windows VM. Check the hidden job, saved setting,
@@ -375,27 +408,6 @@ Documents portal. Compare Overview file errors after restart with the saved
 grant in worker activity. For the [Windows file error trial](tools/rust-qa/prototype/windows_file_error.py),
 compare the active filename, the full NTFS path reported after a refused
 upload and the saved log from that session.
-RW-08/publication is excluded. Existing .NET rules continue to apply to the shipping reference product.
-Keep Rust rewrite planning and development on the dedicated `rewrite/rust` branch;
-`main` retains the shipping .NET baseline until a separately selected integration.
-
-Before substantive project work:
-
-1. Read [the project brief](docs/project.md) for scope, active milestone,
-   requirements, acceptance criteria, and project-specific boundaries.
-2. Read [the status](docs/status.md) for progress, evidence, blockers, and the
-   next action. Verify relevant live state before relying on recorded progress.
-3. Read the shared [documentation](docs/guidelines/documentation.md) and
-   [collaboration](docs/guidelines/collaboration.md) rules.
-4. Read every domain guide applicable to the task, including mixed work:
-   [software](docs/guidelines/software.md), [CAD](docs/guidelines/cad.md), and
-   [3D printing](docs/guidelines/3d-printing.md). CAD automation scripts also
-   require the software guide. Read applicable nested repository instructions.
-
-These are required reads, not optional links. Load detailed referenced evidence
-when needed; do not reread unrelated archives on every continuation.
-Use [document ownership and precedence](docs/guidelines/documentation.md#document-ownership-and-precedence)
-to reconcile project decisions, defaults, and recorded state.
 
 ## From brainstorming to implementation
 

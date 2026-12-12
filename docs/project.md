@@ -10,7 +10,7 @@
   [Directory.Build.props](../Directory.Build.props), delivers the verified MSI
   protection and WinGet metadata correction. Deployed installations remain
   separate evidence.
-- Brief revision: `IFW-BRIEF-20261212-01`.
+- Brief revision: `IFW-BRIEF-20261212-02`.
 - Rust rewrite branch: `rewrite/rust`, selected by the user on 2026-11-14 for
   all subsequent rewrite work. Planning commit `c123ce9` is preserved there;
   local `main` retains the preceding shipping baseline `19dcbaf`.
@@ -20,6 +20,10 @@
 - Active milestone: `M-RUST-IMPLEMENTATION-20261114`. RW-01 met its reference
   gate on 2026-11-20. RW-02 platform qualification and independent RW-03
   foundation work are in progress under the same milestone.
+- Development environment: prepare [Codex Cloud](rust/codex-cloud.md) for
+  source work and automated Linux checks on `rewrite/rust`. The user selected
+  this move on December 12. Keep native desktop checks on the designated
+  test systems and record the exact revision for each handoff.
 - Implementation request / scope: The attached 2026-11-14 implementation request
   supersedes the earlier analysis-only boundary for RW-01 through RW-07. The
   [Rust release targets](#rust-release-targets) reflect the user's subsequent

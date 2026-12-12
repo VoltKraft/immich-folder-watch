@@ -1,5 +1,41 @@
 # Project Status
 
+## Codex Cloud handoff on 2026-12-12
+
+The [development setup](rust/codex-cloud.md) targets a private Linux x64
+environment with only this repository on `rewrite/rust`. The previous goal
+was paused at handoff. [RW-01 is complete and RW-02 and RW-03 are in progress](#current-rust-implementation-goal).
+Continue from the [current prototype](project.md#first-functional-rust-prototype)
+when requested. Keep the existing draft PR #46.
+
+The source trial started with a clean clone of `a97e0dd5` and the new
+runner. The pinned Rust 1.100.0 installer and dependency checks reconstructed
+the inputs without the notebook's build caches. A separate Ubuntu 24.04 x64
+container with no external network then repeated `setup`, `check` and `test`
+as an ordinary user. Workspace boundaries, formatting, Clippy, both Cargo
+checks and 598 tests passed (528 workspace, 66 desktop, four Job Notebook).
+Four additional application HTTP tests passed with the private TLS peers.
+The Job Notebook bind-mount test still needs a private mount namespace.
+The reviewed egui and hyper-util dependencies produced compiler warnings.
+
+The initial OverlayFS trial could not establish the file generation used
+by the album receipt test. The worker tests now use a private tmpfs there.
+Large SQLite fixtures and downloads need more space than the container's
+64 MiB shared memory. They use the temporary directory on disk. A separate
+`worker_flow.py` trial expected the normal journal message and encountered
+the profile fallback suffix without journald. Keep the system-log check
+on a host with that service. The cloud suite uses the transfer-history and
+download-order peers. All four interrupted upload cases reopened without
+repeat transfers on the last scan. Both download orders and overlapping
+sources passed. Local logs and JSON reports are under
+`artifacts/codex-cloud/probe-CHNZJLMK`. The SHA-256 of `test-final.log` is
+`a4c24597d7a1154e8b298b87860092d46949fe68f2ab791da87cfca2554e8c79`.
+
+Next, verify `check` in a fresh task from the saved cloud environment.
+The local trial covers the setup commands only. Keep the
+[Windows cleanup permission rerun](#portable-login-from-a-new-directory-at-e9113400)
+on the local VM. Release qualification still follows the targets below.
+
 ## Rust release targets as of 2026-12-12
 
 The user designated Windows ARM64 and Linux ARM64 as **experimental**
@@ -92,7 +128,15 @@ under `artifacts/rust/prototype/e911340`. The source tar has SHA-256
 The two local Windows ZIP assemblies from the same compiler inputs matched
 at `1726ade08d78cf0509643404b57b890d93d93e892278e0a2e2afbb2ff54ba47e`.
 The [Windows login and permission trial](../tools/rust-qa/windows-local/desktop-connection/README.md#updating-the-portable-directory-with-login-startup-enabled)
-is pending for this package.
+has two separate results. The local Server 2025 x64 VM accepted the login
+part. Explorer launched the updated copy with the same profile. The editor
+reopened five mappings and their saved clock. The next upload added one
+mapping. The subsequent cleanup permission observer stopped with
+`Input requires the foreground editor`. The combined run remains incomplete.
+Check focus before sending input and repeat the permission trial on the
+local VM. See `installation.json`, `portable-signin.json` and
+`cleanup-permissions-failure.json` in the local `windows-portable-update`
+checks directory.
 
 The [Windows source kit](../tools/rust-qa/prototype/offline/windows/README.md)
 assembled twice from different input directories with SHA-256

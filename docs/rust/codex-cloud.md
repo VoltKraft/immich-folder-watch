@@ -1,0 +1,119 @@
+# Rust development in Codex Cloud
+
+Use one Linux x64 environment for `VoltKraft/immich-folder-watch` on
+`rewrite/rust`. The [project brief](../project.md#m-rust-implementation-20261114)
+defines the work and the [status](../status.md) records the last verified
+results. The shipping .NET application stays on `main`.
+
+## Prepare the environment
+
+In [Codex Cloud](https://learn.chatgpt.com/docs/environments/cloud-environments#create-and-publish-an-environment),
+create a private environment named `immich-folder-watch-rust`. Select only the
+repository above. If the picker starts from the default branch, select
+`rewrite/rust` in setup before running the install command. Verify the commit
+against the head of [draft PR #46](https://github.com/VoltKraft/immich-folder-watch/pull/46).
+Use a clean checkout. Preserve any previous environment and its tasks.
+
+Paste this into the environment setup chat.
+
+> Prepare only VoltKraft/immich-folder-watch on rewrite/rust for Linux x64.
+> Read AGENTS.md and docs/rust/codex-cloud.md. Verify the branch and commit.
+> Install any missing prerequisites listed in the guide. From the repository
+> root run python3 tools/codex-cloud/ifw.py setup and save it as the install
+> command. Run python3 tools/codex-cloud/ifw.py check and report the revision,
+> results and git status. No project edits, pushes, PRs or service startup.
+> Use public dependencies only. Do not start the implementation goal.
+
+Use Python 3.11 or newer. On Ubuntu the required tools come from
+`bash`, `build-essential`, `binutils`, `ca-certificates`, `coreutils`, `curl`,
+`git`, `openssl`, `pkg-config`, `python3`, `tar` and `xz-utils`. Use the
+environment's package installer for missing packages. Run the project
+commands as the task user.
+
+The install command needs HTTPS access to `static.rust-lang.org`,
+`static.crates.io`, `raw.githubusercontent.com`, `codeload.github.com`
+and `www.unicode.org` for missing originals. Keep certificate verification
+enabled. No application credentials, repository tokens in scripts, VPN,
+VM images, private profiles or existing notebook caches are needed.
+
+Review the setup result and save the environment for future tasks using
+**Publish**. This saves the development environment only. Leave sharing
+private. Start a fresh task from that environment and repeat `check` to
+confirm the restored setup. If a new task lacks the caches, rerun `setup`
+in the environment editor. After intentional pin changes, use a fresh
+checkout if same-name inputs fail validation. Verify the updated snapshot
+in a new task.
+
+## Run checks
+
+Run these commands from the repository root.
+
+```bash
+git status --short --branch
+git rev-parse HEAD
+python3 tools/codex-cloud/ifw.py setup
+python3 tools/codex-cloud/ifw.py check
+python3 tools/codex-cloud/ifw.py test
+```
+
+- `setup` installs the [pinned Rust toolchain](../../rust/toolchain-inputs.json)
+  when needed and reconstructs the reviewed worker sources, GUI registry,
+  text libraries and fonts. It verifies frozen Cargo resolution. Rerunning
+  it reuses verified inputs. Investigate checksum failures before retrying.
+- `check` verifies the workspace boundaries and compiles the worker workspace
+  and desktop targets with Cargo check.
+- `test` checks the same boundaries, runs workspace formatting, Clippy and
+  tests, then desktop and Job Notebook tests. It exercises the separate
+  native HTTP cases using a process-local test CA and an untrusted connection.
+  The debug worker talks to synthetic loopback peers for upload recovery in
+  all three folder modes, duplicate prevention after restart and download
+  order. Allow local sockets and loopback. Successful runs write
+  `accepted_clock.json` and `download_order.json` in the build directory.
+  The Job Notebook bind-mount test requires a private mount namespace and
+  stays separate.
+- For a shorter test cycle, pass Cargo test options after `worker` or
+  `desktop`, for example `python3 tools/codex-cloud/ifw.py worker --lib refused_membership_receipt`
+  or `python3 tools/codex-cloud/ifw.py desktop`.
+
+After setup, commands recheck the inputs offline. They use the checkout's
+Cargo home and separate build directories under `artifacts/rust/codex-cloud`.
+The generated GUI files live under `tools/rust-qa/gui/artifacts`. Leave
+all generated files ignored. Test commands use a temporary home and XDG
+directories. The default is two build jobs with debug information disabled.
+Set `CARGO_BUILD_JOBS` or `CARGO_PROFILE_DEV_DEBUG` to override these defaults.
+
+The worker's file identity tests need a filesystem with stable generation
+information. On OverlayFS the runner uses a private directory on
+`/dev/shm` for these fixtures. It keeps large SQLite tests and the download
+reserve in the normal temporary directory. If needed, set `TMPDIR` to a short writable path without
+spaces on ext4, Btrfs, XFS or a sufficiently large tmpfs. For TLS failures,
+inspect the reported `tls-*` directory locally. Do not share generated keys.
+
+## Continue work and return native checks
+
+1. Follow [AGENTS.md](../../AGENTS.md) and read the current status before
+   editing. A new task has its own files and goal state. Start or resume
+   Goal mode only on explicit request. Preserve the selected milestone,
+   [prototype priorities](../project.md#first-functional-rust-prototype) and
+   [release targets](../project.md#rust-release-targets).
+2. Record the base commit, scoped changes, tests and pending checks. Keep
+   the existing `rewrite/rust` branch and draft PR #46. A PR from another
+   branch can trigger Windows x64 jobs and miss the rewrite's CodeQL checks.
+   If direct delivery to this branch is unavailable, return the scoped Git
+   diff or commits against the recorded base for review. Avoid a second PR,
+   a force push, changes to `main`, tags and releases.
+3. Give the native tester the exact committed revision, applicable commands
+   from the [prototype guide](../../tools/rust-qa/prototype/README.md),
+   required inputs and expected observations. Build both x64 packages from
+   that revision. Use a GNOME desktop and the
+   [local Windows x64 VM](../../tools/rust-qa/windows-local/README.md).
+   Record the package digests and observed results in the
+   [acceptance record](acceptance.md). Leave unavailable tests pending and
+   continue independent work.
+
+The cloud checks cover source builds and synthetic fixtures. A successful
+run leaves native desktop, real isolated Immich, installer, upgrade and
+rollback evidence separate. For reference comparisons use the
+[full feasibility workflow](../development.md#rust-feasibility-workspace)
+with .NET SDK 10.0.401 and runtime 10.0.12. Windows and Linux ARM64 are
+experimental and require successful release package builds only.

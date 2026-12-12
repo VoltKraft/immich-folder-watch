@@ -1,5 +1,13 @@
 # Development
 
+## Rust development in Codex Cloud
+
+Use the [setup and handoff guide](rust/codex-cloud.md) for a clean Linux
+x64 checkout of `rewrite/rust`. It covers the pinned worker and desktop
+dependencies, offline tests and transfer of pending checks to the native
+desktops. The [full feasibility workflow](#rust-feasibility-workspace)
+also runs the .NET reference.
+
 ## Windows test hosts for the rewrite
 
 Run Windows x64 tests on the local Server 2025 Desktop Experience VM.
