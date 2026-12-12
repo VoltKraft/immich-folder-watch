@@ -31,8 +31,37 @@ sources passed. Local logs and JSON reports are under
 `artifacts/codex-cloud/probe-CHNZJLMK`. The SHA-256 of `test-final.log` is
 `a4c24597d7a1154e8b298b87860092d46949fe68f2ab791da87cfca2554e8c79`.
 
-Next, verify `check` in a fresh task from the saved cloud environment.
-The local trial covers the setup commands only. Keep the
+The private environment draft checked out `5962849a` from `rewrite/rust`
+and matched draft PR #46. The Cloud proxy refused the first Unicode 16
+download from `www.unicode.org` with HTTP 403. Desktop setup stopped there.
+The installed Rust 1.100.0 compiler and worker inputs verified. The Cloud
+shell passed the eight workspace boundary profiles, Cargo check, formatting,
+Clippy and 524 workspace tests using the separate worker and workspace
+commands. The four HTTP cases passed separately with the local TLS peers.
+The four interrupted upload scenarios and download order passed too.
+
+The Cloud shell reports UID 65534 for `/` and UID 1000 for the process.
+Four of 74 worker library tests refused that ancestor. The same four
+failed under the local sandbox and passed on the regular Linux host at
+`5962849a`. The [restricted environment commands](rust/codex-cloud.md#work-in-a-restricted-linux-environment)
+keep this split explicit. The product still rejects the untrusted path.
+In [the CodeQL run for that commit](https://github.com/VoltKraft/immich-folder-watch/actions/runs/48966321568)
+Windows passed. Linux expected active coverage of `service_default.rs`
+and received `cfg-skipped`. The ordinary CI workflow passed.
+
+For the worker-only runner trial, the notebook account failed five
+`safe-fs` tests. A direct `inotify_add_watch` probe returned `ENOSPC`
+with over 15 GB free. All five passed under a separate UID in an offline
+Ubuntu 24.04 container. One parallel upload test there encountered a busy
+configuration lock on restart. The runner now defaults to one test thread
+for the application package. The sandbox passed 141 worker tests with the
+four named socket tests filtered out. All 145 passed on the regular host.
+No filesystem permissions, inotify
+limits or application checks changed.
+
+Next, verify the selected install command in a fresh task from the saved
+environment. Record desktop coverage separately until the Unicode inputs
+can be fetched and verified in the Cloud. Keep the
 [Windows cleanup permission rerun](#portable-login-from-a-new-directory-at-e9113400)
 on the local VM. Release qualification still follows the targets below.
 

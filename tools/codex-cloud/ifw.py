@@ -28,7 +28,7 @@ def python(script, *args, **kwargs):
     run(sys.executable, "-B", QA / script, *args, **kwargs)
 
 
-def prepare(action):
+def prepare(action, worker_only=False):
     fetch = action == "setup"
     if sys.platform != "linux" or platform.machine() != "x86_64" or sys.version_info < (3, 11):
         sys.exit("Use Linux x64 with Python 3.11 or newer.")
@@ -55,11 +55,12 @@ def prepare(action):
     if fetch and not installed:
         run("bash", QA / "install-toolchain.sh", TARGET)
     elif not installed:
-        sys.exit("Run python3 tools/codex-cloud/ifw.py setup in the repository first.")
+        setup = "--worker-only setup" if worker_only or action == "worker" else "setup"
+        sys.exit(f"Run python3 tools/codex-cloud/ifw.py {setup} in the repository first.")
     python("check-toolchain.py", TARGET)
     python("workspace_sources.py", TARGET, *(["--fetch"] if fetch else []),
            "--output", BUILD / "sources.json", stdout=subprocess.DEVNULL)
-    if action == "worker":
+    if action == "worker" or worker_only:
         return None
     # Use precisely the same lock, compiler-tree and font checks as the analysis build.
     stage = runpy.run_path(str(ROOT / "tools/codeql-rust/stage.py"))
@@ -91,10 +92,29 @@ def fixture_parent():
 
 def worker_tests(home, *args):
     env = dict(os.environ, CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER=f"env TMPDIR={home}")
+    # Concurrent profile trials can still hold a configuration lock during another test's restart.
+    env.setdefault("RUST_TEST_THREADS", "1")
     run("cargo", "test", "--frozen", "-p", "immich-folder-watch", *args, cwd=ROOT / "rust", env=env)
 
 
-def tests(registry, home):
+def legacy_socket_filter(defer):
+    """Keep the full suite unless explicitly splitting a sandbox with a foreign root."""
+    if not defer or Path("/").stat().st_uid in {0, os.geteuid()}:
+        return []
+    # linux_legacy checks the owner of / even for a private TMPDIR on tmpfs.
+    # Keep new tests in scope and leave the product's trust check unchanged.
+    names = (
+        "occupied_live_stale_file_and_link_are_preserved",
+        "competing_claims_publish_one_listening_socket_and_drain_idle_connections",
+        "cleanup_keeps_a_replacement_socket_and_admission_requires_the_original_directory",
+        "refuses_linked_or_unprotected_ancestry_and_never_replaces_an_occupied_name",
+    )
+    print("Partial run: / has a foreign owner. Run the four legacy socket tests on native Linux:",
+          "python3 tools/codex-cloud/ifw.py worker --lib linux_legacy::tests::", flush=True)
+    return ["--", "--exact", *(f"--skip=linux_legacy::tests::{name}" for name in names)]
+
+
+def tests(registry, home, defer_legacy):
     worker = ROOT / "rust"
     run("cargo", "fmt", "--all", "--check", cwd=worker)
     run("cargo", "clippy", "--frozen", "--workspace", "--all-targets", "--", "-D", "warnings", cwd=worker)
@@ -102,9 +122,11 @@ def tests(registry, home):
     # The excluded app normally enables the HTTP realtime tests via feature unification.
     run("cargo", "test", "--frozen", "--workspace", "--exclude", "immich-folder-watch",
         "--features", "ifw-http/realtime", cwd=worker)
-    worker_tests(home)
-    gui(registry, "test")
-    gui(registry, "test", manifest="tools/rust-qa/desktop-consumer/Cargo.toml")
+    filters = legacy_socket_filter(defer_legacy)
+    worker_tests(home, *filters)
+    if registry is not None:
+        gui(registry, "test")
+        gui(registry, "test", manifest="tools/rust-qa/desktop-consumer/Cargo.toml")
     # The workspace ignores the native HTTP cases until their private TLS peer is ready.
     tls = "config-validation/apply-connection"
     trial = Path(tempfile.mkdtemp(prefix="tls-", dir=BUILD))
@@ -119,17 +141,34 @@ def tests(registry, home):
         with (BUILD / f"{script}.json").open("wb") as report:
             python(f"prototype/{script}.py", binary, *args, stdout=report)
         print(f"{script} passed. Report: {report.name}", flush=True)
+    if filters:
+        print("Partial coverage: four legacy socket tests still require a trusted Linux host.")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--worker-only", action="store_true",
+                        help="Set up, check or test the workspace without desktop inputs")
+    parser.add_argument("--defer-legacy-sockets", action="store_true",
+                        help="For test only, report four native socket tests separately on a foreign-owned /")
     parser.add_argument("action", choices=["setup", "check", "test", "worker", "desktop"])
     parser.add_argument("args", nargs=argparse.REMAINDER, help="Cargo test arguments for worker or desktop")
     args = parser.parse_args()
     if args.args and args.action not in ("worker", "desktop"):
         parser.error("Only worker and desktop take extra arguments")
-    registry = prepare(args.action)
+    if args.worker_only and args.action in ("worker", "desktop"):
+        parser.error("--worker-only applies to setup, check or test")
+    if args.defer_legacy_sockets and args.action != "test":
+        parser.error("--defer-legacy-sockets applies to test")
+    if args.worker_only:
+        print("Worker workspace only. Desktop and Job Notebook are outside this run.", flush=True)
+    registry = prepare(args.action, args.worker_only)
     if args.action == "setup":
+        if registry is None:
+            run("cargo", "metadata", "--frozen", "--format-version", "1",
+                cwd=ROOT / "rust", stdout=subprocess.DEVNULL)
+            print("Worker setup complete. Use --worker-only before check or test.")
+            return
         gui(registry, "metadata", "--format-version", "1")
         print("Setup complete. Run the offline check or test command.")
         return
@@ -146,9 +185,10 @@ def main():
             python("workspace-boundaries/check.py", TARGET, "--output", BUILD / "boundaries.json")
             if args.action == "check":
                 run("cargo", "check", "--frozen", "--workspace", "--all-targets", cwd=ROOT / "rust")
-                gui(registry, "check", "--all-targets")
+                if registry is not None:
+                    gui(registry, "check", "--all-targets")
             else:
-                tests(registry, home)
+                tests(registry, home, args.defer_legacy_sockets)
 
 
 if __name__ == "__main__":

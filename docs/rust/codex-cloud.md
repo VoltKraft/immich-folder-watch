@@ -10,8 +10,12 @@ results. The shipping .NET application stays on `main`.
 In [Codex Cloud](https://learn.chatgpt.com/docs/environments/cloud-environments#create-and-publish-an-environment),
 create a private environment named `immich-folder-watch-rust`. Select only the
 repository above. If the picker starts from the default branch, select
-`rewrite/rust` in setup before running the install command. Verify the commit
-against the head of [draft PR #46](https://github.com/VoltKraft/immich-folder-watch/pull/46).
+`rewrite/rust` in setup before running the install command. If the editor
+only offers a fixed revision for a non-default branch, pin the full head SHA
+of [draft PR #46](https://github.com/VoltKraft/immich-folder-watch/pull/46).
+Compare the checkout to the current branch at the start of each task.
+Preserve local work and update a clean branch by fast-forward only. Refresh
+the pin and rerun setup when changing the tooling or dependency inputs.
 Use a clean checkout. Preserve any previous environment and its tasks.
 
 Paste this into the environment setup chat.
@@ -81,6 +85,9 @@ The generated GUI files live under `tools/rust-qa/gui/artifacts`. Leave
 all generated files ignored. Test commands use a temporary home and XDG
 directories. The default is two build jobs with debug information disabled.
 Set `CARGO_BUILD_JOBS` or `CARGO_PROFILE_DEV_DEBUG` to override these defaults.
+The worker test binaries default to one test thread after a parallel profile
+restart encountered a busy configuration lock. Set `RUST_TEST_THREADS` to
+exercise parallel execution explicitly.
 
 The worker's file identity tests need a filesystem with stable generation
 information. On OverlayFS the runner uses a private directory on
@@ -88,6 +95,35 @@ information. On OverlayFS the runner uses a private directory on
 reserve in the normal temporary directory. If needed, set `TMPDIR` to a short writable path without
 spaces on ext4, Btrfs, XFS or a sufficiently large tmpfs. For TLS failures,
 inspect the reported `tls-*` directory locally. Do not share generated keys.
+
+## Work in a restricted Linux environment
+
+If the proxy refuses the Unicode originals, use the worker workspace
+independently. Keep the approved source URLs and checksums. These commands
+include the TLS and transfer fixtures and omit the desktop and Job Notebook.
+Use the first line as the install command for a worker-only environment.
+
+```bash
+python3 tools/codex-cloud/ifw.py --worker-only setup
+python3 tools/codex-cloud/ifw.py --worker-only check
+python3 tools/codex-cloud/ifw.py --worker-only --defer-legacy-sockets test
+```
+
+In the setup sandbox, `stat -c %u /` returned 65534 for a task running as
+UID 1000. The legacy Unix socket requires every ancestor, including `/`,
+to belong to root or the current user. Changing `TMPDIR` cannot fix that.
+Only `--defer-legacy-sockets` before `test` allows a partial run in this
+case. It names four tests and keeps all four enabled on a trusted root.
+The default test run and product checks remain strict. Run the four tests
+from the same revision on a native Linux host and record the result separately.
+
+```bash
+python3 tools/codex-cloud/ifw.py worker --lib linux_legacy::tests::
+```
+
+Once the desktop inputs are available, repeat `setup` and `check` without
+`--worker-only`, then run `python3 tools/codex-cloud/ifw.py --defer-legacy-sockets test`
+in the sandbox. Report which checks ran in each environment.
 
 ## Continue work and return native checks
 
