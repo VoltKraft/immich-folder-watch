@@ -383,6 +383,12 @@ pub(crate) fn text(german: bool, source: &str) -> &str {
         "Enter the Immich API URL on the Connection tab." => {
             "Gib unter Verbindung die Adresse der Immich-API ein."
         }
+        "Enter the API key for the new server URL on the Connection tab." => {
+            "Gib unter Verbindung den API-Schlüssel für die neue Serveradresse ein."
+        }
+        "Enter the API key for the new server URL" => {
+            "API-Schlüssel für die neue Serveradresse eingeben"
+        }
         "Enter a path for each watched folder." => {
             "Gib für jeden überwachten Ordner einen Pfad ein."
         }

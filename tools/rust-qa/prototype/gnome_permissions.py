@@ -99,6 +99,12 @@ def verify_draft(app, peer, url, profile, media, ui, atspi):
     assert passed_rows() == initial, 'Unrelated recursion edit removed a current permission report'
     ui.type_field('Immich API URL', url.replace('127.0.0.1', 'localhost'))
     observe_edit('serverUrl')
+    before = checked_inputs()
+    ui.click('Check edited connection')
+    ui.control('Enter the API key for the new server URL on the Connection tab.', ('label',))
+    assert checked_inputs() == before and ui.worker_pid() == watcher
+    assert (profile / 'active/config.yaml').read_bytes() == stored
+    ui.type_field('API key', KEY)
     verify('Check edited connection')
     ui.type_field('API key', KEY + '-different')
     observe_edit('replacementKey')
@@ -161,7 +167,7 @@ def verify_draft(app, peer, url, profile, media, ui, atspi):
     ui.click('Verwerfen und beenden')
     assert app.wait(timeout=10) == 0
     return {'previousPermissionRowsCleared': cleared, 'observations': observations, 'checkedControlsBeforeEdit': initial,
-            'navigationRetainedCurrentReport': True, 'unrelatedEditRetainedReport': True,
+            'changedUrlRequiredExplicitKey': True, 'navigationRetainedCurrentReport': True, 'unrelatedEditRetainedReport': True,
             'nonemptyAlbumRenameRetainedReport': True,
             'checksKeptOriginalWatcherUntilExplicitStop': True, 'unchangedSavedConfiguration': True,
             'editingBlockedDuringApplyWhileWatchingAndPaused': True}

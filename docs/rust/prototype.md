@@ -77,6 +77,10 @@ with transfer history has its own [import procedure](#switch-from-the-installed-
    the replacement field empty and choose **Show API key** to see the saved
    key for the displayed connection. **Copy saved API key** copies it to
    your clipboard. Uncheck **Show API key** or leave Connection to hide it.
+   When changing the API URL, enter the key for that address before
+   checking or saving it. The app ignores surrounding spaces and trailing
+   slashes when comparing addresses. A change to the API path on the same
+   host also requires a key.
    To change the key, type a replacement in the editable field. You can
    show that draft separately before saving. Viewing a key leaves the
    saved settings and transfer history intact. If the saved settings have
@@ -550,7 +554,9 @@ The worker supports `describe`, `logs`, `save`, `apply`, `check`, `check-draft`,
 `inspect-connection`, `scan`, `watch` and `updates`. Use
 `inspect-connection` for an edited URL and key before a folder is configured.
 It reads a settings edit as JSON on standard input. Use the revision from
-`describe` when saving. A blank replacement key keeps the existing key.
+`describe` when saving. A blank or omitted `apiKey` keeps the
+existing key only for the same API URL. For a different address, send an
+explicit key with the draft. The worker refuses a missing key locally.
 `describe` reports whether a key exists (`hasApiKey`) and whether it can be
 shown (`canRevealSavedKey`). The editor uses `profileId` and `revision` to
 check the selection when you ask to view the saved value.

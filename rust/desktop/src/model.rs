@@ -235,7 +235,7 @@ impl FolderEditor {
 }
 
 /// Keep new configuration fields and the original revision intact when editing a known field.
-/// The backend withholds the stored key. A blank replacement preserves it during Save.
+/// The backend withholds the stored key. A blank replacement can only reuse it for the saved API URL.
 #[derive(Default)]
 pub struct Draft {
     pub document: Map<String, Value>,

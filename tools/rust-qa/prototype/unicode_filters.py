@@ -14,7 +14,7 @@ import threading
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from worker_flow import Peer
+from worker_flow import KEY, Peer
 
 
 ALLOWED = {"allowed.jpg", "Trips/abc/allowed-nested.jpg"}
@@ -68,7 +68,7 @@ def trial(worker, home):
         serving.start()
         try:
             # Use the ordinary settings editor to point the original YAML at this trial's local peer.
-            call("save", dict(opened, serverUrl=f"http://127.0.0.1:{peer.server_port}/api"))
+            call("save", dict(opened, apiKey=KEY, serverUrl=f"http://127.0.0.1:{peer.server_port}/api"))
             assert call("describe")["sources"] == [source]
             config = yaml.read_bytes()
             first = call("scan")

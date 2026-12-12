@@ -16,8 +16,20 @@ source to the target test reproduced the Linux CodeQL coverage mismatch.
 The corrected verifier passed the two-target test including inverted rows
 (`python3 -B -m unittest discover -s tools/codeql-rust`). The PR scan and
 [Digest findings](rust/acceptance.md#linux-digest-proxy-findings) remain
-separate. Release qualification is open. Next protect edits during remote
-trash reconciliation and isolate media from migration inputs.
+separate. Release qualification is open.
+
+At `a8d1a795` the loopback connection check accepted a different API path
+with the saved key. The updated draft checks refused eight operations
+without opening a connection or changing the profile. The worker binary
+tests (35), desktop tests (66), `settings_races.py` and `unicode_filters.py`
+passed. On GNOME repeat `--check-permission-draft` with the packaged editor.
+On the local Windows x64 VM change the URL while watching, check local
+refusal, then supply the test key and check the new address. Verify that
+the running watcher and saved settings remain unchanged until Apply.
+
+The Cloud proxy returned HTTP 403 for both standards websites. Changelog
+entries use the project's recorded Keep a Changelog 1.1.0 and SemVer 2.0.0
+references. No version changes are planned for this candidate.
 
 ## Codex Cloud handoff on 2026-12-12
 

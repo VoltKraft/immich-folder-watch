@@ -45,7 +45,7 @@ def prepare(exe, profile, shipping_database, peer):
     assert source['path'] == '../../synthetic-media'
     assert source['excludeDirectories'] == ['Trips/??'] and source['excludeFileNames'] == ['??.jpg']
     assert (donor / source['path']).resolve() == media
-    updated = invoke(exe, profile, 'save', dict(opened, serverUrl=f'http://127.0.0.1:{peer.server_port}/api'))
+    updated = invoke(exe, profile, 'save', dict(opened, apiKey=filters.KEY, serverUrl=f'http://127.0.0.1:{peer.server_port}/api'))
     assert updated['sources'] == [source] and updated['hasApiKey']
     return donor, media, bodies, identities
 

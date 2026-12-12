@@ -42,6 +42,7 @@ def trial(worker, root, peer):
     def action(verb, data=None, ok=True):
         result = subprocess.run([*command, verb], text=True, capture_output=True, timeout=30, env=env,
                                 input=json.dumps(data) if data is not None else "")
+        assert KEY not in result.stderr + result.stdout
         assert (result.returncode == 0) == ok, (verb, result.stderr)
         return json.loads(result.stdout if ok else result.stderr)
 
@@ -66,11 +67,20 @@ def trial(worker, root, peer):
         assert json.loads(stale.stderr)["error"] == reason
     assert peer.connections == connections
     assert profile_snapshot() == before
+    # A blank or omitted key is only permission to use it on its saved API.
+    # Count TCP accepts so even an unauthenticated ping to the new route fails the trial.
+    moved = dict(saved, serverUrl=saved["serverUrl"].replace("/api", "/other/api"))
+    for verb in ("inspect-connection", "check-draft", "apply", "save"):
+        for edit in (moved, dict(moved, apiKey="")):
+            error = action(verb, edit, ok=False)
+            assert error["error"] == "Enter the API key for the new server URL on the Connection tab."
+            assert peer.connections == connections and profile_snapshot() == before
     fresh = subprocess.run([*command, "check", "--expect-revision", saved["revision"]],
                            text=True, capture_output=True, timeout=30, env=env, check=True)
     report = json.loads(fresh.stdout)
     assert report["ok"] and len(report["permissions"]) == 10 and peer.connections > connections
-    checks = {"staleSavedCheckConnections": 0, "currentSavedCheckPermissions": len(report["permissions"]),
+    checks = {"changedApiWithoutKeyConnections": 0, "staleSavedCheckConnections": 0,
+              "currentSavedCheckPermissions": len(report["permissions"]),
               "staleScanConnections": 0, "staleScanPreservedProfile": True}
     active = profile / "active"
     config = active / "config.yaml"

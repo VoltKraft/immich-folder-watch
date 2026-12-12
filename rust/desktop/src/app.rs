@@ -1558,7 +1558,12 @@ impl App {
             .get("hasApiKey")
             .and_then(Value::as_bool)
             .unwrap_or(false);
-        let hint = if has_saved_key {
+        let same_server = draft.document["serverUrl"].as_str().is_some_and(|url| {
+            url.trim().trim_end_matches('/') == self.saved_server.trim_end_matches('/')
+        });
+        let hint = if has_saved_key && !same_server {
+            "Enter the API key for the new server URL"
+        } else if has_saved_key {
             "Stored key · enter a new key to replace it"
         } else {
             "Enter API key"

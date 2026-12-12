@@ -96,7 +96,7 @@ def verify(app, exe, profile, media, first, second, expected, output, ui):
     arrived.write_bytes(b'new original in second folder')
     draft = invoke(exe, profile, 'describe')
     first_revision = draft['revision']
-    draft.update(serverUrl=second_url, sources=[dict(source, path=str(other))])
+    draft.update(serverUrl=second_url, apiKey=KEY, sources=[dict(source, path=str(other))])
     changed = invoke(exe, profile, 'save', draft)
     assert changed['revision'] != first_revision and changed['hasApiKey']
     config = profile / 'active/config.yaml'

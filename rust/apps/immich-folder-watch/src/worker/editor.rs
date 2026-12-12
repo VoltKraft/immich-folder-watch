@@ -196,6 +196,16 @@ fn candidate(doc: &DecodedConfig, edit: &Value, profile: &Path) -> Result<Vec<u8
     {
         return Err(error.to_string().into());
     }
+    // A blank editor field only authorizes reuse within the saved account's
+    // API URL. One host can route different path prefixes to separate servers.
+    // Match sync_account_scope after the configuration loader trims both URLs.
+    let new_url = runtime.settings().immich.server_api_url();
+    if !settings.immich.expose_api_key().is_empty()
+        && settings.immich.server_api_url().trim_end_matches('/') != new_url.trim_end_matches('/')
+        && (replacement.is_empty() || runtime.api_key_error().is_some())
+    {
+        return Err("Enter the API key for the new server URL on the Connection tab.".into());
+    }
     if let Some(error) = runtime.settings().scheduling_errors().next() {
         return Err(error.to_string().into());
     }
@@ -349,4 +359,48 @@ pub async fn save(profile: &Profile, verify_access: bool) -> Result<Value> {
         description["accessCheck"] = report;
     }
     Ok(description)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_a_matching_account_url_can_reuse_a_saved_key() {
+        let doc = decode_with_profile(
+            b"immich: {serverApiUrl: ' https://photos.invalid/site/api/ ', apiKey: 'synthetic-old'}",
+            TEXT,
+        )
+        .unwrap();
+        let base = std::env::temp_dir();
+        let mut edit = json!({
+            "revision": hex(doc.original_sha256()), "sources": [], "allowInsecureHttp":true,
+            "serverUrl": " https://photos.invalid/site/api "
+        });
+        let saved = candidate(&doc, &edit, &base).unwrap();
+        let reopened = decode_with_profile(&saved, TEXT).unwrap();
+        assert_eq!(doc.sync_account_scope(), reopened.sync_account_scope());
+        for url in [
+            "https://other.invalid/site/api",
+            "http://photos.invalid/site/api",
+            "https://photos.invalid:8080/site/api",
+            "https://photos.invalid/other/api",
+            "https://photos.invalid/Site/api",
+        ] {
+            edit["serverUrl"] = json!(url);
+            for absent in ["", "  ", EXAMPLE_API_KEY] {
+                edit["apiKey"] = json!(absent);
+                let error = candidate(&doc, &edit, &base).unwrap_err();
+                assert_eq!(
+                    error.to_string(),
+                    "Enter the API key for the new server URL on the Connection tab."
+                );
+            }
+            edit["apiKey"] = json!("synthetic-new");
+            let saved = candidate(&doc, &edit, &base).unwrap();
+            let reopened = decode_with_profile(&saved, TEXT).unwrap();
+            assert!(reopened.settings().immich.expose_api_key() == "synthetic-new");
+            assert_eq!(reopened.settings().immich.server_api_url(), url);
+        }
+    }
 }

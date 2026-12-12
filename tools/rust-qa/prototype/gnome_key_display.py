@@ -74,8 +74,7 @@ def prepare(stack, exe, profile, media, archive):
     draft.update(serverUrl=f'http://127.0.0.1:{peer.server_port}/api', allowInsecureHttp=True,
                  sources=[{'path': str(media), 'mode': 'uploadAll', 'extensions': ['.jpg']}])
     draft['logging']['target'] = 'journald'
-    if not donor:
-        draft['apiKey'] = peer.key
+    draft['apiKey'] = peer.key
     saved = invoke(exe, profile, 'save', draft)
     assert saved['hasApiKey']
     return peer, donor
