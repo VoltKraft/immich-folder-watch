@@ -40,6 +40,37 @@ fn local_version_is_available_with_or_without_a_packaged_source_revision() {
     }
 }
 
+fn worker_indicator(ui: &mut Ui, action: Option<Action>, busy: bool) {
+    // A watcher can run for the whole login session. Each worker event wakes
+    // the UI, so an idle watcher needs no animation to poll for progress.
+    if action == Some(Action::Watch) && !busy {
+        ui.strong_label(tr(ui, "Monitoring active"));
+    } else if action.is_some() || busy {
+        ui.spinner();
+    }
+}
+
+#[test]
+fn idle_monitoring_stops_requesting_frames_after_a_transfer() {
+    let ctx = egui::Context::default();
+    let frame = |action, busy| {
+        let output = ctx.run_ui(Default::default(), |ui| {
+            egui::CentralPanel::default().show(ui, |ui| worker_indicator(ui, action, busy));
+        });
+        let delay = output.viewport_output[&egui::ViewportId::ROOT].repaint_delay;
+        output.drop_without_applying_deltas();
+        delay
+    };
+    // egui can request an extra frame after an animated widget disappears.
+    let settles = |action| (0..4).any(|_| frame(action, false) == Duration::MAX);
+    assert!(settles(None));
+    assert!(settles(Some(Action::Watch)));
+    assert!(frame(Some(Action::Watch), true).is_zero());
+    assert!(settles(Some(Action::Watch)));
+    assert!(frame(Some(Action::Scan), false).is_zero());
+    assert!(settles(None));
+}
+
 #[derive(PartialEq, Eq, Clone, Copy)]
 enum Page {
     Overview,
@@ -2217,9 +2248,14 @@ impl eframe::App for App {
                 }
             }
             ui.horizontal_wrapped(|ui| {
-                if self.running.is_some() {
-                    ui.spinner();
-                }
+                worker_indicator(
+                    ui,
+                    self.running.as_ref().map(|worker| worker.action),
+                    self.running.as_ref().is_some_and(|worker| !worker.received_report)
+                        || self.active_transfer.is_some()
+                        || self.inspection.is_some()
+                        || self.stopping,
+                );
                 if self.error {
                     ui.colored_label(
                         ui.visuals().error_fg_color,

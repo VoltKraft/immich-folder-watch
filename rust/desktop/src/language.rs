@@ -311,6 +311,7 @@ pub(crate) fn text(german: bool, source: &str) -> &str {
         "Choose separate directories. A configured media source overlaps a private profile through an alias or Linux mount." => {
             "Wähle getrennte Ordner. Ein Medienordner überschneidet sich über einen Alias oder einen Linux-Einhängepunkt mit einem privaten Profil."
         }
+        "Monitoring active" => "Überwachung aktiv",
         "Monitoring uses the saved settings." => {
             "Die Überwachung verwendet die gespeicherten Einstellungen."
         }

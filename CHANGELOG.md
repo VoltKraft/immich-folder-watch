@@ -73,6 +73,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- After the first scan the Rust editor shows when monitoring is active and stops animating the progress indicator while idle.
 - A watched folder can no longer include a known installed or imported profile during setup, synchronization or restoration. This protects settings and history from accidental upload and cleanup.
 - Overview keeps showing the saved destination and folder count while you edit. You can now stop monitoring and reload a rejected draft's saved settings.
 - The Rust editor and worker require an explicit API key when changing the saved Immich API URL. A blank key can no longer send the previous key to a different address.

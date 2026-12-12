@@ -82,6 +82,14 @@ watches, upload-new shutdown, cleanup retries and disconnected folders.
 These are synthetic Linux results. Both packaged x64 desktops still need
 their [native checks](rust/codex-cloud.md#continue-work-and-return-native-checks).
 
+### Idle watcher and native test input
+
+An idle Watch requested a new egui frame on every draw after the first
+report. The new headless test reproduced it and verifies that the editor
+settles again after a transfer. All 69 desktop tests passed. Measure
+visible and hidden CPU use on both native desktops and check the transition
+from monitoring to filename and progress and back.
+
 ## Codex Cloud handoff on 2026-12-12
 
 The [development setup](rust/codex-cloud.md) targets a private Linux x64
