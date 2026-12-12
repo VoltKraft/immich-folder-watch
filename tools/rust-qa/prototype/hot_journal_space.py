@@ -4,12 +4,14 @@ Use --expect-incomplete-seal for the 1b217e4 reference package. It leaves
 an unsealed snapshot after exhausting space while writing the config or manifest.
 """
 import argparse
+from contextlib import closing
 from http.server import ThreadingHTTPServer
 import json
 import os
 from pathlib import Path
 import runpy
 import shutil
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -23,12 +25,35 @@ def free_bytes(path):
     return stat.f_bavail * stat.f_frsize
 
 
-def trial(worker, captures, volume, scratch, peer, free, expected_member, strace, padded_yaml, incomplete_seal):
+def archived_capture(captures):
     reference = json.loads((captures / 'verified.json').read_bytes())
     assert qa['digest'](captures / 'verified.json') == qa['CAPTURE_RECEIPT']
     case = 'sensitive-replace'
     entry = reference['cases'][case]
     capture = captures / case / 'interrupted'
+    return capture, entry, dict(receipt=qa['CAPTURE_RECEIPT'], case=case)
+
+
+def fresh_capture(worker, root, peer):
+    """Produce a separate hot journal from the checked-in synthetic Linux database."""
+    fixture = Path(__file__).resolve().parents[3] / 'rust/tests/fixtures/legacy/linux/sqlite/sensitive.sql'
+    seed = root / 'seed.db'
+    with closing(sqlite3.connect(seed)) as db:
+        db.executescript(fixture.read_text(encoding='utf-8'))
+    env = {k: v for k, v in os.environ.items() if not k.lower().endswith('_proxy')}
+    env.update(HOME=str(root), XDG_CONFIG_HOME=str(root / 'config'), XDG_DATA_HOME=str(root / 'data'),
+               NO_PROXY='127.0.0.1')
+    session = qa['prepare'](worker, root / 'writer', env, peer)
+    peer.uploads, peer.assets = [], {}
+    capture = root / 'fresh'
+    baseline, entry, boundary = qa['interrupt_writer'](seed, capture, session, env, peer)
+    report = qa['compare_starts'](capture, root / 'replay', entry, worker, None, None,
+                                  env, peer, False, session)
+    assert report['logicalSha256'] == qa['logical_digest'](baseline)
+    return capture, entry, dict(syntheticSql=qa['digest'](fixture), spill=boundary, replay=report)
+
+
+def trial(worker, capture, entry, volume, scratch, peer, free, expected_member, strace, padded_yaml, incomplete_seal):
     expected = qa['sqlite_reference'](capture, scratch / 'sqlite', entry)
     env = {k: v for k, v in os.environ.items() if not k.lower().endswith('_proxy')}
     env.update(HOME=str(scratch), XDG_CONFIG_HOME=str(scratch / 'config'),
@@ -135,7 +160,6 @@ def trial(worker, captures, volume, scratch, peer, free, expected_member, strace
 
 def mounted_trials(args, strace):
     worker = args.worker.resolve(strict=True)
-    captures = args.captures.resolve(strict=True)
     volume = args.mounted_root / 'volume'
     assert volume.is_mount() and free_bytes(volume) == 4 * 1024 * 1024
     caps = next(line.split()[1] for line in Path('/proc/self/status').read_text().splitlines() if line.startswith('CapEff:'))
@@ -146,34 +170,48 @@ def mounted_trials(args, strace):
         peer.albums = {}
         thread.start()
         try:
+            if args.fresh:
+                capture, entry, source = fresh_capture(worker, args.mounted_root, peer)
+                # After the snapshot, YAML, manifest and raw main file,
+                # leave just four KiB for the retained journal.
+                main_kib, remainder = divmod((capture / 'state.db').stat().st_size, 1024)
+                assert not remainder
+                retention, config, manifest, padding = 2 * main_kib + 12, main_kib + 64, main_kib + 128, 128
+            else:
+                capture, entry, source = archived_capture(args.captures.resolve(strict=True))
+                retention, config, manifest, padding = 96, 64, 76, 32
             for label, kib, target, yaml_kib in [
                 ('staging', 16, 'snapshot.partial', 0),
-                ('retention', 96, 'original.journal', 0),
-                ('sealing-config', 64, 'config.yaml', 128),
-                ('sealing-manifest', 76, 'recovery.partial', 32),
+                ('retention', retention, 'original.journal', 0),
+                ('sealing-config', config, 'config.yaml', 128),
+                ('sealing-manifest', manifest, 'recovery.partial', padding),
             ]:
                 scratch = args.mounted_root / (label + '-reference')
                 scratch.mkdir()
                 with tempfile.TemporaryDirectory(dir=volume, prefix=label + '-') as name:
-                    results[label] = trial(worker, captures, Path(name), scratch, peer, kib * 1024,
+                    results[label] = trial(worker, capture, entry, Path(name), scratch, peer, kib * 1024,
                                            target, strace, yaml_kib * 1024, args.expect_incomplete_seal and yaml_kib > 0)
         finally:
             peer.shutdown()
             thread.join()
     print(json.dumps(dict(worker=qa['qa']['identity'](worker), straceSha256=qa['digest'](strace),
                           uid=os.geteuid(), effectiveCaps=caps, expectIncompleteSeal=args.expect_incomplete_seal,
-                          cases=results), indent=2))
+                          source=source, cases=results), indent=2))
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('worker', type=Path)
-    parser.add_argument('captures', type=Path)
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument('captures', type=Path, nargs='?', help='original ea8b464 capture directory')
+    source.add_argument('--fresh', action='store_true', help='interrupt a local SQLite writer on synthetic data')
     parser.add_argument('--strace', type=Path, default=shutil.which('strace'), help='local strace executable')
     parser.add_argument('--expect-incomplete-seal', action='store_true', help='reproduce partial generations left by 1b217e4')
     parser.add_argument('--private-namespaces', nargs=2, help=argparse.SUPPRESS)
     parser.add_argument('--mounted-root', type=Path, help=argparse.SUPPRESS)
     args = parser.parse_args()
+    if args.fresh and args.expect_incomplete_seal:
+        parser.error('Use the historical captures with the old reference package.')
     if not args.strace:
         parser.error('Supply --strace when strace is unavailable on PATH.')
     strace = Path(args.strace).resolve(strict=True)

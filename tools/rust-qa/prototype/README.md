@@ -1242,6 +1242,25 @@ space. Use `--strace PATH` to select the local tracer. With the
 `1b217e4` package supply `--expect-incomplete-seal` to reproduce the
 partial YAML and manifest left in the backup directory.
 
+For a new synthetic database without the historical captures, run
+the following from the project root as a regular Linux user. It needs
+`strace`, Python with SQLite, private user, network and mount namespaces,
+`ip`, `setpriv` and 4 KiB pages.
+
+```sh
+python3 -IB tools/rust-qa/prototype/hot_journal_space.py WORKER --fresh
+```
+
+This mode loads the [Linux fixture](../../../rust/tests/fixtures/legacy/linux/sqlite/sensitive.sql),
+creates 384 additional account clocks and kills a disposable writer after
+dirty pages reach the main database. It checks refusal with the writer
+active, compares recovery against SQLite and repeats the four disk-space
+trials with that pair. Each trial must refuse twice without an upload and
+preserve the original pair. After freeing space, the next two starts must
+upload one file and then none. Keep the fixture hash, SQLite version,
+interrupted family hashes and the independent replay in the report. The
+older four process captures and the signed .NET comparison remain separate.
+
 ### Unnamed library mirror on GNOME
 
 Run the extracted desktop with a fresh evidence directory and a disposable
