@@ -51,6 +51,19 @@ The installed application's data directory and its subdirectories are reserved,
 even before the first .NET launch. If the editor asks for a separate prototype
 profile, choose a sibling directory or start with the default profile.
 
+Keep watched folders separate from application data, even for upload-only
+folders. The worker refuses a folder containing a known profile or inside
+one, including the installed application's directories, the active profile,
+the default Rust location and registered imports it can identify. If an
+older configuration fails this check, change the folder in the editor and
+save again. Keep any unregistered copies and offline backups outside your
+media tree too.
+
+Overview shows the saved server and folder count while you edit. To discard
+a draft while monitoring, choose **Stop watching and reload saved profile**.
+**Keep editing** leaves the watcher and draft intact. Confirming the reload
+pauses monitoring until you start it again.
+
 If the first launch stops while creating a fresh profile, reopen the same
 directory. The worker resumes when it can identify the original files and
 directories. Some filesystems cannot distinguish a recreated file after
@@ -612,6 +625,11 @@ For paths containing a dollar sign, backtick or backslash, the login entry
 uses the system's `/bin/sh` and `/usr/bin/basenc` from GNU Coreutils.
 
 ## Recover a saved state after transfers
+
+Allow space for a backup of the existing database at each worker start,
+including manual scans, and for each requested checkpoint. The worker
+keeps earlier generations. Keep them private and together with the profile.
+An interrupted move or import may still need an older generation.
 
 Stop watching in the desktop before starting a worker command on the same
 profile. For an existing private prototype profile, use the worker from the

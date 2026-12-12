@@ -25,7 +25,7 @@ impl eframe::App for Problem {
         let text = |s| crate::language::text(self.german, s);
         egui::CentralPanel::default().show(ui, |ui| {
             ui.heading(text(self.title));
-            ui.label(&self.detail);
+            ui.label(text(&self.detail));
             ui.label(text(self.help));
             ui.horizontal(|ui| {
                 if ui.button(text("Try again")).clicked() {
@@ -230,7 +230,9 @@ impl eframe::App for ImportDialog {
                         }
                     }
                 }
-                if let Some(error) = &self.detail { ui.colored_label(ui.visuals().error_fg_color, error); }
+                if let Some(error) = &self.detail {
+                    ui.colored_label(ui.visuals().error_fg_color, crate::language::text(self.german, error));
+                }
             });
             if self.progress.pending.is_some() { ui.spinner(); ui.label(text("Importing profile…")); }
             ui.available_ui(self.progress.pending.is_none(), |ui| ui.horizontal_wrapped(|ui| {

@@ -8,7 +8,7 @@ use crate::{
 };
 use ifw_persistence::{
     config_file::{ActiveConfigFile, PrivateProfileWriter},
-    config_yaml::{DecodedConfig, RuntimeConfig},
+    config_yaml::DecodedConfig,
     recovery::{ProfileRestore, VerifiedGeneration},
 };
 use immich_folder_watch::storage_session::{QuiescedStorage, UtcTicks};
@@ -135,24 +135,5 @@ fn check_document(profile: &Profile, document: DecodedConfig) -> Result<()> {
     let draft = document
         .into_editable()?
         .runtime_settings(&profile.config_base)?;
-    check_destinations(profile, &draft)
-}
-
-pub(super) fn check_destinations(profile: &Profile, draft: &RuntimeConfig) -> Result<()> {
-    profile.check_sources(draft)?;
-    #[cfg(target_os = "linux")]
-    {
-        let profile_root = profile
-            .live
-            .parent()
-            .ok_or("no prototype profile directory")?;
-        let sources = draft
-            .settings()
-            .watch
-            .sources
-            .iter()
-            .map(|s| std::path::Path::new(&s.path));
-        mounts::require_separate_media(profile_root, sources)?;
-    }
-    Ok(())
+    profile.check_sources(&draft)
 }

@@ -104,6 +104,17 @@ def verify_draft(app, peer, url, profile, media, ui, atspi):
     ui.control('Enter the API key for the new server URL on the Connection tab.', ('label',))
     assert checked_inputs() == before and ui.worker_pid() == watcher
     assert (profile / 'active/config.yaml').read_bytes() == stored
+    ui.click('Overview')
+    ui.control('Monitoring uses the saved settings.', ('label',))
+    ui.control(url, ('label',))
+    ui.control('Watched folders: 1', ('label',))
+    assert url.replace('127.0.0.1', 'localhost') not in current_labels()
+    ui.click('Stop watching and reload saved profile')
+    ui.control('Monitoring will stay paused after reloading.', ('label',))
+    ui.click('Keep editing')
+    assert ui.worker_pid() == watcher
+    ui.click('Connection')
+    assert atspi.Text.get_text(ui.control('Immich API URL', ('entry', 'text')), 0, -1) == url.replace('127.0.0.1', 'localhost')
     ui.type_field('API key', KEY)
     verify('Check edited connection')
     ui.type_field('API key', KEY + '-different')
@@ -167,7 +178,8 @@ def verify_draft(app, peer, url, profile, media, ui, atspi):
     ui.click('Verwerfen und beenden')
     assert app.wait(timeout=10) == 0
     return {'previousPermissionRowsCleared': cleared, 'observations': observations, 'checkedControlsBeforeEdit': initial,
-            'changedUrlRequiredExplicitKey': True, 'navigationRetainedCurrentReport': True, 'unrelatedEditRetainedReport': True,
+            'changedUrlRequiredExplicitKey': True, 'cancelReloadKeptWatcherAndDraft': True,
+            'navigationRetainedCurrentReport': True, 'unrelatedEditRetainedReport': True,
             'nonemptyAlbumRenameRetainedReport': True,
             'checksKeptOriginalWatcherUntilExplicitStop': True, 'unchangedSavedConfiguration': True,
             'editingBlockedDuringApplyWhileWatchingAndPaused': True}

@@ -399,12 +399,7 @@ async fn command(profile: &Profile, verb: &str, options: Options) -> Result<()> 
         }
         return Ok(());
     }
-    if export {
-        recovery::check_destinations(profile, &draft)?;
-        profile::shipping::check_export_sources(&draft)?;
-    } else {
-        profile.check_sources(&draft)?;
-    }
+    profile.check_sources(&draft)?;
     let rejected = draft
         .local_errors(exists)
         .map_err(|_| "server URL could not be validated")?;

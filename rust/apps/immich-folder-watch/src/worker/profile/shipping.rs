@@ -24,24 +24,56 @@ pub(crate) fn same_spelling(left: &Path, right: &Path) -> std::io::Result<bool> 
     Ok(platform::starts_with(left, right)? && platform::starts_with(right, left)?)
 }
 
-/// A final scan can write mirrored media. Keep it outside the installed
-/// application's data even for a fresh portable profile.
-pub(crate) fn check_export_sources(
+/// Check the ordinary editor, watcher, single scan and recovery paths alike.
+/// A saved extension list may include YAML files and request local cleanup.
+pub(crate) fn check_media_sources(
     config: &ifw_persistence::config_yaml::RuntimeConfig,
+    private: &Path,
+    mut protected: Vec<PathBuf>,
 ) -> Result<()> {
     let settings = config.settings();
-    let roots = platform::shipping_roots()?;
-    for root in &roots {
-        let sources = settings.watch.sources.iter().filter(|s| !s.path.is_empty());
-        for source in sources {
-            require_disjoint(root, Path::new(&source.path))?;
-        }
-        #[cfg(target_os = "linux")]
-        crate::recovery::mounts::require_separate_media(
-            root,
-            settings.watch.sources.iter().map(|s| Path::new(&s.path)),
-        )?;
+    let sources = settings
+        .watch
+        .sources
+        .iter()
+        .filter(|s| !s.path.is_empty())
+        .map(|s| Path::new(&s.path));
+    if sources.clone().next().is_none() {
+        return Ok(());
     }
+    protected.extend(platform::shipping_roots()?);
+    #[cfg(windows)]
+    {
+        // The retired service and the user's recovery copy can still hold
+        // credentials after the installed desktop has been replaced.
+        protected.push(safe_fs::windows_common_data_directory()?.join("Immich Folder Watch"));
+        protected.push(safe_fs::windows_local_data_directory()?.join("IFW Service 1.6.3 Recovery"));
+    }
+    protected.push(private.to_owned());
+    protected.push(crate::legacy_import::registry()?);
+    if let Ok(default) = super::default_path() {
+        protected.push(default);
+    }
+    protected.sort_unstable();
+    protected.dedup();
+    require_separate_media(&protected, sources)
+}
+
+fn require_separate_media<'a>(
+    protected: &[PathBuf],
+    sources: impl Iterator<Item = &'a Path> + Clone,
+) -> Result<()> {
+    for source in sources.clone() {
+        for root in protected {
+            if platform::starts_with(source, root)? || platform::starts_with(root, source)? {
+                return Err("Choose separate directories for media, the private prototype profile and installed profiles.".into());
+            }
+            #[cfg(windows)]
+            require_disjoint(root, source)?;
+        }
+    }
+    #[cfg(target_os = "linux")]
+    crate::recovery::mounts::require_separate_media(protected, sources)?;
     Ok(())
 }
 
@@ -173,6 +205,7 @@ mod tests {
                 open_outside(p, protected).err().unwrap().to_string(),
                 REFUSAL
             );
+            assert!(require_separate_media(protected, std::iter::once(p)).is_err());
         };
         reject(&root);
         reject(&root.join("still/missing"));
@@ -183,6 +216,11 @@ mod tests {
         fs::create_dir(&config).unwrap();
         let parent_alias = home.join("config-alias");
         alias(&config, &parent_alias);
+        // Uploading through a parent directory can reach the same private
+        // settings even though the selected spelling is outside the profile.
+        assert!(
+            require_separate_media(protected, std::iter::once(parent_alias.as_path())).is_err()
+        );
         reject(&parent_alias.join("Immich Folder Watch/new"));
         assert!(!root.exists());
 
@@ -207,6 +245,7 @@ mod tests {
         let sibling = config.join("Immich Folder Watch-prototype/private");
         drop(open_outside(&sibling, protected).unwrap());
         assert!(sibling.is_dir());
+        require_separate_media(protected, std::iter::once(sibling.as_path())).unwrap();
         fs::remove_dir_all(&home).unwrap();
     }
 

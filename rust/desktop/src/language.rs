@@ -302,6 +302,34 @@ pub(crate) fn text(german: bool, source: &str) -> &str {
         "Profile directory" => "Profilverzeichnis",
         "Profile opened" => "Profil geöffnet",
         "Quit" => "Beenden",
+        "Choose separate directories for media, the private prototype profile and installed profiles." => {
+            "Wähle getrennte Ordner für Medien, das private Profil des Prototyps und die Profile der installierten Apps."
+        }
+        "Choose separate directories for the installed profile, import, and media." => {
+            "Wähle getrennte Ordner für das installierte Profil, den Import und die Medien."
+        }
+        "Choose separate directories. A configured media source overlaps a private profile through an alias or Linux mount." => {
+            "Wähle getrennte Ordner. Ein Medienordner überschneidet sich über einen Alias oder einen Linux-Einhängepunkt mit einem privaten Profil."
+        }
+        "Monitoring uses the saved settings." => {
+            "Die Überwachung verwendet die gespeicherten Einstellungen."
+        }
+        "Overview shows the saved settings." => {
+            "Die Übersicht zeigt die gespeicherten Einstellungen."
+        }
+        "Monitoring will stay paused after reloading." => {
+            "Nach dem Neuladen bleibt die Überwachung pausiert."
+        }
+        "settings changed in another editor; reload the profile"
+        | "configuration changed before saving" => {
+            "Die Einstellungen wurden in der Zwischenzeit geändert. Lade das gespeicherte Profil erneut."
+        }
+        "Saved settings changed before the connection check. Reload the profile." => {
+            "Die gespeicherten Einstellungen wurden vor der Verbindungsprüfung geändert. Lade das Profil erneut."
+        }
+        "Saved settings changed before monitoring could start. Reload the profile." => {
+            "Die gespeicherten Einstellungen wurden vor dem Start der Überwachung geändert. Lade das Profil erneut."
+        }
         "Reload saved profile" => "Gespeichertes Profil neu laden",
         "Stop watching and reload saved profile" => {
             "Überwachung stoppen und gespeichertes Profil neu laden"
@@ -680,6 +708,30 @@ mod tests {
         assert!(
             missing_album_guidance(true, "/Camera: the Immich album list is unavailable").is_none()
         );
+    }
+
+    #[test]
+    fn german_profile_diagnostics_distinguish_import_and_media_conflicts() {
+        for (error, detail) in [
+            (
+                "Choose separate directories for media, the private prototype profile and installed profiles.",
+                "Prototyps",
+            ),
+            (
+                "Choose separate directories for the installed profile, import, and media.",
+                "Import",
+            ),
+            (
+                "Choose separate directories. A configured media source overlaps a private profile through an alias or Linux mount.",
+                "Linux-Einhängepunkt",
+            ),
+        ] {
+            let translated = check_message(true, error);
+            assert!(translated.starts_with("Wähle getrennte Ordner"));
+            assert!(translated.contains(detail));
+            assert_eq!(text(true, error), translated);
+            assert_eq!(check_message(false, error), error);
+        }
     }
 
     #[test]

@@ -1,4 +1,4 @@
-//! Detect existing Linux bind mounts that expose a private restore destination
+//! Detect existing Linux bind mounts that expose private application data
 //! below a configured source, including mounts below the visible watch root.
 use crate::Result;
 use std::{
@@ -186,24 +186,40 @@ pub(crate) fn inside_shipping(selected: &Path, roots: &[PathBuf]) -> Result<bool
     Ok(false)
 }
 
+/// Use one bounded mount table per admission, including profiles that have
+/// hundreds of media folders. Resolve one media directory at a time.
 pub(crate) fn require_separate_media<'a>(
-    private: &Path,
+    protected: &[PathBuf],
     sources: impl Iterator<Item = &'a Path>,
 ) -> Result<()> {
     let mounts = read_mounts()?;
-    let private = Location::select(private, &mounts)?;
-    for source in sources.filter(|p| !p.as_os_str().is_empty()) {
+    let profiles = protected
+        .iter()
+        .map(|root| Location::select(root, &mounts))
+        .collect::<Result<Vec<_>>>()?;
+    for source in sources {
         let media = Location::select(source, &mounts)?;
-        if private.overlaps(media.device, &media.within_volume)
-            || mounts.iter().any(|m| {
-                m.device == private.device
-                    && m.point.starts_with(&media.visible)
-                    && m.root
-                        .as_ref()
-                        .is_none_or(|root| private.overlaps(&m.device, root))
-            })
-        {
-            return Err("a configured media source overlaps the private recovery profile through a Linux mount".into());
+        for private in &profiles {
+            if private.visible.starts_with(&media.visible)
+                || media.visible.starts_with(&private.visible)
+                || private.overlaps(media.device, &media.within_volume)
+                || private.contains_by_identity(&media)?
+                || media.contains_by_identity(private)?
+                || mounts.iter().any(|m| {
+                    (m.device == private.device
+                        && m.point.starts_with(&media.visible)
+                        && m.root
+                            .as_ref()
+                            .is_none_or(|root| private.overlaps(&m.device, root)))
+                        || (m.device == media.device
+                            && m.point.starts_with(&private.visible)
+                            && m.root
+                                .as_ref()
+                                .is_none_or(|root| media.overlaps(&m.device, root)))
+                })
+            {
+                return Err("Choose separate directories. A configured media source overlaps a private profile through an alias or Linux mount.".into());
+            }
         }
     }
     Ok(())

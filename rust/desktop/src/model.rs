@@ -240,6 +240,10 @@ impl FolderEditor {
 pub struct Draft {
     pub document: Map<String, Value>,
     pub replacement_key: String,
+    // These describe the revision behind the worker's reports, even during
+    // edits to the destination or removal of the last watched folder.
+    saved_server: String,
+    saved_folder_count: usize,
     folder_editors: Vec<FolderEditor>,
 }
 
@@ -251,14 +255,18 @@ impl Draft {
         let Some(sources) = document.get("sources").and_then(Value::as_array) else {
             return Err("Profile response has no folder list");
         };
-        if !document.get("serverUrl").is_some_and(Value::is_string)
-            || sources.iter().any(|s| {
-                !s.get("path").is_some_and(Value::is_string)
-                    || !s.get("mode").is_some_and(Value::is_string)
-            })
-        {
+        let saved_server = document
+            .get("serverUrl")
+            .and_then(Value::as_str)
+            .ok_or("Profile response has an invalid connection or folder")?
+            .to_owned();
+        if sources.iter().any(|s| {
+            !s.get("path").is_some_and(Value::is_string)
+                || !s.get("mode").is_some_and(Value::is_string)
+        }) {
             return Err("Profile response has an invalid connection or folder");
         }
+        let saved_folder_count = sources.len();
         let folder_editors = sources
             .iter()
             .map(|_| FolderEditor::new(AlbumSuggestion::Fixed))
@@ -267,8 +275,15 @@ impl Draft {
         Ok(Self {
             document,
             replacement_key: String::new(),
+            saved_server,
+            saved_folder_count,
             folder_editors,
         })
+    }
+
+    /// Server and source count for the last opened or saved settings.
+    pub fn saved_overview(&self) -> (&str, usize) {
+        (&self.saved_server, self.saved_folder_count)
     }
 
     pub fn sources(&self) -> &[Value] {
@@ -827,6 +842,28 @@ mod tests {
             reloaded.save_payload().unwrap()["sources"],
             json!([imported, imported])
         );
+    }
+
+    #[test]
+    fn overview_stays_with_the_saved_server_and_folders_until_reopened() {
+        let saved = json!({
+            "serverUrl": "https://first.invalid/api",
+            "sources": [{"path": "/first", "mode": "uploadAll"}]
+        });
+        let mut draft = Draft::read(saved.clone()).unwrap();
+        draft.document["serverUrl"] = json!("https://second.invalid/api");
+        draft.replacement_key = "synthetic-second".into();
+        draft.remove_source(0);
+        let proposed = draft.save_payload().unwrap();
+        assert_eq!(proposed["serverUrl"], "https://second.invalid/api");
+        assert!(proposed["sources"].as_array().unwrap().is_empty());
+        assert_eq!(draft.saved_overview(), ("https://first.invalid/api", 1));
+        let reloaded = Draft::read(saved).unwrap();
+        assert_eq!(reloaded.saved_overview(), draft.saved_overview());
+        assert_eq!(reloaded.sources().len(), 1);
+        assert!(reloaded.replacement_key.is_empty());
+        let accepted = Draft::read(proposed).unwrap();
+        assert_eq!(accepted.saved_overview(), ("https://second.invalid/api", 0));
     }
 
     #[test]

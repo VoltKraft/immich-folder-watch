@@ -47,6 +47,29 @@ stamp fixed that regression. All 15 ordinary `album_unassign.py` cases,
 both extracted x64 workers on native filesystems. Power loss and desktop
 checks remain separate.
 
+### Watch sources and saved settings
+
+The independent review reproduced an upload and cleanup of a synthetic
+Flatpak donor's YAML from an ordinary profile. The corrected Linux
+`profile_media.py` trial rejected 11 folder selections and three actions
+using an older saved selection before any HTTP request. A sibling uploaded
+once through restart. The worker binary passed 36 tests and Clippy.
+`checkpoint_recovery.py` and `offline_connection_check.py` passed. The
+successor import trial stopped before the offer because the sandbox's
+root directory belongs to UID 65534. Repeat with trusted ancestors on GNOME,
+including the bind mount case. On the local Windows VM repeat with a
+LocalAppData alias, casing change, junction and retired service data.
+
+The saved Overview and localized diagnostics passed 68 desktop tests.
+Check the pending folder count and cancellation of reload with
+`--folder-removal` and `--check-permission-draft` on GNOME. On both
+desktops change the URL and folder count, then cancel and confirm the
+reload on separate attempts. Confirm that only the second attempt pauses
+monitoring. The [operator guide](rust/prototype.md) explains the retained
+backup generations. Six manual scans in a disposable profile produced six
+identical database snapshots. No automatic pruning was added because old
+import and removal records can still refer to those generations.
+
 ## Codex Cloud handoff on 2026-12-12
 
 The [development setup](rust/codex-cloud.md) targets a private Linux x64

@@ -211,37 +211,14 @@ impl Profile {
 
     pub fn check_sources(&self, draft: &ifw_persistence::config_yaml::RuntimeConfig) -> Result<()> {
         self.check_log_destination(draft)?;
-        let private = self
-            .live
-            .parent()
-            .ok_or("private profile has no parent")?
-            .canonicalize()?;
-        for source in &draft.settings().watch.sources {
-            if source.path.is_empty() {
-                continue;
-            }
-            if self.config_base != self.live {
-                let folder = Path::new(&source.path);
-                for former in &self.retired_profiles {
-                    shipping::require_disjoint(former, folder)?;
-                }
-                for reserved in [
-                    &self.config_base,
-                    &private,
-                    &super::legacy_import::registry()?,
-                ] {
-                    shipping::require_disjoint(reserved, folder)?;
-                }
-            }
-            let (ancestor, suffix) = resolve_source(Path::new(&source.path))?;
-            let selected = ancestor.join(suffix);
-            if selected.starts_with(&private) || private.starts_with(&selected) {
-                return Err(
-                    "Choose a media folder separate from the private prototype profile".into(),
-                );
-            }
+        let private = self.live.parent().ok_or("private profile has no parent")?;
+        let mut protected = self.retired_profiles.clone();
+        if self.admission.is_some() {
+            protected.push(self.config_base.clone());
+        } else {
+            protected.extend(super::legacy_import::reserved_media_paths()?);
         }
-        Ok(())
+        shipping::check_media_sources(draft, private, protected)
     }
 
     pub fn check_writer(&self, writer: &PrivateProfileWriter) -> Result<()> {

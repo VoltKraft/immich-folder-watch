@@ -156,6 +156,11 @@ def verify(app, exe, profile, media, peer, output, ui):
     ui.click('Remove folder')
     ui.control('Unsaved changes', ('label',))
     selected(a, ALBUMS[0])
+    ui.click('Overview')
+    ui.control('Monitoring uses the saved settings.', ('label',))
+    ui.control('Watched folders: 2', ('label',))
+    ui.click('Folders')
+    selected(a, ALBUMS[0])
     assert ui.worker_pid() == first
     assert invoke(exe, profile, 'describe')['revision'] == initial_settings['revision']
     ui.click('Save and apply')
@@ -168,6 +173,7 @@ def verify(app, exe, profile, media, peer, output, ui):
     assert sources(saved) == [[str(a), ALBUMS[0]]] and saved['revision'] != initial_settings['revision']
     assert saved['lastSuccessfulSync'] == original['clock']
     ui.click('Overview')
+    ui.control('Watched folders: 1', ('label',))
     settled(1)
     last_sync(original)
     after_apply = check_state()

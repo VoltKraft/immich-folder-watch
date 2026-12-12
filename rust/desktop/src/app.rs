@@ -119,7 +119,6 @@ pub struct App {
     show_log: bool,
     access: PermissionCheck,
     reveal_check: bool,
-    saved_server: String,
     saved_url_check: Option<bool>,
     server_check: Option<ServerCheck>,
     pending: u64,
@@ -317,7 +316,6 @@ impl App {
             show_log: false,
             access: PermissionCheck::Unchecked,
             reveal_check: false,
-            saved_server: String::new(),
             saved_url_check: None,
             server_check: None,
             pending: 0,
@@ -782,8 +780,11 @@ impl App {
                         if action == Action::Watch
                             && let Some(context) = self.watch_start_error.take()
                         {
-                            message =
-                                format!("{} {message}", crate::language::text(german, context));
+                            message = format!(
+                                "{} {}",
+                                crate::language::text(german, context),
+                                crate::language::check_message(german, &message),
+                            );
                             self.apply_note = Some((message.clone(), true));
                         }
                         // A failed one-shot scan can publish the specific file error before
@@ -980,10 +981,12 @@ impl App {
                         };
                         self.apply_note =
                             (action == Action::Apply).then(|| (message.into(), false));
-                        self.saved_server = draft.document["serverUrl"]
-                            .as_str()
-                            .unwrap_or_default()
-                            .to_owned();
+                        if previous.is_some_and(|old| {
+                            old.document["revision"] != draft.document["revision"]
+                        }) {
+                            self.sync_error = None;
+                            self.transfer = None;
+                        }
                         self.draft = Some(draft);
                         #[cfg(target_os = "linux")]
                         {
@@ -1268,22 +1271,26 @@ impl App {
             }
             return;
         };
-        let count = draft.sources().len();
-        let server = draft.document["serverUrl"].as_str().unwrap_or_default();
-        ui.label(tr(
-            ui,
-            if server.is_empty() {
-                "No Immich server configured"
-            } else {
-                server
-            },
-        ));
+        let (server, count) = draft.saved_overview();
+        if self.dirty {
+            ui.label(tr(
+                ui,
+                if self.watching() {
+                    "Monitoring uses the saved settings."
+                } else {
+                    "Overview shows the saved settings."
+                },
+            ));
+        }
+        if server.is_empty() {
+            ui.label(tr(ui, "No Immich server configured"));
+        } else {
+            ui.label(server);
+        }
         if count > 0 {
             ui.label(format!("{}: {count}", tr(ui, "Watched folders")));
         }
-        if server == self.saved_server
-            && let Some(reachable) = self.saved_url_check
-        {
+        if let Some(reachable) = self.saved_url_check {
             ui.label(tr(
                 ui,
                 if reachable {
@@ -1311,7 +1318,7 @@ impl App {
         if !has_connection && ui.button(tr(ui, "Set up connection")).clicked() {
             self.page = Page::Connection;
         }
-        if count == 0
+        if draft.sources().is_empty()
             && ui
                 .available(
                     self.can_edit(),
@@ -1559,7 +1566,7 @@ impl App {
             .and_then(Value::as_bool)
             .unwrap_or(false);
         let same_server = draft.document["serverUrl"].as_str().is_some_and(|url| {
-            url.trim().trim_end_matches('/') == self.saved_server.trim_end_matches('/')
+            url.trim().trim_end_matches('/') == draft.saved_overview().0.trim_end_matches('/')
         });
         let hint = if has_saved_key && !same_server {
             "Enter the API key for the new server URL"
@@ -1598,7 +1605,7 @@ impl App {
                 .get("canRevealSavedKey")
                 .and_then(Value::as_bool)
                 == Some(true)
-                && draft.document["serverUrl"].as_str() == Some(self.saved_server.as_str())
+                && draft.document["serverUrl"].as_str() == Some(draft.saved_overview().0)
         } else {
             can_show_replacement
         };
@@ -2270,13 +2277,16 @@ impl eframe::App for App {
                     ));
                 }
                 let key_read_failed = matches!(self.key_display, KeyDisplay::Failed);
-                let reload_watcher = key_read_failed && self.watching() && !self.stopping;
+                // A later scan can replace the footer error while a refused
+                // draft is still open. Keep the explicit reload action available.
+                let reload_watcher = self.watching() && !self.stopping;
                 let reload_label = if reload_watcher {
                     "Stop watching and reload saved profile"
                 } else {
                     "Reload saved profile"
                 };
-                if (self.error
+                if (self.dirty
+                    || (self.error && self.running.is_none())
                     || matches!(self.access, PermissionCheck::Failed(_))
                     || key_read_failed)
                     && (self.running.is_none() || reload_watcher)
@@ -2377,6 +2387,9 @@ impl eframe::App for App {
         if self.reload_prompt {
             egui::Modal::new(egui::Id::unique("reload-profile")).show(ui.ctx(), |ui| {
                 ui.heading(tr(ui, "Discard unsaved changes?"));
+                if self.watching() {
+                    ui.label(tr(ui, "Monitoring will stay paused after reloading."));
+                }
                 ui.horizontal_wrapped(|ui| {
                     if ui.button(tr(ui, "Keep editing")).clicked() {
                         self.reload_prompt = false;

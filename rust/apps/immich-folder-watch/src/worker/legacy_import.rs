@@ -258,6 +258,23 @@ fn stage_name(record: &Value) -> Result<&OsStr> {
     Ok(OsStr::new(stage_name))
 }
 
+/// Keep independent profiles away from all known imports. Explicit selection
+/// also works while a broken registry awaits repair, so only a readable claim
+/// can supply additional destinations. The registry itself is always reserved.
+pub(super) fn reserved_media_paths() -> Result<Vec<PathBuf>> {
+    let Ok(Some(record)) = registered() else {
+        return Ok(Vec::new());
+    };
+    let mut paths = retained_destinations(&record)?;
+    if let Ok(destination) = successor::path(&record) {
+        paths.push(destination.to_owned());
+        if let (Some(parent), Ok(stage)) = (destination.parent(), stage_name(&record)) {
+            paths.push(parent.join(stage));
+        }
+    }
+    Ok(paths)
+}
+
 /// Bind the private SQLite files after their first clean close. Only unpublished
 /// staging is checked against these bytes; normal activity can change the live database.
 fn staged_database(active: &Directory) -> Result<Value> {
@@ -579,15 +596,13 @@ fn import_checked(
         };
         proof.check(&source, donor.settings().original_sha256())?;
     }
-    for folder in &runtime.settings().watch.sources {
-        if folder.path.is_empty() {
-            continue;
-        }
-        let folder = Path::new(&folder.path);
-        for private in [&destination, &shipping, &store_path] {
-            shipping::require_disjoint(private, folder)?;
-        }
-    }
+    // Reject a source that would prevent the ordinary watcher from opening
+    // this selection before staging data or reserving its registry entry.
+    shipping::check_media_sources(
+        &runtime,
+        &destination,
+        vec![shipping.clone(), store_path.clone()],
+    )?;
     let before = registration.as_ref().map(|entry| &entry.current);
     if matches!(origin, ImportOrigin::Service { .. })
         && before.is_some_and(|r| r["serviceMigration"] != true)
@@ -815,6 +830,35 @@ mod tests {
         fs,
         io::{Seek, SeekFrom, Write},
     };
+
+    #[test]
+    fn preflight_resolves_relative_sources_against_the_donor_before_registration() {
+        let home = std::env::temp_dir().join(format!("ifw-import-media-{}", std::process::id()));
+        profile::private_dir(&home).unwrap();
+        let shipping = home.join("shipping");
+        profile::private_dir(&shipping).unwrap();
+        let source = ConfigDirectory::open(&shipping).unwrap();
+        let destination = home.join("next");
+        let check = |path: &str| {
+            let config = json!({"watch": {"sources": [{"path": path, "syncMode": "uploadAll"}]}});
+            fs::write(
+                shipping.join("config.yaml"),
+                serde_json::to_vec(&config).unwrap(),
+            )
+            .unwrap();
+            let donor = LegacyImport::open(&source, profile::TEXT).unwrap();
+            let runtime = donor.runtime_at(&shipping).unwrap();
+            shipping::check_media_sources(&runtime, &destination, vec![shipping.clone()])
+        };
+        assert!(check(".").is_err());
+        assert!(check("../next/backups").is_err());
+        assert!(check("..").is_err());
+        check("../next-photos").unwrap();
+        check("").unwrap();
+        assert!(!destination.exists() && !home.join("next-photos").exists());
+        drop(source);
+        fs::remove_dir_all(&home).unwrap();
+    }
 
     #[test]
     fn service_media_and_active_file_log_must_stay_outside_the_independent_profile() {
