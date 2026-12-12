@@ -80,9 +80,13 @@ a changed row ID, missing expiry, wrong asset or second deletion.
 The [first combined run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49025091094/job/150798957924)
 reached the final request count after both switches. Its observer had
 omitted the original-file read in `matches_trash_original` after the
-watcher reopened an existing mapping. Require one GET with the exact ID,
-HTTP 200 and uploaded digest between unlink and Quit. No other original
-requests are allowed during that deletion or either switch.
+watcher reopened an existing mapping. The [one-read check](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49026577561/job/150803146278)
+then failed. A local comparison with the packaged x64 worker and a
+synthetic HTTP peer measured two original reads for a same-size camera
+file and one for a camera file one byte larger. The second read is the
+separate upload peer check in `upload_peers.rs` and `reconcile.rs`.
+Require the precise count, HTTP 200, uploaded digest and same asset ID
+on every GET after unlink. Neither package switch may repeat a transfer.
 
 ### Linux x64 build from the retained archive
 

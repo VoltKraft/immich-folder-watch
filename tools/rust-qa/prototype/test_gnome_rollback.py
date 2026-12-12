@@ -78,10 +78,14 @@ class LiveDeletionTests(unittest.TestCase):
         with self.assertRaises(AssertionError):
             trial.check_tombstone(before, valid, 'kept')
 
-    def test_require_exactly_one_read_of_the_previously_uploaded_bytes(self):
+    def test_require_one_witness_read_and_exactly_one_more_for_a_same_size_peer(self):
         read = dict(method='GET', id='selected', sha256='digest', status=200)
-        self.assertEqual(trial.verify_trash_read([read], 'selected', 'digest'), read)
-        for requests in ([], [read, read], [dict(read, id='other')], [dict(read, sha256='changed')],
-                         [dict(read, status=404)], [dict(read, method='POST')]):
-            with self.subTest(requests=requests), self.assertRaises(AssertionError):
-                trial.verify_trash_read(requests, 'selected', 'digest')
+        for size, count in [(379, 1), (378, 2)]:
+            requests = [read] * count
+            result = trial.verify_trash_reads(requests, 'selected', 'digest', 378, size)
+            self.assertEqual(result['reads'], requests)
+            for wrong in (requests[:-1], requests + [read], dict(read, id='other'),
+                          dict(read, sha256='changed'), dict(read, status=404), dict(read, method='POST')):
+                invalid = wrong if isinstance(wrong, list) else [*requests[:-1], wrong]
+                with self.subTest(camera_size=size, requests=invalid), self.assertRaises(AssertionError):
+                    trial.verify_trash_reads(invalid, 'selected', 'digest', 378, size)
