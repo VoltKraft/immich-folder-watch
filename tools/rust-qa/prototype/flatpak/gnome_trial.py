@@ -352,6 +352,14 @@ def check_tombstone(before, after, target):
     return new
 
 
+def verify_trash_read(requests, target, original_digest):
+    # This watcher reopened an existing mapping. Before trashing it, the
+    # worker checks that the original still matches the held local file.
+    expected = dict(method='GET', id=target, sha256=original_digest, status=200)
+    assert requests == [expected], 'Expected one matching original read for the live unlink'
+    return expected
+
+
 def exercise_trash_rollback(report, api, auth, profile, media, camera, received, uploads, ready, transfers):
     # Reuse the private update fixture. The separate repair-portal trial
     # covers editing the path in the GUI. Here the installed worker saves it.
@@ -383,18 +391,21 @@ def exercise_trash_rollback(report, api, auth, profile, media, camera, received,
     others = {r[1]: r[2] for r in before if r[2] != target}
     originals = [received, *(file for file in uploads.values() if file != victim)]
     identities = media_identity(originals)
+    original_digest, = [t['sha256'] for t in transfers if t['method'] == 'POST' and t['id'] == target]
+    before_unlink = len(transfers)
 
     def remove_fixture():
         control(r'0 uploaded\s+·\s+0 downloaded\s+·\s+5 unchanged\s+·\s+0 pending\s+·\s+0 failed',
                 ('label',), pattern=True)
         assert not victim.is_symlink() and victim.is_file()
-        assert sha(victim) == next(t['sha256'] for t in transfers if t['id'] == target)
+        assert sha(victim) == original_digest and len(transfers) == before_unlink
         victim.unlink()
 
     def deleted():
         return any(r[2] == target and r[3] == 1 and r[4] for r in mapping_status(profile))
 
     sessions.append(desktop('live-unlink', build, deleted, profile, transfers, after_map=remove_fixture))
+    report['trashVerificationRead'] = verify_trash_read(transfers[before_unlink:], target, original_digest)
     after = mapping_status(profile)
     tombstone = check_tombstone(before, after, target)
     retained = files_at(profile)
@@ -404,7 +415,8 @@ def exercise_trash_rollback(report, api, auth, profile, media, camera, received,
         check_switch(report, index, profile, retained, originals, deleted, transfers, prefix='trash-')
         assert mapping_status(profile) == after and not victim.exists() and media_identity(originals) == identities
         assert sessions[-1]['reopenedSummary'].endswith('·  0 failed')
-    assert len(transfers) == count + 1 and api.call('GET', '/assets/'+target, headers=auth)['isTrashed']
+    assert len(transfers) == before_unlink + 1
+    assert api.call('GET', '/assets/'+target, headers=auth)['isTrashed']
     active = api.call('POST', '/search/metadata', {'page':1, 'size':100}, auth)['assets']
     assert not active.get('nextPage') and {asset['id'] for asset in active['items']} == set(others.values())
     for original in originals:

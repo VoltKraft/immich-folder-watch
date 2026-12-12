@@ -77,6 +77,13 @@ tombstone after both package switches and uninstall. Eleven GNOME
 fixture tests and seven replay checks passed, including rejection of
 a changed row ID, missing expiry, wrong asset or second deletion.
 
+The [first combined run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49025091094/job/150798957924)
+reached the final request count after both switches. Its observer had
+omitted the original-file read in `matches_trash_original` after the
+watcher reopened an existing mapping. Require one GET with the exact ID,
+HTTP 200 and uploaded digest between unlink and Quit. No other original
+requests are allowed during that deletion or either switch.
+
 ### Linux x64 build from the retained archive
 
 The [archive procedure](../tools/rust-qa/prototype/flatpak/README.md#rebuild-x64-from-the-archived-candidate-inputs)

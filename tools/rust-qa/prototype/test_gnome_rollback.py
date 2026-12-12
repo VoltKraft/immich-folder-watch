@@ -77,3 +77,11 @@ class LiveDeletionTests(unittest.TestCase):
                 trial.check_tombstone(before, rejected, 'selected')
         with self.assertRaises(AssertionError):
             trial.check_tombstone(before, valid, 'kept')
+
+    def test_require_exactly_one_read_of_the_previously_uploaded_bytes(self):
+        read = dict(method='GET', id='selected', sha256='digest', status=200)
+        self.assertEqual(trial.verify_trash_read([read], 'selected', 'digest'), read)
+        for requests in ([], [read, read], [dict(read, id='other')], [dict(read, sha256='changed')],
+                         [dict(read, status=404)], [dict(read, method='POST')]):
+            with self.subTest(requests=requests), self.assertRaises(AssertionError):
+                trial.verify_trash_read(requests, 'selected', 'digest')

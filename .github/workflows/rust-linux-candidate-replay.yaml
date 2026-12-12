@@ -223,7 +223,7 @@ jobs:
           done
           bash tools/rust-qa/hosted-linux-namespace.sh prepare
 
-      - name: Update, roll back, upload once and reapply the candidate before uninstall
+      - name: Check the pre-trash original read and both package rollbacks before uninstall
         if: matrix.mode == 'update'
         run: |
           /usr/bin/python3 -B tools/rust-qa/prototype/flatpak/gnome_trial.py \
