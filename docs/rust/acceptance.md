@@ -44,6 +44,35 @@ only the known orderings, then verifies the reimported x64 metadata against
 the original digest. No permission was added. This trial and the Windows
 desktop cross-checks leave the four release builds open.
 
+### Cloud GNOME Wayland at `4137b47b`
+
+GNOME Shell 48.7 with Mutter at 1024 × 768, software Mesa Vulkan, AT-SPI
+and PipeWire ran the extracted Linux x64 archive in isolated sessions.
+The editor SHA-256 was `f52d0f4de2d246efe72a2485ab39d8af15b0651aacbcd7280dbcb30f3b8defba`
+and worker SHA-256 was `8fca1c7c468b1a34b0e484466bb72e76707deb7d8bacc6f795291c868a19b587`.
+The [observer](../../tools/rust-qa/prototype/gnome_desktop.py) identified
+direct children by kernel PPid where per-thread child lists were absent,
+then checked the same executable and argument. Run each line below as
+arguments to `gnome_desktop.py --exe DESKTOP --output NEW_DIRECTORY`
+using the [test prerequisites](../../tools/rust-qa/prototype/README.md).
+Use Nautilus for the log location and a working user journal for the
+native target and tray cases.
+
+| Passed checks | Observations |
+| --- | --- |
+| `--check-permission-draft`, `--check-permission-draft cleanup-read` | Nine stale permission states cleared. A changed URL required the key. A cancelled reload retained the watcher and draft. Read denial blocked cleanup. |
+| `--folder-removal`, `--folder-removal undo`, `--folder-removal rejection` | Checked surviving uploads, pending edits, restart, original files, mappings and the distinction between local refusal and HTTP 403. |
+| `--check-startup-settings`, `--check-permission-draft tray-restart` | One secondary launch, two primary version checks, restart during transfer and preservation of the saved album. |
+| `--check-logs live`, `--check-logs native-target` | Session log through restart, file-manager location, target migration and journal entry with the worker PID. |
+| `--duplicate-names select`, `--duplicate-album-titles isolate`, `--new-folder-scope root` | Selected originals, separate albums and the initial root-only folder scope. |
+| `--large-deletion trash`, `--large-album-unassign recover`, `--mixed-mode-delete trash` | Mirrored deletion, recoverable membership removal and the independent upload folder. |
+| `--scan-revision reload`, `--scan-revision folder-reorder` | Reloaded saved settings and changed folder order. |
+
+The 17-report index SHA-256 was `02e398019c76209cb1ec42bbced854e0f7db7b6bcc01636a3ceea3c9c891e3df`.
+These runs used a synthetic loopback peer. Installed Flatpak and portal
+tests, physical GPU and display behavior, the real Immich server, and the
+Windows VM need separate records.
+
 ## Native x64 prototype evidence
 
 For new Windows x64 evidence, record the local guest run, source revision,

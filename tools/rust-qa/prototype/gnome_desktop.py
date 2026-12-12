@@ -102,6 +102,38 @@ def wait_for(callback, description, timeout=18):
     raise RuntimeError(f'Timed out waiting for {description}')
 
 
+def child_processes(parent, proc):
+    # The per-thread children file requires CONFIG_PROC_CHILDREN or
+    # CONFIG_CHECKPOINT_RESTORE. Minimal kernels still expose PPid in status.
+    tasks = proc / str(parent) / 'task'
+    if (tasks / str(parent) / 'children').exists():
+        for children in tasks.glob('*/children'):
+            try:
+                for pid in children.read_text().split():
+                    yield proc / pid
+            except FileNotFoundError:
+                continue
+    else:
+        expected = f'PPid:\t{parent}'.encode()
+        for path in proc.glob('[0-9]*'):
+            try:
+                if expected in (path / 'status').read_bytes().splitlines():
+                    yield path
+            except (FileNotFoundError, ProcessLookupError):
+                continue
+
+
+def desktop_worker_pids(parent, verbs, proc=Path('/proc')):
+    for path in child_processes(parent, proc):
+        try:
+            if (path / 'exe').resolve().name == 'immich-folder-watch-worker':
+                arguments = (path / 'cmdline').read_bytes().split(b'\0')
+                if any(v in arguments for v in verbs):
+                    yield int(path.name)
+        except (FileNotFoundError, ProcessLookupError):
+            continue
+
+
 def private_trial(exe, output, work, check_autostart, check_chooser, check_grant_label, patched_documents, check_tray, real_server=False, check_startup_settings=False, check_permission_draft=False, check_album_failure=False, check_final_inventory=False, check_logs=False, large_deletion=None, large_unassign=None, mixed_delete=None, duplicate_names=None, duplicate_albums=None, imported_exclusions=None, new_folder_scope=None, filter_entry=None, overlapping_uploads=None, first_folder_album=None, named_mirror=False, library_mirror=False, scan_revision=None, key_display=None, key_import=None, upload_clock=None, cleanup_retry=None, check_appearance=False, pending_filters=None, remote_dates=False, missing_album=None, queue_order=None, download_space=None, paired=None, failure_notification=None, folder_removal=False, large_upload_folder=False, three_modes=False, https_first=False):
     import gi
     gi.require_version('Atspi', '2.0')
@@ -234,6 +266,9 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
             desktop_env['TZ'] = 'Europe/Berlin'
         for schema, key_name in [('org.gnome.desktop.interface', 'enable-hot-corners'), ('org.gnome.desktop.interface', 'enable-animations'), ('org.gnome.desktop.notifications', 'show-banners')]:
             subprocess.run(['gsettings','set',schema,key_name,'false'],check=True)
+        # Start the private accessibility bus with AT-SPI enabled, before
+        # GNOME Shell or the editor can cache a disabled toolkit setting.
+        subprocess.run(['gsettings', 'set', 'org.gnome.desktop.interface', 'toolkit-accessibility', 'true'], check=True)
         run(['pipewire'], 'pipewire.log')
         wait_for((socket.parent / 'pipewire-0').is_socket, 'private PipeWire socket')
         run(['wireplumber'], 'wireplumber.log')
@@ -493,20 +528,7 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
             return {'chooserProcess': pid, 'selectedDirectory': selected.name, 'editorMatched': True}
 
         def worker_pids(verbs):
-            for child_list in Path(f'/proc/{app.pid}/task').glob('*/children'):
-                try:
-                    children_ids = child_list.read_text().split()
-                except FileNotFoundError:
-                    continue
-                for pid in children_ids:
-                    try:
-                        p = Path('/proc') / pid
-                        if (p / 'exe').resolve().name == 'immich-folder-watch-worker':
-                            arguments = (p / 'cmdline').read_bytes().split(b'\0')
-                            if any(v in arguments for v in verbs):
-                                yield int(pid)
-                    except (FileNotFoundError, ProcessLookupError):
-                        continue
+            return desktop_worker_pids(app.pid, verbs)
 
         def worker_pid(verbs=(b'watch',)):
             return next(worker_pids(verbs), None)
