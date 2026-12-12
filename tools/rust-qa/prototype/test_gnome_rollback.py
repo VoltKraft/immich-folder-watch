@@ -62,3 +62,18 @@ class FlatpakSwitchTests(unittest.TestCase):
         with self.assertRaises(AssertionError):
             self.switch()
         self.assertNotIn('rollback', self.report)
+
+
+class LiveDeletionTests(unittest.TestCase):
+    def test_require_the_exact_target_with_its_original_identity_and_expiry(self):
+        before = [(1, 'kept.png', 'kept', 0, None), (2, 'selected.png', 'selected', 0, None)]
+        removed = (2, 'selected.png', 'selected', 1, 'expiry')
+        valid = [before[0], removed]
+        self.assertEqual(trial.check_tombstone(before, valid, 'selected'), removed)
+        for rejected in (before, valid[:1], [before[0], (*removed[:4], None)],
+                         [before[0], (3, *removed[1:])], [before[0], (*removed[:2], 'other', 1, 'expiry')],
+                         [(1, 'kept.png', 'kept', 1, 'expiry'), removed]):
+            with self.subTest(rows=rejected), self.assertRaises(AssertionError):
+                trial.check_tombstone(before, rejected, 'selected')
+        with self.assertRaises(AssertionError):
+            trial.check_tombstone(before, valid, 'kept')

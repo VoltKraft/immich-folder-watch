@@ -46,8 +46,16 @@ Only the package changes. Both the local and remote originals must survive.
 This covers two compatible Rust packages in an isolated installation.
 The signed .NET handover below has different prerequisites.
 
-The hosted jobs
-download the three pinned container images before the trials. The retry
+Add `--check-trash-rollback` on a stock Documents portal without shared
+file locking to test recovery after a mapping change. The installed
+settings worker switches the blocked camera source to a direct grant.
+The candidate must upload just that photo. With the watcher running,
+the observer removes the synthetic photo created by the earlier version
+and checks its Immich trash state. Both package switches must preserve
+the exact tombstone, the other originals and their mappings. The trial
+never restores an old database or empties the server trash.
+
+The hosted jobs download the three pinned container images before the trials. The retry
 delays for registry throttling total at most 150 seconds per image.
 Desktop and worker failures stop their trial immediately.
 

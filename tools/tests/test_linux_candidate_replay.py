@@ -89,7 +89,7 @@ class CandidateReplayTests(unittest.TestCase):
     def test_gnome_runs_independently_and_keeps_no_session_data(self):
         self.assertIn("fail-fast: false", GNOME)
         self.assertIn("mode: [update, repair-portal, three-modes]", GNOME)
-        self.assertIn("--check-rollback --mode update --output results control/" + BUNDLE + " candidate/" + BUNDLE, GNOME)
+        self.assertIn("--check-trash-rollback --check-rollback --mode update --output results control/" + BUNDLE + " candidate/" + BUNDLE, GNOME)
         self.assertIn("--mode repair-portal --output results candidate/" + BUNDLE, GNOME)
         self.assertNotIn("--patched-documents", GNOME)
         self.assertIn("--real-server --three-modes", GNOME)

@@ -227,7 +227,7 @@ jobs:
         if: matrix.mode == 'update'
         run: |
           /usr/bin/python3 -B tools/rust-qa/prototype/flatpak/gnome_trial.py \
-            --check-rollback --mode update --output results control/flatpak/immich-folder-watch.flatpak candidate/flatpak/immich-folder-watch.flatpak
+            --check-trash-rollback --check-rollback --mode update --output results control/flatpak/immich-folder-watch.flatpak candidate/flatpak/immich-folder-watch.flatpak
 
       - name: Repair an existing folder on the stock Documents portal
         if: matrix.mode == 'repair-portal'

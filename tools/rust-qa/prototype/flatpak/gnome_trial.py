@@ -104,7 +104,8 @@ def run(args):
             cmd.extend(['--ro-bind',str(helper),'/app/prototype/flatpak/'+name])
     write(output/'inputs.json', dict(runtime=pins, bundles=bundles, mode=args.mode, patchedDocuments=portal,
                                    observer=sha(observer), helpers=sources, checkPortalUndo=args.check_portal_undo,
-                                   checkPortalHistory=args.check_portal_history, checkRollback=args.check_rollback))
+                                   checkPortalHistory=args.check_portal_history, checkRollback=args.check_rollback,
+                                   checkTrashRollback=args.check_trash_rollback))
     cmd += ['--unsetenv', 'DISPLAY', '--unsetenv', 'DBUS_SESSION_BUS_ADDRESS', '--dir', str(RUNTIME_DIR),
             '--setenv', 'XDG_RUNTIME_DIR', str(RUNTIME_DIR), '--setenv', 'FLATPAK_SYSTEM_DIR', str(SYSTEM),
             '--setenv', 'FLATPAK_USER_DIR', '/tmp/home/.local/share/flatpak',
@@ -313,9 +314,9 @@ def media_identity(paths):
     return {path.name: (path.stat().st_ino, sha(path)) for path in paths}
 
 
-def check_switch(report, index, profile, expected, originals, ready, transfers):
+def check_switch(report, index, profile, expected, originals, ready, transfers, *, prefix=''):
     target, previous = (report['first'], report['second']) if index == 0 else (report['second'], report['first'])
-    phase = 'rollback' if index == 0 else 'reapply'
+    phase = prefix + ('rollback' if index == 0 else 'reapply')
     count = len(transfers)
     files = media_identity(originals)
     # Only the backward step selects a commit explicitly. The ordinary update
@@ -332,7 +333,88 @@ def check_switch(report, index, profile, expected, originals, ready, transfers):
     report[phase] = dict(commit=actual['commit'], retained=expected, originals=files)
 
 
-def exercise_update(report, ip, grant, media, *, rollback=False):
+def mapping_status(profile):
+    from contextlib import closing
+    import sqlite3
+    database = profile/'active/sync-state.db'
+    with closing(sqlite3.connect(database.as_uri()+'?mode=ro', uri=True)) as db:
+        return db.execute('SELECT rowid, relative_path, asset_id, status, tombstone_expires_at_utc '
+                          'FROM sync_entries ORDER BY rowid').fetchall()
+
+
+def check_tombstone(before, after, target):
+    assert [r[:3] for r in after] == [r[:3] for r in before]
+    changes = [(old, new) for old, new in zip(before, after) if old != new]
+    assert len(changes) == 1
+    old, new = changes[0]
+    assert old[2] == target and old[3:] == (0, None)
+    assert new[3] == 1 and new[4]
+    return new
+
+
+def exercise_trash_rollback(report, api, auth, profile, media, camera, received, uploads, ready, transfers):
+    # Reuse the private update fixture. The separate repair-portal trial
+    # covers editing the path in the GUI. Here the installed worker saves it.
+    assert report['grantFlockErrno'] in (errno.ENOSYS, errno.EOPNOTSUPP)
+    count = len(transfers)
+    prior = files_at(profile)
+    draft = installed_worker('describe')
+    assert len(draft['sources']) == 2 and draft['sources'][1]['mode'] == 'uploadAll'
+    command(['flatpak', 'override', '--user', '--filesystem='+str(media), APP])
+    assert command(['flatpak', '--user', 'info', '--file-access='+str(media), REF]) == 'read-write'
+    draft['sources'][1]['path'] = str(media)
+    draft['apiKey'] = auth['x-api-key']
+    installed_worker('save', draft)
+    assert installed_worker('describe')['sources'] == draft['sources']
+    uploads[camera.name] = camera
+    sessions, build = report['sessions'], report['second']
+    sessions.append(desktop('repair-before-unlink', build, ready, profile, transfers))
+    assert len(transfers) == count + 1
+    post = transfers[-1]
+    assert (post['name'], post['method'], post['result'], post['sha256']) == (camera.name, 'POST', 'created', sha(camera))
+    repaired = files_at(profile)
+    assert repaired['databaseInode'] == prior['databaseInode']
+    assert set(prior['rowsAndClocks'][0]) < set(repaired['rowsAndClocks'][0])
+    before = mapping_status(profile)
+    assert len(before) == 5 and all(r[3:] == (0, None) for r in before)
+    victim = uploads['during rollback.png']
+    assert victim == profile.parent/'Private mirror'/'during rollback.png'
+    target, = [r[2] for r in before if r[1] == victim.name]
+    others = {r[1]: r[2] for r in before if r[2] != target}
+    originals = [received, *(file for file in uploads.values() if file != victim)]
+    identities = media_identity(originals)
+
+    def remove_fixture():
+        control(r'0 uploaded\s+·\s+0 downloaded\s+·\s+5 unchanged\s+·\s+0 pending\s+·\s+0 failed',
+                ('label',), pattern=True)
+        assert not victim.is_symlink() and victim.is_file()
+        assert sha(victim) == next(t['sha256'] for t in transfers if t['id'] == target)
+        victim.unlink()
+
+    def deleted():
+        return any(r[2] == target and r[3] == 1 and r[4] for r in mapping_status(profile))
+
+    sessions.append(desktop('live-unlink', build, deleted, profile, transfers, after_map=remove_fixture))
+    after = mapping_status(profile)
+    tombstone = check_tombstone(before, after, target)
+    retained = files_at(profile)
+    assert retained['yaml'] == repaired['yaml'] and retained['databaseInode'] == repaired['databaseInode']
+    for index in (0, 1):
+        assert api.call('GET', '/assets/'+target, headers=auth)['isTrashed']
+        check_switch(report, index, profile, retained, originals, deleted, transfers, prefix='trash-')
+        assert mapping_status(profile) == after and not victim.exists() and media_identity(originals) == identities
+        assert sessions[-1]['reopenedSummary'].endswith('·  0 failed')
+    assert len(transfers) == count + 1 and api.call('GET', '/assets/'+target, headers=auth)['isTrashed']
+    active = api.call('POST', '/search/metadata', {'page':1, 'size':100}, auth)['assets']
+    assert not active.get('nextPage') and {asset['id'] for asset in active['items']} == set(others.values())
+    for original in originals:
+        data = api.call('GET', '/assets/'+others[original.name]+'/original', headers=auth, raw=True)
+        assert data == original.read_bytes()
+    report.update(repairedProfile=repaired, retainedTombstone=tombstone,
+                  serverAssetIds=sorted(others.values()), finalProfile=retained)
+
+
+def exercise_update(report, ip, grant, media, *, rollback=False, trash_rollback=False):
     from immich_server import Peer, PERMISSIONS, create_api_keys, png
     from gnome_named_mirror import observe_transfers, publish
     from first_profile_start import state
@@ -439,6 +521,9 @@ def exercise_update(report, ip, grant, media, *, rollback=False):
         assert ids=={foreign,*(t['id'] for t in original_requests)}
         report['transfers']=transfers
         report['serverAssetIds']=sorted(ids)
+        if trash_rollback:
+            report['beforeRepairAssetIds'] = report.pop('serverAssetIds')
+            exercise_trash_rollback(report, api, auth, profile, media, granted, received, all_uploads, ready, transfers)
 
 
 def edit_direct_path(directory):
@@ -554,7 +639,8 @@ def inside(ip):
             if pins['mode'] in TRANSFER_MODES:
                 command(['gdbus','call','--session','--dest','org.a11y.Bus','--object-path','/org/a11y/bus',
                          '--method','org.freedesktop.DBus.Properties.Set','org.a11y.Status','IsEnabled','<true>'])
-            media = Path.home()/'Portal camera' if pins['mode'] in REPAIR_MODES else Path('/tmp/isolated camera')
+            direct = pins['mode'] in REPAIR_MODES or pins['checkTrashRollback']
+            media = Path.home()/'Portal camera' if direct else Path('/tmp/isolated camera')
             media.mkdir()
             grant = grant_directory(media)
             report['directoryGrant'] = str(grant)
@@ -568,7 +654,8 @@ def inside(ip):
                 report['firstLaunch'] = dict(exit=p.returncode, log=p.stderr.strip())
                 assert p.returncode == 1 and p.stderr.strip() == 'Error: "org.freedesktop.DBus.Error.ServiceUnknown: org.freedesktop.DBus.Error.ServiceUnknown"', p.stderr
             if pins['mode'] == 'update':
-                exercise_update(report, ip, grant, media, rollback=pins['checkRollback'])
+                exercise_update(report, ip, grant, media, rollback=pins['checkRollback'],
+                                trash_rollback=pins['checkTrashRollback'])
             if pins['mode'] in REPAIR_MODES:
                 if pins['checkPortalHistory']:
                     from mapped_portal import trial
@@ -582,6 +669,8 @@ def inside(ip):
                 assert not command(['flatpak','--user','list','--app','--columns=ref'])
                 if pins['mode'] in ('update', 'single-folder', *REPAIR_MODES):
                     assert files_at(Path(report['profile'])) == report['finalProfile']
+                    if 'retainedTombstone' in report:
+                        assert report['retainedTombstone'] in mapping_status(Path(report['profile']))
                     report['retainedOnUninstall'] = True
         assert sha(Path(__file__)) == pins['observer']
         if pins['checkPortalHistory']:
@@ -602,6 +691,8 @@ if __name__ == '__main__':
         parser.add_argument('--mode', choices=('preflight','denied','update','single-folder','login-control','login-profiles',*REPAIR_MODES), required=True)
         parser.add_argument('--check-rollback', action='store_true',
                             help='reopen the updated profile in the previous Flatpak, upload once and update again')
+        parser.add_argument('--check-trash-rollback', action='store_true',
+                            help='repeat the package switch after direct grant repair and one live synthetic unlink')
         parser.add_argument('--check-portal-undo', action='store_true', help='require native Mutter keyboard Undo during portal path correction')
         parser.add_argument('--check-portal-history', choices=('uploadAll', 'sync'),
                             help='compare existing transfers through a supported chooser grant and its direct folder')
@@ -609,6 +700,8 @@ if __name__ == '__main__':
         parser.add_argument('--output', type=Path, required=True)
         parser.add_argument('bundles', nargs='*', type=Path)
         args = parser.parse_args()
+        if args.check_trash_rollback and (not args.check_rollback or args.patched_documents):
+            parser.error('--check-trash-rollback requires --check-rollback and the stock portal')
         if args.check_rollback and args.mode != 'update':
             parser.error('--check-rollback requires --mode update')
         if args.check_portal_undo and args.mode != 'repair-portal':
