@@ -193,7 +193,8 @@ Use the separate migration trials for older application formats.
    update command and selecting another output directory. Verify
    `retainedTombstone`, `trash-rollback` and `trash-reapply`. The chosen
    asset must still be in the server trash. Verify the four remaining
-   server originals against the local files.
+   server originals against the local files. Compare the original reads,
+   final rows and expiry with the [ten-session result](candidate-artifacts.md#gnome-rollback-after-grant-repair-and-deletion).
 
 2. Follow the [installation and update guide](../../tools/rust-qa/prototype/flatpak/README.md#install-in-the-test-account).
    Start from the application menu, sign out and back in with startup
@@ -212,6 +213,27 @@ Use the separate migration trials for older application formats.
    high-contrast dark to high-contrast light. Keep the same watcher and
    check a single upload. Use a GNOME session with the Settings portal
    and Nautilus for the log location check.
+
+### Return to the signed Linux desktop
+
+Use the [signed 3.0.4 fixture and reviewed runtime](../../tools/rust-qa/prototype/shipping-handover/README.md#import-into-a-writable-gnome-profile-and-return-to-net)
+in a disposable account. Keep the matching extracted portable pair in
+`bin` and the candidate bundle beside its original `build.json`. These
+commands run separate private installations against a loopback peer.
+
+```sh
+qa=tools/rust-qa/prototype/shipping-handover
+python3 -B "$qa/linux.py" "$bin/immich-folder-watch-worker" --import-profile "$bin/immich-folder-watch" --output "$results/portable-return"
+python3 -B "$qa/import_receipt.py" "$results/portable-return"
+python3 -B "$qa/linux.py" "$bin/immich-folder-watch-worker" --installed-flatpak "$newer_bundle" --portable-after-update --output "$results/updated-return"
+python3 -B "$qa/import_receipt.py" "$results/updated-return"
+```
+
+Compare with the [two Cloud receipts](candidate-artifacts.md#signed-desktop-and-portable-rust-profile).
+Expect mapping counts 1, 2, 2 on import and 1, 2, 3 after the update
+and a third upload in .NET. Check both languages, refusal to copy into
+the unguarded Flatpak and the original profile after uninstall. Keep
+the private output directories local. Share only the compact receipts.
 
 ## Both x64 desktops
 

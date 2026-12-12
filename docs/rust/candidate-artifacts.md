@@ -142,3 +142,37 @@ return to the candidate. Keep these ZIPs separate from the previous reports.
 | [checksums-control](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49023435375/artifacts/16637832357) | `898deb7fc0b86f08f9222d7f754bf571d49d5c41b756cbb24c667370ff806a1c` |
 | [checksums-candidate](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49023435375/artifacts/16637779344) | `3d80ce2b10ee16b9cfc072a4c5c97fcca069b6f6ea56ee74543162201bfde958` |
 | [gnome-three-modes](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49023435375/artifacts/16637364878) | `d46bab4e5fad35030aa1efe98e449a4f24eb85a2aaef3ea590df20e52d464f75` |
+
+## GNOME rollback after grant repair and deletion
+
+The [replay at `9fc690a0`](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49028016443)
+reproduced both previous checksum lists and both Flatpak build records
+byte for byte. The ten-session update trial used Immich 3.4.2. The last
+two requests in the transfer log are verification reads before trashing
+the synthetic original. Neither package switch after deletion transferred
+any media. See the [rollback observations](../status.md#gnome-rollback-of-the-private-rust-package).
+
+| Report | ZIP SHA-256 |
+| --- | --- |
+| [gnome-repair-portal](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49028016443/artifacts/16640440596) | `5923433d25c7b6019bf363e80979064778220bce2f20fff34bfc60d740d34f44` |
+| [gnome-three-modes](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49028016443/artifacts/16640415934) | `0aa301e5239743fa3d1762535424a3374262f944aff89bfbd4a5113514fa2927` |
+| [checksums-control](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49028016443/artifacts/16639704158) | `666d1d6499ed2842afd61081995892ecd130f788f7a3186ee63d0c3080340ed9` |
+| [gnome-update](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49028016443/artifacts/16639639567) | `31749174145e93d41fdcac1bbcd566115e8edd5b7fa8ae88868f57b56d38d78d` |
+| [checksums-candidate](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49028016443/artifacts/16639209294) | `6c64efd30014ae33a9792db2b5d1beb9b11a1ff3dde6368b1254cd126a2affea` |
+
+## Signed desktop and portable Rust profile
+
+The [portable trial](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49028659353)
+at `91a23dda` used the archived Linux x64 package. The [extended trial](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49029206875)
+at `0e2592ec` repeated it and added a separate private same-ID update.
+The two `receipt.json` files agreed on every field except the digest of
+the underlying session report. In `updated.json` the Rust commit and
+bundle digest matched the original Flatpak build record. Both trials
+verified the same editor and worker as the three-mode replay. These
+tests use a loopback API fixture. No user profile or session log is
+included in either archive.
+
+| Report | ZIP SHA-256 |
+| --- | --- |
+| [Portable import](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49028659353/artifacts/16639957987) | `dd0bc3e447a7a16202de81d95a99cec33a6098f1e13ee71b5229e2224ec0ca82` |
+| [Portable import and Flatpak update](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49029206875/artifacts/16640002880) | `7e40e0d3cf8a6c8a8a97fce82abac48df4dc6dc9871256acb436e5ea3442e43d` |

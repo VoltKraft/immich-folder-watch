@@ -50,15 +50,15 @@ portable and installed package pairs, including the upgrade control.
 A [fresh build from the retained x64 source ZIP](candidate-artifacts.md#linux-x64-archive-reconstruction)
 also reproduced all three candidate files without network access during
 dependency preparation or compilation. Both native package lists matched.
-Independent Windows x64 recompilation and installed rollback on both
-platforms remain open.
+Independent Windows x64 recompilation and installed Windows rollback
+remain open.
 The candidate passed initial setup against Immich 3.4.2, restart, the
 installed update with existing transfers, folder grant repair, uninstall
 and 19 additional GNOME sessions including Job Notebook. The [import
 recovery checks](../status.md#import-recovery-after-independent-review)
 cover the previously unprotected interval before registering a successor.
-The local Windows VM, GNOME login, signed handover and rollback remain
-mandatory. After two failed native chooser trials the [corrected
+The local Windows VM, GNOME login and signed in-place successor checks
+remain mandatory. After two failed native chooser trials the [corrected
 observer](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49005101660)
 verified all three folder modes against Immich 3.4.2 through pause,
 resume and restart. The five mappings and transfer counts survived
@@ -68,9 +68,18 @@ See the [replay receipts](candidate-artifacts.md#gnome-replay-receipts).
 The [installed GNOME rollback](../status.md#gnome-rollback-of-the-private-rust-package)
 retained the original download and two uploads, accepted a third upload
 on the earlier Rust version and returned to the candidate without
-transferring any file twice. The direct grant repair ran in a separate
-profile. RI-AC08 still needs rollback after deletion and repair and the
-corresponding local Windows checks.
+transferring any file twice. The [combined ten-session trial](candidate-artifacts.md#gnome-rollback-after-grant-repair-and-deletion)
+also retained a repaired folder grant, one recoverable deletion, its
+tombstone and four active originals through another downgrade and update.
+The two original reads before trashing matched the deleted asset.
+RI-AC08 still needs the local Windows sequence and target system checks.
+
+The [Linux x64 round trips](candidate-artifacts.md#signed-desktop-and-portable-rust-profile)
+used the actual signed .NET 3.0.4 application, the private Rust Flatpak
+and the portable Rust application. The original application reopened
+the exported pair and uploaded another photo. The portable transfer
+path and refusal of an unguarded direct import passed. These checks do
+not qualify an automatic signed in-place upgrade or the Windows path.
 
 The [signed reference snapshots](../status.md#installed-reference-comparison)
 at the package revision passed 30 imports and six incomplete-WAL refusals

@@ -35,13 +35,15 @@ entries use the project's recorded Keep a Changelog 1.1.0 and SemVer 2.0.0
 references. No version changes are planned for this candidate.
 
 Next, use the [local x64 checklist](rust/candidate-checks.md) with the
-`182d21a4` packages and the `062a5b08` GNOME observer. A healthy local Windows
-Server 2025 VM and a disposable GNOME login on target hardware are still
-needed. The Cloud host has no KVM device. Keep the
-[candidate assessment](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49001733243),
+`182d21a4` packages and test drivers from `0e2592ec`. A healthy local
+Windows Server 2025 VM and a disposable GNOME login on target hardware
+are still needed. The Cloud host has no KVM or FUSE device. The
+[Linux x64](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49001733243/job/150719841690)
+and [experimental Linux ARM64](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49001733243/job/150719841924)
+assessment jobs passed. The hosted x64 GUI comparison met all eleven
+limits on that machine. Target hardware, the signed successor path,
 [Linux findings](rust/acceptance.md#linux-digest-proxy-findings), linked
-inputs and final independent reviews open until verified. RW-01 remains
-accepted. The remaining release gates are open.
+inputs and final independent reviews remain open. RW-01 remains accepted.
 
 ### GNOME rollback of the private Rust package
 
@@ -70,7 +72,7 @@ no transfer of its unprotected file. The [repair and three-mode runs](rust/candi
 both showed zero pending and zero failed after restart. The signed .NET
 handover, login and local hardware checks are still separate.
 
-The next trial repeats the switch after repairing the camera grant and
+The extended trial repeats the switch after repairing the camera grant and
 removing one synthetic local photo while the watcher is running. It
 requires the same remote ID in recoverable trash and the exact local
 tombstone after both package switches and uninstall. Eleven GNOME
@@ -87,6 +89,20 @@ file and one for a camera file one byte larger. The second read is the
 separate upload peer check in `upload_peers.rs` and `reconcile.rs`.
 Require the precise count, HTTP 200, uploaded digest and same asset ID
 on every GET after unlink. Neither package switch may repeat a transfer.
+
+All five [replay jobs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49028016443)
+at `9fc690a0` passed. The [ten-session report](rust/candidate-artifacts.md#gnome-rollback-after-grant-repair-and-deletion)
+shows one download, four uploads and two verification reads of the
+same original. The camera file and removed photo were each 378 bytes
+with different digests. Both reads returned the removed photo's ID and
+hash. The repaired grant allowed exactly one camera upload. After live
+deletion, Immich held the selected asset in recoverable trash and the
+four active originals matched their local bytes. The local tombstone,
+expiry, database identity and all surviving files persisted through
+the downgrade and update. The final restart showed four unchanged,
+zero pending and zero failed. Each second launch activated its existing
+profile. Uninstall preserved the profile. The separate repair and
+three-mode checks finished with zero pending and zero failed.
 
 ### Linux x64 build from the retained archive
 
@@ -137,9 +153,18 @@ claim. The import refused a running or installed donor, missing or
 quarantined history and an unsafe destination. The previous Rust writer
 refused to resume after the donor changed.
 
-The [installed update comparison](../tools/rust-qa/prototype/shipping-handover/README.md)
-checks both languages and the portable route after the private Flatpak
-replaces 3.0.4. The signed successor and actual login tests remain open.
+The [extended trial](rust/candidate-artifacts.md#signed-desktop-and-portable-rust-profile)
+at `0e2592ec` repeated this result and verified the private Flatpak
+update in a separate namespace. The installed Rust desktop explained
+the portable route in English and German. Direct import without the
+predecessor guard was refused. The original profile remained intact.
+After uninstall with data retained, the matching portable Rust pair
+imported the first mapping and uploaded a second photo. The restored
+signed 3.0.4 application reopened both mappings and added a third photo.
+The three uploads matched the originals, each sent once. Twelve GNOME
+tests, ten Linux replay tests and 28 workflow tests passed locally.
+This used an isolated test repository. A signed Rust successor and
+actual login on the target system remain separate.
 
 ### Installed reference comparison
 
