@@ -21,7 +21,7 @@ def diagnostics(output):
         'Timed out waiting for': 'observer timeout',
         'AssertionError': 'assertion failed',
     }
-    frames = re.compile(r'^  File "[^"]*/(gnome_desktop|gnome_trial|immich_server|session)\.py", line ([1-9][0-9]{0,3}),')
+    frames = re.compile(r'^  File "[^"]*/(gnome_desktop|gnome_trial|gnome_three_modes|three_modes|immich_server|session)\.py", line ([1-9][0-9]{0,3}),')
     for name in files:
         file = output / name
         if not file.is_file() or file.is_symlink():

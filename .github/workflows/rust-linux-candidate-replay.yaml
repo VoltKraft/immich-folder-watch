@@ -11,6 +11,8 @@ permissions:
   contents: read
 
 env:
+  # Keep the desktop test driver independent of both measured package revisions.
+  CANDIDATE: 182d21a443d1ee9abe0ae5043bfc22d1c87e9c1d
   CONTROL: cf96c667483b4b6d4bffa360eac7872e8fbd4976
 
 jobs:
@@ -33,7 +35,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ matrix.kind == 'control' && env.CONTROL || github.sha }}
+          ref: ${{ matrix.kind == 'control' && env.CONTROL || env.CANDIDATE }}
           persist-credentials: false
 
       - name: Install native build tools
@@ -61,7 +63,7 @@ jobs:
 
       - name: Rebuild without network access at the original absolute paths
         env:
-          REVISION: ${{ matrix.kind == 'control' && env.CONTROL || github.sha }}
+          REVISION: ${{ matrix.kind == 'control' && env.CONTROL || env.CANDIDATE }}
         run: |
           test "$(git rev-parse HEAD)" = "$REVISION"
           test "$PWD" = "$GITHUB_WORKSPACE"
@@ -106,6 +108,16 @@ jobs:
           e4d92b4fdf8974b2ce0562eed0b7b0ebc73c48e99f943a0b8499de7ff42b3281  portable/immich-folder-watch-linux-x64.tar.gz
           b05be41f76be4dc108395f34f79568672d119fec159f11a16053b99aeb9d1141  flatpak/build.json
           e3e457cb315c0c7872d7394c094b6867547fcb37e49c4aaaad37cc10a98070a4  flatpak/immich-folder-watch.flatpak
+          SUMS
+
+      - name: Require byte identity with the original x64 candidate
+        if: matrix.kind == 'candidate'
+        run: |
+          cd "$OUT"
+          sha256sum --strict --check - <<'SUMS'
+          b32341b8b740d0f217963ba171a928713ecd777223423aae62d189cb527f3ae5  portable/immich-folder-watch-linux-x64.tar.gz
+          c3c471b7184c65161e502e3c3422372828eedbeaa4fb6bdb88c01b5a6828a8e3  flatpak/build.json
+          e929ab3d70ebd9ebf2d841dd279d3c1e7f9b4d6d8ff89c3b66ed9e8d5e89f840  flatpak/immich-folder-watch.flatpak
           SUMS
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -172,7 +184,7 @@ jobs:
           assert receipt["bundleSha256"] == bundle.split()[0]
           PYTHON
           )
-          verify_packages candidate "$GITHUB_SHA"
+          verify_packages candidate "$CANDIDATE"
           if [[ "$MODE" == update ]]; then verify_packages control "$CONTROL"; fi
 
       - name: Prepare the disposable GNOME desktop
@@ -194,7 +206,7 @@ jobs:
         run: |
           tar -xzf candidate/portable/immich-folder-watch-linux-x64.tar.gz -C candidate/portable
           dir=candidate/portable/immich-folder-watch-linux-x64
-          (cd "$dir" && sha256sum --check SHA256SUMS && grep -Fx "$GITHUB_SHA" REVISION.txt)
+          (cd "$dir" && sha256sum --check SHA256SUMS && grep -Fx "$CANDIDATE" REVISION.txt)
           /usr/bin/python3 -B tools/rust-qa/prototype/gnome_desktop.py \
             --exe "$dir/immich-folder-watch" --output results --real-server --three-modes
 

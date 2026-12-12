@@ -27,7 +27,10 @@ steps on the local GNOME test system.
 
 The [x64 replay](../../../../.github/workflows/rust-linux-candidate-replay.yaml)
 rebuilds the previous control and the candidate on separate Ubuntu runners.
-It verifies the control against its recorded workflow digests. Compare
+It pins both package revisions and their six SHA-256 values independently
+of the revision that supplies the GNOME driver. Artifact names end in the
+driver revision. When selecting a different package pair, update the two
+revisions, digests and corresponding replay tests together. Compare
 the candidate's three SHA-256 values with the ordinary run's portable
 archive, Flatpak receipt and bundle before attributing the extra GNOME
 results to that build. The replay checks retained history across update,

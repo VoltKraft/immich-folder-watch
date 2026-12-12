@@ -15,7 +15,6 @@ MODES = {'all': ('uploadAll', 'Upload all files'), 'new': ('uploadNew', 'Upload 
 
 
 def configure(ui, folders, titles, url, key):
-    chooser = ui.choose(folders['all'], folders['all'])
     for role, folder in folders.items():
         if role != 'all':
             ui.click('Add folder')
@@ -32,7 +31,6 @@ def configure(ui, folders, titles, url, key):
     ui.click('Save and apply')
     ui.control('Connection verified and configuration applied', ('label',))
     ui.click('Overview')
-    return chooser
 
 
 def database(profile):
@@ -83,6 +81,10 @@ def verify(app, ui, media, profile, api, token, key):
         folder.mkdir()
     bodies = {name: original(name) for name in PHOTOS}
     paths = {name: folders[name.split('-')[0]]/name for name in PHOTOS}
+    # GNOME 46 can complete a typed directory to its only child, which is
+    # a file. Choose the empty directory first. Both initial photos must
+    # already exist when Save and apply starts the first inventory.
+    chooser = ui.choose(folders['all'], folders['all'])
     for name in ('all-initial.png', 'new-initial.png'):
         paths[name].write_bytes(bodies[name])
     watched_sources = {str(folders[role]): (mode[0], ALBUMS[role]) for role, mode in MODES.items()}
@@ -131,7 +133,7 @@ def verify(app, ui, media, profile, api, token, key):
     resumed = initial | {'all-paused.png', 'mirror-paused.png'}
     live = resumed | {'new-live.png'}
     with observe_transfers(api) as (url, transfers, reads):
-        chooser = configure(ui, folders, ALBUMS, url, key)
+        configure(ui, folders, ALBUMS, url, key)
         first = ui.wait(ui.watcher, 'started all three configured sources')
         ui.wait(lambda: recorded(initial), 'first Upload all and mirror transfer', 60)
         settled(ui)
