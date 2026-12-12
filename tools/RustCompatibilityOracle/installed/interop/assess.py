@@ -100,6 +100,11 @@ UPLOAD_NEW_WATCH_HOSTED_WORKERS = {
     'x86_64': 'bcf1fc5d5f9d05586fef580e936dee1c672f12fecd967f9b30318eca0a15f883',
     'aarch64': '8ee54092e5767fe1755da4db6ecc33bbbd26e42de508d3e3a4c75c89662f8ca6',
 }
+# Native Ubuntu worker receipts from runs 48986273605 and 48988315593.
+RECURSIVE_UPLOAD_NEW_WATCH_HOSTED_WORKERS = {
+    'x86_64': '9ff04c6689be7fe43b31d9ac574fc45736f81379cd304f676521ba39836534e5',
+    'aarch64': '3bc8e397a2d39540f96cbd4bd7939cb8a5d092aff1c71dbaf3fe6737f0ee0fa3',
+}
 WORKER_CONFIG = '/qa/worker-profile/config'
 WORKER_LAUNCH = '#!/bin/sh\nset -eu\nexport XDG_CONFIG_HOME=' + WORKER_CONFIG + '\nexec /app/bin/ifw-performance-worker\n'
 QUALIFIED_SOURCES = {
@@ -182,7 +187,7 @@ def worker_digest(manifest, arch, hosted):
             HELD_DIRECTORY_SOURCES: HELD_DIRECTORY_HOSTED_WORKERS,
             SERVICE_DEFAULT_SOURCES: SERVICE_DEFAULT_HOSTED_WORKERS,
             UPLOAD_NEW_WATCH_SOURCES: UPLOAD_NEW_WATCH_HOSTED_WORKERS,
-            RECURSIVE_UPLOAD_NEW_WATCH_SOURCES: {},  # Pending native Ubuntu measurements.
+            RECURSIVE_UPLOAD_NEW_WATCH_SOURCES: RECURSIVE_UPLOAD_NEW_WATCH_HOSTED_WORKERS,
         }.get(source, HOSTED_WORKERS)
         require(arch in workers, 'The matching native Ubuntu worker must be measured first')
         return workers[arch]
