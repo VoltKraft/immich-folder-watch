@@ -112,6 +112,47 @@ replay trial used synthetic images. Real builds, review of WiX inputs,
 both x64 installs and their [native checks](rust/codex-cloud.md#continue-work-and-return-native-checks)
 remain open.
 
+### Linux x64 package checks on `4137b47b`
+
+The frozen checks, Clippy, formatting and boundaries passed. The test
+runner passed 599 tests, four additional HTTP cases and five loopback
+comparisons. The [namespace runner](rust/codex-cloud.md#work-in-a-restricted-linux-environment)
+ran the four remaining legacy socket tests and one Job Notebook mount test
+separately. All five passed with an ordinary UID, no network and a private
+trusted root. The test binaries had SHA-256
+`1f873fcc4238b94f0956921c0867594be7c2eba097dccfa926aa0ae1aaf613db` and
+`597be556594a5472743b0f6cf181ec464f7636c468430b0dcb699b19893efce1`.
+
+The Cloud x64 desktop and worker came from the release archive with
+SHA-256 `fcec167949cf2cdda84860b23b4b6948ffa1214514cfdb81c6359dcd433ea717`.
+All seven member hashes matched. The extracted worker passed 27 synthetic
+comparisons, including the 16 earlier ones, and six additional cases for
+compressed inventory, dates, large sync, eligible and filtered uploads and
+history. The sync boundary included 100,001 entries. On Flatpak 1.16.6
+the [successor tests](../tools/rust-qa/prototype/shipping-handover/README.md)
+needed an initialized empty system repository. After that change the
+packaged worker refused stale offers and all three injected flush errors,
+recovered, retained the earlier profile and matched nine rows and their IDs
+across four WAL-backed tables without changing the donor.
+
+Cloud Debian reimported the 21,650,152-byte Flatpak with SHA-256
+`e7fd59808c6a07c6a93be19e5f6651d25b59b7e027c5520e920d1b0a9900bb95`.
+In a networkless Bubblewrap home with isolated D-Bus instances, Flatpak
+installed the private `f520698a` bundle and updated it to OSTree commit
+`ccd50beb695b8827a5658810fec983846b2782f613e249e91e0de8dec8905ad1`.
+All nine installed files and metadata matched both receipts. User repair
+kept the new commit and uninstall left only the test data marker in place
+of the installed app. The trial used `--no-deps`. Flathub returned 403
+for the repository description. Running the installed app with Platform
+26.08 and testing signed migration and rollback remain separate checks.
+
+The original Docker VFS pull exhausted disk while expanding the pinned
+Immich image. Its layers were rolled back. No live server test succeeded
+in that attempt. Six cold manual scans with 10,001 synthetic mappings
+wrote 33,153,024 bytes of identical SQLite snapshots. The persistence
+contract requires a fresh paired snapshot while holding the reservation.
+Retain existing generations for recovery.
+
 ## Codex Cloud handoff on 2026-12-12
 
 The [development setup](rust/codex-cloud.md) targets a private Linux x64

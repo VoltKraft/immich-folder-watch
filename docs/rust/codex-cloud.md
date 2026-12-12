@@ -166,6 +166,23 @@ from the same revision on a native Linux host and record the result separately.
 python3 tools/codex-cloud/ifw.py worker --lib linux_legacy::tests::
 ```
 
+On merged-`/usr` Linux x64 with unprivileged user namespaces and Bubblewrap,
+the [namespace checks](../../tools/codex-cloud/namespace-tests.sh) can also
+run in Cloud. Use the exact test binaries from the preceding full build's
+`Running unittests` lines for the application library (`immich_folder_watch`,
+`src/lib.rs`) and Job Notebook (`job_notebook`, `src/main.rs`). Pass their
+absolute paths. Do not select binaries from a previous build.
+
+```bash
+bash tools/codex-cloud/namespace-tests.sh "$worker_lib_test" "$job_notebook_test"
+```
+
+Record the two binary hashes, four socket results and one mount result.
+The helper uses a private root, temporary home and no network. It requests
+the kernel's mount syscall for the bind tests because some container
+policies deny the newer mount API. A host that blocks user namespace
+creation or UID mapping still needs a separate Linux run.
+
 Once the desktop inputs are available, repeat `setup` and `check` without
 `--worker-only`, then run `python3 tools/codex-cloud/ifw.py --defer-legacy-sockets test`
 in the sandbox. Report which checks ran in each environment.

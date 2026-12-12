@@ -18,6 +18,8 @@ def trial(worker, flush_probe=None):
             directory = home / name.lower()
             directory.mkdir(mode=0o700)
             env[name] = str(directory)
+            if name == "FLATPAK_SYSTEM_DIR":
+                subprocess.run(["ostree", f"--repo={directory}/repo", "init", "--mode=bare-user-only"], check=True)
 
         def run(*args, expected=True, inject=None):
             test_env = env if inject is None else {**env, **inject}

@@ -62,6 +62,8 @@ def trial(home, worker, fixture):
         directory = home / key.lower()
         directory.mkdir(mode=0o700)
         env[key] = str(directory)
+        if key == "FLATPAK_SYSTEM_DIR":
+            subprocess.run(["ostree", f"--repo={directory}/repo", "init", "--mode=bare-user-only"], check=True)
     donor = home / '.var/app/io.github.voltkraft.immich-folder-watch/config/immich-folder-watch'
     donor.mkdir(mode=0o700, parents=True)
     (donor / 'config.yaml').write_text('{}\n', encoding='utf-8')

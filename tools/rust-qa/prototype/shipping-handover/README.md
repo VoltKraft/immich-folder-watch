@@ -143,7 +143,10 @@ rows and upload digests are recorded in `result.json` under `importProfile`.
 The Linux worker fixture also interrupts the second handover by injecting an
 I/O error while flushing the retirement directory, registry directory or
 destination directory. To check durable recovery with the packaged worker,
-compile the adjacent observer and keep the JSON output.
+compile the adjacent observer and keep the JSON output. Both worker
+fixtures require `flatpak` and `ostree` in the isolated namespace. Initialize
+a fresh, empty system repository inside the fixture so Flatpak 1.16.6
+can enumerate installed applications before the import offer.
 
 ```sh
 checks=$(mktemp -d)
