@@ -8,7 +8,7 @@ def diagnostics(output):
     # The session log, error messages, screenshots and command lines can
     # contain an ephemeral account credential. Never forward their contents.
     files = ('private-session.log', 'session.log', 'gnome-shell.log', 'direct-folder-desktop.log',
-             'direct-folder-restart-desktop.log', 'desktop.log')
+             'direct-folder-restart-desktop.log', 'desktop.log', 'namespace.log', 'gnome-session.log')
     categories = {
         'cannot open display': 'display unavailable',
         'No such interface': 'missing D-Bus interface',
@@ -21,7 +21,7 @@ def diagnostics(output):
         'Timed out waiting for': 'observer timeout',
         'AssertionError': 'assertion failed',
     }
-    frames = re.compile(r'^  File "[^"]*/(gnome_desktop|gnome_trial|gnome_three_modes|three_modes|immich_server|session)\.py", line ([1-9][0-9]{0,3}),')
+    frames = re.compile(r'^  File "[^"]*/(gnome_desktop|gnome_trial|gnome_three_modes|three_modes|immich_server|session|linux_desktop|import_profile|import_desktop|import_flush|observe_apphost|flatpak_fixture|observe|handover)\.py", line ([1-9][0-9]{0,3}),')
     for name in files:
         file = output / name
         if not file.is_file() or file.is_symlink():

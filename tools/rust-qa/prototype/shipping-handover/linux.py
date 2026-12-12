@@ -53,8 +53,8 @@ def run(args):
     sha = HOST['sha']
     if sha(bundle) != release['sha256'] or sha(signature) != HOST['SIGNATURES']['x86_64']:
         raise ValueError('The release or detached signature differs from its pin')
-    runtime, platform_pin = HOST['deployment'](None, local_refresh=args.local_runtime_update)
-    gl, gl_pin = HOST['graphics_deployment'](None, local_refresh=args.local_runtime_update)
+    runtime, platform_pin = HOST['deployment'](args.hosted_runtime, local_refresh=args.local_runtime_update)
+    gl, gl_pin = HOST['graphics_deployment'](args.hosted_runtime, local_refresh=args.local_runtime_update)
     area = args.output.resolve()
     area.mkdir(mode=0o700, parents=True)
     worker = args.worker.resolve(strict=True)
@@ -265,6 +265,8 @@ def run(args):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--hosted-runtime', type=Path,
+                        help='Use the verified private Platform and GL deployments on the disposable Linux runner')
     parser.add_argument('--local-runtime-update', action='store_true',
                         help='Use the pinned December 2 x64 Platform and matching system GL extension')
     parser.add_argument('--direct-profile-controls', nargs=2, type=Path, metavar=('OLD_HOST', 'ALTERNATE_BUNDLE'),

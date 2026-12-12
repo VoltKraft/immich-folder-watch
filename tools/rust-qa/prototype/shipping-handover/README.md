@@ -60,6 +60,16 @@ python3 -B tools/rust-qa/prototype/shipping-handover/linux.py "$worker" \
   --import-profile "$desktop" --output "$out"
 ```
 
+The [private Linux round trip](../../../../.github/workflows/rust-linux-import-replay.yaml)
+uses this command with `--hosted-runtime` on a disposable Ubuntu runner.
+It verifies the archived x64 executable pair from `182d21a4`, the signed
+3.0.4 deployment and the pinned Platform and GL extension. The isolated
+desktop uses synthetic originals and a loopback HTTP fixture. The compact
+receipt records program hashes, starts, mapping counts, import refusals
+and directory flush recovery. Raw profiles and logs stay on the runner.
+This trial uses the portable Rust application and an exported copy for
+the return to .NET. A signed in-place Flatpak upgrade is a separate trial.
+
 Add `--import-file-logs` to configure the original Flatpak with a relative
 `logs` folder. The signed .NET desktop creates the day's file before the
 switch. After two Rust GUI launches, compare that file's bytes and inode,

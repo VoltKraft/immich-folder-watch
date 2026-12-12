@@ -26,6 +26,10 @@ def holds_file(pid, path):
 
 def control_in(app, log, name, role):
     roles = (role,) if isinstance(role, str) else role
+    # Ubuntu 24.04 calls AT-SPI role 43 "push button".
+    if 'button' in roles:
+        roles = (*roles, 'push button')
+
     def find():
         check_alive(app, log)
         try:
