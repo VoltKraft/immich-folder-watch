@@ -70,6 +70,18 @@ backup generations. Six manual scans in a disposable profile produced six
 identical database snapshots. No automatic pruning was added because old
 import and removal records can still refer to those generations.
 
+### Automated worker comparisons
+
+The extended Cloud runner on the integrated source of `a700ba4b` passed
+598 tests, four additional HTTP cases and five loopback suites, including
+the new profile, settings and recovery checks. The four Linux socket cases
+and Job Notebook mount test remain separate. The development worker also
+passed 16 standalone comparisons including large album removals, overlapping
+deletion, same-name memberships, mixed folder modes, local moves, native
+watches, upload-new shutdown, cleanup retries and disconnected folders.
+These are synthetic Linux results. Both packaged x64 desktops still need
+their [native checks](rust/codex-cloud.md#continue-work-and-return-native-checks).
+
 ## Codex Cloud handoff on 2026-12-12
 
 The [development setup](rust/codex-cloud.md) targets a private Linux x64

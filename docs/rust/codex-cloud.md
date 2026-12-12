@@ -109,8 +109,15 @@ python3 tools/codex-cloud/ifw.py test
   native HTTP cases using a process-local test CA and an untrusted connection.
   The debug worker talks to synthetic loopback peers for upload recovery in
   all three folder modes, duplicate prevention after restart and download
-  order. Allow local sockets and loopback. Successful runs write
-  `accepted_clock.json` and `download_order.json` in the build directory.
+  order. It also checks a changed API URL, settings races, blocked media
+  paths and edits across [remote trash](../../tools/rust-qa/prototype/README.md#edits-during-remote-trash).
+  Allow local sockets and loopback. Successful runs write
+  `accepted_clock.json`, `download_order.json`, `settings_races.json`,
+  `profile_media.json` and `trash_edit.json` in the build directory.
+  The last test needs file generation support and the download reserve on
+  the same filesystem. If the private fixture directory lacks 1 GiB plus
+  16 MiB of headroom, the runner reports the deferral. Repeat with
+  `TMPDIR` on a supported volume with sufficient free space.
   The Job Notebook bind-mount test requires a private mount namespace and
   stays separate.
 - For a shorter test cycle, pass Cargo test options after `worker` or

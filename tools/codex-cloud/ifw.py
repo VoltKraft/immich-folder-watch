@@ -137,9 +137,18 @@ def tests(registry, home, defer_legacy):
     run("cargo", "build", "--frozen", "-p", "immich-folder-watch", "--bin", "immich-folder-watch-worker", cwd=worker)
     binary = BUILD / "worker/debug/immich-folder-watch-worker"
     # These peers need disk space for the download reserve, but no desktop log service.
-    for script, args in (("accepted_clock", ["--expected", "atomic"]), ("download_order", [])):
+    peers = [("accepted_clock", ["--expected", "atomic"]), ("download_order", []),
+             ("settings_races", []), ("profile_media", [])]
+    # The rollback trial also needs a persistent file identity. A container's
+    # small tmpfs may support the identity but lack the download reserve.
+    if shutil.disk_usage(home).free > (1 << 30) + (16 << 20):
+        peers.append(("trash_edit", []))
+    else:
+        print("Deferred trash_edit: run on a generation-capable volume with over 1 GiB free.", flush=True)
+    for script, args in peers:
+        env = dict(os.environ, TMPDIR=home) if script == "trash_edit" else os.environ
         with (BUILD / f"{script}.json").open("wb") as report:
-            python(f"prototype/{script}.py", binary, *args, stdout=report)
+            python(f"prototype/{script}.py", binary, *args, stdout=report, env=env)
         print(f"{script} passed. Report: {report.name}", flush=True)
     if filters:
         print("Partial coverage: four legacy socket tests still require a trusted Linux host.")
