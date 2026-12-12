@@ -9,7 +9,23 @@ import subprocess
 import tempfile
 
 
-def trial(worker, flush_probe=None):
+DATA_HOME = Path("private/missing/nested/data")
+PARENT_LINKS = (".local", ".local/share", "private", "private/missing",
+                "private/missing/nested", str(DATA_HOME))
+
+
+def contents(root):
+    return {p.relative_to(root): (p.stat().st_ino, p.stat().st_mtime_ns,
+                                  p.read_bytes() if p.is_file() else None)
+            for p in root.rglob("*")}
+
+
+def flush_error(probe, directory, witness):
+    return {"LD_PRELOAD": str(probe), "LC_ALL": "C",
+            "IFW_TEST_FLUSH_DIRECTORY": str(directory), "IFW_TEST_FLUSH_WITNESS": str(witness)}
+
+
+def case(worker, flush_probe, parent_link=None, *, manual=False):
     with tempfile.TemporaryDirectory() as temporary:
         home = Path(temporary)
         env = dict(os.environ, HOME=temporary)
@@ -25,6 +41,8 @@ def trial(worker, flush_probe=None):
             test_env = env if inject is None else {**env, **inject}
             result = subprocess.run([worker, *args], env=test_env, capture_output=True, timeout=60)
             assert (result.returncode == 0) == expected, (args, result.stderr)
+            if not expected:
+                assert not result.stdout, args
             return json.loads(result.stdout if expected else result.stderr)
 
         def offer():
@@ -38,10 +56,77 @@ def trial(worker, flush_probe=None):
         shipping.mkdir(parents=True, mode=0o700)
         yaml = shipping / "config.yaml"
         yaml.write_text("logging: {target: file}\n", encoding="utf-8")
+        registry = home / ".local/share/immich-folder-watch-imports"
+        if manual:
+            destination = home / "chosen private copy"
+            args = ("--profile", destination, "import-legacy", shipping)
+            before = contents(shipping)
+            redirected = home / "unrelated"
+            redirected.mkdir(mode=0o700)
+            local = home / ".local"
+            local.symlink_to(redirected, target_is_directory=True)
+            run(*args, expected=False)
+            assert not contents(redirected) and not destination.exists()
+            local.unlink()
+            first = run(*args)
+            assert not first["alreadyImported"]
+            assert json.loads((registry / "installed-profile-v1.json").read_bytes()) == first["importedProfile"]
+            assert run(*args) == dict(first, alreadyImported=True)
+            assert run("select-profile")["path"] == str(destination)
+            assert contents(shipping) == before
+            return dict(refusedLinkedRegistry=True, createdMissingRegistry=True, reopenedChosenCopy=True)
+
+        if parent_link:
+            data = home / DATA_HOME
+            env["XDG_DATA_HOME"] = str(data)
+            witness = home / parent_link
+            before = contents(shipping)
+            assert not witness.exists() and not registry.exists()
+            destination = data / "immich-folder-watch-imported"
+            for attempt in (1, 2):
+                # The first mkdir may survive a failed flush. Renew consent with
+                # the now visible parent and require the very same flush again.
+                proposal = offer()
+                assert not proposal["resume"] and Path(proposal["destination"]) == destination
+                error = confirm(proposal, expected=False,
+                                inject=flush_error(flush_probe, witness.parent, witness))["error"]
+                assert "os error 5" in error, (parent_link, attempt, error)
+                assert witness.is_dir() and not destination.exists()
+                assert not list(data.glob("ifw-import-*"))
+                assert contents(shipping) == before
+                # Reserving the writer may create the empty lock, never a claim.
+                assert set(contents(registry)) <= {Path("writer.lock")}
+            accepted = confirm(offer())
+            assert not accepted["alreadyImported"]
+            claim = registry / "installed-profile-v1.json"
+            assert json.loads(claim.read_bytes()) == accepted["importedProfile"]
+            assert run("select-profile", "--background")["path"] == str(destination)
+            assert (destination / "active/config.yaml").read_bytes() == yaml.read_bytes()
+            assert contents(shipping) == before
+            return dict(refusals=2, confirmedAfterRetry=True)
+
+        if flush_probe:
+            data = home / "first/data"
+            profile = data / "profile"
+            marker = profile / "prototype-v1"
+            describe = ("--profile", profile, "describe")
+            injection = flush_error(flush_probe, data.parent, data)
+            assert not data.parent.exists()
+            for attempt in (1, 2):
+                error = run(*describe, expected=False, inject=injection)["error"]
+                assert "os error 5" in error, (attempt, error)
+                assert data.is_dir() and not marker.exists() and not registry.exists()
+            original = run(*describe)
+            assert marker.is_file()
+            saved = contents(profile)
+            # An existing profile needs no further bootstrap, even if an
+            # unrelated flush of its grandparent would still fail.
+            assert run(*describe, inject=injection)["revision"] == original["revision"]
+            assert contents(profile) == saved
+
         first = offer()
         current = confirm(first)
         previous = Path(first["destination"])
-        registry = home / ".local/share/immich-folder-watch-imports"
         first_claim = (registry / "installed-profile-v1.json").read_bytes()
         generations = []
         links = []
@@ -82,9 +167,7 @@ def trial(worker, flush_probe=None):
                 for label, directory, witness in (("retirement", active, fence),
                                                   ("registry", registry, linked),
                                                   ("destination", pending.parent, pending)):
-                    injection = {"LD_PRELOAD": str(flush_probe), "LC_ALL": "C",
-                                 "IFW_TEST_FLUSH_DIRECTORY": str(directory),
-                                 "IFW_TEST_FLUSH_WITNESS": str(witness)}
+                    injection = flush_error(flush_probe, directory, witness)
                     error = confirm(step, expected=False, inject=injection)["error"]
                     assert "os error 5" in error, (label, error)
                     successor = json.loads(fence.read_bytes())["successor"]
@@ -127,8 +210,24 @@ def trial(worker, flush_probe=None):
             if edit == "in-place":
                 # Reconstruct the on-disk states directly before and after the
                 # no-replace registry publication, keeping both original file IDs.
-                pending.rename(pending.with_name(record["stagingName"]))
-                assert offer()["resume"]
+                stage = pending.with_name(record["stagingName"])
+                before = contents(home)
+                run("--profile", pending / "ordinary", "describe", expected=False)
+                assert contents(home) == before
+                pending.rename(stage)
+                resume = offer()
+                assert resume["resume"]
+                before = contents(home)
+                for reserved in (pending, stage):
+                    run("--profile", reserved / "ordinary", "describe", expected=False)
+                    assert contents(home) == before, reserved
+                run("--profile", pending.with_name(pending.name + "-sibling"), "describe")
+                assert offer() == resume and json.loads(link.read_bytes()) == record
+                stage_id = stage.stat().st_ino
+                resumed = confirm(resume)
+                assert resumed["alreadyImported"] and resumed["importedProfile"] == record
+                assert pending.stat().st_ino == stage_id and not stage.exists()
+                pending.rename(stage)
                 kept = home / "observed-registry-link"
                 link.rename(kept)
                 recovery = offer()
@@ -144,19 +243,14 @@ def trial(worker, flush_probe=None):
         ordinary = home / "independent-rust"
         run("--profile", ordinary, "describe")
 
-        def contents():
-            return {p.relative_to(home): (p.stat().st_ino, p.stat().st_mtime_ns,
-                                          p.read_bytes() if p.is_file() else None)
-                    for p in home.rglob("*")}
-
         for missing in (registry / "installed-profile-v1.json", *links):
             held = home / "temporary-missing-registration"
             missing.rename(held)
-            before = contents()
+            before = contents(home)
             for options in ((), ("--offer-import",), ("--background",)):
                 run("select-profile", *options, expected=False)
             run("--profile", home / "unapproved-import", "import-legacy", shipping, expected=False)
-            assert contents() == before, "A refused launch or import changed the private account"
+            assert contents(home) == before, "A refused launch or import changed the private account"
             run("--profile", ordinary, "describe")
             held.rename(missing)
             assert run("select-profile", "--background")["path"] == str(previous)
@@ -194,10 +288,20 @@ def trial(worker, flush_probe=None):
             releases.append(release)
         return dict(generations=generations, rejectedSuccessorFlushes=failed_flushes,
                     confirmedLoginRemovalBlockedImportUntil=releases,
+                    refusedClaimedAndStagedChildren=True, independentSiblingStarted=True,
                     previousWriterRefused=True, previousTokenRefused=True,
                     earlierProfilePreserved=True, resumedBeforeRegistryLink=True,
                     createdReviewedMissingParent=True, refusedParentInsideFormerProfile=True,
                     disconnectedRootAndIntermediateRefused=True, missingPublishedLinkRefused=True)
+
+
+def trial(worker, flush_probe=None):
+    result = case(worker, flush_probe)
+    result["manualImport"] = case(worker, flush_probe, manual=True)
+    if flush_probe:
+        result["ordinaryBootstrap"] = dict(refusals=2, reopenedExisting=True)
+        result["parentFlushes"] = {name: case(worker, flush_probe, name) for name in PARENT_LINKS}
+    return result
 
 
 if __name__ == "__main__":

@@ -76,6 +76,33 @@ pub fn sync_directory(path: &Path, dir: &Directory) -> Result<()> {
     Ok(())
 }
 
+/// Persist the names leading to a private directory before publishing a
+/// profile marker or import claim. A previous attempt can leave a visible
+/// mkdir after a failed flush, so checking only the missing suffix is unsafe.
+#[cfg(target_os = "linux")]
+pub(super) fn sync_ancestors(root: &ConfigDirectory) -> Result<()> {
+    let path = root.logical_path().canonicalize()?;
+    let home = env::home_dir().and_then(|p| p.canonicalize().ok());
+    let mut held = root.directory().clone();
+    for child in path.ancestors() {
+        // The account home is an existing anchor. Custom data locations
+        // outside it can have a separate chain of freshly created parents.
+        if Some(child) == home.as_deref() {
+            break;
+        }
+        let (Some(parent), Some(name)) = (child.parent(), child.file_name()) else {
+            break;
+        };
+        let directory = Directory::open_root(parent)?;
+        if !directory.open_directory(name)?.same_directory(&held)? {
+            return Err("The profile location changed before its directories were saved.".into());
+        }
+        directory.sync_entries()?;
+        held = directory;
+    }
+    Ok(())
+}
+
 pub fn publish_new(dir: &Directory, name: &str, data: &[u8]) -> Result<()> {
     let mut stage = dir.begin_download(OsStr::new(name))?;
     stage.write_all(data)?;
@@ -119,6 +146,8 @@ impl Profile {
         let root = shipping::open_separate(&path)?;
         let dir = root.directory();
         if !dir.entry_present(OsStr::new(MARKER))? {
+            #[cfg(target_os = "linux")]
+            sync_ancestors(&root)?;
             bootstrap::finish(&root)?;
         }
         Self::open_admitted(&root, None)

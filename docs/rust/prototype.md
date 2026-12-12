@@ -827,10 +827,11 @@ $new = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Immich 
 if ($LASTEXITCODE -eq 0) { .\immich-folder-watch.exe }
 ```
 
-On Linux GNOME the manual command needs an existing `~/.local/share`
-for its registration, even when `XDG_DATA_HOME` points elsewhere. On
-a fresh account where this directory is missing, use the desktop import
-offer. Confirming the offer creates the missing data directories.
+On Linux GNOME the manual command and the desktop import offer both
+register the selected copy under `~/.local/share`, even when the portable
+app uses a different `XDG_DATA_HOME`. On a fresh account the importer
+creates missing directories there. A link in the registration path stops
+the import. Use a separate, existing private parent for your chosen copy.
 
 ```sh
 old="$HOME/.var/app/io.github.voltkraft.immich-folder-watch/config/immich-folder-watch"

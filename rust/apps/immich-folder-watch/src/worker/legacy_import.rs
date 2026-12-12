@@ -266,13 +266,19 @@ pub(super) fn reserved_media_paths() -> Result<Vec<PathBuf>> {
         return Ok(Vec::new());
     };
     let mut paths = retained_destinations(&record)?;
-    if let Ok(destination) = successor::path(&record) {
+    paths.extend(current_import_paths(&record));
+    Ok(paths)
+}
+
+pub(super) fn current_import_paths(record: &Value) -> Vec<PathBuf> {
+    let mut paths = Vec::new();
+    if let Ok(destination) = successor::path(record) {
         paths.push(destination.to_owned());
-        if let (Some(parent), Ok(stage)) = (destination.parent(), stage_name(&record)) {
+        if let (Some(parent), Ok(stage)) = (destination.parent(), stage_name(record)) {
             paths.push(parent.join(stage));
         }
     }
-    Ok(paths)
+    paths
 }
 
 /// Bind the private SQLite files after their first clean close. Only unpublished
@@ -622,25 +628,25 @@ fn import_checked(
         None
     };
     let store_parent = store_path.parent().ok_or("Missing user data directory.")?;
-    if expected_offer.is_some() {
-        // The standard data directories may be absent on a fresh user account.
-        #[cfg(target_os = "linux")]
-        {
-            let (_, missing) = profile::resolve_source(store_parent)?;
-            linux::trusted_directory(
-                store_parent
-                    .ancestors()
-                    .nth(missing.components().count())
-                    .ok_or("Missing import registry ancestor.")?,
-            )?;
-        }
-        shipping::open_separate(store_parent)?;
-    }
     #[cfg(target_os = "linux")]
-    for path in [store_parent, &shipping] {
-        linux::trusted_directory(path)?;
+    {
+        // Both explicit and confirmed imports need the standard registry,
+        // even on a fresh account with a separate XDG data directory.
+        linux::trusted_directory(&shipping)?;
+        let (_, missing) = profile::resolve_source(store_parent)?;
+        linux::trusted_directory(
+            store_parent
+                .ancestors()
+                .nth(missing.components().count())
+                .ok_or("Missing import registry ancestor.")?,
+        )?;
     }
     let store_base = shipping::open_separate(store_parent)?;
+    #[cfg(target_os = "linux")]
+    {
+        linux::trusted_directory(store_parent)?;
+        profile::sync_ancestors(&store_base)?;
+    }
     let store_name = store_path
         .file_name()
         .ok_or("Missing import registry name.")?;
@@ -670,7 +676,10 @@ fn import_checked(
             None => ConfigDirectory::open(parent_path)?,
         };
         #[cfg(target_os = "linux")]
-        linux::trusted_directory(parent_path)?;
+        {
+            linux::trusted_directory(parent_path)?;
+            profile::sync_ancestors(&parent)?;
+        }
         Ok(parent)
     };
     let claim = successor::registration(store)?;

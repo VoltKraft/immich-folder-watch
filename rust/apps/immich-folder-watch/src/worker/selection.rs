@@ -81,6 +81,13 @@ impl Selection {
                 .transpose()?
                 .unwrap_or(false)
         {
+            // An unpublished import still owns its destination. Creating an
+            // ordinary child would occupy it and prevent the staged rename.
+            if let Some(record) = &registered {
+                for reserved in legacy_import::current_import_paths(record) {
+                    profile::shipping::require_disjoint(&reserved, path)?;
+                }
+            }
             return Ok(Self::ordinary(path.clone(), None));
         }
         let selected = match registered {

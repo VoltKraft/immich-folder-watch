@@ -74,6 +74,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- On Linux, the Rust worker now saves newly created parent directories before confirming a first profile or import. Retrying after a disk error checks the same directories again. Manual import also works on a fresh account without an existing `~/.local/share`.
+- Opening an independent Rust profile inside a registered import or its staging folder can no longer block recovery of an interrupted import.
 - After the first scan the Rust editor shows when monitoring is active and stops animating the progress indicator while idle.
 - A watched folder can no longer include a known installed or imported profile during setup, synchronization or restoration. The worker protects private folders during transfers and saves pending arrivals in other folders when a profile conflict stops monitoring.
 - Overview keeps showing the saved destination and folder count while you edit. You can now stop monitoring and reload a rejected draft's saved settings.

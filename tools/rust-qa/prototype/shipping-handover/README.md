@@ -140,9 +140,36 @@ exercise the same second switch. With the original `84103aa` pair, select
 after the third photo. The GNOME observations, returned .NET rows, new Rust
 rows and upload digests are recorded in `result.json` under `importProfile`.
 
-The Linux worker fixture also interrupts the second handover by injecting an
-I/O error while flushing the retirement directory, registry directory or
-destination directory. To check durable recovery with the packaged worker,
+The Linux worker fixture checks that an explicit profile cannot create a
+child inside a registered import. It moves the import back to its recorded
+staging name to simulate an interruption before publication. While the
+registration still exists, neither the missing destination nor the staging
+directory may accept an independent child profile. An ordinary sibling must
+open, and confirming the offer must publish the original staged directory.
+
+The `manualImport` case starts with a link at `~/.local`. Direct import
+must reject the redirected registry without populating either destination.
+After the test removes that link, the same command must create the missing
+registry directories and reopen exactly one copy on retry.
+
+With `--flush-probe`, six separate fresh homes start without `~/.local/share`
+or the custom `$HOME/private/missing/nested/data` directory. For each of the
+six missing path components the observer returns an I/O error when the
+worker flushes its parent after creating the child. Two fresh confirmations
+must fail, including the retry with the child already visible. The donor
+must stay unchanged and the registry must have no claim. A new offer must
+succeed after the fault is removed. Check all six entries in `parentFlushes`
+for two refusals and a successful retry.
+
+Before any import, the `ordinaryBootstrap` case creates an independent
+profile at `$HOME/first/data/profile`. Flushing `first` fails twice after
+`data` appears. The worker must leave the profile marker unpublished
+until the fault is removed. Reopening the established profile with the
+fault enabled must preserve its contents and succeed.
+
+The fixture also injects errors during a later handover while flushing the
+retirement directory, registry directory or destination directory.
+To check durable recovery with the packaged worker,
 compile the adjacent observer and keep the JSON output. Both worker
 fixtures require `flatpak` and `ostree` in the isolated namespace. Initialize
 a fresh, empty system repository inside the fixture so Flatpak 1.16.6
