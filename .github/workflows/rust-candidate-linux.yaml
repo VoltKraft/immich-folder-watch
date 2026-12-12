@@ -63,13 +63,14 @@ jobs:
           /usr/bin/python3 -B -c 'import runpy; runpy.run_path("tools/codeql-rust/stage.py")["prepare_gui"](True)'
           /usr/bin/python3 -B tools/rust-qa/native-notice-input.py cache --fetch-missing
           /usr/bin/python3 -B tools/rust-qa/combined-profile/run.py --output "$REVIEW"
+          /usr/bin/python3 -B tools/rust-qa/prototype/test_build_linux.py
           /usr/bin/python3 -B tools/rust-qa/prototype/test_portable_notices.py
           /usr/bin/python3 -B tools/rust-qa/prototype/flatpak/test_bundle_time.py
 
       - name: Compile the release pair offline and verify the reimported bundle
         run: |
           proto=tools/rust-qa/prototype
-          options=()
+          options=(--replay-stage "ifw-prototype-build-${GITHUB_SHA:0:8}")
           if [[ "$ARCH" == x86_64 ]]; then options+=(--consumer); fi
           /usr/bin/python3 -B "$proto/build_linux.py" "$GITHUB_SHA" --arch "$ARCH" "${options[@]}" \
             --notices "$REVIEW/inventory.json" --output "$OUT/portable"
@@ -138,6 +139,7 @@ jobs:
           tar -xzf "$OUT/portable/immich-folder-watch-$PLATFORM.tar.gz" -C "$trial"
           dir="$trial/immich-folder-watch-$PLATFORM"
           (cd "$dir" && sha256sum --check SHA256SUMS && grep -Fx "$GITHUB_SHA" REVISION.txt)
+          /usr/bin/python3 -B tools/rust-qa/prototype/profile_media.py "$dir/immich-folder-watch-worker" > "$OUT/profile_media.json"
           /usr/bin/python3 -B tools/rust-qa/prototype/immich_server.py "$dir/immich-folder-watch-worker" \
             --output "$OUT/immich.json"
 
@@ -145,6 +147,80 @@ jobs:
         if: matrix.arch == 'x86_64'
         with:
           name: rust-immich-linux-x64-${{ github.sha }}
-          path: artifacts/rust/candidate/immich.json
+          path: |
+            artifacts/rust/candidate/immich.json
+            artifacts/rust/candidate/profile_media.json
+          if-no-files-found: error
+          retention-days: 14
+
+  gnome:
+    needs: build
+    if: github.ref == 'refs/heads/rewrite/rust' && !cancelled()
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [portable, flatpak]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      LIBGL_ALWAYS_SOFTWARE: 1
+      LP_NUM_THREADS: 2
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: rust-${{ matrix.package }}-x86_64-${{ github.sha }}
+          path: candidate
+
+      - name: Prepare the disposable GNOME desktop
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends dbus python3-gi python3-pil \
+            gir1.2-atspi-2.0 gir1.2-glib-2.0 at-spi2-core gnome-shell mutter \
+            xdg-desktop-portal xdg-desktop-portal-gtk xdg-desktop-portal-gnome \
+            bubblewrap flatpak ostree fuse3 gnupg mesa-vulkan-drivers libgl1-mesa-dri \
+            pipewire wireplumber gstreamer1.0-tools gstreamer1.0-pipewire \
+            gstreamer1.0-plugins-good gstreamer1.0-plugins-base
+          gnome-shell --version
+          docker compose version
+
+      - name: Configure the portable application through the GNOME chooser and restart it
+        if: matrix.package == 'portable'
+        run: |
+          tar -xzf candidate/immich-folder-watch-linux-x64.tar.gz -C candidate
+          dir=candidate/immich-folder-watch-linux-x64
+          (cd "$dir" && sha256sum --check SHA256SUMS && grep -Fx "$GITHUB_SHA" REVISION.txt)
+          /usr/bin/python3 -B tools/rust-qa/prototype/gnome_desktop.py \
+            --exe "$dir/immich-folder-watch" --output results --real-server
+
+      - name: Acquire the signed runtime and GL extension on the disposable runner
+        if: matrix.package == 'flatpak'
+        run: |
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          sudo flatpak --system remote-add --from ifw-runtime https://flathub.org/repo/flathub.flatpakrepo
+          for runtime in org.freedesktop.Platform org.freedesktop.Platform.GL.default; do
+            ref="runtime/$runtime/x86_64/26.08"
+            sudo flatpak --system install --noninteractive --no-related --no-deps ifw-runtime "$ref"
+            commit=$(flatpak --system info --show-commit "$ref")
+            ostree --repo=/var/lib/flatpak/repo show --gpg-verify-remote=ifw-runtime "$commit"
+          done
+          bash tools/rust-qa/hosted-linux-namespace.sh prepare
+
+      - name: Install the Flatpak privately and check a single folder grant through restart and uninstall
+        if: matrix.package == 'flatpak'
+        run: |
+          /usr/bin/python3 -B tools/rust-qa/prototype/flatpak/gnome_trial.py \
+            --mode single-folder --output results candidate/immich-folder-watch.flatpak
+
+      - name: Remove the private namespace helper
+        if: always() && matrix.package == 'flatpak'
+        run: bash tools/rust-qa/hosted-linux-namespace.sh cleanup
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rust-gnome-${{ matrix.package }}-${{ github.sha }}
+          path: results/result.json
           if-no-files-found: error
           retention-days: 14

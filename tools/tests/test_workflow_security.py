@@ -343,9 +343,7 @@ class WorkflowSecurityPolicyTests(unittest.TestCase):
 
     def test_private_candidates_are_isolated_and_keep_windows_execution_local(self):
         for name in (WINDOWS_CANDIDATE, "rust-candidate-linux.yaml"):
-            actions = {"actions/checkout", "actions/upload-artifact"}
-            if name == WINDOWS_CANDIDATE:
-                actions.add("actions/download-artifact")
+            actions = {"actions/checkout", "actions/upload-artifact", "actions/download-artifact"}
             self.check_rust_workflow(name, actions)
             source = (WORKFLOWS / name).read_text()
             trigger, jobs = source.split("\njobs:\n", 1)
@@ -379,6 +377,21 @@ class WorkflowSecurityPolicyTests(unittest.TestCase):
         self.assertEqual(trial.count("if: matrix.arch == 'x86_64'"), 2)
         self.assertIn("sha256sum --check SHA256SUMS", trial)
         self.assertIn('immich_server.py "$dir/immich-folder-watch-worker"', trial)
+
+    def test_gnome_trials_use_only_same_run_x64_packages_and_retain_only_results(self):
+        source = (WORKFLOWS / "rust-candidate-linux.yaml").read_text()
+        build, gnome = source.split("\n  gnome:\n", 1)
+        self.assertIn('profile_media.py "$dir/immich-folder-watch-worker"', build)
+        self.assertNotIn("actions/download-artifact", build)
+        self.assertIn("needs: build", gnome)
+        self.assertIn("package: [portable, flatpak]", gnome)
+        self.assertIn("rust-${{ matrix.package }}-x86_64-${{ github.sha }}", gnome)
+        self.assertIn("--gpg-verify-remote=ifw-runtime", gnome)
+        self.assertNotIn("--no-gpg-verify", gnome)
+        self.assertIn("sha256sum --check SHA256SUMS", gnome)
+        self.assertIn("--real-server", gnome)
+        self.assertIn("--mode single-folder", gnome)
+        self.assertEqual(re.findall(r"^ +path: (.+)$", gnome, re.M), ["candidate", "results/result.json"])
 
     def test_archived_windows_reference_runs_only_the_original_compilers_and_linker(self):
         self.check_rust_workflow(WINDOWS_REFERENCE_LINK, {"actions/checkout", "actions/upload-artifact"})

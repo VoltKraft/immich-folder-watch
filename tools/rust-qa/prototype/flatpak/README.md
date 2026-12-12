@@ -15,6 +15,16 @@ credentials. The unsigned candidate uses the shipping ID. **Use a disposable
 account only.** ARM64 requires a successful package build. All installation,
 desktop, migration and rollback checks below apply to x64.
 
+Two separate x64 jobs download the same run's packages and use private
+GNOME sessions and isolated Immich servers. The portable check covers
+[setup through the chooser](../README.md#gnome-first-launch-with-immich-342).
+The installed check verifies the signed Platform and GL extension on the
+temporary runner, then uses the [single-folder trial](#exercise-an-installed-update).
+Only the successful result JSON is retained from each desktop session.
+Package builds, worker tests and these two desktop trials have separate
+results. Still repeat the actual login, hardware, migration and rollback
+steps on the local GNOME test system.
+
 Use a clean checkout at the candidate revision. Install the native tools
 listed in the workflow, including the system Python GLib bindings. These
 commands also work in a prepared checkout with the matching Rust toolchain.
@@ -23,6 +33,13 @@ so Flatpak can validate the original scalable icon. The workflow loads the
 SVG before compilation. Native builds remap the temporary project, registry
 and target directory prefixes. The stripped ELF checks reject embedded
 build paths. This leaves the isolated Ubuntu offline recipe unchanged.
+The native release build records its staging name in the log. Cargo
+includes the original remapping flags in code generation. For a repeat
+use the same compiler, build inputs, checkout, temporary parent and target
+paths. Set `--replay-stage` to the recorded basename. The candidate jobs
+use the first eight commit digits as shown below. The builder refuses
+pre-existing directories and links. Compare the archive and binaries
+with a fresh build before claiming reproducibility.
 For a fresh build, run `bash tools/rust-qa/install-toolchain.sh "$target"`
 after setting `target` and before checking the compiler.
 
@@ -46,6 +63,7 @@ python3 -B -c 'import runpy; prepare = runpy.run_path("tools/codeql-rust/stage.p
 python3 -B "$qa/native-notice-input.py" cache --fetch-missing
 python3 -B "$qa/combined-profile/run.py" --output "$review"
 python3 -B "$qa/prototype/build_linux.py" "$revision" --arch "$arch" \
+  --replay-stage "ifw-prototype-build-$(printf '%.8s' "$revision")" \
   --notices "$review/inventory.json" --output "$out/portable"
 archive="$out/portable/immich-folder-watch-$platform.tar.gz"
 digest=$(sha256sum "$archive" | cut -d' ' -f1)

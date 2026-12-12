@@ -1,5 +1,6 @@
 """Build the native Linux prototype or its Flatpak upgrade host from one Git commit and reviewed offline inputs."""
 import argparse
+from contextlib import contextmanager
 import fcntl
 import hashlib
 import json
@@ -168,10 +169,30 @@ def build(args, source, work, revision, env):
     return receipt
 
 
+@contextmanager
+def staging_directory(replay):
+    # Cargo includes the complete remap flags in the target fingerprint. An
+    # offline reconstruction therefore needs the original directory name,
+    # even though its absolute path is absent from the stripped programs.
+    if replay is None:
+        with tempfile.TemporaryDirectory(prefix='ifw-prototype-build-') as name:
+            yield Path(name)
+        return
+    if not re.fullmatch(r'ifw-prototype-build-[a-z0-9_]{8}', replay):
+        raise ValueError('Expected the original build directory basename')
+    root = Path(tempfile.gettempdir()) / replay
+    root.mkdir(mode=0o700, exist_ok=False)
+    try:
+        yield root
+    finally:
+        shutil.rmtree(root)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('revision', help='Git commit containing the prototype sources')
     parser.add_argument('--output', type=Path, required=True, help='directory for binaries, bundle and receipt')
+    parser.add_argument('--replay-stage', help='original temporary basename for a native host reconstruction')
     parser.add_argument('--target-dir', type=Path,
                         help='dedicated local Cargo compilation cache')
     parser.add_argument('--arch', choices=sorted(LINUX_PLATFORMS), default='x86_64',
@@ -200,8 +221,8 @@ def main():
     args.output.mkdir(parents=True, exist_ok=True)
     args.target_dir = (args.target_dir or CACHE / ('prototype-noble-release-target' if args.ubuntu else 'prototype-release-target')).resolve()
     args.target_dir.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix='ifw-prototype-build-') as temp:
-        work = Path(temp)
+    with staging_directory(args.replay_stage) as work:
+        print('Build staging directory:', work.name, flush=True)
         source = work / 'source'
         env = {**os.environ, 'PATH': str(CACHE / 'toolchain/bin') + os.pathsep + os.environ['PATH'],
                'CARGO_HOME': str(work / 'cargo'), 'CARGO_TARGET_DIR': str(args.target_dir),
