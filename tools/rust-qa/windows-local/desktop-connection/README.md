@@ -803,6 +803,24 @@ the message component's owner after each operation, and its removal at
 uninstall. Check that the database, all three original files, their asset
 IDs and the account time survive the final repair and uninstall.
 
+### Test the two private x64 candidate installers
+
+Use the [candidate checklist](../../../../docs/rust/candidate-checks.md#repeat-the-private-msi-upgrade)
+to obtain the original 0.2.1870 and 0.2.1877 installers and receipts.
+This trial reuses the event-message checks above. The guest uses the
+exact two prebuilt MSIs. It needs the pinned VC++ runtime installer
+and no WiX packages. The host checks both MSIs and both receipts before
+creating the evidence disk. The protected guest checks them again
+before installation.
+
+After `desktop-ready.json` appears, create `load-observer` as above.
+The six stages are install, repair, live upgrade refusal, upgrade after
+Quit, repair of the new version and uninstall. The two generation
+directories contain only `prototype.msi` and `build.json`. Check the
+original media hashes, all six operation receipts and the cabinet
+contents using the same host verifier. Retain the completed
+`verified.json` with the private evidence.
+
 ### Upgrade the installed WPF desktop with the private Rust client
 
 Use the original x64 3.0.4 release MSI, the repeated portable build from

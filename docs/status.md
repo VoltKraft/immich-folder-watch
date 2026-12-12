@@ -37,12 +37,35 @@ references. No version changes are planned for this candidate.
 Next, use the [local x64 checklist](rust/candidate-checks.md) with the
 `182d21a4` packages and the `c131bf72` observer. A healthy local Windows
 Server 2025 VM and a disposable GNOME login on target hardware are still
-needed. The Cloud host has no KVM device. Keep the [installed reference
-comparison](https://github.com/VoltKraft/immich-folder-watch/actions/runs/48998684679),
-the [candidate assessment](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49001733243),
+needed. The Cloud host has no KVM device. Keep the
+[candidate assessment](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49001733243),
 [Linux findings](rust/acceptance.md#linux-digest-proxy-findings), linked
 inputs and final independent reviews open until verified. RW-01 remains
 accepted. The remaining release gates are open.
+
+### Private Windows upgrade media
+
+The [local VM procedure](rust/candidate-checks.md#repeat-the-private-msi-upgrade)
+now exercises both original x64 installers from `cf96c667` and `182d21a4`.
+The historical 0.1.4 compatibility check stays separate. All 51 desktop
+supervisor tests passed with PowerShell and a private 8 MiB tmpfs.
+The Linux host staged the four pinned inputs, copied both MSIs and
+receipts through a FAT evidence image and verified both twelve-file
+cabinets and the shared event component GUID. A host simulation with
+six synthetic operation records rejected a stale event registration
+after upgrade. Windows Installer,
+the Start menu, transfers and profile retention need the local VM.
+
+### Installed reference comparison
+
+At `7cc248d8` the signed .NET worker passed both launch orders and
+restart after upload in the [Linux x64](https://github.com/VoltKraft/immich-folder-watch/actions/runs/48998684679/artifacts/16630649741)
+and [Linux ARM64](https://github.com/VoltKraft/immich-folder-watch/actions/runs/48998684679/artifacts/16631256934)
+comparisons. All six archived databases passed SQLite integrity checks.
+Each architecture retained one row before and after the return and two
+after restart. The dedicated test program leaves peer credentials
+unmeasured and complete installed handover unqualified. The separate
+assessment of `182d21a4` remains outstanding.
 
 ### Import recovery after independent review
 

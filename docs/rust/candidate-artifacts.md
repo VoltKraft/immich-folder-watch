@@ -51,6 +51,11 @@ They are not published downloads.
 | --- | --- |
 | `ifw-windows-x64-182d21a4-private-test.zip` | `d76c24be68ca1a9d1f2608f7160a088b492beb3b09d0f0d2ae6ba75f75ae0cdc` |
 | `ifw-linux-x64-182d21a4-private-test.zip` | `6c6bae07488a90c9cbce3eaf576da3226e5fd7a02ac6cbb834e43f4ec58b9722` |
+| `control/ifw-windows-x64-cf96c667-control.zip` | `45b2b9ae018606951a0389c6eb9c37e672c78958d0d5d7e6bef9e0619616dfe1` |
+
+The Windows control is a separate, unchanged [Actions ZIP](https://github.com/VoltKraft/immich-folder-watch/actions/runs/48994759253/artifacts/16626400546)
+for the [private MSI upgrade](candidate-checks.md#repeat-the-private-msi-upgrade).
+Use `control/SHA256SUMS` from that directory. The two test kits are unchanged.
 
 ## Original Actions ZIPs
 

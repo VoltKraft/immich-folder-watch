@@ -70,6 +70,33 @@ Keep MSI administration in the disposable VM.
    with immediate and delayed move, a surviving link and cancellation of
    a pending deletion. Only a confirmed final unlink may trash the asset.
 
+### Repeat the private MSI upgrade
+
+Run this additional check on a fresh VM. Keep the 0.1.4 compatibility
+trial above separate. Extract the [0.2.1870 control archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/48994759253/artifacts/16626400546)
+from `cf96c667` and the 0.2.1877 MSI archive from `182d21a4` into separate
+directories. Verify the [archive digests](candidate-artifacts.md#private-cloud-test-copies).
+Use the control only for this upgrade test. It predates the import
+recovery fixes. Set `old` and `new` to the two directories and use
+the 0.2.1877 portable ZIP and `windows-package.json` as in step 2.
+
+Follow the [VM observer procedure](../../tools/rust-qa/windows-local/desktop-connection/README.md#test-the-two-private-x64-candidate-installers)
+during the first command. Run the second after shutdown.
+
+```sh
+vm=tools/rust-qa/windows-local/desktop-connection
+python3 -B "$vm/install.py" "$windows_iso" "$python_zip" "$product_zip" "$package_receipt" "$msi_evidence" \
+  --trial prototype-msi --storage encrypted-local --guest-ram-mib 3072 \
+  --prototype-candidate-inputs "$old/prototype.msi" "$old/build.json" \
+    "$new/prototype.msi" "$new/build.json" "$vc_redist_x64"
+python3 -B "$vm/prototype_msi_disc.py" "$msi_evidence"
+```
+
+Check for Installer error 1603 only while the older watcher is running.
+Both repairs must restore the worker and message DLL. Check the owner
+of the event source after each operation. Require three distinct uploads
+and unchanged original files, settings and transfer records after removal.
+
 ### Verify the Windows installation
 
 After the upgrade and again after repairing the new version, run this

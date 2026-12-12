@@ -102,13 +102,13 @@ def event_provider(events, resource, build):
     return dict(clients=clients, values=values, formatted=formatted)
 
 
-def build_generation(version, volume, update):
+def build_generation(version, volume, update, *, prebuilt=False):
     target = STATE/version
     export = volume/version
     export.mkdir()
-    if update and version == 'old':
+    if prebuilt or (update and version == 'old'):
         target.mkdir()
-        for source, name in [('old.msi', 'prototype.msi'), ('old-build.json', 'build.json')]:
+        for source, name in [(version+'.msi', 'prototype.msi'), (version+'-build.json', 'build.json')]:
             shutil.copyfile(HERE/source, target/name)
             shutil.copyfile(target/name, export/name)
     else:
@@ -139,14 +139,25 @@ def exercise(volume, *, update=False):
     runtime = json.loads(runtime_receipt.read_bytes())
     assert runtime['signature'] == 'Valid' and runtime['exitCode'] == 0
     shutil.copyfile(runtime_receipt, volume/'runtime.json')
-    if update:
+    candidate = (HERE/'candidate_msi_pair.py').is_file()
+    if candidate:
         import runpy
+        pair = runpy.run_path(str(HERE/'candidate_msi_pair.py'))
+        originals = pair['verify_pair'](HERE)
+        for generation, build in originals.items():
+            CODES[generation] = build['productCode']
+            VERSIONS[generation] = build['version']
+    elif update:
         CODES.update(old='{9015D383-314B-5531-824A-48CD9A7CDEEC}', new='{AE770D0F-3583-512C-9B5A-12A7ED6CE2AE}')
         VERSIONS.update(old='0.1.3', new='0.1.4')
+    if update:
+        import runpy
         events = runpy.run_path(str(HERE/'prototype_msi_events.py'))
         resource = Path(os.environ['CommonProgramFiles'])/'Immich Folder Watch'/events['DLL']
         event_provider(events, resource, None)
-    facts = {generation: build_generation(generation, volume, update) for generation in CODES}
+    facts = {generation: build_generation(generation, volume, update, prebuilt=candidate) for generation in CODES}
+    if candidate:
+        pair['verify_pair'](STATE, exported=True)
     assert not products() and not BIN.exists() and not LINK.exists()
     phases = (*STAGES[:-1], 'repair-update', 'uninstall') if update else STAGES
     for stage in phases:
@@ -222,7 +233,7 @@ def main():
         elif (HERE/'legacy-service.msi').is_file():
             import runpy
             runpy.run_path(str(HERE/'service_migration.py'))['system_trial'](globals(), volume)
-        elif (HERE/'old.msi').is_file():
+        elif (HERE/'old.msi').is_file() or (HERE/'candidate_msi_pair.py').is_file():
             exercise(volume, update=True)
         elif (HERE/'NativeEventLog.wxs').is_file():
             import runpy

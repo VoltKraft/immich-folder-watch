@@ -88,6 +88,22 @@ def stage_event_update(root, seed, package, old, old_receipt, sdk, extension, me
     return {entry.name: sha(entry) for entry in directory.iterdir()}, facts
 
 
+def stage_candidate(root, seed, receipt, old, old_build, new, new_build):
+    directory = seed/'prototype-msi'
+    directory.mkdir()
+    for name, source in [('old.msi', old), ('old-build.json', old_build),
+                         ('new.msi', new), ('new-build.json', new_build)]:
+        shutil.copyfile(source, directory/name)
+    pair = runpy.run_path(str(HERE/'candidate_msi_pair.py'))
+    builds = pair['verify_pair'](directory)
+    pair['verify_payload'](builds['new'], receipt)
+    for name in ('candidate_msi_pair.py', 'prototype_msi_system.py', 'prototype_msi_launch.ps1',
+                 'prototype_msi_events.py', 'prototype_msi_event_read.ps1'):
+        shutil.copyfile(HERE/name, directory/name)
+    create_evidence_disk(root, directory)
+    return {entry.name: sha(entry) for entry in directory.iterdir()}
+
+
 def create_evidence_disk(root, directory):
     disk = root/'msi-results.fat'
     with disk.open('xb') as stream:
@@ -107,10 +123,13 @@ def retrieve(root, output, required):
     local_disk = output/'installer-results.fat'
     subprocess.run(['cp', '--sparse=always', '--', disk, local_disk], check=True)
     missing = {}
-    inputs = json.loads((output/'inputs.json').read_bytes())['msiBuildInputs']
+    trial = json.loads((output/'inputs.json').read_bytes())
+    inputs = trial['msiBuildInputs']
+    candidate = 'candidate_msi_pair.py' in inputs
     update = 'old.msi' in inputs
     old_results = ('prototype.msi', 'build.json') if update else BUILD_RESULTS
-    for name in [*(f'old/{item}' for item in old_results), *(f'new/{item}' for item in BUILD_RESULTS),
+    new_results = old_results if candidate else BUILD_RESULTS
+    for name in [*(f'old/{item}' for item in old_results), *(f'new/{item}' for item in new_results),
                  *(stage+suffix for stage in (UPDATE_STAGES if update else STAGES) for suffix in ('.log', '.json')),
                  'error.txt', 'runtime.json', 'started.json', 'preflight.json', *(['BOUND.ID'] if update else [])]:
         target = destination/name
@@ -125,6 +144,10 @@ def retrieve(root, output, required):
             raise RuntimeError(f'Missing guest MSI output: {list(missing)}')
         if update:
             assert sha(destination/'BOUND.ID') == inputs['BOUND.ID']
+            if candidate:
+                runpy.run_path(str(HERE/'candidate_msi_pair.py'))['verify_pair'](destination, exported=True, inputs=trial)
+                local_disk.unlink()
+                return
             verify_old_event_inputs(destination/'old', inputs)
         for variant in (('new',) if update else ('old', 'new')):
             built = destination/variant
@@ -159,7 +182,9 @@ def verify_native_outputs(directory, inputs):
     assert start['scriptSha256'] == inputs['msiBuildInputs']['prototype_msi_system.py']
     media = inputs['msiBuildInputs']
     update = 'old.msi' in media
-    assert start['builderSha256'] == media['build_event_update.py' if update else 'build.py']
+    candidate = 'candidate_msi_pair.py' in media
+    builder = 'candidate_msi_pair.py' if candidate else ('build_event_update.py' if update else 'build.py')
+    assert start['builderSha256'] == media[builder]
     preflight = json.loads((directory/'preflight.json').read_bytes())
     assert preflight['actorSid'] == 'S-1-5-18' and preflight['utf8Mode'] == 1
     builds = {}
@@ -168,7 +193,13 @@ def verify_native_outputs(directory, inputs):
         ('old', '0.1.1', '37e3c37c34615a39285dd168b948ee133ca76ac7', '{05D4DFF1-D616-5CD2-880E-760E0CEC3676}'),
         ('new', '0.1.2', inputs['revision'], '{0E974178-92D9-51C6-A606-DB548D43B689}'),
     )
-    if update:
+    if candidate:
+        assert sha(directory/'BOUND.ID') == media['BOUND.ID']
+        pair = runpy.run_path(str(HERE/'candidate_msi_pair.py'))
+        originals = pair['verify_pair'](directory, exported=True, inputs=inputs)
+        versions = tuple((name, facts['version'], facts['revision'], facts['productCode'])
+                         for name, facts in originals.items())
+    elif update:
         verify_old_event_inputs(directory/'old', media)
         assert sha(directory/'BOUND.ID') == media['BOUND.ID']
         expected = inputs['msiEventUpdateBuild']
@@ -183,7 +214,7 @@ def verify_native_outputs(directory, inputs):
         assert inputs['revision'] == versions[1][2]
     for variant, version, revision, code in versions:
         build = builds[variant] = json.loads((directory/variant/'build.json').read_bytes())
-        if update and variant == 'new':
+        if update and not candidate and variant == 'new':
             assert {k: v for k, v in build.items() if k not in ('sha256', 'repeatedSha256')} == expected
             assert build['templateSha256'] == builds['old']['templateSha256']
             assert build['eventMessages']['sha256'] == builds['old']['eventMessages']['sha256']

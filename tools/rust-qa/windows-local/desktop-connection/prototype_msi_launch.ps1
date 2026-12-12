@@ -15,7 +15,9 @@ try {
     if (-not ([IO.File]::Exists($python) -and [IO.File]::Exists($entry))) {
         throw 'Missing executable or script in the protected provisioning directory.'
     }
-    $builder = if ([IO.File]::Exists((Join-Path $code 'old.msi'))) {
+    $builder = if ([IO.File]::Exists((Join-Path $code 'candidate_msi_pair.py'))) {
+        'candidate_msi_pair.py'
+    } elseif ([IO.File]::Exists((Join-Path $code 'old.msi'))) {
         'build_event_update.py'
     } elseif ([IO.File]::Exists((Join-Path $code 'service-portable.json'))) {
         'service_migration_portable.py'
