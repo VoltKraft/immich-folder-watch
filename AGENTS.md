@@ -167,6 +167,8 @@ remote rename, a cold restart and recovery on GNOME and the local NTFS guest.
 For [local deletion with independent upload inboxes](tools/rust-qa/prototype/README.md#local-mirror-deletion-with-independent-upload-inboxes),
 verify the exact soft-trash request and all surviving mappings after restart.
 Exercise copies appearing during the global album query and local comparison.
+For [remote trash while editing](tools/rust-qa/prototype/README.md#edits-during-remote-trash),
+verify the held original, recovery copy and rolled-back mapping on both x64 workers.
 For [membership removal in a large album](tools/rust-qa/prototype/README.md#removing-a-photo-from-a-large-immich-album),
 check the original local file in recovery, edits through an open handle and
 the asset's surviving membership in another Immich album.

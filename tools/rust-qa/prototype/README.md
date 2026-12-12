@@ -801,6 +801,26 @@ python3 -B tools/rust-qa/prototype/permission_oracle.py "$bin/immich-folder-watc
   artifacts/rust/rw03-permission-requests/signed-01/observations.jsonl
 ```
 
+## Edits during remote trash
+
+Run on a private x64 NTFS volume or on Linux x64 with a file generation
+supported by the worker (ext4, Btrfs or tmpfs). Leave over 1 GiB free
+for the download reserve. Supply the extracted worker.
+
+```sh
+python3 -B tools/rust-qa/prototype/trash_edit.py "$worker"
+```
+
+The loopback peer removes a photo from the inventory and reports it in
+trash. A same-size edit with the old timestamp must stay visible. After
+restoring the original bytes, write through the editor handle after the
+worker exits. The recovery file must retain that identity and edit. The
+test then puts the synchronized row back to simulate rollback and restores
+the asset on the server. Check the completed tombstone with no extra uploads
+or trash requests for a named album, library root and album subfolder.
+This tests the state after rollback. Use the separate guest interruption
+trials for power loss.
+
 ## Show the saved API key on GNOME
 
 Run the [ordinary desktop observer](gnome_key_display.py) with the extracted

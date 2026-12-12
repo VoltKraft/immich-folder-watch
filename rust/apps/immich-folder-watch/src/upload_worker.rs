@@ -700,13 +700,15 @@ impl UploadWorker {
             .filter(|s| s.sync && !s.album.is_empty())
             .map(|s| s.resume_scope)
             .collect::<HashSet<_>>();
-        if !named.is_empty() {
+        if self.sources.iter().any(|source| source.sync) {
             self.removals = Some(pending::Journal::open_removals(
                 directory.clone(),
                 path,
                 profile_id,
                 &self.account,
             )?);
+        }
+        if !named.is_empty() {
             match pending::Journal::open_memberships(
                 directory.clone(),
                 path,
@@ -1753,11 +1755,14 @@ impl Source {
     }
 
     fn parent(&self, relative: &Path) -> io::Result<Directory> {
-        let mut parent = self
+        let root = self
             .root
             .as_ref()
-            .ok_or_else(|| io::Error::other("watch root is closed"))?
-            .clone();
+            .ok_or_else(|| io::Error::other("watch root is closed"))?;
+        Self::parent_from(root.clone(), relative)
+    }
+
+    fn parent_from(mut parent: Directory, relative: &Path) -> io::Result<Directory> {
         for component in relative.parent().into_iter().flat_map(Path::components) {
             let Component::Normal(name) = component else {
                 return Err(io::Error::other("invalid relative media path"));

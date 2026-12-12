@@ -1041,7 +1041,16 @@ against the exact Immich original before trashing. On Linux this can require
 reading existing local photos when the watcher starts.
 
 For deletion in the opposite direction, leave the photo in the Immich
-trash until the watcher has seen it there. If the photo has already been
+trash until the watcher has seen it there. Once the worker verifies the
+original bytes, it moves the local file into
+`.ifw-internal-album-removals/<generation>/` beside its old location.
+This also covers unassigned files and album subfolders in a library mirror.
+Edits made through a still-open file follow it into recovery. These files
+continue to occupy disk space. Check them before removing them manually.
+If a move was interrupted, restart with the same profile. The worker
+checks the recorded file and directory identities before completing the
+database update. If it cannot verify them, preserve both locations for
+inspection. If the photo has already been
 permanently deleted and Immich returns HTTP 404 for its ID, the prototype
 keeps the local copy and its database mapping.
 

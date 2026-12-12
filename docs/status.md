@@ -31,6 +31,22 @@ The Cloud proxy returned HTTP 403 for both standards websites. Changelog
 entries use the project's recorded Keep a Changelog 1.1.0 and SemVer 2.0.0
 references. No version changes are planned for this candidate.
 
+### Recover edits while mirroring Immich trash
+
+The restored worker at `f520698a` unlinked the local photo after confirming
+remote trash. A still-open editor wrote bytes that were lost on close.
+The [new comparison](../tools/rust-qa/prototype/README.md#edits-during-remote-trash)
+passed on Cloud Linux x64 tmpfs for named albums, root files and album
+subfolders. Independent review identified a restart gap for library mirrors
+when the server restored an asset before the interrupted mapping committed.
+The comparison now includes that rollback state for all three locations.
+The first implementation also held back an edited membership removal.
+Restoring the existing membership recheck while keeping the trash change
+stamp fixed that regression. All 15 ordinary `album_unassign.py` cases,
+`sync_flow.py`, `overlap_delete.py` and `purged_asset.py` passed. Repeat with
+both extracted x64 workers on native filesystems. Power loss and desktop
+checks remain separate.
+
 ## Codex Cloud handoff on 2026-12-12
 
 The [development setup](rust/codex-cloud.md) targets a private Linux x64

@@ -1540,7 +1540,7 @@ impl Source {
         let now = utc(SystemTime::now())?;
         let mut mappings = self.index_mappings(rows)?;
         let mut guarded_ids = HashSet::new();
-        if !self.album.is_empty() {
+        if !self.album.is_empty() || removals.as_ref().is_some_and(|j| !j.entries.is_empty()) {
             let mut check = removal::Inventory {
                 root: &root,
                 storage,
@@ -2480,24 +2480,18 @@ impl Source {
             return Err(problem("remote asset state changed; local file retained"));
         }
         let original = original.finish();
-        if super::repairs::digest(&mut held)? != original {
+        let stamp = held.change_stamp()?;
+        if super::repairs::digest(&mut held)? != original || held.change_stamp()? != stamp {
             return Err(problem(
                 "remote original or local file changed; local file retained",
             ));
         }
-        let generation = if album.is_some() {
-            let journal = removals.ok_or_else(|| {
-                problem("the private album recovery history is unavailable; original retained")
-            })?;
-            let mark = tombstone_record(row, self.mapping()?)?;
-            Some((
-                removal::prepare(journal, &parent, row, &held, &original, &mark)?,
-                mark,
-            ))
-        } else {
-            None
-        };
-        if let Some(album) = album {
+        let mark = tombstone_record(row, self.mapping()?)?;
+        let journal = removals.ok_or_else(|| {
+            problem("the private album recovery history is unavailable; original retained")
+        })?;
+        let generation = removal::prepare(journal, &parent, row, &held, &original, &mark)?;
+        let stamp = if let Some(album) = album {
             // From the joint observation through recovery this handle pins the
             // same file. A later write through an existing handle follows the
             // original into recovery, including writes after the content check.
@@ -2506,7 +2500,10 @@ impl Source {
             self.confirm_album_absence(http, album, id, relative)
                 .await?;
             others.check_album_mirror(&parent, &held, &mut budget.before_rename)?;
-        }
+            held.change_stamp()?
+        } else {
+            stamp
+        };
         if Fingerprint::read(&held)? != first
             || !held.is_current_single_link()?
             || !self.check_root(root)?
@@ -2524,49 +2521,31 @@ impl Source {
                 "recorded file identity changed during the original check; local file retained",
             ));
         }
-        if let Some((generation, mark)) = generation {
-            let source = self.path.clone();
-            let stamp = held.change_stamp()?;
-            committed(
-                storage.try_replace_mapping_with_move(row.clone(), mark, move || {
-                    let check = || -> io::Result<()> {
-                        if !parent.same_directory(&Directory::open_root(&source)?)?
-                            || Fingerprint::read(&held)? != first
-                            || held.change_stamp()? != stamp
-                            || !held.is_current_single_link()?
-                        {
-                            return Err(io::Error::other(
-                                "watch root or file changed before album removal",
-                            ));
-                        }
-                        Ok(())
-                    };
-                    check().map_err(safe_fs::PublishError::BeforeRename)?;
-                    held.retain_after_album_removal(&generation)
-                }),
-            )?;
-        } else {
-            let previous = self
-                .mapping()?
-                .validate_stored(row)
-                .map_err(io::Error::other)?;
-            let marked = tombstone(storage, row, self.mapping()?)?;
-            let remove = || -> io::Result<()> {
-                if !self.check_root(root)?
-                    || !self.parent(relative)?.same_directory(&parent)?
-                    || Fingerprint::read(&held)? != first
-                {
-                    return Err(io::Error::other(
-                        "watch root or local file changed before removal",
-                    ));
-                }
-                held.delete_current()
-            };
-            if let Err(error) = remove() {
-                committed(storage.try_replace_mapping(marked, previous))?;
-                return Err(error.into());
-            }
-        }
+        // A writer may have changed the file while SQLite waited for its
+        // reservation. Even after this final check an existing editor can
+        // still write. Move the original into recovery instead of unlinking it.
+        let source = self.path.clone();
+        let root = root.clone();
+        let relative = relative.to_owned();
+        committed(
+            storage.try_replace_mapping_with_move(row.clone(), mark, move || {
+                let check = || -> io::Result<()> {
+                    if !root.same_directory(&Directory::open_root(&source)?)?
+                        || !parent.same_directory(&Self::parent_from(root, &relative)?)?
+                        || Fingerprint::read(&held)? != first
+                        || held.change_stamp()? != stamp
+                        || !held.is_current_single_link()?
+                    {
+                        return Err(io::Error::other(
+                            "watch root or file changed before local removal",
+                        ));
+                    }
+                    Ok(())
+                };
+                check().map_err(safe_fs::PublishError::BeforeRename)?;
+                held.retain_after_album_removal(&generation)
+            }),
+        )?;
         self.confirmed.remove(&key);
         self.rename_index.forget(&key);
         Ok(())

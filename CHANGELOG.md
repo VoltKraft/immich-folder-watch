@@ -74,7 +74,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - The Rust editor and worker require an explicit API key when changing the saved Immich API URL. A blank key can no longer send the previous key to a different address.
-
+- When a synchronized photo goes into the Immich trash, the Rust worker keeps its local file in a recovery folder. This preserves edits made through an open file during the move.
 - The Rust editor now checks whether it can read and download the Immich original before applying automatic local deletion. If either permission is denied, the saved folders keep running with their previous settings.
 - Open a portable Rust update once from its new folder to keep login startup pointed at the same profile on Windows and GNOME. GNOME now handles folders such as `Fotos 50%=Größe` and shows a message if the new path cannot be used at login.
 - The Rust worker on Windows can upload from a folder with a literal tilde in its name and reopen the same transfer history after restart.

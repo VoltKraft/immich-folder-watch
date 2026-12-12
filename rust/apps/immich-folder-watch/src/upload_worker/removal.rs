@@ -1,4 +1,4 @@
-//! Bridge a committed named-album mapping and recovery of its local original.
+//! Bridge a synchronized mapping and recovery of its local original.
 //! The private journal supplies an identity, never a filesystem or database path.
 use super::*;
 use ifw_persistence::SyncEntry;
@@ -149,15 +149,19 @@ pub(super) fn reconcile(
     let Some(&stamp) = journal.entries.get(&key) else {
         return Ok(false);
     };
-    let leaf = OsStr::new(&row.relative_path);
+    let relative = Path::new(&row.relative_path);
+    let parent = source.parent(relative)?;
+    let leaf = relative
+        .file_name()
+        .ok_or_else(|| io::Error::other("mapping has no leaf"))?;
     safe_fs::validate_child(leaf)?;
     if stamp == LIVE_ONLY {
-        // Only a continuous in-process observation can authorize this root.
-        let file = root.open_single_link_file(leaf)?;
+        // Only a continuous in-process observation can authorize this parent.
+        let file = parent.open_single_link_file(leaf)?;
         if !source.matches_album_member(
-            &source.path_key(Path::new(leaf)),
+            &source.path_key(relative),
             row,
-            root,
+            &parent,
             file.identity(),
             Fingerprint::read(&file)?,
         )? {
@@ -171,10 +175,10 @@ pub(super) fn reconcile(
         return Ok(false);
     }
     let generation = journal.recovery_generation(&key);
-    if !recovered(root, &generation, leaf, &stamp)? {
-        let pin = root.observe_child_file(leaf)?;
-        if root.single_link_identity(leaf)? == pin.identity()
-            && identity(root, pin.identity(), pin.recorded_generation()?)? == stamp
+    if !recovered(&parent, &generation, leaf, &stamp)? {
+        let pin = parent.observe_child_file(leaf)?;
+        if parent.single_link_identity(leaf)? == pin.identity()
+            && identity(&parent, pin.identity(), pin.recorded_generation()?)? == stamp
         {
             // The public original still exists. Recheck current server membership,
             // bytes and the original change stamp through the ordinary scan.
@@ -188,6 +192,7 @@ pub(super) fn reconcile(
         ));
     }
     let leaf = leaf.to_owned();
+    let relative = relative.to_owned();
     let mark = reconcile::tombstone_record(row, source.mapping()?)?;
     let source = source.path.clone();
     let root = root.clone();
@@ -196,7 +201,8 @@ pub(super) fn reconcile(
         storage.try_replace_mapping_with_move(row.clone(), mark, move || {
             let check = || {
                 if root.same_directory(&Directory::open_root(&source)?)?
-                    && recovered(&root, &generation, &leaf, &stamp)?
+                    && parent.same_directory(&Source::parent_from(root.clone(), &relative)?)?
+                    && recovered(&parent, &generation, &leaf, &stamp)?
                 {
                     Ok(())
                 } else {
@@ -327,12 +333,16 @@ impl Inventory<'_> {
             else {
                 return Ok(false);
             };
-            let restored = self.album.is_some()
+            let restored = (source.album.is_empty() || self.album.is_some())
                 && row
                     .asset_id
                     .as_ref()
                     .is_some_and(|id| self.assets.contains(id));
             return reconcile(journal, restored, self.root, source, self.storage, row);
+        }
+        // Only flat, named albums need the old membership tombstone migration.
+        if source.album.is_empty() {
+            return Ok(false);
         }
         let relative = Path::new(&row.relative_path);
         if !AlbumRemovalHistory::plausible(row) || !entry_present(self.root, relative)? {
