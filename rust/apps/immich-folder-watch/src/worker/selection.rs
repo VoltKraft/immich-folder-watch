@@ -68,10 +68,9 @@ impl Selection {
             return Err("The registered import has no destination. Repair its receipt before starting this profile at login.".into());
         }
         if let (Some(path), Some(record)) = (&explicit, &registered) {
-            for former in legacy_import::retained_destinations(record)? {
-                if profile::shipping::require_disjoint(&former, path).is_err() {
-                    return Err("This location is reserved for an earlier import. Launch the desktop normally to open the current copy.".into());
-                }
+            let former = legacy_import::retained_destinations(record)?;
+            if profile::shipping::require_outside(path, &former).is_err() {
+                return Err("This location is reserved for an earlier import. Launch the desktop normally to open the current copy.".into());
             }
         }
         if let Some(path) = &explicit
@@ -84,9 +83,10 @@ impl Selection {
             // An unpublished import still owns its destination. Creating an
             // ordinary child would occupy it and prevent the staged rename.
             if let Some(record) = &registered {
-                for reserved in legacy_import::current_import_paths(record) {
-                    profile::shipping::require_disjoint(&reserved, path)?;
-                }
+                profile::shipping::require_outside(
+                    path,
+                    &legacy_import::current_import_paths(record),
+                )?;
             }
             return Ok(Self::ordinary(path.clone(), None));
         }

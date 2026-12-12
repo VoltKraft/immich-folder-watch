@@ -58,7 +58,10 @@ def case(worker, flush_probe, parent_link=None, *, manual=False):
         yaml.write_text("logging: {target: file}\n", encoding="utf-8")
         registry = home / ".local/share/immich-folder-watch-imports"
         if manual:
-            destination = home / "chosen private copy"
+            original = home / "existing private profile"
+            ordinary = ("--profile", original, "describe")
+            initial = run(*ordinary)
+            destination = original / "chosen private copy"
             args = ("--profile", destination, "import-legacy", shipping)
             before = contents(shipping)
             redirected = home / "unrelated"
@@ -73,8 +76,10 @@ def case(worker, flush_probe, parent_link=None, *, manual=False):
             assert json.loads((registry / "installed-profile-v1.json").read_bytes()) == first["importedProfile"]
             assert run(*args) == dict(first, alreadyImported=True)
             assert run("select-profile")["path"] == str(destination)
+            assert run(*ordinary)["revision"] == initial["revision"]
             assert contents(shipping) == before
-            return dict(refusedLinkedRegistry=True, createdMissingRegistry=True, reopenedChosenCopy=True)
+            return dict(refusedLinkedRegistry=True, createdMissingRegistry=True, reopenedChosenCopy=True,
+                        reopenedOrdinaryParent=True)
 
         if parent_link:
             data = home / DATA_HOME
@@ -189,6 +194,11 @@ def case(worker, flush_probe, parent_link=None, *, manual=False):
                         assert stage.stat().st_ino == stage_id
                         step = offer()
                         assert step["resume"] and step["destination"] == str(pending)
+                        before = contents(home)
+                        for reserved in (pending, stage):
+                            run("--profile", reserved / "child", "describe", expected=False)
+                            assert contents(home) == before, (label, reserved)
+                        assert offer() == step
                     failed_flushes.append(label)
                 accepted = run("--profile", pending, "import-legacy", shipping)
                 assert accepted["alreadyImported"]

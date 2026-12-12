@@ -168,7 +168,7 @@ pub(super) struct Previous {
 }
 
 impl Previous {
-    pub fn open(record: &Value, shipping: &Path) -> Result<Self> {
+    fn identify(record: &Value, shipping: &Path) -> Result<Self> {
         let destination = path(record)?;
         #[cfg(target_os = "linux")]
         linux::trusted_directory(destination)?;
@@ -187,7 +187,24 @@ impl Previous {
         }
         let active = dir.open_directory(OsStr::new("active"))?;
         dir.open_directory(OsStr::new("backups"))?;
-        let (_, settings) = ActiveConfigFile::open(&active, profile::TEXT)?;
+        Ok(Self {
+            record: record.clone(),
+            root,
+            active,
+        })
+    }
+
+    /// A retirement fence can already reserve the next pair of paths before
+    /// the registry link exists. An independent profile needs only this
+    /// exclusion, and must not open another writer's settings or database.
+    pub fn reserved_successor(record: &Value) -> Result<Option<Value>> {
+        Self::identify(record, &shipping::installed_package_profile()?)?.pending()
+    }
+
+    pub fn open(record: &Value, shipping: &Path) -> Result<Self> {
+        let previous = Self::identify(record, shipping)?;
+        let active = &previous.active;
+        let (_, settings) = ActiveConfigFile::open(active, profile::TEXT)?;
         if settings.had_decoding_errors() {
             return Err("Restore the previous Rust configuration before switching again.".into());
         }
@@ -200,14 +217,10 @@ impl Previous {
         {
             return Err("Restore the previous Rust database before switching again.".into());
         }
-        if editor::transaction::pending(&active)? {
+        if editor::transaction::pending(active)? {
             return Err("Finish the previous settings change before switching again.".into());
         }
-        Ok(Self {
-            record: record.clone(),
-            root,
-            active,
-        })
+        Ok(previous)
     }
 
     pub fn pending(&self) -> Result<Option<Value>> {

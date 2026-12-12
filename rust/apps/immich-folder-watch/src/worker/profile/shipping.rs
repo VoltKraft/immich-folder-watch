@@ -13,9 +13,15 @@ pub(crate) fn open_separate(selected: &Path) -> Result<ConfigDirectory> {
 }
 
 pub(crate) fn require_separate_shipping(selected: &Path) -> Result<()> {
-    let roots = platform::shipping_roots()?;
-    check_spelling(selected, &roots)?;
-    if platform::inside_shipping(selected, &roots)? {
+    require_outside(selected, &platform::shipping_roots()?)
+}
+
+/// An existing independent profile may contain a separately chosen import.
+/// Only the import itself and its descendants are reserved against opening
+/// another writer. Check both the requested path and the resolved location.
+pub(crate) fn require_outside(selected: &Path, roots: &[PathBuf]) -> Result<()> {
+    check_spelling(selected, roots)?;
+    if !roots.is_empty() && platform::inside_shipping(selected, roots)? {
         return Err(REFUSAL.into());
     }
     Ok(())

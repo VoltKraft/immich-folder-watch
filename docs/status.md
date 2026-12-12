@@ -31,6 +31,28 @@ The Cloud proxy returned HTTP 403 for both standards websites. Changelog
 entries use the project's recorded Keep a Changelog 1.1.0 and SemVer 2.0.0
 references. No version changes are planned for this candidate.
 
+### Import recovery after independent review
+
+At `cf96c667` a fresh Linux home could lose newly created directory names
+after an acknowledged import. A filesystem trace showed six missing parent
+flushes. The [interruption fixture](../tools/rust-qa/prototype/shipping-handover/README.md)
+now injects each error twice, including when the child already exists,
+and repeats the check during ordinary profile creation. The first fix at
+`b12917f0` still allowed an independent child inside a successor before
+the registry linked it. It also refused to reopen an existing profile
+containing a chosen import.
+
+The corrected worker checks the retirement record against the previous
+directory identity and receipt before reserving both successor paths.
+The path check now allows the original parent. The trace showed no
+missing flush before the claim. All 14 parent failures and the three
+successor failures stopped confirmation. Retrying recovered the transfer
+of ownership. All nine imports of the [signed test profiles](#linux-x64-import-of-the-signed-304-test-profiles)
+passed without precreating the registry parents. Offline checks passed
+with 603 Rust tests, four additional HTTP cases, six synthetic transfer
+trials and Job Notebook's separate mount test. The four Linux socket
+tests are included in the 603.
+
 ### Recover edits while mirroring Immich trash
 
 The restored worker at `f520698a` unlinked the local photo after confirming

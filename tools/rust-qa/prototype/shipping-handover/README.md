@@ -150,7 +150,9 @@ open, and confirming the offer must publish the original staged directory.
 The `manualImport` case starts with a link at `~/.local`. Direct import
 must reject the redirected registry without populating either destination.
 After the test removes that link, the same command must create the missing
-registry directories and reopen exactly one copy on retry.
+registry directories and reopen exactly one copy on retry. The chosen copy
+sits inside a previously initialized independent profile. Opening the parent
+again must return its original revision.
 
 With `--flush-probe`, six separate fresh homes start without `~/.local/share`
 or the custom `$HOME/private/missing/nested/data` directory. For each of the
@@ -169,6 +171,9 @@ fault enabled must preserve its contents and succeed.
 
 The fixture also injects errors during a later handover while flushing the
 retirement directory, registry directory or destination directory.
+After retirement, even before the registry links to the successor, trying
+to create a child profile inside the pending destination or stage must fail
+without changing the home directory or the resume offer.
 To check durable recovery with the packaged worker,
 compile the adjacent observer and keep the JSON output. Both worker
 fixtures require `flatpak` and `ostree` in the isolated namespace. Initialize

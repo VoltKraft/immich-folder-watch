@@ -272,9 +272,17 @@ pub(super) fn reserved_media_paths() -> Result<Vec<PathBuf>> {
 
 pub(super) fn current_import_paths(record: &Value) -> Vec<PathBuf> {
     let mut paths = Vec::new();
-    if let Ok(destination) = successor::path(record) {
+    // A broken or missing registered profile must not prevent use of an
+    // independent profile. Only a verified fence adds another reservation.
+    let pending = successor::Previous::reserved_successor(record)
+        .ok()
+        .flatten();
+    for claim in std::iter::once(record).chain(pending.as_ref()) {
+        let Ok(destination) = successor::path(claim) else {
+            continue;
+        };
         paths.push(destination.to_owned());
-        if let (Some(parent), Ok(stage)) = (destination.parent(), stage_name(record)) {
+        if let (Some(parent), Ok(stage)) = (destination.parent(), stage_name(claim)) {
             paths.push(parent.join(stage));
         }
     }
