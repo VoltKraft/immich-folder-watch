@@ -15,18 +15,77 @@ using System;
 using System.Runtime.InteropServices;
 public static class PermissionWindow {
     [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hwnd,int cmd);
-    [DllImport("user32.dll")] static extern bool SetCursorPos(int x,int y);
-    [DllImport("user32.dll")] static extern void mouse_event(uint flags,int x,int y,int data,UIntPtr extra);
-    public static void Wheel(int x,int y,int delta) {
-        SetCursorPos(x,y);
-        mouse_event(0x800,0,0,delta,UIntPtr.Zero);
-    }
+    [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hwnd);
 }
 '@
+function Assert-Editor {
+    $proc.Refresh()
+    if($proc.HasExited -or $identity.HasExited -or $identity.Id -ne $proc.Id -or
+       $editorWindow -eq [IntPtr]::Zero -or $proc.MainWindowHandle -ne $editorWindow){
+        throw "The original editor window changed in $phase"
+    }
+}
+function Read-Target([string]$name,[string]$kind,[bool]$exact){
+    $root=[Windows.Automation.AutomationElement]::FromHandle($editorWindow)
+    if($root.Current.ProcessId -ne $proc.Id){throw 'Unexpected editor window owner'}
+    if($kind -eq 'Wheel'){return @{Box=$root.Current.BoundingRectangle}}
+    $match=$null
+    foreach($node in $root.FindAll([Windows.Automation.TreeScope]::Descendants,[Windows.Automation.Condition]::TrueCondition)){
+        $s=$node.Current
+        if($s.ProcessId -ne $proc.Id -or $s.IsOffscreen){continue}
+        $type=$s.ControlType.ProgrammaticName
+        if($kind -ne 'any' -and $type -ne "ControlType.$kind"){continue}
+        $label=$s.Name
+        if($kind -eq 'ComboBox'){
+            if($match){throw 'Expected one visible folder mode control'}
+        }elseif(-not $label -or -not $label.StartsWith($name) -or ($exact -and $label -cne $name)){continue}
+        $match=@{Box=$s.BoundingRectangle;Label=$label;Type=$type;Enabled=$s.IsEnabled}
+        if($kind -ne 'ComboBox'){break}
+    }
+    if($match.Enabled){return $match}
+}
+# Override the host helper for this observer so Type-Key uses the same guarded click.
+function Click-Control([string]$name,[string]$kind='any',[switch]$Exact,[int]$delta=0){
+    $timer=[Diagnostics.Stopwatch]::StartNew()
+    $scroll=$kind -eq 'Wheel'
+    if($scroll -ne ($delta -ne 0)){throw 'Invalid scroll request'}
+    for($attempt=0;$attempt -lt 120 -and $timer.ElapsedMilliseconds -lt 18000;$attempt++){
+        if($attempt){Start-Sleep -Milliseconds 150}
+        Assert-Editor
+        if(-not [NativeEditor]::Foreground($proc.Id,$editorWindow)){
+            $reason='foreground'
+            $null=[PermissionWindow]::SetForegroundWindow($editorWindow)
+            continue
+        }
+        try {
+            $reason='control'
+            $target=Read-Target $name $kind $Exact
+            $box=$target.Box
+            if(-not $box -or $box.Width -le 0 -or $box.Height -le 0){continue}
+            if($scroll){
+                $x=[int]($box.Left+$box.Width*.72)
+                $y=[int]($box.Top+$box.Height*.65)
+            }else{
+                $x=[int]($box.Left+$box.Width*.5)
+                $y=[int]($box.Top+$box.Height*.5)
+            }
+            $reason='pointer'
+            if(-not [NativeEditor]::Aim($proc.Id,$editorWindow,$x,$y)){continue}
+            if(-not $scroll){Start-Sleep -Milliseconds 180}
+            $fresh=Read-Target $name $kind $Exact
+            Assert-Editor
+            if(-not $fresh -or $fresh.Label -cne $target.Label -or $fresh.Type -ne $target.Type -or
+               -not $fresh.Box.Equals($box) -or $timer.ElapsedMilliseconds -ge 18000){continue}
+            if([NativeEditor]::TryClickOrScroll($proc.Id,$editorWindow,$x,$y,$delta)){
+                if(-not $scroll){Start-Sleep -Milliseconds 150}
+                return
+            }
+        }catch [Windows.Automation.ElementNotAvailableException]{}
+    }
+    throw "No safe $kind target in $phase ($reason)"
+}
 function Wheel([int]$delta){
-    if(-not [NativeEditor]::Active($proc.Id)){throw 'Expected the test editor to own keyboard focus'}
-    $r=([Windows.Automation.AutomationElement]::FromHandle($proc.MainWindowHandle)).Current.BoundingRectangle
-    [PermissionWindow]::Wheel([int]($r.Left+$r.Width*.72),[int]($r.Top+$r.Height*.65),$delta)
+    Click-Control '' 'Wheel' -delta $delta
     Start-Sleep -Milliseconds 250
 }
 function Names {
@@ -90,14 +149,8 @@ function Read-Report {
     return $result
 }
 function Choose-Mode([string]$name){
-    $r=[Windows.Automation.AutomationElement]::FromHandle($proc.MainWindowHandle)
-    $q=[Windows.Automation.PropertyCondition]::new(
-        [Windows.Automation.AutomationElement]::ControlTypeProperty,[Windows.Automation.ControlType]::ComboBox)
-    $combos=@($r.FindAll([Windows.Automation.TreeScope]::Descendants,$q) | Where-Object {-not $_.Current.IsOffscreen})
-    if($combos.Count -ne 1){throw 'Expected the selected folder to expose one mode control'}
-    $b=$combos[0].Current.BoundingRectangle
-    [NativeEditor]::Click($proc.Id,[int]($b.Left+$b.Width/2),[int]($b.Top+$b.Height/2))
-    Click-Label $proc @($name)
+    Click-Control '' 'ComboBox'
+    Click-Control $name -Exact
 }
 function Pick-Mirror {
     Choose-Mode 'Bidirectional sync'
@@ -172,9 +225,10 @@ function Check-Late([switch]$KeyEdit) {
 }
 try {
     $null=Find-Control 'Stop watching' 'Button'
-    $null=[PermissionWindow]::ShowWindow($proc.MainWindowHandle,3)
+    $editorWindow=$proc.MainWindowHandle
+    Assert-Editor
+    $null=[PermissionWindow]::ShowWindow($editorWindow,3)
     if($photo){
-        $null=(New-Object -ComObject WScript.Shell).AppActivate($proc.Id)
         $expected=if($phase -eq 'optional'){'1 uploaded'}else{'1 unchanged'}
         $null=Wait-Label $proc @($expected) -Text
     }

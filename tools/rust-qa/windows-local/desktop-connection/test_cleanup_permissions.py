@@ -5,6 +5,8 @@ import hashlib
 import json
 from pathlib import Path
 import runpy
+import shutil
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -14,6 +16,9 @@ import install
 
 OBS = runpy.run_path(str(install.QA / 'shipping-handover/windows/permission_report.py'))
 PHOTO = runpy.run_path(str(install.QA / 'worker_flow.py'))['PHOTO']
+EDITOR = runpy.run_path(str(install.QA / 'windows_editor.py'))['EDITOR_HOST']
+WINDOWS = install.QA / 'shipping-handover/windows'
+REPORT = (WINDOWS / 'permission_report.ps1').read_text('ascii')
 
 
 def example():
@@ -52,6 +57,112 @@ def example():
 
 
 class CleanupPermissions(unittest.TestCase):
+    def test_permission_observer_fits_windows_command_line(self):
+        run = runpy.run_path(str(install.QA / 'windows_guest.py'))['run_ps']
+        with patch.object(subprocess, 'run', return_value=subprocess.CompletedProcess([], 0, '{}')) as call:
+            run(EDITOR + (WINDOWS / 'launch_controls.ps1').read_text('ascii') + REPORT)
+        command = subprocess.list2cmdline(call.call_args.args[0])
+        self.assertLess(len(command.encode('utf-16-le')) // 2, 32767)
+
+    @unittest.skipUnless(shutil.which('pwsh') or shutil.which('powershell.exe'), 'requires PowerShell')
+    def test_waits_for_same_window_and_fresh_control_before_one_click(self):
+        # Exercise the observer with in-memory UI Automation and Win32 substitutes only.
+        guards = EDITOR[EDITOR.index('public static bool Foreground'):EDITOR.index('public static bool Wheel')]
+        driver = REPORT[REPORT.index('function Assert-Editor'):REPORT.index('function Names')]
+        self.assertNotIn('DllImport', guards + driver)
+        script = r"""
+$ErrorActionPreference='Stop'
+Add-Type -TypeDefinition @'
+using System;
+namespace Windows.Automation {
+    public class ElementNotAvailableException : Exception {}
+    public enum TreeScope {Descendants}
+    public enum Condition {TrueCondition}
+    public static class AutomationElement {
+        public static object Root;
+        public static object FromHandle(IntPtr window) {return Root;}
+    }
+}
+public static class PermissionWindow {
+    public static bool Blocked;
+    public static void SetForegroundWindow(IntPtr window) {
+        if(!Blocked)NativeEditor.Focus=window;
+    }
+}
+public static class NativeEditor {
+    struct Point {public int X,Y;}
+    public static IntPtr Focus,UnderCursor;
+    public static int Clicks,LastX,Scroll;
+    static Point Cursor;
+    static uint Owner(IntPtr w) {return 7;}
+    static IntPtr GetForegroundWindow() {return Focus;}
+    static IntPtr WindowFromPoint(Point p) {return UnderCursor;}
+    static bool SetCursorPos(int x,int y) {Cursor=new Point {X=x,Y=y};return true;}
+    static bool GetCursorPos(out Point p) {p=Cursor;return true;}
+    static void ClickHere() {Clicks++;LastX=Cursor.X;}
+    static void mouse_event(uint a,uint b,uint c,uint d,UIntPtr e) {Scroll+=unchecked((int)d);}
+""" + guards + r"""
+}
+'@
+""" + driver + r"""
+$editorWindow=[IntPtr]11
+$identity=[pscustomobject]@{Id=7;HasExited=$false}
+$proc=[pscustomobject]@{Id=7;HasExited=$false;MainWindowHandle=$editorWindow}
+$proc | Add-Member ScriptMethod Refresh {}
+$node=[pscustomobject]@{Current=@{ProcessId=7;Name='Apply';IsOffscreen=$false;IsEnabled=$true
+    ControlType=@{ProgrammaticName='ControlType.Button'}
+    BoundingRectangle=@{Left=0;Top=10;Width=20;Height=10}}}
+$root=[pscustomobject]@{Current=@{ProcessId=7;BoundingRectangle=$node.Current.BoundingRectangle}}
+$root | Add-Member ScriptMethod FindAll {return $node}
+[Windows.Automation.AutomationElement]::Root=$root
+[NativeEditor]::UnderCursor=$editorWindow
+function Start-Sleep([int]$Milliseconds){
+    if($Milliseconds -ne 180){return}
+    $script:aims++
+    switch($script:aims){
+        1 {$node.Current.BoundingRectangle=@{Left=50;Top=10;Width=20;Height=10}}
+        2 {[NativeEditor]::Focus=[IntPtr]12}
+        3 {[NativeEditor]::UnderCursor=[IntPtr]12}
+        4 {$node.Current.Name='Apply to all'}
+        5 {$identity.HasExited=$true}
+    }
+}
+function Expect-Refusal([string]$reason){
+    try {Click-Control Apply Button;throw 'Unexpected dispatch'}
+    catch {if(-not $_.Exception.Message.Contains($reason)){throw}}
+    if([NativeEditor]::Clicks -ne 0){throw 'Unsafe click'}
+}
+Expect-Refusal 'pointer'
+if($aims -ne 3){throw 'Did not re-read bounds, focus and pointer ownership'}
+[NativeEditor]::UnderCursor=$editorWindow
+[NativeEditor]::Focus=[IntPtr]12
+[PermissionWindow]::Blocked=$true
+Expect-Refusal 'foreground'
+[PermissionWindow]::Blocked=$false
+$node.Current.ProcessId=8
+Expect-Refusal 'control'
+$node.Current.ProcessId=7
+$proc.MainWindowHandle=[IntPtr]12
+Expect-Refusal 'window changed'
+$proc.MainWindowHandle=$editorWindow
+try {Click-Control Apply Button -Exact;throw 'Accepted changed label'}
+catch {if(-not $_.Exception.Message.Contains('No safe Button target')){throw}}
+$node.Current.Name='Apply'
+Expect-Refusal 'window changed'
+$identity.HasExited=$false
+Click-Control Apply Button -Exact
+Wheel -240
+if([NativeEditor]::Scroll -ne -240){throw 'Wrong scroll'}
+if([NativeEditor]::Clicks -ne 1 -or [NativeEditor]::LastX -ne 60){throw 'Wrong target'}
+"""
+        with tempfile.TemporaryDirectory() as name:
+            mock = Path(name) / 'mock.ps1'
+            mock.write_text(script, encoding='ascii')
+            shell = shutil.which('pwsh') or shutil.which('powershell.exe')
+            result = subprocess.run([shell, '-NoProfile', '-NonInteractive', '-File', mock],
+                                    capture_output=True, timeout=30)
+            self.assertEqual(result.returncode, 0, result.stderr.decode(errors='replace'))
+
     def test_same_observers_on_standalone_and_combined_disc(self):
         with tempfile.TemporaryDirectory() as name:
             root = Path(name)

@@ -90,6 +90,14 @@ settles again after a transfer. All 69 desktop tests passed. Measure
 visible and hidden CPU use on both native desktops and check the transition
 from monitoring to filename and progress and back.
 
+The [Windows permission observer](../tools/rust-qa/windows-local/desktop-connection/README.md)
+now waits for a stable, foreground target. With PowerShell 7.6.9 in a
+temporary Linux home, 45 host tests passed including simulated changes
+of window, process, label and bounds. One separate reserve test requires
+a small private tmpfs. The earlier failed foreground run still needs a
+native rerun with the relocated editor, Explorer login and permission
+receipts from the same Windows session.
+
 ## Codex Cloud handoff on 2026-12-12
 
 The [development setup](rust/codex-cloud.md) targets a private Linux x64

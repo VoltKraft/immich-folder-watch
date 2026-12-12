@@ -64,6 +64,20 @@ public static class NativeEditor {
     }
     static uint Owner(IntPtr h) {uint pid;GetWindowThreadProcessId(h,out pid);return pid;}
     public static bool Active(uint pid) {return Owner(GetForegroundWindow())==pid;}
+    public static bool Foreground(uint pid,IntPtr window) {
+        return window!=IntPtr.Zero && GetForegroundWindow()==window && Owner(window)==pid;
+    }
+    public static bool Aim(uint pid,IntPtr window,int x,int y) {
+        return Foreground(pid,window) && WindowFromPoint(new Point {X=x,Y=y})==window && SetCursorPos(x,y);
+    }
+    // The observer re-reads the UI Automation target between positioning and dispatch.
+    public static bool TryClickOrScroll(uint pid,IntPtr window,int x,int y,int delta) {
+        Point p;
+        if(!GetCursorPos(out p)||p.X!=x||p.Y!=y||WindowFromPoint(p)!=window||!Foreground(pid,window))return false;
+        if(delta==0)ClickHere();
+        else mouse_event(0x0800,0,0,unchecked((uint)delta),UIntPtr.Zero);
+        return true;
+    }
     public static bool Wheel(uint pid,int x,int y,int delta) {
         Point point=new Point {X=x,Y=y};
         if(!Active(pid)||Owner(WindowFromPoint(point))!=pid||!SetCursorPos(x,y))return false;
@@ -76,6 +90,9 @@ public static class NativeEditor {
         if(!Active(pid)||Owner(WindowFromPoint(point))!=pid||!SetCursorPos(x,y))
             throw new InvalidOperationException("Input requires the foreground editor");
         System.Threading.Thread.Sleep(180);
+        ClickHere();
+    }
+    static void ClickHere() {
         mouse_event(2,0,0,0,UIntPtr.Zero);
         System.Threading.Thread.Sleep(80);
         mouse_event(4,0,0,0,UIntPtr.Zero);

@@ -294,6 +294,13 @@ from that same executable in three separate test profiles. Compare
 The host records the login and permission checks separately. A failure in
 the second check leaves the login result available for inspection.
 
+Repeat this check for each candidate in a fresh interactive session. Leave
+the mouse and keyboard idle. Before clicking or scrolling, the observer
+rechecks the original process, foreground window, pointer and UI Automation
+bounds. A missing target after 120 attempts or 18 seconds of retries fails
+the phase. Keep the error, phase and login receipt. Do not retry with a
+blind click or use an earlier session's permission report.
+
 To compare a server that compresses its album inventories, use the
 `589014bd` ZIP as the previous package and add
 `--check-portable-login-peer --check-encoded-inventory`.
