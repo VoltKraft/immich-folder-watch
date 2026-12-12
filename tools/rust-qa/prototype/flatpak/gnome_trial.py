@@ -498,6 +498,8 @@ def inside(ip):
                                           '--wayland-display=ifw-flatpak-wayland'], shell_log)
             wait_for(lambda: check_alive(shell,shell_log) or (RUNTIME_DIR/os.environ['WAYLAND_DISPLAY']).is_socket(),
                      20, 'GNOME did not open its Wayland socket')
+            wait_for(lambda: check_alive(shell, shell_log) or 'GNOME Shell started at ' in shell_log.read_text(errors='replace'),
+                     20, 'GNOME Shell did not complete startup')
             bus = Gio.bus_get_sync(Gio.BusType.SESSION)
             report['bus'] = start_launch_bus(stack,bus)
             os.environ['DBUS_SYSTEM_BUS_ADDRESS'] = LAUNCH_BUS

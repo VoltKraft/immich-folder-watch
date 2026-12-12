@@ -278,6 +278,10 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
         shell = run(['gnome-shell', '--wayland', '--headless', '--no-x11', '--virtual-monitor=1024x768',
                      '--wayland-display=' + socket.name], 'gnome-shell.log')
         wait_for(socket.is_socket, 'GNOME compositor socket')
+        # Mutter accepts connections before the Shell finishes initializing
+        # accessibility and the overview on GNOME 46.
+        wait_for(lambda: 'GNOME Shell started at ' in (output / 'gnome-shell.log').read_text(errors='replace'),
+                 'GNOME Shell initial startup')
         subprocess.run(['gdbus', 'call', '--session', '--dest', 'org.a11y.Bus', '--object-path', '/org/a11y/bus',
                         '--method', 'org.freedesktop.DBus.Properties.Set', 'org.a11y.Status', 'IsEnabled', '<true>'], check=True)
         bus = Gio.bus_get_sync(Gio.BusType.SESSION)
