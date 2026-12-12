@@ -109,7 +109,7 @@ def run(args):
             '--setenv', 'XDG_RUNTIME_DIR', str(RUNTIME_DIR), '--setenv', 'FLATPAK_SYSTEM_DIR', str(SYSTEM),
             '--setenv', 'FLATPAK_USER_DIR', '/tmp/home/.local/share/flatpak',
             '--setenv', 'XDG_CURRENT_DESKTOP', 'GNOME', '--setenv', 'XDG_SESSION_TYPE', 'wayland',
-            '--setenv', 'GSETTINGS_BACKEND', 'memory', '--setenv', 'HTTPS_PROXY', 'http://127.0.0.1:9',
+            '--setenv', 'GSETTINGS_BACKEND', 'keyfile', '--setenv', 'HTTPS_PROXY', 'http://127.0.0.1:9',
             '--setenv', 'NO_PROXY', '127.0.0.1,localhost', '--chdir', '/tmp', '--', 'dbus-run-session', '--',
             '/usr/bin/python3', '-B', '/app/prototype/flatpak/gnome_trial.py', '--inside']
     server = nullcontext((None, None))
@@ -491,6 +491,8 @@ def inside(ip):
         with ExitStack() as stack:
             os.environ['DBUS_SYSTEM_BUS_ADDRESS'] = os.environ['DBUS_SESSION_BUS_ADDRESS']
             os.environ['WAYLAND_DISPLAY'] = 'ifw-flatpak-wayland'
+            command(['gsettings', 'set', 'org.gnome.desktop.interface', 'toolkit-accessibility', 'true'])
+            command(['dbus-update-activation-environment', 'WAYLAND_DISPLAY', 'XDG_CURRENT_DESKTOP'])
             shell_log = OUT/'gnome-shell.log'
             shell = checked_start(stack, ['gnome-shell','--wayland','--headless','--no-x11','--virtual-monitor=1024x768',
                                           '--wayland-display=ifw-flatpak-wayland'], shell_log)
@@ -502,9 +504,6 @@ def inside(ip):
             if pins['mode'] in TRANSFER_MODES:
                 command(['gdbus','call','--session','--dest','org.a11y.Bus','--object-path','/org/a11y/bus',
                          '--method','org.freedesktop.DBus.Properties.Set','org.a11y.Status','IsEnabled','<true>'])
-            if pins['mode'] in ('login-control', 'login-profiles'):
-                # Activate the portal on this session's own Wayland display.
-                command(['dbus-update-activation-environment', 'WAYLAND_DISPLAY', 'XDG_CURRENT_DESKTOP'])
             media = Path.home()/'Portal camera' if pins['mode'] in REPAIR_MODES else Path('/tmp/isolated camera')
             media.mkdir()
             grant = grant_directory(media)

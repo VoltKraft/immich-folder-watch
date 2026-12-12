@@ -35,7 +35,9 @@ with the run ID and full commit. Retention on Actions is 14 days.
   `reference/portable-package.json` inside the kit.
 - `private-rust-msi-x64-<sha>` and
   `private-rust-msi-arm64-experimental-<sha>` each contain
-  `prototype.msi`, `build.json` and `companion.zip`. Only these last
+  `prototype.msi`, `build.json`, `companion.zip` and `SHA256SUMS`. After
+  verifying the Actions digest, run `sha256sum --check SHA256SUMS` inside
+  the extracted directory before staging the files on the VM. Only these last
   artifacts have passed the [cabinet and transaction checks](inventory.md).
   The earlier `windows-linked` artifacts are intermediate compiler output.
 

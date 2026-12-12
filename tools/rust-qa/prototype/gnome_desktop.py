@@ -256,6 +256,9 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
             url = f'http://127.0.0.1:{peer.server_port}/api'
         socket = Path(os.environ['XDG_RUNTIME_DIR']) / 'ifw-gnome'
         os.environ.update(WAYLAND_DISPLAY=socket.name, DBUS_SYSTEM_BUS_ADDRESS=os.environ['DBUS_SESSION_BUS_ADDRESS'])
+        # The private bus was started before the virtual display was named.
+        # Its activated portal backends must connect to this display too.
+        subprocess.run(['dbus-update-activation-environment', 'WAYLAND_DISPLAY', 'DBUS_SYSTEM_BUS_ADDRESS'], check=True)
         proxy = stack.enter_context(ThreadingHTTPServer(('127.0.0.1', 0), RefusingReleaseProxy))
         proxy.attempts = []
         threading.Thread(target=proxy.serve_forever, daemon=True).start()

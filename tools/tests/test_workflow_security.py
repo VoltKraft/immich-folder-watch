@@ -381,7 +381,9 @@ class WorkflowSecurityPolicyTests(unittest.TestCase):
     def test_gnome_trials_use_only_same_run_x64_packages_and_retain_only_results(self):
         source = (WORKFLOWS / "rust-candidate-linux.yaml").read_text()
         build, gnome = source.split("\n  gnome:\n", 1)
-        self.assertIn('profile_media.py "$dir/immich-folder-watch-worker"', build)
+        for script in ("profile_media", "profile_albums"):
+            self.assertIn(f'{script}.py "$dir/immich-folder-watch-worker"', build)
+        self.assertIn('gnome_diagnostics.py results', gnome)
         self.assertNotIn("actions/download-artifact", build)
         self.assertIn("needs: build", gnome)
         self.assertIn("package: [portable, flatpak]", gnome)

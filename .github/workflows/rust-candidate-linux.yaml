@@ -140,6 +140,7 @@ jobs:
           dir="$trial/immich-folder-watch-$PLATFORM"
           (cd "$dir" && sha256sum --check SHA256SUMS && grep -Fx "$GITHUB_SHA" REVISION.txt)
           /usr/bin/python3 -B tools/rust-qa/prototype/profile_media.py "$dir/immich-folder-watch-worker" > "$OUT/profile_media.json"
+          /usr/bin/python3 -B tools/rust-qa/prototype/profile_albums.py "$dir/immich-folder-watch-worker" > "$OUT/profile_albums.json"
           /usr/bin/python3 -B tools/rust-qa/prototype/immich_server.py "$dir/immich-folder-watch-worker" \
             --output "$OUT/immich.json"
 
@@ -150,6 +151,7 @@ jobs:
           path: |
             artifacts/rust/candidate/immich.json
             artifacts/rust/candidate/profile_media.json
+            artifacts/rust/candidate/profile_albums.json
           if-no-files-found: error
           retention-days: 14
 
@@ -213,6 +215,11 @@ jobs:
         run: |
           /usr/bin/python3 -B tools/rust-qa/prototype/flatpak/gnome_trial.py \
             --mode single-folder --output results candidate/immich-folder-watch.flatpak
+
+      - name: Identify a failed desktop step without disclosing session data
+        if: failure()
+        run: |
+          /usr/bin/python3 -B tools/rust-qa/prototype/gnome_diagnostics.py results
 
       - name: Remove the private namespace helper
         if: always() && matrix.package == 'flatpak'
