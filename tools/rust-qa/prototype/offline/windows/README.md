@@ -16,7 +16,8 @@ ZIP assemblies from one compiler pair. A native offline recompile remains
 a separate test.
 
 Use the [offline check](#restore-and-check-the-sources-without-a-network-connection)
-and the native comparison below. The kit contains the package-specific
+and the [local candidate rebuild](#rebuild-a-pinned-candidate-in-the-local-x64-guest).
+The kit contains the package-specific
 notices and SPDX with the compiler records. For this recipe, the workflow's
 portable ZIP comparison and MSI inventory replace the historical
 `portable-package.json` and prior notice baselines. Keep the matching
@@ -115,6 +116,88 @@ The first native cold build
 reproduced the starter exactly. The editor and worker differed in the first
 Rust object passed to the linker. The separate checkout comparison uses the
 original compiler directory on a disposable NTFS partition.
+
+## Rebuild a pinned candidate in the local x64 guest
+
+Use the Linux project checkout with the full Git history, Python 3.12 or
+newer, Rust 1.100.0 and xorriso. Select one full revision from
+[`CANDIDATES`](guest_media.py). The example uses `182d21a4`. For the
+replacement use `a531bdfd6b57fc6ccd0288ec58f2847142db4e78` throughout.
+Keep the [Actions run ID and artifact digests](../../../../../docs/rust/candidate-artifacts.md)
+with the evidence. Set
+`source_sha` and `payload_sha` to those SHA-256 values without the prefix.
+The Bash example assumes the original Actions archives are in `archives`.
+Use an empty destination for each extraction.
+
+```bash
+set -euo pipefail
+umask 077
+revision=182d21a443d1ee9abe0ae5043bfc22d1c87e9c1d
+qa=tools/rust-qa/prototype/offline/windows
+archives=artifacts/rust/prototype/$revision/local-1213/archives
+base=artifacts/rust/prototype/${revision:0:7}/offline/windows-current
+source_zip=$archives/windows-x64-sources-$revision.zip
+payload_zip=$archives/windows-payload-x64-$revision.zip
+printf '%s  %s\n' "$source_sha" "$source_zip" "$payload_sha" "$payload_zip" | sha256sum --strict -c -
+mkdir -p "$base"
+mkdir "$base/isolated" "$base/payload"
+unzip -q "$source_zip" -d "$base/isolated"
+unzip -q "$payload_zip" -d "$base/payload"
+(
+  cd "$base/isolated"
+  sha256sum --strict -c SHA256SUMS
+  mkdir kit
+  tar -xf windows-x64-sources.tar -C kit
+  cmp kit/reference/portable-package.json ../payload/windows-package.json
+  portable_sha=$(python3 -c 'import json; print(json.load(open("kit/kit.json"))["compilerArchives"]["package"])')
+  printf '%s  %s\n' "$portable_sha" ../payload/immich-folder-watch-windows-x64.zip | sha256sum --strict -c -
+  CARGO_NET_OFFLINE=true python3 -B kit/replay.py --work replay
+)
+```
+
+Reuse only the tool and Python ZIPs from the
+[verified 170eb55a stage](native-guest.md#rebuild-the-portable-update-at-170eb55a).
+The stage manifest authenticates the 6,185 tool files as a single archive.
+The candidate DVD gets its own source TAR, reviewed inventory and x64
+feature graph. The assembler checks both compiler archives, both portable
+assembly hashes and the selected Git review. The private DVD contains no
+prebuilt product executables. Keep it local. Set `windows_iso` to the verified
+Windows Server 2025 x64 installation ISO.
+
+```bash
+tools=artifacts/rust/prototype/170eb55/offline/windows-current/guest-media/files
+review=artifacts/rust/combined-profile/runs/encoded-http-projection-02
+media=$base/candidate-media
+python3 -B "$qa/guest_media.py" --revision "$revision" --tools-from "$tools" \
+  --review "$review" --output "$media/files" --iso "$media/compiler.iso"
+python_zip=$media/files/python.zip
+guest=(python3 -B "$qa/guest_vm.py" --revision "$revision" --ram 3072
+       --compiler-iso "$media/compiler.iso" --windows-iso "$windows_iso" --python "$python_zip")
+"${guest[@]}" --output "$media/prepare-01" --prepare-only
+```
+
+The preparation checks the DVD, embedded Python, package
+receipt and installation image and creates temporary provisioning media.
+It leaves `guestStarted` false. After the
+[local infrastructure checks](../../../windows-local/README.md) and once
+the exclusive VM slot is free, start the fresh offline installation.
+The supervisor automatically provisions the separate NTFS checkout on D.
+
+```bash
+run=$base/guest-build/native-01
+"${guest[@]}" --output "$run"
+python3 -B "$qa/compare_native.py" "$run" \
+  "$base/payload/immich-folder-watch-windows-x64.zip" \
+  "$base/isolated/kit/reference/portable-package.json" > "$run/comparison.json"
+```
+
+Check `verified.json` and `comparison.json` for the standard account,
+source revision, physical checkout, both linker captures, the three
+executable and compiler receipt comparisons, ZIP digest, guest shutdown
+and encrypted disk disposal. A ZIP assembled on the host from the returned
+programs has a separate result. Different DEFLATE implementations such as
+zlib and zlib-ng can encode identical members differently. Preserve both
+archive hashes and report the native result independently.
 
 ## Native compilation and comparison
 

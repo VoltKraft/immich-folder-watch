@@ -152,8 +152,10 @@ and byte-for-byte reconstruction, see the [offline kit](../offline/README.md).
 ### Rebuild x64 from the archived candidate inputs
 
 The [archive replay](../../../../.github/workflows/rust-linux-archive-replay.yaml)
-starts in an empty workspace. It checks the [original source ZIP](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49001733318/artifacts/16629250490)
-for `182d21a4` before restoring one Git commit and the archived inputs.
+starts in an empty workspace. It checks the [original source ZIP](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49039754185/artifacts/16644803273)
+for `a531bdfd` before restoring one Git commit and the archived inputs.
+For the [earlier comparison](../../../../docs/rust/candidate-artifacts.md#linux-x64-archive-reconstruction)
+use the workflow and input archive recorded at `97ef83ce`.
 It ignores the previously generated dependency review. The only other
 build prerequisites are the pinned Rust compiler and native Ubuntu tools.
 With the network disconnected it reconstructs the source trees, graph

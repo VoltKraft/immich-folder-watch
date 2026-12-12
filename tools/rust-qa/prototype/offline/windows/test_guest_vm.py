@@ -40,10 +40,10 @@ class ReadbackTests(unittest.TestCase):
             sums=''.join(f'{entries[name]}  {name}\n' for name in sorted(entries))
             out.writestr(folder+'SHA256SUMS', 'other' if wrong_sums else sums)
         ref=root/'reference.json'
-        ref.write_text(json.dumps({'entries':entries}))
+        ref.write_text(json.dumps({'revision':build.revision,'entries':entries}))
         for name in ('stdout.log','stderr.log'): (source/name).write_text('test')
         (source/'pe.json').write_text(json.dumps(comparison))
-        (source/'sources.json').write_text(json.dumps({'revision':build.revision}))
+        (source/'sources.json').write_text(json.dumps({'revision':build.revision,'target':guest_checkout.TARGET}))
         (source/'smoke.json').write_text(json.dumps({'compilerJobs':1}))
         digest=vm.SHA(target)
         data={'revision':build.revision,'sourcesSha256':vm.SHA(source/'sources.json'),'programs':comparison,
@@ -54,6 +54,8 @@ class ReadbackTests(unittest.TestCase):
     def exercise(self, root, source, ref, digest, build=vm.HISTORICAL):
         (source/'BOUND.ID').write_text('test-token')
         files = vm.GUEST_FILES | ({'coff.zip'} if (source/'coff.zip').exists() else set())
+        if (source/'checkout.json').exists():
+            files.add('checkout.json')
         report={'actor':{'username':'ifw-ui'},'exitCode':0,'files':{n:vm.SHA(source/n) for n in files}}
         (source/'guest.json').write_text(json.dumps(report))
         out=root/'out'
@@ -117,6 +119,25 @@ class ReadbackTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'Unbound guest COFF index: worker'):
                 self.exercise(root, source, ref, digest, build)
 
+    def test_candidate_rejects_another_source_kit_even_with_matching_guest_hashes(self):
+        for revision, pins in vm.CANDIDATES.items():
+            for value in (pins['sources'], '0'*64):
+                with self.subTest(revision=revision, digest=value), tempfile.TemporaryDirectory() as name:
+                    root = Path(name)
+                    build = vm.BUILDS[revision]
+                    source, ref, digest = self.make_files(root, build=build)
+                    build = replace(build, reference=vm.SHA(ref))
+                    self.write_indexes(source)
+                    proof = dict(HostedCheckoutTests.proof(), revision=revision)
+                    (source/'checkout.json').write_text(json.dumps(proof))
+                    (source/'smoke.json').write_text(json.dumps(dict(compilerJobs=1, sourceKit=value)))
+                    if value == pins['sources']:
+                        result = self.exercise(root, source, ref, digest, build)
+                        self.assertTrue(result['nativeZipByteIdentical'])
+                    else:
+                        with self.assertRaisesRegex(ValueError, 'Restored Windows inputs differ'):
+                            self.exercise(root, source, ref, digest, build)
+
     def test_incomplete_build_keeps_returned_images(self):
         build = vm.BUILDS[vm.CURRENT_REV]
         with tempfile.TemporaryDirectory() as name:
@@ -128,7 +149,8 @@ class ReadbackTests(unittest.TestCase):
 
 
 class HostedCheckoutTests(unittest.TestCase):
-    def proof(self):
+    @staticmethod
+    def proof():
         packages = {}
         for role, expected in guest_checkout.ROOTS.items():
             rows = {}
@@ -177,6 +199,24 @@ class HostedCheckoutTests(unittest.TestCase):
         for proof, revision in [(old, build.revision), (new, vm.CURRENT_REV), (dict(new, revision=vm.REV), vm.REV)]:
             with self.subTest(revision=revision), self.assertRaises(ValueError):
                 guest_checkout.verify(proof, revision)
+
+    def test_candidate_requires_its_own_disc_and_physical_checkout(self):
+        self.assertEqual(set(vm.CANDIDATE_MEDIA), set(vm.CANDIDATES))
+        for revision, pins in vm.CANDIDATES.items():
+            build = vm.BUILDS[revision]
+            self.assertTrue(build.hosted_checkout and build.capture_coff)
+            self.assertEqual(build.portable, pins['portable'])
+            self.assertEqual(build.reference, pins['reference'])
+            self.assertEqual(build.reference_path, build.base/build.isolated/'kit/reference/portable-package.json')
+            good = dict(self.proof(), revision=revision)
+            guest_checkout.verify(good, revision)
+            for other in vm.BUILDS.values():
+                if build == other:
+                    continue
+                self.assertNotEqual(build.dvd, other.dvd)
+                self.assertNotEqual(build.manifest, other.manifest)
+                with self.assertRaises(ValueError):
+                    guest_checkout.verify(good, other.revision)
 
     def test_separate_partition_is_in_existing_empty_os_disk(self):
         with tempfile.TemporaryDirectory() as name:

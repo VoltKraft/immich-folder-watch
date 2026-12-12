@@ -827,6 +827,9 @@ two predecessor positions. Keep the same 0.2.1877 successor, portable
 package and runtime, and start with a fresh installation. The old
 receipt predates the target field. Both predecessor files must match
 their specific pair of pinned hashes before staging or verification.
+To check the [replacement build](../../../../docs/rust/candidate-artifacts.md#replacement-build-at-a531bdfd),
+pair 0.2.1877 or 0.1.4 with 0.2.1895 and use the matching `a531bdfd`
+portable ZIP and receipt. The two upgrade paths require independent guests.
 
 For the [native NTFS unlink tests](ntfs-unlink.md), use a separate guest
 with the matching x64 workspace and portable ZIP.

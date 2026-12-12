@@ -15,6 +15,7 @@ from urllib.parse import unquote, urlsplit
 
 PREVIOUS = '589014bd62d2fed1c67958b826e7429aeced0bf1'
 REVISION = '170eb55a178f121aa570d42730b572cfc4bf9093'
+CANDIDATES = ('182d21a443d1ee9abe0ae5043bfc22d1c87e9c1d', 'a531bdfd6b57fc6ccd0288ec58f2847142db4e78')
 HOSTED = PureWindowsPath('D:/a/immich-folder-watch/immich-folder-watch')
 TARGET = 'x86_64-pc-windows-msvc'
 ROOTS = {
@@ -66,7 +67,7 @@ def paths_from_metadata(metadata, role):
     return result
 
 
-def observe(project, work, worker, gui):
+def observe(project, work, worker, gui, revision):
     if project.resolve(strict=True) != Path(HOSTED):
         raise ValueError('The native checkout path differs from the original hosted jobs')
     for part in (project, *project.parents):
@@ -75,7 +76,7 @@ def observe(project, work, worker, gui):
     volume = volume_info()
     top = Path(subprocess.check_output(['git', 'rev-parse', '--show-toplevel'], cwd=project, text=True).strip())
     head = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=project, text=True).strip()
-    if top != project or head != REVISION:
+    if top != project or head != revision or revision not in CANDIDATES:
         raise ValueError('Unexpected physical Git checkout or revision')
     subprocess.run(['git', 'diff', '--quiet', 'HEAD', '--'], cwd=project, check=True)
     packages = {}
@@ -89,12 +90,12 @@ def observe(project, work, worker, gui):
         packages[role] = paths_from_metadata(json.loads(raw), role)
     mounted = json.loads(Path('C:/q/checkout-volume.json').read_bytes())
     proof = dict(revision=head, checkout=str(project), volume=volume, mount=mounted, packages=packages)
-    verify(proof, REVISION)
+    verify(proof, revision)
     with (work/'checkout.json').open('x') as out:
         json.dump(proof, out, indent=2)
 
 
-def stage(kit, work):
+def stage(kit, work, revision):
     # Keep the kit's verified staging tree on C:. The compiler starts in another
     # process, using only the independently checked physical copy on D:.
     volume_info()
@@ -103,7 +104,7 @@ def stage(kit, work):
         raise ValueError('Expected an unused checkout on the dedicated data volume')
     replay = runpy.run_path(str(kit/'replay.py'))
     manifest = replay['check_kit'](kit)
-    if manifest['revision'] != REVISION:
+    if manifest['revision'] != revision or revision not in CANDIDATES:
         raise ValueError('Incorrect source kit for checkout diagnosis')
     source, worker, gui, sources = replay['prepare'](kit, work, manifest)
     if source != work/'project':
@@ -125,8 +126,8 @@ def stage(kit, work):
         json.dump(row, out)
 
 
-def prepare(kit, work):
-    subprocess.run([sys.executable, '-B', Path(__file__).resolve(), kit, work], check=True)
+def prepare(kit, work, revision):
+    subprocess.run([sys.executable, '-B', Path(__file__).resolve(), kit, work, revision], check=True)
     row = json.loads((work/'prepared-checkout.json').read_bytes())
     project = Path(HOSTED).resolve(strict=True)
     sys.path.insert(0, str(project/'tools/rust-qa'))
@@ -136,7 +137,7 @@ def prepare(kit, work):
 def verify(proof, revision=PREVIOUS):
     mount = proof['mount']
     volume = proof['volume']
-    if (revision not in (PREVIOUS, REVISION) or proof['revision'] != revision or proof['checkout'] != str(HOSTED)
+    if (revision not in (PREVIOUS, REVISION, *CANDIDATES) or proof['revision'] != revision or proof['checkout'] != str(HOSTED)
             or volume['filesystem'] != 'NTFS' or volume['label'] != 'IFWCHECKOUT'
             or not re.fullmatch(r'\\Device\\HarddiskVolume[0-9]+', volume['device'])
             or type(volume['serial']) is not int or mount['disk'] != 0
@@ -152,4 +153,4 @@ def verify(proof, revision=PREVIOUS):
 
 
 if __name__ == '__main__':
-    stage(Path(sys.argv[1]).resolve(strict=True), Path(sys.argv[2]).resolve(strict=True))
+    stage(Path(sys.argv[1]).resolve(strict=True), Path(sys.argv[2]).resolve(strict=True), sys.argv[3])

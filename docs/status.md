@@ -134,6 +134,27 @@ All five interrupted upload cases passed, including cleanup with a
 missing ID. Job Notebook completed its hidden job beside the editor.
 GNOME confirmed the new URL required a new key without changing the saved
 configuration, and the five appearance states passed.
+The new portable pair also passed the real first transfer, three modes
+and restart with seven unchanged items. The four disk-full recoveries,
+15 signed profile imports and three missing SHM refusals passed again.
+After termination just before the recovery directory was created, the
+GNOME editor recovered the original without reassigning the album.
+Autostart, startup settings, tray status in the private shell and log
+viewing passed. See `interrupted`, `autostart`, `startup-settings`,
+`tray` and `logs` in the same checks directory.
+
+The [four private packages](rust/candidate-artifacts.md#replacement-build-at-a531bdfd)
+are available at one revision. Both experimental ARM64 builds meet the
+build-only requirement for this revision. Both hosted GNOME trials passed.
+All 19 available Actions ZIPs matched their digests. The Windows portable
+and compiler inputs were restored from the source archive. The private
+compiler DVD passed preparation without starting Windows. Repeat the
+native x64 package checks and the disconnected rebuilds.
+The [Linux reconstruction](../.github/workflows/rust-linux-archive-replay.yaml)
+now selects the original input archive and the three package digests
+for this revision. Both Windows compiler DVDs were reproducible across
+two separate preparations per revision. All 40 offline driver tests,
+10 WiX input tests and eight pinned installer tests passed.
 
 The [Windows x64 workspace](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49039754182/artifacts/16645285256)
 matched SHA-256 `716d0331b90e4da07c1d73a2a36b7fd2ecdbd368be0c2670234a0ee4a506afe3`.

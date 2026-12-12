@@ -2,12 +2,14 @@ import io
 import json
 from pathlib import Path
 import shutil
+import tarfile
 import tempfile
 import unittest
 from unittest.mock import patch
 import zipfile
 
 from cold_build import PACKAGE_REFERENCES, qualified_package
+import guest_media
 from guest_media import CURRENT, REVISION, UPDATE, add, checked, package_from_build, sha, stage_drivers, write_iso, zip_tree
 
 
@@ -25,6 +27,91 @@ class LocalCompilerMediaTests(unittest.TestCase):
                              'ec160173a9c4c11ec89f1ae0ccf084ccb7734f8b982bd3b0f3d5504e5bc625ae')
             self.assertEqual(sha(root/REVISION/'cold_build.ps1'),
                              '382d71f30c108a8a14f2fad10f8fb849febd1b833a2ff69192bd9c9892c44e45')
+            self.assertEqual(sha(root/UPDATE/'cold_build.py'),
+                             '60b3f2ef71e6884ba771c4a5708253ae8df567e5e9224d666233ef67c367fa8c')
+            self.assertEqual(sha(root/UPDATE/'guest_checkout.py'),
+                             '619f936a0f0b5a95f7343820bfaee9da5b3dbc5086ec3a6c5da1be912becb98c')
+
+    def test_candidate_receipt_binds_revision_both_assemblies_and_digest(self):
+        with tempfile.TemporaryDirectory() as name:
+            kit = Path(name)
+            (kit/'reference').mkdir()
+            path = kit/'reference/portable-package.json'
+            revision = next(iter(guest_media.CANDIDATES))
+            receipt = dict(revision=revision, packageSha256='a'*64, repeatSha256='a'*64,
+                           comparison='two portable assemblies from one compiler pair')
+            path.write_text(json.dumps(receipt))
+            candidate = dict(revision=revision, reference=sha(path), portable='a'*64)
+            self.assertEqual(qualified_package(kit, candidate), receipt)
+            for key, value in [('revision', UPDATE), ('reference', '0'*64), ('portable', 'b'*64)]:
+                with self.subTest(key=key), self.assertRaisesRegex(ValueError, 'qualified portable'):
+                    qualified_package(kit, {**candidate, key:value})
+            for key in ('repeatSha256', 'comparison', 'packageSha256'):
+                path.write_text(json.dumps({**receipt, key:'different'}))
+                with self.subTest(key=key), self.assertRaisesRegex(ValueError, 'qualified portable'):
+                    qualified_package(kit, dict(candidate, reference=sha(path)))
+
+    def test_inventory_and_native_features_must_match_the_selected_git_review(self):
+        with tempfile.TemporaryDirectory() as name:
+            path = Path(name)
+            graph = guest_media.TARGET+'.json'
+            (path/graph).write_text('{"features":{}}')
+            (path/'inventory.json').write_text('{}')
+            empty = sha(path/'inventory.json')
+            pins = {graph:sha(path/graph), 'inventory.json':empty}
+            target = dict(normalBuildFeatureSetsSha256=empty)
+            review = dict(inventorySha256=empty, targets={guest_media.TARGET:target})
+            with patch.object(guest_media, 'REVIEW', pins), patch.object(guest_media.subprocess, 'check_output') as git:
+                git.return_value = json.dumps(review)
+                self.assertEqual(guest_media.candidate_review(path, UPDATE), path/'inventory.json')
+                self.assertIn(UPDATE+':tools/rust-qa/combined-profile/review.json', git.call_args.args[0])
+                for source in (graph, 'inventory.json'):
+                    original = (path/source).read_bytes()
+                    (path/source).write_text('{"features":{"unexpected":[]}}')
+                    with self.assertRaisesRegex(ValueError, 'Original input differs'):
+                        guest_media.candidate_review(path, UPDATE)
+                    with patch.dict(pins, {source:sha(path/source)}), self.assertRaisesRegex(ValueError, 'Git review'):
+                        guest_media.candidate_review(path, UPDATE)
+                    (path/source).write_bytes(original)
+
+    def test_rejects_an_unidentified_toolchain_before_staging(self):
+        with tempfile.TemporaryDirectory() as name:
+            path = Path(name)
+            (path/'inputs.json').write_text('{}')
+            with self.assertRaisesRegex(ValueError, 'Original input differs'):
+                guest_media.candidate_media(path, path, path/'stage', next(iter(guest_media.CANDIDATES)))
+            self.assertFalse((path/'stage').exists())
+
+    def test_candidate_rejects_a_swapped_restored_manifest_or_compiler_archive(self):
+        with tempfile.TemporaryDirectory() as name:
+            path = Path(name)
+            revision = next(iter(guest_media.CANDIDATES))
+            root = path/'prototype'/revision[:7]/'offline/windows-current/isolated'
+            kit = root/'kit'
+            (kit/'reference').mkdir(parents=True)
+            (path/'inputs.json').write_text('{}')
+            (root/'worker.zip').write_bytes(b'original')
+            digest = sha(root/'worker.zip')
+            manifest = dict(revision=revision, target=guest_media.TARGET,
+                            compilerArchives=dict(worker=digest, package='a'*64))
+            (kit/'kit.json').write_text(json.dumps(manifest))
+            with tarfile.open(root/'windows-x64-sources.tar', 'w') as archive:
+                archive.add(kit/'kit.json', 'kit.json')
+            receipt = kit/'reference/portable-package.json'
+            receipt.write_text(json.dumps(dict(revision=revision, packageSha256='a'*64, repeatSha256='a'*64,
+                                               comparison='two portable assemblies from one compiler pair')))
+            pins = dict(sources=sha(root/'windows-x64-sources.tar'), reference=sha(receipt), portable='a'*64)
+            with (patch.object(guest_media, 'CACHE', path),
+                  patch.object(guest_media, 'UPDATE_INPUTS', sha(path/'inputs.json')),
+                  patch.dict(guest_media.CANDIDATES, {revision:pins})):
+                (kit/'kit.json').write_text('{}')
+                with self.assertRaisesRegex(ValueError, 'Restored manifest differs'):
+                    guest_media.candidate_media(path, path, path/'stage', revision)
+                (kit/'kit.json').write_text(json.dumps(manifest))
+                (root/'worker.zip').write_bytes(b'replacement')
+                with self.assertRaisesRegex(ValueError, 'Original input differs'):
+                    guest_media.candidate_media(path, path, path/'stage', revision)
+            self.assertFalse((path/'stage').exists())
 
     def test_package_reference_binds_its_archives_and_revision(self):
         with tempfile.TemporaryDirectory() as name:

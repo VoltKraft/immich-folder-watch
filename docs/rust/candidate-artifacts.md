@@ -5,9 +5,18 @@
 The [replacement run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49039754185)
 used `a531bdfd6b57fc6ccd0288ec58f2847142db4e78`. Both Linux package
 receipts and downloaded bundles agreed. The x64 job failed during
-namespace setup after the build. See the [local repeat](../status.md#replacement-packages-at-a531bdfd)
-and keep the [Windows run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49039754288)
-separate until its installer checks finish.
+namespace setup after the build. Both hosted GNOME jobs passed.
+See the [local repeat](../status.md#replacement-packages-at-a531bdfd).
+The [Windows run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49039754288)
+passed both compiler, payload, linker and installer inventory jobs.
+Check the [19 original ZIPs](candidate-a531bdfd.sha256) before extraction.
+The failed x64 step produced no hosted Immich report. The local repeat
+is separate. These private packages expire on December 26 UTC.
+
+| Target | MSI 0.2.1895 SHA-256 | Companion SHA-256 |
+| --- | --- | --- |
+| [Windows x64](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49039754288/artifacts/16645172649) | `7b37d3febfb41bbbd8a00ac5a4431fa43c1a55b4569975acb0f9e9e7b6c4b591` | `5fc0f277e5679a6aa1da776a6e04f7306af5652fc3201bb69196f19fb67264c6` |
+| [Windows ARM64 (experimental)](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49039754288/artifacts/16645367084) | `8c9ca9911898765d14df118686109100283d5875cdc2796a5e4348e3130e43d2` | `b2330d45836122731a3514f8ada530c817f172183d4a0412349b4815c24366d9` |
 
 | Target | Flatpak SHA-256 | Build receipt SHA-256 |
 | --- | --- | --- |

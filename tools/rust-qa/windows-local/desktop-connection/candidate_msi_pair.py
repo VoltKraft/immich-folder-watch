@@ -19,12 +19,20 @@ STANDALONE = {
     'old-build.json': '98825d05037674437010d7e57cb9e111467c591a55ba8a4d46b88c4112afc54a',
 }
 
+# 182d21a4 to a531bdfd, 0.2.1877 to 0.2.1895.
+REPLACEMENT = {
+    'old.msi': PINS['new.msi'],
+    'old-build.json': PINS['new-build.json'],
+    'new.msi': '7b37d3febfb41bbbd8a00ac5a4431fa43c1a55b4569975acb0f9e9e7b6c4b591',
+    'new-build.json': '1616b1cc19a11053d0ecf05e0fc3bb71498a256071f8be73b7ca31cea59cb23e',
+}
+
 
 def verify_pair(directory, *, exported=False, inputs=None):
     """Check original media or the two generation directories before trusting their receipts."""
     builds = {}
+    pins = PINS
     for generation in ('old', 'new'):
-        pins = PINS
         msi, receipt = generation+'.msi', generation+'-build.json'
         paths = {msi: directory/msi, receipt: directory/receipt}
         if exported:
@@ -32,8 +40,13 @@ def verify_pair(directory, *, exported=False, inputs=None):
         for name, path in paths.items():
             with path.open('rb') as stream:
                 digest = hashlib.file_digest(stream, 'sha256').hexdigest()
-            if name == 'old.msi' and digest == STANDALONE[name]:
-                pins = STANDALONE
+            if name == 'old.msi':
+                if digest == STANDALONE[name]:
+                    pins = STANDALONE
+                elif digest == REPLACEMENT[name]:
+                    pins = REPLACEMENT
+            elif name == 'new.msi' and pins is STANDALONE:
+                pins = REPLACEMENT if digest == REPLACEMENT[name] else PINS
             if digest != pins[name] or (inputs is not None and digest != inputs['msiBuildInputs'][name]):
                 raise ValueError(f'Unexpected candidate MSI input {name}.')
         build = builds[generation] = json.loads(paths[receipt].read_bytes())

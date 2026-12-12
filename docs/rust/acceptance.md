@@ -19,8 +19,8 @@ establish that the Rust release package built successfully.
 
 | Experimental target | Required build | Rust release evidence |
 | --- | --- | --- |
-| Windows ARM64 | ARM64 MSI | [Private build and inventory](candidate-artifacts.md) passed at `182d21a4` |
-| Linux ARM64 | aarch64 Flatpak | [Private build and reimport](candidate-artifacts.md) passed at `182d21a4` |
+| Windows ARM64 | ARM64 MSI | [Private build and inventory](candidate-artifacts.md#replacement-build-at-a531bdfd) passed at `a531bdfd` |
+| Linux ARM64 | aarch64 Flatpak | [Private build and reimport](candidate-artifacts.md#replacement-build-at-a531bdfd) passed at `a531bdfd` |
 
 Keep ARM64 test failures, unavailable environments and untested behavior
 visible as diagnostics. They do not block release on their own. Never

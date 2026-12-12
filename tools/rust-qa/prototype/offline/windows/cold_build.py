@@ -35,20 +35,32 @@ def read(path):
     return json.loads(path.read_bytes())
 
 
-def qualified_package(kit):
+def qualified_package(kit, candidate=None):
     source = kit / 'reference/portable-package.json'
     original = read(source)
-    if original['revision'] not in PACKAGE_REFERENCES:
-        raise ValueError('Unknown portable build')
-    receipt, expected = PACKAGE_REFERENCES[original['revision']]
-    if (sha(source) != receipt or original['byteIdentical'] is not True
+    if candidate is None:
+        if original['revision'] not in PACKAGE_REFERENCES:
+            raise ValueError('Unknown portable build')
+        receipt, expected = PACKAGE_REFERENCES[original['revision']]
+        matched = original.get('byteIdentical') is True
+    else:
+        # These pins come from the supervisor-bound DVD manifest, separate
+        # from the kit. The two assemblies used one pair of compiler jobs.
+        receipt, expected = candidate['reference'], candidate['portable']
+        matched = (original['revision'] == candidate['revision'] and
+                   original.get('comparison') == 'two portable assemblies from one compiler pair')
+    if (sha(source) != receipt or not matched
             or original['packageSha256'] != expected or original['repeatSha256'] != expected):
         raise ValueError('Expected the original qualified portable package receipt')
     return original
 
 
-def package(project, programs, kit, work, env):
-    original = qualified_package(kit)
+def package(project, programs, kit, work, env, *, candidate=None, inventory=None):
+    original = qualified_package(kit, candidate)
+    if candidate is None:
+        inventory = project / 'artifacts/rust/combined-profile/qualified-notices-7517e3b/first/windows-x64.zip'
+    elif inventory is None or inventory.name != 'inventory.json':
+        raise ValueError('Expected the reviewed candidate inventory')
     names = [('desktop', [('immich-folder-watch.exe', 'compiler.json')]),
              ('worker', [('immich-folder-watch-worker.exe', 'build.json'),
                          ('Start-Immich-Folder-Watch.exe', 'launcher-compiler.json')])]
@@ -62,7 +74,7 @@ def package(project, programs, kit, work, env):
     qa = project / 'tools/rust-qa/prototype'
     subprocess.run([sys.executable, '-B', qa / 'package.py', 'windows-x64',
                     '--desktop', archives['desktop'], '--worker', archives['worker'],
-                    '--notices', project / 'artifacts/rust/combined-profile/qualified-notices-7517e3b/first/windows-x64.zip',
+                    '--notices', inventory,
                     '--output', work / 'portable'], cwd=project, env=env, check=True)
     artifact = work / 'portable/immich-folder-watch-windows-x64.zip'
     with zipfile.ZipFile(artifact) as packed:
@@ -83,10 +95,13 @@ def compile_captured(kit, work):
 
     replay = runpy.run_path(str(kit/'replay.py'))
     manifest = replay['check_kit'](kit)
-    if manifest['revision'] != CURRENT or qualified_package(kit)['revision'] != CURRENT:
+    record = read(Path(__file__).with_name('inputs.json'))
+    revision = record['revision']
+    if (revision not in guest_checkout.CANDIDATES or manifest['revision'] != revision
+            or qualified_package(kit, record['candidate'])['revision'] != revision):
         raise ValueError('The source kit and package reference must identify this build')
     work.mkdir()
-    project, worker, gui, sources = guest_checkout.prepare(kit, work)
+    project, worker, gui, sources = guest_checkout.prepare(kit, work, revision)
     (work/'sources.json').write_text(json.dumps(sources, indent=2)+'\n', encoding='utf-8')
     # Use the ordinary product workflow's target layout and a private GUI vendor
     # with the same r/registry, h, t structure as gui/windows_build.py.
@@ -101,7 +116,7 @@ def compile_captured(kit, work):
               'LLD_REPRODUCE':str(work/'worker.tar')}
     gui = {**gui, 'CARGO_HOME':str(gui_private/'h'), 'CARGO_TARGET_DIR':str(gui_private/'t'),
            'LLD_REPRODUCE':str(work/'desktop.tar')}
-    guest_checkout.observe(project, work, worker, gui)
+    guest_checkout.observe(project, work, worker, gui, revision)
     pe = replay['native'](project, work, worker, gui, sources)
     (work/'pe-comparison.json').write_text(json.dumps(pe, indent=2)+'\n', encoding='utf-8')
     _, facts, _, linker = windows_codegen.release(worker)
@@ -120,11 +135,12 @@ def main(media, work):
     if set(p.name.lower() for p in work.iterdir()) != {'python'}:
         raise ValueError('Expected only the freshly extracted private Python in the workspace')
     record = read(media/'inputs.json')
-    if record['revision'] != CURRENT:
+    for name in ('guest_checkout.py', 'inventory.json', TARGET+'.json'):
+        if sha(media/name) != record['files'][name]:
+            raise ValueError('Unexpected candidate DVD input: ' + name)
+    from guest_checkout import HOSTED, CANDIDATES
+    if record['revision'] not in CANDIDATES or record['candidate']['revision'] != record['revision']:
         raise ValueError('The source kit belongs to another build')
-    if sha(media/'guest_checkout.py') != record['files']['guest_checkout.py']:
-        raise ValueError('Unexpected checkout observer')
-    from guest_checkout import HOSTED
     if record.get('hostedCheckout') != str(HOSTED):
         raise ValueError('Unexpected physical checkout path')
     tools = work/'tools'
@@ -183,9 +199,10 @@ def main(media, work):
     programs = read(build/'pe-comparison.json')
     if set(programs) != {'worker','starter','desktop'} or not all(p['identical'] for p in programs.values()):
         raise ValueError('At least one native executable differs from the original')
-    result = package(Path(HOSTED),build/'programs',kit,work,env)
+    result = package(Path(HOSTED),build/'programs',kit,work,env,
+                     candidate=record['candidate'], inventory=media/'inventory.json')
     with (work/'result.json').open('x') as stream:
-        json.dump(dict(revision=CURRENT, cpu=platform.machine(), compilerJobs=1, programs=programs,
+        json.dump(dict(revision=record['revision'], cpu=platform.machine(), compilerJobs=1, programs=programs,
                        sourcesSha256=sha(build/'sources.json'), tools=tools_used, package=result),stream,indent=2)
     if not result['identical'] or not result['sameUncompressedMembers']:
         raise SystemExit('Rebuilt portable ZIP differs; see result.json and the original source kit')

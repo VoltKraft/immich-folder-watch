@@ -9,7 +9,7 @@ import struct
 from zipfile import ZipFile
 
 import guest_checkout
-from guest_vm import BUILDS, HOSTED_DIAGNOSTIC, PROGRAMS, SHA, check_link_indexes, read
+from guest_vm import BUILDS, CANDIDATES, HOSTED_DIAGNOSTIC, PROGRAMS, SHA, check_link_indexes, read
 
 
 def digest(data):
@@ -113,6 +113,10 @@ def compare(guest, archive, reference, *, hosted_checkout=False):
     sources = read(returned/'sources.json')
     if sources['revision'] != revision or sources['target'] != 'x86_64-pc-windows-msvc':
         raise ValueError('Restored sources differ from the selected native target')
+    if revision in CANDIDATES:
+        expected = CANDIDATES[revision]['sources']
+        if inputs.get('sourceKitSha256') != expected or read(returned/'smoke.json')['sourceKit'] != expected:
+            raise ValueError('Candidate source kit differs between host and native compiler')
     programs = {}
     images = read(returned/'pe.json')
     with ZipFile(archive) as source:

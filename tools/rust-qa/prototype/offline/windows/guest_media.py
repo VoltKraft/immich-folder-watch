@@ -20,6 +20,22 @@ REVISION = '6dc70469977e364a35faf196b97430897ff9f048'
 SOURCES_SHA = 'b72dccad9a1e6e9287b6172b60bd0bfd1c2b4091521c0cdbf3a86fe101a00088'
 CURRENT = '589014bd62d2fed1c67958b826e7429aeced0bf1'
 UPDATE = '170eb55a178f121aa570d42730b572cfc4bf9093'
+UPDATE_DRIVER = 'b95fb13b6157ba0d0b7d4c0d98b9eb1d81fe1ff9'
+UPDATE_INPUTS = '8ce4af4a8700f168766d2fa8aa7cfb21bce8d9db971a7ad0078d5119c649714a'
+CANDIDATES = {
+    '182d21a443d1ee9abe0ae5043bfc22d1c87e9c1d': dict(
+        sources='1ddb78d1084c4bfde3ab81808dd7ad5efae6515629ba7680d58abee487993aae',
+        reference='7f18630fdeaab263bc59a03e1af7b20c285060b4ba983076338e58703c63cb62',
+        portable='158e70b79fc452e2dc072210a6c215c0a1823d7424f80696461d66bd8316841d'),
+    'a531bdfd6b57fc6ccd0288ec58f2847142db4e78': dict(
+        sources='1373d8844ff4c8c861e67af9f8812d4362a3c204c50e175dc772fa5aaec4bedd',
+        reference='5d75de74f4a64ac89adab5ea823bd77fd31f56201707d530f9db306d930bf5be',
+        portable='8380f59636ba01a64e1fa62cff71f031bf5f60226097b0a235158a442854d2ff'),
+}
+REVIEW = {
+    'inventory.json': 'd1d2398653c898048638c27a07c62658037d59b2cdacf1c477daa371a2b8e32a',
+    TARGET+'.json': '2ed9682bc7cb13ca10c757dedc5c3e24211616747fce8090db8a5bd7888e34a2',
+}
 SOURCE_KITS = {
     REVISION: ('6dc7046/offline', SOURCES_SHA),
     CURRENT: ('589014b/offline/windows-current', '11213caebcc34c8c84e7f8b73965694fd8a4504064b7b81d4906529ec2997fd8'),
@@ -143,11 +159,14 @@ def archived_driver(commit, name):
 
 
 def stage_drivers(media, revision):
-    if revision not in SOURCE_KITS:
+    if revision not in SOURCE_KITS and revision not in CANDIDATES:
         raise ValueError('Unknown Windows compiler DVD revision')
-    if revision == UPDATE:
+    if revision in CANDIDATES or revision == UPDATE:
         for name in ('cold_build.ps1', 'cold_build.py', 'coff_inputs.py', 'guest_checkout.py'):
-            shutil.copyfile(HERE / name, media / name)
+            if revision == UPDATE:
+                (media / name).write_bytes(archived_driver(UPDATE_DRIVER, name))
+            else:
+                shutil.copyfile(HERE / name, media / name)
         return
     # Keep both previously measured comparison DVDs byte reproducible.
     commit = HISTORICAL_DRIVER if revision == REVISION else 'ff558f75c418290821096abe8f9f74555edf3244'
@@ -175,6 +194,62 @@ def checkout_media(original, output):
     (output/'inputs.json').write_text(json.dumps(binding,indent=2)+'\n', encoding='utf-8', newline='\n')
 
 
+def candidate_review(directory, revision):
+    """Pin the exact DVD bytes and the canonical inventory and target projection from Git."""
+    review = json.loads(subprocess.check_output(
+        ['git', 'show', revision+':tools/rust-qa/combined-profile/review.json'], cwd=HERE))
+    for name, digest in REVIEW.items():
+        value = json.loads(checked(directory/name, digest).read_bytes())
+        expected = review['inventorySha256']
+        if name != 'inventory.json':
+            value = value['features']
+            expected = review['targets'][TARGET]['normalBuildFeatureSetsSha256']
+        canonical = json.dumps(value, sort_keys=True, separators=(',', ':')).encode()
+        if hashlib.sha256(canonical).hexdigest() != expected:
+            raise ValueError('The selected Git review differs from '+name)
+    return directory/'inventory.json'
+
+
+def candidate_media(original, review, output, revision):
+    """Use only the verified toolchain and Python from the earlier compiler disc."""
+    binding = json.loads(checked(original/'inputs.json', UPDATE_INPUTS).read_bytes())
+    candidate = dict(revision=revision, **CANDIDATES[revision])
+    isolated = CACHE/'prototype'/revision[:7]/'offline/windows-current/isolated'
+    source = checked(isolated/'windows-x64-sources.tar', candidate['sources'])
+    kit = isolated/'kit'
+    driver = runpy.run_path(str(HERE/'cold_build.py'))
+    receipt = driver['qualified_package'](kit, candidate)
+    with tarfile.open(source, 'r:') as archive:
+        manifest_bytes = archive.extractfile('kit.json').read()
+    if (kit/'kit.json').read_bytes() != manifest_bytes:
+        raise ValueError('Restored manifest differs from the original Windows source kit')
+    manifest = json.loads(manifest_bytes)
+    if (manifest['revision'] != revision or manifest['target'] != TARGET or
+            manifest['compilerArchives']['package'] != candidate['portable']):
+        raise ValueError('Source kit and Windows portable package differ')
+    for role in ('worker', 'desktop'):
+        digest = manifest['compilerArchives'][role]
+        checked(isolated/(role+'.zip'), digest)
+        if receipt['compilerInputs'][role]['digest'] != 'sha256:'+digest:
+            raise ValueError('Compiler archive and package receipt differ')
+    candidate_review(review, revision)
+    output.mkdir(mode=0o700, parents=True)
+    for name in ('tools.zip', 'python.zip'):
+        expected = binding['files'][name]
+        shutil.copyfile(checked(original/name, expected), output/name)
+        checked(output/name, expected)
+    for name in REVIEW:
+        shutil.copyfile(review/name, output/name)
+        checked(output/name, REVIEW[name])
+    shutil.copyfile(source, output/'sources.tar')
+    checked(output/'sources.tar', candidate['sources'])
+    stage_drivers(output, revision)
+    files = {path.name:sha(path) for path in sorted(output.iterdir())}
+    binding.update(revision=revision, files=files, candidate=candidate, toolStageSha256=UPDATE_INPUTS)
+    (output/'inputs.json').write_text(json.dumps(binding,indent=2)+'\n', encoding='utf-8', newline='\n')
+    print(output/'inputs.json', sha(output/'inputs.json'))
+
+
 def package_from_build(revision, project, programs, kit, work, env):
     """Repack returned PEs using the same packaging driver as the selected DVD."""
     reference = kit / 'reference/portable-package.json'
@@ -187,6 +262,10 @@ def package_from_build(revision, project, programs, kit, work, env):
         directory = Path(tmp)
         stage_drivers(directory, revision)
         driver = runpy.run_path(str(directory/'cold_build.py'))
+        if revision in CANDIDATES:
+            inventory = candidate_review(kit.parent.parent/'candidate-media/files', revision)
+            return driver['package'](project, programs, kit, work, env,
+                                     candidate=dict(revision=revision, **CANDIDATES[revision]), inventory=inventory)
         return driver['package'](project, programs, kit, work, env)
 
 
@@ -273,10 +352,17 @@ if __name__ == '__main__':
     parser.add_argument('--python', type=Path)
     parser.add_argument('--mingit', type=Path)
     parser.add_argument('--checkout-from', type=Path, help='build the separate hosted-path diagnostic from the pinned 589014bd stage')
-    parser.add_argument('--revision', choices=SOURCE_KITS, default=REVISION)
+    parser.add_argument('--revision', choices=(*SOURCE_KITS, *CANDIDATES), default=REVISION)
+    parser.add_argument('--tools-from', type=Path, help='reuse the pinned tool and Python ZIPs from the 170eb55a stage')
+    parser.add_argument('--review', type=Path, help='directory containing the reviewed source inventory and x64 graph')
     parser.add_argument('--iso', type=Path, help='also write and read back a deterministic build DVD')
     args = parser.parse_args()
-    if args.checkout_from:
+    if args.revision in CANDIDATES or args.tools_from or args.review:
+        if (args.revision not in CANDIDATES or not args.tools_from or not args.review
+                or args.python or args.mingit or args.checkout_from):
+            parser.error('Use a candidate revision with --tools-from and --review')
+        candidate_media(args.tools_from.resolve(), args.review.resolve(), args.output.resolve(), args.revision)
+    elif args.checkout_from:
         if args.revision != CURRENT or args.python or args.mingit:
             parser.error('--checkout-from takes the 589014bd revision and its existing authenticated stage')
         checkout_media(args.checkout_from.resolve(), args.output.resolve())

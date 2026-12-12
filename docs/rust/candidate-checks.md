@@ -1,6 +1,8 @@
 # Private x64 candidate checks
 
-Use build `182d21a443d1ee9abe0ae5043bfc22d1c87e9c1d` with disposable
+Use the [replacement packages](candidate-artifacts.md#replacement-build-at-a531bdfd)
+from `a531bdfd6b57fc6ccd0288ec58f2847142db4e78` for current checks.
+For the original comparisons below use `182d21a443d1ee9abe0ae5043bfc22d1c87e9c1d` with disposable
 accounts, synthetic photos and an isolated Immich server. The
 [acceptance record](acceptance.md#candidate-build-evidence) distinguishes
 the automated results from the outstanding checks. This is a private
@@ -16,6 +18,12 @@ build, timestamps, expected and actual outcomes. Keep credentials, settings,
 database contents and raw desktop recordings out of issue reports.
 
 ## Windows x64
+
+For the replacement upgrade use 0.2.1877 as the predecessor and 0.2.1895
+as the successor. Run the separate 0.1.4 to 0.2.1895 comparison on a new
+disk. In both cases use the successor's own ZIP and receipt. The x64
+0.2.1895 ProductCode is `{7E3733A2-435D-59E3-AEDD-880CADCAD340}`.
+The PowerShell example below is pinned to the original 0.2.1877 check.
 
 Use the [Server 2025 Desktop Experience VM guide](../../tools/rust-qa/windows-local/README.md)
 and a healthy backing on reliable storage. Exclude both backing chains

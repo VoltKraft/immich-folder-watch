@@ -16,6 +16,7 @@ import time
 import zipfile
 import xml.etree.ElementTree as ET
 from PIL import Image
+from guest_media import CANDIDATES
 
 HERE = Path(__file__).resolve().parent
 VM = HERE.parents[2] / 'windows-local'
@@ -51,9 +52,27 @@ class Build:
     def base(self):
         return HERE.parents[4] / 'artifacts/rust/prototype' / self.revision[:7]
 
+    @property
+    def reference_path(self):
+        if self.revision in CANDIDATES:
+            return self.base/self.isolated/'kit/reference/portable-package.json'
+        return self.base/'checks/windows-package.json'
+
 
 HISTORICAL = Build(REV, DVD_SHA, INPUT_SHA, PORTABLE_SHA, REFERENCE_SHA, Path('offline/isolated'))
+CANDIDATE_MEDIA = {
+    '182d21a443d1ee9abe0ae5043bfc22d1c87e9c1d': (
+        '7c9852d162226ef9f20de4414387c36e0cdf3c9698a2ff5a4744dd8e4cee78cb',
+        '7f55f8762c90abb454b5544742272518ad2c56814201542ae0770c3c1bf315e9'),
+    'a531bdfd6b57fc6ccd0288ec58f2847142db4e78': (
+        '2c40ecc5a0be0a938bc851e0b6fc84025ea7c1c38a9961d42d7cb3666401914f',
+        '4a6759ebdb1d725481d9c28449d6e34fea1ee3bf460f0ba9bd6c39b82054b645'),
+}
 BUILDS = {
+    **{revision: Build(revision, dvd, manifest, CANDIDATES[revision]['portable'],
+                       CANDIDATES[revision]['reference'], Path('offline/windows-current/isolated'),
+                       capture_coff=True, hosted_checkout=True)
+       for revision, (dvd, manifest) in CANDIDATE_MEDIA.items()},
     REV: HISTORICAL,
     CURRENT_REV: Build(CURRENT_REV,
                        '43721820a01c614192ee302ddce5691d2cc217847c4dee253fb2dfa14a90896d',
@@ -99,6 +118,9 @@ def extract_inputs(args, output, build):
                VM/'desktop-connection/provision.ps1', VM/'desktop-connection/reserve_watch.py',
                VM/'core-worker/finish.ps1', VM/'core-worker/unattend.xml', VM/'publication-powercut/supervisor.py']
     options = {}
+    if build.revision in CANDIDATES:
+        drivers.append(HERE/'guest_media.py')
+        options['sourceKitSha256'] = CANDIDATES[build.revision]['sources']
     if build.hosted_checkout:
         observer = runpy.run_path(str(HERE/'guest_checkout.py'))
         options['hostedCheckout'] = str(observer['HOSTED'])
@@ -340,6 +362,13 @@ def readback(work, output, report, token, reference, build):
     if not expected_files <= set(report['files']):
         raise RuntimeError('The Windows build stopped before it could return every artifact. See the saved logs.')
     ref=read(reference)
+    if build.revision in CANDIDATES:
+        expected = CANDIDATES[build.revision]
+        if (SHA(reference) != build.reference or ref['revision'] != build.revision
+                or read(dest/'smoke.json')['sourceKit'] != expected['sources']
+                or read(dest/'sources.json')['revision'] != build.revision
+                or read(dest/'sources.json')['target'] != 'x86_64-pc-windows-msvc'):
+            raise ValueError('Restored Windows inputs differ from the selected candidate')
     comparison=read(dest/'pe.json')
     native_result=read(dest/'result.json')
     if set(comparison)!=set(PROGRAMS) or native_result['programs']!=comparison or native_result['revision']!=build.revision:
@@ -410,7 +439,7 @@ def main():
     os.umask(0o077)
     args.output.mkdir(parents=True,exist_ok=False)
     build=HOSTED_DIAGNOSTIC if args.hosted_checkout else BUILDS[args.revision]
-    reference=build.base/'checks/windows-package.json'
+    reference=build.reference_path
     if SHA(reference)!=build.reference:
         raise ValueError('Unexpected original native package reference')
     extract_inputs(args,args.output,build)

@@ -12,7 +12,10 @@ import zipfile
 
 
 WORKER = Path('/candidate/immich-folder-watch-worker')
-WORKER_SHA = 'd2f515d03a2753813f581d16e35ee660617caf9907807a3457972ff915a3c07b'
+WORKERS = {
+    '182d21a443d1ee9abe0ae5043bfc22d1c87e9c1d': 'd2f515d03a2753813f581d16e35ee660617caf9907807a3457972ff915a3c07b',
+    'a531bdfd6b57fc6ccd0288ec58f2847142db4e78': 'b2b7eefa4f9e7153d47b2a89bfcaec15111d972e50efc0b4db7620ff80b6b904',
+}
 # Actions run 49001733243, archived .NET 3.0.4 profiles at 182d21a4.
 ARCHIVES = {
     'x64': '70b356db2a759309b4c2a3bbc5a1d540fd439e0cdfee7515c9342d8d3c1ace0b',
@@ -129,7 +132,8 @@ def main():
     if not __debug__ or {name for _, name in socket.if_nameindex()} != {'lo'}:
         parser.error('Require Python assertions and an isolated network namespace.')
     archive = Path('/handover.zip')
-    if digest(WORKER) != WORKER_SHA or digest(archive) != ARCHIVES[args.source]:
+    revision = WORKER.with_name('REVISION.txt').read_text('ascii').strip()
+    if digest(WORKER) != WORKERS.get(revision) or digest(archive) != ARCHIVES[args.source]:
         parser.error('Unexpected worker or archived handover.')
     passed = []
     with zipfile.ZipFile(archive) as inputs:
@@ -144,7 +148,7 @@ def main():
             with tempfile.TemporaryDirectory(dir='/tmp') as tmp:
                 trial(Path(tmp), inputs, prefix, mode, 'live-source', incomplete=True)
             passed.append(dict(mode=mode, imported=SNAPSHOTS, missingIndexRefused=True))
-    print(json.dumps(dict(worker=WORKER_SHA, source=args.source, archive=ARCHIVES[args.source], passed=passed)))
+    print(json.dumps(dict(worker=WORKERS[revision], source=args.source, archive=ARCHIVES[args.source], passed=passed)))
 
 
 if __name__ == '__main__':

@@ -89,6 +89,14 @@ class CandidateInputs(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'x64 MSI target'):
                 pair.verify_pair(self.root)
 
+    def test_replacement_requires_its_predecessor_and_successor_receipts(self):
+        with patch.dict(pair.REPLACEMENT, self.hashes):
+            self.assertEqual(pair.verify_pair(self.root, inputs=self.inputs)['new']['revision'], 'new')
+            for name in ('old-build.json', 'new.msi', 'new-build.json'):
+                with self.subTest(name=name), patch.dict(pair.REPLACEMENT, {name: 'other'}):
+                    with self.assertRaisesRegex(ValueError, name):
+                        pair.verify_pair(self.root)
+
     def test_returned_bytes_and_staging_record_are_independently_bound(self):
         for generation in ('old', 'new'):
             destination = self.root/generation
