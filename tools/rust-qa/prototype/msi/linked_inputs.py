@@ -1,9 +1,10 @@
 """Reproduce the two WiX 6.0.2 action DLL observations in linked-inputs.md."""
 import argparse
-from collections import Counter
+from collections import Counter, defaultdict
 import io
 import json
 from pathlib import Path, PureWindowsPath
+import re
 import struct
 import tarfile
 import zipfile
@@ -44,10 +45,42 @@ def pdb_streams(pdb):
         yield data
 
 
+def codeview_records(data, start, end):
+    while start < end:
+        length, kind = struct.unpack_from('<HH', data, start)
+        following = start + 2 + length
+        require(length >= 2 and following <= end, 'Invalid CodeView record size')
+        yield kind, data[start:following]
+        start = following
+
+
+def public_functions(streams):
+    symbols = streams[ushort(streams[3], 20)]
+    names = defaultdict(set)
+    for kind, record in codeview_records(symbols, 0, len(symbols)):
+        if kind == 0x110e:  # S_PUB32
+            flags, offset, section = struct.unpack_from('<IIH', record, 4)
+            if section == 1 and flags & 2:  # CV_PUBSYMFLAGS_FUNCTION
+                names[offset].add(string(record, 14))
+    return names
+
+
+def local_initializers(data, end):
+    # The pinned MSVC objects use a decorated function name for these
+    # file-local initializers. Limit the mapping to regutil.obj's globals.
+    for kind, record in codeview_records(data, 4, end):
+        if kind == 0x110f:  # S_LPROC32
+            offset, section = struct.unpack_from('<IH', record, 32)
+            match = re.fullmatch(r"`dynamic initializer for '(vpfnReg[A-Za-z0-9_]+)''", string(record, 39))
+            if section == 1 and match:
+                yield offset, uint(record, 16), '??__E' + match[1] + '@@YAXXZ'
+
+
 def modules_and_files(streams):
     dbi = streams[3]
     names, = [s for s in streams if s.startswith(bytes.fromhex('feeffeef'))]
     modules, files, external = [], {}, {}
+    local = defaultdict(set)
     offset = 64
     while offset < 64 + uint(dbi, 24):
         name = string(dbi, offset+64)
@@ -55,6 +88,9 @@ def modules_and_files(streams):
         modules.append((name, obj))
         index, symbols, c11, c13 = struct.unpack_from('<HIII', dbi, offset+34)
         offset = (offset+66+len(name)+len(obj)+3) & ~3
+        if PureWindowsPath(name).name == 'regutil.obj':
+            for off, length, symbol in local_initializers(streams[index], symbols):
+                local[name, off, length].add(symbol)
         pos = symbols + c11
         while pos < symbols + c11 + c13:
             data = streams[index]
@@ -74,10 +110,10 @@ def modules_and_files(streams):
                     cursor = (cursor+6+length+3) & ~3
             pos = (end+3) & ~3
     # A relative path in a Microsoft module can denote different source versions.
-    return modules, files, {PureWindowsPath(p).name: sorted(d) for p, d in external.items() if len(d) > 1}
+    return modules, files, {PureWindowsPath(p).name: sorted(d) for p, d in external.items() if len(d) > 1}, local
 
 
-def check_exports(image, streams, modules, machine):
+def check_exports(image, streams, modules, machine, local):
     info, dbi = streams[1], streams[3]
     pe = uint(image, 60)
     start = pe+24+ushort(image, pe+20)
@@ -110,17 +146,53 @@ def check_exports(image, streams, modules, machine):
             found[name] = PureWindowsPath(modules[module][0]).name
     require(found == ACTIONS, 'Unexpected action entry points')
     require(sections[:6] == b'.text\0', 'Unexpected code section')
+    public = public_functions(streams)
     code = {}
     for section, off, size, _, module, _, _ in contributions:
         if section == 1:
             raw = uint(sections, 20)+off
-            code.setdefault(modules[module][0], []).append(image[raw:raw+size])
+            member = modules[module][0]
+            names = public[off] | local.get((member, off, size), set())
+            code.setdefault(member, []).append((image[raw:raw+size], off, names))
     return len(contributions), code
+
+
+def coff_functions(obj):
+    # In the plain COFF objects of these libraries, section numbers start
+    # at one. Skip auxiliary records and labels inside the function body.
+    start, count = struct.unpack_from('<II', obj, 8)
+    strings = start + 18*count
+    names = defaultdict(set)
+    index = 0
+    while index < count:
+        pos = start + 18*index
+        offset, section, kind, storage, aux = struct.unpack_from('<IhHBB', obj, pos+8)
+        if section > 0 and offset == 0 and kind == 0x20 and storage in (2, 3):
+            if uint(obj, pos) == 0:
+                name = string(obj, strings+uint(obj, pos+4))
+            else:
+                name = obj[pos:pos+8].partition(b'\0')[0].decode('ascii')
+            names[section].add(name)
+        index += 1 + aux
+    require(index == count, 'Invalid COFF auxiliary record count')
+    return names
+
+
+def select_section(matches, names, functions, used, member):
+    require(matches, 'Unmatched DLL code from '+PureWindowsPath(member).name)
+    if len(matches) > 1:
+        matches = [index for index in matches if functions.get(index, set()) & names]
+    require(len(matches) == 1, 'Expected one matching COFF section in '+PureWindowsPath(member).name)
+    section, = matches
+    require(section not in used, 'COFF section attributed twice')
+    used.add(section)
+    return section
 
 
 def compare_code(archive, code, machine):
     """Match .text in this pinned COFF library, excluding four bytes per relocation."""
     pos, coverage = 8, Counter()
+    resolutions = []
     require(archive.startswith(b'!<arch>\n'), 'Invalid COFF library')
     while pos < len(archive):
         name = archive[pos:pos+16].strip()
@@ -134,8 +206,10 @@ def compare_code(archive, code, machine):
             if member not in code:
                 continue
             require(ushort(obj, 0) == machine, 'Different COFF machine')
-            for linked in code.pop(member):
-                matches = []
+            functions = coff_functions(obj)
+            used = set()
+            for linked, offset, names_at_start in code.pop(member):
+                matches = {}
                 for i in range(ushort(obj, 2)):
                     header = 20+40*i
                     size, raw, start = struct.unpack_from('<III', obj, header+16)
@@ -148,12 +222,16 @@ def compare_code(archive, code, machine):
                         require(kind in allowed and off+4 <= size, 'Unexpected code relocation')
                         data[off:off+4] = linked[off:off+4]
                     if data == linked:
-                        matches.append(size-4*count)
-                require(matches, 'Unmatched DLL code from '+PureWindowsPath(member).name)
-                coverage.update(contributions=1, ambiguous=int(len(matches) > 1),
-                                comparedBytes=min(matches), textBytes=len(linked))
+                        matches[i+1] = size-4*count
+                selected = select_section(matches, names_at_start, functions, used, member)
+                if len(matches) > 1:
+                    resolutions.append(dict(member=PureWindowsPath(member).name, textOffset=offset,
+                                            candidates=sorted(matches), selected=selected,
+                                            functions=sorted(functions[selected] & names_at_start)))
+                coverage.update(contributions=1,
+                                comparedBytes=matches[selected], textBytes=len(linked))
     require(not code and coverage['contributions'] > 0, 'Missing COFF members')
-    return coverage
+    return dict(coverage, resolvedBySymbol=len(resolutions), symbolMatches=resolutions)
 
 
 def check_sources(artifacts, arch, image, modules, files, sources, terms, code):
@@ -212,8 +290,8 @@ def main():
                 require(stream(msi, ACTION_STREAMS[target]) == image, 'Different MSI action DLL')
             pdb = symbols.read(arch+'/utilca.pdb')
             streams = list(pdb_streams(pdb))
-            modules, files, conflicts = modules_and_files(streams)
-            contributions, code = check_exports(image, streams, modules, machine)
+            modules, files, conflicts, local = modules_and_files(streams)
+            contributions, code = check_exports(image, streams, modules, machine, local)
             libraries = check_sources(artifacts, arch, image, modules, files, args.sources,
                                       material['wix/OSMFEULA.txt'], code)
             counts = Counter(PureWindowsPath(lib).name.lower() for _, lib in modules if lib.lower().endswith('.lib'))

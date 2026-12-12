@@ -42,13 +42,40 @@ All three packages identify the same source revision and carry identical
 binary terms. The checker reports library digests and per-library module
 counts.
 
-Every DUtil and WcaUtil code contribution matches at least one same-sized
-COFF text section in the named member after excluding four bytes per
-relocation. The comparison covers at least 47,276 of 56,532 bytes on
-x64 and 44,560 of 59,116 bytes on ARM64. Of 189 contributions on each
-architecture, 16 on x64 and 19 on ARM64 have multiple candidate sections.
-Relocations, non-code sections and ambiguous matches still preclude full
-object attribution.
+## Matching the library code
+
+The comparison starts with the object member recorded in the PDB.
+It compares same-sized COFF text sections against the DLL, excluding
+four bytes per relocation. This covers 47,276 of 56,532 bytes on x64
+and 44,560 of 59,116 bytes on ARM64. Where more than one section has
+the same remaining bytes, the checker requires a function symbol at
+the exact start of the linked code and at offset zero in exactly one
+candidate section. It rejects reuse of a section in the same member.
+
+| Target | Library | Linked contributions | Unique by bytes | Resolved by symbol |
+| --- | --- | ---: | ---: | ---: |
+| x64 | DUtil | 115 | 102 | 13 |
+| x64 | WcaUtil | 74 | 71 | 3 |
+| ARM64 | DUtil | 116 | 102 | 14 |
+| ARM64 | WcaUtil | 73 | 68 | 5 |
+
+The checker reads public function records (`S_PUB32`) in the PDB.
+For example, the x64 `strutil.obj` candidates at offset 128752 in
+the DLL text section are 55 and 81. Only section 55 defines
+`StrAllocConcat` at its start. Nine private initializers in
+`regutil.obj` on each architecture require the local procedure record
+(`S_LPROC32`), including its length. For these pinned inputs only,
+the variable name in the PDB maps to the corresponding MSVC
+`??__E…@@YAXXZ` initializer. The matcher records the member, offset,
+candidate section numbers, selected section and matching names under
+`symbolMatches`. COFF section numbers start at one.
+
+Both original MSIs from the [private build](../../../../docs/rust/candidate-artifacts.md#installer-files)
+produced a combined JSON Lines receipt with SHA-256
+`81afb785a7df15cd8f6f8609e69095ec2c0358163ebd958d3dc4cd6f37ccae08`
+on Linux with both MSI arguments. This identifies all 189 text
+contributions from these two libraries on each platform. It leaves
+relocation values, non-code sections and other libraries unverified.
 
 ## Remaining review
 

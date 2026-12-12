@@ -45,6 +45,24 @@ limits on that machine. Target hardware, the signed successor path,
 [Linux findings](rust/acceptance.md#linux-digest-proxy-findings), linked
 inputs and final independent reviews remain open. RW-01 remains accepted.
 
+### Windows installer library attribution
+
+The [WiX comparison](../tools/rust-qa/prototype/msi/linked-inputs.md#matching-the-library-code)
+now distinguishes all 16 x64 and 19 ARM64 contributions that had
+multiple matches by bytes. The pinned PDB and COFF function records
+selected one section for each contribution. Both original MSI streams,
+source checksums, library hashes and compared byte counts matched the
+earlier report. Two runs produced the same receipt. All 16 MSI tests
+passed. This comparison runs on Linux without executing Windows code.
+The Microsoft library inputs, relocation values and redistribution
+review remain open.
+
+At `bc0beee0` [PR CI](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49029747631)
+passed. The [CodeQL comparison](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49029747632)
+ran the same 40 queries per target as the package revision. Windows
+reported zero findings. Linux failed with the same two Digest findings
+and one synthetic HTTP URL. Locations and fingerprints matched.
+
 ### GNOME rollback of the private Rust package
 
 The [rollback trial](rust/candidate-checks.md#linux-x64-with-gnome) adds
@@ -316,8 +334,9 @@ All four portable notice archives matched the package revisions, binary
 and compiler receipt digests. The SPDX documents identified 460 Linux
 x64, 459 Linux ARM64, 303 Windows x64 and 302 Windows ARM64 packages.
 The [WiX check](../tools/rust-qa/prototype/msi/linked-inputs.md) verified
-both MSI action streams. Exact attribution of ambiguous sections and
-Microsoft library inputs, licensing and redistribution review remain open.
+both MSI action streams. The [subsequent symbol comparison](#windows-installer-library-attribution)
+resolved the ambiguous code sections. Microsoft library inputs,
+licensing and redistribution review remain open.
 
 [PR CI](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49001738024)
 passed on the package revision. Both [CodeQL analyses](rust/acceptance.md#linux-digest-proxy-findings)

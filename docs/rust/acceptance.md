@@ -93,6 +93,12 @@ now accepts the original 0.2.1870 and 0.2.1877 x64 MSIs. The host
 passed. Native repair, live refusal, upgrade, restart and removal on the
 local VM remain open.
 
+For RI-AC09, the [WiX code comparison](../../tools/rust-qa/prototype/msi/linked-inputs.md#matching-the-library-code)
+matched all DUtil and WcaUtil text contributions in the two candidate
+installers. The DLL license conclusion remains `NOASSERTION`. Microsoft
+inputs, relocation values, non-code sections and the terms for
+redistribution still require review.
+
 The [`cf96c667` test history](../status.md#private-x64-candidate-at-cf96c667)
 records both Ubuntu GNOME 46.0 checks with Immich 3.4.2, a separate
 networkless Debian rebuild and the Windows package comparisons.
