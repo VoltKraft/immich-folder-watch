@@ -11,7 +11,8 @@ import unittest
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW = '.github/workflows/rust-linux-import-replay.yaml'
 SOURCE = (ROOT / WORKFLOW).read_text()
-receipt = runpy.run_path(str(ROOT / 'tools/rust-qa/prototype/shipping-handover/import_receipt.py'))['receipt']
+driver = runpy.run_path(str(ROOT / 'tools/rust-qa/prototype/shipping-handover/import_receipt.py'))
+receipt = driver['receipt']
 
 
 class ProfileReplayTests(unittest.TestCase):
@@ -30,10 +31,15 @@ class ProfileReplayTests(unittest.TestCase):
         self.assertLess(jobs.index(digest), jobs.index('unzip '))
         self.assertLess(jobs.index('grep -Fx "$CANDIDATE" REVISION.txt'), jobs.index('--import-profile'))
         self.assertIn('--hosted-runtime "$PLATFORM"', jobs)
-        self.assertIn('path: receipt.json', jobs)
+        flatpak = f'rust-flatpak-x86_64-{revision}.zip'
+        flatpak_hash, = [line.split()[0] for line in manifest.splitlines() if line.endswith('  '+flatpak)]
+        self.assertIn('actions/artifacts/16628627478/zip', jobs)
+        self.assertLess(jobs.index(flatpak_hash), jobs.index('unzip -q bundle.zip'))
+        self.assertIn('--portable-after-update', jobs)
+        self.assertIn('path: |\n            receipt.json\n            updated.json\n          if-no-files-found: error', jobs)
         self.assertNotIn('path: results', jobs)
         blocks = re.findall(r'^        run: \|\n((?:          .*\n|\n)+)', jobs, re.M)
-        self.assertEqual(len(blocks), 4)
+        self.assertEqual(len(blocks), 6)
         for block in blocks:
             subprocess.run(['bash', '-n'], text=True, input=textwrap.dedent(block), check=True)
 
@@ -58,3 +64,22 @@ class ProfileReplayTests(unittest.TestCase):
                            ('ordinaryUploadBodies', ['a', 'a']), ('interruptedRenameRecovered', False)):
             with self.subTest(key=key), self.assertRaises(AssertionError):
                 receipt(inputs, dict(report, importProfile=dict(result, **{key: value})))
+
+    def test_return_requires_both_original_rows_and_one_new_upload(self):
+        package = dict(commit='c', bundleSha256='b', files={'bin/immich-folder-watch': 'x',
+                                                          'bin/immich-folder-watch-worker': 'y'})
+        inputs = dict(installedFlatpak=package, ostree='old', workerSha256='y')
+        rows = [dict(asset_id=x, path='private') for x in ('signed-first-id', 'portable-rust-id', 'signed-return-id')]
+        gui = dict(guiSha256='x', workerSha256='y', sessions=[dict(exit=0)] * 2, protocol='Wayland', gnome='46')
+        trial = dict(shippingCommit='old', rustCommit='c', confirmation=dict(destinationExists=False),
+                     copyRefusedAndDonorPreserved=True, dialog=[dict(locale=x) for x in ('en_US.UTF-8', 'de_DE.UTF-8')],
+                     beforeUpdate=dict(rows=dict(sync_entries=rows[:1])),
+                     portableHandover=dict(rows=dict(sync_entries=rows[:2]), gui=gui),
+                     afterReturn=dict(rows=dict(sync_entries=rows)), uploadCount=3)
+        report = dict(completed=True, apphost='exe', desktopSessions=['private'] * 2, installedFlatpakTrial=trial)
+        result = driver['updated_receipt'](inputs, report)
+        self.assertEqual(result['mappings'], [1, 2, 3])
+        self.assertNotIn('private', json.dumps(result))
+        rows[0] = dict(rows[0], path='changed')
+        with self.assertRaises(AssertionError):
+            driver['updated_receipt'](inputs, report)

@@ -37,6 +37,19 @@ jobs:
           sha256sum --strict --check SHA256SUMS
           grep -Fx "$CANDIDATE" REVISION.txt
 
+      - name: Verify the matching x64 Flatpak and build receipt
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd "$RUNNER_TEMP"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16628627478/zip" > bundle.zip
+          echo '85b77f587927f1363ea70d71dbf87d41c4b6241dc35e5fb4f8111e9c4554e754  bundle.zip' | sha256sum --strict --check
+          unzip -q bundle.zip build.json immich-folder-watch.flatpak
+          sha256sum --strict --check - <<'SUMS'
+          c3c471b7184c65161e502e3c3422372828eedbeaa4fb6bdb88c01b5a6828a8e3  build.json
+          e929ab3d70ebd9ebf2d841dd279d3c1e7f9b4d6d8ff89c3b66ed9e8d5e89f840  immich-folder-watch.flatpak
+          SUMS
+
       - name: Prepare the disposable desktop
         run: |
           test "$RUNNER_ENVIRONMENT" = github-hosted
@@ -67,10 +80,20 @@ jobs:
             --import-profile "$bin/immich-folder-watch" --output results
           /usr/bin/python3 -B "$qa/import_receipt.py" results > receipt.json
 
+      - name: Observe the installed migration advice and return through the portable application
+        env:
+          PLATFORM: ${{ steps.platform.outputs.deployment }}
+        run: |
+          bin="$RUNNER_TEMP/immich-folder-watch-linux-x64"
+          qa=tools/rust-qa/prototype/shipping-handover
+          /usr/bin/python3 -B "$qa/linux.py" "$bin/immich-folder-watch-worker" --hosted-runtime "$PLATFORM" \
+            --installed-flatpak "$RUNNER_TEMP/immich-folder-watch.flatpak" --portable-after-update --output updated
+          /usr/bin/python3 -B "$qa/import_receipt.py" updated > updated.json
+
       - name: Identify the failed step without exposing profiles or logs
         if: failure()
         run: |
-          for area in results results/run; do
+          for area in results results/run updated updated/run; do
             /usr/bin/python3 -B tools/rust-qa/prototype/gnome_diagnostics.py "$area"
           done
 
@@ -81,6 +104,8 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: rust-linux-import-receipt-${{ github.sha }}
-          path: receipt.json
+          path: |
+            receipt.json
+            updated.json
           if-no-files-found: error
           retention-days: 14

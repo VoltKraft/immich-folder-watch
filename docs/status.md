@@ -124,6 +124,23 @@ six synthetic operation records rejected a stale event registration
 after upgrade. Windows Installer, the Start menu, transfers and profile
 retention need the local VM.
 
+### Portable return to the signed .NET desktop
+
+The [private GNOME trial](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49028659353)
+at `91a23dda` used the [original Linux x64 package](rust/candidate-artifacts.md#original-actions-zips)
+and a loopback HTTP peer. Both observed executable hashes matched the
+Cloud test ZIP. The signed 3.0.4 desktop uploaded one original. The
+imported profile on GNOME Shell 46.0 and Wayland uploaded one more.
+Restart and return to 3.0.4 retained both mappings without another upload.
+Six directory flush failures recovered with the same destination and
+claim. The import refused a running or installed donor, missing or
+quarantined history and an unsafe destination. The previous Rust writer
+refused to resume after the donor changed.
+
+The [installed update comparison](../tools/rust-qa/prototype/shipping-handover/README.md)
+checks both languages and the portable route after the private Flatpak
+replaces 3.0.4. The signed successor and actual login tests remain open.
+
 ### Installed reference comparison
 
 At `7cc248d8` the signed .NET worker passed both launch orders and
