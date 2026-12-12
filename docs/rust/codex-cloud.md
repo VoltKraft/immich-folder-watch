@@ -177,7 +177,14 @@ absolute paths. Do not select binaries from a previous build.
 bash tools/codex-cloud/namespace-tests.sh "$worker_lib_test" "$job_notebook_test"
 ```
 
-Record the two binary hashes, four socket results and one mount result.
+Optionally pass the extracted Linux x64 worker as a third argument to
+exercise native inotify subscriptions on the packaged program. This
+runs the Rust side of the [recursive upload comparisons](../../tools/rust-qa/prototype/README.md#in-place-changes-in-a-large-recursive-upload-folder)
+in disposable flat and 256- and 1,024-subdirectory trees. It also checks
+stop, initial inventory and replacement of a parent directory. Use the
+separate signed .NET procedure for comparison with the shipping worker.
+
+Record the binary hashes, four socket results and one mount result.
 The helper uses a private root, temporary home and no network. It requests
 the kernel's mount syscall for the bind tests because some container
 policies deny the newer mount API. A host that blocks user namespace

@@ -32,18 +32,14 @@ def identity(path):
     return dict(device=info.st_dev, inode=info.st_ino, size=info.st_size, mtimeNs=info.st_mtime_ns)
 
 
-def registered_child(command, directory):
-    # worker_session directly spawns this command. Only stop a child of this test thread
-    # after checking its full argv and its inotify registration for the source directory.
+def native_capture(observe, command, directory):
+    # Confirm the complete argv of the process that worker_session launched.
+    # An older recursive worker can legitimately lack this subscription.
+    pid = observe.pid
     argv = b'\0'.join(os.fsencode(arg) for arg in command) + b'\0'
-    for pid in Path('/proc/thread-self/children').read_text().split():
-        try:
-            if (Path('/proc') / pid / 'cmdline').read_bytes() == argv:
-                if watch := boundaries.registration(pid, directory):
-                    return watch
-        except FileNotFoundError:
-            continue
-    return None
+    if (Path('/proc') / str(pid) / 'cmdline').read_bytes() != argv:
+        raise AssertionError('The observed worker command changed')
+    return dict(pid=pid, directoryWatch=boundaries.registration(pid, directory))
 
 
 def make_changes(pid, media, *, outside_link=None):
@@ -101,7 +97,8 @@ def trial(root, *, shipping, expect_older):
         baseline = wait(lambda lines: settled(lines, count, shipping), observe, 'initial reconciliation', timeout=30)
         if not shipping:
             assert (baseline['nativeWatchSources'], baseline['periodicOnlySources']) == (1, 0), baseline
-        return wait(lambda _: registered_child(command, media), observe, 'native watch on the selected folder', timeout=15)
+        return wait(lambda _: native_capture(observe, command, media)['directoryWatch'],
+                    observe, 'native watch on the selected folder', timeout=15)
 
     def committed(names, observe):
         def match(_):

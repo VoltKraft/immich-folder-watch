@@ -11,16 +11,6 @@ import upload_new_in_place as fixture
 from upload_queue_order import state, wait, worker_session
 
 
-def native_capture(command, directory):
-    argv = b'\0'.join(os.fsencode(arg) for arg in command) + b'\0'
-    for pid in Path('/proc/thread-self/children').read_text().split():
-        try:
-            if (Path('/proc')/pid/'cmdline').read_bytes() == argv:
-                return dict(pid=int(pid), directoryWatch=fixture.boundaries.registration(pid, directory))
-        except FileNotFoundError:
-            continue
-
-
 def trial(root, *, shipping, previous, count):
     root.mkdir()
     media = root/'Pictures'
@@ -58,8 +48,8 @@ def trial(root, *, shipping, previous, count):
     def ready(observe, files):
         base = wait(lambda lines: fixture.settled(lines, files, shipping), observe, 'settled baseline', 30)
         def captured(_):
-            observed = native_capture(command, leaf)
-            if (shipping or not previous) and (not observed or not observed['directoryWatch']):
+            observed = fixture.native_capture(observe, command, leaf)
+            if (shipping or not previous) and not observed['directoryWatch']:
                 return None
             return observed
         observation = wait(captured, observe, 'worker and target directory subscription', 15)

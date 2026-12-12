@@ -114,6 +114,9 @@ def worker_session(command, home, env, shipping):
                 return [line.decode('utf-8-sig', 'replace').rstrip() for line in lines]
             return [json.loads(line) for line in lines]
 
+        # Keep the exact, still unreaped child available to the inotify
+        # observers even on kernels without /proc/thread-self/children.
+        observe.pid = proc.pid
         try:
             yield observe
             proc.communicate(b'stop\n', timeout=30)
