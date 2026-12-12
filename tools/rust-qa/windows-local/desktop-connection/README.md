@@ -821,6 +821,16 @@ original media hashes, all six operation receipts and the cabinet
 contents using the same host verifier. Retain the completed
 `verified.json` with the private evidence.
 
+For the separate standalone upgrade use the [archived 0.1.4 MSI and
+receipt](../../../../docs/status.md#private-windows-x64-installer) in the
+two predecessor positions. Keep the same 0.2.1877 successor, portable
+package and runtime, and start with a fresh installation. The old
+receipt predates the target field. Both predecessor files must match
+their specific pair of pinned hashes before staging or verification.
+
+For the [native NTFS unlink tests](ntfs-unlink.md), use a separate guest
+with the matching x64 workspace and portable ZIP.
+
 ### Upgrade the installed WPF desktop with the private Rust client
 
 Use the original x64 3.0.4 release MSI, the repeated portable build from

@@ -32,10 +32,14 @@ remain available for follow-up.
 
 **Local verification on December 13.** The original `182d21a4` packages
 remain comparison inputs. The [local GNOME results](../status.md#native-gnome-checks-at-182d21a4)
-cover the first transfer, three modes, portal repair and Job Notebook.
+cover the first transfer, three modes, portal repair, Job Notebook and
+the signed return with a WAL-only transfer. The [local Windows upgrade](../status.md#windows-x64-on-a-new-encrypted-disk)
+passed both repairs, live refusal, upgrade and removal for 0.2.1877.
 Two [interrupted publication failures](../status.md#interrupted-publication-on-linux)
 block acceptance of those binaries. The worker fixes at `9f26e517`
-require fresh builds on all four targets and native x64 checks.
+passed [packaged Linux x64 fault injection](../status.md#replacement-packages-at-a531bdfd)
+at `a531bdfd`. The hosted namespace launch failed. Keep the remaining
+package and x64 checks open for this revision.
 
 Use the [MSI recipe](../../tools/rust-qa/prototype/msi/README.md#compile-a-current-x64-and-experimental-arm64-pair)
 and [Flatpak recipe](../../tools/rust-qa/prototype/flatpak/README.md#native-package-builds)

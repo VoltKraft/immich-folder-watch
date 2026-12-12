@@ -15,8 +15,8 @@ package code, the executable refusal before validation and removal between
 initialization and finalization of the installer transaction. The ARM64
 custom action is `Binary.Wix4UtilCA_A64` from `wix-ir/utilca.dll`.
 The x64 action is `Binary.Wix4UtilCA_X64` from `wix-ir/utilca.dll-1`.
-Both are in the same pinned Util extension. The linked-input review below
-applies to x64 only.
+Both are in the same pinned Util extension. The [WiX library comparison](linked-inputs.md)
+covers both architectures. The UCRT comparison below covers x64 only.
 
 The MSI contains the portable programs and a WiX custom-action DLL. Windows
 Installer runs that DLL from the MSI's `Binary` table when checking for active
@@ -80,3 +80,44 @@ one spans their boundary. The linker also contributed debug metadata to
 license conclusion `NOASSERTION` pending the review of the linked inputs.
 See `artifacts/rust/prototype/cb1668f/checks/wix-util-symbols/verified.json`
 (SHA-256 `d09ffa10d2c7e3200c73e6f3203c112bcf256a72b1d700172babc895a820746e`).
+
+## Compare the x64 UCRT and count outstanding data
+
+Run the [read-only comparison](ucrt_inputs.py) with the Util NuGet package,
+the x64 PDB above and `sdk/Lib/10.0.26100.0/ucrt/x64/libucrt.lib` from the
+private `6dc7046` Windows build kit. It checks all three SHA-256 values
+and the action image before comparing the PDB and COFF sections.
+
+```sh
+python3 -B tools/rust-qa/prototype/msi/ucrt_inputs.py \
+  "$wix_util_nupkg" "$x64_utilca_pdb" "$x64_libucrt_lib"
+python3 -B -m unittest discover -s tools/rust-qa/prototype/msi -p 'test_*inputs.py'
+```
+
+The local library has SHA-256
+`c3a20426b5142bfd0848468a3b95c47440759f0391ef2764e5020672811803cb`.
+The JSON line including LF had SHA-256
+`642aca4948d718471ad9b0ed6b232a0e5ea8f3b5698ed65c6146af125ad5bda7`.
+All 161 member paths matched. Of 357 UCRT code contributions, 284 matched
+by bytes and 61 required a function symbol to resolve a tie. The comparison
+covered 63,841 of the 70,357 bytes in those matches, excluding four bytes
+per relocation. Eleven matches remain ambiguous. At DLL text offset 188916,
+`output.obj` has a 1,397-byte contribution. The same symbol in local COFF
+section 1530 has 1,408 bytes. The SDK version alone cannot establish provenance.
+
+The PDB counts below leave all data bytes unverified. Zero-filled memory
+has no corresponding bytes in the file.
+
+| Library | Section | Contributions | File bytes | Zero-filled bytes |
+| --- | --- | ---: | ---: | ---: |
+| DUtil | `.rdata` | 354 | 13,475 | 0 |
+| DUtil | `.data` | 9 | 4 | 552 |
+| WcaUtil | `.rdata` | 165 | 5,752 | 0 |
+| WcaUtil | `.data` | 9 | 40 | 4,133 |
+| UCRT | `.rdata` | 694 | 30,988 | 0 |
+| UCRT | `.data` | 64 | 2,389 | 2,403 |
+| UCRT | `.fptable` | 1 | 256 | 0 |
+
+A successful run reports the open matches in `unresolvedText`. Exact
+Microsoft inputs, relocation values, data and redistribution terms still
+require review. The installer action retains `NOASSERTION`.

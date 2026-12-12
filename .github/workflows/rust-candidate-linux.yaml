@@ -131,6 +131,10 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      - name: Check the private namespace launcher for the packaged worker
+        if: matrix.arch == 'x86_64'
+        run: bash tools/rust-qa/hosted-linux-namespace.sh prepare
+
       - name: Run the packaged worker against an isolated Immich server
         if: matrix.arch == 'x86_64'
         env:
@@ -155,6 +159,10 @@ jobs:
             --output "$OUT/immich.json"
           /usr/bin/python3 -B tools/rust-qa/prototype/accepted_upload.py "$dir/immich-folder-watch-worker" \
             --output "$OUT/accepted_upload.json"
+
+      - name: Remove the private namespace helper
+        if: always() && matrix.arch == 'x86_64'
+        run: bash tools/rust-qa/hosted-linux-namespace.sh cleanup
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: matrix.arch == 'x86_64'

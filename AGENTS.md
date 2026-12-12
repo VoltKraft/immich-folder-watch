@@ -220,7 +220,8 @@ compare the signed worker with the two packaged x64 workers. Check the
 100,000-entry boundary, both originals, interrupted server inventory and
 the mappings on restart. Use `--named-mirror large-filtered` for GNOME
 and `--sync-inventory-control` with the guided second import on Windows.
-On the local NTFS guest, cancel a classic delete disposition on both the
+On the [local NTFS guest](tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md),
+cancel a classic delete disposition on both the
 first and 257th files and inspect the same open handle through cancellation.
 For a newly downloaded 257th file, verify that the worker holds it at the
 first completion report and after an immediate move the last unlink reaches
@@ -298,7 +299,8 @@ For a
 select the later checkpoint after a remote date correction and observe the
 new download, preserved clock on restart and original file identities.
 For an [in-place Flatpak handover](tools/rust-qa/prototype/shipping-handover/same-profile.md),
-verify that the returning desktop reads the Rust transfer committed in the WAL.
+verify refusal without the original writer lock, its identity through both
+scans and the returning desktop's recovery of the Rust transfer from the WAL.
 For [read-only profile inspection](docs/rust/prototype.md#inspect-a-net-test-profile),
 exercise the ordinary worker beside a [synthetic active SQLite writer](tools/rust-qa/prototype/inspect_legacy.py).
 For the [x64 installed-profile switch](docs/rust/prototype.md#switch-from-the-installed-net-application),
@@ -316,6 +318,10 @@ Check the executable and profile selected by the native startup entry.
 For a [private MSI update with native event messages](tools/rust-qa/windows-local/desktop-connection/README.md#update-an-installation-with-native-event-messages),
 compare the installed shortcut and message component owner with each MSI.
 Check both repairs, the live update refusal and the saved history after removal.
+Keep the [standalone and candidate upgrades](tools/rust-qa/windows-local/desktop-connection/README.md#test-the-two-private-x64-candidate-installers)
+in separate guests. Rebuild the [archived x64 sources](tools/rust-qa/prototype/offline/windows/README.md#rebuild-a-pinned-candidate-in-the-local-x64-guest)
+offline and keep the [WiX input comparison](tools/rust-qa/prototype/msi/inventory.md#compare-the-x64-ucrt-and-count-outstanding-data)
+separate from any redistribution decision.
 For changes to the first-import dialog, exercise `--guided-import` with
 the signed Flatpak donor and the guided switch on the local Windows guest.
 Check the source and destination shown before consent, refusal while the old

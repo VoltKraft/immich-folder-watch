@@ -115,6 +115,8 @@ def observer_files(job, trial, output, *, compare_albums=False, compare_inventor
                    check_login_connection=False, check_tray_restart=False, check_build_language=False, check_realtime_history=False, log_target=False, service_inputs=(), service_profile_guards=False, check_login_peer=False, check_upload_new_replacement=False, check_encoded_inventory=False,
                    check_cleanup_permissions=False):
     files = {}
+    if trial == 'ntfs-unlink':
+        return files  # Staged with the selected workspace harnesses.
     if trial == 'upload-new-in-place':
         job.mkdir(exist_ok=True)
         helper = job/'upload_new_in_place.py'
@@ -330,7 +332,7 @@ def manifest(inputs, files):
                 packageExecutables={n: inputs['files']['app/' + n] for n in PACKAGE_FILES if n.endswith('.exe')},
                 files=files, **{key: inputs[key] for key in
                                 ('portableUpdate','runtimeControl','firstStartControl','batchControl','albumControl','syncInventoryControl','membershipControl','rollbackControl','connectionControl','hotJournalControl','logTargetControl',
-                                 'photoSha256','consumerSha256','installedProfile','serviceProfileGuards','serviceRdpGuard','checkUploadNewReplacement','ntfsInputs') if key in inputs})
+                                 'photoSha256','consumerSha256','installedProfile','serviceProfileGuards','serviceRdpGuard','checkUploadNewReplacement','ntfsInputs','unlinkWorkspace') if key in inputs})
 
 
 def add_worker_control(job, dirname, package, receipt_file, files, *, version=None):
@@ -406,7 +408,7 @@ def add_hot_control(job, control, files):
 def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=None, powershell=None, album_control=None,
             consumer_build=None, inventory_control=None, membership_control=None, rollback_control=None, connection_control=None,
             hot_control=None, space_control=None, batch_control=None, first_start_control=None, runtime_control=None, portable_update=None, console_login=None, prototype_msi=None, cutover=None, installed_profile=False, check_launch_aliases=False, minor_update=None, minor_guard_probe=False, minor_guard_client=None, check_login_connection=False, minor_shortcut_starts=False, check_tray_restart=False, check_build_language=False, check_realtime_history=False, log_target_control=None, prototype_events=None, service_reference=None, service_successor=None, service_portable=None, connected_service=False, service_profile_guards=False, service_rdp_guard=False, check_login_peer=False, check_upload_new_replacement=False, ntfs_inputs=None, check_encoded_inventory=False, prototype_event_update=None, prototype_candidate=None,
-            check_cleanup_permissions=False):
+            check_cleanup_permissions=False, unlink_workspace=None):
     if bootstrap.digest(iso) != bootstrap.ISO_SHA or bootstrap.digest(python) != bootstrap.PYTHON_SHA:
         raise ValueError('The ISO or Python runtime differs from the verified input.')
     receipt = json.loads(receipt_file.read_bytes())
@@ -511,6 +513,10 @@ def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=N
     inputs = dict(revision=receipt['revision'], packageSha256=receipt['packageSha256'], trial=trial,
                   files=files, isoSha256=bootstrap.ISO_SHA, pythonSha256=bootstrap.PYTHON_SHA,
                   nativeImports=imports)
+    if unlink_workspace:
+        archive, expected = unlink_workspace
+        inputs['unlinkWorkspace'] = runpy.run_path(str(HERE/'ntfs_unlink.py'))['stage'](
+            job, QA, Path(archive), expected, receipt['revision'], files)
     if ntfs_inputs:
         inputs['ntfsInputs'] = runpy.run_path(str(HERE/'upload_new_in_place.py'))['stage'](
             job, QA, *ntfs_inputs, package, receipt, files)
@@ -777,6 +783,9 @@ def validate_result(inputs, desktop, result):
             or not desktop['session'] or not desktop['explorer']
             or not desktop['preparationMediumAbsent'] or not desktop['logonCleanup']):
         raise RuntimeError('Guest identity or runtime inputs do not match the pinned trial.')
+    if inputs['trial'] == 'ntfs-unlink':
+        runpy.run_path(str(HERE/'ntfs_unlink.py'))['verify'](inputs, result)
+        return
     if inputs['trial'] == 'upload-new-in-place':
         runpy.run_path(str(HERE/'upload_new_in_place.py'))['verify'](inputs, result, QA)
         return
@@ -965,11 +974,12 @@ def save_cleanup_permissions(output, inputs, stats, phase, details):
 def save_result(output, inputs, stats, details):
     payload = base64.b64decode(details, validate=True)
     result = json.loads(payload)
-    if inputs['trial'] == 'upload-new-in-place':
-        native = output/'native-ntfs-upload-new-in-place.json'
+    if inputs['trial'] in ('upload-new-in-place', 'ntfs-unlink'):
+        native = output/('native-ntfs-unlink.json' if inputs['trial'] == 'ntfs-unlink'
+                         else 'native-ntfs-upload-new-in-place.json')
         native.write_bytes(payload)
         stats['nativeNtfsSha256'] = bootstrap.digest(native)
-        # Leave time for the normal COM2 shutdown even when the two workers disagree.
+        # Leave time for the normal COM2 shutdown even when a native check fails.
         try:
             validate_result(inputs, stats['desktop'], result)
         except (AssertionError, KeyError, TypeError, IndexError, ValueError, RuntimeError) as error:
@@ -1588,7 +1598,7 @@ def main():
     parser.add_argument('--guest-ram-mib', type=int, choices=(2048, 3072, 4096), default=DEFAULT_GUEST_RAM_MIB,
                         help='fixed Windows guest RAM in MiB (default 2048)')
     parser.add_argument('--trial', choices=('connection-history','connection-details','log-target','tray-restart','real-immich','desktop-consumer','offline-membership',
-                                          'membership-interruption','upload-new-in-place','album-selection','cleanup-permissions',*DEFERRED_OBSERVERS), default='connection-history')
+                                          'membership-interruption','upload-new-in-place','ntfs-unlink','album-selection','cleanup-permissions',*DEFERRED_OBSERVERS), default='connection-history')
     parser.add_argument('--log-target-control', nargs=2, type=Path, metavar=('OLD_ZIP','OLD_RECEIPT'),
                         help='Compare the archived worker before the foreign-target editor trial')
     parser.add_argument('--check-tray-restart', action='store_true',
@@ -1614,6 +1624,8 @@ def main():
     parser.add_argument('--minor-guard-probe', action='store_true',
                         help='Qualify an NTFS directory admission guard on the private installed MSI update.')
     controls = parser.add_mutually_exclusive_group()
+    controls.add_argument('--unlink-workspace', nargs=2, metavar=('WORKSPACE_ZIP','SHA256'),
+                          help='Check NTFS unlink with the same-revision Windows workspace and its Actions digest.')
     controls.add_argument('--upload-new-ntfs-inputs', nargs=2, type=Path, metavar=('MSI_KIT','INPUT_RECEIPT'),
                           help='Compare in-place changes on NTFS using the authenticated MSI inputs and portable ZIP.')
     controls.add_argument('--cutover-inputs', nargs=4, type=Path, metavar=('CLIENT_ZIP','WIX','UTIL','VC_REDIST'),
@@ -1622,7 +1634,7 @@ def main():
                           help='Compare two locally built private prototype MSIs on the disposable desktop.')
     controls.add_argument('--prototype-candidate-inputs', nargs=5, type=Path,
                           metavar=('OLD_MSI','OLD_BUILD','NEW_MSI','NEW_BUILD','VC_REDIST'),
-                          help='Exercise the original Windows x64 0.2.1870 and 0.2.1877 installers.')
+                          help='Exercise a pinned pair of original Windows x64 prototype installers.')
     controls.add_argument('--prototype-event-update-inputs', nargs=7, type=Path,
                           metavar=('OLD_MSI','OLD_RECEIPT','WIX','UTIL','DLL','COMPILER','VC_REDIST'),
                           help='Update and repair the existing private event-log MSI from the verified x64 package.')
@@ -1675,6 +1687,8 @@ def main():
     parser.add_argument('--ram-min-bytes', type=int, help='require a measured minimum backend budget before starting QEMU')
     parser.add_argument('--video', type=Path, help='Synthetic prototype-camera.mp4 next to its video.json receipt')
     args = parser.parse_args()
+    if bool(args.unlink_workspace) != (args.trial == 'ntfs-unlink'):
+        parser.error('Use --unlink-workspace with --trial ntfs-unlink.')
     if bool(args.upload_new_ntfs_inputs) != (args.trial == 'upload-new-in-place'):
         parser.error('Use --upload-new-ntfs-inputs with --trial upload-new-in-place.')
     if args.check_tray_restart and not args.portable_update_from:
@@ -1779,6 +1793,10 @@ def main():
                 # Source files coexist with their generated DVDs. Scripts, firmware,
                 # screenshots and the optional exchange volume use the margin.
                 staging = 2*(args.python_zip.stat().st_size + application) + 128*1024**2
+                if args.unlink_workspace:
+                    with zipfile.ZipFile(args.unlink_workspace[0]) as workspace:
+                        sizes = sorted(item.file_size for item in workspace.infolist() if item.filename.endswith('.exe'))
+                        staging += 2*sum(sizes[-2:])
                 if args.upload_new_ntfs_inputs:
                     kit, _ = args.upload_new_ntfs_inputs
                     staging += 2*(args.package.stat().st_size + (kit/'msi-worker.zip').stat().st_size + (kit/'runtime.zip').stat().st_size)
@@ -1819,7 +1837,7 @@ def main():
                              args.membership_control,args.rollback_control,args.connection_control,args.hot_journal_control,
                              args.hot_space_control,args.batch_control,args.first_start_control,args.runtime_control,args.portable_update_from,console_login,args.prototype_msi_inputs,args.cutover_inputs,args.installed_profile,args.check_launch_aliases,args.minor_update,args.minor_guard_probe,args.minor_guard_client,args.check_login_connection,args.minor_shortcut_starts,check_tray_restart=args.check_tray_restart,check_build_language=args.check_build_language,check_realtime_history=args.check_realtime_history,log_target_control=args.log_target_control,prototype_events=args.prototype_event_log_inputs,service_reference=args.service_reference,service_successor=args.service_successor_inputs,service_portable=args.service_portable_inputs,connected_service=args.connected_service,service_profile_guards=args.service_profile_guards,service_rdp_guard=args.service_rdp_guard,check_login_peer=args.check_portable_login_peer,check_upload_new_replacement=args.check_upload_new_replacement,ntfs_inputs=args.upload_new_ntfs_inputs,check_encoded_inventory=args.check_encoded_inventory,prototype_event_update=args.prototype_event_update_inputs,
                              prototype_candidate=args.prototype_candidate_inputs,
-                             check_cleanup_permissions=args.check_cleanup_permissions)
+                             check_cleanup_permissions=args.check_cleanup_permissions, unlink_workspace=args.unlink_workspace)
             write_json(output/'inputs.json',inputs)
             if requested:
                 raise InterruptedError(f'Supervisor received {requested[0]}.')
@@ -1852,7 +1870,7 @@ def main():
                     media['retrieve'](root, output, stats.get('uiResultAccepted', False))
                     if stats.get('uiResultAccepted'):
                         stats['msiResults'] = media['verify_native_outputs'](output/'installer', inputs)
-            if args.upload_new_ntfs_inputs and not stats.get('ntfsComparisonAccepted'):
+            if (args.upload_new_ntfs_inputs or args.unlink_workspace) and not stats.get('ntfsComparisonAccepted'):
                 raise RuntimeError(stats.get('ntfsComparisonError', 'Missing native NTFS comparison.'))
             if args.album_control and not stats.get('albumComparisonAccepted'):
                 raise RuntimeError('The desktop did not return both verified album-directory results.')

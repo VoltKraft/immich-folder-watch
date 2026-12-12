@@ -62,7 +62,8 @@ Keep MSI administration in the disposable VM.
    import staging name and the retired service profile. Exercise a second
    session belonging to the same user, including old and new processes.
    Verify [writer exclusion](rw02-cross-session.md) and graceful stop.
-5. On local NTFS run the workspace test
+5. On local NTFS use the [same-revision workspace and native observer](../../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md)
+   to run the workspace test
    `unlink_windows::tests::query_the_original_object_through_move_and_removal_of_both_names`.
    Confirm that the held object reports a remaining accessible link until
    the final name disappears. Record any OS error and the operation that
@@ -220,6 +221,8 @@ Use the [signed 3.0.4 fixture and reviewed runtime](../../tools/rust-qa/prototyp
 in a disposable account. Keep the matching extracted portable pair in
 `bin` and the candidate bundle beside its original `build.json`. These
 commands run separate private installations against a loopback peer.
+On systems with the [reviewed December 2 Platform and GL pair](../../tools/rust-qa/prototype/shipping-handover/README.md#update-the-installed-rust-profile-a-second-time),
+add `--local-runtime-update` to each invocation of `linux.py`.
 
 ```sh
 qa=tools/rust-qa/prototype/shipping-handover
@@ -234,6 +237,9 @@ Expect mapping counts 1, 2, 2 on import and 1, 2, 3 after the update
 and a third upload in .NET. Check both languages, refusal to copy into
 the unguarded Flatpak and the original profile after uninstall. Keep
 the private output directories local. Share only the compact receipts.
+Repeat the separate [WAL return](../../tools/rust-qa/prototype/shipping-handover/same-profile.md)
+and verify the original lock, both mappings after return and the
+single mapping in the copy without the WAL.
 
 ## Both x64 desktops
 

@@ -1,5 +1,21 @@
 # Private Rust candidate artifacts
 
+## Replacement build at a531bdfd
+
+The [replacement run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49039754185)
+used `a531bdfd6b57fc6ccd0288ec58f2847142db4e78`. Both Linux package
+receipts and downloaded bundles agreed. The x64 job failed during
+namespace setup after the build. See the [local repeat](../status.md#replacement-packages-at-a531bdfd)
+and keep the [Windows run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49039754288)
+separate until its installer checks finish.
+
+| Target | Flatpak SHA-256 | Build receipt SHA-256 |
+| --- | --- | --- |
+| Linux x64 | `ef401e5ffdefda580fad7abf8ba3373fdf342b31ba4f2eca940c43ef45661216` | `d76bc34d6012256eeca432f06c6468d45f5dfab83ba5e534d6a6c7142a244db3` |
+| Linux ARM64 (experimental) | `8c4fbfce168d0d6ce4a83d487f0c3a01584a216526d98ae84856868983a9694e` | `2baff21671c81fb78b1760372b7295562beb4dbd343c632011e93f06f6d56f0f` |
+
+## Original comparison packages
+
 The four packages use [`182d21a443d1ee9abe0ae5043bfc22d1c87e9c1d`](https://github.com/VoltKraft/immich-folder-watch/commit/182d21a443d1ee9abe0ae5043bfc22d1c87e9c1d).
 These are short-lived test inputs for [isolated native checks](candidate-checks.md).
 Keep the Windows Server 2025 x64 VM and the Linux x64 GNOME account

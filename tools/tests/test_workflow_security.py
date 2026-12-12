@@ -375,6 +375,11 @@ class WorkflowSecurityPolicyTests(unittest.TestCase):
         self.assertLess(linux.index("GdkPixbuf.Pixbuf.new_from_file"), linux.index("build_linux.py"))
         trial = linux.split("Run the packaged worker", 1)[1]
         self.assertEqual(trial.count("if: matrix.arch == 'x86_64'"), 2)
+        build = linux.split("\n  gnome:\n", 1)[0]
+        self.assertLess(build.index("hosted-linux-namespace.sh prepare"), build.index("bwrap --unshare-all"))
+        self.assertLess(build.index("bwrap --unshare-all"), build.index("successor_worker.py"))
+        self.assertLess(build.index("--flush-probe /probe.so"), build.index("hosted-linux-namespace.sh cleanup"))
+        self.assertIn("if: always() && matrix.arch == 'x86_64'\n        run: bash tools/rust-qa/hosted-linux-namespace.sh cleanup", build)
         self.assertIn("sha256sum --check SHA256SUMS", trial)
         self.assertIn('immich_server.py "$dir/immich-folder-watch-worker"', trial)
 

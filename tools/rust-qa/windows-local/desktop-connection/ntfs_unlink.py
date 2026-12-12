@@ -1,0 +1,228 @@
+"""Run native NTFS link and large-album checks in the disposable standard account."""
+import argparse
+import ctypes
+import hashlib
+import json
+import os
+from pathlib import Path
+import platform
+import re
+import runpy
+import shutil
+import subprocess
+import sys
+import tempfile
+import traceback
+from zipfile import ZipFile
+
+
+HERE = Path(__file__).resolve().parent
+WORKER = 'immich-folder-watch-worker.exe'
+TESTS = {
+    'safe_fs': 'unlink_windows::tests::query_the_original_object_through_move_and_removal_of_both_names',
+    'immich_folder_watch': 'upload_worker::tests::published_download_replaced_before_observation_cannot_rebind_on_retry',
+}
+CASES = {
+    'survivingLink': (),
+    'immediate': ('--move-unlink-guard',),
+    'delayed': ('--move-unlink-guard', '--settle-before-move'),
+    'replacement': ('--replacement-guard',),
+    'offlineEdit': ('--restored-content-guard',),
+    'cancelLast': ('--windows-cancel-disposition-guard',),
+    'cancelFirst': ('--windows-cancel-disposition-guard', '--primary-target'),
+}
+SCRIPTS = ('windows_delete_name.py', 'large_folder_deletion.py', 'large_folder_moves.py',
+           'sync_flow.py', 'upload_new_stop.py', 'worker_flow.py')
+
+
+def digest(path):
+    with path.open('rb') as stream:
+        return hashlib.file_digest(stream, 'sha256').hexdigest()
+
+
+def stage(job, qa, archive, expected, revision, files):
+    workspace = runpy.run_path(str(HERE.parent/'workspace.py'))
+    sha = digest(archive)
+    if sha != expected.removeprefix('sha256:'):
+        raise ValueError('The workspace archive differs from the Actions digest.')
+    selected = {}
+    with ZipFile(archive) as kit:
+        manifest = json.loads(kit.read('build.json'))
+        compiler = kit.read('compiler.jsonl')
+        rows = workspace['harnesses'](compiler)
+        if (len(kit.namelist()) != len(set(kit.namelist())) or manifest['suite'] != 'workspace'
+                or manifest['target'] != workspace['TARGET'] or manifest['revision'] != revision
+                or manifest['lockSha256'] != digest(workspace['LOCKS']['workspace'])
+                or hashlib.sha256(compiler).hexdigest() != manifest['compilerSha256']
+                or set(rows) != set(manifest['binaries'])):
+            raise ValueError('The workspace compiler receipt differs from the package or compiler stream.')
+        for target in TESTS:
+            names = [name for name, row in rows.items() if row['target'] == target and row['kind'] == ['lib']]
+            if len(names) != 1:
+                raise ValueError(f'Expected exactly one {target} library test harness.')
+            name, = names
+            entry = manifest['binaries'][name]
+            if entry != dict(rows[name], sha256=entry['sha256']):
+                raise ValueError(f'Unexpected compiler target for {target}.')
+            destination = job/(target + '.exe')
+            with kit.open(name) as source, destination.open('xb') as output:
+                shutil.copyfileobj(source, output)
+            files[destination.name] = digest(destination)
+            if files[destination.name] != entry['sha256']:
+                raise ValueError(f'Unexpected executable hash for {target}.')
+            selected[target] = dict(name=name, sha256=entry['sha256'])
+    for source in [HERE/'ntfs_unlink.py', *(qa/name for name in SCRIPTS)]:
+        shutil.copyfile(source, job/source.name)
+        files[source.name] = digest(job/source.name)
+    return dict(archiveSha256=sha, compilerSha256=manifest['compilerSha256'], harnesses=selected)
+
+
+def verify_names(names):
+    modes = {'unlink', 'move-then-unlink', 'hard-link', 'win32-delete', 'legacy-disposition',
+             'legacy-hard-link', 'cancel-disposition', 'delete-both-links', 'cancel-final-link'}
+    if set(names) != modes:
+        raise ValueError('Incomplete native name observations.')
+    for mode, states in names.items():
+        required = {'before': 1}
+        if mode in ('hard-link', 'legacy-hard-link', 'delete-both-links', 'cancel-final-link'):
+            required['twoNames'] = 2
+        if mode in ('delete-both-links', 'cancel-final-link'):
+            required['afterFirstRemoval'] = 1
+        if mode == 'cancel-disposition':
+            required.update(clearedWithDeleterOpen=1, movedOutsideAfterCancel=1)
+        elif mode == 'cancel-final-link':
+            required['survivingLink'] = 1
+        else:
+            required['afterUnlink'] = int(mode in ('hard-link', 'legacy-hard-link'))
+        if mode == 'move-then-unlink':
+            required['afterMove'] = 1
+        if mode.startswith('cancel-') and 'markedWithDeleterOpen' not in states:
+            raise ValueError(f'Missing pending disposition for {mode}.')
+        for phase, sample in states.items():
+            info = sample['fileStandardLink']
+            if info['ntstatus'] != '0x0' or info['returned'] != 12:
+                raise ValueError(f'NTFS class 54 failed at {mode}/{phase}.')
+        for phase, accessible in required.items():
+            if states[phase]['fileStandardLink']['accessible'] != accessible:
+                raise ValueError(f'Unexpected accessible link count at {mode}/{phase}.')
+
+
+def verify_album(case, record, worker):
+    asset = 'photo-000' if case == 'cancelFirst' else 'photo-256'
+    trash = case in ('survivingLink', 'immediate', 'delayed')
+    mutations = [['DELETE', '/api/assets', {'ids': [asset], 'force': False}]] if trash else []
+    before, after = record['before'], record['after']
+    restart = record['restart']
+    if (record['workerSha256'] != worker or record['asset'] != asset or record['unaffectedOriginals'] != 256
+            or record['localAbsent'] is not True or record['trashed'] is not trash or record['mutations'] != mutations
+            or before[1:] != [asset, 'Large Album', 0, None] or before[:3] != after[:3]
+            or restart['uploaded'] or restart['downloaded']
+            or (not trash and before != after)
+            or (trash and (after[3] != 1 or not after[4] or record['restartExitCode'] or record['restartErrors']
+                           or restart != dict(uploaded=0, downloaded=0, unchanged=256, pending=0, failed=0)))):
+        raise ValueError(f'Unexpected trash request or restart history in {case}.')
+    if case == 'survivingLink':
+        if not all(record[key]['remoteActive'] for key in ('moveOutside', 'retainHardLink')):
+            raise ValueError('The original did not survive its outside link.')
+    if case in ('immediate', 'delayed'):
+        if (record['beforeOutsideUnlink']['remoteActive'] is not True or record['unlinkedOutside'] is not True
+                or ('settledBeforeMove' in record) != (case == 'delayed')):
+            raise ValueError(f'Unexpected move sequence in {case}.')
+        if case == 'immediate' and not all(record['windowsWorkerHandle'][step]['workerHoldsFile'] is True
+                                           for step in ('afterDownload', 'beforeMove')):
+            raise ValueError('The worker did not hold the newly downloaded original.')
+    if case.startswith('cancel'):
+        cancel = record['cancelledDisposition']
+        pending = cancel['whilePending']
+        original = hashlib.sha256(('synthetic original ' + asset).encode()).hexdigest()
+        if (pending['pageTwoRequests'] < 3 or pending['mutations'] or pending['row'] != before
+                or cancel['survivingOriginalSha256'] != original):
+            raise ValueError(f'Unconfirmed cancellation in {case}.')
+    if case == 'replacement':
+        changed = record['replacedThenMoved']
+        if not changed['unavailablePass'] or changed['oldFileId'] == changed['copyFileId']:
+            raise ValueError('Missing independent replacement during outage.')
+    if case == 'offlineEdit' and record['restoredLocalEdit']['postRemovalOriginalsRead'] != [asset]:
+        raise ValueError('Missing comparison of the edited file with its original.')
+
+
+def verify(inputs, report):
+    if (report['unlinkWorkspace'] != inputs['unlinkWorkspace'] or report['packageSha256'] != inputs['packageSha256']
+            or report['temporaryProfilesRemoved'] is not True):
+        raise ValueError('Unexpected workspace, package or temporary profile state.')
+    for target, test in TESTS.items():
+        result = report['tests'][target]
+        log = result['log']
+        if (result['exit'] != 0 or f'test {test} ... ok' not in log
+                or not re.search(r'^test result: ok\. 1 passed; 0 failed; 0 ignored; 0 measured; \d+ filtered out;', log, re.M)):
+            raise ValueError(f'{target} failed its exact test. {log[-900:]}')
+    if report['errors']:
+        raise ValueError(f"Native NTFS observations failed: {', '.join(report['errors'])}.")
+    verify_names(report['names'])
+    for case in CASES:
+        verify_album(case, report['albums'][case], inputs['files']['app/'+WORKER])
+
+
+def run_cases(area, worker, report):
+    if 'IFW_RUST_SMB_FIXTURE' in os.environ:
+        raise RuntimeError('A share fixture would skip the native unlink test.')
+    kernel = ctypes.WinDLL('kernel32', use_last_error=True)
+    volume = ctypes.create_unicode_buffer(32768)
+    name = ctypes.create_unicode_buffer(64)
+    if (not kernel.GetVolumePathNameW(str(area), volume, len(volume))
+            or not kernel.GetVolumeInformationW(volume.value, None, 0, None, None, None, name, len(name))
+            or name.value != 'NTFS' or kernel.GetDriveTypeW(volume.value) != 3):
+        raise RuntimeError('The test root must be on a local fixed NTFS volume.')
+    env = dict(os.environ, TEMP=str(area), TMP=str(area), TMPDIR=str(area), RUST_BACKTRACE='0')
+    for target, test in TESTS.items():
+        program = HERE/(target + '.exe')
+        if digest(program) != report['unlinkWorkspace']['harnesses'][target]['sha256']:
+            raise ValueError(f'Different executable on the guest for {target}.')
+        try:
+            run = subprocess.run([program, '--exact', '--nocapture', test], cwd=area, env=env, timeout=90,
+                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding='utf-8', errors='replace')
+            report['tests'][target] = dict(exit=run.returncode, log=run.stdout[-4096:])
+        except (OSError, subprocess.TimeoutExpired):
+            report['tests'][target] = dict(exit=None, log=traceback.format_exc()[-2000:])
+    try:
+        report['names'] = runpy.run_path(str(HERE/'windows_delete_name.py'))['observe'](area)
+    except Exception:
+        report['errors']['names'] = traceback.format_exc()[-2000:]
+    for case, options in CASES.items():
+        command = [sys.executable, '-X', 'utf8', '-IB', HERE/'large_folder_deletion.py', worker, *options]
+        try:
+            run = subprocess.run(command, cwd=area, env=env, encoding='utf-8', capture_output=True, timeout=540)
+            if run.returncode:
+                report['errors'][case] = dict(exit=run.returncode, log=run.stderr[-2000:])
+            if run.stdout:
+                report['albums'][case] = json.loads(run.stdout)
+        except Exception:
+            report['errors'][case] = traceback.format_exc()[-2000:]
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('editor', type=Path)
+    parser.add_argument('--output', type=Path, required=True)
+    args = parser.parse_args()
+    work = Path(r'C:\ifw-ui')
+    if (os.name != 'nt' or platform.machine().upper() != 'AMD64' or ctypes.windll.shell32.IsUserAnAdmin()
+            or os.environ.get('COMPUTERNAME', '').upper() != 'IFW-DESKTOP-QA' or os.environ.get('USERNAME', '').lower() != 'ifw-ui'
+            or args.editor != work/'app/immich-folder-watch.exe' or args.output.parent != work):
+        parser.error('Expected the disposable Windows x64 standard-user desktop.')
+    job = json.loads((HERE/'manifest.json').read_bytes())
+    pair = {n: digest(args.editor.parent/n) for n in (args.editor.name, WORKER)}
+    if (job['mode'] != 'ntfs-unlink' or pair != job['packageExecutables']
+            or args.editor.with_name('REVISION.txt').read_text('ascii').strip() != job['sourceRevision']):
+        raise ValueError('Different package or job on the standard desktop.')
+    report = dict(sourceRevision=job['sourceRevision'], packageSha256=job['packageSha256'], sha256=pair,
+                  standardUser=True, architecture=platform.machine(), unlinkWorkspace=job['unlinkWorkspace'],
+                  tests={}, errors={}, albums={})
+    with tempfile.TemporaryDirectory(dir=work, prefix='unlink-') as name:
+        run_cases(Path(name), args.editor.with_name(WORKER), report)
+    report['temporaryProfilesRemoved'] = not Path(name).exists()
+    args.output.write_text(json.dumps(report, separators=(',', ':')), encoding='utf-8')
+
+
+if __name__ == '__main__':
+    main()

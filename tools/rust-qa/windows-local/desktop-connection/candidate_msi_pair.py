@@ -13,11 +13,18 @@ PINS = {
     'new-build.json': '1bc667cd29d678bd23b93b71a0fb462167a0bca9acc468cf3abe524e867d3be8',
 }
 
+# The standalone 170eb55a build predates the target field in build.json.
+STANDALONE = {
+    'old.msi': '229326ecac51f4f6ad9d2dad862c733888819040630ac8cee1e45757c9e46374',
+    'old-build.json': '98825d05037674437010d7e57cb9e111467c591a55ba8a4d46b88c4112afc54a',
+}
+
 
 def verify_pair(directory, *, exported=False, inputs=None):
     """Check original media or the two generation directories before trusting their receipts."""
     builds = {}
     for generation in ('old', 'new'):
+        pins = PINS
         msi, receipt = generation+'.msi', generation+'-build.json'
         paths = {msi: directory/msi, receipt: directory/receipt}
         if exported:
@@ -25,11 +32,17 @@ def verify_pair(directory, *, exported=False, inputs=None):
         for name, path in paths.items():
             with path.open('rb') as stream:
                 digest = hashlib.file_digest(stream, 'sha256').hexdigest()
-            if digest != PINS[name] or (inputs is not None and digest != inputs['msiBuildInputs'][name]):
+            if name == 'old.msi' and digest == STANDALONE[name]:
+                pins = STANDALONE
+            if digest != pins[name] or (inputs is not None and digest != inputs['msiBuildInputs'][name]):
                 raise ValueError(f'Unexpected candidate MSI input {name}.')
         build = builds[generation] = json.loads(paths[receipt].read_bytes())
-        if (build['target'] != 'x86_64-pc-windows-msvc' or
-                not PINS[msi] == build['sha256'] == build['repeatedSha256']):
+        if pins is STANDALONE:
+            if build['version'] != '0.1.4' or build['revision'] != '170eb55a178f121aa570d42730b572cfc4bf9093':
+                raise ValueError('Expected the original standalone Windows x64 MSI.')
+        elif build.get('target') != 'x86_64-pc-windows-msvc':
+            raise ValueError('Expected the Windows x64 MSI target.')
+        if not pins[msi] == build['sha256'] == build['repeatedSha256']:
             raise ValueError('Expected the repeated Windows x64 MSI build.')
     if inputs is not None:
         verify_payload(builds['new'], inputs)

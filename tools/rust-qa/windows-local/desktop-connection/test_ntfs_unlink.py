@@ -1,0 +1,148 @@
+"""Check workspace selection, guest scripts and COM1 evidence without booting Windows."""
+import base64
+import hashlib
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+from zipfile import ZipFile
+
+import install
+import ntfs_unlink as trial
+
+
+REVISION = 'c' * 40
+
+
+def archive(path, targets, **overrides):
+    binaries = {}
+    messages = []
+    with ZipFile(path, 'w') as package:
+        for index, target in enumerate(targets):
+            name = f'{target}-{index}.exe'
+            program = name.encode()
+            original = 'D:\\build\\' + name
+            messages.append(dict(reason='compiler-artifact', profile=dict(test=True), executable=original,
+                                 package_id=target, target=dict(name=target, kind=['lib'])))
+            binaries[name] = dict(package=target, target=target, kind=['lib'], original=original,
+                                  sha256=hashlib.sha256(program).hexdigest())
+            package.writestr(name, program)
+        stream = '\n'.join(map(json.dumps, messages)).encode()
+        receipt = dict(suite='workspace', revision=REVISION, target='x86_64-pc-windows-msvc', binaries=binaries,
+                       lockSha256=trial.digest(install.REPO/'rust/Cargo.lock'),
+                       compilerSha256=hashlib.sha256(stream).hexdigest())
+        package.writestr('compiler.jsonl', stream)
+        package.writestr('build.json', json.dumps(dict(receipt, **overrides)))
+    return trial.digest(path)
+
+
+def synthetic_result():
+    pair = {name: str(i)*64 for i, name in enumerate(install.PACKAGE_FILES) if name.endswith('.exe')}
+    inputs = dict(trial='ntfs-unlink', revision=REVISION, packageSha256='a'*64, unlinkWorkspace={'test': True},
+                  files={'app/'+n: sha for n, sha in pair.items()})
+    desktop = dict(session=2, explorer=11, fs='NTFS', label='IFWDesktop', user='ifw-ui',
+                   administrator=False, preparationMediumAbsent=True, logonCleanup=True)
+    tests = {target: dict(exit=0, log=f'test {test} ... ok\ntest result: ok. 1 passed; 0 failed; '
+                          '0 ignored; 0 measured; 5 filtered out;') for target, test in trial.TESTS.items()}
+    names = {}
+    for mode in ('unlink', 'move-then-unlink', 'hard-link', 'win32-delete', 'legacy-disposition', 'legacy-hard-link',
+                 'cancel-disposition', 'delete-both-links', 'cancel-final-link'):
+        counts = dict(before=1, afterMove=1, twoNames=2, afterFirstRemoval=1, clearedWithDeleterOpen=1,
+                      movedOutsideAfterCancel=1, markedWithDeleterOpen=0, survivingLink=1,
+                      afterUnlink=int(mode in ('hard-link', 'legacy-hard-link')))
+        names[mode] = {phase: dict(fileStandardLink=dict(ntstatus='0x0', returned=12, accessible=count))
+                       for phase, count in counts.items()}
+    albums = {}
+    for case in trial.CASES:
+        asset = 'photo-000' if case == 'cancelFirst' else 'photo-256'
+        trash = case in ('immediate', 'delayed', 'survivingLink')
+        before = [10, asset, 'Large Album', 0, None]
+        after = [*before[:3], 1, '2026-12-17T00:00:00Z'] if trash else before.copy()
+        changes = [['DELETE', '/api/assets', dict(ids=[asset], force=False)]] if trash else []
+        original = hashlib.sha256(('synthetic original ' + asset).encode()).hexdigest()
+        albums[case] = dict(workerSha256=pair[trial.WORKER], asset=asset, unaffectedOriginals=256, localAbsent=True,
+                            trashed=trash, mutations=changes, before=before, after=after, restartExitCode=0, restartErrors=[],
+                            restart=dict(uploaded=0, downloaded=0, unchanged=256, pending=0, failed=0),
+                            moveOutside=dict(remoteActive=True), retainHardLink=dict(remoteActive=True),
+                            beforeOutsideUnlink=dict(remoteActive=True), unlinkedOutside=True,
+                            windowsWorkerHandle=dict(afterDownload=dict(workerHoldsFile=True), beforeMove=dict(workerHoldsFile=True)),
+                            replacedThenMoved=dict(unavailablePass=1, oldFileId=2, copyFileId=3),
+                            restoredLocalEdit=dict(postRemovalOriginalsRead=[asset]),
+                            cancelledDisposition=dict(whilePending=dict(pageTwoRequests=3, mutations=[], row=before.copy()),
+                                                      survivingOriginalSha256=original))
+    albums['delayed']['settledBeforeMove'] = {'failed': 0}
+    report = dict(architecture='AMD64', standardUser=True, sourceRevision=REVISION, packageSha256=inputs['packageSha256'],
+                  unlinkWorkspace=inputs['unlinkWorkspace'], sha256=pair, temporaryProfilesRemoved=True,
+                  tests=tests, names=names, albums=albums, errors={})
+    return inputs, desktop, report
+
+
+class Unlink(unittest.TestCase):
+    def test_select_only_the_two_libraries_and_load_the_disc(self):
+        with tempfile.TemporaryDirectory() as name:
+            root = Path(name)
+            path = root/'workspace.zip'
+            sha = archive(path, [*trial.TESTS, 'another_library'])
+            files = {}
+            receipt = trial.stage(root, install.QA, path, 'sha256:'+sha, REVISION, files)
+            self.assertEqual(set(receipt['harnesses']), set(trial.TESTS))
+            self.assertEqual({n for n in files if n.endswith('.exe')}, {target+'.exe' for target in trial.TESTS})
+            self.assertTrue(all(trial.digest(root/n) == sha for n, sha in files.items()))
+            subprocess.run([sys.executable, '-IB', root/'large_folder_deletion.py', '--help'], cwd=root,
+                           check=True, stdout=subprocess.DEVNULL)
+
+    def test_reject_stale_and_ambiguous_inputs(self):
+        for overrides in (dict(revision='d'*40), dict(compilerSha256='a'*64), dict(target='aarch64-pc-windows-msvc'),
+                          dict(targets=[*trial.TESTS, 'safe_fs']), dict(targets=['safe_fs']), dict(bad_digest=True)):
+            with self.subTest(overrides=overrides), tempfile.TemporaryDirectory() as name:
+                root = Path(name)
+                path = root/'workspace.zip'
+                mismatch = overrides.pop('bad_digest', False)
+                sha = archive(path, overrides.pop('targets', trial.TESTS), **overrides)
+                with self.assertRaises(ValueError):
+                    trial.stage(root, install.QA, path, 'a'*64 if mismatch else sha, REVISION, {})
+
+    def test_accept_complete_result(self):
+        inputs, desktop, result = synthetic_result()
+        self.assertEqual(install.manifest(inputs, {})['unlinkWorkspace'], inputs['unlinkWorkspace'])
+        install.validate_result(inputs, desktop, result)
+
+    def test_retain_os_error_and_phase_on_native_failure(self):
+        inputs, desktop, result = synthetic_result()
+        result['tests']['safe_fs'] = dict(exit=101, log='unlink_windows.rs:177:50\nOs { code: 998 }')
+        stats = dict(desktop=desktop)
+        payload = json.dumps(result).encode()
+        with tempfile.TemporaryDirectory() as name:
+            root = Path(name)
+            install.save_result(root, inputs, stats, base64.b64encode(payload))
+            self.assertEqual((root/'native-ntfs-unlink.json').read_bytes(), payload)
+            self.assertFalse(stats['ntfsComparisonAccepted'])
+            self.assertFalse(stats['uiResultAccepted'])
+            self.assertIn('998', stats['ntfsComparisonError'])
+            self.assertIn('unlink_windows.rs:177', stats['ntfsComparisonError'])
+
+    def test_reject_incomplete_or_unsafe_observations(self):
+        for keys, value in (
+                (('tests', 'safe_fs', 'log'), 'test result: ok. 0 passed; 0 failed; 0 ignored;'),
+                (('names', 'delete-both-links', 'afterFirstRemoval', 'fileStandardLink', 'accessible'), 0),
+                (('albums', 'immediate', 'windowsWorkerHandle', 'afterDownload', 'workerHoldsFile'), False),
+                (('albums', 'delayed', 'mutations', 0, 2, 'force'), True),
+                (('albums', 'cancelFirst', 'cancelledDisposition', 'whilePending', 'mutations'), ['DELETE']),
+                (('albums', 'cancelLast', 'after', 3), 1),
+                (('albums', 'survivingLink', 'workerSha256'), 'bad'),
+                (('albums', 'replacement', 'replacedThenMoved', 'copyFileId'), 2),
+                (('albums', 'offlineEdit', 'restart', 'uploaded'), 1)):
+            with self.subTest(keys=keys):
+                inputs, desktop, result = synthetic_result()
+                row = result
+                for field in keys[:-1]:
+                    row = row[field]
+                row[keys[-1]] = value
+                with self.assertRaises(ValueError):
+                    install.validate_result(inputs, desktop, result)
+
+
+if __name__ == '__main__':
+    unittest.main()

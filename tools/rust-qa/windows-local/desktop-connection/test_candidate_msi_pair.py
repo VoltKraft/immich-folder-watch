@@ -64,6 +64,31 @@ class CandidateInputs(unittest.TestCase):
             with self.subTest(field=field), self.assertRaises(ValueError):
                 pair.verify_payload(candidate, {**self.inputs, field: 'other'})
 
+    def test_standalone_is_a_distinct_pinned_predecessor_only(self):
+        receipt = self.files[1]
+        original = receipt.read_bytes()
+        build = json.loads(original)
+        del build['target']
+        build.update(version='0.1.4', revision='170eb55a178f121aa570d42730b572cfc4bf9093')
+        receipt.write_text(json.dumps(build))
+        standalone = {'old.msi': self.hashes['old.msi'], 'old-build.json': disc.sha(receipt)}
+        with patch.dict(pair.STANDALONE, standalone), patch.dict(pair.PINS, self.hashes):
+            self.assertEqual(pair.verify_pair(self.root)['old'], build)
+            self.files[2].write_bytes(self.files[0].read_bytes())
+            with self.assertRaisesRegex(ValueError, 'new.msi'):
+                pair.verify_pair(self.root)
+            receipt.write_bytes(original)
+            with self.assertRaisesRegex(ValueError, 'old-build.json'):
+                pair.verify_pair(self.root)
+
+    def test_prebuilt_pair_requires_the_x64_target(self):
+        build = json.loads(self.files[1].read_bytes())
+        del build['target']
+        self.files[1].write_text(json.dumps(build))
+        with patch.dict(pair.PINS, {**self.hashes, 'old-build.json': disc.sha(self.files[1])}):
+            with self.assertRaisesRegex(ValueError, 'x64 MSI target'):
+                pair.verify_pair(self.root)
+
     def test_returned_bytes_and_staging_record_are_independently_bound(self):
         for generation in ('old', 'new'):
             destination = self.root/generation

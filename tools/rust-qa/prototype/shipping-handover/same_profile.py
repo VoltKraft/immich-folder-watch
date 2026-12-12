@@ -160,6 +160,22 @@ def trial(root, profile, launch, exe, pins, desktop):
             stopped_wal(active, bare=True)
             assert rows(active / db_name, immutable=True) == before
             assert not (active / 'writer.lock').exists()
+            # A selected profile must retain the worker's persistent lock. The
+            # directory exchange above leaves it in the stopped prototype.
+            # First verify that an incomplete exchange cannot start a scan.
+            incomplete = subprocess.run([*rust, 'scan', '--checkpoint'], capture_output=True,
+                                        text=True, timeout=45)
+            assert incomplete.returncode != 0 and not incomplete.stdout
+            assert json.loads(incomplete.stderr) == {'error': 'configuration read failed (entity not found)'}
+            verify_files(active)
+            assert not (active / 'writer.lock').exists() and peer.uploads == expected[:1]
+            assert stopped_wal(active, bare=True) == {}
+            assert rows(active / db_name, immutable=True) == before
+            result['missingLockRefused'] = True
+            retained = shell / 'initial-prototype-data' / 'writer.lock'
+            lock_stat = pin(retained)
+            retained.rename(active / 'writer.lock')
+            assert os.path.samestat(lock_stat, (active / 'writer.lock').stat())
             # Observe the pre-transfer backup made at the ordinary worker entry point as
             # well as the explicitly requested post-scan generation.
             existing = set((shell / 'backups').glob('ifw-backup-*'))
@@ -179,7 +195,7 @@ def trial(root, profile, launch, exe, pins, desktop):
             result['preTransferBackup'] = dict(name=pre.name, databaseSha256=sha(pre / 'snapshot.db'), configSha256=initial_yaml)
             result['firstCheckpoint'] = completion['checkpoint']
             verify_files(active)
-            assert (active / 'writer.lock').is_file()
+            assert os.path.samestat(lock_stat, (active / 'writer.lock').stat())
             settings, = worker(rust, 'describe')
             assert settings['hasApiKey'] and settings['revision'] == saved['revision']
             assert settings['sources'][0]['path'] == str(media) and settings['lastSuccessfulSync'] == old_clock['last_successful_sync_utc']
@@ -194,8 +210,8 @@ def trial(root, profile, launch, exe, pins, desktop):
             result['afterRustQuitCompanions'] = companions
             sidecars = {name: pin(active / name) for name in companions}
             wal_name = db_name + '-wal'
-            if wal_name in companions:
-                result['returnedWalSha256'] = sha(active / wal_name)
+            assert companions.get(wal_name, 0) > 32, 'No committed WAL frames to return'
+            result['returnedWalSha256'] = sha(active / wal_name)
             after = rows(active / db_name, immutable=not companions)
             assert after['sync_entries'][0] == before['sync_entries'][0] and len(after['sync_entries']) == 2
             new_row = after['sync_entries'][1]
@@ -207,16 +223,20 @@ def trial(root, profile, launch, exe, pins, desktop):
             with generation_lock(old_ref) as competing:
                 assert competing['errno'] in (errno.EACCES, errno.EAGAIN) and competing['conflictingLockType'] == fcntl.F_WRLCK
                 result['predecessorStillHeld'] = competing
+            assert os.path.samestat(lock_stat, (active / 'writer.lock').stat())
+            (active / 'writer.lock').rename(retained)
+            assert os.path.samestat(lock_stat, retained.stat())
+            result['retainedWriterLock'] = True
             active.rename(profile)
             verify_files(profile)
             for name, stat in sidecars.items():
                 assert os.path.samestat(stat, (profile / name).stat()), name
-            if wal_name in companions:
-                assert sha(profile / wal_name) == result['returnedWalSha256']
-                main_only = root / 'main-without-returned-wal.db'
-                shutil.copyfile(profile / db_name, main_only)
-                main_rows = rows(main_only, immutable=True)
-                result['assetIdsInMainWithoutReturnedWal'] = [r['asset_id'] for r in main_rows['sync_entries']]
+            assert sha(profile / wal_name) == result['returnedWalSha256']
+            main_only = root / 'main-without-returned-wal.db'
+            shutil.copyfile(profile / db_name, main_only)
+            main_rows = rows(main_only, immutable=True)
+            result['assetIdsInMainWithoutReturnedWal'] = [r['asset_id'] for r in main_rows['sync_entries']]
+            assert result['assetIdsInMainWithoutReturnedWal'] == [old_id]
         setup_command([*update, '--commit=' + pins['ostree'], REF])
         assert active_deployment.resolve(strict=True) == old_files.parent and sha(exe) == desktop['apphost']
         with launch(profile, media):

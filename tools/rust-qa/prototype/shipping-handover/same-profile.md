@@ -7,6 +7,9 @@ python3 -B tools/rust-qa/prototype/shipping-handover/linux.py "$worker" \
   --same-profile --output "$out"
 ```
 
+For the [reviewed December 2 runtime](README.md#update-the-installed-rust-profile-a-second-time)
+add `--local-runtime-update`. Use a new directory for each attempt.
+
 The 3.0.4 desktop receives synthetic settings and an empty data directory. It creates its own SQLite database and uploads the first original to a loopback peer. Normal Quit leaves a WAL-format database with no companion files.
 
 On workers with `inspect-legacy`, the trial reads the shipping profile immediately
@@ -15,7 +18,21 @@ digests and absence of SQLite companions before the controlled handover.
 
 The fixture retains the marker of this specific verified deployment and acquires the predecessor lock after Quit. A second Flatpak launch must fail before the fixture moves the entire profile directory into the `active` slot of a private profile created by the ordinary Rust executable. This same-filesystem rename preserves all data and directory inodes. The test uses the app's own private storage for the same pinned public CA bundle used by the outer test namespace. The media grant covers only this run's synthetic directory.
 
-The first Rust `scan --checkpoint` acquires and creates its own writer lock. Both the automatic startup backup and the explicit checkpoint must contain the original shipping rows, account clock and YAML. The first scan sends zero uploads, the second one adds exactly one identified original. The test moves the same directory back after the Rust writer exits and returns its actual WAL and SHM when present. The signed desktop must reconcile the folder, preserve all rows and the advanced clock, and send zero further uploads.
+Current Rust writers require the persistent lock created during profile setup.
+The first attempt must refuse the exchanged directory while its lock is
+missing. Check the original files, rows and absence of WAL companions.
+With the predecessor excluded, the fixture moves the original prototype
+lock into the selected directory and verifies its identity across both scans.
+Both the automatic startup backup and the explicit checkpoint must contain
+the shipping rows, account clock and YAML. The first successful scan sends
+zero uploads and the next adds one original.
+
+After the writer exits, the fixture returns the lock to the stopped prototype
+and moves the same directory back with the WAL and SHM. A separate copy of
+the main database must contain only the shipping transfer. The signed
+desktop must reconcile the folder, read both transfers and the advanced
+clock, and send zero further uploads. This fixture controls the directory
+exchange. Use the supported import for an installed profile.
 
 `result.json` contains both process observations, pinned identities, backup digests, scan reports, account rows and peer transfer hashes. The test fixture controls all starts, active deployment changes and the profile namespace. An installed migration needs an installer that can establish those conditions and admit the first writer. A read-only `describe` on a clean shipping WAL expects the persistent writer lock from an earlier Rust writer session.
 

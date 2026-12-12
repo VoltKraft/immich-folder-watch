@@ -29,6 +29,52 @@ stock portal refused the required lock. All four Linux disk-full tests
 retained the original SQLite files, then reported one upload after
 recovery and none on restart. See the local `checks/` directory above.
 
+The ten-session Flatpak trial kept four originals, the repaired folder
+and the deletion record through downgrade, reapplication and uninstall.
+The deleted photo remained in recoverable trash. The signed 3.0.4 fixture
+passed all 15 archived profile imports and three refusals without SHM.
+With the reviewed December 2 Platform and GL pair, the two Wayland
+handover runs returned mapping counts 1/2/2 and 1/2/3. The second refused
+the unguarded return and preserved the donor.
+
+The original same-profile fixture left the persistent Rust writer lock
+behind during the directory exchange. The packaged worker refused the
+scan. The [updated trial](../tools/rust-qa/prototype/shipping-handover/same-profile.md)
+verified that refusal, then retained the product-created lock through
+both scans. The main database alone held one transfer. The signed
+desktop recovered both from the returned database and 16,512-byte WAL
+without another upload. This controlled exchange ran on a private X server.
+
+| Local file under `checks/` | SHA-256 |
+| --- | --- |
+| `flatpak-update/result.json` | `56c5456761bf845634c86920b8ae75b9eb205e43cb07dad484401f7035179652` |
+| `signed-snapshots.json` | `3a45e7624dc8d9207b73316e77db3ec254f835222a115ae89f1534c0a58533a0` |
+| `portable-return-2.json` | `bac88c6a5b9dd36bcff0ba0eb879ff8c8d34e28b3b6dd25979b4784b16182c4e` |
+| `updated-return-2.json` | `a0ab130562888206b4b1e0fcd63e88d70818c6bb6bec09425e457ba5ea528fd6` |
+| `same-profile-3/result.json` | `bd1f699ea37b759cf12663643a75c1d69908571b1658bf6a8575908b673972dc` |
+
+### Windows x64 on a new encrypted disk
+
+Direct and buffered reads of the German Server 2025 ISO matched the
+install pin before use. The two suspect backing chains stayed excluded.
+The host reported 725 historical Btrfs corruption errors before and
+after the run, with zero read, write, flush or generation errors.
+The [local supervisor](../tools/rust-qa/windows-local/desktop-connection/README.md)
+installed Desktop Experience on a fresh encrypted disk without a NIC.
+The standard NTFS session on build 26100 confirmed one-time logon cleanup
+and removal of the seed medium.
+
+The private 0.2.1870 to 0.2.1877 upgrade passed. Only the live upgrade
+returned 1603. Both repairs restored the removed worker and event
+library. The standard account and installer receipts agreed on ownership,
+the shortcut and all three uploads. Both cabinets matched their twelve
+files. Uninstall preserved the originals, settings, database identity and
+transfer history. The 2 GiB guest shut down normally. The disk and key
+were destroyed and the VM slot released. The verifier produced
+`checks/win-msi-2/verified.json` with SHA-256
+`c5dc0695d17df8ab466860cb08d26e082289db98decaed1a12915a417b3d4901`.
+The 0.1.4 predecessor and the replacement worker need separate trials.
+
 ### Interrupted publication on Linux
 
 Independent review identified two missed directory flushes on restart.
@@ -64,6 +110,46 @@ flush faults. Windows installer inventory checks the build's revision
 and architecture against the running job. Both workflows still run
 only on the rewrite branch. Release jobs require a separate main push
 or dispatch. No candidate can trigger stable distribution here.
+
+### Replacement packages at a531bdfd
+
+The [Linux job](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49039754185)
+built both Flatpaks. Ubuntu refused loopback setup in the new isolated
+worker check before it could contact Immich. The workflow now prepares
+and removes the same job-specific launcher used by the archive rebuild.
+All 28 local workflow tests passed. A hosted repeat is pending.
+
+Local evidence is under
+`artifacts/rust/prototype/a531bdfd6b57fc6ccd0288ec58f2847142db4e78/local-1213/checks/`.
+The extracted x64 package matched the receipt and internal inventory.
+The packaged worker refused the incomplete first start twice, passed
+the six import flush faults and reopened the same files. Four
+`album-*.json` trials interrupted either the original or replacement
+worker after the rename, with and without a later edit. Each recovery
+directory flush failed separately. The mappings survived all three
+faults and two subsequent starts. The media and album boundary tests
+passed. Isolated Immich 3.4.2 confirmed matching bytes, recoverable trash,
+inbox retention on denied reads and no duplicate on restart.
+All five interrupted upload cases passed, including cleanup with a
+missing ID. Job Notebook completed its hidden job beside the editor.
+GNOME confirmed the new URL required a new key without changing the saved
+configuration, and the five appearance states passed.
+
+The [Windows x64 workspace](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49039754182/artifacts/16645285256)
+matched SHA-256 `716d0331b90e4da07c1d73a2a36b7fd2ecdbd368be0c2670234a0ee4a506afe3`.
+The [NTFS driver](../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md)
+staged both library tests and checked the readback. The 58 desktop
+supervisor tests passed. Error 998 has only been simulated in the
+reporting test. The native x64 observation remains open.
+
+For `182d21a4` two [offline compiler DVDs](../tools/rust-qa/prototype/offline/windows/README.md#rebuild-a-pinned-candidate-in-the-local-x64-guest)
+matched. Repacking the archived binaries with the original Ubuntu zlib
+reproduced the portable ZIP. Fedora zlib-ng produced different compressed
+bytes with identical contents. A native rebuild still needs a fresh guest.
+The [WiX x64 UCRT comparison](../tools/rust-qa/prototype/msi/inventory.md#compare-the-x64-ucrt-and-count-outstanding-data)
+found 345 unique matches in 357 code contributions. Eleven remain
+ambiguous and one has a different size. Data and relocation checks
+and redistribution review remain open under RI-AC09.
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
