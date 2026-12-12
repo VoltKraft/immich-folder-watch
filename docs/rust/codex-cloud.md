@@ -5,10 +5,31 @@ Use one Linux x64 environment for `VoltKraft/immich-folder-watch` on
 defines the work and the [status](../status.md) records the last verified
 results. The shipping .NET application stays on `main`.
 
+## Start a task in the saved environment
+
+Select **Cloud** and **immich-folder-watch-rust** for a new task. Compare
+the clean checkout with the requested revision or the current head of
+[draft PR #46](https://github.com/VoltKraft/immich-folder-watch/pull/46)
+before editing. From the repository root, verify the restored compiler,
+worker and desktop inputs offline.
+
+```bash
+git status --short --branch
+git rev-parse HEAD
+python3 tools/codex-cloud/ifw.py check
+python3 tools/codex-cloud/ifw.py --defer-legacy-sockets test
+```
+
+The [sandbox exception](#work-in-a-restricted-linux-environment) only
+applies when the owner of `/` prevents testing the Unix socket. Report any
+deferred cases with the exact revision. For native desktop acceptance,
+use the [handoff procedure](#continue-work-and-return-native-checks).
+
 ## Prepare the environment
 
-In [Codex Cloud](https://learn.chatgpt.com/docs/environments/cloud-environments#create-and-publish-an-environment),
-create a private environment named `immich-folder-watch-rust`. Select only the
+To rebuild the snapshot, edit the existing private environment. For a first
+installation, [create the environment](https://learn.chatgpt.com/docs/environments/cloud-environments#create-and-publish-an-environment)
+with the same name and private visibility. Select only the
 repository above. If the picker starts from the default branch, select
 `rewrite/rust` in setup before running the install command. If the editor
 only offers a fixed revision for a non-default branch, pin the full head SHA
@@ -24,8 +45,9 @@ Paste this into the environment setup chat.
 > Read AGENTS.md and docs/rust/codex-cloud.md. Verify the branch and commit.
 > Install any missing prerequisites listed in the guide. From the repository
 > root run python3 tools/codex-cloud/ifw.py setup and save it as the install
-> command. Run python3 tools/codex-cloud/ifw.py check and report the revision,
-> results and git status. No project edits, pushes, PRs or service startup.
+> command. Follow the cloud guide to run the startup checks and build the
+> desktop debug executable offline. Report the revision, results,
+> binary checksums and git status. No project edits, pushes, PRs or service startup.
 > Use public dependencies only. Do not start the implementation goal.
 
 Use Python 3.11 or newer. On Ubuntu the required tools come from
@@ -37,8 +59,24 @@ commands as the task user.
 The install command needs HTTPS access to `static.rust-lang.org`,
 `static.crates.io`, `raw.githubusercontent.com`, `codeload.github.com`
 and `www.unicode.org` for missing originals. Keep certificate verification
-enabled. No application credentials, repository tokens in scripts, VPN,
-VM images, private profiles or existing notebook caches are needed.
+enabled. The current environment allows package manager domains and the
+single additional host `www.unicode.org` for Unicode 16. Unrestricted
+Internet access stays off. No application credentials, repository tokens
+in scripts, VPN, VM images, private profiles or notebook caches are needed.
+
+The test suite builds the debug worker. To include a runnable desktop binary
+in the snapshot, use the same verified registry and offline compiler settings.
+Record both hashes for comparison before rebuilding in a fresh task.
+
+```bash
+python3 -B - <<'PY'
+import runpy
+runner = runpy.run_path("tools/codex-cloud/ifw.py")
+runner["gui"](runner["prepare"]("check"), "build")
+PY
+sha256sum artifacts/rust/codex-cloud/desktop/debug/immich-folder-watch \
+  artifacts/rust/codex-cloud/worker/debug/immich-folder-watch-worker
+```
 
 Review the setup result and save the environment for future tasks using
 **Publish**. This saves the development environment only. Leave sharing

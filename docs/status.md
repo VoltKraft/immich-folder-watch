@@ -56,12 +56,38 @@ Ubuntu 24.04 container. One parallel upload test there encountered a busy
 configuration lock on restart. The runner now defaults to one test thread
 for the application package. The sandbox passed 141 worker tests with the
 four named socket tests filtered out. All 145 passed on the regular host.
-No filesystem permissions, inotify
-limits or application checks changed.
+No filesystem permissions, inotify limits or application checks changed.
 
-Next, verify the selected install command in a fresh task from the saved
-environment. Record desktop coverage separately until the Unicode inputs
-can be fetched and verified in the Cloud. Keep the
+At `40536b5f` a new Cloud task restored the worker environment, passed
+`--worker-only check` and ran the refused membership receipt test with
+Rust 1.100.0 without installing or downloading anything. The four
+`linux_legacy` tests passed on native Linux at that same commit.
+[CI passed](https://github.com/VoltKraft/immich-folder-watch/actions/runs/48969733987).
+[CodeQL](https://github.com/VoltKraft/immich-folder-watch/actions/runs/48969733994)
+again passed on Windows and stopped at the Linux coverage mismatch above.
+
+The user approved the single additional host `www.unicode.org` in the
+private development environment. The Cloud machine verified all three
+Unicode 16 originals and passed the full `setup` and `check` commands at
+`40536b5f`, including the Linux desktop. Unrestricted Internet access
+remained off. The offline suite passed 594 tests (383 workspace, 141
+worker, 66 desktop and four Job Notebook), plus four HTTP tests with
+isolated TLS peers. Formatting, Clippy, all eight workspace boundaries,
+the four interrupted uploads and both download orders passed. The
+Job Notebook bind-mount case still needs a private mount namespace.
+No native desktop session was exercised in this setup trial.
+
+The Cloud setup built both debug executables. For a fresh task from
+this snapshot, compare these files under `artifacts/rust/codex-cloud`
+before running Cargo. A later rebuild can produce different bytes.
+
+| File | Bytes | SHA-256 |
+|---|---:|---|
+| `desktop/debug/immich-folder-watch` | 111915312 | `94bc33fa49acad01891acf8edec298bf80477c854d7befefc75faa38b2304001` |
+| `worker/debug/immich-folder-watch-worker` | 33486856 | `564273f13a754de8aa1484ab557b05a391d1a59c5fb4c34bbf9246a7dc624a93` |
+
+For new Cloud tasks, follow the [startup checks](rust/codex-cloud.md#start-a-task-in-the-saved-environment).
+Keep the
 [Windows cleanup permission rerun](#portable-login-from-a-new-directory-at-e9113400)
 on the local VM. Release qualification still follows the targets below.
 
