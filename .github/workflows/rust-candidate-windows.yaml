@@ -229,11 +229,15 @@ jobs:
           sudo apt-get install --yes --no-install-recommends msitools p7zip-full
           curl -fsSL --retry 3 https://api.nuget.org/v3-flatcontainer/wixtoolset.util.wixext/6.0.2/wixtoolset.util.wixext.6.0.2.nupkg -o artifacts/util.nupkg
           curl -fsSL --retry 3 https://codeload.github.com/wixtoolset/wix/tar.gz/b3f340393117094a75ea8ced77f2357e4aa095e7 -o artifacts/wix.tar.gz
-          python3 -B tools/rust-qa/prototype/msi/inventory.py artifacts/linked/prototype.msi artifacts/linked/build.json \
-            "artifacts/payload/immich-folder-watch-windows-$ARCH.zip" artifacts/util.nupkg artifacts/wix.tar.gz \
-            artifacts/linked/companion.zip --event-compiler artifacts/payload/message-resource/compiler.json
+          for companion in artifacts/linked/companion.zip "$RUNNER_TEMP/repeated-companion.zip"; do
+            python3 -B tools/rust-qa/prototype/msi/inventory.py artifacts/linked/prototype.msi artifacts/linked/build.json \
+              "artifacts/payload/immich-folder-watch-windows-$ARCH.zip" artifacts/util.nupkg artifacts/wix.tar.gz \
+              "$companion" --event-compiler artifacts/payload/message-resource/compiler.json
+          done
+          cmp artifacts/linked/companion.zip "$RUNNER_TEMP/repeated-companion.zip"
           cd artifacts/linked
           sha256sum prototype.msi companion.zip build.json | tee SHA256SUMS
+          sha256sum --strict --check SHA256SUMS
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

@@ -90,6 +90,7 @@ jobs:
           dpkg-query -W > "$OUT/native-packages.txt"
           cd "$OUT"
           sha256sum project.pack originals.tar native-packages.txt portable/*.tar.gz flatpak/{build.json,*.flatpak} > SHA256SUMS
+          sha256sum --strict --check SHA256SUMS
           cat SHA256SUMS
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

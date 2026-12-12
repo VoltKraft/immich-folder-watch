@@ -1,0 +1,239 @@
+name: Private Linux x64 package replay
+
+on:
+  push:
+    branches: [rewrite/rust]
+    paths:
+      - '.github/workflows/rust-linux-candidate-replay.yaml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CONTROL: cf96c667483b4b6d4bffa360eac7872e8fbd4976
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/rewrite/rust'
+    strategy:
+      fail-fast: false
+      matrix:
+        kind: [control, candidate]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      NATIVE_TARGET: x86_64-unknown-linux-gnu
+      CARGO_HOME: ${{ github.workspace }}/artifacts/rust/cargo-home
+      REVIEW: artifacts/rust/combined-profile/runs/candidate
+      OUT: artifacts/rust/candidate
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ matrix.kind == 'control' && env.CONTROL || github.sha }}
+          persist-credentials: false
+
+      - name: Install native build tools
+        run: |
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends build-essential binutils pkg-config \
+            bubblewrap flatpak ostree desktop-file-utils python3-gi gir1.2-glib-2.0 gir1.2-gdkpixbuf-2.0 librsvg2-common
+          /usr/bin/python3 -B - <<'PYTHON'
+          import gi
+          gi.require_version('GdkPixbuf', '2.0')
+          from gi.repository import GdkPixbuf
+          icon = 'packaging/flatpak/icons/scalable/apps/io.github.voltkraft.immich-folder-watch.svg'
+          GdkPixbuf.Pixbuf.new_from_file(icon)
+          PYTHON
+          bash tools/rust-qa/install-toolchain.sh "$NATIVE_TARGET"
+          echo "$GITHUB_WORKSPACE/artifacts/rust/toolchain/bin" >> "$GITHUB_PATH"
+          bash tools/rust-qa/hosted-linux-namespace.sh prepare
+
+      - name: Acquire authenticated originals and reconstruct the reviewed dependency graph
+        run: |
+          /usr/bin/python3 -B tools/rust-qa/workspace_sources.py "$NATIVE_TARGET" --fetch > /dev/null
+          /usr/bin/python3 -B -c 'import runpy; runpy.run_path("tools/codeql-rust/stage.py")["prepare_gui"](True)'
+          /usr/bin/python3 -B tools/rust-qa/native-notice-input.py cache --fetch-missing
+
+      - name: Rebuild without network access at the original absolute paths
+        env:
+          REVISION: ${{ matrix.kind == 'control' && env.CONTROL || github.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$REVISION"
+          test "$PWD" = "$GITHUB_WORKSPACE"
+          test ! -e artifacts/rust/prototype-release-target
+          # Both Cargo fingerprints and the source directory must match the ordinary build.
+          bwrap --unshare-all --clearenv --die-with-parent --new-session \
+            --ro-bind /usr /usr --ro-bind /etc /etc \
+            --symlink usr/bin /bin --symlink usr/lib /lib --symlink usr/lib64 /lib64 \
+            --proc /proc --dev /dev --tmpfs /tmp --tmpfs /run --dir /var/tmp --dir /tmp/home \
+            --ro-bind "$PWD" "$PWD" --bind "$PWD/artifacts/rust" "$PWD/artifacts/rust" \
+            --setenv HOME /tmp/home --setenv TMPDIR /tmp --setenv LANG C.UTF-8 \
+            --setenv PATH "$PWD/artifacts/rust/toolchain/bin:/usr/bin:/bin" \
+            --setenv CARGO_HOME "$CARGO_HOME" --setenv CARGO_NET_OFFLINE true \
+            --chdir "$PWD" -- /bin/bash -euo pipefail -s -- "$REVISION" "$REVIEW" "$OUT" <<'OFFLINE'
+          revision=$1 review=$2 out=$3
+          /usr/bin/python3 -B -c 'import socket; assert {name for _, name in socket.if_nameindex()} == {"lo"}'
+          /usr/bin/python3 -B tools/rust-qa/combined-profile/run.py --output "$review"
+          proto=tools/rust-qa/prototype
+          /usr/bin/python3 -B "$proto/build_linux.py" "$revision" --arch x86_64 --consumer \
+            --replay-stage "ifw-prototype-build-${revision:0:8}" \
+            --notices "$review/inventory.json" --output "$out/portable"
+          archive="$out/portable/immich-folder-watch-linux-x64.tar.gz"
+          read -r digest _ < <(sha256sum "$archive")
+          /usr/bin/python3 -B "$proto/flatpak/build.py" --revision "$revision" --arch x86_64 \
+            --archive "$archive" --sha256 "$digest" --notices "$review/inventory.json" --output "$out/flatpak"
+          OFFLINE
+
+      - name: Remove the private namespace helper
+        if: always()
+        run: bash tools/rust-qa/hosted-linux-namespace.sh cleanup
+
+      - name: Record the same package checksums as the standard Linux build
+        run: |
+          cd "$OUT"
+          sha256sum portable/immich-folder-watch-linux-x64.tar.gz flatpak/{build.json,immich-folder-watch.flatpak} | tee SHA256SUMS
+
+      - name: Require byte identity with the original x64 control
+        if: matrix.kind == 'control'
+        run: |
+          cd "$OUT"
+          sha256sum --strict --check - <<'SUMS'
+          e4d92b4fdf8974b2ce0562eed0b7b0ebc73c48e99f943a0b8499de7ff42b3281  portable/immich-folder-watch-linux-x64.tar.gz
+          b05be41f76be4dc108395f34f79568672d119fec159f11a16053b99aeb9d1141  flatpak/build.json
+          e3e457cb315c0c7872d7394c094b6867547fcb37e49c4aaaad37cc10a98070a4  flatpak/immich-folder-watch.flatpak
+          SUMS
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rust-linux-replay-checksums-${{ matrix.kind }}-${{ github.sha }}
+          path: |
+            artifacts/rust/candidate/SHA256SUMS
+            artifacts/rust/candidate/flatpak/build.json
+          if-no-files-found: error
+          retention-days: 14
+
+      # Short-lived inputs for the three independent jobs in this run.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rust-linux-replay-packages-${{ matrix.kind }}-${{ github.sha }}
+          path: |
+            artifacts/rust/candidate/SHA256SUMS
+            artifacts/rust/candidate/portable/immich-folder-watch-linux-x64.tar.gz
+            artifacts/rust/candidate/flatpak/build.json
+            artifacts/rust/candidate/flatpak/immich-folder-watch.flatpak
+          if-no-files-found: error
+          retention-days: 3
+
+  gnome:
+    needs: build
+    if: github.ref == 'refs/heads/rewrite/rust' && !cancelled()
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [update, repair-portal, three-modes]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      LIBGL_ALWAYS_SOFTWARE: 1
+      LP_NUM_THREADS: 2
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: rust-linux-replay-packages-candidate-${{ github.sha }}
+          path: candidate
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: matrix.mode == 'update'
+        with:
+          name: rust-linux-replay-packages-control-${{ github.sha }}
+          path: control
+
+      - name: Check the package set and its source revision before use
+        env:
+          MODE: ${{ matrix.mode }}
+        run: |
+          verify_packages() (
+            cd "$1"
+            sha256sum portable/immich-folder-watch-linux-x64.tar.gz flatpak/{build.json,immich-folder-watch.flatpak} | cmp - SHA256SUMS
+            /usr/bin/python3 -B - "$2" <<'PYTHON'
+          import json, sys
+          from pathlib import Path
+          receipt = json.loads(Path("flatpak/build.json").read_bytes())
+          archive, _, bundle = Path("SHA256SUMS").read_text().splitlines()
+          assert receipt["revision"] == sys.argv[1]
+          assert receipt["portableSha256"] == archive.split()[0]
+          assert receipt["bundleSha256"] == bundle.split()[0]
+          PYTHON
+          )
+          verify_packages candidate "$GITHUB_SHA"
+          if [[ "$MODE" == update ]]; then verify_packages control "$CONTROL"; fi
+
+      - name: Prepare the disposable GNOME desktop
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends dbus python3-gi python3-pil \
+            gir1.2-atspi-2.0 gir1.2-glib-2.0 at-spi2-core gnome-shell mutter \
+            xdg-desktop-portal xdg-desktop-portal-gtk xdg-desktop-portal-gnome \
+            bubblewrap flatpak ostree fuse3 gnupg mesa-vulkan-drivers libgl1-mesa-dri \
+            pipewire wireplumber gstreamer1.0-tools gstreamer1.0-pipewire \
+            gstreamer1.0-plugins-good gstreamer1.0-plugins-base
+          gnome-shell --version
+          /usr/bin/python3 -B -m unittest discover -s tools/rust-qa/prototype -p 'test_gnome*.py'
+          docker compose version
+
+      - name: Pause, resume and restart all three folder modes against Immich
+        if: matrix.mode == 'three-modes'
+        run: |
+          tar -xzf candidate/portable/immich-folder-watch-linux-x64.tar.gz -C candidate/portable
+          dir=candidate/portable/immich-folder-watch-linux-x64
+          (cd "$dir" && sha256sum --check SHA256SUMS && grep -Fx "$GITHUB_SHA" REVISION.txt)
+          /usr/bin/python3 -B tools/rust-qa/prototype/gnome_desktop.py \
+            --exe "$dir/immich-folder-watch" --output results --real-server --three-modes
+
+      - name: Acquire the signed runtime and GL extension on the disposable runner
+        if: matrix.mode != 'three-modes'
+        run: |
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          sudo flatpak --system remote-add --from ifw-runtime https://flathub.org/repo/flathub.flatpakrepo
+          for runtime in org.freedesktop.Platform org.freedesktop.Platform.GL.default; do
+            ref="runtime/$runtime/x86_64/26.08"
+            sudo flatpak --system install --noninteractive --no-related --no-deps ifw-runtime "$ref"
+            commit=$(flatpak --system info --show-commit "$ref")
+            ostree --repo=/var/lib/flatpak/repo show --gpg-verify-remote=ifw-runtime "$commit"
+          done
+          bash tools/rust-qa/hosted-linux-namespace.sh prepare
+
+      - name: Update the installed control and check retained history through restart and uninstall
+        if: matrix.mode == 'update'
+        run: |
+          /usr/bin/python3 -B tools/rust-qa/prototype/flatpak/gnome_trial.py \
+            --mode update --output results control/flatpak/immich-folder-watch.flatpak candidate/flatpak/immich-folder-watch.flatpak
+
+      - name: Repair an existing folder on the stock Documents portal
+        if: matrix.mode == 'repair-portal'
+        run: |
+          /usr/bin/python3 -B tools/rust-qa/prototype/flatpak/gnome_trial.py \
+            --mode repair-portal --output results candidate/flatpak/immich-folder-watch.flatpak
+
+      - name: Identify a failed desktop step without disclosing session data
+        if: failure()
+        run: |
+          /usr/bin/python3 -B tools/rust-qa/prototype/gnome_diagnostics.py results
+
+      - name: Remove the private namespace helper
+        if: always() && matrix.mode != 'three-modes'
+        run: bash tools/rust-qa/hosted-linux-namespace.sh cleanup
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rust-linux-replay-gnome-${{ matrix.mode }}-${{ github.sha }}
+          path: results/result.json
+          if-no-files-found: error
+          retention-days: 14
