@@ -827,7 +827,10 @@ $new = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Immich 
 if ($LASTEXITCODE -eq 0) { .\immich-folder-watch.exe }
 ```
 
-Linux GNOME:
+On Linux GNOME the manual command needs an existing `~/.local/share`
+for its registration, even when `XDG_DATA_HOME` points elsewhere. On
+a fresh account where this directory is missing, use the desktop import
+offer. Confirming the offer creates the missing data directories.
 
 ```sh
 old="$HOME/.var/app/io.github.voltkraft.immich-folder-watch/config/immich-folder-watch"

@@ -52,6 +52,12 @@ and rollback on the target systems remain open. See the [WiX input
 review](../../tools/rust-qa/prototype/msi/linked-inputs.md) before any
 distribution decision.
 
+The Ubuntu worker passed [nine imports of retained Linux x64 profiles](../status.md#linux-x64-import-of-the-signed-304-test-profiles)
+from the 3.0.4 reference, including its recorded restart after an offline
+edit. The replay verified registration, row identities and source retention.
+Installed desktop switching and return to the shipping worker after Rust
+transfers remain open.
+
 At `480342ef` both [Windows MSI builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/48992419914)
 passed duplicate link and inventory checks. The local VM unpacker accepted
 the x64 payload. Both installer companions were independently reconstructed

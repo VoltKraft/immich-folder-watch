@@ -450,6 +450,37 @@ passed, including rejection of inconsistent worker, GUI and source
 inputs. The pins affect only the separate inventory test program. The
 installed handover rerun and product migration checks remain open.
 
+### Linux x64 import of the signed 3.0.4 test profiles
+
+The [compatibility reference](https://github.com/VoltKraft/immich-folder-watch/actions/runs/48998684699)
+and [reference installers](https://github.com/VoltKraft/immich-folder-watch/actions/runs/48998684702)
+passed at `7cc248d8`. The latter retained two Linux x64 archives used
+for an additional check of the `cf96c667` Ubuntu worker.
+
+- [Retained profile after uninstall](https://github.com/VoltKraft/immich-folder-watch/actions/runs/48998684702/artifacts/16627202152)
+  (ZIP SHA-256 `b2c667362f6fb91d33b1df86af5c821e67011b99f31d68e4fc8262406d8e6f12`).
+  The database had four entries, two owned albums, two account clocks
+  and one pending timestamp repair.
+- [Signed worker before and after restart](https://github.com/VoltKraft/immich-folder-watch/actions/runs/48998684702/artifacts/16626464083)
+  (ZIP SHA-256 `75760ac16a15670089b20864103cf7d17c32b6dbaa8eda5304ef5deec4803fc6`).
+  Each database had two entries and one account clock.
+
+The nine imports used three separate copies of each state in a networkless
+namespace with an empty Flatpak installation. The worker's foreground
+offer and confirmation succeeded with both default and custom XDG data
+locations on fresh homes. Direct imports into a chosen private directory
+passed with an existing `~/.local/share`. Without it the manual command
+stopped before importing. See the [operator guide](rust/prototype.md#switch-from-the-installed-net-application).
+
+The original files kept their identities and hashes. The independent
+copies matched the original YAML bytes and every SQLite row and row ID
+in all four tables. Two repeats returned the same receipt. Foreground,
+background and offer selection reopened the registered copy. A second
+destination was refused. Cloud observations are under
+`artifacts/rust/prototype/cf96c667483b4b6d4bffa360eac7872e8fbd4976/checks/signed-retained/`.
+This replay did not launch the desktop, transfer media or switch an
+installed Flatpak in place. Those checks remain separate.
+
 ## Codex Cloud handoff on 2026-12-12
 
 The [development setup](rust/codex-cloud.md) targets a private Linux x64
