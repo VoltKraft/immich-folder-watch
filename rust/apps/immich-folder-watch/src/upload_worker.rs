@@ -49,7 +49,7 @@ mod tests;
 
 /// An installed-profile import copies private files *before* registering its
 /// destination. Reserve the staging namespace from the first directory entry.
-pub fn import_stage(name: &OsStr) -> bool {
+fn import_stage(name: &OsStr) -> bool {
     #[cfg(windows)]
     let name = name.to_ascii_lowercase();
     name.to_str()
@@ -64,10 +64,67 @@ pub fn import_stage(name: &OsStr) -> bool {
 
 /// Inspect the held child, including a profile renamed into a running scan
 /// after the last registry check. Ordinary files named prototype-v1 are fine.
-pub fn private_profile(directory: &Directory) -> io::Result<bool> {
+fn private_profile(directory: &Directory) -> io::Result<bool> {
     Ok(directory.entry_present(OsStr::new("prototype-v1"))?
         && (directory.entry_present(OsStr::new("active"))?
             || directory.entry_present(OsStr::new("backups"))?))
+}
+
+pub const MEDIA_CONFLICT: &str =
+    "Choose separate directories for media, the private prototype profile and installed profiles.";
+
+/// Reject a source under a staging or private tree even if its own name
+/// is innocuous. Only check for the marker here. Actual media operations
+/// use the pinned directory handles and verify their identities.
+pub fn require_media_path(path: &Path) -> io::Result<()> {
+    for ancestor in path.ancestors() {
+        if ancestor.file_name().is_some_and(import_stage)
+            || (ancestor.join("prototype-v1").symlink_metadata().is_ok()
+                && Directory::open_root(ancestor)
+                    .and_then(|held| private_profile(&held))
+                    .map_err(|_| io::Error::other(MEDIA_CONFLICT))?)
+        {
+            return Err(io::Error::other(MEDIA_CONFLICT));
+        }
+    }
+    Ok(())
+}
+
+// A protected directory is a conflict, never evidence of a local deletion.
+// Only non-mirroring upload inventories may prune a private subtree and
+// continue. Recheck the held directory at the point of use, including after
+// remote calls and while recovering a previously journaled move.
+fn require_media(directory: &Directory, name: &OsStr) -> io::Result<()> {
+    if import_stage(name) || private_profile(directory)? {
+        return Err(io::Error::other(MEDIA_CONFLICT));
+    }
+    Ok(())
+}
+
+fn media_root(path: &Path) -> io::Result<Directory> {
+    let dir = Directory::open_root(path)?;
+    if let Some(parent) = path.parent() {
+        require_media_path(parent)?;
+    }
+    if let Ok(resolved) = path.canonicalize()
+        && resolved != path
+    {
+        require_media_path(&resolved)?;
+    }
+    require_media(&dir, path.file_name().unwrap_or_default())?;
+    Ok(dir)
+}
+
+trait MediaDirectory {
+    fn media_child(&self, name: &OsStr) -> io::Result<Directory>;
+}
+
+impl MediaDirectory for Directory {
+    fn media_child(&self, name: &OsStr) -> io::Result<Directory> {
+        let dir = self.open_directory(name)?;
+        require_media(&dir, name)?;
+        Ok(dir)
+    }
 }
 
 const DEBOUNCE: Duration = Duration::from_millis(750);
@@ -1624,7 +1681,7 @@ impl Source {
 
     fn held_root(&mut self) -> io::Result<Directory> {
         self.mapping()?;
-        let current = Directory::open_root(&self.path)?;
+        let current = media_root(&self.path)?;
         if let Some(held) = &self.root {
             if !held.same_directory(&current)? {
                 return Err(io::Error::other("configured watch root changed identity"));
@@ -1700,7 +1757,7 @@ impl Source {
                     continue;
                 }
                 check_inventory_stop(&self.stop_requested)?;
-                if !root.same_directory(&Directory::open_root(&self.path)?)? {
+                if !root.same_directory(&media_root(&self.path)?)? {
                     return Err(io::Error::other(
                         "configured watch root changed during reconciliation",
                     ));
@@ -1749,11 +1806,10 @@ impl Source {
                     EntryKind::Directory
                         if self.recursive && self.filter.may_contain_files(&relative) =>
                     {
-                        if import_stage(&entry.name) {
-                            return Ok(());
-                        }
                         let child = directory.open_directory(&entry.name)?;
-                        if private_profile(&child)? {
+                        if self.sync {
+                            require_media(&child, &entry.name)?;
+                        } else if import_stage(&entry.name) || private_profile(&child)? {
                             return Ok(());
                         }
                         self.inventory(&child, &relative, depth + 1, limit, visit, report)?;
@@ -1796,7 +1852,7 @@ impl Source {
             let Component::Normal(name) = component else {
                 return Err(io::Error::other("invalid relative media path"));
             };
-            parent = parent.open_directory(name)?;
+            parent = parent.media_child(name)?;
         }
         Ok(parent)
     }
@@ -1817,7 +1873,7 @@ fn entry_present(root: &Directory, relative: &Path) -> io::Result<bool> {
         if components.peek().is_none() {
             return Ok(true);
         }
-        parent = parent.open_directory(name)?;
+        parent = parent.media_child(name)?;
     }
     Err(io::Error::other("stored mapping lacks a filename"))
 }
@@ -2022,6 +2078,10 @@ async fn process(
     mut target: overlapping_uploads::Target,
     progress: &CandidateProgress<'_>,
 ) -> Result<Outcome, Failure> {
+    // A previous request may have kept this candidate queued while a
+    // profile appeared at the root, above it or along this relative path.
+    let root = source.held_root()?;
+    let parent = Source::parent_from(root.clone(), &item.relative)?;
     let album = source.album_for(&item.relative)?;
     let matches = target.matching(item.fingerprint);
     let retry_cleanup = target.delete_after
@@ -2054,7 +2114,6 @@ async fn process(
         return Ok(Outcome::Initial);
     }
 
-    let parent = source.parent(&item.relative)?;
     let name = item
         .relative
         .file_name()
@@ -2117,7 +2176,7 @@ async fn process(
         Ok(file.is_current_entry()?
             && Fingerprint::read(file)? == item.fingerprint
             && source.parent(&item.relative)?.same_directory(&parent)?
-            && source.check_root(source.root.as_ref().expect("root selected"))?)
+            && source.check_root(&root)?)
     };
     let verify_local = |file: &mut VerifiedFile, original: &str| -> Result<(), Failure> {
         if !file.is_current_single_link()?

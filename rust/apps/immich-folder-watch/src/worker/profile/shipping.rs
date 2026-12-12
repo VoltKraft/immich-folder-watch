@@ -1,12 +1,10 @@
 //! Keep normal prototype startup away from the shipping application's data.
 use super::Result;
 use ifw_persistence::config_file::ConfigDirectory;
-use immich_folder_watch::upload_worker::{import_stage, private_profile};
+use immich_folder_watch::upload_worker::{MEDIA_CONFLICT, require_media_path};
 use safe_fs::Directory;
 use std::path::{Component, Path, PathBuf};
 
-const MEDIA_CONFLICT: &str =
-    "Choose separate directories for media, the private prototype profile and installed profiles.";
 const REFUSAL: &str =
     "This folder belongs to the installed application. Choose a separate prototype profile.";
 
@@ -72,21 +70,9 @@ fn require_separate_media<'a>(
         let resolved = super::resolve_source(source)
             .ok()
             .map(|(root, suffix)| root.join(suffix));
-        for ancestor in source.ancestors().chain(
-            resolved
-                .as_deref()
-                .filter(|path| *path != source)
-                .into_iter()
-                .flat_map(Path::ancestors),
-        ) {
-            if ancestor.file_name().is_some_and(import_stage)
-                || (ancestor.join("prototype-v1").symlink_metadata().is_ok()
-                    && Directory::open_root(ancestor)
-                        .and_then(|held| private_profile(&held))
-                        .map_err(|_| MEDIA_CONFLICT)?)
-            {
-                return Err(MEDIA_CONFLICT.into());
-            }
+        require_media_path(source)?;
+        if let Some(resolved) = resolved.filter(|path| path != source) {
+            require_media_path(&resolved)?;
         }
         for root in protected {
             if platform::starts_with(source, root)? || platform::starts_with(root, source)? {

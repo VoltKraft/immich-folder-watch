@@ -562,11 +562,17 @@ async fn command(profile: &Profile, verb: &str, options: Options) -> Result<()> 
                 }
             },
         };
+        let mut conflict = None;
         loop {
             let started = tokio::time::Instant::now();
             // An independent profile may have claimed a destination while
             // this watcher was asleep or waiting for the server.
-            profile.check_sources(&draft)?;
+            if let Err(error) = profile.check_sources(&draft) {
+                // Preserve pending arrivals in independent uploadNew folders
+                // through the normal, local-only drain before reporting failure.
+                conflict = Some(error);
+                break;
+            }
             let report = if full_scan {
                 let inventories = watches.as_mut().map(|w| w.begin_scan(&mut worker));
                 let report = worker.scan_observed(&http, observer).await?;
@@ -715,6 +721,9 @@ async fn command(profile: &Profile, verb: &str, options: Options) -> Result<()> 
                     );
                     detail
                 })?;
+        }
+        if let Some(error) = conflict {
+            return Err(error);
         }
         if export && worker.has_pending_uploads()? {
             one_shot_failure = true;

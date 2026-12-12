@@ -215,6 +215,55 @@ the virtual GPU driver, process parent lookup on this kernel, toolkit
 accessibility at startup and the expected Nautilus and journald services.
 The successful sessions used Mesa software Vulkan and private services.
 
+### Rebuilds and independent review through `2c57fe62`
+
+At `37792dcd` the [Windows workflow](https://github.com/VoltKraft/immich-folder-watch/actions/runs/48988315615)
+passed both architectures including inventory. Both [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/48988315570)
+passed reimport. The x64 worker passed ten permission checks with a
+disposable Immich 3.4.2 server. Original bytes, event delivery, restricted
+polling, restart, inbox retention, recoverable trash and the surviving
+album were verified. Review then found the live import conflicts above.
+
+At `2c57fe62` two builds with empty target directories, the same native
+toolchain, stage name and paths produced identical Linux x64 images,
+compiler records, Job Notebook and portable archive
+(`136f870faddd6055b3717a279ba0b557bd1fe82b7e1c68501dbcb0dcb547ca8a`).
+Random stage names had changed the Cargo input flags. The Cloud bundle
+passed reimport and the isolated installation, update from `f520698a`,
+repair and removal with retained user data and `--no-deps`. All 17 GNOME
+48.7 checks and the separate release Notebook passed in private Wayland
+sessions with Mesa software rendering. The native chooser also passed.
+The [hosted builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/48990237989)
+passed both architecture checks and the x64 worker trial. The Ubuntu
+chooser and installed Flatpak desktop jobs both failed after compilation.
+Only the outer process exits were available. Separate testing reproduced
+a GTK portal activation failure without the virtual Wayland display.
+Updating the private bus fixed that symptom. The exact hosted causes
+remain unconfirmed.
+
+The packaged Cloud worker passed the successor flush and WAL tests, the
+two bind-mount location checks and 17 process interruption observations.
+Fifteen used `offline_membership_interruption.py`, six of those upgrading
+from the local `37792dcd` worker. Two additional stops at journal and
+main database sync preserved four tables and row IDs. The other album's
+original survived in each case. The first log trials needed the private
+journal. With that service both `worker_flow.py` and `live_log.py` passed.
+The native inotify observer now uses the child PID returned by its own
+launcher and verifies the command and directory registration. The Rust
+cases passed for 256 and 1,024 subdirectories, including restart. This
+run did not include the signed .NET control.
+
+Independent review still found that remote albums could write into
+private profiles. A private profile that appeared while an earlier
+upload was in flight could expose the next queued file. Stopping for
+a new profile claim could also miss an arrival in another upload-new
+folder. All eight [album and queue regressions](../tools/rust-qa/prototype/profile_albums.py)
+failed individually on the extracted `2c57fe62` worker. The fix treats a
+protected directory as a conflict during mirroring, rechecks roots and
+held parents before transfer or publication and drains independent
+arrivals on stop. All eight passed in two separate temporary filesystems
+on the debug build. Use the subsequent corrected packages for native tests.
+
 ## Codex Cloud handoff on 2026-12-12
 
 The [development setup](rust/codex-cloud.md) targets a private Linux x64

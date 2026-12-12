@@ -63,7 +63,7 @@ fn visit_album_directories(
                 remaining = remaining.checked_sub(1).ok_or_else(|| {
                     io::Error::other("album directories exceed the mirror inventory limit")
                 })?;
-                let folder = root.open_directory(&entry.name)?;
+                let folder = root.media_child(&entry.name)?;
                 visit(PathBuf::from(entry.name), folder)?;
             }
             Ok(())
@@ -120,8 +120,7 @@ fn matches_current(root: &Directory, name: &Path, pin: &File) -> io::Result<bool
     if !root.entry_present(name.as_os_str())? {
         return Ok(false);
     }
-    root.open_directory(name.as_os_str())?
-        .matches_observation(pin)
+    root.media_child(name.as_os_str())?.matches_observation(pin)
 }
 
 impl Source {
@@ -491,7 +490,7 @@ impl Source {
     }
 
     fn check_album_root(&self, root: &Directory) -> io::Result<bool> {
-        root.same_directory(&Directory::open_root(&self.path)?)
+        root.same_directory(&media_root(&self.path)?)
     }
 
     fn album_rows(&self, storage: &StorageHandle) -> io::Result<Vec<SyncEntry>> {
@@ -511,7 +510,7 @@ impl Source {
         prior: &Path,
     ) -> io::Result<bool> {
         let rows = self.index_mappings(self.album_rows(storage)?)?;
-        let child = root.open_directory(prior.as_os_str())?;
+        let child = root.media_child(prior.as_os_str())?;
         for entry in child.entries(SCAN_LIMIT)? {
             if entry.kind != EntryKind::File {
                 return Ok(false);

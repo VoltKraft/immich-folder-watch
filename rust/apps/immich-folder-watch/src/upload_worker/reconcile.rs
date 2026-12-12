@@ -884,7 +884,10 @@ fn directory_spelling(name: &str) -> String {
 
 pub(super) fn checked_dir_name(name: &str) -> Result<PathBuf, Failure> {
     let text = directory_spelling(name);
-    if safe_fs::internal_name(OsStr::new(name)) || !media_name(&text) {
+    if safe_fs::internal_name(OsStr::new(name))
+        || import_stage(OsStr::new(&text))
+        || !media_name(&text)
+    {
         return Err(problem(
             "album name cannot be represented by a safe local directory",
         ));
@@ -912,7 +915,7 @@ impl Inventory {
             return self.root.entry_present(filename);
         }
         if self.root.entry_present(folder)? {
-            return self.root.open_directory(folder)?.entry_present(filename);
+            return self.root.media_child(folder)?.entry_present(filename);
         }
         // A missing album folder proves absence, but says nothing about whether
         // the volume accepts this leaf. Check it on the held root before allowing
@@ -1810,7 +1813,11 @@ impl Source {
             ));
         }
         let parent = match (row, remote.path.parent().and_then(Path::file_name)) {
-            (None, Some(folder)) => root.ensure_directory(folder)?,
+            (None, Some(folder)) => {
+                let child = root.ensure_directory(folder)?;
+                require_media(&child, folder)?;
+                child
+            }
             _ => self.parent(&remote.path)?,
         };
         let present = parent.entry_present(name)?;
@@ -2390,7 +2397,7 @@ impl Source {
                 }
                 EntryKind::Directory if self.recursive && self.filter.may_contain_files(&path) => {
                     self.contains_album_mirror(
-                        &directory.open_directory(&child.name)?,
+                        &directory.media_child(&child.name)?,
                         &path,
                         mirror_parent,
                         mirror,
@@ -2530,7 +2537,7 @@ impl Source {
         committed(
             storage.try_replace_mapping_with_move(row.clone(), mark, move || {
                 let check = || -> io::Result<()> {
-                    if !root.same_directory(&Directory::open_root(&source)?)?
+                    if !root.same_directory(&media_root(&source)?)?
                         || !parent.same_directory(&Self::parent_from(root, &relative)?)?
                         || Fingerprint::read(&held)? != first
                         || held.change_stamp()? != stamp
@@ -2552,7 +2559,7 @@ impl Source {
     }
 
     pub(super) fn check_root(&self, held: &Directory) -> io::Result<bool> {
-        held.same_directory(&Directory::open_root(&self.path)?)
+        held.same_directory(&media_root(&self.path)?)
     }
 }
 

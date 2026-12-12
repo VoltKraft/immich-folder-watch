@@ -9,6 +9,14 @@ overlap. A claim arriving during the Apply request must preserve the saved
 configuration. Repeat on the Windows VM with an intermediate junction
 and case variants of the staging name. Use only synthetic credentials.
 
+Run `python3 -B tools/rust-qa/prototype/profile_albums.py WORKER` on
+Linux to check collisions with a synchronized album, a private directory
+appearing during download and a marker appearing during a preceding
+upload. Check the queued file at the root, in a descendant and below
+a private ancestor. No private file should be uploaded, overwritten or
+removed. After a conflict stops the watcher, the next start must pick up
+the new file in the other upload-new folder exactly once.
+
 Run `gnome_desktop.py --exe DESKTOP --output NEW_DIRECTORY --check-appearance`
 to check the editor with GNOME's light, dark and high-contrast settings.
 The [observer](gnome_appearance.py) switches themes inside the private

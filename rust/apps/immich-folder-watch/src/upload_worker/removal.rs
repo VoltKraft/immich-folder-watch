@@ -200,7 +200,7 @@ pub(super) fn reconcile(
     committed(
         storage.try_replace_mapping_with_move(row.clone(), mark, move || {
             let check = || {
-                if root.same_directory(&Directory::open_root(&source)?)?
+                if root.same_directory(&media_root(&source)?)?
                     && parent.same_directory(&Source::parent_from(root.clone(), &relative)?)?
                     && recovered(&parent, &generation, &leaf, &stamp)?
                 {
@@ -415,7 +415,7 @@ impl Source {
         committed(
             storage.try_replace_mapping_with_move(row.clone(), entry, move || {
                 let check = || {
-                    if root.same_directory(&Directory::open_root(&path)?)?
+                    if root.same_directory(&media_root(&path)?)?
                         && file.is_current_single_link()?
                         && file.change_stamp()? == stamp
                         && Fingerprint::read(&file)? == expected
@@ -461,7 +461,7 @@ impl UploadWorker {
                 return true;
             };
             *named
-                && Directory::open_root(Path::new(root))
+                && media_root(Path::new(root))
                     .and_then(|dir| dir.entry_present(name))
                     .unwrap_or(true)
                 && !history.imported(row)

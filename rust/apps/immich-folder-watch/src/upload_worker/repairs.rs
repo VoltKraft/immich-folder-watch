@@ -212,7 +212,7 @@ impl Source {
             ));
         }
         if before != Fingerprint::read(selected.media())?
-            || !root.same_directory(&Directory::open_root(&self.path)?)?
+            || !root.same_directory(&media_root(&self.path)?)?
             || !parent.same_directory(&self.parent(path)?)?
         {
             return Err(io::Error::other("timestamp repair selection changed"));
@@ -226,7 +226,7 @@ impl Source {
             || digest(selected.media())? != repair.content_sha256()
             || !selected.media().is_current_single_link()?
             || !parent.same_directory(&self.parent(path)?)?
-            || !root.same_directory(&Directory::open_root(&self.path)?)?
+            || !root.same_directory(&media_root(&self.path)?)?
         {
             return Err(io::Error::other(
                 "file changed during timestamp recovery; journal retained",

@@ -70,7 +70,7 @@ impl GuardedAlbums {
         {
             return Ok(true);
         }
-        let root = Directory::open_root(path)?;
+        let root = media_root(path)?;
         let mut remaining = SCAN_LIMIT;
         self.overlaps_tree(&root, &mut remaining, 0, recursive)
     }
@@ -90,12 +90,9 @@ impl GuardedAlbums {
         }
         for entry in dir.entries_with_budget(remaining)? {
             let seen = match entry.kind {
-                EntryKind::Directory if recursive => self.overlaps_tree(
-                    &dir.open_directory(&entry.name)?,
-                    remaining,
-                    depth + 1,
-                    true,
-                )?,
+                EntryKind::Directory if recursive => {
+                    self.overlaps_tree(&dir.media_child(&entry.name)?, remaining, depth + 1, true)?
+                }
                 EntryKind::File => self
                     .objects
                     .contains(&dir.file_identity(&entry.name)?.to_bytes()),
@@ -121,7 +118,7 @@ impl GuardedAlbums {
                         .ok_or_else(|| io::Error::other("unavailable watch root"))?;
                     if root.entry_present(path.as_os_str())? {
                         guards.observe_tree(
-                            &root.open_directory(path.as_os_str())?,
+                            &root.media_child(path.as_os_str())?,
                             &mut remaining,
                             0,
                         )?;
@@ -151,7 +148,7 @@ impl GuardedAlbums {
         for entry in dir.entries_with_budget(remaining)? {
             match entry.kind {
                 EntryKind::Directory => {
-                    self.observe_tree(&dir.open_directory(&entry.name)?, remaining, depth + 1)?
+                    self.observe_tree(&dir.media_child(&entry.name)?, remaining, depth + 1)?
                 }
                 EntryKind::File => {
                     self.objects
@@ -192,7 +189,7 @@ impl GuardedAlbums {
                 if parts.peek().is_none() {
                     return Ok(!self.objects.contains(&dir.file_identity(child)?.to_bytes()));
                 }
-                dir = dir.open_directory(child)?;
+                dir = dir.media_child(child)?;
             }
             Ok::<_, io::Error>(false)
         };
@@ -294,12 +291,10 @@ struct LayoutMove {
 
 impl LayoutMove {
     fn check(&self, name: &Path, vacant: &Path) -> io::Result<()> {
-        if !self
-            .root
-            .same_directory(&Directory::open_root(&self.root_path)?)?
+        if !self.root.same_directory(&media_root(&self.root_path)?)?
             || !self
                 .root
-                .open_directory(name.as_os_str())?
+                .media_child(name.as_os_str())?
                 .matches_observation(&self.pin)?
             || self.root.entry_present(vacant.as_os_str())?
         {
@@ -495,7 +490,7 @@ impl Source {
             ));
         }
         let pin = root.observe_child_directory(flat.as_os_str())?;
-        let dir = root.open_directory(flat.as_os_str())?;
+        let dir = root.media_child(flat.as_os_str())?;
         if !dir.matches_observation(&pin)? {
             return Err(problem("the previous directory changed during admission"));
         }

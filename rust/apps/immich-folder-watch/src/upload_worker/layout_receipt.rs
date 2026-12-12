@@ -242,7 +242,7 @@ impl Journal {
         if matching.next().is_some() {
             return Err(invalid());
         }
-        let root = Directory::open_root(&source.path)?;
+        let root = media_root(&source.path)?;
         if root.directory_identity()?.to_bytes() != r.root {
             return Err(invalid());
         }
@@ -289,7 +289,7 @@ impl Journal {
         if !visible || occupied {
             return Err(restore());
         }
-        let dir = root.open_directory(parent.as_os_str())?;
+        let dir = root.media_child(parent.as_os_str())?;
         if dir.directory_identity()?.to_bytes() != r.directory {
             return Err(restore());
         }
@@ -317,8 +317,8 @@ impl Journal {
             files.push((file, stamp));
         }
         if member_hash(witnesses) != r.members
-            || !root.same_directory(&Directory::open_root(&source.path)?)?
-            || !dir.same_directory(&root.open_directory(parent.as_os_str())?)?
+            || !root.same_directory(&media_root(&source.path)?)?
+            || !dir.same_directory(&root.media_child(parent.as_os_str())?)?
             || root.entry_present(other.as_os_str())?
         {
             return Err(restore());

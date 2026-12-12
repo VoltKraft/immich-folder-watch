@@ -174,7 +174,7 @@ impl Source {
                         if held.change_stamp()? != stamp
                             || Fingerprint::read(&held)? != before
                             || !held.is_current_single_link()?
-                            || !parent.same_directory(&Directory::open_root(&source)?)?
+                            || !parent.same_directory(&media_root(&source)?)?
                         {
                             return Err(io::Error::other(
                                 "local original changed during album re-selection",

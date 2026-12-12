@@ -138,7 +138,7 @@ def tests(registry, home, defer_legacy):
     binary = BUILD / "worker/debug/immich-folder-watch-worker"
     # These peers need disk space for the download reserve, but no desktop log service.
     peers = [("accepted_clock", ["--expected", "atomic"]), ("download_order", []),
-             ("settings_races", []), ("profile_media", [])]
+             ("settings_races", []), ("profile_media", []), ("profile_albums", [])]
     # The rollback trial also needs a persistent file identity. A container's
     # small tmpfs may support the identity but lack the download reserve.
     if shutil.disk_usage(home).free > (1 << 30) + (16 << 20):

@@ -113,7 +113,7 @@ python3 tools/codex-cloud/ifw.py test
   paths and edits across [remote trash](../../tools/rust-qa/prototype/README.md#edits-during-remote-trash).
   Allow local sockets and loopback. Successful runs write
   `accepted_clock.json`, `download_order.json`, `settings_races.json`,
-  `profile_media.json` and `trash_edit.json` in the build directory.
+  `profile_media.json`, `profile_albums.json` and `trash_edit.json` in the build directory.
   The last test needs file generation support and the download reserve on
   the same filesystem. If the private fixture directory lacks 1 GiB plus
   16 MiB of headroom, the runner reports the deferral. Repeat with
