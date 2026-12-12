@@ -1,5 +1,40 @@
 # Project Status
 
+## Local candidate verification on 2026-12-13
+
+Goal run `01a26c83-822a-7730-a84b-c71819f66f0e` continues
+[M-RUST-IMPLEMENTATION-20261114](project.md#m-rust-implementation-20261114).
+The local branch advanced from `f520698a` to the Cloud and draft PR #46
+head `b95fb13b`. Its Rust tree matched `182d21a4`. All 20 original
+[Actions archives](rust/candidate-artifacts.md) and both upgrade controls
+matched the recorded SHA-256 values before extraction. Local evidence is
+under `artifacts/rust/prototype/182d21a443d1ee9abe0ae5043bfc22d1c87e9c1d/local-1213/`.
+
+### Interrupted publication on Linux
+
+Independent review identified two missed directory flushes on restart.
+The packaged worker admitted a visible first-start marker on the second
+attempt despite a persistent I/O fault. After an interrupted album removal,
+it could also commit a tombstone without finishing the recovery move's
+directory flushes. Treat `182d21a4` as a test control pending replacement.
+
+The corrected local worker refused the first-start marker twice, then
+reopened the same files after recovery. All six parent failures and the
+manual nested import passed. On Windows only writers need a writable
+NTFS directory handle for the additional flush. Native verification is
+pending. After an interrupted move by the original Linux package, each
+of three directory faults kept the original mapping intact. Two restarts
+after recovery caused no further transfers. Both unchanged and edited
+recovery files passed. See `checks/fixed-bootstrap-integrated.json` and
+`checks/integrated-album-*.json` in the local evidence directory.
+
+The worker's 36 binary tests, formatting and worker Clippy passed. Five
+inotify tests failed with ENOSPC on the desktop UID. The same 44 unit
+and 26 handle tests passed under a separate UID in a networkless container.
+Repeat the [profile](../tools/rust-qa/prototype/shipping-handover/README.md)
+and [album](../tools/rust-qa/prototype/README.md) checks on new packages.
+Both experimental ARM64 builds must also be repeated.
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

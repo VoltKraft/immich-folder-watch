@@ -1,4 +1,4 @@
-"""Kill the packaged Linux x64 worker before its first local album-recovery move."""
+"""Interrupt a Linux x64 album-recovery move and verify the restarted worker."""
 import argparse
 from contextlib import closing
 from datetime import datetime
@@ -174,7 +174,34 @@ def new_file_at_vacated_name(argv, env, root, peer, before):
     return dict(nextStart=recovered, expiry=expiry, afterNewLocalFile=resumed, secondStart=again)
 
 
-def compare(worker, root, previous, *, producer=None, after_move=False, expire=False, retain=False, change=None, without_membership_record=False):
+def check_flush_failures(argv, env, root, peer):
+    """Reject the same interrupted move on each directory barrier in turn."""
+    source = Path(__file__).resolve().parent / "shipping-handover/import_flush.c"
+    probe = root / "flush.so"
+    subprocess.run(["cc", "-shared", "-fPIC", "-Wall", "-Wextra", "-Werror", "-o", probe, source], check=True)
+    photo, = (root / "first" / RECOVERY).glob("*/photo.jpg")
+    expected = trial["snapshot"](root)
+    assert expected["mappings"]["first"]["status"] == 0
+    failures = {}
+    for label, directory in zip(("generation", "area", "parent"), photo.parents[:3], strict=True):
+        injected = dict(env, LD_PRELOAD=str(probe), LC_ALL="C", IFW_TEST_FLUSH_DIRECTORY=str(directory),
+                        IFW_TEST_FLUSH_WITNESS=str(photo))
+        proc = subprocess.run([*argv, "scan"], env=injected, stdin=subprocess.DEVNULL,
+                              capture_output=True, text=True, timeout=90)
+        assert proc.returncode == 1, (label, proc.returncode, proc.stdout, proc.stderr)
+        report = json.loads(proc.stdout)
+        assert report["failed"] == 1 and not report["uploaded"] and not report["downloaded"], report
+        assert len(report["errors"]) == 1 and report["errors"][0].endswith(
+            "photo.jpg: inspect the original name and its album recovery folder after the move (input/output error)"
+        ), report
+        assert trial["snapshot"](root) == expected, label
+        assert peer.assets[ASSET]["albums"] == {SECOND} and not peer.mutations
+        failures[label] = report["errors"]
+    return dict(observerSha256=hashlib.sha256(probe.read_bytes()).hexdigest(), failures=failures, retained=expected)
+
+
+def compare(worker, root, previous, *, producer=None, after_move=False, expire=False, retain=False, change=None,
+            without_membership_record=False, check_flush=False):
     with trial["receiver"](DuplicatePeer) as peer:
         argv, env = trial["prepare"](producer or worker, root, peer)
         initial = trial["start"](argv, env, lambda r: r["downloaded"] == 2 and not r["failed"])
@@ -226,6 +253,7 @@ def compare(worker, root, previous, *, producer=None, after_move=False, expire=F
             record.unlink()
         downtime = wait_for_expiry(root) if expire else None
         argv = [str(worker), *argv[1:]]
+        flushes = check_flush_failures(argv, env, root, peer) if check_flush else None
         first = scan(argv, env, root, peer, retain=retain)
         state = first["state"]
         assert state["survivor"] == before["survivor"] and state["mappings"]["second"] == before["mappings"]["second"]
@@ -251,6 +279,8 @@ def compare(worker, root, previous, *, producer=None, after_move=False, expire=F
             assert state["clock"] == before["clock"]
             record = state["mappings"].get("first")
             assert record is None or (record["id"] == ASSET and record["status"] == 1)
+            if check_flush:
+                assert record and record["rowId"] == before["mappings"]["first"]["rowId"]
             assert first["report"]["uploaded"] == 0 and first["memberships"] == [SECOND] and not first["mutations"]
         again = scan(argv, env, root, peer, retain=retain)
         assert again["state"] == state and again["report"]["uploaded"] == 0
@@ -259,7 +289,7 @@ def compare(worker, root, previous, *, producer=None, after_move=False, expire=F
             assert again["originalRequests"] == first["originalRequests"]
         assert not peer.assets[ASSET]["trashed"] and peer.assets[ASSET]["bytes"] == trial["PHOTO"]
         return dict(previous=previous, afterMove=after_move, downtime=downtime, retained=retain, change=change,
-                    removedMembershipRecord=removed_record,
+                    removedMembershipRecord=removed_record, recoveryFlushes=flushes,
                     producer=trial["worker_identity"](producer or worker), assetId=ASSET, firstAlbumId=FIRST, survivorAlbumId=SECOND,
                     trace=trace, before=before, initial=initial, afterKill=cut, nextStart=first, secondStart=again)
 
@@ -269,6 +299,8 @@ def main():
     parser.add_argument("worker", type=Path)
     parser.add_argument("--previous", action="store_true", help="require the old duplicate upload and reassignment")
     parser.add_argument("--after-move", action="store_true", help="stop as the recovery rename returns successfully")
+    parser.add_argument("--check-flush", action="store_true",
+                        help="fail each recovery directory fsync in turn before two successful restarts (requires cc)")
     parser.add_argument("--wait-expiry", action="store_true", help="let the 120-second tombstone interval elapse before restart")
     parser.add_argument("--upgrade-from", type=Path, help="perform the scan that is interrupted with this older packaged worker")
     parser.add_argument("--expect-retained", action="store_true", help="require a visible refusal for an ambiguous older mapping")
@@ -287,6 +319,8 @@ def main():
         parser.error("--without-membership-record requires --upgrade-from and --expect-retained without another change.")
     if args.change and args.after_move != (args.change in ("recovery-edit", "return-after-move", "new-at-vacated-name")):
         parser.error("Use --after-move for editing the recovered file and a pre-move interruption for the other changes.")
+    if args.check_flush and (not args.after_move or args.change not in (None, "recovery-edit") or args.wait_expiry):
+        parser.error("--check-flush requires --after-move, optionally with --change recovery-edit, without --wait-expiry.")
     worker = args.worker.resolve(strict=True)
     producer = args.upgrade_from.resolve(strict=True) if args.upgrade_from else worker
     for binary in {worker, producer}:
@@ -299,7 +333,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix="ifw-album-interruption-", dir=args.temp_root) as tmp:
         result = compare(worker, Path(tmp).resolve(), args.previous, producer=producer, after_move=args.after_move,
                          expire=args.wait_expiry, retain=args.expect_retained, change=args.change,
-                         without_membership_record=args.without_membership_record)
+                         without_membership_record=args.without_membership_record, check_flush=args.check_flush)
     args.output.write_text(json.dumps(dict(worker=trial["worker_identity"](worker), **result), indent=2) + "\n", encoding="utf-8")
 
 

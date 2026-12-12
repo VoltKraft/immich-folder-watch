@@ -1167,6 +1167,13 @@ for a fixed worker is recovery of the original file with zero remote writes.
 
 Use `--after-move` to stop the worker just after the recovery rename succeeds.
 Read the visible SQLite row and both local file identities before restarting.
+On Linux x64 add `--check-flush` to inject an I/O failure in each of the
+three directory flushes on separate starts. This needs a C compiler and
+the [test observer](shipping-handover/import_flush.c). Check that each
+failure preserves the mapping and recovered file. Two further starts
+must finish the same move without remote writes. Repeat with
+`--upgrade-from` pointing to the extracted `182d21a4` worker.
+
 Add `--change recovery-edit` to edit the relocated file while the worker is
 stopped. For a pre-move interruption, use `--change replacement` or
 `--change restored-membership` to check a different inode with matching

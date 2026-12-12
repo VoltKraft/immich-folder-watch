@@ -1031,6 +1031,7 @@ pub(super) fn recovered_album_file(
     parent: &File,
     generation: &OsStr,
     leaf: &OsStr,
+    _confirm: bool,
 ) -> io::Result<File> {
     // These two internal components are constructed by the caller. Keep the
     // directories pinned against rename, and reject reparse points at each step.

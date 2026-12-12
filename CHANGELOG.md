@@ -74,6 +74,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- After an interrupted first start, the Rust worker confirms the profile marker is saved before changing settings or transfer history.
+- On Linux, retry saving an interrupted album recovery move before marking the original as removed. Keep the mapping if any directory write fails.
 - On Linux, the Rust worker now saves newly created parent directories before confirming a first profile or import. Retrying after a disk error checks the same directories again. Manual import also works on a fresh account without an existing `~/.local/share`.
 - The worker keeps the destination and staging folder of an interrupted import available for recovery, including when switching to a newer copy. An existing profile containing the chosen copy still opens.
 - After the first scan the Rust editor shows when monitoring is active and stops animating the progress indicator while idle.

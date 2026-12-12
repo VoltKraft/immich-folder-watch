@@ -121,8 +121,19 @@ def case(worker, flush_probe, parent_link=None, *, manual=False):
                 error = run(*describe, expected=False, inject=injection)["error"]
                 assert "os error 5" in error, (attempt, error)
                 assert data.is_dir() and not marker.exists() and not registry.exists()
+            # A rename may be visible even when the last directory flush failed.
+            # The next process must repeat the barrier before admitting the profile.
+            marker_fault = flush_error(flush_probe, profile, marker)
+            for attempt in (1, 2):
+                error = run(*describe, expected=False, inject=marker_fault)["error"]
+                assert "os error 5" in error, (attempt, error)
+                assert marker.is_file() and not registry.exists()
+                if attempt == 1:
+                    published = contents(profile)
+                else:
+                    assert contents(profile) == published
             original = run(*describe)
-            assert marker.is_file()
+            assert contents(profile) == published
             saved = contents(profile)
             # An existing profile needs no further bootstrap, even if an
             # unrelated flush of its grandparent would still fail.
@@ -309,7 +320,7 @@ def trial(worker, flush_probe=None):
     result = case(worker, flush_probe)
     result["manualImport"] = case(worker, flush_probe, manual=True)
     if flush_probe:
-        result["ordinaryBootstrap"] = dict(refusals=2, reopenedExisting=True)
+        result["ordinaryBootstrap"] = dict(refusals=2, markerFlushRefusals=2, reopenedExisting=True)
         result["parentFlushes"] = {name: case(worker, flush_probe, name) for name in PARENT_LINKS}
     return result
 

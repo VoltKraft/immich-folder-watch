@@ -210,8 +210,11 @@ for two refusals and a successful retry.
 Before any import, the `ordinaryBootstrap` case creates an independent
 profile at `$HOME/first/data/profile`. Flushing `first` fails twice after
 `data` appears. The worker must leave the profile marker unpublished
-until the fault is removed. Reopening the established profile with the
-fault enabled must preserve its contents and succeed.
+until the fault is removed. Next, fail the profile directory flush after
+`prototype-v1` appears. The original process and a second process must both
+refuse admission. Check `markerFlushRefusals` and the identities, times
+and contents after a successful retry. Reopening the established profile
+with only the earlier grandparent fault enabled must still succeed.
 
 The fixture also injects errors during a later handover while flushing the
 retirement directory, registry directory or destination directory.

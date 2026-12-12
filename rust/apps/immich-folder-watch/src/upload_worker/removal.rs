@@ -103,6 +103,19 @@ pub(super) fn prepare(
     Ok(journal.recovery_generation(&key))
 }
 
+fn require_original(
+    root: &Directory,
+    pin: safe_fs::FileObservation,
+    expected: &pending::Token,
+) -> io::Result<()> {
+    if identity(root, pin.identity(), pin.recorded_generation()?)? != *expected {
+        return Err(io::Error::other(
+            "a different file occupies the recorded recovery name; both originals retained",
+        ));
+    }
+    Ok(())
+}
+
 fn recovered(
     root: &Directory,
     generation: &pending::Token,
@@ -112,12 +125,7 @@ fn recovered(
     match root.observe_album_recovery(generation, leaf) {
         Err(err) if err.kind() == io::ErrorKind::NotFound => Ok(false),
         result => {
-            let pin = result?;
-            if identity(root, pin.identity(), pin.recorded_generation()?)? != *expected {
-                return Err(io::Error::other(
-                    "a different file occupies the recorded recovery name; both originals retained",
-                ));
-            }
+            require_original(root, result?, expected)?;
             Ok(true)
         }
     }
@@ -200,6 +208,11 @@ pub(super) fn reconcile(
     committed(
         storage.try_replace_mapping_with_move(row.clone(), mark, move || {
             let check = || {
+                require_original(
+                    &parent,
+                    parent.confirm_album_recovery(&generation, &leaf)?,
+                    &stamp,
+                )?;
                 if root.same_directory(&media_root(&source)?)?
                     && parent.same_directory(&Source::parent_from(root.clone(), &relative)?)?
                     && recovered(&parent, &generation, &leaf, &stamp)?

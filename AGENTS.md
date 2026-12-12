@@ -187,6 +187,9 @@ after detaching and reattaching it. Compare the recovered inode and the survivin
 For [process loss before the recovery move](tools/rust-qa/prototype/offline_membership_interruption.py),
 compare the first two scans with the duplicate upload and album assignment at `5ec834d`.
 Repeat with `--after-move` and an edited recovery file. Check the original
+mapping through all three Linux directory errors with `--check-flush`.
+Verify the [first-start marker](tools/rust-qa/prototype/shipping-handover/README.md)
+also refuses a second failed flush. Check the original
 older worker's mark after `--wait-expiry` and both ordinary GNOME relaunches
 against private Immich using `--named-mirror interrupted-removal`. Run the
 [local NTFS interruption trial](tools/rust-qa/windows-local/desktop-connection/membership_interruption.py)

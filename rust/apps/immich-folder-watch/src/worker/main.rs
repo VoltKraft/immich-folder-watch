@@ -17,7 +17,6 @@ mod service_default;
 
 use ifw_http::AccessHttp;
 use ifw_immich::access::{CheckState, connection::AccessTarget};
-use ifw_persistence::config_file::PrivateProfileWriter;
 use immich_folder_watch::{
     inspect_connection_http,
     storage_session::{StartupProfile, StorageSession, UtcTicks},
@@ -427,8 +426,7 @@ async fn command(profile: &Profile, verb: &str, options: Options) -> Result<()> 
     );
     let http = AccessHttp::for_system(target, env!("CARGO_PKG_VERSION"))
         .map_err(|e| format!("HTTP setup failed: {e}"))?;
-    let mut lease = PrivateProfileWriter::acquire_selected(profile.active_directory()?)?;
-    profile.check_writer(&lease)?;
+    let mut lease = profile.acquire_writer()?;
     let utc = now()?;
     let imported = legacy_import::initial_mapping_checkpoint(profile, utc.ticks())?;
     let removal_history = immich_folder_watch::upload_worker::AlbumRemovalHistory::new(

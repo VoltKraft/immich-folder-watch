@@ -313,8 +313,7 @@ pub async fn check_draft(profile: &Profile, connection_only: bool) -> Result<()>
 
 pub async fn save(profile: &Profile, verify_access: bool) -> Result<Value> {
     let edit = read_edit()?;
-    let lock = PrivateProfileWriter::acquire_selected(profile.active_directory()?)?;
-    profile.check_writer(&lock)?;
+    let lock = profile.acquire_writer()?;
     transaction::recover(profile, &lock)?;
     let config_name = OsStr::new("config.yaml");
     let mut original = lock.directory().open_single_link_file(config_name)?;

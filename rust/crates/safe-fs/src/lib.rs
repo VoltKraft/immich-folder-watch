@@ -321,11 +321,32 @@ impl Directory {
         generation: &[u8; 32],
         leaf: &OsStr,
     ) -> io::Result<FileObservation> {
+        self.album_recovery(generation, leaf, false)
+    }
+
+    /// Confirm an interrupted move before committing its removal record.
+    /// On Linux repeat the directory flushes that may have been interrupted.
+    /// Compare the returned observation with the recorded original before commit.
+    pub fn confirm_album_recovery(
+        &self,
+        generation: &[u8; 32],
+        leaf: &OsStr,
+    ) -> io::Result<FileObservation> {
+        self.album_recovery(generation, leaf, true)
+    }
+
+    fn album_recovery(
+        &self,
+        generation: &[u8; 32],
+        leaf: &OsStr,
+        confirm: bool,
+    ) -> io::Result<FileObservation> {
         validate_child(leaf)?;
         let file = native::recovered_album_file(
             &self.0.file,
             &staging::album_recovery_generation(generation),
             leaf,
+            confirm,
         )?;
         let selected = native::info(&file)?;
         selected.require(EntryKind::File)?;

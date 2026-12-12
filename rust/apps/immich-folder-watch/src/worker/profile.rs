@@ -189,6 +189,13 @@ impl Profile {
         let signature = Self::signature(dir)?;
         let (config_base, retired_profiles, admission) =
             if signature == SIGNATURE && expected_import.is_none() {
+                // A previous process may have published the marker and then
+                // stopped before its directory flush. Make that rename durable
+                // before accepting changes to the sealed first-start files.
+                // NTFS needs a writable handle, so defer its flush to writer
+                // admission. Passive inspection must still work without it.
+                #[cfg(target_os = "linux")]
+                Self::confirm_marker(path, dir)?;
                 (live.clone(), Vec::new(), None)
             } else if signature == super::legacy_import::SIGNATURE {
                 let (source, retired, admission) =
@@ -250,6 +257,27 @@ impl Profile {
         shipping::check_media_sources(draft, private, protected)
     }
 
+    fn confirm_marker(path: &Path, dir: &Directory) -> Result<()> {
+        sync_directory(path, dir)?;
+        if Self::signature(dir)? != SIGNATURE {
+            return Err("The prototype marker changed during setup.".into());
+        }
+        Ok(())
+    }
+
+    /// Admit a writer before modifying settings, recovering a transaction or
+    /// starting storage. Imported profiles use their own publication protocol.
+    pub fn acquire_writer(&self) -> Result<PrivateProfileWriter> {
+        let writer = PrivateProfileWriter::acquire_selected(self.active_directory()?)?;
+        #[cfg(windows)]
+        if self.admission.is_none() {
+            let path = self.live.parent().ok_or("private profile has no parent")?;
+            Self::confirm_marker(path, &self.root_directory)?;
+        }
+        self.check_writer(&writer)?;
+        Ok(writer)
+    }
+
     pub fn check_writer(&self, writer: &PrivateProfileWriter) -> Result<()> {
         writer.check_directory(&self.live)?;
         writer.check_current()?;
@@ -287,7 +315,7 @@ impl Profile {
     pub fn configuration(&self) -> Result<(ActiveConfigFile, DecodedConfig)> {
         let directory = self.active_directory()?;
         if super::editor::transaction::pending(directory.directory())? {
-            let writer = PrivateProfileWriter::acquire_selected(directory)?;
+            let writer = self.acquire_writer()?;
             super::editor::transaction::recover(self, &writer)?;
             return Ok(ActiveConfigFile::open(writer.directory(), TEXT)?);
         }

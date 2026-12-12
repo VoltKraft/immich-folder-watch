@@ -667,20 +667,28 @@ impl Directory {
     }
 }
 
+// The rename and both newly created directory entries must be durable
+// before SQLite can replace the mapping, even after an interrupted move.
+fn sync_album_move(parent: &File, area: &File, recovery: &File) -> io::Result<()> {
+    recovery.sync_all()?;
+    area.sync_all()?;
+    parent.sync_all()
+}
+
 pub(super) fn recovered_album_file(
     parent: &File,
     generation: &OsStr,
     leaf: &OsStr,
+    confirm: bool,
 ) -> io::Result<File> {
     let area_name = OsStr::new(super::staging::ALBUM_RECOVERY);
-    let area = open_directory(parent, area_name)?;
-    require_private(&area)?;
-    require_same_mount(parent, &area)?;
-    let dir = open_directory(&area, generation)?;
-    require_private(&dir)?;
-    require_same_mount(&area, &dir)?;
+    let area = open_private_directory(parent, area_name)?;
+    let dir = open_private_directory(&area, generation)?;
     let file = open_at(&dir, leaf, O_PATH)?;
     require_same_mount(&dir, &file)?;
+    if confirm {
+        sync_album_move(parent, &area, &dir)?;
+    }
     check_entry(&dir, leaf, &file)?;
     check_entry(&area, generation, &dir)?;
     check_entry(parent, area_name, &area)?;
@@ -729,9 +737,8 @@ impl VerifiedFile {
             }
             return Err(AfterRename(error));
         }
-        recovery.sync_all().map_err(AfterRename)?;
-        area.sync_all().map_err(AfterRename)?;
-        parent.sync_all().map_err(AfterRename)
+        sync_album_move(parent, &area, &recovery).map_err(AfterRename)?;
+        verify().map_err(AfterRename)
     }
 
     /// Remove only the still-selected single-link media file after a confirmed transfer.
