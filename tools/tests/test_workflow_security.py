@@ -367,6 +367,19 @@ class WorkflowSecurityPolicyTests(unittest.TestCase):
         self.assertIn("tools/rust-qa/prototype/msi/candidate.py $env:ARCH $env:GITHUB_SHA", jobs["link"])
         self.assertIn("tools/rust-qa/prototype/msi/inventory.py", jobs["inventory"])
 
+    def test_candidate_workflows_preserve_inputs_and_exercise_the_packaged_linux_worker(self):
+        windows = (WORKFLOWS / WINDOWS_CANDIDATE).read_text()
+        source_upload = windows.split("name: windows-x64-sources-", 1)[1].split("if-no-files-found", 1)[0]
+        for name in ("windows-x64-sources.tar", "desktop.zip", "worker.zip"):
+            self.assertIn("artifacts/" + name, source_upload)
+        linux = (WORKFLOWS / "rust-candidate-linux.yaml").read_text()
+        self.assertIn("librsvg2-common", linux)
+        self.assertLess(linux.index("GdkPixbuf.Pixbuf.new_from_file"), linux.index("build_linux.py"))
+        trial = linux.split("Run the packaged worker", 1)[1]
+        self.assertEqual(trial.count("if: matrix.arch == 'x86_64'"), 2)
+        self.assertIn("sha256sum --check SHA256SUMS", trial)
+        self.assertIn('immich_server.py "$dir/immich-folder-watch-worker"', trial)
+
     def test_archived_windows_reference_runs_only_the_original_compilers_and_linker(self):
         self.check_rust_workflow(WINDOWS_REFERENCE_LINK, {"actions/checkout", "actions/upload-artifact"})
         source = (WORKFLOWS / WINDOWS_REFERENCE_LINK).read_text()

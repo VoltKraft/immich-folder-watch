@@ -72,6 +72,46 @@ class WindowsSourceKitTests(unittest.TestCase):
                 with self.subTest(key=key), self.assertRaisesRegex(ValueError, message):
                     verify(path, changed)
 
+    def test_current_vm_receipt_requires_two_matching_assemblies_and_valid_entries(self):
+        kit = runpy.run_path(str(Path(__file__).with_name('kit.py')))
+        revision = 'a' * 40
+        programs = kit['PROGRAMS'].values()
+        entries = {name: name.encode() for name in programs}
+        entries.update({name[:-4] + '-compiler.json': b'{}' for name in programs})
+        entries.update({'LICENSE': b'test', 'README.md': b'test', 'REVISION.txt': (revision + '\n').encode()})
+        spdx = {'packages': [{'name': name, 'checksums': [{'algorithm': 'SHA256',
+                 'checksumValue': hashlib.sha256(entries[name]).hexdigest()}]} for name in programs]}
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            notices = root / 'third-party-notices.zip'
+            with zipfile.ZipFile(notices, 'w') as archive:
+                archive.writestr('portable.spdx.json', json.dumps(spdx))
+            entries[notices.name] = notices.read_bytes()
+            sums = ''.join(f'{hashlib.sha256(data).hexdigest()}  {name}\n' for name, data in entries.items())
+            package, repeat = root / 'first.zip', root / 'repeat.zip'
+
+            def assemble():
+                with zipfile.ZipFile(package, 'w') as archive:
+                    prefix = 'immich-folder-watch-windows-x64/'
+                    for name, data in entries.items():
+                        archive.writestr(prefix + name, data)
+                    archive.writestr(prefix + 'SHA256SUMS', sums)
+                repeat.write_bytes(package.read_bytes())
+                return dict(package=digest(package), desktop='a'*64, worker='b'*64)
+
+            archives = assemble()
+            receipt = kit['candidate_receipt']
+            result = receipt(package, repeat, revision, archives, root)
+            self.assertEqual(result['repeatSha256'], digest(package))
+            with self.assertRaisesRegex(ValueError, 'separate'):
+                receipt(package, package, revision, archives, root)
+            repeat.write_bytes(b'changed')
+            with self.assertRaisesRegex(ValueError, 'matching'):
+                receipt(package, repeat, revision, archives, root)
+            entries['README.md'] = b'changed'
+            with self.assertRaisesRegex(ValueError, 'digest differs'):
+                receipt(package, repeat, revision, assemble(), root)
+
     def test_selected_package_refuses_a_compiler_archive_from_another_revision(self):
         kit = runpy.run_path(str(Path(__file__).with_name('kit.py')))
         with tempfile.TemporaryDirectory() as temp:

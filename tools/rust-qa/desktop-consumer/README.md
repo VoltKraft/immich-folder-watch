@@ -35,6 +35,14 @@ To build the Linux product and notebook from the same commit, run
 `python3 -B tools/rust-qa/prototype/build_linux.py COMMIT --ubuntu --consumer --output DIRECTORY`.
 The output includes the portable product archive, the separate `job-notebook`
 executable and its `consumer-compiler.json` receipt.
+The [Linux](../../../.github/workflows/rust-candidate-linux.yaml) and
+[Windows](../../../.github/workflows/rust-candidate-windows.yaml) candidate
+jobs also compile the separate x64 programs at the exact package revision.
+Use `desktop-consumer-linux-x64-<commit>` or
+`desktop-consumer-windows-x64-<commit>` from the same run as the product.
+Check the executable hash in the compiler record before restoring executable
+permission on a downloaded Linux copy. A native Linux checkout can add
+`--consumer` to the [package build](../prototype/flatpak/README.md#native-package-builds).
 With that offline Cargo configuration active, run the checks from the repository root.
 
 ```sh

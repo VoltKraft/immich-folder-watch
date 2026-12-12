@@ -29,7 +29,10 @@ with the run ID and full commit. Retention on Actions is 14 days.
 - `windows-compiler-<arch>-<sha>` contains the original images and receipts.
 - `windows-payload-<arch>-<sha>` contains the portable archive and message
   compiler outputs. Use `x64` or `arm64` for `<arch>`.
-- `windows-x64-sources-<sha>` carries the [offline reconstruction kit](../offline/windows/README.md).
+- `windows-x64-sources-<sha>` carries the [offline reconstruction kit](../offline/windows/README.md)
+  and its two original compiler ZIP inputs. Use the x64 payload's
+  `windows-package.json` for the local VM and compare it with
+  `reference/portable-package.json` inside the kit.
 - `private-rust-msi-x64-<sha>` and
   `private-rust-msi-arm64-experimental-<sha>` each contain
   `prototype.msi`, `build.json` and `companion.zip`. Only these last

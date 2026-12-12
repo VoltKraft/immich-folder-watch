@@ -1,5 +1,11 @@
 # Files and sources in the Windows test installers
 
+The [linked-input comparison](linked-inputs.md) traces the installer DLL
+to the WiX build and identifies unresolved library and licensing evidence.
+On Linux, reconstruct the generated WiX source with Windows CRLF bytes
+before computing its hash and package UUID. The original XML writer
+uses native newlines. Never accept a second identity for the same MSI.
+
 For the [current candidates](README.md#compile-a-current-x64-and-experimental-arm64-pair),
 run in the full checkout of the exact revision with the original payload.
 Keep the portable ZIP beside the directory `message-resource` containing

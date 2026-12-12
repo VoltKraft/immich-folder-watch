@@ -3,6 +3,7 @@ import argparse
 import hashlib
 import json
 import os
+import runpy
 from pathlib import Path
 import shutil
 import subprocess
@@ -134,7 +135,36 @@ def package_record(src, dest, revision):
     dest.write_bytes(data)
 
 
-def create(output, package, desktop, worker, package_receipt=None, candidate_revision=None):
+def candidate_receipt(package, repeat, revision, archives, directory):
+    """Check both ZIP assemblies and exercise the local VM's actual unpacker."""
+    again = digest(repeat)
+    if repeat.samefile(package) or again != archives['package'] or digest(package) != again:
+        raise ValueError('Expected two separate, matching portable Windows packages')
+    prefix = 'immich-folder-watch-windows-x64/'
+    with zipfile.ZipFile(package) as portable:
+        if portable.read(prefix + 'REVISION.txt') != (revision + '\n').encode():
+            raise ValueError('Portable Windows revision differs')
+        checks = portable.read(prefix + 'SHA256SUMS').decode('ascii').splitlines()
+        entries = {name: checksum for checksum, name in (line.split('  ', 1) for line in checks)}
+        if len(entries) != len(checks):
+            raise ValueError('Repeated Windows package checksum')
+    notices = directory / 'third-party-notices.zip'
+    with zipfile.ZipFile(notices) as included:
+        spdx = hashlib.sha256(included.read('portable.spdx.json')).hexdigest()
+    result = dict(revision=revision, packageSha256=archives['package'], repeatSha256=again,
+                  comparison='two portable assemblies from one compiler pair', entries=entries,
+                  compilerInputs={name: {'digest': 'sha256:' + archives[name]} for name in ('desktop', 'worker')},
+                  inventory=dict(sha256=spdx, boundPrograms={name: entries[name] for name in PROGRAMS.values()}))
+    verify_inventory(notices, result)
+    runtime = runpy.run_path(str(HERE.parents[2] / 'windows-local/desktop-connection/runtime_disc.py'))
+    with tempfile.TemporaryDirectory() as work:
+        runtime['unpack'](package, result, Path(work) / 'app', {}, launcher=True)
+    return result
+
+
+def create(output, package, desktop, worker, package_receipt=None, candidate_revision=None, repeat_package=None):
+    if repeat_package and not candidate_revision:
+        raise ValueError('Repeat packages are for current candidate builds only')
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=output.parent) as temp:
         work = Path(temp)
@@ -146,6 +176,10 @@ def create(output, package, desktop, worker, package_receipt=None, candidate_rev
                 raise ValueError('Use the current candidate checkout or the separate historical archive recipe')
             revision = copy_receipts(kit / 'reference', head, package, desktop, worker)
             archives = dict(package=digest(package), desktop=digest(desktop), worker=digest(worker))
+            if repeat_package:
+                record = candidate_receipt(package, repeat_package, revision, archives, kit / 'reference')
+                (kit / 'reference/portable-package.json').write_text(
+                    json.dumps(record, sort_keys=True, indent=2) + '\n', encoding='utf-8', newline='\n')
         else:
             revision = reference(kit / 'reference', package, desktop, worker)
             archives = ARCHIVES[revision]
@@ -195,6 +229,7 @@ if __name__ == '__main__':
     for name in ('package', 'desktop', 'worker', 'output'):
         parser.add_argument('--' + name, type=Path, required=True)
     parser.add_argument('--candidate-revision', help='build from fresh compiler outputs and the current revision')
+    parser.add_argument('--repeat-package', type=Path, help='second portable assembly for the x64 VM receipt')
     parser.add_argument('--package-receipt', type=Path,
                         help='original windows-package.json for the selected package (defaults to the project cache)')
     create(**vars(parser.parse_args()))

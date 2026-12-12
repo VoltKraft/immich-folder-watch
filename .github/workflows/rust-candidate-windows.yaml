@@ -38,7 +38,9 @@ jobs:
         shell: pwsh
         run: |
           . ./tools/rust-qa/enter-windows-build.ps1 -Architecture $env:ARCH
-          python -B tools/rust-qa/gui/prototype_build.py --product-only --target $env:NATIVE_TARGET
+          $options = @('--target', $env:NATIVE_TARGET)
+          if ($env:ARCH -eq 'arm64') { $options += '--product-only' }
+          python -B tools/rust-qa/gui/prototype_build.py @options
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -B tools/rust-qa/platform-logs/build_message_dll.py --revision $env:GITHUB_SHA --target $env:NATIVE_TARGET --output artifacts/rust/local-vm-inputs/message-resource
           exit $LASTEXITCODE
@@ -61,7 +63,18 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: windows-compiler-${{ matrix.arch }}-${{ github.sha }}
-          path: artifacts/rust/local-vm-inputs/
+          path: |
+            artifacts/rust/local-vm-inputs/prototype-desktop/
+            artifacts/rust/local-vm-inputs/prototype-worker/
+            artifacts/rust/local-vm-inputs/message-resource/
+          if-no-files-found: error
+          retention-days: 14
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: matrix.arch == 'x64'
+        with:
+          name: desktop-consumer-windows-x64-${{ github.sha }}
+          path: artifacts/rust/local-vm-inputs/desktop-consumer/
           if-no-files-found: error
           retention-days: 14
 
@@ -114,16 +127,21 @@ jobs:
           export PATH="$PWD/artifacts/rust/toolchain/bin:$PATH"
           python3 -B tools/rust-qa/prototype/offline/windows/kit.py --candidate-revision "$GITHUB_SHA" \
             --desktop artifacts/desktop.zip --worker artifacts/worker.zip \
+            --repeat-package artifacts/repeat/immich-folder-watch-windows-x64.zip \
             --package artifacts/payload/immich-folder-watch-windows-x64.zip --output artifacts/windows-x64-sources.tar
           mkdir artifacts/kit
           tar -xf artifacts/windows-x64-sources.tar -C artifacts/kit
+          cp artifacts/kit/reference/portable-package.json artifacts/payload/windows-package.json
           python3 -B artifacts/kit/replay.py --work "$RUNNER_TEMP/offline"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: matrix.arch == 'x64'
         with:
           name: windows-x64-sources-${{ github.sha }}
-          path: artifacts/windows-x64-sources.tar
+          path: |
+            artifacts/windows-x64-sources.tar
+            artifacts/desktop.zip
+            artifacts/worker.zip
           if-no-files-found: error
           retention-days: 14
 

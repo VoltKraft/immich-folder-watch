@@ -46,7 +46,14 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install --yes --no-install-recommends build-essential binutils pkg-config \
-            flatpak ostree desktop-file-utils python3-gi gir1.2-glib-2.0
+            flatpak ostree desktop-file-utils python3-gi gir1.2-glib-2.0 gir1.2-gdkpixbuf-2.0 librsvg2-common
+          /usr/bin/python3 -B - <<'PYTHON'
+          import gi
+          gi.require_version('GdkPixbuf', '2.0')
+          from gi.repository import GdkPixbuf
+          icon = 'packaging/flatpak/icons/scalable/apps/io.github.voltkraft.immich-folder-watch.svg'
+          GdkPixbuf.Pixbuf.new_from_file(icon)
+          PYTHON
           bash tools/rust-qa/install-toolchain.sh "$NATIVE_TARGET"
           echo "$GITHUB_WORKSPACE/artifacts/rust/toolchain/bin" >> "$GITHUB_PATH"
 
@@ -62,7 +69,9 @@ jobs:
       - name: Compile the release pair offline and verify the reimported bundle
         run: |
           proto=tools/rust-qa/prototype
-          /usr/bin/python3 -B "$proto/build_linux.py" "$GITHUB_SHA" --arch "$ARCH" \
+          options=()
+          if [[ "$ARCH" == x86_64 ]]; then options+=(--consumer); fi
+          /usr/bin/python3 -B "$proto/build_linux.py" "$GITHUB_SHA" --arch "$ARCH" "${options[@]}" \
             --notices "$REVIEW/inventory.json" --output "$OUT/portable"
           archive="$OUT/portable/immich-folder-watch-$PLATFORM.tar.gz"
           read -r digest _ < <(sha256sum "$archive")
@@ -80,18 +89,62 @@ jobs:
           dpkg-query -W > "$OUT/native-packages.txt"
           cd "$OUT"
           sha256sum project.pack originals.tar native-packages.txt portable/*.tar.gz flatpak/{build.json,*.flatpak} > SHA256SUMS
+          cat SHA256SUMS
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: rust-flatpak-${{ matrix.label }}-${{ github.sha }}
+          name: rust-linux-inputs-${{ matrix.label }}-${{ github.sha }}
           path: |
             artifacts/rust/candidate/SHA256SUMS
             artifacts/rust/candidate/project.pack
             artifacts/rust/candidate/originals.tar
             artifacts/rust/candidate/native-packages.txt
-            artifacts/rust/candidate/portable/*.tar.gz
+            artifacts/rust/combined-profile/runs/candidate/
+          if-no-files-found: error
+          retention-days: 14
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rust-portable-${{ matrix.label }}-${{ github.sha }}
+          path: artifacts/rust/candidate/portable/*.tar.gz
+          if-no-files-found: error
+          retention-days: 14
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rust-flatpak-${{ matrix.label }}-${{ github.sha }}
+          path: |
             artifacts/rust/candidate/flatpak/build.json
             artifacts/rust/candidate/flatpak/*.flatpak
-            artifacts/rust/combined-profile/runs/candidate/
+          if-no-files-found: error
+          retention-days: 14
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: matrix.arch == 'x86_64'
+        with:
+          name: desktop-consumer-linux-x64-${{ github.sha }}
+          path: |
+            artifacts/rust/candidate/portable/job-notebook
+            artifacts/rust/candidate/portable/consumer-compiler.json
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Run the packaged worker against an isolated Immich server
+        if: matrix.arch == 'x86_64'
+        env:
+          TMPDIR: /dev/shm
+        run: |
+          trial=$(mktemp -d "$RUNNER_TEMP/ifw.XXXXXXXX")
+          tar -xzf "$OUT/portable/immich-folder-watch-$PLATFORM.tar.gz" -C "$trial"
+          dir="$trial/immich-folder-watch-$PLATFORM"
+          (cd "$dir" && sha256sum --check SHA256SUMS && grep -Fx "$GITHUB_SHA" REVISION.txt)
+          /usr/bin/python3 -B tools/rust-qa/prototype/immich_server.py "$dir/immich-folder-watch-worker" \
+            --output "$OUT/immich.json"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: matrix.arch == 'x86_64'
+        with:
+          name: rust-immich-linux-x64-${{ github.sha }}
+          path: artifacts/rust/candidate/immich.json
           if-no-files-found: error
           retention-days: 14

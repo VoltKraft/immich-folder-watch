@@ -114,6 +114,19 @@ class PrivateInstaller(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'target DLL'):
                 self.prepare(Path(work), 'x64')
 
+    def test_reconstruct_both_original_windows_xml_digests_on_linux(self):
+        # Native WiX compiler records from 4137b47b. Review before changing the template.
+        for arch, digest in [('x64', '27bcbf77417cf48a56315fbccf89079d9afc1eb238e34929c19980e7f68e0b96'),
+                             ('arm64', 'c564f6de798a8fbcab6bcd40cccb7e42f7253525bdb1f59df682c55cecfd932c')]:
+            with tempfile.TemporaryDirectory() as work, self.subTest(arch=arch):
+                inputs(Path(work), arch)
+                with patch.object(candidate.subprocess, 'check_output', side_effect=[REVISION, 'false', '100']):
+                    facts = inventory.windows_recipe(Path(work), arch, REVISION)
+                self.assertEqual(facts['templateSha256'], digest)
+                code = facts.pop('packageCode')
+                expected = uuid.uuid5(candidate.FAMILIES[arch], json.dumps(facts, sort_keys=True))
+                self.assertEqual(uuid.UUID(code), expected)
+
     def test_compiled_installer_must_refuse_before_removal_inside_rollback(self):
         with tempfile.TemporaryDirectory() as work:
             portable = inputs(Path(work), 'arm64')
@@ -122,7 +135,7 @@ class PrivateInstaller(unittest.TestCase):
             sequence = ['Wix4CloseApplications_A64', 'RefuseActivePrototype', 'InstallValidate',
                         'InstallInitialize', 'RemoveExistingProducts', 'InstallFinalize']
             rows = [dict(Action=key, Sequence=i) for i, key in enumerate(sequence)]
-            with patch.object(candidate, 'prepare', return_value=(facts, None)), \
+            with patch.object(inventory, 'windows_recipe', return_value=facts), \
                     patch.object(inventory.subprocess, 'check_output', return_value=summary), \
                     patch.object(inventory, 'table', return_value=rows):
                 args = (Path('example.msi'), facts, portable, Path(work) / 'message-resource/compiler.json')

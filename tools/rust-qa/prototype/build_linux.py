@@ -98,10 +98,20 @@ def build(args, source, work, revision, env):
         system = ubuntu_build.compile(CACHE, work, source, args.target_dir, registry, inputs, options, revision,
                                       programs=programs, consumer=args.consumer, units=units)
     else:
-        system = {'name': 'native host'}
+        # Panic locations include the absolute path of each Cargo directory
+        # source, including the randomly named staging directory. Keep both
+        # the user's checkout and host-specific temporary names out of ELF.
+        roots = [(source, '/project'), (registry, '/registry'), (args.target_dir, '/build')]
+        flags = [f'--remap-path-prefix={path}={alias}' for path, alias in roots]
+        env = {**env, 'CARGO_ENCODED_RUSTFLAGS': '\x1f'.join(flags)}
+        system = {'name': 'native host', 'remappedPaths': [alias for _, alias in roots]}
         desktop = [cargo, 'build', *options, '--manifest-path', str(rust / 'desktop/Cargo.toml'),
                    '--config', 'source.crates-io.replace-with="reviewed-gui"',
                    '--config', 'source.reviewed-gui.directory=' + json.dumps(str(registry))]
+        if args.consumer:
+            notebook = desktop.copy()
+            notebook[notebook.index('--manifest-path') + 1] = str(qa / 'desktop-consumer/Cargo.toml')
+            run(notebook, source, {**env, 'CARGO_TARGET_DIR': str(args.target_dir / 'desktop')})
         worker = [cargo, 'build', *options, '-p', 'immich-folder-watch', '--bin', 'immich-folder-watch-worker']
         for (unit, name), cmd, cwd in zip(programs, [desktop, worker], [source, rust], strict=True):
             build_env = {**env, 'CARGO_TARGET_DIR': str(args.target_dir / unit)}
@@ -118,6 +128,10 @@ def build(args, source, work, revision, env):
         subprocess.run(['strip', '--strip-all', '-o', str(path),
                         str(args.target_dir / unit / target / 'release' / name)], check=True)
         path.chmod(0o755)
+        if not args.ubuntu:
+            image = path.read_bytes()
+            if any(os.fsencode(root) in image for root, _ in roots):
+                raise ValueError(f'Native build path remains in {name}')
         results[name] = {'sha256': sha(path), 'mode': oct(stat.S_IMODE(path.stat().st_mode))}
         symbols = subprocess.check_output(['readelf', '--version-info', str(path)], text=True)
         versions = {tuple(map(int, v.split('.'))) for v in re.findall(r'\bGLIBC_([0-9.]+)\b', symbols)}
@@ -163,7 +177,7 @@ def main():
     parser.add_argument('--arch', choices=sorted(LINUX_PLATFORMS), default='x86_64',
                         help='native compiler and host architecture (aarch64 is experimental)')
     parser.add_argument('--ubuntu', action='store_true', help='use the qualified Ubuntu 24.04 x64 native compiler userspace')
-    parser.add_argument('--consumer', action='store_true', help='also build the separate desktop consumer on Ubuntu')
+    parser.add_argument('--consumer', action='store_true', help='also build the separate desktop consumer')
     parser.add_argument('--flatpak-upgrade', action='store_true', help='also build the separate host command for the private Flatpak upgrade')
     parser.add_argument('--host-only', action='store_true', help='build only the Ubuntu host command and its compiler receipt')
     parser.add_argument('--jobs', type=int, default=2)
@@ -174,8 +188,8 @@ def main():
         parser.error('The reconstructed Ubuntu userspace is x64 only')
     if args.arch != 'x86_64' and args.notices.name != 'inventory.json':
         parser.error('Supply the regenerated combined profile with --notices PATH/inventory.json on ARM64')
-    if (args.consumer or args.flatpak_upgrade or args.host_only) and not args.ubuntu:
-        parser.error('--consumer, --flatpak-upgrade and --host-only require --ubuntu')
+    if (args.flatpak_upgrade or args.host_only) and not args.ubuntu:
+        parser.error('--flatpak-upgrade and --host-only require --ubuntu')
     if args.consumer and args.host_only:
         parser.error('--host-only cannot build the desktop consumer')
     if args.jobs < 1:

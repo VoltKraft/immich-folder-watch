@@ -18,6 +18,11 @@ desktop, migration and rollback checks below apply to x64.
 Use a clean checkout at the candidate revision. Install the native tools
 listed in the workflow, including the system Python GLib bindings. These
 commands also work in a prepared checkout with the matching Rust toolchain.
+Include `librsvg2-common` and the GdkPixbuf introspection package on Ubuntu
+so Flatpak can validate the original scalable icon. The workflow loads the
+SVG before compilation. Native builds remap the temporary project, registry
+and target directory prefixes. The stripped ELF checks reject embedded
+build paths. This leaves the isolated Ubuntu offline recipe unchanged.
 For a fresh build, run `bash tools/rust-qa/install-toolchain.sh "$target"`
 after setting `target` and before checking the compiler.
 
@@ -57,12 +62,22 @@ source review and target graph against the selected commit, then reconstruct
 the original notices and SPDX document from the actual compiler units. The
 older x64 archive procedure below still accepts its pinned notice ZIP.
 
-Each Actions artifact contains `candidate/` with the portable archive,
-Flatpak bundle, build receipt, native package versions and SHA-256 manifest.
-The source graph and reviewed inventory are under
-`combined-profile/runs/candidate/`. To restore the original sources, first
-verify the Actions artifact digest and compare the reported source revision
-with the intended commit. From the extracted `candidate/` directory, set
+After uploading the Linux x64 package, the native runner extracts it and
+checks the seven file hashes and source revision. It runs the extracted
+worker against a disposable [Immich server](../immich_server.py) with
+pinned images and an internal Docker network. Keep the separate
+`rust-immich-linux-x64-` result. A successful package upload alone does
+not verify transfers.
+
+The native jobs keep three artifacts per architecture for 14 days. Match the
+architecture, full source revision and run ID. Verify each downloaded ZIP
+against its Actions digest. Extract `rust-linux-inputs-…` first. It contains
+`candidate/` with the native package versions, original inputs, project pack
+and SHA-256 manifest. The source graph and reviewed inventory are under
+`combined-profile/runs/candidate/`. Extract `rust-portable-…` into
+`candidate/portable/` and `rust-flatpak-…` into `candidate/flatpak/` beside it.
+Verify the hashes against the original job log and compare the revision in
+`flatpak/build.json` with the intended commit. From `candidate/`, set
 `revision` to that full commit and choose a new directory for the checkout.
 
 ```sh

@@ -6,6 +6,15 @@ the workflow assembles `windows-x64-sources.tar` with
 compiler directories archived separately with flat member names and the
 portable ZIP. It checks the three binaries and receipts against the ZIP
 and requires the same reviewed vendor tree digests as `e9113400`.
+The candidate source artifact retains `desktop.zip` and `worker.zip`
+beside the kit. Their hashes must match `compilerArchives` in `kit.json`.
+The assembly step accepts `--repeat-package SECOND_ZIP` and checks the
+two packages, source revision, SPDX program hashes and the exact local VM
+unpacker. Use `reference/portable-package.json` or the identical
+`windows-package.json` from the x64 payload for the VM. These are two
+ZIP assemblies from one compiler pair. A native offline recompile remains
+a separate test.
+
 Use the [offline check](#restore-and-check-the-sources-without-a-network-connection)
 and the native comparison below. The kit contains the package-specific
 notices and SPDX with the compiler records. For this recipe, the workflow's

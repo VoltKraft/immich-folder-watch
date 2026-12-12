@@ -205,13 +205,26 @@ def resource_pin(facts):
     return update.RESOURCE
 
 
+def windows_recipe(directory, arch, revision):
+    """Reconstruct the bytes emitted by ElementTree on the native WiX host."""
+    import candidate
+    with tempfile.TemporaryDirectory() as work:
+        expected, template = candidate.prepare(directory, Path(work), arch, revision)
+        # The XML writer uses native newlines even with encoding='utf-8'.
+        # Only the Windows byte stream is admissible, including its derived UUID.
+        xml = template.read_bytes().replace(b'\r\n', b'\n').replace(b'\n', b'\r\n')
+    expected.pop('packageCode')
+    expected['templateSha256'] = sha(xml)
+    code = uuid.uuid5(candidate.FAMILIES[arch], json.dumps(expected, sort_keys=True))
+    expected['packageCode'] = '{' + str(code).upper() + '}'
+    return expected
+
+
 def verify_candidate(msi, facts, portable, compiler):
     """Repeat the recipe from the original portable ZIP and check the compiled transaction."""
-    import candidate
     arch = facts['architecture']
     require(compiler == portable.parent / 'message-resource/compiler.json', 'Use the original candidate inputs')
-    with tempfile.TemporaryDirectory() as work:
-        expected, _ = candidate.prepare(portable.parent, Path(work), arch, facts['revision'])
+    expected = windows_recipe(portable.parent, arch, facts['revision'])
     require(expected == {k: v for k, v in facts.items() if k not in ('sha256', 'repeatedSha256')},
             'MSI recipe differs from the original product inputs')
     summary = subprocess.check_output(['msiinfo', 'suminfo', msi], text=True, env={**os.environ, 'LC_ALL': 'C'})

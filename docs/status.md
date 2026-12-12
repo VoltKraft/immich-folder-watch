@@ -153,6 +153,47 @@ wrote 33,153,024 bytes of identical SQLite snapshots. The persistence
 contract requires a fresh paired snapshot while holding the reservation.
 Retain existing generations for recovery.
 
+### Native build results and repeat checks at `4137b47b`
+
+The [Windows jobs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/48986273868)
+compiled desktop, worker, starter and event DLL for both targets. Both
+ZIP comparisons and the x64 source replay passed. Both WiX links repeated
+byte-for-byte. The Linux inventory step failed on both. Rebuilding the
+generated XML on Linux used LF in place of Windows CRLF. That changed
+the template hash and the derived package UUID. The original compiler
+and payload archive downloads matched GitHub's digests. The Cloud
+reassembly matched the x64 ZIP (`7f8e950a27c3f0a84ba07d24aed13fb26a4c9991186e59d369c62d9567cf79c1`).
+The new VM receipt passed the host's portable unpacker and SPDX checks.
+The verifier now reconstructs exactly the Windows template. It passed
+both original MSIs with the original build inputs, including the cabinet,
+action DLL, transaction and twelve file checks. All twelve MSI tests and
+nine Windows source replay tests passed. The [linked-input review](../tools/rust-qa/prototype/msi/linked-inputs.md)
+matched the DLL streams in both installers. Library review and native VM
+execution remain open.
+
+| Original private artifact | SHA-256 |
+| --- | --- |
+| x64 MSI | `5453b48a5fd7ab11bf190cbd44e05ca802b42e2dccd29b17ab18901a617d39c4` |
+| x64 inventory and source companion | `2b39a8b5686b6a6a89849f95907e38d3261586ad50f92aeec1e7dbf0a9633497` |
+| Experimental ARM64 MSI | `95714fb658ec796c3335d741986a854883dc15a928547be329091e090f99a8a1` |
+| ARM64 companion | `7c1729c8cb01d51a3b462d09706ac9288f42efb470a655e76ac3f14b3bd54360` |
+
+The [Flatpak jobs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/48986273811)
+built and reimported aarch64. The x64 job compiled both binaries but
+could not read the SVG. The new recipe installs the SVG loader, checks
+the icon before building, and tests the actual x64 package with the
+private server on a native runner. The 27 workflow policy checks, Bash and
+PowerShell parsing and the Linux consumer graph passed. Both workflows
+compile [Job Notebook](../tools/rust-qa/desktop-consumer/README.md)
+separately on x64 for the local trials. Repeat the four builds together
+and retain their original records.
+
+The [GNOME checks](rust/acceptance.md#cloud-gnome-wayland-at-4137b47b)
+passed 17 different Wayland cases and two unit tests. Early attempts needed
+the virtual GPU driver, process parent lookup on this kernel, toolkit
+accessibility at startup and the expected Nautilus and journald services.
+The successful sessions used Mesa software Vulkan and private services.
+
 ## Codex Cloud handoff on 2026-12-12
 
 The [development setup](rust/codex-cloud.md) targets a private Linux x64
