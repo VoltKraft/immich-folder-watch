@@ -120,7 +120,8 @@ def click_dialog_button(app, output, label, *, installed_paths=None):
                     'target': ('Rust profile destination', 'Ziel für das Rust-Profil'), 'button': LABELS[label]}
         bounds = {}
         for tag, labels in expected.items():
-            items_for_label = [n for n in items if n.get_name() in labels and n.get_role_name() == ('button' if tag == 'button' else 'label')]
+            roles = ('button', 'push button') if tag == 'button' else ('label',)
+            items_for_label = [n for n in items if n.get_name() in labels and n.get_role_name() in roles]
             if len(items_for_label) != 1:
                 raise RuntimeError('Expected one visible import dialog with matching heading, source, destination and action')
             if tag == 'button':

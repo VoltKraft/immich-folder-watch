@@ -4,7 +4,17 @@ import sys
 import tempfile
 import unittest
 
-from gnome_desktop import desktop_worker_pids
+from gnome_desktop import desktop_worker_pids, role_matches
+
+
+class NativeControlRoles(unittest.TestCase):
+    def test_button_across_atspi_versions(self):
+        for role in ('push button', 'button'):
+            self.assertTrue(role_matches(role, ('button',)))
+            self.assertFalse(role_matches(role, ('toggle button', 'radio button')))
+        for role in ('toggle button', 'radio button', 'check box', 'label', 'entry'):
+            self.assertFalse(role_matches(role, ('button',)))
+            self.assertTrue(role_matches(role, (role,)))
 
 
 @unittest.skipUnless(sys.platform == 'linux', 'Linux procfs layout')

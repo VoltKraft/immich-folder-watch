@@ -27,7 +27,7 @@ def visible_controls():
         if node is None:
             continue
         node.clear_cache()
-        if node.get_role_name() in ('button', 'label', 'heading', 'alert'):
+        if node.get_role_name() in ('button', 'push button', 'label', 'heading', 'alert'):
             labels.append(node.get_name())
         pending.extend(node.get_child_at_index(i) for i in range(min(70, node.get_child_count())))
     return labels

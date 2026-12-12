@@ -41,7 +41,7 @@ def viewer_contents(frame):
             role, name = item.get_role_name(), item.get_name()
             if role == 'label':
                 labels.append(name)
-            elif role == 'button' and name == 'Close log':
+            elif role in ('button', 'push button') and name == 'Close log':
                 can_close = True
             nodes.extend(item.get_child_at_index(i) for i in reversed(range(item.get_child_count())))
         return labels if can_close else None

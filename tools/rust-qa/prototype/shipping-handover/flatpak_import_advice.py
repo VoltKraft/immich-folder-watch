@@ -21,7 +21,7 @@ def window_buttons(control):
     names = []
     while pending:
         item = pending.pop()
-        if item.get_role_name() == 'button':
+        if item.get_role_name() in ('button', 'push button'):
             names.append(item.get_name())
         pending.extend(item.get_child_at_index(i) for i in range(item.get_child_count()))
     return sorted(names)

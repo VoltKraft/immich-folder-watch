@@ -92,6 +92,12 @@ class DesktopPeer(Peer):
     do_GET = do_POST = do_PUT = do_PATCH = do_DELETE = dispatch
 
 
+def role_matches(role, allowed):
+    # AT-SPI role 43 is "push button" on Ubuntu 24.04 and "button" on
+    # newer releases. Keep toggles, radio buttons and check boxes distinct.
+    return role in allowed or (role == 'push button' and 'button' in allowed)
+
+
 def wait_for(callback, description, timeout=18):
     end = time.monotonic() + timeout
     while time.monotonic() < end:
@@ -393,7 +399,7 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
                 try:
                     for item in nodes():
                         if ((item.get_name().startswith(name) if prefix else item.get_name() == name)
-                                and (not roles or item.get_role_name() in roles)):
+                                and (not roles or role_matches(item.get_role_name(), roles))):
                             return item
                 except GLib.Error:
                     return None
@@ -525,7 +531,7 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
                 queue = [frame]
                 while queue:
                     node = queue.pop(0)
-                    if node.get_role_name() == 'push button' or node.get_role_name() == 'button':
+                    if role_matches(node.get_role_name(), ('button',)):
                         if node.get_name() in ('Select', 'Open', 'Choose'):
                             assert Atspi.Action.do_action(node, 0)
                             break

@@ -40,6 +40,19 @@ def verify(app, exe, peer, url, profile, media, ui, mode):
                    for line in peer.http_log.read_text().splitlines()) if peer.http_log.exists() else 0
 
     def labels():
+        from gi.repository import GLib
+
+        def read():
+            try:
+                return ordered_labels()
+            except GLib.Error:
+                # AT-SPI may invalidate a node between enumeration and
+                # reading its role. Repeat only this read, never the action.
+                return None
+
+        return ui.wait(read, 'permission labels in reading order')
+
+    def ordered_labels():
         # Preserve native reading order across the horizontal heading/scope group and
         # its following description. Breadth-first traversal separates these siblings.
         pending = [node for node in ui.nodes() if node.get_role_name() == 'application']

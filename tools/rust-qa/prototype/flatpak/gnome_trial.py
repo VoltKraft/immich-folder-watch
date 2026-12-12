@@ -206,6 +206,7 @@ def bus_names():
 
 def control(name, roles, *, pattern=False, application=None):
     import gi
+    from gnome_desktop import role_matches
     gi.require_version('Atspi', '2.0')
     from gi.repository import Atspi, GLib
     from session import wait_for
@@ -225,7 +226,7 @@ def control(name, roles, *, pattern=False, application=None):
                 if application and node.get_role() == Atspi.Role.APPLICATION and node.app.bus_name != application:
                     continue
                 matched = re.fullmatch(name, node.get_name() or '') if pattern else node.get_name() == name
-                if matched and node.get_role_name() in roles:
+                if matched and role_matches(node.get_role_name(), roles):
                     return node
                 queue.extend(node.get_child_at_index(i) for i in range(min(70,node.get_child_count())))
         except GLib.Error:
