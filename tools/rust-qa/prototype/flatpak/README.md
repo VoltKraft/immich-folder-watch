@@ -25,6 +25,17 @@ Package builds, worker tests and these two desktop trials have separate
 results. Still repeat the actual login, hardware, migration and rollback
 steps on the local GNOME test system.
 
+The [x64 replay](../../../../.github/workflows/rust-linux-candidate-replay.yaml)
+rebuilds the previous control and the candidate on separate Ubuntu runners.
+It verifies the control against its recorded workflow digests. Compare
+the candidate's three SHA-256 values with the ordinary run's portable
+archive, Flatpak receipt and bundle before attributing the extra GNOME
+results to that build. The replay checks retained history across update,
+repair of a portal folder grant and all three sync modes. The hosted jobs
+download the three pinned container images before the trials. The retry
+delays for registry throttling total at most 150 seconds per image.
+Desktop and worker failures stop their trial immediately.
+
 Use a clean checkout at the candidate revision. Install the native tools
 listed in the workflow, including the system Python GLib bindings. These
 commands also work in a prepared checkout with the matching Rust toolchain.

@@ -142,6 +142,7 @@ jobs:
           (cd "$dir" && sha256sum --check SHA256SUMS && grep -Fx "$GITHUB_SHA" REVISION.txt)
           /usr/bin/python3 -B tools/rust-qa/prototype/profile_media.py "$dir/immich-folder-watch-worker" > "$OUT/profile_media.json"
           /usr/bin/python3 -B tools/rust-qa/prototype/profile_albums.py "$dir/immich-folder-watch-worker" > "$OUT/profile_albums.json"
+          /usr/bin/python3 -B tools/rust-qa/prototype/pull_immich.py
           /usr/bin/python3 -B tools/rust-qa/prototype/immich_server.py "$dir/immich-folder-watch-worker" \
             --output "$OUT/immich.json"
           /usr/bin/python3 -B tools/rust-qa/prototype/accepted_upload.py "$dir/immich-folder-watch-worker" \
@@ -192,6 +193,7 @@ jobs:
           gnome-shell --version
           /usr/bin/python3 -B -m unittest discover -s tools/rust-qa/prototype -p 'test_gnome*.py'
           docker compose version
+          /usr/bin/python3 -B tools/rust-qa/prototype/pull_immich.py
 
       - name: Configure the portable application through the GNOME chooser and restart it
         if: matrix.package == 'portable'

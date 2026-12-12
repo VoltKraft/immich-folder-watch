@@ -135,7 +135,7 @@ jobs:
           python3 -B artifacts/kit/replay.py --work "$RUNNER_TEMP/offline"
           cd artifacts
           sha256sum windows-x64-sources.tar desktop.zip worker.zip > SHA256SUMS
-          sha256sum --check SHA256SUMS
+          sha256sum --strict --check SHA256SUMS
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: matrix.arch == 'x64'

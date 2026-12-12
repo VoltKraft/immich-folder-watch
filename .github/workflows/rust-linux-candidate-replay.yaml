@@ -187,6 +187,7 @@ jobs:
           gnome-shell --version
           /usr/bin/python3 -B -m unittest discover -s tools/rust-qa/prototype -p 'test_gnome*.py'
           docker compose version
+          /usr/bin/python3 -B tools/rust-qa/prototype/pull_immich.py
 
       - name: Pause, resume and restart all three folder modes against Immich
         if: matrix.mode == 'three-modes'
