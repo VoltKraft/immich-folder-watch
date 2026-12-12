@@ -1,5 +1,14 @@
 # Local x64 Linux prototype
 
+Run `python3 -B tools/rust-qa/prototype/profile_media.py WORKER` on a
+portable Linux build. The trial uses disposable profiles, a loopback peer
+and a synthetic import record. A recursive YAML watch with local cleanup
+must leave the staging copy and other private profiles untouched, process
+the adjacent ordinary YAML file once, then stop on a newly registered
+overlap. A claim arriving during the Apply request must preserve the saved
+configuration. Repeat on the Windows VM with an intermediate junction
+and case variants of the staging name. Use only synthetic credentials.
+
 Run `gnome_desktop.py --exe DESKTOP --output NEW_DIRECTORY --check-appearance`
 to check the editor with GNOME's light, dark and high-contrast settings.
 The [observer](gnome_appearance.py) switches themes inside the private

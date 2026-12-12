@@ -302,7 +302,9 @@ pub async fn check_draft(profile: &Profile, connection_only: bool) -> Result<()>
         super::inspect_connection(&checked).await?.1
     } else {
         profile.check_sources(&checked)?;
-        access_report(&checked).await?
+        let report = access_report(&checked).await?;
+        profile.check_sources(&checked)?;
+        report
     };
     let decision = require_access(&report);
     super::emit(report)?;
@@ -340,6 +342,8 @@ pub async fn save(profile: &Profile, verify_access: bool) -> Result<Value> {
         return Err("configuration changed before saving".into());
     }
     let mut description = if original_data != proposed {
+        // The editor lease does not serialize imports by other profiles.
+        profile.check_sources(&checked)?;
         transaction::publish(profile, &lock, original, &original_data, &proposed)?;
         let (_, reopened) =
             ifw_persistence::config_file::ActiveConfigFile::open(lock.directory(), TEXT)?;

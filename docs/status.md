@@ -70,6 +70,27 @@ backup generations. Six manual scans in a disposable profile produced six
 identical database snapshots. No automatic pruning was added because old
 import and removal records can still refer to those generations.
 
+### Imports during active watches
+
+Independent review reproduced a YAML upload and local removal on
+`37792dcd` while a second profile imported into a running recursive
+watch. This happened both before and after the synthetic destination
+claim. Apply could also save a newly conflicting path after a slow ping.
+**Do not use these earlier builds with private data.** The worker now
+checks for new claims at each pass and again before publishing settings.
+The inventory skips the import staging namespace and private trees with
+a marker and an active or backup directory. Explicit sources check
+ancestors including resolved links. A lone marker is insufficient.
+
+The [Linux trial](../tools/rust-qa/prototype/README.md) passed 15 rejected
+folder selections, three saved actions, the late claim, the unregistered
+copies and the delayed Apply. The adjacent ordinary YAML uploaded once
+and only that file was removed. The corrected debug worker passed the
+five loopback suites, 599 Rust tests, four additional HTTP cases and five
+namespace cases. Independent reruns included settings, checkpoint recovery
+and remote trash. Windows junctions and installed migration still need
+their native trials.
+
 ### Automated worker comparisons
 
 The extended Cloud runner on the integrated source of `a700ba4b` passed

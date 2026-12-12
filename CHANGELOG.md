@@ -75,7 +75,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - After the first scan the Rust editor shows when monitoring is active and stops animating the progress indicator while idle.
-- A watched folder can no longer include a known installed or imported profile during setup, synchronization or restoration. This protects settings and history from accidental upload and cleanup.
+- A watched folder can no longer include a known installed or imported profile during setup, synchronization or restoration. The worker skips private import staging folders and stops if a newly registered import overlaps a running watch.
 - Overview keeps showing the saved destination and folder count while you edit. You can now stop monitoring and reload a rejected draft's saved settings.
 - The Rust editor and worker require an explicit API key when changing the saved Immich API URL. A blank key can no longer send the previous key to a different address.
 - When a synchronized photo goes into the Immich trash, the Rust worker keeps its local file in a recovery folder. This preserves edits made through an open file during the move.

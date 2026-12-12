@@ -564,6 +564,9 @@ async fn command(profile: &Profile, verb: &str, options: Options) -> Result<()> 
         };
         loop {
             let started = tokio::time::Instant::now();
+            // An independent profile may have claimed a destination while
+            // this watcher was asleep or waiting for the server.
+            profile.check_sources(&draft)?;
             let report = if full_scan {
                 let inventories = watches.as_mut().map(|w| w.begin_scan(&mut worker));
                 let report = worker.scan_observed(&http, observer).await?;

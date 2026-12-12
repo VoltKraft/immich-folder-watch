@@ -1,9 +1,12 @@
 //! Keep normal prototype startup away from the shipping application's data.
 use super::Result;
 use ifw_persistence::config_file::ConfigDirectory;
+use immich_folder_watch::upload_worker::{import_stage, private_profile};
 use safe_fs::Directory;
 use std::path::{Component, Path, PathBuf};
 
+const MEDIA_CONFLICT: &str =
+    "Choose separate directories for media, the private prototype profile and installed profiles.";
 const REFUSAL: &str =
     "This folder belongs to the installed application. Choose a separate prototype profile.";
 
@@ -64,9 +67,30 @@ fn require_separate_media<'a>(
     sources: impl Iterator<Item = &'a Path> + Clone,
 ) -> Result<()> {
     for source in sources.clone() {
+        // Explicit roots can start below a stage or an unrelated private
+        // profile, bypassing the recursive inventory's child check.
+        let resolved = super::resolve_source(source)
+            .ok()
+            .map(|(root, suffix)| root.join(suffix));
+        for ancestor in source.ancestors().chain(
+            resolved
+                .as_deref()
+                .filter(|path| *path != source)
+                .into_iter()
+                .flat_map(Path::ancestors),
+        ) {
+            if ancestor.file_name().is_some_and(import_stage)
+                || (ancestor.join("prototype-v1").symlink_metadata().is_ok()
+                    && Directory::open_root(ancestor)
+                        .and_then(|held| private_profile(&held))
+                        .map_err(|_| MEDIA_CONFLICT)?)
+            {
+                return Err(MEDIA_CONFLICT.into());
+            }
+        }
         for root in protected {
             if platform::starts_with(source, root)? || platform::starts_with(root, source)? {
-                return Err("Choose separate directories for media, the private prototype profile and installed profiles.".into());
+                return Err(MEDIA_CONFLICT.into());
             }
             #[cfg(windows)]
             require_disjoint(root, source)?;
@@ -246,6 +270,23 @@ mod tests {
         drop(open_outside(&sibling, protected).unwrap());
         assert!(sibling.is_dir());
         require_separate_media(protected, std::iter::once(sibling.as_path())).unwrap();
+        // An independent profile can be outside every registered location.
+        let settings = sibling.join("active");
+        fs::create_dir(&settings).unwrap();
+        fs::write(sibling.join("prototype-v1"), b"private").unwrap();
+        let hidden = home.join("independent-alias");
+        alias(&sibling, &hidden);
+        for path in [
+            settings,
+            hidden.join("active"),
+            home.join("ifw-import-42-314/active"),
+        ] {
+            let error =
+                require_separate_media(protected, std::iter::once(path.as_path())).unwrap_err();
+            assert_eq!(error.to_string(), MEDIA_CONFLICT);
+        }
+        let ordinary = home.join("ifw-import-42-summer");
+        require_separate_media(protected, std::iter::once(ordinary.as_path())).unwrap();
         fs::remove_dir_all(&home).unwrap();
     }
 

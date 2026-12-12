@@ -47,6 +47,29 @@ pub use watch::WatchSources;
 #[cfg(test)]
 mod tests;
 
+/// An installed-profile import copies private files *before* registering its
+/// destination. Reserve the staging namespace from the first directory entry.
+pub fn import_stage(name: &OsStr) -> bool {
+    #[cfg(windows)]
+    let name = name.to_ascii_lowercase();
+    name.to_str()
+        .and_then(|s| s.strip_prefix("ifw-import-"))
+        .and_then(|s| s.split_once('-'))
+        .is_some_and(|(pid, ticks)| {
+            [pid, ticks]
+                .iter()
+                .all(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
+        })
+}
+
+/// Inspect the held child, including a profile renamed into a running scan
+/// after the last registry check. Ordinary files named prototype-v1 are fine.
+pub fn private_profile(directory: &Directory) -> io::Result<bool> {
+    Ok(directory.entry_present(OsStr::new("prototype-v1"))?
+        && (directory.entry_present(OsStr::new("active"))?
+            || directory.entry_present(OsStr::new("backups"))?))
+}
+
 const DEBOUNCE: Duration = Duration::from_millis(750);
 /// Shipping interval for revisiting remote albums in the running watcher.
 pub const ALBUM_POLL_INTERVAL: Duration = Duration::from_secs(10);
@@ -1726,7 +1749,13 @@ impl Source {
                     EntryKind::Directory
                         if self.recursive && self.filter.may_contain_files(&relative) =>
                     {
+                        if import_stage(&entry.name) {
+                            return Ok(());
+                        }
                         let child = directory.open_directory(&entry.name)?;
+                        if private_profile(&child)? {
+                            return Ok(());
+                        }
                         self.inventory(&child, &relative, depth + 1, limit, visit, report)?;
                     }
                     EntryKind::File if self.filter.file(&relative) => {
