@@ -6,6 +6,9 @@ The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`
 from `f520698af7fe8b8aa94688797eabefbc40911054`. The clean checkout,
 origin's `rewrite/rust` and open [draft PR #46](https://github.com/VoltKraft/immich-folder-watch/pull/46)
 matched. The restored desktop and worker matched the handoff hashes.
+For the latest test packages and remaining release checks, see
+[the private x64 test build](#private-x64-test-build-at-182d21a4).
+
 The [offline checks](rust/codex-cloud.md#start-a-task-in-the-saved-environment)
 passed with 594 tests, four additional HTTP cases, interrupted uploads and
 download order. The four legacy sockets still need a trusted Linux root
@@ -52,6 +55,110 @@ passed without precreating the registry parents. Offline checks passed
 with 603 Rust tests, four additional HTTP cases, six synthetic transfer
 trials and Job Notebook's separate mount test. The four Linux socket
 tests are included in the 603.
+
+### Private x64 test build at `182d21a4`
+
+Use [these archives](rust/candidate-artifacts.md) with the
+[native checklist](rust/candidate-checks.md). Build
+[`182d21a443d1ee9abe0ae5043bfc22d1c87e9c1d`](https://github.com/VoltKraft/immich-folder-watch/commit/182d21a443d1ee9abe0ae5043bfc22d1c87e9c1d)
+contains the import recovery fixes. Keep `cf96c667` as a private upgrade
+control. At the intermediate revision `5d0ff8ae` the [Linux job](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49000529839)
+reported registry throttling before Immich startup. Hosted trials now
+fetch the three pinned container images before starting the server.
+Only throttled downloads have bounded retries. The seven GNOME fixture
+tests, 28 workflow tests and four replay tests passed.
+
+The [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49001733318)
+passed on x64 and experimental ARM64, including reimport. A separate
+[Ubuntu x64 build](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49001733278)
+used a fresh Cargo target without network access after acquiring the
+inputs. The SHA-256 values of the portable archive, Flatpak and receipt
+matched the regular build for both the candidate and the control.
+This checks the Ubuntu build paths. A standalone reconstruction with the
+downloaded sources, compiler and native package set remains separate.
+
+The packaged worker's SHA-256 was
+`d2f515d03a2753813f581d16e35ee660617caf9907807a3457972ff915a3c07b`.
+All [four Linux reports](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49001733318/artifacts/16628293844)
+matched that digest. The worker refused 15 profile locations and three
+operations on an existing selection before sending a request. Eight
+album cases passed. Immich 3.4.2 passed all ten permission checks, sent
+a realtime event in 1.018 seconds and delivered the restricted poll in
+10.787 seconds. Original bytes matched and trash remained recoverable.
+In five interrupted or incomplete uploads the retry returned HTTP 200
+with the same asset ID as the first HTTP 201 response.
+
+The extracted worker passed the nine reference imports, the interruption
+and WAL checks above and the recursive watcher trial through 1,024 folders.
+The 17 interrupted transfer and upgrade trials matched the previous results.
+Four full-disk cases stopped during staging, retention or sealing. Each
+preserved the database and journal and uploaded once on recovery with zero
+further uploads on the next scan. Free-space and reserve retries passed.
+The default mount API was unavailable in Cloud. These isolated mounts used
+`LIBMOUNT_FORCE_MOUNT2=always`.
+
+On GNOME Shell 46.0 the installed [update trial](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49001733278/artifacts/16628538303)
+downloaded once, uploaded before and after the update and retained the
+profile on uninstall. The [repair trial](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49001733278/artifacts/16629016361)
+observed error 38 on the stock Documents portal's file lock. The user
+grant to one directory and editing the existing path preserved both
+originals through restart. The two trials used the same installed commit
+and executable hashes as the standard x64 Flatpak.
+
+The [portable GNOME check](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49001733318/artifacts/16629136407)
+chose the media folder and kept one 378-byte original after restart.
+The [installed GNOME check](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49001733318/artifacts/16629221401)
+passed with one explicitly allowed folder. All 19 private GNOME Shell
+48.7 sessions on Debian passed with Mesa software Vulkan and synthetic
+peers. They included Job Notebook, both log targets, permission checks,
+tray restart, undo, folder removal, large deletions and album recovery.
+
+The Ubuntu worker passed 69 local script invocations. The first batch
+omitted the required earlier worker argument for the three album name
+migration tests. All three passed with the verified `c432f31c` worker.
+The cold reserved-album restart runs inside `reserved_album.py` and is
+counted once. The cloud index of the 69 checks, 17 interruptions and 19
+desktop results is under
+`artifacts/rust/prototype/182d21a443d1ee9abe0ae5043bfc22d1c87e9c1d/checks/ubuntu/test-index.json`
+(SHA-256 `a05f8773fe250206073b171b1579a02fae809d51e187b5d83a9b0e3f7124cca3`).
+
+Two runs of the separate three-mode trial timed out returning the first
+folder from the chooser. A private GNOME 46 reproduction showed that
+typing the directory completed the selection to its only child, a PNG.
+The native chooser rejected that file. GNOME 48 accepted the same path.
+The [revised observer](https://github.com/VoltKraft/immich-folder-watch/commit/0bb1010f6c32ddb6f8d30d93c8b134bde717b87c)
+chooses the folder first, then seeds the photos before Save and apply.
+The corrected dialog comparison passed on GNOME 46.0 and 48.7. The
+workflow verifies all six digests before testing the pinned packages.
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49001733236)
+produced private x64 and experimental ARM64 MSIs at version `0.2.1877`.
+Both portable assemblies, duplicate WiX links, installer inventories and
+repeat companion archives matched. The x64 compiler input replay passed.
+A separate reconstruction in Cloud reproduced both portable ZIPs and
+both installer companions. The VM unpacker accepted the x64 ZIP. The
+PowerShell comparison accepted all twelve extracted files and rejected a
+modified copy of the message DLL. This check used PowerShell on Linux.
+Installation, repair and upgrade on Windows remain open.
+
+All four portable notice archives matched the package revisions, binary
+and compiler receipt digests. The SPDX documents identified 460 Linux
+x64, 459 Linux ARM64, 303 Windows x64 and 302 Windows ARM64 packages.
+The [WiX check](../tools/rust-qa/prototype/msi/linked-inputs.md) verified
+both MSI action streams. Exact attribution of ambiguous sections and
+Microsoft library inputs, licensing and redistribution review remain open.
+
+[PR CI](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49001738024)
+passed on the package revision. Both [CodeQL analyses](rust/acceptance.md#linux-digest-proxy-findings)
+completed. Windows passed and Linux failed on the three previously
+recorded findings. The [native comparison](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49001733246)
+checked 1,112,064 Unicode scalars per casing mode and 40 C# database and
+WAL readback assertions on each Linux architecture. The optional Windows
+ARM64 test again returned error 998 while querying NTFS link information.
+Repeat the query on the local Windows x64 VM. The ARM64 build requirement
+is met on both platforms. Native x64 sign-in, migration, crash recovery,
+rollback, hardware accessibility and performance remain open. No tag,
+publication or merge was made.
 
 ### Recover edits while mirroring Immich trash
 
@@ -346,8 +453,9 @@ Repeat the local Windows x64 NTFS test before accepting deletion behavior.
 
 ### Private x64 candidate at `cf96c667`
 
-Use [the package and source manifest](rust/candidate-artifacts.md) with
-[the native checklist](rust/candidate-checks.md). The [draft PR](https://github.com/VoltKraft/immich-folder-watch/pull/46)
+See [the earlier package and source manifest](https://github.com/VoltKraft/immich-folder-watch/blob/7cc248d8/docs/rust/candidate-artifacts.md)
+and [its native checklist](https://github.com/VoltKraft/immich-folder-watch/blob/7cc248d8/docs/rust/candidate-checks.md).
+The [draft PR](https://github.com/VoltKraft/immich-folder-watch/pull/46)
 remains open on `rewrite/rust`. No release, tag, distribution, merge or
 change to the shipping application occurred. RW-01 remains accepted.
 RW-02 and RW-03 remain in progress.

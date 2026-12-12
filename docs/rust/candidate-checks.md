@@ -1,6 +1,6 @@
 # Private x64 candidate checks
 
-Use build `cf96c667483b4b6d4bffa360eac7872e8fbd4976` with disposable
+Use build `182d21a443d1ee9abe0ae5043bfc22d1c87e9c1d` with disposable
 accounts, synthetic photos and an isolated Immich server. The
 [acceptance record](acceptance.md#candidate-build-evidence) distinguishes
 the automated results from the outstanding checks. This is a private
@@ -81,9 +81,9 @@ their respective historical packages.
 ```powershell
 $ErrorActionPreference = 'Stop'
 $record = Get-Content -LiteralPath .\build.json -Raw | ConvertFrom-Json
-if ($record.revision -ne 'cf96c667483b4b6d4bffa360eac7872e8fbd4976' -or
-    $record.productCode -ne '{A68F03A1-A3CA-5523-953C-2751BB8E7862}' -or
-    $record.version -ne '0.2.1870' -or $record.architecture -ne 'x64') {
+if ($record.revision -ne '182d21a443d1ee9abe0ae5043bfc22d1c87e9c1d' -or
+    $record.productCode -ne '{2DFF1320-AE0D-5E5D-AA59-61CC789818F2}' -or
+    $record.version -ne '0.2.1877' -or $record.architecture -ne 'x64') {
     throw 'Unexpected installer receipt'
 }
 $installed = Join-Path $env:ProgramFiles 'Immich Folder Watch Rust Prototype'
@@ -108,24 +108,35 @@ Use a fresh GNOME Wayland account with the signed Freedesktop Platform
 and GL extension 26.08. Retain the matching portable tarball, Flatpak,
 `build.json`, original source inputs and separate Job Notebook.
 Verify `SHA256SUMS` inside the extracted program directory and compare
-`REVISION.txt` with the candidate commit. Follow the [offline reconstruction](../../tools/rust-qa/prototype/offline/README.md)
-and record the first differing input or file on a mismatch.
+`REVISION.txt` with the candidate commit. Follow the [native input extraction](../../tools/rust-qa/prototype/flatpak/README.md#native-package-builds)
+for the Actions archive. It contains a project pack, original crate and
+font inputs and native package versions. Supply the pinned toolchain and
+the host packages separately. Compare the three SHA-256 values for the
+portable archive, Flatpak and receipt with the [independent rebuild](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49001733278).
+Use the [standalone offline procedure](../../tools/rust-qa/prototype/offline/README.md)
+only with its separate kit containing `kit.json` and `rebuild.py`.
+Record the first differing input or file on a mismatch.
 
-For the update trial, use the [earlier x64 Flatpak and receipt](https://github.com/VoltKraft/immich-folder-watch/actions/runs/48992419851/artifacts/16624686589)
-from `480342ef` as a control. Save this separate archive before
-2026-12-26 15:44 UTC. Its ZIP SHA-256 is
-`7fde82365125723d641865825da2a0fe0cfc412bd5ffa397b657fb0ad3741da6`
+For the update trial, use the [earlier x64 Flatpak and receipt](https://github.com/VoltKraft/immich-folder-watch/actions/runs/48994759256/artifacts/16625678188)
+from `cf96c667` as a control. The Linux Cloud test ZIP includes this
+archive under `control/`. Save the Actions copy before
+2026-12-26 16:08 UTC. Its ZIP SHA-256 is
+`bb48596b3b0ecf1faed0ee5e88071ddc0b4e6602e25d772749e2a1894426ccc8`
 and the bundle SHA-256 is
-`57c45b00722e42be3196aa9445b11f281369a9fbf223d31e137af613b87c36e2`.
+`e3e457cb315c0c7872d7394c094b6867547fcb37e49c4aaaad37cc10a98070a4`.
 Set `older_bundle` and `newer_bundle` to the extracted Flatpaks at
-`480342ef` and `cf96c667`, each beside its own `build.json`. Both have
-the same Rust sources and different executable hashes and OSTree commits.
-This tests replacement and retention. Use the separate migration trials
+`cf96c667` and `182d21a4`, each beside its own `build.json`. The control
+predates the import recovery fixes. Use it only to test package
+replacement and retention. Use the separate migration trials
 for older application formats.
 
 1. Run the [native GNOME harness](../../tools/rust-qa/prototype/README.md#gnome-first-launch-with-immich-342)
    and [second desktop application](../../tools/rust-qa/desktop-consumer/README.md#native-checks)
-   with the same revision. For each check use a fresh output directory.
+   with the same package revision. Use the [corrected test driver](https://github.com/VoltKraft/immich-folder-watch/commit/0bb1010f6c32ddb6f8d30d93c8b134bde717b87c)
+   or its successor for the three-mode check. GNOME 46 may complete a
+   typed folder path to its only photo. Select the empty folder before
+   adding the initial photos. Both must exist before Save and apply.
+   For each check use a fresh output directory.
    Run the storage test on a Linux host with `strace`, Python SQLite,
    `setpriv`, `ip`, private user and mount namespaces and 4 KiB pages.
    Set `bin` to the extracted program directory and `results` to an
@@ -135,8 +146,9 @@ for older application formats.
    qa=tools/rust-qa/prototype
    python3 -IB "$qa/hot_journal_space.py" "$bin/immich-folder-watch-worker" --fresh > "$results/recovery.json"
    python3 -B "$qa/gnome_desktop.py" --exe "$bin/immich-folder-watch" --output "$results/first" --real-server
-   python3 -B "$qa/gnome_desktop.py" --exe "$bin/immich-folder-watch" --output "$results/modes" --three-modes
+   python3 -B "$qa/gnome_desktop.py" --exe "$bin/immich-folder-watch" --output "$results/modes" --real-server --three-modes
    python3 -B "$qa/flatpak/gnome_trial.py" --mode single-folder --output "$results/direct" "$newer_bundle"
+   python3 -B "$qa/flatpak/gnome_trial.py" --mode repair-portal --output "$results/repair" "$newer_bundle"
    python3 -B "$qa/flatpak/gnome_trial.py" --mode update --output "$results/update" "$older_bundle" "$newer_bundle"
    ```
 
@@ -176,6 +188,12 @@ for older application formats.
 - Verify DE and EN, keyboard, screen reader, IME, high contrast, mixed
   DPI, GPU failure and recovery, resume and hidden operation. Record
   same-machine resource measurements against the shipping application.
+- On a fresh account, import into a new directory within an existing
+  independent test profile. Check the original profile ID and settings
+  after reopening the parent. Interrupt a later import before the
+  registry switch. Both the proposed destination and its staging directory
+  must refuse a new child profile. Resume and compare the donor, receipt,
+  mappings and retained copies. On Linux repeat the [flush and WAL checks](../../tools/rust-qa/prototype/shipping-handover/README.md).
 - Exercise shutdown during transfer, full disk, interrupted Apply, restore
   and supported old/new profile handovers with WAL. Check exact retained
   files and mappings on both sides. Retain recovery generations for review.

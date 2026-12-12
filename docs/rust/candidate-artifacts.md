@@ -1,12 +1,12 @@
 # Private Rust candidate artifacts
 
-The four packages use [`cf96c667483b4b6d4bffa360eac7872e8fbd4976`](https://github.com/VoltKraft/immich-folder-watch/commit/cf96c667483b4b6d4bffa360eac7872e8fbd4976).
+The four packages use [`182d21a443d1ee9abe0ae5043bfc22d1c87e9c1d`](https://github.com/VoltKraft/immich-folder-watch/commit/182d21a443d1ee9abe0ae5043bfc22d1c87e9c1d).
 These are short-lived test inputs for [isolated native checks](candidate-checks.md).
 Keep the Windows Server 2025 x64 VM and the Linux x64 GNOME account
 separate from production. Both ARM64 packages are experimental.
 
-- [Windows build and inventory](https://github.com/VoltKraft/immich-folder-watch/actions/runs/48994759253)
-- [Linux build, reimport and GNOME jobs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/48994759256)
+- [Windows build and inventory](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49001733236)
+- [Linux build, reimport and GNOME jobs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49001733318)
 - [Acceptance status](acceptance.md#candidate-build-evidence)
 
 ## Installer files
@@ -19,41 +19,44 @@ receipt with the installer.
 
 | Target | File | SHA-256 |
 | --- | --- | --- |
-| Windows x64 | `prototype.msi` | `d6a61876bc4c0d3d05b0328c31655c07f1bb25b5d8c658797b96b3639eaf32b5` |
-| Windows x64 | `companion.zip` | `18c58cc64118b4e3aa673fd003acc06fc7fddc2c70c6797094aed1f56d13d372` |
-| Windows ARM64 (experimental) | `prototype.msi` | `293ed21488a3b03470ef3a67dd444954ac04993e3010c96d147491d9d063cd25` |
-| Windows ARM64 (experimental) | `companion.zip` | `0ba0230489c402b647ed5f414d01aabad194c0d978cd00f0216466b8def97e9e` |
-| Linux x64 | `immich-folder-watch.flatpak` | `e3e457cb315c0c7872d7394c094b6867547fcb37e49c4aaaad37cc10a98070a4` |
-| Linux ARM64 (experimental) | `immich-folder-watch.flatpak` | `27d1f6585fa30fdef19fa0458d669978d46bb02760dcf7561ba8ce5e86b213db` |
-| Linux x64 | `immich-folder-watch-linux-x64.tar.gz` | `e4d92b4fdf8974b2ce0562eed0b7b0ebc73c48e99f943a0b8499de7ff42b3281` |
-| Linux ARM64 (experimental) | `immich-folder-watch-linux-arm64.tar.gz` | `286647acd746262a01696a7322d688e86d32db6489780cd17f536d8cc3b5e1a0` |
-| Windows ARM64 (experimental) | `immich-folder-watch-windows-arm64.zip` | `1e186c1125a6e73c1a5f59a7035369902083967ae88f8f4fa5fec1677d64a0e1` |
-| Windows x64 | `immich-folder-watch-windows-x64.zip` | `d125f776fdc9e1dd2c2f704469a3a364b82ef6a4efca98654e8791d66c8c015f` |
-| Linux x64 | `job-notebook` | `339884075693aad8eceb8ee6efd91441e1795128ecf28eda57b0588090c9ec70` |
-| Windows x64 | `job-notebook.exe` | `473b7afb49490ef81acb27bb9c68437e7dc3a3d8b238d87f5e51cd8d38937e4a` |
+| Windows x64 | `prototype.msi` | `667e1d660640c410482178618a04f8f83c7745282e398b2e062d9fd05700c170` |
+| Windows x64 | `companion.zip` | `1f3ff4d76299bc3d87032d87fc123357a8a419e5c499ca0581bc38c1552194cd` |
+| Windows ARM64 (experimental) | `prototype.msi` | `45af64fd23ade8b25590a8f1387f3e5ad340cf0ff37f98e798102791be7e5a35` |
+| Windows ARM64 (experimental) | `companion.zip` | `10fcfa09f28de99981293687e3af7ddc25a5b83246aa03a502990050702846ee` |
+| Linux x64 | `immich-folder-watch.flatpak` | `e929ab3d70ebd9ebf2d841dd279d3c1e7f9b4d6d8ff89c3b66ed9e8d5e89f840` |
+| Linux x64 | `immich-folder-watch-linux-x64.tar.gz` | `b32341b8b740d0f217963ba171a928713ecd777223423aae62d189cb527f3ae5` |
+| Linux ARM64 (experimental) | `immich-folder-watch.flatpak` | `7e7e8c1a0a27f24799c06232ee92e8b2adb34301ad2951d1445a538447ed5da7` |
+| Linux ARM64 (experimental) | `immich-folder-watch-linux-arm64.tar.gz` | `697278f9763851fce41b29cab93032cdc9884550149b9b0b7cec1a292c3c2f2d` |
+| Windows x64 | `immich-folder-watch-windows-x64.zip` | `158e70b79fc452e2dc072210a6c215c0a1823d7424f80696461d66bd8316841d` |
+| Windows ARM64 (experimental) | `immich-folder-watch-windows-arm64.zip` | `5ee70f120d0d2ab28c465ecd86eb346372d531bb445189e22018fba844113341` |
+| Linux x64 | `job-notebook` | `19cd692d35924e8bf18737ca86a52d5f3b03da041c5d1ae5ad520ac190d6a0e4` |
+| Windows x64 | `job-notebook.exe` | `52275269be01210467e09178d59f7cad2e5533f84ea2f326767f9a56258a16df` |
 
 ## Private Cloud test copies
 
 The following local ZIPs contain unchanged Actions archives, a checksum
 list and staging instructions. The Windows copy includes the MSI, payload,
 compiler and Job Notebook archives. The Linux copy includes the Flatpak,
-portable application, Job Notebook, Immich and GNOME reports. Download the
+portable application, Job Notebook, Immich and GNOME reports. Its
+`control/` directory holds the separate [older Flatpak for the update
+trial](candidate-checks.md#linux-x64-with-gnome). Verify that ZIP using
+the older digest in the checklist. Download the
 source archives separately for disconnected reconstruction. Compare these
 outer digests first and check the contained ZIPs against the list below.
 The copies are temporary Cloud files under
-`artifacts/rust/prototype/cf96c667483b4b6d4bffa360eac7872e8fbd4976/handoff/`.
+`artifacts/rust/prototype/182d21a443d1ee9abe0ae5043bfc22d1c87e9c1d/handoff/`.
 They are not published downloads.
 
 | Cloud test copy | SHA-256 |
 | --- | --- |
-| `ifw-windows-x64-cf96c667-private-test.zip` | `722a3b579b81e642c4ac6d6b751f894fe044b48422197ff45032cbf503c8e911` |
-| `ifw-linux-x64-cf96c667-private-test.zip` | `e9a721282ccd5c3d687934f512d3d59b26a9bf39d55f098b301aab5aa31bfb00` |
+| `ifw-windows-x64-182d21a4-private-test.zip` | `d76c24be68ca1a9d1f2608f7160a088b492beb3b09d0f0d2ae6ba75f75ae0cdc` |
+| `ifw-linux-x64-182d21a4-private-test.zip` | `6c6bae07488a90c9cbce3eaf576da3226e5fd7a02ac6cbb834e43f4ec58b9722` |
 
 ## Original Actions ZIPs
 
 The links require repository access. Retention is 14 days. The earliest
-recorded expiry is 2026-12-26 16:06:41 UTC. Each name below has
-`-cf96c667483b4b6d4bffa360eac7872e8fbd4976.zip` appended on download.
+recorded expiry is 2026-12-26 17:17:43 UTC. Each name below has
+`-182d21a443d1ee9abe0ae5043bfc22d1c87e9c1d.zip` appended on download.
 Use the [checksum list](candidate-archives.sha256) in the download directory
 with `sha256sum --check --ignore-missing candidate-archives.sha256`.
 Confirm each intended archive appears with `OK`. The command skips absent
@@ -62,23 +65,23 @@ They cannot recover expired files.
 
 | Archive | Bytes | SHA-256 |
 | --- | ---: | --- |
-| [desktop-consumer-windows-x64](https://github.com/VoltKraft/immich-folder-watch/actions/runs/48994759253/artifacts/16625906338) | 4795573 | `889f0d57afe3fb4fe2b2445ecaef81cd627ba422234b0766e4179cf9b95d8724` |
-| [private-rust-msi-arm64-experimental](https://github.com/VoltKraft/immich-folder-watch/actions/runs/48994759253/artifacts/16625638615) | 31934101 | `4597bbe27017a9358d534a51d59629fdb0424e8b2037fdbff2a806c1c16d39e7` |
-| [private-rust-msi-x64](https://github.com/VoltKraft/immich-folder-watch/actions/runs/48994759253/artifacts/16626400546) | 32813124 | `45b2b9ae018606951a0389c6eb9c37e672c78958d0d5d7e6bef9e0619616dfe1` |
-| [windows-compiler-arm64](https://github.com/VoltKraft/immich-folder-watch/actions/runs/48994759253/artifacts/16626200010) | 24263758 | `c0dcecfbc6734a5b170253dfc9114e57e2fede02af3234627fbfe7014f596eb5` |
-| [windows-compiler-x64](https://github.com/VoltKraft/immich-folder-watch/actions/runs/48994759253/artifacts/16625821687) | 25086964 | `9a79c04d5f1a0c726ef25d629aae5ea54bae3b11ae3d40767b39768d94ac1c9a` |
-| [windows-linked-arm64](https://github.com/VoltKraft/immich-folder-watch/actions/runs/48994759253/artifacts/16625444646) | 22056201 | `07caa7726591729cdf190efc4115995bfcd0388af37cbbb686afe432ad99144d` |
-| [windows-linked-x64](https://github.com/VoltKraft/immich-folder-watch/actions/runs/48994759253/artifacts/16625772910) | 22935261 | `6b0921e0ba27800469d8d744e5ee8973dd0cdd256ebf0e90174f8d0655629284` |
-| [windows-payload-arm64](https://github.com/VoltKraft/immich-folder-watch/actions/runs/48994759253/artifacts/16626156046) | 24732947 | `7a48135f8392f0a79f62e4b58ab156332c802c2e01ce7f19001d950dd36687d1` |
-| [windows-payload-x64](https://github.com/VoltKraft/immich-folder-watch/actions/runs/48994759253/artifacts/16625752809) | 25643262 | `17edde54c1abb72b26997f0d639dca3c7d8b8e9043bc78222bb42a88557d149b` |
-| [windows-x64-sources](https://github.com/VoltKraft/immich-folder-watch/actions/runs/48994759253/artifacts/16625359443) | 209777645 | `de1114b6fb7f60e84120cf67b67df79a9d569be6475cf77d33f2ad8fac09fd20` |
-| [desktop-consumer-linux-x64](https://github.com/VoltKraft/immich-folder-watch/actions/runs/48994759256/artifacts/16625562864) | 7976063 | `8c81a281d50c81f969539faad64703e9290badd75f0dbe97c5ae1d8e29623cad` |
-| [rust-flatpak-aarch64-experimental](https://github.com/VoltKraft/immich-folder-watch/actions/runs/48994759256/artifacts/16625338903) | 20432957 | `062760d82d91b6c4657aafb8b6d0052b09ea4f29fec66470178d929914a879f8` |
-| [rust-flatpak-x86_64](https://github.com/VoltKraft/immich-folder-watch/actions/runs/48994759256/artifacts/16625678188) | 21636511 | `bb48596b3b0ecf1faed0ee5e88071ddc0b4e6602e25d772749e2a1894426ccc8` |
-| [rust-gnome-flatpak](https://github.com/VoltKraft/immich-folder-watch/actions/runs/48994759256/artifacts/16625703868) | 1561 | `762cb1b889ac935e3a94dfdc1107d95104361671d91dc24925312d9f63ee9285` |
-| [rust-gnome-portable](https://github.com/VoltKraft/immich-folder-watch/actions/runs/48994759256/artifacts/16625694158) | 787 | `23eb9f0c10a13fe336fba7263f23727ed565c59a41a2ba4d83f2c7720e9a7c13` |
-| [rust-immich-linux-x64](https://github.com/VoltKraft/immich-folder-watch/actions/runs/48994759256/artifacts/16626110476) | 2669 | `500e24b5e44c4f18944b4264f473f2566c49b5d7e750afcd257e50392712ab84` |
-| [rust-linux-inputs-aarch64-experimental](https://github.com/VoltKraft/immich-folder-watch/actions/runs/48994759256/artifacts/16624964663) | 117406926 | `3e537e7c4a3a1d4d5a50d6943a0ca005a2b31343ae6fdd9b1847aa52cadc8e3d` |
-| [rust-linux-inputs-x86_64](https://github.com/VoltKraft/immich-folder-watch/actions/runs/48994759256/artifacts/16625766743) | 117404616 | `49e2054b0c2e53288a57accce134c954edf30a97362566479b0bf5a5a73556df` |
-| [rust-portable-aarch64-experimental](https://github.com/VoltKraft/immich-folder-watch/actions/runs/48994759256/artifacts/16625721732) | 28631513 | `f1fc27db38cf520e661cd120f6248a08ae879042e88381a43a6e81b9427cedcb` |
-| [rust-portable-x86_64](https://github.com/VoltKraft/immich-folder-watch/actions/runs/48994759256/artifacts/16625693050) | 29752202 | `f7f3790b625e20815d215755e9603eb01bf881111c2981bdf42c51111aacb50c` |
+| [desktop-consumer-windows-x64](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49001733236/artifacts/16628990979) | 4795571 | `51ba6ce08ff639b297dfcc680b3fdb35369eff14545df69a1d9f0d38dbdc3cb1` |
+| [private-rust-msi-arm64-experimental](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49001733236/artifacts/16629506509) | 31936843 | `cc89e48ca95a3ddab562686c8bb2fe6da63e21fe98a13d18b6bb61ee3f585f5f` |
+| [private-rust-msi-x64](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49001733236/artifacts/16629685385) | 32809961 | `9c08cd2983f6e7fa8f770527f2dac81ca47bce3cfaeeb6fca06d9ff654980421` |
+| [windows-compiler-arm64](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49001733236/artifacts/16628976813) | 24251819 | `1375013d056fa65528c7492952b5b160f63e102dedc8b2d0b8a7273baf02b167` |
+| [windows-compiler-x64](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49001733236/artifacts/16628303828) | 25084469 | `1d04d709a88596d0981f00ff21f1d406213803ecae7147420a4c3c9e82940300` |
+| [windows-linked-arm64](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49001733236/artifacts/16628704741) | 22058991 | `ac05567f628cb3d63506919fca55278c0ed69bfb3bd421fc59343b1d023768d7` |
+| [windows-linked-x64](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49001733236/artifacts/16628814056) | 22932103 | `15a3ecb59be42fcebe2d776cce47c5c165876a6e8f35a3ee5b56d35324746d39` |
+| [windows-payload-arm64](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49001733236/artifacts/16629186877) | 24721713 | `d104f9eb3fa42e2fcb6e46ff20377b9654b2bd26c8f804211dedcd41dcbe680a` |
+| [windows-payload-x64](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49001733236/artifacts/16629027842) | 25640572 | `a4217e3f833283e6cd8a242857fd2de11bab93dddafb5565046cfa01db62de7d` |
+| [windows-x64-sources](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49001733236/artifacts/16628933352) | 209793356 | `1ec21773f054586459c2aade67124dfed5da7a60b6f433fbfb9aea847ad6ab83` |
+| [desktop-consumer-linux-x64](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49001733318/artifacts/16629166099) | 7977269 | `adf9c320d52c505ad7d089a95bdbb313e42c66ce9159e1dec475e230fb5e3320` |
+| [rust-flatpak-aarch64-experimental](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49001733318/artifacts/16628663231) | 20436814 | `1477c5d86a50421d021322e1387baf73c46889deb7893ba8a7239c603cf313e2` |
+| [rust-flatpak-x86_64](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49001733318/artifacts/16628627478) | 21648771 | `85b77f587927f1363ea70d71dbf87d41c4b6241dc35e5fb4f8111e9c4554e754` |
+| [rust-gnome-flatpak](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49001733318/artifacts/16629221401) | 1555 | `ecf4b253b7e0eeaa75f06e7bff6add000d967acb398441c1a0c7681465631697` |
+| [rust-gnome-portable](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49001733318/artifacts/16629136407) | 790 | `11a9728f7b42a58d84fb613b3197c59295a28d1ca6c9ebbb0d92bbcbea291ced` |
+| [rust-immich-linux-x64](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49001733318/artifacts/16628293844) | 2668 | `5b035e01bc98e4a76b0f5018991a3c137bdc4706771f58fa5bbf79e7e7fd361a` |
+| [rust-linux-inputs-aarch64-experimental](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49001733318/artifacts/16628658281) | 117433164 | `913ae5cb31e0fa9681eaef75faf8b8a6d56f146a7160ed59a9e4d4a7aedd4cf0` |
+| [rust-linux-inputs-x86_64](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49001733318/artifacts/16629250490) | 117434502 | `9f8e14848a10a0f43e159c39556e572d3974bc9fb683b95ce8840b4af8146676` |
+| [rust-portable-aarch64-experimental](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49001733318/artifacts/16628787430) | 28635056 | `ee6a539b31a64cb38f4ab8a3411772553fd2520e5030498ad80f67e5776e7cae` |
+| [rust-portable-x86_64](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49001733318/artifacts/16629020869) | 29756115 | `86dc58d0e2f1643a9675920e4a64188e02d164f7f9e7a388b16a6c00683b355b` |

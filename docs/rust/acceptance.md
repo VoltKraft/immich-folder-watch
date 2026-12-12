@@ -19,8 +19,8 @@ establish that the Rust release package built successfully.
 
 | Experimental target | Required build | Rust release evidence |
 | --- | --- | --- |
-| Windows ARM64 | ARM64 MSI | [Private build and inventory](candidate-artifacts.md) passed at `cf96c667` |
-| Linux ARM64 | aarch64 Flatpak | [Private build and reimport](candidate-artifacts.md) passed at `cf96c667` |
+| Windows ARM64 | ARM64 MSI | [Private build and inventory](candidate-artifacts.md) passed at `182d21a4` |
+| Linux ARM64 | aarch64 Flatpak | [Private build and reimport](candidate-artifacts.md) passed at `182d21a4` |
 
 Keep ARM64 test failures, unavailable environments and untested behavior
 visible as diagnostics. They do not block release on their own. Never
@@ -42,6 +42,19 @@ The [artifact manifest](candidate-artifacts.md) records the package digests,
 compiler inputs, source kits and test reports. Use the [native checklist](candidate-checks.md)
 for Windows Server 2025 x64 and Linux x64 with GNOME. The experimental
 build requirement applies again if the release revision changes.
+
+At [`182d21a4`](../status.md#private-x64-test-build-at-182d21a4) all
+four packages built, both installer inventories passed and both Linux
+Flatpaks reimported. An independent Ubuntu x64 build reproduced the two
+portable and installed package pairs, including the upgrade control.
+The candidate passed initial setup against Immich 3.4.2, restart, the
+installed update with existing transfers, folder grant repair, uninstall
+and 19 additional GNOME sessions including Job Notebook. The [import
+recovery checks](../status.md#import-recovery-after-independent-review)
+cover the previously unprotected interval before registering a successor.
+The local Windows VM, GNOME login, signed handover and rollback remain
+mandatory. Keep the two failed three-mode chooser trials separate from
+the successful first-launch trial.
 
 The [`cf96c667` test history](../status.md#private-x64-candidate-at-cf96c667)
 records both Ubuntu GNOME 46.0 checks with Immich 3.4.2, a separate
@@ -65,8 +78,8 @@ byte for byte from the downloaded packages and pinned inputs. The action
 streams matched the reviewed WiX binaries. Both [Linux Flatpaks](https://github.com/VoltKraft/immich-folder-watch/actions/runs/48992419851)
 passed reimport. See [the protected profile and recovery results](../status.md#protected-profiles-and-recovery-at-480342ef)
 for the worker, the two hosted GNOME failures, the corrected observer and
-the optional Windows ARM64 link query. The newer package series keeps
-the same Rust sources.
+the optional Windows ARM64 link query. The following `cf96c667` build used
+the same Rust sources as `480342ef`.
 
 The Linux x64 build trial with the original `f520698a` source exposed a
 difference in the order of two Flatpak lists. The packager now canonicalizes
@@ -1403,6 +1416,10 @@ and migration of installed .NET profiles remain separate decisions and gates.
 
 ### Deferred Windows ARM64 tests
 
+The [optional test at `182d21a4`](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49001733246/job/150720254446)
+also returned Windows error 998. The separate ARM64 installer build and
+inventory passed. The same query remains required on local Windows x64.
+
 The [ARM64 workspace run at `d551680d`](https://github.com/VoltKraft/immich-folder-watch/actions/runs/47917418745)
 reported Windows error 998 while querying the link count on a newly
 opened NTFS original, before any rename or unlink. The watcher discards
@@ -2494,6 +2511,15 @@ original report is
 [Windows x64 compiler archives](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46257896577).
 
 #### Linux Digest proxy findings
+
+At [`182d21a4`](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49001738053)
+both configurations completed 40 queries over 240 files. The Rust tree
+and both SARIF hashes matched their receipts. The
+[Windows report](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49001738053/artifacts/16628368978)
+had no findings. The [Linux report](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49001738053/artifacts/16629548474)
+had the same three results and line fingerprints across the two rules
+listed below. The Linux gate still fails. The compatibility decision and
+the prior loopback observation stand. No rule or finding was suppressed.
 
 At `cf96c667` the [CodeQL run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/48994764883)
 covered 240 Rust source files and ran 40 queries per configuration without
@@ -5473,8 +5499,8 @@ file reads. [Ubuntu desktop evidence](rw02-native-gui.md#ubuntu-native-results-a
 | RI-AC04 | Open | Independent native safe-fs and integration reviews, adversarial failures and sentinels |
 | RI-AC05 | Open | Both start orders passed with active inventory and upload workers on [Fedora](rw02-instance.md#rust-startup-during-a-signed-worker-upload) and [native Ubuntu x64 and ARM64](rw01-storage-contract.md#installed-ubuntu-worker-restart-at-3d67a46). On [both Windows targets](rw02-instance.md#installed-windows-activation-at-d7c084c) the ordinary secondary reactivated the original primary in either order. Both Rust-primary and the x64 WPF-primary trials included orderly shutdown. The [ARM64 private WPF-primary trial](rw02-instance.md#installed-arm64-wpf-activation-and-quit-at-972adc6) completed through the shipping Quit and desktop restoration. On ARM64 Default the Quit was covered. The [Server 2025 x64 guard](rw02-cross-session.md#standard-user-console-and-rdp-handover-on-windows-server-2025-x64) excluded the same standard user's second Rust writer in both directions. With the installed x64 MSI, a new WPF process in the other session uploaded while Rust held both guards. Rust refused admission when WPF owned the pipe first. The [separate config-handle trial](rw02-cross-session.md#an-exclusive-configuration-handle-during-wpf-startup) prevented startup of the configured worker for the observed interval. The x64 candidate still needs complete old/new cross-session handover and durable shutdown checks. The ARM64 standard-user guard trial is optional. |
 | RI-AC06 | Open | The installed test Flatpak's notification appeared in GNOME Shell and disappeared from its open message list on [Fedora x64 and Ubuntu ARM64](rw02-portal-dialog.md#visible-gnome-notifications-on-linux-arm64). The [Server 2025 x64 GUI](rw02-windows-display.md#local-windows-server-2025-x64-display-trial) passed mixed DPI and RDP. The [x64 contrast trial](rw02-appearance.md#reversible-windows-server-2025-x64-contrast-on-a-named-scheme) passed both directions with exact restoration. The [x64 console](rw02-windows-services.md#visible-winrt-banner-on-the-local-windows-server-2025-x64-console) showed the ordinary WinRT notification and both labels. The [local x64 Explorer](rw02-windows-services.md#both-explorer-starts-on-windows-server-2025) activated both start modes. The x64 candidate’s assistive-technology, resource and graphics checks remain open. ARM64 display, contrast and Shell observations are optional. |
-| RI-AC07 | Open | [Job Notebook and product together on GNOME x64](../status.md#private-x64-candidate-at-cf96c667). Repeat on Windows x64 and complete dependency and profile isolation review. |
-| RI-AC08 | Open | The [installed 3.0.4 reference](rw01-installed-packages.md#installed-reference-on-all-four-hosts) passed native install, repair and uninstall on Windows and Ubuntu x64/ARM64. After a real upload, installed shipping workers resumed from Rust's live backup on both [Ubuntu](rw01-storage-contract.md#installed-ubuntu-worker-restart-at-3d67a46) and [Windows](rw01-storage-contract.md#installed-windows-worker-restart-at-c4d05b6) architectures. The [four private packages](candidate-artifacts.md) built at `cf96c667`. On x64, offline reconstruction, native upgrades and rollback after Rust sync activity remain open. |
+| RI-AC07 | Open | [Job Notebook and product together on GNOME x64](../status.md#private-x64-test-build-at-182d21a4). Repeat on Windows x64 and complete dependency and profile isolation review. |
+| RI-AC08 | Open | The [installed 3.0.4 reference](rw01-installed-packages.md#installed-reference-on-all-four-hosts) passed native install, repair and uninstall on Windows and Ubuntu x64/ARM64. After a real upload, installed shipping workers resumed from Rust's live backup on both [Ubuntu](rw01-storage-contract.md#installed-ubuntu-worker-restart-at-3d67a46) and [Windows](rw01-storage-contract.md#installed-windows-worker-restart-at-c4d05b6) architectures. The [four private packages](candidate-artifacts.md) built at `182d21a4`. Ubuntu x64 reproduced the archives and passed a GNOME Flatpak update after transfers. Independent reconstruction from the source archives, native Windows upgrade and x64 rollback remain open. |
 | RI-AC09 | Open | [Four development-build SPDX inventories](rw02-combined-sbom.md) and [corrected notice archives](rw02-combined-notices.md) reproduced from native Cargo logs and original sources. Independent review at `9f68c58` closed the Wayland, Plasma and ring findings. The [ordinary x64 portable packages](../status.md#portable-x64-programs-at-6a25a83f) ship their own SPDX and original notices verified against both sets of executable hashes. For `624609e7` the [Linux x64 source kit](../status.md#offline-build-of-the-portable-linux-archive) reproduced the portable archive and the complete Flatpak tested on GNOME from a clean Cargo build without network access. A GNOME editor relinked with a changed LGPL protocol uploaded to private Immich and reopened its saved mapping. The [private x64 MSI inventory and Windows source kit](../status.md#installed-x64-packages-at-cb1668f9) identify the cabinet, installed message resource and embedded WiX custom action. The extracted Windows source kit matched the original compiler source records. Final candidate inventories, object-level linkage and the remaining targets’ source and relink material are open. |
 | RI-AC10 | Open | Independent final review with no unresolved acceptance blocker and truthful complete handoff |
 
