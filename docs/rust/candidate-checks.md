@@ -221,6 +221,8 @@ for older application formats.
   registry switch. Both the proposed destination and its staging directory
   must refuse a new child profile. Resume and compare the donor, receipt,
   mappings and retained copies. On Linux repeat the [flush and WAL checks](../../tools/rust-qa/prototype/shipping-handover/README.md).
+- On Linux, repeat the [signed snapshot check](../../tools/rust-qa/prototype/shipping-handover/README.md#import-the-archived-signed-worker-profiles)
+  before the installed handover. Keep the matched WAL and SHM together.
 - Exercise shutdown during transfer, full disk, interrupted Apply, restore
   and supported old/new profile handovers with WAL. Check exact retained
   files and mappings on both sides. Retain recovery generations for review.

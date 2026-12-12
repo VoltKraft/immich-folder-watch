@@ -17,6 +17,40 @@ The launcher installs the original Flatpak inside a new user installation with p
 
 This is a loopback Immich API fixture. The separate [Immich server trial](../immich_server.py) exercises an actual server deployment. The Linux handover uses X11 to identify and quit the original Avalonia editor. The [GNOME test](../gnome_desktop.py) exercises the Rust desktop under Wayland.
 
+### Import the archived signed-worker profiles
+
+Use the Linux x64 package from `182d21a4`. Set `package` to its extracted
+directory and `handover` to the verified [x64 report ZIP](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49001733243/artifacts/16635103648).
+Both paths must be absolute. Keep the synthetic configuration and database
+files private. Use a Linux host with bubblewrap, OSTree, Flatpak and Python.
+Run from the repository root. The temporary system installation starts empty.
+
+```sh
+subject=x64
+qa=tools/rust-qa/prototype/shipping-handover
+bwrap --unshare-all --die-with-parent --new-session --clearenv \
+  --setenv PATH /usr/bin:/bin --setenv LANG C.UTF-8 --setenv HOME /tmp \
+  --ro-bind /usr /usr --symlink usr/bin /bin --symlink usr/lib /lib --symlink usr/lib64 /lib64 \
+  --ro-bind /etc /etc --proc /proc --dev /dev --tmpfs /tmp --tmpfs /run --dir /flatpak-system \
+  --ro-bind "$PWD/$qa/archived_import.py" /test.py --ro-bind "$package" /candidate \
+  --ro-bind "$handover" /handover.zip --chdir /tmp /bin/bash -ec \
+  'ostree --repo=/flatpak-system/repo init --mode=bare-user-only && /usr/bin/python3 -IB /test.py "$1"' check "$subject"
+```
+
+For the optional [ARM64 donor](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49001733243/artifacts/16634319616),
+set `subject=arm64` and use that ZIP. The worker remains x64.
+The script checks both input hashes and replays five database states in
+three fresh homes per state. It compares all four tables including row IDs,
+checks two reopens, confirms profile selection and refuses another destination.
+
+The archived live database has an upload only in its write-ahead log (WAL).
+Its shared-memory index (SHM) is absent. Require refusal with that incomplete
+pair. In the positive case SQLite creates the matching index on a separate
+scratch copy. The trial supplies this index alongside copies of the original
+database and WAL and checks that the worker leaves all three intact.
+This is a synthetic import check. Never add, regenerate or remove sidecars
+in a user's profile as part of this test.
+
 ### Import into a writable GNOME profile and return to .NET
 
 Use the Linux x64 desktop and worker from one extracted Rust package and a fresh output directory.

@@ -1,0 +1,151 @@
+"""Replay signed-worker snapshots against the private Linux x64 package inside a disposable namespace."""
+import argparse
+from contextlib import closing
+import hashlib
+import json
+from pathlib import Path
+import socket
+import sqlite3
+import subprocess
+import tempfile
+import zipfile
+
+
+WORKER = Path('/candidate/immich-folder-watch-worker')
+WORKER_SHA = 'd2f515d03a2753813f581d16e35ee660617caf9907807a3457972ff915a3c07b'
+# Actions run 49001733243, archived .NET 3.0.4 profiles at 182d21a4.
+ARCHIVES = {
+    'x64': '70b356db2a759309b4c2a3bbc5a1d540fd439e0cdfee7515c9342d8d3c1ace0b',
+    'arm64': 'd6ffe9cc2626d39b1e8ff3ded9816465539e12962c0bbf24546956ed83be5c63',
+}
+SNAPSHOTS = ('configured-shipping', 'original-sync-state', 'installed-returned', 'restarted-shipping', 'live-source')
+TABLES = ('sync_entries', 'sync_account_status', 'sync_timestamp_repairs', 'owned_albums')
+
+
+def digest(path):
+    with path.open('rb') as stream:
+        return hashlib.file_digest(stream, 'sha256').hexdigest()
+
+
+def rows(path):
+    with closing(sqlite3.connect(path.as_uri()+'?immutable=1', uri=True)) as db:
+        assert db.execute('PRAGMA integrity_check').fetchall() == [('ok',)]
+        tables = {name for name, in db.execute("SELECT name FROM sqlite_schema WHERE type='table'")}
+        return {name: db.execute(f'SELECT rowid,* FROM {name} ORDER BY rowid').fetchall()
+                for name in TABLES if name in tables}
+
+
+def donor(root, archive, prefix, snapshot, incomplete):
+    source = root/'.var/app/io.github.voltkraft.immich-folder-watch/config/immich-folder-watch'
+    source.mkdir(mode=0o700, parents=True)
+    (source/'config.yaml').write_bytes(archive.read(prefix+'shipping-upload.yaml'))
+    payload = archive.read(prefix+snapshot+'.db')
+    (source/'sync-state.db').write_bytes(payload)
+    reference = root/'reference.db'
+    reference.write_bytes(payload)
+    if snapshot == 'live-source':
+        # The retained WAL contains the only copy of the mapping. SQLite rebuilds
+        # its index on an independent scratch copy, never in the supplied profile.
+        assert not rows(reference).get('sync_entries')
+        wal = archive.read(prefix+'live-source.db-wal')
+        (source/'sync-state.db-wal').write_bytes(wal)
+        (root/'reference.db-wal').write_bytes(wal)
+        with closing(sqlite3.connect(reference)) as db:
+            assert db.execute('PRAGMA integrity_check').fetchall() == [('ok',)]
+            if not incomplete:
+                (source/'sync-state.db-shm').write_bytes((root/'reference.db-shm').read_bytes())
+            assert db.execute('PRAGMA wal_checkpoint(TRUNCATE)').fetchone() == (0, 0, 0)
+    expected = rows(reference)
+    assert set(expected) == set(TABLES)
+    assert len(expected['sync_entries']) == (2 if snapshot == 'restarted-shipping' else 1)
+    assert len(expected['sync_account_status']) == 1
+    return source, expected
+
+
+def trial(root, archive, prefix, mode, snapshot, incomplete=False):
+    source, expected = donor(root, archive, prefix, snapshot, incomplete)
+    env = dict(HOME=str(root), XDG_RUNTIME_DIR=str(root), FLATPAK_SYSTEM_DIR='/flatpak-system',
+               PATH='/usr/bin:/bin', LANG='C.UTF-8')
+    for key in ('XDG_CONFIG_HOME', 'XDG_CACHE_HOME', 'XDG_DATA_HOME', 'FLATPAK_USER_DIR'):
+        if mode == 'default' and key == 'XDG_DATA_HOME':
+            continue
+        (root/key).mkdir(mode=0o700)
+        env[key] = str(root/key)
+
+    def identity():
+        return {p.name: (p.stat().st_ino, digest(p)) for p in source.iterdir()}
+
+    before = identity()
+
+    def run(*args, refuse=False):
+        result = subprocess.run([WORKER, *args], env=env, cwd=root, stdin=subprocess.DEVNULL,
+                                capture_output=True, timeout=15)
+        assert identity() == before
+        if bool(result.returncode) != refuse:
+            raise RuntimeError(f'Unexpected worker exit {result.returncode} for {mode}, {snapshot}.')
+        return json.loads(result.stderr if refuse else result.stdout)
+
+    dest = root/'destination'
+    options = []
+    if mode != 'manual':
+        selection = run('select-profile', '--offer-import')
+        if incomplete:
+            assert 'importWarning' in selection and 'importOffer' not in selection
+        else:
+            offer = selection['importOffer']
+            dest = Path(offer['destination'])
+            assert dest.resolve().is_relative_to(root)
+            options = ['--expect-offer', offer['token']]
+    profile = ['--profile', dest]
+    if incomplete:
+        run(*profile, 'import-legacy', source, refuse=True)
+        assert not dest.exists()
+        return
+
+    run('inspect-legacy', source)
+    first = run(*profile, 'import-legacy', source, *options)
+    assert not first['alreadyImported']
+    for _ in range(2):
+        again = run(*profile, 'import-legacy', source)
+        assert again['alreadyImported'] and first['importedProfile'] == again['importedProfile']
+        active = dest/'active'
+        assert (active/'config.yaml').read_bytes() == (source/'config.yaml').read_bytes()
+        assert rows(active/'sync-state.db') == expected
+        for path in source.iterdir():
+            assert not (active/path.name).exists() or not (active/path.name).samefile(path)
+        info = run(*profile, 'describe')
+        assert info['revision'] == before['config.yaml'][1] and info['hasApiKey'] and info['lastSuccessfulSync']
+    for flags in ((), ('--background',), ('--offer-import',)):
+        assert run('select-profile', *flags)['path'] == str(dest)
+    assert run('describe')['revision'] == before['config.yaml'][1]
+    run('--profile', root/'second', 'import-legacy', source, refuse=True)
+    assert not (root/'second').exists()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('source', choices=ARCHIVES, help='Architecture of the signed .NET fixture')
+    args = parser.parse_args()
+    if not __debug__ or {name for _, name in socket.if_nameindex()} != {'lo'}:
+        parser.error('Require Python assertions and an isolated network namespace.')
+    archive = Path('/handover.zip')
+    if digest(WORKER) != WORKER_SHA or digest(archive) != ARCHIVES[args.source]:
+        parser.error('Unexpected worker or archived handover.')
+    passed = []
+    with zipfile.ZipFile(archive) as inputs:
+        config, = [name for name in inputs.namelist() if name.endswith('/shipping-upload.yaml')]
+        prefix = config.removesuffix('shipping-upload.yaml')
+        report = json.loads(inputs.read(prefix+'result.json'))
+        assert report['passed'] and report['configuredShippingUpload']['passed']
+        for mode in ('default', 'custom', 'manual'):
+            for snapshot in SNAPSHOTS:
+                with tempfile.TemporaryDirectory(dir='/tmp') as tmp:
+                    trial(Path(tmp), inputs, prefix, mode, snapshot)
+            with tempfile.TemporaryDirectory(dir='/tmp') as tmp:
+                trial(Path(tmp), inputs, prefix, mode, 'live-source', incomplete=True)
+            passed.append(dict(mode=mode, imported=SNAPSHOTS, missingIndexRefused=True))
+    print(json.dumps(dict(worker=WORKER_SHA, source=args.source, archive=ARCHIVES[args.source], passed=passed)))
+
+
+if __name__ == '__main__':
+    main()

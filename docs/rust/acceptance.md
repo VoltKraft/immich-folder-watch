@@ -65,6 +65,12 @@ resume and restart. The five mappings and transfer counts survived
 restart. Both installed trials passed again using the pinned packages.
 See the [replay receipts](candidate-artifacts.md#gnome-replay-receipts).
 
+The [signed reference snapshots](../status.md#installed-reference-comparison)
+at the package revision passed 30 imports and six incomplete-WAL refusals
+with the extracted Linux x64 worker. These results cover isolated imports.
+The installed launch-order experiment uses a separate test program and
+leaves full application handover unqualified.
+
 The [two-generation Windows trial](candidate-checks.md#repeat-the-private-msi-upgrade)
 now accepts the original 0.2.1870 and 0.2.1877 x64 MSIs. The host
 [media and cabinet checks](../status.md#private-windows-upgrade-media)
