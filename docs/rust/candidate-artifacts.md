@@ -126,3 +126,19 @@ before 26 December 2026.
 | [gnome-repair-portal](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49005101660/artifacts/16630601520) | `f0b9a28c4affc82f2244163a29bfa9ca6055c24694f4cb2424f8fb99aa43b0eb` |
 | [gnome-three-modes](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49005101660/artifacts/16630243608) | `e743daa59be34fb5e574fc2af6b5a0d9e926b9bf53d6c86b1211cced184ee147` |
 | [gnome-update](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49005101660/artifacts/16630536648) | `75c0fd377157fdbb6222b409cece3fa4427779b2f49e6e881da69719d8c37dbb` |
+
+## GNOME package rollback receipts
+
+The [replay at `062a5b08`](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49023435375)
+used the same control and candidate. Both package checksum lists and both
+Flatpak build receipts matched the previous run byte for byte. The update
+report includes the extra rollback, upload with the earlier editor and
+return to the candidate. Keep these ZIPs separate from the previous reports.
+
+| Report | ZIP SHA-256 |
+| --- | --- |
+| [gnome-repair-portal](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49023435375/artifacts/16638227057) | `33c7de09304290e9b63ea91b567181c10e14d088162c71aeb01424807b7c567f` |
+| [gnome-update](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49023435375/artifacts/16638187409) | `0dcb096247960c63e80d585f6c05ffaf7db8c2f35d171e2af6fd25f400810d9f` |
+| [checksums-control](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49023435375/artifacts/16637832357) | `898deb7fc0b86f08f9222d7f754bf571d49d5c41b756cbb24c667370ff806a1c` |
+| [checksums-candidate](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49023435375/artifacts/16637779344) | `3d80ce2b10ee16b9cfc072a4c5c97fcca069b6f6ea56ee74543162201bfde958` |
+| [gnome-three-modes](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49023435375/artifacts/16637364878) | `d46bab4e5fad35030aa1efe98e449a4f24eb85a2aaef3ea590df20e52d464f75` |

@@ -35,7 +35,7 @@ entries use the project's recorded Keep a Changelog 1.1.0 and SemVer 2.0.0
 references. No version changes are planned for this candidate.
 
 Next, use the [local x64 checklist](rust/candidate-checks.md) with the
-`182d21a4` packages and the `c131bf72` observer. A healthy local Windows
+`182d21a4` packages and the `062a5b08` GNOME observer. A healthy local Windows
 Server 2025 VM and a disposable GNOME login on target hardware are still
 needed. The Cloud host has no KVM device. Keep the
 [candidate assessment](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49001733243),
@@ -50,10 +50,32 @@ a downgrade, one further upload with the earlier editor and reapplication
 of the candidate. A temporary offline Flatpak installation in Cloud
 selected both expected commits and verified both executable hashes
 after each switch. Nested sandbox helpers reported permission errors.
-This local check covered the package changes only. The separate GNOME
-run must confirm the actual transfers, retained profile and uninstall.
+This local check covered the package changes only. The hosted runner exercised the desktop separately.
 All ten GNOME fixture tests, seven replay checks and 28 workflow tests
 passed.
+
+All five jobs of the [GNOME replay](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49023435375)
+passed at `062a5b08`. The two builds reproduced all six package hashes.
+GNOME Shell 46.0 and Immich 3.4.2 transferred one download and three
+uploads across six sessions. The number of transfers after each Quit
+was 2, 3, 3, 3, 4 and 4. Restoring `cf96c667` retained all three existing
+mappings. That version uploaded one more photo. Reapplying `182d21a4`
+retained all four mappings, the updated clock, settings, original files
+and database identity. A second launch activated the existing profile
+each time. Uninstall retained the final profile.
+
+The stock Documents portal again returned error 38 for a separate camera
+folder. The update trial required one failed item for that folder and
+no transfer of its unprotected file. The [repair and three-mode runs](rust/candidate-artifacts.md#gnome-package-rollback-receipts)
+both showed zero pending and zero failed after restart. The signed .NET
+handover, login and local hardware checks are still separate.
+
+The next trial repeats the switch after repairing the camera grant and
+removing one synthetic local photo while the watcher is running. It
+requires the same remote ID in recoverable trash and the exact local
+tombstone after both package switches and uninstall. Eleven GNOME
+fixture tests and seven replay checks passed, including rejection of
+a changed row ID, missing expiry, wrong asset or second deletion.
 
 ### Linux x64 build from the retained archive
 

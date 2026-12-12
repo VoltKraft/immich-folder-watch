@@ -65,6 +65,13 @@ resume and restart. The five mappings and transfer counts survived
 restart. Both installed trials passed again using the pinned packages.
 See the [replay receipts](candidate-artifacts.md#gnome-replay-receipts).
 
+The [installed GNOME rollback](../status.md#gnome-rollback-of-the-private-rust-package)
+retained the original download and two uploads, accepted a third upload
+on the earlier Rust version and returned to the candidate without
+transferring any file twice. The direct grant repair ran in a separate
+profile. RI-AC08 still needs rollback after deletion and repair and the
+corresponding local Windows checks.
+
 The [signed reference snapshots](../status.md#installed-reference-comparison)
 at the package revision passed 30 imports and six incomplete-WAL refusals
 with the extracted Linux x64 worker. These results cover isolated imports.

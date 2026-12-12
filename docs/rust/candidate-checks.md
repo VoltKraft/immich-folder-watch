@@ -183,7 +183,17 @@ Use the separate migration trials for older application formats.
    must show the candidate's existing transfers, upload one more photo
    and then yield to the same candidate commit. The final restart must
    retain the extra mapping without another transfer. Verify that
-   uninstall retains the resulting profile.
+   uninstall retains the resulting profile. Compare with the
+   [six-session report](candidate-artifacts.md#gnome-package-rollback-receipts).
+   For the stock portal with error 38, one camera file must remain
+   untransferred. Require zero failures after correcting its grant in
+   the separate repair trial. On that same stock portal, run the
+   [extended trial](../../tools/rust-qa/prototype/flatpak/README.md#native-package-builds)
+   in a fresh installation by adding `--check-trash-rollback` to the
+   update command and selecting another output directory. Verify
+   `retainedTombstone`, `trash-rollback` and `trash-reapply`. The chosen
+   asset must still be in the server trash. Verify the four remaining
+   server originals against the local files.
 
 2. Follow the [installation and update guide](../../tools/rust-qa/prototype/flatpak/README.md#install-in-the-test-account).
    Start from the application menu, sign out and back in with startup
