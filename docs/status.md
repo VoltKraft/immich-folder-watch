@@ -10,6 +10,25 @@ head `b95fb13b`. Its Rust tree matched `182d21a4`. All 20 original
 matched the recorded SHA-256 values before extraction. Local evidence is
 under `artifacts/rust/prototype/182d21a443d1ee9abe0ae5043bfc22d1c87e9c1d/local-1213/`.
 
+### Native GNOME checks at 182d21a4
+
+Fedora 45 x64 ran GNOME Shell 51.2 on private Wayland displays with
+synthetic media. The portable editor and worker hashes matched the
+installed Flatpak. Against isolated Immich 3.4.2, the first 378-byte
+photo survived restart as one asset. All three folder modes passed
+pause, resume and restart with five mappings, seven unchanged items
+and no pending, failed or repeated transfers. The native chooser,
+German restart, XDG startup toggle, permission draft including the new
+URL and explicit key requirement, and five appearance states passed.
+Job Notebook completed its hidden job beside the editor with a private
+StatusNotifierWatcher. These were isolated sessions with virtual monitors.
+Physical display, full account login and panel integration remain separate.
+
+The private Flatpak passed single-folder access and repair after the
+stock portal refused the required lock. All four Linux disk-full tests
+retained the original SQLite files, then reported one upload after
+recovery and none on restart. See the local `checks/` directory above.
+
 ### Interrupted publication on Linux
 
 Independent review identified two missed directory flushes on restart.
@@ -34,6 +53,17 @@ and 26 handle tests passed under a separate UID in a networkless container.
 Repeat the [profile](../tools/rust-qa/prototype/shipping-handover/README.md)
 and [album](../tools/rust-qa/prototype/README.md) checks on new packages.
 Both experimental ARM64 builds must also be repeated.
+
+At `9f26e517` two offline compiler source resolutions matched. Only
+the three safe-fs source hashes changed in each project inventory.
+The [Windows indices](../tools/rust-qa/combined-profile/ordinary/windows/README.md#reproduce-or-update-the-source-index)
+and inventory worker inputs were regenerated. Local Windows source
+staging and 23 compiler fixture tests passed. The Linux package workflow
+now checks the extracted worker against the first-start and import
+flush faults. Windows installer inventory checks the build's revision
+and architecture against the running job. Both workflows still run
+only on the rewrite branch. Release jobs require a separate main push
+or dispatch. No candidate can trigger stable distribution here.
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

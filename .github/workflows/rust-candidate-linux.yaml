@@ -46,7 +46,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install --yes --no-install-recommends build-essential binutils pkg-config \
-            flatpak ostree desktop-file-utils python3-gi gir1.2-glib-2.0 gir1.2-gdkpixbuf-2.0 librsvg2-common
+            flatpak ostree bubblewrap desktop-file-utils python3-gi gir1.2-glib-2.0 gir1.2-gdkpixbuf-2.0 librsvg2-common
           /usr/bin/python3 -B - <<'PYTHON'
           import gi
           gi.require_version('GdkPixbuf', '2.0')
@@ -140,6 +140,14 @@ jobs:
           tar -xzf "$OUT/portable/immich-folder-watch-$PLATFORM.tar.gz" -C "$trial"
           dir="$trial/immich-folder-watch-$PLATFORM"
           (cd "$dir" && sha256sum --check SHA256SUMS && grep -Fx "$GITHUB_SHA" REVISION.txt)
+          qa=tools/rust-qa/prototype/shipping-handover
+          cc -shared -fPIC -Wall -Wextra -Werror -o "$trial/import-flush.so" "$qa/import_flush.c"
+          bwrap --unshare-all --clearenv --die-with-parent --new-session \
+            --ro-bind /usr /usr --ro-bind /etc /etc --proc /proc --dev /dev --tmpfs /tmp \
+            --symlink usr/bin /bin --symlink usr/lib /lib --symlink usr/lib64 /lib64 \
+            --setenv PATH /usr/bin --chdir /tmp --ro-bind "$dir/immich-folder-watch-worker" /worker \
+            --ro-bind "$qa/successor_worker.py" /fixture.py --ro-bind "$trial/import-flush.so" /probe.so \
+            /usr/bin/python3 -IB /fixture.py /worker --flush-probe /probe.so > "$OUT/successor-flush.json"
           /usr/bin/python3 -B tools/rust-qa/prototype/profile_media.py "$dir/immich-folder-watch-worker" > "$OUT/profile_media.json"
           /usr/bin/python3 -B tools/rust-qa/prototype/profile_albums.py "$dir/immich-folder-watch-worker" > "$OUT/profile_albums.json"
           /usr/bin/python3 -B tools/rust-qa/prototype/pull_immich.py
@@ -157,6 +165,7 @@ jobs:
             artifacts/rust/candidate/accepted_upload.json
             artifacts/rust/candidate/profile_media.json
             artifacts/rust/candidate/profile_albums.json
+            artifacts/rust/candidate/successor-flush.json
           if-no-files-found: error
           retention-days: 14
 

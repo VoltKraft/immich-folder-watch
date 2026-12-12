@@ -30,6 +30,13 @@ remain available for follow-up.
 
 ## Candidate build evidence
 
+**Local verification on December 13.** The original `182d21a4` packages
+remain comparison inputs. The [local GNOME results](../status.md#native-gnome-checks-at-182d21a4)
+cover the first transfer, three modes, portal repair and Job Notebook.
+Two [interrupted publication failures](../status.md#interrupted-publication-on-linux)
+block acceptance of those binaries. The worker fixes at `9f26e517`
+require fresh builds on all four targets and native x64 checks.
+
 Use the [MSI recipe](../../tools/rust-qa/prototype/msi/README.md#compile-a-current-x64-and-experimental-arm64-pair)
 and [Flatpak recipe](../../tools/rust-qa/prototype/flatpak/README.md#native-package-builds)
 at the same Git commit. Record the Actions run, architecture, SHA-256,

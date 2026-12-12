@@ -55,6 +55,13 @@ The archive contains the following evidence.
 
 ## Reproduce or update the source index
 
+At `9f26e517` the retained registry and a fresh extraction of the cached
+crates produced identical selections with receipt SHA-256
+`65e991004ae69189b20e6ffae431962461a41683f80e70d329edd59fe7d06848`.
+Compared with `77ecfed4`, the three project inventories changed only
+the safe-fs library and its Linux and Windows adapters. Both Windows
+indices and the inventory worker now reference those sources.
+
 At `77ecfed4`, the retained registry and a fresh extraction of the cached
 crates produced the same 20 files for the four targets on Linux x64.
 Both offline runs recorded receipt SHA-256
