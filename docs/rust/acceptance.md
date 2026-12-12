@@ -47,6 +47,11 @@ At [`182d21a4`](../status.md#private-x64-test-build-at-182d21a4) all
 four packages built, both installer inventories passed and both Linux
 Flatpaks reimported. An independent Ubuntu x64 build reproduced the two
 portable and installed package pairs, including the upgrade control.
+A [fresh build from the retained x64 source ZIP](candidate-artifacts.md#linux-x64-archive-reconstruction)
+also reproduced all three candidate files without network access during
+dependency preparation or compilation. Both native package lists matched.
+Independent Windows x64 recompilation and installed rollback on both
+platforms remain open.
 The candidate passed initial setup against Immich 3.4.2, restart, the
 installed update with existing transfers, folder grant repair, uninstall
 and 19 additional GNOME sessions including Job Notebook. The [import

@@ -139,7 +139,7 @@ Verify `SHA256SUMS` inside the extracted program directory and compare
 for the Actions archive. It contains a project pack, original crate and
 font inputs and native package versions. Supply the pinned toolchain and
 the host packages separately. Compare the three SHA-256 values for the
-portable archive, Flatpak and receipt with the [independent rebuild](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49001733278).
+portable archive, Flatpak and receipt with the [archive reconstruction](candidate-artifacts.md#linux-x64-archive-reconstruction).
 Use the [standalone offline procedure](../../tools/rust-qa/prototype/offline/README.md)
 only with its separate kit containing `kit.json` and `rebuild.py`.
 Record the first differing input or file on a mismatch.

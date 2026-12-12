@@ -91,6 +91,25 @@ They cannot recover expired files.
 | [rust-portable-aarch64-experimental](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49001733318/artifacts/16628787430) | 28635056 | `ee6a539b31a64cb38f4ab8a3411772553fd2520e5030498ad80f67e5776e7cae` |
 | [rust-portable-x86_64](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49001733318/artifacts/16629020869) | 29756115 | `86dc58d0e2f1643a9675920e4a64188e02d164f7f9e7a388b16a6c00683b355b` |
 
+## Linux x64 archive reconstruction
+
+The [reconstruction at `97ef83ce`](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49011309039)
+used only the [original x64 source archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49001733318/artifacts/16629250490)
+for the project and its dependencies. The pinned Rust compiler and native
+Ubuntu tools were installed before entering the networkless namespace.
+The rebuilt portable archive, Flatpak and receipt matched all three
+candidate hashes. Flatpak reimport passed.
+
+Save the separate [comparison ZIP](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49011309039/artifacts/16633530328)
+with SHA-256 `43901e021f5f56df7a071df063534850fedc74d6a22f00cd94838886a1607cb8`.
+Its manifest lists all six inputs and outputs. The two native package
+lists each contain 1,225 lines and compare byte for byte.
+
+| File in comparison ZIP | SHA-256 |
+| --- | --- |
+| `SHA256SUMS` | `635a0ca14c6569e8f578eaaca190a22a2dee9ae7cc229e7aeec743decf7fa1ec` |
+| `native-packages.txt` and `replay-packages.txt` | `b4f50ecf7b8a50c4a82a4e7f8b7650e1f2686372933ab4942aae4845a904f141` |
+
 ## GNOME replay receipts
 
 The [independent Ubuntu run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49005101660)

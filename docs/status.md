@@ -49,9 +49,22 @@ The [archive procedure](../tools/rust-qa/prototype/flatpak/README.md#rebuild-x64
 uses a fresh checkout from the project pack. A local rehearsal with
 repacked inputs restored `182d21a4`, checked the workspace sources and
 verified 475 registry archives without fetching dependencies. All seven
-replay checks and 28 workflow tests passed. The full hosted comparison
-uses the original retained archive. Check its three output hashes and
-manifest before recording a reconstruction pass.
+replay checks and 28 workflow tests passed.
+
+The [Ubuntu 24.04 reconstruction](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49011309039)
+at `97ef83ce` restored `182d21a4` from the original source ZIP. The
+isolated build verified all 475 crate archives without downloads. The
+portable application, Flatpak and receipt each matched the candidate
+byte for byte. All six entries in the original manifest passed and both
+native package lists were identical across 1,225 entries. See the
+[archive receipts](rust/candidate-artifacts.md#linux-x64-archive-reconstruction).
+The [PR checks](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49011314746)
+passed. The [CodeQL comparison](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49011314843)
+found no Windows alerts. The three Linux rule IDs, locations and
+fingerprints matched `182d21a4`. That gate remains red. The separate
+[optional Windows ARM64 NTFS check](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49011309002/job/150754516536)
+returned error 998 again with the same Rust sources.
+Repeat the local x64 check before qualifying deletion behavior.
 
 ### Private Windows upgrade media
 
@@ -117,8 +130,8 @@ passed on x64 and experimental ARM64, including reimport. A separate
 used a fresh Cargo target without network access after acquiring the
 inputs. The SHA-256 values of the portable archive, Flatpak and receipt
 matched the regular build for both the candidate and the control.
-This checks the Ubuntu build paths. A standalone reconstruction with the
-downloaded sources, compiler and native package set remains separate.
+The [subsequent archive replay](#linux-x64-build-from-the-retained-archive)
+restored the candidate independently using the saved inputs.
 
 The packaged worker's SHA-256 was
 `d2f515d03a2753813f581d16e35ee660617caf9907807a3457972ff915a3c07b`.
