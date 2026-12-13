@@ -268,6 +268,15 @@ database contents and raw desktop recordings out of issue reports.
 
 ## Windows x64
 
+For `600e58ab` use the [Windows workspace](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49163138264/artifacts/16697346273)
+with SHA-256 `393454eb2be8150b0c64cb8f112214b031597b6971797ad704c07467642dfe67`.
+Use the [three NTFS profiles](../../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md#restart-after-importing-a-large-database)
+on a fresh encrypted disk. Compare all mapping and account fields,
+row IDs, timestamps, settings and the reservation on both starts.
+Use the [Linux removal marks](../status.md#large-imports-and-settings-recovery-at-600e58ab)
+as a separate comparison. Check the [guided second import](../../tools/rust-qa/windows-local/desktop-connection/README.md#repeat-the-import-after-wpf-transfers)
+on the standard desktop after returning to WPF.
+
 For `78c47669` use the [Windows workspace](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49155964593/artifacts/16694168286)
 with SHA-256 `7c679181ffd72ab32c5f1986d41f54a4796f320ab9619027d06fa52a2121c0cb`.
 Repeat the [NTFS comparison](../../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md#restart-after-importing-a-large-database)
@@ -453,6 +462,11 @@ if ((Get-FileHash -LiteralPath $dll -Algorithm SHA256).Hash -ne $record.eventMes
 ```
 
 ## Linux x64 with GNOME
+
+For `600e58ab`, check the [populated history](../status.md#populated-history-and-desktop-recovery-at-600e58ab)
+and both interruption points in each language with the matching desktop
+and worker. Keep the four first-generation restart cases separate from
+the twelve changed-source and resumption cases.
 
 Use a fresh GNOME Wayland account with the signed Freedesktop Platform
 and GL extension 26.08. Retain the matching portable tarball, Flatpak,

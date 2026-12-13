@@ -76,7 +76,7 @@ replacement once, and the next scan keeps its asset, album, row and clock.
 The donor, both local files and the original seal must survive both starts.
 The archived `473eca1e` report covers the smaller interrupted import only.
 
-For `78c47669`, pin the same full revision in `LARGE_IMPORT_REVISIONS` and
+From `78c47669` onward, pin the same full revision in `LARGE_IMPORT_REVISIONS` and
 `WAL_IMPORT_REVISIONS`. Keep the standalone DELETE case, then use a third
 fresh profile and loopback peer for `restart.largeWalImport`. Allow space
 for an additional large seed, frozen donor, staged database and backups.

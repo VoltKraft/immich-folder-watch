@@ -53,13 +53,15 @@ LINK_TESTS = {
     'publicationPair': (WORKER_BIN, 'legacy_import::tests::'
                         'interrupted_publication_requires_exactly_two_names_of_the_same_object'),
 }
-# The WAL comparison supplements the standalone control only for this candidate.
+# The WAL comparison supplements the standalone control for the listed revisions.
 WAL_IMPORT_REVISIONS = {
+    '600e58ab6a2d083fbb72faaf840f9a3d32cbd976',
     '9ada748036edc4e6d6feb8ef838fb05e4ac2767f',
     '78c476695b51adba2a429bcdaad1e8462fb63ecc',
 }
 # Pin the package commit after it is built. Keep older results on their original plan.
 LARGE_IMPORT_REVISIONS = {
+    '600e58ab6a2d083fbb72faaf840f9a3d32cbd976',
     '9ada748036edc4e6d6feb8ef838fb05e4ac2767f',
     '78c476695b51adba2a429bcdaad1e8462fb63ecc',
     '47f0cd280e290d86ebc2d60e041151a46dea7e20',

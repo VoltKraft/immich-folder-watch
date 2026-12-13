@@ -6282,6 +6282,72 @@ already requested at `600e58ab` use the earlier helper.
 | `watch-uid-01/evidence.sha256` | `952862aa32e8d73d313990c0fce0fe418153e42833537a84ee94003ff1b46af0` |
 | `transfer-uid-01/result.json` | `fa5f70e33de6b0f7264cad59ae3805ac430a691f901717a91c216b76e0ff95cc` |
 
+### Large imports and settings recovery at 600e58ab
+
+The [Linux x64 package](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49163141902)
+matched archive `16696488837`, SHA-256
+`1945b18dcbad61cdbafd873fc75ebb5c16520bf82401179bc376e5e7466a0f02`.
+Worker `98c92d3fa4865d6693ea6a2ff445d8b128c1d135a7b635148f49b9fe964c1da9`
+reopened the same selection and retained all rows across both settings
+exchange interruptions. Both removed-journal cases preserved the pending
+copy and opened a fresh destination with the returning source generation.
+The other twelve cases and ten controls matched. All eight registration
+and reservation reports passed, including upgrade controls from
+`448d53b9`, `0bbaf0d7` and `b97c7ae0`. Five signed snapshots imported
+for each of the default, custom and manual destinations. The three
+missing-index controls refused the import.
+
+Both the standalone and committed WAL trials covered six ordinary
+and four large imports each. With a 134,397,952-byte database each
+eligible replacement uploaded once and never again on restart. Both
+scans refused the substituted database. The native Windows comparison
+must use this package revision and its own workspace ZIP. Evidence
+below is in `artifacts/rust/prototype/600e58ab6a2d083fbb72faaf840f9a3d32cbd976/local-1213/`.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `first-donor-package-01/save.json` | `27ef42c851a91481157a0cac8ab8f20628b2a2de1451b1990242ec8a5d285e08` |
+| `first-donor-package-01/journal-removed.json` | `59412c384aed7e4643135594e18f3c8922c28d3699493a28e585cdd7fa1b2eb1` |
+| `changed-donor-01/current.json` | `fca5d35e80c783269998cdecadb7fe97848e0e149ce44e831e0e934c811ed8ad` |
+| `changed-donor-01/control.json` | `1a0b7f821de99fcc24cff8e80bb4027a0d6a176274728e6fd4f92be6eeab382e` |
+| `successor-01/evidence.sha256` | `6ab8d81ab11629dd1509c65bc67c312ecc23803b4313fae9c894a37c31590f77` |
+| `import-seals-01.sha256` | `e29ff6abc7c32bf1fbdc58da366b8484e2b854deea884abc8fbd85276ec46120` |
+| `archived-import-01.json` | `cf7e79e3372c814b100e838a36dbb7eb25795a527c1dbc0a5d6f6e34d3bdde26` |
+
+### Populated history and desktop recovery at 600e58ab
+
+The packaged Linux x64 worker opened a 282,521,600-byte database with
+a 20,632-byte WAL and 320,000 historical mappings. The independent
+row and ID digest matched
+`1ad2c3b6b64321da9172faa2ec22b06ac5203bb5eff0f97384a4050240e77110`.
+The original profile, receipt, first backup, identities and history
+clock survived. Row 320001 uploaded once and remained unchanged on
+restart. The trial took 79 seconds on one CPU within a 1,280 MiB
+cgroup including the page cache.
+
+The 134,397,952-byte database with a hot journal retained all 385
+clocks through recovery. Both returns to the .NET readers at 120 seconds
+and one tick later retained the expected IDs and timestamps. All
+nineteen recovery cases, five checkpoint suites and six shipping
+readbacks passed.
+
+On GNOME Shell 51.2 the two interruption points in English and German
+kept the prepared copy offline. The selected destination reopened
+with the latest YAML and eleven matching rows and IDs. No upload
+repeated. The private Flatpak passed both writer tests, ordinary
+folder selection and portal repair. The signed desktop reopened the
+portable import at 1/2/2 mappings. The installed update and portable
+return refused the unguarded copy, preserved the donor and finished
+with 1/2/3 mappings. Both Linux builds passed including experimental
+ARM64. Both Flatpak receipts matched the portable inputs and all
+twenty reviewed files for thirteen Cargo owners.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `large-populated-01/evidence.sha256` | `fbc99b67b500cea4f1c47538a1669c4f289be70c3e011300d7d4c8adbf0b3cba` |
+| `recovery-01/all-evidence.sha256` | `94a967abff1a81ffc1feeaaa62257b0745ec610a9201e0148215ec10f030bdb0` |
+| `desktop-imports-01.sha256` | `8d3c626b4e2e93e26ee218997277b3206c67fc4224c56baf0321d03912cae14e` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`
