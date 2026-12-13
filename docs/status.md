@@ -4042,6 +4042,73 @@ Windows tray trial. These debug observations do not qualify an installer.
 | `tray-wip-5-01/result.json` | `d69967f0edad4e2eeb710e1a6501276301fffec2316aa1400d2704ee69ec92fc` |
 | `tray-wip-6-01/result.json` | `5a58f56cc78396bcab30fb66d7d7eefb8d65ee61a5770dfd8383746337e74aa2` |
 
+### Windows storage comparison at 659dcc94
+
+The [offline guest](../tools/rust-qa/windows-local/storage.md#fresh-windows-installation-at-659dcc94)
+used a fresh encrypted disk without a backing image or network adapter.
+Windows Server 2025 x64 build 26100 ran the storage test in the standard
+account. All 40 C# assertions passed on .NET 10.0.12. Both WAL variants
+with version 99 were refused. The writable version 1 profile rolled back
+its provisional change. The finalized journal and the read-only database
+retained their original bytes. The shipping readers verified all four
+product backups, including upload, deletion and repair.
+
+The host verified 2,200 recorded files in the result archive. The guest
+acknowledged shutdown and the host removed the disk and destroyed the key.
+The storage workflow did not run at `6d89e7d4`. Its 47 included path
+filters and all 527 paths from the earlier storage compiler receipt were
+unchanged. This remains a `659dcc94` result.
+
+| Under `659dcc94…/local-1213/checks/win-storage-01/` | SHA-256 |
+| --- | --- |
+| `verified.json` | `8caa9899d8aa90ce13e2c0ef49da74653baee2962958fbc5d52c42aaf7ad2d3e` |
+| `returned/storage.zip` | `4f337b4b88be795c5374fcd7ec3c81d43846c8c4e4b3a1f027cc4c280fa178ee` |
+| `shutdown.json` | `f5ecc31eeddf9eb0342043d3734f5581b751014056670cdbc41164f91a7e1753` |
+| `encrypted-disk.json` | `f44275c85af0f659f75a93135a0560400dcf4722084c91b1cb01bc5418cae7a2` |
+
+### Packaged Linux tray and import checks at 6d89e7d4
+
+The extracted Linux x64 package passed all eight [tray comparisons](../tools/rust-qa/prototype/gnome_quit_check.md#quit-and-a-queued-tray-restart)
+on GNOME Shell 51.2. One ordinary schedule and seven busy schedules
+each logged exactly two starts and stops before relaunch and three
+of each after Quit. The saved album received all three photos. The
+editor kept the unsaved draft. Both executable hashes matched the
+original archive on every run. Rapid Close and Open retained the same
+owner and watcher. The pending permission check and pending login change
+both drained before exit.
+
+The [six ordinary and four large import cases](../tools/rust-qa/prototype/shipping-handover/imported_tombstone.md#large-first-backup)
+passed. All three eligible first backups retained their original files,
+identities, rows and seals through two starts. Each replacement uploaded
+once without a repeat. The substituted copy failed both scans. The
+[archived profiles](../tools/rust-qa/prototype/shipping-handover/README.md#import-the-archived-signed-worker-profiles)
+passed all 15 imports and three missing-index refusals.
+
+The [checkpoint comparison](../tools/rust-qa/prototype/checkpoint_container.py)
+passed under a separate UID. .NET 10.0.12 read both normal checkpoints
+and all three deletion and date repair generations. A rename left the
+asset alone. Removing the last link issued one recoverable trash request.
+Both overlapping bind mounts were refused. All eight recovery cases
+passed and the mixed profile retained four mappings.
+
+| Under `6d89e7d4…/local-1213/checks/` | SHA-256 |
+| --- | --- |
+| `tray-restart-1-01/result.json` | `0effb43d82c4ddc868bec978556451a4593b8d06878c9a03050d5741777a737f` |
+| `tray-restart-2-01/result.json` | `6487d71a32097f4ecdaed82621bfb2f8ff561375840ab15e3c80dbe845344862` |
+| `tray-restart-3-01/result.json` | `56b91d75cff26a26fcc8fae4b0aa2f0a4d2cd868329ff69926bcd981960206e5` |
+| `tray-restart-4-01/result.json` | `76e84115677dafcf62c9bdc5e59c443370640b3d7326802bd389eac57d138b4f` |
+| `tray-restart-5-01/result.json` | `383a2b209fc38ea130ff1e5c1fa8fb930319d05bab18ea32123981e9f137027d` |
+| `tray-restart-6-01/result.json` | `978a2b01c4263894f0b5f24da21ea23706793845eb3baa9725313606d3344ace` |
+| `tray-restart-7-01/result.json` | `fecc3007b80ab8c24d8c0f6808803d9b078eb2b83aee42b6d47d24ba31b5b7bb` |
+| `tray-restart-8-01/result.json` | `a68905c200e29f3923cd6621de4c9cae774d0ec47c950e1d6bfbe7b559091cb8` |
+| `gnome_rapid_activation-01/result.json` | `d7ae5619144ddae2c3933d49ebdbe3c0a656839976d7eb102fafdb9452a1614a` |
+| `gnome_quit_check-01/result.json` | `8ea92081d951e1907727c1c7be502054809a534abbca139def1a42629a965b55` |
+| `gnome_login_quit-01/result.json` | `5eb5563c83b6c44ea6506294944be8be44ee80ececfb51c418278b029b8f5920` |
+| `seal-linux-01/large.json` | `e66aa50b8d3a2e7b878124d20b120b26498abdb19c4cd827366a7928b7148925` |
+| `seal-linux-01/ordinary.json` | `a08a9bb59d5079b1074ebf9d0570a56d2572645cef401fcad4ec96d20b1db017` |
+| `archived-import-01.json` | `c4a513368e763c4025bbe6f43aa1d445f3d01515d181461bfe3144c9127c64b7` |
+| `ckpt-uid-01/result.json` | `a5d72fcce60e7dd238c74db2695f987413c5cf24d5392df1d705f4f8ceb10c79` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

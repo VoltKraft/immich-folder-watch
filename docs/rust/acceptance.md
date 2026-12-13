@@ -30,6 +30,13 @@ remain available for follow-up.
 
 ## Candidate build evidence
 
+The [packaged Linux checks at `6d89e7d4`](../status.md#packaged-linux-tray-and-import-checks-at-6d89e7d4)
+passed all eight tray schedules and the three related lifecycle checks.
+The [Windows storage comparison](../status.md#windows-storage-comparison-at-659dcc94)
+passed 40 C# assertions and four restarts at `659dcc94`. Its compiler
+inputs remain unchanged. The new Windows editor still needs its own
+desktop and installer results.
+
 The [four private packages](candidate-artifacts.md#large-import-recovery-at-659dcc94)
 built at `659dcc94`. All 20 archive hashes matched. The
 [packaged Linux checks](../status.md#packaged-linux-and-private-windows-media-at-659dcc94)
