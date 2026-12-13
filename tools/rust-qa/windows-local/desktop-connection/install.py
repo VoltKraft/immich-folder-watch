@@ -118,6 +118,8 @@ def observer_files(job, trial, output, *, compare_albums=False, compare_inventor
     files = {}
     if trial == 'product-budget':
         return runpy.run_path(str(HERE/'product_budget/observer.py'))['stage'](job)
+    if trial == 'screen-reader':
+        return runpy.run_path(str(QA/'shipping-handover/windows/screen_reader.py'))['stage'](job)
     if trial in ('ntfs-unlink', 'smb-loopback'):
         return files  # Staged with the selected workspace harnesses.
     if trial == 'upload-new-in-place':
@@ -415,6 +417,8 @@ def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=N
             check_cleanup_permissions=False, unlink_workspace=None, smb_workspace=None):
     if bool(smb_workspace) != (trial == 'smb-loopback') or (smb_workspace and (mode != 'encrypted-local' or service_rdp_guard or connected_service)):
         raise ValueError('SMB requires the isolated encrypted-local desktop without a network adapter.')
+    if trial == 'screen-reader' and (mode != 'encrypted-local' or service_rdp_guard or connected_service):
+        raise ValueError('The screen reader requires the encrypted-local desktop without a network adapter.')
     if bootstrap.digest(iso) != bootstrap.ISO_SHA or bootstrap.digest(python) != bootstrap.PYTHON_SHA:
         raise ValueError('The ISO or Python runtime differs from the verified input.')
     receipt = json.loads(receipt_file.read_bytes())
@@ -695,6 +699,11 @@ def launch(root, iso, max_file, drive, trial, disk_options=(), *, hot_space=Fals
             '-chardev', 'socket,id=console,path=console.sock,server=on,wait=off',
             '-mon', 'chardev=console,mode=control',
             '-serial', 'unix:finish.sock,server=on,wait=off']
+    if trial == 'screen-reader':
+        # Give the guest an output endpoint for speech initialization. No
+        # input device, host audio server, recording or audible playback.
+        args.extend(['-audiodev', 'none,id=silent', '-device', 'ich9-intel-hda',
+                     '-device', 'hda-output,audiodev=silent'])
     if service_rdp_guard:
         index = args.index('-nic')
         args[index:index + 2] = ['-netdev', 'user,id=ifwrdp,restrict=on',
@@ -813,6 +822,9 @@ def validate_result(inputs, desktop, result):
         raise RuntimeError('Guest identity or runtime inputs do not match the pinned trial.')
     if inputs['trial'] == 'product-budget':
         runpy.run_path(str(HERE/'product_budget/observer.py'))['verify'](inputs, desktop, result)
+        return
+    if inputs['trial'] == 'screen-reader':
+        runpy.run_path(str(QA/'shipping-handover/windows/screen_reader.py'))['verify'](inputs, desktop, result)
         return
     if inputs['trial'] == 'smb-loopback':
         runpy.run_path(str(HERE/'smb_loopback.py'))['verify'](inputs, desktop, result)
@@ -1097,7 +1109,7 @@ def save_result(output, inputs, stats, details):
     combined_membership = inputs['trial']=='guided-handover' and 'membershipControl' in inputs
     if ('firstStartControl' in inputs or 'batchControl' in inputs or 'albumControl' in inputs or 'syncInventoryControl' in inputs or 'hotJournalControl' in inputs or combined_membership or inputs['trial'] in
             ('three-folders', 'album-selection', 'build-language', 'log-target', 'cleanup-permissions', 'real-immich-https', 'real-immich-video', 'guided-return', 'desktop-consumer', 'tray-restart',
-             'offline-membership', 'membership-interruption', 'offline-connection', 'prototype-msi', 'installed-cutover')):
+             'offline-membership', 'membership-interruption', 'offline-connection', 'prototype-msi', 'installed-cutover', 'screen-reader')):
         original = output/'native-com1-result.json'
         original.write_bytes(payload)
         stats['nativeDesktopSha256'] = bootstrap.digest(original)
@@ -1476,6 +1488,11 @@ def observe(root, output, iso, inputs, stats, requested, backend, console_login=
                     if phase in (b'ERROR', b'ERROR64'):
                         diag = base64.b64decode(details, validate=True) if phase == b'ERROR64' else details
                         message = diag.decode('utf-8', errors='replace')
+                        if inputs['trial'] == 'screen-reader' and 'desktop' in stats:
+                            stats['screenReaderError'] = message
+                            if stop is None:
+                                stop = shutdown_guest()
+                            continue
                         if inputs['trial'] == 'product-budget' and 'desktop' in stats:
                             stats['productBudgetAccepted'] = False
                             stats['productBudgetError'] = message
@@ -1603,7 +1620,7 @@ def observe(root, output, iso, inputs, stats, requested, backend, console_login=
                                for event in stats['shutdownEvents']):
                         raise RuntimeError('The desktop test completed without a confirmed guest shutdown.')
                     if result is None:
-                        raise RuntimeError(stats.get('productBudgetError') or stats.get('rdpError', 'The guest exited before producing the UI result.'))
+                        raise RuntimeError(stats.get('screenReaderError') or stats.get('productBudgetError') or stats.get('rdpError', 'The guest exited before producing the UI result.'))
                     return
                 limit = 50*60 if inputs['trial'] in DEFERRED_OBSERVERS else 35*60
                 if inputs['trial'] == 'product-budget':
@@ -1717,7 +1734,7 @@ def main():
     parser.add_argument('--guest-ram-mib', type=int, choices=(2048, 3072, 4096), default=DEFAULT_GUEST_RAM_MIB,
                         help='fixed Windows guest RAM in MiB (default 2048)')
     parser.add_argument('--trial', choices=('connection-history','connection-details','log-target','tray-restart','real-immich','desktop-consumer','offline-membership',
-                                          'membership-interruption','upload-new-in-place','ntfs-unlink','smb-loopback','album-selection','cleanup-permissions','product-budget',*DEFERRED_OBSERVERS), default='connection-history')
+                                          'membership-interruption','upload-new-in-place','ntfs-unlink','smb-loopback','album-selection','cleanup-permissions','product-budget','screen-reader',*DEFERRED_OBSERVERS), default='connection-history')
     parser.add_argument('--log-target-control', nargs=2, type=Path, metavar=('OLD_ZIP','OLD_RECEIPT'),
                         help='Compare the archived worker before the foreign-target editor trial')
     parser.add_argument('--check-tray-restart', action='store_true',
@@ -1810,6 +1827,8 @@ def main():
     args = parser.parse_args()
     if bool(args.smb_workspace) != (args.trial == 'smb-loopback') or (args.smb_workspace and args.storage != 'encrypted-local'):
         parser.error('Use --smb-workspace with --trial smb-loopback --storage encrypted-local.')
+    if args.trial == 'screen-reader' and args.storage != 'encrypted-local':
+        parser.error('Use --trial screen-reader with --storage encrypted-local.')
     if bool(args.unlink_workspace) != (args.trial == 'ntfs-unlink'):
         parser.error('Use --unlink-workspace with --trial ntfs-unlink.')
     if bool(args.upload_new_ntfs_inputs) != (args.trial == 'upload-new-in-place'):
@@ -1920,6 +1939,8 @@ def main():
                 # Source files coexist with their generated DVDs. Scripts, firmware,
                 # screenshots and the optional exchange volume use the margin.
                 staging = 2*(args.python_zip.stat().st_size + application) + 128*1024**2
+                if args.trial == 'screen-reader':
+                    staging += 2*runpy.run_path(str(QA/'shipping-handover/windows/screen_reader.py'))['SIZE']
                 if args.unlink_workspace or args.smb_workspace:
                     with zipfile.ZipFile((args.unlink_workspace or args.smb_workspace)[0]) as workspace:
                         sizes = sorted(item.file_size for item in workspace.infolist() if item.filename.endswith('.exe'))

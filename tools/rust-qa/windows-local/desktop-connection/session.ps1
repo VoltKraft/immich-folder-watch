@@ -162,6 +162,7 @@ try {
         'log-target' { 'log_target.py' }
         'cleanup-permissions' { 'permission_report.py' }
         'tray-restart' { 'tray_restart.py' }
+        'screen-reader' { 'screen_reader.py' }
         'build-language' { 'build_language.py' }
         'real-immich' { 'real_immich_guest.py' }
         'real-immich-https' { 'real_immich_guest.py' }
@@ -259,6 +260,7 @@ try {
         $timeout = if ($job.mode -in 'prototype-msi','installed-cutover','ntfs-unlink') { 1500000 }
                    elseif ($job.mode -ceq 'product-budget') { 200 * 60 * 1000 }
                    elseif ($job.mode -eq 'smb-loopback') { 1200000 }
+                   elseif ($job.mode -ceq 'screen-reader') { 900000 }
                    elseif ($job.syncInventoryControl) { 3300000 }
                    elseif ($job.mode -in 'real-immich','real-immich-https','real-immich-video','guided-handover','guided-return','guided-repeat','three-folders','album-selection','cleanup-permissions','offline-membership','membership-interruption','offline-connection','upload-new-in-place') { 900000 }
                    else { 360000 }
@@ -307,7 +309,7 @@ try {
             }
             $errorText = $stderr.GetAwaiter().GetResult()
             $message = $errorText.Substring([Math]::Max(0,$errorText.Length-3500))
-            if ($attempt -eq 4 -or $job.mode -in 'upload-new-in-place','ntfs-unlink','smb-loopback','product-budget') { throw ('Observer exit ' + $process.ExitCode + ' ' + $message) }
+            if ($attempt -eq 4 -or $job.mode -in 'upload-new-in-place','ntfs-unlink','smb-loopback','product-budget','screen-reader') { throw ('Observer exit ' + $process.ExitCode + ' ' + $message) }
             $encoded = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($message))
             $port.WriteLine('IFW-DESKTOP OBSERVER64 ' + $attempt + ' ' + $encoded)
             $expectedLabel = 'IFWGUIR0' + ($attempt+1)

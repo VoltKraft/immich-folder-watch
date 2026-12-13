@@ -414,6 +414,10 @@ and editor PID in each case's `navigation` array. The standalone result is
 in `native-com1-result.json`. The portable sign-in result is in
 `build-language.json`.
 
+Use the [portable NVDA trial](../../prototype/shipping-handover/windows/screen-reader.md)
+on a separate fresh guest to check speech requests, keyboard focus and
+the protected API key field in both editor languages.
+
 The host requires both keyboard traces. For offline replay of archived
 language-only reports, pass `legacy=True` to `build_language.py`'s
 `verify` function. Those reports cover the earlier checks only. UI
