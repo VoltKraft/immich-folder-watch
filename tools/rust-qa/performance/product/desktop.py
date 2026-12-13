@@ -17,7 +17,7 @@ from gi.repository import Gio, GLib
 from flatpak_fixture import LAUNCH_BUS, prepare_runtime, setup_command, start_launch_bus
 from observe import quit_footer, window, witness
 from observe_apphost import output, signed_deployment
-from observations import DirectoryReads
+from directory_reads import DirectoryReads
 from run import APP, namespaces, require, save, sha
 from session import Subject, action, check_alive, checked_start, clock, observe, wait_for
 from worker_flow import KEY, Peer
@@ -370,7 +370,7 @@ def main():
     report = dict(completed=False, namespaces=namespaces(), revision=pins['candidate']['revision'],
                   workload=dict(files=budget.DIRECTORIES*budget.PER_DIRECTORY, trials=budget.TRIALS,
                                 seconds=budget.SECONDS, inputIntervalMs=budget.INTERVAL*1000,
-                                storage='tmpfs', mode='recursive uploadNew', frameCounter=bool(pins.get('probes'))))
+                                storage='tmpfs', directoryObserver='fanotify FID', mode='recursive uploadNew', frameCounter=bool(pins.get('probes'))))
     with ExitStack() as stack:
         session = desktop(stack, pins, report)
         empty, tree = HOME/'empty', HOME/'inventory'

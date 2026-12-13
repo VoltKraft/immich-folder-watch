@@ -1,5 +1,48 @@
 # Private Rust candidate artifacts
 
+## Import controls at 448d53b9
+
+The [Linux workflow](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49047051265)
+passed both package builds, the isolated Immich test and both GNOME
+jobs at `448d53b9d669cf6046438e48acc4ed4a20e4ef50`.
+The [x64 input archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49047051265/artifacts/16648495572)
+is pinned for independent reconstruction. Compare the portable
+SHA-256 `045fe54acf1f0859759036b91a8a668544af3c593538b0461706b779e6ebae94`
+and receipt `a4e172464b204ec718d89b76f1ef4b62ba120e8c33ad540f20214f9920a55ca1`
+with the bundle below. The private host helper uses the original
+OSTree commit `6b24399dc7c7bf1cd4dd661ec3f56b8f86771d0d724732947404673a12d6dbb6`.
+
+The [Windows x64 workspace](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49047051361/artifacts/16648420903)
+has SHA-256 `231fc857d87a6b4f6fb016ea9ff7d01039eec671532c61806acd8fe6638f7853`.
+All six exact test names are present in its three selected executables.
+The [Windows package workflow](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49047051371)
+passed both MSI builds and both inventories. All [20 archives](candidate-448d53b9.sha256)
+matched their original Actions digests. The x64 portable ZIP has SHA-256
+`cdb6e2af01f6223116a055ae246ce3b5008f27bc15610846e1d8eaf6553f32e7`.
+
+| Private package | SHA-256 |
+| --- | --- |
+| Windows x64 MSI 0.2.1910 | `e2d2a832df39591c8ae27b81383c2b2495a4d8d5d3a451c49be884372b6c5079` |
+| Windows ARM64 MSI 0.2.1910 (experimental) | `04726fb760f2207a4a126dadac79da185ee9e399cd14c04f50bb5f909ef43c5b` |
+| Linux x64 Flatpak | `8e0147575a894bff273c1b1e212ef348f7c20f765167db92816b92c540ad363a` |
+| Linux ARM64 Flatpak (experimental) | `70be78c2c4b0c826af4362df71db96d7c67c5a1d4dad3583dd97a2c8e68df97b` |
+
+## Repeated graphics recovery at 485cd259
+
+The [Windows](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49046138464)
+and [Linux](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49046138393)
+packages at `485cd2594085c51d0c252f498138a4a43b3eaf83` predate the
+WPF admission change. All [20 archives](candidate-485cd259.sha256)
+matched their Actions digests. The GNOME editor survived two independent
+graphics incidents in one session and passed the second guided import.
+
+| Private package | SHA-256 |
+| --- | --- |
+| Windows x64 MSI 0.2.1907 | `e3081753d673b111e3141e48497ccec81f18a1bf4838c9d9874c481c80137e69` |
+| Windows ARM64 MSI 0.2.1907 (experimental) | `17467fa2568d5494b428b9286135f9eb8c78287a49624542cba7543b8598ad1a` |
+| Linux x64 Flatpak | `5402b391e7d4baf3ad49286cc1000deddabcb1bc14b65b640b10643ad292cfea` |
+| Linux ARM64 Flatpak (experimental) | `766217120d8951e80ee26ea5e5db1a70c055f831b9d4be8b7faa50eb82928f87` |
+
 ## Recovery control at bfeb00c3
 
 The [Windows](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49043879168)

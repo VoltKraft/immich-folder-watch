@@ -19,8 +19,8 @@ establish that the Rust release package built successfully.
 
 | Experimental target | Required build | Rust release evidence |
 | --- | --- | --- |
-| Windows ARM64 | ARM64 MSI | [Private build and inventory](candidate-artifacts.md#replacement-build-at-a531bdfd) passed at `a531bdfd` |
-| Linux ARM64 | aarch64 Flatpak | [Private build and reimport](candidate-artifacts.md#replacement-build-at-a531bdfd) passed at `a531bdfd` |
+| Windows ARM64 | ARM64 MSI | [Private build and inventory](candidate-artifacts.md#import-controls-at-448d53b9) passed at `448d53b9` |
+| Linux ARM64 | aarch64 Flatpak | [Private build and reimport](candidate-artifacts.md#import-controls-at-448d53b9) passed at `448d53b9` |
 
 Keep ARM64 test failures, unavailable environments and untested behavior
 visible as diagnostics. They do not block release on their own. Never
@@ -52,7 +52,11 @@ confirmed the alignment cause and seven passing album cases at
 `bfeb00c3`. Both graphics recoveries and the second guided GNOME
 import passed at `485cd259`. Repeat the native x64 checks on a
 single revision with the [additional WPF and directory guards](../status.md#follow-up-on-ntfs-import-handling)
-before selecting a release candidate.
+before selecting a release candidate. At `448d53b9` the
+[installed GNOME comparison](../status.md#installed-gnome-comparison-at-448d53b9)
+failed five idle limits and had insufficient scan samples. An empty
+replacement of the previous active directory also blocked recovery.
+Both require new x64 evidence under RI-AC03, RI-AC04 and RI-AC06.
 
 Use the [MSI recipe](../../tools/rust-qa/prototype/msi/README.md#compile-a-current-x64-and-experimental-arm64-pair)
 and [Flatpak recipe](../../tools/rust-qa/prototype/flatpak/README.md#native-package-builds)

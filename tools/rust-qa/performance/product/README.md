@@ -2,7 +2,7 @@
 
 This [RI-AC06](../../../../docs/project.md) comparison uses the signed
 3.0.4 Avalonia Flatpak and the original
-[`a531bdfd` Rust Flatpak](../../../../docs/rust/candidate-artifacts.md).
+[`448d53b9` Rust Flatpak](../../../../docs/rust/candidate-artifacts.md).
 Both run in the same disposable GNOME Wayland session on one rootful
 Xwayland display. The common X11 path gives both clients the same mapping,
 close, tray activation and XDamage observations. Record native Wayland
@@ -20,7 +20,7 @@ the repository root with Python 3.12 or newer.
 
 ```bash
 qa=tools/rust-qa/performance/product
-out=artifacts/rust/prototype/a531bdf/offline/gnome-budget
+out=artifacts/rust/prototype/448d53b/offline/gnome-budget
 python3 -B "$qa/compare.py" --check-inputs
 python3 -B -m unittest discover -s "$qa" -p 'test_*.py'
 ```
@@ -86,7 +86,8 @@ before the first Rust launch.
   a 25 ms pause. Only requests started between the first and last observed
   directory reads enter the p95. Each scan metric needs five samples per
   trial, all 100 directories and at least two observed accesses per
-  directory. Inotify records enumeration activity. It cannot itself prove
+  directory. The observer uses unprivileged fanotify file handles on the private tmpfs.
+  This leaves the application’s inotify quota unchanged. Directory reads cannot prove
   two complete inventories or identify every file visited.
 - The [Linux budget rules](../linux.py) compare medians of the three
   trials. The timing allowance is the greater of 20% and 10 ms. For CPU

@@ -19,7 +19,8 @@ import xml.etree.ElementTree as ET
 
 
 HERE = Path(__file__).resolve().parent
-REPO = HERE.parents[2]
+# The comparison also imports the pure summary functions under /driver.
+REPO = HERE.parent.parent.parent
 OUTPUT = REPO / "artifacts/rust/performance"
 FORMAT = 1
 

@@ -22,7 +22,7 @@ METRICS = ['startup_ms', 'scan_close_p95_ms', 'scan_show_p95_ms',
 def scan_window(reads, events, started):
     counts = Counter(index for _, index in reads.events)
     if reads.overflow or len(counts) != DIRECTORIES or reads.count != DIRECTORIES:
-        raise ValueError('Incomplete directory enumeration or lost inotify events')
+        raise ValueError('Incomplete directory enumeration or lost directory events')
     first, last = reads.events[0][0], reads.events[-1][0]
     samples = [dict(input=action, at_ms=1000*(before-started), latency_ms=1000*(after-before),
                     finished_during_directory_reads=after <= last)

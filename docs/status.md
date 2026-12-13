@@ -428,6 +428,67 @@ fanotify on the synthetic tmpfs directories. All eleven unit tests
 passed. The subsequent `a531bdfd` smoke run verified both packages
 and their render controls on reopen. No host limits were changed.
 
+### Installed GNOME comparison at 448d53b9
+
+All [four builds](rust/candidate-artifacts.md#import-controls-at-448d53b9)
+passed. The hosted Immich 3.4.2 trial verified the same worker hash,
+ten permission checks, unchanged originals, restart without duplicates
+and recoverable trash. Both hosted GNOME jobs passed. The local
+media and album checks produced byte-identical reports to CI. The
+private Ubuntu helper built from the exported tree with a reviewed
+two-file patch passed 19 tests. Both source files match `f83ff77e`.
+Repeat the separate host build from that commit before testing migration.
+
+The [installed comparison](../tools/rust-qa/performance/product/README.md)
+ran on a single private GNOME Shell 51.2 display. It used the original
+Flatpaks on Xwayland, software graphics and unprivileged directory reads
+while the desktop account had no remaining inotify watches. No VM or
+compiler ran during the measurement. The test peer logged a broken
+pipe on shutdown. Both applications exited normally in all trials.
+
+| Median of three trials | .NET 3.0.4 | Rust | Limit | Result |
+| --- | ---: | ---: | ---: | --- |
+| Visible startup in ms | 1,019.05 | 331.07 | 1,222.857 | Pass |
+| Visible RSS in MiB | 229.781 | 137.746 | 252.76 | Pass |
+| Hidden RSS in MiB | 231.172 | 137.828 | 254.29 | Pass |
+| Visible CPU as % of one core | 0.733 | 5.066 | 1.733 | Fail |
+| Hidden CPU as % of one core | 0.8 | 5.799 | 1.8 | Fail |
+| Visible XDamage rectangles/s | 0 | 2 | 0.067 | Fail |
+| Hidden XDamage rectangles/s | 0 | 0 | 0.067 | Pass |
+| Visible render passes/s | 0 | 2 | 0.067 | Fail |
+| Hidden render passes/s | 0 | 1.933 | 0.067 | Fail |
+| Scan close p95 in ms | 14.179 | — | 24.179 | Open |
+| Scan reopen p95 in ms | 22.976 | — | 32.977 | Open |
+
+Each Rust scan covered all 100 folders but supplied only three samples
+per action during the reads. Five are required. The desktop now drops
+only consecutive identical idle reports. Explicit Open requests a
+native redraw as well as an egui wake. The renderer delays ordinary
+repaints of an invisible window by 100 ms. Repeat the measurement.
+
+The [interrupted successor test](../tools/rust-qa/prototype/shipping-handover/successor_worker.py)
+reproduced another blocked resume on the original package. A new
+empty directory at the original `active` path hid the reservation.
+An independent child profile then occupied the pending destination.
+New receipts pin the active directory identity. For older receipts
+the worker consults the stage when the original fence is unavailable
+or absent. With the local correction both an empty replacement and an
+earlier copy failed to release either name. Restoring the original
+allowed the import to resume, including when upgrading from `448d53b9`.
+All 39 worker tests, WAL checks and the separate media, log and album
+trials passed. Repeat with the packaged worker.
+
+The records below are under
+`artifacts/rust/prototype/448d53b9d669cf6046438e48acc4ed4a20e4ef50/local-1213/checks/`.
+
+| File | SHA-256 |
+| --- | --- |
+| `gnome-budget/probe-pair-01/reference-budget.json` | `f6634837086b05e7a46d870a2616f1f1114588c87437178c96404b4a9d47b2b4` |
+| `gnome-budget/probe-pair-01/result.json` | `d8baf64936943b63ba5332119eaf3010503d8321b37b869f9c7e580328eb22a2` |
+| `successor/successor_worker.json` | `a6b3c181255817b10a4f5441ee15625e20a6cf96a3d32d9d4e71734ebefc13c5` |
+| `active-fixed/successor_worker.json` | `e18740b9d8bebeeb279676ce86035e8c2bce1d90a7ce08cabc3d51101397d020` |
+| `active-fixed/successor_wal.json` | `2c517cc9b11103b283af047ca8e0aa70316e765a05cbd42e9fe1ab4f76f18c4c` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`
