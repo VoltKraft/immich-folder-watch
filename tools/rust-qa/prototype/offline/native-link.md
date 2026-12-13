@@ -64,3 +64,29 @@ It identifies the capture, per-program indices and shipped ELF hashes. The captu
 records the hashes of both raw linker maps and input archives. A fresh capture can
 contain different temporary rustc paths. ELF equality and the member contents are
 the reproducibility checks.
+
+## Hosted Ubuntu replay
+
+The [native link workflow](../../../../.github/workflows/rust-linux-link-replay.yaml)
+uses the original package archive pins from the
+[regular replay](../../../../.github/workflows/rust-linux-archive-replay.yaml).
+It fetches three pinned Python observers from the workflow commit into
+a separate read-only directory. The product and its build helpers come
+from the archived Git pack. The offline namespace has only loopback.
+
+After both release builds finish, [hosted_link.py](hosted_link.py)
+repeats the last Cargo unit for each executable under the same build
+lock. It requires the complete compiler unit records and both pre-strip
+hashes to match before accepting the independent LLD replays. The
+[SQLite and ring comparison](linked-objects.md) then reads the actual
+linker inputs and the worker in the rebuilt tarball. The job compares
+the entire tarball, Flatpak and receipt against the original digests.
+Only the archive manifest, capture summary, index summary, native
+object report and their checksums leave the runner. Raw linker inputs
+stay inside its temporary namespace.
+
+When selecting another package, update the original archive and three
+output pins in both workflows and [the checked receipts](../../../tests/linux_replay_pins.py).
+After observer changes review the three script hashes separately.
+Run `python3 -B -m unittest discover -s tools/tests -p 'test_linux*replay.py'`
+from the repository root.
