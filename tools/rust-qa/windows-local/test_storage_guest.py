@@ -109,14 +109,41 @@ class StorageGuestTest(unittest.TestCase):
                 self.assertEqual(trial.seed(directory, python, trial.MANIFEST), 'test-disk')
             self.assertFalse((directory/'seed').exists())
 
+    def actions_record(self):
+        return dict(id=trial.ARTIFACT, expired=False, name='rust-storage-windows-x64-'+trial.REVISION,
+                    digest='sha256:'+trial.ARCHIVE, workflow_run=dict(
+                        id=trial.RUN, head_sha=trial.REVISION, head_branch='rewrite/rust', repository_id=1152889808))
+
     def test_wrong_actions_record_prevents_download_use(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp)
-            (path/'storage.json').write_text(json.dumps(dict(id=trial.ARTIFACT, expired=False,
-                name='rust-storage-windows-x64-'+trial.REVISION, digest='sha256:'+trial.ARCHIVE,
-                workflow_run=dict(id=trial.RUN,head_sha=trial.BASELINE,head_branch='rewrite/rust',repository_id=1152889808))))
-            with self.assertRaisesRegex(ValueError, 'Actions artifact'):
-                trial.archive_input(path)
+            for key, value in [('id', 16677538825), ('expired', True), ('name', 'another-archive'),
+                               ('digest', 'sha256:'+'0'*64), ('workflow_run.id', 49117965736),
+                               ('workflow_run.head_sha', trial.BASELINE), ('workflow_run.head_branch', 'main'),
+                               ('workflow_run.repository_id', 0)]:
+                record = self.actions_record()
+                section, _, field = key.rpartition('.')
+                (record[section] if section else record)[field] = value
+                (path/'storage.json').write_text(json.dumps(record))
+                with self.subTest(key=key), self.assertRaisesRegex(ValueError, 'Actions artifact'):
+                    trial.archive_input(path)
+
+    def test_compiler_receipt_must_match_the_authenticated_archive(self):
+        expected = dict(revision=trial.REVISION, compilerRun=str(trial.RUN), target=trial.TARGET)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)
+            archive = path/(self.actions_record()['name']+'.zip')
+            for change in ({}, dict(revision=trial.BASELINE), dict(compilerRun='49117965736'),
+                           dict(target='aarch64-pc-windows-msvc')):
+                with zipfile.ZipFile(archive, 'w') as out:
+                    out.writestr('storage-build.json', json.dumps(dict(expected, **change)))
+                with self.subTest(change=change), patch.object(trial, 'ARCHIVE', trial.vm.SHA(archive)):
+                    (path/'storage.json').write_text(json.dumps(self.actions_record()))
+                    if change:
+                        with self.assertRaisesRegex(ValueError, 'native compiler receipt'):
+                            trial.archive_input(path)
+                    else:
+                        self.assertEqual(trial.archive_input(path), (archive, expected))
 
 
 if __name__ == '__main__':

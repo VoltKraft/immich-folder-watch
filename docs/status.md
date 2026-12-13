@@ -4575,6 +4575,29 @@ failed. No change was made to those checks.
 | `notice-reference-01/matches.json` | `0729dcd351772b27975e07a7a52bcbdd2c987dfe40275b5be011dccf16bd2ddd` |
 | `notice-reference-01/package-comparison.json` | `5f74c3311eeb195fe6e46d650c9a58f88798ab993bd6efd495d19d7e91cd8263` |
 
+### Import reservations and Windows inputs at fea47882
+
+All seven packaged Linux [registration and successor trials](../tools/rust-qa/prototype/shipping-handover/README.md#lose-the-first-registration-during-an-upload)
+and five older controls gave the expected results. Each active upload
+retained one request, acknowledgment and mapping on restart. The two
+older uploads each sent two requests. The current second import
+survived 4,097 unrelated entries in both parents and retained the old
+IDs. All six parent cases recovered after two refused flushes.
+
+The independently [linked process check](../tools/rust-qa/prototype/msi/process-guard.md#independent-x64-link-on-linux)
+matched the DLL in the x64 MSI byte for byte. Five Python tests and
+three Rust tests passed. The [storage compiler](../tools/rust-qa/windows-local/storage.md#fresh-windows-installation-at-fea47882)
+now supplies 531 first-party paths. Twenty of 161 PE files differ
+from `659dcc94`. Both offline discs and manifests matched. The six
+host tests passed. A fresh guest is required for the new native result.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `registration-01/registration-summary.json` | `35524a3b256e17e31762844cb258161c0f7cc7af933784e6d55af7691065d319` |
+| `registration-01/successor-flush.json` | `5c76964f81fd1d7c3b84a7feff282c01b46d21d01573a6dfb930a0c2989b6dbe` |
+| `guard-relink-01/process-guard.dll` | `4eae4154cf01481a9766a5321586518693f133ecf2b3701dc359f282aa3200fe` |
+| `storage-prep-01/comparison.json` | `9ce935cad7848b18cbe1afac05741d3a6f28168b69e963a553bddeeb4344386f` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

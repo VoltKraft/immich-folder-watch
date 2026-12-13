@@ -12,7 +12,7 @@ manifest, lockfile and AMD64 PE images. The private Windows runtime comes
 from the original 10.0.12 win-x64 distribution. Its `dotnet.exe` has
 SHA-256 `21a46f1e5235cf4e844b9de5429f0e198b9c97a41f0503a66442f1d639ca3ee6`.
 
-## Fresh Windows installation at 659dcc94
+## Fresh Windows installation at fea47882
 
 The [local supervisor](storage_guest.py) uses the [offline build guest](../prototype/offline/windows/guest_vm.py)
 to install Desktop Experience on a new encrypted system disk. It shares the
@@ -21,8 +21,8 @@ backing image. Both [retired disk chains](README.md) stay excluded.
 Use Linux with KVM and the same firmware, installation ISO, Python ZIP and
 host tools as the [desktop trials](desktop-connection/README.md).
 
-Put the original [compiler ZIP](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49117965736/artifacts/16677538825)
-named `rust-storage-windows-x64-659dcc94dbef2d72ad33e375680aad1db17186ba.zip`
+Put the original [compiler ZIP](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49133086170/artifacts/16684765717)
+named `rust-storage-windows-x64-fea47882d9e42d8743e26b331e1b099eb1ec18bf.zip`
 and its Actions artifact record `storage.json` in `$actions`. Set `$mingit`
 to the MinGit 2.56.1.2 x64 ZIP, `$runtime` to the .NET 10.0.12 win-x64
 ZIP and `$sdk` to the .NET SDK 10.0.401 win-x64 ZIP. From the project root
@@ -39,10 +39,18 @@ python3 -IB "$qa/storage_guest.py" run --actions "$actions" --media "$media" \
 
 `prepare` packs only the two Git trees and commits, checks the restored
 Windows source bytes against the original compiler record and verifies
-the extracted DVD. Two assemblies produced the same `storage.iso` with
-SHA-256 `55d7c12222c03161e554a7f3286f7651ef3333a73dcd43cb010c0050fa0fdd07`.
-The original compiler ZIP has SHA-256
-`c26ffe6c9fbe1c33faace90b3f0b6cde335699c014fd32ddfd343ec7a55be498`.
+the extracted DVD. The two preparations under `local-1213/checks/` in
+`storage-prep-01/media` and `storage-prep-02/media` produced byte-identical
+477,857,792-byte DVDs and manifests. All six host tests passed.
+`storage-prep-01/comparison.json` records which 20 of the 161 PE files
+changed since `659dcc94`. Run the new binaries in a fresh guest to verify
+their storage behavior.
+
+| Input | SHA-256 |
+| --- | --- |
+| Original compiler ZIP | `c9b46305f0398b61851ce271e228570197f02a11ed676b8601aa3ccf5ff8e850` |
+| `storage.iso` | `1a27cc47159b80082ab4dace82c44380040e01ead0700dfd81beadfa79ce9020` |
+| `inputs.json` | `7219e9595261cbe3bd0444c39663cea00a3e6e98c5259584cd9d0b2827ad48e8` |
 
 Only `run` starts the VM. After sign-in cleanup the [standard-user task](storage_guest.ps1)
 runs the [DVD launcher](storage_guest_run.py) as `IFW-QA25\ifw-ui`.
@@ -54,6 +62,19 @@ receipts, every recorded file, the original WAL and journal families,
 the four product snapshots and the .NET readback. A completed run writes
 `verified.json` after shutdown and disk and key disposal. If the task
 fails, inspect `returned/stderr.log` and `serial.log` and start a fresh run.
+
+## Fresh Windows installation at 659dcc94
+
+To reproduce the earlier comparison, use the [original host recipe at
+`79b81cc3`](https://github.com/VoltKraft/immich-folder-watch/blob/79b81cc357eaf7b8f952a1cf05a1045775029d1c/tools/rust-qa/windows-local/storage.md#fresh-windows-installation-at-659dcc94)
+with its matching supervisor and the [original compiler archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49117965736/artifacts/16677538825).
+The compiler revision was `659dcc94dbef2d72ad33e375680aad1db17186ba`.
+
+| Input | SHA-256 |
+| --- | --- |
+| Original compiler ZIP | `c26ffe6c9fbe1c33faace90b3f0b6cde335699c014fd32ddfd343ec7a55be498` |
+| `storage.iso` | `55d7c12222c03161e554a7f3286f7651ef3333a73dcd43cb010c0050fa0fdd07` |
+| `inputs.json` | `d6f32234b2f5a85bdada321f658213e1e54353896c387ff0f6084fa34ec755f6` |
 
 ## Run the adapter inside the guest
 
