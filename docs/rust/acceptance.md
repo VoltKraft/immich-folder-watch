@@ -30,6 +30,22 @@ remain available for follow-up.
 
 ## Candidate build evidence
 
+The [four c4612411 builds](../status.md#private-builds-and-offline-inputs-at-c4612411)
+and both hosted GNOME runs passed. The [tray and Job Notebook test](../status.md#tray-focus-and-job-notebook-at-25221fec)
+verified foreground and keyboard focus at `25221fec`. Independent
+[Windows and Linux links](../status.md#independent-reconstructions-of-25221fec)
+reproduced that same earlier pair.
+
+The [Linux x64 package at c4612411](../status.md#linux-import-capacity-and-desktop-restart-at-c4612411)
+passed the 29th import, retry, desktop restart and scaling checks.
+The [interrupted first start](../status.md#process-loss-before-the-first-imported-scan)
+reproduced a blocked upload on this package. The fixes for that failure,
+[saving settings before the first scan](../status.md#first-scan-after-saving-imported-settings)
+and [initial device creation](../status.md#first-graphics-device-on-gnome-x64)
+passed development checks. Repeat with the next package pair. The
+[Windows scaling result](../status.md#windows-display-scaling-at-db0ade09)
+applies to the earlier Windows x64 build.
+
 The [25221fec packages](candidate-artifacts.md#tray-focus-and-import-retry-at-25221fec)
 passed the four builds. [Linux imports](../status.md#linux-import-protections-at-25221fec)
 passed the active-lock and second handover comparisons. The
@@ -46,7 +62,7 @@ worker. The GNOME editor passed the second import, Settings return,
 rapid activation, both pending Quit checks and the scale change.
 The [Windows tray control](../status.md#windows-tray-focus-after-minimizing-at-df8cb56f)
 restored the editor but left its invisible tray receiver in front.
-The correction at `00769d62` still needs the native x64 test. The
+The correction at `00769d62` passed the native x64 test at `25221fec`. The
 [independent package comparisons](../status.md#hosted-reconstructions-of-df8cb56f)
 reproduced the previous `df8cb56f` executables on both systems.
 
@@ -2724,6 +2740,17 @@ original report is
 [Windows x64 compiler archives](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46257896577).
 
 #### Linux Digest proxy findings
+
+At [c4612411](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49088325437)
+the [Windows report](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49088325437/artifacts/16666097871)
+passed with zero alerts. The [Linux report](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49088325437/artifacts/16665837268)
+failed on the same two open findings at lines 28 and 29 of
+`digest_proxy.rs`. Both ran 40 queries. All 241 source hashes per target
+matched Git. The verified SARIF SHA-256 values were
+`06aedb8dc69dfa103c981380ac1295b42b714d4a855441f5e9e85338ea8e8f07`
+on Windows and
+`43ea1aa78d7b49d84fa3c890880587ed9cce331c19a56153f82562804df2c064`
+on Linux.
 
 At [25221fec](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49085531970)
 the [Windows analysis](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49085531970/artifacts/16664567395)

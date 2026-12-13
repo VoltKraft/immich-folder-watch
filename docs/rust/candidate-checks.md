@@ -1,5 +1,12 @@
 # Private x64 candidate checks
 
+Use `c4612411` for the [first backup interruption](../../tools/rust-qa/prototype/shipping-handover/imported_interruption.md)
+control. Compare the next package before and after the first seal,
+including an identical database replacement after process loss.
+Repeat the [pre-scan language change](../../tools/rust-qa/prototype/shipping-handover/imported_tombstone.md)
+and the [cold graphics start](../../tools/rust-qa/prototype/gnome_first_device.md).
+Check one refusal and two refusals separately from a later device loss.
+
 Use the [0.2.2028 packages](candidate-artifacts.md#tray-focus-and-import-retry-at-25221fec)
 as the prior Windows installer and Linux control for the
 [29th profile import](../../tools/rust-qa/prototype/shipping-handover/receipt_limit.md).

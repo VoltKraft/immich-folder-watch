@@ -2793,6 +2793,74 @@ The 128 MiB shared history budget remains a limit on verifying older rows.
 | `interruption-corrected-03.json` | `2201e7c0d2e244025d1809bd38db49b58ee84aa5a4f133a2ed7aaf09351f1660` |
 | `imported-tombstone-corrected-03.json` | `3f402b07232c4dbd764844efba5999fb97a528497c96d46c0b96bdb228daf565` |
 
+### Tray focus and Job Notebook at 25221fec
+
+A fresh encrypted Windows Server 2025 x64 guest ran both packaged
+applications as a standard user. The [minimized editor](../tools/rust-qa/prototype/shipping-handover/windows/tray-minimized.md)
+was hidden during an upload. Open GUI returned the original foreground
+window and keyboard focus with the edited draft and same watcher during
+a pending saved check. Two Restart clicks left two watcher starts and
+two stops overall. Both original asset IDs reached the saved album.
+In the separate pending Quit test the watcher stopped before release of
+the check. The checker, watcher and editor all exited 0.
+
+Job Notebook stayed hidden during the job and at completion. Tray Open
+and Quit worked. It restarted hidden, the second activation selected it
+and its setting remained on. The result matched the native serial data
+and passed the host validator. The 3 GiB guest acknowledged shutdown
+at 1,148.6 s. Scratch and encrypted disk were removed and the key
+destroyed. The host corruption count stayed at 725. SHA-256 under
+`25221fec…/local-1213/checks/win-tray-notebook-03/` was
+`a8999187ffa180b64dcfc98f41550d78dfeb569b6792c92cf8dbe50e81d37bd2`
+for `result.json` and
+`df04e9f016f971d0bbfcdf098162dfe668557c59fdf7673951db0e741fa5625c`
+for `native-com1-result.json`.
+
+### Independent reconstructions of 25221fec
+
+The [archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49088321501)
+and [native link](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49088321596)
+builds at `c4612411` reproduced the previous Linux x64 package's six
+digests. Both system inventories matched across 1,225 packages.
+The independent [Windows links](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49088321498)
+matched the original desktop and worker with indexes of 166 and 173
+files. The native source checks covered 31 object members, regenerated
+all 12 ring assembly outputs and checked 242 instructions across the
+two Fiat routines. The missing author list remains a notices question.
+
+| Local `25221fec…/local-1213/checks/` report | SHA-256 |
+| --- | --- |
+| `native-provenance-01.json` | `e9fe2478551fbcecea318e17d888e93bca8854a109717ab12bf9d7926a8701ba` |
+| `assembly-regeneration-01.json` | `34da9c39a1c4f55144cccf2568d7cbfe0742f39fa32533006a619062e133fc98` |
+| `fiat-independent.json` | `36f7310d7dd282a5bb9c0e9e382cfde1fbbe5ae0045b316153bcf881ad97ffb9` |
+
+### Private builds and offline inputs at c4612411
+
+All [four builds](rust/candidate-artifacts.md#import-capacity-and-windows-ime-at-c4612411)
+passed and the 20 Actions archives matched their original digests.
+Local MSI inventory regeneration reproduced all eight companion records
+and 12 installed files on both architectures. Each SPDX report still
+contains 11 NOASSERTION entries. The reimported Linux x64 OSTree files
+matched. Both font checks agreed. The authenticated update inputs from
+0.1.4 and 0.2.2028 both target 0.2.2038. The local offline compiler
+and MSI discs each matched an independent second preparation.
+Their guest runs remain open. Both hosted GNOME runs passed.
+[Linux CodeQL](rust/acceptance.md#linux-digest-proxy-findings)
+remains red on the two proxy findings.
+
+| Evidence | SHA-256 |
+| --- | --- |
+| `checks/independent-inventory.json` | `db5074b07ae07aa66e5487bd7e93afc2393f440360e6202f1daab9e7c58acffd` |
+| `checks/package-fonts-01.json` | `0d9f1a6153ee4f1378ef65cdfa51b96efa9b4ceb9cda8ac19c1d4877e1fb7f73` |
+| `checks/msi-control-prep/msi-inputs.iso` | `62b6f520685a70bb25d45443b23fa66400c5286583dbd239a1c16b62c08c283a` |
+| `c461241/offline/windows-current/candidate-media/compiler.iso` | `d0bb94fe752e984bf00d1455069ad5ef6e6291d6e7aa9c40c686bf0ad05c8850` |
+| `c461241/offline/windows-current/media-comparison.json` | `441983e29c3cc2a9a32b382dd0b70cda4f0d5c22f2abc31b9dbe367e07c75f9c` |
+
+The Windows test suites passed 45 handover, 67 MSI, 74 offline and
+127 desktop-connection cases. The additional desktop disk reserve case
+passed on its own private tmpfs. The tools suite ran 224 tests with
+five skips and no failures.
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

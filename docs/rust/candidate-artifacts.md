@@ -1,5 +1,29 @@
 # Private Rust candidate artifacts
 
+## Import capacity and Windows IME at c4612411
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49088344105)
+and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49088346968)
+passed at `c4612411aa52b1e4f570326342305e8452f4096e`.
+All [20 original archives](candidate-c4612411.sha256) matched Actions.
+Both installer inventories and both Flatpak reimports passed.
+The [Linux x64 first scan](../status.md#process-loss-before-the-first-imported-scan)
+remains the control for a lost mapping checkpoint. Use this pair to verify
+the updated Windows composition handling independently of the next fixes.
+
+| Private package | SHA-256 |
+| --- | --- |
+| Windows x64 MSI 0.2.2038 | `34542dcd5042228679fcdee4e6214af3bcf6baddb250232ff1f9291c2ef63025` |
+| Windows ARM64 MSI 0.2.2038 (experimental) | `8b4ebe8ee3dfe618eb6edfacc7dd0d5d5e3d622105768fada275ae1e86d49e41` |
+| Linux x64 Flatpak | `d42ca5b449cb146efdf91b02d7be8f0265f84a13e6296f33e08d82ae09838d7e` |
+| Linux ARM64 Flatpak (experimental) | `43d8a23599c2ebb46dbbb0eb2b8aba411124f107e88ffa81da38e0f27b67b12c` |
+
+The [x64 workspace](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49088321500/artifacts/16666295603)
+matched SHA-256 `d97702e20c5b1a66d474c17992faa8cdeb65d7183b54497a12eeab238b45cf8f`.
+The portable ZIP matched `18e46b35c4ade68ccd3350ff08dea9eda4592217c43313464fddb432c0322611`.
+Use x64 ProductCode `{C9DBAACD-44F2-5189-BC20-838275059657}` and
+the authenticated 0.2.2028 and 0.1.4 predecessors on separate guests.
+
 ## Tray focus and import retry at 25221fec
 
 The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49085539906)
