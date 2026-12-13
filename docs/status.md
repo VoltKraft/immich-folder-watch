@@ -277,6 +277,30 @@ All 71 desktop tests and Clippy passed. Repeat with the packaged pair.
 | `graphics-import-07/result.json` | `d8ec0997a9d8546c1fb22367fb9cf90a2ae9dbe176c885d470224f139d096307` |
 | `graphics-import-08/result.json` | `dddde2e1538cef844a769a909318ad41f7075d00f31e90e41c65927e5d074eda` |
 
+### Two independent failures in the same editor
+
+The extracted `bfeb00c3` editor passed one simulated Vulkan device loss
+on GNOME. After 367 healthy frames, a keystroke and a transfer, a second
+loss left the last image on screen. The original watcher stayed alive.
+Explicit activation restored the editor, but automatic recovery failed.
+The [paired observer](../tools/rust-qa/graphics/paired_submit.py) drains
+the private software queue before each fault. No host device was reset.
+
+The local correction gives a working surface another recovery attempt
+after a redraw following input or five seconds since its first draw.
+The device callback wakes the event loop directly. Two GNOME repeats
+restored the editor automatically both times, retained focus, continued
+editing the draft and quit normally with one upload and one watcher.
+All 72 desktop tests and Clippy passed. Windows DX12 remains unverified.
+The reports below are under `artifacts/rust/prototype/bfeb00c3d15cdc2024698ae82cc0d7e60430f3d4/local-1213/checks/`.
+
+| Report | SHA-256 |
+| --- | --- |
+| `graphics-release-loss/result.json` | `b09339531e800bc95eb6a35b7aa2e7eecd5c3dca4842459800add2fd2aaddd7f` |
+| `graphics-second-control-02/result.json` | `aba5020ea8fa4fcbe5bc0f26865e039b761b679e764e6ae9323b6b69fbc6dc7f` |
+| `graphics-paired-01/result.json` | `4329adb29973ba9ce2fff2c60bdebdb2c8e691046992e8ca0a28a7b510bc4194` |
+| `graphics-paired-02/result.json` | `745df6f6b79654506ef7a98366c227d19aa729f719147a8b3fb66a12c88d8fa0` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

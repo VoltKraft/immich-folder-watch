@@ -75,6 +75,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - The Rust editor can reopen after losing its graphics device while keeping the unsaved draft, keyboard focus and running folder watcher.
+- A second graphics failure after the editor has recovered now opens a fresh window automatically.
 - A confirmed .NET profile import now waits for the worker even if the graphics device fails. Reopening the dialog preserves the pending operation.
 - After an interrupted first start, the Rust worker confirms the profile marker is saved before changing settings or transfer history.
 - On Linux, retry saving an interrupted album recovery move before marking the original as removed. Keep the mapping if any directory write fails.

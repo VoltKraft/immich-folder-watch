@@ -15,6 +15,9 @@ probe=artifacts/rust/graphics/quiesced-submit-01/subject/submit-observer/libvulk
 python3 -B "$qa/gnome_graphics.py" "$package/immich-folder-watch" "$probe" "$checks/control" --control
 python3 -B "$qa/gnome_graphics.py" "$package/immich-folder-watch" "$probe" "$checks/loss"
 python3 -B "$qa/gnome_graphics.py" "$package/immich-folder-watch" "$probe" "$checks/outage" --outage
+python3 -B "$qa/../graphics/paired_submit.py" "$checks/paired"
+python3 -B "$qa/gnome_graphics.py" "$package/immich-folder-watch" \
+  "$checks/paired/submit-observer/libvulkan.so.1" "$checks/twice" --second-loss
 for action in complete quit; do
   python3 -B "$qa/gnome_graphics.py" "$package/immich-folder-watch" "$probe" "$checks/import-$action" --import-loss "$action" || exit 1
 done
@@ -25,6 +28,11 @@ In the loss run observe the original surface unmap, a new surface map,
 the recovery notice and new frames. In both runs require the focused
 unsaved album name, another keystroke, exactly one upload by the same
 watcher and unchanged saved settings after discarding the draft.
+For two independent losses, use the [paired observer](../graphics/paired_submit.py).
+Require the new surface to accept keyboard input and present frames for
+at least six seconds before arming another fault. Check two queue drains,
+two automatic replacements and a single transfer. An explicit activation
+after a frozen frame helps diagnose a failure and does not count as a pass.
 The outage case hides only the editor's temporary ICD manifest through
 the automatic retry and two explicit activations. Restore it and check
 the same window state. The [import cases](gnome_graphics_import.py)

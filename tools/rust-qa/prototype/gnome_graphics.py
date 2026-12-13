@@ -1,4 +1,4 @@
-"""Observe one private software Vulkan queue failure in the ordinary GNOME editor."""
+"""Observe private software Vulkan queue failures in the ordinary GNOME editor."""
 import argparse
 from contextlib import ExitStack
 import hashlib
@@ -16,6 +16,7 @@ import time
 
 ROOT = Path('/qa')
 OBSERVER = '23464be87e739c7e3cb7cedf47d066164e587e4450fce7b7eac990d1cc09b0f3'
+PAIRED_OBSERVER = 'aa519480912311106c97418edb8d7bc60a146b653f1f7c1b3fe2536856853e0b'
 
 
 def sha(path):
@@ -32,14 +33,21 @@ def replaced(events):
             and any(e['event'] == 'map' and e['surface'] != old for e in events[1:]))
 
 
-def isolated(exe, observer, out, control, import_loss=None, outage=False):
+def paired_signals(log):
+    idle = 'GRAPHICS_DRIVER_QUEUE_IDLE result=0 '
+    lost = 'GRAPHICS_DRIVER_SIGNAL vkQueueSubmit returned VK_ERROR_DEVICE_LOST after VK_SUCCESS'
+    return [line.startswith(idle) for line in log.splitlines() if line.startswith(idle) or line == lost] == [True, False]*2
+
+
+def isolated(exe, observer, out, control, import_loss=None, outage=False, second_loss=False):
     qa = Path(__file__).resolve().parents[1]
     sys.path.insert(0, str(qa / 'performance'))
     from linux import namespace
-    assert exe.name == 'immich-folder-watch' and sha(observer) == OBSERVER
+    assert exe.name == 'immich-folder-watch' and sha(observer) == (PAIRED_OBSERVER if second_loss else OBSERVER)
     worker = exe.with_name('immich-folder-watch-worker')
     out.mkdir(mode=0o700, parents=True)
-    spec = dict(control=control, importLoss=import_loss, outage=outage, desktop=sha(exe), worker=sha(worker), observer=sha(observer),
+    spec = dict(control=control, importLoss=import_loss, outage=outage, secondLoss=second_loss,
+                desktop=sha(exe), worker=sha(worker), observer=sha(observer),
                 namespaces={key: os.readlink('/proc/self/ns/'+key) for key in ('user', 'pid', 'net', 'mnt', 'ipc')})
     (out/'inputs.json').write_text(json.dumps(spec, indent=2))
     command = namespace(out, exe.parent, None, desktop_spike=True)
@@ -79,7 +87,8 @@ def trial(stack):
     assert {name for _, name in socket.if_nameindex()} == {'lo'} and not Path('/dev/dri').exists()
     assert os.environ['DBUS_SESSION_BUS_ADDRESS'] == 'unix:path=/tmp/session-bus'
     assert os.environ['VK_DRIVER_FILES'].startswith('/usr/share/vulkan/icd.d/lvp_icd.')
-    assert sha(Path('/probe/libvulkan.so.1')) == spec['observer'] == OBSERVER
+    expected = PAIRED_OBSERVER if spec['secondLoss'] else OBSERVER
+    assert sha(Path('/probe/libvulkan.so.1')) == spec['observer'] == expected
     for path in ('/tmp/runtime', '/tmp/home', '/tmp/media'):
         Path(path).mkdir(mode=0o700)
     os.environ['DBUS_SYSTEM_BUS_ADDRESS'] = os.environ['DBUS_SESSION_BUS_ADDRESS']
@@ -116,7 +125,8 @@ def trial(stack):
         args = []
     events = ROOT/'frames'
     handle = stack.enter_context(events.open('xb'))
-    env = dict(os.environ, LD_LIBRARY_PATH='/probe', IFW_QA_RENDER_FD=str(handle.fileno()), IFW_QA_GRAPHICS='driver-loss')
+    env = dict(os.environ, LD_LIBRARY_PATH='/probe', IFW_QA_RENDER_FD=str(handle.fileno()),
+               IFW_QA_GRAPHICS='paired-loss' if spec['secondLoss'] else 'driver-loss')
     if spec['outage']:
         manifest = Path('/tmp/editor-icd.json')
         original = Path(os.environ['VK_DRIVER_FILES']).read_bytes()
@@ -228,11 +238,59 @@ def trial(stack):
         key(ord('y'))
         wait_for(lambda: focused_text() in ('xy', 'yx'), 5, 'keyboard input after event')
         report.update(draftRetained=True, keyboardInput=True)
+        if spec['secondLoss']:
+            # A second incident must follow a healthy, editable surface. Never
+            # arm it during the automatic replacement of the first surface.
+            started = time.monotonic()
+            first = events.read_bytes().count(b'F')
+            time.sleep(6)
+            key(ord('z'))
+            wait_for(lambda: sorted(focused_text() or '') == list('xyz')
+                     and events.read_bytes().count(b'F') >= first + 2, 8, 'Recovery between incidents')
+            draft_text = focused_text()
+            assert watcher() == before and peer.uploads == [PHOTO] and display.poll()
+            active, = display.mapped
+            segment = len(display.events)
+            frames = events.read_bytes().count(b'F')
+            report.update(healthySeconds=time.monotonic()-started, healthyFrames=frames-first)
+            second = ROOT/'fault-on-second-submit'
+            second.touch(exist_ok=False)
+            key(0xffe1)
+            wait_for(lambda: not second.exists() and paired_signals(log.read_text()), 8, 'Second idle queue and loss')
+            report.update(twoLosses=True)
+
+            def reopened():
+                assert app.poll() is None
+                return (display.poll() and replaced([dict(event='map', surface=active), *display.events[segment:]])
+                        and events.read_bytes().count(b'F') > frames and control('Quit'))
+
+            try:
+                wait_for(reopened, 10, 'No automatic replacement after second loss')
+                report['secondAutomatic'] = True
+            except TimeoutError:
+                # The last Wayland buffer can remain mapped until winit pumps
+                # the event loop again. Record it separately from fresh frames.
+                stopped = events.read_bytes().count(b'F')
+                report.update(secondAutomatic=False, watcherBeforeActivation=watcher(),
+                              mappedBeforeActivation=display.poll(), framesBeforeActivation=stopped)
+                assert watcher() == before and not any(e['event'] == 'map' for e in display.events[segment:])
+                time.sleep(.5)
+                assert events.read_bytes().count(b'F') == stopped
+                subprocess.run([desktop, *args], check=True, timeout=10)
+                wait_for(reopened, 10, 'Explicit activation after second loss')
+                report['manualActivation'] = True
+            wait_for(lambda: focused_text() == draft_text and control('Unsaved changes'), 6, 'Second retained draft')
+            key(ord('k'))
+            wait_for(lambda: sorted(focused_text() or '') == list('kxyz'), 6, 'Input after second loss')
+            assert watcher() == before and peer.uploads == [PHOTO] and sha(config) == saved
+            report.update(secondInput=True, watcherAfterSecond=watcher())
         assert Atspi.Action.do_action(control('Quit'), 0)
         discard = wait_for(lambda: control('Discard and quit'), 8, 'discard uncommitted album')
         assert Atspi.Action.do_action(discard, 0)
         report['quitExit'] = app.wait(timeout=15)
         assert report['quitExit'] == 0 and not Path(f'/proc/{before}').exists() and sha(config) == saved
+        if spec['secondLoss']:
+            assert report['secondAutomatic'], 'Second loss required an explicit activation'
         report['passed'] = True
     finally:
         report.update(exit=app.poll(), frames=events.read_bytes().count(b'F'))
@@ -253,7 +311,10 @@ if __name__ == '__main__':
         mode = parser.add_mutually_exclusive_group()
         mode.add_argument('--control', action='store_true')
         mode.add_argument('--outage', action='store_true', help='Keep the software driver unavailable for two explicit opens.')
+        mode.add_argument('--second-loss', action='store_true',
+                          help='Use graphics/paired_submit.py to test two separate losses with a healthy edit in between.')
         mode.add_argument('--import-loss', choices=('complete', 'quit'),
                           help='Lose the device during a confirmed import, then continue or request Quit.')
         args = parser.parse_args()
-        isolated(args.exe.resolve(), args.observer.resolve(), args.output.resolve(), args.control, args.import_loss, args.outage)
+        isolated(args.exe.resolve(), args.observer.resolve(), args.output.resolve(), args.control,
+                 args.import_loss, args.outage, args.second_loss)

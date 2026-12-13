@@ -218,10 +218,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             Ok(graphics::Outcome::Lost {
                 focus: previous,
                 closed,
+                recovered,
             }) => {
                 retained = true;
-                focus = previous.or(focus);
-                retry = app.borrow_mut().graphics_lost(retry, closed);
+                focus = if recovered {
+                    previous
+                } else {
+                    previous.or(focus)
+                };
+                retry = app.borrow_mut().graphics_lost(retry && !recovered, closed);
                 continue;
             }
             Err(eframe::Error::AppCreation(_)) if retained => {

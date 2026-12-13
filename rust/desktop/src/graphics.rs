@@ -5,10 +5,10 @@ use std::sync::{
     Arc,
     atomic::{AtomicBool, Ordering},
 };
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use winit::application::ApplicationHandler;
 use winit::event::{DeviceEvent, DeviceId, StartCause, WindowEvent};
-use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
+use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop, EventLoopProxy};
 use winit::platform::run_on_demand::EventLoopExtRunOnDemand;
 use winit::window::WindowId;
 
@@ -20,7 +20,34 @@ pub(super) enum Outcome {
     Lost {
         focus: Option<egui::Id>,
         closed: bool,
+        recovered: bool,
     },
+}
+
+#[derive(Default)]
+struct Progress {
+    first_draw: Cell<Option<Instant>>,
+    input: Cell<bool>,
+    interactive: Cell<bool>,
+}
+
+impl Progress {
+    fn drawn(&self, now: Instant) {
+        if self.first_draw.get().is_none() {
+            self.first_draw.set(Some(now));
+        } else if self.input.get() {
+            self.interactive.set(true);
+        }
+    }
+
+    fn recovered(&self, now: Instant) -> bool {
+        // A device lost again during initialization must not cause a recreation loop.
+        self.interactive.get()
+            || self
+                .first_draw
+                .get()
+                .is_some_and(|t| now.duration_since(t) >= Duration::from_secs(5))
+    }
 }
 
 #[derive(Default)]
@@ -30,24 +57,27 @@ struct Surface {
     lost: Arc<AtomicBool>,
     device: RefCell<Option<wgpu::Device>>,
     context: RefCell<Option<egui::Context>>,
+    progress: Progress,
 }
 
 impl Surface {
-    fn attach(&self, cc: &eframe::CreationContext<'_>) {
+    fn attach(&self, cc: &eframe::CreationContext<'_>, wake: EventLoopProxy<UserEvent>) {
         self.root.set(cc.winit_window().map(|w| w.id()));
         self.context.replace(Some(cc.egui_ctx.clone()));
         let Some(render) = &cc.wgpu_render_state else {
             return;
         };
         let lost = Arc::clone(&self.lost);
-        let wake = cc.winit_window().map(Arc::downgrade);
-        // Every generation owns a separate flag and only a weak reference to its window.
+        // A minimized or hidden HWND may not receive a paint request. Wake the
+        // event loop directly. Only the failed generation observes this flag.
         render.device.set_device_lost_callback(move |reason, _| {
             if reason == wgpu::DeviceLostReason::Unknown {
                 lost.store(true, Ordering::Release);
-                if let Some(window) = wake.as_ref().and_then(|w| w.upgrade()) {
-                    window.request_redraw();
-                }
+                let _ = wake.send_event(UserEvent::RequestRepaint {
+                    viewport_id: egui::ViewportId::ROOT,
+                    when: Instant::now(),
+                    cumulative_pass_nr: 0,
+                });
             }
         });
         self.device.replace(Some(render.device.clone()));
@@ -98,9 +128,20 @@ impl ApplicationHandler<UserEvent> for Handler<'_> {
     fn window_event(&mut self, events: &ActiveEventLoop, id: WindowId, event: WindowEvent) {
         let painted =
             matches!(event, WindowEvent::RedrawRequested) && self.surface.root.get() == Some(id);
+        if self.surface.root.get() == Some(id)
+            && matches!(
+                event,
+                WindowEvent::KeyboardInput { .. }
+                    | WindowEvent::MouseInput { .. }
+                    | WindowEvent::Touch(_)
+            )
+        {
+            self.surface.progress.input.set(true);
+        }
         self.surface.observe_close(id, &event);
         self.dispatch(events, |r| r.window_event(events, id, event));
         if painted && !self.surface.lost() {
+            self.surface.progress.drawn(Instant::now());
             self.surface.closed.set(false);
         }
     }
@@ -154,13 +195,14 @@ impl Windows {
             empty => empty.insert(EventLoop::with_user_event().build()?),
         };
         events.set_control_flow(ControlFlow::Wait);
+        let wake = events.create_proxy();
         let surface = Surface::default();
         let renderer = eframe::create_native(
             "Immich Folder Watch",
             options,
             Box::new(|cc| {
                 let app = create(cc)?;
-                surface.attach(cc);
+                surface.attach(cc, wake);
                 Ok(app)
             }),
             events,
@@ -178,6 +220,7 @@ impl Windows {
             Ok(Outcome::Lost {
                 focus: context.memory(|m| m.focused()),
                 closed: surface.closed.get(),
+                recovered: surface.progress.recovered(Instant::now()),
             })
         } else {
             Ok(Outcome::Closed)
@@ -188,6 +231,21 @@ impl Windows {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn independent_losses_get_a_new_attempt_without_spinning_on_startup() {
+        let now = Instant::now();
+        let progress = Progress::default();
+        assert!(!progress.recovered(now + Duration::from_secs(30)));
+        progress.drawn(now);
+        progress.drawn(now);
+        assert!(!progress.recovered(now));
+        assert!(progress.recovered(now + Duration::from_secs(5)));
+        progress.input.set(true);
+        assert!(!progress.recovered(now));
+        progress.drawn(now);
+        assert!(progress.recovered(now));
+    }
 
     #[test]
     fn only_a_close_for_the_current_root_can_hide_a_lost_editor() {

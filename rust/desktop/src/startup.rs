@@ -311,7 +311,8 @@ pub(super) fn import(
         desktop,
         german: crate::language::system_german(),
     }));
-    for attempt in 0..2 {
+    let mut retry = false;
+    loop {
         let state = dialog.clone();
         let outcome = windows.run(
             dialog_options([660., 350.]),
@@ -321,18 +322,22 @@ pub(super) fn import(
                 Ok(Box::new(ImportWindow(state)))
             }),
         )?;
-        let crate::graphics::Outcome::Lost { closed, .. } = outcome else {
+        let crate::graphics::Outcome::Lost {
+            closed, recovered, ..
+        } = outcome
+        else {
             break;
         };
         let current = dialog.borrow();
         if closed || current.progress.quitting || current.decision.is_some() {
             break;
         }
-        if attempt == 1 {
+        if retry && !recovered {
             return Err(eframe::Error::AppCreation(
                 "Graphics device lost during import".into(),
             ));
         }
+        retry = true;
     }
     let dialog = Rc::try_unwrap(dialog)
         .ok()
