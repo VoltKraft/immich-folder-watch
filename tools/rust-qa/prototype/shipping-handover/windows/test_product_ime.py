@@ -38,7 +38,7 @@ def receipt():
               observations=['Album','Albumあ','Album','Albumあ','Albumあ','Albumあ'])
     result = dict(status='passed', sourceRevision=revision, packageSha256=inputs['packageSha256'],
                   sha256=pair, observer=observer, standardUser=True, architecture='AMD64', ui=ui,
-                  profileRemoved=True, savedAlbum='Albumあ', revisions=['b'*64,'c'*64], unexpectedRequests=0,
+                  profileRemoved=True, savedAlbum='Albumあ', revisions=['b'*64,'c'*64], unexpectedRequests=0, permissionProbes=list(ime.PROBES)*2,
                   capabilityReady=ready, capabilityRestored=dict(ready, state='restored', finalCapability='NotPresent'))
     return inputs, desktop, result
 
@@ -63,6 +63,34 @@ def candidate_receipt(retry=False):
 
 
 class ProductIme(unittest.TestCase):
+    def test_only_the_empty_upload_and_exact_permission_bodies_are_probes(self):
+        boundary = '01234567-89ab-4cde-8123-0123456789ab'
+        types = [f'multipart/form-data; boundary="{boundary}"']
+        body = f'--{boundary}\r\n\r\n--{boundary}--\r\n'.encode()
+        self.assertTrue(ime.is_probe('POST /api/assets', body, types))
+        self.assertFalse(ime.is_probe('POST /api/assets', body.replace(b'\r\n\r\n', b'\r\nphoto\r\n'), types))
+        self.assertFalse(ime.is_probe('POST /api/assets', body, []))
+        json_type = ['application/json; charset=utf-8']
+        for route, expected in ime.PROBES.items():
+            if expected == 'multipart':
+                continue
+            with self.subTest(route=route):
+                types = json_type if expected else []
+                self.assertTrue(ime.is_probe(route, expected, types))
+                self.assertFalse(ime.is_probe(route, expected + b'x', types))
+                self.assertFalse(ime.is_probe(route + '/other', expected, types))
+        self.assertFalse(ime.is_probe('POST /api/albums', b'{"albumName":"Album"}', json_type))
+        self.assertFalse(ime.is_probe('DELETE /api/assets', b'{"ids":["photo"],"force":false}', json_type))
+
+    def test_reject_incomplete_or_different_permission_evidence(self):
+        inputs, desktop, result = receipt()
+        probes = result.pop('permissionProbes')
+        with self.assertRaisesRegex(ValueError, 'permission checks'):
+            ime.verify(inputs, desktop, result)
+        for invalid in [[], probes[:-1], list(reversed(probes)), probes[1:] + ['POST /api/assets/other']]:
+            with self.assertRaisesRegex(ValueError, 'permission checks'):
+                ime.verify(inputs, desktop, dict(result, permissionProbes=invalid))
+
     def test_stage_private_keyboard_observer_without_language_media(self):
         with tempfile.TemporaryDirectory() as name:
             job = Path(name)

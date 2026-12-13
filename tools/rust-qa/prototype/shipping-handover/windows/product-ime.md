@@ -101,6 +101,23 @@ seconds of retries for delayed handle release and verifies the directory
 is gone. Check the original input layout, language list and capability
 restoration independently.
 
+## Saved connection checks on the two visits
+
+The local Windows guest at `0ef64328` recorded the candidate list
+closing on the first Escape, the composition ending without a result
+on the second, and `Albumあ` after saving and reopening. The loopback
+peer refused 16 requests. The earlier report only counts them. Keep
+that run failed.
+
+On the next guest compare `permissionProbes` with the exact ordered
+eight non-GET probes per saved connection check. A complete sequence
+must be present. The observer checks the synthetic key, empty multipart
+upload, exact JSON, invalid IDs and bodyless delete. The search returns
+an empty page. Requests that would change data receive a client error
+and can never create an album or store bytes on this peer. Require
+`unexpectedRequests` to be zero. Do not infer the original Windows
+request bodies from the Linux comparison.
+
 For an offline check, set `IFW_TEST_PWSH` to the local PowerShell
 executable and run from the repository root.
 

@@ -3268,9 +3268,10 @@ the earlier control for comparison with a new offline build.
 
 All [20 archives](rust/candidate-artifacts.md#return-scope-and-cleanup-history-at-a98ebe9e)
 matched Actions, including the two experimental ARM64 packages. The
-x64 MSI inventory ZIP matched the independently regenerated file.
+x64 MSI inventory ZIP matched the independently regenerated file
+with SHA-256 `6f52da41ce0261f580c660f5cb98f423c5ed61628f1301589850c393fd69640b`.
 Both editor font reports had SHA-256
-`6f52da41ce0261f580c660f5cb98f423c5ed61628f1301589850c393fd69640b`.
+`70dfebe3beb3fc93b9f058be4bc3c65d47ae50fa0b9c9b6dc80f41d4654c225b`.
 
 The [NTFS observer](../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md#transfer-checks-in-the-same-standard-account)
 now requires a separate scan alongside the running writer and four
@@ -3314,6 +3315,45 @@ ephemeral loopback peers. Repeat against the replacement packages.
 | `de3531ce…/clock-control-01/result.json` | `59b9127509b8ece3761cc0303ef1bfa8b8dcb1645cec969ae3f8228dd1d0e1da` |
 | `a98ebe9e…/imported-interruption-development-02.json` | `17d53df29487aa70f4311617195c2e217897ad005828ae5ed832ce5ae03230b6` |
 | `a98ebe9e…/clock-development-02/result.json` | `46f64c01b29d78eadf1434eeb64faa0fcc8d9b03dc1b8120a708e873a2ae829d` |
+
+### Two Escape presses on Windows x64 at 0ef64328
+
+The new encrypted local Windows Server 2025 x64 guest used 2,048 MiB
+and no network adapter. The [native reference and the ordinary editor](../tools/rust-qa/prototype/shipping-handover/windows/product-ime.md#saved-connection-checks-on-the-two-visits)
+agreed on cancellation. Escape closed the list and the second Escape
+restored `Album`. Enter committed `Albumあ` and the second editor and
+worker read it back. The two processes exited normally, the language
+list and layout were restored, the added capability returned to
+NotPresent and the private profile was removed. Shutdown was acknowledged
+after 1,061 seconds. The disk, key and scratch area were removed.
+
+The host rejected the trial. Its peer counted 16 unexpected requests.
+The original serial result in `0ef64328…/local-1213/checks/win-ime-05/`
+has SHA-256 `3301b7534207ff1016d23d7c96583c010df9e334b98a90af4b66d29b21f39f39`.
+The original count has no route or body evidence. In a separate Linux
+test, two saved connection checks at the same revision reproduced
+16 refusals. The revised peer accepted exactly two complete sets of
+permission probes from both `0ef64328` and `de3531ce` with no other
+requests refused. Repeat on a fresh Windows desktop with the next
+package. The original guest result remains failed.
+
+### Packaged Fiat author list at de3531ce
+
+All 20 [Actions archives](rust/candidate-artifacts.md#fiat-author-supplement-at-de3531ce)
+matched. Both hosted GNOME runs, both x64 builds and both experimental
+ARM64 builds passed. The two x64 notice archives contained exactly one
+copy of the 648 original [Fiat authors](rust/rw02-combined-notices.md#fiat-authors-for-ring-01714),
+assigned once to ring 0.17.14. Both byte sequences matched the Git
+blob. The Flatpak tree and MSI cabinet comparisons verified that the
+same archives were present in the packages. Final linked objects and
+distribution review remain separate.
+
+The two editor font reports matched SHA-256
+`acfdd376deef11c0fb5ad5df2601b196306968fea03ae06df91676c1e49926a8`.
+The original and independently regenerated MSI companion matched
+`2f73de9d92f6dc5d30424847b0898a44d829a2e43f87f4ebe992d379c5ef0347`.
+The earlier `a98ebe9e` entry now distinguishes these two kinds of
+digest. All 224 tools tests and 14 Windows IME host tests passed.
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

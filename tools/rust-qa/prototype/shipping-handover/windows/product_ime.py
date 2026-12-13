@@ -147,9 +147,9 @@ def verify(inputs, desktop, result):
     check(json.dumps(result['capabilityRestored'], sort_keys=True) == json.dumps(restored, sort_keys=True),
           'Missing or inconsistent SYSTEM restoration')
     ui = result['ui']
+    verify_peer(result)
     check(result['status'] == ui['status'] == 'passed' and result['profileRemoved'] is True
-          and result['savedAlbum'] == COMMITTED and type(result['unexpectedRequests']) is int
-          and result['unexpectedRequests'] == 0
+          and result['savedAlbum'] == COMMITTED
           and len(set(result['revisions'])) == len(result['revisions']) == 2
           and all(re.fullmatch('[a-f0-9]{64}', rev) for rev in result['revisions']),
           'The private profile, saved revision or cleanup differs')
@@ -171,14 +171,60 @@ def verify(inputs, desktop, result):
     verify_composition(ui)
 
 
+# The worker checks permissions on a saved connection even with an empty
+# folder. Match only the synthetic checks and never implement a mutation.
+PROBES = {
+    'POST /api/assets': 'multipart',
+    'POST /api/albums': b'{}',
+    'PUT /api/albums/not-a-valid-id/assets': b'{"ids":["not-a-valid-id"]}',
+    'POST /api/search/metadata': b'{"isNotInAlbum":true,"size":1}',
+    'DELETE /api/assets': b'{"ids":["not-a-valid-id"],"force":false}',
+    'DELETE /api/albums/not-a-valid-id/assets': b'{"ids":["not-a-valid-id"]}',
+    'DELETE /api/albums/not-a-valid-id': b'',
+    'PATCH /api/albums/not-a-valid-id': b'{"albumName":"probe"}',
+}
+READS = {'GET /api/server/ping': b'{"res":"pong"}', 'GET /api/albums': b'[]',
+         'GET /api/assets/not-a-valid-id/original': b'{}'}
+
+
+def verify_peer(result):
+    check(type(result['unexpectedRequests']) is int and result['unexpectedRequests'] == 0,
+          'Unexpected request to the empty IME folder peer')
+    probes = result.get('permissionProbes')
+    check(isinstance(probes, list) and probes and probes == list(PROBES) * (len(probes) // len(PROBES)),
+          'Incomplete or unexpected IME permission checks')
+
+
+def is_probe(route, body, types):
+    expected = PROBES.get(route)
+    if expected == 'multipart':
+        pattern = r'multipart/form-data; boundary="([0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})"'
+        marker = re.fullmatch(pattern, types[0]) if len(types) == 1 else None
+        return marker is not None and body == f"--{marker[1]}\r\n\r\n--{marker[1]}--\r\n".encode()
+    return expected == body and types == (['application/json; charset=utf-8'] if body else [])
+
+
 class Peer(BaseHTTPRequestHandler):
     """Only the disposable empty upload folder needs to start watching."""
     def log_message(self, *_):
         pass
 
-    def do_GET(self):
-        data = b'[]' if self.path == '/api/albums' else b'{"res":"pong"}'
-        self.send_response(200)
+    def dispatch(self):
+        lengths = self.headers.get_all('Content-Length', ['0'])
+        if (len(lengths) != 1 or not re.fullmatch('[0-9]{1,3}', lengths[0]) or int(lengths[0]) > 256
+                or 'Transfer-Encoding' in self.headers
+                or self.headers.get_all('x-api-key') != ['synthetic-ime-album-key']):
+            return self.reject()
+        route = f'{self.command} {self.path}'
+        body = self.rfile.read(int(lengths[0]))
+        if route in READS and not body:
+            status, data = 200, READS[route]
+        elif is_probe(route, body, self.headers.get_all('Content-Type', [])):
+            self.server.probes.append(route)
+            status, data = (200, b'{"assets":{"items":[]}}') if route == 'POST /api/search/metadata' else (400, b'{}')
+        else:
+            return self.reject()
+        self.send_response(status)
         self.send_header('Content-Type', 'application/json')
         self.send_header('Content-Length', str(len(data)))
         self.end_headers()
@@ -188,7 +234,7 @@ class Peer(BaseHTTPRequestHandler):
         self.server.refusals.append(self.command)
         self.send_error(403)
 
-    do_POST = do_DELETE = do_PUT = do_PATCH = reject
+    do_GET = do_POST = do_DELETE = do_PUT = do_PATCH = dispatch
 
 
 def trial(editor, area, report, peer):
@@ -274,7 +320,7 @@ def main():
         verify_ready(ready, job['sourceRevision'])
         with private_profile(WORK, report) as area:
             with ThreadingHTTPServer(('127.0.0.1', 0), Peer) as peer:
-                peer.refusals = []
+                peer.refusals, peer.probes = [], []
                 thread = threading.Thread(target=peer.serve_forever, daemon=True)
                 thread.start()
                 try:
@@ -283,6 +329,8 @@ def main():
                     peer.shutdown()
                     thread.join(5)
                     report['unexpectedRequests'] = len(peer.refusals)
+                    report['permissionProbes'] = peer.probes
+            verify_peer(report)
         report['status'] = 'passed'
     except Exception as error:
         report['error'] = str(error)[:240] if isinstance(error, ValueError) else type(error).__name__
