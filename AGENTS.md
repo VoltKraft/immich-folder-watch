@@ -253,6 +253,9 @@ Compare the recovery file, the unaffected
 album and the [cold-start controls](tools/rust-qa/prototype/cold_album_membership.py).
 On Linux, reopen the same [private ext4 image](tools/rust-qa/prototype/offline_membership_remount.py)
 after detaching and reattaching it. Compare the recovered inode and the surviving album.
+If the desktop cannot attach the loop device, run the same trial in the
+[offline Noble guest](tools/rust-qa/prototype/README.md#remount-in-a-disposable-linux-guest).
+Distinguish guest filesystem recovery from host desktop permissions.
 For [process loss before the recovery move](tools/rust-qa/prototype/offline_membership_interruption.py),
 compare the first two scans with the duplicate upload and album assignment at `5ec834d`.
 Repeat with `--after-move` and an edited recovery file. Check the original

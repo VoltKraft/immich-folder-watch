@@ -7208,6 +7208,28 @@ notice controls passed. The original source TAR yielded all 63
 distinct additional texts and the half declaration. Rebuild and
 compare all packages. Keep SPDX conclusions separate.
 
+### Native ext4 remount in an isolated guest at 1782c07f
+
+The host session lacked permission to attach a loop device. The
+[offline Noble runner](../tools/rust-qa/prototype/README.md#remount-in-a-disposable-linux-guest)
+authenticated the Canonical signature and full image digest. The
+qcow2 check found no errors. Both fresh guests ran the original
+worker and unmodified trial as root with only loopback.
+
+The first run detached the private filesystem and recovered the photo,
+but left its guest log open on the separate result volume until
+shutdown. The runner now closes that log before unmount and checks
+for a trial-specific confirmation. The second run passed with mount
+IDs 94 and 361, the same recovered inode and surviving album copy,
+no server mutations and no repeat upload. Both volumes detached and
+the guest powered off. The host desktop permission remains untested.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `ext4-guest-01/result.json` | `24b261da02e1ad4306ffb05d9b5ffa9c8e07ac17f1ca3ede50278239a6a03cf3` |
+| `ext4-guest-02/receipt.json` | `b7364b79221071cf88bb388a208ce5e65d99106e8c06f3c81ddbd68e1ed0dee7` |
+| `ext4-guest-02/result.json` | `e665b087534236c61aa9a7037528936d4276293d439eeba445dd6f500dfdfea2` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

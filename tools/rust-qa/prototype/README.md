@@ -1243,6 +1243,30 @@ python3 -IB tools/rust-qa/prototype/offline_membership_remount.py "$worker" \
   --output "$out/offline-membership-ext4-remount.json"
 ```
 
+### Remount in a disposable Linux guest
+
+When the host session cannot attach a loop device, run the same Python
+trial on the native x64 KVM host. Use the extracted Linux worker with
+its adjacent revision file. The [guest runner](offline_membership_guest.py)
+uses the [Noble image verifier](../portal-noble/installed/vm.py), a
+fresh overlay, 2 GiB of RAM and the shared guest slot. It checks the
+signed image and its qcow2 structure before boot. Leave the slot free
+until the guest powers off. No external network or host mounts are used.
+
+```sh
+python3 -IB tools/rust-qa/prototype/offline_membership_guest.py "$worker" \
+  --output "$out/offline-membership-ext4-guest"
+```
+
+The guest runs the unmodified trial as root with UDisks and a private
+loopback peer. Check the two mount IDs, recovered inode, surviving
+album, zero remote mutations, image removal and the separate result
+volume unmount. The host checks a fresh trial ID and compares worker
+bytes and revision. This covers native filesystem behavior. It does
+not exercise desktop permission prompts or a regular user's access.
+
+### Interrupt the move to recovery
+
 The [process interruption trial](offline_membership_interruption.py) uses
 GDB on Linux x64 to stop its own disposable worker just before creating the
 recovery directory. Use `--previous` with `5ec834d` to reproduce a new
