@@ -146,14 +146,25 @@ For the original `182d21a4` and `a531bdfd` DVDs, the assembler reads
 the original media records before validating the portable package receipt.
 The host uses the same archived driver to repack the returned executables.
 
-For `473eca1e` set `review=artifacts/rust/combined-profile/runs/fiat-1213-02`
+The `473eca1e` compiler discs use the four drivers at
+`145f643642dc60c14a53cdc1bfdbf05d1762ec57`.
+For `473eca1e` and `659dcc94` set `review=artifacts/rust/combined-profile/runs/fiat-1213-02`
 in the staging example below. The earlier inventory omitted the two
 references to the Fiat authors list. The native feature file is unchanged.
 The host verifies both exact file digests and both canonical Git review
-digests before writing either copy. The two measured compiler discs
+digests before writing either copy. Both `473eca1e` compiler discs
 matched SHA-256 `f29f5897fbc45facb67ac0c06eb26455b195db5e6da1c71556835b07ba6e0545`.
 Their input receipts matched
 `5984319059abebbfcfe2441e706e73c56fa00f8375fea92a526b446c1fbe75a5`.
+
+The `659dcc94` source replay restored 475 registry archives. Its
+`rust/.cargo/config.toml` matched the candidate Git blob, including
+`SQLITE_ENABLE_DBPAGE_VTAB` and `SQLITE_DEFAULT_DEFENSIVE`. The two
+independently staged compiler discs matched SHA-256
+`2cb05f857daacb6509e22ed8c9709c973733bf21c97cd6371bcfcef6eb161e75`.
+Both input receipts matched
+`4a139c18f88205ae91c97f4a85d7b30fbab92417d500489934729b2bfc21d93a`.
+The guest build and comparison below remain separate checks.
 
 The `c4612411` discs use the drivers at
 `a3326b356d98a70796e03bc98aa1f1704d370907`. All four files in both
@@ -198,7 +209,7 @@ before adding a candidate. Use a fresh destination.
 set -euo pipefail
 umask 077
 qa=tools/rust-qa/prototype/offline/windows
-revision=0bbaf0d7ec7cb127a6aab2251c7729a70b2f4d4b
+revision=659dcc94dbef2d72ad33e375680aad1db17186ba
 download=artifacts/rust/prototype/$revision/local-1213
 base=artifacts/rust/prototype/${revision:0:7}/offline/windows-current
 export PATH="$PWD/artifacts/rust/toolchain/bin:$PATH" CARGO_NET_OFFLINE=true
@@ -250,9 +261,10 @@ Windows Server 2025 x64 installation ISO.
 ```bash
 tools=artifacts/rust/prototype/170eb55/offline/windows-current/guest-media/files
 review=artifacts/rust/combined-profile/runs/encoded-http-projection-02
-if [ "$revision" = 473eca1e0359b33561aef7531243c9dc78895991 ]; then
-  review=artifacts/rust/combined-profile/runs/fiat-1213-02
-fi
+case "$revision" in
+  473eca1e0359b33561aef7531243c9dc78895991|659dcc94dbef2d72ad33e375680aad1db17186ba)
+    review=artifacts/rust/combined-profile/runs/fiat-1213-02 ;;
+esac
 media=$base/candidate-media
 python3 -B "$qa/guest_media.py" --revision "$revision" --tools-from "$tools" \
   --review "$review" --output "$media/files" --iso "$media/compiler.iso"

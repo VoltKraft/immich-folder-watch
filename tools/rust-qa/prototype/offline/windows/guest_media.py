@@ -32,6 +32,11 @@ FROZEN_DRIVER_HASHES = {
     'guest_checkout.py': '6c4a622b534f44d0b9cf6b786e6228d76f94c3e733e3fb1edda25aeda63cf2a6',
 }
 FROZEN_CANDIDATES = {
+    '473eca1e0359b33561aef7531243c9dc78895991': (
+        '145f643642dc60c14a53cdc1bfdbf05d1762ec57',
+        {**FROZEN_DRIVER_HASHES,
+         'coff_inputs.py': 'f44b78b9897206ad1897aab46b351d09b8b3744b9bff1c5206d1658a2650f539',
+         'guest_checkout.py': '64ad832c76a34232f9643278d5613f890ce29a37301dd3f94d8dc03c21e8b1c9'}),
     'c4612411aa52b1e4f570326342305e8452f4096e': (
         'a3326b356d98a70796e03bc98aa1f1704d370907',
         {**FROZEN_DRIVER_HASHES,
@@ -67,6 +72,10 @@ FROZEN_CANDIDATES = {
          'guest_checkout.py': '7a60372f94b59a4f6d9225a52aad60cd32bc6efca004036c7e86373bad6478e4'}),
 }
 CANDIDATES = {
+    '659dcc94dbef2d72ad33e375680aad1db17186ba': dict(
+        sources='63b7eac3e3b829c35ccc8152215cb787ecff4ccf49ad6603ddfefd891403b117',
+        reference='9bd331bf365f517d15e6cace1ba65c17089a228e33305113e35fd0db67ff85da',
+        portable='fd94aa4933bec1badd4acfb75778dcf64e0718f1e663ebd311dfedf05aa9052e'),
     '473eca1e0359b33561aef7531243c9dc78895991': dict(
         sources='fffe5a988e397e65b8d6f9123df2c77543ede996b2d07779a60067bdb30d6432',
         reference='6681047dadd7314c12fc5f4985c3909757b224796c6969aa6cb0091b9c534511',
@@ -112,10 +121,12 @@ REVIEW = {
     'inventory.json': 'd1d2398653c898048638c27a07c62658037d59b2cdacf1c477daa371a2b8e32a',
     TARGET+'.json': '2ed9682bc7cb13ca10c757dedc5c3e24211616747fce8090db8a5bd7888e34a2',
 }
+FIAT_REVIEW = {
+    'inventory.json': '8ff91fb0fdc418d2e199df32581a8d975d9cbd656781311975bfac44718e8425',
+}
 REVIEW_OVERRIDES = {
-    '473eca1e0359b33561aef7531243c9dc78895991': {
-        'inventory.json': '8ff91fb0fdc418d2e199df32581a8d975d9cbd656781311975bfac44718e8425',
-    },
+    '659dcc94dbef2d72ad33e375680aad1db17186ba': FIAT_REVIEW,
+    '473eca1e0359b33561aef7531243c9dc78895991': FIAT_REVIEW,
 }
 SOURCE_KITS = {
     REVISION: ('6dc7046/offline', SOURCES_SHA),

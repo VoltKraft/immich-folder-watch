@@ -3816,6 +3816,49 @@ development harnesses. The new packages still need native checks.
 | `prototype/659dcc94…/local-1213/checks/storage-01/result.json` | `988395912fb09762972ebc0078f8a8d3bbc06b656f0811710562be0bb4793a18` |
 | `storage-faults/659dcc94-02/result.json` | `ca58e44087d60488f017a19ddf098c5c4c788c3a9b7e35a7a2b2fced4c585e72` |
 
+### Packaged Linux and private Windows media at 659dcc94
+
+The x64 [Linux build](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49117968202)
+produced worker `cb5c3ad7feb98b0f8e8f8a4f5f5479826144ee81a1670d1dcbe9b08536ac3e61`.
+For each of three eligible 134,397,952-byte imports the upload counts
+were 1 then 0. Both exact 120-second cases retained their first backup.
+The substituted database still failed twice without an upload.
+All six ordinary cases, nine process interruptions, four committed WAL
+cases and both clock rollback orders passed. The private 4 MiB mounts
+covered all four disk-full cases, including recovery after freeing space.
+The signed 3.0.4 evidence produced five imports and one missing-index
+refusal in each of the default, custom and manual modes.
+
+On Fedora 45 x64 the private GNOME Shell 51.2 displays passed both
+first-device refusals, the baseline and five graphics loss trials.
+One refused device still permitted an upload. Two refusals exited with
+code 1 before opening the editor. Completing the interrupted import
+uploaded once, quitting uploaded nothing. The same package passed IBus,
+Orca in both languages, the 1× to 2× and back Wayland move, rapid
+activation, Quit with a connection check pending and Quit during startup
+registration. Job Notebook completed its hidden job beside the editor.
+The monitors were virtual and the injected loss affected the editor only.
+
+The [compiler media](../tools/rust-qa/prototype/offline/windows/README.md)
+replayed all 475 crate archives. Two compiler discs matched each other,
+as did two [storage discs](../tools/rust-qa/windows-local/storage.md#fresh-windows-installation-at-659dcc94).
+The previous compiler disc remained reproducible. These are host checks.
+The [optional hosted WPF trial](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49117965707)
+passed on the private ARM64 desktop. On the default desktop the Quit
+helper failed with CloudExperienceHost over its target. Record the
+experimental ARM64 MSI build separately.
+
+| Under `659dcc94…/local-1213/checks/` | SHA-256 |
+| --- | --- |
+| `tombstone-large-01/result.json` | `e4247f57f66ede921460c242a7ef9d1245346402348ac3647ede244cdbc69711` |
+| `tombstone-normal-01/result.json` | `4bc303aa7654c4ec2fda0e0985fdd5bd132956b91e3f7f07155d3d82d621e788` |
+| `interrupted-01/result.json` | `ee5da516a396ffbce91746bcd2b8ba899551740dd7a4164e965992cb7bffe716` |
+| `wal-01/result.json` | `0ce32b2cb0969ea863dd003d0ef1edfa7fed5578ddfb76f38e16a646fd3d89be` |
+| `clock-package-01/result.json` | `df99cc9021dadd6f425ec65bd3f9240be9a121755159fc13d807feb69fc6a685` |
+| `hot-journal-space-01.json` | `c543192e8aabdd06f80bdb4a2e889ff85de1a033040dfbc8d41e55cb6444f5d2` |
+| `archived-import-01.json` | `7c6c0f9ee09ca9c3208951a8c3dff1fc3047f47b6ccb91486b55548a564e8238` |
+| `job-notebook-01/result.json` | `539446ac8cc44fa980f16387acd7b0adfefab016e87ed163c6d03b0bd365ff77` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

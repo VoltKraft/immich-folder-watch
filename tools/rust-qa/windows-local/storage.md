@@ -12,6 +12,51 @@ manifest, lockfile and AMD64 PE images. The private Windows runtime comes
 from the original 10.0.12 win-x64 distribution. Its `dotnet.exe` has
 SHA-256 `21a46f1e5235cf4e844b9de5429f0e198b9c97a41f0503a66442f1d639ca3ee6`.
 
+## Fresh Windows installation at 659dcc94
+
+The [local supervisor](storage_guest.py) uses the [offline build guest](../prototype/offline/windows/guest_vm.py)
+to install Desktop Experience on a new encrypted system disk. It shares the
+[guest slot](guest_slot.py) and runs one 3072 MiB VM without a NIC or a
+backing image. Both [retired disk chains](README.md) stay excluded.
+Use Linux with KVM and the same firmware, installation ISO, Python ZIP and
+host tools as the [desktop trials](desktop-connection/README.md).
+
+Put the original [compiler ZIP](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49117965736/artifacts/16677538825)
+named `rust-storage-windows-x64-659dcc94dbef2d72ad33e375680aad1db17186ba.zip`
+and its Actions artifact record `storage.json` in `$actions`. Set `$mingit`
+to the MinGit 2.56.1.2 x64 ZIP, `$runtime` to the .NET 10.0.12 win-x64
+ZIP and `$sdk` to the .NET SDK 10.0.401 win-x64 ZIP. From the project root
+select new directories under the candidate's private `artifacts/rust` area.
+
+```sh
+qa=tools/rust-qa/windows-local
+python3 -B -m unittest discover -s "$qa" -p test_storage_guest.py
+python3 -IB "$qa/storage_guest.py" prepare --actions "$actions" \
+  --mingit "$mingit" --runtime "$runtime" --sdk "$sdk" --output "$media"
+python3 -IB "$qa/storage_guest.py" run --actions "$actions" --media "$media" \
+  --windows-iso "$windows_iso" --python "$python_zip" --output "$results"
+```
+
+`prepare` packs only the two Git trees and commits, checks the restored
+Windows source bytes against the original compiler record and verifies
+the extracted DVD. Two assemblies produced the same `storage.iso` with
+SHA-256 `55d7c12222c03161e554a7f3286f7651ef3333a73dcd43cb010c0050fa0fdd07`.
+The original compiler ZIP has SHA-256
+`c26ffe6c9fbe1c33faace90b3f0b6cde335699c014fd32ddfd343ec7a55be498`.
+
+Only `run` starts the VM. After sign-in cleanup the [standard-user task](storage_guest.ps1)
+runs the [DVD launcher](storage_guest_run.py) as `IFW-QA25\ifw-ui`.
+The launcher supplies the pinned Python runtime's `vcruntime140.dll` in
+the private .NET directory for the MSVC programs. It invokes the original
+adapter below. Keep `returned/storage.zip` with the logs, COM1 report,
+QEMU shutdown event and `encrypted-disk.json`. The host checks both
+receipts, every recorded file, the original WAL and journal families,
+the four product snapshots and the .NET readback. A completed run writes
+`verified.json` after shutdown and disk and key disposal. If the task
+fails, inspect `returned/stderr.log` and `serial.log` and start a fresh run.
+
+## Run the adapter inside the guest
+
 Run the command in an ordinary user session of the local 3072 MiB guest
 with a fresh checkout. The worker oracle compares its shipping sources
 with Git commit `19dcbaf63be583c4cf9071302abeb9ccdc2bd3dc`. Include that
