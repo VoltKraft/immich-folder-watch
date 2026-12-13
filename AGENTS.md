@@ -81,6 +81,12 @@ Check keyboard focus, draft edits and rendered pixels on both monitors.
 Use the [installed GNOME comparison](tools/rust-qa/performance/product/README.md)
 on an otherwise idle host. Keep Xwayland timings separate from Wayland trials.
 
+For changes to scan counts, switch between English and German after a
+completed scan. Check the last scan under its own heading before a new
+report arrives. Repeat the [pending failure and recovery](tools/rust-qa/prototype/gnome_album_poll.py)
+on GNOME and compare the ordinary German Windows x64 editor on NTFS.
+Keep worker reports and saved activity separate from translated desktop text.
+
 For changes to the reusable tray and desktop lifecycle, run
 [Job Notebook](tools/rust-qa/desktop-consumer/README.md) beside the ordinary
 product on GNOME and the local Windows VM. Check the hidden job, saved setting,

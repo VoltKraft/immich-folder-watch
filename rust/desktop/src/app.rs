@@ -3,7 +3,7 @@ use crate::autostart::Status as LoginStatus;
 use crate::controller::{self, Action, Event, Running};
 use crate::login_settings::{LoginAction, LoginChange, LoginSettings, PreviousLogin};
 use crate::model::{
-    AlbumSuggestion, Draft, ServerCheck, TrayStatus, check_summary, media_summary,
+    AlbumSuggestion, DesktopText, Draft, ServerCheck, TrayStatus, check_summary, media_summary,
     permissions_state,
 };
 use crate::platform::{Command, Control, Desktop};
@@ -424,7 +424,7 @@ pub struct App {
     reload_prompt: bool,
     dotnet_return: DotnetReturn,
     return_prompt: bool,
-    status: String,
+    status: DesktopText,
     error: bool,
     key_display: KeyDisplay,
     graphics_notice: bool,
@@ -436,7 +436,7 @@ pub struct App {
     server_check: Option<ServerCheck>,
     pending: u64,
     last_tray_status: Option<TrayStatus>,
-    transfer: Option<String>,
+    transfer: Option<DesktopText>,
     active_transfer: Option<controller::LiveTransfer>,
     sync_error: Option<(String, Option<(u64, u64)>)>,
     last_sync: Option<String>,
@@ -445,7 +445,7 @@ pub struct App {
     portal_login_monitor: crate::autostart::portal::Monitor,
     autostart_request: Option<LoginRequest>,
     previous_login_prompt: Option<PreviousLogin>,
-    log: VecDeque<String>,
+    log: VecDeque<DesktopText>,
     previous_log: Vec<String>,
 }
 
@@ -645,7 +645,7 @@ impl App {
             reload_prompt: false,
             dotnet_return: DotnetReturn::Idle,
             return_prompt: false,
-            status: String::new(),
+            status: DesktopText::default(),
             error: false,
             key_display: KeyDisplay::Hidden,
             graphics_notice: false,
@@ -861,7 +861,7 @@ impl App {
         if inspect_while_watching {
             self.inspection = Some(process);
             if request == Action::CheckBeforeApply {
-                self.apply_note = Some((self.status.clone(), false));
+                self.apply_note = Some((self.status.source.clone(), false));
             }
         } else {
             self.running = Some(process);
@@ -869,7 +869,7 @@ impl App {
     }
     pub(crate) fn notice(&mut self, text: String, error: bool) {
         self.error = error;
-        self.status.clone_from(&text);
+        self.status = DesktopText::message(text.clone());
         self.add_log(text);
     }
     fn watching(&self) -> bool {
@@ -888,13 +888,16 @@ impl App {
                 .all(|run| run.action == Action::Watch || run.action.is_connection_check())
     }
     fn add_log(&mut self, text: String) {
-        if self.log.len() == 500 {
-            self.log.pop_front();
-        }
         let mut text = text;
         if let Some((end, _)) = text.char_indices().nth(8192) {
             text.truncate(end);
             text.push('…');
+        }
+        self.push_log(DesktopText::message(text));
+    }
+    fn push_log(&mut self, text: DesktopText) {
+        if self.log.len() == 500 {
+            self.log.pop_front();
         }
         self.log.push_back(text);
     }
@@ -1100,6 +1103,10 @@ impl App {
     }
     fn finished(&mut self, ctx: &egui::Context, action: Action, result: Result<(), String>) {
         let received_report = self.running.take().is_some_and(|run| run.received_report);
+        if action == Action::Scan {
+            self.notifications
+                .finish_scan(result.is_ok(), self.german(), &self.desktop.primary);
+        }
         self.active_transfer = None;
         if matches!(action, Action::Watch | Action::Scan) {
             self.pending = 0;
@@ -1152,8 +1159,6 @@ impl App {
                         if action == Action::Watch {
                             self.notifications
                                 .watch(true, german, &self.desktop.primary);
-                        } else {
-                            self.notifications.scan(true, german, &self.desktop.primary);
                         }
                     }
                     Action::Apply => {
@@ -1209,9 +1214,9 @@ impl App {
     fn invalidate_access(&mut self) {
         self.access = PermissionCheck::Unchecked;
         if let Some((message, _)) = self.apply_note.take()
-            && self.status == message
+            && self.status.source == message
         {
-            self.status.clear();
+            self.status = DesktopText::default();
             self.error = false;
         }
     }
@@ -1411,7 +1416,7 @@ impl App {
                         .zip(report["operation"]["total"].as_u64());
                     (error.to_owned(), counts)
                 });
-                let summary = media_summary(&report, german);
+                let summary = media_summary(&report);
                 if let Some(errors) = report["errors"].as_array() {
                     for message in errors.iter().filter_map(Value::as_str) {
                         self.add_log(message.into());
@@ -1422,14 +1427,11 @@ impl App {
                         self.notifications
                             .watch(failed, german, &self.desktop.primary)
                     }
-                    (Action::Scan, Some(failed)) => {
-                        self.notifications
-                            .scan(failed, german, &self.desktop.primary)
-                    }
+                    (Action::Scan, failed) => self.notifications.scan_report(failed, self.pending),
                     _ => {}
                 }
                 if let Some(entry) = summary.log {
-                    self.add_log(entry);
+                    self.push_log(entry);
                 }
                 self.error = summary.watch_failed != Some(false);
                 self.transfer = Some(summary.text.clone());
@@ -1674,7 +1676,7 @@ impl App {
         crate::language::file_error_guidance(self.german(), display)
     }
 
-    fn overview(&mut self, ui: &mut Ui) {
+    fn overview(&mut self, ui: &mut Ui, german: bool) {
         let Some(draft) = &self.draft else {
             if self.running.is_none() && ui.button(tr(ui, "Open profile again")).clicked() {
                 self.start(ui.ctx(), Action::Describe);
@@ -1807,7 +1809,7 @@ impl App {
         if let Some(summary) = &self.transfer {
             ui.add_space(8.0);
             ui.strong_label(tr(ui, "Last scan"));
-            ui.label(summary);
+            ui.label(summary.display(german));
         }
         ui.add_space(16.0);
         ui.separator();
@@ -1816,10 +1818,16 @@ impl App {
             .log
             .iter()
             .rev()
-            .chain(self.previous_log.iter().rev())
+            .map(|line| line.display(german))
+            .chain(
+                self.previous_log
+                    .iter()
+                    .rev()
+                    .map(|line| crate::language::text(german, line)),
+            )
             .take(120)
         {
-            ui.label(tr(ui, line));
+            ui.label(line);
         }
     }
     fn add_folder(&mut self) {
@@ -2650,7 +2658,7 @@ impl eframe::App for App {
                 ui.label(tr(ui, "Check your desktop notification settings. You can read the latest status in Overview."));
             }
             if let Some((message, failed)) = &self.apply_note
-                && self.status != *message
+                && self.status.source != *message
             {
                 if *failed {
                     ui.colored_label(
@@ -2673,10 +2681,10 @@ impl eframe::App for App {
                 if self.error {
                     ui.colored_label(
                         ui.visuals().error_fg_color,
-                        crate::language::check_message(german, &self.status),
+                        crate::language::check_message(german, self.status.display(german)),
                     );
                 } else {
-                    ui.label(tr(ui, &self.status));
+                    ui.label(self.status.display(german));
                 }
                 if self.dirty {
                     ui.strong_label(tr(ui, "Unsaved changes"));
@@ -2764,7 +2772,7 @@ impl eframe::App for App {
                     ui.heading(tr(ui, self.page.title()));
                     ui.add_space(6.0);
                     if self.page == Page::Overview {
-                        self.overview(ui);
+                        self.overview(ui, german);
                     } else {
                         ui.available_ui(self.can_edit(), |ui| match self.page {
                             Page::Folders => self.folders(ui, frame),
@@ -2876,7 +2884,7 @@ impl eframe::App for App {
                                 ui.strong_label(tr(ui, "Desktop messages"));
                             }
                             for line in &self.log {
-                                ui.label(tr(ui, line));
+                                ui.label(line.display(german));
                             }
                             if !self.previous_log.is_empty() {
                                 ui.strong_label(tr(ui, "Worker activity"));

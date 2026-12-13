@@ -444,32 +444,68 @@ impl Draft {
     }
 }
 
+/// Keep scan text in both languages so a paused editor can change language
+/// without asking the worker for another report. Ordinary messages still use
+/// the shared translation table. Never parse filenames or errors as counts.
+#[derive(Clone, Default)]
+pub(crate) struct DesktopText {
+    pub source: String,
+    german: Option<String>,
+}
+
+impl DesktopText {
+    pub fn message(source: String) -> Self {
+        Self {
+            source,
+            german: None,
+        }
+    }
+
+    pub fn display(&self, german: bool) -> &str {
+        if german && let Some(text) = &self.german {
+            return text;
+        }
+        crate::language::text(german, &self.source)
+    }
+}
+
+impl From<&str> for DesktopText {
+    fn from(value: &str) -> Self {
+        Self::message(value.into())
+    }
+}
+
 pub(crate) struct MediaSummary {
-    pub text: String,
-    pub log: Option<String>,
+    pub text: DesktopText,
+    pub log: Option<DesktopText>,
     /// An album poll can leave local failures unchecked. It supplies no new
     /// success or failure observation for the desktop notification counter.
     pub watch_failed: Option<bool>,
 }
 
-pub(crate) fn media_summary(report: &Value, german: bool) -> MediaSummary {
-    let mut counts = Vec::new();
+pub(crate) fn media_summary(report: &Value) -> MediaSummary {
+    let mut english = Vec::new();
+    let mut german = Vec::new();
     for (key, label) in [
-        ("uploaded", "uploaded"),
-        ("downloaded", "downloaded"),
-        ("unchanged", "unchanged"),
-        ("pending", "pending"),
-        ("deleted", "deleted"),
-        ("failed", "failed"),
+        ("uploaded", "hochgeladen"),
+        ("downloaded", "heruntergeladen"),
+        ("unchanged", "unverändert"),
+        ("pending", "ausstehend"),
+        ("deleted", "gelöscht"),
+        ("failed", "fehlgeschlagen"),
     ] {
         if let Some(count) = report.get(key).and_then(Value::as_u64) {
-            counts.push(format!("{count} {label}"));
+            english.push(format!("{count} {key}"));
+            german.push(format!("{count} {label}"));
         }
     }
-    let mut text = if counts.is_empty() {
-        "Scan report received".into()
-    } else {
-        counts.join("  ·  ")
+    if english.is_empty() {
+        english.push("Scan report received".into());
+        german.push("Scanbericht empfangen".into());
+    }
+    let mut text = DesktopText {
+        source: english.join("  ·  "),
+        german: Some(german.join("  ·  ")),
     };
     let failed = report["failed"].as_u64().unwrap_or_default() > 0
         || report["errors"]
@@ -484,12 +520,13 @@ pub(crate) fn media_summary(report: &Value, german: bool) -> MediaSummary {
         .any(|key| report[key].as_u64().unwrap_or_default() > 0);
     let log = (watch_failed.is_some() || transferred).then(|| text.clone());
     if unchecked > 0 {
-        let label = if german {
-            "Lokale Fehler, erneute Prüfung ausstehend"
-        } else {
-            "Local errors awaiting recheck"
-        };
-        text.push_str(&format!("  ·  {label} ({unchecked})"));
+        text.source
+            .push_str(&format!("  ·  Local errors awaiting recheck ({unchecked})"));
+        if let Some(german) = &mut text.german {
+            german.push_str(&format!(
+                "  ·  Lokale Fehler, erneute Prüfung ausstehend ({unchecked})"
+            ));
+        }
     }
     MediaSummary {
         text,
@@ -705,29 +742,70 @@ mod tests {
     }
 
     #[test]
+    fn scan_counts_follow_a_language_change_without_a_new_worker_report() {
+        let report = json!({"uploaded": 1, "downloaded": 2, "unchanged": 3,
+                            "pending": 4, "deleted": 5, "failed": 6});
+        let summary = media_summary(&report);
+        let en =
+            "1 uploaded  ·  2 downloaded  ·  3 unchanged  ·  4 pending  ·  5 deleted  ·  6 failed";
+        let de = "1 hochgeladen  ·  2 heruntergeladen  ·  3 unverändert  ·  4 ausstehend  ·  5 gelöscht  ·  6 fehlgeschlagen";
+        for line in [&summary.text, summary.log.as_ref().unwrap()] {
+            assert_eq!(line.display(false), en);
+            assert_eq!(line.display(true), de);
+            assert_eq!(line.display(false), en);
+            assert_eq!(line.source, en);
+        }
+        assert_eq!(summary.watch_failed, Some(true));
+        assert_eq!(DesktopText::message(en.into()).display(true), en);
+    }
+
+    #[test]
+    fn scan_display_keeps_partial_reports_and_omits_absent_counts() {
+        let summary =
+            media_summary(&json!({"pending": 0, "failed": 0, "uncheckedUploadFailures": 2}));
+        assert_eq!(
+            summary.text.display(true),
+            "0 ausstehend  ·  0 fehlgeschlagen  ·  Lokale Fehler, erneute Prüfung ausstehend (2)"
+        );
+        assert!(summary.log.is_none());
+        let fallback = media_summary(&json!({}));
+        assert_eq!(fallback.text.display(true), "Scanbericht empfangen");
+        assert_eq!(fallback.text.display(false), "Scan report received");
+    }
+
+    #[test]
     fn album_poll_preserves_unchecked_local_failures_without_repeating_notifications() {
         let mut report = json!({"failed": 0, "uncheckedUploadFailures": 2});
-        let summary = media_summary(&report, false);
-        assert!(summary.text.contains("Local errors awaiting recheck (2)"));
-        assert_eq!(summary.watch_failed, None);
-        assert!(summary.log.is_none());
-        report["downloaded"] = json!(1);
-        let summary = media_summary(&report, true);
+        let summary = media_summary(&report);
         assert!(
             summary
                 .text
+                .display(false)
+                .contains("Local errors awaiting recheck (2)")
+        );
+        assert_eq!(summary.watch_failed, None);
+        assert!(summary.log.is_none());
+        report["downloaded"] = json!(1);
+        let summary = media_summary(&report);
+        assert!(
+            summary
+                .text
+                .display(true)
                 .contains("Lokale Fehler, erneute Prüfung ausstehend (2)")
         );
         assert_eq!(summary.watch_failed, None);
-        assert_eq!(summary.log.as_deref(), Some("1 downloaded  ·  0 failed"));
-        report["errors"] = json!(["new album failure"]);
-        assert_eq!(media_summary(&report, true).watch_failed, Some(true));
         assert_eq!(
-            media_summary(&json!({"failed": 1}), false).watch_failed,
+            summary.log.as_ref().unwrap().source,
+            "1 downloaded  ·  0 failed"
+        );
+        report["errors"] = json!(["new album failure"]);
+        assert_eq!(media_summary(&report).watch_failed, Some(true));
+        assert_eq!(
+            media_summary(&json!({"failed": 1})).watch_failed,
             Some(true)
         );
         assert_eq!(
-            media_summary(&json!({"failed": 0}), false).watch_failed,
+            media_summary(&json!({"failed": 0})).watch_failed,
             Some(false)
         );
     }

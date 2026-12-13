@@ -11,6 +11,7 @@ use std::{
 #[derive(Default)]
 pub(crate) struct Notifications {
     failures: u32,
+    scan_failed: Option<bool>,
     last_sync_problem: Option<Instant>,
     last_access_problem: Option<Instant>,
 }
@@ -136,8 +137,22 @@ impl Notifications {
         self.post(Report::Watch { failed }, german, desktop);
     }
 
-    pub(crate) fn scan(&mut self, failed: bool, german: bool, desktop: &Primary) {
-        self.post(Report::Scan { failed }, german, desktop);
+    // The final counts precede the worker's storage flush and exit status.
+    // A report alone cannot confirm a successful one-shot scan.
+    pub(crate) fn scan_report(&mut self, failed: Option<bool>, pending: u64) {
+        self.scan_failed = if pending > 0 { Some(true) } else { failed };
+    }
+
+    fn scan_outcome(&mut self, success: bool) -> Option<Report> {
+        let reported = self.scan_failed.take();
+        let failed = if success { reported? } else { true };
+        Some(Report::Scan { failed })
+    }
+
+    pub(crate) fn finish_scan(&mut self, success: bool, german: bool, desktop: &Primary) {
+        if let Some(report) = self.scan_outcome(success) {
+            self.post(report, german, desktop);
+        }
     }
 
     pub(crate) fn access_failed(&mut self, german: bool, desktop: &Primary) {
@@ -148,6 +163,27 @@ impl Notifications {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn scan_success_requires_both_final_counts_and_a_clean_exit() {
+        let mut policy = Notifications::default();
+        let now = Instant::now();
+        for (reported, pending, success, expected) in [
+            (Some(false), 1, false, Some(Notice::Failed)),
+            (Some(false), 0, false, Some(Notice::Failed)),
+            (None, 0, false, Some(Notice::Failed)),
+            (Some(true), 0, true, Some(Notice::Failed)),
+            (Some(false), 1, true, Some(Notice::Failed)),
+            (None, 0, true, None),
+            (Some(false), 0, true, Some(Notice::Completed)),
+        ] {
+            policy.scan_report(reported, pending);
+            let report = policy.scan_outcome(success);
+            let mut fresh = Notifications::default();
+            assert_eq!(report.and_then(|r| fresh.notice(r, now)), expected);
+            assert!(policy.scan_outcome(true).is_none());
+        }
+    }
+
     #[test]
     fn later_acceptance_clears_the_delivery_error_and_stale_answers_cannot_restore_it() {
         let mut delivery = Delivery::default();

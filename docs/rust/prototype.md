@@ -195,6 +195,16 @@ each folder's saved mode.
 | Upload new files | Leaves that photo on disk. A photo added after monitoring starts is uploaded. |
 | Bidirectional sync with a named album | Downloads a new original added to that album during the pause. |
 
+**Last scan** in Overview shows the counts reported by the worker.
+Changing the display language also updates the last scan, the current
+scan status and earlier scan counts in the desktop activity log. You can
+check them while monitoring is paused, before saving the new settings.
+Saving a new settings revision clears the previous scan from Overview.
+The stored worker history remains unchanged.
+
+A manual scan reports completion only after the worker finishes successfully.
+If files are still pending at the deadline, check Overview for details.
+
 While monitoring, the application shows waiting uploads in Overview. In
 Settings, **Files per batch** sets how many ready photos trigger an early
 upload. A smaller group waits for the **Upload batch interval (seconds)**.

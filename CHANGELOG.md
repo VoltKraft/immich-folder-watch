@@ -76,6 +76,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A requested scan in the Rust desktop now waits for the worker to finish before announcing success. A scan that times out with files still pending reports only the problem.
+
+- The Rust desktop now shows scan counts in German when you select German. The last scan, status and desktop activity entries change language even while monitoring is paused.
+
 - The Rust Flatpak keeps existing uploads and downloads when you switch a supported Documents portal folder to its exact, directly accessible path. Saving this change no longer creates a second history for each photo.
 
 - Quitting the Rust desktop while a tray restart is waiting for an upload to finish no longer starts another watcher before exit.

@@ -4636,6 +4636,41 @@ writers, cleanup selection on export, remote polling and new arrivals.
 | `storage-01/result.json` | `b8061cd6da245bf9dbbec4696f6d5acb735e269650c22bcd9cfc62fcf89235fb` |
 | `watch-uid-01/evidence.sha256` | `d4eba5f986a3ab437787899ed3a3e7081c380e4d2045a66a86137864c445bedd` |
 
+### Windows import, album limits and GNOME settings at fea47882
+
+The fresh local Server 2025 x64 guest completed 12 NTFS tests, seven
+album cases and eight transfer groups as a standard user. The imported
+134,397,952-byte database and its snapshot had the same size. The donor
+was preserved. The first scan uploaded one original, the next reported
+one unchanged and no uploads. Both scans had zero pending and failed
+files. The Linux and Windows reports passed the same transfer verifier
+with the same 14 Python inputs. Shutdown, temporary profile removal,
+encrypted disk removal and key destruction were confirmed.
+
+The 17 Linux album comparisons include duplicate and reserved titles,
+literal backslashes and a return to the signed reader. With the same
+65,536 descriptor limit, the older `5b4bdbe` worker refused 513
+directories. The candidate uploaded one original and downloaded two
+at both 512 and 513. A separate 64-descriptor trial checked deferral
+and recovery. Three missing Python imports in isolated mode and an
+older control with a different descriptor limit are excluded.
+
+The 16 ordinary GNOME results cover startup settings, chooser, logs,
+permissions, appearance, autostart and tray. Both the stock Documents
+portal and the separate lock-capable comparison passed the grant trial.
+The album failure observer and its retries are recorded separately.
+All paths below are relative to the `fea47882` local evidence.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-ntfs-01/native-ntfs-unlink.json` | `50be96db50212a63f5ee3c55eda2dd5a005d9ac388808cc0155a3d73398529ae` |
+| `win-ntfs-01/installation.json` | `060832ac8dcecab6ee35cabd7346701c3a2add23acc4ec6f721a801fa9f26f59` |
+| `albums-01/album-summary.json` | `97c6832322061cbffcca87014b0127cf57e4009536f991cf77fb29c7db00bb2c` |
+| `albums-01/SHA256SUMS` | `8fde96debdcfdaca7416ff15ad283edb01f951d43d17179a935d0477e4edd500` |
+| `gnpart-passed-01.sha256` | `d7d97acd5e4778f738a950b504130c2d71c965446947931c66c2b7b19395337b` |
+| `gnome-grant-stock-01/result.json` | `a3322388bca5cb1cb43afaba8be2a8d002c055345974d005c71f3908ce85d841` |
+| `gnome-grant-flock-01/result.json` | `64d18eab0339565b776a2c3d9d93845cffdfe96b7b3b54abd29a45c645d463c1` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`
