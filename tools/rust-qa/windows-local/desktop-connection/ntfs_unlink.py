@@ -55,6 +55,7 @@ LINK_TESTS = {
 }
 # Pin the package commit after it is built. Keep older results on their original plan.
 LARGE_IMPORT_REVISIONS = {
+    '47f0cd280e290d86ebc2d60e041151a46dea7e20',
     'e9d077f76a81cac14e33350b6c82d2c8d582cb66',
     'e1b3b728279c123a30ac6ce01f2177bb688e5f4d',
     '982ec3a9725a353a7140da1e1c8948528c978d6e',

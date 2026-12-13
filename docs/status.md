@@ -5577,6 +5577,68 @@ using the `2ed77f70` reference sources plus this test change.
 | `stop-reference-uid-01/full-02.log` | `a7705a766d7f53453a7d3fa8ae536afe19f76bf9d0518a3f166c4250c92538ed` |
 | `stop-reference-uid-01/summary.json` | `f191c79360ec377b35b238fb2314f46e88fbc1cdb35183553d909400d52bc4d4` |
 
+### Windows folder modes and sign-in at e9d077f7
+
+A fresh encrypted NTFS guest ran the portable ZIP with a standard
+account and the private Immich peer. The three folders retained two
+rows during Pause, four after Resume and five after the live arrival.
+The restart still had five. The login shortcut opened the updated
+editor in a new logon. Job Notebook, the language comparison and the
+tray restart passed with two watcher starts, two stops and two mapped
+uploads in the tray trial.
+
+The run as a whole failed. During the required permission denial the
+observer could not verify the foreground window before input. The
+optional phase had progressed past the earlier failure. Repeat both
+permission cases. The supervisor accepted the main UI result, confirmed
+shutdown, removed the temporary disk and scratch directory and destroyed
+the disk key.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-three-01/result.json` | `0a958760e0d3aae23eac8e1e891ab3b10654cfe731740696bce1260addf1269a` |
+| `win-three-01/portable-signin.json` | `5340da036401cb328adbb9e1a37af1485dc95a0f11b812c82a00112879eb58e5` |
+| `win-three-01/build-language.json` | `556c5753b63c6f4e81ed8dc8af7df770da709723e1173e1264c560f889b7657d` |
+| `win-three-01/tray-restart.json` | `35db962486bf8bb93c6e08b061804a2f2cc341d97ca3b0caff9b222e91e636d5` |
+| `win-three-01/cleanup-permissions-failure.json` | `e5526f601a5dbce3609d9e5a62529151ac5280815f8f1609b8ad5baaf7aae1d9` |
+| `win-three-01/installation.json` | `3147118f2773a3d4852744fa6ede5cb095770c82e662ef9b1c55f0ce23ecffa8` |
+
+### Package checks at 47f0cd28
+
+All [20 private archives](rust/candidate-artifacts.md#accessible-settings-lists-at-47f0cd28)
+matched their Actions digests. Both experimental ARM64 packages built.
+Both MSI copies per architecture matched at 0.2.2121. The installer
+inputs passed the comparisons from 0.1.4 and 0.2.2113. The rebuilt
+x64 process guard matched the MSI. These checks cover installation
+inputs only. All 152 host driver and 63 Windows observer tests passed,
+including the separately isolated 8 MiB disk reserve case.
+
+The font comparison covered x64 and the notice comparison all four targets. The original
+sources, 271 outstanding Cargo entries, eight compiler lists and 39
+duplicate warnings matched the review inputs. The x64 editor and
+worker hashes changed from the preceding package. The private GNOME
+trials passed the manual scan with a growing file, language changes and
+recovery from the album failure. All six ordinary and four large import
+cases passed. Each large database was 134,397,952 bytes. Both scans
+preserved a replacement and sent no replacement bytes. The archived
+donor and all 16 file and connection trials also passed.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `msi-pair-01.json` | `15c8870cc5b999a9021595f1d6c54fdecf239b02913d5ad3aeee27da704bc956` |
+| `package-fonts-01.json` | `57931aa03f3687086577729c5f9bdc0ea3c83263f5e9b07f8c769fce7009cbcb` |
+| `notice-files-01.json` | `ef1a75617c77de98443620544b70e5733b35e4c48dcaad2c3a58f0d3a4d79978` |
+| `notice-reference-01/matches.json` | `846e0e5845add994184eba7f18fb9d2a25b4c5258e91d3fb89ca685e28cd141a` |
+| `deny-repeat/evidence.sha256` | `3c1b7188f29ab74ad2463e788153941327fedc1c3fca7ace7da521553312dee5` |
+| `guard-relink-01/process-guard.dll` | `4eae4154cf01481a9766a5321586518693f133ecf2b3701dc359f282aa3200fe` |
+| `gnome-pending-scan-01/result.json` | `ef0e609bbd082d657ef8656d0869a1106cd2b1e9c03cf2f7b35417b1a5497f4e` |
+| `gnome-scan-switch-01/result.json` | `c98b184519e72904eae2e1a969634f5ca4c02f016066b336f1fe579edc92ebcb` |
+| `gnome-album-failure-01/result.json` | `cbc9637ff0d5c1bc73d41e77097db17c33d56478ba578d296c973dabd49c6603` |
+| `archived-import-01.json` | `4a199c25d968957c5f4db5631dcd9377ccd19c6e8af0fb4717224bd46fba0c5d` |
+| `imported-tombstone-large-01.json` | `f4ef09659c749344a0353c3a1b263ffafd444b8b21482eb28ff8c427488fca7a` |
+| `imported-tombstone-ordinary-01.json` | `fa2d4e2ffcdd9e3474cee41be6eedc7d6bdb151654f3689c1d199bccad338bc6` |
+| `files-01/evidence.sha256` | `c36b76aa5d8e2d4bea3bedb80c40adde630c90cbddc4b4c5e8aaee3c23dea16d` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

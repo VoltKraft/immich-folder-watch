@@ -1,5 +1,22 @@
 # Private Rust candidate artifacts
 
+## Accessible settings lists at `47f0cd28`
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49152486312)
+and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49152489642)
+passed at `47f0cd280e290d86ebc2d60e041151a46dea7e20`. All [20 original archives](candidate-47f0cd28.sha256)
+matched Actions. The x64 MSI ProductCode is `{FBDC14FF-2DEE-5357-B841-EC01E23246A8}`.
+The [upstream files](rw02-combined-notices.md#xkb-and-parser-credits) cover nine Cargo
+dependencies on Linux and seven on Windows.
+
+| Private package | SHA-256 |
+| --- | --- |
+| Windows x64 portable ZIP | `c80a68982725f2cb271492c58379ed45eb3129fe64c67a0cf1f20230baefde13` |
+| Windows x64 MSI 0.2.2121 | `e660748dbb1257400da689d3dfea2fdce8bcba82229f3080162a0fcb7f8a4270` |
+| Windows ARM64 MSI 0.2.2121 (experimental) | `02c2016d0527f5829ca5048063081a0d8b35f638b3d4211a2e8dcfd896c7580a` |
+| Linux x64 Flatpak | `1c2fbee9197e2b413d4abda82d57a8b8c3d7e14486a3bc3349fd75be5dcea7f9` |
+| Linux ARM64 Flatpak (experimental) | `e25393e665452594de81cf0a8657aadfce21248fb362d8eceef50a5d52dba943` |
+
 ## XKB and parser credits at `e9d077f7`
 
 The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49148595470)
