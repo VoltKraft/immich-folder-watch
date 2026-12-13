@@ -1,10 +1,20 @@
 # Private x64 candidate checks
 
+Use the [original archives](candidate-artifacts.md) for each control.
+For a new package compare the program and test input hashes with its
+own build receipts before reusing a result. In particular, repeat the
+[notice inventory](../../tools/rust-qa/prototype/offline/notice-inventory.md)
+with all seven additional files from `e1b3b728`. Check the expected
+Cargo owner of each text in every target. Record outstanding license
+decisions separately from these byte comparisons.
+
 Use `fea47882` as the [manual scan control](../../tools/rust-qa/prototype/README.md#manual-scan-with-a-file-still-changing).
 Require a single warning for the incomplete scan and a single completion
 after a successful retry. Switch the paused editor between English and
 German. Check the exact counts under the last scan heading on GNOME and
-in the local Windows x64 editor.
+in the local Windows x64 editor. At `f6f4ace6` the German heading still
+had an English error below it. Check the diagnostic under the current
+heading before retrying. Keep the editor open for both language changes.
 
 Use the [installed Flatpak history comparison](../../tools/rust-qa/prototype/flatpak/README.md#existing-transfer-history-after-a-path-change)
 with `6d89e7d4` as the failing control. Require two preserved rows in
@@ -26,6 +36,9 @@ use the [original Windows workspace archive](https://github.com/VoltKraft/immich
 [two NTFS restart profiles](../../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md#restart-after-importing-a-large-database).
 Require the large donor, first seal and both local originals to survive
 one replacement upload and a second scan without another transfer.
+For the [localized diagnostics package](candidate-artifacts.md#localized-diagnostics-at-982ec3a9)
+use the [matching Windows workspace](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49140651969/artifacts/16687653123)
+with SHA-256 `a1141fbf652c432b518aee429b16348417e4edcceca747d532e81cb29f713e26`.
 
 Use [a98ebe9e](candidate-artifacts.md#return-scope-and-cleanup-history-at-a98ebe9e)
 for the [unsealed snapshot](../../tools/rust-qa/prototype/shipping-handover/imported_interruption.md)

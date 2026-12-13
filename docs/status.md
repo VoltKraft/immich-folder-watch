@@ -4953,6 +4953,84 @@ Linux ARM64 portable check at `2f93e483` found its six expected additions.
 The next package comparison must include all seven. This leaves SPDX
 conclusions and native acceptance open.
 
+### Private MSI update to 0.2.2091
+
+A new 3,072 MiB encrypted guest with no backing disk ran the x64
+0.2.2079 to 0.2.2091 update on NTFS. The installer returned 1603
+when the editor was open and when only the worker was running. After
+Quit, the update succeeded. Both repairs and removal returned zero.
+All five inspections had the same database file identity and settings
+digest. The three synthetic transfer rows after restart were unchanged
+after uninstall. The host verifier confirmed normal shutdown, removal
+of the scratch directory and disk, and destruction of the test key.
+This was the `fea47882` control.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-msi-update-01/verified.json` | `0aec67e87d5c1c038e449ac4e35668f2a862e39d5e5c6b474644c3e4bb5577e6` |
+| `win-msi-update-01/installation.json` | `183096726e257b5c5e74da3c7a70b6d54ccbd0f5bc78ea5c8aacdbaad719da18` |
+
+### Rust regression tests at e1b3b728
+
+Formatting and Clippy passed for the workspace and the separate desktop.
+The ordinary Cargo run passed 495 tests outside `safe-fs`. Its four
+peer-dependent cases passed in the separate private TLS runs.
+The desktop passed 101 tests. The packaged dependency sources still emit
+warnings from egui and hyper-util. The first container invocation could
+not traverse its temporary input directory. With the two binaries
+in a separate read-only subdirectory, UID 65532 in a networkless
+container passed 29 handle and 46 filesystem tests. These are local
+source checks, independent of the four package builds.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `rust-01/evidence.sha256` | `b5952811535fafaf7d81c5eb8306c27b48037dadd507e75fab22aad590733d56` |
+
+### Large imports and isolated Immich at 2f93e483
+
+The Linux x64 package passed all ten import cases. The three
+eligible 134,397,952-byte database imports each uploaded once, then
+zero times on restart. The replaced file stayed intact through two
+refusals. Both Linux portable archives included six original upstream
+files under the four expected crate names.
+
+After packaging, the [hosted x64 job](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49142987400/job/151171987640)
+exhausted its retries on the registry rate limit fetching the pinned
+Immich server image. The hosted check failed before running the peer.
+Using the local pinned image with worker SHA-256
+`2c78114cd883d213e8f37b09a4ef5c43cceb4b91dc31721df4e701a861129dd8`,
+Immich 3.4.2 and the receiver agreed on the original. Restart produced
+no duplicate. The trashed original was recoverable. All five interrupted
+acknowledgements returned the same asset ID on retry. These local runs
+leave the hosted job result unchanged.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `imported-tombstone-large-01.json` | `ddd19763366689386d1891bc9d4958fe3f86ca86f114d639a638604093b99708` |
+| `imported-tombstone-ordinary-01.json` | `6ff017823995e219de3f0564db39324bb276d90d5bac14e4e9f83c05594cfda8` |
+| `real-worker-01/immich.json` | `d9a03db92eaf3a22c6dee7fc5d621859b9fabc6abb08eabe0b237c2885441c88` |
+| `real-worker-01/accepted_upload.json` | `c98e38b47307dad6421ae309ac1c5f51adfc0ebcc804d58aedf295643b20dc13` |
+
+### Native notifications and MSI process check at 982ec3a9
+
+The private GNOME Shell passed all six notification trials. An unread
+warning was replaced after 300.38 seconds and only one remained visible.
+The editor opened both distinct problems in either arrival order. The
+first long run was interrupted before the interval expired. A second
+test environment could not start the private accessibility bus. A fresh
+ordinary test session passed the complete interval and both orderings.
+
+The DLL extracted from the private x64 MSI matched the independent
+relink with the verified Microsoft libraries and the pinned Rust compiler.
+Five driver tests and three Rust tests passed. This is separate from
+the native installer run on the earlier MSI pair.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `notifications.sha256` | `ec00c97d1c169bb1439cdca9cd7a7ec3184de284e02cdf12a125a63790de5ff3` |
+| `guard-relink-01/embedded.dll` | `4eae4154cf01481a9766a5321586518693f133ecf2b3701dc359f282aa3200fe` |
+| `guard-relink-01/process-guard.dll` | `4eae4154cf01481a9766a5321586518693f133ecf2b3701dc359f282aa3200fe` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`
