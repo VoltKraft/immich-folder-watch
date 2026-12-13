@@ -82,13 +82,19 @@ class LocalCompilerMediaTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, 'regular DVD driver'):
                     stage_drivers(stale, revision)
 
-    def test_0bbaf0d7_stages_the_measured_checkout_driver(self):
-        revision = '0bbaf0d7ec7cb127a6aab2251c7729a70b2f4d4b'
-        with tempfile.TemporaryDirectory() as name:
-            root = Path(name)
-            stage_drivers(root, revision)
-            self.assertEqual(sha(root / 'guest_checkout.py'),
-                             '78255eb4be1d6f09c0df19740de4e6fa7c7c50ee9fb0d4e6264fbbd419261e21')
+    def test_measured_checkout_drivers_do_not_depend_on_the_current_sources(self):
+        controls = {
+            '0bbaf0d7ec7cb127a6aab2251c7729a70b2f4d4b':
+                '78255eb4be1d6f09c0df19740de4e6fa7c7c50ee9fb0d4e6264fbbd419261e21',
+            'c4612411aa52b1e4f570326342305e8452f4096e':
+                '169291ffab9605df0325f43fccc3ca44e8dd83dc4220a649ff2a6f0441927d9c',
+        }
+        for revision, expected in controls.items():
+            with self.subTest(revision=revision), tempfile.TemporaryDirectory() as name:
+                root = Path(name)
+                self.assertIn(revision, guest_media.FROZEN_CANDIDATES)
+                stage_drivers(root, revision)
+                self.assertEqual(sha(root / 'guest_checkout.py'), expected)
 
     def test_driver_selection_preserves_the_original_control(self):
         with tempfile.TemporaryDirectory() as name:

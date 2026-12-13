@@ -146,6 +146,11 @@ For the original `182d21a4` and `a531bdfd` DVDs, the assembler reads
 the original media records before validating the portable package receipt.
 The host uses the same archived driver to repack the returned executables.
 
+The `c4612411` discs use the drivers at
+`a3326b356d98a70796e03bc98aa1f1704d370907`. All four files in both
+staging directories matched those Git objects. The compiler discs
+share the input receipt SHA-256
+`6c76ac0ee9bf442908d763cd47de0e2ad3de98c9f36bee9eec6e50866f9fe8a4`.
 The `25221fec` compiler and installer discs use the drivers at
 `38239d22a85fc8545898a0f0ec8a5ebdf09ad841`.
 The `db0ade09` compiler and installer discs use the drivers at
