@@ -10,6 +10,7 @@ from linux import budgets, summarize
 
 SECONDS = 15
 TRIALS = 3
+SCAN_LAUNCHES = 2
 DIRECTORIES = 100
 PER_DIRECTORY = 1_000
 INTERVAL = .025
@@ -32,6 +33,17 @@ def scan_window(reads, events, started):
                 reads=[(round((t-started)*1000, 3), d) for t, d in reads.events])
 
 
+def paired_scan(windows):
+    """Pool only measurements inside each independently witnessed inventory."""
+    if len(windows) != SCAN_LAUNCHES:
+        raise ValueError('Missing paired scan launch')
+    return dict(launches=windows,
+                directoryCount=min(w['directoryCount'] for w in windows),
+                minimumReadsPerDirectory=min(w['minimumReadsPerDirectory'] for w in windows),
+                input_samples=[dict(event, launch=index) for index, window in enumerate(windows, 1)
+                               for event in window['input_samples']])
+
+
 def summary(rows):
     if len(rows) != TRIALS:
         raise ValueError('Require three trials with both visibility states')
@@ -47,6 +59,8 @@ def summary(rows):
         for row in rows:
             scan = row['scan']
             if (scan['directoryCount'] != DIRECTORIES or scan['minimumReadsPerDirectory'] < 2 or
+                    any(not any(event['input'] == action for event in w['input_samples'])
+                        for w in scan.get('launches', [])) or
                     sum(s['input'] == action for s in scan['input_samples']) < 5):
                 result.pop('scan_'+action+'_p95_ms', None)
     if any(not math.isfinite(value) or value < 0 for value in result.values()):

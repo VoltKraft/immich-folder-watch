@@ -21,6 +21,25 @@ def trial():
 
 
 class ProductBudget(unittest.TestCase):
+    def test_paired_scan_preserves_both_windows_and_requires_coverage_in_each(self):
+        windows = [trial()['scan'], trial()['scan']]
+        with self.assertRaisesRegex(ValueError, 'Missing paired'):
+            budget.paired_scan(windows[:1])
+        for window in windows:
+            window['input_samples'] = window['input_samples'][:6]
+        row = trial()
+        row['scan'] = budget.paired_scan(windows)
+        self.assertEqual([s['launch'] for s in row['scan']['input_samples']], [1]*6+[2]*6)
+        self.assertIn('scan_show_p95_ms', budget.summary([row]*3))
+        windows[1]['minimumReadsPerDirectory'] = 1
+        row['scan'] = budget.paired_scan(windows)
+        self.assertNotIn('scan_show_p95_ms', budget.summary([row]*3))
+        windows = [trial()['scan'], trial()['scan']]
+        windows[1]['input_samples'] = windows[1]['input_samples'][::2]
+        row['scan'] = budget.paired_scan(windows)
+        self.assertNotIn('scan_show_p95_ms', budget.summary([row]*3))
+        self.assertIn('scan_close_p95_ms', budget.summary([row]*3))
+
     def test_completeness_and_existing_limits(self):
         baseline = [trial() for _ in range(3)]
         fixed = budget.freeze(baseline, 'test')

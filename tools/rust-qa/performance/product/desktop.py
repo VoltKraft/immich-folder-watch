@@ -300,7 +300,8 @@ def trials(session, pins, report, rust, image, empty, tree):
     name = 'rust' if rust else 'dotnet'
     for index in range(budget.TRIALS):
         trial = {}
-        phases = [('idle', empty), ('scan', tree)]
+        scans = []
+        phases = [('idle', empty)] + [(f'scan-{i+1}', tree) for i in range(budget.SCAN_LAUNCHES)]
         if pins.get('probes'):
             phases.append(('paint', empty))
         for phase, media in phases:
@@ -322,9 +323,13 @@ def trials(session, pins, report, rust, image, empty, tree):
                     shutil.copyfile(subject.frames.path, OUT/(tag+'.frames'))
                 require(not session.peer.uploads, 'uploadNew uploaded an existing file')
                 row.update(identity=subject.proof, normalQuit=True)
-                trial[phase] = row
+                if phase.startswith('scan-'):
+                    scans.append(row)
+                else:
+                    trial[phase] = row
                 save(OUT/(tag+'.json'), row)
             DATA.rename(HOME/('retired-'+tag))
+        trial['scan'] = budget.paired_scan(scans)
         rows.append(trial)
     save(OUT/(name+'.json'), rows)
     return rows
@@ -370,6 +375,7 @@ def main():
     report = dict(completed=False, namespaces=namespaces(), revision=pins['candidate']['revision'],
                   workload=dict(files=budget.DIRECTORIES*budget.PER_DIRECTORY, trials=budget.TRIALS,
                                 seconds=budget.SECONDS, inputIntervalMs=budget.INTERVAL*1000,
+                                scanLaunchesPerTrial=budget.SCAN_LAUNCHES,
                                 storage='tmpfs', directoryObserver='fanotify FID', mode='recursive uploadNew', frameCounter=bool(pins.get('probes'))))
     with ExitStack() as stack:
         session = desktop(stack, pins, report)

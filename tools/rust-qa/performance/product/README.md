@@ -2,7 +2,7 @@
 
 This [RI-AC06](../../../../docs/project.md) comparison uses the signed
 3.0.4 Avalonia Flatpak and the original
-[`448d53b9` Rust Flatpak](../../../../docs/rust/candidate-artifacts.md).
+[`08551812` Rust Flatpak](../../../../docs/rust/candidate-artifacts.md).
 Both run in the same disposable GNOME Wayland session on one rootful
 Xwayland display. The common X11 path gives both clients the same mapping,
 close, tray activation and XDamage observations. Record native Wayland
@@ -20,7 +20,7 @@ the repository root with Python 3.12 or newer.
 
 ```bash
 qa=tools/rust-qa/performance/product
-out=artifacts/rust/prototype/448d53b/offline/gnome-budget
+out=artifacts/rust/prototype/0855181/offline/gnome-budget
 python3 -B "$qa/compare.py" --check-inputs
 python3 -B -m unittest discover -s "$qa" -p 'test_*.py'
 ```
@@ -47,7 +47,7 @@ python3 -B "$qa/compare.py" --probes "$probes" --smoke "$out/probe-smoke-01"
 python3 -B "$qa/compare.py" --probes "$probes" --output "$out/probe-pair-01"
 ```
 
-In this mode each trial adds a third launch in the private session.
+In this mode each trial adds a separate render launch in the private session.
 Only that launch receives the read-only Avalonia or Vulkan observer
 and its frame descriptor. It supplies the two render rates. Startup,
 CPU, memory, scan response and XDamage budgets use the ordinary
@@ -70,8 +70,11 @@ changed.
 
 ## Read the results
 
-Each product gets three fresh idle launches and three separate launches
-over 100,000 empty synthetic JPEG entries in 100 directories. Each launch
+Each product gets three trials. Each trial has one idle launch and two
+independent scan launches over the same 100,000 empty synthetic JPEG
+entries in 100 directories. The original single scan at `448d53b9`
+yielded only three Rust samples per action. Both products now use
+the same fixed pair of scans regardless of the sample counts. Each launch
 has a fresh recursive upload-new profile. The driver requires zero uploads
 of pre-existing files, a normal Quit, the expected mounted database and
 the original X client. For Rust it checks the packaged watch child too.
@@ -83,10 +86,11 @@ before the first Rust launch.
   watcher. After three seconds to settle, each visibility interval lasts
   fifteen seconds. Reopening must produce an XDamage event.
 - Scan inputs alternate between WM_DELETE_WINDOW and tray Activate with
-  a 25 ms pause. Only requests started between the first and last observed
-  directory reads enter the p95. Each scan metric needs five samples per
-  trial, all 100 directories and at least two observed accesses per
-  directory. The observer uses unprivileged fanotify file handles on the private tmpfs.
+  a 25 ms pause. Pool only requests started between the first and last
+  observed directory reads of their own launch for the trial p95. Each
+  action needs five samples per trial, with at least one from each
+  launch. Both launches must cover all 100 directories with at least two
+  accesses per directory each. The observer uses unprivileged fanotify file handles on the private tmpfs.
   This leaves the application’s inotify quota unchanged. Directory reads cannot prove
   two complete inventories or identify every file visited.
 - The [Linux budget rules](../linux.py) compare medians of the three
