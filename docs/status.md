@@ -2279,6 +2279,43 @@ scratch. The corrected driver verifies the actual process path and session,
 then reports fixed stage names without field contents. Ten local observer
 tests passed. The native speech check remains open.
 
+### Windows data section comparison for 5f8f3644
+
+Both [hosted desktop attempts](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49079809883)
+produced `24f987f9ec27eb119e67945d1570163a224f3b0f125a61eb3baa9fd397260477`
+instead of the original
+`9a66ebf9334da3613e8a31fcad10a94838eef1cc43cf1df035f2c0ddcf18774b`.
+Only the executable digest changed in the compiler receipt. The two
+attempts had the same 175 explicit filenames in order and the same Rust
+object hashes. The 35 differing libraries differed in Rust metadata.
+The original package has no link map to identify which input changed.
+
+In memory, substituting the recorded revision in the `6fb3f711` control's
+single embedded revision string reproduced the hash of both reference
+builds. Comparing this control with the original `5f8f3644` package
+isolated 65 changed bytes out of 30,797,312. The first 32 and 16 bytes
+of `.data` exchanged places (26 changed bytes). The remaining differences
+were 10 bytes in `.text`, 28 in `.rdata` and one in `.reloc`. The control
+was never executed or substituted for the package. See
+`winlink-49079809883-desktop/{archive.zip,retry.zip,layout-diagnostic.json}`
+in the `df8cb56f` checks directory. Both attempts failed the byte comparison.
+
+The new [COFF observer](../tools/rust-qa/prototype/offline/windows/coff-inputs.md#compare-the-rust-objects-in-the-data-section)
+records output order, offset, length, alignment and object identity.
+A Linux-hosted replay of the archived cross-compiled desktop matched
+the original map and PE. The expanded index in
+`db0ade09` under `local-1213/checks/map-control-01/index.json` has SHA-256
+`893f697bb8c58248e55a5607ae3c67df286af934a51dba45d546fa168f9f18e5`.
+The original guest drivers are frozen. All 72 Windows offline tooling
+tests passed. The Windows native rebuild remains separate.
+
+For the portable Linux switch, the local `32943a00` worker also passed
+the GNOME Settings return to signed 3.0.4 with the `df8cb56f` editor.
+The shipping desktop reopened the four returned rows. The comparison
+rejected a scan after reinstall and access after the donor changed.
+See `debug-export-16/result.json` in the `df8cb56f` checks directory.
+Repeat the export with the matching package.
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

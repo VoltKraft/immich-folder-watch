@@ -5,7 +5,7 @@ import tarfile
 import tempfile
 import unittest
 
-from coff_inputs import archive_members, arguments, check_reads, compare, unpack
+from coff_inputs import archive_members, arguments, check_reads, compare, data_contributions, unpack
 
 
 def member(name, data):
@@ -20,6 +20,28 @@ def short_import(symbol):
 
 
 class CoffInputsTests(unittest.TestCase):
+    def test_map_binds_data_in_output_order_to_explicit_objects_only(self):
+        names = ['dir with space/a.rcgu.o', 'z/b.rcgu.o']
+        inputs = {name: {'sha256': hashlib.sha256(name.encode()).hexdigest()} for name in names}
+        rows = [{'argument': '/debug:none'}, *({'file': name} for name in names)]
+        with tempfile.TemporaryDirectory() as work:
+            path = Path(work)/'replayed.map'
+            path.write_text(
+                '01000000 00000008 4 z/b.rcgu.o:(.data)\n'
+                '01001000 00000100 4096 .data\n'
+                '01001000 00000000 4 z/b.rcgu.o:(.data)\n'
+                '01001000 00000020 16 Z\\b.rcgu.o:(.data)\n'
+                '01001020 00000008 8 dir with space/a.rcgu.o:(.data)\n'
+                '01001028 00000008 8 unrelated/a.rcgu.o:(.data)\n'
+                '01001030 00000008 8 lib.rlib(z/b.rcgu.o):(.data)\n',
+                encoding='utf-8')
+            expected = [dict(offset=0, bytes=32, alignment=16, responseIndex=2,
+                             objectSha256=inputs[names[1]]['sha256']),
+                        dict(offset=32, bytes=8, alignment=8, responseIndex=1,
+                             objectSha256=inputs[names[0]]['sha256'])]
+            self.assertEqual(data_contributions(path, rows, inputs), expected)
+            self.assertEqual(data_contributions(path, rows + [rows[1]], inputs), expected[:1])
+
     def test_compare_duplicate_archive_member_names_by_position_and_contents(self):
         indexes = []
         with tempfile.TemporaryDirectory() as work:

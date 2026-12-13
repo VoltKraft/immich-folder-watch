@@ -63,6 +63,24 @@ and records the count of each member name seen in the verbose replay.
 The map gives output offsets. The TAR order alone does not establish which
 member supplied a particular output instruction.
 
+## Compare the Rust objects in the data section
+
+For indexes produced after `db0ade09`, inspect `dataContributions`.
+Each entry identifies one nonempty `.data` contribution from an explicit
+Rust code generation unit in the verified link map. Its offset is relative
+to the start of `.data`. Use the zero-based `responseIndex` into
+`orderedResponse` and compare the object's SHA-256 with that in `files`.
+The array follows output order. Archive members, zero-length sections and
+ambiguous or unmatched names are excluded. This diagnostic supplements
+the complete PE, response and map hashes. It cannot certify equality
+between different executables.
+
+On the [historical desktop control](#offline-amd64-coff-controls) the
+replay reported response entries 12, 13 and 15 at offsets 0, 32 and 40.
+Their sizes were 32, 8 and 8 bytes. The two maps and executable hashes
+matched. The two verbose logs had the same 65,925 lines with multiplicity
+in different orders.
+
 ## Compare the hosted compiler with the local Windows guest
 
 The [Windows x64 reference build](../../../../../.github/workflows/rust-windows-x64-reference-link.yaml)

@@ -146,6 +146,9 @@ For the original `182d21a4` and `a531bdfd` DVDs, the assembler reads
 the original media records before validating the portable package receipt.
 The host uses the same archived driver to repack the returned executables.
 
+The `77569b9f` and `dab7a4d5` discs use the driver set at
+`54b2613e8c7904be387aa05d6745b5645d8bbc42`, before the
+[data section comparison](coff-inputs.md#compare-the-rust-objects-in-the-data-section).
 The `08551812` DVD uses the extended checkout driver from
 `918c0ecd5d35ea0f994f9953f4b104f8320ae4e1`. Before editing the drivers
 for another candidate, add the latest measured set to `FROZEN_CANDIDATES`

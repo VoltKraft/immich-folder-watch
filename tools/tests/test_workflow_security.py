@@ -437,13 +437,13 @@ class WorkflowSecurityPolicyTests(unittest.TestCase):
         normalized = re.sub(r"^(      - uses: actions/[\w-]+)@[0-9a-f]{40}(?: # [^\n]*)?$",
                             r"\1@PINNED", source, flags=re.M)
         self.assertEqual(hashlib.sha256(normalized.encode("utf-8")).hexdigest(),
-                         "1f00721577a4eafa9996b4262f09d1ac939b9e67d29e1ab886880b799b02f07a")
+                         "7a2f04bb11ff129554714c1b643bb66391cb65655eda434f4cac7919197acc2c")
         # Only these two Python files come from the triggering revision. Review their
         # executable behavior before allowing a change to this hosted compiler exception.
         observers = ROOT / "tools/rust-qa/prototype/offline/windows"
         for name, digest in {
             "reference_link.py": "f1ede8bdb22483f2592bce59fe199ad25d482ec07e4dcbefb71ffbdd9f17ac65",
-            "coff_inputs.py": "3976b137a1b03a8b3aeaf7adee09513e189fb56f3092b2cd62da30ce643ff318",
+            "coff_inputs.py": "f44b78b9897206ad1897aab46b351d09b8b3744b9bff1c5206d1658a2650f539",
         }.items():
             with self.subTest(observer=name):
                 self.assertIn(f"'{name}' = '{digest}'", job)

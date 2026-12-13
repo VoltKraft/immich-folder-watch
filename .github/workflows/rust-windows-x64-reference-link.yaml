@@ -41,7 +41,7 @@ jobs:
           $observer = New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP 'ifw-link-observer')
           $pins = @{
             'reference_link.py' = 'f1ede8bdb22483f2592bce59fe199ad25d482ec07e4dcbefb71ffbdd9f17ac65'
-            'coff_inputs.py' = '3976b137a1b03a8b3aeaf7adee09513e189fb56f3092b2cd62da30ce643ff318'
+            'coff_inputs.py' = 'f44b78b9897206ad1897aab46b351d09b8b3744b9bff1c5206d1658a2650f539'
           }
           foreach ($file in $pins.Keys) {
             $source = Get-Content "tools/rust-qa/prototype/offline/windows/$file" -Raw -Encoding utf8

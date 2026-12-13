@@ -179,6 +179,41 @@ def check_reads(log, root, inputs):
     return members
 
 
+def data_contributions(link_map, rows, inputs):
+    """Locate nonempty .data contributions from explicit Rust objects, in output order."""
+    objects = {}
+    for ordinal, row in enumerate(rows):
+        name = row.get('file', '')
+        if name.endswith('.rcgu.o'):
+            objects.setdefault(ntpath.normcase(name), []).append((ordinal, name))
+    result = []
+    base = None
+    with link_map.open(encoding='utf-8', errors='replace') as stream:
+        for line in stream:
+            fields = line.split(None, 3)
+            if len(fields) != 4:
+                continue
+            address, size, alignment, label = fields
+            label = label.rstrip()
+            if label == '.data':
+                base = int(address, 16)
+                continue
+            if base is None or not label.endswith('.rcgu.o:(.data)'):
+                continue
+            length = int(size, 16)
+            if not length:
+                continue
+            key = ntpath.normcase(label.removesuffix(':(.data)'))
+            matches = objects.get(key, [])
+            # Never attribute an archive member or a colliding name to an input.
+            if len(matches) != 1:
+                continue
+            ordinal, name = matches[0]
+            result.append(dict(offset=int(address, 16)-base, bytes=length, alignment=int(alignment),
+                               responseIndex=ordinal, objectSha256=inputs[name]['sha256']))
+    return result
+
+
 def index(capture, image, linker, linker_sha, directory):
     if sha(linker) != linker_sha:
         raise ValueError('Selected COFF linker differs from its supplied SHA-256')
@@ -214,6 +249,7 @@ def index(capture, image, linker, linker_sha, directory):
         record = dict(captureSha256=sha(capture), linkerSha256=linker_sha, responseSha256=sha(response),
                       imageSha256=rebuilt, verboseSha256=sha(directory/'verbose.log'), mapSha256=sha(directory/'replayed.map'),
                       rawResponseLines=response.read_text(encoding='utf-8-sig').splitlines(),
+                      dataContributions=data_contributions(directory/'replayed.map', rows, inputs),
                       orderedResponse=rows, capturedFileOrder=order, files=inputs)
     (directory/'index.json').write_text(json.dumps(record,indent=2)+'\n',encoding='utf-8',newline='\n')
     return record
