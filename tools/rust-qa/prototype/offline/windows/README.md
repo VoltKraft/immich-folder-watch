@@ -148,7 +148,10 @@ The host uses the same archived driver to repack the returned executables.
 
 The `473eca1e` compiler discs use the four drivers at
 `145f643642dc60c14a53cdc1bfdbf05d1762ec57`.
-For `473eca1e` and `659dcc94` set `review=artifacts/rust/combined-profile/runs/fiat-1213-02`
+The `659dcc94` discs use the four drivers at
+`79b81cc357eaf7b8f952a1cf05a1045775029d1c`. Rebuilding with those drivers
+reproduced the previous disc and its input receipt byte for byte.
+For `473eca1e`, `659dcc94` and `6d89e7d4` set `review=artifacts/rust/combined-profile/runs/fiat-1213-02`
 in the staging example below. The earlier inventory omitted the two
 references to the Fiat authors list. The native feature file is unchanged.
 The host verifies both exact file digests and both canonical Git review
@@ -165,6 +168,14 @@ independently staged compiler discs matched SHA-256
 Both input receipts matched
 `4a139c18f88205ae91c97f4a85d7b30fbab92417d500489934729b2bfc21d93a`.
 The guest build and comparison below remain separate checks.
+
+For `6d89e7d4` the [Windows inputs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49124042397)
+restored 475 registry archives. Both compiler discs matched SHA-256
+`b4e176a98e5818c335da5861706ce9ad37ea6405d617abfaa82dec7ea0e533e2`.
+Both `inputs.json` files matched
+`f951e1146ccfaa256d21b09011cdd72d054ad7905b375067dea65c04476d88c2`.
+Host preparation created a 160 MiB seed with `guestStarted` false.
+Use the fresh guest below for the native comparison.
 
 The `c4612411` discs use the drivers at
 `a3326b356d98a70796e03bc98aa1f1704d370907`. All four files in both
@@ -209,7 +220,7 @@ before adding a candidate. Use a fresh destination.
 set -euo pipefail
 umask 077
 qa=tools/rust-qa/prototype/offline/windows
-revision=659dcc94dbef2d72ad33e375680aad1db17186ba
+revision=6d89e7d45497f7c485250cc57811d31cc8cd56e1
 download=artifacts/rust/prototype/$revision/local-1213
 base=artifacts/rust/prototype/${revision:0:7}/offline/windows-current
 export PATH="$PWD/artifacts/rust/toolchain/bin:$PATH" CARGO_NET_OFFLINE=true
@@ -262,7 +273,7 @@ Windows Server 2025 x64 installation ISO.
 tools=artifacts/rust/prototype/170eb55/offline/windows-current/guest-media/files
 review=artifacts/rust/combined-profile/runs/encoded-http-projection-02
 case "$revision" in
-  473eca1e0359b33561aef7531243c9dc78895991|659dcc94dbef2d72ad33e375680aad1db17186ba)
+  473eca1e0359b33561aef7531243c9dc78895991|659dcc94dbef2d72ad33e375680aad1db17186ba|6d89e7d45497f7c485250cc57811d31cc8cd56e1)
     review=artifacts/rust/combined-profile/runs/fiat-1213-02 ;;
 esac
 media=$base/candidate-media

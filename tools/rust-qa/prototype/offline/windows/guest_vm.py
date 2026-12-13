@@ -61,6 +61,9 @@ class Build:
 
 HISTORICAL = Build(REV, DVD_SHA, INPUT_SHA, PORTABLE_SHA, REFERENCE_SHA, Path('offline/isolated'))
 CANDIDATE_MEDIA = {
+    '6d89e7d45497f7c485250cc57811d31cc8cd56e1': (
+        'b4e176a98e5818c335da5861706ce9ad37ea6405d617abfaa82dec7ea0e533e2',
+        'f951e1146ccfaa256d21b09011cdd72d054ad7905b375067dea65c04476d88c2'),
     '659dcc94dbef2d72ad33e375680aad1db17186ba': (
         '2cb05f857daacb6509e22ed8c9709c973733bf21c97cd6371bcfcef6eb161e75',
         '4a139c18f88205ae91c97f4a85d7b30fbab92417d500489934729b2bfc21d93a'),
