@@ -45,19 +45,32 @@ with the run ID and full commit. Retention on Actions is 14 days.
 
 To repeat a build on a disconnected Windows machine, unpack the verified
 payload artifact to `C:\IFW\payload` and provide the pinned WiX 6.0.2
-SDK and Util packages in `C:\IFW`. Use a full checkout of the exact
-revision, 64-bit Python 3.11 or later and a fresh destination. Run from
-the repository root on the matching architecture.
+SDK package in `C:\IFW`. Use a full checkout of the exact revision,
+64-bit Python 3.11 or later, the matching pinned Rust toolchain under
+`artifacts/rust/toolchain`, the native Windows build tools and a fresh
+destination. Run from the repository root on the matching architecture.
 
 ```powershell
 $revision = git rev-parse HEAD
-python -B tools/rust-qa/prototype/msi/candidate.py x64 $revision C:\IFW\payload C:\IFW\wixtoolset.sdk.nupkg C:\IFW\wixtoolset.util.wixext.nupkg C:\IFW\rebuilt
+$env:GITHUB_WORKSPACE = (Get-Location).Path
+. ./tools/rust-qa/enter-windows-build.ps1 -Architecture x64
+python -B tools/rust-qa/prototype/msi/candidate.py x64 $revision C:\IFW\payload C:\IFW\wixtoolset.sdk.nupkg C:\IFW\rebuilt
 Get-FileHash C:\IFW\rebuilt\prototype.msi -Algorithm SHA256
 ```
 
-Compare the digest with both recorded builds. A rebuild from an existing
-payload does not exercise the compiler. Also compare the three programs
-from the x64 source kit using its `replay.py --compile` procedure.
+Compare the digest with both recorded builds. This compiles the embedded
+[process check](process-guard.md) twice. To check the three portable
+programs separately use the x64 source kit's `replay.py --compile` procedure.
+
+The [WiX custom action](https://docs.firegiant.com/wix/schema/wxs/customaction/)
+uses a [Windows Installer type 1 DLL](https://learn.microsoft.com/en-us/windows/win32/msi/custom-action-type-1)
+from the Binary table. Test both a running editor and a worker without an
+editor. Repair, upgrade and removal must refuse while either is running.
+Repeat after Quit. The snapshot cannot exclude a newly started process
+after the check. Keep the separate native file-sharing and rollback tests.
+
+For older receipts through 0.2.1932 use the original checkout and its
+additional WiX Util input. Retain the original redistribution assessment.
 
 On the [local Windows x64 VM](../../windows-local/README.md) repeat
 [install, repair, live refusal, update and removal](#exercise-an-installed-update)

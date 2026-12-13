@@ -1,19 +1,52 @@
 # Files and sources in the Windows test installers
 
-The [linked-input comparison](linked-inputs.md) traces the installer DLL
-to the WiX build and identifies unresolved library and licensing evidence.
-On Linux, reconstruct the generated WiX source with Windows CRLF bytes
-before computing its hash and package UUID. The original XML writer
-uses native newlines. Never accept a second identity for the same MSI.
+Run the [candidate inventory](inventory.py) on Linux with Python 3.11 or
+later, `msiinfo` from msitools and 7-Zip. Use the full Git checkout at the
+exact native build revision. Keep the original portable ZIP beside the
+directory `message-resource` containing `compiler.json` and
+`ImmichFolderWatchMessages.dll`. The verifier reconstructs the generated
+WiX XML with Windows CRLF bytes before computing its hash and package UUID.
+It checks the platform, product, cabinet, installation destinations and
+transaction order. Existing products must be removed after
+`InstallInitialize` and before `InstallFinalize`.
 
-For the [current candidates](README.md#compile-a-current-x64-and-experimental-arm64-pair),
-run in the full checkout of the exact revision with the original payload.
-Keep the portable ZIP beside the directory `message-resource` containing
-`compiler.json` and `ImmichFolderWatchMessages.dll`. The current recipe
-is reconstructed from these files. The verifier checks the platform and
-package code, the executable refusal before validation and removal between
-initialization and finalization of the installer transaction. The ARM64
-custom action is `Binary.Wix4UtilCA_A64` from `wix-ir/utilca.dll`.
+## First-party process guard
+
+For a private MSI with a `processGuard` record in `build.json`, use the
+corresponding x64 or experimental ARM64 payload and the following command
+from the repository root.
+
+```sh
+python3 -B tools/rust-qa/prototype/msi/inventory.py \
+  "$msi" "$build_receipt" "$portable_zip" "$new_companion_zip" \
+  --event-compiler "$message_compiler_json" --process-guard
+python3 -B -m unittest discover -s tools/rust-qa/prototype/msi -p 'test_inventory.py'
+```
+
+The only `Binary` row must contain `Binary.IfwProcessGuard`. The verifier
+compares its bytes with both native DLL digests and applies the
+[PE checks](process_guard.py) for the recorded architecture. It checks the
+[Rust source](process_guard.rs) and builder against the corresponding Git
+blobs. The immediate type 1 action `ObservePrototype` calls
+`IfwObserveProcesses` under `Installed OR WIX_UPGRADE_DETECTED`.
+The type 19 error `RefuseActivePrototype` must follow under
+`(Installed OR WIX_UPGRADE_DETECTED) AND IfwPrototypeOpen`, before
+`InstallValidate`. The verifier rejects extra custom actions, alternate
+sequences for either action and unexpected embedded streams.
+
+The companion includes both source files under `project/` and the nested
+build receipt as `project/process-guard.json`. The SPDX document identifies
+the first-party guard and these files as `AGPL-3.0-only`. Only the installed
+files and the embedded DLL contribute to the installer verification code.
+The event message DLL is a separate installed resource. Inventory checks
+alone cannot prove that a live worker blocks an upgrade on Windows.
+
+## Earlier installers with the WiX Util extension
+
+The [linked-input comparison](linked-inputs.md) traces the historical
+installer DLL to the WiX build and identifies unresolved library and
+licensing evidence. This includes the private 0.2.1932 packages. Their
+ARM64 custom action is `Binary.Wix4UtilCA_A64` from `wix-ir/utilca.dll`.
 The x64 action is `Binary.Wix4UtilCA_X64` from `wix-ir/utilca.dll-1`.
 Both are in the same pinned Util extension. The [WiX library comparison](linked-inputs.md)
 covers both architectures. The UCRT comparison below covers x64 only.

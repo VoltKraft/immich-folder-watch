@@ -21,6 +21,11 @@ WIX_SOURCE = '9490a024f2da5140605b87d8a9415e54029f4f2a5d4c7820fdd064a2ee80dd30'
 WIX_REPO = 'https://github.com/wixtoolset/wix'
 ACTION_STREAMS = {'x64': 'Binary.Wix4UtilCA_X64', 'arm64': 'Binary.Wix4UtilCA_A64'}
 ACTION_IMAGES = {'x64': 'wix-ir/utilca.dll-1', 'arm64': 'wix-ir/utilca.dll'}
+GUARD_STREAM = 'Binary.IfwProcessGuard'
+GUARD_CONDITION = 'Installed OR WIX_UPGRADE_DETECTED'
+GUARD_SOURCES = {'project/process_guard.rs': 'sourceSha256', 'project/process_guard.py': 'builderSha256'}
+GUARD_RECEIPT = 'project/process-guard.json'
+GUARD_LICENSE = 'AGPL-3.0-only'
 MESSAGE = 'ImmichFolderWatchMessages.dll'
 ROOT = Path(__file__).resolve().parents[4]
 
@@ -120,7 +125,7 @@ def portable_members(portable, facts):
     return portable_files, portable_spdx
 
 
-def spdx_document(facts, files, action, portable_spdx, message_source=None):
+def spdx_document(facts, files, action, portable_spdx, message_source=None, guard_material=None):
     portable_doc = json.loads(portable_spdx)
     digest = facts['sha256']
     arch = facts.get('architecture', 'x64')
@@ -129,10 +134,10 @@ def spdx_document(facts, files, action, portable_spdx, message_source=None):
     relates = [dict(spdxElementId=root, relationshipType='GENERATED_FROM',
                     relatedSpdxElement='DocumentRef-Portable:'+portable_doc['documentDescribes'][0])]
     spdx_files = []
-    def add_file(path, digest, sha1, kind, comment):
+    def add_file(path, digest, sha1, kind, comment, license_id='NOASSERTION'):
         identifier = 'SPDXRef-File-'+str(len(spdx_files)+1)
         spdx_files.append(dict(SPDXID=identifier, fileName='./'+path, checksums=checksums(digest, sha1),
-                               fileTypes=[kind], licenseConcluded='NOASSERTION', copyrightText='NOASSERTION',
+                               fileTypes=[kind], licenseConcluded=license_id, copyrightText='NOASSERTION',
                                comment=comment))
         relates.append(dict(spdxElementId=root, relationshipType='CONTAINS', relatedSpdxElement=identifier))
         return identifier
@@ -151,24 +156,39 @@ def spdx_document(facts, files, action, portable_spdx, message_source=None):
                               licenseConcluded='NOASSERTION', copyrightText='NOASSERTION'))
             relates.append(dict(spdxElementId=identifier, relationshipType='GENERATED_FROM',
                                 relatedSpdxElement='SPDXRef-MessageSource'))
-    binary = add_file(ACTION_STREAMS[arch], sha(action), spdx_sha1(action), 'BINARY',
-             f'Installer-only WiX 6.0.2 custom action. The identical {arch} image is {ACTION_IMAGES[arch]} '
-             'in the NuGet extension. The companion includes the pinned source '
-             'archive and its MS-RL license. Native linked inputs require separate review.')
-    wix_source = dict(name='WiX Toolset source', SPDXID='SPDXRef-WiXSource', versionInfo=WIX_REVISION,
-                      primaryPackagePurpose='SOURCE', downloadLocation=WIX_REPO+'/archive/'+WIX_REVISION+'.tar.gz',
-                      filesAnalyzed=False, licenseDeclared='MS-RL', licenseConcluded='NOASSERTION',
-                      copyrightText='Copyright (c) .NET Foundation and contributors.', checksums=checksums(WIX_SOURCE))
-    relates.append(dict(spdxElementId=binary, relationshipType='GENERATED_FROM', relatedSpdxElement='SPDXRef-WiXSource'))
+    sources = []
+    if guard_material is not None:
+        binary = add_file(GUARD_STREAM, sha(action), spdx_sha1(action), 'BINARY',
+                          'First-party process guard for Windows Installer.', GUARD_LICENSE)
+        for path, identifier in zip((*GUARD_SOURCES, GUARD_RECEIPT), ('Source', 'Builder', 'Receipt'), strict=True):
+            data = guard_material[path]
+            ref = 'SPDXRef-Guard' + identifier
+            spdx_files.append(dict(SPDXID=ref, fileName='./'+path, checksums=checksums(sha(data), spdx_sha1(data)),
+                                   fileTypes=['SOURCE' if path in GUARD_SOURCES else 'TEXT'],
+                                   licenseConcluded=GUARD_LICENSE, copyrightText='NOASSERTION'))
+            if path in GUARD_SOURCES:
+                relates.append(dict(spdxElementId=binary, relationshipType='GENERATED_FROM', relatedSpdxElement=ref))
+            else:
+                relates.append(dict(spdxElementId=ref, relationshipType='DOCUMENTATION_OF', relatedSpdxElement=binary))
+    else:
+        binary = add_file(ACTION_STREAMS[arch], sha(action), spdx_sha1(action), 'BINARY',
+                 f'Installer-only WiX 6.0.2 custom action. The identical {arch} image is {ACTION_IMAGES[arch]} '
+                 'in the NuGet extension. The companion includes the pinned source '
+                 'archive and its MS-RL license. Native linked inputs require separate review.')
+        sources.append(dict(name='WiX Toolset source', SPDXID='SPDXRef-WiXSource', versionInfo=WIX_REVISION,
+                            primaryPackagePurpose='SOURCE', downloadLocation=WIX_REPO+'/archive/'+WIX_REVISION+'.tar.gz',
+                            filesAnalyzed=False, licenseDeclared='MS-RL', licenseConcluded='NOASSERTION',
+                            copyrightText='Copyright (c) .NET Foundation and contributors.', checksums=checksums(WIX_SOURCE)))
+        relates.append(dict(spdxElementId=binary, relationshipType='GENERATED_FROM', relatedSpdxElement='SPDXRef-WiXSource'))
     file_hashes = sorted([row['sha1'] for row in files.values()] + [spdx_sha1(action)])
     return dict(spdxVersion='SPDX-2.3', dataLicense='CC0-1.0', SPDXID='SPDXRef-DOCUMENT', name=name,
                documentNamespace='https://github.com/VoltKraft/immich-folder-watch/spdx/'+name+'-'+digest,
                creationInfo=dict(created=portable_doc['creationInfo']['created'], creators=['Tool: IFW MSI inventory']),
                documentDescribes=[root], packages=[dict(name=name, SPDXID=root, versionInfo=facts['version'],
                downloadLocation='NOASSERTION', filesAnalyzed=True, licenseConcluded='NOASSERTION',
-               licenseInfoFromFiles=['NOASSERTION'],
+               licenseInfoFromFiles=[GUARD_LICENSE if guard_material is not None else 'NOASSERTION'],
                packageVerificationCode=dict(packageVerificationCodeValue=spdx_sha1(''.join(file_hashes).encode())),
-               licenseDeclared='NOASSERTION', copyrightText='NOASSERTION', checksums=checksums(digest)), wix_source],
+               licenseDeclared='NOASSERTION', copyrightText='NOASSERTION', checksums=checksums(digest)), *sources],
                externalDocumentRefs=[dict(externalDocumentId='DocumentRef-Portable',
                spdxDocument=portable_doc['documentNamespace'], checksum=checksums(sha(portable_spdx))[0])],
                files=spdx_files, relationships=relates)
@@ -205,11 +225,11 @@ def resource_pin(facts):
     return update.RESOURCE
 
 
-def windows_recipe(directory, arch, revision):
+def windows_recipe(directory, arch, revision, guard=None):
     """Reconstruct the bytes emitted by ElementTree on the native WiX host."""
     import candidate
     with tempfile.TemporaryDirectory() as work:
-        expected, template = candidate.prepare(directory, Path(work), arch, revision)
+        expected, template = candidate.prepare(directory, Path(work), arch, revision, guard=guard)
         # The XML writer uses native newlines even with encoding='utf-8'.
         # Only the Windows byte stream is admissible, including its derived UUID.
         xml = template.read_bytes().replace(b'\r\n', b'\n').replace(b'\n', b'\r\n')
@@ -220,19 +240,74 @@ def windows_recipe(directory, arch, revision):
     return expected
 
 
+def guard_registration(rows):
+    """Permit only the immediate process observation and the conditional error."""
+    actions = {r['Action']: r for r in rows}
+    require(len(rows) == 2 and set(actions) == {'ObservePrototype', 'RefuseActivePrototype'}
+            and all(r.get('ExtendedType', '') == '' for r in rows), 'Unexpected process guard actions')
+    observe, refuse = actions['ObservePrototype'], actions['RefuseActivePrototype']
+    require(observe['Type'] == '1' and observe['Source'] == 'IfwProcessGuard'
+            and observe['Target'] == 'IfwObserveProcesses', 'Unexpected process guard entry point or type')
+    require(refuse['Type'] == '19' and not refuse['Source']
+            and refuse['Target'] == 'Quit the Rust prototype in every session before changing this installation.',
+            'Expected an immediate refusal of the active prototype')
+    return [observe]
+
+
+def guard_sequence(msi, rows):
+    conditions = {r['Action']: r['Condition'] for r in rows}
+    require(len(rows) == len(conditions) and not any(name.startswith('Wix4') for name in conditions)
+            and {'InstallValidate', 'InstallInitialize', 'RemoveExistingProducts', 'InstallFinalize'} <= conditions.keys()
+            and conditions.get('ObservePrototype') == GUARD_CONDITION
+            and conditions.get('RefuseActivePrototype') == f'({GUARD_CONDITION}) AND IfwPrototypeOpen',
+            'Unexpected process guard or refusal condition')
+    tables = subprocess.check_output(['msiinfo', 'tables', msi]).decode('utf-8').splitlines()
+    require('Wix4CloseApplication' not in tables, 'Unexpected WiX close-application table')
+    for name in tables:
+        if name.endswith('Sequence') and name != 'InstallExecuteSequence':
+            require(not any(row['Action'] in ('ObservePrototype', 'RefuseActivePrototype') for row in table(msi, name)),
+                    'Unexpected additional process guard sequence')
+
+
+def guard_inputs(image, facts):
+    """Compare the MSI stream to both native builds and the sources at the payload revision."""
+    from process_guard import verify_guard
+    receipt, revision, arch = facts['processGuard'], facts['revision'], facts['architecture']
+    require(receipt.get('revision') == revision and receipt.get('architecture') == arch
+            and receipt.get('target') == facts['target']
+            and receipt.get('sha256') == receipt.get('repeatedSha256') == build.digest(image)
+            and receipt.get('export') == 'IfwObserveProcesses' and receipt.get('property') == 'IfwPrototypeOpen',
+            'Process guard receipt does not match the candidate and the embedded DLL')
+    verify_guard(image, arch, receipt)
+    material = {}
+    for name, field in GUARD_SOURCES.items():
+        source = 'tools/rust-qa/prototype/msi/' + Path(name).name
+        data = subprocess.check_output(['git', 'show', revision+':'+source], cwd=ROOT)
+        require(sha(data) == receipt.get(field), 'Different process guard source: '+source)
+        material[name] = data
+    material[GUARD_RECEIPT] = (json.dumps(receipt, sort_keys=True, indent=2)+'\n').encode()
+    return material
+
+
 def verify_candidate(msi, facts, portable, compiler):
     """Repeat the recipe from the original portable ZIP and check the compiled transaction."""
     arch = facts['architecture']
     require(compiler == portable.parent / 'message-resource/compiler.json', 'Use the original candidate inputs')
-    expected = windows_recipe(portable.parent, arch, facts['revision'])
+    expected = windows_recipe(portable.parent, arch, facts['revision'], facts.get('processGuard'))
     require(expected == {k: v for k, v in facts.items() if k not in ('sha256', 'repeatedSha256')},
             'MSI recipe differs from the original product inputs')
     summary = subprocess.check_output(['msiinfo', 'suminfo', msi], text=True, env={**os.environ, 'LC_ALL': 'C'})
     require(re.search(rf'^template:\s*{arch};', summary, re.I | re.M) and
             facts['packageCode'].lower() in summary.lower(), 'Unexpected MSI platform or package code')
-    sequence = {r['Action']: int(r['Sequence']) for r in table(msi, 'InstallExecuteSequence')}
-    suffix = ACTION_STREAMS[arch].rsplit('_', 1)[1]
-    require(sequence['Wix4CloseApplications_' + suffix] < sequence['RefuseActivePrototype']
+    rows = table(msi, 'InstallExecuteSequence')
+    sequence = {r['Action']: int(r['Sequence']) for r in rows}
+    if 'processGuard' in facts:
+        guard_sequence(msi, rows)
+        observer = 'ObservePrototype'
+        require(sequence[observer] > 0, 'Expected immediate process observation before validation')
+    else:
+        observer = 'Wix4CloseApplications_' + ACTION_STREAMS[arch].rsplit('_', 1)[1]
+    require(sequence[observer] < sequence['RefuseActivePrototype']
             < sequence['InstallValidate'] < sequence['InstallInitialize']
             < sequence['RemoveExistingProducts'] < sequence['InstallFinalize'],
             'Installer must refuse active applications before removal inside the rollback transaction')
@@ -240,18 +315,26 @@ def verify_candidate(msi, facts, portable, compiler):
                 compilerSha256=expected['eventMessages']['compilerSha256'])
 
 
-def inventory(msi, receipt, portable, util, sources, event_compiler=None):
+def inventory(msi, receipt, portable, util=None, sources=None, event_compiler=None, *, process_guard=False):
     facts = json.loads(receipt.read_bytes())
+    require(process_guard == ('processGuard' in facts), 'Use --process-guard only with the matching build receipt')
+    if process_guard:
+        require(isinstance(facts['processGuard'], dict) and 'utilSha256' not in facts
+                and facts.get('architecture') in ACTION_STREAMS and facts.get('eventMessages')
+                and util is None and sources is None and event_compiler is not None,
+                'Expected a candidate process guard with original event compiler and no WiX Util inputs')
+    else:
+        require(util is not None and sources is not None and facts.get('utilSha256') == build.UTIL,
+                'Expected the original WiX Util inputs and receipt')
     digest = build.digest(msi)
     require(digest == facts['sha256'] == facts['repeatedSha256'] and
-            build.digest(portable) == facts['archiveSha256'] and facts['utilSha256'] == build.UTIL,
+            build.digest(portable) == facts['archiveSha256'],
             'MSI, portable archive and double-build receipt must agree')
     revision = facts['revision']
     require(re.fullmatch('[a-f0-9]{40}', revision), 'Expected a full product revision')
     directory = product_directory(msi, facts)
     arch = facts.get('architecture', 'x64')
-    action_stream = ACTION_STREAMS[arch]
-    action, material = wix_inputs(util, sources, arch)
+    action_stream = GUARD_STREAM if process_guard else ACTION_STREAMS[arch]
     streams = subprocess.check_output(['msiinfo', 'streams', msi]).decode('utf-8').splitlines()
     require(sorted(streams) == sorted(['prototype.cab', action_stream, '\x05SummaryInformation']),
             'Unexpected MSI stream inventory')
@@ -260,10 +343,17 @@ def inventory(msi, receipt, portable, util, sources, event_compiler=None):
         binary_rows = table(msi, 'Binary', work)
         require(binary_rows == [{'Name': action_stream.removeprefix('Binary.'), 'Data': action_stream}],
                 'Unexpected MSI Binary table')
-        require(action == (Path(work)/'Binary'/action_stream).read_bytes(),
-                'Installer custom action differs from the WiX extension')
-    actions = [row for row in table(msi, 'CustomAction') if int(row['Type']) != 19]
-    if facts.get('servicePredecessor'):
+        image = Path(work)/'Binary'/action_stream
+        rows = table(msi, 'CustomAction')
+        if process_guard:
+            actions = guard_registration(rows)
+            material = guard_inputs(image, facts)
+            action = image.read_bytes()
+        else:
+            action, material = wix_inputs(util, sources, arch)
+            require(action == image.read_bytes(), 'Installer custom action differs from the WiX extension')
+            actions = [row for row in rows if int(row['Type']) != 19]
+    if not process_guard and facts.get('servicePredecessor'):
         resets = [r for r in actions if int(r['Type']) == 51]
         require(sorted((r['Action'], r['Source'], r['Target']) for r in resets) == [
             ('ResetServiceGate', 'IFW_SERVICE_GATE', ''), ('ResetServiceProduct', 'IFW_SERVICE_163', '')],
@@ -291,11 +381,18 @@ def inventory(msi, receipt, portable, util, sources, event_compiler=None):
         raise ValueError('This MSI has no compiled message resource')
     files = cabinet_files(msi, installed, directory)
     material['portable.spdx.json'] = portable_spdx
-    doc = spdx_document(facts, files, action, portable_spdx, material.get('project/Messages.mc'))
+    doc = spdx_document(facts, files, action, portable_spdx, material.get('project/Messages.mc'),
+                        material if process_guard else None)
+    entry = dict(stream=action_stream, sha256=sha(action), entryPoints=sorted({r['Target'] for r in actions}))
+    if process_guard:
+        entry.update(sourceCommit=revision, sourceSha256=facts['processGuard']['sourceSha256'],
+                     builderSha256=facts['processGuard']['builderSha256'], license=GUARD_LICENSE,
+                     receiptSha256=sha(material[GUARD_RECEIPT]))
+    else:
+        entry.update(sourceCommit=WIX_REVISION, sourceUrl=WIX_REPO+'/tree/'+WIX_REVISION,
+                     sourceSha256=WIX_SOURCE, nugetSha256=build.UTIL)
     report = dict(revision=revision, msiSha256=digest, portableSha256=facts['archiveSha256'],
-                  installed=files, installerAction=dict(stream=action_stream, sha256=sha(action),
-                  sourceCommit=WIX_REVISION, sourceUrl=WIX_REPO+'/tree/'+WIX_REVISION,
-                  sourceSha256=WIX_SOURCE, nugetSha256=build.UTIL, entryPoints=sorted({r['Target'] for r in actions})))
+                  installed=files, installerAction=entry)
     for leaf, obj in [('installer.spdx.json', doc), ('inventory.json', report)]:
         material[leaf] = (json.dumps(obj, indent=2, sort_keys=True)+'\n').encode()
     return material
@@ -313,11 +410,24 @@ def write(path, members):
         os.link(candidate, path)
 
 
-if __name__ == '__main__':
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    for field in ('msi','build_receipt','portable','util_nupkg','wix_sources','output_zip'):
+    for field in ('msi','build_receipt','portable'):
         parser.add_argument(field, type=Path)
+    parser.add_argument('util_nupkg', nargs='?', type=Path)
+    parser.add_argument('wix_sources', nargs='?', type=Path)
+    parser.add_argument('output_zip', type=Path)
     parser.add_argument('--event-compiler', type=Path, help='original compiler.json for the native event message resource')
-    args = parser.parse_args()
+    parser.add_argument('--process-guard', action='store_true', help='verify the first-party process guard')
+    args = parser.parse_args(argv)
+    if args.process_guard:
+        if args.util_nupkg or args.wix_sources or not args.event_compiler:
+            parser.error('Use --process-guard with --event-compiler and no Util or WiX source archive.')
+    elif not args.util_nupkg or not args.wix_sources:
+        parser.error('Supply the original Util and WiX source archives or select --process-guard.')
     write(args.output_zip, inventory(args.msi, args.build_receipt, args.portable, args.util_nupkg, args.wix_sources,
-                                     args.event_compiler))
+                                     args.event_compiler, process_guard=args.process_guard))
+
+
+if __name__ == '__main__':
+    main()

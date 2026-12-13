@@ -223,7 +223,15 @@ def verify_native_outputs(directory, inputs):
             assert build['archiveSha256'] == EXPECTED[variant+'.zip']
             assert build['builderSha256'] == media['build.py']
             assert build['templateSha256'] == media['Prototype.wxs']
-        assert build['sdkSha256'] == EXPECTED['wix.nupkg'] and build['utilSha256'] == EXPECTED['util.nupkg']
+        assert build['sdkSha256'] == EXPECTED['wix.nupkg']
+        if candidate and 'processGuard' in build:
+            # verify_pair has authenticated the complete MSI and its exact original build receipt.
+            guard = build['processGuard']
+            assert 'utilSha256' not in build and guard['revision'] == revision
+            assert guard['architecture'] == 'x64' and guard['target'] == 'x86_64-pc-windows-msvc'
+            assert guard['sha256'] == guard['repeatedSha256']
+        else:
+            assert build['utilSha256'] == EXPECTED['util.nupkg']
         assert build['version'] == version and build['revision'] == revision and build['productCode'] == code
         assert build['upgradeCode'] == '5cc2816a-e16b-505c-9063-12526abf607f'
         package = directory/variant/'prototype.msi'

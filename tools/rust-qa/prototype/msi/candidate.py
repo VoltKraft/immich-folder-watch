@@ -41,11 +41,35 @@ def identity(arch, revision):
                 productCode='{' + str(uuid.uuid5(FAMILIES[arch], 'product ' + revision)).upper() + '}')
 
 
-def source(work, arch):
+def use_process_guard(package):
+    """Keep the original template reproducible for earlier WiX Util receipts."""
+    observers = package.findall(NAMESPACE[:-1] + '/util}CloseApplication')
+    if sorted(node.get('Target') for node in observers) != [
+            'immich-folder-watch-worker.exe', 'immich-folder-watch.exe']:
+        raise ValueError('The template observes different processes')
+    for node in observers:
+        package.remove(node)
+    ET.SubElement(package, NAMESPACE + 'Binary', Id='IfwProcessGuard', SourceFile='$(var.ProcessGuard)')
+    ET.SubElement(package, NAMESPACE + 'CustomAction', Id='ObservePrototype', BinaryRef='IfwProcessGuard',
+                  DllEntry='IfwObserveProcesses', Execute='immediate', Return='check')
+    sequence = package.find(NAMESPACE + 'InstallExecuteSequence')
+    observe, refuse = sequence.findall(NAMESPACE + 'Custom')
+    if (observe.get('Action') != 'override Wix4CloseApplications_$(sys.BUILDARCHSHORT)'
+            or observe.get('Before') != 'RefuseActivePrototype'
+            or observe.get('Condition') != 'Installed OR WIX_UPGRADE_DETECTED'
+            or refuse.get('Action') != 'RefuseActivePrototype' or refuse.get('Before') != 'InstallValidate'):
+        raise ValueError('The original refusal sequence changed')
+    observe.set('Action', 'ObservePrototype')
+    refuse.set('Condition', '(Installed OR WIX_UPGRADE_DETECTED) AND IfwPrototypeOpen')
+
+
+def source(work, arch, *, guarded=False):
     """Preserve the standalone upgrade checks and exclude the opposite architecture."""
     path = build.package_source(work, build.WXS, event_resource=True)
     tree = ET.parse(path)
     package = tree.find(NAMESPACE + 'Package')
+    if guarded:
+        use_process_guard(package)
     package.set('UpgradeCode', str(FAMILIES[arch]).upper())
     other = 'x64' if arch == 'arm64' else 'arm64'
     upgrade = ET.SubElement(package, NAMESPACE + 'Upgrade', Id=str(FAMILIES[other]).upper())
@@ -64,7 +88,7 @@ def source(work, arch):
     return path
 
 
-def prepare(inputs, work, arch, revision):
+def prepare(inputs, work, arch, revision, guard=None):
     facts = identity(arch, revision)
     target = facts['target']
     prefix = 'immich-folder-watch-windows-' + arch
@@ -113,8 +137,15 @@ def prepare(inputs, work, arch, revision):
     stamp = time.mktime((2000, 1, 1, 12, 0, 0, 0, 1, -1))
     for file in [dll, *payload.iterdir()]:
         os.utime(file, (stamp, stamp))
-    template = source(work, arch)
-    facts.update(archiveSha256=build.digest(archive), files=files, sdkSha256=build.WIX, utilSha256=build.UTIL,
+    if guard is None:
+        facts['utilSha256'] = build.UTIL
+    else:
+        if (guard['revision'] != revision or guard['architecture'] != arch or guard['target'] != target
+                or guard['sha256'] != guard['repeatedSha256']):
+            raise ValueError('Process guard differs from the native candidate')
+        facts['processGuard'] = guard
+    template = source(work, arch, guarded=guard is not None)
+    facts.update(archiveSha256=build.digest(archive), files=files, sdkSha256=build.WIX,
                  builderSha256=build.digest(Path(__file__)), baseBuilderSha256=build.digest(Path(build.__file__)),
                  templateSha256=build.digest(template),
                  eventMessages=dict(name=dll.name, sha256=build.digest(dll), compilerSha256=build.digest(compiler)))
@@ -122,27 +153,29 @@ def prepare(inputs, work, arch, revision):
     return facts, template
 
 
-def compile_msi(inputs, sdk, util, destination, arch, revision):
-    if sys.platform != 'win32' or build.digest(sdk) != build.WIX or build.digest(util) != build.UTIL:
-        raise ValueError('Native Windows and the pinned WiX 6.0.2 SDK and Util packages are required')
+def compile_msi(inputs, sdk, destination, arch, revision):
+    if sys.platform != 'win32' or build.digest(sdk) != build.WIX:
+        raise ValueError('Native Windows and the pinned WiX 6.0.2 SDK are required')
+    import process_guard
     destination.mkdir(parents=True, exist_ok=False)
     with tempfile.TemporaryDirectory(dir=destination) as tmp:
         area = Path(tmp)
         tools = 'tools/net472/' + arch + '/'
-        extension = 'wixext6/WixToolset.Util.wixext.dll'
+        guard = process_guard.compile_guard(area, arch, revision)
+        binary = area / 'process-guard.dll'
+        process_guard.verify_guard(binary, arch, guard)
         with zipfile.ZipFile(sdk) as archive:
             for name in archive.namelist():
                 if name.startswith(tools):
                     archive.extract(name, area)
-        with zipfile.ZipFile(util) as archive:
-            archive.extract(extension, area)
         results = []
         for iteration in ('1', '2'):
             work = area / iteration
             work.mkdir()
-            facts, template = prepare(inputs, work, arch, revision)
+            facts, template = prepare(inputs, work, arch, revision, guard)
             msi = work / 'prototype.msi'
-            command = [area / tools / 'wix.exe', 'build', '-arch', arch, '-pdbtype', 'none', '-ext', area / extension,
+            command = [area / tools / 'wix.exe', 'build', '-arch', arch, '-pdbtype', 'none',
+                       '-d', 'ProcessGuard=' + str(binary),
                        '-d', 'EventMessages=' + str(work / build.EVENT_DLL), '-d', 'Payload=' + str(work / 'files'),
                        '-d', 'Version=' + facts['version'], '-d', 'ProductCode=' + facts['productCode'],
                        '-intermediateFolder', work / 'obj', '-o', msi, template]
@@ -164,7 +197,6 @@ if __name__ == '__main__':
     parser.add_argument('revision')
     parser.add_argument('inputs', type=Path)
     parser.add_argument('sdk', type=Path)
-    parser.add_argument('util', type=Path)
     parser.add_argument('destination', type=Path)
     args = parser.parse_args()
-    compile_msi(args.inputs.resolve(), args.sdk, args.util, args.destination.resolve(), args.arch, args.revision)
+    compile_msi(args.inputs.resolve(), args.sdk, args.destination.resolve(), args.arch, args.revision)

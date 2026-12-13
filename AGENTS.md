@@ -332,6 +332,9 @@ Keep the [standalone and candidate upgrades](tools/rust-qa/windows-local/desktop
 in separate guests. Rebuild the [archived x64 sources](tools/rust-qa/prototype/offline/windows/README.md#rebuild-a-pinned-candidate-in-the-local-x64-guest)
 offline and keep the [WiX input comparison](tools/rust-qa/prototype/msi/inventory.md#compare-the-x64-ucrt-and-count-outstanding-data)
 separate from any redistribution decision.
+For changes to the [private MSI process check](tools/rust-qa/prototype/msi/process-guard.md),
+compare the extracted Binary stream with both native builds. Verify
+refusal during GUI and worker-only operation, then repeat after Quit.
 For changes to the first-import dialog, exercise `--guided-import` with
 the signed Flatpak donor and the guided switch on the local Windows guest.
 Check the source and destination shown before consent, refusal while the old

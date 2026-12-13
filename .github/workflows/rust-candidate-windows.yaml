@@ -163,8 +163,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { arch: x64, runner: windows-2025 }
-          - { arch: arm64, runner: windows-11-arm }
+          - { arch: x64, runner: windows-2025, target: x86_64-pc-windows-msvc }
+          - { arch: arm64, runner: windows-11-arm, target: aarch64-pc-windows-msvc }
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 20
     env:
@@ -179,13 +179,16 @@ jobs:
           name: windows-payload-${{ matrix.arch }}-${{ github.sha }}
           path: artifacts/payload
 
-      - name: Compile two matching private installers with the pinned WiX toolset
+      - name: Install the pinned native compiler for the installer guard
+        shell: bash
+        run: bash tools/rust-qa/install-toolchain.sh "${{ matrix.target }}"
+
+      - name: Compile the process guard and both private installers twice
         shell: pwsh
         run: |
-          foreach ($pkg in 'wixtoolset.sdk', 'wixtoolset.util.wixext') {
-            Invoke-WebRequest "https://api.nuget.org/v3-flatcontainer/$pkg/6.0.2/$pkg.6.0.2.nupkg" -OutFile "artifacts/$pkg.nupkg"
-          }
-          python -B tools/rust-qa/prototype/msi/candidate.py $env:ARCH $env:GITHUB_SHA artifacts/payload artifacts/wixtoolset.sdk.nupkg artifacts/wixtoolset.util.wixext.nupkg artifacts/linked
+          . ./tools/rust-qa/enter-windows-build.ps1 -Architecture $env:ARCH
+          Invoke-WebRequest "https://api.nuget.org/v3-flatcontainer/wixtoolset.sdk/6.0.2/wixtoolset.sdk.6.0.2.nupkg" -OutFile artifacts/wixtoolset.sdk.nupkg
+          python -B tools/rust-qa/prototype/msi/candidate.py $env:ARCH $env:GITHUB_SHA artifacts/payload artifacts/wixtoolset.sdk.nupkg artifacts/linked
           exit $LASTEXITCODE
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -244,12 +247,10 @@ jobs:
             '.sha256 == $digest and .repeatedSha256 == $digest and .archiveSha256 == $payload' artifacts/linked/build.json
           sudo apt-get update
           sudo apt-get install --yes --no-install-recommends msitools p7zip-full
-          curl -fsSL --retry 3 https://api.nuget.org/v3-flatcontainer/wixtoolset.util.wixext/6.0.2/wixtoolset.util.wixext.6.0.2.nupkg -o artifacts/util.nupkg
-          curl -fsSL --retry 3 https://codeload.github.com/wixtoolset/wix/tar.gz/b3f340393117094a75ea8ced77f2357e4aa095e7 -o artifacts/wix.tar.gz
           for companion in artifacts/linked/companion.zip "$RUNNER_TEMP/repeated-companion.zip"; do
             python3 -B tools/rust-qa/prototype/msi/inventory.py artifacts/linked/prototype.msi artifacts/linked/build.json \
-              "artifacts/payload/immich-folder-watch-windows-$ARCH.zip" artifacts/util.nupkg artifacts/wix.tar.gz \
-              "$companion" --event-compiler artifacts/payload/message-resource/compiler.json
+              "artifacts/payload/immich-folder-watch-windows-$ARCH.zip" "$companion" --process-guard \
+              --event-compiler artifacts/payload/message-resource/compiler.json
           done
           cmp artifacts/linked/companion.zip "$RUNNER_TEMP/repeated-companion.zip"
           cd artifacts/linked

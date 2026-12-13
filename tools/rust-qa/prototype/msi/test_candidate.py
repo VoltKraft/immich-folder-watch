@@ -75,11 +75,43 @@ def inputs(folder, arch, *, wrong_executable=False):
 
 
 class PrivateInstaller(unittest.TestCase):
-    def prepare(self, folder, arch):
+    def prepare(self, folder, arch, guard=None):
         with patch.object(candidate.subprocess, 'check_output', side_effect=[REVISION, 'false', '100']), \
                 tempfile.TemporaryDirectory() as work:
-            facts, path = candidate.prepare(folder, Path(work), arch, REVISION)
+            facts, path = candidate.prepare(folder, Path(work), arch, REVISION, guard)
             return facts, ET.parse(path)
+
+    def test_guard_replaces_both_util_actions_before_refusal(self):
+        ns = candidate.NAMESPACE
+        for arch, target in candidate.TARGETS.items():
+            with self.subTest(arch=arch), tempfile.TemporaryDirectory() as work:
+                root = Path(work)
+                inputs(root, arch)
+                guard = dict(revision=REVISION, architecture=arch, target=target,
+                             sha256='d' * 64, repeatedSha256='d' * 64)
+                facts, tree = self.prepare(root, arch, guard)
+                self.assertEqual(facts['processGuard'], guard)
+                self.assertNotIn('utilSha256', facts)
+                self.assertNotIn(b'/wxs/util', ET.tostring(tree.getroot()))
+                package = tree.find(ns + 'Package')
+                binary, = package.findall(ns + 'Binary')
+                self.assertEqual(binary.attrib, dict(Id='IfwProcessGuard', SourceFile='$(var.ProcessGuard)'))
+                actions = {a.get('Id'): a for a in package.findall(ns + 'CustomAction')}
+                self.assertEqual(set(actions), {'ObservePrototype', 'RefuseActivePrototype'})
+                self.assertEqual(actions['ObservePrototype'].attrib, dict(
+                    Id='ObservePrototype', BinaryRef='IfwProcessGuard', DllEntry='IfwObserveProcesses',
+                    Execute='immediate', Return='check'))
+                observe, refuse = package.find(ns + 'InstallExecuteSequence')
+                self.assertEqual(observe.attrib, dict(Action='ObservePrototype', Before='RefuseActivePrototype',
+                                                     Condition='Installed OR WIX_UPGRADE_DETECTED'))
+                self.assertEqual(refuse.attrib, dict(Action='RefuseActivePrototype', Before='InstallValidate',
+                    Condition='(Installed OR WIX_UPGRADE_DETECTED) AND IfwPrototypeOpen'))
+                legacy, _ = self.prepare(root, arch)
+                self.assertEqual(legacy['files'], facts['files'])
+                self.assertNotEqual(legacy['packageCode'], facts['packageCode'])
+                for key in ('revision', 'architecture', 'target', 'repeatedSha256'):
+                    with self.assertRaisesRegex(ValueError, 'Process guard'):
+                        self.prepare(root, arch, {**guard, key: 'other'})
 
     def test_distinct_private_identities_and_upgrade_checks(self):
         by_arch = {}

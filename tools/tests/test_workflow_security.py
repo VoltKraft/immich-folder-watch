@@ -364,6 +364,10 @@ class WorkflowSecurityPolicyTests(unittest.TestCase):
             self.assertIn("runs-on: ubuntu-24.04", jobs[name])
         self.assertIn("tools/rust-qa/prototype/msi/candidate.py $env:ARCH $env:GITHUB_SHA", jobs["link"])
         self.assertIn("tools/rust-qa/prototype/msi/inventory.py", jobs["inventory"])
+        self.assertIn("tools/rust-qa/install-toolchain.sh", jobs["link"])
+        self.assertIn("enter-windows-build.ps1 -Architecture $env:ARCH", jobs["link"])
+        self.assertIn("--process-guard", jobs["inventory"])
+        self.assertNotIn("wixtoolset.util", windows.lower())
 
     def test_candidate_workflows_preserve_inputs_and_exercise_the_packaged_linux_worker(self):
         windows = (WORKFLOWS / WINDOWS_CANDIDATE).read_text()
