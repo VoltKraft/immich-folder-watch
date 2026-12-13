@@ -7327,6 +7327,42 @@ package.
 | `scan-pwsh-01/windows.log` | `cdea969d60d521b674d23ef33a6023694128b8781938ba2f3fa58250480dbb2b` |
 | `old-credits-02/notice-files.json` | `0542e42023187bfe37810da9cb87f26d002bb7e3446789ffdf4ba88a32c8d35f` |
 
+### Large imports and settings recovery at b38fec32
+
+The extracted Linux x64 worker has SHA-256
+`e5a909b766b60c76defe921f073e493c0c88fae7dcf1f140790d4c76ea74698b`.
+All six ordinary and four [large database cases](../tools/rust-qa/prototype/shipping-handover/imported_tombstone.md#large-first-backup)
+passed. Each of the three valid 134,397,952-byte trials admitted
+one replacement upload and remained quiet on the second scan.
+A substituted copy blocked both scans. The archived .NET profiles,
+eight registration checks and receipt size comparison passed.
+
+The [changed donor](../tools/rust-qa/prototype/shipping-handover/changed-donor.md)
+passed 12 ordinary cases, two interrupted Saves, two journal removals
+and four combined cases. All four additional [independent histories](../tools/rust-qa/prototype/shipping-handover/changed-donor.md#independent-transfer-histories)
+retained the two distinct mappings at row 5 in their own profiles.
+The .NET side used its signed client and store directly. The two
+history copies and backups remained separate. The 23 Windows input
+hashes include the same 14 Python files as the Linux transfer trial.
+The [workspace archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49176423225/artifacts/16702931127)
+matched SHA-256
+`d321d2d3cd0c5ab012f4f2b6639596e0bc998b179dea4d68c7436e677aa31b91`.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `imported-tombstone-ordinary-01.json` | `0138c31e5be0faaa924fb007145d9c22056ec24d9bb49f9b5f143cd0f1e76677` |
+| `imported-tombstone-large-01.json` | `a6c33a19aa894b91cc146ef1ffc751682cb159ede57e69fdce6c6ef70da90405` |
+| `archived-import-01.json` | `5a318cf78aa9c970d8b6433adc0011a5b040f3823e2d2a7ff1b078e0ec519a82` |
+| `successor-01/evidence.sha256` | `de959b67e511960ee4f5ba7e429bf358860fac8a9a12721a0c3a391146b34d68` |
+| `receipt-limit-01/evidence.sha256` | `32db48bf27b1b507f5adca94ed89223010f19a46cbdf1869a3aa96789e4bf872` |
+| `first-donor-package-01/ordinary.json` | `f76e2e0dd06d03f3d093d5d0d59e54e9c6cc18f3d374fcd224086b116af7f388` |
+| `first-donor-package-01/save.json` | `6bad293b0bbe042913fbedb40934d932912de4a746a9b5aa3763678b94eaa1a6` |
+| `first-donor-package-01/journal-removed.json` | `baf8fc2f5babac86fc2bf2a25d04a2c3aee3ca42084c1ce92285c556ea2ec1e0` |
+| `first-donor-package-01/save-changed.json` | `e97b550cf39d8fdc08f99e2d7d306b7ded834ae7a393d0d535da15c862147e61` |
+| `divergent-save-01/evidence.sha256` | `a32acdb4b59147310067f93e625f449bf9958a67e71dfa110dba1839e84df6c1` |
+| `divergent-save-01/report.json` | `eff7b07076a3b48e1931ed2d62061dc1cb32253d3b3068bd26f10ce437d0e3b3` |
+| `ntfs-inputs-01.json` | `66c8296fbc46f4981e1a194b3123d705fadaa3c509ae8d59d2f591d0eb52da54` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

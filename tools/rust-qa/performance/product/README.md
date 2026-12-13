@@ -29,7 +29,7 @@ Use the Linux x64 host with the private Flatpak inputs described in the
 [signed handover](../../prototype/shipping-handover/README.md), the pinned
 December 2 Platform and GL deployments, and the original candidate bundle
 beside its `build.json`. The default path is under
-`artifacts/rust/prototype/<full revision>/local-1213/rust-flatpak-x86_64/`.
+`artifacts/rust/prototype/<full revision>/local-1214/rust-flatpak-x86_64/`.
 Use `--bundle PATH` if that verified download lives elsewhere. Run from
 the repository root with Python 3.12 or newer.
 
