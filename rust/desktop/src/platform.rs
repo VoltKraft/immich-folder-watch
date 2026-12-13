@@ -24,9 +24,15 @@ pub(crate) enum Command {
 pub(crate) struct Control {
     send: SyncSender<Command>,
     main_thread: std::thread::Thread,
-    wake: Arc<Mutex<Option<egui::Context>>>,
+    wake: Arc<Mutex<Option<Wake>>>,
     delivery: Arc<Mutex<Delivery>>,
 }
+#[derive(Clone)]
+struct Wake {
+    context: egui::Context,
+    window: std::sync::Weak<winit::window::Window>,
+}
+
 impl Control {
     pub(crate) fn channel() -> (Self, Receiver<Command>) {
         let (send, commands) = mpsc::sync_channel(32);
@@ -41,9 +47,21 @@ impl Control {
         )
     }
     pub(crate) fn notify(&self) {
+        self.wake_editor(false);
+    }
+
+    fn wake_editor(&self, activation: bool) {
         self.main_thread.unpark();
-        if let Some(ctx) = self.wake.lock().expect("desktop repaint state").as_ref() {
-            ctx.request_repaint();
+        let current = self.wake.lock().expect("desktop repaint state").clone();
+        if let Some(wake) = current {
+            // eframe defers ordinary repaints of hidden windows by 100 ms.
+            // Ask the native loop to process a user activation promptly.
+            // Only the lifecycle can authorize showing the window. Keep
+            // the normal wake for platforms without hidden redraw events.
+            if activation && let Some(window) = wake.window.upgrade() {
+                window.request_redraw();
+            }
+            wake.context.request_repaint();
         }
     }
     pub(crate) fn request_notification(&self, notice: Notice, german: bool) -> Post {
@@ -67,7 +85,7 @@ impl Control {
     }
     pub(crate) fn send(&self, command: Command) -> Result<(), TrySendError<Command>> {
         let result = self.send.try_send(command);
-        self.notify();
+        self.wake_editor(result.is_ok() && command == Command::Open);
         result
     }
 }
@@ -96,7 +114,10 @@ impl Desktop {
         )
     }
     pub(crate) fn attach(&mut self, cc: &eframe::CreationContext<'_>) {
-        *self.control.wake.lock().expect("desktop repaint state") = Some(cc.egui_ctx.clone());
+        *self.control.wake.lock().expect("desktop repaint state") = Some(Wake {
+            context: cc.egui_ctx.clone(),
+            window: cc.winit_window().map(Arc::downgrade).unwrap_or_default(),
+        });
         self.primary.attach(cc);
     }
 }

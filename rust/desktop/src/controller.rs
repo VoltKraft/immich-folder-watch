@@ -654,6 +654,41 @@ fn wait_for_query(mut child: Child, stopped: &Receiver<()>) -> std::io::Result<E
     }
 }
 
+/// A periodic, unchanged scan is a heartbeat for the worker. Publishing
+/// it again would wake a hidden viewport and displace useful log entries.
+/// Keep all progress, failures, retries, recovery and connectivity events.
+#[derive(Default)]
+struct IdleScan(Option<Value>);
+
+impl IdleScan {
+    fn repeated(&mut self, value: &Value) -> bool {
+        let idle = ["uploaded", "downloaded", "pending", "failed"]
+            .iter()
+            .all(|key| value[key].as_u64() == Some(0))
+            && value["unchanged"].is_u64()
+            && value["errors"].as_array().is_some_and(Vec::is_empty)
+            && value["syncError"].is_null()
+            // The watcher retains the last completed transfer counts.
+            && (value["operation"].is_null()
+                || value["operation"]["processed"]
+                    .as_u64()
+                    .is_some_and(|n| Some(n) == value["operation"]["total"].as_u64()))
+            && value.get("uncheckedUploadFailures").is_none()
+            && value.get("deleted").is_none()
+            && value.get("transfer").is_none()
+            && value.get("serverReachable").is_none();
+        if !idle {
+            self.0 = None;
+            return false;
+        }
+        if self.0.as_ref() == Some(value) {
+            return true;
+        }
+        self.0 = Some(value.clone());
+        false
+    }
+}
+
 fn run(
     worker: &Path,
     profile: Option<&SelectedProfile>,
@@ -739,6 +774,7 @@ fn run(
     let mut report = None;
     let mut protocol_error = None;
     let mut output = BufReader::new(stdout);
+    let mut idle = IdleScan::default();
     let mut bytes = Vec::new();
     loop {
         bytes.clear();
@@ -761,6 +797,9 @@ fn run(
         if !value.is_object() {
             protocol_error = Some("The worker response is missing its result".into());
             break;
+        }
+        if action == Action::Watch && idle.repeated(&value) {
+            continue;
         }
         if action == Action::Watch
             && let Some(online) = value["serverReachable"].as_bool()
@@ -865,6 +904,46 @@ fn read_diagnostics(reader: impl Read) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_consecutive_identical_idle_scans_can_skip_a_desktop_wakeup() {
+        let report = serde_json::json!({
+            "uploaded":0, "downloaded":0, "unchanged":3, "pending":0, "failed":0,
+            "errors":[], "operation":null, "syncError":null, "lastSuccessfulSync":null
+        });
+        let mut idle = IdleScan::default();
+        assert!(!idle.repeated(&report));
+        assert!(idle.repeated(&report));
+        let mut changed = report.clone();
+        changed["unchanged"] = 4.into();
+        assert!(!idle.repeated(&changed));
+        assert!(idle.repeated(&changed));
+        changed["operation"] = serde_json::json!({"direction":"upload","processed":1,"total":2});
+        assert!(!idle.repeated(&changed));
+        assert!(!idle.repeated(&changed));
+        changed["operation"]["processed"] = 2.into();
+        assert!(!idle.repeated(&changed));
+        assert!(idle.repeated(&changed));
+        for field in [
+            "uploaded",
+            "downloaded",
+            "pending",
+            "failed",
+            "uncheckedUploadFailures",
+            "operation",
+            "syncError",
+            "transfer",
+            "serverReachable",
+            "deleted",
+        ] {
+            let mut active = report.clone();
+            active[field] = 1.into();
+            assert!(!idle.repeated(&active));
+            assert!(!idle.repeated(&active));
+            assert!(!idle.repeated(&report));
+            assert!(idle.repeated(&report));
+        }
+    }
 
     #[cfg(all(windows, target_arch = "x86_64"))]
     #[test]
