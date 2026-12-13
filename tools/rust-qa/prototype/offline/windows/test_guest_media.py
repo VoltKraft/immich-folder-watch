@@ -102,6 +102,8 @@ class LocalCompilerMediaTests(unittest.TestCase):
                 '20ea41987c963c7b85f0ef65aa2bb7ed7b6cbfd013f534745e8a5adfdf20c731',
             'e9d077f76a81cac14e33350b6c82d2c8d582cb66':
                 '6d2e8bb82d7a76693661fe86ccdf5d3d79f7504d4dc76d02db63715c4fe38928',
+            '78c476695b51adba2a429bcdaad1e8462fb63ecc':
+                '1ec05de3c6dd3c8c06c2a2d9c1eeaf5e78311852755bb5e243c2fa2d2b2ca7b1',
         }
         for revision, expected in controls.items():
             with self.subTest(revision=revision), tempfile.TemporaryDirectory() as name:
@@ -174,6 +176,7 @@ class LocalCompilerMediaTests(unittest.TestCase):
                 self.assertEqual(current, {**previous, 'inventory.json': expected})
                 self.assertNotEqual(current['inventory.json'], previous['inventory.json'])
                 previous = current
+        self.assertEqual(guest_media.review_inputs('600e58ab6a2d083fbb72faaf840f9a3d32cbd976'), previous)
 
     def test_inventory_and_native_features_must_match_the_selected_git_review(self):
         with tempfile.TemporaryDirectory() as name:
