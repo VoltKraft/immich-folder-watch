@@ -3173,6 +3173,24 @@ historical comparisons retained their original receipt hashes.
 Verify the new packages and their own linker evidence before
 drawing conclusions about shipped files. RI-AC09 remains open.
 
+### Two Windows sessions at 2ecb1c08
+
+The local Windows Server 2025 x64 trial ran in a standard NTFS
+account on a fresh encrypted disk. The guest reached the guided
+confirmation after the WPF session checks. The host received an
+observer failure in `Wait-Label`. UI Automation's `FindAll` reported
+an unknown error during enumeration. The test stopped before a
+complete transfer and return. The guest acknowledged shutdown and
+the disk, key and scratch area were removed at 1,253 seconds.
+See `2ecb1c08…/local-1213/checks/win-wpf-rdp-01/installation.json`.
+
+The [Windows observer](../tools/rust-qa/prototype/shipping-handover/windows/launch_controls.ps1)
+now retries up to three transient reads within the original deadline.
+An action is never replayed. A persistent error identifies the
+process, operation and HRESULT. All 54 host tests passed, including
+the read, timeout and action controls. A fresh two-session trial
+remains necessary.
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

@@ -4,12 +4,28 @@ function Start-Editor([string]$path){
 }
 function Wait-Label([Diagnostics.Process]$app,[string[]]$names,[switch]$Exact,[switch]$Text){
     $end=(Get-Date).AddSeconds(26)
+    $readFailures=0
+    $lastFailure=''
     do{
         $app.Refresh()
         if($app.HasExited){throw "Editor exited before displaying the requested control ($mode)"}
         if($app.MainWindowHandle -ne 0){
             $root=[Windows.Automation.AutomationElement]::FromHandle($app.MainWindowHandle)
-            $all=$root.FindAll([Windows.Automation.TreeScope]::Descendants,[Windows.Automation.Condition]::TrueCondition)
+            # A frame change can invalidate the UIA tree during enumeration.
+            # Reacquire the root in the same wait. Never retry a control action.
+            try{
+                $all=$root.FindAll([Windows.Automation.TreeScope]::Descendants,[Windows.Automation.Condition]::TrueCondition)
+            }catch{
+                $cause=$_.Exception.GetBaseException()
+                $readFailures++
+                $lastFailure='UIA FindAll in {0} (PID {1}, failure {2}): {3} HRESULT 0x{4:X8}' -f
+                    $mode,$app.Id,$readFailures,$cause.GetType().FullName,$cause.HResult
+                if($readFailures -gt 3 -or -not (
+                    $cause -is [Windows.Automation.ElementNotAvailableException] -or
+                    ($cause -is [Runtime.InteropServices.COMException] -and $cause.HResult -eq 0x80004005)
+                )){throw $lastFailure}
+                $all=$null
+            }
             foreach($node in $all){
                 try{
                     $current=$node.Current
@@ -28,7 +44,7 @@ function Wait-Label([Diagnostics.Process]$app,[string[]]$names,[switch]$Exact,[s
         }
         Start-Sleep -Milliseconds 120
     } until((Get-Date) -ge $end)
-    throw "Missing requested visible control in $mode ($($names -join '/'))"
+    throw "Missing requested visible control in $mode ($($names -join '/')) $lastFailure"
 }
 function Wait-LabelText([Diagnostics.Process]$app,[string[]]$names,[switch]$Exact){
     # A subsequent egui frame may reuse a UI Automation node for another label.

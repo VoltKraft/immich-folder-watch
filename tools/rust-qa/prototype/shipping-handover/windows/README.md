@@ -114,6 +114,13 @@ Its SHA-256 is `f1b7122229b5972bbc0fb62c2284ffafde9e2dc28cd75d68a502a2a55860970f
 
 ### Guided round trip on a fresh Windows desktop
 
+The [label observer](launch_controls.ps1) reads the editor's visible
+UI Automation descendants. If `FindAll` loses an element or returns
+COM `E_FAIL`, the observer can read a fresh tree up to three more times
+within the same 26-second wait. It never repeats a click or confirmation.
+On a persistent traversal failure, record the process, phase, exception
+type and HRESULT. The trial still requires the original desktop evidence.
+
 On the current x64 worker check `rust.imported.donorAccess` and
 `rust.reopened.donorAccess` in the fresh guest's handover record.
 The [observer](guided_import.ps1) reads the original configuration
