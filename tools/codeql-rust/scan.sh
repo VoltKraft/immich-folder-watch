@@ -46,4 +46,13 @@ export CARGO_NET_OFFLINE=true
 "$cli" query run "$root/tools/codeql-rust/coverage.ql" --database="$work/db" --output="$work/coverage.bqrs" \
     --threads=2 --ram=3000 --common-caches="$work/cache" --no-default-compilation-cache
 "$cli" bqrs decode "$work/coverage.bqrs" --format=csv --output="$out/coverage.csv"
+# The consistency diagnostic reports a count without source locations.
+# Keep its witnesses alongside the unmodified SARIF in the failed run.
+if jq -e 'any(.runs[].invocations[].toolExecutionNotifications[];
+    .descriptor.id == "rust/diagnostics/type-inference-consistency-counts" and
+    .level == "error" and .message.text == "Non-unique certain type information")' "$out/results.sarif" >/dev/null; then
+    "$cli" query run "$root/tools/codeql-rust/non_unique.ql" --database="$work/db" --output="$work/non-unique.bqrs" \
+        --threads=2 --ram="$analysis_ram" --common-caches="$work/cache" --no-default-compilation-cache
+    "$cli" bqrs decode "$work/non-unique.bqrs" --format=csv --output="$out/non-unique.csv"
+fi
 python3 "$root/tools/codeql-rust/verify.py" "$work" "$revision" "$target" "$digest"
