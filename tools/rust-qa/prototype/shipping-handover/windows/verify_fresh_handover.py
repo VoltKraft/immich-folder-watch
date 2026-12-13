@@ -258,7 +258,16 @@ def verify_second_import(report, require_login_cleanup=False):
                 **({'retiredLogin': repeat['retiredLogin']} if 'retiredLogin' in repeat else {}))
 
 
-def verify(run, msi, package, second_import_only=False, require_login_cleanup=False):
+def verify_memory(installation, expected):
+    assert expected in (2048, 3072, 4096) and installation['ramMiB'] == expected
+    # Historical 2 GiB runs predate the QMP memory receipt.
+    if expected != 2048 or 'qemuMemory' in installation:
+        measured = installation['qemuMemory']
+        assert measured['base-memory'] == expected * 1024**2
+        assert measured.get('plugged-memory', 0) == 0
+
+
+def verify(run, msi, package, second_import_only=False, require_login_cleanup=False, guest_ram_mib=2048):
     release = read(RELEASE)['assets']['windows-x64']
     assert digest(msi) == release['sha256'] and msi.stat().st_size == release['bytes']
     inputs, installation, result = [read(run / name) for name in ('inputs.json', 'installation.json', 'result.json')]
@@ -271,7 +280,8 @@ def verify(run, msi, package, second_import_only=False, require_login_cleanup=Fa
     assert inputs['shipping']['asset'] == release['id'] and inputs['shipping']['msiSha256'] == release['sha256']
     assert result['standardUser'] and result['architecture'].upper() == 'AMD64'
     assert installation['completed'] and installation['uiResultAccepted'] and installation['desktop']['fs'] == 'NTFS'
-    assert not installation['desktop']['administrator'] and installation['ramMiB'] == 2048
+    assert not installation['desktop']['administrator']
+    verify_memory(installation, guest_ram_mib)
     ready = read(run / 'desktop-ready.json')
     assert ready['scratch'] == installation['scratch'] and ready['desktop'] == installation['desktop']
     if inputs['trial'] == 'guided-return':
@@ -308,7 +318,7 @@ def verify(run, msi, package, second_import_only=False, require_login_cleanup=Fa
                     initialImportObservedClock=result['rust']['imported']['clock'], expectedInitialClock=clocks[0],
                     **verify_second_import(result, require_login_cleanup))
     verify_desktops(result, clocks)
-    summary = dict(revision=result['sourceRevision'], packageSha256=result['packageSha256'], msiSha256=release['sha256'],
+    summary = dict(revision=result['sourceRevision'], ramMiB=guest_ram_mib, packageSha256=result['packageSha256'], msiSha256=release['sha256'],
                 assetIds=[row['asset_id'] for row in result['rows']['returned']['sync_entries']], accountTimes=clocks, uploads=result['uploads'],
                 wpfDisplayedTimes=[result['wpf'][s]['visibleClock']['text'] for s in ('returned', 'reopened')],
                 returnedGeneration=result['restoredCopy']['sequence'],
@@ -329,9 +339,12 @@ if __name__ == '__main__':
     parser.add_argument('run', type=Path)
     parser.add_argument('msi', type=Path)
     parser.add_argument('package', type=Path)
+    parser.add_argument('--guest-ram-mib', type=int, choices=(2048, 3072, 4096), default=2048,
+                        help='require the fixed memory selected when launching the guest')
     parser.add_argument('--second-import-only', action='store_true',
                         help='verify the second switch against the returned WPF rows, with its native inputs and receipts')
     parser.add_argument('--require-login-cleanup', action='store_true',
                         help='require native consent, replacement and successor-login evidence in a guided-repeat report')
     args = parser.parse_args()
-    print(json.dumps(verify(args.run, args.msi, args.package, args.second_import_only, args.require_login_cleanup), indent=2))
+    print(json.dumps(verify(args.run, args.msi, args.package, args.second_import_only,
+                            args.require_login_cleanup, args.guest_ram_mib), indent=2))

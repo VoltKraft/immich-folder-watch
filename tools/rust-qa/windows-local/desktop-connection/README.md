@@ -486,6 +486,11 @@ seven fractional digits of the account clock in each transfer record.
 
 ### Recover the imported database after a write is interrupted
 
+For an additional 3 GiB comparison, select `--guest-ram-mib 3072` at
+launch and pass the same argument to [the verifier](../../prototype/shipping-handover/windows/verify_fresh_handover.py).
+It checks the fixed base memory and rejects hot-plugged memory. Record
+the measurement separately from the default 2 GiB trial.
+
 Use the guided-handover command above with `--storage encrypted-local` and
 `--hot-journal-control "$zip_05fbacc" "$receipt_05fbacc" artifacts/rust/rw03-mapping-interruption/ea8b464`.
 After the first Rust upload and editor shutdown, a separate SQLite process
