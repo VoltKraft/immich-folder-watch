@@ -1,5 +1,22 @@
 # Private Rust candidate artifacts
 
+## Interrupted backup publication at `473eca1e`
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49107388850)
+and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49107391421)
+passed at `473eca1e0359b33561aef7531243c9dc78895991`.
+All [20 original archives](candidate-473eca1e.sha256) matched Actions.
+The x64 MSI ProductCode is `{85F5DB5A-D520-5C35-8E34-A0AE0C1FFB9E}`.
+This pair retains the unfinished hard-link pair and verifies fresh sealed generations.
+
+| Private package | SHA-256 |
+| --- | --- |
+| Windows x64 portable ZIP | `a2b4dfc0b5e6872dbed03c60f7bcdac1d4820c6a3b3acef6b7b59cfa3fd9ff4d` |
+| Windows x64 MSI 0.2.2061 | `f4a842449db2161cc81f61820bf632ced814568ce71a030519627c32d4ba65fe` |
+| Windows ARM64 MSI 0.2.2061 (experimental) | `6a0f9c0c0c0075be7c403d1900d31654c0a3c2edad70d67ce2a50f05ae37c9c5` |
+| Linux x64 Flatpak | `f411c5ede46b6f6c738a815005b1385b55d38d425b68834b4eb6f6c2be61fa99` |
+| Linux ARM64 Flatpak (experimental) | `1c60694352f3e0f8a6ee6c08849b1fd464952ee7d54e025e14163ae268979316` |
+
 ## Unsealed backup recovery at `9334ec76`
 
 The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49106479808)
