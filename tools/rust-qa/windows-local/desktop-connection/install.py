@@ -501,6 +501,8 @@ def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=N
         runpy.run_path(str(HERE/'runtime_disc.py'))['stage_seed'](seed, redist)
         msi_inputs = runpy.run_path(str(HERE/'prototype_msi_disc.py'))['stage_candidate'](
             root, seed, receipt, *media)
+        # Bind the desktop observation to the exact pair validated during staging.
+        labels = runpy.run_path(str(HERE/'candidate_msi_pair.py'))['verify_pair'](seed/'prototype-msi')
     if prototype_event_update:
         *media, redist = prototype_event_update
         runpy.run_path(str(HERE/'runtime_disc.py'))['stage_seed'](seed, redist)
@@ -597,6 +599,9 @@ def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=N
             inputs['installedProfile'] = True
     if prototype_msi or prototype_events or prototype_event_update or prototype_candidate or service_reference or service_successor or service_portable:
         inputs['msiBuildInputs'] = msi_inputs
+    if prototype_candidate:
+        inputs['candidateImages'] = {key: {k: v for k, v in build['files'].items() if k.endswith('.exe')}
+                                     for key, build in labels.items()}
     if prototype_event_update:
         inputs['msiEventUpdateBuild'] = event_build
     if connected_service:
@@ -1050,7 +1055,7 @@ def record_desktop_result(inputs, stats, result):
 
 
 def require_combined_checks(inputs, stats):
-    if (inputs['trial'] in PRODUCT_UI or 'wpfRdpGuard' in inputs) and stats.get('productObserverAccepted') is not True:
+    if (inputs['trial'] in PRODUCT_UI or 'wpfRdpGuard' in inputs or 'candidateImages' in inputs) and stats.get('productObserverAccepted') is not True:
         raise RuntimeError(stats.get('productObserverError', 'Missing the native desktop observation.'))
     if inputs['trial'] == 'smb-loopback' and stats.get('smbAccepted') is not True:
         raise RuntimeError(stats.get('smbError', 'Missing the native SMB loopback result.'))
@@ -1128,7 +1133,7 @@ def save_result(output, inputs, stats, details):
     if inputs['trial'] == 'product-budget' and len(payload) > 2*MIB:
         raise ValueError('Unexpected product budget result length.')
     result = json.loads(payload)
-    if inputs['trial'] in (*PRODUCT_UI, 'smb-loopback') or 'wpfRdpGuard' in inputs:
+    if inputs['trial'] in (*PRODUCT_UI, 'smb-loopback') or 'wpfRdpGuard' in inputs or 'candidateImages' in inputs:
         scope = 'smb' if inputs['trial'] == 'smb-loopback' else 'productObserver'
         native = output/'native-com1-result.json'
         native.write_bytes(payload)
@@ -1188,7 +1193,8 @@ def save_result(output, inputs, stats, details):
     write_json(output/'result.json', result)
     stats['uiResultAccepted'] = (stats.get('ntfsComparisonAccepted', True) and stats.get('productBudgetAccepted', True)
                                  and stats.get('smbAccepted', True)
-                                 and ('wpfRdpGuard' not in inputs or stats['productObserverAccepted']))
+                                 and ('wpfRdpGuard' not in inputs or stats['productObserverAccepted'])
+                                 and ('candidateImages' not in inputs or stats['productObserverAccepted']))
     return result
 
 

@@ -1,5 +1,6 @@
 """Offline checks for the original x64 installer pair. Never invoke Windows Installer."""
 from contextlib import ExitStack, redirect_stderr
+import base64
 import hashlib
 import io
 import json
@@ -14,6 +15,17 @@ import prototype_msi_disc as disc
 
 
 class CandidateInputs(unittest.TestCase):
+    def test_a_rejected_desktop_report_survives_for_diagnosis_and_normal_shutdown(self):
+        trial = dict(trial='prototype-msi', candidateImages={}, msiBuildInputs={})
+        stats = dict(desktop={})
+        payload = b'{"missing": "images"}'
+        with patch.object(install, 'validate_result', side_effect=AssertionError('wrong image')):
+            install.save_result(self.root, trial, stats, base64.b64encode(payload))
+        self.assertEqual((self.root/'native-com1-result.json').read_bytes(), payload)
+        self.assertFalse(stats['uiResultAccepted'])
+        with self.assertRaisesRegex(RuntimeError, 'wrong image'):
+            install.require_combined_checks(trial, stats)
+
     def setUp(self):
         work = tempfile.TemporaryDirectory()
         self.addCleanup(work.cleanup)

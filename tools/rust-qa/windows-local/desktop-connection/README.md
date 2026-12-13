@@ -896,6 +896,14 @@ and no WiX packages. The host checks both MSIs and both receipts before
 creating the evidence disk. The protected guest checks them again
 before installation.
 
+Compare all three installed executable hashes in each generation with
+that generation's authenticated build receipt. Check the new editor and
+worker against the portable package too. An editor-only change can leave
+the worker identical. A Linux-only change can leave both identical.
+The revisions and product codes must still change. If the desktop report
+fails verification, retain its bytes and finish normal guest shutdown.
+The failed report cannot establish an upgrade pass.
+
 After `desktop-ready.json` appears, create `load-observer` as above.
 Earlier pairs use six stages. They install and repair the old version,
 refuse a live upgrade, upgrade after Quit, repair the new version and

@@ -4324,6 +4324,27 @@ Checked under `local-1213/checks/` for this revision:
 
 All six entries in `albums-uid-01/evidence.sha256` matched.
 
+### Checking the installed executable hashes at `6d89e7d4`
+
+The first `0.2.2071` to `0.2.2079` guest left seven installer logs
+including uninstall. The host rejected the desktop result before
+retaining it or requesting normal shutdown. The original receipts have
+different editors and the same worker (`3fd6251dc02f1792…`). The observer
+required both hashes to change. The encrypted disk, key and scratch were
+removed. This run cannot establish a pass. A second attempt stopped in
+host preparation before starting QEMU because the copied receipts were
+read too late. The new comparison reads them before removing the staging
+directory.
+
+For the [private candidate pair](../tools/rust-qa/windows-local/desktop-connection/README.md#test-the-two-private-x64-candidate-installers),
+verify each installed image against its respective pinned receipt.
+Retain the portable package comparison, different revisions and product
+codes, both repairs, live upgrade refusals, profile history and normal
+shutdown requirements. A failed comparison retains the raw desktop result.
+Of 152 host tests, 147 passed and five were skipped. The new cases check
+shared executables, substitutions and retention of a failed observation.
+Repeat the native comparison in a fresh guest.
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

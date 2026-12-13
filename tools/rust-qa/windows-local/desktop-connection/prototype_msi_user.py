@@ -304,6 +304,18 @@ def verify_standalone(result):
     assert evidence['history'] == evidence['afterStop'] == result['history']['repaired']
 
 
+def verify_images(inputs, old, new):
+    # A UI-only or Linux-only change can leave either or both Windows binaries identical.
+    # Require both exact manifests. Historical runs without these pins retain the original test.
+    if 'candidateImages' in inputs:
+        assert 'candidate_msi_pair.py' in inputs['msiBuildInputs']
+        assert inputs['candidateImages'] == {'old': old['images'], 'new': new['images']}
+        assert set(old['images']) == set(new['images']) == set(EXES)
+        assert all(new['images'][name] == inputs['files']['app/'+name] for name in EXES[1:])
+    else:
+        assert old['images'][EXES[1]] != new['images'][EXES[1]] and old['images'][EXES[2]] != new['images'][EXES[2]]
+
+
 def verify(inputs, desktop, result):
     """Validate phase evidence and asset identities again after the guest is stopped."""
     assert result['explorerPid'] == desktop['explorer'] and result['userSid'] == desktop['sid']
@@ -312,7 +324,7 @@ def verify(inputs, desktop, result):
     assert old['productCode'] != new['productCode'] and old['revision'] != new['revision']
     assert new['revision'] == inputs['revision']
     assert result['sha256'] == {name:new['images'][name] for name in EXES[1:]}
-    assert old['images'][EXES[1]] != new['images'][EXES[1]] and old['images'][EXES[2]] != new['images'][EXES[2]]
+    verify_images(inputs, old, new)
     for generation in (old, new):
         entry = generation['entry']
         assert entry['path'] == result['shortcut'] and entry['productCode'] == generation['productCode']

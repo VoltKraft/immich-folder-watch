@@ -14,6 +14,22 @@ import prototype_msi_user as user
 
 
 class WorkerRefusalTests(unittest.TestCase):
+    def test_reused_executables_must_match_each_pinned_installer(self):
+        old = dict(images=dict.fromkeys(user.EXES, 'base'))
+        for changed in ([], [user.EXES[1]], [user.EXES[2]], user.EXES[1:]):
+            new = deepcopy(old)
+            new['images'].update(dict.fromkeys(changed, 'replacement'))
+            inputs = dict(candidateImages=deepcopy(dict(old=old['images'], new=new['images'])),
+                          files={'app/'+key: value for key, value in new['images'].items()},
+                          msiBuildInputs={'candidate_msi_pair.py': 'observer'})
+            user.verify_images(inputs, old, new)
+            for generation in (old, new):
+                for name in user.EXES:
+                    with patch.dict(generation['images'], {name:'other'}), self.assertRaises(AssertionError):
+                        user.verify_images(inputs, old, new)
+            with patch.dict(inputs['files'], {'app/'+user.EXES[-1]:'other'}), self.assertRaises(AssertionError):
+                user.verify_images(inputs, old, new)
+
     def test_only_a_guarded_successor_stages_the_extra_watch_observer(self):
         self.assertEqual(disc.trial_stages({}), disc.STAGES)
         self.assertEqual(disc.trial_stages({'old.msi': 'hash'}), disc.UPDATE_STAGES)
