@@ -1,10 +1,11 @@
 param(
-    [Parameter(Mandatory=$true)][ValidateSet('identity','open','inspect','quit','minor-rollback','minor-update')][string]$Action,
+    [Parameter(Mandatory=$true)][ValidateSet('identity','open','inspect','quit','standalone','minor-rollback','minor-update')][string]$Action,
     [string]$Editor,
     [string]$Profile,
     [int]$EditorId = 0,
     [string]$Clock = '',
-    [int]$Unchanged = -1
+    [int]$Unchanged = -1,
+    [int]$WorkerId = 0
 )
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
@@ -24,6 +25,21 @@ if ((Split-Path (Split-Path $Editor -Parent) -Leaf) -eq 'Immich Folder Watch Rus
 $link = Join-Path ([Environment]::GetFolderPath('CommonPrograms')) $linkName
 if ($Action -eq 'identity') {
     @{explorerPid=$shells[0].Id;userSid=$identity.User.Value;session=$session;shortcut=$link} | ConvertTo-Json -Compress
+    return
+}
+if ($Action -eq 'standalone') {
+    $worker = Join-Path (Split-Path $Editor -Parent) 'immich-folder-watch-worker.exe'
+    $filter = "Name='immich-folder-watch-worker.exe' OR Name='immich-folder-watch.exe' OR Name='Start-Immich-Folder-Watch.exe'"
+    $found = @(Get-CimInstance Win32_Process -Filter $filter)
+    if ($found.Count -ne 1 -or $found[0].ProcessId -ne $WorkerId -or $found[0].SessionId -ne $session -or
+        $found[0].ExecutablePath -ine $worker -or -not $found[0].CommandLine.Contains($Profile) -or
+        $found[0].CommandLine -notmatch '\s"?watch"?$') {
+        throw 'Expected only the installed standalone watcher of the retained profile.'
+    }
+    $process = Get-Process -Id $WorkerId
+    @{workerPid=$process.Id; worker=$process.Path; profile=$Profile; session=$session;
+      userSid=$identity.User.Value; startedUtc=$process.StartTime.ToUniversalTime().ToString('o')} |
+        ConvertTo-Json -Compress
     return
 }
 Add-Type -AssemblyName UIAutomationClient

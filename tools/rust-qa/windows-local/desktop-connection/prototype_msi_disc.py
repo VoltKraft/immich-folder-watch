@@ -21,6 +21,7 @@ BUILD_RESULTS = ('prototype.msi', 'build.json', 'wix-1.log', 'wix-2.log',
                  'compiler.log', 'differing-build-1.msi', 'differing-build-2.msi')
 STAGES = ('install', 'repair', 'blocked', 'upgrade', 'uninstall')
 UPDATE_STAGES = (*STAGES[:-1], 'repair-update', 'uninstall')
+GUARDED_STAGES = ('install', 'repair', 'blocked', 'blocked-worker', 'upgrade', 'repair-update', 'uninstall')
 EVENT_DLL = 'ImmichFolderWatchMessages.dll'
 OLD_EVENT_INPUTS = {
     'old.msi': '09ec368137a3e4b04446d457c506ac0cab8acd03b89a49db05e2a3d088d2a88c',
@@ -97,11 +98,22 @@ def stage_candidate(root, seed, receipt, old, old_build, new, new_build):
     pair = runpy.run_path(str(HERE/'candidate_msi_pair.py'))
     builds = pair['verify_pair'](directory)
     pair['verify_payload'](builds['new'], receipt)
+    if 'processGuard' in builds['new']:
+        # The standard user runs the existing watch/stop observer from this
+        # protected copy. SYSTEM never imports or runs the observer.
+        for name in ('upload_new_stop.py', 'worker_flow.py'):
+            shutil.copyfile(BUILDER.parent/name, directory/name)
     for name in ('candidate_msi_pair.py', 'prototype_msi_system.py', 'prototype_msi_launch.ps1',
                  'prototype_msi_events.py', 'prototype_msi_event_read.ps1'):
         shutil.copyfile(HERE/name, directory/name)
     create_evidence_disk(root, directory)
     return {entry.name: sha(entry) for entry in directory.iterdir()}
+
+
+def trial_stages(media):
+    if 'candidate_msi_pair.py' in media and 'upload_new_stop.py' in media:
+        return GUARDED_STAGES
+    return UPDATE_STAGES if 'old.msi' in media else STAGES
 
 
 def create_evidence_disk(root, directory):
@@ -130,7 +142,7 @@ def retrieve(root, output, required):
     old_results = ('prototype.msi', 'build.json') if update else BUILD_RESULTS
     new_results = old_results if candidate else BUILD_RESULTS
     for name in [*(f'old/{item}' for item in old_results), *(f'new/{item}' for item in new_results),
-                 *(stage+suffix for stage in (UPDATE_STAGES if update else STAGES) for suffix in ('.log', '.json')),
+                 *(stage+suffix for stage in trial_stages(inputs) for suffix in ('.log', '.json')),
                  'error.txt', 'runtime.json', 'started.json', 'preflight.json', *(['BOUND.ID'] if update else [])]:
         target = destination/name
         target.parent.mkdir(exist_ok=True)
@@ -243,17 +255,22 @@ def verify_native_outputs(directory, inputs):
     assert builds['old']['sha256'] != builds['new']['sha256']
     stages = {}
     before = {}
-    for stage in (UPDATE_STAGES if update else STAGES):
+    phases = trial_stages(media)
+    assert (phases == GUARDED_STAGES) == ('processGuard' in builds['new'])
+    if phases == GUARDED_STAGES:
+        assert 'worker_flow.py' in media
+    for stage in phases:
         package = 'old' if stage in ('install', 'repair') else 'new'
-        active = None if stage == 'uninstall' else ('old' if stage == 'blocked' else package)
+        refused = stage in ('blocked', 'blocked-worker')
+        active = None if stage == 'uninstall' else ('old' if refused else package)
         row = stages[stage] = json.loads((directory/(stage+'.json')).read_bytes())
         after = {active: registrations[active]} if active else {}
         assert row['stage'] == stage and row['msiSha256'] == builds[package]['sha256'] and row['actorSid'] == 'S-1-5-18'
         assert (row['before'], row['after']) == (before, after)
         assert row['files'] == (builds[active]['files'] if active else {})
-        assert row['exitCode'] == (1603 if stage == 'blocked' else 0)
-        if stage == 'blocked':
-            log = (directory/'blocked.log').read_bytes()
+        assert row['exitCode'] == (1603 if refused else 0)
+        if refused:
+            log = (directory/(stage+'.log')).read_bytes()
             assert row['refusal'] == 'Quit the Rust prototype in every session before changing this installation.'
             assert any(row['refusal'].encode(encoding) in log for encoding in ['ascii','utf-16le'])
         if stage in ('repair', 'repair-update'):
@@ -329,7 +346,7 @@ def verify_trial(output):
         if EVENT_DLL in files:
             assert cabinets[version]['EventMessages'] == files[EVENT_DLL]
     verified['cabinetFileDigests'] = cabinets
-    for stage in (UPDATE_STAGES if 'old.msi' in inputs['msiBuildInputs'] else STAGES):
+    for stage in trial_stages(inputs['msiBuildInputs']):
         assert json.loads((output/'installer'/(stage+'.json')).read_bytes()) == result['stages'][stage]
     with (Path.home()/'.local/share/ifw-qa/server2025-x64/guest-slot.lock').open('rb') as slot:
         fcntl.flock(slot, fcntl.LOCK_EX | fcntl.LOCK_NB)

@@ -822,12 +822,27 @@ creating the evidence disk. The protected guest checks them again
 before installation.
 
 After `desktop-ready.json` appears, create `load-observer` as above.
-The six stages are install, repair, live upgrade refusal, upgrade after
-Quit, repair of the new version and uninstall. The two generation
-directories contain only `prototype.msi` and `build.json`. Check the
-original media hashes, all six operation receipts and the cabinet
-contents using the same host verifier. Retain the completed
-`verified.json` with the private evidence.
+Earlier pairs use six stages. They install and repair the old version,
+refuse a live upgrade, upgrade after Quit, repair the new version and
+uninstall. The two generation directories contain only `prototype.msi`
+and `build.json`.
+
+When the authenticated successor receipt includes `processGuard`, the
+same command requires a seventh stage, `blocked-worker`. After the first
+refusal the original editor transfers the second synthetic photo and quits
+with its watcher. The standard user starts just the installed old worker
+with `watch` on that profile. Check its two unchanged originals. The
+installer must refuse the update again with code 1603 and the same Quit
+message. Compare the worker PID in the SYSTEM and user observations
+before and after this attempt. Both check that no editor is running.
+Check the worker start time, shortcut, installed files, event provider,
+mapping history and account clock. The observer sends `stop` and requires
+exit code zero before requesting the successful upgrade.
+
+Run `python3 -B tools/rust-qa/windows-local/desktop-connection/prototype_msi_disc.py "$new_evidence"`
+after shutdown. Check the original media hashes, every operation receipt
+and both cabinets. For guarded updates retain both `blocked.log` and
+`blocked-worker.log` with their respective receipts and `verified.json`.
 
 For the separate standalone upgrade use the [archived 0.1.4 MSI and
 receipt](../../../../docs/status.md#private-windows-x64-installer) in the

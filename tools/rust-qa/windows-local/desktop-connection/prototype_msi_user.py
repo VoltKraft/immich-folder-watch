@@ -19,6 +19,7 @@ import time
 HERE = Path(__file__).resolve().parent
 EXES = ('Start-Immich-Folder-Watch.exe', 'immich-folder-watch.exe', 'immich-folder-watch-worker.exe')
 STAGES = ('install', 'repair', 'blocked', 'upgrade', 'uninstall')
+WORKER_INVENTORY = dict(uploaded=0, downloaded=0, unchanged=2, pending=0, failed=0)
 NAMES = ('01-before-repair.jpg', '02-after-refused-upgrade.jpg', '03-after-upgrade.jpg')
 PHOTOS = [b'\xff\xd8Private MSI fixture ' + name.encode('ascii') + b'\xff\xd9' for name in NAMES]
 
@@ -85,7 +86,7 @@ def admin_stage(stage, work, state, *, expected_exit=None):
     result = wait_for(receipt, 780 if stage == 'install' else 180, 'Missing MSI receipt for ' + stage)
     assert result['actorSid'] == 'S-1-5-18' and result['stage'] == stage
     if expected_exit is None:
-        assert (result['exitCode'] != 0) == (stage == 'blocked'), result
+        assert (result['exitCode'] != 0) == (stage in ('blocked', 'blocked-worker')), result
     else:
         assert result['exitCode'] == expected_exit, result
     return result
@@ -95,7 +96,7 @@ def powershell(action, editor, profile, pid=None, clock=None, unchanged=None):
     args = ['powershell.exe', '-NoLogo', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass',
             '-File', str(HERE/'prototype_msi_user.ps1'), '-Action', action, '-Editor', str(editor), '-Profile', str(profile)]
     if pid is not None:
-        args += ['-EditorId', str(pid)]
+        args += ['-WorkerId' if action == 'standalone' else '-EditorId', str(pid)]
     if clock:
         args += ['-Clock', clock]
     if unchanged is not None:
@@ -180,6 +181,30 @@ def transfer(profile, media, peer, index):
     return wait_for(committed, 90, f'The watcher did not commit exactly {index + 1} distinct uploads.')
 
 
+def standalone_refusal(editor, profile, media, link, work, state, old, previous):
+    observer = runpy.run_path(str(state.parent/'prototype-msi/upload_new_stop.py'))
+    argv = [editor.with_name(EXES[2]), '--profile', profile]
+    with observer['monitoring'](argv, None) as (worker, reports):
+        baseline = observer['wait_report'](reports, lambda r: r['unchanged'] == 2 and not r['pending'], timeout=60)
+        inventory = {key: baseline[key] for key in WORKER_INVENTORY}
+        assert inventory == WORKER_INVENTORY and snapshot(profile, media) == previous
+        before = powershell('standalone', editor, profile, worker.pid)
+        stage = admin_stage('blocked-worker', work, state, expected_exit=1603)
+        after = powershell('standalone', editor, profile, worker.pid)
+        assert worker.poll() is None and before == after
+        assert stage['workerPidBefore'] == stage['workerPidAfter'] == worker.pid
+        retained = installed('old', editor, link, state)
+        assert retained == old
+        history = snapshot(profile, media)
+        assert history == previous
+        stopped = observer['stop'](worker)
+        assert stopped == 0
+    final = snapshot(profile, media)
+    assert final == previous
+    return stage, dict(before=before, after=after, inventory=inventory, installed=retained,
+                       history=history, afterStop=final, stopExit=stopped)
+
+
 def trial(editor, work, spec, *, update=False):
     profile = Path(os.environ['LOCALAPPDATA'])/'immich-folder-watch-prototype'
     state = Path(r'C:\ifw-runtime\msi-state')
@@ -187,6 +212,7 @@ def trial(editor, work, spec, *, update=False):
     link = Path(identity['shortcut'])
     (work/'install-vc-runtime.request').touch(exist_ok=False)
     stages = {'install': admin_stage('install', work, state)}
+    guarded = update and 'processGuard' in read_json(state/'new/build.json')
     generations = {'old': installed('old', editor, link, state)}
     media = work/'MSI test photos'
     fixture = runpy.run_path(str(HERE/'worker_flow.py'))
@@ -240,6 +266,10 @@ def trial(editor, work, spec, *, update=False):
                 assert ui['quit']['workerPid'] == ui['workerPid']
                 assert snapshot(profile, media) == history[phase]
                 sessions[phase] = ui
+                if phase == 'repaired' and guarded:
+                    stages['blocked-worker'], sessions['standalone'] = standalone_refusal(
+                        editor, profile, media, link, work, state, generations['old'], history[phase])
+                    assert peer.uploads == PHOTOS[:2]
             stages['uninstall'] = admin_stage('uninstall', work, state)
             assert not link.exists() and not editor.parent.exists()
             history['uninstalled'] = snapshot(profile, media)
@@ -251,6 +281,27 @@ def trial(editor, work, spec, *, update=False):
                 architecture=platform.machine(), standardUser=True, sessions=sessions, stages=stages,
                 generations=generations, profile=str(profile), history=history,
                 uploadedSha256=[hashlib.sha256(body).hexdigest() for body in peer.uploads])
+
+
+def verify_standalone(result):
+    evidence = result['sessions']['standalone']
+    receipt = result['stages']['blocked-worker']
+    old = result['generations']['old']
+    before = evidence['before']
+    assert before == evidence['after']
+    assert before['startedUtc'] and type(before['workerPid']) is int and before['workerPid'] > 0
+    assert before['session'] == result['session'] and before['userSid'] == result['userSid']
+    assert before['profile'] == result['profile']
+    assert PureWindowsPath(before['worker']) == PureWindowsPath(old['entry']['target']).parent/EXES[2]
+    for key in ('workerPidBefore', 'workerPidAfter'):
+        assert type(receipt[key]) is int and receipt[key] == before['workerPid']
+    assert receipt['exitCode'] == 1603
+    assert receipt['refusal'] == 'Quit the Rust prototype in every session before changing this installation.'
+    assert receipt['eventProvider'] == result['stages']['blocked']['eventProvider']
+    assert evidence['inventory'] == WORKER_INVENTORY
+    assert type(evidence['stopExit']) is int and evidence['stopExit'] == 0
+    assert evidence['installed'] == old
+    assert evidence['history'] == evidence['afterStop'] == result['history']['repaired']
 
 
 def verify(inputs, desktop, result):
@@ -269,11 +320,18 @@ def verify(inputs, desktop, result):
     assert old['entry']['target'] == new['entry']['target']
     update = 'old.msi' in inputs['msiBuildInputs']
     phases = (*STAGES[:-1], 'repair-update', 'uninstall') if update else STAGES
+    paired = 'candidate_msi_pair.py' in inputs['msiBuildInputs']
+    guarded = paired and 'upload_new_stop.py' in inputs['msiBuildInputs']
+    assert ('standalone' in result['sessions']) == guarded
+    if guarded:
+        phases = ('install', 'repair', 'blocked', 'blocked-worker', 'upgrade', 'repair-update', 'uninstall')
     assert set(result['stages']) == set(phases)
+    if guarded:
+        verify_standalone(result)
     for stage in phases:
         receipt = result['stages'][stage]
         assert receipt['stage'] == stage and receipt['actorSid'] == 'S-1-5-18'
-        assert (receipt['exitCode'] != 0) == (stage == 'blocked')
+        assert (receipt['exitCode'] != 0) == (stage in ('blocked', 'blocked-worker'))
         if stage == 'uninstall':
             assert not receipt['files']
         else:

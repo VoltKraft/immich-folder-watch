@@ -78,6 +78,17 @@ def verify_files(build):
     return actual
 
 
+def sole_worker_pid():
+    """Observe all sessions, independently of the standard user's launch record."""
+    names = ('immich-folder-watch-worker.exe', 'immich-folder-watch.exe', 'start-immich-folder-watch.exe')
+    listing = subprocess.check_output([SYSTEM/'tasklist.exe', '/nh', '/fo', 'csv'], timeout=20)
+    active = [(row[0].lower(), int(row[1])) for row in csv.reader(listing.decode('oem').splitlines())
+              if row and row[0].lower() in names]
+    if len(active) != 1 or active[0][0] != names[0]:
+        raise ValueError(f'Expected only the original standalone watcher, found {active}.')
+    return active[0][1]
+
+
 def protected_result(name, result, volume):
     text = json.dumps(result, indent=2, sort_keys=True) + '\n'
     path = STATE/(name+'.json')
@@ -160,10 +171,12 @@ def exercise(volume, *, update=False):
         pair['verify_pair'](STATE, exported=True)
     assert not products() and not BIN.exists() and not LINK.exists()
     phases = (*STAGES[:-1], 'repair-update', 'uninstall') if update else STAGES
+    if candidate and 'processGuard' in facts['new']:
+        phases = ('install', 'repair', 'blocked', 'blocked-worker', 'upgrade', 'repair-update', 'uninstall')
     for stage in phases:
         if stage != 'install':
             wait_file(Path('C:/ifw-ui')/('msi-'+stage+'.request'))
-        op, version = {'install':('/i','old'), 'repair':('/fa','old'), 'blocked':('/i','new'),
+        op, version = {'install':('/i','old'), 'repair':('/fa','old'), 'blocked':('/i','new'), 'blocked-worker':('/i','new'),
                        'upgrade':('/i','new'), 'repair-update':('/fa','new'), 'uninstall':('/x','new')}[stage]
         detail = {'stage': stage, 'before': products(), 'msiSha256': facts[version]['sha256'], 'actorSid': 'S-1-5-18'}
         if stage in ('repair', 'repair-update'):
@@ -179,10 +192,15 @@ def exercise(volume, *, update=False):
                 detail['removedResourceForRepair'] = resource.name
         msi = STATE/version/'prototype.msi'
         log = STATE/(stage+'.log')
+        if stage == 'blocked-worker':
+            detail['workerPidBefore'] = sole_worker_pid()
         status = subprocess.run([SYSTEM/'msiexec.exe', op, msi, '/qn', '/norestart', '/l*v', log], cwd=STATE, timeout=240)
         shutil.copyfile(log, volume/log.name)
         detail['exitCode'] = status.returncode
-        if stage == 'blocked':
+        if stage == 'blocked-worker':
+            detail['workerPidAfter'] = sole_worker_pid()
+            assert detail['workerPidBefore'] == detail['workerPidAfter']
+        if stage in ('blocked', 'blocked-worker'):
             assert status.returncode == 1603
             entries = log.read_bytes()
             msg = 'Quit the Rust prototype in every session before changing this installation.'
