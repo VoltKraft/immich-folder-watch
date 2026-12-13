@@ -18,12 +18,18 @@ python3 -B tools/rust-qa/windows-local/desktop-connection/install.py \
 ```
 
 The supervisor compares the workspace archive, compiler stream, target,
-revision, lockfile and two library test executables with their receipts.
+revision, lockfile, two library test executables and the worker test
+executable with their receipts. Keep `worker-guard-tests.exe` separate
+from the installed product worker.
 The standard account uses a temporary directory on fixed NTFS. The
 observer refuses an SMB fixture because it would skip the local test.
 Each selected Rust test must report one pass and zero ignored tests.
 The first follows the original object through a rename and two unlinks.
 The second checks a replacement between publication and observation.
+For `448d53b9` and later, also verify held-parent filtering, NTFS stage
+name matching, an independent junction next to an interrupted import
+and exclusion of WPF until the last reader releases its configuration.
+Only earlier receipts may omit those four results.
 
 The [native name observer](../../prototype/windows_delete_name.py) records
 the link counts, volume, names and query results for each operation.

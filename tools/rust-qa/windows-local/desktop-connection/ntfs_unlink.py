@@ -18,9 +18,23 @@ from zipfile import ZipFile
 
 HERE = Path(__file__).resolve().parent
 WORKER = 'immich-folder-watch-worker.exe'
+WORKER_BIN = 'immich-folder-watch-worker'
+HARNESSES = {
+    'safe_fs': ('lib', 'safe_fs.exe'),
+    'immich_folder_watch': ('lib', 'immich_folder_watch.exe'),
+    WORKER_BIN: ('bin', 'worker-guard-tests.exe'),
+}
 TESTS = {
-    'safe_fs': 'unlink_windows::tests::query_the_original_object_through_move_and_removal_of_both_names',
-    'immich_folder_watch': 'upload_worker::tests::published_download_replaced_before_observation_cannot_rebind_on_retry',
+    'safe_fs': ('safe_fs', 'unlink_windows::tests::query_the_original_object_through_move_and_removal_of_both_names'),
+    'immich_folder_watch': ('immich_folder_watch',
+                            'upload_worker::tests::published_download_replaced_before_observation_cannot_rebind_on_retry'),
+}
+GUARD_TESTS = {
+    'childNames': ('safe_fs', 'identity_tests::child_name_filter_keeps_the_open_parent_and_propagates_interruptions'),
+    'stageNames': (WORKER_BIN, 'legacy_import::successor::tests::stage_names_follow_platform_case_rules_and_require_both_numbers'),
+    'offlineFence': (WORKER_BIN, 'legacy_import::successor::tests::offline_fence_checks_the_stage_beside_an_unrelated_link'),
+    'portableAdmission': (WORKER_BIN, 'legacy_import::windows::installed::tests::'
+                          'portable_admission_blocks_wpf_until_the_last_reader_releases_the_original'),
 }
 CASES = {
     'survivingLink': (),
@@ -56,26 +70,28 @@ def stage(job, qa, archive, expected, revision, files):
                 or hashlib.sha256(compiler).hexdigest() != manifest['compilerSha256']
                 or set(rows) != set(manifest['binaries'])):
             raise ValueError('The workspace compiler receipt differs from the package or compiler stream.')
-        for target in TESTS:
-            names = [name for name, row in rows.items() if row['target'] == target and row['kind'] == ['lib']]
+        for target, (kind, filename) in HARNESSES.items():
+            names = [name for name, row in rows.items() if row['target'] == target and row['kind'] == [kind]]
             if len(names) != 1:
-                raise ValueError(f'Expected exactly one {target} library test harness.')
+                raise ValueError(f'Expected exactly one {target} {kind} test harness.')
             name, = names
             entry = manifest['binaries'][name]
             if entry != dict(rows[name], sha256=entry['sha256']):
                 raise ValueError(f'Unexpected compiler target for {target}.')
-            destination = job/(target + '.exe')
+            destination = job/filename
             with kit.open(name) as source, destination.open('xb') as output:
                 shutil.copyfileobj(source, output)
             files[destination.name] = digest(destination)
             if files[destination.name] != entry['sha256']:
                 raise ValueError(f'Unexpected executable hash for {target}.')
             selected[target] = dict(name=name, sha256=entry['sha256'])
+        if rows[selected[WORKER_BIN]['name']]['package'] != rows[selected['immich_folder_watch']['name']]['package']:
+            raise ValueError('The worker test harness must come from the application package.')
     for source in [HERE/'ntfs_unlink.py', HERE/'ntfs_profile_media.py', *(qa/name for name in SCRIPTS)]:
         shutil.copyfile(source, job/source.name)
         files[source.name] = digest(job/source.name)
     return dict(archiveSha256=sha, compilerSha256=manifest['compilerSha256'], harnesses=selected,
-                alignment54=True, lateLogClaim=True, profileMediaSha256=files['ntfs_profile_media.py'])
+                alignment54=True, lateLogClaim=True, guardTests=True, profileMediaSha256=files['ntfs_profile_media.py'])
 
 
 def verify_names(names, *, alignment54=False):
@@ -166,12 +182,25 @@ def verify(inputs, report):
     if (report['unlinkWorkspace'] != inputs['unlinkWorkspace'] or report['packageSha256'] != inputs['packageSha256']
             or report['temporaryProfilesRemoved'] is not True):
         raise ValueError('Unexpected workspace, package or temporary profile state.')
-    for target, test in TESTS.items():
-        result = report['tests'][target]
+    workspace = inputs['unlinkWorkspace']
+    harnesses = workspace.get('harnesses', {})
+    # Older trials shipped only the two library harnesses.
+    tests = TESTS
+    if ('guardTests' in workspace or WORKER_BIN in harnesses or HARNESSES[WORKER_BIN][1] in inputs['files']
+            or GUARD_TESTS.keys() & report['tests'].keys()):
+        if (workspace.get('guardTests') is not True or set(harnesses) != set(HARNESSES)
+                or any(inputs['files'].get(filename) != harnesses[target]['sha256']
+                       for target, (_, filename) in HARNESSES.items())):
+            raise ValueError('Incomplete or inconsistent native guard harnesses.')
+        tests = TESTS | GUARD_TESTS
+    if report['tests'].keys() != tests.keys():
+        raise ValueError('Unexpected or incomplete native test results.')
+    for key, (_, test) in tests.items():
+        result = report['tests'][key]
         log = result['log']
-        if (result['exit'] != 0 or f'test {test} ... ok' not in log
+        if (result['exit'] != 0 or f'test {test} ... ok' not in log.splitlines()
                 or not re.search(r'^test result: ok\. 1 passed; 0 failed; 0 ignored; 0 measured; \d+ filtered out;', log, re.M)):
-            raise ValueError(f'{target} failed its exact test. {log[-900:]}')
+            raise ValueError(f'{key} failed its exact test. {log[-900:]}')
     if report['errors']:
         raise ValueError(f"Native NTFS observations failed: {', '.join(report['errors'])}.")
     # Older archive receipts predate the profile probe. A staged probe always needs its own report.
@@ -188,6 +217,19 @@ def verify(inputs, report):
         verify_album(case, report['albums'][case], inputs['files']['app/'+WORKER])
 
 
+def run_exact_tests(area, env, report):
+    for key, (target, test) in (TESTS | GUARD_TESTS).items():
+        program = HERE/HARNESSES[target][1]
+        if digest(program) != report['unlinkWorkspace']['harnesses'][target]['sha256']:
+            raise ValueError(f'Different executable on the guest for {target}.')
+        try:
+            run = subprocess.run([program, '--exact', '--nocapture', test], cwd=area, env=env, timeout=90,
+                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding='utf-8', errors='replace')
+            report['tests'][key] = dict(exit=run.returncode, log=run.stdout[-4096:])
+        except (OSError, subprocess.TimeoutExpired):
+            report['tests'][key] = dict(exit=None, log=traceback.format_exc()[-2000:])
+
+
 def run_cases(area, worker, report):
     if 'IFW_RUST_SMB_FIXTURE' in os.environ:
         raise RuntimeError('A share fixture would skip the native unlink test.')
@@ -199,16 +241,7 @@ def run_cases(area, worker, report):
             or name.value != 'NTFS' or kernel.GetDriveTypeW(volume.value) != 3):
         raise RuntimeError('The test root must be on a local fixed NTFS volume.')
     env = dict(os.environ, TEMP=str(area), TMP=str(area), TMPDIR=str(area), RUST_BACKTRACE='0')
-    for target, test in TESTS.items():
-        program = HERE/(target + '.exe')
-        if digest(program) != report['unlinkWorkspace']['harnesses'][target]['sha256']:
-            raise ValueError(f'Different executable on the guest for {target}.')
-        try:
-            run = subprocess.run([program, '--exact', '--nocapture', test], cwd=area, env=env, timeout=90,
-                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding='utf-8', errors='replace')
-            report['tests'][target] = dict(exit=run.returncode, log=run.stdout[-4096:])
-        except (OSError, subprocess.TimeoutExpired):
-            report['tests'][target] = dict(exit=None, log=traceback.format_exc()[-2000:])
+    run_exact_tests(area, env, report)
     try:
         report['names'] = runpy.run_path(str(HERE/'windows_delete_name.py'))['observe'](area)
     except Exception:

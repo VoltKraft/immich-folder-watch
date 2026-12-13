@@ -389,6 +389,45 @@ can count render passes in separate launches. The two offline probes,
 input verification and nine driver tests passed. The installed comparison
 must run without a concurrent guest or build.
 
+### NTFS alignment and protected transfers on Windows x64
+
+The fresh Server 2025 standard account ran `bfeb00c3` on an encrypted
+disk without a backing image. The same 12-byte NTFS class 54 query on
+the same file returned one accessible name at byte offset zero and
+`STATUS_DATATYPE_MISALIGNMENT` (`0x80000002`, Win32 998) at offset
+four modulo eight. Both native tests, all nine name comparisons and
+seven 257-photo cases passed. Ten protected configurations were
+refused. Scan, watch and return export refused the saved unsafe
+profile without connecting. The independent sibling completed cleanup.
+The host recorded normal shutdown and removal after 1,145 seconds.
+The Btrfs counters did not increase. This build predates the WPF and
+late log changes.
+
+The following evidence is under
+`artifacts/rust/prototype/<full revision>/local-1213/checks/`.
+
+| Revision | File | SHA-256 |
+| --- | --- | --- |
+| `bfeb00c3` | `win-ntfs-aligned-01/native-ntfs-unlink.json` | `8a8e01e589c8405a0f2f23d910718792b56b8adabb7ceab10dca1209b785c92e` |
+| `bfeb00c3` | `win-ntfs-aligned-01/installation.json` | `e77b9c88579b9424059140afe67139635d9b48d234fe746570f5b41ccf2256cc` |
+| `485cd259` | `graphics-paired-release/result.json` | `5e2259f1f51717e30e2460eb8d93cd662c7a71bc3b3c548e974370d0fcfe8bb8` |
+| `485cd259` | `guided-second/result.json` | `6c495e0751407b543d503b19b892df84d128fdc05a4e0d132f09f4abfb9b83e8` |
+| `485cd259` | `guided-second/run/repeat-import.json` | `4124cf03e45d3ee3ded2ea2acde167ca8830fe8c28cc446cd1df3ae2cfbede25` |
+
+The packaged GNOME editor at `485cd259` recovered automatically
+from both simulated losses. The second followed 370 frames and 6.165
+seconds of activity. One transfer completed. A second guided import
+from the signed 3.0.4 desktop retained the three mappings and added a
+fourth without repeats. The login tests covered cancellation and
+replacements, including one with identical contents.
+
+The first installed performance smoke test failed while resolving
+the host checkout from inside the private display. The next could
+not acquire an inotify watch. The observer now uses unprivileged
+fanotify on the synthetic tmpfs directories. All eleven unit tests
+passed. The subsequent `a531bdfd` smoke run verified both packages
+and their render controls on reopen. No host limits were changed.
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

@@ -10,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 from zipfile import ZipFile
 
 import install
@@ -20,7 +21,7 @@ import ntfs_unlink as trial
 REVISION = 'c' * 40
 
 
-def archive(path, targets, **overrides):
+def archive(path, targets, *, worker_kind='bin', worker_package='immich_folder_watch', **overrides):
     binaries = {}
     messages = []
     with ZipFile(path, 'w') as package:
@@ -28,9 +29,11 @@ def archive(path, targets, **overrides):
             name = f'{target}-{index}.exe'
             program = name.encode()
             original = 'D:\\build\\' + name
+            kind = [worker_kind if target == trial.WORKER_BIN else 'lib']
+            owner = worker_package if target == trial.WORKER_BIN else target
             messages.append(dict(reason='compiler-artifact', profile=dict(test=True), executable=original,
-                                 package_id=target, target=dict(name=target, kind=['lib'])))
-            binaries[name] = dict(package=target, target=target, kind=['lib'], original=original,
+                                 package_id=owner, target=dict(name=target, kind=kind)))
+            binaries[name] = dict(package=owner, target=target, kind=kind, original=original,
                                   sha256=hashlib.sha256(program).hexdigest())
             package.writestr(name, program)
         stream = '\n'.join(map(json.dumps, messages)).encode()
@@ -42,14 +45,22 @@ def archive(path, targets, **overrides):
     return trial.digest(path)
 
 
-def synthetic_result():
+def synthetic_result(*, guards=False):
     pair = {name: str(i)*64 for i, name in enumerate(install.PACKAGE_FILES) if name.endswith('.exe')}
     inputs = dict(trial='ntfs-unlink', revision=REVISION, packageSha256='a'*64, unlinkWorkspace={'test': True},
                   files={'app/'+n: sha for n, sha in pair.items()})
     desktop = dict(session=2, explorer=11, fs='NTFS', label='IFWDesktop', user='ifw-ui',
                    administrator=False, preparationMediumAbsent=True, logonCleanup=True)
-    tests = {target: dict(exit=0, log=f'test {test} ... ok\ntest result: ok. 1 passed; 0 failed; '
-                          '0 ignored; 0 measured; 5 filtered out;') for target, test in trial.TESTS.items()}
+    plan = trial.TESTS
+    if guards:
+        plan = plan | trial.GUARD_TESTS
+        harnesses = {}
+        for i, (target, (_, filename)) in enumerate(trial.HARNESSES.items(), 1):
+            inputs['files'][filename] = str(i+4)*64
+            harnesses[target] = dict(name=f'{target}-original.exe', sha256=inputs['files'][filename])
+        inputs['unlinkWorkspace'].update(guardTests=True, harnesses=harnesses)
+    tests = {key: dict(exit=0, log=f'test {test} ... ok\ntest result: ok. 1 passed; 0 failed; '
+                       '0 ignored; 0 measured; 5 filtered out;') for key, (_, test) in plan.items()}
     names = {}
     for mode in ('unlink', 'move-then-unlink', 'hard-link', 'win32-delete', 'legacy-disposition', 'legacy-hard-link',
                  'cancel-disposition', 'delete-both-links', 'cancel-final-link'):
@@ -84,31 +95,51 @@ def synthetic_result():
 
 
 class Unlink(unittest.TestCase):
-    def test_select_only_the_two_libraries_and_load_the_disc(self):
+    def test_stage_two_libraries_and_worker_test_bin_separately_from_the_product(self):
         with tempfile.TemporaryDirectory() as name:
             root = Path(name)
             path = root/'workspace.zip'
-            sha = archive(path, [*trial.TESTS, 'another_library'])
+            sha = archive(path, [*trial.HARNESSES, 'another_library'])
+            product = root/'app'/trial.WORKER
+            product.parent.mkdir()
+            product.write_bytes(b'original packaged worker')
             files = {}
             receipt = trial.stage(root, install.QA, path, 'sha256:'+sha, REVISION, files)
             self.assertTrue(receipt['alignment54'])
             self.assertEqual(receipt['profileMediaSha256'], files['ntfs_profile_media.py'])
             self.assertIs(receipt['lateLogClaim'], True)
             self.assertEqual(runpy.run_path(str(root/'ntfs_profile_media.py'))['SPELLINGS'], media.SPELLINGS)
-            self.assertEqual(set(receipt['harnesses']), set(trial.TESTS))
-            self.assertEqual({n for n in files if n.endswith('.exe')}, {target+'.exe' for target in trial.TESTS})
+            self.assertIs(receipt['guardTests'], True)
+            self.assertEqual(set(receipt['harnesses']), set(trial.HARNESSES))
+            self.assertEqual({n for n in files if n.endswith('.exe')},
+                             {'safe_fs.exe', 'immich_folder_watch.exe', 'worker-guard-tests.exe'})
+            self.assertEqual(product.read_bytes(), b'original packaged worker')
             self.assertTrue(all(trial.digest(root/n) == sha for n, sha in files.items()))
             subprocess.run([sys.executable, '-IB', root/'large_folder_deletion.py', '--help'], cwd=root,
                            check=True, stdout=subprocess.DEVNULL)
+            report = dict(unlinkWorkspace=receipt, tests={})
+            with patch.object(trial, 'HERE', root), patch.object(subprocess, 'run') as invoke:
+                invoke.return_value = subprocess.CompletedProcess([], 0, stdout='synthetic')
+                trial.run_exact_tests(root, {}, report)
+                self.assertEqual(set(report['tests']), set(trial.TESTS) | set(trial.GUARD_TESTS))
+                self.assertEqual(len(invoke.call_args_list), 6)
+                self.assertEqual([call.args[0] for call in invoke.call_args_list],
+                                 [[root/trial.HARNESSES[target][1], '--exact', '--nocapture', test]
+                                  for target, test in (trial.TESTS | trial.GUARD_TESTS).values()])
+                (root/'worker-guard-tests.exe').write_bytes(b'changed')
+                with self.assertRaisesRegex(ValueError, 'Different executable'):
+                    trial.run_exact_tests(root, {}, report)
 
     def test_reject_stale_and_ambiguous_inputs(self):
         for overrides in (dict(revision='d'*40), dict(compilerSha256='a'*64), dict(target='aarch64-pc-windows-msvc'),
-                          dict(targets=[*trial.TESTS, 'safe_fs']), dict(targets=['safe_fs']), dict(bad_digest=True)):
+                          dict(targets=[*trial.HARNESSES, 'safe_fs']), dict(targets=trial.TESTS),
+                          dict(targets=[*trial.HARNESSES, trial.WORKER_BIN]), dict(worker_kind='lib'),
+                          dict(worker_package='other'), dict(bad_digest=True)):
             with self.subTest(overrides=overrides), tempfile.TemporaryDirectory() as name:
                 root = Path(name)
                 path = root/'workspace.zip'
                 mismatch = overrides.pop('bad_digest', False)
-                sha = archive(path, overrides.pop('targets', trial.TESTS), **overrides)
+                sha = archive(path, overrides.pop('targets', trial.HARNESSES), **overrides)
                 with self.assertRaises(ValueError):
                     trial.stage(root, install.QA, path, 'a'*64 if mismatch else sha, REVISION, {})
 
@@ -116,6 +147,28 @@ class Unlink(unittest.TestCase):
         inputs, desktop, result = synthetic_result()
         self.assertEqual(install.manifest(inputs, {})['unlinkWorkspace'], inputs['unlinkWorkspace'])
         install.validate_result(inputs, desktop, result)
+
+    def test_staged_guards_require_all_exact_results_and_original_harnesses(self):
+        inputs, desktop, result = synthetic_result(guards=True)
+        install.validate_result(inputs, desktop, result)
+        for key in trial.GUARD_TESTS:
+            with self.subTest(key=key):
+                saved = result['tests'].pop(key)
+                with self.assertRaises(ValueError):
+                    install.validate_result(inputs, desktop, result)
+                for bad in (dict(saved, exit=101), result['tests']['safe_fs'],
+                            dict(saved, log=saved['log'].replace('1 passed', '0 passed'))):
+                    result['tests'][key] = bad
+                    with self.assertRaises(ValueError):
+                        install.validate_result(inputs, desktop, result)
+                result['tests'][key] = saved
+        inputs['files']['worker-guard-tests.exe'] = 'f'*64
+        with self.assertRaisesRegex(ValueError, 'inconsistent'):
+            install.validate_result(inputs, desktop, result)
+        inputs, desktop, result = synthetic_result(guards=True)
+        del inputs['unlinkWorkspace']['guardTests']
+        with self.assertRaisesRegex(ValueError, 'inconsistent'):
+            install.validate_result(inputs, desktop, result)
 
     def test_existing_donor_is_never_reused_or_removed(self):
         with tempfile.TemporaryDirectory() as name:

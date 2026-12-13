@@ -47,8 +47,12 @@ passed. The GNOME editor survived a single loss but stalled after
 The local correction passed twice. The original 0.1.4 to 0.2.1877
 installer comparison also passed in a new guest. The missing previous
 profile directories exposed [another import failure](../status.md#reservations-during-a-second-import).
-Rebuild all four packages and repeat the native x64 checks before
-selecting a release candidate.
+The [local NTFS comparison](../status.md#ntfs-alignment-and-protected-transfers-on-windows-x64)
+confirmed the alignment cause and seven passing album cases at
+`bfeb00c3`. Both graphics recoveries and the second guided GNOME
+import passed at `485cd259`. Repeat the native x64 checks on a
+single revision with the [additional WPF and directory guards](../status.md#follow-up-on-ntfs-import-handling)
+before selecting a release candidate.
 
 Use the [MSI recipe](../../tools/rust-qa/prototype/msi/README.md#compile-a-current-x64-and-experimental-arm64-pair)
 and [Flatpak recipe](../../tools/rust-qa/prototype/flatpak/README.md#native-package-builds)
