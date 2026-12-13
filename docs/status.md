@@ -5091,6 +5091,60 @@ a separate private tmpfs.
 | `win-three-01/tray-restart.json` | `067f137c614a57a42820645d9203583c27c8ebb632220183b3c9d112b1c5842e` |
 | `win-three-01/installation.json` | `ca8f4dced6b5288ce5b250d48159f4f0753e292ffed2d22c6315bcd7f50e85de` |
 
+### Large imports and Linux recovery at e1b3b728
+
+The packaged Linux x64 worker with SHA-256
+`786edc77f9bb751b24384d1a5487849e82421457cd55c3ce0ab5d7f10b4bdaf6`
+passed six ordinary and four large import cases, plus the separate
+[archived import](../tools/rust-qa/prototype/shipping-handover/archived_import.py).
+With a 134,397,952-byte database each valid case uploaded the replacement
+once and reported one unchanged file after restart. A substituted database
+caused two failures and no uploads. Both local originals survived.
+
+All 19 recovery cases and five checkpoint suites passed. These include
+nine interruptions, four committed WAL controls, two backward clock
+comparisons and four disk-full cases. The latter preserved the originals
+through two refusals and uploaded once after space returned. Six shipping
+.NET 10.0.12 readbacks passed. The eight transfer groups passed the
+shared validator. Sixteen file and connection trials covered large
+directory changes, conflicting names, queue edits, batching, a missing
+folder, outage history and request deadlines. These are Linux results.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `imported-tombstone-large-01.json` | `b0b9b8d9df658c6c01e927b25f5806c38dc43fe721156ca9394a9a523575894c` |
+| `imported-tombstone-ordinary-01.json` | `824dbfebbc41a97586525311d64ad600d29999df03b61ef81b41e9d5a4f2831f` |
+| `archived-import-01.json` | `2cb7feecab9240e64e8c937f0b91c4fbe02890f9f4013c81157b1b22d64c2a21` |
+| `recovery-01/evidence.sha256` | `a99ec05290c8217ea3b13100bf14cc8e8390b36d894f3dfd7ea0ae65051fc7b4` |
+| `ckpt-uid-01/evidence.sha256` | `66e9e8b618354ba2da5fbddd5dc7a45893a8e7f7fd1d91b8f2143999899cd03f` |
+| `transfer-uid-01/result.json` | `287f24662c3a404644f5a37ef37247162f47b6513852d5428a4ac7801f4f809d` |
+| `files-01/evidence.sha256` | `87d084a8f498aa58f33ba09d28d14c8ef28334ad038978a8dea9214cbd97659d` |
+
+### Native GNOME and compiler preparation at e1b3b728
+
+The first 19 private GNOME checks passed. They covered switching
+languages during a failed scan, a pending file, a missing album, both
+first-device failures, six graphics controls including confirmed import
+and Quit, IBus, English and German Orca, moving one editor between
+1x and 2x and back, Job Notebook, rapid activation and both pending
+Quit cases. The [hosted Linux checks](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49143869982)
+also passed. The portable editor reopened with one unchanged original
+and no transfers. Both Flatpak launches activated the existing profile,
+quit normally and retained the profile through uninstall.
+
+The [Windows offline compiler procedure](../tools/rust-qa/prototype/offline/windows/README.md)
+restored 475 crates and matched two independent discs. The supervisor
+prepared the media without starting Windows. The 67 host tests passed
+with a private home and a managed heap limit after a virtual address
+space cap had prevented PowerShell from loading ICU. Windows execution
+and a binary comparison are separate checks.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `gnome-first-01.sha256` | `34c3af70fdc681c702f3d50f3b974ea2d8261f84fa1961bfa5f631cf7e21390c` |
+| `compiler-kit-01.json` | `61ab892c941ea05ac96885064f0856f721c307cef0f6a08ae30a9403d77df1d9` |
+| `ntfs-inputs-01.json` | `e54059aa29bdd955dfb92d3086796091d96b7b1bb8a5bf259ee9da602cb078eb` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

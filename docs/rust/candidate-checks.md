@@ -42,6 +42,10 @@ one replacement upload and a second scan without another transfer.
 For the [localized diagnostics package](candidate-artifacts.md#localized-diagnostics-at-982ec3a9)
 use the [matching Windows workspace](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49140651969/artifacts/16687653123)
 with SHA-256 `a1141fbf652c432b518aee429b16348417e4edcceca747d532e81cb29f713e26`.
+For `e1b3b728` use the [Windows workspace from the same commit](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49143851721/artifacts/16689372041)
+with SHA-256 `5f93d12ac17b73692076e80e4c55f82ede3b54a541cad26b678f876d8e580efb`.
+Compare the 14 shared Python inputs with the [Linux transfer run](../status.md#large-imports-and-linux-recovery-at-e1b3b728)
+before accepting the Windows results.
 
 Use [a98ebe9e](candidate-artifacts.md#return-scope-and-cleanup-history-at-a98ebe9e)
 for the [unsealed snapshot](../../tools/rust-qa/prototype/shipping-handover/imported_interruption.md)
