@@ -253,7 +253,7 @@ class DesktopCleanupTests(unittest.TestCase):
             pinned.return_value.__enter__.return_value = (59, (7, 82))
             with native.owned_directory(api, Path("parent"), "fixture", directory_waits=history):
                 pass
-        empty.assert_called_once_with(api, Path("parent/fixture"), directory_waits=history)
+        empty.assert_called_once_with(api, Path("parent/fixture"), directory_waits=history, file_waits=None)
         api.path_handle.assert_called_once_with(Path("parent/fixture"), True, delete=True)
         self.assertEqual(api.delete_handle.call_args_list, [call(61), call(61)])
         self.assertEqual(history, [dict(relativeDirectory=".", volume=7, fileId=83, initialWin32Error=145,

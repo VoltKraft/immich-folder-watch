@@ -174,9 +174,11 @@ def verify(inputs, desktop, result):
           and result['reference'] == reference().observer_receipt() and result['cleanupConfirmed'] is True,
           'Different product, observer or guest')
     for wait in result.get('cleanupWaits', []):
-        check(wait['initialWin32Error'] == 145 and wait['dispositionAccepted'] is True
+        kind = wait.get('entryType', 'directory')
+        check(kind in ('file', 'directory') and wait['initialWin32Error'] == (5 if kind == 'file' else 145)
+              and wait['dispositionAccepted'] is True
               and type(wait['retries']) is int and wait['retries'] > 0 and wait['fileId'] > 0,
-              'Unconfirmed cleanup of a held directory')
+              'Unconfirmed cleanup of a held entry')
     for wait in result.get('processWaits', []):
         subject, number, phase = wait['phase'].split('-')
         row = result['trials'][subject][int(number)]
@@ -507,7 +509,8 @@ def measure(editor, work, report):
             check(digest(path) == expected and rec.pe_machine(path) == 0x8664, 'Different pinned native image')
         report['cleanupWaits'] = []
         area = stack.enter_context(native.owned_directory(api, work, 'ifw-rw02-' + uuid.uuid4().hex,
-                                                         directory_waits=report['cleanupWaits']))
+                                                         directory_waits=report['cleanupWaits'],
+                                                         file_waits=report['cleanupWaits']))
         offline = stack.enter_context(socket.socket(socket.AF_INET, socket.SOCK_STREAM))
         offline.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
         offline.bind(('127.0.0.1', 0))

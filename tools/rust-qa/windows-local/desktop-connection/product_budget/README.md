@@ -34,10 +34,11 @@ Quit or persistence.
 
 After each idle and scan trial the WPF profile and the shared scratch
 area use the same [held-directory cleanup](../../../windows-performance/native.py).
-For Win32 error 145 alone, the observer waits up to five seconds for
-pending child deletions. It retries the original directory handle only
-after checking the volume and file ID again. It never removes a new
-child on retry. Inspect `cleanupWaits` for the attempts and the outcome.
+The observer allows up to five seconds per held entry for Win32 error
+145 on an empty directory or error 5 on a regular file. It checks the
+volume, file ID and type again before each retry on the original handle.
+It never reopens a name, changes permissions or removes a new child on
+retry. Inspect `cleanupWaits` for the initial error and the outcome.
 If cleanup fails, the report retains any preceding measurement error.
 
 Between measurements, require the same unlocked console and an empty

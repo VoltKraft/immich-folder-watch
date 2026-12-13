@@ -111,6 +111,18 @@ class ObservationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'Unconfirmed cleanup'):
             O.verify(INPUTS, DESKTOP, data)
 
+    def test_cleanup_refusal_must_match_the_held_object(self):
+        data = report()
+        wait = dict(initialWin32Error=5, entryType='file', dispositionAccepted=True, retries=1, fileId=14)
+        data['cleanupWaits'] = [wait]
+        with self.assertRaisesRegex(RuntimeError, 'Product budget partial'):
+            O.verify(INPUTS, DESKTOP, data)
+        for change in (dict(entryType='directory'), dict(entryType='link'), dict(initialWin32Error=145),
+                       dict(dispositionAccepted=False), dict(retries=0)):
+            data['cleanupWaits'] = [dict(wait, **change)]
+            with self.assertRaisesRegex(ValueError, 'Unconfirmed cleanup'):
+                O.verify(INPUTS, DESKTOP, data)
+
     def test_file_etw_rejects_streaming_order_even_with_complete_totals(self):
         native = SimpleNamespace(**runpy.run_path(str(O.QA / 'windows-performance/native.py')))
         with patch.dict(sys.modules, {'native': native}):

@@ -10,7 +10,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from unittest.mock import Mock, patch
+from unittest.mock import Mock, call, patch
 import uuid
 
 import native
@@ -189,8 +189,54 @@ class FixtureTests(unittest.TestCase):
             pinned.return_value.__enter__.return_value = (99, (1, 99))
             with self.assertRaisesRegex(ValueError, "identity changed"), native.owned_directory(api, Path("a"), "fixture"):
                 pass
-        empty.assert_called_once_with(api, Path("a/fixture"), directory_waits=None)
+        empty.assert_called_once_with(api, Path("a/fixture"), directory_waits=None, file_waits=None)
         api.delete_handle.assert_not_called()
+
+    def test_denied_held_file_retries_only_the_same_handle_in_the_private_observer(self):
+        error = PermissionError("access denied")
+        error.winerror = 5
+        api, waits = Mock(), []
+        api.path_handle.return_value = 22
+        api.file_info.return_value = (0x20, (9, 17))
+        api.delete_handle.side_effect = [error, None]
+        with tempfile.TemporaryDirectory() as temp, patch.object(native.time, "sleep"):
+            path = Path(temp)
+            (path / "history.db").touch()
+            native.remove_owned_contents(api, path, file_waits=waits)
+        api.path_handle.assert_called_once_with(path / "history.db", True, delete=True)
+        self.assertEqual(api.file_info.call_args_list, [call(22)] * 2)
+        self.assertEqual(api.delete_handle.call_args_list, [call(22)] * 2)
+        api.close.assert_called_once_with(22)
+        self.assertEqual(waits, [dict(entryType="file", relativeFile="history.db", attributes=32,
+                                      volume=9, fileId=17, initialWin32Error=5, initialMessage=str(error),
+                                      retries=1, dispositionAccepted=True)])
+
+    def test_held_file_never_retries_changed_identity_or_type(self):
+        for state in [(32, (9, 18)), (32, (8, 17)), (0x10, (9, 17)), (0x420, (9, 17)), (64, (9, 17))]:
+            api, waits = Mock(), []
+            error = PermissionError("access denied")
+            error.winerror = 5
+            api.file_info.return_value = state
+            api.delete_handle.side_effect = [error, None]
+            with self.subTest(state=state), patch.object(native.time, "sleep"), self.assertRaises(native.CleanupUnconfirmed):
+                native.dispose_held_entry(api, 22, "history.db", (9, 17), waits, 32)
+            api.delete_handle.assert_called_once_with(22)
+            self.assertFalse(waits[0]["dispositionAccepted"])
+
+    def test_held_file_requires_specific_refusal_opt_in_and_time_remaining(self):
+        for code, attr, waits in [(5, 32, None), (145, 32, []), (5, 0x420, []), (5, 64, []), (5, 32, [])]:
+            api = Mock()
+            error = PermissionError("access denied")
+            error.winerror = code
+            api.delete_handle.side_effect = [error, None]
+            with (patch.object(native.time, "monotonic", side_effect=[10, 15]),
+                  self.assertRaises(PermissionError) as original):
+                native.dispose_held_entry(api, 22, "history.db", (9, 17), waits, attr)
+            self.assertIs(original.exception, error)
+            self.assertIn("history.db", error.__notes__[0])
+            api.delete_handle.assert_called_once_with(22)
+            api.file_info.assert_not_called()
+            self.assertEqual(bool(waits), waits is not None and attr == 32 and code == 5)
 
     def test_unknown_job_state_preserves_the_marked_directory(self):
         api = Mock()
@@ -210,8 +256,9 @@ class FixtureTests(unittest.TestCase):
             path = Path(temp)
             scopes = []
             @contextmanager
-            def tracked(api, parent, name, *, directory_waits):
+            def tracked(api, parent, name, *, directory_waits, file_waits):
                 self.assertIsNone(directory_waits)
+                self.assertIsNone(file_waits)
                 scopes.append(name)
                 try:
                     yield parent / name
@@ -234,7 +281,7 @@ class FixtureTests(unittest.TestCase):
                 with self.assertRaisesRegex(OSError, "marker failed"), native.owned_wpf_profile(
                         path, "http://127.0.0.1:9", product, path / "unused.lnk", directory_waits=waits):
                     self.fail("unexpected yield")
-                owned.assert_called_once_with(win.return_value, path, product.name, directory_waits=waits)
+                owned.assert_called_once_with(win.return_value, path, product.name, directory_waits=waits, file_waits=waits)
                 self.assertIs(owned.call_args.kwargs["directory_waits"], waits)
 
     def test_original_marker_handle_is_held_until_the_deny_write_reader_matches(self):

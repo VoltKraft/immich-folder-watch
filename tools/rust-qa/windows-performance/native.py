@@ -218,33 +218,46 @@ def pin_new_marker(stack, api, path, token):
 
 
 def dispose_empty_directory(api, handle, relative, identity, directory_waits):
+    dispose_held_entry(api, handle, relative, identity, directory_waits, 0x10)
+
+
+def dispose_held_entry(api, handle, relative, identity, waits, attributes):
+    directory = bool(attributes & 0x10)
+    kind = "directory" if directory else "file"
+    expected_error = 145 if directory else 5
+    special = stat.FILE_ATTRIBUTE_REPARSE_POINT | stat.FILE_ATTRIBUTE_DEVICE
     try:
         api.delete_handle(handle)
     except OSError as first:
-        location = f"FileDispositionInfoEx on owned directory {relative!r} (volume {identity[0]}, file ID {identity[1]})"
+        location = (f"FileDispositionInfoEx on owned {kind} {relative!r} "
+                    f"(volume {identity[0]}, file ID {identity[1]}) attributes {attributes:#x}")
         first.add_note(location)
-        if directory_waits is None or getattr(first, "winerror", None) != 145:
+        if waits is None or attributes & special or getattr(first, "winerror", None) != expected_error:
             raise
-        # A child marked for deletion can outlive our handle. Windows still requires
-        # an empty directory on every attempt. Never reopen or remove a new entry.
-        record = dict(relativeDirectory=relative, volume=identity[0], fileId=identity[1],
-                      initialWin32Error=145, initialMessage=str(first), retries=0, dispositionAccepted=False)
-        directory_waits.append(record)
+        # A child deletion or a file mapping can outlive the process.
+        # Never reopen the path, change permissions or enumerate again.
+        record = dict(volume=identity[0], fileId=identity[1], initialWin32Error=expected_error,
+                      initialMessage=str(first), retries=0, dispositionAccepted=False)
+        if directory:
+            record.update(relativeDirectory=relative)
+        else:
+            record.update(entryType=kind, relativeFile=relative, attributes=attributes)
+        waits.append(record)
         deadline = time.monotonic() + 5
         while (remaining := deadline - time.monotonic()) > 0:
             time.sleep(min(.05, remaining))
             if time.monotonic() >= deadline:
                 break
             attributes, found = api.file_info(handle)
-            if found != identity or not attributes & 0x10 or attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT:
-                raise CleanupUnconfirmed(f"The held fixture directory changed before retry at {relative!r}")
+            if found != identity or bool(attributes & 0x10) != directory or attributes & special:
+                raise CleanupUnconfirmed(f"The held fixture {kind} changed before retry at {relative!r}")
             if time.monotonic() >= deadline:
                 break
             record["retries"] += 1
             try:
                 api.delete_handle(handle)
             except OSError as error:
-                if getattr(error, "winerror", None) != 145:
+                if getattr(error, "winerror", None) != expected_error:
                     error.add_note(location)
                     raise
             else:
@@ -253,7 +266,7 @@ def dispose_empty_directory(api, handle, relative, identity, directory_waits):
         raise
 
 
-def remove_owned_contents(api, path, *, root=None, directory_waits=None):
+def remove_owned_contents(api, path, *, root=None, directory_waits=None, file_waits=None):
     if root is None:
         root = path
     for entry in path.iterdir():
@@ -267,16 +280,16 @@ def remove_owned_contents(api, path, *, root=None, directory_waits=None):
         try:
             attributes, identity = api.file_info(handle)
             if attributes & 0x10 and not attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT:
-                remove_owned_contents(api, entry, root=root, directory_waits=directory_waits)
+                remove_owned_contents(api, entry, root=root, directory_waits=directory_waits, file_waits=file_waits)
                 dispose_empty_directory(api, handle, entry.relative_to(root).as_posix(), identity, directory_waits)
             else:
-                api.delete_handle(handle)
+                dispose_held_entry(api, handle, entry.relative_to(root).as_posix(), identity, file_waits, attributes)
         finally:
             checked(api.close(handle))
 
 
 @contextlib.contextmanager
-def owned_directory(api, parent, name, *, directory_waits=None):
+def owned_directory(api, parent, name, *, directory_waits=None, file_waits=None):
     path = parent / name
     with pin_path(api, parent, True) as (parent_handle, _):
         handle = api.create_child_directory(parent_handle, name)
@@ -292,7 +305,7 @@ def owned_directory(api, parent, name, *, directory_waits=None):
                 raise
             finally:
                 if cleanup:
-                    remove_owned_contents(api, path, directory_waits=directory_waits)
+                    remove_owned_contents(api, path, directory_waits=directory_waits, file_waits=file_waits)
                     emptied = True
         finally:
             checked(api.close(handle))
@@ -334,7 +347,8 @@ def owned_wpf_profile(media, endpoint, product, shortcut, *, directory_waits=Non
     absent(shortcut)
     absent(product)
     api = Win32()
-    with owned_directory(api, product.parent, product.name, directory_waits=directory_waits):
+    with owned_directory(api, product.parent, product.name, directory_waits=directory_waits,
+                         file_waits=directory_waits):
         token = uuid.uuid4().hex
         marker = product / (".rw02-owned-" + token)
         with contextlib.ExitStack() as pins:
