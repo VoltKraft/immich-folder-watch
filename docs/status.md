@@ -7501,6 +7501,45 @@ and both DVD extractions passed. A native run is still required.
 | `worker-additional-01/summary.json` | `ba01bd3c8636423426b202acbf6bb088829fd27e49d231454f89e51bbca37b8f` |
 | `worker-additional-01/comparison.json` | `dfa79ecb82ba632003f5b0720455be2831bc05380148202c445fa22a21ae97d1` |
 
+### Restored album membership and an in-place edit at b38fec32
+
+The packaged Linux worker passed 16 interruption cases including
+12 simulated directory flush failures, seven cold starts and two
+historical controls. The 257-file group passed all seven cases under
+UID 65532. With the desktop UID's native watches exhausted, the
+held-writer case retained the edited original at the public name.
+Two fresh scans reported a conflict, preserved all 257 rows, clock,
+inode and bytes, and left Immich unchanged. After the test peer added
+the membership back, two more scans reported every file unchanged
+despite the local edit.
+
+The [two-copy comparison](../tools/rust-qa/prototype/README.md#restoring-membership-before-the-local-move)
+reproduced the error without a large folder. The worker discarded the
+pending removal record after matching the file identity. The next check
+used size and time, both restored by the editor. The correction checks
+the stored content digest, change stamp and live single link before
+retiring that record. A missing digest or a mismatch keeps the record
+and blocks transfers for this file. Both development worker restarts
+reported the conflict. After saving the edit separately and restoring
+the original bytes in place, two more restarts passed. The unedited
+original passed and the identical replacement was refused on both
+versions. No test changed the server original.
+
+Formatting, 494 Rust tests outside the separate filesystem package
+and Clippy passed. The existing hyper-util unused variable warning
+remains. [CodeQL at ba3bbc18](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49178995474)
+passed on Windows and failed on Linux. A new package revision is
+required for the edit correction.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `offline-membership-01/summary.json` | `214e08bb8c8cca0ddd87c8e1cd74b20a4331af0cc468994cc215ea182f0fa0ed` |
+| `offline-membership-01/all-evidence.sha256` | `12efa0c1239dd084793e33ca670dba91b006d34cb31a583964b39b26a088b841` |
+| `worker-additional-01/fallback/receipts/writer-release2.json` | `748496861dc926df07b438757376c52165c819492d027de9b696eed98172d696` |
+| `worker-additional-01/fallback/receipts/writer-release3.json` | `ed460cd2749bc40f7201dcf813c933ae481fcdf17dc1664f784b1f6286654cee` |
+| `restored-control-03/result.json` | `1d1cec9f742feb77967bf7332e656e58aab389ae3b9192064789d11825df85b6` |
+| `restored-dev-01/result.json` | `1fe6c340710bade4a20860ee5601a1c605dfe59f77decb432ffca5268d5f9a05` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

@@ -2244,6 +2244,22 @@ downloads the server originals again after removing the first and last
 memberships. For a comparison with the older `8db87c0` package use
 `--expect-tail-preserved` in the worker trials and `preserve` on the desktop.
 
+### Restoring membership before the local move
+
+Run [restored_album_edit.py](restored_album_edit.py) with the extracted
+worker on each x64 system. The private peer restores a photo to its
+album after the content comparison and before the recovery move.
+Use `--control` only with the earlier `b38fec32` worker. It reports both
+copies unchanged even after an in-place edit with the original length
+and modification time.
+
+On the corrected worker, two new processes must each report the edit
+and keep both mappings and the other album's photo. Copy the edit
+outside the watch folders and restore the synthetic original bytes
+to the same file. Two further starts must complete without transfers.
+The unchanged control must succeed immediately. A different file with
+the same bytes and time must still trigger a conflict.
+
 ## Native filesystem wakeups in the ordinary worker
 
 Run the private worker trial with the helper and worker from the same revision.

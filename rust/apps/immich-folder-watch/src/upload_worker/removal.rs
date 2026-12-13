@@ -135,7 +135,22 @@ fn cancel_unpublished(
     journal: &mut pending::Journal,
     row: &SyncEntry,
     key: pending::Key,
+    mut file: VerifiedFile,
 ) -> io::Result<()> {
+    // The album can return after an editor wrote through the original handle
+    // and restored the mtime. Keep the intent until the bytes also agree.
+    let expected = journal.entries.get(&content_key(key)).ok_or_else(|| {
+        io::Error::other("missing original checksum during album recovery; both originals retained")
+    })?;
+    let before = file.change_stamp()?;
+    if <pending::Token>::from(Sha256::digest(repairs::digest(&mut file)?.as_bytes())) != *expected
+        || before != file.change_stamp()?
+        || !file.is_current_single_link()?
+    {
+        return Err(io::Error::other(
+            "local original changed during album recovery; both originals retained",
+        ));
+    }
     journal.forget(&key);
     journal.forget(&content_key(key));
     journal.forget(&completion_key(row));
@@ -178,20 +193,16 @@ pub(super) fn reconcile(
             ));
         }
         if restored {
-            cancel_unpublished(journal, row, key)?;
+            cancel_unpublished(journal, row, key, file)?;
         }
         return Ok(false);
     }
     let generation = journal.recovery_generation(&key);
     if !recovered(&parent, &generation, leaf, &stamp)? {
-        let pin = parent.observe_child_file(leaf)?;
-        if parent.single_link_identity(leaf)? == pin.identity()
-            && identity(&parent, pin.identity(), pin.recorded_generation()?)? == stamp
-        {
-            // The public original still exists. Recheck current server membership,
-            // bytes and the original change stamp through the ordinary scan.
+        let file = parent.open_single_link_file(leaf)?;
+        if identity(&parent, file.identity(), file.recorded_generation()?)? == stamp {
             if restored {
-                cancel_unpublished(journal, row, key)?;
+                cancel_unpublished(journal, row, key, file)?;
             }
             return Ok(false);
         }

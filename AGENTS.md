@@ -246,6 +246,10 @@ verify the held original, recovery copy and rolled-back mapping on both x64 work
 For [membership removal in a large album](tools/rust-qa/prototype/README.md#removing-a-photo-from-a-large-immich-album),
 check the original local file in recovery, edits through an open handle and
 the asset's surviving membership in another Immich album.
+When [membership returns before the local move](tools/rust-qa/prototype/README.md#restoring-membership-before-the-local-move),
+check an edit that restores the prior timestamp, an unchanged original
+and an identical replacement on both x64 workers. Check the original
+file identity and both mappings after two fresh starts.
 For a membership change while the watcher is stopped, reopen the packaged
 [GNOME editor](tools/rust-qa/prototype/README.md#album-membership-changes-while-gnome-is-closed)
 and the [local Windows editor](tools/rust-qa/windows-local/desktop-connection/README.md#album-membership-changed-while-windows-was-offline).

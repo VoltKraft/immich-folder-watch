@@ -475,6 +475,15 @@ and preserves edits already made to the recovery copy. If another client
 adds the photo back after the local move, the mirror can download a fresh
 copy after the two-minute removal interval.
 
+If the photo rejoins the album before the move, the worker compares
+the public file with the original recorded at the start of recovery.
+An edit with the old size and modification time can still differ.
+If you see `local original changed during album recovery`, stop watching
+and save a copy of the edit outside every watch folder before comparing
+it with the Immich original. The worker keeps both versions. Replacing
+the file with another copy also changes its identity and cannot resolve
+the pending move.
+
 When upgrading from `5ec834d`, keep the entire private Rust profile,
 including its backups. The worker can recover an interrupted move when an
 earlier checkpoint and the recorded membership identify the same original.
