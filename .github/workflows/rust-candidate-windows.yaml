@@ -234,7 +234,10 @@ jobs:
           read -r payload_digest _ < <(sha256sum "artifacts/payload/immich-folder-watch-windows-$ARCH.zip")
           if [[ "$ARCH" == x64 ]]; then
             jq -e --arg revision "$GITHUB_SHA" --arg digest "$payload_digest" \
-              '.revision == $revision and .packageSha256 == $digest and .repeatSha256 == $digest' \
+              --slurpfile msi artifacts/linked/build.json \
+              '.revision == $revision and .packageSha256 == $digest and .repeatSha256 == $digest
+               and (.entries | length) == 10
+               and .entries == ($msi[0].files | del(.SHA256SUMS))' \
               artifacts/payload/windows-package.json
           fi
           jq -e --arg digest "$msi_digest" --arg payload "$payload_digest" \
