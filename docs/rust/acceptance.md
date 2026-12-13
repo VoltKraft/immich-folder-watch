@@ -57,8 +57,9 @@ passed the large import, both scans, 12 native tests, seven album cases
 and eight transfer groups. GNOME passed HTTPS for photo and video and
 the three-mode restart. The [Linux handovers](../status.md#large-folders-and-linux-handover-at-6d89e7d4)
 covered the signed desktop, WAL recovery, a second guided import,
-desktop export and rollback with trash. The Windows desktop and
-0.2.2079 installer still require their own results.
+desktop export and rollback with trash. The [0.2.2079 upgrade and GNOME
+Stop trial](../status.md#native-upgrade-to-022079-and-gnome-stop-at-6d89e7d4)
+passed. The 0.1.4 predecessor and other Windows desktop cases remain separate.
 
 The [four private packages](candidate-artifacts.md#large-import-recovery-at-659dcc94)
 built at `659dcc94`. All 20 archive hashes matched. The

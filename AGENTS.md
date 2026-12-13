@@ -333,6 +333,9 @@ with the previous worker to verify a saved queue across reordered filters, an
 album changed and restored before restart, and a replaced original. For a
 legacy queue left behind by a previously selected account or source, use
 [`--legacy-scope-from`](tools/rust-qa/prototype/upload_new_legacy_scope.py).
+If the desktop account cannot register the 16 native watches, run
+the [isolated GNOME inventory](tools/rust-qa/prototype/gnome-inventory-uid.md)
+and verify the seventeenth source across Stop and two starts.
 For [large upload-new folders](tools/rust-qa/prototype/README.md#upload-new-arrivals-in-a-large-local-folder),
 check a live arrival and an arrival just before Stop on both x64 workers.
 On GNOME use `--large-upload-folder new` to verify the first baseline and restart against Immich.

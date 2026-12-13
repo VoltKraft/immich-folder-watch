@@ -420,7 +420,9 @@ also detaches one source before Stop and checks a healthy source in the same
 profile. Run `gnome_desktop.py` with `--check-final-inventory` to repeat
 Stop and Start from the packaged editor. Check the original worker's
 inotify registrations, the peer's upload bytes and the saved mapping
-through both restarts. For the two timing trials on the local Windows x64 VM, include
+through both restarts. If the desktop account also lacks watches, run
+the [whole GNOME session with its own inotify quota](gnome-inventory-uid.md).
+For the two timing trials on the local Windows x64 VM, include
 `--watch-timing` when making the offline DVD with `windows_media.py`.
 
 Run the [large-folder rename test](large_folder_moves.py) with the extracted

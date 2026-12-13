@@ -614,14 +614,17 @@ done
 
 Repeat both runs with `--interrupt-portal-save` and fresh output paths.
 This variant uses the installed worker's Save command between desktop
-sessions. Reserve the SQLite writer with `BEGIN IMMEDIATE` so the change
+sessions. First verify refusal of a trailing slash and a simultaneous
+mode change, preserving the original YAML and history. Reserve the
+SQLite writer with `BEGIN IMMEDIATE` so the change
 cannot finish after the YAML exchange. Require the v3 receipt and the
 original rows and account clock. Release the writer, keep the old folder
 aside and create an empty one at its name. Reopening must refuse that
 replacement and keep the receipt. Restore the original and reopen twice.
 Compare every database field including row IDs, except the two source
 columns that now have the direct path. Check for one new transfer in
-each subsequent desktop session. In the ordinary runs, use **Save and
+each subsequent desktop session. Count original GETs as well as uploads.
+Reusing a row cannot excuse a repeated download. In the ordinary runs, use **Save and
 apply** in the running editor throughout.
 
 The worker compares the raw `user.document-portal.host-path` value on

@@ -197,6 +197,30 @@ def files_at(portable):
                 rowsAndClocks=state(active/'sync-state.db'))
 
 
+def verify_history(report):
+    """Count original GETs as well as uploads even if the worker reuses the same row."""
+    phases = report['phases']
+    first = phases['initial-grant']
+    requests = report['transfers']
+    prior = first
+    for phase, name in [('same-grant-control', 'before-edit.png'), ('changed-to-direct', 'after-edit.png'),
+                        ('direct-reopened', 'after-reopen.png')]:
+        current = phases[phase]
+        extra = requests[prior['transferCount']:current['transferCount']]
+        if len(extra) != 1 or extra[0]['method'] != 'POST' or extra[0]['name'] != name:
+            raise AssertionError('Expected only the new photo during '+phase)
+        row, = [r for r in current['rows'] if r['relative_path'] == name]
+        if (extra[0]['id'] != row['asset_id'] or extra[0]['status'] != 201
+                or extra[0]['sha256'] != current['files'][name]['sha256']):
+            raise AssertionError('Unexpected new asset during '+phase)
+        expected = [dict(r, source_path=row['source_path']) for r in prior['rows']]
+        if current['rows'] != expected + [row]:
+            raise AssertionError('An existing transfer changed during '+phase)
+        prior = current
+    if prior['transferCount'] != len(requests):
+        raise AssertionError('Unexpected original request after restart')
+
+
 def installed_worker(verb, draft=None):
     cmd = ['flatpak', 'run', '--user', '--command='+PROGRAM+'-worker', REF, verb]
     result = subprocess.run(cmd, input=json.dumps(draft) if draft is not None else '', text=True,
@@ -725,6 +749,7 @@ def inside(ip):
         assert sha(Path(__file__)) == pins['observer']
         if pins['checkPortalHistory']:
             assert report['mappedPathRetained'], 'Existing transfer history changed during the portal path edit; see phases.'
+            verify_history(report)
         report['passed'] = True
     except Exception as error:
         report['error'] = repr(error)

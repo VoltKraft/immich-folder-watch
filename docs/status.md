@@ -4401,6 +4401,88 @@ change and replacement directory. Both subsequent opens retained the
 clock and all prior rows under the direct path. Check the original
 candidate packages separately.
 
+### Counting original requests during a grant change
+
+The installed development Flatpak used the original editor from
+`6d89e7d4` and worker SHA-256
+`c9132830fe1aa244cbb13578730e1eb300e0d042965eae09a11a0ab57809a9a6`
+from the change committed as `58faa820`. Both plain and interrupted
+saves passed on Fedora GNOME with private Immich 3.4.2. Independent
+comparison of the four reports required one new upload per later
+session, the matching server IDs, bytes and a stable original row for
+every previous transfer. Upload-all recorded four transfers overall.
+The named mirror recorded four uploads and one original GET. The
+[Flatpak test](../tools/rust-qa/prototype/flatpak/README.md#existing-transfer-history-after-a-path-change)
+now also detects an extra GET with an unchanged row. Its host tests
+passed 22 checks with four skipped. Keep the two package failures from
+`6d89e7d4` as controls.
+
+| Under `6d89e7d4…/local-1213/checks/` | SHA-256 |
+| --- | --- |
+| `flatpak-history-uploadAll-dev-04/result.json` | `e75920a1b47f41cd1126447fcb7295d001b212b5125536f31d30f093f064f742` |
+| `flatpak-history-sync-dev-04/result.json` | `d3dad6fe99ecf9e85e4cfa472713c77b2705610af4f2c1b57063e8947d088bde` |
+| `flatpak-interrupt-uploadAll-dev-04/result.json` | `9783c7bbc93d357ef87c40090e51faf33b34d490d71ae2301d9698d4914d55d8` |
+| `flatpak-interrupt-sync-dev-04/result.json` | `b3025b34704045a4bc7c258fd7adb32d19cebd2fad1a30d9f43bfd8647b44016` |
+| `flatpak-repair-dev-04/result.json` | `48c3c3ccc2fc9f8d4f20150e8b8130c00c1a4ccd5aff47b680ac14badf8d508c` |
+
+### Native upgrade to 0.2.2079 and GNOME Stop at `6d89e7d4`
+
+The fresh local Windows x64 guest passed all seven steps from 0.2.2071
+to 0.2.2079 after the [host comparison fix](#checking-the-installed-executable-hashes-at-6d89e7d4).
+The pinned setup media installed on a new encrypted disk without a
+network interface. The standard account used the advertised shortcut
+on NTFS. Both repairs restored the removed files. The editor and the
+standalone worker each blocked the upgrade with 1603. After Quit the
+upgrade succeeded. The three photos, rows and clock survived restart
+and uninstall. The host matched both cabinets, shortcuts, installed
+images and the independent installer receipts. The 3,072 MiB guest
+shut down normally. The disk, key and scratch were removed and the
+guest slot was free. The separate 0.1.4 predecessor still needs a run.
+
+The original GNOME final-inventory attempt could not register 16
+directories. A private watch returned ENOSPC for the host UID.
+[Repeating the complete GNOME session](../tools/rust-qa/prototype/gnome-inventory-uid.md)
+on the same host as UID 65532 used GNOME Shell 51.2 on Wayland, software
+rendering and only loopback. The editor's actual worker watched 16 folders
+and scanned the seventeenth periodically. Stop completed in 0.736 seconds
+before any upload. Two further starts produced one upload and one
+mapping for `arrival.jpg`. The offline arrival remained local. All
+five launcher tests passed. No host quotas changed.
+
+Separate sessions passed all five appearance states, the login entry
+toggle, four tray status signals while hidden and the German restart.
+The first folder-label run lacked the private mount namespace. In the
+documented namespace the stock portal refused the shared lock with
+errno 38, and both file errors showed the original path. Explicitly
+selecting the direct path transferred the expected photo. The qualified
+provider transferred the same bytes via its grant. A separate permission
+draft run ended with status 143 before returning a report.
+
+| Under `6d89e7d4…/local-1213/checks/` | SHA-256 |
+| --- | --- |
+| `win-msi-update-03/verified.json` | `415bdbf9851afbb9a666dbff117555f64669570dd85db2a36767fde7cd35fff3` |
+| `win-msi-update-03/native-com1-result.json` | `8846cef38e1d4a5bfb34d45b13eec587ac3640199c8aabc5abd5323ef2356ef7` |
+| `gnome-final-uid-01/result.json` | `ad808e2c8c799b87aff900210456c9c8f17a457d157b7676d0ba788c0062a3fe` |
+| `gnome-appearance-01/result.json` | `d34dbbfb345ed43c3976430a534f37fba3d59f3c6b3d338fcd952e721073e7bf` |
+| `gnome-autostart-01/result.json` | `7d17818d6928df1b8c30d0f556576809c0c1eafd8e6715d40410d2d67c4e8635` |
+| `gnome-tray-01/result.json` | `e914a1f053c6f3efd4454dfc009edcb0773ae0b4a9aba332a28cf0d0fe861c47` |
+| `gnome-grant-stock-02/result.json` | `df2b8f1227c75ff2a91ff353ab6cae66aee3ae6963ec4b622c1c2c76497c4238` |
+| `gnome-grant-flock-02/result.json` | `995c062a7a1f3eda5a613c1671002c02afbe4f88ac5be8238463cba17c1da72f` |
+
+### GNOME first start at `6d89e7d4`
+
+The packaged editor used the native chooser and private Immich 3.4.2
+in two fresh profiles. The ordinary first start and a restart after
+interrupted profile creation each transferred one 378-byte original.
+Both second scans showed one unchanged item and zero uploads, downloads,
+pending items or failures. All four exits were normal. The recovered
+row was number 1 and matched the server asset ID and size.
+
+| Under `6d89e7d4…/local-1213/checks/` | SHA-256 |
+| --- | --- |
+| `gnome-first-01/result.json` | `f6138207df0184e89ed7815dae13f1ac3eef45856852a50c56c64d37d7768a78` |
+| `gnome-interrupted-first-01/result.json` | `3e181e110adc3e40c9d187cc948704897474448e54f0ca9917d1a614975938e8` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`
