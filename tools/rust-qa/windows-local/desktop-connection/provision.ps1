@@ -48,6 +48,25 @@ try {
     $logon = New-ScheduledTaskTrigger -AtLogon -User ($env:COMPUTERNAME+'\ifw-ui')
     Register-ScheduledTask -TaskName IFWDesktopQA -Action $action -Trigger $logon -Principal $principal | Out-Null
     $system = New-ScheduledTaskPrincipal -UserId 'S-1-5-18' -LogonType ServiceAccount
+    if ([IO.File]::Exists((Join-Path $PSScriptRoot 'smb-loopback'))) {
+        $jobs = @([IO.DriveInfo]::GetDrives() | Where-Object {
+            $_.DriveType -eq 'CDRom' -and $_.IsReady -and $_.VolumeLabel -ceq 'IFWGUIJOB'
+        })
+        if ($jobs.Count -ne 1 -or $handover -or @(Get-NetAdapter).Count) { throw 'Expected an offline SMB test guest.' }
+        $jobRoot = $jobs[0].RootDirectory.FullName
+        $job = Get-Content -Raw -LiteralPath (Join-Path $jobRoot 'manifest.json') | ConvertFrom-Json
+        $nonce = $job.smbWorkspace.nonce
+        if ($job.mode -cne 'smb-loopback' -or $nonce -cnotmatch '^[a-f0-9]{32}$') { throw 'Unexpected SMB task.' }
+        $control = Join-Path $runtime 'smb_control.ps1'
+        Copy-Item -LiteralPath (Join-Path $jobRoot 'smb_control.ps1') -Destination $control
+        if ((Get-FileHash -LiteralPath $control).Hash -ine $job.smbWorkspace.controllerSha256) {
+            throw 'Unexpected SMB controller script.'
+        }
+        $share = New-ScheduledTaskAction -Execute 'powershell.exe' -WorkingDirectory $runtime -Argument (
+            '-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File C:\ifw-runtime\smb_control.ps1 -Nonce ' + $nonce)
+        $limits = New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Minutes 17)
+        Register-ScheduledTask -TaskName IFWLoopbackShare -Action $share -Trigger $logon -Principal $system -Settings $limits | Out-Null
+    }
     if ([IO.File]::Exists((Join-Path $PSScriptRoot 'etw_controller.py'))) {
         $jobs = @([IO.DriveInfo]::GetDrives() | Where-Object {
             $_.DriveType -eq 'CDRom' -and $_.IsReady -and $_.VolumeLabel -ceq 'IFWGUIJOB'

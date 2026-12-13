@@ -170,6 +170,7 @@ try {
         'album-selection' { 'album_selection.py' }
         'upload-new-in-place' { 'upload_new_in_place.py' }
         'ntfs-unlink' { 'ntfs_unlink.py' }
+        'smb-loopback' { 'smb_loopback.py' }
         'product-budget' { 'product_budget\observer.py' }
         'offline-membership' { 'offline_membership.py' }
         'offline-connection' { 'offline_connection_ui.py' }
@@ -236,7 +237,7 @@ try {
         $port.WriteLine('IFW-DESKTOP ATTEMPT ' + $attempt)
         $script = Join-Path $jobs ('tools\rust-qa\prototype\shipping-handover\windows\' + $entry)
         if ($job.mode -ceq 'desktop-consumer') { $script = Join-Path $jobs ('tools\rust-qa\desktop-consumer\' + $entry) }
-        if ($job.mode -in 'offline-membership','membership-interruption','offline-connection','prototype-msi','installed-cutover','upload-new-in-place','ntfs-unlink','product-budget') { $script = Join-Path $jobs $entry }
+        if ($job.mode -in 'offline-membership','membership-interruption','offline-connection','prototype-msi','installed-cutover','upload-new-in-place','ntfs-unlink','smb-loopback','product-budget') { $script = Join-Path $jobs $entry }
         if ($comparison) { $script = Join-Path $jobs 'guided_with_albums.py' }
         if ($job.mode -ceq 'guided-handover' -and $job.membershipControl) {
             $script = Join-Path $jobs 'guided_with_membership.py'
@@ -256,7 +257,7 @@ try {
         $stdout = $process.StandardOutput.ReadToEndAsync()
         $stderr = $process.StandardError.ReadToEndAsync()
         $timeout = if ($job.mode -in 'prototype-msi','installed-cutover','ntfs-unlink') { 1500000 }
-                   elseif ($job.mode -ceq 'product-budget') { 1200000 }
+                   elseif ($job.mode -in 'product-budget','smb-loopback') { 1200000 }
                    elseif ($job.syncInventoryControl) { 3300000 }
                    elseif ($job.mode -in 'real-immich','real-immich-https','real-immich-video','guided-handover','guided-return','guided-repeat','three-folders','album-selection','cleanup-permissions','offline-membership','membership-interruption','offline-connection','upload-new-in-place') { 900000 }
                    else { 360000 }
@@ -305,7 +306,7 @@ try {
             }
             $errorText = $stderr.GetAwaiter().GetResult()
             $message = $errorText.Substring([Math]::Max(0,$errorText.Length-3500))
-            if ($attempt -eq 4 -or $job.mode -in 'upload-new-in-place','ntfs-unlink','product-budget') { throw ('Observer exit ' + $process.ExitCode + ' ' + $message) }
+            if ($attempt -eq 4 -or $job.mode -in 'upload-new-in-place','ntfs-unlink','smb-loopback','product-budget') { throw ('Observer exit ' + $process.ExitCode + ' ' + $message) }
             $encoded = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($message))
             $port.WriteLine('IFW-DESKTOP OBSERVER64 ' + $attempt + ' ' + $encoded)
             $expectedLabel = 'IFWGUIR0' + ($attempt+1)

@@ -837,6 +837,34 @@ portable ZIP and receipt. The two upgrade paths require independent guests.
 For the [native NTFS unlink tests](ntfs-unlink.md), use a separate guest
 with the matching x64 workspace and portable ZIP.
 
+### Exercise a private UNC share on the fresh Windows guest
+
+Follow the [storage and image checks](../README.md) first. Use the original
+`rust-workspace-windows-x64-<full revision>` ZIP and its Actions SHA-256
+from the same commit as the x64 portable ZIP. The workspace must include
+the `smb_final_unlink_refused` observation. From the repository root run
+
+```sh
+python3 -B tools/rust-qa/windows-local/desktop-connection/install.py \
+  "$windows_iso" "$python_zip" "$windows_package" "$windows_receipt" "$new_evidence" \
+  --storage encrypted-local --trial smb-loopback \
+  --smb-workspace "$workspace_zip" "$actions_sha256"
+```
+
+The guest has no network adapter. A separate SYSTEM task creates a temporary
+encrypted share for the single `ifw-ui` SID. It checks the standard user's
+live SMB 3.1.1 open of `\\localhost\IfwRustQa<nonce>$\probe.txt` and removes
+only that share, marker and empty backing directory. If SMB or 8.3 names
+are unavailable, keep the failure evidence and leave guest policies unchanged.
+
+The standard account runs the original `safe-fs` handle tests and two
+explicitly selected `ifw-persistence` settings recovery cases on synthetic
+profiles. Verify the four refused file operations, junction and short-name
+checks, refusal before staging a new settings change, reconciliation of the
+older remote backup and cleanup in `native-com1-result.json`. The portable
+executable hashes bind this workspace evidence to the package revision.
+Desktop transfers and the separate local NTFS trial have their own results.
+
 ### Upgrade the installed WPF desktop with the private Rust client
 
 Use the original x64 3.0.4 release MSI, the repeated portable build from

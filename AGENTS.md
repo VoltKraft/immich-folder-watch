@@ -788,6 +788,9 @@ upload and the saved log from that session.
   guest at a time with at most 3072 MiB of RAM. The x64 Actions jobs compile inputs.
   For the [local SMB trial](docs/development.md#encrypted-smb-without-an-external-network),
   match the guest's encrypted connection to its server-side open file.
+  On the [fresh x64 guest](tools/rust-qa/windows-local/desktop-connection/README.md#exercise-a-private-unc-share-on-the-fresh-windows-guest)
+  use the package's own workspace archive and check that the remote
+  filesystem refuses to certify a final unlink.
   Run the [combined Windows x64 profile](tools/rust-qa/windows-local/README.md#combined-native-profile)
   from its original compiler archive in that guest.
   Use the [GUI compiler and guest harnesses](tools/rust-qa/windows-local/README.md#ordinary-gui-and-native-gui-test-executables)
