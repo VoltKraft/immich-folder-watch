@@ -222,6 +222,20 @@ read-only as `/previous` and add `--upgrade-from /previous` to the
 `--flush-probe` command below. Verify the retained selection and both
 generations in `olderReceipt`.
 
+Before retiring the old writer the worker saves `pending-successor-v1.json`
+beside `active`. The receipt binds the active directory identity and
+the exact staged successor. Fail the parent directory flush twice.
+The resume offer must still point to one stage after changing
+`XDG_DATA_HOME`. Refuse an earlier offer issued for either data home.
+Check the stage and reservation identities across both attempts.
+Only a matching retirement record in `active` permits login retirement.
+
+To simulate an older interruption followed by an in-place restore,
+temporarily set aside both records while retaining the stage and
+the original directory identities. A matching stage in the previous
+or proposed parent must prevent another offer, confirmation or child
+profile. Restore both records and confirm the original resume offer.
+
 Before any import, the `ordinaryBootstrap` case creates an independent
 profile at `$HOME/first/data/profile`. Flushing `first` fails twice after
 `data` appears. The worker must leave the profile marker unpublished

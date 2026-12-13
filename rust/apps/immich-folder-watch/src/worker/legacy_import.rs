@@ -128,7 +128,9 @@ fn read_registration() -> Result<Option<successor::Registration>> {
 
 pub(super) fn require_current(root: &Directory) -> Result<()> {
     let claim = registered()?;
-    if claim.as_ref() != Some(&read_record(root, RECEIPT)?) {
+    if root.entry_present(OsStr::new(successor::RESERVATION))?
+        || claim.as_ref() != Some(&read_record(root, RECEIPT)?)
+    {
         return Err(
             "The selected directory does not own the current installed-profile handover.".into(),
         );
@@ -224,7 +226,10 @@ fn verify_registered(
     let parent_path = destination.parent().ok_or("Missing import parent.")?;
     let name = destination.file_name().ok_or("Missing import name.")?;
     let parent = ConfigDirectory::open(parent_path)?;
-    if claimed != &record
+    if root
+        .directory()
+        .entry_present(OsStr::new(successor::RESERVATION))?
+        || claimed != &record
         || record["version"] != 1
         || record["source"] != json!(source)
         || record["destinationId"] != json!(root.directory().directory_identity()?.to_bytes())
@@ -292,9 +297,7 @@ pub(super) fn current_import_paths(record: &Value, usage: ImportUse<'_>) -> Resu
     let mut paths = Vec::new();
     let pending = match successor::Previous::reserved_successor(record) {
         Ok(Some(pending)) => Some(pending),
-        Ok(None) if record.get("activeId").is_some() => None,
-        // A pre-identity receipt cannot tell a restored copy without a
-        // reservation from the original directory. Check the stage too.
+        // A restore can lose an old fence even when active retains its ID.
         Ok(None) | Err(_) => {
             successor::check_unavailable_fence(record, usage)?;
             None

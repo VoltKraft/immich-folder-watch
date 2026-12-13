@@ -6,6 +6,7 @@ use std::collections::BTreeSet;
 
 const LIMIT: usize = 256;
 const KIND: &str = "ifw-retired-import-v1";
+pub(super) const RESERVATION: &str = "pending-successor-v1.json";
 
 fn key(record: &Value) -> Result<String> {
     Ok(format!(
@@ -103,6 +104,16 @@ pub(super) fn check_unavailable_fence(record: &Value, usage: ImportUse<'_>) -> R
         }
         Ok(())
     };
+    // Older builds only recorded the reservation inside active. The data
+    // home can change while the registered predecessor stays in place.
+    if let ImportUse::Successor(selected) = usage {
+        let parent = path(record)?
+            .parent()
+            .ok_or("Missing predecessor parent.")?;
+        if Some(parent) != selected.parent() {
+            inspect(parent, "")?;
+        }
+    }
     let mut check = |selected: &Path, media: bool| -> Result<()> {
         let (base, suffix) = profile::resolve_source(selected)?;
         for candidate in base.join(suffix).ancestors() {
@@ -342,7 +353,7 @@ impl Previous {
         Ok(previous)
     }
 
-    pub fn pending(&self) -> Result<Option<Value>> {
+    fn retirement(&self) -> Result<Option<Value>> {
         if !self.active.entry_present(OsStr::new(FENCE))? {
             return Ok(None);
         }
@@ -355,6 +366,34 @@ impl Previous {
         let next = &fence["successor"];
         check_link(&self.record, next)?;
         Ok(Some(next.clone()))
+    }
+
+    // The original root survives a replacement of active. Its own receipt
+    // reserves the same stage even before the older writer's fence is durable.
+    // Resumption still requires the donor, stage, consent and both locks.
+    fn reservation(&self) -> Result<Value> {
+        let saved = read_record(self.root.directory(), RESERVATION)?;
+        if saved["activeId"] != json!(self.active.directory_identity()?.to_bytes()) {
+            return Err("Restore the original active directory before resuming the switch.".into());
+        }
+        check_link(&self.record, &saved["successor"])?;
+        Ok(saved["successor"].clone())
+    }
+
+    pub fn pending(&self) -> Result<Option<Value>> {
+        let retired = self.retirement()?;
+        if !self
+            .root
+            .directory()
+            .entry_present(OsStr::new(RESERVATION))?
+        {
+            return Ok(retired);
+        }
+        let saved = self.reservation()?;
+        if retired.as_ref().is_some_and(|next| next != &saved) {
+            return Err("The import reservation and retirement record disagree.".into());
+        }
+        Ok(Some(saved))
     }
 
     pub fn reserve(&self) -> Result<FileLock> {
@@ -388,7 +427,8 @@ impl Previous {
     }
 
     fn verify_retirement(&self, current: &Value) -> Result<()> {
-        if self.pending()?.as_ref() != Some(current) {
+        if self.retirement()?.as_ref() != Some(current) || self.pending()?.as_ref() != Some(current)
+        {
             return Err("The previous import has no matching retirement record.".into());
         }
         self.check_identity()
@@ -418,15 +458,32 @@ impl Previous {
         if fence.len() > 65536 {
             return Err("The successor receipt exceeds the import registry size limit.".into());
         }
-        match self.pending()? {
-            Some(existing) if existing != *new => {
-                return Err("A different successor was already staged.".into());
+        if self.pending()?.is_some_and(|existing| existing != *new) {
+            return Err("A different successor was already staged.".into());
+        }
+        let root = self.root.directory();
+        if !root.entry_present(OsStr::new(RESERVATION))? {
+            let saved = serde_json::to_vec(&json!({
+                "activeId":self.active.directory_identity()?.to_bytes(), "successor":new
+            }))?;
+            if saved.len() > 65536 {
+                return Err(
+                    "The successor reservation exceeds the import registry size limit.".into(),
+                );
             }
-            Some(_) => (),
-            None => profile::publish_new(&self.active, FENCE, &fence)?,
+            profile::publish_new(root, RESERVATION, &saved)?;
+        }
+        profile::sync_directory(path(&self.record)?, root)?;
+        self.recheck(lock)?;
+        if self.reservation()? != *new {
+            return Err("The successor reservation changed before retirement.".into());
+        }
+        if self.retirement()?.is_none() {
+            profile::publish_new(&self.active, FENCE, &fence)?;
         }
         profile::sync_directory(&path(&self.record)?.join("active"), &self.active)?;
-        if self.pending()?.as_ref() != Some(new) || current(store)?.as_ref() != Some(&self.record) {
+        self.verify_retirement(new)?;
+        if self.reservation()? != *new || current(store)?.as_ref() != Some(&self.record) {
             return Err(
                 "The previous import or retirement record changed before publication.".into(),
             );

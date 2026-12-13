@@ -353,6 +353,10 @@ For a second import after newer .NET transfers, exercise the
 and the [local Windows handover](tools/rust-qa/prototype/shipping-handover/windows/README.md#import-again-after-returning-to-wpf).
 Verify the former profile and its backups, the new transfer clock, refusal of
 the previous login selection and an ordinary restart after one new upload.
+For [interrupted successor imports](tools/rust-qa/prototype/shipping-handover/README.md#import-an-updated-net-profile-on-gnome),
+repeat the reservation flush failure and change the data home. Compare
+both earlier confirmations with the same staged copy and a restored
+active folder, including an older worker's original receipt.
 For changes to import reservations, also check an unrelated link beside
 the proposed destination, both missing predecessor directories and the
 [late log reservation](tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md#keep-private-profiles-out-of-media-cleanup).

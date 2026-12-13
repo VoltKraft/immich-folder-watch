@@ -128,14 +128,11 @@ fn consent_claim(claim: Option<&Value>, pending: Option<&Value>) -> Option<Value
     }
 }
 
-// A copy of a legacy active directory may predate the retirement fence.
+// A restored active directory may predate the retirement fence.
 // Check sibling receipts on discovery and again at both confirmation points.
 // A stage can veto a fresh transfer but cannot authorize a resume.
 fn check_fresh_successor(record: &Value, destination: &Path) -> Result<()> {
-    if record.get("activeId").is_none() {
-        successor::check_unavailable_fence(record, ImportUse::Successor(destination))?;
-    }
-    Ok(())
+    successor::check_unavailable_fence(record, ImportUse::Successor(destination))
 }
 
 pub(in crate::legacy_import) fn verify(

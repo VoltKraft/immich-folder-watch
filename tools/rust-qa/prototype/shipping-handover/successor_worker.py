@@ -118,6 +118,8 @@ def case(worker, flush_probe, parent_link=None, *, manual=False, upgrade_to=None
                         # A stale copy must not recreate it or permit another stage.
                         run("select-profile", "--offer-import", expected=False)
                         confirm(original_offer, expected=False)
+                        run("select-profile", "--offer-import", inject=alternate_env, expected=False)
+                        confirm(alternate_offer, expected=False, inject=alternate_env)
                         assert contents(home) == before
                         pending.mkdir(mode=0o700)
                         occupied = contents(home)
@@ -310,12 +312,35 @@ def case(worker, flush_probe, parent_link=None, *, manual=False, upgrade_to=None
             if edit == "in-place":
                 assert pending.parent == data_home and not data_home.parent.exists()
             if flush_probe and edit == "replaced-directory":
+                alternate_env = {"XDG_DATA_HOME": str(home / "another-data")}
+                alternate_offer = run("select-profile", "--offer-import", inject=alternate_env)["importOffer"]
+                assert Path(alternate_offer["destination"]).parent == home / "another-data"
                 # Exercise the actual fsync calls before and after the visible
                 # registry link, then after publication of the final directory.
                 active = previous / "active"
                 fence = active / "settings-transactions"
                 linked = registry / ("successor-" + current["selection"] + ".json")
                 step = proposal
+                reservation = previous / "pending-successor-v1.json"
+                for attempt in range(2):
+                    error = confirm(step, expected=False,
+                                    inject=flush_error(flush_probe, previous, reservation))["error"]
+                    assert "os error 5" in error, error
+                    saved = json.loads(reservation.read_bytes())
+                    prepared = pending.with_name(saved["successor"]["stagingName"])
+                    assert not linked.exists() and not fence.exists() and prepared.is_dir()
+                    if not attempt:
+                        preparation_id = (reservation.stat().st_ino, prepared.stat().st_ino)
+                    assert (reservation.stat().st_ino, prepared.stat().st_ino) == preparation_id
+                    step = offer()
+                    assert step["resume"] and step["destination"] == str(pending)
+                    before = contents(home)
+                    assert run("select-profile", "--offer-import", inject=alternate_env)["importOffer"] == step
+                    confirm(alternate_offer, expected=False, inject=alternate_env)
+                    confirm(proposal, expected=False)
+                    run("--profile", previous, "describe", expected=False)
+                    run("--profile", pending / "child", "describe", expected=False)
+                    assert contents(home) == before
                 for label, directory, witness in (("retirement", active, fence),
                                                   ("registry", registry, linked),
                                                   ("destination", pending.parent, pending)):
@@ -347,6 +372,23 @@ def case(worker, flush_probe, parent_link=None, *, manual=False, upgrade_to=None
                             assert contents(home) == before, (label, reserved)
                         if label == "retirement":
                             check_offline_previous(step, proposal, previous, pending, stage)
+                            # Simulate a pre-reservation build and an in-place restore
+                            # that lost the fence without changing the directory ID.
+                            parked_fence = home / "parked-fence"
+                            parked_receipt = home / "parked-reservation"
+                            fence.rename(parked_fence)
+                            reservation.rename(parked_receipt)
+                            try:
+                                prior = contents(home)
+                                run("select-profile", "--offer-import", expected=False)
+                                confirm(proposal, expected=False)
+                                run("select-profile", "--offer-import", inject=alternate_env, expected=False)
+                                confirm(alternate_offer, expected=False, inject=alternate_env)
+                                run("--profile", pending / "child", "describe", expected=False)
+                                assert contents(home) == prior
+                            finally:
+                                parked_receipt.rename(reservation)
+                                parked_fence.rename(fence)
                         assert offer() == step
                     failed_flushes.append(label)
                 accepted = run("--profile", pending, "import-legacy", shipping)
@@ -468,6 +510,9 @@ def trial(worker, flush_probe=None, upgrade_from=None):
         result["reservedBothPathsWithoutPreviousActive"] = True
         result["reservedBothPathsWithEmptyAndCopiedActive"] = True
         result["copiedActiveRefusedFreshOfferAndOriginalConsent"] = True
+        result["copiedActiveRefusedChangedDataHomeAndEarlierConsent"] = True
+        result["reservationFlushRefusals"] = 2
+        result["legacyStageRefusedAfterInPlaceRestore"] = True
         result["independentSuggestedNameBesideLink"] = True
         result["ordinaryBootstrap"] = dict(refusals=2, markerFlushRefusals=2, reopenedExisting=True)
         result["parentFlushes"] = {name: case(worker, flush_probe, name) for name in PARENT_LINKS}
