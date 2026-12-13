@@ -459,73 +459,85 @@ fn staged_database(active: &Directory) -> Result<Value> {
 
 const IMPORT_CHECKPOINT: &str = "import-mapping-checkpoint-v1.json";
 
-#[derive(Default)]
 pub(super) struct ImportCheckpoint {
-    pub sequence: Option<u64>,
-    receipt: Option<Value>,
+    pub imported: Option<u64>,
+    pub startup: u64,
 }
 
-impl ImportCheckpoint {
-    pub(super) fn record(self, profile: &profile::Profile) -> Result<()> {
-        if let Some(record) = self.receipt {
-            profile::publish_new(
-                &profile.root_directory,
-                IMPORT_CHECKPOINT,
-                &encode_record(&record)?,
-            )?;
-            profile::sync_directory(
-                profile.live.parent().ok_or("missing profile root")?,
-                &profile.root_directory,
-            )?;
-        }
-        Ok(())
-    }
-}
-
-/// Keep the sequence of the startup backup that captured the exact registered
-/// .NET database family. Later startups may already have changed its live copy.
+/// Reserve the first backup under the transfer and writer leases, before
+/// SQLite can change the copied files. A reservation alone proves no row.
+/// AlbumCheckpointHistory verifies the actual seal, profile and full row.
 pub(super) fn initial_mapping_checkpoint(
     profile: &profile::Profile,
-    sequence: u64,
+    now: u64,
 ) -> Result<ImportCheckpoint> {
+    let mut ordinary = ImportCheckpoint {
+        imported: None,
+        startup: now,
+    };
     if profile.config_base == profile.live {
-        return Ok(ImportCheckpoint::default());
+        return Ok(ordinary);
     }
     let root = &profile.root_directory;
-    let name = IMPORT_CHECKPOINT;
     let import = read_record(root, RECEIPT)?;
-    if root.entry_present(OsStr::new(name))? {
-        let saved = read_record(root, name)?;
-        if saved["profile"] != editor::hex(profile.id)
-            || saved["donor"] != import["sourceGeneration"]
+    let saved = root.entry_present(OsStr::new(IMPORT_CHECKPOINT))?;
+    let sequence = if saved {
+        let record = read_record(root, IMPORT_CHECKPOINT)?;
+        if record["profile"] != editor::hex(profile.id)
+            || record["donor"] != import["sourceGeneration"]
         {
             return Err(
                 "The initial mapping checkpoint does not belong to this imported profile.".into(),
             );
         }
-        let sequence = saved["sequence"]
+        let sequence = record["sequence"]
             .as_u64()
             .ok_or("Invalid imported mapping checkpoint sequence.")?;
-        return Ok(ImportCheckpoint {
-            sequence: Some(sequence),
-            receipt: None,
-        });
-    }
-    // Already-used legacy imports may not have this optional provenance. Avoid
-    // repeatedly hashing their live database on ordinary monitoring starts.
+        // A repeated clock tick must not let an unrelated startup or its
+        // final checkpoint populate an abandoned reservation.
+        ordinary.startup = super::checkpoint_sequence(sequence, now)?;
+        let generation = format!("ifw-backup-{sequence:016x}");
+        if profile
+            .backup_directory
+            .entry_present(OsStr::new(&generation))?
+        {
+            return Ok(ImportCheckpoint {
+                imported: Some(sequence),
+                startup: ordinary.startup,
+            });
+        }
+        // Never reconstruct a missing completed legacy backup. A new reservation
+        // is reusable only while all the staged database files still match.
+        if record["reserved"] != true {
+            return Ok(ordinary);
+        }
+        sequence
+    } else {
+        now
+    };
+    // A previous backup, an unfamiliar entry or a replaced database prevents
+    // a later Rust session from claiming provenance for its own removals.
     if !editor::transaction::only_settings_backups(&profile.backup_directory) {
-        return Ok(ImportCheckpoint::default());
+        return Ok(ordinary);
     }
     let Some(staged) = import.get("stagedDatabase") else {
-        return Ok(ImportCheckpoint::default());
+        return Ok(ordinary);
     };
     if *staged != staged_database(profile.active_directory()?.directory())? {
-        return Ok(ImportCheckpoint::default());
+        return Ok(ordinary);
     }
-    let record = json!({"profile": editor::hex(profile.id), "donor": import["sourceGeneration"], "sequence": sequence});
+    if !saved {
+        let record = json!({
+            "profile": editor::hex(profile.id), "donor": import["sourceGeneration"],
+            "sequence": sequence, "reserved": true
+        });
+        profile::publish_new(root, IMPORT_CHECKPOINT, &encode_record(&record)?)?;
+    }
+    // A previous run may have stopped between the rename and directory flush.
+    profile::sync_directory(profile.live.parent().ok_or("missing profile root")?, root)?;
     Ok(ImportCheckpoint {
-        sequence: Some(sequence),
-        receipt: Some(record),
+        imported: Some(sequence),
+        startup: sequence,
     })
 }
 

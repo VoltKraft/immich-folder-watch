@@ -2764,6 +2764,35 @@ Windows operation and the next release package need separate evidence.
 | Development under `c4612411` • `device-retry-01` | `629b7e09501ed5251db7b307e8b93f8c12e82c424a70582dec9179a89fb0dbea` |
 | Development under `c4612411` • `device-limit-01` | `9059eff95edac28a6a845f7ce3b8b35a526e7115e657fbcbdac7c0271b456962` |
 
+### Process loss before the first imported scan
+
+The [interruption test](../tools/rust-qa/prototype/shipping-handover/imported_interruption.md)
+stopped the packaged `c4612411` worker immediately after it sealed the
+first backup, before expiry. The next two scans each refused the
+replacement photo. Both saw the old mapping and account clock.
+
+The worker now reserves the first sequence under the writer and transfer
+leases, before SQLite opens the staged copy. After interruption before
+backup creation, reuse requires the complete original file identities and
+digests and no other backup except settings archives. Expiry still uses
+current UTC. It requires the sealed profile generation and exact row
+for this exception. A later startup and its final checkpoint cannot
+fill the abandoned reservation on a repeated clock tick.
+
+On Linux x64 the development worker uploaded once and reopened unchanged
+after either interruption. Substituting identical database bytes in a
+new inode after reservation preserved the old mapping and blocked both
+scans. All six earlier tombstone cases, 46 worker tests and Clippy passed.
+This covers process loss with a standalone database. A partial generation,
+different journal families and sudden power loss need separate evidence.
+The 128 MiB shared history budget remains a limit on verifying older rows.
+
+| Evidence under `c4612411…/local-1213/checks/` | SHA-256 |
+| --- | --- |
+| `interruption-control-01.json` | `46dcbfcc029f238fe8d1a573c7b6739a850eea1b0b920cf59d1e28a05c1afade` |
+| `interruption-corrected-03.json` | `2201e7c0d2e244025d1809bd38db49b58ee84aa5a4f133a2ed7aaf09351f1660` |
+| `imported-tombstone-corrected-03.json` | `3f402b07232c4dbd764844efba5999fb97a528497c96d46c0b96bdb228daf565` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

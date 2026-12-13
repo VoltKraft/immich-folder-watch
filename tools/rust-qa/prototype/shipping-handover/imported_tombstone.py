@@ -50,7 +50,7 @@ def mapping(path):
         return row, clock[0]
 
 
-def trial(home, worker, peer, *, save, extra_tick, control, intervention):
+def trial(home, worker, peer, *, save, extra_tick, control, intervention, interrupt=None):
     env = private_environment(home)
     seed, media = home/'seed', home/'media'
     media.mkdir(mode=0o700)
@@ -124,7 +124,12 @@ def trial(home, worker, peer, *, save, extra_tick, control, intervention):
         (profile/'backups'/('settings-' + '0'*64 + '.yaml')).mkdir()
     elif intervention == 'unknown':
         (profile/'backups'/'unrecognized.json').write_bytes(b'{}')
-    blocked = bool(intervention) or (control and save and not extra_tick)
+    if interrupt is not None:
+        assert not (save or extra_tick) and intervention in (None, 'after-reservation')
+        interrupt(worker, env, profile, draft['profileId'], result['importedProfile'], peer, old)
+        assert snapshot(media) == files and snapshot(donor) == donor_files
+    missing_provenance = control and (save or interrupt is not None)
+    blocked = bool(intervention) or (missing_provenance and not extra_tick)
     summaries = []
     for attempt in range(2):
         report = call('scan', refused=blocked)
@@ -145,7 +150,7 @@ def trial(home, worker, peer, *, save, extra_tick, control, intervention):
         assert peer.assets['remote-id']['trashed'] and peer.originals == ['remote-id']
         assert not (peer.trash or peer.creates or peer.renames or peer.removals)
     checkpoint = (profile/'import-mapping-checkpoint-v1.json').is_file()
-    assert checkpoint == (not intervention and not (control and save))
+    assert checkpoint == (intervention in (None, 'after-reservation') and not missing_provenance)
     return dict(preScanSave=save, lifetimeTicks=1200000000 + int(extra_tick), scans=summaries,
                 heldAsInterruptedRemoval=blocked, uploadedBodies=len(peer.uploads),
                 initialMappingCheckpoint=checkpoint, intervention=intervention,

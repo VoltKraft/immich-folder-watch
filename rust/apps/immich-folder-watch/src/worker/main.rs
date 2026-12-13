@@ -430,11 +430,11 @@ async fn command(profile: &Profile, verb: &str, options: Options) -> Result<()> 
     let _transfers = profile.guard_transfers()?;
     let mut lease = profile.acquire_writer()?;
     let utc = now()?;
-    let imported = legacy_import::initial_mapping_checkpoint(profile, utc.ticks())?;
+    let checkpoint = legacy_import::initial_mapping_checkpoint(profile, utc.ticks())?;
     let removal_history = immich_folder_watch::upload_worker::AlbumRemovalHistory::new(
         &profile.backups,
         profile.id,
-        imported.sequence,
+        checkpoint.imported,
     );
     let mut last = None;
     let session = StorageSession::start_for_watcher(
@@ -442,7 +442,7 @@ async fn command(profile: &Profile, verb: &str, options: Options) -> Result<()> 
             directory: &profile.live,
             backup_root: &profile.backups,
             journal: lease.detect_storage_journal()?,
-            sequence: utc.ticks(),
+            sequence: checkpoint.startup,
             profile_id: profile.id,
             approved_config_sha256: digest,
             text_profile: profile::TEXT,
@@ -456,7 +456,6 @@ async fn command(profile: &Profile, verb: &str, options: Options) -> Result<()> 
         |v| last = v,
         || utc,
     )?;
-    imported.record(profile)?;
     let mut worker = UploadWorker::new(&draft, session.account_scope(), &session)?;
     if one_shot {
         worker.disable_cleanup_sweeps();
@@ -756,7 +755,7 @@ async fn command(profile: &Profile, verb: &str, options: Options) -> Result<()> 
         return Err("scan ended with pending or failed files".into());
     }
     if let Some(mut config) = export_config {
-        let sequence = checkpoint_sequence(utc.ticks(), now()?.ticks())?;
+        let sequence = checkpoint_sequence(checkpoint.startup, now()?.ticks())?;
         let sealed = drained.backup(sequence)?;
         return emit(recovery::export_for_dotnet(
             profile,
@@ -767,7 +766,7 @@ async fn command(profile: &Profile, verb: &str, options: Options) -> Result<()> 
         )?);
     }
     if options.checkpoint {
-        let sequence = checkpoint_sequence(utc.ticks(), now()?.ticks())?;
+        let sequence = checkpoint_sequence(checkpoint.startup, now()?.ticks())?;
         let sealed = drained.backup(sequence)?;
         // A reader can start recovery as soon as it receives the receipt.
         drop(drained);
