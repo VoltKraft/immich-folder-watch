@@ -1,6 +1,7 @@
 """Reopen or preserve an interrupted second import inside a fresh Linux namespace."""
 import argparse
 from contextlib import closing
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -12,6 +13,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from typing import NamedTuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from successor_wal import TABLES, change_wal, sha, stopped_rows
@@ -92,11 +94,13 @@ def check_login(run, home, previous, current, pending, destination, accepted, li
         assert run(*command) == expected
 
 
-def stop_save(home, worker, env, run, previous, applied):
+def stop_save(home, worker, env, run, previous, applied, *, keep_server=False):
     draft = run('--profile', previous, 'describe')
     batch = draft['maxBatchSize']
     assert batch != 23
-    draft.update(serverUrl='https://settings.invalid/api', maxBatchSize=23)
+    if not keep_server:
+        draft['serverUrl'] = 'https://settings.invalid/api'
+    draft['maxBatchSize'] = 23
     edit = home / 'edit.json'
     edit.write_text(json.dumps(draft), encoding='utf-8')
     active = previous / 'active'
@@ -150,11 +154,101 @@ def replaced_witness(home, path, run, confirm, proposal):
         parked.rename(path)
 
 
-def newer_donor(home, run, offer, confirm, reopen, previous, current, shipping, phase, change, control):
+def rows_digest(rows):
+    return hashlib.sha256(json.dumps(rows, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+
+
+def sealed_history(profile, sequence, profile_id, revision, rows):
+    folder = profile / 'backups' / f'ifw-backup-{sequence:016x}'
+    settings, snapshot, manifest = (folder / name for name in ('config.yaml', 'snapshot.db', 'recovery.manifest'))
+    assert set(folder.iterdir()) == {settings, snapshot, manifest}
+    assert sha(settings) == revision and stopped_rows(snapshot) == rows
+    header = b'IFWREC01' + sequence.to_bytes(8, 'big') + bytes.fromhex(profile_id) + bytes([1, 7, 0, 0])
+    for path in (settings, snapshot):
+        assert path.stat().st_nlink == 1
+        header += path.stat().st_size.to_bytes(8, 'big') + bytes.fromhex(sha(path))
+    assert manifest.read_bytes() == header
+    return dict(sequence=sequence, manifestSha256=sha(manifest), databaseSha256=sha(snapshot),
+                configSha256=revision, rowsAndIdsSha256=rows_digest(rows))
+
+
+class Histories(NamedTuple):
+    rust: dict
+    shipping: dict
+    backups: dict
+    evidence: dict
+
+
+def independent_uploads(home, run, previous, current, db, oracle):
+    """Advance two copies from the same donor without invalidating the first Save."""
+    import overlapping_uploads as shared
+
+    media = home / 'Pictures'
+    media.mkdir()
+    returned = home / 'returned.db'
+    assert not list(db.parent.glob(db.name + '-*'))
+    shutil.copyfile(db, returned)
+    common = stopped_rows(db)
+    active = previous / 'active'
+    profile = ('--profile', previous, '--expect-profile', current['selection'])
+    with shared.serving() as peer:
+        settings = run(*profile, 'describe')
+        settings.update(apiKey=shared.KEY, serverUrl=f'http://127.0.0.1:{peer.server_port}/api',
+                        allowInsecureHttp=True, batchIntervalSeconds=1, maxAttempts=1,
+                        sources=[dict(path=str(media), mode='uploadAll', albumName='Parent', extensions=['.jpg'])])
+        run(*profile, 'save', draft=settings)
+        config = active / 'config.yaml'
+        revision = sha(config)
+        profile_id = run(*profile, 'describe')['profileId']
+        rust_photo, net_photo = media / 'root.jpg', media / 'both.jpg'
+        rust_photo.write_bytes(peer.originals[rust_photo.name])
+        report, final = run(*profile, 'scan', '--checkpoint')
+        assert report['uploaded'] == 1 and not any(report[k] for k in ('failed', 'pending', 'downloaded'))
+        assert peer.posts == [rust_photo.name]
+        rust = stopped_rows(active / db.name)
+        net_photo.write_bytes(peer.originals[net_photo.name])
+        subprocess.run([*oracle, config, returned], check=True, timeout=30, capture_output=True)
+        assert peer.posts == [rust_photo.name, net_photo.name] and not peer.unexpected
+        assert peer.membership == {('Parent', name) for name in peer.posts}
+        assert rust_photo.read_bytes() == peer.originals[rust_photo.name]
+        assert net_photo.read_bytes() == peer.originals[net_photo.name]
+        assert sha(config) == revision
+    net = stopped_rows(returned)
+    for state, photo in ((rust, rust_photo), (net, net_photo)):
+        for table in TABLES:
+            assert state[table][:len(common[table])] == common[table]
+            assert len(state[table]) == len(common[table]) + int(table in ('sync_entries', 'sync_account_status'))
+        row, clock = state['sync_entries'][-1], state['sync_account_status'][-1]
+        assert row[1] == clock[1] and row[2] == str(media) and row[4] == photo.name
+        assert row[6:9] == ('id-' + photo.name, 'Parent', len(peer.originals[photo.name]))
+        assert row[10:12] == (0, 0) and row[13] is None
+    assert rust['sync_entries'][-1][:4] == net['sync_entries'][-1][:4]
+    initial = json.loads((previous / 'import-mapping-checkpoint-v1.json').read_bytes())
+    assert initial['profile'] == profile_id and initial['donor'] == current['importedProfile']['sourceGeneration']
+    assert initial['reserved'] is True
+    receipt = final['checkpoint']
+    assert receipt['profileId'] == profile_id and receipt['configSha256'] == revision
+    start = sealed_history(previous, initial['sequence'], profile_id, revision, common)
+    end = sealed_history(previous, int(receipt['sequence']), profile_id, revision, rust)
+    assert end['databaseSha256'] == receipt['databaseSha256'] and start['sequence'] < end['sequence']
+    assert stopped_rows(db) == common and not list(home.glob(returned.name + '-*'))
+    evidence = dict(initial=start, postUpload=end, signedRowsAndIdsSha256=rows_digest(net),
+                    uploads=peer.posts, differingMappingRowId=rust['sync_entries'][-1][0])
+    return Histories(rust, net, contents(previous / 'backups'), evidence)
+
+
+def newer_donor(home, run, offer, confirm, reopen, previous, current, shipping, phase, change, control, histories):
     active = previous / 'active'
     yaml, db = shipping / 'config.yaml', shipping / 'sync-state.db'
+    if histories:
+        # Publish the separately advanced .NET copy only after interrupting Save.
+        db.rename(home / 'first-donor.db')
+        (home / 'returned.db').rename(db)
     original = stopped_rows(db)
-    assert stopped_rows(active / db.name) == original
+    retained = histories.rust if histories else original
+    assert stopped_rows(active / db.name) == retained
+    if histories:
+        assert original == histories.shipping
     interrupted = contents(previous)
     main = sha(db)
 
@@ -213,7 +307,13 @@ def newer_donor(home, run, offer, confirm, reopen, previous, current, shipping, 
         run('--profile', previous, '--expect-profile', current['selection'], verb, refuse=True)
     reopen(destination, accepted, latest)
     assert contents(previous) == retired and contents(shipping) == donor
-    assert stopped_rows(active / db.name) == original
+    assert stopped_rows(active / db.name) == retained
+    if histories:
+        assert latest['sync_entries'][-1] == original['sync_entries'][-1] != retained['sync_entries'][-1]
+        backups = contents(previous / 'backups')
+        assert all(backups[name] == value for name, value in histories.backups.items())
+        result['divergent'] = dict(histories.evidence, latestRowsAndIdsSha256=rows_digest(latest),
+                                   retiredRowsAndIdsSha256=rows_digest(retained), backupsRetained=True)
     return dict(result, witnessesAndBackupsRetained=True, staleConsentRefused=True,
                 replacedReceiptAndYamlRefused=True, retiredWatcherRefused=True, latestReopened=True,
                 rows={table: len(latest[table]) for table in TABLES})
@@ -229,6 +329,11 @@ def trial(home, args, phase, edit):
     yaml.write_text('logging: {target: file}\n', encoding='utf-8')
     with closing(sqlite3.connect(db)) as conn:
         conn.executescript(args.fixture.read_text(encoding='utf-8'))
+        if args.divergent:
+            # Keep the fixture's expired removal mark visible during the extra Rust scan.
+            with conn:
+                assert conn.execute('UPDATE sync_entries SET tombstone_expires_at_utc=? WHERE status=1',
+                                    ('2099-01-01T00:00:00.0000000+00:00',)).rowcount == 1
         assert conn.execute('PRAGMA journal_mode=WAL').fetchone() == ('wal',)
     journal = shipping / 'sync-state.db-journal'
     reverse = edit == 'journal-removed'
@@ -238,15 +343,18 @@ def trial(home, args, phase, edit):
     original = stopped_rows(db)
     assert all(original.values())
 
-    def run(*command, refuse=False, inject=None):
+    def run(*command, refuse=False, inject=None, draft=None):
         result = subprocess.run([args.worker, *command], env={**env, **(inject or {})},
-                                stdin=subprocess.DEVNULL, capture_output=True, timeout=30)
+                                input=json.dumps(draft).encode() if draft is not None else b'',
+                                capture_output=True, timeout=30)
         if refuse:
             assert result.returncode == 1 and not result.stdout, (phase, edit, command[:1], result.returncode)
             error = json.loads(result.stderr)['error']
             assert error
             return error.replace(str(home), '$HOME')
         assert result.returncode == 0, (phase, edit, command[:1], result.returncode)
+        if command[-1] == '--checkpoint':
+            return [json.loads(line) for line in result.stdout.splitlines()]
         return json.loads(result.stdout)
 
     def offer():
@@ -278,10 +386,12 @@ def trial(home, args, phase, edit):
     current = confirm(first)
     reopen(previous, current, original)
     if args.restart in ('save', 'save-changed'):
-        batch = stop_save(home, args.worker, env, run, previous, phase == 'after')
+        histories = independent_uploads(home, run, previous, current, db, args.oracle) if args.divergent else None
+        batch = stop_save(home, args.worker, env, run, previous, phase == 'after', keep_server=args.divergent)
         if args.restart == 'save':
             return interrupted_save(run, previous, current, original, phase == 'after', batch)
-        return newer_donor(home, run, offer, confirm, reopen, previous, current, shipping, phase, edit, args.control)
+        return newer_donor(home, run, offer, confirm, reopen, previous, current, shipping, phase, edit,
+                           args.control, histories)
     if reverse:
         initial = contents(shipping)
         with journal.open('xb') as file:
@@ -501,28 +611,43 @@ def main():
     parser.add_argument('--control', action='store_true', help='require the pinned blocked worker for the selected trial')
     parser.add_argument('--restart', choices=['save', 'save-changed', 'journal-removed'],
                         help='exercise a second start with an interrupted save or a temporary journal')
+    parser.add_argument('--divergent', action='store_true',
+                        help='advance independent Rust and signed .NET histories before interrupting Save')
+    parser.add_argument('--sdk', type=Path)
+    parser.add_argument('--signed-package', type=Path)
     args = parser.parse_args()
     if not __debug__ or [name for _, name in socket.if_nameindex()] != ['lo']:
         parser.error('Use the isolated Linux namespace in changed-donor.md with assertions enabled.')
+    if args.divergent:
+        if args.control or args.restart != 'save-changed' or not args.sdk or not args.signed_package:
+            parser.error('--divergent requires --restart save-changed, --sdk and --signed-package without --control.')
+    elif args.sdk or args.signed_package:
+        parser.error('Only --divergent uses --sdk and --signed-package.')
     worker = sha(args.worker)
     if args.restart == 'save-changed':
         if args.control != (worker == SAVE_CONTROL):
             parser.error('Use --restart save-changed --control only with the 600e58ab Linux x64 package.')
     elif args.control != (worker == CONTROL) or (args.restart and args.control):
         parser.error('Use --control only with the original 78c47669 Linux x64 package.')
-    results = []
+    summary = dict(workerSha256=worker, fixtureSha256=sha(args.fixture), control=args.control, cases=[])
     edits = ['none', 'metadata-only', 'same-length', 'wal', 'journal']
     if not args.control:
         edits.append('marker')
     if args.restart:
         edits = ['yaml', 'wal'] if args.restart == 'save-changed' else [args.restart]
     saving = args.restart in ('save', 'save-changed')
-    for phase in (('before', 'after') if saving else ('retirement', 'registry')):
-        for edit in edits:
-            with tempfile.TemporaryDirectory(dir='/tmp') as root:
-                results.append(trial(Path(root), args, phase, edit))
-    print(json.dumps(dict(workerSha256=worker, fixtureSha256=sha(args.fixture),
-                          control=args.control, cases=results), indent=2))
+    with tempfile.TemporaryDirectory(dir='/tmp') as build:
+        if args.divergent:
+            sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+            import overlapping_uploads as shared
+            args.oracle, summary['signedAssemblies'] = shared.compile_oracle(
+                args.sdk.resolve(strict=True), args.signed_package.resolve(strict=True), Path(build) / 'reference',
+                source='IndependentUpload.cs')
+        for phase in (('before', 'after') if saving else ('retirement', 'registry')):
+            for edit in edits:
+                with tempfile.TemporaryDirectory(dir='/tmp') as root:
+                    summary['cases'].append(trial(Path(root), args, phase, edit))
+    print(json.dumps(summary, indent=2))
 
 
 if __name__ == '__main__':

@@ -7173,6 +7173,22 @@ origin retried after 5.008 seconds with a 120-second scan interval.
 | `worker-additional-01/receipts.sha256` | `e7e01480ef3537ce7c05458fc56693400da7913ff8ce21d1db89f3cdab2555d2` |
 | `worker-additional-01/all-evidence.sha256` | `01042aaa6df4037f05f5d1e1ed8a87a47d766d7cf20d33f54982b33d678aed3b` |
 
+### Independent transfer histories at 1782c07f
+
+All four [additional Save cases](../tools/rust-qa/prototype/shipping-handover/changed-donor.md#independent-transfer-histories)
+passed. The two independent uploads used row 5 for different files and
+asset IDs. The new import matched the updated .NET history. The previous
+Rust history and both backup generations retained their separate contents.
+The private .NET adapter used the signed upload client and SQLite store
+directly because the host's watch quota was exhausted. The original
+overlap adapter still compiled. All twenty earlier reports matched their
+previous bytes.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `divergent-save-01/evidence.sha256` | `c243a28b68b3f263eeade9e3bb9fad63aea99a3a7ca13d0fe05189db8b13fd17` |
+| `divergent-save-01/08/report.json` | `e2c678fcbe9acfd58ad242b86a1384cbdbdae09ea3cd95953b694614711675b5` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

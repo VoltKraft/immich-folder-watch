@@ -136,3 +136,31 @@ one at a time.
 Each removal must block the lookup until the original proof returns.
 This tests the worker commands. Desktop interaction, actual login startup,
 Windows and power loss require separate checks.
+
+## Independent transfer histories
+
+Repeat the four Save cases with two distinct uploads. Use the private
+namespace above with a 64 MiB tmpfs, one CPU and a 440 MiB memory limit.
+Leave the virtual address limit unset for the CLR. Mount the signed
+3.0.4 application at `/signed` and the test SDK at `/sdk` read-only.
+Use the private loopback hosts file and the system CA bundle.
+Set `DOTNET_ROOT=/sdk`, `DOTNET_PROCESSOR_COUNT=1`, `HOME=/tmp` and
+`DOTNET_CLI_HOME=/tmp`. Keep the script paths relative to `/qa` when
+binding the three Python files under `shipping-handover`, the
+[compiler helper](../overlapping_uploads.py) and the
+[.NET adapter](../dotnet/IndependentUpload.cs). Run inside that namespace.
+
+```sh
+python3 -IB /qa/shipping-handover/changed_donor.py /worker \
+  --flush-probe /probe.so --restart save-changed --divergent \
+  --sdk /sdk --signed-package /signed
+```
+
+The packaged worker and signed .NET upload client write different
+photos to the same loopback account using independent database copies.
+The adapter uses the shipping SQLite store directly. This comparison
+does not exercise the .NET watcher. Introduce the .NET history only
+after the Rust Save stops. Verify the different filenames and asset IDs
+at the same row number, all four tables and the retained checkpoints.
+The current profile follows the new donor. The older Rust transfer
+remains in its original profile and backups.

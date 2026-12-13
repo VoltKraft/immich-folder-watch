@@ -277,7 +277,7 @@ def removal_preferences(worker, root, first_removes, second_removes, old):
                 'firstRows': initial, 'rowsAfterRestart': after, 'unchangedAfterRestart': restart['unchanged']}
 
 
-def compile_oracle(sdk, package, output):
+def compile_oracle(sdk, package, output, *, source='OverlapReference.cs'):
     release = {'ImmichFolderWatch.Core.dll': '22fd3d96b18f11a6bd018a3d378cbf7903140e1aed5bee2eb5a39c9a730a8e03',
                'ImmichFolderWatch.Immich.dll': '86230005a8a22b6c344fb596f4e98713635678cb1b584610ae371a03afe77c08',
                'Microsoft.Data.Sqlite.dll': '18088975944ebf82225e4584991736be68c2b941ec19a748d7dd65df89872a3b'}
@@ -288,10 +288,10 @@ def compile_oracle(sdk, package, output):
     refs = sorted(sdk.glob('packs/Microsoft.NETCore.App.Ref/10.0.12/ref/net10.0/*.dll'))
     refs.extend(package / (name + '.dll') for name in ['ImmichFolderWatch.Core', 'ImmichFolderWatch.Immich',
                 'Microsoft.Extensions.Logging.Abstractions', 'Microsoft.Extensions.Hosting.Abstractions'])
-    assembly = output / 'OverlapReference.dll'
+    assembly = output / (Path(source).stem + '.dll')
     subprocess.run([sdk / 'dotnet', sdk / 'sdk/10.0.401/Roslyn/bincore/csc.dll', '-nologo', '-nostdlib', '-target:exe',
                     '-out:' + str(assembly), *['-reference:' + str(p) for p in refs],
-                    Path(__file__).with_name('dotnet') / 'OverlapReference.cs'], check=True)
+                    Path(__file__).with_name('dotnet') / source], check=True)
     return ([sdk / 'dotnet', 'exec', '--runtimeconfig', output / 'immich-folder-watch.runtimeconfig.json',
              '--depsfile', output / 'immich-folder-watch.deps.json', assembly], release)
 
