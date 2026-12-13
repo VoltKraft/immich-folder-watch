@@ -798,6 +798,15 @@ watched folders.
    registered, an ordinary foreground start offers **Finish import** at the
    original destination. Restore missing or changed files before retrying.
 
+New first imports save a second record, `first-import-v1.json`, beside
+`installed-profile-v1.json` before publishing the profile. Keep the whole
+registration directory with the profile and its backups. If the original
+registration goes missing or the records disagree, quit both applications
+and their workers. Preserve all copies and restore the matching original
+registration from the same backup. A second import from .NET may omit
+transfers made in Rust. The second record alone cannot start a watcher.
+Older imports with only the original registration still work.
+
 Some older prototype versions recorded an interrupted import before they
 started recording checksums of the staged database. Rust can finish such an
 import when the staged settings still match the receipt and the staged database

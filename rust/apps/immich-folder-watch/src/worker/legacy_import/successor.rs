@@ -178,6 +178,21 @@ pub(super) fn check_unavailable_fence(record: &Value, usage: ImportUse<'_>) -> R
     check_stages(Some(record), usage)
 }
 
+// Older workers published the first copy with only one registry record.
+// Its marker still vetoes reuse. Never follow a sibling link or use this
+// evidence to select a writer or instruct the user to move a live profile.
+fn published_import(directory: &Directory) -> bool {
+    profile::Profile::signature(directory).is_ok_and(|bytes| bytes == SIGNATURE)
+}
+
+fn desktop_name(name: &str) -> bool {
+    #[cfg(windows)]
+    let normalized = name.to_ascii_lowercase();
+    #[cfg(windows)]
+    let name = normalized.as_str();
+    offer::suggested_name(name) || name == "immich-folder-watch-prototype"
+}
+
 // A disconnected registry cannot tell us which predecessor to trust.
 // Inspect the selected location once and use surviving stages only as vetoes.
 pub(super) fn check_stages(record: Option<&Value>, usage: ImportUse<'_>) -> Result<()> {
@@ -187,11 +202,13 @@ pub(super) fn check_stages(record: Option<&Value>, usage: ImportUse<'_>) -> Resu
     // A new successor must not compete with any stage for this predecessor,
     // even if an occupied name advances the desktop to its next suggestion.
     let switching = matches!(usage, ImportUse::Successor(_));
+    let selecting_default = matches!(usage, ImportUse::Default(_));
     let mut inspect = |parent: &Path, name: &str| -> Result<()> {
         let directory = Directory::open_root(parent)?;
         // A data directory can contain unrelated junctions. Enumerate names
         // only, then open candidate stages relative to the pinned parent.
         let mut stages = Vec::new();
+        let mut published = Vec::new();
         directory.visit_child_names(|entry| {
             budget = budget
                 .checked_sub(1)
@@ -202,9 +219,23 @@ pub(super) fn check_stages(record: Option<&Value>, usage: ImportUse<'_>) -> Resu
                     .checked_sub(1)
                     .ok_or_else(|| std::io::Error::other(refusal))?;
                 stages.push(entry);
+            } else if record.is_none()
+                && (switching || selecting_default)
+                && entry.to_str().is_some_and(desktop_name)
+            {
+                published.push(entry);
             }
             Ok(())
         })?;
+        if published.iter().any(|entry| {
+            directory
+                .open_directory(entry)
+                .is_ok_and(|child| published_import(&child))
+        }) {
+            return Err(
+                "Restore the missing registration for the existing imported profile.".into(),
+            );
+        }
         for entry in stages {
             let conflict = || -> Result<Option<Directory>> {
                 let stage = directory.open_directory(&entry)?;
@@ -217,8 +248,10 @@ pub(super) fn check_stages(record: Option<&Value>, usage: ImportUse<'_>) -> Resu
                 {
                     return Err(UNSAFE_STAGE.into());
                 }
+                let destination = path(&receipt)?.file_name().ok_or(UNSAFE_STAGE)?;
                 if record.is_none_or(|old| check_link(old, &receipt).is_ok())
-                    && (switching || path(&receipt)?.file_name() == Some(OsStr::new(name)))
+                    && (switching
+                        || shipping::same_spelling(Path::new(destination), Path::new(name))?)
                 {
                     return Ok(Some(stage));
                 }
@@ -275,8 +308,18 @@ pub(super) fn check_stages(record: Option<&Value>, usage: ImportUse<'_>) -> Resu
             if stage_component(name) && (record.is_some() || base.starts_with(candidate)) {
                 return Err(refusal.into());
             }
-            // A manual first import can have a user-chosen destination.
-            let first_destination = switching && record.is_none() && candidate == resolved;
+            // A manual import can name any directory. Its unpublished
+            // destination is the first missing component, even when the
+            // requested profile, log or source is further below it.
+            if record.is_none()
+                && base.starts_with(candidate)
+                && Directory::open_root(candidate).is_ok_and(|dir| published_import(&dir))
+            {
+                return Err(refusal.into());
+            }
+            let first_destination = record.is_none()
+                && (((switching || selecting_default) && candidate == resolved)
+                    || candidate.parent() == Some(&base));
             if !first_destination && !offer::suggested_name(name) {
                 continue;
             }
@@ -306,7 +349,9 @@ pub(super) fn check_stages(record: Option<&Value>, usage: ImportUse<'_>) -> Resu
         Ok(())
     };
     match usage {
-        ImportUse::Directory(path) | ImportUse::Successor(path) => check(path, false),
+        ImportUse::Directory(path) | ImportUse::Default(path) | ImportUse::Successor(path) => {
+            check(path, false)
+        }
         ImportUse::Media(draft) => {
             for source in &draft.settings().watch.sources {
                 if !source.path.is_empty() {
@@ -363,6 +408,15 @@ fn successor_names(directory: &Directory) -> Result<BTreeSet<String>> {
 }
 
 pub(super) fn registration(store: &Directory) -> Result<Option<Registration>> {
+    if store.entry_present(OsStr::new(FIRST_IMPORT))?
+        && (!store.entry_present(OsStr::new(CLAIM))?
+            || read_record(store, FIRST_IMPORT)? != read_record(store, CLAIM)?)
+    {
+        return Err(
+            "Restore the original installed-profile registration before starting the desktop."
+                .into(),
+        );
+    }
     let index = store
         .entry_present(OsStr::new(PENDING))?
         .then(|| store.open_directory(OsStr::new(PENDING)))
@@ -455,8 +509,10 @@ fn disconnected_paths(store: &Directory) -> Result<Vec<PathBuf>> {
             }
         }
     };
-    if let Ok(record) = read_record(store, CLAIM) {
-        visit(&record);
+    for name in [CLAIM, FIRST_IMPORT] {
+        if let Ok(record) = read_record(store, name) {
+            visit(&record);
+        }
     }
     let index = store.open_directory(OsStr::new(PENDING)).ok();
     for (directory, pending) in
@@ -900,6 +956,29 @@ mod tests {
     }
 
     #[test]
+    fn first_import_witness_vetoes_a_missing_or_conflicting_claim_without_selecting_it() {
+        let home = std::env::temp_dir().join(format!("ifw-first-witness-{}", std::process::id()));
+        profile::private_dir(&home).unwrap();
+        let store = Directory::open_root(&home).unwrap();
+        let destination = home.join("chosen copy");
+        let first = json!({"version":1,"destination":destination,"stagingName":"ifw-import-12-34"});
+        profile::publish_new(&store, FIRST_IMPORT, &serde_json::to_vec(&first).unwrap()).unwrap();
+        assert!(registration(&store).is_err());
+        let paths = disconnected_paths(&store).unwrap();
+        assert!(paths.contains(&destination));
+        assert!(paths.contains(&home.join("ifw-import-12-34")));
+        profile::publish_new(&store, CLAIM, br#"{"version":1,"destination":"other"}"#).unwrap();
+        assert!(registration(&store).is_err());
+        fs::remove_file(home.join(CLAIM)).unwrap();
+        profile::publish_new(&store, CLAIM, &serde_json::to_vec(&first).unwrap()).unwrap();
+        assert_eq!(registration(&store).unwrap().unwrap().current, first);
+        fs::remove_file(home.join(FIRST_IMPORT)).unwrap();
+        assert_eq!(registration(&store).unwrap().unwrap().current, first);
+        drop(store);
+        fs::remove_dir_all(home).unwrap();
+    }
+
+    #[test]
     fn offline_fence_checks_the_stage_beside_an_unrelated_link() {
         let home = std::env::temp_dir().join(format!("ifw-offline-stage-{}", std::process::id()));
         profile::private_dir(&home).unwrap();
@@ -951,6 +1030,16 @@ mod tests {
         assert!(check(&pending.join("child")).is_err());
         assert!(check(&home.join(stage_name).join("child")).is_err());
         assert!(!pending.exists());
+        let manual = home.join("My private import");
+        let mut first = next;
+        first["destination"] = json!(manual);
+        fs::remove_file(home.join(stage_name).join(RECEIPT)).unwrap();
+        profile::publish_new(&stage, RECEIPT, &serde_json::to_vec(&first).unwrap()).unwrap();
+        assert!(disconnected(&manual.join("child")).is_err());
+        #[cfg(windows)]
+        assert!(disconnected(&home.join("MY PRIVATE IMPORT. ").join("child")).is_err());
+        disconnected(&home.join("unrelated sibling")).unwrap();
+        assert!(!manual.exists());
         drop((stage, base));
         #[cfg(windows)]
         fs::remove_dir(alias).unwrap();

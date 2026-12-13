@@ -342,6 +342,39 @@ bwrap --unshare-all --die-with-parent --clearenv --setenv PATH /usr/bin \
   --chdir /tmp python3 -IB /fixture.py /worker /donor.sql > "$checks/successor-wal.json"
 ```
 
+#### Lose the first registration during an upload
+
+Use the worker from `63f54660` with `--control` after the worker argument
+to test for two competing writers. Run the following command separately
+with the corrected package. Only the original request receives an
+acknowledgement. The synthetic server waits until the checks finish.
+
+```sh
+bwrap --unshare-all --die-with-parent --clearenv --setenv PATH /usr/bin \
+  --ro-bind /usr /usr --symlink usr/bin /bin --symlink usr/lib /lib --symlink usr/lib64 /lib64 \
+  --ro-bind /etc /etc --proc /proc --dev /dev --tmpfs /tmp --ro-bind "$worker" /worker \
+  --ro-bind "$qa/first_claim.py" /fixture.py --ro-bind "$qa/../connection_stop.py" /connection_stop.py \
+  --ro-bind "$qa/../connection_status.py" /connection_status.py --chdir /tmp \
+  python3 -IB /fixture.py /worker > "$checks/first-claim.json"
+```
+
+During first publication the worker persists `first-import-v1.json`
+beside `installed-profile-v1.json` before renaming the verified stage.
+The extra record can only block a conflicting selection. An older
+profile with only the original registration must still open. With the
+original missing, check the normal and background launches, a fresh
+offer, a child profile and another import. Change the data home and
+repeat while the second record remains. With both records unavailable,
+keep the published directory in the same data home. Restore the original
+registration, release the upload and verify one saved mapping, its
+account time and an unchanged original on restart.
+
+The `successor_worker.py` trial also covers two failed directory flushes
+for this extra record. Check `interruptedManual` and `interruptedDefault`
+for a private stage before either record exists. Both tests must retain
+the stage, refuse another profile at the destination and accept an
+unrelated sibling before resuming the original registration.
+
 #### When the system Flatpak runtime has advanced
 
 On a Linux x64 host with a configured system Flathub remote, the following

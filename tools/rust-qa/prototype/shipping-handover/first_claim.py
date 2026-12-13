@@ -1,0 +1,308 @@
+"""Interrupt the first published Linux import while its original watcher holds an upload.
+
+Run in a private Bubblewrap network namespace with only loopback, a tmpfs /tmp and
+read-only copies of the worker, this script, connection_stop.py and connection_status.py.
+Use --control only for a predecessor without a second copy of the first claim.
+"""
+import argparse
+from contextlib import closing, contextmanager
+import fcntl
+import hashlib
+from http.server import ThreadingHTTPServer
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import socket
+import sqlite3
+import subprocess
+import sys
+import tempfile
+import threading
+from types import SimpleNamespace
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from connection_stop import ASSET_ID, KEY, PNG, Peer, database
+
+
+def snapshot(root):
+    """Include identities, timestamps and contents. Compare only while the HTTP response is held."""
+    result = {}
+    for entry in root.rglob('*'):
+        info = entry.stat()
+        result[entry.relative_to(root)] = (info.st_ino, info.st_mtime_ns,
+                                          hashlib.sha256(entry.read_bytes()).digest() if entry.is_file() else None)
+    return result
+
+
+def private_environment(home):
+    env = dict(PATH='/usr/bin', HOME=str(home), NO_PROXY='127.0.0.1')
+    for key in ('XDG_RUNTIME_DIR', 'XDG_CONFIG_HOME', 'XDG_DATA_HOME', 'XDG_CACHE_HOME',
+                'FLATPAK_CONFIG_DIR', 'FLATPAK_SYSTEM_DIR', 'FLATPAK_USER_DIR'):
+        directory = home / key.lower()
+        directory.mkdir(mode=0o700)
+        env[key] = str(directory)
+    subprocess.run(['ostree', '--repo='+env['FLATPAK_SYSTEM_DIR']+'/repo', 'init', '--mode=bare-user-only'],
+                   env=env, check=True, timeout=15)
+    return env
+
+
+def request_gate():
+    return SimpleNamespace(body_received=threading.Event(), accept_upload=threading.Event(), requests=[])
+
+
+class HeldUpload(Peer):
+    """Reuse the ordinary multipart check, with an independent response gate per HTTP request."""
+    def do_GET(self):
+        self.server.unexpected.set()
+        self.reply(403, {})
+
+    def do_POST(self):
+        peer = self.server
+        with peer.lock:
+            index = peer.count
+            peer.count += 1
+        if index >= len(peer.gates):
+            peer.unexpected.set()
+            return self.reply(403, {})
+        self.server = peer.gates[index]
+        try:
+            super().do_POST()
+        finally:
+            self.server = peer
+
+    def reply(self, status, value):
+        # The control's competing worker is stopped before the peer answers.
+        # Only the original request may receive a successful acknowledgement.
+        if getattr(self.server, 'competing', False):
+            self.close_connection = True
+            return
+        super().reply(status, value)
+
+
+@contextmanager
+def private_peer():
+    with ThreadingHTTPServer(('127.0.0.1', 0), HeldUpload) as peer:
+        peer.gates = [request_gate(), request_gate()]
+        peer.gates[1].competing = True
+        peer.count, peer.lock, peer.unexpected = 0, threading.Lock(), threading.Event()
+        thread = threading.Thread(target=peer.serve_forever)
+        thread.start()
+        try:
+            yield peer
+        finally:
+            for gate in peer.gates:
+                gate.accept_upload.set()
+            peer.shutdown()
+            thread.join(timeout=5)
+            assert not thread.is_alive()
+
+
+def locked(profile):
+    with (profile/'active/writer.lock').open('rb') as file:
+        try:
+            fcntl.flock(file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return True
+    return False
+
+
+@contextmanager
+def watching(worker, env, profile, selection, gate):
+    """Keep the request outstanding and verify that the process holds the profile writer."""
+    command = [worker, '--profile', profile, '--expect-profile', selection, 'watch']
+    with subprocess.Popen(command, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                          stderr=subprocess.PIPE) as process:
+        try:
+            assert gate.body_received.wait(timeout=15), ('no held upload', process.poll())
+            assert gate.requests == [['POST', '/api/assets']]
+            assert gate.upload['sha256'] == hashlib.sha256(PNG).hexdigest()
+            assert process.poll() is None and locked(profile)
+            yield process
+        finally:
+            if process.poll() is None:
+                process.kill()
+                process.wait(timeout=10)
+            gate.accept_upload.set()
+
+
+@contextmanager
+def parked(*paths):
+    with tempfile.TemporaryDirectory(dir='/tmp') as tmp:
+        moved = []
+        try:
+            for source in paths:
+                target = Path(tmp)/source.name
+                source.rename(target)
+                moved.append((source, target))
+            yield
+        finally:
+            for source, target in reversed(moved):
+                assert not os.path.lexists(source), 'another claim took the original name'
+                target.rename(source)
+
+
+def trial(home, worker, peer, control):
+    env = private_environment(home)
+    data = Path(env['XDG_DATA_HOME'])
+    media = home/'media'
+    media.mkdir(mode=0o700)
+    seed = home/'seed'
+    donor = home/'.var/app/io.github.voltkraft.immich-folder-watch/config/immich-folder-watch'
+    donor.mkdir(mode=0o700, parents=True)
+    store = home/'.local/share/immich-folder-watch-imports'
+    claim, witness = store/'installed-profile-v1.json', store/'first-import-v1.json'
+    alternate = home/'another-data'
+    alternate.mkdir(mode=0o700)
+
+    def call(*args, draft=None, refused=False, other_home=False):
+        environment = dict(env, XDG_DATA_HOME=str(alternate)) if other_home else env
+        run = subprocess.run([worker, *args], env=environment, capture_output=True, timeout=15,
+                             input=json.dumps(draft).encode() if draft is not None else None)
+        assert run.returncode == int(refused), (args, run.returncode)
+        if refused:
+            assert not run.stdout and json.loads(run.stderr)['error']
+            return
+        return json.loads(run.stdout)
+
+    # Build an empty shipping-compatible donor using only synthetic inputs.
+    # An online SQLite backup captures the committed database independently of WAL layout.
+    initial = ('--profile', seed)
+    draft = call(*initial, 'describe')
+    draft.update(serverUrl=f'http://127.0.0.1:{peer.server_port}/api', allowInsecureHttp=True, apiKey=KEY,
+                 batchIntervalSeconds=180, maxBatchSize=1,
+                 sources=[dict(mode='uploadAll', path=str(media), albumName='', extensions=['.png'])])
+    call(*initial, 'save', draft=draft)
+    empty = call(*initial, 'scan')
+    assert not any(empty[k] for k in ('uploaded', 'downloaded', 'pending', 'failed'))
+    shutil.copyfile(seed/'active/config.yaml', donor/'config.yaml')
+    with closing(sqlite3.connect((seed/'active/sync-state.db').as_uri()+'?mode=ro', uri=True)) as source:
+        with closing(sqlite3.connect(donor/'sync-state.db')) as copy:
+            source.backup(copy)
+            assert not copy.execute('SELECT rowid FROM sync_entries').fetchall()
+    original = snapshot(donor)
+
+    def offer(**options):
+        return call('select-profile', '--offer-import', **options)
+
+    def confirm(proposal):
+        return call('--profile', proposal['destination'], 'import-legacy', donor, '--expect-offer', proposal['token'])
+
+    first = offer()['importOffer']
+    accepted = confirm(first)
+    previous = Path(first['destination'])
+    assert previous == data/'immich-folder-watch-imported'
+    assert accepted['importedProfile'] == json.loads(claim.read_bytes())
+    assert witness.is_file() != control
+    selected = dict(path=str(previous), selection=accepted['selection'])
+    assert offer() == selected and snapshot(donor) == original
+    registered = snapshot(store)
+    second = data/'immich-folder-watch-imported-2'
+    photo = media/'one-private-pixel.png'
+    photo.write_bytes(PNG)
+    images = snapshot(media)
+    first_gate, second_gate = peer.gates
+    observations = {}
+
+    independent = ('--profile', home/'independent', 'describe')
+    sibling = call(*independent)['profileId']
+
+    def refuse(label, paths, changed_home):
+        with parked(*paths):
+            roots = (donor, store, data, alternate, media)
+            before = list(map(snapshot, roots))
+            for options in ((), ('--background',), ('--offer-import',)):
+                call('select-profile', *options, refused=True)
+                if changed_home:
+                    call('select-profile', *options, refused=True, other_home=True)
+            call('--profile', previous/'child', 'describe', refused=True)
+            call('--profile', second, 'import-legacy', donor, refused=True)
+            assert call(*independent)['profileId'] == sibling
+            assert list(map(snapshot, roots)) == before
+            observations[label] = dict(refusedSelection=True, refusedBackground=True, refusedOffer=True,
+                                       refusedChild=True, refusedSecondImport=True, independentUnchanged=True,
+                                       changedDataHome=changed_home)
+        assert snapshot(store) == registered
+        assert offer() == selected
+
+    with watching(worker, env, previous, accepted['selection'], first_gate) as original_process:
+        before = snapshot(previous)
+        if control:
+            # Leave the published profile and its live writer in place. Only the claim disappears.
+            with parked(claim):
+                stale = offer()['importOffer']
+                assert not stale['resume'] and 'previousDestination' not in stale
+                assert stale['destination'] == str(second) and stale['source'] == str(donor)
+                replacement = confirm(stale)
+                competing = replacement['importedProfile']
+                assert competing == json.loads(claim.read_bytes())
+                assert competing['sourceGeneration'] == accepted['importedProfile']['sourceGeneration']
+                assert replacement['selection'] != accepted['selection']
+                assert not os.path.samestat((previous/'active').stat(), (second/'active').stat())
+                with watching(worker, env, second, replacement['selection'], second_gate) as rival:
+                    assert original_process.poll() is None and rival.pid != original_process.pid
+                    assert locked(previous) and locked(second)
+                    assert not first_gate.accept_upload.is_set() and not second_gate.accept_upload.is_set()
+                    assert peer.count == 2 and not peer.unexpected.is_set()
+                    observations['competingImport'] = dict(sameDonorGeneration=True, twoWriters=True,
+                                                            sameOriginalSentTwice=True, secondAcknowledged=False)
+                # Retain this controlled second copy separately and restore the original claim.
+                claim.rename(home/'competing-claim')
+            call('--profile', second, '--expect-profile', replacement['selection'], 'describe', refused=True)
+            # Publishing the competing claim also creates a private staging
+            # directory for the registry transaction. Only the old worker
+            # may add this empty directory. Every original entry must match.
+            after = snapshot(store)
+            assert all(after[path] == item for path, item in registered.items())
+            created, = after.keys() - registered.keys()
+            assert re.fullmatch(r'\.ifw-internal-[0-9a-f]{32}', str(created))
+            assert (store/created).is_dir() and not any((store/created).iterdir())
+            registered = after
+        else:
+            with parked(witness):
+                assert offer() == selected
+                observations['olderRegistrationAccepted'] = True
+            refuse('missingClaim', (claim,), True)
+            refuse('missingBoth', (claim, witness), False)
+
+        assert original_process.poll() is None and locked(previous)
+        assert not first_gate.accept_upload.is_set()
+        assert snapshot(previous) == before and snapshot(donor) == original
+        assert snapshot(store) == registered
+        assert offer() == selected
+        assert peer.count == (2 if control else 1) and not peer.unexpected.is_set()
+        original_process.stdin.write(b'stop\n')
+        original_process.stdin.flush()
+        first_gate.accept_upload.set()
+        assert original_process.wait(timeout=15) == 0
+
+    rows, clocks = database(previous)
+    assert len(rows) == len(clocks) == 1 and clocks[0]
+    assert list(rows[0][1:]) == [photo.name, ASSET_ID, len(PNG), 0, 0]
+    assert call('select-profile', '--background') == selected
+    reopened = call('scan')
+    assert reopened['unchanged'] == 1
+    assert not any(reopened[k] for k in ('uploaded', 'downloaded', 'pending', 'failed'))
+    assert database(previous) == (rows, clocks) and snapshot(media) == images
+    assert snapshot(donor) == original and snapshot(store) == registered
+    assert peer.count == (2 if control else 1) and not peer.unexpected.is_set()
+    return dict(control=control, checks=observations, heldWriterPreserved=True, restoredOriginal=True,
+                postedBodies=peer.count, acknowledgedBodies=1, originalSha256=first_gate.upload['sha256'],
+                mapping=rows[0], accountClock=clocks[0], unchangedAfterRestart=reopened['unchanged'],
+                originalMediaPreserved=True, donorPreserved=True)
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('worker', type=Path)
+    parser.add_argument('--control', action='store_true', help='require the old conflicting watcher failure')
+    args = parser.parse_args()
+    if not __debug__ or {name for _, name in socket.if_nameindex()} != {'lo'}:
+        parser.error('Use a private loopback-only namespace and keep Python assertions enabled.')
+    worker = args.worker.resolve(strict=True)
+    with worker.open('rb') as binary:
+        digest = hashlib.file_digest(binary, 'sha256').hexdigest()
+    with tempfile.TemporaryDirectory(dir='/tmp') as tmp, private_peer() as peer:
+        result = trial(Path(tmp), worker, peer, args.control)
+    print(json.dumps(dict(result, workerSha256=digest), indent=2))

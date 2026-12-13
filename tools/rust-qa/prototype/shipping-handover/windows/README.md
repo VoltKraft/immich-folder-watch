@@ -811,6 +811,16 @@ NTFS directory ID after the final restart.
 
 ### Missing first receipt with a local reservation
 
+Before reinstalling WPF, inspect `repeat.firstRegistration` in the
+guided repeat trial. The two registration files must have different
+file IDs and the same digest. Keep the published profile in place.
+Temporarily disconnect the original registration, then both copies.
+Check the ordinary launch, background, bound login, offer, new import
+and both attempts to open a child. Verify that the original registration
+alone still selects the same profile. After restoring the two files
+compare their identities, the full fixture digest, the selection and
+the first profile's root and active IDs with the original evidence.
+
 The same `--trial guided-repeat` command runs a separate
 `repeat-local-reservation` phase after the second editor quits. Use a
 fresh disposable standard account. Keep both desktops stopped during

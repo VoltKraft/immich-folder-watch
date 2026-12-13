@@ -220,6 +220,27 @@ def verify_local_reservation(probe, worker, repeat):
                                         for case in ('damagedRoot', 'damagedFence')}
 
 
+def verify_first_registration(probe, worker, claim_file, old):
+    assert probe['workerSha256'] == worker
+    before = probe['before']
+    assert before == probe['after'] and before['claim'] == claim_file
+    assert re.fullmatch('[0-9a-f]{64}', before['filesSha256'])
+    assert before['witness'][1] == claim_file[1]
+    ids = [before[k] for k in ('registryId', 'firstId', 'activeId')] + [claim_file[0], before['witness'][0]]
+    assert all(type(i) is int and i > 0 for i in ids) and len(set(ids)) == len(ids)
+    for key, field in (('firstId', 'destinationId'), ('activeId', 'activeId')):
+        assert before[key] == int.from_bytes(bytes(old[field][8:]), 'big')
+    expected = dict(path=old['destination'], selection=claim_file[1])
+    assert probe['original'] == probe['older'] == probe['restored'] == expected
+    for case, refusal in (
+        ('missingClaim', 'Restore the original installed-profile registration before starting the desktop.'),
+        ('missingBoth', 'Restore the missing registration for the existing imported profile.'),
+    ):
+        children = 'Restore the previous import before choosing this directory.'
+        assert probe[case] == dict(ordinary=refusal, background=refusal, boundLogin=refusal, offer=refusal,
+                                   successor=refusal, childSelection=children, childDescribe=children)
+
+
 def verify_retained_profiles(report, repeat):
     former = report['destination']
     offer = repeat['offer']
@@ -247,6 +268,7 @@ def verify_retained_profiles(report, repeat):
     digest = verify_reservation(retained, worker, old, new)
     reservation['verify_index'](worker, report['claimSha256'], digest, repeat.get('indexBefore'), repeat.get('indexAfter'))
     if repeat.get('indexBefore'):
+        verify_first_registration(repeat['firstRegistration'], worker, repeat['claimFileBefore'], old)
         reservation['verify_offline'](repeat['offlineReservations'])
         verify_unregistered_copy(repeat['unregisteredCopy'], offer['destination'])
         verify_local_reservation(repeat['localReservation'], worker, repeat)

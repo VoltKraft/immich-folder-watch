@@ -18,6 +18,7 @@ trial = runpy.run_path(str(HERE / 'import_trial.py'))
 DISC, LOCAL, SOURCE, PREVIOUS, AREA, MEDIA = (trial[k] for k in ('DISC', 'LOCAL', 'SOURCE', 'DEST', 'AREA', 'MEDIA'))
 REGISTRY = LOCAL / 'immich-folder-watch-imports'
 CLAIM = REGISTRY / 'installed-profile-v1.json'
+FIRST_IMPORT = REGISTRY / 'first-import-v1.json'
 WPF_ARRIVAL = b'third original uploaded only by the reinstalled .NET worker\n'
 RUST_ARRIVAL = b'fourth original after the second transfer to Rust\n'
 PHOTO = MEDIA / 'after-second-switch.jpg'
@@ -32,7 +33,7 @@ def selected(worker, *args, refused=False):
     result = subprocess.run([worker, *args], capture_output=True, encoding='utf-8', timeout=35)
     assert trial['FIXTURE']['KEY'] not in result.stdout + result.stderr
     if refused:
-        assert result.returncode == 1, (args, result.stderr)
+        assert result.returncode == 1 and not result.stdout, (args, result.stderr)
         return json.loads(result.stderr)['error']
     if result.returncode:
         raise RuntimeError(result.stderr)
@@ -137,6 +138,107 @@ def temporary_registration(live, isolated):
         assert directory_id(original) == expected and not os.path.lexists(live)
         original.rename(live)
         assert directory_id(live) == expected
+
+
+def first_registration_trial(worker, previous, token):
+    """Temporarily disconnect the real first registration on the disposable NTFS guest."""
+    assert previous == LOCAL/'immich-folder-watch-imported' and not trial['APP'].exists()
+    successor = previous.with_name(previous.name + '-2')
+    child = previous/'child'
+    assert not os.path.lexists(successor) and not os.path.lexists(child)
+    receipt = previous/'legacy-import.json'
+    record = json.loads(receipt.read_bytes())
+    assert record['source'] == str(SOURCE) and record['destination'] == str(previous)
+    assert trial['digest'](receipt) == token
+
+    def metadata(path):
+        info = path.lstat()
+        assert stat.S_ISREG(info.st_mode) and info.st_ino and info.st_nlink == 1
+        assert not getattr(info, 'st_file_attributes', 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
+        return [info.st_ino, trial['digest'](path)]
+
+    def fingerprint(held=None):
+        # Compare only the synthetic fixtures, including empty directories and
+        # any extra staging names. Never serialize donor files or settings.
+        roots = (REGISTRY, previous, SOURCE, AREA/'original-shipping-profile', MEDIA)
+        snapshot = []
+        for root in roots:
+            if root == AREA/'original-shipping-profile' and not os.path.lexists(root):
+                continue
+            dirs = {p.relative_to(root).as_posix(): directory_id(p)[1] for p in root.rglob('*') if p.is_dir()}
+            snapshot.append((root.name, directory_id(root)[1], dirs, inventory(root)))
+        snapshot.append(sorted(p.name for p in LOCAL.iterdir() if p.name.lower().startswith(
+            ('ifw-import-', 'immich-folder-watch-imported', 'immich-folder-watch-prototype'))))
+        assert not os.path.lexists(successor) and not os.path.lexists(child)
+        if held:
+            snapshot.append(inventory(held))
+        return hashlib.sha256(json.dumps(snapshot, sort_keys=True).encode()).hexdigest()
+
+    def state():
+        return dict(registryId=directory_id(REGISTRY)[1], firstId=directory_id(previous)[1],
+                    activeId=directory_id(previous/'active')[1], claim=metadata(CLAIM),
+                    witness=metadata(FIRST_IMPORT), filesSha256=fingerprint())
+
+    before = state()
+    assert before['claim'][0] != before['witness'][0] and before['claim'][1] == before['witness'][1] == token
+    for key, registered in (('firstId', 'destinationId'), ('activeId', 'activeId')):
+        assert int.from_bytes(bytes(record[registered][8:]), 'big') == before[key]
+    original = selected(worker, 'select-profile')
+    assert original == dict(path=str(previous), selection=token)
+    offer = selected(worker, 'select-profile', '--offer-import')
+    assert state() == before
+
+    @contextmanager
+    def parked(*paths):
+        held = Path(tempfile.mkdtemp(prefix='first-registration-', dir=AREA))
+        moved = []
+        try:
+            assert directory_id(held)[0] == directory_id(REGISTRY)[0]
+            for path in paths:
+                target = held/path.name
+                assert not os.path.lexists(target)
+                path.rename(target)
+                moved.append((path, target))
+            stable = fingerprint(held)
+            yield lambda: fingerprint(held) == stable
+        finally:
+            # Do not replace a competing registration or delete any surviving evidence.
+            for path, target in reversed(moved):
+                assert not os.path.lexists(path)
+                target.rename(path)
+            held.rmdir()
+        assert state() == before
+
+    with parked(FIRST_IMPORT) as unchanged:
+        older = selected(worker, 'select-profile')
+        assert older == original and unchanged()
+        assert selected(worker, 'select-profile', '--offer-import') == offer and unchanged()
+
+    def refuse(message, *paths):
+        checks = {}
+        with parked(*paths) as unchanged:
+            commands = dict(ordinary=('select-profile',), background=('select-profile', '--background'),
+                            boundLogin=('--profile', previous, '--expect-profile', token, 'select-profile', '--background'),
+                            offer=('select-profile', '--offer-import'),
+                            childSelection=('--profile', child, 'select-profile'),
+                            childDescribe=('--profile', child, 'describe'),
+                            successor=('--profile', successor, 'import-legacy', SOURCE))
+            for name, args in commands.items():
+                error = selected(worker, *args, refused=True)
+                expected = 'Restore the previous import before choosing this directory.' if name.startswith('child') else message
+                assert error == expected and unchanged(), (name, error)
+                checks[name] = error
+        assert selected(worker, 'select-profile') == original and state() == before
+        return checks
+
+    missing = refuse('Restore the original installed-profile registration before starting the desktop.', CLAIM)
+    both = refuse('Restore the missing registration for the existing imported profile.', CLAIM, FIRST_IMPORT)
+    restored = selected(worker, 'select-profile')
+    assert restored == original and selected(worker, 'select-profile', '--offer-import') == offer
+    after = state()
+    assert after == before
+    return dict(workerSha256=trial['digest'](worker), before=before, after=after, original=original,
+                older=older, restored=restored, missingClaim=missing, missingBoth=both)
 
 
 def local_reservation_trial(worker, link, claim, choice):
@@ -309,13 +411,17 @@ def fresh(roundtrip, port, gui, saved):
         assert photos == {Path(p['path']).name: [p['ntfsId'], p['sha256']] for p in roundtrip['photos'].values()}
         return dict(offer=offer, priorFiles=prior_files, donorFiles=inventory(SOURCE), photos=photos, claimFile=metadata(CLAIM))
 
+    first_registration = saved('repeat-first-registration', lambda: first_registration_trial(worker, previous, token))
     baseline = saved('repeat-baseline', initial)
+    assert first_registration['before']['claim'] == baseline['claimFile']
+    assert first_registration['before']['witness'] == metadata(FIRST_IMPORT)
     offer = baseline['offer']
     dest = Path(offer['destination'])
     active = dest / 'active'
 
     def retained(claim=None):
         assert metadata(CLAIM) == baseline['claimFile'] and read(previous/'active') == prior
+        assert metadata(FIRST_IMPORT) == first_registration['before']['witness']
         assert read(SOURCE) == donor and inventory(SOURCE) == baseline['donorFiles']
         checked = inventory(previous)
         if claim is None:
@@ -423,6 +529,7 @@ def fresh(roundtrip, port, gui, saved):
                                 inventory(previous).get(reservation['NAME'], [None, None])[1],
                                 accepted.get('indexBefore'), index_after)
     return dict(offer=offer, priorClaim=old_claim, priorClaimSha256=token, newClaim=claim, newClaimSha256=new_token,
+                firstRegistration=first_registration,
                 indexBefore=accepted.get('indexBefore'), indexAfter=index_after, offlineReservations=offline['checks'],
                 selection=accepted['choice'], staleLoginRefusal=stale['refusal'], loginShortcut=login, retiredLogin=cleanup,
                 unregisteredCopy=interrupted, localReservation=local_only, cancelled=before['ui'], accepted=accepted['ui'],

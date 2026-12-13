@@ -420,8 +420,21 @@ def case(worker, flush_probe, parent_link=None, *, manual=False, upgrade_to=None
             run(*args, expected=False)
             assert not contents(redirected) and not destination.exists()
             local.unlink()
+            if flush_probe:
+                witness = registry / "first-import-v1.json"
+                claim = registry / "installed-profile-v1.json"
+                for attempt in (1, 2):
+                    error = run(*args, expected=False, inject=flush_error(flush_probe, registry, witness))
+                    assert "os error 5" in error["error"], error
+                    assert witness.read_bytes() == claim.read_bytes() and not destination.exists()
+                    stage = destination.with_name(json.loads(claim.read_bytes())["stagingName"])
+                    if attempt == 1:
+                        identity = stage.stat().st_ino
+                    assert stage.stat().st_ino == identity and contents(shipping) == before
             first = run(*args)
-            assert not first["alreadyImported"]
+            assert first["alreadyImported"] == bool(flush_probe)
+            if flush_probe:
+                assert destination.stat().st_ino == identity
             assert json.loads((registry / "installed-profile-v1.json").read_bytes()) == first["importedProfile"]
             assert run(*args) == dict(first, alreadyImported=True)
             selected = run("select-profile")
@@ -444,6 +457,7 @@ def case(worker, flush_probe, parent_link=None, *, manual=False, upgrade_to=None
                 assert confirm(proposal)["importedProfile"]["previousSelection"] == selected["selection"]
             return dict(refusedLinkedRegistry=True, createdMissingRegistry=True, reopenedChosenCopy=True,
                         reopenedOrdinaryParent=True, preservedParentIdAndSettings=True,
+                        firstRegistrationFlushRefusals=2 if flush_probe else 0,
                         indexParentFlushRefusals=2 if flush_probe else 0)
 
         if parent_link:
@@ -516,6 +530,10 @@ def case(worker, flush_probe, parent_link=None, *, manual=False, upgrade_to=None
             held = home / "initial-claim"
             previous.rename(stage)
             claim.rename(held)
+            witness = registry / "first-import-v1.json"
+            saved_witness = home / "first-registration"
+            assert witness.read_bytes() == held.read_bytes()
+            witness.rename(saved_witness)
             try:
                 before = contents(home)
                 refusal = run("select-profile", "--offer-import", expected=False)["error"]
@@ -528,6 +546,7 @@ def case(worker, flush_probe, parent_link=None, *, manual=False, upgrade_to=None
                     run("--profile", reserved / "child", "describe", expected=False)
                 assert not previous.exists() and contents(home) == before
             finally:
+                saved_witness.rename(witness)
                 held.rename(claim)
                 stage.rename(previous)
             assert run("select-profile")["selection"] == current["selection"]
@@ -816,9 +835,79 @@ def case(worker, flush_probe, parent_link=None, *, manual=False, upgrade_to=None
                     disconnectedRootAndIntermediateRefused=True, missingPublishedLinkRefused=True)
 
 
+def first_copy(worker, default, *, control=False):
+    """Leave a real first import at its private name just before the registry claim."""
+    with tempfile.TemporaryDirectory() as temporary:
+        home = Path(temporary)
+        env = dict(os.environ, HOME=temporary)
+        for key in ("XDG_RUNTIME_DIR", "XDG_DATA_HOME", "XDG_CONFIG_HOME",
+                    "FLATPAK_SYSTEM_DIR", "FLATPAK_USER_DIR", "FLATPAK_CONFIG_DIR"):
+            directory = home / key.lower()
+            directory.mkdir(mode=0o700)
+            env[key] = str(directory)
+        subprocess.run(["ostree", f"--repo={env['FLATPAK_SYSTEM_DIR']}/repo", "init", "--mode=bare-user-only"],
+                       check=True)
+        shipping = home / ".var/app/io.github.voltkraft.immich-folder-watch/config/immich-folder-watch"
+        shipping.mkdir(parents=True, mode=0o700)
+        (shipping / "config.yaml").write_text("logging: {target: file}\n", encoding="utf-8")
+        parent = Path(env["XDG_DATA_HOME"]) if default else home / "ordinary parent"
+        destination = parent / ("immich-folder-watch-prototype" if default else "personal copy")
+        claim = home / ".local/share/immich-folder-watch-imports/installed-profile-v1.json"
+
+        def run(*args, refusal=False):
+            result = subprocess.run([worker, *args], env=env, capture_output=True, timeout=30)
+            assert (result.returncode != 0) == refusal, (args, result.stderr)
+            if refusal:
+                assert not result.stdout and json.loads(result.stderr)["error"]
+                return
+            return json.loads(result.stdout)
+
+        if not default:
+            ordinary = run("--profile", parent, "describe")
+        args = [] if default else ["--profile", destination]
+        registered = run(*args, "import-legacy", shipping)["importedProfile"]
+        assert registered["destination"] == str(destination) and json.loads(claim.read_bytes()) == registered
+        donor = contents(shipping)
+        stage = parent / registered["stagingName"]
+        destination.rename(stage)
+        held = home / "held-claim"
+        claim.rename(held)
+        witness = claim.with_name("first-import-v1.json")
+        if not control:
+            assert witness.read_bytes() == held.read_bytes()
+            witness.rename(home / "held-witness")
+        original = contents(stage)
+        snapshot = contents(home)
+        opening = ["describe"] if default else ["--profile", destination / "child", "describe"]
+        run(*opening, refusal=not control)
+        assert contents(shipping) == donor and contents(stage) == original
+        if control:
+            assert ((destination if default else destination / "child") / "prototype-v1").is_file()
+            return dict(occupiedDestination=True, donorAndStagePreserved=True)
+        if default:
+            for options in ((), ("--background",), ("--offer-import",)):
+                run("select-profile", *options, refusal=True)
+            run("--profile", destination, "--expect-profile", "default", "describe", refusal=True)
+        for path in (destination, destination / "child", stage / "child"):
+            run("--profile", path, "describe", refusal=True)
+        run(*args, "import-legacy", shipping, refusal=True)
+        assert not destination.exists() and contents(home) == snapshot
+        if not default:
+            assert run("--profile", parent, "describe")["profileId"] == ordinary["profileId"]
+        run("--profile", parent / "independent sibling", "describe")
+        assert not destination.exists() and contents(stage) == original
+        held.rename(claim)
+        assert run(*args, "import-legacy", shipping)["alreadyImported"]
+        assert not stage.exists() and contents(destination) == original and contents(shipping) == donor
+        return dict(occupiedDestination=False, donorAndStagePreserved=True,
+                    independentSiblingOpened=True, originalPublished=True)
+
+
 def trial(worker, flush_probe=None, upgrade_from=None, root_only_from=None):
     result = case(worker, flush_probe)
     result["manualImport"] = case(worker, flush_probe, manual=True)
+    result["interruptedManual"] = first_copy(worker, False)
+    result["interruptedDefault"] = first_copy(worker, True)
     if flush_probe:
         result["unregisteredStage"] = case(worker, flush_probe, stage_flush=True)
         if root_only_from:

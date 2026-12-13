@@ -279,6 +279,9 @@ def main():
     for phase in ('imported', 'reopened'):
         GUIDED['verify_donor'](switched[phase])
     assert switched['imported']['donorBefore'] == switched['reopened']['donorAfter']
+    if repeat:
+        check_first = runpy.run_path(str(HERE / 'repeat_import.py'))['first_registration_trial']
+        saved('repeat-first-registration', lambda: check_first(worker, DEST, switched['claimSha256']))
     reinstalled = msi('reinstall')
     retained = AREA / 'original-shipping-profile'
 

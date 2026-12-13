@@ -35,6 +35,9 @@ use std::{
 
 pub(super) const SIGNATURE: &[u8] = b"Immich Folder Watch imported profile v1\n";
 const CLAIM: &str = "installed-profile-v1.json";
+// An independent copy can veto a second first import if CLAIM is lost.
+// It never authorizes selecting, publishing or recovering a profile.
+const FIRST_IMPORT: &str = "first-import-v1.json";
 const RECEIPT: &str = "legacy-import.json";
 
 /// Hold the platform's installed handover from the first donor snapshot
@@ -282,6 +285,7 @@ fn stage_name(record: &Value) -> Result<&OsStr> {
 
 pub(super) enum ImportUse<'a> {
     Directory(&'a Path),
+    Default(&'a Path),
     Successor(&'a Path),
     Media(&'a ifw_persistence::config_yaml::RuntimeConfig),
 }
@@ -541,6 +545,7 @@ fn require_stage(
 }
 
 fn publish_selected(
+    store: &Directory,
     parent: &ConfigDirectory,
     destination: &Path,
     record: &Value,
@@ -555,6 +560,15 @@ fn publish_selected(
         return Err("The reserved import directory changed. Keep it for recovery.".into());
     }
     require_stage(&held, &parent.logical_path().join(stage), record, donor)?;
+    if record.get("previousSelection").is_none() {
+        if !store.entry_present(OsStr::new(FIRST_IMPORT))? {
+            profile::publish_new(store, FIRST_IMPORT, &serde_json::to_vec(record)?)?;
+        }
+        profile::sync_directory(&registry()?, store)?;
+        if read_record(store, FIRST_IMPORT)? != *record || read_record(store, CLAIM)? != *record {
+            return Err("The initial registration changed before publication.".into());
+        }
+    }
     #[cfg(target_os = "linux")]
     directory.publish_staged_directory(stage, &held, name)?;
     #[cfg(windows)]
@@ -759,7 +773,7 @@ fn import_checked(
             let parent = open_parent()?;
             if !parent.directory().entry_present(name)? {
                 admission.recheck()?;
-                publish_selected(&parent, &destination, &record, &mut donor)?;
+                publish_selected(store, &parent, &destination, &record, &mut donor)?;
             }
             check_imported(&ConfigDirectory::open(&destination)?, None)?;
             return Ok(json!({"importedProfile": record, "alreadyImported":true}));
@@ -807,7 +821,7 @@ fn import_checked(
             let index = successor::PendingIndex::prepare(store, &store_path)?;
             former.commit(&lock, &index, &next)?;
             profile::sync_directory(&store_path, store)?;
-            publish_selected(&parent, &destination, &next, &mut donor)?;
+            publish_selected(store, &parent, &destination, &next, &mut donor)?;
             return Ok(json!({"importedProfile": next, "alreadyImported":false}));
         }
         let index = successor::PendingIndex::prepare(store, &store_path)?;
@@ -897,7 +911,7 @@ fn import_checked(
         profile::publish_new(store, CLAIM, &bytes)?;
     }
     profile::sync_directory(&store_path, store)?;
-    publish_selected(&parent, &destination, &record, &mut donor)?;
+    publish_selected(store, &parent, &destination, &record, &mut donor)?;
     Ok(json!({"importedProfile":record, "alreadyImported":false}))
 }
 

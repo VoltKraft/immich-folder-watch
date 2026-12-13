@@ -356,6 +356,10 @@ For a second import after newer .NET transfers, exercise the
 and the [local Windows handover](tools/rust-qa/prototype/shipping-handover/windows/README.md#import-again-after-returning-to-wpf).
 Verify the former profile and its backups, the new transfer clock, refusal of
 the previous login selection and an ordinary restart after one new upload.
+For [loss of the first registration](tools/rust-qa/prototype/shipping-handover/README.md#lose-the-first-registration-during-an-upload),
+keep the original upload in flight. Compare the number of submitted
+originals, acknowledgements and retained mappings with the older worker.
+Check both the default and a chosen destination before registration.
 For [interrupted successor imports](tools/rust-qa/prototype/shipping-handover/README.md#import-an-updated-net-profile-on-gnome),
 repeat the reservation flush failure and change the data home. Compare
 both earlier confirmations with the same staged copy and a restored
