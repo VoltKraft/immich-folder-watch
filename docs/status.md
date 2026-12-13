@@ -2982,6 +2982,57 @@ disk and key after 984.6 seconds. No speech pass is claimed.
 Only the self-extractor now uses a separate temporary program directory.
 All 12 host tests passed. Repeat in a new guest.
 
+### A writer outside the Documents portal
+
+On the private GNOME desktop both the stock Documents portal and
+the separately qualified shared-lock provider granted a read lease
+on the proxy inode while a host writer was open. The local inode
+refused the same lease with EAGAIN. The stock provider refused flock
+with ENOSYS. The other provider accepted both operations. The
+[observer](../tools/rust-qa/prototype/flatpak/README.md#a-writer-outside-the-documents-portal)
+verified the proxy inode inside the installed Flatpak. The stock repair
+test passed with both originals and a normal restart.
+
+The new worker refuses irreversible cleanup through FUSE. The
+qualified provider exposed a second defect after disabling cleanup.
+The first development version reported the changed photo as unchanged
+when its size and timestamp matched the committed upload. The strict
+trial failed in `portal-writer-12`.
+
+The worker now records a digest before committing an upload intended
+for cleanup. A bounded, profile- and account-specific history partitions
+these observations by path. It keeps the old observation through commit
+and replaces abandoned proposals for the same path. A fresh filtered
+scan must still select the media. No journal entry can authorize deletion.
+The shipping SQLite schema and transfer time remain unchanged.
+
+An early development worker admitted a previously unseen offline
+replacement after switching to uploadNew. The corrected worker left it
+on disk through two starts. The [four cases](../tools/rust-qa/prototype/cleanup_open_writer.md)
+also covered an unchanged file, an edit and a refused album assignment.
+The strict qualified trial transferred the edit on its first ordinary
+scan, preserved both originals and restarted quietly. The stock provider
+kept the edited file and allowed an independent upload. These runs
+used a development worker with the installed `8eb2be54` app permissions.
+The packaged worker still needs its own trials.
+
+All 197 isolated Linux tests passed, including the two new cases for
+batch admission and abandoned proposals. The earlier five cleanup
+checks, connection retry and overlapping albums passed. Formatting,
+Clippy, the four-target resolver and 11 NTFS host tests passed.
+The resolver receipt is
+`6a856478baee38a049ee0c6973a0a005bb49d9adc0951b7e0f93edc1e20c1a44`.
+
+| Local `8eb2be54…/local-1213/checks/` report | SHA-256 |
+| --- | --- |
+| `portal-writer-01/writer.json` | `498290f1439799047faa5bb004ee2cddfd5af0f9d876bf798be3fc7f161d7a3d` |
+| `portal-writer-02/writer.json` | `4c0f0aed8c566bb8dc06f432069d967faa7e33386e438b75e951f8a246073956` |
+| `portal-writer-03/result.json` | `969a3c309b887bc147a2e2b21b855c32e3bfa08494f8f80e4af10167de0c4438` |
+| `portal-writer-12/result.json` (failed) | `70a7abc7d2c47b0c621da24def47d8805ad1cc2feda7b8ba67ed4b8286aedca3` |
+| `portal-writer-15-qualified/result.json` | `ad7e3820cfd13df339cc07e38f10ae2b1a2d28d4204a5e9fadf5790e8c745c5d` |
+| `portal-writer-15-stock/result.json` | `2f7789fba2c2a34edafb67b82dd6a37d172c49b7e2d4acd6e65489271d24557b` |
+| `guard-linux-keep-11.json` | `ba4a3092b147383beef0e4609226a5dc6aa63fbbb9c0101fa82e4e65aa4f531a` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

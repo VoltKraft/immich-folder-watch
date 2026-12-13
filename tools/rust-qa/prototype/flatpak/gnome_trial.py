@@ -22,6 +22,7 @@ PROGRAM = 'immich-folder-watch'
 # The first installable control still advertised the portable Wayland ID.
 LEGACY_WAYLAND_ID_REVISION = '27f96a54c0222b759cbec006cf3e40484fe62020'
 REPAIR_MODES = ('repair-portal-control', 'repair-portal')
+WRITER_MODES = ('writer-portal', 'writer-cleanup')
 TRANSFER_MODES = ('update', 'single-folder', 'login-control', 'login-profiles', *REPAIR_MODES)
 OUT = Path('/qa')
 RUNTIME_DIR = Path('/run/user/0')
@@ -93,8 +94,10 @@ def run(args):
     # Freeze this observation even if other QA work continues in the checkout.
     cmd.extend(['--ro-bind', str(observer), '/app/prototype/flatpak/gnome_trial.py'])
     sources = {}
-    if args.mode.startswith('login-') or args.mode in REPAIR_MODES:
-        names = ['repair_portal.py'] if args.mode in REPAIR_MODES else ['login_profiles.py']
+    if args.mode.startswith('login-') or args.mode in (*REPAIR_MODES, *WRITER_MODES):
+        names = ['login_profiles.py'] if args.mode.startswith('login-') else ['portal_writer.py']
+        if args.mode in REPAIR_MODES:
+            names.append('repair_portal.py')
         if args.check_portal_history:
             names.append('mapped_portal.py')
         for name in names:
@@ -102,7 +105,19 @@ def run(args):
             helper.write_bytes((HERE/name).read_bytes())
             sources[name] = sha(helper)
             cmd.extend(['--ro-bind',str(helper),'/app/prototype/flatpak/'+name])
+    development = None
+    if args.development_worker:
+        worker = args.development_worker.resolve(strict=True)
+        development = sha(worker)
+        cmd += ['--ro-bind', str(worker), '/development-worker']
+    if args.mode == 'writer-cleanup':
+        for name in ('accepted_clock.py', 'upload_new_stop.py', 'worker_flow.py'):
+            helper = output/name
+            helper.write_bytes((PROTO/name).read_bytes())
+            sources[name] = sha(helper)
+            cmd.extend(['--ro-bind',str(helper),'/app/prototype/'+name])
     write(output/'inputs.json', dict(runtime=pins, bundles=bundles, mode=args.mode, patchedDocuments=portal,
+                                   developmentWorker=development, expectStaleEdit=args.expect_stale_edit,
                                    observer=sha(observer), helpers=sources, checkPortalUndo=args.check_portal_undo,
                                    checkPortalHistory=args.check_portal_history, checkRollback=args.check_rollback,
                                    checkTrashRollback=args.check_trash_rollback))
@@ -665,6 +680,11 @@ def inside(ip):
             report['directoryGrant'] = str(grant)
             if pins['bundles']:
                 report['first'] = install(0)
+            if pins['mode'] in (*REPAIR_MODES, *WRITER_MODES):
+                from portal_writer import compare, exercise
+                report['writerExclusion'] = compare(grant, media, pins['patchedDocuments'])
+                if pins['mode'] == 'writer-cleanup':
+                    exercise(report, grant, media, pins)
             if pins['mode'] in ('login-control', 'login-profiles'):
                 from login_profiles import trial
                 trial(report, ip)
@@ -703,11 +723,16 @@ def inside(ip):
 
 
 if __name__ == '__main__':
+    if not __debug__:
+        raise RuntimeError('Assertions required for the private desktop trial')
     if sys.argv[1:2] == ['--inside']:
         inside(sys.argv[2] if len(sys.argv)>2 else None)
     else:
         parser = argparse.ArgumentParser(description=__doc__)
-        parser.add_argument('--mode', choices=('preflight','denied','update','single-folder','login-control','login-profiles',*REPAIR_MODES), required=True)
+        parser.add_argument('--mode', choices=('preflight','denied','update','single-folder','login-control','login-profiles',*WRITER_MODES,*REPAIR_MODES), required=True)
+        parser.add_argument('--development-worker', type=Path, help='run a separate development worker in the private Flatpak for writer-cleanup only')
+        parser.add_argument('--expect-stale-edit', action='store_true',
+                            help='reproduce a missed edit with restored mtime after disabling cleanup')
         parser.add_argument('--check-rollback', action='store_true',
                             help='reopen the updated profile in the previous Flatpak, upload once and update again')
         parser.add_argument('--check-trash-rollback', action='store_true',
@@ -729,6 +754,10 @@ if __name__ == '__main__':
             parser.error('--check-portal-history requires --mode repair-portal and the qualified --patched-documents')
         if args.mode in REPAIR_MODES and args.patched_documents and not args.check_portal_history:
             parser.error('This trial requires the stock Documents portal')
-        if len(args.bundles) != {**dict.fromkeys(REPAIR_MODES,1),'preflight':0,'denied':1,'update':2, 'single-folder':1, 'login-control':1, 'login-profiles':2}[args.mode]:
+        if args.development_worker and args.mode != 'writer-cleanup':
+            parser.error('--development-worker requires --mode writer-cleanup')
+        if args.expect_stale_edit and (args.mode != 'writer-cleanup' or not args.patched_documents):
+            parser.error('--expect-stale-edit requires writer-cleanup and the qualified --patched-documents')
+        if len(args.bundles) != {**dict.fromkeys((*REPAIR_MODES,*WRITER_MODES),1),'preflight':0,'denied':1,'update':2, 'single-folder':1, 'login-control':1, 'login-profiles':2}[args.mode]:
             parser.error('Supply one control bundle, or the two successive bundles for an update')
         run(args)

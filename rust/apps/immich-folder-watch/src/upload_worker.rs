@@ -28,6 +28,7 @@ use std::{
 };
 
 mod albums;
+mod cleanup;
 mod filter;
 use filter::Filter;
 mod layout_receipt;
@@ -493,10 +494,31 @@ struct Candidate {
 }
 
 impl Candidate {
-    fn needs_upload_batch(&self, target: &overlapping_uploads::Target) -> bool {
-        !self.baseline_only
-            && self.cleanup_due.is_none()
-            && target.matching(self.fingerprint).is_none()
+    fn needs_upload_batch(
+        &self,
+        target: &overlapping_uploads::Target,
+        worker: &UploadWorker,
+    ) -> bool {
+        if self.baseline_only || self.cleanup_due.is_some() {
+            return false;
+        }
+        if target.matching(self.fingerprint).is_none() {
+            return true;
+        }
+        if !target.delete_after
+            && let Some((_, expected)) = cleanup::previous(worker.cleanup_history.as_ref(), target)
+        {
+            // Count only a verified edit. A busy file must reach process()
+            // for its own error and must not flush another photo early.
+            let source = &worker.sources[self.source];
+            return source
+                .parent(&self.relative)
+                .and_then(|parent| {
+                    cleanup::compare(&parent, &self.relative, self.fingerprint, expected)
+                })
+                .is_ok_and(|edit| edit.is_some());
+        }
+        false
     }
 
     fn retain_place(&self, next: &mut NonZeroU64) -> io::Result<QueuedUpload> {
@@ -541,6 +563,7 @@ pub struct UploadWorker {
     spellings: SourceSpellings,
     stop_requested: Arc<AtomicBool>,
     pending_uploads: Option<pending::Journal>,
+    cleanup_history: Option<cleanup::History>,
     membership: Option<pending::Journal>,
     previous_memberships_pending: bool,
     removals: Option<pending::Journal>,
@@ -686,6 +709,7 @@ impl UploadWorker {
             spellings,
             stop_requested,
             pending_uploads: None,
+            cleanup_history: None,
             membership: None,
             previous_memberships_pending: false,
             removals: None,
@@ -820,6 +844,12 @@ impl UploadWorker {
             }
             self.layout_journal = Some(journal);
         }
+        self.cleanup_history = Some(cleanup::History::open(
+            directory.clone(),
+            path,
+            profile_id,
+            &self.account,
+        )?);
         let mut journal = pending::Journal::open(directory, path, profile_id, &self.account)?;
         journal.retain_sources(
             &self
@@ -942,7 +972,7 @@ impl UploadWorker {
         !candidate.baseline_only
             && candidate.cleanup_due.is_none()
             && overlapping_uploads::Target::select(&self.storage, &self.sources, candidate)
-                .is_ok_and(|target| candidate.needs_upload_batch(&target))
+                .is_ok_and(|target| candidate.needs_upload_batch(&target, self))
     }
 
     fn can_flush_uploads(&self, ready: &mut [Candidate]) -> bool {
@@ -970,8 +1000,11 @@ impl UploadWorker {
             else {
                 continue;
             };
-            if let Some(row) = target.matching(item.fingerprint) {
+            if !item.needs_upload_batch(&target, self)
+                && let Some(row) = target.matching(item.fingerprint)
+            {
                 item.already_unchanged = !target.delete_after
+                    && cleanup::previous(self.cleanup_history.as_ref(), &target).is_none()
                     && item.others.is_empty()
                     && self.sources[item.source]
                         .album_for(&item.relative)
@@ -1136,7 +1169,7 @@ impl UploadWorker {
                 })
                 .transpose();
             let selected = target.as_ref().ok().and_then(Option::as_ref);
-            if !flush_uploads && selected.is_some_and(|t| candidate.needs_upload_batch(t)) {
+            if !flush_uploads && selected.is_some_and(|t| candidate.needs_upload_batch(t, self)) {
                 self.retain_upload_place(&candidate)?;
                 report.pending += 1;
                 report.waiting_for_upload_batch += 1;
@@ -1165,6 +1198,7 @@ impl UploadWorker {
                         &self.storage,
                         &self.account,
                         self.membership.as_mut(),
+                        self.cleanup_history.as_mut(),
                         source,
                         &candidate,
                         target,
@@ -1317,6 +1351,9 @@ impl UploadWorker {
                 .filter(|due| *due > now || !flush_uploads || window.gave_debounce_grace);
         }
         if let Some(journal) = &mut self.pending_uploads {
+            journal.save()?;
+        }
+        if let Some(journal) = &mut self.cleanup_history {
             journal.save()?;
         }
         self.finish_membership_pass(&mut report);
@@ -2073,6 +2110,7 @@ async fn process(
     storage: &StorageHandle,
     account: &str,
     membership: Option<&mut pending::Journal>,
+    mut cleanup_history: Option<&mut cleanup::History>,
     source: &mut Source,
     item: &Candidate,
     mut target: overlapping_uploads::Target,
@@ -2086,8 +2124,18 @@ async fn process(
     let matches = target.matching(item.fingerprint);
     let retry_cleanup = target.delete_after
         && matches.is_some_and(|entry| entry.direction == TransferDirection::Upload);
+    let prior = cleanup::previous(cleanup_history.as_deref(), &target);
+    let mut edited = None;
+    if matches.is_some()
+        && !retry_cleanup
+        && !item.baseline_only
+        && let Some((_, expected)) = prior
+    {
+        edited = cleanup::compare(&parent, &item.relative, item.fingerprint, expected)?;
+    }
     if let Some(entry) = matches
         && !retry_cleanup
+        && edited.is_none()
     {
         let mut current = &entry.album_name;
         for desired in std::iter::once(&album).chain(&target.also_assign) {
@@ -2106,7 +2154,19 @@ async fn process(
                 .mapping
                 .validate_stored(&updated)
                 .map_err(io::Error::other)?;
+            let next = if let (Some((_, token)), Some(journal)) =
+                (prior, cleanup_history.as_deref_mut())
+            {
+                Some(cleanup::prepare(journal, prior, &row, token)?)
+            } else {
+                None
+            };
             target.commit(storage, MappingWrite::MappingOnly(row))?;
+            if let (Some((old, _)), Some(journal)) = (prior, cleanup_history)
+                && Some(old) != next
+            {
+                journal.forget(&old);
+            }
         }
         return Ok(Outcome::Unchanged);
     }
@@ -2119,7 +2179,10 @@ async fn process(
         .file_name()
         .and_then(OsStr::to_str)
         .ok_or_else(|| io::Error::other("invalid media filename"))?;
-    let selected = parent.open_file(OsStr::new(name))?;
+    let selected = match edited {
+        Some(file) => file,
+        None => parent.open_file(OsStr::new(name))?,
+    };
     if let Some((id, change)) = source
         .removal_replacements
         .get(&source.path_key(&item.relative))
@@ -2246,7 +2309,24 @@ async fn process(
             tombstone_expires_at_utc: None,
         })
         .map_err(io::Error::other)?;
+    let next = if let (Some(original), Some(journal)) =
+        (&original_digest, cleanup_history.as_deref_mut())
+    {
+        Some(cleanup::prepare(
+            journal,
+            prior,
+            &row,
+            cleanup::token(original),
+        )?)
+    } else {
+        None
+    };
     target.commit(storage, MappingWrite::CompletedTransfer(row))?;
+    if let (Some((old, _)), Some(journal)) = (prior, cleanup_history.as_deref_mut())
+        && Some(old) != next
+    {
+        journal.forget(&old);
+    }
     (progress.observer.completed)(CompletedTransfer::Uploaded {
         path: &full,
         album: &album,
@@ -2263,6 +2343,9 @@ async fn process(
                 .file(&target.relative)
                 .map_err(io::Error::other)?;
             committed(storage.try_delete_mapping(key))?;
+            if let (Some(key), Some(journal)) = (next, cleanup_history) {
+                journal.forget(&key);
+            }
             Ok(())
         })();
         return Ok(Outcome::Uploaded(cleanup.err().map(|error| {

@@ -57,6 +57,14 @@ closed, without a pathname-based fallback. A protected quarantine may retain a
 mismatched entry after a failed safe restoration; this preserves data rather than
 silently replacing a newly created path.
 
+For irreversible upload cleanup, the worker must exclude writers while
+it compares the final digest and removes the original. A Linux read lease
+on a FUSE inode cannot establish this property for the backing file.
+Both [Documents portal probes](../tools/rust-qa/prototype/cleanup_open_writer.md)
+observed a lease while a host writer was active. Refuse this operation
+on FUSE even when the shared lock succeeds. Continue evaluating ordinary
+uploads and recoverable moves separately.
+
 Linux reuses protected outer containers in a per-root cache of up to 64 parent
 directory identities. Eviction closes cached handles; active operations retain
 their own handles. Revisiting an evicted directory creates a fresh container

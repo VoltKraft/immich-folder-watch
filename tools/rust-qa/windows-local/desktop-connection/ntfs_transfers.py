@@ -34,6 +34,13 @@ def exercise(area, worker, env, reports, errors):
                 errors[case] = dict(exit=result.returncode, log=result.stderr[-1800:])
                 continue
             reports[case] = dict(worker=image, result=json.loads(result.stdout))
+            if case == 'cleanup_open_writer':
+                result = subprocess.run([*command[:-1], '--keep-after-upload'], cwd=area, env=env,
+                                        encoding='utf-8', capture_output=True, timeout=300)
+                if result.returncode:
+                    errors[case] = dict(exit=result.returncode, log=result.stderr[-1800:])
+                    continue
+                reports[case]['keep'] = json.loads(result.stdout)
         except (ValueError, OSError, subprocess.TimeoutExpired) as error:
             errors[case] = type(error).__name__
 
@@ -48,7 +55,29 @@ def verify_writer(result, worker):
         raise ValueError('Missing shared-writer retention or verified retry.')
 
 
-def verify(reports, worker, revision, *, open_writer=True):
+def verify_keep(result, worker, originals):
+    if result['workerSha256'] != worker or len(result['cases']) != 4:
+        raise ValueError('Different worker or missing keep-after-upload case.')
+    names = ('unchanged', 'edited', 'refused', 'baseline')
+    expected = ([201], [201, 201], [201, 201, 200], None)
+    for row, name, statuses in zip(result['cases'], names, expected, strict=True):
+        edited = name in ('edited', 'refused')
+        if (row['case'] != name or row['quietRestart'] is not True or row['restoredMtime'] is not True
+                or row.get('uploadStatuses') != statuses or row['originals'] != (originals if edited else originals[:1])
+                or not row['committedBeforeEdit']
+                or (row['finalClock'] <= row['committedBeforeEdit'] if edited
+                    else row['finalClock'] != row['committedBeforeEdit'])):
+            raise ValueError('Unexpected retained upload history in ' + name)
+        if name == 'baseline':
+            if (row['mode'] != 'uploadNew' or row['independentFile'] is not True
+                    or [row['previousSha256'], row['localSha256']] != originals):
+                raise ValueError('An offline replacement must stay outside the new upload queue.')
+        elif (row['retainedAfterClose'] is not True or row['asset'] != row['originals'][-1]
+              or row['refusedAssignments'] != (originals[1:] if name == 'refused' else [])):
+            raise ValueError('Missing retained file or incorrect album retry.')
+
+
+def verify(reports, worker, revision, *, open_writer=True, keep=True):
     expected = set(CASES) if open_writer else set(CASES) - {'cleanup_open_writer'}
     if set(reports) != expected:
         raise ValueError('Missing or unexpected transfer trial.')
@@ -63,6 +92,8 @@ def verify(reports, worker, revision, *, open_writer=True):
         data[name] = result
     if open_writer:
         verify_writer(data['cleanup_open_writer'], worker)
+        if keep:
+            verify_keep(reports['cleanup_open_writer']['keep'], worker, data['cleanup_open_writer']['originals'])
     stop = data['connection_stop']
     if (stop['sourceRevision'] != revision or stop['previous'] is not False or stop['watchExit'] != 0
             or stop['statusAfterStop'] or len(stop['mappings']) != 1 or stop['unchangedAfterRestart'] != 1

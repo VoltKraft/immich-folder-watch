@@ -7,6 +7,11 @@ stock GNOME Documents portal and the local NTFS transfer suite. Compare
 the committed time, retention through a write with restored timestamp,
 both server originals and the first quiet restart. Keep the old control
 separate from the two earlier import and graphics checks.
+Use the [Documents portal comparison](../../tools/rust-qa/prototype/flatpak/README.md#a-writer-outside-the-documents-portal)
+without a development override on the replacement. Both providers
+must preserve edits. The provider with shared locks must upload the edit
+on the first scan after disabling deletion. Include the four
+`--keep-after-upload` cases on the local NTFS guest.
 
 Use `c4612411` for the [first backup interruption](../../tools/rust-qa/prototype/shipping-handover/imported_interruption.md)
 control. Compare the next package before and after the first seal,

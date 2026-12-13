@@ -29,6 +29,31 @@ and close, restore the modification time and require the second set of
 bytes and its own album membership before removal. A new process must
 find no transfer work.
 
+## Keep the photo after a blocked cleanup
+
+Run the four `--keep-after-upload` cases with the replacement worker.
+Each case uses a separate temporary profile, inbox and loopback peer.
+The Linux runner passes the flag to the observer inside the same
+isolated container as the live trial.
+
+```sh
+python3 -B tools/rust-qa/prototype/native_watch_container.py "$worker" --open-writer keep-after-upload
+```
+
+After the first transfer, leave a writer open through the failed deletion.
+Write through that handle, close it and restore the old modification time.
+Turn off **Delete after upload** through a fresh settings draft and compare
+the next scan with a separate process restart.
+
+| Case | Required observations |
+| --- | --- |
+| `unchanged` | Rewriting identical bytes leaves the original asset, mapping and clock unchanged. The peer receives only one upload in total. |
+| `edited` | The equal-size edit uploads once. The new ID and clock persist, both remote originals remain in the album and the local inode retains the edit. |
+| `refused` | An HTTP 503 on the edit's album assignment leaves the original mapping and clock intact. The retry receives the edited asset's duplicate ID and completes the assignment. |
+| `baseline` | Move the original outside the inbox and put a different file of the same size and timestamp at its old name before switching to `uploadNew`. Both files survive, and neither of the next two starts uploads the unseen baseline. |
+
+## Platform checks
+
 On Windows the [NTFS trial](../windows-local/desktop-connection/ntfs-unlink.md)
 stages the same live observer with the package and matching test workspace.
 Its writer requests read and write with all three sharing flags.
@@ -46,7 +71,7 @@ probe releases its guard before contacting the peer. Neither a probe
 nor a previous successful transfer authorizes deletion.
 
 The tmpfs trial covers access through the same inode. Repeat on the
-[stock Documents portal](flatpak/README.md#use-an-external-test-folder)
+[Documents portal comparison](flatpak/README.md#a-writer-outside-the-documents-portal)
 with the writer on the host path and the watcher on the chooser grant.
 Record whether the provider refuses the operation or excludes the
 writer. A successful lease on a proxy inode alone cannot establish

@@ -567,6 +567,121 @@ fn write_upload_at(path: &Path, bytes: &[u8], seconds: u64) {
 }
 
 #[tokio::test]
+async fn cleanup_history_counts_only_changed_bytes_toward_the_upload_batch() {
+    for changed in [false, true] {
+        let fixture = Fixture::new();
+        let profile = fixture.0.join("profile");
+        let media = fixture.0.join("media");
+        let photo = media.join("retained.jpg");
+        let modified = 1_600_000_000;
+        write_upload_at(&photo, b"sent", modified);
+        let (mut worker, storage) = fixture.start("uploadAll", 1);
+        let resume = |worker: &mut UploadWorker| {
+            worker
+                .resume_uploads(Directory::open_root(&profile).unwrap(), &profile, &[51; 32])
+                .unwrap();
+        };
+        resume(&mut worker);
+        worker.sources[0].delete_after = true;
+        let server = Server::default();
+        server.original.replace(Some(b"sent".to_vec()));
+        worker.scan_with(&server).await.unwrap();
+        advance(&mut worker);
+        let writer = fs::OpenOptions::new().write(true).open(&photo).unwrap();
+        let first = worker.scan_with(&server).await.unwrap();
+        assert_eq!((first.uploaded, first.failed), (1, 1));
+        drop(writer);
+        let row = fixture.mapping(&worker, "retained.jpg").unwrap();
+        if changed {
+            write_upload_at(&photo, b"edit", modified);
+        }
+        write_upload_at(&media.join("fresh.jpg"), b"new", modified);
+        worker.sources[0].files.clear();
+        worker.sources[0].delete_after = false;
+        worker.batch = 2;
+        worker.enable_upload_batching(Duration::from_secs(3600));
+        resume(&mut worker);
+        worker.scan_with(&server).await.unwrap();
+        advance(&mut worker);
+        let batch = worker.scan_with(&server).await.unwrap();
+        assert_eq!(batch.failed, 0);
+        if changed {
+            assert_eq!((batch.uploaded, batch.waiting_for_upload_batch), (2, 0));
+        } else {
+            assert_eq!(
+                (
+                    batch.uploaded,
+                    batch.unchanged,
+                    batch.waiting_for_upload_batch
+                ),
+                (0, 1, 1)
+            );
+            let current = fixture.mapping(&worker, "retained.jpg").unwrap();
+            assert_eq!(
+                current.last_synchronized_at_utc,
+                row.last_synchronized_at_utc
+            );
+        }
+        assert!(photo.exists());
+        storage.shutdown().unwrap();
+    }
+}
+
+#[test]
+fn cleanup_history_bounds_abandoned_proposals_and_keeps_account_scope() {
+    let fixture = Fixture::new();
+    let profile = fixture.0.join("profile");
+    let (worker, storage) = fixture.start("uploadAll", 1);
+    let open = |account: &str| {
+        cleanup::History::open(
+            Directory::open_root(&profile).unwrap(),
+            &profile,
+            &[51; 32],
+            account,
+        )
+        .unwrap()
+    };
+    let mut history = open(&worker.account);
+    let mapping = worker.sources[0].mapping().unwrap();
+    let time = utc(SystemTime::UNIX_EPOCH).unwrap();
+    let row = |seconds| {
+        mapping
+            .validate_entry(RawEntry {
+                account_scope: Some(worker.account.clone()),
+                source_path: Some(fixture.media_source_label().to_str().unwrap().to_owned()),
+                relative_path: Some("one.jpg".to_owned()),
+                asset_id: Some("one".to_owned()),
+                album_name: Some("Test".to_owned()),
+                file_size: 4,
+                last_write_time_utc: time,
+                direction: TransferDirection::Upload as i32,
+                status: EntryStatus::Synchronized as i32,
+                last_synchronized_at_utc:
+                    utc(SystemTime::UNIX_EPOCH + Duration::from_secs(seconds)).unwrap(),
+                tombstone_expires_at_utc: None,
+            })
+            .unwrap()
+    };
+    let original = cleanup::prepare(&mut history, None, &row(1), [1; 32]).unwrap();
+    for seconds in 2..12 {
+        cleanup::prepare(
+            &mut history,
+            Some((original, [1; 32])),
+            &row(seconds),
+            [2; 32],
+        )
+        .unwrap();
+        history = open(&worker.account);
+        assert_eq!(history.observed_count(), 2);
+    }
+    assert_eq!(open("another-account").observed_count(), 0);
+    history.forget(&original);
+    history.save().unwrap();
+    assert_eq!(open(&worker.account).observed_count(), 1);
+    storage.shutdown().unwrap();
+}
+
+#[tokio::test]
 async fn watch_waits_for_real_uploads_and_keeps_the_deadline_for_a_partial_tail() {
     let fixture = Fixture::new();
     fixture.write("mapped.jpg", b"mapped");

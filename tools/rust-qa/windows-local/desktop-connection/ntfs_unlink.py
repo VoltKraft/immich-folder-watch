@@ -110,7 +110,7 @@ def stage(job, qa, archive, expected, revision, files):
     return dict(archiveSha256=sha, compilerSha256=manifest['compilerSha256'], harnesses=selected,
                 alignment54=True, lateLogClaim=True, guardTests=True, profileMediaSha256=files['ntfs_profile_media.py'],
                 transferSha256=files['ntfs_transfers.py'], indexTests=revision not in PRE_INDEX,
-                writerSha256=files['cleanup_open_writer.py'])
+                writerSha256=files['cleanup_open_writer.py'], keepAfterUpload=True)
 
 
 def verify_names(names, *, alignment54=False):
@@ -247,7 +247,8 @@ def verify(inputs, report):
         if writer and workspace['writerSha256'] != inputs['files']['cleanup_open_writer.py']:
             raise ValueError('Different NTFS shared-writer observer in the workspace receipt.')
         runpy.run_path(str(HERE/'ntfs_transfers.py'))['verify'](
-            report['transfers'], inputs['files']['app/'+WORKER], inputs['revision'], open_writer=writer)
+            report['transfers'], inputs['files']['app/'+WORKER], inputs['revision'], open_writer=writer,
+            keep=workspace.get('keepAfterUpload', False))
 
 
 def run_exact_tests(area, env, report):

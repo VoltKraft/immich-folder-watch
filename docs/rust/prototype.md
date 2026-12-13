@@ -240,6 +240,23 @@ file again. It uses the returned ID to reconcile the overlapping albums. A
 refused assignment keeps the file on disk. A replacement can therefore have
 its own album membership while the earlier photo keeps its existing memberships.
 
+With **Delete after upload**, close editors that still have the photo open
+for writing. The worker records the upload, keeps the file and retries
+after it can exclude writers. It verifies the current bytes again before
+deleting anything. On Linux a FUSE mount, including a Documents portal
+path, can hide writers on the underlying file. The worker keeps that file
+and reports the reason. Turn off deletion or select a
+[directly accessible test folder](../../tools/rust-qa/prototype/flatpak/README.md#use-an-external-test-folder).
+Changing a saved folder path can cause another transfer.
+
+For new uploads awaiting cleanup, the private profile keeps a digest
+of the confirmed contents and a reference to the exact upload mapping.
+If you turn off deletion, the worker can recognize an edit even when
+the size and modification time stayed the same. An existing file at
+the start of **Upload new** still belongs to the initial baseline.
+Earlier versions did not save this digest. Keep a separate copy of
+any edits made while cleanup was pending in an older version.
+
 Older Rust prototypes could record the photo under both folders. After an edit,
 the worker keeps both original SQLite rows and updates them together when their
 asset IDs, sizes and modification times agree. It keeps the local original

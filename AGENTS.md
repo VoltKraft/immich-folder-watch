@@ -420,6 +420,10 @@ With a [shared writer](tools/rust-qa/prototype/cleanup_open_writer.md),
 hold the original open for two cleanup retries. Check the account clock,
 the equal-size edit with restored time, both originals and a quiet restart
 on Linux and on the local NTFS desktop.
+After turning deletion off, check unchanged and edited bytes, a refused
+album assignment and the new-file baseline after an offline replacement.
+Repeat the [host writer and portal grant](tools/rust-qa/prototype/flatpak/README.md#a-writer-outside-the-documents-portal)
+with both the stock provider and the private shared-lock control.
 When both overlapping sources request cleanup, [check the album IDs](tools/rust-qa/prototype/overlap_cleanup_albums.py)
 after a same-size, same-time replacement and after a refused assignment.
 For [transfer history after the server reply](tools/rust-qa/prototype/README.md#transfer-history-after-immich-returns-the-asset-id),

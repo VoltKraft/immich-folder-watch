@@ -420,7 +420,7 @@ impl Journal {
             .into()
     }
 
-    fn open_named(
+    pub(super) fn open_named(
         directory: Directory,
         path: &Path,
         profile: &[u8; 32],

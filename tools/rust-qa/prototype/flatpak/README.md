@@ -462,6 +462,54 @@ In a named bidirectional folder, the worker fetched the existing originals
 again. The files on disk and the Immich album kept their identities in both
 trials. [Existing transfer history after a path change](#existing-transfer-history-after-a-path-change).
 
+### A writer outside the Documents portal
+
+For **Delete after upload**, a lease on the grant can miss a writer on
+the original file. Keep cleanup off on these grants. To use local
+cleanup, grant the specific host folder and select its direct path as
+described above. Verify the local and server originals before changing
+an existing source.
+
+Run the [writer trial](portal_writer.py) in a fresh private GNOME
+installation. Supply the verified x64 Flatpak and adjacent `build.json`,
+a new evidence directory and the [reviewed private portal](../../../../docs/rust/rw02-portal-upstream.md#executed-build-and-fuse-evidence).
+Each invocation creates its own home, installation, network namespace
+and synthetic files. The temporary portal binding affects only that run.
+
+```sh
+set -eu
+observer=tools/rust-qa/prototype/flatpak/gnome_trial.py
+documents_binary=artifacts/rust/portal-reference-build/sdk-flock-03/build/document-portal/xdg-document-portal
+python3 -B "$observer" --mode writer-cleanup --output "$results/stock" "$bundle"
+python3 -B "$observer" --mode writer-cleanup --patched-documents "$documents_binary" \
+  --output "$results/qualified" "$bundle"
+```
+
+Use `--mode writer-portal` for the provider comparison alone. It records
+`writer.json` before, during and after a writable open of the host file.
+The installed app must see the measured grant inode. A direct read lease
+must fail while the writer is open. The result `host-writer-missed` means
+the proxy still allowed a lease. A passed measurement establishes no
+permission to remove the file. The ordinary repair trial also runs this
+comparison.
+
+In `writer-cleanup`, the installed worker contacts a synthetic loopback
+peer. Require the stock portal's shared-lock refusal and an independent
+upload. With the qualified portal require one verified upload, a visible
+FUSE cleanup refusal, and the same mapping and account clock on restart.
+The writer changes bytes without changing size and restores the original
+timestamp. Check the original inode and retained edit after both refusals.
+After disabling cleanup require immediate upload of the edit, both
+originals on the peer, one current mapping and no further transfers.
+
+For a development comparison add `--development-worker "$worker"`. The
+test copies the read-only input into the disposable app data directory,
+runs it with the installed permissions and records both worker hashes.
+Use `--expect-stale-edit` only with the qualified portal to reproduce the
+older worker's missed edit. That control requires one unchanged result
+before advancing the timestamp and requiring the second upload.
+For candidate evidence omit both options.
+
 ## Build from a portable archive
 
 The local builder sets both the OSTree commit time and the unsigned bundle's

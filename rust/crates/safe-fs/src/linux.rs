@@ -707,6 +707,15 @@ impl UploadLease {
         const F_SETLEASE: c_int = 1024;
         const F_RDLCK: c_int = 0;
         const F_SETOWN: c_int = 8;
+        // A FUSE lease protects the proxy inode. The Documents portal can
+        // grant both flock and a read lease while a host writer holds the
+        // backing file. Neither operation then authorizes its removal.
+        const FUSE_SUPER_MAGIC: i64 = 0x6573_5546;
+        if filesystem_type(&selected.file)? == FUSE_SUPER_MAGIC {
+            return Err(denied(
+                "Cannot verify writers through FUSE. Local file retained. Use a directly accessible folder or turn off deletion after upload.",
+            ));
+        }
         // Use a separate open description. Dropping it releases the lease
         // on every exit, without affecting the upload reader or its clones.
         let file = read_pinned(&selected.file)?;
