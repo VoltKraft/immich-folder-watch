@@ -39,6 +39,8 @@ the same window state. The [import cases](gnome_graphics_import.py)
 delay a confirmed operation before the worker starts. Verify the original
 D-Bus owner, exactly one import, unchanged donor and either one upload
 in the selected destination or a clean exit with no watcher.
+After the upload require a new frame and the accessible Quit button
+with the same destination owner and watcher before invoking Quit.
 The [IME trial](gnome_ime.py) uses IBus Anthy to compose a Japanese album
 name, then checks the transfer and mapping after restart. Run the
 [Orca traversal](gnome_reader.md) separately in both editor languages.

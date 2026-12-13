@@ -151,7 +151,14 @@ def check(mode, app, worker, display, events, log, control, watcher, peer, offer
             wait_for(lambda: peer.uploads, 20, 'Upload after import')
             assert watcher() == active and peer.uploads == [PHOTO]
             report.update(watcherPid=active, destinationActivation=True)
-            assert Atspi.Action.do_action(control('Quit'), 0)
+            # The peer sees the request before the UI presents its next
+            # frame. Resolve the action in that new accessibility tree.
+            frames = events.read_bytes().count(b'F')
+            button = wait_for(lambda: events.read_bytes().count(b'F') > frames and shown('Quit'),
+                              15, 'No presented Quit action after the imported upload')
+            assert election() == changed and watcher() == active and peer.uploads == [PHOTO]
+            report['presentedAfterUpload'] = events.read_bytes().count(b'F') - frames
+            assert Atspi.Action.do_action(button, 0)
         assert app.wait(timeout=15) == 0
         assert not Path(f'/proc/{pid}').exists()
         assert single_import(calls('import-legacy'), app.pid, offer) == pid

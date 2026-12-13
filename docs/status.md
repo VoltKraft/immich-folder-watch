@@ -2473,6 +2473,41 @@ both profile selections worked. See `reentry-worker-02` and
 cross-check passed. Repeat with the release build. This focused review
 and the Windows foreground review leave final integration review open.
 
+### Desktop controls before the 25221fec retest
+
+The [new package jobs](https://github.com/VoltKraft/immich-folder-watch/commit/25221fec504d627563d0a3a29d1b8dc0cbdf080f/checks)
+target the tray handoff and Linux manual import guidance. The
+[Job Notebook source review](rust/job-notebook-isolation.md) found
+independent identities, settings and activation paths. Its earlier
+native results cover different revisions. Repeat the two x64 runs
+on this exact package. The updated [Windows reader observer](../tools/rust-qa/prototype/shipping-handover/windows/screen-reader.md)
+can select the visible Connection tab once before recording speech.
+All 11 observer tests passed, including the composed PowerShell and
+the isolated selection controls. A guest speech run remains required.
+
+At `db0ade09`, GNOME Shell 51.2 passed Orca in both languages with
+two Tab actions and protected lengths 1, 2 and 3. Both exits were normal
+and neither changed settings. Anthy composed and committed `あ`. The
+saved key display trial passed. See `orca-en`, `orca-de`, `ime` and
+`gnome-key-display` under the revision's `local-1213/checks/`.
+The signed 3.0.4 comparisons recorded 1/2/2 mappings with the portable
+return and 1/2/3 with the installed update. The separate same-profile
+return preserved both mappings through WAL recovery and queued zero
+changed files. The missing lock was refused. See `portable-return-2.json`,
+`updated-return-2.json` and `same-profile/result.json`.
+
+On the same portable pair, the software Vulkan control, single loss,
+driver outage, two losses and Quit during a confirmed import passed.
+The original `graphics-final-complete` run received one upload but the
+observer attempted to invoke an absent accessibility node immediately
+after the HTTP request. The [updated observer](../tools/rust-qa/prototype/gnome_graphics_import.py)
+requires a new frame and resolves Quit before checking the destination
+owner and original watcher again. Both repeats (`graphics-final-complete-02`
+and `-03`) passed with one and three additional frames respectively.
+Each confirmed one import, unchanged donor and exactly one upload,
+then exited successfully. The observer tests passed. This covers the
+software Vulkan path. Physical graphics device recovery remains separate.
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`
