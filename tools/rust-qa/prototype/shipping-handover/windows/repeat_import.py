@@ -146,7 +146,8 @@ def local_reservation_trial(worker, link, claim, choice):
     assert first.parent == second.parent == LOCAL and first != second
     assert json.loads(link.read_bytes()) == claim == json.loads((second/'legacy-import.json').read_bytes())
     assert trial['digest'](link) == choice['selection'] and choice['path'] == str(second)
-    assert trial['digest'](CLAIM) == claim['previousSelection']
+    first_bytes = CLAIM.read_bytes()
+    assert hashlib.sha256(first_bytes).hexdigest() == claim['previousSelection']
     marker = (second/'prototype-v1').read_bytes()
     assert marker == b'Immich Folder Watch imported profile v1\n'
     device, real_id = directory_id(second)
@@ -190,18 +191,52 @@ def local_reservation_trial(worker, link, claim, choice):
     write(orphan, compact(parent))
     token = trial['digest'](orphan)
     destination, stage = scratch/'immich-folder-watch-imported-3', scratch/'ifw-import-43-315'
-    pending = dict(version=1, source=claim['source'], previousDestination=str(shadow),
-                   retainedDestinations=[str(first), str(shadow)], previousSelection=token,
-                   destination=str(destination), stagingName=stage.name)
     root, fence = shadow/reservation['NAME'], active/'settings-transactions'
     paths = dict(destination=destination/'child', stage=stage/'child')
-    checks = {}
+    checks, visible, damage = {}, {}, {}
+
+    def refusals(*, connected=False, staged=False):
+        names = {link, CLAIM} if connected else {link}
+        assert set(REGISTRY.iterdir()) == names and os.path.lexists(stage) == staged
+        assert not os.path.lexists(destination) and not os.path.lexists(paths['stage'])
+        before_files = inventory(scratch), inventory(REGISTRY)
+        errors = {key: {verb: selected(worker, '--profile', path, verb, refused=True)
+                        for verb in ('select-profile', 'describe')} for key, path in paths.items()}
+        assert before_files == (inventory(scratch), inventory(REGISTRY))
+        assert set(REGISTRY.iterdir()) == names and os.path.lexists(stage) == staged
+        assert not os.path.lexists(destination) and not os.path.lexists(paths['stage'])
+        return errors
+
     with temporary_registration(REGISTRY, isolated):
         assert set(REGISTRY.iterdir()) == {REGISTRY/link.name}
         refusal = selected(worker, 'select-profile', '--offer-import', refused=True)
         assert 'disconnected successor records' in refusal
         controls = {key: selected(worker, '--profile', path, 'select-profile') for key, path in paths.items()}
         assert controls == {key: dict(path=str(path), selection=None) for key, path in paths.items()}
+        assert not os.path.lexists(destination) and not os.path.lexists(stage)
+
+        # A visible, pre-registration stage must suffice without either local record.
+        # Model only the metadata that identifies the copy. Never copy a database.
+        stage.mkdir(mode=0o700)
+        (stage/'active').mkdir(mode=0o700)
+        stage_id, stage_active = identity(stage), identity(stage/'active')
+        pending = dict(parent, previousDestination=str(shadow), previousSelection=token,
+                       retainedDestinations=[str(first), str(shadow)], destination=str(destination),
+                       stagingName=stage.name, destinationId=stage_id, activeId=stage_active,
+                       sourceGeneration=hashlib.sha256(b'IFW synthetic third generation').hexdigest())
+        write(stage/'prototype-v1', marker)
+        write(stage/'legacy-import.json', compact(pending))
+        assert not root.exists() and not fence.exists()
+        visible['receipt'] = refusals(staged=True)
+        for name in ('prototype-v1', 'legacy-import.json'):
+            (stage/name).rename(scratch/name)
+        assert set(stage.iterdir()) == {stage/'active'}
+        visible['missingReceipt'] = refusals(staged=True)
+        for name in ('prototype-v1', 'legacy-import.json'):
+            (scratch/name).rename(stage/name)
+        parked = scratch/'offline-copy'
+        stage.rename(parked)
+
         write(root, compact(dict(activeId=parent['activeId'], successor=pending)))
         write(fence, compact(dict(format='ifw-retired-import-v1', successor=pending)))
         for case, absent in [('both', None), ('rootOnly', fence), ('fenceOnly', root)]:
@@ -209,20 +244,38 @@ def local_reservation_trial(worker, link, claim, choice):
                 absent.rename(scratch/absent.name)
             try:
                 assert root.exists() == (case != 'fenceOnly') and fence.exists() == (case != 'rootOnly')
-                checks[case] = {key: {verb: selected(worker, '--profile', path, verb, refused=True)
-                                      for verb in ('select-profile', 'describe')} for key, path in paths.items()}
-                assert set(REGISTRY.iterdir()) == {REGISTRY/link.name}
-                assert not os.path.lexists(destination) and not os.path.lexists(stage)
+                checks[case] = refusals()
             finally:
                 if absent:
                     assert not os.path.lexists(absent)
                     (scratch/absent.name).rename(absent)
+
+        # Reconnect the chain with a copy of the exact first claim, still without
+        # pending-v1. The earlier-login refusal distinguishes a reachable chain.
+        write(CLAIM, first_bytes)
+        connected = selected(worker, '--profile', first, '--expect-profile', claim['previousSelection'],
+                             'select-profile', '--background', refused=True)
+        assert 'reserved for an earlier import' in connected
+        for case, broken in [('damagedRoot', root), ('damagedFence', fence)]:
+            saved = scratch/broken.name
+            broken.rename(saved)
+            try:
+                write(broken, b'{')
+                damage[case] = refusals(connected=True)
+            finally:
+                if os.path.lexists(broken):
+                    broken.rename(scratch/('damaged-' + broken.name))
+                saved.rename(broken)
+        assert CLAIM.read_bytes() == first_bytes
+        assert identity(parked) == stage_id and identity(parked/'active') == stage_active
     after = fingerprint()
     assert before == after and selected(worker, 'select-profile') == choice
     return dict(simulated=True, workerSha256=trial['digest'](worker), before=before, after=after,
                 shadow=str(shadow), rootId=directory_id(shadow)[1], activeId=directory_id(active)[1],
                 orphanSha256=trial['digest'](orphan), rootSha256=trial['digest'](root), fenceSha256=trial['digest'](fence),
-                offerRefusal=refusal, controls=controls, checks=checks)
+                stageId=directory_id(parked)[1], stageActiveId=directory_id(parked/'active')[1],
+                stageSha256=trial['digest'](parked/'legacy-import.json'), connectedRefusal=connected,
+                visibleStage=visible, connectedDamage=damage, offerRefusal=refusal, controls=controls, checks=checks)
 
 
 def fresh(roundtrip, port, gui, saved):

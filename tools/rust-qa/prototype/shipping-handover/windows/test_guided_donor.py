@@ -27,14 +27,16 @@ class LocalReservation(unittest.TestCase):
         self.worker.write_bytes(b'not executable')
         self.digest = self.module['trial']['digest']
         identity = lambda p: [1]*8 + list(p.stat().st_ino.to_bytes(16, 'big'))
-        self.old = dict(destination=str(self.first), destinationId=identity(self.first))
+        self.old = dict(version=1, source=str(self.module['SOURCE']),
+                        destination=str(self.first), destinationId=identity(self.first))
         self.claim = self.module['CLAIM']
         self.claim.write_text(json.dumps(self.old))
         self.token = self.digest(self.claim)
         self.link = self.registry/('successor-' + self.token + '.json')
         self.new = dict(version=1, source=str(self.module['SOURCE']), destination=str(self.second),
                         destinationId=identity(self.second), activeId=identity(self.second/'active'),
-                        previousDestination=str(self.first), previousSelection=self.token)
+                        previousDestination=str(self.first), retainedDestinations=[str(self.first)],
+                        previousSelection=self.token)
         self.link.write_text(json.dumps(self.new))
         (self.second/'legacy-import.json').write_bytes(self.link.read_bytes())
         (self.second/'prototype-v1').write_bytes(b'Immich Folder Watch imported profile v1\n')
@@ -49,7 +51,10 @@ class LocalReservation(unittest.TestCase):
         if args == ('select-profile',):
             self.check_restored()
             return self.choice
-        self.assertEqual(list(self.registry.iterdir()), [self.link])
+        connected = self.claim.exists()
+        self.assertEqual(set(self.registry.iterdir()), {self.claim, self.link} if connected else {self.link})
+        if connected:
+            self.assertEqual(self.digest(self.claim), self.token)
         record = json.loads(self.link.read_bytes())
         shadow = Path(record['destination'])
         self.assertNotEqual(shadow, self.second)
@@ -61,17 +66,49 @@ class LocalReservation(unittest.TestCase):
             return 'The import registry has disconnected successor records.'
         root = shadow/'pending-successor-v1.json'
         fence = shadow/'active/settings-transactions'
+        stage = shadow.parent/'ifw-import-43-315'
+        destination = shadow.parent/'immich-folder-watch-imported-3'
+        if args[-1] == '--background':
+            self.assertTrue(connected and refused)
+            self.assertEqual(args, ('--profile', self.first, '--expect-profile', self.token,
+                                    'select-profile', '--background'))
+            return 'This location is reserved for an earlier import. Launch the desktop normally to open the current copy.'
+        self.assertEqual(args[0], '--profile')
+        self.assertIn(args[1], (stage/'child', destination/'child'))
+        self.assertFalse(destination.exists())
         if not refused:
-            self.assertFalse(root.exists() or fence.exists())
+            self.assertFalse(root.exists() or fence.exists() or stage.exists() or connected)
             self.assertEqual(args[-1], 'select-profile')
             return dict(path=str(args[1]), selection=None)
         self.assertIn(args[-1], ('select-profile', 'describe'))
-        self.attempts.append((root.exists(), fence.exists()))
-        for file in (root, fence):
-            if file.exists():
-                pending = json.loads(file.read_bytes())['successor']
+        if stage.exists():
+            self.assertFalse(connected or root.exists() or fence.exists())
+            if (stage/'legacy-import.json').exists():
+                case = 'receipt'
+                self.assertTrue((stage/'prototype-v1').is_file())
+                pending = json.loads((stage/'legacy-import.json').read_bytes())
                 self.assertEqual(pending['previousSelection'], self.digest(self.link))
-                self.assertIn(args[1].parent.name, [Path(pending['destination']).name, pending['stagingName']])
+                self.assertEqual(pending['destination'], str(destination))
+                self.assertEqual(pending['stagingName'], stage.name)
+                self.assertEqual(pending['destinationId'][8:], list(stage.stat().st_ino.to_bytes(16, 'big')))
+            else:
+                case = 'missingReceipt'
+                self.assertEqual(set(stage.iterdir()), {stage/'active'})
+        else:
+            parked = shadow.parent/'offline-copy'
+            pending = json.loads((parked/'legacy-import.json').read_bytes())
+            if connected:
+                self.assertNotEqual(root.read_bytes() == b'{', fence.read_bytes() == b'{')
+                case = 'damagedRoot' if root.read_bytes() == b'{' else 'damagedFence'
+            else:
+                case = {(True, True): 'both', (True, False): 'rootOnly', (False, True): 'fenceOnly'}[
+                    (root.exists(), fence.exists())]
+            for file in (root, fence):
+                if file.exists() and file.read_bytes() != b'{':
+                    self.assertEqual(json.loads(file.read_bytes())['successor'], pending)
+        self.attempts.append((case, args[1].parent.name, args[-1]))
+        if stage.exists() or (connected and args[1].parent == stage):
+            return 'Restore the previous import before choosing this directory.'
         return 'This folder belongs to the installed application. Choose a separate prototype profile.'
 
     def probe(self, observe):
@@ -96,6 +133,25 @@ class LocalReservation(unittest.TestCase):
         self.probe(self.observe)
         self.check_restored()
 
+    def test_restore_if_connected_probe_times_out_or_visible_copy_changes(self):
+        def timeout(worker, *args, **kwargs):
+            if args[-1] == 'describe' and self.claim.exists():
+                raise TimeoutError('damaged record')
+            return self.observe(worker, *args, **kwargs)
+
+        def modified(worker, *args, **kwargs):
+            result = self.observe(worker, *args, **kwargs)
+            if args[-1] == 'describe' and args[1].parent.is_dir():
+                args[1].touch()
+            return result
+
+        with self.assertRaises(TimeoutError):
+            self.probe(timeout)
+        self.check_restored()
+        with self.assertRaises(AssertionError):
+            self.probe(modified)
+        self.check_restored()
+
     def test_native_drive_paths_are_bound_to_the_private_test_area(self):
         trial = self.probe(self.observe)
         local = r'C:\Users\ifw-ui\AppData\Local'
@@ -109,9 +165,11 @@ class LocalReservation(unittest.TestCase):
         digest = lambda obj: hashlib.sha256(json.dumps(obj, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
         identity = lambda key: [1]*8 + list(trial[key].to_bytes(16, 'big'))
         orphan = dict(new, destination=shadow, destinationId=identity('rootId'), activeId=identity('activeId'))
-        successor = dict(version=1, source=new['source'], previousDestination=shadow, destination=third,
+        successor = dict(orphan, previousDestination=shadow, destination=third,
+                         destinationId=identity('stageId'), activeId=identity('stageActiveId'),
+                         sourceGeneration=hashlib.sha256(b'IFW synthetic third generation').hexdigest(),
                          stagingName=stage, retainedDestinations=[old['destination'], shadow], previousSelection=digest(orphan))
-        trial.update(shadow=shadow, orphanSha256=digest(orphan),
+        trial.update(shadow=shadow, orphanSha256=digest(orphan), stageSha256=digest(successor),
                      controls=dict(destination=dict(path=third + r'\child', selection=None),
                                    stage=dict(path=scratch + '\\' + stage + r'\child', selection=None)),
                      rootSha256=digest(dict(activeId=identity('activeId'), successor=successor)),
@@ -123,9 +181,12 @@ class LocalReservation(unittest.TestCase):
         with self.assertRaises(AssertionError):
             self.verify(trial, self.digest(self.worker), repeat)
 
-    def test_all_three_exclusion_cases_and_both_positive_controls_are_bound(self):
+    def test_all_seven_exclusion_cases_and_both_positive_controls_are_bound(self):
         evidence = self.probe(self.observe)
-        self.assertEqual(self.attempts, [(True, True)]*4 + [(True, False)]*4 + [(False, True)]*4)
+        cases = ('receipt', 'missingReceipt', 'both', 'rootOnly', 'fenceOnly', 'damagedRoot', 'damagedFence')
+        self.assertEqual(self.attempts, [(case, path, verb) for case in cases
+                                         for path in ('immich-folder-watch-imported-3', 'ifw-import-43-315')
+                                         for verb in ('select-profile', 'describe')])
         self.check_restored()
         repeat = dict(priorClaim=self.old, newClaim=self.new, newClaimSha256=self.digest(self.link),
                       indexBefore=self.module['reservation']['reservation_index'](self.link),
@@ -134,14 +195,17 @@ class LocalReservation(unittest.TestCase):
         with patch.dict(self.verify.__globals__, PureWindowsPath=Path):
             self.verify(evidence, self.digest(self.worker), repeat)
             for name in ('rootSha256', 'fenceSha256', 'orphanSha256', 'workerSha256', 'controls',
-                         'simulated', 'rootId', 'activeId', 'after', 'offerRefusal'):
+                         'simulated', 'rootId', 'activeId', 'after', 'offerRefusal', 'connectedRefusal',
+                         'stageId', 'stageActiveId', 'stageSha256', 'visibleStage', 'connectedDamage'):
                 with self.subTest(field=name), self.assertRaises(AssertionError):
                     self.verify(dict(evidence, **{name: False if name == 'simulated' else ''}), self.digest(self.worker), repeat)
-            for case in ('both', 'rootOnly', 'fenceOnly'):
-                changed = deepcopy(evidence)
-                changed['checks'][case]['stage'] = 'another error'
-                with self.subTest(case=case), self.assertRaises(AssertionError):
-                    self.verify(changed, self.digest(self.worker), repeat)
+            for key in ('checks', 'visibleStage', 'connectedDamage'):
+                for case in evidence[key]:
+                    for child in ('stage', 'destination'):
+                        changed = deepcopy(evidence)
+                        changed[key][case][child]['describe'] = 'another error'
+                        with self.subTest(case=case, child=child), self.assertRaises(AssertionError):
+                            self.verify(changed, self.digest(self.worker), repeat)
 
 
 class UnregisteredCopy(unittest.TestCase):

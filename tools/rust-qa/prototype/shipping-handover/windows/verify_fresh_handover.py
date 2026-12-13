@@ -181,7 +181,8 @@ def verify_local_reservation(probe, worker, repeat):
     for key, record in [('firstId', old), ('secondId', new)]:
         assert before[key] == int.from_bytes(bytes(record['destinationId'][8:]), 'big')
     ids = [before[k] for k in ('registryId', 'claimId', 'linkId', 'firstId', 'secondId')]
-    ids += [probe['rootId'], probe['activeId'], before['index']['directoryId'], before['index']['fileId']]
+    ids += [probe['rootId'], probe['activeId'], probe['stageId'], probe['stageActiveId'],
+            before['index']['directoryId'], before['index']['fileId']]
     assert all(type(i) is int and i > 0 for i in ids) and len(ids) == len(set(ids))
     shadow = PureWindowsPath(probe['shadow'])
     assert shadow.parent.parent == PureWindowsPath(new['destination']).parent/'IFW-QA/portable-import-test'
@@ -197,9 +198,12 @@ def verify_local_reservation(probe, worker, repeat):
     orphan = dict(new, destination=str(shadow), destinationId=identity('rootId'), activeId=identity('activeId'))
     assert probe['orphanSha256'] == digest_object(orphan) != repeat['newClaimSha256']
     destination, stage = shadow.parent/'immich-folder-watch-imported-3', shadow.parent/'ifw-import-43-315'
-    pending = dict(version=1, source=new['source'], previousDestination=str(shadow),
+    pending = dict(orphan, previousDestination=str(shadow),
                    retainedDestinations=[old['destination'], str(shadow)], previousSelection=probe['orphanSha256'],
-                   destination=str(destination), stagingName=stage.name)
+                   destination=str(destination), stagingName=stage.name,
+                   destinationId=identity('stageId'), activeId=identity('stageActiveId'),
+                   sourceGeneration=hashlib.sha256(b'IFW synthetic third generation').hexdigest())
+    assert probe['stageSha256'] == digest_object(pending)
     assert probe['rootSha256'] == digest_object(dict(activeId=identity('activeId'), successor=pending))
     assert probe['fenceSha256'] == digest_object(dict(format='ifw-retired-import-v1', successor=pending))
     assert 'disconnected successor records' in probe['offerRefusal']
@@ -208,6 +212,12 @@ def verify_local_reservation(probe, worker, repeat):
     refusal = 'This folder belongs to the installed application. Choose a separate prototype profile.'
     expected = dict.fromkeys(('select-profile', 'describe'), refusal)
     assert probe['checks'] == {case: dict.fromkeys(paths, expected) for case in ('both', 'rootOnly', 'fenceOnly')}
+    restore = dict.fromkeys(expected, 'Restore the previous import before choosing this directory.')
+    assert probe['visibleStage'] == {case: dict.fromkeys(paths, restore) for case in ('receipt', 'missingReceipt')}
+    assert probe['connectedRefusal'] == ('This location is reserved for an earlier import. '
+                                         'Launch the desktop normally to open the current copy.')
+    assert probe['connectedDamage'] == {case: dict(destination=expected, stage=restore)
+                                        for case in ('damagedRoot', 'damagedFence')}
 
 
 def verify_retained_profiles(report, repeat):

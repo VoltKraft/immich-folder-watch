@@ -821,21 +821,38 @@ login, fourth upload and restart checks.
 The observer models the records used before `pending-v1` was introduced.
 Only the current packaged worker runs. The test uses the second import's
 marker and receipt to make a shadow profile with its own root and active
-directory IDs under the private test area. The temporary registry contains
-only the matching successor link. It has no first receipt or reservation
-index. The observer synthesizes a third destination, staging name and
-the two local records needed for exclusion. The shadow has no copied
-settings or database. No third import takes place.
+directory IDs under the private test area. The temporary registry starts
+with only the matching successor link and never contains a reservation
+index. The test models a third import using the second receipt's metadata,
+a synthetic generation, a proposed destination and a private staging
+directory with its own NTFS root and active IDs. Both test directories
+contain only metadata. No settings or database are copied, no third
+import takes place and no earlier worker runs in this phase.
 
 Check `repeat.localReservation` in the native result. Before adding the
-local records, explicit selection of a child under either proposed path
+stage or local records, explicit selection of a child under either proposed path
 must succeed without creating it. A new import offer must already fail
-because the first receipt is missing. Check both local records together,
-the root reservation alone and the active retirement record alone.
-Each must refuse both `select-profile` and `describe` at both child paths.
-Verify all twelve refusal messages, the simulated receipt digests and
-the original registry, file and directory identities. The restored
-selection must match the second import. This covers the Windows path
+because the first receipt is missing. Inspect these observations in order.
+
+1. In `visibleStage`, leave the first receipt absent and both local
+   records unwritten. Check the stage beside the proposed destination
+   with its linked receipt and marker, then with both files moved aside.
+   Restore both and park the same directory as `offline-copy`.
+2. In `checks`, keep the first receipt absent and the stage offline.
+   Check both records together, the root reservation alone and the
+   active retirement record alone.
+3. In `connectedDamage`, reconnect the prior chain with the original
+   first receipt's exact bytes. Verify the earlier login's refusal.
+   Keep the stage offline. Replace first the shadow's
+   `pending-successor-v1.json`, then `active/settings-transactions`
+   with truncated JSON, restoring each before proceeding.
+
+For each of the seven cases, require refusal of both `select-profile`
+and `describe` with `--profile <destination>\child` and
+`--profile <stage>\child`. Neither child may appear. The host checks
+all 28 refusal messages, the synthetic receipt digests and the original
+registry, file and directory identities. The restored selection must
+match the second import. This covers the Windows path
 exclusions only. The [Linux interruption trial](../README.md#import-an-updated-net-profile-on-gnome)
 uses the original `0bbaf0d7` worker to create an interrupted third import.
 
