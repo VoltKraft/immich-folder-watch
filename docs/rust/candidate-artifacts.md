@@ -1,5 +1,22 @@
 # Private Rust candidate artifacts
 
+## REUSE declaration and source credits at `b38fec32`
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49176426708)
+and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49176430339)
+passed at `b38fec328663985b84575b55d61cb08c5c904332`. All [20 original archives](candidate-b38fec32.sha256)
+matched Actions. The x64 MSI ProductCode is `{74E7DCF7-9402-55BE-A6CF-F7845854B8A3}`.
+Check the [REUSE declaration and author credits](rw02-combined-notices.md#reuse-metadata-and-additional-author-comments)
+against the original source kit.
+
+| Private package | SHA-256 |
+| --- | --- |
+| Windows x64 portable ZIP | `e30be87ef190e3d2d872ee373419784f45848aae773f1d563d02a1c401495819` |
+| Windows x64 MSI 0.2.2155 | `116bdbdfbd2d81967ffa9fd83a7a0f38fdb0c66d7e18cae2469662caaee25199` |
+| Windows ARM64 MSI 0.2.2155 (experimental) | `62ab74cc094b17b11d68c14fab5e5f63bedb63f842732c6e42c77f16bfff099c` |
+| Linux x64 Flatpak | `d584d891d8bba212f53713df3913df64e17a05ff1c38cd238bcce1ef0a3fafe4` |
+| Linux ARM64 Flatpak (experimental) | `7e88284e83e9a38f6de1ba40aa06cefa97c2026928af0ef439128f103b32b8d8` |
+
 ## Keep interrupted settings during handover at `1782c07f`
 
 The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49165586120)

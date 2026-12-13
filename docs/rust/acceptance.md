@@ -19,8 +19,8 @@ establish that the Rust release package built successfully.
 
 | Experimental target | Required build | Rust release evidence |
 | --- | --- | --- |
-| Windows ARM64 | ARM64 MSI | [Private build](candidate-artifacts.md#keep-interrupted-settings-during-handover-at-1782c07f) passed at `1782c07f` |
-| Linux ARM64 | aarch64 Flatpak | [Private build](candidate-artifacts.md#keep-interrupted-settings-during-handover-at-1782c07f) passed at `1782c07f` |
+| Windows ARM64 | ARM64 MSI | [Private build](candidate-artifacts.md#reuse-declaration-and-source-credits-at-b38fec32) passed at `b38fec32` |
+| Linux ARM64 | aarch64 Flatpak | [Private build](candidate-artifacts.md#reuse-declaration-and-source-credits-at-b38fec32) passed at `b38fec32` |
 
 Keep ARM64 test failures, unavailable environments and untested behavior
 visible as diagnostics. They do not block release on their own. Never
@@ -30,10 +30,15 @@ remain available for follow-up.
 
 ## Candidate build evidence
 
-The [next package inputs at b38fec32](../status.md#local-tests-and-package-inputs-at-b38fec32)
-include the [REUSE declaration and revised source credits](rw02-combined-notices.md#reuse-metadata-and-additional-author-comments).
-The local tests passed. Verify the four new packages before updating
-the target table. The following evidence belongs to earlier packages.
+All [four builds at b38fec32](candidate-artifacts.md#reuse-declaration-and-source-credits-at-b38fec32)
+passed. The [package comparisons and 19 initial desktop checks](../status.md#four-private-packages-at-b38fec32)
+verified the revised notices and the first GNOME sessions. Both hosted
+GNOME runs passed. The [Linux worker](../status.md#large-imports-and-settings-recovery-at-b38fec32)
+passed the large imports and all 24 recovery cases. Both [cold boot trials](../status.md#native-linux-cold-boots-at-b38fec32)
+retained the original transfer. The [Windows host tests](../status.md#windows-host-tests-and-earlier-archive-comparison-at-b38fec32)
+cover the drivers. Windows guest trials, installed upgrades, offline
+rebuilds, remaining native checks, resource budgets and review are open.
+The 271 Cargo SPDX conclusions are separate from source byte matches.
 
 All [four builds at 1782c07f](candidate-artifacts.md#keep-interrupted-settings-during-handover-at-1782c07f)
 passed. The [archive and package comparisons](../status.md#package-checks-at-1782c07f)

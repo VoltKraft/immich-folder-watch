@@ -7363,6 +7363,56 @@ matched SHA-256
 | `divergent-save-01/report.json` | `eff7b07076a3b48e1931ed2d62061dc1cb32253d3b3068bd26f10ce437d0e3b3` |
 | `ntfs-inputs-01.json` | `66c8296fbc46f4981e1a194b3123d705fadaa3c509ae8d59d2f591d0eb52da54` |
 
+### Native Linux cold boots at b38fec32
+
+Two [isolated KVM comparisons](../tools/rust-qa/prototype/shipping-handover/powercut-linux/README.md)
+used separate fresh overlays, a verified signed Noble image, the original
+synthetic .NET profile and separate ext4 volumes. The first run cut
+power after the acknowledged import and again after the worker's
+transfer checkpoint. Recovery preserved the original two rows and
+account time. The previous package passed this control too.
+
+The second run stopped the guest after the loopback origin accepted
+the complete upload and before the worker received its reply. The
+origin observed two copies of the request body but only one new asset.
+The retry mapped the existing ID. The next scan found two unchanged
+items with no further upload. The recovery boots shut down normally.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `powercut-ack-01/import-powercut-jzdyhvx1/result.json` | `649d0f508a99455ef861b489beb62ff05c3e7346f117b2832fbf4450708be350` |
+| `powercut-lost-01/import-powercut-htywvxsm/result.json` | `fcb4e793b19e088cc2a4a78469116a08c399887aadb270ffc9a01dce817c1df4` |
+
+### Four private packages at b38fec32
+
+All [four builds](rust/candidate-artifacts.md#reuse-declaration-and-source-credits-at-b38fec32)
+passed. The 20 original archives matched their Actions digests. Both
+hosted GNOME runs passed. Each Windows installer is 0.2.2155. Both
+Linux targets contain the 96 reviewed comment locations and both
+Windows targets contain 81. All four include the 243 original bytes
+of the half declaration. The font and notice comparisons passed.
+The 271 Cargo SPDX conclusions remain open.
+
+All 40 workflow tests, nine reference-link tests and 11 installer pair
+tests passed. The x64 MSI process check matched the independently linked
+DLL byte for byte. The host accepted both installer pairs for separate
+local guest runs. The local GNOME editor passed 19 initial checks,
+including IME, both screen reader languages, device loss, mixed DPI,
+tray activation, Job Notebook and Quit. The installed performance
+inputs matched. That comparison has no timing results yet.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `archives.sha256` | `25514cf63ab27d88cd9fb58dd9e24bd8598733c6a174854533edab25a7cf7c7d` |
+| `package-fonts-01.json` | `c817972c3d70c1678f767c1267154a3f0e0c36fb3dd1a573674762658cb92ec3` |
+| `notice-files-01.json` | `36ba122df9e69bf0483940d228a3f15ce9e69d52efc6199d63b7addec1000f23` |
+| `notice-reference-01/index.json` | `d6ac38b17b5a1e70c68d2e62b016337c950dbbc9cc8a0a8dc7b744fe66c6d285` |
+| `notice-reference-01/matches.json` | `1bb2a918545d01ac634ac89808183f5c6813c25a97559559736586c7e4a7811f` |
+| `deny-repeat/evidence.sha256` | `3c1b7188f29ab74ad2463e788153941327fedc1c3fca7ace7da521553312dee5` |
+| `guard-relink-01/embedded.dll` | `4eae4154cf01481a9766a5321586518693f133ecf2b3701dc359f282aa3200fe` |
+| `msi-pair-01.json` | `c2857af87cf7271c6914cc0f412f3740d1bb2dde4aec3efb11bcfa2b8a653fe9` |
+| `gnome-first-01.sha256` | `8b7c6f77198b5a385d7d2dfe21635cca57de32bf10a5204c1c56d9a5baa2c475` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`
