@@ -60,12 +60,20 @@ def notice_set(package, files, record, notices, revision):
     rule = provenance.source_notices
     prefix = f"crates/{package}-{CRATES[package]['version']}/"
     complete, ranges = set(), {}
+    pending = {}
+    if package == RING:
+        credits = provenance.source_credits(revision)
+        if credits:
+            source = credits[f"{package} v{CRATES[package]['version']}"]
+            require(source['archiveSha256'] == CRATES[package]['checksum'], 'Wrong archive for ring credits')
+            pending = source['files'].copy()
     for path, data in files.items():
         relative = PurePosixPath(path)
         if rule.audit.notice_path(relative):
             complete.add(path)
         elif relative.suffix.lower() in rule.SOURCE_SUFFIXES:
-            rule.note_source(ranges, path, data)
+            rule.note_source(ranges, path, data, pending.pop(path, None))
+    require(not pending, 'Unmatched source credits for ' + package)
     require(complete == NATIVE_NOTICES[package] and ranges == record['sourceAttributions'],
             'Changed notice or source range selection for ' + package)
     complete.add('build.rs' if package == RING else 'sqlite3/sqlite3.h')

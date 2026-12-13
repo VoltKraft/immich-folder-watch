@@ -28,10 +28,26 @@ finally:
 RING = 'ring v0.17.14'
 AUTHORS = 'repository/' + fiat.AUTHORS
 UNKNOWN = 'NOASSERTION'
-# Independent of the package generator. Two dependencies occur only on Linux.
-LINUX_ONLY = {'wayland-scanner v0.31.11', 'xkbcommon-dl v0.4.2'}
+# Independent of the package generator. Four dependencies occur only on Linux.
+LINUX_ONLY = {'fastrand v2.5.0', 'wl-clipboard-rs v0.9.5',
+              'wayland-scanner v0.31.11', 'xkbcommon-dl v0.4.2'}
 SHARED_MIT = '23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3'
 PORT_NOTICES = {
+    'fastrand v2.5.0': {
+        'StackOverflow-credit': 'f14768feb6f9718bc996b64cf74d4616bc5ef2bb9c3181f46b22f26e71a464a0',
+    },
+    'renderdoc-sys v1.1.0': {
+        'RenderDoc-header': '1410e9b8095eb672d8999a5bd8cc8f60512d90ce7d325c289d4629ac38ee00f8',
+    },
+    'skrifa v0.44.0': {
+        'FreeType-FTL.TXT': '08c135755dd589039470f1fdbb400daaabaaa50d0b366d19cebff4d22986baa1',
+        'FreeType-GPLv2.TXT': 'c4120c6752c910c299e3bd9cb3a46ff262c268303ca2069b61f92f10a5656c18',
+        'FreeType-LICENSE.TXT': '2e3bbb7d7c5c396368dd0853a790ec29ce5b8647163dde42a0493fb0d6556b2b',
+        'FreeType-ftcalc-header': 'ff65c1261169323df839fcf50947f202d99a27f10c241497cecb8d498e45e738',
+    },
+    'wl-clipboard-rs v0.9.5': {
+        'wl-clipboard-header': '05be744c90dabf2c29564f71d17c98cc9c30f9910d60b6ff199ee547666c6c6d',
+    },
     'tinystr v0.8.5': {'earlier-tinystr-MIT': SHARED_MIT},
     'tracing-core v0.1.36': {
         'once_cell-MIT': SHARED_MIT,
@@ -120,13 +136,95 @@ def source_tar(archive):
     return path
 
 
-def ring_sources(archive):
-    with tarfile.open(source_tar(archive), 'r:') as kit:
-        item, = [m for m in kit if m.name.endswith('/ring-0.17.14.crate')]
-        require(item.isfile() and item.size < 16 << 20, 'Unexpected ring archive member')
-        raw = kit.extractfile(item).read()
-    require(sha(raw) == fiat.CRATES[fiat.RING]['checksum'], 'Different original ring archive')
-    return fiat.provenance.unpack(raw, 'ring-0.17.14')
+CREDITS = 'tools/rust-qa/combined-profile/source-credits.json'
+CREDITS_SHA256 = 'e443138a7b7483f9846fc7e5245df0bebc0407ef9806e1cf289f88e83da47644'
+LINUX_CREDITS = {'async-process v2.5.0', 'calloop v0.14.5', 'event-listener-strategy v0.5.4',
+                 'petgraph v0.8.3', 'polling v3.11.0', 'rustix v0.38.44', 'rustix v1.1.6',
+                 'wl-clipboard-rs v0.9.5'}
+
+
+def reviewed_credits(revision):
+    """Earlier candidates predate the separate review of unmarked author comments."""
+    git = ['git', '--no-replace-objects', '-C', fonts.ROOT]
+    env = dict(PATH='/usr/bin:/bin', GIT_NO_LAZY_FETCH='1', GIT_ALLOW_PROTOCOL='',
+               GIT_CONFIG_GLOBAL='/dev/null', GIT_CONFIG_NOSYSTEM='1')
+    entry = subprocess.check_output([*git, 'ls-tree', '-z', revision, '--', CREDITS], env=env, timeout=30)
+    if not entry:
+        return {}
+    require(entry.startswith(b'100644 blob '), 'Unexpected source credit mode')
+    data = subprocess.check_output([*git, 'cat-file', 'blob', revision + ':' + CREDITS], env=env, timeout=30)
+    require(sha(data) == CREDITS_SHA256, 'Review changed source credit inventory')
+    return json.loads(data)
+
+
+def original_inputs(source, credits):
+    """Read ring and the credited comments directly from the authenticated source kit."""
+    keys = credits.keys() | {RING}
+    wanted = {key.replace(' v', '-') + '.crate': key for key in keys}
+    found, excerpts = set(), {}
+    ring = None
+    with tarfile.open(source, 'r:') as kit:
+        for item in kit:
+            name = Path(item.name).name
+            if name not in wanted:
+                continue
+            key = wanted[name]
+            require(key not in found and item.isfile() and item.size < 16 << 20, 'Unexpected source input ' + key)
+            found.add(key)
+            raw = kit.extractfile(item).read()
+            checksum = sha(raw)
+            if key == RING:
+                require(checksum == fiat.CRATES[fiat.RING]['checksum'], 'Different original ring archive')
+            if key in credits:
+                require(checksum == credits[key]['archiveSha256'], 'Different source credit archive ' + key)
+            files = fiat.provenance.unpack(raw, name.removesuffix('.crate'))
+            if key == RING:
+                ring = files
+            for path, spec in credits.get(key, {}).get('files', {}).items():
+                require(path in files and sha(files[path]) == spec['sha256'], 'Different credit source ' + path)
+                data = files[path]
+                previous = 0
+                for span in spec['ranges']:
+                    start = span['start']
+                    end = start + span['bytes']
+                    block = data[start:end]
+                    require(previous <= start < end <= len(data) and sha(block) == span['sha256'],
+                            'Wrong original credit range ' + path)
+                    excerpts[span['sha256']] = block
+                    previous = end
+    require(found == keys and ring is not None, 'Missing original credit or ring archive')
+    return ring, excerpts
+
+
+def check_credits(credits, excerpts, packages, notices, platform):
+    """A stored excerpt may belong to several Cargo rows or recur within one source file."""
+    expected, actual = Counter(), Counter()
+    owners = credits.keys() - (LINUX_CREDITS if platform.startswith('windows-') else set())
+    require((packages.keys() & credits.keys()) == owners, 'Different source credit owners on ' + platform)
+    for key in owners:
+        row = packages[key]
+        require(row.get('archiveSha256') == credits[key]['archiveSha256']
+                and not row.get('verifiedReconstruction') and not row['compilerTree'].get('transformations'),
+                'Different source credit package ' + key)
+        for path, spec in credits[key]['files'].items():
+            for span in spec['ranges']:
+                expected[key, path, spec['sha256'], span['start'], span['bytes'], span['sha256']] += 1
+    for key, row in packages.items():
+        for path, spec in row.get('sourceAttributions', {}).items():
+            for span in spec['ranges']:
+                if span['sha256'] in excerpts:
+                    actual[key, path, spec['sha256'], span['start'], span['bytes'], span['sha256']] += 1
+    require(actual == expected, 'Wrong source credit range or owner on ' + platform)
+    # check_texts already binds each manifest row's member list to its attribution hashes.
+    selected = {record[-1] for record in expected}
+    for digest, block in excerpts.items():
+        path = 'source-notices/' + digest + '.txt'
+        if digest in selected:
+            require(notices.get(path) == block, 'Different source credit bytes on ' + platform)
+        else:
+            require(path not in notices, 'Unexpected source credit bytes on ' + platform)
+    return dict(inventorySha256=CREDITS_SHA256, owners=len(owners), files=sum(len(credits[k]['files']) for k in owners),
+                ranges=expected.total(), excerpts=len(selected))
 
 
 def check_ring(files, row, notices, doc, revision, target):
@@ -218,7 +316,7 @@ def modified_sources(packages):
     return result
 
 
-def inspect(raw, platform, revision, target, files):
+def inspect(raw, platform, revision, target, files, credits, excerpts):
     notices = members(raw)
     manifest_raw = notices.pop('manifest.json')
     manifest = json.loads(manifest_raw)
@@ -249,6 +347,8 @@ def inspect(raw, platform, revision, target, files):
                    protocolGrants=sum('protocolGrants' in r for r in rows.values()))
     if ports:
         summary['upstreamNotices'] = ports
+    if credits:
+        summary['sourceCredits'] = check_credits(credits, excerpts, manifest['packages'], notices, platform)
     return summary, (rows, manifest['notices'])
 
 
@@ -268,7 +368,7 @@ def compare(left, right):
                 leftOnly=sorted(a.keys() - shared), rightOnly=sorted(b.keys() - shared))
 
 
-def linux(archive, revision, arch, files):
+def linux(archive, revision, arch, files, credits, excerpts):
     machine = 'x86_64' if arch == 'x64' else 'aarch64'
     suffix = machine if arch == 'x64' else machine + '-experimental'
     platform = 'linux-' + arch
@@ -300,12 +400,12 @@ def linux(archive, revision, arch, files):
         require(run('ostree', '--repo=repo', 'rev-parse', ref).decode().strip() == facts['commit']
                 and run('ostree', '--repo=repo', 'cat', ref, '/files/' + path) == raw,
                 'Different Flatpak commit or installed notice archive')
-    summary, common = inspect(raw, platform, revision, machine + '-unknown-linux-gnu', files)
+    summary, common = inspect(raw, platform, revision, machine + '-unknown-linux-gnu', files, credits, excerpts)
     return dict(summary, portableSha256=sha(packed), bundleSha256=facts['bundleSha256'],
                 experimental=facts['experimental'], commit=facts['commit']), common
 
 
-def windows(archive, revision, arch, files):
+def windows(archive, revision, arch, files, credits, excerpts):
     suffix = arch if arch == 'x64' else arch + '-experimental'
     platform = 'windows-' + arch
     name = flatpak.DESKTOP + '-' + platform
@@ -329,7 +429,7 @@ def windows(archive, revision, arch, files):
     require(inventory['revision'] == revision and inventory['installed'] == installed
             and inventory['msiSha256'] == facts['sha256'] and inventory['portableSha256'] == sha(packed),
             'Different MSI inventory')
-    summary, common = inspect(raw, platform, revision, facts['target'], files)
+    summary, common = inspect(raw, platform, revision, facts['target'], files, credits, excerpts)
     installer = json.loads(companion['installer.spdx.json'])
     fonts.check_companion(installer, summary, installed)
     opened = {p['fileName'] for p in installer['files'] if p['licenseConcluded'] == UNKNOWN}
@@ -435,13 +535,14 @@ def verify(verified, revision, *, file_review=False):
     """Read one authenticated local candidate set without installing or executing its programs."""
     require(re.fullmatch('[a-f0-9]{40}', revision), 'Expected the full candidate revision')
     archive, used = originals(verified, revision)
-    source = archive('windows-x64-sources')
-    files = ring_sources(source)
+    source = source_tar(archive('windows-x64-sources'))
+    credits = reviewed_credits(revision)
+    files, excerpts = original_inputs(source, credits)
     results, records = {}, {}
     for platform, reader in [('linux', linux), ('windows', windows)]:
         for arch in ['x64', 'arm64']:
             key = platform + '-' + arch
-            results[key], records[key] = reader(archive, revision, arch, files)
+            results[key], records[key] = reader(archive, revision, arch, files, credits, excerpts)
     for linux_archive in (True, False):
         require(len({r['run'] for kind, r in used.items() if kind.startswith('rust-') == linux_archive}) == 1,
                 'Mixed Actions runs for one operating system')
@@ -450,7 +551,7 @@ def verify(verified, revision, *, file_review=False):
     result = dict(revision=revision, archives=used, targets=results, comparisons=comparisons,
                   distinctOpenCargo=len(rows), openCargo=rows)
     if file_review:
-        result['fileReview'] = review_sources(source_tar(source), revision, records)
+        result['fileReview'] = review_sources(source, revision, records)
     return result
 
 

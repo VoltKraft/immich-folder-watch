@@ -5639,6 +5639,34 @@ donor and all 16 file and connection trials also passed.
 | `imported-tombstone-ordinary-01.json` | `fa2d4e2ffcdd9e3474cee41be6eedc7d6bdb151654f3689c1d199bccad338bc6` |
 | `files-01/evidence.sha256` | `c36b76aa5d8e2d4bea3bedb80c40adde630c90cbddc4b4c5e8aaee3c23dea16d` |
 
+### Linux worker and recovery at 47f0cd28
+
+The extracted Linux x64 worker matched the original tarball and passed
+all eight transfer groups. The 19 recovery cases included nine import
+interruptions, four WAL cases, two clock changes and four disk-full
+cases. All five checkpoint suites passed, including both bind mount
+refusals and six .NET 10.0.12 readbacks. The nine watcher checks covered
+open writers, cleanup retries, remote polling, the final inventory and
+replacement before upload. The six large-folder tests covered the extra
+entry past 100,000, filters, saved history, live arrivals and Stop.
+
+The [new source credit review](rust/rw02-combined-notices.md#reviewed-author-comments-and-upstream-files)
+reproduced this package's original file review byte for byte. The earlier
+`e9d077f7` native provenance, Fiat and assembly checks also reproduced
+their prior results. Both runs used the original package revisions to
+select the applicable attribution inputs. The four new offline Cargo
+graphs passed. Check the additional comments and seven upstream files
+in freshly built packages.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `transfer-uid-01/result.json` | `73f934fcc194a13686a6deef80001a8511f0b7de38d746adde5d2019addfe210` |
+| `recovery-01/evidence.sha256` | `e0c7eeaa85cbb809419ab140e357ed957374f02e17449b873dcfe05a346dc1c7` |
+| `ckpt-uid-01/evidence.sha256` | `54458d38da931a2f2ed2524e452a7081bdeb20d697846e2f3d6796a8c6a06b74` |
+| `watch-uid-01/evidence.sha256` | `db4b32e54d3af96492d3590bba4bf43ee0c2e218a3ac4d46974a486b5f10ed86` |
+| `large-uid-01/evidence.sha256` | `f25385e9fd5db9b5b02e0c3ae91ce73c8982f93a73f617418aea360374a16a31` |
+| `notice-files-02.json` | `ef1a75617c77de98443620544b70e5733b35e4c48dcaad2c3a58f0d3a4d79978` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

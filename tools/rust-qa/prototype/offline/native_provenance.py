@@ -135,10 +135,12 @@ def generator_inputs(path, generated, files):
     return [generator, XLATE]
 
 
-def attribution(path, files, record, notices):
+def attribution(path, files, record, notices, credit=None):
     """Tie the reviewed byte ranges to the original crate and the installed notice archive."""
     raw = files[path]
     spans = source_notices.ranges(raw, PurePosixPath(path).suffix.lower())
+    if credit is not None:
+        spans = source_notices.add_credits(raw, spans, credit)
     row = record['sourceAttributions'].get(path)
     require(spans and row == dict(sha256=sha(raw), ranges=spans), 'Missing or changed attribution ' + path)
     excerpts = source_notices.excerpt_members(row, raw)
@@ -178,11 +180,15 @@ def contributions(library, expected, count):
     return dict(totals)
 
 
-def reconcile(package, lock, raw, evidence, counts, notices, manifest, spdx):
+def reconcile(package, lock, raw, evidence, counts, notices, manifest, spdx, credits):
     version = lock['version']
     prefix = f'{package}-{version}'
     key = f'{package} v{version}'
     record = manifest['packages'][key]
+    additional = credits.get(key)
+    if additional is not None:
+        require(additional['archiveSha256'] == sha(raw), 'Wrong source credit archive for ' + key)
+    credited = additional['files'] if additional is not None else {}
     files = unpack(raw, prefix)
     entries = [p for p in spdx['packages'] if p['name'] == package and p['versionInfo'] == version]
     url = f'https://static.crates.io/crates/{package}/{prefix}.crate'
@@ -231,7 +237,7 @@ def reconcile(package, lock, raw, evidence, counts, notices, manifest, spdx):
             else:
                 for source in attribution_paths:
                     if source not in sources:
-                        sources[source] = attribution(source, files, record, notices)
+                        sources[source] = attribution(source, files, record, notices, credited.get(source))
             members[name] = dict(source=origin, objectSha256=member['sha256'], extracted=member['extracted'],
                                  retainedSections=member['retainedSections'],
                                  textSections=member['text'].get('textSections', 0),
@@ -239,6 +245,26 @@ def reconcile(package, lock, raw, evidence, counts, notices, manifest, spdx):
         libraries[group] = dict(archiveSha256=library['sha256'], totals=totals, members=members)
     return dict(crateSha256=sha(raw), packageId=evidence['packageId'], spdxId=entries[0]['SPDXID'],
                 originalFiles=originals, sourceExcerpts=sources, libraries=libraries)
+
+
+def git(*args):
+    return subprocess.check_output(['git', '--no-replace-objects', '-C', portable.ROOT, *args], timeout=30,
+                                   env=dict(PATH='/usr/bin:/bin', GIT_NO_LAZY_FETCH='1', GIT_ALLOW_PROTOCOL='',
+                                            GIT_CONFIG_GLOBAL='/dev/null', GIT_CONFIG_NOSYSTEM='1'))
+
+
+def source_credits(revision):
+    # Older packages were built before the review of unmarked author comments.
+    require(re.fullmatch('[a-f0-9]{40}', revision), 'Expected original revision')
+    path = 'tools/rust-qa/combined-profile/source-credits.json'
+    entry = git('ls-tree', '-z', revision, '--', path)
+    if not entry:
+        return {}
+    raw = git('cat-file', 'blob', revision + ':' + path)
+    require(entry.startswith(b'100644 blob ') and
+            sha(raw) == 'e443138a7b7483f9846fc7e5245df0bebc0407ef9806e1cf289f88e83da47644',
+            'Changed source credit review')
+    return json.loads(raw)
 
 
 def verify(archives, revision, link_archive, link_sha256):
@@ -252,10 +278,8 @@ def verify(archives, revision, link_archive, link_sha256):
             and built['files']['share/licenses/' + portable.APP + '/' + portable.NOTICE] == sha(files[portable.NOTICE]),
             'Different Flatpak build receipt')
     trace, counts, sums = replay(authenticated(link_archive, link_sha256, 1 << 20), revision, sha(tar), files)
-    data = subprocess.check_output(['git', '--no-replace-objects', '-C', portable.ROOT, 'show',
-                                    revision + ':rust/Cargo.lock'], timeout=30,
-                                   env=dict(PATH='/usr/bin:/bin', GIT_NO_LAZY_FETCH='1', GIT_ALLOW_PROTOCOL='',
-                                            GIT_CONFIG_GLOBAL='/dev/null', GIT_CONFIG_NOSYSTEM='1'))
+    data = git('show', revision + ':rust/Cargo.lock')
+    credits = source_credits(revision)
     require(sha(data) == compiler['locks']['Cargo.lock'], 'Wrong worker lock')
     rows = [r for r in tomllib.loads(data.decode())['package'] if r['name'] in (SQLITE, RING)]
     require(len(rows) == 2 and {r['name'] for r in rows} == {SQLITE, RING}, 'Ambiguous native package selection')
@@ -265,7 +289,7 @@ def verify(archives, revision, link_archive, link_sha256):
     manifest = json.loads(notices['manifest.json'])
     spdx = json.loads(notices['portable.spdx.json'])
     require(set(counts) == {CORE, TEST, 'static=sqlite3'}, 'Review changed native providers')
-    packages = {key: reconcile(key, lock[key], raw, trace['packages'][key], counts, notices, manifest, spdx)
+    packages = {key: reconcile(key, lock[key], raw, trace['packages'][key], counts, notices, manifest, spdx, credits)
                 for key, raw in crates.items()}
     return dict(revision=revision, target=portable.TARGET, linkArchiveSha256=link_sha256, sourceKit=kit,
                 archiveSha256=sha(tar), workerSha256=sha(files[WORKER]), noticesSha256=sha(files[portable.NOTICE]),

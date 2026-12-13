@@ -96,8 +96,28 @@ def blocks(data, spans):
     return [{"start": a, "bytes": b - a, "sha256": sha(data[a:b])} for a, b in sorted(spans)]
 
 
-def note_source(records, path, data):
+def add_credits(data, spans, reviewed):
+    """Include reviewed comments that have no general license marker."""
+    if not reviewed["ranges"]:
+        raise ValueError("Empty source credit")
+    excerpts = excerpt_members(reviewed, data)
+    for text in excerpts.values():
+        if not text.strip() or any(line.strip() and not line.lstrip().startswith((b"//", b"#"))
+                                   for line in text.splitlines()):
+            raise ValueError("Expected standalone comment lines for source credits")
+    result = sorted(spans + reviewed["ranges"], key=lambda item: item["start"])
+    previous = 0
+    for item in result:
+        if item["start"] < previous:
+            raise ValueError("Overlapping source attribution ranges")
+        previous = item["start"] + item["bytes"]
+    return result
+
+
+def note_source(records, path, data, credit=None):
     spans = ranges(data, PurePosixPath(path).suffix.lower())
+    if credit is not None:
+        spans = add_credits(data, spans, credit)
     if spans:
         records[path] = {"sha256": sha(data), "ranges": spans}
 
@@ -151,8 +171,13 @@ def ring_targets(build, inputs):
     return result
 
 
-def inspect_package(row, directories):
+def inspect_package(row, directories, credits=None):
     records = {}
+    pending = {}
+    if credits is not None:
+        if row.get("reconstructedSource") or row["archiveSha256"] != credits["archiveSha256"] or not credits["files"]:
+            raise ValueError("Source credits require the reviewed unmodified crate")
+        pending = credits["files"].copy()
     if row.get("reconstructedSource"):
         root = reconstructed_root(row)
         for path in sorted(root.rglob("*")):
@@ -196,16 +221,23 @@ def inspect_package(row, directories):
                 # authenticated license files and never take excerpts of that unfiltered original.
                 transformed = row["name"] == "base64" and relative == "README.md"
                 if source and not (protocol or notice or transformed):
-                    note_source(records, relative, data)
+                    note_source(records, relative, data, pending.pop(relative, None))
+        if pending:
+            raise ValueError(f"Missing reviewed source credits for {prefix}: {sorted(pending)}")
         if row["name"] == "ring":
             row["ringTargets"] = ring_targets(build_recipe, row["ringSourceInputs"])
     if records:
         row["sourceAttributions"] = records
 
 
-def complete_inventory(inventory, directories):
+def complete_inventory(inventory, directories, credits=None):
+    # Historical inventories predate the additional comment review.
+    pending = dict(credits or {})
     for row in inventory["packages"]:
-        inspect_package(row, directories)
+        key = row["name"] + " v" + row["version"]
+        inspect_package(row, directories, pending.pop(key, None))
+    if pending:
+        raise ValueError(f"Unmatched source credit owners: {sorted(pending)}")
     inventory["sourceNoticeFormat"] = 2
     return inventory
 

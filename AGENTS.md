@@ -55,6 +55,10 @@ against the revision's original files, notices and SPDX references in
 the portable archives, Flatpak and MSI.
 For packages with the Fiat authors list, [compare the four notice inventories](tools/rust-qa/prototype/offline/notice-inventory.md)
 with their original archives, installed payloads and shared source evidence.
+When the package revision contains the [reviewed source credits](tools/rust-qa/combined-profile/source-credits.json),
+verify the original archive, owner, comment offsets and installed text
+for each target. Compare the [additional upstream files](docs/rust/rw02-combined-notices.md#reviewed-author-comments-and-upstream-files)
+with the candidate tree. Recheck earlier packages against their own trees.
 Keep outstanding SPDX conclusions separate from these byte comparisons.
 Use [individual file review](tools/rust-qa/prototype/offline/notice-inventory.md#trace-the-open-records-to-individual-files)
 to check source ranges and cross-crate protocol grants against the original archives.

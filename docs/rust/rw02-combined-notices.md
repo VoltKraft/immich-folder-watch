@@ -127,6 +127,40 @@ are identical. Separate paths preserve each manifest owner's attribution.
 The [comparison](cargo-notice-review-e1b3b728.md#three-adaptations-with-a-shared-permission-text)
 explains the limits on identifying a particular donor version.
 
+## Reviewed author comments and upstream files
+
+The [eight groups of file reviews](../status.md#source-attribution-inventory-at-e9d077f7)
+identified author comments without the markers used to select license
+headers. The [supplemental index](../../tools/rust-qa/combined-profile/source-credits.json)
+pins 35 Cargo archives, 74 full source files and 88 ranges. Extraction
+checks the file digest, offsets and text and rejects overlapping ranges.
+The 56 additional distinct texts bring the combined inventory to 1,244
+texts in 2,015 files. Equal bytes can have different owners or locations.
+
+The [three upstream comparisons](cargo-notice-upstreams.md) supply a
+Stack Overflow credit, the wl-clipboard header and a RenderDoc comparison
+header. The generator for the last one did not pin the upstream revision.
+The [FreeType comparison](cargo-notice-freetype.md) supplies a source
+header, the license overview and both alternative texts for skrifa.
+Preserving both alternatives leaves the choice open.
+
+The combined and ordinary offline builds matched the four target graphs.
+Against the previous inventory the only differences were the 88 ranges,
+the seven supplemental files and their owner records. The canonical
+inventory SHA-256 is
+`755a01da81e6709a6e8770d3501db13e1e217d46dca725d762723ce3edb8c727`.
+The target counts below are expectations for a new build. Packages
+through `47f0cd28` predate this change.
+
+| Target | Upstream files and owners | Comment ranges, files and owners | Distinct extra texts |
+| --- | --- | --- | --- |
+| Each Linux target | 20 files, 13 owners | 88 ranges, 74 files, 35 owners | 56 |
+| Each Windows target | 15 files, 9 owners | 76 ranges, 64 files, 27 owners | 48 |
+
+Compare these counts with [each installed payload](../../tools/rust-qa/prototype/offline/notice-inventory.md).
+The source matches do not establish which license applies to adaptations,
+settle the SPDX conclusions or authorize redistribution.
+
 ## Fiat authors for ring 0.17.14
 
 The [source archive](https://static.crates.io/crates/ring/ring-0.17.14.crate)

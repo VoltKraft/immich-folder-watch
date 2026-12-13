@@ -23,6 +23,23 @@ class AttributionTests(unittest.TestCase):
     def verify(self):
         return audit.attribution(self.path, self.files, self.record, self.notices)
 
+    def test_require_the_extra_generator_credit_only_for_the_reviewed_build(self):
+        comment = b'# Assembler by Author A\n'
+        raw = self.data + comment
+        self.files[self.path] = raw
+        self.row['sha256'] = audit.sha(raw)
+        credit = dict(sha256=audit.sha(raw), ranges=audit.source_notices.blocks(raw, [(len(self.data), len(raw))]))
+        self.verify()
+        with self.assertRaisesRegex(ValueError, 'attribution'):
+            audit.attribution(self.path, self.files, self.record, self.notices, credit)
+        self.row['ranges'].extend(credit['ranges'])
+        self.notices.update(audit.source_notices.excerpt_members(credit, raw))
+        self.record['notices'] = list(self.notices)
+        result = audit.attribution(self.path, self.files, self.record, self.notices, credit)
+        self.assertEqual(result['ranges'], 3)
+        with self.assertRaisesRegex(ValueError, 'attribution'):
+            self.verify()
+
     def test_exact_ranges_and_source(self):
         self.assertEqual(self.verify()['notices'], sorted(self.notices))
         self.files[self.path] += b'int y;'

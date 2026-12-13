@@ -145,6 +145,26 @@ class AuthorsTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'Incomplete package notices'):
                 self.check(revision, notices, assigned)
 
+    def test_reviewed_ring_comment_requires_source_and_excerpt(self):
+        revision = self.git('mktree')
+        path, text = 'crypto/example.pl', b'# Written by Example\n'
+        row = dict(sha256=audit.sha(text), ranges=[dict(start=0, bytes=len(text), sha256=audit.sha(text))])
+        entry = dict(archiveSha256=audit.CRATES[audit.RING]['checksum'], files={path: row})
+        excerpts = audit.provenance.source_notices.excerpt_members(row, text)
+        notices = self.names | excerpts
+        record = dict(sourceAttributions={path: row}, notices=list(notices))
+        with patch.object(audit.provenance, 'source_credits', return_value={'ring v0.17.14': entry}):
+            with self.assertRaisesRegex(ValueError, 'Unmatched source credits'):
+                audit.notice_set(audit.RING, self.files, record, notices, revision)
+            self.files[path] = text
+            result = audit.notice_set(audit.RING, self.files, record, notices, revision)
+            self.assertEqual(result['sourceRanges'], 1)
+            with self.assertRaisesRegex(ValueError, 'Incomplete package notices'):
+                audit.notice_set(audit.RING, self.files, record, self.names, revision)
+            entry['archiveSha256'] = '0'*64
+            with self.assertRaisesRegex(ValueError, 'Wrong archive'):
+                audit.notice_set(audit.RING, self.files, record, notices, revision)
+
     def test_old_tree_without_supplement_does_not_inherit_checkout_file(self):
         revision = self.git('mktree')
         result = self.check(revision, self.names, self.names)

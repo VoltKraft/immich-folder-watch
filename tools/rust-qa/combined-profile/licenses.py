@@ -12,6 +12,48 @@ FIAT_AUTHORS_SHA256 = "ad74c036a6afaedc418fed65f171c877c2f74a4c70938a03930aa11c9
 # Ports and adaptations verified against the original crate. Keep the upstream
 # documents separate from Cargo's own license files and source excerpts.
 UPSTREAM_NOTICES = {
+    "fastrand": (
+        "2.5.0", "da7c62ceae207dd37ea5b845da6a0696c799f85e97da1ab5b7910be3c1c80223",
+        "src/lib.rs",
+        "858da6a3831589762ec2214df3f8e8b09a1262708fb08072f1cf13c1260d6ce1",
+        {
+            "rust/audit/notices/fastrand-2.5.0-StackOverflow-credit":
+                "f14768feb6f9718bc996b64cf74d4616bc5ef2bb9c3181f46b22f26e71a464a0",
+        },
+    ),
+    "renderdoc-sys": (
+        "1.1.0", "19b30a45b0cd0bcca8037f3d0dc3421eaf95327a17cad11964fb8179b4fc4832",
+        "src/lib.rs",
+        "27061b90744045b7b8015908adf213647aba6c0aba01bc1581d38fbc6ea25785",
+        {
+            "rust/audit/notices/renderdoc-sys-1.1.0-RenderDoc-header":
+                "1410e9b8095eb672d8999a5bd8cc8f60512d90ce7d325c289d4629ac38ee00f8",
+        },
+    ),
+    "skrifa": (
+        "0.44.0", "819ab7d62b1d3e72d9d9dea5650bac30424f9111364bb94928dbf5ecad1baa68",
+        "src/outline/glyf/hint/math.rs",
+        "02d8165c3419c8269b7ea579a590b18b32aaf144d3d3d36583002e73f3fdfb73",
+        {
+            "rust/audit/notices/skrifa-0.44.0-FreeType-FTL.TXT":
+                "08c135755dd589039470f1fdbb400daaabaaa50d0b366d19cebff4d22986baa1",
+            "rust/audit/notices/skrifa-0.44.0-FreeType-GPLv2.TXT":
+                "c4120c6752c910c299e3bd9cb3a46ff262c268303ca2069b61f92f10a5656c18",
+            "rust/audit/notices/skrifa-0.44.0-FreeType-LICENSE.TXT":
+                "2e3bbb7d7c5c396368dd0853a790ec29ce5b8647163dde42a0493fb0d6556b2b",
+            "rust/audit/notices/skrifa-0.44.0-FreeType-ftcalc-header":
+                "ff65c1261169323df839fcf50947f202d99a27f10c241497cecb8d498e45e738",
+        },
+    ),
+    "wl-clipboard-rs": (
+        "0.9.5", "959c7ac3b8afde864f7a7448ac16f29b2b83350b7eccbf77fb781c3999aa6848",
+        "src/utils.rs",
+        "24f9ef43e7b3f5adc374720edd5639ff34779b0f60373e08f290ac17d688d39e",
+        {
+            "rust/audit/notices/wl-clipboard-rs-0.9.5-wl-clipboard-header":
+                "05be744c90dabf2c29564f71d17c98cc9c30f9910d60b6ff199ee547666c6c6d",
+        },
+    ),
     # NOTICES.md already includes the MIT terms but omits the credited source header.
     "cfg_aliases": (
         "0.2.2", "f079e83a288787bcd14a6aea84cee5c87a67c5a3e660c30f557a3d24761b3527",
@@ -229,7 +271,8 @@ def inventory(rows, vendor, staged, text):
                if Path(f["path"]).suffix not in {".ttf", ".otf"}},
             **text["noticeFiles"], FIAT_AUTHORS: FIAT_AUTHORS_SHA256,
             **{path: digest for *_, notices in UPSTREAM_NOTICES.values() for path, digest in notices.items()}}}
-    source_notices.complete_inventory(record, [vendor.parent.parent / "cache" / vendor.name])
+    source_notices.complete_inventory(record, [vendor.parent.parent / "cache" / vendor.name],
+                                      read(Path(__file__).with_name("source-credits.json")))
     adapter = next(row for row in rows if "registryCorrection" in row)
     for change in adapter["compilerTree"]["transformations"]:
         name = change["path"]

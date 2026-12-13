@@ -57,6 +57,27 @@ class Controls(unittest.TestCase):
     def selected(self, digest, wanted):
         return notices.crate_members("fixture-1", digest, wanted, [self.directory])
 
+    def test_unmarked_credit_is_bound_to_crate_file_and_original_comment(self):
+        comment = b"// Author A\n"
+        data = comment + b"fn bounded() {}\n"
+        digest = self.crate([("src/lib.rs", data)])
+        key = "fixture v1"
+        credit = dict(sha256=sbom.sha(data), ranges=source_notices.blocks(data, [(0, len(comment))]))
+
+        def inventory(owner=key, archive=digest, path="src/lib.rs", pin=credit):
+            row = dict(name="fixture", version="1", notices={}, archiveSha256=digest)
+            source_notices.complete_inventory(dict(packages=[row]), [self.directory],
+                                              {owner: dict(archiveSha256=archive, files={path: pin})})
+            return row["sourceAttributions"]
+
+        self.assertEqual(inventory(), {"src/lib.rs": credit})
+        for change in (dict(owner="other v1"), dict(archive="0"*64), dict(path="absent.rs"),
+                       dict(pin=dict(credit, sha256="0"*64)),
+                       dict(pin=dict(credit, ranges=credit["ranges"]*2)),
+                       dict(pin=dict(credit, ranges=source_notices.blocks(data, [(0, len(data))])))):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                inventory(**change)
+
     def test_only_original_selected_bytes_are_copied(self):
         original = b"\xffupstream text\r\n"
         digest = self.crate([("parent/COPYING", original), ("promotional.png", b"unreviewed asset")])

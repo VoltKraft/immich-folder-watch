@@ -60,6 +60,13 @@ output on any error. The report separates these observations.
   supplemental files. Compare the three identical MIT texts by path
   and owner as well as digest. For earlier packages such as `982ec3a9`, these files
   must be absent and the report omits this field.
+- If the revision includes [the source credit index](../../combined-profile/source-credits.json),
+  check `sourceCredits` against the [per-target totals](../../../../docs/rust/rw02-combined-notices.md#reviewed-author-comments-and-upstream-files).
+  Verify the 88 original comments in the authenticated source TAR.
+  For each target check the exact owner, location and packaged text.
+  The two additional Linux-only upstream files belong to fastrand and
+  wl-clipboard-rs. The four FreeType files and RenderDoc header occur on
+  both platforms. Recheck an older revision without these inputs.
 - Each target's `modifiedSources` indexes changes to compiler inputs by
   Cargo name and version. Check both `compilerTree.transformations` and
   `verifiedReconstruction`. Either can occur alone. The comparison

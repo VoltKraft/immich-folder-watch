@@ -270,5 +270,107 @@ class FileReviewTests(unittest.TestCase):
                 review((provider[0], second), consumer)
 
 
+class SourceCreditTests(unittest.TestCase):
+    def setUp(self):
+        self.key = 'polling v3.11.0'
+        self.text = b'// credit\r\n'
+        self.body = self.text * 2
+        self.digest = audit.sha(self.text)
+        self.path = 'source-notices/' + self.digest + '.txt'
+        self.excerpts = {self.digest: self.text}
+        self.notices = {self.path: self.text}
+        self.crate = FileReviewTests.archive([('polling-3.11.0/src/lib.rs', self.body)])
+        self.file = dict(sha256=audit.sha(self.body), ranges=[
+            dict(start=start, bytes=len(self.text), sha256=self.digest) for start in (0, len(self.text))])
+        self.credit = dict(archiveSha256=audit.sha(self.crate), files={'src/lib.rs': self.file})
+        self.row = dict(archiveSha256=self.credit['archiveSha256'], compilerTree={}, notices=[self.path],
+                        sourceAttributions=copy.deepcopy(self.credit['files']))
+
+    def test_candidate_git_tree_selects_the_pinned_credit_review(self):
+        revision = 'a' * 40
+        entry = f'100644 blob {"b"*40}\t{audit.CREDITS}\0'.encode()
+        data = (audit.fonts.ROOT/audit.CREDITS).read_bytes()
+        with patch.object(audit.subprocess, 'check_output') as git:
+            git.return_value = b''
+            self.assertEqual(audit.reviewed_credits(revision), {})
+            git.return_value = entry.replace(b'100644', b'120000')
+            with self.assertRaisesRegex(ValueError, 'credit mode'):
+                audit.reviewed_credits(revision)
+            git.side_effect = [entry, data + b' ']
+            with self.assertRaisesRegex(ValueError, 'credit inventory'):
+                audit.reviewed_credits(revision)
+            git.side_effect = [entry, data]
+            credits = audit.reviewed_credits(revision)
+            self.assertEqual(git.call_args.args[0][-1], revision + ':' + audit.CREDITS)
+        self.assertEqual((len(credits), len(credits.keys() & audit.LINUX_CREDITS)), (35, 8))
+        files = [source for owner in credits.values() for source in owner['files'].values()]
+        spans = [span for source in files for span in source['ranges']]
+        self.assertEqual((len(files), len(spans), len({s['sha256'] for s in spans})), (74, 88, 56))
+
+    def test_ranges_are_recovered_from_each_original_crate_even_without_file_review(self):
+        ring = FileReviewTests.archive([('ring-0.17.14/build.rs', b'build recipe')])
+        sample = ('cache/polling-3.11.0.crate', self.crate)
+        with tempfile.TemporaryDirectory() as work, patch.dict(
+                audit.fiat.CRATES[audit.fiat.RING], checksum=audit.sha(ring)):
+            kit = Path(work)/'sources.tar'
+
+            def read(*items, credits=None):
+                kit.write_bytes(FileReviewTests.archive([('cache/ring-0.17.14.crate', ring), *items], 'w'))
+                return audit.original_inputs(kit, {self.key: self.credit} if credits is None else credits)
+
+            self.assertEqual(read(credits={}), ({'build.rs': b'build recipe'}, {}))
+            self.assertEqual(read(sample)[1], self.excerpts)
+            with self.assertRaisesRegex(ValueError, 'Missing original'):
+                read()
+            with self.assertRaisesRegex(ValueError, 'Unexpected source input'):
+                read(sample, sample)
+            with self.assertRaisesRegex(ValueError, 'credit archive'):
+                read((sample[0], ring))
+            self.file['ranges'][1]['start'] += 1
+            with self.assertRaisesRegex(ValueError, 'original credit range'):
+                read(sample)
+            self.file['sha256'] = '0'*64
+            with self.assertRaisesRegex(ValueError, 'credit source'):
+                read(sample)
+
+    def test_same_text_can_have_multiple_owners_but_each_occurrence_is_required(self):
+        other = 'winit v0.30.13'
+        credits = {self.key: self.credit, other: self.credit}
+        packages = {self.key: self.row, other: copy.deepcopy(self.row)}
+
+        def check(rows, platform='linux-x64'):
+            return audit.check_credits(credits, self.excerpts, rows, self.notices, platform)
+
+        self.assertEqual(check(packages), dict(inventorySha256=audit.CREDITS_SHA256,
+                                               owners=2, files=2, ranges=4, excerpts=1))
+        for arch in ['x64', 'arm64']:
+            self.assertEqual(check({other: self.row}, 'windows-' + arch)['ranges'], 2)
+            with self.assertRaisesRegex(ValueError, 'credit owners'):
+                check(packages, 'windows-' + arch)
+            with self.assertRaisesRegex(ValueError, 'credit owners'):
+                check({other: self.row}, 'linux-' + arch)
+        with self.assertRaisesRegex(ValueError, 'range or owner'):
+            check(dict(packages, wrong=self.row))
+        for package in [dict(self.row, archiveSha256='0'*64), dict(self.row, verifiedReconstruction={'files': 1}),
+                        dict(self.row, compilerTree={'transformations': ['changed']})]:
+            with self.assertRaisesRegex(ValueError, 'credit package'):
+                check(packages | {other: package})
+        source = self.row['sourceAttributions']['src/lib.rs']
+        for changed in [dict(source, sha256='0'*64), dict(source, ranges=source['ranges'][:1]),
+                        dict(source, ranges=source['ranges'][:1]*2), dict(source, ranges=source['ranges']*2)]:
+            with self.subTest(changed=changed), self.assertRaisesRegex(ValueError, 'range or owner'):
+                self.row['sourceAttributions']['src/lib.rs'] = changed
+                check(packages)
+
+    def test_missing_edited_or_unowned_installed_credit(self):
+        credits = {self.key: self.credit}
+        self.assertEqual(audit.check_credits(credits, self.excerpts, {}, {}, 'windows-arm64')['owners'], 0)
+        for rows, texts, platform in [({self.key: self.row}, {}, 'linux-x64'),
+                                      ({self.key: self.row}, {self.path: self.text.rstrip()}, 'linux-arm64'),
+                                      ({}, self.notices, 'windows-x64')]:
+            with self.subTest(platform=platform), self.assertRaisesRegex(ValueError, 'credit bytes'):
+                audit.check_credits(credits, self.excerpts, rows, texts, platform)
+
+
 if __name__ == '__main__':
     unittest.main()

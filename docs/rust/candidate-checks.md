@@ -9,6 +9,12 @@ from `e9d077f7`. Check the expected
 Cargo owner of each text in every target. Record outstanding license
 decisions separately from these byte comparisons.
 
+From the [source credit update](rw02-combined-notices.md#reviewed-author-comments-and-upstream-files)
+onward, expect 20 upstream files per Linux package and 15 per Windows
+package. Check the original comment locations against all four payloads
+and the ring attribution map against the Linux link record. Keep the
+earlier counts for the archived packages up to and including `47f0cd28`.
+
 Use `fea47882` as the [manual scan control](../../tools/rust-qa/prototype/README.md#manual-scan-with-a-file-still-changing).
 Require a single warning for the incomplete scan and a single completion
 after a successful retry. Switch the paused editor between English and
