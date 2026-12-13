@@ -289,7 +289,10 @@ and Explorer starts the relocated editor. Check the original profile, all
 five asset IDs, the unchanged transfer clock and one subsequent upload.
 After the editor quits, the guest runs the
 [permission checks](../../prototype/shipping-handover/windows/README.md#optional-and-required-album-permissions-on-windows)
-from that same executable in three separate test profiles. Compare
+from that same executable in three separate test profiles. A fourth
+[URL change trial](../../prototype/shipping-handover/windows/changed_url.py)
+checks that the new endpoint receives no connection before explicit
+key entry, then verifies Apply and one original on the new endpoint. Compare
 `cleanup-permissions.json` with the logged-in editor path and session.
 The host records the login and permission checks separately. A failure in
 the second check leaves the login result available for inspection.

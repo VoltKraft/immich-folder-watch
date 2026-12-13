@@ -228,6 +228,73 @@ try {
     $editorWindow=$proc.MainWindowHandle
     Assert-Editor
     $null=[PermissionWindow]::ShowWindow($editorWindow,3)
+    if($phase -ceq 'changed-url'){
+        Add-Type -AssemblyName System.Windows.Forms
+        $config=Join-Path $env:IFW_EDITOR_PROFILE 'active\config.yaml'
+        $gate=$env:IFW_GATE_DIRECTORY
+        function Snapshot([switch]$Applied){
+            $url=if($Applied){$env:IFW_NEW_URL}else{$env:IFW_SAVED_URL}
+            $shown=Wait-LabelText $proc @($url) -Exact
+            $null=Wait-Label $proc @('Watched folders: 1') -Exact
+            if(-not $Applied -and $old){
+                $null=Wait-Label $proc @('Monitoring uses the saved settings.') -Exact
+                if($old.HasExited -or (Names) -ccontains $env:IFW_NEW_URL){throw 'Draft replaced the saved overview'}
+            }
+            $null=Find-Control 'Stop watching' 'Button'
+            $w=@(Watcher $proc)
+            if($w.Count -ne 1 -or -not $w[0].CommandLine.Contains($env:IFW_EDITOR_PROFILE)){
+                throw 'Expected one watcher on the private URL profile'
+            }
+            $child=Get-Process -Id $w[0].ProcessId
+            $hash=(Get-FileHash -LiteralPath $config -Algorithm SHA256).Hash.ToLowerInvariant()
+            return @{overviewUrl=$shown;configSha256=$hash;watcherPid=$child.Id;watcherStart=$child.StartTime.ToUniversalTime().ToString('o')}
+        }
+        $old=$null
+        $first=Snapshot
+        $old=Get-Process -Id $first.watcherPid
+        $null=$old.Handle
+        Click-Control 'Connection' -Exact
+        Click-Control 'Check saved connection' 'Button'
+        $null=Wait-Label $proc @('Connection check passed') -Exact
+        Click-Control 'Immich API URL' 'Edit'
+        [Windows.Forms.Clipboard]::SetText($env:IFW_NEW_URL)
+        [NativeEditor]::Paste($proc.Id)
+        $null=Find-Control 'Permissions have not been checked for these settings'
+        Click-Control 'Check edited connection' 'Button'
+        $reason=Wait-LabelText $proc @('Enter the API key for the new server URL on the Connection tab.') -Exact
+        Click-Control 'Overview' -Exact
+        $refused=Snapshot
+        Click-Control 'Connection' -Exact
+        Wheel 3000
+        Type-Key $env:IFW_DELAYED_KEY
+        [IO.File]::WriteAllText((Join-Path $gate 'explicit'),'')
+        Click-Control 'Check edited connection' 'Button'
+        $check=Wait-LabelText $proc @('Connection check passed') -Exact
+        Click-Control 'Overview' -Exact
+        $checked=Snapshot
+        Click-Control 'Connection' -Exact
+        if($old.HasExited -or (Get-FileHash -LiteralPath $config -Algorithm SHA256).Hash -ine $first.configSha256){
+            throw 'The saved watcher or settings changed before Apply'
+        }
+        [IO.File]::WriteAllText((Join-Path $gate 'apply'),'')
+        Click-Control 'Save and apply' 'Button'
+        $status=Wait-LabelText $proc @('Connection verified and configuration applied') -Exact
+        if(-not $old.WaitForExit(12000)){throw 'Apply kept the previous watcher'}
+        Click-Control 'Overview' -Exact
+        $applied=Snapshot -Applied
+        $next=Get-Process -Id $applied.watcherPid
+        $null=$next.Handle
+        [IO.File]::Copy((Join-Path $gate 'probe.jpg'),(Join-Path $env:IFW_TEST_FOLDER 'probe.jpg'))
+        $null=Wait-Label $proc @('1 uploaded')
+        Click-Control 'Quit' 'Button'
+        $exit=[NativeEditor]::ExitCode($heldProcess,12000)
+        if(-not $next.WaitForExit(12000)){throw 'URL watcher survived Quit'}
+        $next.Dispose()
+        @{editorPid=$proc.Id;editorStart=$editorStart;sessionId=$editorSession;quitExit=$exit;
+          before=$first;refused=$refused;checked=$checked;applied=$applied;
+          refusal=$reason;check=$check;applyStatus=$status}|ConvertTo-Json -Compress
+        return
+    }
     if($photo){
         $expected=if($phase -eq 'optional'){'1 uploaded'}else{'1 unchanged'}
         $null=Wait-Label $proc @($expected) -Text

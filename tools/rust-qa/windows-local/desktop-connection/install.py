@@ -302,7 +302,7 @@ def observer_files(job, trial, output, *, compare_albums=False, compare_inventor
     if trial == 'cleanup-permissions':
         sources = ('worker_flow.py', 'windows_editor.py', 'windows_guest.py', 'windows_live_apply.py',
                    'shipping-handover/windows/launch_controls.ps1', 'shipping-handover/windows/permission_report.py',
-                   'shipping-handover/windows/permission_report.ps1')
+                   'shipping-handover/windows/permission_report.ps1', 'shipping-handover/windows/changed_url.py')
     if trial == 'tray-restart':
         files.update(observer_files(job, 'desktop-consumer', output))
         sources = ('worker_flow.py', 'shipping-handover/windows/tray_restart.py',

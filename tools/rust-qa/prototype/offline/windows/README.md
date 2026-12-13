@@ -123,6 +123,24 @@ Use the Linux project checkout with the full Git history, Python 3.12 or
 newer, Rust 1.100.0 and xorriso. Select one full revision from
 [`CANDIDATES`](guest_media.py). The example uses `182d21a4`. For the
 replacement use `a531bdfd6b57fc6ccd0288ec58f2847142db4e78` throughout.
+For these two DVDs, the assembler reads `cold_build.ps1`, `cold_build.py`,
+`coff_inputs.py` and `guest_checkout.py` from Git commit
+`ae5efbbf233f70ed539ae781629fb275ebc37941`. It checks each SHA-256 against
+the original media records before validating the portable package receipt.
+The host uses the same archived driver to repack the returned executables.
+
+For a later candidate, add its measured source TAR, package receipt and
+portable ZIP hashes to `guest_media.CANDIDATES` and its full revision to
+`guest_checkout.CANDIDATES`. Leave `FROZEN_CANDIDATES` unchanged. The new
+stage uses the four current driver files and checks that its checkout
+driver accepts the selected revision. After assembling the DVD, record
+the ISO and `inputs.json` hashes in `guest_vm.CANDIDATE_MEDIA`. Check the
+driver selection and media bindings before preparing the guest.
+
+```sh
+python3 -B -m unittest discover -s tools/rust-qa/prototype/offline/windows -p 'test_guest*.py'
+```
+
 Keep the [Actions run ID and artifact digests](../../../../../docs/rust/candidate-artifacts.md)
 with the evidence. Set
 `source_sha` and `payload_sha` to those SHA-256 values without the prefix.

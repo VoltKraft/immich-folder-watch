@@ -22,6 +22,19 @@ CURRENT = '589014bd62d2fed1c67958b826e7429aeced0bf1'
 UPDATE = '170eb55a178f121aa570d42730b572cfc4bf9093'
 UPDATE_DRIVER = 'b95fb13b6157ba0d0b7d4c0d98b9eb1d81fe1ff9'
 UPDATE_INPUTS = '8ce4af4a8700f168766d2fa8aa7cfb21bce8d9db971a7ad0078d5119c649714a'
+# Both measured DVD manifests bind these four files. Later candidates can
+# extend the checkout allowlist without changing either earlier disc.
+FROZEN_CANDIDATES = {
+    '182d21a443d1ee9abe0ae5043bfc22d1c87e9c1d',
+    'a531bdfd6b57fc6ccd0288ec58f2847142db4e78',
+}
+FROZEN_DRIVER = 'ae5efbbf233f70ed539ae781629fb275ebc37941'
+FROZEN_DRIVER_HASHES = {
+    'cold_build.ps1': '8f6e4b3d6f3a3c96e1a63e70ea5ad77178b0ed7f5e2c1b51c431e07a62421d96',
+    'cold_build.py': '337a517dfbcb908abd93b04b0bec80c937aa9c8b6589396c79758ecac5555c18',
+    'coff_inputs.py': '3976b137a1b03a8b3aeaf7adee09513e189fb56f3092b2cd62da30ce643ff318',
+    'guest_checkout.py': '6c4a622b534f44d0b9cf6b786e6228d76f94c3e733e3fb1edda25aeda63cf2a6',
+}
 CANDIDATES = {
     '182d21a443d1ee9abe0ae5043bfc22d1c87e9c1d': dict(
         sources='1ddb78d1084c4bfde3ab81808dd7ad5efae6515629ba7680d58abee487993aae',
@@ -154,19 +167,41 @@ def native_tools(stage, root, record):
 
 
 def archived_driver(commit, name):
-    relative = (HERE / name).relative_to(CACHE.parents[1]).as_posix()
-    return subprocess.check_output(['git', 'show', commit + ':' + relative], cwd=HERE)
+    relative = (HERE / name).relative_to(HERE.parents[4]).as_posix()
+    return subprocess.check_output(['git', '--no-replace-objects', 'cat-file', 'blob', commit + ':' + relative],
+                                   cwd=HERE)
+
+
+def write_drivers(media, drivers):
+    for name, data in drivers.items():
+        with (media/name).open('xb') as stream:
+            stream.write(data)
+        checked(media/name, hashlib.sha256(data).hexdigest())
 
 
 def stage_drivers(media, revision):
     if revision not in SOURCE_KITS and revision not in CANDIDATES:
         raise ValueError('Unknown Windows compiler DVD revision')
-    if revision in CANDIDATES or revision == UPDATE:
-        for name in ('cold_build.ps1', 'cold_build.py', 'coff_inputs.py', 'guest_checkout.py'):
-            if revision == UPDATE:
-                (media / name).write_bytes(archived_driver(UPDATE_DRIVER, name))
+    if revision in CANDIDATES:
+        drivers = {}
+        for name, digest in FROZEN_DRIVER_HASHES.items():
+            if revision in FROZEN_CANDIDATES:
+                data = archived_driver(FROZEN_DRIVER, name)
+                if hashlib.sha256(data).hexdigest() != digest:
+                    raise ValueError('Archived DVD driver differs: '+name)
             else:
-                shutil.copyfile(HERE / name, media / name)
+                path = HERE / name
+                if path.is_symlink() or not path.is_file():
+                    raise ValueError('Expected a regular DVD driver: '+name)
+                data = path.read_bytes()
+            drivers[name] = data
+        write_drivers(media, drivers)
+        if revision not in runpy.run_path(str(media/'guest_checkout.py'))['CANDIDATES']:
+            raise ValueError('Checkout driver does not admit this candidate')
+        return drivers
+    if revision == UPDATE:
+        for name in FROZEN_DRIVER_HASHES:
+            (media / name).write_bytes(archived_driver(UPDATE_DRIVER, name))
         return
     # Keep both previously measured comparison DVDs byte reproducible.
     commit = HISTORICAL_DRIVER if revision == REVISION else 'ff558f75c418290821096abe8f9f74555edf3244'
@@ -217,8 +252,12 @@ def candidate_media(original, review, output, revision):
     isolated = CACHE/'prototype'/revision[:7]/'offline/windows-current/isolated'
     source = checked(isolated/'windows-x64-sources.tar', candidate['sources'])
     kit = isolated/'kit'
-    driver = runpy.run_path(str(HERE/'cold_build.py'))
-    receipt = driver['qualified_package'](kit, candidate)
+    # Validate the receipt with the exact driver that will be written to
+    # the disc, even when the working tree has advanced to a later build.
+    with tempfile.TemporaryDirectory() as tmp:
+        stage = Path(tmp)
+        drivers = stage_drivers(stage, revision)
+        receipt = runpy.run_path(str(stage/'cold_build.py'))['qualified_package'](kit, candidate)
     with tarfile.open(source, 'r:') as archive:
         manifest_bytes = archive.extractfile('kit.json').read()
     if (kit/'kit.json').read_bytes() != manifest_bytes:
@@ -243,7 +282,7 @@ def candidate_media(original, review, output, revision):
         checked(output/name, REVIEW[name])
     shutil.copyfile(source, output/'sources.tar')
     checked(output/'sources.tar', candidate['sources'])
-    stage_drivers(output, revision)
+    write_drivers(output, drivers)
     files = {path.name:sha(path) for path in sorted(output.iterdir())}
     binding.update(revision=revision, files=files, candidate=candidate, toolStageSha256=UPDATE_INPUTS)
     (output/'inputs.json').write_text(json.dumps(binding,indent=2)+'\n', encoding='utf-8', newline='\n')

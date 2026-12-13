@@ -53,6 +53,18 @@ def example():
             originalTransfers=1, replacementKeyDenials=1, savedRevision='c'*64, initialRevision='d'*64,
             delayedProbes=[['GET', '/api/server/ping'], ['POST', '/api/assets'], [method, path]],
             refusedProbe=dict(method=method, path=path, status=403, count=6), phases=phases)
+    before = dict(watcherPid=42, watcherStart='first', overviewUrl='http://127.0.0.1:31001/api', configSha256='1'*64)
+    after = dict(watcherPid=43, watcherStart='second', overviewUrl='http://127.0.0.1:31002/api', configSha256='2'*64)
+    updated = deepcopy(phases['optional']['history'])
+    updated['row']['relative_path'] = 'probe.jpg'
+    result['changedUrl'] = dict(
+        ui=dict(sessionId=2, editorPid=44, editorStart='start', quitExit=0, before=before, refused=before.copy(),
+                checked=before.copy(), applied=after, check='Connection check passed',
+                refusal='Enter the API key for the new server URL on the Connection tab.',
+                applyStatus='Connection verified and configuration applied'),
+        savedUrl=before['overviewUrl'], appliedUrl=after['overviewUrl'], savedRevision='1'*64, appliedRevision='2'*64,
+        originalChecks=1, connectionsBeforeKey=0, requestsBeforeKey=0, wrongCredentials=0,
+        explicitChecks=1, applyProbes=1, originalUploads=0, replacementUploads=1, history=updated)
     return inputs, desktop, result
 
 
@@ -60,7 +72,7 @@ class CleanupPermissions(unittest.TestCase):
     def test_permission_observer_fits_windows_command_line(self):
         run = runpy.run_path(str(install.QA / 'windows_guest.py'))['run_ps']
         with patch.object(subprocess, 'run', return_value=subprocess.CompletedProcess([], 0, '{}')) as call:
-            run(EDITOR + (WINDOWS / 'launch_controls.ps1').read_text('ascii') + REPORT)
+            run(OBS['observer_script']())
         command = subprocess.list2cmdline(call.call_args.args[0])
         self.assertLess(len(command.encode('utf-16-le')) // 2, 32767)
 
@@ -172,6 +184,7 @@ if([NativeEditor]::Clicks -ne 1 -or [NativeEditor]::LastX -ne 60){throw 'Wrong t
             self.assertTrue(files.items() <= combined.items())
             self.assertIn('tools/rust-qa/prototype/windows_live_apply.py', files)
             self.assertIn('tools/rust-qa/prototype/shipping-handover/windows/permission_report.py', files)
+            self.assertIn('tools/rust-qa/prototype/shipping-handover/windows/changed_url.py', files)
 
     def test_separate_receipt_must_follow_sign_in_and_use_the_relocated_editor(self):
         inputs, desktop, result = example()
@@ -203,6 +216,28 @@ if([NativeEditor]::Clicks -ne 1 -or [NativeEditor]::LastX -ne 60){throw 'Wrong t
                     self.assertEqual(stats['cleanupPermissionsSha256'], hashlib.sha256(payload).hexdigest())
                 else:
                     self.assertTrue((root/'cleanup-permissions-failure.json').exists())
+
+    def test_url_switch_refuses_early_requests_and_changed_settings(self):
+        inputs, desktop, result = example()
+        for path, value in (
+                ('connectionsBeforeKey', 1), ('requestsBeforeKey', 1), ('wrongCredentials', 1),
+                ('explicitChecks', 0), ('applyProbes', 0), ('originalUploads', 1), ('replacementUploads', 0),
+                ('ui.refusal', ''), ('ui.refused.overviewUrl', 'http://127.0.0.1:31002/api'),
+                ('ui.checked.configSha256', '2'*64), ('ui.checked.watcherStart', 'reused'),
+                ('ui.refused.watcherPid', 43), ('ui.applied.overviewUrl', 'http://127.0.0.1:31001/api'),
+                ('ui.sessionId', 5), ('history.row.file_size', 0)):
+            with self.subTest(path=path):
+                changed = deepcopy(result)
+                row = changed['changedUrl']
+                *parents, field = path.split('.')
+                for component in parents:
+                    row = row[component]
+                row[field] = value
+                with self.assertRaises(ValueError):
+                    install.validate_result(inputs, desktop, changed)
+        del result['changedUrl']
+        with self.assertRaises(KeyError):
+            install.validate_result(inputs, desktop, result)
 
     def test_return_frame_and_reused_process_id(self):
         inputs, desktop, result = example()

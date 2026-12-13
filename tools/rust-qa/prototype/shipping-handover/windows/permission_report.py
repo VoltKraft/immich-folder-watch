@@ -76,6 +76,12 @@ def fixture(oracle, permission, gate, private_reply, delayed_key):
     return Peer
 
 
+def observer_script():
+    return (runpy.run_path(str(PROTO / 'windows_editor.py'))['EDITOR_HOST']
+            + (HERE / 'launch_controls.ps1').read_text('ascii')
+            + (HERE / 'permission_report.ps1').read_text('ascii'))
+
+
 def guest_trial(work, profile, folder, case, win, describe, *, permission='album.update', fresh=False):
     oracle = runpy.run_path(str(PROTO / 'worker_flow.py'))
     private_reply, delayed_key = secrets.token_hex(18), secrets.token_hex(10)
@@ -98,9 +104,7 @@ def guest_trial(work, profile, folder, case, win, describe, *, permission='album
         assert item['albumName'] == '' and item['includeSubdirectories'] == recursive
         assert not item['deleteAfterUpload']
 
-    observer = (runpy.run_path(str(PROTO / 'windows_editor.py'))['EDITOR_HOST']
-                + (HERE / 'launch_controls.ps1').read_text('ascii')
-                + (HERE / 'permission_report.ps1').read_text('ascii'))
+    observer = observer_script()
     with ThreadingHTTPServer(('127.0.0.1', 0), peer_class) as peer:
         peer.denials, peer.rejected_key_requests, peer.uploads = 0, 0, []
         peer.delayed_requests = []
@@ -177,6 +181,7 @@ def verify(inputs, desktop, result):
         assert inputs['portableUpdate']['checkCleanupPermissions'] is True
         if PureWindowsPath(result['editor']) != PureWindowsPath(desktop['startupTarget']):
             raise ValueError('The permission trial used a different editor from the Windows sign-in shortcut.')
+    runpy.run_path(str(HERE/'changed_url.py'))['verify'](result['changedUrl'], desktop['session'], photo)
     assert set(result['cases']) == set(PROBES)
     for permission, (method, path, operation) in PROBES.items():
         case = result['cases'][permission]
@@ -242,8 +247,11 @@ def main():
 
             cases[permission] = guest_trial(editor.parent, profile, folder, 'fixed', win, describe,
                                              permission=permission, fresh=True)
+    with tempfile.TemporaryDirectory(prefix='ifw-changed-url-') as name:
+        changed = runpy.run_path(str(HERE/'changed_url.py'))['observe'](
+            Path(name).resolve(), editor, win, history, observer_script())
     result = dict(sourceRevision=revision, packageSha256=spec['packageSha256'], sha256=digests, editor=str(editor),
-                  standardUser=True, architecture=platform.machine(), cases=cases)
+                  standardUser=True, architecture=platform.machine(), cases=cases, changedUrl=changed)
     args.output.write_text(json.dumps(result, separators=(',', ':')) + '\n', encoding='utf-8')
 
 

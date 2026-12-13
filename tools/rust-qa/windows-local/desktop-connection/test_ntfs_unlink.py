@@ -1,8 +1,10 @@
 """Check workspace selection, guest scripts and COM1 evidence without booting Windows."""
 import base64
+import ctypes
 import hashlib
 import json
 from pathlib import Path
+import runpy
 import subprocess
 import sys
 import tempfile
@@ -87,6 +89,7 @@ class Unlink(unittest.TestCase):
             sha = archive(path, [*trial.TESTS, 'another_library'])
             files = {}
             receipt = trial.stage(root, install.QA, path, 'sha256:'+sha, REVISION, files)
+            self.assertTrue(receipt['alignment54'])
             self.assertEqual(set(receipt['harnesses']), set(trial.TESTS))
             self.assertEqual({n for n in files if n.endswith('.exe')}, {target+'.exe' for target in trial.TESTS})
             self.assertTrue(all(trial.digest(root/n) == sha for n, sha in files.items()))
@@ -108,6 +111,46 @@ class Unlink(unittest.TestCase):
         inputs, desktop, result = synthetic_result()
         self.assertEqual(install.manifest(inputs, {})['unlinkWorkspace'], inputs['unlinkWorkspace'])
         install.validate_result(inputs, desktop, result)
+
+    def test_alignment_pair_changes_only_the_output_pointer(self):
+        helper = runpy.run_path(str(install.QA/'windows_delete_name.py'))
+        for refuse in (False, True):
+            calls = []
+
+            def query(handle, ios, output, size, info_class):
+                address = ctypes.cast(output, ctypes.c_void_p).value
+                calls.append((handle, ctypes.cast(ios, ctypes.c_void_p).value, address, size, info_class))
+                block = ctypes.cast(ios, ctypes.POINTER(helper['IoStatus'])).contents
+                self.assertEqual(block.information, 0)
+                self.assertEqual(ctypes.string_at(address, size), bytes(12))
+                if refuse and address % 8:
+                    return ctypes.c_int32(0xc0000005).value
+                block.information = size
+                links = helper['LinkInfo'].from_address(address)
+                links.accessible = links.total = 1
+                return 0
+
+            samples = helper['link_alignment'](7, query, lambda status: 998)
+            ios, base = calls[0][1:3]
+            self.assertEqual((ios % 8, base % 8), (0, 0))
+            self.assertEqual(calls, [(7, ios, base, 12, 54), (7, ios, base+4, 12, 54)])
+            if refuse:
+                self.assertEqual(samples[1]['ntstatus'], '0xc0000005')
+                self.assertEqual(samples[1]['win32Error'], 998)
+                self.assertIsNone(samples[1]['accessible'])
+            inputs, desktop, result = synthetic_result()
+            inputs['unlinkWorkspace']['alignment54'] = True
+            before = result['names']['delete-both-links']['before']
+            with self.assertRaises(KeyError):
+                install.validate_result(inputs, desktop, result)
+            before['alignment54'] = samples
+            install.validate_result(inputs, desktop, result)
+            for index, key, value in ((0, 'returned', 0), (1, 'ioStatusMod8', 4), (1, 'requested', 16),
+                                      (1, 'bufferMod8', 0), (0, 'ntstatus', '0xc0000005')):
+                with self.subTest(index=index, key=key), self.assertRaises(ValueError):
+                    before['alignment54'] = [s.copy() for s in samples]
+                    before['alignment54'][index][key] = value
+                    install.validate_result(inputs, desktop, result)
 
     def test_retain_os_error_and_phase_on_native_failure(self):
         inputs, desktop, result = synthetic_result()

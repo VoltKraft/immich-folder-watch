@@ -55,6 +55,12 @@ The archive contains the following evidence.
 
 ## Reproduce or update the source index
 
+At `fea237c0` both offline selections gave receipt SHA-256
+`5ca896c71a14cb8a992f8570930666a81b499c24c71f360b0440ed76cdca75da`.
+All three project inventories changed only the SHA-256 of
+`rust/crates/safe-fs/src/unlink_windows.rs` compared with `9f26e517`.
+The generated Windows indices and inventory worker use this file.
+
 At `9f26e517` the retained registry and a fresh extraction of the cached
 crates produced identical selections with receipt SHA-256
 `65e991004ae69189b20e6ffae431962461a41683f80e70d329edd59fe7d06848`.

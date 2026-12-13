@@ -74,14 +74,29 @@ def stage(job, qa, archive, expected, revision, files):
     for source in [HERE/'ntfs_unlink.py', *(qa/name for name in SCRIPTS)]:
         shutil.copyfile(source, job/source.name)
         files[source.name] = digest(job/source.name)
-    return dict(archiveSha256=sha, compilerSha256=manifest['compilerSha256'], harnesses=selected)
+    return dict(archiveSha256=sha, compilerSha256=manifest['compilerSha256'], harnesses=selected, alignment54=True)
 
 
-def verify_names(names):
+def verify_names(names, *, alignment54=False):
     modes = {'unlink', 'move-then-unlink', 'hard-link', 'win32-delete', 'legacy-disposition',
              'legacy-hard-link', 'cancel-disposition', 'delete-both-links', 'cancel-final-link'}
     if set(names) != modes:
         raise ValueError('Incomplete native name observations.')
+    before = names['delete-both-links']['before']
+    if alignment54 or 'alignment54' in before:
+        aligned, shifted = before['alignment54']
+        for offset, sample in ((0, aligned), (4, shifted)):
+            if (sample['bufferMod8'] != offset or sample['ioStatusMod8'] != 0 or sample['requested'] != 12
+                    or not re.fullmatch('0x[0-9a-f]{1,8}', sample['ntstatus'])):
+                raise ValueError('Unexpected class 54 alignment or status.')
+            # A local kernel may accept either buffer. Only the aligned query must succeed.
+            if offset and int(sample['ntstatus'], 16) != 0:
+                if not sample['win32Error'] or sample['returned'] != 0 or any(
+                        sample[k] is not None for k in ('accessible', 'total', 'deletePending')):
+                    raise ValueError('Invalid data from a refused class 54 query.')
+            elif (sample['ntstatus'] != '0x0' or sample['win32Error'] or sample['returned'] != 12
+                  or sample['accessible'] != 1 or sample['total'] != 1 or sample['deletePending'] is not False):
+                raise ValueError('The class 54 query did not identify one accessible name.')
     for mode, states in names.items():
         required = {'before': 1}
         if mode in ('hard-link', 'legacy-hard-link', 'delete-both-links', 'cancel-final-link'):
@@ -158,7 +173,8 @@ def verify(inputs, report):
             raise ValueError(f'{target} failed its exact test. {log[-900:]}')
     if report['errors']:
         raise ValueError(f"Native NTFS observations failed: {', '.join(report['errors'])}.")
-    verify_names(report['names'])
+    # Original workspace receipts predate the alignment comparison.
+    verify_names(report['names'], alignment54=inputs['unlinkWorkspace'].get('alignment54', False))
     for case in CASES:
         verify_album(case, report['albums'][case], inputs['files']['app/'+WORKER])
 

@@ -26,7 +26,11 @@ The first follows the original object through a rename and two unlinks.
 The second checks a replacement between publication and observation.
 
 The [native name observer](../../prototype/windows_delete_name.py) records
-the link counts, volume, names and query results for each operation. The
+the link counts, volume, names and query results for each operation.
+In `names.delete-both-links.before.alignment54` compare both 12-byte
+queries on the same handle. Keep the aligned status block and compare
+offset zero with offset four, the returned sizes and raw NTSTATUS values.
+Older trials predate this optional comparison. The
 [packaged worker](../../prototype/large_folder_deletion.py) runs seven
 independent trials with synthetic originals and a guest loopback peer.
 Compare an outside hard link, immediate and delayed removal after a move,

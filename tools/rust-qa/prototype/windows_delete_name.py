@@ -15,12 +15,35 @@ class StandardInfo(ctypes.Structure):
 
 
 class LinkInfo(ctypes.Structure):
-    _fields_ = [('accessible', wintypes.ULONG), ('total', wintypes.ULONG),
+    _fields_ = [('accessible', ctypes.c_uint32), ('total', ctypes.c_uint32),
                 ('delete_pending', ctypes.c_ubyte), ('directory', ctypes.c_ubyte)]
 
 
 class IoStatus(ctypes.Structure):
     _fields_ = [('status', ctypes.c_void_p), ('information', ctypes.c_size_t)]
+
+
+def link_alignment(handle, query, dos_error):
+    """Keep the handle and aligned IO_STATUS_BLOCK fixed, varying only the class 54 output address."""
+    storage = (ctypes.c_uint64 * 2)()
+    ios = IoStatus()
+    if ctypes.sizeof(LinkInfo) != 12 or ctypes.addressof(storage) % 8 or ctypes.addressof(ios) % 8:
+        raise RuntimeError('Unexpected class 54 test buffer layout.')
+    samples = []
+    for offset in (0, 4):
+        # Both views fit the allocation. Pass the record size, never the surrounding 16 bytes.
+        ctypes.memset(ctypes.addressof(storage), 0, ctypes.sizeof(storage))
+        ctypes.memset(ctypes.addressof(ios), 0, ctypes.sizeof(ios))
+        links = LinkInfo.from_buffer(storage, offset)
+        size = ctypes.sizeof(links)
+        status = query(handle, ctypes.byref(ios), ctypes.byref(links), size, 54)
+        valid = status == 0 and ios.information == size
+        samples.append(dict(bufferMod8=ctypes.addressof(links) % 8, ioStatusMod8=ctypes.addressof(ios) % 8,
+                            requested=size, ntstatus=hex(status & 0xFFFFFFFF), returned=ios.information,
+                            win32Error=dos_error(status) if status else 0,
+                            accessible=links.accessible if valid else None, total=links.total if valid else None,
+                            deletePending=bool(links.delete_pending) if valid else None))
+    return samples
 
 
 def worker_handle(path, pid):
@@ -112,6 +135,9 @@ def observe(root):
     query_native = ctypes.WinDLL('ntdll').NtQueryInformationFile
     query_native.argtypes = [wintypes.HANDLE, ctypes.POINTER(IoStatus), wintypes.LPVOID, wintypes.ULONG, ctypes.c_int]
     query_native.restype = wintypes.LONG
+    dos_error = ctypes.WinDLL('ntdll').RtlNtStatusToDosError
+    dos_error.argtypes = [wintypes.LONG]
+    dos_error.restype = wintypes.ULONG
 
     def snapshot(handle):
         raw = ctypes.create_string_buffer(65540)
@@ -168,6 +194,8 @@ def observe(root):
         try:
             states = {'before': snapshot(file)}
             assert states['before']['nameOk'] and states['before']['links'] == 1
+            if mode == 'delete-both-links':
+                states['before']['alignment54'] = link_alignment(file, query_native, dos_error)
             if mode == 'move-then-unlink':
                 source.rename(other)
                 states['afterMove'] = snapshot(file)
