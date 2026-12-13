@@ -39,6 +39,34 @@ deletion on the first and 257th photos. Check that the worker holds the
 new download immediately. Only confirmed final removal should cause one
 recoverable trash request. Check the same mappings again after restart.
 
+## Keep private profiles out of media cleanup
+
+The same guest runs the [profile probe](ntfs_profile_media.py) with the
+packaged worker and a guest loopback peer. New workspace receipts pin the
+probe in `profileMediaSha256`. Earlier receipts have no coverage here.
+On the fresh desktop the probe creates synthetic YAML files exclusively in
+the WPF and service recovery directories under LocalAppData, the retired
+service directory under ProgramData and two temporary trees. It stops if
+a fixture directory already exists. Keep the profile probe on this
+disposable desktop.
+
+Check `profileMedia` in the native report. The probe verifies the NTFS
+identity of each path, including a junction to LocalAppData, junctions
+directly into private directories, mixed case and a trailing dot on an
+unregistered import staging directory. Save, Check draft and Apply must
+refuse all ten selections before the first connection. Scan, Watch and
+export must also refuse a previously saved source below the stage.
+Settings must stay unchanged through each refusal.
+
+After correction, the recursive upload with local cleanup must skip the
+stage and an independent profile with backups. Only the ordinary YAML in
+`ifw-import-42-summer` should transfer and disappear. Compare its digest,
+the five private file IDs and hashes, and the zero uploads after restart.
+The [service migration and second session](README.md) require their own
+installed package and user sessions.
+
+## Review the guest result
+
 Keep `inputs.json`, `native-ntfs-unlink.json`, `result.json` and
 `installation.json` together. The raw report includes each Rust exit code
 and log even if the remaining trials pass. If a query fails, record the

@@ -179,6 +179,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     app.suspended = !visible;
     let app = std::rc::Rc::new(std::cell::RefCell::new(app));
     let mut retry = false;
+    let mut retained = !visible;
     let mut focus = None;
     loop {
         if !app.borrow_mut().wait_hidden(&initial) {
@@ -214,14 +215,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }),
         );
         match outcome {
-            Ok(graphics::Outcome::Lost(previous)) => {
+            Ok(graphics::Outcome::Lost {
+                focus: previous,
+                closed,
+            }) => {
+                retained = true;
                 focus = previous.or(focus);
-                retry = app.borrow_mut().graphics_lost(retry);
+                retry = app.borrow_mut().graphics_lost(retry, closed);
                 continue;
             }
-            Err(eframe::Error::AppCreation(_)) if retry => {
+            Err(eframe::Error::AppCreation(_)) if retained => {
                 // A failed replacement must not drop the worker or the unsaved draft.
-                retry = app.borrow_mut().graphics_lost(true);
+                retry = app.borrow_mut().graphics_lost(true, false);
                 continue;
             }
             Err(error) => return Err(error.into()),
@@ -232,6 +237,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         if !app.borrow().suspended {
             break;
         }
+        retained = true;
     }
     Ok(())
 }

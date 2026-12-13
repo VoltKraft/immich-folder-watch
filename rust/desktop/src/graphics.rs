@@ -1,6 +1,6 @@
 //! Own the native event loop across dialogs and editor surface replacements.
 use eframe::{AppCreator, Error, NativeOptions, UserEvent, egui};
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::sync::{
     Arc,
     atomic::{AtomicBool, Ordering},
@@ -17,11 +17,16 @@ pub(super) struct Windows(Option<EventLoop<UserEvent>>);
 
 pub(super) enum Outcome {
     Closed,
-    Lost(Option<egui::Id>),
+    Lost {
+        focus: Option<egui::Id>,
+        closed: bool,
+    },
 }
 
 #[derive(Default)]
 struct Surface {
+    root: Cell<Option<WindowId>>,
+    closed: Cell<bool>,
     lost: Arc<AtomicBool>,
     device: RefCell<Option<wgpu::Device>>,
     context: RefCell<Option<egui::Context>>,
@@ -29,6 +34,7 @@ struct Surface {
 
 impl Surface {
     fn attach(&self, cc: &eframe::CreationContext<'_>) {
+        self.root.set(cc.winit_window().map(|w| w.id()));
         self.context.replace(Some(cc.egui_ctx.clone()));
         let Some(render) = &cc.wgpu_render_state else {
             return;
@@ -49,6 +55,12 @@ impl Surface {
 
     fn lost(&self) -> bool {
         self.lost.load(Ordering::Acquire)
+    }
+
+    fn observe_close(&self, id: WindowId, event: &WindowEvent) {
+        if self.root.get() == Some(id) && matches!(event, WindowEvent::CloseRequested) {
+            self.closed.set(true);
+        }
     }
 }
 
@@ -84,7 +96,13 @@ impl ApplicationHandler<UserEvent> for Handler<'_> {
         self.dispatch(events, |r| r.user_event(events, event));
     }
     fn window_event(&mut self, events: &ActiveEventLoop, id: WindowId, event: WindowEvent) {
+        let painted =
+            matches!(event, WindowEvent::RedrawRequested) && self.surface.root.get() == Some(id);
+        self.surface.observe_close(id, &event);
         self.dispatch(events, |r| r.window_event(events, id, event));
+        if painted && !self.surface.lost() {
+            self.surface.closed.set(false);
+        }
     }
     fn device_event(&mut self, events: &ActiveEventLoop, id: DeviceId, event: DeviceEvent) {
         self.dispatch(events, |r| r.device_event(events, id, event));
@@ -120,7 +138,7 @@ impl Windows {
     ) -> Result<(), Error> {
         match self.run(options, create)? {
             Outcome::Closed => Ok(()),
-            Outcome::Lost(_) => Err(Error::AppCreation(
+            Outcome::Lost { .. } => Err(Error::AppCreation(
                 "Graphics device lost while opening profile".into(),
             )),
         }
@@ -157,9 +175,34 @@ impl Windows {
             ));
         };
         if surface.lost() {
-            Ok(Outcome::Lost(context.memory(|m| m.focused())))
+            Ok(Outcome::Lost {
+                focus: context.memory(|m| m.focused()),
+                closed: surface.closed.get(),
+            })
         } else {
             Ok(Outcome::Closed)
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_a_close_for_the_current_root_can_hide_a_lost_editor() {
+        let surface = Surface::default();
+        let root = WindowId::from(1);
+        surface.observe_close(root, &WindowEvent::CloseRequested);
+        assert!(!surface.closed.get());
+        surface.root.set(Some(root));
+        surface.observe_close(WindowId::from(2), &WindowEvent::CloseRequested);
+        surface.observe_close(root, &WindowEvent::RedrawRequested);
+        assert!(!surface.closed.get());
+        surface.observe_close(root, &WindowEvent::CloseRequested);
+        assert!(surface.closed.get());
+        let replacement = Surface::default();
+        surface.lost.store(true, Ordering::Release);
+        assert!(!replacement.closed.get() && !replacement.lost());
     }
 }

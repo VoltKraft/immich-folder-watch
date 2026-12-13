@@ -14,6 +14,10 @@ qa=tools/rust-qa/prototype
 probe=artifacts/rust/graphics/quiesced-submit-01/subject/submit-observer/libvulkan.so.1
 python3 -B "$qa/gnome_graphics.py" "$package/immich-folder-watch" "$probe" "$checks/control" --control
 python3 -B "$qa/gnome_graphics.py" "$package/immich-folder-watch" "$probe" "$checks/loss"
+python3 -B "$qa/gnome_graphics.py" "$package/immich-folder-watch" "$probe" "$checks/outage" --outage
+for action in complete quit; do
+  python3 -B "$qa/gnome_graphics.py" "$package/immich-folder-watch" "$probe" "$checks/import-$action" --import-loss "$action" || exit 1
+done
 python3 -B "$qa/gnome_ime.py" "$package" "$checks/ime"
 ```
 
@@ -21,6 +25,12 @@ In the loss run observe the original surface unmap, a new surface map,
 the recovery notice and new frames. In both runs require the focused
 unsaved album name, another keystroke, exactly one upload by the same
 watcher and unchanged saved settings after discarding the draft.
+The outage case hides only the editor's temporary ICD manifest through
+the automatic retry and two explicit activations. Restore it and check
+the same window state. The [import cases](gnome_graphics_import.py)
+delay a confirmed operation before the worker starts. Verify the original
+D-Bus owner, exactly one import, unchanged donor and either one upload
+in the selected destination or a clean exit with no watcher.
 The [IME trial](gnome_ime.py) uses IBus Anthy to compose a Japanese album
 name, then checks the transfer and mapping after restart. Run the
 [Orca traversal](gnome_reader.md) separately in both editor languages.

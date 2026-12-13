@@ -165,8 +165,17 @@ The [Windows x64 workspace](https://github.com/VoltKraft/immich-folder-watch/act
 matched SHA-256 `716d0331b90e4da07c1d73a2a36b7fd2ecdbd368be0c2670234a0ee4a506afe3`.
 The [NTFS driver](../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md)
 staged both library tests and checked the readback. The 58 desktop
-supervisor tests passed. Error 998 has only been simulated in the
-reporting test on Linux. The native x64 observation remains open.
+supervisor tests passed. In a fresh Server 2025 x64 guest with 3072 MiB,
+the original `a531bdfd` safe-fs test failed at line 177 on the first
+query before renaming the file. Error 998 reproduced on x64. The
+independent observer received 12 bytes and one accessible link. The
+replacement test and seven packaged album cases passed separately,
+including both cancellations. The overall NTFS comparison failed.
+Guest shutdown and scratch cleanup passed. The host Btrfs counters
+remained unchanged. The SHA-256 of `win-ntfs/native-ntfs-unlink.json`
+is `4059051ad42a793548395f85b9d87387d6a98d334d5c2714f5c5724797f34e4a`.
+The next trial also checks private profile aliases, junctions and
+stage names. Its eight host tests passed.
 An earlier separate 0.1.4 to 0.2.1877 guest setup ended with SIGTERM
 before the installer comparison. It needs a new disk and a full rerun.
 
@@ -228,6 +237,40 @@ The [WiX x64 UCRT comparison](../tools/rust-qa/prototype/msi/inventory.md#compar
 found 345 unique matches in 357 code contributions. Eleven remain
 ambiguous and one has a different size. Data and relocation checks
 and redistribution review remain open under RI-AC09.
+
+### Graphics loss during activation and confirmed import
+
+The debug editor at `bfeb00c3` passed the tray and startup settings checks
+on GNOME. One earlier session was terminated. A separate service could
+not start the accessibility bus. The two successful direct runs are
+`gpu-check3-tray` and `gpu-check3-startup-settings` in the replacement
+checks directory. The private builds for this commit are
+[Windows](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49043879168)
+and [Linux](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49043879123).
+Keep these binaries as controls.
+
+Independent review found two additional failures. With the private Vulkan
+manifest withheld, the first manual reopen after automatic recovery failed
+with exit 1. Losing the device during a confirmed import also exited with
+code 1, leaving the delayed process without its original parent. See
+`graphics-outage-control` and `graphics-import-06`.
+
+The corrected local editor retained the original watcher and draft through
+two failed manual opens. After restoring the manifest, it accepted input
+and discarded the draft without changing the saved configuration.
+The [delayed import](../tools/rust-qa/prototype/gnome_graphics_import.py)
+used a synthetic compatible donor and paused a launcher immediately before
+executing the real worker. The second activation reached the original
+owner during the wait. The import ran once. Continue selected the new
+destination and uploaded one photo. Quit waited for the same operation,
+then exited without starting a watcher. Both preserved the donor.
+All 71 desktop tests and Clippy passed. Repeat with the packaged pair.
+
+| Report | SHA-256 |
+| --- | --- |
+| `graphics-outage1/result.json` | `f2761c2643bad084a85f84f87143e10e97e515815a0061144de520b09dca68cf` |
+| `graphics-import-07/result.json` | `d8ec0997a9d8546c1fb22367fb9cf90a2ae9dbe176c885d470224f139d096307` |
+| `graphics-import-08/result.json` | `dddde2e1538cef844a769a909318ad41f7075d00f31e90e41c65927e5d074eda` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

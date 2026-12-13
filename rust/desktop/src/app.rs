@@ -1143,7 +1143,17 @@ impl App {
         self.allow_close = false;
         self.desktop.attach(cc);
     }
-    pub(crate) fn graphics_lost(&mut self, repeated: bool) -> bool {
+    pub(crate) fn graphics_lost(&mut self, repeated: bool, closed: bool) -> bool {
+        if closed {
+            self.lifecycle.close_window();
+            self.leave_login_settings();
+            if let Some(query) = &mut self.log_query {
+                query.stop();
+            }
+            if let Some(reader) = &mut self.log_reader {
+                reader.stop();
+            }
+        }
         self.key_display = KeyDisplay::Hidden;
         // A lost surface must never undo a close or interrupt a worker shutdown.
         // On repeated failure keep the profile alive for the next explicit Open.

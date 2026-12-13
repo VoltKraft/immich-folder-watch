@@ -23,17 +23,33 @@ def sha(path):
         return hashlib.file_digest(stream, 'sha256').hexdigest()
 
 
-def isolated(exe, observer, out, control):
+def replaced(events):
+    """Mutter can acknowledge the old unmap after mapping the replacement."""
+    if len(events) != 3 or events[0]['event'] != 'map':
+        return False
+    old = events[0]['surface']
+    return (any(e['event'] == 'unmap' and e['surface'] == old for e in events[1:])
+            and any(e['event'] == 'map' and e['surface'] != old for e in events[1:]))
+
+
+def isolated(exe, observer, out, control, import_loss=None, outage=False):
     qa = Path(__file__).resolve().parents[1]
     sys.path.insert(0, str(qa / 'performance'))
     from linux import namespace
     assert exe.name == 'immich-folder-watch' and sha(observer) == OBSERVER
     worker = exe.with_name('immich-folder-watch-worker')
     out.mkdir(mode=0o700, parents=True)
-    spec = dict(control=control, desktop=sha(exe), worker=sha(worker), observer=sha(observer),
+    spec = dict(control=control, importLoss=import_loss, outage=outage, desktop=sha(exe), worker=sha(worker), observer=sha(observer),
                 namespaces={key: os.readlink('/proc/self/ns/'+key) for key in ('user', 'pid', 'net', 'mnt', 'ipc')})
     (out/'inputs.json').write_text(json.dumps(spec, indent=2))
     command = namespace(out, exe.parent, None, desktop_spike=True)
+    if outage:
+        # Only the disposable editor sees this removable manifest. The shell
+        # retains the original read-only system ICD throughout.
+        index = command.index('--chdir')
+        icd = command[command.index('VK_DRIVER_FILES') + 1]
+        command[index:index] = ['--tmpfs', '/usr/share/vulkan/icd.d', '--ro-bind', icd, icd,
+                                '--symlink', '/tmp/editor-icd.json', '/usr/share/vulkan/icd.d/lvp_icd.outage.json']
     roots = next(Path(p).resolve() for p in (ssl.get_default_verify_paths().cafile, '/etc/ssl/cert.pem',
                  '/etc/ssl/certs/ca-certificates.crt') if p and Path(p).is_file())
     command = command[:command.index('--chdir')] + [
@@ -93,9 +109,20 @@ def trial(stack):
                  batchIntervalSeconds=1, localization=dict(draft['localization'], language='en'),
                  sources=[dict(path='/tmp/media', mode='uploadAll', albumName='', extensions=['.jpg'])])
     subprocess.run([worker, *args, 'save'], input=json.dumps(draft).encode(), stdout=subprocess.DEVNULL, check=True)
+    if spec['importLoss']:
+        import gnome_graphics_import as migration
+        desktop, offer, original = migration.prepare(desktop, worker)
+        assert sha(desktop) == spec['desktop']
+        args = []
     events = ROOT/'frames'
     handle = stack.enter_context(events.open('xb'))
     env = dict(os.environ, LD_LIBRARY_PATH='/probe', IFW_QA_RENDER_FD=str(handle.fileno()), IFW_QA_GRAPHICS='driver-loss')
+    if spec['outage']:
+        manifest = Path('/tmp/editor-icd.json')
+        original = Path(os.environ['VK_DRIVER_FILES']).read_bytes()
+        with manifest.open('xb') as f:
+            f.write(original)
+        env.update(VK_DRIVER_FILES='/usr/share/vulkan/icd.d/lvp_icd.outage.json', VK_LOADER_DEBUG='error')
     log = ROOT/'editor.log'
     stream = stack.enter_context(log.open('wb'))
     app = subprocess.Popen([desktop, *args], env=env, stdout=stream, stderr=subprocess.STDOUT, pass_fds=(handle.fileno(),))
@@ -114,6 +141,10 @@ def trial(stack):
         group = list(desktop_worker_pids(app.pid, (b'watch',)))
         if len(group) == 1 and Path(f'/proc/{group[0]}/exe').samefile(worker):
             return group[0]
+
+    if spec['importLoss']:
+        return migration.check(spec['importLoss'], app, worker, display, events, log,
+                               control, watcher, peer, offer, original)
 
     wait_for(lambda: display.poll() and events.read_bytes().count(b'F') >= 2 and control('Stop watching'),
              35, 'Editor did not present a watching window')
@@ -150,6 +181,8 @@ def trial(stack):
                   firstFrames=events.read_bytes().count(b'F'))
     try:
         marker = ROOT/'fault-on-next-submit'
+        if spec['outage']:
+            manifest.unlink()
         if not spec['control']:
             marker.touch(exist_ok=False)
         key(0xffe1)  # Shift leaves the draft and keyboard focus untouched.
@@ -163,11 +196,33 @@ def trial(stack):
         wait_for(lambda: peer.uploads or app.poll() is not None, 25, 'No transfer after the graphics event')
         report.update(exitAfterEvent=app.poll(), watcherAfter=watcher(), uploads=len(peer.uploads))
         assert app.poll() is None and report['watcherAfter'] == before and peer.uploads == [PHOTO]
+        if spec['outage']:
+            def activate():
+                subprocess.run([desktop, *args], check=True, stdout=subprocess.DEVNULL,
+                               stderr=subprocess.DEVNULL, timeout=12)
+
+            def attempts():
+                return log.read_text().count('lvp_icd.outage.json')
+
+            report['automaticFailureMessages'] = wait_for(attempts, 8, 'No automatic attempt during outage')
+            assert not display.poll()
+            failed = []
+            for _ in range(2):
+                last = attempts()
+                activate()
+                wait_for(lambda: attempts() > last or app.poll() is not None, 10, 'Missing activation attempt')
+                time.sleep(.5)
+                failed.append(attempts() - last)
+                report.update(failedReopens=failed, watcherWhileUnavailable=watcher())
+                assert watcher() == before and not display.poll() and failed[-1] > 0
+            with manifest.open('xb') as f:
+                f.write(original)
+            activate()
         wait_for(lambda: display.poll() and events.read_bytes().count(b'F') > after and control('Quit'),
                  15, 'No new presented window with Quit after upload')
         report.update(events=display.events, presentedAfterUpload=events.read_bytes().count(b'F')-after)
         if not spec['control']:
-            assert [event['event'] for event in display.events] == ['map', 'unmap', 'map']
+            assert replaced(display.events)
             assert control('The graphics device was lost. The editor reopened with your changes.')
         wait_for(lambda: focused_text() == 'x' and control('Unsaved changes'), 5, 'draft and focus after event')
         key(ord('y'))
@@ -195,6 +250,10 @@ if __name__ == '__main__':
         parser.add_argument('exe', type=Path)
         parser.add_argument('observer', type=Path)
         parser.add_argument('output', type=Path)
-        parser.add_argument('--control', action='store_true')
+        mode = parser.add_mutually_exclusive_group()
+        mode.add_argument('--control', action='store_true')
+        mode.add_argument('--outage', action='store_true', help='Keep the software driver unavailable for two explicit opens.')
+        mode.add_argument('--import-loss', choices=('complete', 'quit'),
+                          help='Lose the device during a confirmed import, then continue or request Quit.')
         args = parser.parse_args()
-        isolated(args.exe.resolve(), args.observer.resolve(), args.output.resolve(), args.control)
+        isolated(args.exe.resolve(), args.observer.resolve(), args.output.resolve(), args.control, args.import_loss, args.outage)

@@ -1,5 +1,6 @@
 """Check workspace selection, guest scripts and COM1 evidence without booting Windows."""
 import base64
+from contextlib import ExitStack
 import ctypes
 import hashlib
 import json
@@ -12,6 +13,7 @@ import unittest
 from zipfile import ZipFile
 
 import install
+import ntfs_profile_media as media
 import ntfs_unlink as trial
 
 
@@ -90,6 +92,8 @@ class Unlink(unittest.TestCase):
             files = {}
             receipt = trial.stage(root, install.QA, path, 'sha256:'+sha, REVISION, files)
             self.assertTrue(receipt['alignment54'])
+            self.assertEqual(receipt['profileMediaSha256'], files['ntfs_profile_media.py'])
+            self.assertEqual(runpy.run_path(str(root/'ntfs_profile_media.py'))['SPELLINGS'], media.SPELLINGS)
             self.assertEqual(set(receipt['harnesses']), set(trial.TESTS))
             self.assertEqual({n for n in files if n.endswith('.exe')}, {target+'.exe' for target in trial.TESTS})
             self.assertTrue(all(trial.digest(root/n) == sha for n, sha in files.items()))
@@ -111,6 +115,50 @@ class Unlink(unittest.TestCase):
         inputs, desktop, result = synthetic_result()
         self.assertEqual(install.manifest(inputs, {})['unlinkWorkspace'], inputs['unlinkWorkspace'])
         install.validate_result(inputs, desktop, result)
+
+    def test_existing_donor_is_never_reused_or_removed(self):
+        with tempfile.TemporaryDirectory() as name:
+            area = Path(name)
+            local, common = area/'local', area/'common'
+            local.mkdir()
+            donor = common/'Immich Folder Watch/config.yaml'
+            donor.parent.mkdir(parents=True)
+            donor.write_bytes(b'pre-existing synthetic fixture')
+            identity = donor.stat().st_ino
+            with self.assertRaises(FileExistsError), ExitStack() as stack:
+                media.fixtures(stack, area, local, common)
+            self.assertEqual(donor.read_bytes(), b'pre-existing synthetic fixture')
+            self.assertEqual(donor.stat().st_ino, identity)
+            self.assertFalse((local/'Immich Folder Watch').exists())
+
+    def test_profile_probe_requires_every_refusal_and_exact_cleanup(self):
+        inputs, desktop, result = synthetic_result()
+        inputs['unlinkWorkspace']['profileMediaSha256'] = inputs['files']['ntfs_profile_media.py'] = 'e'*64
+        with self.assertRaises(KeyError):
+            install.validate_result(inputs, desktop, result)
+        observation = dict(workerSha256=inputs['files']['app/'+trial.WORKER],
+                           refused={n: list(media.DRAFT) for n in media.SPELLINGS},
+                           savedRefused=list(media.SAVED), protectedConnections=0, settingsUnchanged=True,
+                           private={n: [i, i, hashlib.sha256(media.original(n)).hexdigest()]
+                                    for i, n in enumerate(media.FILES, 1)},
+                           uploads=[hashlib.sha256(media.ORDINARY).hexdigest()],
+                           scanUploads=[1, 0], siblingRemoved=True, fixturesRemoved=True)
+        result['profileMedia'] = observation
+        install.validate_result(inputs, desktop, result)
+        for field, altered in (
+                ('workerSha256', 'f'*64), ('protectedConnections', 1), ('settingsUnchanged', False),
+                ('refused', dict(observation['refused'], stageDot=['save'])),
+                ('savedRefused', ['scan', 'watch']), ('fixturesRemoved', False),
+                ('private', dict(observation['private'], service=[2, 33, observation['private']['service'][2]])),
+                ('private', dict(observation['private'], stage=[4, 4, 'b'*64])),
+                ('siblingRemoved', False), ('scanUploads', [1, 1]), ('uploads', ['a'*64])):
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                result['profileMedia'] = dict(observation, **{field: altered})
+                install.validate_result(inputs, desktop, result)
+        result['profileMedia'] = observation
+        inputs['files']['ntfs_profile_media.py'] = 'a'*64
+        with self.assertRaises(ValueError):
+            install.validate_result(inputs, desktop, result)
 
     def test_alignment_pair_changes_only_the_output_pointer(self):
         helper = runpy.run_path(str(install.QA/'windows_delete_name.py'))

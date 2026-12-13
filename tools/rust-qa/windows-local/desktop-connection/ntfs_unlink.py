@@ -71,10 +71,11 @@ def stage(job, qa, archive, expected, revision, files):
             if files[destination.name] != entry['sha256']:
                 raise ValueError(f'Unexpected executable hash for {target}.')
             selected[target] = dict(name=name, sha256=entry['sha256'])
-    for source in [HERE/'ntfs_unlink.py', *(qa/name for name in SCRIPTS)]:
+    for source in [HERE/'ntfs_unlink.py', HERE/'ntfs_profile_media.py', *(qa/name for name in SCRIPTS)]:
         shutil.copyfile(source, job/source.name)
         files[source.name] = digest(job/source.name)
-    return dict(archiveSha256=sha, compilerSha256=manifest['compilerSha256'], harnesses=selected, alignment54=True)
+    return dict(archiveSha256=sha, compilerSha256=manifest['compilerSha256'], harnesses=selected,
+                alignment54=True, profileMediaSha256=files['ntfs_profile_media.py'])
 
 
 def verify_names(names, *, alignment54=False):
@@ -173,6 +174,12 @@ def verify(inputs, report):
             raise ValueError(f'{target} failed its exact test. {log[-900:]}')
     if report['errors']:
         raise ValueError(f"Native NTFS observations failed: {', '.join(report['errors'])}.")
+    # Older archive receipts predate the profile probe. A staged probe always needs its own report.
+    if ('profileMediaSha256' in inputs['unlinkWorkspace'] or 'ntfs_profile_media.py' in inputs['files']
+            or 'profileMedia' in report):
+        if inputs['unlinkWorkspace']['profileMediaSha256'] != inputs['files']['ntfs_profile_media.py']:
+            raise ValueError('Different NTFS profile observer in the workspace receipt.')
+        runpy.run_path(str(HERE/'ntfs_profile_media.py'))['verify'](report['profileMedia'], inputs['files']['app/'+WORKER])
     # Original workspace receipts predate the alignment comparison.
     verify_names(report['names'], alignment54=inputs['unlinkWorkspace'].get('alignment54', False))
     for case in CASES:
@@ -204,6 +211,13 @@ def run_cases(area, worker, report):
         report['names'] = runpy.run_path(str(HERE/'windows_delete_name.py'))['observe'](area)
     except Exception:
         report['errors']['names'] = traceback.format_exc()[-2000:]
+    try:
+        probe = HERE/'ntfs_profile_media.py'
+        if digest(probe) != report['unlinkWorkspace']['profileMediaSha256']:
+            raise ValueError('Different NTFS profile observer in the guest.')
+        report['profileMedia'] = runpy.run_path(str(probe))['trial'](area, worker, env)
+    except Exception:
+        report['errors']['profileMedia'] = traceback.format_exc()[-2000:]
     for case, options in CASES.items():
         command = [sys.executable, '-X', 'utf8', '-IB', HERE/'large_folder_deletion.py', worker, *options]
         try:

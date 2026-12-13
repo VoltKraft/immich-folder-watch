@@ -119,6 +119,16 @@ struct ImportProgress {
     quitting: bool,
 }
 
+impl Drop for ImportProgress {
+    fn drop(&mut self) {
+        // The modal surface can disappear, but a confirmed import owns the
+        // profile election until the worker has exited, even on renderer error.
+        if let Some(result) = self.pending.take() {
+            let _ = result.recv();
+        }
+    }
+}
+
 impl ImportProgress {
     // eframe runs logic even when the compositor withholds frames from a hidden window.
     fn advance(
@@ -168,15 +178,14 @@ struct ImportDialog {
     detail: Option<String>,
     worker: PathBuf,
     progress: ImportProgress,
-    decision: Rc<RefCell<ImportDecision>>,
-    desktop: Rc<RefCell<Desktop>>,
+    decision: Option<ImportDecision>,
+    desktop: Desktop,
     german: bool,
 }
 
 impl eframe::App for ImportDialog {
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
-        let desktop = self.desktop.borrow();
-        match self.progress.advance(ctx, desktop.commands.try_iter()) {
+        match self.progress.advance(ctx, self.desktop.commands.try_iter()) {
             Some(Ok(token)) => {
                 let destination = self
                     .offer
@@ -184,7 +193,7 @@ impl eframe::App for ImportDialog {
                     .expect("confirmed offer")
                     .destination
                     .clone();
-                *self.decision.borrow_mut() = ImportDecision::Imported(destination, token);
+                self.decision = Some(ImportDecision::Imported(destination, token));
             }
             Some(Err(error)) => self.detail = Some(error),
             None => {}
@@ -250,27 +259,39 @@ impl eframe::App for ImportDialog {
                     let (send, receive) = mpsc::channel();
                     let offer = offer.clone();
                     let worker = self.worker.clone();
-                    let wake = ui.ctx().clone();
+                    let wake = self.desktop.control.clone();
                     self.progress.pending = Some(receive);
                     self.detail = None;
                     std::thread::spawn(move || {
                         let _ = send.send(offer.confirm(&worker));
-                        wake.request_repaint();
+                        wake.notify();
                     });
                 }
                 if self.detail.is_some() && ui.button(text("Review paths again")).clicked() {
-                    *self.decision.borrow_mut() = ImportDecision::Review;
+                    self.decision = Some(ImportDecision::Review);
                     ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
                 }
                 if !resume && previous.is_none() && ui.button(text("Continue without importing")).clicked() {
-                    *self.decision.borrow_mut() = ImportDecision::Continue;
+                    self.decision = Some(ImportDecision::Continue);
                     ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
                 }
                 if ui.button(text("Quit")).clicked() {
+                    self.decision = Some(ImportDecision::Quit);
                     ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
                 }
             }));
         });
+    }
+}
+
+struct ImportWindow(Rc<RefCell<ImportDialog>>);
+
+impl eframe::App for ImportWindow {
+    fn logic(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
+        self.0.borrow_mut().logic(ctx, frame);
+    }
+    fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
+        self.0.borrow_mut().ui(ui, frame);
     }
 }
 
@@ -281,37 +302,64 @@ pub(super) fn import(
     detail: Option<String>,
     desktop: Desktop,
 ) -> Result<(ImportDecision, Desktop), eframe::Error> {
-    let decision = Rc::new(RefCell::new(ImportDecision::Quit));
-    let desktop = Rc::new(RefCell::new(desktop));
-    let dialog = ImportDialog {
+    let dialog = Rc::new(RefCell::new(ImportDialog {
         offer,
         detail,
         worker: worker.to_owned(),
         progress: ImportProgress::default(),
-        decision: decision.clone(),
-        desktop: desktop.clone(),
+        decision: None,
+        desktop,
         german: crate::language::system_german(),
-    };
-    windows.dialog(
-        dialog_options([660., 350.]),
-        Box::new(move |cc| {
-            crate::configure_window(cc);
-            dialog.desktop.borrow_mut().attach(cc);
-            Ok(Box::new(dialog))
-        }),
-    )?;
-    let result = decision.take();
-    let desktop = Rc::try_unwrap(desktop)
+    }));
+    for attempt in 0..2 {
+        let state = dialog.clone();
+        let outcome = windows.run(
+            dialog_options([660., 350.]),
+            Box::new(move |cc| {
+                crate::configure_window(cc);
+                state.borrow_mut().desktop.attach(cc);
+                Ok(Box::new(ImportWindow(state)))
+            }),
+        )?;
+        let crate::graphics::Outcome::Lost { closed, .. } = outcome else {
+            break;
+        };
+        let current = dialog.borrow();
+        if closed || current.progress.quitting || current.decision.is_some() {
+            break;
+        }
+        if attempt == 1 {
+            return Err(eframe::Error::AppCreation(
+                "Graphics device lost during import".into(),
+            ));
+        }
+    }
+    let dialog = Rc::try_unwrap(dialog)
         .ok()
         .expect("closed import window")
         .into_inner();
-    Ok((result, desktop))
+    drop(dialog.progress);
+    Ok((dialog.decision.unwrap_or_default(), dialog.desktop))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use egui::{Context, RawInput, ViewportCommand as Window, ViewportEvent, ViewportId};
+
+    #[test]
+    fn terminal_renderer_failure_still_waits_for_the_confirmed_import() {
+        let (send, receive) = mpsc::sync_channel(0);
+        let progress = ImportProgress {
+            pending: Some(receive),
+            quitting: false,
+        };
+        // A rendezvous makes success depend on the receiver actually draining
+        // the confirmed operation, regardless of thread scheduling.
+        let owner = std::thread::spawn(move || drop(progress));
+        send.send(Ok("import selection".into())).unwrap();
+        owner.join().unwrap();
+    }
 
     #[test]
     fn hidden_dialog_handles_open_and_waits_for_the_confirmed_import_before_quitting() {
