@@ -170,6 +170,46 @@ def verify_unregistered_copy(blocked, destination):
             and 'Bewahren Sie die Kopie auf.' in ui['advice'])
 
 
+def verify_local_reservation(probe, worker, repeat):
+    """Reconstruct the synthetic NTFS receipts from the real second-generation claim."""
+    assert probe['simulated'] is True and probe['workerSha256'] == worker
+    before = probe['before']
+    assert before == probe['after'] and before['index'] == repeat['indexBefore']
+    assert before['claimId'] == repeat['claimFileBefore'][0] and before['linkId'] == repeat['successorFile'][0]
+    assert re.fullmatch('[a-f0-9]{64}', before['filesSha256'])
+    old, new = repeat['priorClaim'], repeat['newClaim']
+    for key, record in [('firstId', old), ('secondId', new)]:
+        assert before[key] == int.from_bytes(bytes(record['destinationId'][8:]), 'big')
+    ids = [before[k] for k in ('registryId', 'claimId', 'linkId', 'firstId', 'secondId')]
+    ids += [probe['rootId'], probe['activeId'], before['index']['directoryId'], before['index']['fileId']]
+    assert all(type(i) is int and i > 0 for i in ids) and len(ids) == len(set(ids))
+    shadow = PureWindowsPath(probe['shadow'])
+    assert shadow.parent.parent == PureWindowsPath(new['destination']).parent/'IFW-QA/portable-import-test'
+    assert shadow.name == 'second' and re.fullmatch('local-reservation-[a-z0-9_]{8}', shadow.parent.name)
+
+    def identity(key):
+        return new['destinationId'][:8] + list(probe[key].to_bytes(16, 'big'))
+
+    def digest_object(obj):
+        data = json.dumps(obj, ensure_ascii=False, sort_keys=True, separators=(',', ':')).encode()
+        return hashlib.sha256(data).hexdigest()
+
+    orphan = dict(new, destination=str(shadow), destinationId=identity('rootId'), activeId=identity('activeId'))
+    assert probe['orphanSha256'] == digest_object(orphan) != repeat['newClaimSha256']
+    destination, stage = shadow.parent/'immich-folder-watch-imported-3', shadow.parent/'ifw-import-43-315'
+    pending = dict(version=1, source=new['source'], previousDestination=str(shadow),
+                   retainedDestinations=[old['destination'], str(shadow)], previousSelection=probe['orphanSha256'],
+                   destination=str(destination), stagingName=stage.name)
+    assert probe['rootSha256'] == digest_object(dict(activeId=identity('activeId'), successor=pending))
+    assert probe['fenceSha256'] == digest_object(dict(format='ifw-retired-import-v1', successor=pending))
+    assert 'disconnected successor records' in probe['offerRefusal']
+    paths = dict(destination=destination, stage=stage)
+    assert probe['controls'] == {key: dict(path=str(path/'child'), selection=None) for key, path in paths.items()}
+    refusal = 'This folder belongs to the installed application. Choose a separate prototype profile.'
+    expected = dict.fromkeys(('select-profile', 'describe'), refusal)
+    assert probe['checks'] == {case: dict.fromkeys(paths, expected) for case in ('both', 'rootOnly', 'fenceOnly')}
+
+
 def verify_retained_profiles(report, repeat):
     former = report['destination']
     offer = repeat['offer']
@@ -199,6 +239,7 @@ def verify_retained_profiles(report, repeat):
     if repeat.get('indexBefore'):
         reservation['verify_offline'](repeat['offlineReservations'])
         verify_unregistered_copy(repeat['unregisteredCopy'], offer['destination'])
+        verify_local_reservation(repeat['localReservation'], worker, repeat)
     assert fence_id > 0 and retained == old_files
     assert repeat['donorFilesBefore'] == repeat['donorFilesAfter']
     assert {'config.yaml', 'sync-state.db'} <= repeat['donorFilesBefore'].keys()

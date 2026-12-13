@@ -1,5 +1,6 @@
 """Re-import a real Windows profile after the reinstalled WPF application synchronized it."""
 import base64
+from contextlib import contextmanager
 import hashlib
 import json
 import os
@@ -109,6 +110,121 @@ def retain_interruption(stage, held, saved, inspect):
     return dict(**result, retainedId=identity)
 
 
+def directory_id(path):
+    info = path.lstat()
+    assert stat.S_ISDIR(info.st_mode) and info.st_ino
+    assert not getattr(info, 'st_file_attributes', 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
+    return info.st_dev, info.st_ino
+
+
+@contextmanager
+def temporary_registration(live, isolated):
+    """Keep the original registry together and restore it even after a worker refusal or timeout."""
+    original = isolated.with_name('original-registry')
+    expected, test = directory_id(live), directory_id(isolated)
+    assert expected[0] == test[0] and expected != test and not os.path.lexists(original)
+    live.rename(original)
+    try:
+        assert directory_id(original) == expected and not os.path.lexists(live)
+        isolated.rename(live)
+        try:
+            assert directory_id(live) == test
+            yield
+        finally:
+            assert directory_id(live) == test and not os.path.lexists(isolated)
+            live.rename(isolated)
+    finally:
+        assert directory_id(original) == expected and not os.path.lexists(live)
+        original.rename(live)
+        assert directory_id(live) == expected
+
+
+def local_reservation_trial(worker, link, claim, choice):
+    """Simulate pre-index exclusion records, never a third import or a write to either real profile."""
+    first, second = Path(claim['previousDestination']), Path(claim['destination'])
+    assert link.parent == REGISTRY and link.name == 'successor-' + claim['previousSelection'] + '.json'
+    assert first.parent == second.parent == LOCAL and first != second
+    assert json.loads(link.read_bytes()) == claim == json.loads((second/'legacy-import.json').read_bytes())
+    assert trial['digest'](link) == choice['selection'] and choice['path'] == str(second)
+    assert trial['digest'](CLAIM) == claim['previousSelection']
+    marker = (second/'prototype-v1').read_bytes()
+    assert marker == b'Immich Folder Watch imported profile v1\n'
+    device, real_id = directory_id(second)
+    volume = claim['destinationId'][:8]
+
+    def identity(path):
+        dev, inode = directory_id(path)
+        assert dev == device
+        return volume + list(inode.to_bytes(16, 'big'))
+
+    assert identity(second) == claim['destinationId'] and identity(second/'active') == claim['activeId']
+
+    def fingerprint():
+        files = [inventory(path) for path in (REGISTRY, first, second, SOURCE, MEDIA)]
+        return dict(registryId=directory_id(REGISTRY)[1], claimId=CLAIM.stat().st_ino,
+                    linkId=link.stat().st_ino, index=reservation['reservation_index'](link),
+                    firstId=directory_id(first)[1], secondId=directory_id(second)[1],
+                    filesSha256=hashlib.sha256(json.dumps(files, sort_keys=True).encode()).hexdigest())
+
+    before = fingerprint()
+    assert before['index'] and before['secondId'] == real_id
+    scratch = Path(tempfile.mkdtemp(prefix='local-reservation-', dir=AREA))
+    isolated, shadow = scratch/'registry', scratch/'second'
+    active = shadow/'active'
+    for path in (isolated, shadow, active):
+        path.mkdir(mode=0o700)
+
+    def write(path, data):
+        with path.open('xb') as stream:
+            stream.write(data)
+
+    def compact(value):
+        return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(',', ':')).encode()
+
+    # The unlinked second receipt still identifies its own root and active directory.
+    # No settings, database or credentials are copied into the synthetic profile.
+    parent = dict(claim, destination=str(shadow), destinationId=identity(shadow), activeId=identity(active))
+    write(shadow/'prototype-v1', marker)
+    write(shadow/'legacy-import.json', compact(parent))
+    orphan = isolated/link.name
+    write(orphan, compact(parent))
+    token = trial['digest'](orphan)
+    destination, stage = scratch/'immich-folder-watch-imported-3', scratch/'ifw-import-43-315'
+    pending = dict(version=1, source=claim['source'], previousDestination=str(shadow),
+                   retainedDestinations=[str(first), str(shadow)], previousSelection=token,
+                   destination=str(destination), stagingName=stage.name)
+    root, fence = shadow/reservation['NAME'], active/'settings-transactions'
+    paths = dict(destination=destination/'child', stage=stage/'child')
+    checks = {}
+    with temporary_registration(REGISTRY, isolated):
+        assert set(REGISTRY.iterdir()) == {REGISTRY/link.name}
+        refusal = selected(worker, 'select-profile', '--offer-import', refused=True)
+        assert 'disconnected successor records' in refusal
+        controls = {key: selected(worker, '--profile', path, 'select-profile') for key, path in paths.items()}
+        assert controls == {key: dict(path=str(path), selection=None) for key, path in paths.items()}
+        write(root, compact(dict(activeId=parent['activeId'], successor=pending)))
+        write(fence, compact(dict(format='ifw-retired-import-v1', successor=pending)))
+        for case, absent in [('both', None), ('rootOnly', fence), ('fenceOnly', root)]:
+            if absent:
+                absent.rename(scratch/absent.name)
+            try:
+                assert root.exists() == (case != 'fenceOnly') and fence.exists() == (case != 'rootOnly')
+                checks[case] = {key: {verb: selected(worker, '--profile', path, verb, refused=True)
+                                      for verb in ('select-profile', 'describe')} for key, path in paths.items()}
+                assert set(REGISTRY.iterdir()) == {REGISTRY/link.name}
+                assert not os.path.lexists(destination) and not os.path.lexists(stage)
+            finally:
+                if absent:
+                    assert not os.path.lexists(absent)
+                    (scratch/absent.name).rename(absent)
+    after = fingerprint()
+    assert before == after and selected(worker, 'select-profile') == choice
+    return dict(simulated=True, workerSha256=trial['digest'](worker), before=before, after=after,
+                shadow=str(shadow), rootId=directory_id(shadow)[1], activeId=directory_id(active)[1],
+                orphanSha256=trial['digest'](orphan), rootSha256=trial['digest'](root), fenceSha256=trial['digest'](fence),
+                offerRefusal=refusal, controls=controls, checks=checks)
+
+
 def fresh(roundtrip, port, gui, saved):
     """Re-import the WPF return from this guest, then replay its previous real login shortcut."""
     worker = gui.with_name(trial['WINDOWS']['WORKER'])
@@ -207,6 +323,8 @@ def fresh(roundtrip, port, gui, saved):
     claim = accepted['claim']
     offline = saved('repeat-offline', lambda: dict(
         checks=reservation['offline_trial'](worker, successor, previous, dest)))
+    local_only = saved('repeat-local-reservation', lambda: local_reservation_trial(
+        worker, successor, claim, accepted['choice'])) if accepted.get('indexBefore') else None
     retained(claim)
 
     def reject_stale():
@@ -254,7 +372,7 @@ def fresh(roundtrip, port, gui, saved):
     return dict(offer=offer, priorClaim=old_claim, priorClaimSha256=token, newClaim=claim, newClaimSha256=new_token,
                 indexBefore=accepted.get('indexBefore'), indexAfter=index_after, offlineReservations=offline['checks'],
                 selection=accepted['choice'], staleLoginRefusal=stale['refusal'], loginShortcut=login, retiredLogin=cleanup,
-                unregisteredCopy=interrupted, cancelled=before['ui'], accepted=accepted['ui'],
+                unregisteredCopy=interrupted, localReservation=local_only, cancelled=before['ui'], accepted=accepted['ui'],
                 staleLogin=stale['ui'], arrival=arrival['ui'], reopened=final['ui'],
                 rows=dict(donor=donor,imported=accepted['rows'],afterStaleLogin=stale['rows'],latest=arrival['rows'],reopened=reopened),
                 uploads={name:visit['posted'] for name,visit in [('cancel',before),('confirm',accepted),('staleLogin',stale),('arrival',arrival),('reopen',final)]},

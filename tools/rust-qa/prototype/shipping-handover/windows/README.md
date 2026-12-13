@@ -809,6 +809,36 @@ the copy. Verify that no watcher started, quit, retain the directory under
 the private test area and reopen the same offer. Compare its original
 NTFS directory ID after the final restart.
 
+### Missing first receipt with a local reservation
+
+The same `--trial guided-repeat` command runs a separate
+`repeat-local-reservation` phase after the second editor quits. Use a
+fresh disposable standard account. Keep both desktops stopped during
+this phase. The observer temporarily moves the whole test registry on
+the same NTFS volume. It restores the original directory before the
+login, fourth upload and restart checks.
+
+The observer models the records used before `pending-v1` was introduced.
+Only the current packaged worker runs. The test uses the second import's
+marker and receipt to make a shadow profile with its own root and active
+directory IDs under the private test area. The temporary registry contains
+only the matching successor link. It has no first receipt or reservation
+index. The observer synthesizes a third destination, staging name and
+the two local records needed for exclusion. The shadow has no copied
+settings or database. No third import takes place.
+
+Check `repeat.localReservation` in the native result. Before adding the
+local records, explicit selection of a child under either proposed path
+must succeed without creating it. A new import offer must already fail
+because the first receipt is missing. Check both local records together,
+the root reservation alone and the active retirement record alone.
+Each must refuse both `select-profile` and `describe` at both child paths.
+Verify all twelve refusal messages, the simulated receipt digests and
+the original registry, file and directory identities. The restored
+selection must match the second import. This covers the Windows path
+exclusions only. The [Linux interruption trial](../README.md#import-an-updated-net-profile-on-gnome)
+uses the original `0bbaf0d7` worker to create an interrupted third import.
+
 The [host verifier](verify_fresh_handover.py) compares the second imported
 database with WPF's last state. Replaying the former shortcut's exact target
 and arguments must show a refusal for the retired profile. Check the original

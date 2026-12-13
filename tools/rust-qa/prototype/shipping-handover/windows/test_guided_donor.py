@@ -1,5 +1,6 @@
 """Check the portable handover evidence and Windows command size on the host."""
 from copy import deepcopy
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -8,6 +9,139 @@ import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
+
+
+class LocalReservation(unittest.TestCase):
+    """Only simulate the worker protocol and real file moves, without launching a binary."""
+    def setUp(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        with patch.dict(os.environ, LOCALAPPDATA=str(root)):
+            self.module = runpy.run_path(str(Path(__file__).with_name('repeat_import.py')))
+        self.verify = runpy.run_path(str(Path(__file__).with_name('verify_fresh_handover.py')))['verify_local_reservation']
+        self.registry = self.module['REGISTRY']
+        self.first, self.second = root/'first', root/'second'
+        for folder in (self.registry/'pending-v1', self.first, self.second/'active',
+                       self.module['MEDIA'], self.module['SOURCE']):
+            folder.mkdir(parents=True)
+        self.worker = root/'worker'
+        self.worker.write_bytes(b'not executable')
+        self.digest = self.module['trial']['digest']
+        identity = lambda p: [1]*8 + list(p.stat().st_ino.to_bytes(16, 'big'))
+        self.old = dict(destination=str(self.first), destinationId=identity(self.first))
+        self.claim = self.module['CLAIM']
+        self.claim.write_text(json.dumps(self.old))
+        self.token = self.digest(self.claim)
+        self.link = self.registry/('successor-' + self.token + '.json')
+        self.new = dict(version=1, source=str(self.module['SOURCE']), destination=str(self.second),
+                        destinationId=identity(self.second), activeId=identity(self.second/'active'),
+                        previousDestination=str(self.first), previousSelection=self.token)
+        self.link.write_text(json.dumps(self.new))
+        (self.second/'legacy-import.json').write_bytes(self.link.read_bytes())
+        (self.second/'prototype-v1').write_bytes(b'Immich Folder Watch imported profile v1\n')
+        (self.registry/'pending-v1'/self.link.name).write_text('index')
+        self.choice = dict(path=str(self.second), selection=self.digest(self.link))
+        self.original = self.module['inventory'](self.registry)
+        self.registry_id = self.registry.stat().st_ino
+        self.attempts = []
+
+    def observe(self, worker, *args, refused=False):
+        self.assertEqual(worker, self.worker)
+        if args == ('select-profile',):
+            self.check_restored()
+            return self.choice
+        self.assertEqual(list(self.registry.iterdir()), [self.link])
+        record = json.loads(self.link.read_bytes())
+        shadow = Path(record['destination'])
+        self.assertNotEqual(shadow, self.second)
+        self.assertEqual(self.link.read_bytes(), (shadow/'legacy-import.json').read_bytes())
+        self.assertEqual(record['previousSelection'], self.token)
+        self.assertEqual(record['activeId'][8:], list((shadow/'active').stat().st_ino.to_bytes(16, 'big')))
+        if args == ('select-profile', '--offer-import'):
+            self.assertTrue(refused)
+            return 'The import registry has disconnected successor records.'
+        root = shadow/'pending-successor-v1.json'
+        fence = shadow/'active/settings-transactions'
+        if not refused:
+            self.assertFalse(root.exists() or fence.exists())
+            self.assertEqual(args[-1], 'select-profile')
+            return dict(path=str(args[1]), selection=None)
+        self.assertIn(args[-1], ('select-profile', 'describe'))
+        self.attempts.append((root.exists(), fence.exists()))
+        for file in (root, fence):
+            if file.exists():
+                pending = json.loads(file.read_bytes())['successor']
+                self.assertEqual(pending['previousSelection'], self.digest(self.link))
+                self.assertIn(args[1].parent.name, [Path(pending['destination']).name, pending['stagingName']])
+        return 'This folder belongs to the installed application. Choose a separate prototype profile.'
+
+    def probe(self, observe):
+        run = self.module['local_reservation_trial']
+        with patch.dict(run.__globals__, selected=observe):
+            return run(self.worker, self.link, self.new, self.choice)
+
+    def check_restored(self):
+        self.assertEqual(self.registry.stat().st_ino, self.registry_id)
+        self.assertEqual(self.module['inventory'](self.registry), self.original)
+        self.assertFalse((self.second/'pending-successor-v1.json').exists())
+        self.assertFalse((self.second/'active/settings-transactions').exists())
+
+    def test_restore_even_when_the_child_probe_times_out(self):
+        def timeout(worker, *args, **kwargs):
+            if args[-1] == 'describe':
+                raise TimeoutError('simulated worker timeout')
+            return self.observe(worker, *args, **kwargs)
+        with self.assertRaises(TimeoutError):
+            self.probe(timeout)
+        self.check_restored()
+        self.probe(self.observe)
+        self.check_restored()
+
+    def test_native_drive_paths_are_bound_to_the_private_test_area(self):
+        trial = self.probe(self.observe)
+        local = r'C:\Users\ifw-ui\AppData\Local'
+        scratch = local + r'\IFW-QA\portable-import-test\local-reservation-abcd12_3'
+        shadow = scratch + r'\second'
+        third = scratch + r'\immich-folder-watch-imported-3'
+        stage = 'ifw-import-43-315'
+        old = dict(self.old, destination=local + r'\immich-folder-watch-imported')
+        new = dict(self.new, source=local + r'\Immich Folder Watch', destination=old['destination'] + '-2',
+                   previousDestination=old['destination'], retainedDestinations=[old['destination']])
+        digest = lambda obj: hashlib.sha256(json.dumps(obj, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+        identity = lambda key: [1]*8 + list(trial[key].to_bytes(16, 'big'))
+        orphan = dict(new, destination=shadow, destinationId=identity('rootId'), activeId=identity('activeId'))
+        successor = dict(version=1, source=new['source'], previousDestination=shadow, destination=third,
+                         stagingName=stage, retainedDestinations=[old['destination'], shadow], previousSelection=digest(orphan))
+        trial.update(shadow=shadow, orphanSha256=digest(orphan),
+                     controls=dict(destination=dict(path=third + r'\child', selection=None),
+                                   stage=dict(path=scratch + '\\' + stage + r'\child', selection=None)),
+                     rootSha256=digest(dict(activeId=identity('activeId'), successor=successor)),
+                     fenceSha256=digest(dict(format='ifw-retired-import-v1', successor=successor)))
+        repeat = dict(priorClaim=old, newClaim=new, newClaimSha256=digest(new), indexBefore=trial['before']['index'],
+                      claimFileBefore=[self.claim.stat().st_ino, self.token], successorFile=[self.link.stat().st_ino, digest(new)])
+        self.verify(trial, self.digest(self.worker), repeat)
+        trial['shadow'] = shadow.replace('ifw-ui', 'another-user')
+        with self.assertRaises(AssertionError):
+            self.verify(trial, self.digest(self.worker), repeat)
+
+    def test_all_three_exclusion_cases_and_both_positive_controls_are_bound(self):
+        evidence = self.probe(self.observe)
+        self.assertEqual(self.attempts, [(True, True)]*4 + [(True, False)]*4 + [(False, True)]*4)
+        self.check_restored()
+        repeat = dict(priorClaim=self.old, newClaim=self.new, newClaimSha256=self.digest(self.link),
+                      indexBefore=self.module['reservation']['reservation_index'](self.link),
+                      claimFileBefore=[self.claim.stat().st_ino, self.token],
+                      successorFile=[self.link.stat().st_ino, self.digest(self.link)])
+        with patch.dict(self.verify.__globals__, PureWindowsPath=Path):
+            self.verify(evidence, self.digest(self.worker), repeat)
+            for name in ('rootSha256', 'fenceSha256', 'orphanSha256', 'workerSha256', 'controls',
+                         'simulated', 'rootId', 'activeId', 'after', 'offerRefusal'):
+                with self.subTest(field=name), self.assertRaises(AssertionError):
+                    self.verify(dict(evidence, **{name: False if name == 'simulated' else ''}), self.digest(self.worker), repeat)
+            for case in ('both', 'rootOnly', 'fenceOnly'):
+                changed = deepcopy(evidence)
+                changed['checks'][case]['stage'] = 'another error'
+                with self.subTest(case=case), self.assertRaises(AssertionError):
+                    self.verify(changed, self.digest(self.worker), repeat)
 
 
 class UnregisteredCopy(unittest.TestCase):
