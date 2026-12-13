@@ -163,6 +163,8 @@ The four `e9d077f7` drivers in both staging directories match
 `2ed77f70a904851df3a682519f8eb94c0c71a04a`.
 The four `78c47669` drivers match
 `a31f91a4c7c9d37c870257c46f709f38a981afa6`.
+The four `600e58ab` drivers match
+`c9b51532ff70c25e945582806385e81443b721d4` in both staging directories.
 For `473eca1e`, `659dcc94`, `6d89e7d4`, `fea47882` and `982ec3a9` set
 `review=artifacts/rust/combined-profile/runs/fiat-1213-02`
 in the staging example below. The earlier inventory omitted the two
@@ -173,7 +175,7 @@ For `e9d077f7` use `review=artifacts/rust/combined-profile/runs/upstream-1213-04
 The source inventory covers all nine upstream Cargo packages. Windows
 includes ten notices from seven of them. The other three notices belong
 to the Linux-only `wayland-scanner` and `xkbcommon-dl` packages.
-For `78c47669` and `600e58ab` use
+For `78c47669`, `600e58ab` and `1782c07f` use
 `review=artifacts/rust/combined-profile/runs/upstream-1213-06`.
 This inventory includes the [reviewed source credits](../../../../../docs/rust/rw02-combined-notices.md#reviewed-author-comments-and-upstream-files).
 The native feature file is unchanged.
@@ -287,6 +289,22 @@ See `compiler-comparison.json`, `upstream-checks.json`,
 `media-comparison.json` and `candidate-media/prepare-01/preparation.json`
 under `artifacts/rust/prototype/600e58a/offline/windows-current`.
 
+For `1782c07f` the [Windows run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49165586120)
+provided the three x64 inputs. All nine compiler files matched and
+the offline source replay restored 475 archives. The host verified
+the same inventory and feature graph as `600e58ab`, all 13 citations
+and 15 packaged upstream files. The 48 Windows credit excerpts matched
+76 source ranges in 64 files from 27 crates.
+Both 1,225,539,584-byte compiler discs matched SHA-256
+`fcc7a70699d60bf39ce3824653cdb531d543f6c81a6b35b27aa59ce2e0100df0`.
+Both input receipts matched
+`e034e8eef9ee49495613ae4f1aea9579b734621b657291c3c26d1ca26f5167a3`.
+All 76 host tests passed. The supervisor verified the installation ISO
+and prepared the seed and 160 MiB result volume without starting a guest.
+See `compiler-kit-01.json`, `media-comparison.json` and
+`candidate-media/prepare-01/preparation.json`
+under `artifacts/rust/prototype/1782c07/offline/windows-current`.
+
 The `c4612411` discs use the drivers at
 `a3326b356d98a70796e03bc98aa1f1704d370907`. All four files in both
 staging directories matched those Git objects. The compiler discs
@@ -330,7 +348,7 @@ before adding a candidate. Use a fresh destination.
 set -euo pipefail
 umask 077
 qa=tools/rust-qa/prototype/offline/windows
-revision=600e58ab6a2d083fbb72faaf840f9a3d32cbd976
+revision=1782c07f84f89d880aa7639234373b7d5db6f225
 download=artifacts/rust/prototype/$revision/local-1213
 base=artifacts/rust/prototype/${revision:0:7}/offline/windows-current
 export PATH="$PWD/artifacts/rust/toolchain/bin:$PATH" CARGO_NET_OFFLINE=true
@@ -391,7 +409,8 @@ case "$revision" in
     review=artifacts/rust/combined-profile/runs/upstream-1213-03 ;;
   e9d077f76a81cac14e33350b6c82d2c8d582cb66)
     review=artifacts/rust/combined-profile/runs/upstream-1213-04 ;;
-  78c476695b51adba2a429bcdaad1e8462fb63ecc|600e58ab6a2d083fbb72faaf840f9a3d32cbd976)
+  78c476695b51adba2a429bcdaad1e8462fb63ecc|600e58ab6a2d083fbb72faaf840f9a3d32cbd976|\
+  1782c07f84f89d880aa7639234373b7d5db6f225)
     review=artifacts/rust/combined-profile/runs/upstream-1213-06 ;;
 esac
 media=$base/candidate-media
