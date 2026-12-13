@@ -19,8 +19,8 @@ establish that the Rust release package built successfully.
 
 | Experimental target | Required build | Rust release evidence |
 | --- | --- | --- |
-| Windows ARM64 | ARM64 MSI | [Private build](candidate-artifacts.md#additional-source-credits-at-78c47669) passed at `78c47669` |
-| Linux ARM64 | aarch64 Flatpak | [Private build](candidate-artifacts.md#additional-source-credits-at-78c47669) passed at `78c47669` |
+| Windows ARM64 | ARM64 MSI | [Private build](candidate-artifacts.md#keep-interrupted-settings-during-handover-at-1782c07f) passed at `1782c07f` |
+| Linux ARM64 | aarch64 Flatpak | [Private build](candidate-artifacts.md#keep-interrupted-settings-during-handover-at-1782c07f) passed at `1782c07f` |
 
 Keep ARM64 test failures, unavailable environments and untested behavior
 visible as diagnostics. They do not block release on their own. Never
@@ -29,6 +29,13 @@ native acceptance. The [Windows ARM64 observations](#deferred-windows-arm64-test
 remain available for follow-up.
 
 ## Candidate build evidence
+
+All [four builds at 1782c07f](candidate-artifacts.md#keep-interrupted-settings-during-handover-at-1782c07f)
+passed. The [archive and package comparisons](../status.md#package-checks-at-1782c07f)
+and the [first native Linux desktop checks](../status.md#native-linux-desktop-and-folders-at-1782c07f)
+passed. The [Windows observer inputs](../status.md#source-coverage-and-windows-inputs-at-1782c07f)
+are pinned. Native Windows execution, installed upgrades, offline
+reconstructions, remaining desktop checks and final review are separate.
 
 The [Linux x64 worker at 1782c07f](../status.md#large-imports-and-combined-recovery-at-1782c07f)
 passed the twenty recovery cases, including all four combinations that

@@ -6495,6 +6495,80 @@ older worker reproduced its ten controls.
 | `changed-donor-01/evidence.sha256` | `f36178c5b6124d84d97af8a5198b72edfcd6e83682123b67542e2c1e98c06a35` |
 | `changed-donor-01/current.json` | `9f69048bf72b9207ee41a3dc430d58f7f769b66df4e2c6b897ab0e773bdac3e1` |
 
+### Native Linux desktop and folders at 1782c07f
+
+The [Linux workflow](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49165588739)
+passed. The portable and Flatpak GNOME reports identified the same
+editor and worker as the local pair. The portable run retained a single
+378-byte original and showed one unchanged file after restart. Each
+of the two Flatpak sessions activated the same profile on a second
+launch. Uninstall preserved the test data.
+
+On the Fedora host the 19 private GNOME trials passed. They covered
+the editor in both Orca languages, IBus with no repeated upload,
+three steps across two scales, the two device creation failures, six
+graphics comparisons, pending scans, album errors, hidden operation
+beside Job Notebook, rapid activation and Quit. The two Orca traversals
+left settings unchanged. They did not exercise explicit key reveal.
+These displays used virtual monitors.
+
+The Linux worker passed nine watcher comparisons and six large-folder
+checks under the separate inotify quota. The sync inventory grew
+from 100,000 to 100,001 entries and reopened with two unchanged
+originals and no pending, failed or repeated transfers. The upload
+tests compared one eligible photo with 100,001 eligible photos,
+reopened prior history, then checked an arrival during monitoring
+and an arrival before Stop.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `gnome-first-01.sha256` | `e18c2140104efb84ac2580b72ac2027e479632e9f5da58562b1fab062edadba8` |
+| `gnome-orca-de-01/result.json` | `fa69b6a7fd688f0af86afbd326681648a7f44d5663c6b5fa373008c2b26d6778` |
+| `gnome-orca-en-01/result.json` | `30e4cdf581c1463934cb88f16effa99543bc56cddabb2a6b4ad4e1a9b4fe41e0` |
+| `gnome-ime-01/result.json` | `887a3d69bd69299a729346d34ea38dc0be428a3f7e364a11b2bfb8e9f77d5b2f` |
+| `gnome-mixed-dpi-01/result.json` | `d972c95016b120ff2b6b33ce824adef81325aeae02f3129dcbea7978cf0be592` |
+| `watch-uid-01/evidence.sha256` | `fa1458590a84316b78c13ea323a9dc86aeb89132adca9dce72caa09cc11331ba` |
+| `large-uid-01/evidence.sha256` | `eec6c087a8b55be4a85f0a5ab8f66e79b11f0235e09999bf6f343a3eb6daa6ea` |
+| `transfer-uid-01/result.json` | `a48ed4a2c60ee9e2037052d54ab53dce620aa6e21f6c3584af44e91c0bd18110` |
+
+### Package checks at 1782c07f
+
+All [20 original archives](rust/candidate-artifacts.md#keep-interrupted-settings-during-handover-at-1782c07f)
+matched the two Actions runs. Both private MSI files at 0.2.2138
+matched their original link outputs, repeated builds and corresponding
+portable inputs. The x64 upgrade inputs passed the host comparison
+from 0.2.2135 and, separately, 0.1.4. The extracted x64 process guard
+matched the DLL linked locally. No installation is inferred from this.
+
+The x64 embedded fonts matched their package originals and notice
+references. All four notice inventories matched the recorded files.
+The upstream comparison covered 20 files and 88 comment ranges on
+each Linux target and 15 files and 76 ranges on each Windows target.
+There are still 271 distinct open Cargo conclusions. Comparing the
+eight compiler and package lists reproduced the 39 duplicate warnings
+for the 14 dependencies in the [parent requirement review](../tools/rust-qa/prototype/offline/duplicate-versions.md).
+The replay workflow tests passed 40 cases and the Windows reference
+link tests passed nine. Independent reconstruction of the new x64
+artifacts requires separate runs.
+
+All 15 archived .NET profiles imported. All three missing-index
+controls were refused. The packaged Linux worker also passed the
+16 file and connection checks including the upload queue, duplicate
+names, transfer order, disconnected folders and request deadline.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `archives.sha256` | `3714e86643a5c6e96c7031807ba2514358760ba76c206b00cfbea693a7b6f0e4` |
+| `msi-pair-01.json` | `4ba4e88b960007175d561fc60e377d35c2ffd2afabd88344e2320831f77844bb` |
+| `package-fonts-01.json` | `608508d9e3461f52f9622fa581b90d2278bddeb4339de4266ff78e59f3ec1d20` |
+| `notice-files-01.json` | `0542e42023187bfe37810da9cb87f26d002bb7e3446789ffdf4ba88a32c8d35f` |
+| `notice-reference-01/index.json` | `5756ce7620edae67eb19582795409d5b064ad6f89c69e2f65aaf84da788bec5f` |
+| `notice-reference-01/matches.json` | `0a22e5914704178a9a5b4de53781fd4f7d73da2cc3033fd21bfc5521dd63a949` |
+| `deny-repeat/evidence.sha256` | `3c1b7188f29ab74ad2463e788153941327fedc1c3fca7ace7da521553312dee5` |
+| `guard-relink-01/process-guard.dll` | `4eae4154cf01481a9766a5321586518693f133ecf2b3701dc359f282aa3200fe` |
+| `archived-import-01.json` | `4a04f1d6d5e5a1ea1d85b2e150e8c5f24686135e7ae3c960f8fb703cf76ee6ba` |
+| `files-01/evidence.sha256` | `d75ff829519d6f5264c137f3aad43a6f6b9701a6d0e4e2de9888f3f048e66d4a` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`
