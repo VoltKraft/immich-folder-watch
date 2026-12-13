@@ -25,8 +25,17 @@ GUARD_STREAM = 'Binary.IfwProcessGuard'
 GUARD_CONDITION = 'Installed OR WIX_UPGRADE_DETECTED'
 GUARD_SOURCES = {'project/process_guard.rs': 'sourceSha256', 'project/process_guard.py': 'builderSha256'}
 GUARD_RECEIPT = 'project/process-guard.json'
-GUARD_LICENSE = 'AGPL-3.0-only'
+PROJECT_LICENSE = 'AGPL-3.0-only'
+DECLARATION = 'This repository is licensed under **AGPL-3.0-only**. See [LICENSE](./LICENSE).'
+LICENSE_SHA256 = '8486a10c4393cee1c25392769ddd3b2d6c242d6ec7928e1414efff7dfb2f07ef'
 MESSAGE = 'ImmichFolderWatchMessages.dll'
+MESSAGE_SOURCE = 'tools/rust-qa/platform-logs/Messages.mc'
+# Resource-only images and their single message source in the b97c7ae0 payloads.
+MESSAGE_SOURCE_SHA256 = '98e6addd39ecf7b92874f11df2950f0b398a43f6ec919a7cc41502ce0a256d5e'
+MESSAGE_IMAGES = {
+    'x64': '1570b4fb61b2e627c206789240e999ca5ec71793af364b0447265e36aae0eb54',
+    'arm64': '6e9ef97d7e2f595d319e0e607472ef5a3d805e401c6a3dd5523f1e10b349f82e',
+}
 ROOT = Path(__file__).resolve().parents[4]
 
 
@@ -125,7 +134,36 @@ def portable_members(portable, facts):
     return portable_files, portable_spdx
 
 
-def spdx_document(facts, files, action, portable_spdx, message_source=None, guard_material=None):
+def project_evidence(facts, files, compilation):
+    """Bind the repository declaration to the actual Git revision and installed license text."""
+    revision = facts['revision']
+    readme = subprocess.check_output(['git', 'show', revision+':README.md'], cwd=ROOT)
+    license_text = subprocess.check_output(['git', 'show', revision+':LICENSE'], cwd=ROOT)
+    sections = re.findall(r'^## License\n(.*?)(?=^## |\Z)', readme.decode('utf-8'), re.M | re.S)
+    require(len(sections) == 1 and sections[0].strip() == DECLARATION
+            and sha(license_text) == LICENSE_SHA256 == files.get('LICENSE', {}).get('sha256'),
+            'Repository license declaration or installed license text requires review')
+    require(compilation['revision'] == revision and compilation['source']['path'] == MESSAGE_SOURCE
+            and compilation['target'] == facts['target'] and compilation['dll']['sha256'] == files[MESSAGE]['sha256'],
+            'Different event message source, target or installed DLL')
+    # The candidate recipe already checks the actual .rsrc, lack of executable code
+    # and imports, and the original source hash. Never extend the conclusion by name.
+    source = compilation['source']['sha256']
+    image = files[MESSAGE]['sha256']
+    return dict(revision=revision, license=PROJECT_LICENSE, declaration=DECLARATION,
+                declarationPath='README.md', readmeSha256=sha(readme), licenseSha256=LICENSE_SHA256,
+                messageSource=MESSAGE_SOURCE, messageSourceSha256=source, messageDllSha256=image,
+                reviewedSource=source == MESSAGE_SOURCE_SHA256,
+                reviewedResource=source == MESSAGE_SOURCE_SHA256 and image == MESSAGE_IMAGES[facts['architecture']])
+
+
+def spdx_document(facts, files, action, portable_spdx, message_source=None, guard_material=None, evidence=None):
+    require((guard_material is None) == (evidence is None), 'Unexpected project license evidence')
+    if evidence is not None:
+        require(evidence['revision'] == facts['revision'] and message_source is not None
+                and evidence['messageSourceSha256'] == sha(message_source)
+                and evidence['messageDllSha256'] == files[MESSAGE]['sha256'],
+                'Project license evidence does not describe the selected files')
     portable_doc = json.loads(portable_spdx)
     digest = facts['sha256']
     arch = facts.get('architecture', 'x64')
@@ -147,29 +185,35 @@ def spdx_document(facts, files, action, portable_spdx, message_source=None, guar
             kind = 'BINARY'
         elif filename.endswith('.zip'):
             kind = 'ARCHIVE'
+        resource = filename == MESSAGE and evidence and evidence['reviewedResource']
         identifier = add_file(row['directory']+'/'+filename, row['sha256'], row['sha1'], kind,
-                              'Windows Installer File '+row['cabinetId'])
+                              'Windows Installer File '+row['cabinetId'], PROJECT_LICENSE if resource else 'NOASSERTION')
         if filename == MESSAGE:
             require(message_source is not None, 'Missing message source')
             spdx_files.append(dict(SPDXID='SPDXRef-MessageSource', fileName='./project/Messages.mc',
                               checksums=checksums(sha(message_source), spdx_sha1(message_source)), fileTypes=['SOURCE'],
-                              licenseConcluded='NOASSERTION', copyrightText='NOASSERTION'))
+                              licenseConcluded=PROJECT_LICENSE if evidence and evidence['reviewedSource'] else 'NOASSERTION',
+                              copyrightText='NOASSERTION'))
             relates.append(dict(spdxElementId=identifier, relationshipType='GENERATED_FROM',
                                 relatedSpdxElement='SPDXRef-MessageSource'))
     sources = []
     if guard_material is not None:
         binary = add_file(GUARD_STREAM, sha(action), spdx_sha1(action), 'BINARY',
-                          'First-party process guard for Windows Installer.', GUARD_LICENSE)
+                          'First-party process guard for Windows Installer.', PROJECT_LICENSE)
         for path, identifier in zip((*GUARD_SOURCES, GUARD_RECEIPT), ('Source', 'Builder', 'Receipt'), strict=True):
             data = guard_material[path]
             ref = 'SPDXRef-Guard' + identifier
             spdx_files.append(dict(SPDXID=ref, fileName='./'+path, checksums=checksums(sha(data), spdx_sha1(data)),
                                    fileTypes=['SOURCE' if path in GUARD_SOURCES else 'TEXT'],
-                                   licenseConcluded=GUARD_LICENSE, copyrightText='NOASSERTION'))
+                                   licenseConcluded=PROJECT_LICENSE, copyrightText='NOASSERTION'))
             if path in GUARD_SOURCES:
                 relates.append(dict(spdxElementId=binary, relationshipType='GENERATED_FROM', relatedSpdxElement=ref))
             else:
                 relates.append(dict(spdxElementId=ref, relationshipType='DOCUMENTATION_OF', relatedSpdxElement=binary))
+        for item in spdx_files:
+            if item['licenseConcluded'] == PROJECT_LICENSE:
+                item['licenseComments'] = ('Repository declaration in README.md at ' + facts['revision']
+                                           + '. See projectLicenseEvidence in inventory.json.')
     else:
         binary = add_file(ACTION_STREAMS[arch], sha(action), spdx_sha1(action), 'BINARY',
                  f'Installer-only WiX 6.0.2 custom action. The identical {arch} image is {ACTION_IMAGES[arch]} '
@@ -181,17 +225,21 @@ def spdx_document(facts, files, action, portable_spdx, message_source=None, guar
                             copyrightText='Copyright (c) .NET Foundation and contributors.', checksums=checksums(WIX_SOURCE)))
         relates.append(dict(spdxElementId=binary, relationshipType='GENERATED_FROM', relatedSpdxElement='SPDXRef-WiXSource'))
     file_hashes = sorted([row['sha1'] for row in files.values()] + [spdx_sha1(action)])
-    return dict(spdxVersion='SPDX-2.3', dataLicense='CC0-1.0', SPDXID='SPDXRef-DOCUMENT', name=name,
+    document = dict(spdxVersion='SPDX-2.3', dataLicense='CC0-1.0', SPDXID='SPDXRef-DOCUMENT', name=name,
                documentNamespace='https://github.com/VoltKraft/immich-folder-watch/spdx/'+name+'-'+digest,
                creationInfo=dict(created=portable_doc['creationInfo']['created'], creators=['Tool: IFW MSI inventory']),
                documentDescribes=[root], packages=[dict(name=name, SPDXID=root, versionInfo=facts['version'],
                downloadLocation='NOASSERTION', filesAnalyzed=True, licenseConcluded='NOASSERTION',
-               licenseInfoFromFiles=[GUARD_LICENSE if guard_material is not None else 'NOASSERTION'],
+               licenseInfoFromFiles=[PROJECT_LICENSE if guard_material is not None else 'NOASSERTION'],
                packageVerificationCode=dict(packageVerificationCodeValue=spdx_sha1(''.join(file_hashes).encode())),
                licenseDeclared='NOASSERTION', copyrightText='NOASSERTION', checksums=checksums(digest)), *sources],
                externalDocumentRefs=[dict(externalDocumentId='DocumentRef-Portable',
                spdxDocument=portable_doc['documentNamespace'], checksum=checksums(sha(portable_spdx))[0])],
                files=spdx_files, relationships=relates)
+    if evidence:
+        # A revised inventory for an unchanged MSI needs a separate SPDX namespace.
+        document['documentNamespace'] += '-' + sha(json.dumps(document, sort_keys=True).encode())
+    return document
 
 
 def product_directory(msi, facts):
@@ -433,7 +481,7 @@ def inventory(msi, receipt, portable, util=None, sources=None, event_compiler=No
                 and revision == pin['revision'], 'Unrecognized native message resource')
         installed[MESSAGE] = resource['sha256']
         material['project/Messages.mc'] = subprocess.check_output(
-            ['git', 'show', revision+':tools/rust-qa/platform-logs/Messages.mc'], cwd=ROOT)
+            ['git', 'show', revision+':'+MESSAGE_SOURCE], cwd=ROOT)
         require(event_compiler is not None and build.digest(event_compiler) == pin['compilerSha256'],
                 'Expected the original message compiler receipt')
         material['project/message-compiler.json'] = event_compiler.read_bytes()
@@ -444,19 +492,22 @@ def inventory(msi, receipt, portable, util=None, sources=None, event_compiler=No
     elif event_compiler is not None:
         raise ValueError('This MSI has no compiled message resource')
     files = cabinet_files(msi, installed, directory)
+    evidence = project_evidence(facts, files, compilation) if process_guard else None
     material['portable.spdx.json'] = portable_spdx
     doc = spdx_document(facts, files, action, portable_spdx, material.get('project/Messages.mc'),
-                        material if process_guard else None)
+                        material if process_guard else None, evidence)
     entry = dict(stream=action_stream, sha256=sha(action), entryPoints=sorted({r['Target'] for r in actions}))
     if process_guard:
         entry.update(sourceCommit=revision, sourceSha256=facts['processGuard']['sourceSha256'],
-                     builderSha256=facts['processGuard']['builderSha256'], license=GUARD_LICENSE,
+                     builderSha256=facts['processGuard']['builderSha256'], license=PROJECT_LICENSE,
                      receiptSha256=sha(material[GUARD_RECEIPT]))
     else:
         entry.update(sourceCommit=WIX_REVISION, sourceUrl=WIX_REPO+'/tree/'+WIX_REVISION,
                      sourceSha256=WIX_SOURCE, nugetSha256=build.UTIL)
     report = dict(revision=revision, msiSha256=digest, portableSha256=facts['archiveSha256'],
                   installed=files, installerAction=entry)
+    if evidence:
+        report['projectLicenseEvidence'] = evidence
     for leaf, obj in [('installer.spdx.json', doc), ('inventory.json', report)]:
         material[leaf] = (json.dumps(obj, indent=2, sort_keys=True)+'\n').encode()
     return material

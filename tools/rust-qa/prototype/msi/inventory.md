@@ -63,6 +63,42 @@ files and the embedded DLL contribute to the installer verification code.
 The event message DLL is a separate installed resource. Inventory checks
 alone cannot prove that a live worker blocks an upgrade on Windows.
 
+### Scope of the first-party license evidence
+
+For new companions with a Rust process guard, `projectLicenseEvidence` in
+`inventory.json` records the [repository declaration](../../../../README.md#license)
+from the exact product revision. The verifier checks the declaration and
+compares the Git blob for [LICENSE](../../../../LICENSE) with the installed
+text and its reviewed SHA-256. A changed declaration or license text
+requires review before generating the companion.
+
+The [message source](../../platform-logs/Messages.mc) contains no license
+header. Its file conclusion uses the repository declaration and the exact
+source hash. The [native resource check](../../platform-logs/build_message_dll.py)
+requires one non-executable resource section, a single message table,
+no imports and no entry point. The verifier also binds the installed bytes
+to the native compiler receipt and the matching architecture's reviewed DLL.
+The [original payloads at b97c7ae0](../../../../docs/rust/candidate-artifacts.md#background-startup-control-at-b97c7ae0)
+provide these SHA-256 values.
+
+| Input | SHA-256 |
+|---|---|
+| `Messages.mc` | `98e6addd39ecf7b92874f11df2950f0b398a43f6ec919a7cc41502ce0a256d5e` |
+| x64 resource DLL | `1570b4fb61b2e627c206789240e999ca5ec71793af364b0447265e36aae0eb54` |
+| Experimental ARM64 resource DLL | `6e9ef97d7e2f595d319e0e607472ef5a3d805e401c6a3dd5523f1e10b349f82e` |
+
+With these inputs the two message files and the four guard entries have
+`AGPL-3.0-only` conclusions. A different resource image cannot inherit the
+source conclusion. The installer package and all 11 portable files retain
+`NOASSERTION`. The external portable SPDX document describes the individual
+dependencies and fonts. Native object provenance and redistribution review
+remain separate.
+
+Use the original revision's inventory script to reproduce an archived
+companion. New evidence changes the companion, its checksums and the outer
+Actions archive. The MSI, build receipt and portable ZIP stay unchanged.
+The historical WiX Util comparison below retains its original conclusions.
+
 ### Private pair at 77569b9f
 
 The local comparison used the final MSI, linked output and payload archives

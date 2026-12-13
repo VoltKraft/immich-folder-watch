@@ -269,6 +269,15 @@ jobs:
           done
           cmp artifacts/linked/companion.zip "$RUNNER_TEMP/repeated-companion.zip"
           cd artifacts/linked
+          unzip -p companion.zip inventory.json | jq -e --arg revision "$GITHUB_SHA" '
+            .projectLicenseEvidence as $proof
+            | $proof.revision == $revision and $proof.reviewedSource == true and $proof.reviewedResource == true
+              and $proof.license == "AGPL-3.0-only"
+              and $proof.messageDllSha256 == .installed["ImmichFolderWatchMessages.dll"].sha256'
+          unzip -p companion.zip installer.spdx.json | jq -e '
+            [.files[] | select(.SPDXID == "SPDXRef-MessageSource"
+              or (.fileName | endswith("/ImmichFolderWatchMessages.dll")))] as $messages
+            | ($messages | length) == 2 and all($messages[]; .licenseConcluded == "AGPL-3.0-only")'
           sha256sum prototype.msi companion.zip build.json | tee SHA256SUMS
           sha256sum --strict --check SHA256SUMS
 

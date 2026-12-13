@@ -76,14 +76,21 @@ class ProcessGuardInventory(unittest.TestCase):
         self.msi.write_bytes(b'installer')
         self.portable.write_bytes(b'archive')
         self.image = bytes(image(0x8664))
-        self.sources = {'process_guard.rs': process_guard.SOURCE.read_bytes(), 'Messages.mc': b'messages',
-                        'process_guard.py': Path(process_guard.__file__).read_bytes()}
+        self.sources = {'process_guard.rs': process_guard.SOURCE.read_bytes(),
+                        'Messages.mc': (inventory.ROOT / inventory.MESSAGE_SOURCE).read_bytes(),
+                        'process_guard.py': Path(process_guard.__file__).read_bytes(),
+                        'README.md': (inventory.ROOT / 'README.md').read_bytes(),
+                        'LICENSE': (inventory.ROOT / 'LICENSE').read_bytes()}
         digest = inventory.sha(self.image)
         self.guard = process_guard.receipt_for('x64', revision, digest, digest, codegen(process_guard.TARGETS['x64']),
                                                process_guard.LIBRARIES['x64'])
         message = inventory.sha(b'message resource')
-        self.compiler.write_text(json.dumps(dict(revision=revision, source=dict(sha256=inventory.sha(b'messages')),
+        source = dict(sha256=inventory.sha(self.sources['Messages.mc']), path=inventory.MESSAGE_SOURCE)
+        self.compiler.write_text(json.dumps(dict(revision=revision, target=self.guard['target'], source=source,
                                                  dll=dict(sha256=message))))
+        self.installed = {inventory.MESSAGE: b'message resource', 'LICENSE': self.sources['LICENSE'],
+                          'immich-folder-watch.exe': b'synthetic editor', 'README.md': b'packaged user guide',
+                          'third-party-notices.zip': b'notices'}
         self.recipe = dict(revision=revision, architecture='x64', target=self.guard['target'], version='0.2.2000',
                            processGuard=self.guard, archiveSha256=inventory.build.digest(self.portable),
                            productCode='{5B6E62DE-02B0-4805-A943-18C13821C33F}', upgradeCode=str(inventory.build.FAMILY),
@@ -135,8 +142,12 @@ class ProcessGuardInventory(unittest.TestCase):
 
     def external(self, args, **kwargs):
         if args[:2] == ['git', 'show']:
-            self.assertTrue(args[2].startswith(self.recipe['revision']+':tools/rust-qa/'))
-            return self.sources[Path(args[2]).name]
+            revision, path = args[2].split(':', 1)
+            self.assertEqual(revision, self.recipe['revision'])
+            self.assertIn(path, ('README.md', 'LICENSE', inventory.MESSAGE_SOURCE,
+                                 'tools/rust-qa/prototype/msi/process_guard.rs',
+                                 'tools/rust-qa/prototype/msi/process_guard.py'))
+            return self.sources[Path(path).name]
         self.assertEqual(args[0], 'msiinfo')
         return dict(streams=self.streams, tables=b'InstallUISequence\nInstallExecuteSequence\n',
                     suminfo='Template: x64;1033\nRevision number: '+self.recipe['packageCode'])[args[1]]
@@ -147,12 +158,13 @@ class ProcessGuardInventory(unittest.TestCase):
         portable = json.dumps(dict(creationInfo=dict(created='2000-01-01T00:00:00Z'),
                                    documentDescribes=['SPDXRef-PortablePackage'],
                                    documentNamespace='https://example.invalid/portable')).encode()
-        row = dict(sha1=inventory.spdx_sha1(b'message resource'), sha256=inventory.sha(b'message resource'),
-                   directory='[CommonFiles64Folder]/Immich Folder Watch', cabinetId='EventMessages')
+        files = {name: dict(sha1=inventory.spdx_sha1(data), sha256=inventory.sha(data),
+                            directory='[CommonFiles64Folder]/Immich Folder Watch', cabinetId=name)
+                 for name, data in self.installed.items()}
         with patch.object(inventory, 'table', side_effect=self.table), \
                 patch.object(inventory.subprocess, 'check_output', side_effect=self.external), \
                 patch.object(inventory, 'windows_recipe', return_value=self.recipe) as recipe, \
-                patch.object(inventory, 'cabinet_files', return_value={inventory.MESSAGE: row}), \
+                patch.object(inventory, 'cabinet_files', return_value=files), \
                 patch.object(inventory, 'portable_members', return_value=({}, portable)):
             inventory.main([str(p) for p in (self.msi, self.receipt, self.portable, self.output)]
                            + ['--event-compiler', str(self.compiler), '--process-guard'])
@@ -175,9 +187,68 @@ class ProcessGuardInventory(unittest.TestCase):
         self.assertEqual({f['licenseConcluded'] for f in guard}, {'AGPL-3.0-only'})
         contained = {r['relatedSpdxElement'] for r in doc['relationships'] if r['relationshipType'] == 'CONTAINS'}
         self.assertEqual([f['fileName'] for f in guard if f['SPDXID'] in contained], ['./Binary.IfwProcessGuard'])
-        hashes = sorted(inventory.spdx_sha1(data) for data in (b'message resource', self.image))
+        hashes = sorted(inventory.spdx_sha1(data) for data in (*self.installed.values(), self.image))
         self.assertEqual(doc['packages'][0]['packageVerificationCode']['packageVerificationCodeValue'],
                          inventory.spdx_sha1(''.join(hashes).encode()))
+
+    def test_project_declaration_covers_only_the_reviewed_resource_and_source_beside_guard(self):
+        with patch.dict(inventory.MESSAGE_IMAGES, x64=inventory.sha(self.installed[inventory.MESSAGE])):
+            self.run_inventory()
+        with zipfile.ZipFile(self.output) as companion:
+            doc = json.loads(companion.read('installer.spdx.json'))
+            evidence = json.loads(companion.read('inventory.json'))['projectLicenseEvidence']
+        self.assertEqual(evidence['revision'], self.recipe['revision'])
+        self.assertEqual(evidence['declarationPath'], 'README.md')
+        self.assertEqual(evidence['readmeSha256'], inventory.sha(self.sources['README.md']))
+        self.assertEqual(evidence['licenseSha256'], inventory.sha(self.installed['LICENSE']))
+        self.assertEqual(evidence['messageSourceSha256'], inventory.sha(self.sources['Messages.mc']))
+        self.assertIs(evidence['reviewedResource'], True)
+        self.assertEqual(doc['packages'][0]['licenseConcluded'], 'NOASSERTION')
+        self.assertEqual(doc['packages'][0]['licenseDeclared'], 'NOASSERTION')
+        for item in doc['files']:
+            name = Path(item['fileName']).name
+            if name in (inventory.MESSAGE, 'Messages.mc') or 'guard' in name.lower():
+                self.assertEqual(item['licenseConcluded'], 'AGPL-3.0-only')
+                self.assertIn(self.recipe['revision'], item['licenseComments'])
+            else:
+                self.assertEqual(item['licenseConcluded'], 'NOASSERTION', name)
+        self.assertRegex(doc['documentNamespace'], r'-[a-f0-9]{64}-[a-f0-9]{64}$')
+
+    def test_unreviewed_dll_does_not_inherit_the_message_source_license(self):
+        self.run_inventory()
+        with zipfile.ZipFile(self.output) as companion:
+            doc = json.loads(companion.read('installer.spdx.json'))
+            evidence = json.loads(companion.read('inventory.json'))['projectLicenseEvidence']
+        self.assertIs(evidence['reviewedResource'], False)
+        labels = {Path(row['fileName']).name: row['licenseConcluded'] for row in doc['files']}
+        self.assertEqual(labels['Messages.mc'], 'AGPL-3.0-only')
+        self.assertEqual(labels[inventory.MESSAGE], 'NOASSERTION')
+
+    def test_missing_or_changed_project_declaration_and_license_require_review(self):
+        for collection, name, data in [(self.sources, 'README.md', b'## License\nAGPL-3.0-or-later'),
+                                       (self.sources, 'LICENSE', b'other license'),
+                                       (self.installed, 'LICENSE', b'changed text')]:
+            with self.subTest(name=name), patch.dict(collection, {name: data}), \
+                    self.assertRaisesRegex(ValueError, 'requires review'):
+                self.run_inventory()
+        self.assertFalse(self.output.exists())
+
+    def test_each_architecture_requires_its_own_resource_and_exact_source(self):
+        with patch.object(inventory.subprocess, 'check_output', side_effect=self.external):
+            for arch, image in inventory.MESSAGE_IMAGES.items():
+                facts = dict(self.recipe, architecture=arch, target=process_guard.TARGETS[arch])
+                compiler = json.loads(self.compiler.read_bytes())
+                compiler['target'] = facts['target']
+                for other, digest in inventory.MESSAGE_IMAGES.items():
+                    compiler['dll']['sha256'] = digest
+                    files = {'LICENSE': dict(sha256=inventory.LICENSE_SHA256), inventory.MESSAGE: dict(sha256=digest)}
+                    evidence = inventory.project_evidence(facts, files, compiler)
+                    self.assertEqual(evidence['reviewedResource'], arch == other)
+                    with patch.dict(compiler['source'], sha256='0'*64):
+                        changed = inventory.project_evidence(facts, files, compiler)
+                        self.assertFalse(changed['reviewedResource'] or changed['reviewedSource'])
+                    with patch.dict(compiler['source'], path='external/Messages.mc'), self.assertRaises(ValueError):
+                        inventory.project_evidence(facts, files, compiler)
 
     def test_guard_registration_cannot_be_substituted(self):
         for field, value in [('Type', '65'), ('Type', '3073'), ('ExtendedType', '1'),
