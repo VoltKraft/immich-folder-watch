@@ -3,6 +3,7 @@ import base64
 import ctypes
 import hashlib
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -110,7 +111,7 @@ class NativeProbe(unittest.TestCase):
 
     def test_denial_invalid_path_or_credentials_never_retried_or_disclosed(self):
         self.kernel.CreateFileW.return_value = self.invalid
-        for code in (5, 87, 123, 1326):
+        for code in (5, 64, 87, 123, 1326):
             self.error.return_value = code
             with self.subTest(code=code), self.assertRaisesRegex(RuntimeError, f'CreateFileW .*WinError {code}') as exc:
                 with trial.held_probe(self.kernel, self.nonce, self.report):
@@ -158,6 +159,84 @@ class NativeProbe(unittest.TestCase):
         self.assertEqual(self.kernel.CloseHandle.call_args_list, [mock.call(self.handle)]*2)
         self.sleep.assert_not_called()
         self.assertNotIn('probeMatched', self.report)
+
+
+class Readiness(unittest.TestCase):
+    def setUp(self):
+        self.data = {key: None for key in trial.CHANNELS | trial.SERVICES | trial.READINESS}
+        self.data.update(serverService=4, clientService=4, ipv4Loopback=True, ipv6Loopback=False,
+                         ipv4Listener=False, ipv6Listener=True, serverOperational=[],
+                         clientConnectivity=[dict(id=30803, status=0xc00000c9), dict(id=30804, status=None)])
+
+    def test_numeric_failure_observations_do_not_override_the_probe_error(self):
+        inputs, desktop, result = report()
+        result['error'] = 'RuntimeError: UNC probe CreateFileW failed (WinError 64, attempt 1)'
+        result['probeOpenWinErrors'] = [64]
+        result['tests'] = {}
+        result['finished'].update(error=True, signalled=False, diagnostics=self.data, errorHResult=-2146233087)
+        self.assertTrue(trial.safe_diagnostics(self.data))
+        with tempfile.TemporaryDirectory() as name:
+            output, stats = Path(name), dict(desktop=desktop)
+            raw = json.dumps(result).encode()
+            install.save_result(output, inputs, stats, base64.b64encode(raw))
+            self.assertEqual((output/'native-com1-result.json').read_bytes(), raw)
+            self.assertFalse(stats['smbAccepted'])
+            with self.assertRaisesRegex(RuntimeError, 'WinError 64, attempt 1'):
+                install.require_combined_checks(inputs, stats)
+
+    def test_legacy_success_needs_no_diagnostics_and_failure_fields_never_pass(self):
+        inputs, desktop, result = report()
+        trial.verify(inputs, desktop, result)
+        for key, value in [('diagnostics', self.data), ('diagnostics', None),
+                           ('errorHResult', -1), ('cleanupHResult', 1)]:
+            with self.subTest(key=key), mock.patch.dict(result['finished'], {key: value}), \
+                    self.assertRaisesRegex(ValueError, 'cleanup failed'):
+                trial.verify(inputs, desktop, result)
+
+    def test_drop_unbounded_or_identifying_values_before_serialization(self):
+        with tempfile.TemporaryDirectory() as name, mock.patch.object(trial, 'RUNTIME', Path(name)):
+            path = Path(name)/'smb-finished.json'
+            done = dict(nonce='e'*32, error=True, shareRemoved=True, scratchRemoved=True)
+            for data in [self.data, None, dict(self.data, clientService=True), dict(self.data, serverService=9),
+                         dict(self.data, account='forbidden'), dict(self.data, ipv4Loopback='forbidden'),
+                         dict(self.data, clientSecurity=[dict(id=1, status=2)]*5),
+                         dict(self.data, clientSecurity=[dict(id=1, status=2, message='forbidden')]),
+                         dict(self.data, clientSecurity=[dict(id=1, status='forbidden')]),
+                         dict(self.data, clientSecurity=[dict(id=True, status=0)]),
+                         dict(self.data, clientSecurity=[dict(id=1, status=2**32)]),
+                         dict(self.data, clientSecurity=[dict(id=65536, status=None)])]:
+                with self.subTest(data=data):
+                    path.write_text(json.dumps(dict(done, diagnostics=data)))
+                    result = trial.receipt('finished', done['nonce'], 1)
+                    self.assertEqual(result, dict(done, diagnostics=data if data is self.data else None))
+            path.write_text(json.dumps(dict(done, errorLine='forbidden', errorHResult=-2146233087)))
+            self.assertEqual(trial.receipt('finished', done['nonce'], 1),
+                             dict(done, errorLine=None, errorHResult=-2146233087))
+
+    @unittest.skipUnless(os.getenv('IFW_TEST_PWSH'), 'Local PowerShell parser required')
+    def test_only_allowlisted_status_fields_leave_synthetic_event_xml(self):
+        # Load the pure XML helper from the syntax tree. Never execute the guest controller.
+        script = r"""
+$ErrorActionPreference = 'Stop'
+$errors = $null
+$ast = [Management.Automation.Language.Parser]::ParseFile($env:IFW_CONTROLLER,[ref]$null,[ref]$errors)
+if ($errors.Count) { throw $errors[0] }
+$helper = $ast.Find({param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and
+    $n.Name -eq 'Get-EventStatus'}, $true)
+. ([ScriptBlock]::Create($helper.Extent.Text))
+foreach ($raw in @('0xC00000C9','-1073741623','64','4294967295','4294967296','0x123456789','forbidden')) {
+    $xml = [xml]('<Event xmlns="http://schemas.microsoft.com/win/2004/08/events/event"><EventData>' +
+        '<Data Name="UserName">789</Data><Data Name="Path">forbidden</Data>' +
+        '<Data Name="Status">' + $raw + '</Data></EventData></Event>')
+    $code = Get-EventStatus $xml
+    if ($null -eq $code) { 'absent' } else { $code }
+}
+"""
+        value = subprocess.run([os.environ['IFW_TEST_PWSH'], '-NoProfile', '-NonInteractive', '-Command', script],
+                               env=dict(os.environ, IFW_CONTROLLER=str(trial.HERE/'smb_control.ps1')),
+                               capture_output=True, text=True, timeout=15, check=True)
+        self.assertEqual(value.stdout.splitlines(), ['3221225673', '3221225673', '64', '4294967295',
+                                                     'absent', 'absent', 'absent'])
 
 
 class Loopback(unittest.TestCase):

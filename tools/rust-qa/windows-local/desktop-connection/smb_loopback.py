@@ -21,6 +21,10 @@ HERE = Path(__file__).resolve().parent
 RUNTIME = Path(r'C:\ifw-runtime')
 OPEN_ATTEMPTS = 5
 STARTUP_ERRORS = {53, 67}  # ERROR_BAD_NETPATH, ERROR_BAD_NET_NAME
+SERVICES = {'clientService', 'serverService'}
+READINESS = {'ipv4Loopback', 'ipv6Loopback', 'ipv4Listener', 'ipv6Listener'}
+CHANNELS = {side + kind for side in ('client', 'server') for kind in ('Connectivity', 'Security', 'Operational')}
+FAILURE_NUMBERS = {'errorHResult', 'cleanupHResult', 'errorLine', 'cleanupLine'}
 TARGETS = {'handles': 'safe_fs', 'recovery_set': 'ifw_persistence'}
 RECOVERY = {
     'network_profile_refuses_before_staging_either_settings_operation': 'smb_settings_preparation_refused_before_staging',
@@ -98,6 +102,30 @@ def check_log(record, case, nonce):
         require(re.findall('^' + marker + r'=(.*)$', text, re.M) == ['true'], 'Missing SMB observation: ' + marker)
 
 
+def safe_diagnostics(data):
+    """Allow only the controller's fixed, local, failure-only observations on COM1."""
+    if not isinstance(data, dict) or data.keys() != SERVICES | READINESS | CHANNELS:
+        return False
+    for key in SERVICES:
+        if data[key] is not None and (type(data[key]) is not int or not 1 <= data[key] <= 7):
+            return False
+    if any(data[key] is not None and type(data[key]) is not bool for key in READINESS):
+        return False
+    for key in CHANNELS:
+        rows = data[key]
+        if rows is None:
+            continue
+        if not isinstance(rows, list) or len(rows) > 4:
+            return False
+        for row in rows:
+            if (not isinstance(row, dict) or row.keys() != {'id', 'status'}
+                    or type(row['id']) is not int or not 0 <= row['id'] <= 0xffff
+                    or (row['status'] is not None and
+                        (type(row['status']) is not int or not 0 <= row['status'] <= 0xffffffff))):
+                return False
+    return True
+
+
 def verify(inputs, desktop, result):
     if result.get('error') or result.get('cleanupError'):
         raise RuntimeError(result.get('error') or result['cleanupError'])
@@ -121,7 +149,8 @@ def verify(inputs, desktop, result):
             and connection['probeOpen'] is True and connection['encrypted'] is True and connection['dialect'] == '3.1.1'
             and result['probeMatched'] is True, 'Missing the isolated SMB 3.1.1 connection')
     done = result['finished']
-    require(not done.get('error') and not done.get('cleanupError') and done['nonce'] == nonce
+    require(not done.get('error') and not done.get('cleanupError') and 'diagnostics' not in done
+            and FAILURE_NUMBERS.isdisjoint(done) and done['nonce'] == nonce
             and all(done[field] is True for field in ('signalled', 'shareRemoved', 'scratchRemoved'))
             and result['temporaryProfilesRemoved'] is True, 'SMB cleanup failed')
     observed = done['observation']
@@ -145,6 +174,13 @@ def receipt(phase, nonce, seconds):
         time.sleep(.2)
     data = json.loads(path.read_bytes())
     require(data['nonce'] == nonce, 'Different one-use SMB fixture')
+    if phase == 'finished':
+        # Preserve the probe error and cleanup flags even if the optional observer failed.
+        if 'diagnostics' in data and not safe_diagnostics(data['diagnostics']):
+            data['diagnostics'] = None
+        for key in FAILURE_NUMBERS.intersection(data):
+            if type(data[key]) is not int or not -(2**31) <= data[key] < 2**31:
+                data[key] = None
     return data
 
 

@@ -12,12 +12,85 @@ function Write-Receipt([string]$Phase, $Data) {
     [IO.File]::Move(($target + '.tmp'), $target)
 }
 
+function Get-EventStatus([xml]$Record) {
+    # Never copy rendered text, arbitrary event properties or the XML into the receipt.
+    foreach ($field in $Record.Event.EventData.Data) {
+        if ($field -isnot [Xml.XmlElement] -or
+            $field.GetAttribute('Name') -notin @('Status','NtStatus','ErrorCode','Win32Error','StatusCode')) { continue }
+        $text = $field.InnerText
+        if ($text -match '^0x[0-9a-f]{1,8}$') { return [Convert]::ToUInt32($text.Substring(2),16) }
+        if ($text -match '^-?[0-9]{1,10}$') {
+            $number = [long]$text
+            if ($number -ge -2147483648 -and $number -le 4294967295) {
+                if ($number -lt 0) { return ($number + 4294967296) }
+                return $number
+            }
+        }
+    }
+    return $null
+}
+
+function Get-LocalSmbEvents([string]$Channel, [DateTime]$Since, [DateTime]$Until) {
+    $reader = $null
+    try {
+        $from = $Since.ToUniversalTime().ToString('o')
+        $to = $Until.ToUniversalTime().ToString('o')
+        $filter = "*[System[TimeCreated[@SystemTime >= '$from' and @SystemTime <= '$to']]]"
+        $query = [Diagnostics.Eventing.Reader.EventLogQuery]::new(
+            ('Microsoft-Windows-SMB' + $Channel),[Diagnostics.Eventing.Reader.PathType]::LogName,$filter)
+        $query.ReverseDirection = $true
+        $reader = [Diagnostics.Eventing.Reader.EventLogReader]::new($query)
+        $rows = @()
+        for ($i = 0; $i -lt 4; $i++) {
+            $record = $reader.ReadEvent([TimeSpan]::FromMilliseconds(250))
+            if (-not $record) { break }
+            try {
+                $status = $null
+                try { $status = Get-EventStatus ([xml]$record.ToXml()) } catch {}
+                $rows += @{id=[int]$record.Id; status=$status}
+            } finally { $record.Dispose() }
+        }
+        return ,$rows
+    } catch { return $null }
+    finally { if ($reader) { $reader.Dispose() } }
+}
+
+function Get-Readiness([DateTime]$Since, [DateTime]$Until) {
+    $facts = @{clientService=$null; serverService=$null; ipv4Loopback=$null; ipv6Loopback=$null;
+               ipv4Listener=$null; ipv6Listener=$null}
+    try { $facts.clientService = [int](Get-Service -Name LanmanWorkstation).Status } catch {}
+    try { $facts.serverService = [int](Get-Service -Name LanmanServer).Status } catch {}
+    # Read the local interface and listener tables without resolving a name or opening a socket.
+    try {
+        $addresses = @([Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces() |
+            Where-Object { $_.NetworkInterfaceType -eq 'Loopback' -and $_.OperationalStatus -eq 'Up' } |
+            ForEach-Object { $_.GetIPProperties().UnicastAddresses } | ForEach-Object { $_.Address })
+        $facts.ipv4Loopback = $addresses -contains [Net.IPAddress]::Loopback
+        $facts.ipv6Loopback = $addresses -contains [Net.IPAddress]::IPv6Loopback
+    } catch {}
+    try {
+        $tables = [Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties()
+        $bound = @($tables.GetActiveTcpListeners() | Where-Object Port -eq 445 | ForEach-Object { $_.Address })
+        $facts.ipv4Listener = ($bound -contains [Net.IPAddress]::Any -or $bound -contains [Net.IPAddress]::Loopback)
+        $facts.ipv6Listener = ($bound -contains [Net.IPAddress]::IPv6Any -or $bound -contains [Net.IPAddress]::IPv6Loopback)
+    } catch {}
+    foreach ($role in @('Client','Server')) {
+        foreach ($kind in @('Connectivity','Security','Operational')) {
+            $key = $role.ToLowerInvariant() + $kind
+            $facts[$key] = Get-LocalSmbEvents ($role + '/' + $kind) $Since $Until
+        }
+    }
+    return $facts
+}
+
 $folder = 'IfwRustQa' + $Nonce
 $name = $folder + '$'
 $path = Join-Path $runtime $folder
 $probe = Join-Path $path 'probe.txt'
 $owned = $false
 $shared = $false
+$since = $null
+$failed = $null
 $event = $null
 $done = @{nonce=$Nonce; shareRemoved=$false; scratchRemoved=$false; signalled=$false}
 try {
@@ -46,6 +119,7 @@ try {
     if ($LASTEXITCODE) { throw 'Cannot isolate the SMB backing directory.' }
     & icacls.exe $path /grant ($sid + ':(OI)(CI)(IO)M') | Out-Null
     if ($LASTEXITCODE) { throw 'Cannot grant access to the private test contents.' }
+    $since = [DateTime]::UtcNow
     $share = New-SmbShare -Name $name -Path $path -FullAccess $account -Temporary -EncryptData $true -CachingMode None -FolderEnumerationMode AccessBased
     $shared = $true
     $access = @(Get-SmbShareAccess -Name $name)
@@ -78,7 +152,10 @@ try {
     $done.signalled = $event.WaitOne(720000)
     if (-not $done.signalled) { throw 'The fixture deadline expired.' }
 } catch {
-    $done.error = $_.Exception.Message
+    $failed = [DateTime]::UtcNow
+    $done.error = $true
+    $done.errorHResult = [int]$_.Exception.HResult
+    $done.errorLine = [int]$_.InvocationInfo.ScriptLineNumber
 } finally {
     if ($event) { $event.Dispose() }
     try {
@@ -95,6 +172,14 @@ try {
             [IO.Directory]::Delete($path,$false)
             $done.scratchRemoved = -not [IO.Directory]::Exists($path)
         }
-    } catch { $done.cleanupError = $_.Exception.Message }
+    } catch {
+        $done.cleanupError = $true
+        $done.cleanupHResult = [int]$_.Exception.HResult
+        $done.cleanupLine = [int]$_.InvocationInfo.ScriptLineNumber
+    }
+    if ($since -and $failed) {
+        try { $done.diagnostics = Get-Readiness $since $failed }
+        catch { $done.diagnostics = $null }
+    }
     Write-Receipt 'finished' $done
 }

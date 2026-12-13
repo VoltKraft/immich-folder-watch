@@ -417,6 +417,9 @@ in `native-com1-result.json`. The portable sign-in result is in
 Use the [portable NVDA trial](../../prototype/shipping-handover/windows/screen-reader.md)
 on a separate fresh guest to check speech requests, keyboard focus and
 the protected API key field in both editor languages.
+Use separate guests for [Japanese composition](../../prototype/shipping-handover/windows/product-ime.md)
+and [mixed DPI](product-display.md). Only the latter uses a restricted
+loopback RDP connection.
 
 The host requires both keyboard traces. For offline replay of archived
 language-only reports, pass `legacy=True` to `build_language.py`'s
@@ -902,6 +905,13 @@ Check `probeOpenWinErrors` in the native result. The final zero records
 the successful read-only open. Only a missing network path or share
 (Windows errors 53 and 67) can precede it. The observer allows up to
 five attempts during startup and stops retrying after ten seconds.
+On an interrupted probe, inspect `finished.diagnostics` when present.
+The controller reports service states, local loopback and port 445
+listener observations, and up to four event IDs and numeric statuses
+per SMB channel between share creation and failure. Null means the
+observation was unavailable. An empty list means no event was found.
+Never count these diagnostics as an encrypted connection.
+
 The same handle must remain open while the controller observes the
 encrypted session. Preserve the native error on failure. A successful
 share creation alone does not demonstrate a working SMB session.
