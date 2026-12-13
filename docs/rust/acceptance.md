@@ -19,8 +19,8 @@ establish that the Rust release package built successfully.
 
 | Experimental target | Required build | Rust release evidence |
 | --- | --- | --- |
-| Windows ARM64 | ARM64 MSI | [Private build](candidate-artifacts.md#first-scan-and-graphics-recovery-at-8eb2be54) passed at `8eb2be54` |
-| Linux ARM64 | aarch64 Flatpak | [Private build](candidate-artifacts.md#first-scan-and-graphics-recovery-at-8eb2be54) passed at `8eb2be54` |
+| Windows ARM64 | ARM64 MSI | [Private build](candidate-artifacts.md#portal-cleanup-refusal-at-0ef64328) passed at `0ef64328` |
+| Linux ARM64 | aarch64 Flatpak | [Private build](candidate-artifacts.md#portal-cleanup-refusal-at-0ef64328) passed at `0ef64328` |
 
 Keep ARM64 test failures, unavailable environments and untested behavior
 visible as diagnostics. They do not block release on their own. Never
@@ -29,6 +29,14 @@ native acceptance. The [Windows ARM64 observations](#deferred-windows-arm64-test
 remain available for follow-up.
 
 ## Candidate build evidence
+
+The [signed desktop return](../status.md#packaged-return-to-the-signed-desktop-at-a98ebe9e)
+and [ten-session rollback](../status.md#flatpak-rollback-and-wal-recovery-at-a98ebe9e)
+passed at `a98ebe9e` on Linux x64. The [Windows two-session trial](../status.md#two-windows-sessions-at-2ecb1c08)
+stopped at UI Automation enumeration. Repeat with the corrected
+observer. The [source inventory](../status.md#fiat-source-attribution-for-the-next-private-packages)
+now includes a separate Fiat authors list. Confirm its inclusion in
+package notices and compare the final link on that revision.
 
 The [Linux x64 worker and Flatpak at 0ef64328](../status.md#packaged-writer-protection-at-0ef64328)
 retained the original during concurrent writes. Both GNOME portal

@@ -55,6 +55,14 @@ The archive contains the following evidence.
 
 ## Reproduce or update the source index
 
+At `de3531ce` the retained and freshly extracted registries produced
+the same 20 files, with receipt SHA-256
+`c49caac230ff37c221fbe08f102238bed0af1f70da2370caaaae42a25715957f`.
+The only file change was the inventory reference in `profile.json`
+for the [Fiat authors](../../../../../docs/rust/rw02-combined-notices.md#fiat-authors-for-ring-01714).
+All seven members on each Windows target and all 24 worker inputs
+matched. Each index now points to that source commit and receipt.
+
 At `fea237c0` both offline selections gave receipt SHA-256
 `5ca896c71a14cb8a992f8570930666a81b499c24c71f360b0440ed76cdca75da`.
 All three project inventories changed only the SHA-256 of

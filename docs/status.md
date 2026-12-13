@@ -3191,6 +3191,47 @@ process, operation and HRESULT. All 54 host tests passed, including
 the read, timeout and action controls. A fresh two-session trial
 remains necessary.
 
+### Windows build controls and source selection
+
+All [20 archives at 0ef64328](rust/candidate-artifacts.md#portal-cleanup-refusal-at-0ef64328)
+matched their Actions digests. Both x64 and both experimental ARM64
+packages built successfully. The x64 MSI companion matched the
+regenerated copy with SHA-256
+`d917ad8076f1a916d0f3417ab373a5343eccea36ede85c7be62c8cd3cd0d8383`.
+Two package font reports matched. These packages predate the Fiat
+authors supplement.
+
+At `de3531ce` the [two offline selections](../tools/rust-qa/combined-profile/ordinary/windows/README.md#reproduce-or-update-the-source-index)
+matched across 20 files, including all 14 Windows index entries.
+All 24 worker inputs matched. The new receipt identifies the
+committed source tree. No native run follows from these checks.
+
+### Flatpak rollback and WAL recovery at a98ebe9e
+
+The first extended trial stopped while enumerating a short-lived
+editor thread that had exited. The [observer](../tools/rust-qa/prototype/flatpak/gnome_trial.py)
+now checks the parent PID directly on the watcher. It rechecks
+ownership and the executable digest after applying the folder change.
+All 24 Flatpak host tests passed, including live process and malformed
+PID controls.
+
+With isolated Immich 3.4.2 the installed single folder, portal repair
+and six-session update passed. The ten-session retry verified live
+removal, the saved tombstone through rollback and reapplication,
+the server trash and the four remaining originals. Uninstall retained
+the private profile. The [signed WAL return](../tools/rust-qa/prototype/shipping-handover/same-profile.md)
+refused a missing lock. The stopped main file contained one asset.
+The returning signed desktop saw both. Separately, the five archived
+x64 database states passed all 15 imports and the incomplete WAL
+pair was refused in all three profile locations.
+
+| Local `a98ebe9e…/local-1213/checks/` receipt | SHA-256 |
+| --- | --- |
+| `flatpak-update-01/result.json` | `a136a00d9eb2d2959415564a808ad113c30d3398968fceffadab9ff4cba69c0b` |
+| `flatpak-trash-02/result.json` | `44ab43976c1699be300cc69cb9a331c984b856acc4911926391343805df58936` |
+| `wal-return-01/result.json` | `c4660a420c6ffb1bbf50ee20d677e57d404c181228dfe6e72724bc82e765ceb6` |
+| `archived-import-01.json` | `107775cd9099fd897744dab35293514446802de204ec26fe94d349638fb7e887` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

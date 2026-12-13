@@ -9,7 +9,7 @@
     "integrated-sources.json": "1be6b6007944a80d003c761619346a10e959f3bf05e6b9a742bd4c8ba6b96839",
     "project-sources.json": "f365783cc3783987eae20c754c7b92b5883ad45cdbc7128ebd078cb7a808eeb4"
   },
-  "selectionReceiptSha256": "6a856478baee38a049ee0c6973a0a005bb49d9adc0951b7e0f93edc1e20c1a44",
-  "selectionSource": "2ecb1c082b1f39d5b409adf9af7a44b71c751df6",
+  "selectionReceiptSha256": "c49caac230ff37c221fbe08f102238bed0af1f70da2370caaaae42a25715957f",
+  "selectionSource": "de3531ce0c35a39d1c70bb90fb2cb7f1bd9339a1",
   "target": "aarch64-pc-windows-msvc"
 }

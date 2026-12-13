@@ -1,5 +1,22 @@
 # Private Rust candidate artifacts
 
+## Portal cleanup refusal at `0ef64328`
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49101179846)
+and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49101182041)
+passed at `0ef64328fecf7b298327c65b54f515d32b588436`.
+All [20 original archives](candidate-0ef64328.sha256) matched Actions.
+The x64 MSI ProductCode is `{8B24B5A9-564E-5454-9962-DA2A994CF85A}`.
+The [GNOME checks](../status.md#packaged-writer-protection-at-0ef64328) exercised both portal providers.
+
+| Private package | SHA-256 |
+| --- | --- |
+| Windows x64 portable ZIP | `7bb0d35986269d530a2a45ea4e274641c5c72bb20638938d50621ef6e57f06cd` |
+| Windows x64 MSI 0.2.2049 | `623c3d5b28584682d091527af99f0bd021e783fa9f30fc63627c632e3314ded4` |
+| Windows ARM64 MSI 0.2.2049 (experimental) | `2e4443444a4d9cd2e23bfe7630492f0b22c4114974ed4dd6e53c3f090f12953b` |
+| Linux x64 Flatpak | `daa60e38b1bb6e10ef7cd050776f6076056ab870e027bd4f78a0efd64fedbed3` |
+| Linux ARM64 Flatpak (experimental) | `9a2f6ae43085ab1c28f97c28604cab0cadb0cfdd96a6991432a01ac32d5973f0` |
+
 ## Shared writer and session control at `2ecb1c08`
 
 The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49099629074)

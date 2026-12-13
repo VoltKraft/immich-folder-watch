@@ -217,6 +217,14 @@ def app_process(name):
     return None
 
 
+def verify_parent(main, worker):
+    # Reading every task's children races unrelated editor threads exiting.
+    # Read the worker's own parent in the observer's PID namespace.
+    parents = re.findall(rb'^PPid:[ \t]+([0-9]+)$', (worker/'status').read_bytes(), re.MULTILINE)
+    if parents != [main.name.encode('ascii')]:
+        raise RuntimeError('The installed editor does not own the watcher')
+
+
 def bus_names():
     from gi.repository import Gio
     bus = Gio.bus_get_sync(Gio.BusType.SESSION)
@@ -273,7 +281,7 @@ def desktop(start, build, wanted, profile, transfers, *, after_map=None):
         ids = [proc.name for proc in (main, worker)]
         refs = {n:sha(proc/'exe') for n, proc in zip((PROGRAM, PROGRAM+'-worker'), (main, worker))}
         assert refs == build['images']
-        assert worker.name in {p for thread in (main/'task').iterdir() for p in (thread/'children').read_text().split()}
+        verify_parent(main, worker)
         metadata = (main/'root/.flatpak-info').read_text()
         assert 'app-commit='+build['commit'] in metadata and 'name='+APP in metadata
         assert (main/'root'/str(profile/'active/sync-state.db').lstrip('/')).samefile(profile/'active/sync-state.db')
@@ -283,6 +291,8 @@ def desktop(start, build, wanted, profile, transfers, *, after_map=None):
         wait_for(lambda: check_alive(child, log) or wanted(), 65, 'Expected committed state or transfer was not observed')
         if after_map is not None:
             _, current = wait_for(ready, 12, 'Missing watcher after the applied transfer')
+            verify_parent(main, current)
+            assert sha(current/'exe') == refs[PROGRAM+'-worker']
             ids[1] = current.name
         reopened_summary = None
         if start.endswith('restart'):

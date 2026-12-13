@@ -19,7 +19,8 @@ This is a loopback Immich API fixture. The separate [Immich server trial](../imm
 
 ### Import the archived signed-worker profiles
 
-Use the Linux x64 package from `08551812` for the active directory
+Use the Linux x64 package from `a98ebe9e` for the return-copy checks,
+`08551812` for the active directory
 recovery checks or `182d21a4` and `a531bdfd` as controls. The worker
 digest must match its own `REVISION.txt`. Set `package` to its extracted
 directory and `handover` to the verified [x64 report ZIP](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49001733243/artifacts/16635103648).
