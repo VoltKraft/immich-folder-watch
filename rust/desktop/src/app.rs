@@ -301,6 +301,9 @@ impl App {
     ) -> Self {
         let mut lifecycle = DesktopLifecycle::new(background);
         lifecycle.tray_result(desktop.primary.tray_available());
+        desktop
+            .control
+            .set_hidden(lifecycle.window_intent() != desktop_lifecycle::WindowIntent::Visible);
         let mut app = Self {
             worker,
             updates: None,
@@ -716,6 +719,9 @@ impl App {
                 Ok(Event::Reachable(online, check)) => {
                     self.saved_url_check = Some(online);
                     self.server_check = check;
+                }
+                Ok(Event::CheckedAgain(latest)) => {
+                    self.server_check = latest.lock().expect("pending connection check").take();
                 }
                 Ok(Event::Transfer(active)) => self.active_transfer = active,
                 Ok(Event::Report(value)) => {
@@ -1182,6 +1188,7 @@ impl App {
         use egui::ViewportCommand as Window;
         match command {
             Some(HostCommand::ShowAndFocus) => {
+                self.desktop.control.set_hidden(false);
                 if self.suspended {
                     self.suspended = false;
                     return;
@@ -1191,6 +1198,9 @@ impl App {
                 ctx.send_viewport_cmd(Window::Focus);
             }
             Some(HostCommand::Hide) => {
+                self.desktop.control.set_hidden(
+                    self.recreate_on_hide || self.lifecycle.tray() == TrayAvailability::Available,
+                );
                 self.leave_login_settings();
                 self.key_display = KeyDisplay::Hidden;
                 if let Some(query) = &mut self.log_query {
@@ -2217,6 +2227,17 @@ impl eframe::App for App {
             ui.ctx()
                 .send_viewport_cmd(egui::ViewportCommand::CancelClose);
             self.command(ui.ctx(), Command::Close);
+            // On X11 the normal viewport command waits for the current
+            // render pass. Unmap the approved tray hide immediately, before
+            // preparing another full frame. Winit coalesces the later hide.
+            #[cfg(target_os = "linux")]
+            if !self.recreate_on_hide
+                && self.lifecycle.window_intent() == desktop_lifecycle::WindowIntent::HiddenByUser
+                && self.lifecycle.tray() == TrayAvailability::Available
+                && let Some(window) = frame.winit_window()
+            {
+                window.set_visible(false);
+            }
         }
         egui::Panel::top("navigation").show(ui, |ui| {
             ui.add_space(4.0);

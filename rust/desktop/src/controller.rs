@@ -5,7 +5,7 @@ use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, ExitStatus, Stdio};
 use std::sync::{
-    Arc,
+    Arc, Mutex,
     mpsc::{self, Receiver, SyncSender},
 };
 use std::thread;
@@ -438,6 +438,7 @@ pub enum Event {
     Report(Value),
     Transfer(Option<LiveTransfer>),
     Reachable(bool, Option<crate::model::ServerCheck>),
+    CheckedAgain(Arc<Mutex<Option<crate::model::ServerCheck>>>),
     Finished(Result<(), String>),
 }
 
@@ -660,6 +661,48 @@ fn wait_for_query(mut child: Child, stopped: &Receiver<()>) -> std::io::Result<E
 #[derive(Default)]
 struct IdleScan(Option<Value>);
 
+/// Keep one queued timestamp while hidden. A failed check or a recovery
+/// always wakes the editor and starts a new sequence of successful probes.
+#[derive(Default)]
+struct ConnectionUpdates {
+    online: bool,
+    queued: Option<Arc<Mutex<Option<crate::model::ServerCheck>>>>,
+}
+
+impl ConnectionUpdates {
+    fn publish(
+        &mut self,
+        online: bool,
+        check: Option<crate::model::ServerCheck>,
+        send: &SyncSender<Event>,
+        wake: &Control,
+    ) -> Result<(), mpsc::SendError<Event>> {
+        let repeated = self.online && online && check.is_some();
+        self.online = online && check.is_some();
+        if repeated && wake.hidden() {
+            if let Some(slot) = &self.queued {
+                let mut pending = slot.lock().expect("pending connection check");
+                if pending.is_some() {
+                    *pending = check;
+                    return Ok(());
+                }
+            }
+            let slot = Arc::new(Mutex::new(check));
+            send.send(Event::CheckedAgain(Arc::clone(&slot)))?;
+            self.queued = Some(slot);
+            // Opening may have drained the channel while we enqueued the time.
+            if wake.hidden() {
+                return Ok(());
+            }
+        } else {
+            self.queued = None;
+            send.send(Event::Reachable(online, check))?;
+        }
+        wake.notify();
+        Ok(())
+    }
+}
+
 impl IdleScan {
     fn repeated(&mut self, value: &Value) -> bool {
         let idle = ["uploaded", "downloaded", "pending", "failed"]
@@ -775,6 +818,7 @@ fn run(
     let mut protocol_error = None;
     let mut output = BufReader::new(stdout);
     let mut idle = IdleScan::default();
+    let mut connection = ConnectionUpdates::default();
     let mut bytes = Vec::new();
     loop {
         bytes.clear();
@@ -798,17 +842,15 @@ fn run(
             protocol_error = Some("The worker response is missing its result".into());
             break;
         }
-        if action == Action::Watch && idle.repeated(&value) {
-            continue;
-        }
         if action == Action::Watch
             && let Some(online) = value["serverReachable"].as_bool()
         {
             let check = crate::model::ServerCheck::read(&value["serverCheck"], online);
-            if send.send(Event::Reachable(online, check)).is_err() {
+            if connection.publish(online, check, send, wake).is_err() {
                 break;
             }
-            wake.notify();
+        } else if action == Action::Watch && idle.repeated(&value) {
+            continue;
         } else if transfers && let Some(transfer) = value.get("transfer") {
             let active = if transfer.is_null() {
                 None
@@ -904,6 +946,52 @@ fn read_diagnostics(reader: impl Read) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn hidden_checks_keep_one_latest_time_without_losing_an_outage_or_recovery() {
+        let (control, _commands) = Control::channel();
+        let (send, events) = mpsc::sync_channel(64);
+        let mut connection = ConnectionUpdates::default();
+        let mut publish = |online, seconds| {
+            let probe = serde_json::json!({
+                "route":"server/ping", "httpStatus":if online { 200 } else { 503 },
+                "checkedAtLocal":format!("12:30:{seconds:02}")
+            });
+            let check = crate::model::ServerCheck::read(&probe, online);
+            assert!(check.is_some());
+            assert!(connection.publish(online, check, &send, &control).is_ok());
+        };
+        control.set_hidden(true);
+        publish(true, 0);
+        for seconds in 1..=35 {
+            publish(true, seconds);
+        }
+        publish(false, 36);
+        publish(true, 37);
+        publish(true, 38);
+        assert!(matches!(events.try_recv(), Ok(Event::Reachable(true, _))));
+        let take_time = || {
+            let Ok(Event::CheckedAgain(slot)) = events.try_recv() else {
+                panic!("missing check")
+            };
+            slot.lock()
+                .unwrap()
+                .take()
+                .unwrap()
+                .checked_at_local
+                .unwrap()
+        };
+        assert_eq!(take_time(), "12:30:35");
+        assert!(matches!(events.try_recv(), Ok(Event::Reachable(false, _))));
+        assert!(matches!(events.try_recv(), Ok(Event::Reachable(true, _))));
+        assert_eq!(take_time(), "12:30:38");
+        publish(true, 39);
+        assert_eq!(take_time(), "12:30:39");
+        control.set_hidden(false);
+        publish(true, 40);
+        assert!(matches!(events.try_recv(), Ok(Event::Reachable(true, _))));
+        assert!(events.try_recv().is_err());
+    }
 
     #[test]
     fn only_consecutive_identical_idle_scans_can_skip_a_desktop_wakeup() {

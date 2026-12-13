@@ -3,6 +3,7 @@ use crate::notifications::{Delivery, Notice, Post};
 use eframe::egui;
 use std::sync::{
     Arc, Mutex,
+    atomic::{AtomicBool, Ordering},
     mpsc::{self, Receiver, SyncSender, TrySendError},
 };
 
@@ -26,6 +27,7 @@ pub(crate) struct Control {
     main_thread: std::thread::Thread,
     wake: Arc<Mutex<Option<Wake>>>,
     delivery: Arc<Mutex<Delivery>>,
+    hidden: Arc<AtomicBool>,
 }
 #[derive(Clone)]
 struct Wake {
@@ -42,12 +44,21 @@ impl Control {
                 main_thread: std::thread::current(),
                 wake: Arc::default(),
                 delivery: Arc::default(),
+                hidden: Arc::default(),
             },
             commands,
         )
     }
     pub(crate) fn notify(&self) {
         self.wake_editor(false);
+    }
+
+    pub(crate) fn set_hidden(&self, hidden: bool) {
+        self.hidden.store(hidden, Ordering::Release);
+    }
+
+    pub(crate) fn hidden(&self) -> bool {
+        self.hidden.load(Ordering::Acquire)
     }
 
     fn wake_editor(&self, activation: bool) {
