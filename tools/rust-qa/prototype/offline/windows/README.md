@@ -155,10 +155,15 @@ The four drivers at `84e8b3fbd1441eab2d74a25a8f4a9751e1eb0ecc` reproduced
 the `6d89e7d4` compiler disc and its input receipt byte for byte.
 The four `fea47882` drivers match Git commit
 `25e879ef7adc868ce6feb22aa4c4b978427662b3`.
+The four `982ec3a9` drivers match
+`4fb3313fd16dbf19677c2ea6485d215c819ab2ef`.
 For `473eca1e`, `659dcc94`, `6d89e7d4`, `fea47882` and `982ec3a9` set
 `review=artifacts/rust/combined-profile/runs/fiat-1213-02`
 in the staging example below. The earlier inventory omitted the two
-references to the Fiat authors list. The native feature file is unchanged.
+references to the Fiat authors list. For `e1b3b728` use
+`review=artifacts/rust/combined-profile/runs/upstream-1213-03`.
+This inventory includes the [seven upstream notices](../notice-inventory.md).
+The native feature file is unchanged.
 The host verifies both exact file digests and both canonical Git review
 digests before writing either copy. Both `473eca1e` compiler discs
 matched SHA-256 `f29f5897fbc45facb67ac0c06eb26455b195db5e6da1c71556835b07ba6e0545`.
@@ -206,6 +211,21 @@ a 160 MiB result volume. No guest ran during this host check. See
 `artifacts/rust/prototype/982ec3a/offline/windows-current/media-comparison.json`
 and `candidate-media/prepare-01/preparation.json` in the same directory.
 
+For `e1b3b728` all nine [Windows compiler files](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49143866743)
+matched the two source kit ZIPs and the message files in the payload.
+The isolated replay restored 475 registry archives. The five original
+crate citations and seven packaged notices matched the selected review,
+Git blobs and Cargo owners. Swapping the `982ec3a9` and `e1b3b728`
+inventories failed in both directions. The two independent 1,225,238,528-byte
+discs matched SHA-256
+`a519cef871f2b74709d4821d69016e4468a3bacb4040552d2a3128faafc0584e`.
+Both input receipts matched
+`7f8b637f865db988133ea0130500ea5dab8474ecdb03d7147d233394f510d88d`.
+The supervisor prepared the seed and result volume without starting a
+guest. See `upstream-checks.json`, `media-comparison.json` and
+`candidate-media/prepare-01/preparation.json` under
+`artifacts/rust/prototype/e1b3b72/offline/windows-current`.
+
 The `c4612411` discs use the drivers at
 `a3326b356d98a70796e03bc98aa1f1704d370907`. All four files in both
 staging directories matched those Git objects. The compiler discs
@@ -249,7 +269,7 @@ before adding a candidate. Use a fresh destination.
 set -euo pipefail
 umask 077
 qa=tools/rust-qa/prototype/offline/windows
-revision=982ec3a9725a353a7140da1e1c8948528c978d6e
+revision=e1b3b728279c123a30ac6ce01f2177bb688e5f4d
 download=artifacts/rust/prototype/$revision/local-1213
 base=artifacts/rust/prototype/${revision:0:7}/offline/windows-current
 export PATH="$PWD/artifacts/rust/toolchain/bin:$PATH" CARGO_NET_OFFLINE=true
@@ -306,6 +326,8 @@ case "$revision" in
   6d89e7d45497f7c485250cc57811d31cc8cd56e1|fea47882d9e42d8743e26b331e1b099eb1ec18bf|\
   982ec3a9725a353a7140da1e1c8948528c978d6e)
     review=artifacts/rust/combined-profile/runs/fiat-1213-02 ;;
+  e1b3b728279c123a30ac6ce01f2177bb688e5f4d)
+    review=artifacts/rust/combined-profile/runs/upstream-1213-03 ;;
 esac
 media=$base/candidate-media
 python3 -B "$qa/guest_media.py" --revision "$revision" --tools-from "$tools" \

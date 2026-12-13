@@ -96,6 +96,8 @@ class LocalCompilerMediaTests(unittest.TestCase):
                 'd99763dd8cddd2bb9cfc766074eb91d39c65753cdd56d0d874629cf243f50876',
             'fea47882d9e42d8743e26b331e1b099eb1ec18bf':
                 'd361ce1a985ba174f489f7ef416159c56b84d78ea4567def8fdc2400d38a2a6f',
+            '982ec3a9725a353a7140da1e1c8948528c978d6e':
+                'a31dbde4744770985eda6334e05de793dc7af4403b38fb27708c20391fe7ec74',
         }
         for revision, expected in controls.items():
             with self.subTest(revision=revision), tempfile.TemporaryDirectory() as name:
@@ -152,6 +154,13 @@ class LocalCompilerMediaTests(unittest.TestCase):
         self.assertEqual(set(new), set(old))
         self.assertEqual([name for name in old if new[name] != old[name]], ['inventory.json'])
         self.assertEqual(new['inventory.json'], '8ff91fb0fdc418d2e199df32581a8d975d9cbd656781311975bfac44718e8425')
+
+    def test_upstream_notices_change_only_the_new_disc_inventory(self):
+        previous = guest_media.review_inputs('982ec3a9725a353a7140da1e1c8948528c978d6e')
+        current = guest_media.review_inputs('e1b3b728279c123a30ac6ce01f2177bb688e5f4d')
+        self.assertEqual(current, {**previous,
+                                   'inventory.json': '0abd81ffa93b6b480fad2fa83397782ca521d7aee07dbab316706ce9fe6a6e8a'})
+        self.assertNotEqual(current['inventory.json'], previous['inventory.json'])
 
     def test_inventory_and_native_features_must_match_the_selected_git_review(self):
         with tempfile.TemporaryDirectory() as name:
