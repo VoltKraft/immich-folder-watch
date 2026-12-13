@@ -170,16 +170,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         election = Some((profile.path, desktop));
     };
-    let visible = !background || !desktop.primary.tray_available();
     let initial = egui::Context::default();
     let mut app = app::App::new(initial.clone(), worker, Some(profile), desktop, background);
     if let Some(error) = login_update {
         app.notice(error, true);
     }
-    app.suspended = !visible;
+    let mut retained = app.suspended;
     let app = std::rc::Rc::new(std::cell::RefCell::new(app));
     let mut retry = false;
-    let mut retained = !visible;
     let mut focus = None;
     loop {
         if !app.borrow_mut().wait_hidden(&initial) {

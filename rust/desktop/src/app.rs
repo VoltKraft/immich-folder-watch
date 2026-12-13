@@ -6,7 +6,7 @@ use crate::model::{
     AlbumSuggestion, Draft, ServerCheck, TrayStatus, check_summary, media_summary,
     permissions_state,
 };
-use crate::platform::{Command, Desktop};
+use crate::platform::{Command, Control, Desktop};
 use desktop_lifecycle::{DesktopLifecycle, HostCommand, TrayAvailability, WindowIntent};
 use eframe::egui::{self, Ui};
 use serde_json::{Map, Value};
@@ -46,6 +46,48 @@ fn an_early_close_cannot_overtake_a_queued_open_or_quit() {
         send.send(Command::Open).unwrap();
         assert_eq!(pending.next(&commands), Some(Command::Open));
         assert_eq!(pending.next(&commands), None);
+    }
+}
+
+fn initial_window(
+    background: bool,
+    tray_available: bool,
+    control: &Control,
+) -> (DesktopLifecycle, bool) {
+    // The tray can change asynchronously. Use one registration result for the
+    // window, the worker's visibility hint and the decision to park the GUI.
+    let mut lifecycle = DesktopLifecycle::new(background);
+    lifecycle.tray_result(tray_available);
+    let suspended = lifecycle.window_intent() == WindowIntent::BackgroundStartup;
+    control.set_hidden(suspended);
+    (lifecycle, suspended)
+}
+
+#[test]
+fn background_launch_keeps_its_initial_visibility_across_an_immediate_tray_change() {
+    for (available, intent) in [
+        (true, WindowIntent::BackgroundStartup),
+        (false, WindowIntent::Visible),
+    ] {
+        let (control, _commands) = Control::channel();
+        let (mut lifecycle, suspended) = initial_window(true, available, &control);
+        assert_eq!(lifecycle.window_intent(), intent);
+        assert_eq!(suspended, available);
+        assert_eq!(control.hidden(), suspended);
+        assert_eq!(lifecycle.tray_result(!available), None);
+        assert_eq!(lifecycle.window_intent(), intent);
+        assert_eq!(control.hidden(), suspended);
+        assert_eq!(lifecycle.activate(), Some(HostCommand::ShowAndFocus));
+    }
+}
+
+#[test]
+fn foreground_launch_is_visible_with_or_without_the_tray() {
+    for available in [false, true] {
+        let (control, _commands) = Control::channel();
+        let (lifecycle, suspended) = initial_window(false, available, &control);
+        assert_eq!(lifecycle.window_intent(), WindowIntent::Visible);
+        assert!(!suspended && !control.hidden());
     }
 }
 
@@ -357,11 +399,11 @@ impl App {
         desktop: Desktop,
         background: bool,
     ) -> Self {
-        let mut lifecycle = DesktopLifecycle::new(background);
-        lifecycle.tray_result(desktop.primary.tray_available());
-        desktop
-            .control
-            .set_hidden(lifecycle.window_intent() != desktop_lifecycle::WindowIntent::Visible);
+        let (lifecycle, suspended) = initial_window(
+            background,
+            desktop.primary.tray_available(),
+            &desktop.control,
+        );
         let mut app = Self {
             worker,
             updates: None,
@@ -388,7 +430,7 @@ impl App {
             pending_command: PendingCommand::default(),
             lifecycle,
             recreate_on_hide: false,
-            suspended: false,
+            suspended,
             after_watch: None,
             first_open: true,
             paused: false,

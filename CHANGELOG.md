@@ -75,6 +75,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Keep the editor and background worker in the same visibility state if the tray service changes during startup.
 - Import an updated .NET profile even when thousands of other files share the first import’s parent directory.
 - Prevent a second import while an imported watcher is transferring files, even if both registration records disappear. Keep ordinary profiles accessible beside thousands of files after a refused first import.
 - On X11, use Mailbox presentation with room for an extra frame when the graphics surface supports it. Keep the existing window and watcher on tray Open.
