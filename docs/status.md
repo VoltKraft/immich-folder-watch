@@ -3053,6 +3053,57 @@ album after restart. All 12 host tests passed with PowerShell 7.7.0.
 The new native trial is pending. The failed control is in
 `8eb2be54…/local-1213/checks/win-ime-03/native-com1-result.json`.
 
+### Packaged writer protection at 0ef64328
+
+The extracted Linux x64 package passed single-scan and live writer
+checks. The open writer survived two retry intervals (11.95 seconds).
+All five recovery trials and four cases after disabling deletion passed.
+The installed Flatpak used its own worker, SHA-256
+`ab08a47a6bd9197b9a21549eb88585ff831d3ec30c2a29b33d9036c935c0bb7a`.
+Both isolated GNOME providers retained the edited original. On the
+shared-lock provider the next ordinary scan uploaded the edit exactly
+once. The stock provider allowed the separate upload. Both restarted
+quietly. The [Linux analysis](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49101183418)
+still reported the two Digest proxy findings at lines 28 and 29.
+
+| Local `0ef64328…/local-1213/checks/` receipt | SHA-256 |
+| --- | --- |
+| `portal-writer-package-01-qualified/result.json` | `38bf1b53de4948190fa3f61d3e37cc6043726542a3a061bf8b230c98fc6b6155` |
+| `portal-writer-package-01-stock/result.json` | `98e2dea77c314dc315f2e4a83c4a5d6712b817571f411f9837304cb1ed95a18c` |
+| `guard-linux-live-package-01.json` | `6b2a8febd09cbfd8913405780d1c3e6eb0cc7c76d3f3a47e89e3df0d58bd5fa5` |
+| `guard-linux-keep-after-upload-package-01.json` | `62fd1a471b77f256728c7861a15f38681c67cac68645201ffa26e0eb235566ee` |
+
+### Cleanup history and the return to .NET
+
+A manually moved photo left a cleanup digest after the watcher
+removed the mapping. The worker now drops that path's digests only
+after the checked SQLite deletion commits. A reserved proposal slot
+keeps the previous digest readable during replacement. The worker
+flushes reclaimed space before reusing it at the storage limit.
+
+The final scan cannot inspect an excluded edit. A same-size edit with
+its old timestamp can be missed after returning to .NET, which reads
+only the settings and database. The editor now warns in English and
+German before confirmation and the export receipt identifies the
+scan scope and omitted history. Keep excluded edits separately.
+
+The [export trial](../tools/rust-qa/prototype/cleanup_open_writer.md#export-the-selected-files-after-a-blocked-cleanup)
+verified three copies. Excluding the edit kept the previous clock.
+Selecting it produced one new upload and advanced the clock. The
+first copy stayed intact. The unchanged control and both restarts
+transferred nothing. The development receipt
+`8eb2be54…/local-1213/checks/guard-linux-export-after-cleanup-14.json`
+has SHA-256 `0bf0b1603fe45c3a517bd369e9d6bc992a2bf16915b39a52318d90f34a2677d0`.
+A returning .NET desktop still needs a separate trial.
+
+All 199 isolated Linux tests, 92 desktop tests, formatting and Clippy
+passed. The earlier failed control, two writer trials, four settings
+cases, five recovery cases, connection retry and overlapping albums
+matched expectations. Host checks passed for the installer, Windows
+handover, Flatpak and offline inputs. Seven skipped cases passed with
+their original inputs or the small test filesystem. The tools suite
+passed all 224 tests with the pinned 10.0.401 SDK.
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

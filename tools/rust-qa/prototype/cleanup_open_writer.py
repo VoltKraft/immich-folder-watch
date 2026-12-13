@@ -55,6 +55,74 @@ class KeepPeer(ClockPeer):
         return super().request()
 
 
+def export_after_cleanup(argv, env, database, photo, peer, snapshot, case):
+    """Verify the exact .NET pair and the limits of the final scan on a private profile."""
+    excluded = case == 'export-excluded'
+    saved = identity(photo)
+    profile = database.parent.parent
+    expected = [ORIGINAL_ID]
+
+    def export(exclusions):
+        draft = invoke(argv, env, 'describe')
+        source, = draft['sources']
+        source.update(deleteAfterUpload=False, excludeFileNames=exclusions)
+        revision = invoke(argv, env, 'save', draft)['revision']
+        selected, = invoke(argv, env, 'describe')['sources']
+        assert selected['deleteAfterUpload'] is False and selected['excludeFileNames'] == exclusions
+        response = subprocess.run([*argv, 'export-for-dotnet', '--expect-revision', revision],
+                                  env=env, stdin=subprocess.DEVNULL, capture_output=True,
+                                  encoding='utf-8', timeout=40)
+        assert response.returncode == 0 and KEY not in response.stdout + response.stderr
+        receipt = json.loads(response.stdout)['dotnetExport']
+        assert receipt['scanScope'] == 'activeAccountAndSelectedFiles'
+        assert receipt['cleanupHistoryIncluded'] is False
+        folder = profile/f"ifw-restored-{int(receipt['sequence']):016x}"
+        assert Path(receipt['directory']) == folder
+        assert {p.name for p in folder.iterdir()} == {'config.yaml', 'sync-state.db'}
+        pair = {p.name:identity(p) for p in folder.iterdir()}
+        assert pair['config.yaml'][3] == receipt['configSha256'] == revision
+        assert pair['sync-state.db'][3] == receipt['databaseSha256']
+        current = state(database)
+        assert state(folder/'sync-state.db') == current
+        assert receipt['lastSuccessfulSync'] == clock(current)
+        assert identity(photo) == saved
+        assert [p['id'] for p in peer.posts] == peer.assignments == expected
+        assert peer.members == set(peer.assets) == set(expected)
+        assert peer.reads == [ORIGINAL_ID] and not peer.unexpected
+        return folder, pair, {k:receipt[k] for k in (
+            'sequence', 'configSha256', 'databaseSha256', 'lastSuccessfulSync',
+            'scanScope', 'cleanupHistoryIncluded')}
+
+    first, original, receipt = export([FILENAME] if excluded else [])
+    assert state(database) == snapshot and peer.assets[ORIGINAL_ID][0] == ORIGINAL
+    assert saved[3] == (REPLACEMENT_ID if excluded else ORIGINAL_ID)
+    receipts = [receipt]
+    if excluded:
+        expected.append(REPLACEMENT_ID)
+        second, _, selected = export([])
+        assert second != first and int(selected['sequence']) > int(receipt['sequence'])
+        assert receipt['configSha256'] != selected['configSha256']
+        assert receipt['databaseSha256'] != selected['databaseSha256']
+        assert selected['lastSuccessfulSync'] > receipt['lastSuccessfulSync']
+        assert peer.assets[REPLACEMENT_ID][0] == REPLACEMENT
+        receipts.append(selected)
+    final = state(database)
+    row, = final['sync_entries']
+    assert row['asset_id'] == expected[-1] and row['last_synchronized_at_utc'] == clock(final)
+    for key in ('account_scope', 'source_path', 'relative_path', 'file_size', 'last_write_time_utc', 'album_name'):
+        assert row[key] == snapshot['sync_entries'][0][key], key
+    quiet = invoke(argv, env, 'scan')
+    assert not any(quiet[k] for k in ('uploaded', 'downloaded', 'pending', 'failed'))
+    assert quiet['unchanged'] == 1 and quiet['lastSuccessfulSync'] == clock(final)
+    assert state(database) == final and identity(photo) == saved
+    assert {p.name:identity(p) for p in first.iterdir()} == original
+    assert [p['id'] for p in peer.posts] == peer.assignments == expected
+    assert [p['httpStatus'] for p in peer.posts] == [201] * len(expected)
+    assert peer.reads == [ORIGINAL_ID] and not peer.unexpected
+    return dict(case=case, copies=receipts, originals=expected, localSha256=saved[3],
+                firstCopyUnchanged=True, quietRestart=True, restoredMtime=True)
+
+
 def keep_after_upload(argv, env, database, photo, peer, snapshot, case):
     """Disable deletion after the first blocked cleanup and reopen the same mapping."""
     edited = case in ('edited', 'refused')
@@ -133,7 +201,7 @@ def keep_after_upload(argv, env, database, photo, peer, snapshot, case):
 
 def run(worker, root, control=False, live=False, keep=None):
     assert int(control) + int(live) + int(keep is not None) <= 1
-    assert keep in (None, 'unchanged', 'edited', 'refused', 'baseline')
+    assert keep in (None, 'unchanged', 'edited', 'refused', 'baseline', 'export-excluded', 'export-unchanged')
     root.mkdir(exist_ok=True)
     media, profile = root/'media', root/'profile'
     media.mkdir()
@@ -192,7 +260,7 @@ def run(worker, root, control=False, live=False, keep=None):
                     held_seconds = time.monotonic() - start
                     assert state(database) == snapshot and len(peer.posts) == len(peer.reads) == 1
                 assert len(REPLACEMENT) == len(ORIGINAL) and REPLACEMENT != ORIGINAL
-                content = ORIGINAL if keep in ('unchanged', 'baseline') else REPLACEMENT
+                content = ORIGINAL if keep in ('unchanged', 'baseline', 'export-unchanged') else REPLACEMENT
                 writer.seek(0)
                 assert writer.write(content) == len(content)
                 os.fsync(writer.fileno())
@@ -206,6 +274,8 @@ def run(worker, root, control=False, live=False, keep=None):
                 after = photo.stat()
                 assert os.path.samestat(after, before) and after.st_mtime_ns == before.st_mtime_ns
                 assert photo.read_bytes() == content
+                if keep in ('export-excluded', 'export-unchanged'):
+                    return export_after_cleanup(argv, env, database, photo, peer, snapshot, keep)
                 if keep:
                     return keep_after_upload(argv, env, database, photo, peer, snapshot, keep)
                 if live:
@@ -235,12 +305,19 @@ if __name__ == '__main__':
     modes.add_argument('--live', action='store_true')
     modes.add_argument('--keep-after-upload', action='store_true',
                        help='turn off deletion and check unchanged bytes, edits, a refused assignment and an uploadNew baseline')
+    modes.add_argument('--export-after-cleanup', action='store_true',
+                       help='verify two Linux .NET export scans with a changed exclusion and an unchanged-file control')
     args = parser.parse_args()
+    if args.export_after_cleanup and sys.platform != 'linux':
+        parser.error('Use the isolated Linux profile for the export comparison')
     if not __debug__ or (os.name == 'posix' and {n for _, n in socket.if_nameindex()} != {'lo'}):
         parser.error('Use the private loopback-only namespace and keep assertions enabled')
     worker = args.worker.resolve(strict=True)
     with tempfile.TemporaryDirectory() as tmp:
-        if args.keep_after_upload:
+        if args.export_after_cleanup:
+            result = dict(cases=[run(worker, Path(tmp)/case, keep=case)
+                                 for case in ('export-excluded', 'export-unchanged')])
+        elif args.keep_after_upload:
             result = dict(cases=[run(worker, Path(tmp)/case, keep=case)
                                  for case in ('unchanged', 'edited', 'refused', 'baseline')])
         else:

@@ -12,6 +12,10 @@ without a development override on the replacement. Both providers
 must preserve edits. The provider with shared locks must upload the edit
 on the first scan after disabling deletion. Include the four
 `--keep-after-upload` cases on the local NTFS guest.
+Run [`--export-after-cleanup`](../../tools/rust-qa/prototype/cleanup_open_writer.md#export-the-selected-files-after-a-blocked-cleanup)
+on the replacement. Check the selection warning before the desktop
+export on both systems. Keep the two exported files and restart the
+shipping application in a separate handover trial.
 
 Use `c4612411` for the [first backup interruption](../../tools/rust-qa/prototype/shipping-handover/imported_interruption.md)
 control. Compare the next package before and after the first seal,

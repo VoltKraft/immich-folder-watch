@@ -52,6 +52,30 @@ the next scan with a separate process restart.
 | `refused` | An HTTP 503 on the edit's album assignment leaves the original mapping and clock intact. The retry receives the edited asset's duplicate ID and completes the assignment. |
 | `baseline` | Move the original outside the inbox and put a different file of the same size and timestamp at its old name before switching to `uploadNew`. Both files survive, and neither of the next two starts uploads the unseen baseline. |
 
+## Export the selected files after a blocked cleanup
+
+Use the Linux runner for the separate `--export-after-cleanup` comparison.
+
+```sh
+python3 -B tools/rust-qa/prototype/native_watch_container.py "$worker" --open-writer export-after-cleanup
+```
+
+In the original Rust profile, disable deletion and exclude the edited
+filename. Run [the .NET export](../../../docs/rust/prototype.md#recover-a-saved-state-after-transfers)
+against the saved revision. Its final scan must skip the excluded photo.
+Keep the original mapping and account clock and verify the edited local
+bytes. Remove the exclusion in Rust and export again. Only the second
+scan may upload the edit. Check the newer asset and clock, the untouched
+first copy and a quiet restart. A separate control keeps identical bytes
+selected throughout and must preserve the first transfer time.
+
+Every `dotnetExport` receipt must report `scanScope` as
+`activeAccountAndSelectedFiles` and `cleanupHistoryIncluded` as `false`.
+Verify each configuration and database digest against the two exported
+files and compare their mappings and clocks with the active profile.
+This tests export selection and the SQLite copy. Running a returning
+.NET application requires its own handover trial.
+
 ## Platform checks
 
 On Windows the [NTFS trial](../windows-local/desktop-connection/ntfs-unlink.md)

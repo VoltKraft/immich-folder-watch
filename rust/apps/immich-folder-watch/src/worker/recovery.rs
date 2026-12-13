@@ -93,6 +93,8 @@ pub(super) fn export_for_dotnet(
         return Err("The recovered files differ from the final scan checkpoint.".into());
     }
     Ok(json!({"dotnetExport": {
+        "scanScope": "activeAccountAndSelectedFiles",
+        "cleanupHistoryIncluded": false,
         "sequence": restored.sequence.to_string(),
         "configSha256": editor::hex(restored.config.sha256),
         "databaseSha256": editor::hex(restored.snapshot.sha256),

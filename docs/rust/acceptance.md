@@ -30,6 +30,12 @@ remain available for follow-up.
 
 ## Candidate build evidence
 
+The [Linux x64 worker and Flatpak at 0ef64328](../status.md#packaged-writer-protection-at-0ef64328)
+retained the original during concurrent writes. Both GNOME portal
+trials passed without a binary override. The [return copy](../status.md#cleanup-history-and-the-return-to-net)
+has separate development evidence. RI-AC03 and RI-AC04 still require
+the replacement pair, native Windows tests and independent review.
+
 The [8eb2be54 packages](candidate-artifacts.md#first-scan-and-graphics-recovery-at-8eb2be54)
 passed both hosted GNOME runs, the local cold start, graphics recovery,
 Orca, input, scaling and nine import checks on Linux x64.

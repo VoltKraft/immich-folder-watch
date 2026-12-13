@@ -21,6 +21,11 @@ use std::{
 // small part of the history. Never use a persisted path to access media.
 const BUCKETS: u16 = 1024;
 const MAX_ENTRIES: usize = 1 << 20;
+// One extra proposal can coexist with the committed digest during a retry.
+const MAX_STORED: usize = MAX_ENTRIES + 1;
+fn has_capacity(count: usize, replacing: bool) -> bool {
+    count < if replacing { MAX_STORED } else { MAX_ENTRIES }
+}
 const PREFIX: &str = "upload-cleanup-";
 fn bucket(key: &Key) -> u16 {
     u16::from_be_bytes([key[0], key[1]]) % BUCKETS
@@ -33,6 +38,7 @@ pub(super) struct History {
     account: String,
     chunks: BTreeMap<u16, Journal>,
     count: usize,
+    unsaved_removals: usize,
 }
 
 impl History {
@@ -68,6 +74,7 @@ impl History {
             account: account.to_owned(),
             chunks: BTreeMap::new(),
             count: 0,
+            unsaved_removals: 0,
         };
         for id in 0..BUCKETS {
             if present[usize::from(id)] {
@@ -91,7 +98,7 @@ impl History {
                     b"IFWCLN01",
                 )?;
                 if journal.entries.keys().any(|k| bucket(k) != id)
-                    || self.count + journal.entries.len() > MAX_ENTRIES
+                    || self.count + journal.entries.len() > MAX_STORED
                 {
                     return Err(io::Error::other("invalid upload cleanup history"));
                 }
@@ -107,6 +114,34 @@ impl History {
         {
             chunk.forget(key);
             self.count -= 1;
+            self.unsaved_removals += 1;
+        }
+    }
+
+    pub(super) fn is_empty(&self) -> bool {
+        self.count == 0
+    }
+
+    pub(super) fn forget_path(&mut self, source: &str, relative: &str) {
+        let low = path_key(source, relative);
+        self.prune(low, None, None);
+    }
+
+    fn prune(&mut self, mut low: Key, prior: Option<Key>, next: Option<Key>) {
+        let Some(chunk) = self.chunks.get(&bucket(&low)) else {
+            return;
+        };
+        low[32..].fill(0);
+        let mut high = low;
+        high[32..].fill(255);
+        let stale: Vec<_> = chunk
+            .entries
+            .range(low..=high)
+            .map(|(k, _)| *k)
+            .filter(|k| Some(*k) != prior && Some(*k) != next)
+            .collect();
+        for abandoned in stale {
+            self.forget(&abandoned);
         }
     }
 
@@ -114,8 +149,22 @@ impl History {
         for chunk in self.chunks.values_mut() {
             chunk.save()?;
         }
+        self.unsaved_removals = 0;
         Ok(())
     }
+}
+
+fn path_key(source: &str, relative: &str) -> Key {
+    // The journal is already scoped to one profile and account. Use the
+    // persisted spelling, even when another overlapping source is first.
+    let mut hash = Sha256::new();
+    for field in [source, relative] {
+        hash.update((field.len() as u64).to_le_bytes());
+        hash.update(field);
+    }
+    let mut key = [0; 88];
+    key[..32].copy_from_slice(&hash.finalize());
+    key
 }
 
 fn key(
@@ -126,15 +175,7 @@ fn key(
     modified: UtcTicks,
     completed: UtcTicks,
 ) -> Key {
-    // The journal is already scoped to one profile and account. Use the
-    // persisted spelling, even when another overlapping source is first.
-    let mut hash = Sha256::new();
-    for field in [source, relative] {
-        hash.update((field.len() as u64).to_le_bytes());
-        hash.update(field);
-    }
-    let mut key = [0; 88];
-    key[..32].copy_from_slice(&hash.finalize());
+    let mut key = path_key(source, relative);
     let mut hash = Sha256::new();
     hash.update(asset);
     hash.update(size.to_le_bytes());
@@ -190,23 +231,15 @@ pub(super) fn prepare(
     // A crash between the private write and SQLite commit can leave an
     // unused key. Keep the prior mapping's digest until that commit succeeds.
     let id = bucket(&key);
-    let mut low = key;
-    low[32..].fill(0);
-    let mut high = key;
-    high[32..].fill(255);
-    let stale: Vec<_> = history
-        .chunk(id)?
-        .entries
-        .range(low..=high)
-        .map(|(k, _)| *k)
-        .filter(|k| prior.is_none_or(|(old, _)| *k != old) && *k != key)
-        .collect();
-    for abandoned in stale {
-        history.forget(&abandoned);
-    }
+    history.prune(key, prior.map(|(old, _)| old), Some(key));
     let fresh = !history.chunk(id)?.entries.contains_key(&key);
-    if fresh && history.count >= MAX_ENTRIES {
+    if fresh && !has_capacity(history.count, prior.is_some()) {
         return Err(io::Error::other("upload cleanup history is full"));
+    }
+    // Persist reclaimed space in other buckets before spending it. Otherwise
+    // a crash could leave more entries on disk than the reader accepts.
+    if fresh && history.count + history.unsaved_removals >= MAX_STORED {
+        history.save()?;
     }
     history.chunk(id)?.remember(key, token)?;
     history.count += usize::from(fresh);
@@ -240,4 +273,12 @@ pub(super) fn compare(
     }
     file.rewind()?;
     Ok(Some(file))
+}
+
+#[test]
+fn reserve_last_slot_for_replacement_until_commit() {
+    assert!(has_capacity(MAX_ENTRIES - 1, false));
+    assert!(!has_capacity(MAX_ENTRIES, false));
+    assert!(has_capacity(MAX_ENTRIES, true));
+    assert!(!has_capacity(MAX_STORED, true));
 }

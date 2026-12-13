@@ -15,7 +15,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("worker", type=Path)
     trials = parser.add_mutually_exclusive_group()
-    trials.add_argument("--open-writer", choices=("control", "scan", "live", "keep-after-upload"),
+    trials.add_argument("--open-writer", choices=("control", "scan", "live", "keep-after-upload", "export-after-cleanup"),
                         help="edit a shared original after an upload cleanup attempt")
     trials.add_argument("--cleanup-retry", choices=("recover", "stuck-control"),
                         help="exercise the verified inbox cleanup with a separate native watch quota")
@@ -63,7 +63,7 @@ def main():
             "--tmpfs", f"/tmp:rw,nodev,nosuid,noexec,size={tmpfs_size},mode=1777",
             "--volume", f"{payload}:/trial:ro,Z", IMAGE,
             "python", "-IB", "/trial/" + trial, "/trial/worker",
-            *(["--" + args.open_writer] if args.open_writer in ("control", "live", "keep-after-upload") else []),
+            *(["--" + args.open_writer] if args.open_writer in ("control", "live", "keep-after-upload", "export-after-cleanup") else []),
             *(["--expected", args.cleanup_retry] if args.cleanup_retry else []),
         ], check=True, stdout=subprocess.PIPE, text=True, timeout=150)
         print(json.dumps({"image": IMAGE, "uid": 65532, "inputs": inputs, **json.loads(result.stdout)}, indent=2))

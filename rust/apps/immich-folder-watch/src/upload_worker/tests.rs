@@ -678,6 +678,44 @@ fn cleanup_history_bounds_abandoned_proposals_and_keeps_account_scope() {
     history.forget(&original);
     history.save().unwrap();
     assert_eq!(open(&worker.account).observed_count(), 1);
+    let mut history = open(&worker.account);
+    history.forget_path(row(1).source_path(), "other.jpg");
+    history.forget_path("other source", "one.jpg");
+    assert_eq!(history.observed_count(), 1);
+    storage.shutdown().unwrap();
+}
+
+#[tokio::test]
+async fn moving_a_retained_upload_out_of_the_inbox_releases_its_digest() {
+    let fixture = Fixture::new();
+    let profile = fixture.0.join("profile");
+    let photo = fixture.0.join("media/retained.jpg");
+    let moved = fixture.0.join("kept.jpg");
+    write_upload_at(&photo, b"sent", 1_600_000_000);
+    let (mut worker, storage) = fixture.start("uploadAll", 1);
+    worker
+        .resume_uploads(Directory::open_root(&profile).unwrap(), &profile, &[51; 32])
+        .unwrap();
+    worker.sources[0].delete_after = true;
+    let server = Server::default();
+    server.original.replace(Some(b"sent".to_vec()));
+    worker.scan_with(&server).await.unwrap();
+    advance(&mut worker);
+    let writer = fs::OpenOptions::new().write(true).open(&photo).unwrap();
+    let first = worker.scan_with(&server).await.unwrap();
+    assert_eq!((first.uploaded, first.failed), (1, 1));
+    drop(writer);
+    assert_eq!(worker.cleanup_history.as_ref().unwrap().observed_count(), 1);
+    assert!(fixture.mapping(&worker, "retained.jpg").is_some());
+    fs::rename(&photo, &moved).unwrap();
+    let next = worker.scan_with(&server).await.unwrap();
+    assert_eq!((next.uploaded, next.failed), (0, 0));
+    assert!(fixture.mapping(&worker, "retained.jpg").is_none());
+    worker
+        .resume_uploads(Directory::open_root(&profile).unwrap(), &profile, &[51; 32])
+        .unwrap();
+    assert!(worker.cleanup_history.as_ref().unwrap().is_empty());
+    assert_eq!(fs::read(moved).unwrap(), b"sent");
     storage.shutdown().unwrap();
 }
 

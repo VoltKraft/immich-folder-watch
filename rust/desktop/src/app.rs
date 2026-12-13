@@ -2691,6 +2691,7 @@ impl eframe::App for App {
                 ui.heading(tr(ui, "Prepare a verified copy for .NET?"));
                 ui.label(tr(ui, "Monitoring will stay paused after the final scan. The scan can upload, download or delete files according to your saved settings."));
                 ui.label(tr(ui, "Rust will create a separate directory containing the verified settings and database for .NET."));
+                ui.label(tr(ui, "The final scan covers only selected files. Back up edits to excluded files and inactive folders separately. Cleanup checksums stay in the Rust profile."));
                 ui.horizontal_wrapped(|ui| {
                     if ui.button(tr(ui, "Cancel")).clicked() {
                         self.return_prompt = false;

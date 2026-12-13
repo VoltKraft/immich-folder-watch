@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Before preparing a return copy for .NET, the Rust editor explains which files the final scan covers and which edits to back up separately.
 - The private Rust MSI checks for a running editor or worker with a Rust installer action before repair, upgrade and removal.
 - Build test MSIs and Flatpaks for x64 and experimental ARM64 from the same Rust revision, with compiler records and third-party notices.
 - Prepare the Rust worker and desktop from a clean Linux x64 checkout for Codex Cloud and run offline checks with synthetic transfers.
@@ -75,6 +76,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Release saved cleanup checksums when a manually moved upload leaves its inbox and the removal of its mapping has committed.
 - The Rust watcher keeps an uploaded photo while another application has it open for writing. It checks again before repeating the transfer and verifies the latest contents before local deletion.
 - On Linux the Rust watcher retains uploaded files on FUSE mounts, including Documents portal folders, because the mount can hide writers on the original file.
 - When you turn off local deletion after a blocked cleanup, the Rust watcher detects edits to newly tracked uploads even when the file size and modification time are unchanged.

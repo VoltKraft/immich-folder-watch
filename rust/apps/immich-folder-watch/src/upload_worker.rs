@@ -1069,6 +1069,7 @@ impl UploadWorker {
                 &mut ready,
                 &mut report,
                 self.pending_uploads.as_mut(),
+                self.cleanup_history.as_mut(),
             ) {
                 if error.kind() == io::ErrorKind::Interrupted
                     && self.stop_requested.load(Ordering::Acquire)
@@ -1414,6 +1415,7 @@ impl Source {
         ready: &mut Vec<Candidate>,
         report: &mut ScanReport,
         journal: Option<&mut pending::Journal>,
+        cleanup_history: Option<&mut cleanup::History>,
     ) -> io::Result<()> {
         let root = self.held_root()?;
         // An unsuccessful first inventory may already have registered names.
@@ -1463,7 +1465,7 @@ impl Source {
         if !self.sync
             && (!self.baseline || self.files.keys().any(|path| !inventory.contains_key(path)))
         {
-            self.forget_missing(storage, &root, &inventory)?;
+            self.forget_missing(storage, &root, &inventory, cleanup_history)?;
         }
         let now = Instant::now();
         self.files.retain(|path, _| inventory.contains_key(path));
@@ -1782,6 +1784,7 @@ impl Source {
         storage: &StorageHandle,
         root: &Directory,
         inventory: &HashMap<PathBuf, T>,
+        mut history: Option<&mut cleanup::History>,
     ) -> io::Result<()> {
         let mut cursor = None;
         loop {
@@ -1805,7 +1808,18 @@ impl Source {
                         .clone()
                         .file(&relative)
                         .map_err(io::Error::other)?;
-                    committed(storage.try_delete_synchronized_path(key, &page.view))?;
+                    // The stored source label can have different casing from
+                    // today's configuration. The page view guards the delete.
+                    let stored = if history.as_ref().is_some_and(|h| !h.is_empty()) {
+                        committed(storage.try_get_mapping(key.clone(), READ_ONE))?
+                    } else {
+                        None
+                    };
+                    if committed(storage.try_delete_synchronized_path(key, &page.view))?
+                        && let (Some(history), Some(row)) = (history.as_deref_mut(), stored)
+                    {
+                        history.forget_path(&row.source_path, &row.relative_path);
+                    }
                 }
             }
             cursor = page.next;

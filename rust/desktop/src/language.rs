@@ -18,6 +18,9 @@ pub(crate) fn text(german: bool, source: &str) -> &str {
         "Rust will create a separate directory containing the verified settings and database for .NET." => {
             "Rust erstellt ein separates Verzeichnis mit den geprüften Einstellungen und der Datenbank für .NET."
         }
+        "The final scan covers only selected files. Back up edits to excluded files and inactive folders separately. Cleanup checksums stay in the Rust profile." => {
+            "Der Abschlussscan berücksichtigt nur ausgewählte Dateien. Sichere Änderungen an ausgeschlossenen Dateien und inaktiven Ordnern separat. Die Prüfsummen für ausstehende Bereinigungen bleiben im Rust-Profil."
+        }
         "Save your changes before preparing the return copy." => {
             "Speichere deine Änderungen, bevor du die Rückkehrkopie vorbereitest."
         }

@@ -929,7 +929,14 @@ again before continuing with Rust.
 To return with new transfers, use the following steps
 in the disposable account.
 
-1. Finish any settings edits and turn off **Start in background at login**.
+1. Back up edits to excluded files and inactive folders separately. The
+   final scan covers only the active account and selected files. The return
+   copy contains YAML and SQLite. Checksums for deferred cleanup stay in
+   the Rust profile. If you later select a previously excluded file, .NET
+   or a fresh import may miss an edit with the same size and timestamp.
+   The export receipt records `scanScope` as `activeAccountAndSelectedFiles`
+   and `cleanupHistoryIncluded` as `false`.
+   Finish any settings edits and turn off **Start in background at login**.
    In **Settings**, choose **Prepare return to .NET**. Read the confirmation
    and select **Run final scan and prepare copy**. This stops a running
    watcher and scans the saved folders. Depending on your settings the scan
