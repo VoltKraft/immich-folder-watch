@@ -1,9 +1,12 @@
 """Exercise the closed-disk readback independently of a running VM."""
 import copy
+from contextlib import redirect_stderr
 import hashlib
+import io
 from dataclasses import replace
 import json
 from pathlib import Path
+import runpy
 import shutil
 import subprocess
 import sys
@@ -149,20 +152,38 @@ class ReadbackTests(unittest.TestCase):
 
 
 class MsiReadbackTests(unittest.TestCase):
+    def test_exact_msi_revisions_and_default_are_separate_from_compiler_mode(self):
+        opts = ['--windows-iso', 'win.iso', '--compiler-iso', 'media.iso', '--python', 'python.zip',
+                '--output', 'unused', '--prepare-only']
+        self.assertEqual(vm.arguments(opts + ['--msi-only']).msi_only, vm.MSI_BUILD.revision)
+        helper = runpy.run_path(str(vm.HERE.parents[1] / 'msi/offline_msi.py'))
+        self.assertEqual(vm.MSI_BUILDS.keys(), helper['CONTROLS'].keys())
+        self.assertEqual(vm.MSI_BUILD.revision, helper['ORIGINAL'].revision)
+        for revision, build in vm.MSI_BUILDS.items():
+            self.assertEqual(vm.arguments(opts + ['--msi-only', revision]).msi_only, revision)
+            control = helper['CONTROLS'][revision]
+            self.assertEqual((build.installer, build.reference, build.portable, build.bootstrap),
+                             (control.installer, control.receipt, control.portable, helper['BOOTSTRAP']))
+            self.assertIn(revision, build.reference_path.parts)
+        for extra in ([vm.MSI_BUILD.revision[:8]], [vm.CURRENT_REV], ['--hosted-checkout'],
+                      ['--revision', vm.CURRENT_REV]):
+            with self.subTest(extra=extra), redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                vm.arguments(opts + ['--msi-only', *extra])
+
     def test_only_the_packaging_seed_selects_the_msi_bootstrap(self):
-        msi = vm.MSI_BUILD
-        self.assertNotIn(msi.dvd, {b.dvd for b in vm.BUILDS.values()})
-        self.assertNotIn(msi.manifest, {b.manifest for b in vm.BUILDS.values()})
-        for build in (msi, *vm.BUILDS.values(), vm.HOSTED_DIAGNOSTIC):
+        builds = (*vm.MSI_BUILDS.values(), *vm.BUILDS.values(), vm.HOSTED_DIAGNOSTIC)
+        self.assertEqual(len(builds), len({b.dvd for b in builds}))
+        self.assertEqual(len(builds), len({b.manifest for b in builds}))
+        for build in builds:
             with self.subTest(media=build.dvd):
                 script = vm.session_script('test-token', build)
                 self.assertIn("$token = 'test-token'", script)
                 self.assertIn(f"$pin = '{build.manifest}'", script)
-                bootstrap = msi.bootstrap if build is msi else ''
+                bootstrap = build.bootstrap if isinstance(build, vm.MsiBuild) else ''
                 self.assertIn(f"$bootstrap = '{bootstrap}'", script)
                 self.assertTrue(script.isascii())
 
-    def exercise(self, *, changed=None, missing=None, extra=None, status=0, **actor_changes):
+    def exercise(self, *, build=vm.MSI_BUILD, changed=None, missing=None, extra=None, status=0, **actor_changes):
         with tempfile.TemporaryDirectory() as name:
             root = Path(name)
             source = root/'synthetic'
@@ -172,9 +193,9 @@ class MsiReadbackTests(unittest.TestCase):
                 (source/item).write_text(item)
             digest = vm.SHA(source/'prototype.msi')
             ref = root/'original.json'
-            ref.write_text(json.dumps(dict(revision=vm.MSI_BUILD.revision, architecture='x64',
-                                           sha256=digest, repeatedSha256=digest, archiveSha256=vm.MSI_BUILD.portable)))
-            build = replace(vm.MSI_BUILD, installer=digest, reference=vm.SHA(ref))
+            ref.write_text(json.dumps(dict(revision=build.revision, architecture='x64',
+                                           sha256=digest, repeatedSha256=digest, archiveSha256=build.portable)))
+            build = replace(build, installer=digest, reference=vm.SHA(ref))
             shutil.copyfile(ref, source/'build.json')
             if changed:
                 (source/changed).write_bytes(b'replacement')
@@ -193,11 +214,17 @@ class MsiReadbackTests(unittest.TestCase):
                 return vm.readback(root, root, report, 'test-token', ref, build)
 
     def test_accepts_the_exact_msi_and_receipt_as_a_separate_result(self):
-        result = self.exercise()
-        self.assertTrue(result['nativeMsiByteIdentical'])
-        self.assertNotIn('nativeZipByteIdentical', result)
-        self.assertEqual(result['nativeMsiSha256'], result['files']['prototype.msi'])
-        self.assertEqual(result['buildReceiptSha256'], result['files']['build.json'])
+        for build in vm.MSI_BUILDS.values():
+            result = self.exercise(build=build)
+            self.assertEqual(result['revision'], build.revision)
+            self.assertTrue(result['nativeMsiByteIdentical'])
+            self.assertNotIn('nativeZipByteIdentical', result)
+            self.assertEqual(result['nativeMsiSha256'], result['files']['prototype.msi'])
+            self.assertEqual(result['buildReceiptSha256'], result['files']['build.json'])
+            for other in vm.MSI_BUILDS.values():
+                if build != other:
+                    with self.assertRaisesRegex(ValueError, 'packaging session'):
+                        self.exercise(build=build, inputsSha256=other.manifest)
 
     def test_rejects_replaced_results_even_if_disk_and_serial_hashes_agree(self):
         for item in ('prototype.msi', 'build.json'):

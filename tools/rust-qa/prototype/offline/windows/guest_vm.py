@@ -61,6 +61,9 @@ class Build:
 
 HISTORICAL = Build(REV, DVD_SHA, INPUT_SHA, PORTABLE_SHA, REFERENCE_SHA, Path('offline/isolated'))
 CANDIDATE_MEDIA = {
+    'dab7a4d5637924fb013f96e0e300b31bbb11ae06': (
+        'c9cb9e69cba06fa716a38333f0eb4dc3b85112206f0546aed79fbb2427d0ee7a',
+        '5b0ac6f093c3b4c4fa73b6ba4642580f14d1e0413ca300d16a096a24c59e42b4'),
     '77569b9fdd139e4f13fece40d4d0cf8a87a6ce1e': (
         '21d1660c65e6c5f037c3d349c6b4f7319ce0858df96e200ee7a4d5e38658964b',
         '96b3e6d363111c2d7f418eb24f466ad3be5675821aa4ac393cb753ac9ea5da8a'),
@@ -107,13 +110,13 @@ GUEST_FILES = {'stdout.log', 'stderr.log','result.json','smoke.json','sources.js
 @dataclass(frozen=True)
 class MsiBuild:
     """The packaging-only input disc is independent of the same revision's source kit."""
-    revision: str = '77569b9fdd139e4f13fece40d4d0cf8a87a6ce1e'
-    dvd: str = 'e9864dd3414dbbded2a0941a99a2ee942dc2256baf983bd92f488b7932200c25'
-    manifest: str = '3c7262fafc627e01210e4a620d3e6cf0c454e337b5e31c4183a7844c542ee132'
-    bootstrap: str = '43971a97d9c27e26250ef691c3a03a81dcc29812dabcc9f645d909154b99e71b'
-    portable: str = '35cdd2a727718efb90d921b86c085a0c020af2f4d057722f9625eaf711a93922'
-    reference: str = '6393ef9dac0f482902bc1364aca449f07ff4fb53fff5a84b0b1605523702886a'
-    installer: str = 'dddad1ebb502ba5a7a04de39d2ae3803ab03faa85c19eb9f78692c53c6523cf7'
+    revision: str
+    dvd: str
+    manifest: str
+    bootstrap: str
+    portable: str
+    reference: str
+    installer: str
     hosted_checkout = False
     capture_coff = False
 
@@ -122,7 +125,23 @@ class MsiBuild:
         return HERE.parents[4]/'artifacts/rust/prototype'/self.revision/'local-1213/private-rust-msi-x64/build.json'
 
 
-MSI_BUILD = MsiBuild()
+MSI_BUILD = MsiBuild(
+    revision='77569b9fdd139e4f13fece40d4d0cf8a87a6ce1e',
+    dvd='e9864dd3414dbbded2a0941a99a2ee942dc2256baf983bd92f488b7932200c25',
+    manifest='3c7262fafc627e01210e4a620d3e6cf0c454e337b5e31c4183a7844c542ee132',
+    bootstrap='43971a97d9c27e26250ef691c3a03a81dcc29812dabcc9f645d909154b99e71b',
+    portable='35cdd2a727718efb90d921b86c085a0c020af2f4d057722f9625eaf711a93922',
+    reference='6393ef9dac0f482902bc1364aca449f07ff4fb53fff5a84b0b1605523702886a',
+    installer='dddad1ebb502ba5a7a04de39d2ae3803ab03faa85c19eb9f78692c53c6523cf7')
+MSI_UPDATE_1965 = MsiBuild(
+    revision='dab7a4d5637924fb013f96e0e300b31bbb11ae06',
+    dvd='d3b77f655ad85cf6934e76ed570908fc8e63e92fe84c5b4b8987475c7d90b9be',
+    manifest='09e206567bace801af6e9548e63699560e1dc8532ce1f35346623c6af97386bd',
+    bootstrap='43971a97d9c27e26250ef691c3a03a81dcc29812dabcc9f645d909154b99e71b',
+    portable='3f5ac0af6bcea75c10fb265c882e1a905ce873cca226298662495fb2d8fc1393',
+    reference='0a75f092a6e7fee82c5d37e9a3259c9164e2f555a9df324e026c43bb502db1e3',
+    installer='3e5a4490672dc6015ab6a664a424b008bf5df647857e415df917db96730d40ce')
+MSI_BUILDS = {build.revision: build for build in (MSI_BUILD, MSI_UPDATE_1965)}
 MSI_FILES = {'stdout.log', 'stderr.log', 'prototype.msi', 'build.json'}
 
 
@@ -482,11 +501,12 @@ def repack_native_output(directory, build):
         build.revision, repo, programs, original/'kit', repack, {**os.environ,'CARGO_NET_OFFLINE':'true'})
 
 
-def main():
+def arguments(argv=None):
     parser=argparse.ArgumentParser(description=__doc__)
     mode=parser.add_mutually_exclusive_group()
     mode.add_argument('--revision', choices=BUILDS, default=REV, help='exact product revision to rebuild')
-    mode.add_argument('--msi-only', action='store_true', help='relink the private x64 MSI at 77569b9f from the original payload')
+    mode.add_argument('--msi-only', nargs='?', const=MSI_BUILD.revision, choices=MSI_BUILDS,
+                      help='relink a pinned x64 MSI from its original payload (default 77569b9f)')
     parser.add_argument('--windows-iso',type=Path,required=True)
     parser.add_argument('--compiler-iso',type=Path,required=True)
     parser.add_argument('--python',type=Path,required=True)
@@ -494,16 +514,21 @@ def main():
     parser.add_argument('--ram',type=int,choices=(3072,4096),default=3072)
     parser.add_argument('--hosted-checkout',action='store_true',help='use the independent 589014bd D: checkout diagnostic')
     parser.add_argument('--prepare-only',action='store_true',help='check original inputs and prepare disposable media without a guest')
-    args=parser.parse_args()
+    args=parser.parse_args(argv)
     if args.hosted_checkout and args.revision != CURRENT_REV:
         parser.error('--hosted-checkout is qualified only for the 589014bd comparison')
+    return args
+
+
+def main():
+    args=arguments()
     for key in ('windows_iso','compiler_iso','python','output'):
         setattr(args,key,getattr(args,key).resolve())
     os.umask(0o077)
     args.output.mkdir(parents=True,exist_ok=False)
     build=HOSTED_DIAGNOSTIC if args.hosted_checkout else BUILDS[args.revision]
     if args.msi_only:
-        build=MSI_BUILD
+        build=MSI_BUILDS[args.msi_only]
     reference=build.reference_path
     if SHA(reference)!=build.reference:
         raise ValueError('Unexpected original native package reference')

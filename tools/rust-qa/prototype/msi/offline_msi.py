@@ -1,5 +1,6 @@
 """Prepare and check a disconnected x64 MSI build from the authenticated Windows payload."""
 import argparse
+from dataclasses import dataclass
 import hashlib
 import json
 import os
@@ -12,15 +13,43 @@ import zipfile
 
 
 HERE = Path(__file__).resolve().parent
-REVISION = '77569b9fdd139e4f13fece40d4d0cf8a87a6ce1e'
-PAYLOAD = '10a13a4794d2808f1283666db3a417b0af14e90e99a97aabcf1c84a0c920134f'
 PORTABLE = 'immich-folder-watch-windows-x64.zip'
 MESSAGE = 'message-resource/ImmichFolderWatchMessages.dll'
 COMPILER = 'message-resource/compiler.json'
-REFERENCE = {
-    'prototype.msi': 'dddad1ebb502ba5a7a04de39d2ae3803ab03faa85c19eb9f78692c53c6523cf7',
-    'build.json': '6393ef9dac0f482902bc1364aca449f07ff4fb53fff5a84b0b1605523702886a',
-}
+BOOTSTRAP = '43971a97d9c27e26250ef691c3a03a81dcc29812dabcc9f645d909154b99e71b'
+
+
+@dataclass(frozen=True)
+class Control:
+    revision: str
+    first_parent_count: int
+    vc_tools_version: str
+    payload: str
+    portable: str
+    installer: str
+    receipt: str
+    archived_driver: tuple[str, str] | None = None
+
+    @property
+    def outputs(self):
+        return {'prototype.msi': self.installer, 'build.json': self.receipt}
+
+
+ORIGINAL = Control(
+    '77569b9fdd139e4f13fece40d4d0cf8a87a6ce1e', 1948, '14.52.37025',
+    payload='10a13a4794d2808f1283666db3a417b0af14e90e99a97aabcf1c84a0c920134f',
+    portable='35cdd2a727718efb90d921b86c085a0c020af2f4d057722f9625eaf711a93922',
+    installer='dddad1ebb502ba5a7a04de39d2ae3803ab03faa85c19eb9f78692c53c6523cf7',
+    receipt='6393ef9dac0f482902bc1364aca449f07ff4fb53fff5a84b0b1605523702886a',
+    archived_driver=('54b2613e8c7904be387aa05d6745b5645d8bbc42',
+                     'c9c959d53b4916f613fff8c5a39b8ecb4ab9baca2f22c7368c46cd443656a708'))
+UPDATE_1965 = Control(
+    'dab7a4d5637924fb013f96e0e300b31bbb11ae06', 1965, '14.52.37025',
+    payload='a35fd4118396f9645c02f7307819c105eac89700d4f4e938b94d17d303a88465',
+    portable='3f5ac0af6bcea75c10fb265c882e1a905ce873cca226298662495fb2d8fc1393',
+    installer='3e5a4490672dc6015ab6a664a424b008bf5df647857e415df917db96730d40ce',
+    receipt='0a75f092a6e7fee82c5d37e9a3259c9164e2f555a9df324e026c43bb502db1e3')
+CONTROLS = {control.revision: control for control in (ORIGINAL, UPDATE_1965)}
 
 # This subprocess imports from the detached candidate tree rather than the
 # checkout containing this later verification driver.
@@ -49,22 +78,26 @@ def git(where, *args, **kwargs):
                            *args], cwd=where, check=True, **kwargs)
 
 
-def restore(pack, project):
+def restore(pack, project, control):
     """Preserve the complete first-parent history required by candidate.identity()."""
     git(project.parent, 'init', '--quiet', '--template=', str(project))
     with pack.open('rb') as stream:
         git(project, 'index-pack', '--stdin', stdin=stream, stdout=subprocess.DEVNULL)
     git(project, '-c', 'core.autocrlf=false', '-c', 'core.longpaths=true', 'checkout',
-        '--quiet', '--detach', REVISION)
-    if git(project, 'rev-list', '--first-parent', '--count', 'HEAD', capture_output=True).stdout.strip() != b'1948':
+        '--quiet', '--detach', control.revision)
+    count = git(project, 'rev-list', '--first-parent', '--count', 'HEAD', capture_output=True).stdout.strip()
+    if count != str(control.first_parent_count).encode():
         raise ValueError('Wrong first-parent MSI version')
 
 
-def validate_payload(directory, facts):
+def validate_payload(directory, facts, control):
     metadata = json.loads((directory / 'windows-package.json').read_bytes())
-    if (facts['revision'] != REVISION or facts['architecture'] != 'x64'
-            or facts['sha256'] != facts['repeatedSha256'] or facts['sha256'] != REFERENCE['prototype.msi']
-            or metadata['revision'] != REVISION or facts['archiveSha256'] != metadata['packageSha256']
+    if (facts['revision'] != control.revision or facts['architecture'] != 'x64'
+            or facts['version'] != f'0.2.{control.first_parent_count}'
+            or facts['processGuard']['codegen']['vcToolsVersion'] != control.vc_tools_version
+            or facts['sha256'] != facts['repeatedSha256'] or facts['sha256'] != control.installer
+            or metadata['revision'] != control.revision or facts['archiveSha256'] != control.portable
+            or facts['archiveSha256'] != metadata['packageSha256']
             or metadata['repeatSha256'] != metadata['packageSha256']):
         raise ValueError('The portable package and native receipt do not identify the same build')
     check(directory / PORTABLE, facts['archiveSha256'])
@@ -72,13 +105,28 @@ def validate_payload(directory, facts):
     check(directory / MESSAGE, facts['eventMessages']['sha256'])
 
 
-def prepare(payload, receipt, tools, wix, output):
+def stage_drivers(output, control):
+    shutil.copyfile(HERE / 'offline_msi.ps1', output / 'offline_msi.ps1')
+    check(output / 'offline_msi.ps1', BOOTSTRAP)
+    target = output / 'offline_msi.py'
+    if control.archived_driver:
+        commit, expected = control.archived_driver
+        blob = git(HERE, 'show', commit + ':tools/rust-qa/prototype/msi/offline_msi.py', capture_output=True)
+        if hashlib.sha256(blob.stdout).hexdigest() != expected:
+            raise ValueError('Different archived MSI driver')
+        target.write_bytes(blob.stdout)
+    else:
+        shutil.copyfile(HERE / 'offline_msi.py', target)
+
+
+def prepare(payload, receipt, tools, wix, output, revision=ORIGINAL.revision):
     import build
     import process_guard
     sys.path.insert(0, str(HERE.parent / 'offline/windows'))
     import guest_media
-    check(payload, PAYLOAD)
-    check(receipt, REFERENCE['build.json'])
+    control = CONTROLS[revision]
+    check(payload, control.payload)
+    check(receipt, control.receipt)
     facts = json.loads(receipt.read_bytes())
     check(tools / 'inputs.json', guest_media.UPDATE_INPUTS)
     files = json.loads((tools / 'inputs.json').read_bytes())['files']
@@ -102,32 +150,42 @@ def prepare(payload, receipt, tools, wix, output):
             raise ValueError('Unexpected candidate payload members')
         for name in names:
             archive.extract(name, output / 'payload')
-    validate_payload(output / 'payload', facts)
+    validate_payload(output / 'payload', facts, control)
     pack = output / 'project.pack'
     with pack.open('xb') as stream:
         git(HERE, '-c', 'pack.windowMemory=96m', 'pack-objects', '--stdout', '--revs',
-            input=(REVISION + '\n').encode(), stdout=stream)
+            input=(control.revision + '\n').encode(), stdout=stream)
     with tempfile.TemporaryDirectory(dir=output) as temp:
         project = Path(temp) / 'project'
-        restore(pack, project)
+        restore(pack, project, control)
         # Rerun the exact packaging recipe from the restored checkout on Linux.
         # Only the native Windows build below can reproduce the MSI.
         subprocess.run([sys.executable, '-B', '-c', REPLAY, receipt, output / 'payload'],
                        cwd=project / 'tools/rust-qa/prototype/msi', check=True)
-    for driver in ('offline_msi.ps1', 'offline_msi.py'):
-        shutil.copyfile(HERE / driver, output / driver)
+    stage_drivers(output, control)
     hashes = {p.relative_to(output).as_posix(): digest(p) for p in sorted(output.rglob('*')) if p.is_file()}
-    manifest = dict(revision=REVISION, expectedOutputs=REFERENCE, files=hashes, originalPayloadSha256=PAYLOAD,
+    manifest = dict(revision=control.revision, expectedOutputs=control.outputs, files=hashes,
+                    originalPayloadSha256=control.payload,
                     compilerInputsSha256=guest_media.UPDATE_INPUTS, packagingRecipeMatched=True)
     path = output / 'inputs.json'
     path.write_text(json.dumps(manifest, indent=2, sort_keys=True) + '\n', encoding='utf-8')
     print(path, digest(path))
 
 
+def selected_control(manifest):
+    control = CONTROLS.get(manifest.get('revision'))
+    if (control is None or manifest.get('expectedOutputs') != control.outputs
+            or manifest.get('originalPayloadSha256') != control.payload
+            or manifest.get('packagingRecipeMatched') is not True):
+        raise ValueError('Unexpected offline MSI control')
+    return control
+
+
 def rebuild(work):
     """Run only after the guest bootstrap checked the original read-only inputs."""
     if sys.platform != 'win32' or {p.name for p in work.iterdir()} != {'python'}:
         raise ValueError('Use the native Windows x64 bootstrap and a new work directory')
+    control = selected_control(json.loads((HERE / 'inputs.json').read_bytes()))
     tools = work / 'tools'
     with zipfile.ZipFile(HERE / 'tools.zip') as archive:
         archive.extractall(tools)
@@ -137,15 +195,15 @@ def rebuild(work):
     os.environ.update(PATH=os.pathsep.join(map(str, programs)),
                       GIT_CONFIG_NOSYSTEM='1', GIT_CONFIG_GLOBAL='NUL', CARGO_NET_OFFLINE='true',
                       WINDOWSSDKDIR=str(tools / 'sdk'), WINDOWSSDKVERSION='10.0.26100.0',
-                      VCTOOLSVERSION='14.52.37025', TMP=str(work), TEMP=str(work))
+                      VCTOOLSVERSION=control.vc_tools_version, TMP=str(work), TEMP=str(work))
     project = work / 'project'
-    restore(HERE / 'project.pack', project)
+    restore(HERE / 'project.pack', project, control)
     result = work / 'rebuilt'
     subprocess.run([sys.executable, '-B', 'tools/rust-qa/prototype/msi/candidate.py', 'x64',
-                    REVISION, HERE / 'payload', HERE / 'wix.nupkg', result], cwd=project, check=True)
-    for name, expected in REFERENCE.items():
+                    control.revision, HERE / 'payload', HERE / 'wix.nupkg', result], cwd=project, check=True)
+    for name, expected in control.outputs.items():
         check(result / name, expected)
-    print('Independent offline MSI and build receipt match', REVISION)
+    print('Independent offline MSI and build receipt match', control.revision)
 
 
 if __name__ == '__main__':
@@ -153,7 +211,9 @@ if __name__ == '__main__':
         rebuild(Path(sys.argv[2]).resolve(strict=True))
         sys.exit(0)
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--revision', choices=CONTROLS, default=ORIGINAL.revision)
     for name in ('payload', 'receipt', 'tools', 'wix', 'output'):
         parser.add_argument(name, type=Path)
     args = parser.parse_args()
-    prepare(*(p.resolve() for p in vars(args).values()))
+    prepare(args.payload.resolve(), args.receipt.resolve(), args.tools.resolve(), args.wix.resolve(),
+            args.output.resolve(), args.revision)

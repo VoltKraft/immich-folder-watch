@@ -258,6 +258,22 @@ programs has a separate result. Different DEFLATE implementations such as
 zlib and zlib-ng can encode identical members differently. Preserve both
 archive hashes and report the native result independently.
 
+### Offline inputs for `dab7a4d5`
+
+Set `revision` to `dab7a4d5637924fb013f96e0e300b31bbb11ae06` for the
+[interruption control](../../../../../docs/rust/candidate-artifacts.md#import-interruption-control-at-dab7a4d5).
+The isolated source replay passed. Two preparations reproduced the
+same DVD and manifest. The supervisor verified its inputs and prepared
+the seed with `--prepare-only`. This did not run the Windows compiler.
+The [separate installer disc](../../msi/offline-msi.md) takes the
+original portable package as input.
+
+| File in `dab7a4d/offline/windows-current` | SHA-256 |
+| --- | --- |
+| `candidate-media/compiler.iso` | `c9cb9e69cba06fa716a38333f0eb4dc3b85112206f0546aed79fbb2427d0ee7a` |
+| `candidate-media/files/inputs.json` | `5b0ac6f093c3b4c4fa73b6ba4642580f14d1e0413ca300d16a096a24c59e42b4` |
+| `media-comparison.json` | `69fedc74402a8f8fc0586570a1091b1a63d771407ef8e7dd85847852d48e19a6` |
+
 ### Offline inputs for `77569b9f`
 
 In the candidate procedure above set `revision` to
