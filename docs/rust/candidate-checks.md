@@ -209,6 +209,15 @@ database contents and raw desktop recordings out of issue reports.
 
 ## Windows x64
 
+For [659dcc94](candidate-artifacts.md#large-import-recovery-at-659dcc94),
+run the [private installer comparison](#repeat-the-private-msi-upgrade)
+from 0.2.2061 to 0.2.2071, then from 0.1.4 to 0.2.2071 on a separate
+fresh disk. The host verified both installer and receipt pairs against
+the new portable ZIP. Check the two live refusals, both repairs, all
+three mappings and the saved history after uninstall. Keep the
+[offline assembly](../../tools/rust-qa/prototype/msi/offline-msi.md#preparation-at-659dcc94)
+separate from these installation checks.
+
 For `473eca1e` use the [0.2.2061 successor](candidate-artifacts.md#interrupted-backup-publication-at-473eca1e)
 and the 0.2.2038 predecessor from `c4612411`. Repeat the
 [private installer comparison](#repeat-the-private-msi-upgrade)

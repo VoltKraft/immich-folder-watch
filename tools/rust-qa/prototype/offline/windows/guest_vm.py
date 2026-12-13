@@ -202,8 +202,17 @@ MSI_UPDATE_2061 = MsiBuild(
     reference='deefd0c5d1e5738edd46cb9e20ce05ece610cb821e183d0c6f7f5ffa712d8567',
     installer='f4a842449db2161cc81f61820bf632ced814568ce71a030519627c32d4ba65fe',
     message_tools=MSI_UPDATE_2038.message_tools)
+MSI_UPDATE_2071 = MsiBuild(
+    revision='659dcc94dbef2d72ad33e375680aad1db17186ba',
+    dvd='214b5d07a9172601e22614d08c32a7e87e80a8156d7bc99272b8c5497f7e4f97',
+    manifest='4f07ce9ea44fa54a5211cef729e34a9fb4c73575d8303c49637aae47fd02ac88',
+    bootstrap='43971a97d9c27e26250ef691c3a03a81dcc29812dabcc9f645d909154b99e71b',
+    portable='fd94aa4933bec1badd4acfb75778dcf64e0718f1e663ebd311dfedf05aa9052e',
+    reference='804c632152c5ceecdb6d68b108b3f398ab2eb7886c95a2f4b855ab19651e27cb',
+    installer='db397beb6b479c40d77eb9a27e611b535df881aeae8eb0ef160180c01560c4e3',
+    message_tools=MSI_UPDATE_2061.message_tools)
 MSI_BUILDS = {build.revision: build for build in (
-    MSI_BUILD, MSI_UPDATE_1965, MSI_UPDATE_2020, MSI_UPDATE_2028, MSI_UPDATE_2038, MSI_UPDATE_2061)}
+    MSI_BUILD, MSI_UPDATE_1965, MSI_UPDATE_2020, MSI_UPDATE_2028, MSI_UPDATE_2038, MSI_UPDATE_2061, MSI_UPDATE_2071)}
 MSI_FILES = {'stdout.log', 'stderr.log', 'prototype.msi', 'build.json'}
 
 

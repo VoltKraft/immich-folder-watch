@@ -8,6 +8,7 @@ from pathlib import Path
 import shutil
 import socket
 import sqlite3
+import stat
 import subprocess
 import sys
 import tempfile
@@ -21,6 +22,7 @@ import sync_flow as flow
 NAME = 'remote.jpg'
 MARKED = '2021-01-01T00:00:00.0000000+00:00'
 HOLD = 'a previous removal left the filename occupied'
+CHECKPOINT = 'import-mapping-checkpoint-v1.json'
 
 
 @contextmanager
@@ -63,6 +65,45 @@ def mapping(path, *, main_only=False):
 def database_family(directory):
     return {p.name: dict(size=p.stat().st_size, sha256=hashlib.sha256(p.read_bytes()).hexdigest())
             for p in sorted(directory.glob('sync-state.db*'))}
+
+
+def digest(path):
+    with path.open('rb') as stream:
+        return hashlib.file_digest(stream, 'sha256').hexdigest()
+
+
+def stopped_history(path):
+    """Compare every column and row ID in the closed, standalone donor and its first backup."""
+    assert not any(path.parent.glob(path.name + '-*'))
+    with closing(sqlite3.connect(path.as_uri() + '?mode=ro&immutable=1', uri=True)) as db:
+        assert db.execute('PRAGMA integrity_check').fetchall() == [('ok',)]
+        return tuple(db.execute('SELECT rowid,* FROM ' + table).fetchall()
+                     for table in ('sync_entries', 'sync_account_status'))
+
+
+def initial_seal(profile, profile_id, donor, config_hash, history, size):
+    """Bind the reservation to its first sealed directory and retain identities across both scans."""
+    marker = profile/CHECKPOINT
+    record = json.loads(marker.read_bytes())
+    sequence = record['sequence']
+    assert type(sequence) is int and record == dict(profile=profile_id, sequence=sequence, reserved=True, donor=donor)
+    folder = profile/'backups'/f'ifw-backup-{sequence:016x}'
+    settings, database, seal = (folder/name for name in ('config.yaml', 'snapshot.db', 'recovery.manifest'))
+    assert stat.S_ISDIR(folder.lstat().st_mode) and set(folder.iterdir()) == {settings, database, seal}
+    identities = []
+    for path in (folder, marker, settings, database, seal):
+        info = path.lstat()
+        if path != folder:
+            assert stat.S_ISREG(info.st_mode) and info.st_nlink == 1
+        identities.append((info.st_dev, info.st_ino, info.st_ctime_ns))
+    assert database.stat().st_size == size and digest(settings) == config_hash
+    database_hash = digest(database)
+    header = b'IFWREC01' + sequence.to_bytes(8, 'big') + bytes.fromhex(profile_id) + bytes([1, 7, 0, 0])
+    for path, checksum in ((settings, config_hash), (database, database_hash)):
+        header += path.stat().st_size.to_bytes(8, 'big') + bytes.fromhex(checksum)
+    assert seal.read_bytes() == header and stopped_history(database) == history
+    return identities, dict(sequence=sequence, manifestSha256=digest(seal), snapshotBytes=size,
+                            snapshotSha256=database_hash, configSha256=config_hash, originalRowsMatched=True)
 
 
 def pad_database(db):
@@ -169,13 +210,18 @@ def trial(home, worker, peer, *, save, extra_tick, control, intervention, interr
     # The settings transaction must leave the entire staged DB family untouched.
     assert set(staged) == {p.name for p in active.glob('sync-state.db*')}
     for name, info in staged.items():
-        assert hashlib.sha256((active/name).read_bytes()).hexdigest() == info['sha256']
+        assert digest(active/name) == info['sha256']
+    if large:
+        assert not wal and database.stat().st_size == evidence['databaseBytes']
+        history = stopped_history(source)
+        assert stopped_history(database) == history
+        config_hash = digest(active/'config.yaml')
 
     if intervention == 'replaced':
         former = home/'before.db'
         database.rename(former)
         shutil.copyfile(former, database)
-        assert not former.samefile(database) and former.read_bytes() == database.read_bytes()
+        assert not former.samefile(database) and digest(former) == digest(database)
     elif intervention == 'directory':
         (profile/'backups'/('settings-' + '0'*64 + '.yaml')).mkdir()
     elif intervention == 'unknown':
@@ -205,9 +251,20 @@ def trial(home, worker, peer, *, save, extra_tick, control, intervention, interr
         assert snapshot(media) == files and snapshot(donor) == donor_files
         assert peer.assets['remote-id']['trashed'] and peer.originals == ['remote-id']
         assert not (peer.trash or peer.creates or peer.renames or peer.removals)
+        if large:
+            if intervention == 'replaced':
+                assert not (profile/CHECKPOINT).exists()
+            else:
+                sealed = initial_seal(profile, draft['profileId'], result['importedProfile']['sourceGeneration'],
+                                      config_hash, history, evidence['databaseBytes'])
+                if attempt:
+                    assert sealed == first_seal
+                    evidence['initialSeal'] = dict(sealed[1], identitiesPreserved=True)
+                else:
+                    first_seal = sealed
         if after_scan is not None:
             after_scan()
-    checkpoint = (profile/'import-mapping-checkpoint-v1.json').is_file()
+    checkpoint = (profile/CHECKPOINT).is_file()
     assert checkpoint == (intervention in (None, 'after-reservation') and not missing_provenance)
     return dict(preScanSave=save, lifetimeTicks=1200000000 + int(extra_tick), scans=summaries,
                 heldAsInterruptedRemoval=blocked, uploadedBodies=len(peer.uploads),
@@ -225,9 +282,7 @@ if __name__ == '__main__':
     if not __debug__ or {name for _, name in socket.if_nameindex()} != {'lo'}:
         parser.error('Use a private loopback-only namespace and keep Python assertions enabled.')
     worker = args.worker.resolve(strict=True)
-    with worker.open('rb') as binary:
-        digest = hashlib.file_digest(binary, 'sha256').hexdigest()
-    result = dict(workerSha256=digest, control=args.control)
+    result = dict(workerSha256=digest(worker), control=args.control)
     cases = ('noSave', 'oneTickLater', 'exact', 'replaced', 'directory', 'unknown')
     if args.large:
         cases = ('noSave', 'oneTickLater', 'exact', 'replaced')

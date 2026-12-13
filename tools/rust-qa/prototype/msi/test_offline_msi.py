@@ -89,7 +89,7 @@ class OfflineMsi(unittest.TestCase):
             self.assertIsNotNone(control.archived_driver)
 
     def test_current_driver_stages_the_checked_source_without_git_fallback(self):
-        control = replace(offline.UPDATE_2061, archived_driver=None)
+        control = replace(offline.UPDATE_2071, archived_driver=None)
         with patch.object(offline, 'git') as git:
             offline.stage_drivers(self.root, control)
         git.assert_not_called()
@@ -97,7 +97,7 @@ class OfflineMsi(unittest.TestCase):
             self.assertEqual((self.root / name).read_bytes(), (offline.HERE / name).read_bytes())
 
     def test_new_driver_stops_before_linking_an_msi_if_messages_fail(self):
-        control = replace(offline.UPDATE_2061, revision='a'*40)
+        control = replace(offline.UPDATE_2071, revision='a'*40)
         (self.root / 'inputs.json').write_text(json.dumps(dict(
             revision=control.revision, expectedOutputs=control.outputs,
             originalPayloadSha256=control.payload, packagingRecipeMatched=True)))

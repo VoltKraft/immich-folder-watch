@@ -74,3 +74,20 @@ and after a settings save. The one-tick offset also uploads once. The
 old package refuses both exact marks on both scans. An identical copy
 substituted for the staged database must still be refused in both builds.
 The donor and replacement bytes must survive all four cases.
+
+For each registered import, check `initialSeal` after both scans.
+The observer binds the reservation to the profile and donor, follows its
+sequence to the first backup and compares all 132 manifest bytes against
+the expected header, lengths and SHA-256 values. The saved YAML must
+match the active configuration immediately before the first scan.
+The standalone snapshot must match the donor's size, pass SQLite
+integrity checks and retain every column and row ID of the original
+mapping and account clock. The directory, marker and three backup files
+must keep their device, inode and change time across restart.
+
+The substituted database must have no registration on either scan.
+Earlier reports with only `initialMappingCheckpoint` establish marker
+presence at the end of the trial. Use a fresh run for seal evidence.
+Run `python3 -IB tools/rust-qa/prototype/shipping-handover/test_imported_tombstone.py`
+to check that the observer detects a new inode with identical bytes,
+damaged manifest fields and altered rows or settings under a new seal.

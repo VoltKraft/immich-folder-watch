@@ -3859,6 +3859,58 @@ experimental ARM64 MSI build separately.
 | `archived-import-01.json` | `7c6c0f9ee09ca9c3208951a8c3dff1fc3047f47b6ccb91486b55548a564e8238` |
 | `job-notebook-01/result.json` | `539446ac8cc44fa980f16387acd7b0adfefab016e87ed163c6d03b0bd365ff77` |
 
+### Backup seals and signed returns at 659dcc94
+
+The first Linux large-import report checked the registration marker.
+Independent review requested a direct comparison of the backup on
+both starts. The [extended trial](../tools/rust-qa/prototype/shipping-handover/imported_tombstone.md#large-first-backup)
+compared the 132-byte seal, SHA-256 digests, file lengths, original row
+IDs and contents, integrity and the identities of the directory, marker
+and three files. Both builds retained all three eligible snapshots.
+With each exact 120-second mark `473eca1e` uploaded nothing twice.
+The replacement uploaded once and skipped the second transfer. With
+one more tick both uploaded once. Neither registered a substituted
+database. The ordinary report was byte-identical to the first run.
+
+The [signed Linux handover](../tools/rust-qa/prototype/shipping-handover/README.md)
+passed both reentry checks and a second guided import. The signed
+application retained three rows. Rust reopened them unchanged and
+accepted one new arrival. The separate Settings return kept four rows.
+Updating the private installed Flatpak and returning to the signed
+application preserved the donor on refusal and completed two uploads.
+The same-profile exchange refused the missing writer lock. The stopped
+main database held one mapping. The signed desktop recovered both using
+the 16,512-byte WAL. The separate GNOME 51.2 trials passed single-folder
+access through uninstall and repair through the stock portal.
+
+All eight Linux worker transfer checks passed with a separate UID,
+a read-only container and a private 2 GiB tmpfs. The first hand-built
+fixture omitted a helper. The second had a 512 MiB tmpfs below the 1 GiB
+download reserve and no native watch on the host UID. Keep those
+incomplete runs separate from the eight passing reports.
+
+The [notice review](../tools/rust-qa/prototype/offline/notice-inventory.md)
+matched the prior file-level evidence for all 271 outstanding records.
+All eight [Cargo lists](../tools/rust-qa/prototype/offline/cargo-inventory.md)
+matched their compiler receipts and all 39 duplicate reports matched
+the prior review. Both installer pairs and the
+[MSI input discs](../tools/rust-qa/prototype/msi/offline-msi.md#preparation-at-659dcc94)
+passed host verification. Guest installation remains separate.
+
+| Under `659dcc94…/local-1213/checks/` | SHA-256 |
+| --- | --- |
+| `seal-linux-01/large.json` | `c512f778659fa1e8d15a5fb0e9e200ce54cfac55b22d0e6531d93e47dfcf8352` |
+| `seal-linux-01/control.json` | `ead66a2bfd53041c42630933d277e08e8b538c14d32188b8aa14cefecffa1551` |
+| `guided-second-01/result.json` | `4960dff26bf7917d97418d3592f951863e1e1f81c134e3daded22497876ccaf8` |
+| `desktop-return-01/result.json` | `d486c685eb60358295cb3de02d638952a9049a57ed78af89c5c1aae8ff124440` |
+| `installed-flatpak-01/result.json` | `39c94f733b94036fd7f6d57f56ee62fb535a87429c54721f9098cd0843e20256` |
+| `wal-return-01/result.json` | `240ec17dd68506e5dba0ae66c9a54a8ec52971b97d4525598fceb52e1ca02b06` |
+| `transfer-uid-01/result.json` | `f65ef583ae59b7278f63bd870e72a1438789cd986f55530b87dda6bdbe408131` |
+| `package-review-01/package-fonts.json` | `bb03e2363a114a8427fbdfc2b26a194f5f8814117bda4c117f24639930fd086a` |
+| `package-review-01/notice-files.json` | `3e664fd9412259e8e0e7097392b53c4ebad376e2aa70bc3133c8774504e36e9e` |
+| `deny-01/comparison.json` | `1d3e3a94908cfbda6a5861f4da456b34d046b7250f6254ca0cd0be42b6d9f2b8` |
+| `msi-pair-01.json` | `d75d21164216159c2578e6a09f156300beecbb178fc6c357a3885bb0db9552ca` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`
