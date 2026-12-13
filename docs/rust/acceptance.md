@@ -40,7 +40,7 @@ matched. The [populated history and native import](../status.md#populated-histor
 and [additional GNOME sessions](../status.md#native-gnome-settings-and-album-changes-at-1782c07f)
 passed. The [source inventory](cargo-notice-review-shared-07.md#repeat-comparison-at-1782c07f)
 and [upstream comparisons](cargo-source-history-1782c07f.md) leave the
-SPDX conclusions open. Native Windows execution, offline guest rebuilds,
+SPDX conclusions open. Windows desktop trials, offline guest rebuilds,
 MSI upgrades, remaining desktop checks and final review are separate.
 The [eleven installed Flatpak checks](../status.md#installed-flatpak-and-protected-folders-at-1782c07f)
 passed, including both interrupted path edits and rollback after trash.
@@ -52,9 +52,13 @@ inotify watches. The portal launches do not cover a full login.
 
 The [Linux x64 worker at 1782c07f](../status.md#large-imports-and-combined-recovery-at-1782c07f)
 passed the twenty recovery cases, including all four combinations that
-blocked `600e58ab`. Both large removal marks passed. Recheck the
-[NTFS and installed desktop paths](candidate-checks.md#windows-x64)
-before accepting this change. The [earlier package comparison](../status.md#private-packages-and-net-return-at-600e58ab)
+blocked `600e58ab`. Both large removal marks passed. The
+[Windows NTFS worker](../status.md#large-imports-and-interrupted-saves-on-ntfs-at-1782c07f)
+passed both large imports and all three interrupted Save positions,
+including the linked original. The [signed Linux startup comparison](../status.md#signed-linux-reentry-and-imported-exclusions-at-1782c07f)
+passed with both locks. The installed performance smoke run supplies
+no budget measurements. The [guided Windows switch and MSI upgrades](candidate-checks.md#windows-x64)
+still require separate guests. The [earlier package comparison](../status.md#private-packages-and-net-return-at-600e58ab)
 remains evidence for its own revision only.
 
 The [populated history](../status.md#populated-history-and-desktop-recovery-at-600e58ab)

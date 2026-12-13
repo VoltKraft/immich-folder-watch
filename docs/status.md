@@ -6864,6 +6864,68 @@ Both queue orders completed with zero repeat uploads.
 | `gnome-duplicate-albums-01/result.json` | `4da2d11cbdb94df8a4815e7dc2b03305c28c858ba04fb04d27eb2226da956255` |
 | `gnome-queue-first-01/result.json` | `af67b07f5c9563a430a9bdb71130daf844ed100f90e2e9966deefce0d006704d` |
 
+### Large imports and interrupted saves on NTFS at 1782c07f
+
+The fresh German Windows x64 Desktop Experience guest ran as an
+interactive standard user on NTFS with 3 GiB RAM and no network
+adapter. The installer used the verified installation ISO on a
+new encrypted disk. The packaged worker had SHA-256
+`cbd8c0c9f718b9d1df73f3640a05861ebc2ff895d4f83d902876c7b80ba934af`.
+
+Both [large imports](../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md#restart-after-importing-a-large-database)
+preserved the donor and produced a 134,397,952-byte first snapshot.
+The WAL case read the committed status 1 from an 8,272-byte WAL
+while the main database still held status 0. Both first scans
+uploaded the replacement once, both second scans reported one
+unchanged file, and neither left failures or pending transfers.
+All five ordinary restart scans preserved the history and seven seals.
+
+The changed donor passed before the Save, at the linked original
+and after replacement. Each case refused the stale confirmation
+and the retired watcher, preserved the donor and reopened the
+latest profile. The host revalidated all three receipts, twelve
+NTFS cases, seven album cases and eight transfer groups. All
+fourteen shared Python inputs matched the Linux transfer trial.
+The temporary profiles were removed. The guest shut down normally
+after 1,429 seconds. Scratch space, the encrypted disk and its
+temporary key were removed. The guided WPF import and MSI upgrades
+still need separate fresh guests.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-ntfs-01/inputs.json` | `ef2ff01ab7573bc15ca97db8fbc650cd2ab68d71f397ce96196b6cab2df05c49` |
+| `win-ntfs-01/native-ntfs-unlink.json` | `32906dac41cfd1194b49474b8c485c85e823a35907700f651aed4a2bb0242a27` |
+| `win-ntfs-01/installation.json` | `1430c2f64d415e9d43b630864019bf1627a7a0dd68f14aad18ef17377a07d434` |
+
+### Signed Linux reentry and imported exclusions at 1782c07f
+
+All six observer tests passed. Each [signed startup trial](../tools/rust-qa/prototype/shipping-handover/legacy_reentry.md)
+ran the signed desktop three times. With a model lock and separately
+with the actual Rust watcher, the locked start showed defaults, made
+no requests and left both the YAML and the database family unchanged.
+After release the signed editor reconciled the original folder. All
+starts exited normally with no uploads. Both locked sessions reported
+inotify error 28. These trials cover startup and Quit only.
+
+The private Wayland exclusions trial imported the sole `shipping.jpg`
+row from the retired signed donor in `portable-return-02`. Only two
+eligible originals uploaded. Four remained excluded. All six file
+identities and all three rows survived restart. The donor database
+digest stayed unchanged.
+
+The [installed comparison](../tools/rust-qa/performance/product/README.md)
+passed the smoke run on GNOME Shell 51.2 with Xwayland. Both render
+observers attached and the installed windows reopened from the tray.
+No VM was running. The host still had a busy background process.
+The eleven resource limits remain unmeasured on this package.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `reentry-model-01/result.json` | `d642be5719827517f57267817fda850a464d9ecbb5a772b01d6bee8cc2bba475` |
+| `reentry-worker-01/result.json` | `b11224ff4b2ad1a58229f31247cb57cb735e2ce1e59764e8d1238a5ce817b2d4` |
+| `gnome-exclusions-01/result.json` | `425f630190d34ebcf255e98e6392f85f9a126fbd7371004999aa6366287ed467` |
+| `perf-smoke-01/evidence.sha256` | `47451a4153ce40595067e7a9a2078178504d27e008d900af04e7e9844e867d38` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`
