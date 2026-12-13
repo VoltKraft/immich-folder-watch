@@ -35,9 +35,17 @@ UPDATE_1932 = {
     'new-build.json': 'c4c18a94faf0aaab126b8205027f72fbd0616fe6428b1e3e695f6b273ed73e11',
 }
 
+# 0bbaf0d7 to 77569b9f, 0.2.1932 to 0.2.1948, with the Rust process guard.
+UPDATE_1948 = {
+    'old.msi': UPDATE_1932['new.msi'],
+    'old-build.json': UPDATE_1932['new-build.json'],
+    'new.msi': 'dddad1ebb502ba5a7a04de39d2ae3803ab03faa85c19eb9f78692c53c6523cf7',
+    'new-build.json': '6393ef9dac0f482902bc1364aca449f07ff4fb53fff5a84b0b1605523702886a',
+}
+
 # Each normal predecessor has exactly one successor. The standalone
 # installer is also exercised separately against each candidate.
-UPGRADES = (PINS, REPLACEMENT, UPDATE_1932)
+UPGRADES = (PINS, REPLACEMENT, UPDATE_1932, UPDATE_1948)
 
 
 def verify_pair(directory, *, exported=False, inputs=None):

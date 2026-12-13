@@ -116,7 +116,8 @@ class CandidateInputs(unittest.TestCase):
             return {generation+'.msi': hashlib.sha256(payload).hexdigest(),
                     generation+'-build.json': hashlib.sha256(receipt).hexdigest()}
 
-        transitions = [('cf96c667', '182d21a4'), ('182d21a4', 'a531bdfd'), ('08551812', '0bbaf0d7')]
+        transitions = [('cf96c667', '182d21a4'), ('182d21a4', 'a531bdfd'),
+                       ('08551812', '0bbaf0d7'), ('0bbaf0d7', '77569b9f')]
         permitted = set(transitions) | {('standalone', new) for _, new in transitions}
         with ExitStack() as stack:
             stack.enter_context(patch.dict(pair.STANDALONE, pins('old', 'standalone')))
