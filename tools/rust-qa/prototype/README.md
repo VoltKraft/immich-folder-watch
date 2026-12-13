@@ -753,6 +753,8 @@ arrives at the peer and checks its SQLite mapping. It enables Include
 subfolders in the editor and verifies new arrivals in the child before
 and after a normal Quit and restart. Use `recursive-control` with the
 older `df94325` desktop to observe its original default.
+If the desktop account cannot register a single watch on an empty
+test directory, repeat the [same observer with a separate inotify quota](gnome-folder-scope-uid.md).
 
 On the local Windows x64 VM, add
 `--desktop-only --direct-proxy --folder-default fixed` to the

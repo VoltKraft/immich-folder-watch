@@ -1,4 +1,4 @@
-"""Run the packaged GNOME Stop and Start trial under a separate Linux x64 inotify UID."""
+"""Run GNOME final inventory or folder scope under a separate Linux x64 inotify UID."""
 import argparse
 from contextlib import ExitStack
 import ctypes
@@ -20,6 +20,7 @@ EDITOR = "immich-folder-watch"
 WORKER = EDITOR + "-worker"
 SCRIPTS = ("gnome_inventory_uid.py", "gnome_desktop.py", "gnome_scan.py", "gnome_final_inventory.py", "sync_flow.py",
            "worker_flow.py", "native_watch.py", "upload_new_final_inventory.py", "upload_new_stop.py")
+SCOPE_SCRIPTS = ("gnome_folder_scope.py", "gnome_logs.py", "accepted_clock.py")
 SYSTEM = ("/usr/bin", "/usr/lib64", "/usr/libexec", "/usr/share", "/etc/fonts", "/etc/ld.so.cache")
 ICD = "/usr/share/vulkan/icd.d/lvp_icd.x86_64.json"
 ETC = {"passwd": "observer:x:65532:65532:Test user:/tmp:/bin/false\n", "group": "observer:x:65532:\n",
@@ -31,7 +32,7 @@ def digest(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
-def stage(area, exe):
+def stage(area, exe, folder_scope=False):
     """Match the copied siblings to the portable checksums before sharing the disposable copies."""
     image = runpy.run_path(str(HERE / "native_watch_container.py"))["IMAGE"]
     payload = area / "trial"
@@ -40,13 +41,14 @@ def stage(area, exe):
     if exe.name != EDITOR:
         raise ValueError("Supply the packaged Linux editor")
     inputs = {}
-    for name in (EDITOR, WORKER, "REVISION.txt", *SCRIPTS):
-        source = (HERE if name in SCRIPTS else exe.parent) / name
+    scripts = SCRIPTS + SCOPE_SCRIPTS if folder_scope else SCRIPTS
+    for name in (EDITOR, WORKER, "REVISION.txt", *scripts):
+        source = (HERE if name in scripts else exe.parent) / name
         target = payload / name
         shutil.copyfile(source, target)
         target.chmod(0o555 if name in (EDITOR, WORKER) else 0o444)
         inputs[name] = digest(target)
-        if name not in SCRIPTS and [s for s in checksums if s.endswith("  " + name)] != [inputs[name] + "  " + name]:
+        if name not in scripts and [s for s in checksums if s.endswith("  " + name)] != [inputs[name] + "  " + name]:
             raise ValueError("Different package input " + name)
     revision = (payload / "REVISION.txt").read_text().strip()
     if not re.fullmatch("[0-9a-f]{40}", revision):
@@ -58,7 +60,7 @@ def stage(area, exe):
     return dict(image=image, uid=65532, sourceRevision=revision, inputs=inputs, systemPaths=SYSTEM)
 
 
-def command(area, image, preflight):
+def command(area, image, preflight, folder_scope=False):
     """Only private copies receive SELinux labels. Host system paths exclude nested mounts."""
     args = ["docker", "run", "--rm", "--pull=never", "--network=none", "--read-only", "--log-driver=none",
             "--user", "65532:65532", "--cap-drop=ALL", "--security-opt=no-new-privileges",
@@ -72,7 +74,7 @@ def command(area, image, preflight):
     for name in ETC:
         args += ["--volume", f"{area}/{name}:/etc/{name}:ro,Z"]
     return [*args, image, "/usr/bin/timeout", "220", "/usr/bin/python3", "-B", "/trial/gnome_inventory_uid.py",
-            "--inside-preflight" if preflight else "--inside"]
+            "--inside-preflight" if preflight else "--inside", *(["--new-folder-scope", "root"] if folder_scope else [])]
 
 
 def probe():
@@ -115,13 +117,16 @@ def probe():
                 python=sys.version.split()[0], capabilities=0, network="loopback")
 
 
-def inside(preflight):
+def inside(preflight, folder_scope=False):
     """Leave session logs and private profiles on tmpfs. Return only the bounded trial report."""
     report = dict(preflight=probe())
+    if folder_scope:
+        import gnome_folder_scope
     if not preflight:
         output = Path("/tmp/observation")
+        flags = ["--new-folder-scope", "root"] if folder_scope else ["--check-final-inventory"]
         process = subprocess.run([sys.executable, "-B", HERE / "gnome_desktop.py", "--exe", HERE / EDITOR,
-                                  "--check-final-inventory", "--output", output], capture_output=True, timeout=200)
+                                  *flags, "--output", output], capture_output=True, timeout=200)
         if process.returncode:
             log = output / "private-session.log"
             data = log.read_bytes() if log.is_file() else process.stderr
@@ -144,7 +149,21 @@ def verify(result, inputs):
         raise ValueError("Unexpected final inventory result")
 
 
-def run(exe, output, preflight):
+def verify_scope(result, inputs):
+    """Only new child arrivals after opt-in and restart join the initial root upload."""
+    expected = {name: inputs[name] for name in (EDITOR, WORKER)}
+    final = ["child/after-opt-in.jpg", "child/after-restart.jpg", "root.jpg"]
+    pids = result["watcherPids"]
+    if (result["sha256"] != expected or result["protocol"] != "wayland"
+            or not isinstance(pids, list) or len(pids) != 3 or not all(type(p) is int and p > 0 for p in pids)
+            or len(set(pids)) != 3 or result["initialIncludeSubdirectories"] is not False
+            or result["initialUploads"] != ["root.jpg"] or result["initialMappings"] != ["root.jpg"]
+            or result["explicitScopeAfterRestart"] is not True
+            or result["uploadsAfterOptInAndRestart"] != final or result["mappingsAfterRestart"] != final):
+        raise ValueError("Unexpected new folder scope result")
+
+
+def run(exe, output, preflight, folder_scope=False):
     output.mkdir(mode=0o700)
 
     def save(name, value):
@@ -152,9 +171,9 @@ def run(exe, output, preflight):
 
     with tempfile.TemporaryDirectory(prefix="ifw-gnome-inventory-") as private:
         area = Path(private)
-        receipt = stage(area, exe)
+        receipt = stage(area, exe, folder_scope)
         save("inputs.json", receipt)
-        result = subprocess.run(command(area, receipt["image"], preflight), check=True, stdout=subprocess.PIPE,
+        result = subprocess.run(command(area, receipt["image"], preflight, folder_scope), check=True, stdout=subprocess.PIPE,
                                 timeout=245)
         report = json.loads(result.stdout)
         save("preflight.json", report["preflight"])
@@ -162,17 +181,19 @@ def run(exe, output, preflight):
             save("failure.json", report["failure"])
             raise RuntimeError(f"GNOME inventory failed at {report['failure']['frames']}")
         if not preflight:
-            verify(report["result"], receipt["inputs"])
+            check = verify_scope if folder_scope else verify
+            check(report["result"], receipt["inputs"])
             save("result.json", report["result"])
 
 
 if __name__ == "__main__":
-    if sys.argv[1:] in (["--inside"], ["--inside-preflight"]):
-        inside(sys.argv[1] == "--inside-preflight")
+    if sys.argv[1:2] in (["--inside"], ["--inside-preflight"]) and sys.argv[2:] in ([], ["--new-folder-scope", "root"]):
+        inside(sys.argv[1] == "--inside-preflight", bool(sys.argv[2:]))
     else:
         parser = argparse.ArgumentParser(description=__doc__)
         parser.add_argument("--exe", type=Path, required=True, help="Extracted Linux x64 editor beside the worker")
         parser.add_argument("--output", type=Path, required=True, help="New private evidence directory")
         parser.add_argument("--preflight", action="store_true", help="Check container prerequisites without starting GNOME")
+        parser.add_argument("--new-folder-scope", choices=["root"], help="Check the default folder and explicit opt-in")
         options = parser.parse_args()
-        run(options.exe, options.output, options.preflight)
+        run(options.exe, options.output, options.preflight, options.new_folder_scope == "root")

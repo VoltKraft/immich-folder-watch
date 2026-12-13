@@ -301,6 +301,9 @@ with `--guards` on each packaged x64 worker. For folder-mode edits or release
 checks, also exercise `--check-startup-settings` on the private GNOME desktop.
 For a newly added folder, check the root and a child before opting into
 subfolders and again after restarting the editor on each x64 desktop.
+If a single empty test directory hits the host inotify limit, use the
+[separate GNOME test account](tools/rust-qa/prototype/gnome-folder-scope-uid.md)
+and verify the root and child watches before checking uploads.
 For the [album suggested for a new upload folder](tools/rust-qa/prototype/README.md#album-names-when-adding-a-folder),
 compare the first folder choice, a custom name, an explicitly cleared name
 and a switch to bidirectional sync. Check each photo's album after restart.

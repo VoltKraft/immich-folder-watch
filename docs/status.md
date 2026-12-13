@@ -6569,6 +6569,120 @@ names, transfer order, disconnected folders and request deadline.
 | `archived-import-01.json` | `4a04f1d6d5e5a1ea1d85b2e150e8c5f24686135e7ae3c960f8fb703cf76ee6ba` |
 | `files-01/evidence.sha256` | `d75ff829519d6f5264c137f3aad43a6f6b9701a6d0e4e2de9888f3f048e66d4a` |
 
+### NTFS and installed Flatpak controls at 600e58ab
+
+A fresh Windows Server 2025 x64 guest booted from the verified
+installation ISO with an empty encrypted disk. The standard account
+passed 12 NTFS tests, seven album cases and eight transfer groups.
+All 14 shared Python inputs matched the Linux transfer comparison.
+The standalone and committed WAL databases and their first snapshots
+each measured 134,397,952 bytes. Each original donor was preserved.
+Each first scan uploaded one replacement and the restart reported
+one unchanged file with no pending, failed or repeated transfer.
+Normal shutdown, test profile cleanup, key destruction and disk
+removal were confirmed. The older guest did not exercise the three
+new interrupted Save positions.
+
+On private GNOME displays the additional 16 checks and both portal
+comparisons passed. The 11 installed Flatpak checks include the six
+and ten session rollback trials, the repaired history and interrupted
+Save for each folder mode. During the first undo trial the stock grant
+timed out before the actual undo. The graphics errors in the teardown
+log did not establish the cause. The clean repeat `flatpak-undo-02`
+passed and is included in the hash list below. Repeat this comparison
+at the replacement revision. These files are in the `600e58ab`
+evidence directory.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-ntfs-01/inputs.json` | `91b80506ae60016a7e0f073d9f84ba56bbe88aea56f722d3739582be41596654` |
+| `win-ntfs-01/installation.json` | `62f9b71c8f0db1db0fbd439a97a05e8248f2eba15fcc0f5a5b71d18bb90ee175` |
+| `win-ntfs-01/native-ntfs-unlink.json` | `d3e97d0095b57e4d0df5aefc40e3a329e24ff791fb498c38e888397448ab4918` |
+| `gnome-more-01.sha256` | `af8bd9351586228097c99eb80e1d691a0e79844fc18e0f805c93fb31812ce858` |
+| `gnome-grant-stock-01/result.json` | `f0e511929fbe1cb5b9b1a8b3285acc1e9db8e3a527aba484ce9c3dc9460b7fb4` |
+| `gnome-grant-flock-01/result.json` | `951a6f56cf394aca31ba12388f090a7caa18495ab72cf99f65c8d76566e27727` |
+| `flatpak-01.sha256` | `a72d4ddc76c3c4edb36923dc2f334a9aa3cae0c2957c4675e022cf290222b109` |
+
+### Native handover and transfer recovery at 1782c07f
+
+All five .NET handover comparisons completed on private Wayland
+displays. During the same-profile switch the missing lock was refused
+and the original lock stayed held. After the first Rust transfer,
+.NET saw both mappings. The guided second import reopened the offer
+after cancellation, began with three mappings and ended with four.
+The next launch reported four unchanged files and zero pending,
+failed or repeated transfers. The return prepared in Settings
+reopened four mappings in .NET and preserved the original file logs.
+A writable shipping restart was also exercised separately.
+
+The Linux worker passed nine interruption, four WAL, two account
+clock and four full-disk cases. Five checkpoint suites included six
+.NET readbacks. The dirty 134,397,952-byte database and its
+60,936-byte rollback journal were preserved at refusal. Both the
+120-second and one-tick-later returns matched the shipping rows and
+IDs. The separate Immich 3.4.2 trial verified original bytes,
+recoverable trash, an independent inbox, membership removal and
+five interrupted acknowledgements. All six native notification cases
+passed, including reopening after 300 seconds.
+
+Both the fresh editor and an import from the retired synthetic
+Flatpak fixture checked explicit key display, masking, discard and
+reload. Each recorded zero frames. Both reported no key in status,
+description or logs.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `portable-return-02-receipt.json` | `a6d8747bbc1465a61b4886ba7c6046d68b25dca995d1224a9f60a8f1234f13f7` |
+| `updated-return-01-receipt.json` | `51801f8329c6b7e3dba4b2f367b53670e5d726ea91aa16a65499997e7b4a2ae1` |
+| `same-profile-01/result.json` | `611922b90da0802f11f41318e1fe587b6a63003140a2b4d00d8152324be552c2` |
+| `guided-second-01/result.json` | `bb21e2df4af4347afc51842e4393c4410e26a22404e4be1faffc6bb6bf0efd38` |
+| `desktop-export-01/result.json` | `9d829fe11f033d7c6aa166864a236290d46b9efb412952b83999e1ab58ee8873` |
+| `writable-return-01/result.json` | `d384fe4a0a8bc30561b5c619b545290fcd764f1999fc26eeaa2ca0a4e4b41916` |
+| `recovery-01/all-evidence.sha256` | `a8df7c4aee7fff721a00911f078b156c0f783218259c6d545b051b24ff03f8d3` |
+| `real-worker-01/immich.json` | `97b36bb5496ff046c86b9a6d5cced55146a263b1c6d16d32dc827ad996d32b24` |
+| `real-worker-01/accepted_upload.json` | `e5bf2bdac4296c5529aa1ba1cb65f4d8de63a2d97cb7583d62a749adbc1c704c` |
+| `notifications-01.sha256` | `81c7e616be8642bd6b5ba51f8b100c2dba1fa0a5466eed4815eda2bedec0432f` |
+| `gnome-key-fresh-01/result.json` | `34a6782aff31ee0c3099b2abfdfad133d4ca22a87276667a0f7f396dab737abf` |
+| `gnome-key-legacy-01/result.json` | `ede16d23d6940a11f4d66f254a011684a265063a32d50217bc83e80e0f8b0fc1` |
+
+### Populated history and native folder scope at 1782c07f
+
+All 320,000 historical mappings, their IDs and the earlier account
+clock survived import of the 282,521,600-byte database and its
+20,632-byte WAL. The initial backup and database identities matched.
+The first new upload used row 320001. A restart did not repeat it.
+The four private GNOME trials in English and German verified both
+interruption points, the preserved copy, latest YAML and 11 rows
+with their IDs. Neither the first offer nor preserving the copy
+started a watcher. The newly confirmed profile reopened without
+repeating uploads.
+
+The three folder modes ran against isolated Immich 3.4.2. After
+pause, resume and restart the editor reported seven unchanged,
+zero uploads, zero downloads and no pending or failed items.
+Another 16 GNOME checks covered startup, the folder chooser,
+the session logs, permissions, appearance and tray operation.
+
+The first new-folder trial timed out waiting for the root watch.
+The host UID failed its very first inotify registration on an
+empty test directory with `ENOSPC`. The [same folder observer](../tools/rust-qa/prototype/gnome-folder-scope-uid.md)
+on private GNOME Wayland passed under UID 65532 after 16 successful
+control registrations. Only `root.jpg` arrived before opting into
+subfolders. After opt-in and restart the upload list and database
+added only `child/after-opt-in.jpg` and `child/after-restart.jpg`.
+No host limits or desktop settings changed. The new launcher mode
+passed eight host tests.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `large-populated-01/report.json` | `cdcf211438f89d923b59111aafa736309ec3ae9b7dc72cd2783cf49408520566` |
+| `large-populated-01/evidence.sha256` | `2a457457ed7a567638123723025e8737a0216d08bb12251efb73022655f87153` |
+| `gnome-imports-01.sha256` | `9f2749bc40f2c1581822f8e3e3445e9d713ea258382264f4c8d53065823b845d` |
+| `gnome-three-modes-01/result.json` | `1b851fc1681b7224a9524369dd0e9d796681295d674acc74afcbe27939854c6f` |
+| `gnome-more-01.sha256` | `6d56388a7cac77df51d6af55d215344bd015beda171e7f17e9b57fddf8ab26c6` |
+| `gnome-scope-uid-01/evidence.sha256` | `cf0b9cf546600017adc33567823dc5a48c54aeb0f8ce3cf2e719a177aafc09f2` |
+| `gnome-scope-uid-01/result.json` | `3f2787bf2a237fa210f9159f4c3107b9fe5d742fb5e378dd5dde8de7601e9500` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

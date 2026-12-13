@@ -87,6 +87,47 @@ class GnomeInventoryUidTests(unittest.TestCase):
             with self.subTest(change=change), self.assertRaises(ValueError):
                 trial.verify(result | change, self.hashes)
 
+    def test_scope_command_stages_only_its_additional_dependencies(self):
+        area = self.root / "private"
+        area.mkdir()
+        receipt = trial.stage(area, self.exe, folder_scope=True)
+        expected = set(trial.SCRIPTS) | {"gnome_folder_scope.py", "gnome_logs.py", "accepted_clock.py"}
+        self.assertEqual(receipt["inputs"].keys(), expected | self.package.keys())
+        for name in expected:
+            self.assertEqual(receipt["inputs"][name], trial.digest(trial.HERE / name))
+        for preflight in (True, False):
+            command = trial.command(area, receipt["image"], preflight, folder_scope=True)
+            self.assertEqual(command[-3:], ["--inside-preflight" if preflight else "--inside",
+                                            "--new-folder-scope", "root"])
+
+    @patch.object(trial, "probe", return_value={"watchDescriptors": 16})
+    @patch.object(trial.subprocess, "run")
+    def test_scope_runs_the_original_observer_only_after_preflight(self, launch, _probe):
+        launch.return_value.returncode = 0
+        with patch("builtins.print"), patch.object(Path, "read_bytes", return_value=b"{}"):
+            trial.inside(True, folder_scope=True)
+            launch.assert_not_called()
+            trial.inside(False, folder_scope=True)
+        command = launch.call_args.args[0]
+        self.assertIn(trial.HERE / "gnome_desktop.py", command)
+        self.assertEqual(command[-4:-2], ["--new-folder-scope", "root"])
+        self.assertNotIn("--check-final-inventory", command)
+
+    def test_scope_requires_only_root_then_two_new_child_arrivals(self):
+        final = ["child/after-opt-in.jpg", "child/after-restart.jpg", "root.jpg"]
+        result = dict(sha256={k: self.hashes[k] for k in (trial.EDITOR, trial.WORKER)},
+                      protocol="wayland", watcherPids=[4, 5, 6], initialIncludeSubdirectories=False,
+                      initialUploads=["root.jpg"], initialMappings=["root.jpg"], explicitScopeAfterRestart=True,
+                      mappingsAfterRestart=final, uploadsAfterOptInAndRestart=final)
+        trial.verify_scope(result, self.hashes)
+        for change in (dict(sha256={}), dict(protocol="x11"), dict(watcherPids=[1, 2, 1]),
+                       dict(watcherPids=[True, 2, 3]), dict(initialIncludeSubdirectories=True),
+                       dict(initialUploads=["child/before-opt-in.jpg", "root.jpg"]), dict(initialMappings=[]),
+                       dict(explicitScopeAfterRestart=False), dict(mappingsAfterRestart=final[1:]),
+                       dict(uploadsAfterOptInAndRestart=final + ["child/before-opt-in.jpg"])):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                trial.verify_scope(result | change, self.hashes)
+
 
 if __name__ == "__main__":
     unittest.main()
