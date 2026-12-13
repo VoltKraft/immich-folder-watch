@@ -4109,6 +4109,40 @@ passed and the mixed profile retained four mappings.
 | `archived-import-01.json` | `c4a513368e763c4025bbe6f43aa1d445f3d01515d181461bfe3144c9127c64b7` |
 | `ckpt-uid-01/result.json` | `a5d72fcce60e7dd238c74db2695f987413c5cf24d5392df1d705f4f8ceb10c79` |
 
+### Recovery, desktop and rebuild checks at 6d89e7d4
+
+The [20 verified archives](rust/candidate-artifacts.md#tray-restart-and-quit-at-6d89e7d4)
+use the original four packages. The [Linux retry](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49125528632)
+passed all four jobs. Only its Immich reports were needed. Local evidence
+is under `6d89e7d45497f7c485250cc57811d31cc8cd56e1/local-1213/checks/`
+in the prototype archive.
+
+* `recovery-01/evidence.sha256` covers nine interruption cases, four WAL
+  cases, two clock reversals and four disk-full cases. The recovered
+  profile transferred one file and repeated none. All eight groups in
+  `transfer-uid-01/result.json` passed under a separate UID, including
+  open writers, overlapping sources, download retries and Stop.
+* `real-worker-01` used disposable Immich 3.4.2 servers. Original bytes,
+  restart, trash recovery and the refusal to remove an unreadable remote
+  original's local copy passed. In all five lost-response trials the
+  second request returned the first ID as a duplicate. One asset remained
+  per trial. Only the two cleanup profiles removed the verified source.
+* `gnset-01.log` records 13 passes for settings, folder choice, logs,
+  permissions and missing albums. On isolated GNOME Wayland displays,
+  two device creation cases, the control, three loss scenarios
+  and both import outcomes were exercised across eight runs. IBus,
+  Orca in German and English, mixed DPI and Job Notebook passed.
+  The virtual displays do not establish physical display coverage.
+* The x64 editor font and four notice comparisons passed. The file
+  evidence and eight Cargo lists matched `659dcc94`, including all 39
+  warnings. All 271 SPDX conclusions remain open.
+* The [Windows x64 rebuild](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49125876093)
+  matched both images and both compiler receipts byte for byte.
+  The [offline MSI preparation](../tools/rust-qa/prototype/msi/offline-msi.md)
+  reproduced both 0.2.2079 discs and the previous 0.2.2071 disc.
+  The 75 supervisor and 68 MSI tests passed. A native guest comparison
+  remains separate from the media preparation.
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

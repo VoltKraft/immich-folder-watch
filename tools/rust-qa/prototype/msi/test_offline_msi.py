@@ -84,12 +84,13 @@ class OfflineMsi(unittest.TestCase):
         for control in offline.CONTROLS.values():
             with self.subTest(revision=control.revision):
                 self.assertEqual(control.rebuild_resource, control not in (offline.ORIGINAL, offline.UPDATE_1965))
-        for control in (offline.ORIGINAL, offline.UPDATE_1965, offline.UPDATE_2020, offline.UPDATE_2028,
-                        offline.UPDATE_2038):
-            self.assertIsNotNone(control.archived_driver)
+
+    def test_only_the_current_disc_uses_the_working_tree_driver(self):
+        self.assertEqual([c for c in offline.CONTROLS.values() if c.archived_driver is None],
+                         [offline.UPDATE_2079])
 
     def test_current_driver_stages_the_checked_source_without_git_fallback(self):
-        control = replace(offline.UPDATE_2071, archived_driver=None)
+        control = offline.UPDATE_2079
         with patch.object(offline, 'git') as git:
             offline.stage_drivers(self.root, control)
         git.assert_not_called()
@@ -97,7 +98,7 @@ class OfflineMsi(unittest.TestCase):
             self.assertEqual((self.root / name).read_bytes(), (offline.HERE / name).read_bytes())
 
     def test_new_driver_stops_before_linking_an_msi_if_messages_fail(self):
-        control = replace(offline.UPDATE_2071, revision='a'*40)
+        control = replace(offline.UPDATE_2079, revision='a'*40)
         (self.root / 'inputs.json').write_text(json.dumps(dict(
             revision=control.revision, expectedOutputs=control.outputs,
             originalPayloadSha256=control.payload, packagingRecipeMatched=True)))
