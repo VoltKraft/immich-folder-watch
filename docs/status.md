@@ -7285,6 +7285,48 @@ establish installed behavior.
 | `retained-dev-01/local-worker/tls-trusted/result.json` | `01b3c7e365d3c7e2d3c1056cb9bb8c6bdc503aec432c73f9d41ef501b4821664` |
 | `retained-dev-01/local-worker/tls-untrusted/result.json` | `3c14d901536cd4aa021aca2a3022a7a551fcb2c8f40b70e99be02b61786d0142` |
 
+### GNOME upload history and large folders at 1782c07f
+
+The suggested album check reopened three unchanged photos. When
+SQLite refused the next mapping, the packaged GNOME editor retained
+the original account clock and row. After the worker stopped the
+private Immich peer recognized the retry. HTTP statuses were 201,
+201 and 200 for two distinct originals. The next restart showed two
+unchanged photos without a transfer, failure or pending item.
+
+With 100,000 excluded files, upload-all reopened 100,001 entries and
+upload-new reopened 100,002. Each mode retained one original at the
+server. The bidirectional folder reopened both mappings without
+repeating either transfer. All three editor pairs quit normally.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `gnome-new-album-01/result.json` | `d02a484358a74a342cfd59c2df6be9ae1ec6bb358e91b595202ecbdf55010b90` |
+| `gnome-upload-clock-01/result.json` | `af596ceddd6cadf32184c208eb5d394992a771791efc157cd6aaa5e0cf983eb7` |
+| `gnome-large-upload-all-01/result.json` | `5cebb7a9040a778c510a1f7c93c60aa90e3910edcf7861759dc6cb6be8ecba45` |
+| `gnome-large-upload-new-01/result.json` | `de8443dadab580626653c3c6b9cb12f381960089334826080f666e14630a53bc` |
+| `gnome-large-filtered-01/result.json` | `98c000c807e13e9d033a9f50fb0bfa2fc9faf10540f3008c5b17e4f20a100cd5` |
+
+### Windows host tests and earlier archive comparison at b38fec32
+
+The desktop driver ran 159 tests. The one skip needed a private tmpfs.
+It passed separately with an 8 MiB tmpfs after the free space crossed
+the reserve during the test. The WPF handover driver passed 71 tests.
+These are host-side checks. Guest execution is separate.
+
+With the updated notice verifier and the pinned MSI tools the report
+for the original `1782c07f` archives matched the previous report byte
+for byte. The first invocation without the MSI tools stopped before
+the comparison. The following report still covers the earlier
+package.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `scan-pwsh-01/desktop-connection.log` | `f1348b831403f5cf7649de86d1a7f2d776761f041cfe7f1f8bc17e3c792f1359` |
+| `scan-pwsh-01/reserve.log` | `d268a9acd4ba9b24f9cc3d1c16b9cab0d504ad5149e796eebba2cbc22c909f8f` |
+| `scan-pwsh-01/windows.log` | `cdea969d60d521b674d23ef33a6023694128b8781938ba2f3fa58250480dbb2b` |
+| `old-credits-02/notice-files.json` | `0542e42023187bfe37810da9cb87f26d002bb7e3446789ffdf4ba88a32c8d35f` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`
