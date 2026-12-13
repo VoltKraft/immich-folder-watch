@@ -3941,6 +3941,68 @@ restart. The patched provider remains a test control.
 | `flatpak-update-01/result.json` | `70b2f913f12f7279a9223072ad0855184a2b38cc2f0325fdf35d61cf216d28dc` |
 | `flatpak-trash-01/result.json` | `9071f226b02247c71b4fc2d6a80eab38ff7601e72dbb0cfc960fbb230fcd0529` |
 
+### Independent Linux reconstruction and Wayland receipts at 659dcc94
+
+The [archive reconstruction](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49120636507)
+and [link capture](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49120636529)
+ran at `6189c4a1` against the x64 sources of `659dcc94`.
+Both SHA256SUMS files matched the original source kit. The host
+rechecked all six entries, including the original project pack, crates,
+native package list, portable archive, Flatpak and build receipt.
+The [native provenance check](../tools/rust-qa/prototype/offline/native-provenance.md)
+matched the SQLite and ring sources and notices. The Fiat comparison
+passed and all twelve ELF assembly sources regenerated exactly.
+
+The [signed desktop receipts](rust/candidate-checks.md#return-to-the-signed-linux-desktop)
+reported 1/2/2 and 1/2/3 mappings on Wayland. All six directory flush
+failures recovered. The updated trial refused an unguarded return and
+kept the donor. Both paths used the December 2 platform and GL pair.
+
+The [receipt limit](../tools/rust-qa/prototype/shipping-handover/receipt_limit.md)
+left one unpublished stage on the original `25221fec` worker. The new
+worker refused the 65,571 bytes of path data after 28 imports, left no
+stage, reopened the previous offer and selected the short retry in
+both data homes. The first, manual, crowded, repeated and reserved
+claims passed. A separately verified `b97c7ae0` donor with the formerly
+permitted name retained the first claim across another two offers.
+
+| Under `659dcc94…/local-1213/checks/` | SHA-256 |
+| --- | --- |
+| `hosted-49120636507/archive.zip` | `c9cb02f8fa2c0c1325041372a8dc10fe00f46a381af837420509a854633c8805` |
+| `hosted-49120636529/archive.zip` | `4295a42862806ce05b3437777db2be378a2513d93adddb2af2262d4af64eb882` |
+| `hosted-49120636529/native_provenance.json` | `4147cef5cf9600f70d9fb5e778d548eeebebafc7b67e1e88a62f562e0056a77c` |
+| `hosted-49120636529/fiat_sources.json` | `3d75ceade43e95f18567b1d7cf7365ddc24ecb656a43bcda2d43190360ec9856` |
+| `hosted-49120636529/assembly_regeneration.json` | `64546a11b664ffa9f160b506855246b166f300dbfdca48e3c92096405f8c956f` |
+| `portable-return-01/result.json` | `1dfe38e587a764b8cde6beb8c6a464219f941c2edfd9b7600c284bd656b83639` |
+| `updated-return-01/result.json` | `e1afc8b6a7f77baece2ae699884302a699af6af0c83bac777b232ce764ce61b1` |
+
+### NTFS large import and native transfer comparison at 659dcc94
+
+The new Server 2025 x64 guest used verified installation media and a
+fresh encrypted disk without a backing chain. Its standard user passed
+the [12 NTFS tests](../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md),
+seven album cases, eight transfer cases and both restart trials.
+The synthetic large import retained the original donor and transfer
+history. The database and registered snapshot each measured 134,397,952
+bytes. The first scan uploaded the replacement once, and the next scan
+reported it unchanged. The two-minute mark was synthetic. This run
+did not interrupt a physical disk write.
+
+The host checked the guest report against its inputs and ran the same
+transfer verifier on the [isolated Linux comparison](../tools/rust-qa/prototype/transfer_container.py).
+All 14 Python input hashes matched between platforms. Both workers
+passed all eight cases. The guest removed its test profiles, acknowledged
+shutdown and released its encrypted disk, key and scratch directory.
+The host filesystem counters stayed at the preflight values.
+
+| Under `659dcc94…/local-1213/checks/` | SHA-256 |
+| --- | --- |
+| `win-ntfs-01/inputs.json` | `3cdb1d3efc6a6414b0a42b106325e8ea84fece530df3f4a5b17d5e22cec65ade` |
+| `win-ntfs-01/native-ntfs-unlink.json` | `e23caeb9ac34031aae016862ee57943d4b97226c0ae3d3274ddce21bcfe5868a` |
+| `win-ntfs-01/installation.json` | `089f1b20028a0d4d2691776818e927c8589df532ae9c269c21c13d595c4919dc` |
+| `transfer-uid-02/inputs.json` | `7b8eca108cbcb0ff48bb4d7ecdbef98488c85ff2ed0761513c1e6248dd9f5be8` |
+| `transfer-uid-02/result.json` | `6bc181182b0daa7e0185d837910ab6f7ee6bc95cbd8756622cf87e33df517819` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`
