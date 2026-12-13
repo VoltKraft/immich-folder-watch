@@ -1,5 +1,6 @@
 """Offline checks for the original x64 installer pair. Never invoke Windows Installer."""
-from contextlib import redirect_stderr
+from contextlib import ExitStack, redirect_stderr
+import hashlib
 import io
 import json
 from pathlib import Path
@@ -96,6 +97,55 @@ class CandidateInputs(unittest.TestCase):
                 with self.subTest(name=name), patch.dict(pair.REPLACEMENT, {name: 'other'}):
                     with self.assertRaisesRegex(ValueError, name):
                         pair.verify_pair(self.root)
+
+    def test_only_the_pinned_upgrade_paths_allow_matching_receipts(self):
+        # A previous successor is itself a legitimate predecessor. Pairing
+        # arbitrary known hashes would also permit a downgrade or skipped build.
+        def image(name):
+            payload = name.encode()
+            sha = hashlib.sha256(payload).hexdigest()
+            facts = dict(revision=name, archiveSha256=name+'-zip', sha256=sha, repeatedSha256=sha)
+            if name == 'standalone':
+                facts.update(version='0.1.4', revision='170eb55a178f121aa570d42730b572cfc4bf9093')
+            else:
+                facts.update(target='x86_64-pc-windows-msvc')
+            return payload, json.dumps(facts).encode()
+
+        def pins(generation, name):
+            payload, receipt = image(name)
+            return {generation+'.msi': hashlib.sha256(payload).hexdigest(),
+                    generation+'-build.json': hashlib.sha256(receipt).hexdigest()}
+
+        transitions = [('cf96c667', '182d21a4'), ('182d21a4', 'a531bdfd'), ('08551812', '0bbaf0d7')]
+        permitted = set(transitions) | {('standalone', new) for _, new in transitions}
+        with ExitStack() as stack:
+            stack.enter_context(patch.dict(pair.STANDALONE, pins('old', 'standalone')))
+            for binding, (old, new) in zip(pair.UPGRADES, transitions, strict=True):
+                stack.enter_context(patch.dict(binding, pins('old', old) | pins('new', new)))
+            versions = {name for choice in permitted for name in choice}
+            for old in versions:
+                for new in versions:
+                    with self.subTest(old=old, new=new):
+                        for path, data in zip(self.files, (*image(old), *image(new)), strict=True):
+                            path.write_bytes(data)
+                        inputs = dict(revision=new, packageSha256=new+'-zip',
+                                      msiBuildInputs=pins('old', old) | pins('new', new))
+                        if (old, new) in permitted:
+                            self.assertEqual(pair.verify_pair(self.root, inputs=inputs)['new']['revision'], new)
+                        else:
+                            with self.assertRaisesRegex(ValueError, r'(old|new)\.msi'):
+                                pair.verify_pair(self.root, inputs=inputs)
+
+    def test_repeated_build_required_both_generations(self):
+        for generation in ('old', 'new'):
+            receipt = self.root/(generation+'-build.json')
+            original = receipt.read_bytes()
+            receipt.write_text(json.dumps({**json.loads(original), 'repeatedSha256': 'another'}))
+            pins = {**self.hashes, receipt.name: disc.sha(receipt)}
+            with self.subTest(generation=generation), patch.dict(pair.PINS, pins):
+                with self.assertRaisesRegex(ValueError, 'repeated Windows x64 MSI'):
+                    pair.verify_pair(self.root)
+            receipt.write_bytes(original)
 
     def test_returned_bytes_and_staging_record_are_independently_bound(self):
         for generation in ('old', 'new'):

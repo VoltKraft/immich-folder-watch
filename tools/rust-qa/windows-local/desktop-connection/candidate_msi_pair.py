@@ -27,27 +27,35 @@ REPLACEMENT = {
     'new-build.json': '1616b1cc19a11053d0ecf05e0fc3bb71498a256071f8be73b7ca31cea59cb23e',
 }
 
+# 08551812 to 0bbaf0d7, 0.2.1917 to 0.2.1932.
+UPDATE_1932 = {
+    'old.msi': '8d979ee491a11f464838afee7688b6302653cd77ba782b4cb561a587d6bb0f74',
+    'old-build.json': '4b95d18ac02437f464b8ee5938078e8a61a2f8ab4fb1def7efbcd99e5385165d',
+    'new.msi': '71a4e7207b58ae0f4fdc6a362bcfc5adfdd2146cf086ea1bbfffa190f27e0850',
+    'new-build.json': 'c4c18a94faf0aaab126b8205027f72fbd0616fe6428b1e3e695f6b273ed73e11',
+}
+
+# Each normal predecessor has exactly one successor. The standalone
+# installer is also exercised separately against each candidate.
+UPGRADES = (PINS, REPLACEMENT, UPDATE_1932)
+
 
 def verify_pair(directory, *, exported=False, inputs=None):
     """Check original media or the two generation directories before trusting their receipts."""
     builds = {}
-    pins = PINS
+    eligible = (STANDALONE, *UPGRADES)
     for generation in ('old', 'new'):
         msi, receipt = generation+'.msi', generation+'-build.json'
         paths = {msi: directory/msi, receipt: directory/receipt}
         if exported:
             paths = {msi: directory/generation/'prototype.msi', receipt: directory/generation/'build.json'}
+        pins = None
         for name, path in paths.items():
             with path.open('rb') as stream:
                 digest = hashlib.file_digest(stream, 'sha256').hexdigest()
-            if name == 'old.msi':
-                if digest == STANDALONE[name]:
-                    pins = STANDALONE
-                elif digest == REPLACEMENT[name]:
-                    pins = REPLACEMENT
-            elif name == 'new.msi' and pins is STANDALONE:
-                pins = REPLACEMENT if digest == REPLACEMENT[name] else PINS
-            if digest != pins[name] or (inputs is not None and digest != inputs['msiBuildInputs'][name]):
+            if name == msi:
+                pins = next((pair for pair in eligible if pair[name] == digest), None)
+            if pins is None or digest != pins[name] or (inputs is not None and digest != inputs['msiBuildInputs'][name]):
                 raise ValueError(f'Unexpected candidate MSI input {name}.')
         build = builds[generation] = json.loads(paths[receipt].read_bytes())
         if pins is STANDALONE:
@@ -57,6 +65,7 @@ def verify_pair(directory, *, exported=False, inputs=None):
             raise ValueError('Expected the Windows x64 MSI target.')
         if not pins[msi] == build['sha256'] == build['repeatedSha256']:
             raise ValueError('Expected the repeated Windows x64 MSI build.')
+        eligible = UPGRADES if pins is STANDALONE else (pins,)
     if inputs is not None:
         verify_payload(builds['new'], inputs)
     return builds
