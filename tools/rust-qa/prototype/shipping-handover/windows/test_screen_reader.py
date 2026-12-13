@@ -2,11 +2,12 @@
 from copy import deepcopy
 from hashlib import sha256
 import os
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 import runpy
 import subprocess
 import tempfile
 import unittest
+from unittest.mock import Mock
 
 reader = runpy.run_path(str(Path(__file__).with_name('screen_reader.py')))
 HEADER = 'IO - speech.speech.speak (17:03:40.183) - MainThread (3480):'
@@ -124,6 +125,68 @@ class Reader(unittest.TestCase):
             self.assertIn('RuntimeException:235', str(reader['driver_error'](path, 'address')))
             (path/'failure').write_text('Unexpected field text')
             self.assertNotIn('Unexpected', str(reader['driver_error'](path, 'address')))
+
+    def test_driver_progress_distinguishes_preflight_and_speech_without_raw_input(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp)/'en'
+            path.mkdir()
+            driver, nvda = Mock(), Mock()
+            driver.poll.return_value = 1
+            nvda.poll.return_value = None
+            probe = reader['Speech']()
+            (path/'failure').write_text('RuntimeException:235')
+            (path/'stage').write_text('reader-image')
+            def error():
+                return str(reader['driver_error'](path, 'address', driver, nvda, probe))
+            self.assertIn('stage=reader-image, RuntimeException:235, driver=1, reader=running, cue=none', error())
+            (path/'stage').write_text('speech')
+            (path/'address.ready').touch()
+            (path/'address.go').touch()
+            probe.arm('en', 'address')
+            say(probe, 'Unrelated')
+            self.assertIn('cue=go, armed=True, utterances=1, matched=0', error())
+            (path/'failure').write_text('UntrustedText:95')
+            (path/'stage').write_text('UntrustedText')
+            self.assertNotIn('UntrustedText', error())
+            self.assertNotIn('Unrelated', error())
+            (path/'failure').write_bytes(b'\xff')
+            self.assertIn('no UI diagnostic', error())
+
+    @unittest.skipUnless(os.environ.get('IFW_TEST_PWSH'), 'Set IFW_TEST_PWSH for the local parser')
+    def test_reader_path_guard_uses_python_staging_location_and_same_session(self):
+        # Execute just the preflight function on inert process properties.
+        with tempfile.TemporaryDirectory() as guest:
+            target = reader['reader_program'](Path(guest)/'speech-test')/'nvda.exe'
+            image = PureWindowsPath('C:/ifw-ui')/target.relative_to(guest)
+        check = r"""
+        $ErrorActionPreference='Stop'
+        $tokens=$null;$errors=$null
+        $tree=[Management.Automation.Language.Parser]::ParseInput([Console]::In.ReadToEnd(),[ref]$tokens,[ref]$errors)
+        if($errors){exit 2}
+        $function=$tree.Find({param($n)
+            $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Assert-Reader'
+        },$true)
+        if(-not $function){exit 3}
+        . ([scriptblock]::Create($function.Extent.Text))
+        function Set-ReaderStage([string]$name){$script:stage=$name}
+        $owned=@{Path=$env:IFW_TEST_IMAGE;SessionId=4;HasExited=$false}
+        Assert-Reader $owned 4
+        if($stage -ne 'reader-session'){exit 4}
+        foreach($row in @(
+          @{Path='C:\ifw-ui\speech-test\portable\nvda.exe';SessionId=4;HasExited=$false},
+          @{Path='C:\other\nvda-program\portable\nvda.exe';SessionId=4;HasExited=$false},
+          @{Path=$owned.Path;SessionId=4;HasExited=$true},
+          @{Path=$owned.Path;SessionId=5;HasExited=$false})){
+            $stage=$null
+            try{Assert-Reader $row 4;exit 5}catch{
+                if($stage -ne $(if($row.SessionId -eq 5){'reader-session'}else{'reader-image'})){exit 6}
+            }
+        }
+        """
+        result = subprocess.run([os.environ['IFW_TEST_PWSH'], '-NoProfile', '-NonInteractive', '-Command', check],
+                                input=reader['observer_script'](), capture_output=True, timeout=15, encoding='utf-8',
+                                env=dict(os.environ, IFW_TEST_IMAGE=str(image)))
+        self.assertEqual(result.returncode, 0, result.stdout+result.stderr)
 
     def test_exact_receipt_language_identity_masking_and_discard(self):
         inputs, desktop, report = fixture()

@@ -1,4 +1,4 @@
-"""Use Explorer's Restart command while a saved permission check and upload are in flight."""
+"""Exercise minimized Close, Explorer Restart and a pending check during Quit."""
 import argparse
 from contextlib import closing
 import ctypes
@@ -8,6 +8,7 @@ import json
 import os
 from pathlib import Path
 import platform
+import re
 import runpy
 import sqlite3
 import subprocess
@@ -42,6 +43,7 @@ class RestartPeer(Peer):
     def do_PATCH(self):
         if self.path == '/api/albums/not-a-valid-id' and self.headers.get('x-api-key') == KEY:
             self.gate('check')
+            self.server.check_releases.append('PATCH')
         super().do_PATCH()
 
     def do_GET(self):
@@ -66,7 +68,10 @@ class RestartPeer(Peer):
         return super().accept_original(original)
 
 
-def verify(result):
+def verify(result, *, version=2):
+    """Use version=1 only to replay a restart-only receipt from the original observer."""
+    if type(version) is not int or version not in (1, 2):
+        raise ValueError('Unknown tray receipt version')
     ui = result['ui']
     if (ui['initialWatcher'] == ui['replacementWatcher'] or ui['restartClicks'] != 2 or not ui['savedCheckStillRunning']
             or ui['draft'] != 'edited' or ui['quitExit'] != 0 or not ui['pausedAfterCheck']
@@ -77,15 +82,58 @@ def verify(result):
         # The guest discards this synthetic profile after the run. Preserve the observed
         # counts, mappings, hashes and UI results in the diagnostic sent to the host.
         raise ValueError('The Explorer restart observations differed: ' + json.dumps(result, sort_keys=True))
+    if version == 1:
+        if any(key in result for key in ('trayVersion', 'pendingQuit', 'checkReleases')) or 'minimizedClose' in ui:
+            raise ValueError('A current report cannot be replayed as a restart-only receipt')
+        return
+    if result.get('trayVersion') != 2:
+        raise ValueError('Missing minimized Close and pending Quit evidence')
+    close = ui['minimizedClose']
+    if (ui['savedCheckStillRunning'] is not True or ui['pausedAfterCheck'] is not True
+            or ui['menuLabel'] != 'Restart' or result['checkReleases'] != ['PATCH']
+            or type(close['hwnd']) is not int or close['hwnd'] <= 0
+            or close['reopenedHwnd'] != close['hwnd'] or close['pid'] != ui['editorPid']
+            or close['message'] != 'WM_CLOSE' or close['menuLabel'] != 'Open GUI'
+            or not (close['draftBefore'] == close['draftAfter'] == ui['draft'])
+            or not (close['hiddenWatcher'] == close['reopenedWatcher'] == ui['initialWatcher'])
+            or close['checker'] != ui['checker']
+            or any(close[key] is not True for key in ('minimizedAtClose', 'hiddenDuringUpload', 'restored',
+                                                       'foreground', 'keyboardFocus'))):
+        raise ValueError('The original minimized editor, draft, focus or worker did not survive Close and Open')
+    pending = result['pendingQuit']
+    quit_ui = pending['ui']
+    if (any(pending[key] != result[key] for key in ('sourceRevision', 'architecture', 'sha256'))
+            or type(ui['sessionId']) is not int or ui['sessionId'] <= 0
+            or any(row['standardUser'] is not True or not re.fullmatch('[a-f0-9]{64}', row['yamlSha256'])
+                   for row in (result, pending))
+            or pending['yamlSha256'] == result['yamlSha256']
+            or pending['checkReleases'] != ['PATCH'] or pending['watchStarts'] != 1 or pending['watchStops'] != 1
+            or any(pending[key] != [] for key in ('assignments', 'mappings', 'uploadedSha256'))
+            or any(quit_ui[key] != ui[key] for key in ('sessionId', 'explorerPid'))
+            or quit_ui['editorPid'] == ui['editorPid']
+            or any(quit_ui[key] is not True for key in ('watcherStoppedBeforeRelease', 'editorWaiting', 'checkerWaiting'))
+            or any(type(quit_ui[key]) is not int or quit_ui[key] != 0 for key in ('watcherExit', 'checkerExit', 'quitExit'))):
+        raise ValueError('The second editor did not drain its pending check in the original console session')
+    for data, roles in ((ui, ('editorPid', 'checker', 'initialWatcher', 'replacementWatcher', 'explorerPid')),
+                        (quit_ui, ('editorPid', 'checker', 'watcher', 'explorerPid'))):
+        pids = [data[role] for role in roles]
+        if len(set(pids)) != len(roles) or any(type(pid) is not int or pid <= 0 for pid in pids):
+            raise ValueError('Missing distinct editor, shell and worker identities')
 
 
-def trial(editor, area):
+def observer_script():
+    return ("$ErrorActionPreference='Stop'\n[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false)\n"
+            + TRAY_NATIVE + TRAY_CONTROLS + EDITOR_HOST + (HERE/'tray_restart.ps1').read_text(encoding='ascii'))
+
+
+def observe(editor, area, phase):
     worker = editor.with_name('immich-folder-watch-worker.exe')
     revision = editor.with_name('REVISION.txt').read_text().strip()
     media, profile = area/'photos', area/'profile'
     media.mkdir()
     env = {k:v for k,v in os.environ.items() if not k.lower().endswith('_proxy')}
-    env.update(NO_PROXY='127.0.0.1', IFW_EDITOR_PROFILE=str(profile), IFW_EDITOR_EXE=str(editor), IFW_RESTART_AREA=str(area))
+    env.update(NO_PROXY='127.0.0.1', IFW_EDITOR_PROFILE=str(profile), IFW_EDITOR_EXE=str(editor),
+               IFW_RESTART_AREA=str(area), IFW_RESTART_PHASE=phase)
 
     def invoke(verb, draft=None):
         return json.loads(subprocess.run([worker, '--profile', profile, verb], env=env, text=True, encoding='utf-8',
@@ -95,6 +143,7 @@ def trial(editor, area):
     (area/'second-photo-input').write_bytes(SECOND_PHOTO)
     with ThreadingHTTPServer(('127.0.0.1', 0), RestartPeer) as peer:
         peer.area, peer.uploads, peer.assignments, peer.rejected_key_requests = area, [], [], 0
+        peer.check_releases = []
         thread = threading.Thread(target=peer.serve_forever)
         thread.start()
         try:
@@ -104,21 +153,20 @@ def trial(editor, area):
                          sources=[dict(path=str(media), albumName='Saved', mode='uploadAll', extensions=['.jpg'])])
             saved = invoke('save',draft)
             yaml = (profile/'active/config.yaml').read_bytes()
-            script = ("$ErrorActionPreference='Stop'\n[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false)\n"
-                      + TRAY_NATIVE + TRAY_CONTROLS + EDITOR_HOST + (HERE/'tray_restart.ps1').read_text(encoding='ascii'))
             observer = area/'observe.ps1'
-            observer.write_text(script, encoding='utf-8-sig')
+            observer.write_text(observer_script(), encoding='utf-8-sig')
             done = subprocess.run(['powershell.exe','-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',observer],
-                                  env=env, capture_output=True, timeout=180)
+                                  env=env, capture_output=True, timeout=180 if phase == 'restart' else 90)
             if done.returncode:
-                raise RuntimeError(done.stderr.decode('utf-8','replace')[-3200:])
+                raise RuntimeError(phase + ': ' + done.stderr.decode('utf-8','replace')[-3200:])
             ui = json.loads(done.stdout.decode('utf-8-sig'))
         finally:
             for name in ('check','upload'):
                 (area/(name+'-release')).touch()
             peer.shutdown()
             thread.join()
-        assert yaml == (profile/'active/config.yaml').read_bytes() and saved['revision'] == invoke('describe')['revision']
+        if yaml != (profile/'active/config.yaml').read_bytes() or saved['revision'] != invoke('describe')['revision']:
+            raise ValueError('The private settings changed during ' + phase)
         with closing(sqlite3.connect((profile/'active/sync-state.db').as_uri()+'?mode=ro', uri=True)) as db:
             mappings = [list(row) for row in db.execute('select relative_path, asset_id from sync_entries order by relative_path')]
         lines = [line.removesuffix(SYSTEM_LOG_FALLBACK) for line in invoke('logs')['activity']]
@@ -126,11 +174,19 @@ def trial(editor, area):
                       sha256={p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in (worker,editor)},
                       assignments=[[route, ids] for route, ids in peer.assignments], mappings=mappings,
                       uploadedSha256=[hashlib.sha256(data).hexdigest() for data in peer.uploads],
-                      yamlSha256=hashlib.sha256(yaml).hexdigest(),
+                      yamlSha256=hashlib.sha256(yaml).hexdigest(), checkReleases=peer.check_releases,
                       watchStarts=sum(s.endswith('Folder monitoring started.') for s in lines),
                       watchStops=sum(s.endswith('Folder monitoring stopped.') for s in lines))
-        verify(result)
         return result
+
+
+def trial(editor, area):
+    result = observe(editor, area, 'restart')
+    second = area / 'pending-quit'
+    second.mkdir()
+    result.update(trayVersion=2, pendingQuit=observe(editor, second, 'pending-quit'))
+    verify(result)
+    return result
 
 
 if __name__ == '__main__':
@@ -139,7 +195,9 @@ if __name__ == '__main__':
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--consumer', action='store_true')
     args = parser.parse_args()
-    if sys.platform != 'win32' or platform.machine().upper() != 'AMD64' or ctypes.windll.shell32.IsUserAnAdmin():
+    if (sys.platform != 'win32' or platform.machine().upper() != 'AMD64' or ctypes.sizeof(ctypes.c_void_p) != 8
+            or os.environ.get('USERNAME', '').lower() != 'ifw-ui' or os.environ.get('COMPUTERNAME', '').upper() != 'IFW-DESKTOP-QA'
+            or args.output.parent != Path('C:/ifw-ui') or ctypes.windll.shell32.IsUserAnAdmin()):
         parser.error('Run in the local standard-user Windows x64 test session')
     editor = args.editor.resolve(strict=True)
     with tempfile.TemporaryDirectory(prefix='ifw-tray-restart-') as name:

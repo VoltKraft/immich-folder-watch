@@ -68,6 +68,10 @@ product on GNOME and the local Windows VM. Check the hidden job, saved setting,
 tray Open and Quit, and activation of the correct profile after restart.
 On Wayland [queue Close and Open together](tools/rust-qa/prototype/gnome-rapid-activation.md).
 Check the draft, original watcher and first upload on the new surface.
+During [Quit with a pending check](tools/rust-qa/prototype/gnome_quit_check.md),
+try starting another watcher after the first one exits. On the local
+[Windows desktop](tools/rust-qa/prototype/shipping-handover/windows/tray-minimized.md),
+check minimized Close and Open, then Quit before the saved check returns.
 For login startup changes, [quit while an approved change is being written](tools/rust-qa/prototype/gnome-login-quit.md).
 Verify the saved file identity and checked setting on the next launch.
 The [first functional prototype](docs/project.md#first-functional-rust-prototype)
@@ -362,6 +366,10 @@ For a second import after newer .NET transfers, exercise the
 and the [local Windows handover](tools/rust-qa/prototype/shipping-handover/windows/README.md#import-again-after-returning-to-wpf).
 Verify the former profile and its backups, the new transfer clock, refusal of
 the previous login selection and an ordinary restart after one new upload.
+For changes to portable Linux import admission, run both
+[signed reentry trials](tools/rust-qa/prototype/shipping-handover/legacy_reentry.md).
+Check normal profile selection while monitoring, the original settings
+and database during the refused startup, and recovery after Stop.
 For [loss of the first registration](tools/rust-qa/prototype/shipping-handover/README.md#lose-the-first-registration-during-an-upload),
 keep the original upload in flight. Compare the number of submitted
 originals, acknowledgements and retained mappings with the older worker.

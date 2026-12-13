@@ -26,6 +26,13 @@ WORKER = 'immich-folder-watch-worker.exe'
 LABELS = {'en': ('Immich API URL', 'API key', 'Show API key'),
           'de': ('Immich-API-Adresse', 'API-Schlüssel', 'API-Schlüssel anzeigen')}
 STEPS = ('address', 'password', 'mask-1', 'mask-2', 'mask-3', 'reveal')
+STAGES = {'support', 'identity', 'reader-image', 'reader-session', 'language', 'editor-start',
+          'editor-window', 'foreground', 'select-page', 'page-focus', 'cue-ready', 'input',
+          'focus', 'speech', 'providers', 'toggle', 'quit', 'discard', 'exit'}
+ERROR_TYPES = {'RuntimeException', 'InvalidOperationException', 'ElementNotAvailableException',
+               'MethodInvocationException', 'ParameterBindingException', 'CommandNotFoundException',
+               'ActionPreferenceStopException', 'UnauthorizedAccessException', 'IOException',
+               'PSInvalidOperationException', 'COMException', 'Win32Exception'}
 READER = runpy.run_path(str(QA/'windows-reader/speech.py'))
 CLEAR = re.compile(r'(?<!\w)[xyz]+(?!\w)', re.I)
 CONFIG = """schemaVersion = 25
@@ -168,13 +175,37 @@ def verify(inputs, desktop, result):
             ordinal = event['utterance']
 
 
-def driver_error(cues, step):
-    """Keep raw PowerShell errors, UI text and speech off the guest's serial output."""
-    diagnostic = cues/'failure'
-    reason = diagnostic.read_text(encoding='ascii') if diagnostic.is_file() else 'no UI diagnostic'
-    if not re.fullmatch(r'[A-Za-z]+:[0-9]+', reason):
-        reason = 'no UI diagnostic'
-    return RuntimeError(f'{cues.name}: failed at {step} ({reason})')
+def marker(path):
+    """Read only the small ASCII status markers, never UI or speech logs."""
+    try:
+        with path.open('rb') as stream:
+            return stream.read(80).decode('ascii')
+    except (OSError, UnicodeError):
+        return ''
+
+
+def driver_error(cues, step, driver=None, reader=None, speech=None):
+    """Allow only fixed status words, line numbers and counts on the guest's serial output."""
+    language = cues.name if cues.name in LABELS else 'unknown'
+    step = step if step in (*STEPS, 'discard') else 'unknown'
+    stage = marker(cues/'stage')
+    if stage not in STAGES:
+        stage = 'unreported'
+    fault = re.fullmatch(r'([A-Za-z]+):([0-9]{1,6})', marker(cues/'failure'))
+    reason = 'no UI diagnostic'
+    if fault:
+        kind = fault[1] if fault[1] in ERROR_TYPES else 'Exception'
+        reason = f'{kind}:{fault[2]}'
+    details = [f'stage={stage}', reason]
+    for label, process in [('driver', driver), ('reader', reader)]:
+        if process is not None:
+            code = process.poll()
+            details.append(f'{label}={int(code) if code is not None else "running"}')
+    if speech is not None:
+        state = next((name for name in ('spoken', 'go', 'ready') if (cues/(step+'.'+name)).is_file()), 'none')
+        details.extend((f'cue={state}', f'armed={speech.armed is not None}',
+                        f'utterances={speech.utterances}', f'matched={len(speech.events)}'))
+    return RuntimeError(f'{language}: failed awaiting {step} ({", ".join(details)})')
 
 
 def exercise(area, exe, language, reader, tail, speech, script):
@@ -200,7 +231,7 @@ def exercise(area, exe, language, reader, tail, speech, script):
                 while True:
                     tail.read()
                     if driver.poll() is not None or reader.poll() is not None or time.monotonic() >= deadline:
-                        raise driver_error(cues, step)
+                        raise driver_error(cues, step, driver, reader, speech)
                     if len(speech.events) == start + index + 1:
                         (cues/(step+'.spoken')).touch(exist_ok=False)
                         break
@@ -209,8 +240,12 @@ def exercise(area, exe, language, reader, tail, speech, script):
                         speech.arm(language, step)
                         (cues/(step+'.go')).touch(exist_ok=False)
                     time.sleep(.04)
-            if driver.wait(timeout=75) or reader.poll() is not None:
-                raise driver_error(cues, 'discard')
+            try:
+                status = driver.wait(timeout=75)
+            except subprocess.TimeoutExpired:
+                raise driver_error(cues, 'discard', driver, reader, speech) from None
+            if status or reader.poll() is not None:
+                raise driver_error(cues, 'discard', driver, reader, speech)
         finally:
             if driver.poll() is None:
                 (cues/'abort').touch()
@@ -277,9 +312,22 @@ def run_reader(area, exe, report, helper):
 
 def observer_script():
     """Compose the same script for local parsing and guest UI Automation."""
-    return '\n'.join([runpy.run_path(str(QA/'prototype/windows_editor.py'))['EDITOR_INPUT'],
+    start = """$ErrorActionPreference='Stop'
+$cues=$env:IFW_READER_DIR
+function Set-ReaderStage([string]$name) {
+    [IO.File]::WriteAllText((Join-Path $cues 'stage'),$name,[Text.Encoding]::ASCII)
+}
+function Save-ReaderFault($failure) {
+    $reason=$failure.Exception.GetType().Name+':'+$failure.InvocationInfo.ScriptLineNumber
+    [IO.File]::WriteAllText((Join-Path $cues 'failure'),$reason,[Text.Encoding]::ASCII)
+}
+Set-ReaderStage 'support'
+try {"""
+    return '\n'.join([start, runpy.run_path(str(QA/'prototype/windows_editor.py'))['EDITOR_INPUT'],
                       *((HERE/name).read_text(encoding='utf-8') for name in
-                        ('launch_controls.ps1', 'settings_controls.ps1', 'screen_reader.ps1'))])
+                        ('launch_controls.ps1', 'settings_controls.ps1')),
+                      '}catch{Save-ReaderFault $_;throw}',
+                      (HERE/'screen_reader.ps1').read_text(encoding='utf-8')])
 
 
 def observe(exe, output):

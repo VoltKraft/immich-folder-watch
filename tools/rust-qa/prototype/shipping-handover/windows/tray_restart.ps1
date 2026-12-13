@@ -27,7 +27,93 @@ function Press([string]$name) {
         Click-Control $name
     }
 }
+function Assert-Retained([IntPtr]$handle) {
+    if($proc.HasExited -or -not [ProductTray]::IsWindow($handle) -or [ProductTray]::Pid($handle) -ne $proc.Id){
+        throw 'Lost the original product process or window'
+    }
+    if($old.HasExited -or $checker.HasExited -or (Find-Child 'watch').Id -ne $old.Id -or (Find-Child 'check').Id -ne $checker.Id){
+        throw 'The original watcher or saved check changed across minimized Close'
+    }
+}
+function Read-FocusedDraft([IntPtr]$handle) {
+    $null=Until {[NativeEditor]::Foreground($proc.Id,$handle)} 'the original foreground HWND'
+    $field=Find-Control 'Immich album' 'Edit'
+    $null=Until {$field.Current.HasKeyboardFocus} 'keyboard focus on the album field'
+    $value=$field.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).Current.Value
+    if($proc.MainWindowHandle -ne $handle -or -not [NativeEditor]::Foreground($proc.Id,$handle) -or
+       -not $field.Current.HasKeyboardFocus -or $value -cne 'edited'){
+        throw 'Lost the original album draft or keyboard focus'
+    }
+    $null=Find-Control 'Unsaved changes'
+    return $value
+}
+function Test-MinimizedClose {
+    $handle=$proc.MainWindowHandle
+    Assert-Retained $handle
+    $original=Read-FocusedDraft $handle
+    if([TrayClose]::IsIconic($handle) -or -not [TrayClose]::ShowWindowAsync($handle,6)){
+        throw 'Could not minimize the visible editor'
+    }
+    $null=Until {[TrayClose]::IsIconic($handle) -and [ProductTray]::IsWindowVisible($handle)} 'visible minimized HWND'
+    # Give the native SIZE_MINIMIZED event a chance to reach the event loop.
+    Start-Sleep -Milliseconds 350
+    Assert-Retained $handle
+    if(-not [TrayClose]::IsIconic($handle) -or -not [ProductTray]::IsWindowVisible($handle) -or
+       -not [TrayClose]::PostMessageW($handle,0x0010,[IntPtr]::Zero,[IntPtr]::Zero)){
+        throw 'Could not post WM_CLOSE to the minimized product window'
+    }
+    $null=Until {
+        if($proc.HasExited -or -not [ProductTray]::IsWindow($handle)){throw 'Closing while minimized exited the editor'}
+        -not [ProductTray]::IsWindowVisible($handle)
+    } 'original minimized window hidden in the tray'
+    Assert-Retained $handle
+    Copy-Item (Join-Path $area 'photo-input') (Join-Path $area 'photos\sample.jpg')
+    Wait-Marker 'upload-entered'
+    Assert-Retained $handle
+    if([ProductTray]::IsWindowVisible($handle)){throw 'Upload reopened the hidden editor'}
+    $hiddenWatcher=(Find-Child 'watch').Id
+    Select-Tray 1
+    $null=Until {[ProductTray]::IsWindowVisible($handle) -and -not [TrayClose]::IsIconic($handle)} 'restored original HWND'
+    # Do not activate the window or focus the field from the observer.
+    $restored=Read-FocusedDraft $handle
+    Assert-Retained $handle
+    return @{hwnd=$handle.ToInt64();reopenedHwnd=$proc.MainWindowHandle.ToInt64();pid=[ProductTray]::Pid($handle);
+        minimizedAtClose=$true;message='WM_CLOSE';hiddenDuringUpload=$true;menuLabel='Open GUI';
+        restored=$true;foreground=$true;keyboardFocus=$true;draftBefore=$original;draftAfter=$restored;
+        hiddenWatcher=$hiddenWatcher;reopenedWatcher=(Find-Child 'watch').Id;checker=(Find-Child 'check').Id}
+}
+function Test-PendingQuit {
+    if($old.HasExited -or $checker.HasExited){throw 'Missing the live watcher or pending check before Quit'}
+    Press 'Quit'
+    if(-not $old.WaitForExit(20000) -or [NativeEditor]::ExitCode($watchHandle,0) -ne 0){
+        throw 'Quit did not stop the original watcher normally'
+    }
+    # The watcher exit independently proves that the editor accepted Quit.
+    # Keep the HTTP response blocked beyond that point before releasing it.
+    if($proc.WaitForExit(750) -or $checker.HasExited -or (Find-Child 'check').Id -ne $checker.Id -or
+       (Find-Child 'watch') -or (Test-Path -LiteralPath (Join-Path $area 'check-release'))){
+        throw 'Quit did not retain the editor and original checker while awaiting the saved connection response'
+    }
+    Release-Marker 'check-release'
+    if(-not $checker.WaitForExit(20000)){throw 'Connection check did not drain after release'}
+    $checkExit=[NativeEditor]::ExitCode($checkHandle,0)
+    $code=[NativeEditor]::ExitCode($heldProcess,15000)
+    if($checkExit -ne 0 -or $code -ne 0){throw "Check or editor failed to drain ($checkExit, $code)"}
+    return @{editorPid=$proc.Id;explorerPid=$explorer;sessionId=$session;watcher=$old.Id;checker=$checker.Id;
+        watcherStoppedBeforeRelease=$true;watcherExit=0;editorWaiting=$true;checkerWaiting=$true;
+        checkerExit=$checkExit;quitExit=$code}
+}
 try {
+    Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class TrayClose {
+    [DllImport("user32")] public static extern bool IsIconic(IntPtr hwnd);
+    [DllImport("user32")] public static extern bool ShowWindowAsync(IntPtr hwnd,int action);
+    [DllImport("user32",ExactSpelling=true)] public static extern bool PostMessageW(IntPtr hwnd,uint message,IntPtr w,IntPtr l);
+    [DllImport("kernel32")] public static extern uint WTSGetActiveConsoleSessionId();
+}
+'@
     $null=Find-Control 'Folders'
     $window=[Windows.Automation.AutomationElement]::FromHandle($proc.MainWindowHandle)
     $wp=$null
@@ -42,15 +128,22 @@ try {
     Wait-Marker 'check-entered'
     $old=Until {Find-Child 'watch'} 'initial saved watcher'
     $checker=Until {Find-Child 'check'} 'saved connection checker'
-    $null=$old.Handle
-    $null=$checker.Handle
+    $watchHandle=$old.Handle
+    $checkHandle=$checker.Handle
     $session=$old.SessionId
+    if($session -ne [TrayClose]::WTSGetActiveConsoleSessionId() -or $proc.SessionId -ne $session -or
+       $checker.SessionId -ne $session -or (Get-Process -Id $explorer).SessionId -ne $session){
+        throw 'Expected the console Explorer, product, watcher and check in one active session'
+    }
+    if($env:IFW_RESTART_PHASE -ceq 'pending-quit'){
+        Test-PendingQuit | ConvertTo-Json -Compress
+        return
+    }
     Press 'Folders'
     Click-Control 'Immich album' 'Edit'
     [NativeEditor]::Replace($proc.Id,'edited')
     $null=Find-Control 'Unsaved changes'
-    Copy-Item (Join-Path $area 'photo-input') (Join-Path $area 'photos\sample.jpg')
-    Wait-Marker 'upload-entered'
+    $minimized=Test-MinimizedClose
     Select-Tray 2
     Select-Tray 2
     $null=Find-Control 'Waiting for the current scan to finish'
@@ -78,7 +171,7 @@ try {
     if($code -ne 0){throw "The original editor did not quit cleanly ($code)"}
     @{editorPid=$proc.Id;explorerPid=$explorer;sessionId=$session;initialWatcher=$old.Id;
       replacementWatcher=$new.Id;checker=$checker.Id;restartClicks=2;menuLabel='Restart';draft=$draft;
-      savedCheckStillRunning=$true;pausedAfterCheck=$true;quitExit=$code} | ConvertTo-Json -Compress
+      minimizedClose=$minimized;savedCheckStillRunning=$true;pausedAfterCheck=$true;quitExit=$code} | ConvertTo-Json -Depth 4 -Compress
 } finally {
     Release-Marker 'upload-release'
     Release-Marker 'check-release'
