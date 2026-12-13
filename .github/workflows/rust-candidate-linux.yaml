@@ -179,18 +179,28 @@ jobs:
                  and .reservedWithActiveAndStageOffline == true
                  and .earlierProfilePreserved == true and .resumedBeforeRegistryLink == true' \
             "$OUT/successor-flush.json"
-          bwrap --unshare-all --clearenv --die-with-parent --new-session \
-            --ro-bind /usr /usr --ro-bind /etc /etc --proc /proc --dev /dev --tmpfs /tmp \
-            --symlink usr/bin /bin --symlink usr/lib /lib --symlink usr/lib64 /lib64 \
-            --setenv PATH /usr/bin --chdir /tmp --ro-bind "$dir/immich-folder-watch-worker" /worker \
-            --ro-bind "$qa/first_claim.py" /fixture.py --ro-bind "$qa/../connection_stop.py" /connection_stop.py \
-            --ro-bind "$qa/../connection_status.py" /connection_status.py \
-            /usr/bin/python3 -IB /fixture.py /worker > "$OUT/first-claim.json"
+          for scenario in first manual crowded; do
+            bwrap --unshare-all --clearenv --die-with-parent --new-session \
+              --ro-bind /usr /usr --ro-bind /etc /etc --proc /proc --dev /dev --tmpfs /tmp \
+              --symlink usr/bin /bin --symlink usr/lib /lib --symlink usr/lib64 /lib64 \
+              --setenv PATH /usr/bin --chdir /tmp --ro-bind "$dir/immich-folder-watch-worker" /worker \
+              --ro-bind "$qa/first_claim.py" /fixture.py --ro-bind "$qa/../connection_stop.py" /connection_stop.py \
+              --ro-bind "$qa/../connection_status.py" /connection_status.py \
+              /usr/bin/python3 -IB /fixture.py /worker --case "$scenario" > "$OUT/$scenario-claim.json"
+          done
           read -r worker _ < <(sha256sum "$dir/immich-folder-watch-worker")
           jq -e --arg worker "$worker" '.workerSha256 == $worker and .control == false
                  and .postedBodies == 1 and .acknowledgedBodies == 1 and .unchangedAfterRestart == 1
                  and .checks.missingClaim.changedDataHome == true and .checks.missingBoth.refusedSecondImport == true
                  and .heldWriterPreserved == true and .donorPreserved == true' "$OUT/first-claim.json"
+          jq -e --arg worker "$worker" '.workerSha256 == $worker and .control == false and .case == "manual"
+                 and .postedBodies == 1 and .acknowledgedBodies == 1 and .unchangedAfterRestart == 1
+                 and .checks.missingBoth.changedDataHome == true and .checks.missingBothAfterStop.refusedSecondImport == true
+                 and .heldWriterPreserved == true and .donorPreserved == true' "$OUT/manual-claim.json"
+          jq -e --arg worker "$worker" '.workerSha256 == $worker and .control == false and .case == "crowded"
+                 and .unrelatedFiles == 4097 and .enumerationLimitRefusals == 0 and .implicitOpened == true
+                 and .backgroundSelected == true and .independentOpened == true and .unrelatedFilesPreserved == true
+                 and .donorAndRegistryPreserved == true and .originalProfilePreserved == true' "$OUT/crowded-claim.json"
           bwrap --unshare-all --clearenv --die-with-parent --new-session \
             --ro-bind /usr /usr --ro-bind /etc /etc --proc /proc --dev /dev --tmpfs /tmp \
             --symlink usr/bin /bin --symlink usr/lib /lib --symlink usr/lib64 /lib64 \
@@ -221,6 +231,8 @@ jobs:
             artifacts/rust/candidate/profile_albums.json
             artifacts/rust/candidate/successor-flush.json
             artifacts/rust/candidate/first-claim.json
+            artifacts/rust/candidate/manual-claim.json
+            artifacts/rust/candidate/crowded-claim.json
             artifacts/rust/candidate/successor-wal.json
           if-no-files-found: error
           retention-days: 14

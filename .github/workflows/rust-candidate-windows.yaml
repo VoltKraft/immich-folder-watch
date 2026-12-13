@@ -225,6 +225,10 @@ jobs:
           name: windows-linked-${{ matrix.arch }}-${{ github.sha }}
           path: artifacts/linked
 
+      - name: Check the x64 handover observer with synthetic receipts
+        if: matrix.arch == 'x64'
+        run: python3 -B -m unittest discover -s tools/rust-qa/prototype/shipping-handover/windows -p test_first_registration.py
+
       - name: Verify upgrade detection, process refusal and every installed file
         shell: bash
         run: |
