@@ -22,9 +22,11 @@ def fixture():
     german = dict(errorHeading='Synchronisationsfehler', reason=PENDING['DE'],
                   heading='Letzter Durchlauf', summary=PENDING['GERMAN'])
     popup = dict(pid=77, hwnd=203, surface='visible Shell accessibility element')
+    states = ['Collapsed', 'Expanded', 'Collapsed', 'Expanded']
     phases = dict(prepare=dict(editor, summary=PENDING['EMPTY'], watcherPid=300),
                   pending=dict(editor, overview=english, popup=dict(popup, message=PENDING['WARNING'])),
-                  languages=dict(editor, german=german, englishAgain=english.copy(), reloadedWhilePaused=True),
+                  languages=dict(editor, german=german, englishAgain=english.copy(), reloadedWhilePaused=True,
+                                 toGerman=states, toEnglish=states.copy()),
                   retry=dict(editor, summary=PENDING['UPLOADED'], popup=dict(popup, message=PENDING['COMPLETE'])))
     return dict(phases=phases, shown=dict(prepare=0, pending=1, languages=1, retry=2, quit=2),
                 before=dict(master='Off', dnd='On'), switches=dict(master='On', dnd='Off'),
@@ -60,6 +62,8 @@ class PendingScan(unittest.TestCase):
         report = fixture()
         for path, value in [
                 ('phases.prepare.watcherPid', 0), ('phases.languages.editorPid', 206),
+                ('phases.languages.toGerman', ['Collapsed', 'Expanded']),
+                ('phases.languages.toEnglish', ['Collapsed', 'Expanded'] * 3),
                 ('phases.languages.window', 100), ('phases.pending.workerCount', 1),
                 ('phases.pending.overview.heading', 'Letzter Durchlauf'),
                 ('phases.languages.german.errorHeading', 'Sync error'),

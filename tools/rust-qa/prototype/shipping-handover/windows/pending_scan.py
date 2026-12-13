@@ -40,6 +40,8 @@ def verify(report, login):
     german = dict(errorHeading='Synchronisationsfehler', reason=DE, heading='Letzter Durchlauf', summary=GERMAN)
     assert phases['pending']['overview'] == english
     assert phases['languages']['german'] == german and phases['languages']['englishAgain'] == english
+    for change in ('toGerman', 'toEnglish'):
+        assert phases['languages'][change] == ['Collapsed', 'Expanded', 'Collapsed', 'Expanded']
     assert phases['languages']['reloadedWhilePaused'] is True
     assert phases['retry']['summary'] == UPLOADED and report['quitExit'] == 0
     for name, body in [('pending', WARNING), ('retry', COMPLETE)]:

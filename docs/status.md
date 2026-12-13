@@ -5463,6 +5463,24 @@ destroyed the key and removed the encrypted disk and scratch directory.
 | `win-language-01/result.json` | `e06fc0942d3041e8d9f95cd90030097a9f486ba7f90e299b1ac2567d982c6e5f` |
 | `win-language-01/installation.json` | `14710a27701a4d29a1ee780a773e62fa3cb7ae5128dd47ab84f628783279f60a` |
 
+### Accessible settings lists after e9d077f7
+
+The [pointer comparison](#windows-manual-scan-and-language-control-at-e1b3b728)
+isolated the failure. AccessKit for Windows 0.35.2 advertises expansion
+for a combo box but rejects the action without an explicit state.
+The original [editor](../rust/desktop/src/app.rs) returned no expanded
+state in a regression test. The shared choice control now exposes the
+state of the actual egui popup and applies the requested action to that
+popup. Repeated requests preserve its state. Disabled controls ignore them.
+
+All 102 desktop tests, formatting, Clippy and the local build passed.
+The host ran 152 driver tests including the separate disk reserve case
+and 63 Windows observer tests. The
+[revised guest check](../tools/rust-qa/windows-local/desktop-connection/README.md#manual-scan-in-two-languages-on-windows)
+requires the Windows provider to report both expansions and the intervening
+collapse in each language. Repeat on the new native packages before
+accepting the correction.
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

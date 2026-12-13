@@ -423,7 +423,12 @@ before requesting a second scan of the stable file.
 
 Read `pendingScan` in `native-com1-result.json`. Compare the raw labels
 in `phases`, the warning and completion banners, the single upload hash,
-the original NTFS file ID, the mapping and the account clock. The
+the original NTFS file ID, the mapping and the account clock. In
+`phases.languages`, require both `toGerman` and `toEnglish` to report
+Collapsed, Expanded, Collapsed and Expanded in order. Each expansion must
+show the target choice. This checks Windows UI Automation directly.
+Use the [pointer observer at 9a9fe755](https://github.com/VoltKraft/immich-folder-watch/blob/9a9fe755/tools/rust-qa/prototype/shipping-handover/windows/pending_scan.ps1)
+only to repeat the earlier pointer control. The
 cumulative `shown` counts should be 0 after Stop, 1 after the pending
 scan, 1 after reload, 2 after retry and 2 after Quit. These count
 Explorer show callbacks only. Banner text comes from the visible Shell

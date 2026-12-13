@@ -2986,7 +2986,7 @@ fn select_choice<'a>(
         .find(|(entry, _)| *entry == value)
         .map_or(value, |(_, title)| *title);
     let mut changed = None;
-    egui::ComboBox::from_label(tr(ui, label))
+    let response = egui::ComboBox::from_label(tr(ui, label))
         .selected_text(tr(ui, selected))
         .show_ui(ui, |ui| {
             for &(entry, title) in choices {
@@ -2994,8 +2994,113 @@ fn select_choice<'a>(
                     changed = Some(entry);
                 }
             }
-        });
+        })
+        .response;
+    expose_choice_popup(&response);
     changed
+}
+
+fn expose_choice_popup(response: &egui::Response) {
+    use egui::accesskit::Action::{Collapse, Expand};
+
+    // The Windows provider requires an explicit state even when the
+    // control has the ComboBox role. Keep the ordinary egui menu as the
+    // single source of truth for pointer, keyboard and accessibility.
+    let ctx = &response.ctx;
+    let id = response.id;
+    let open = egui::ComboBox::is_open(ctx, id);
+    ctx.accesskit_node_builder(id, |node| {
+        node.set_expanded(open);
+        if response.enabled() {
+            node.add_action(if open { Collapse } else { Expand });
+        }
+    });
+    if !response.enabled() {
+        return;
+    }
+    let mut requested = None;
+    ctx.input_mut(|input| {
+        input.consume_accesskit_action_requests(id, |request| {
+            match request.action {
+                Expand => requested = Some(true),
+                Collapse => requested = Some(false),
+                _ => return false,
+            }
+            true
+        });
+    });
+    if let Some(desired) = requested
+        && desired != open
+    {
+        let popup = egui::Popup::default_response_id(response);
+        if desired {
+            egui::Popup::open_id(ctx, popup);
+        } else {
+            egui::Popup::close_id(ctx, popup);
+        }
+        ctx.request_repaint();
+    }
+}
+
+#[test]
+fn settings_combo_exposes_and_honors_expand_and_collapse() {
+    use egui::accesskit::{Action, ActionRequest, Role, TreeId};
+
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    let frame = |request, enabled| {
+        let mut input = egui::RawInput::default();
+        if let Some((target_node, action)) = request {
+            input
+                .events
+                .push(egui::Event::AccessKitActionRequest(ActionRequest {
+                    action,
+                    target_node,
+                    target_tree: TreeId::ROOT,
+                    data: None,
+                }));
+        }
+        let mut output = ctx.run_ui(input, |ui| {
+            egui::CentralPanel::default().show(ui, |ui| {
+                ui.add_enabled_ui(enabled, |ui| {
+                    let choices = [("en", "English"), ("de", "Deutsch")];
+                    assert_eq!(select_choice(ui, "Language", "en", &choices), None);
+                });
+            });
+        });
+        let tree = output.platform_output.accesskit_update.take().unwrap();
+        output.drop_without_applying_deltas();
+        let (id, combo) = tree
+            .nodes
+            .iter()
+            .find(|(_, n)| n.role() == Role::ComboBox)
+            .unwrap();
+        let menu = tree.nodes.iter().any(|(_, n)| n.role() == Role::ListBox);
+        assert_eq!(
+            combo.supports_action(Action::Expand),
+            enabled && combo.is_expanded() == Some(false)
+        );
+        assert_eq!(
+            combo.supports_action(Action::Collapse),
+            enabled && combo.is_expanded() == Some(true)
+        );
+        (*id, combo.is_expanded(), menu)
+    };
+    let (id, state, menu) = frame(None, true);
+    assert_eq!((state, menu), (Some(false), false));
+    for (action, open) in [
+        (Action::Expand, true),
+        (Action::Expand, true),
+        (Action::Collapse, false),
+        (Action::Collapse, false),
+    ] {
+        frame(Some((id, action)), true);
+        // The popup has an initial sizing pass before it becomes visible.
+        frame(None, true);
+        assert_eq!(frame(None, true), (id, Some(open), open));
+    }
+    frame(Some((id, Action::Expand)), false);
+    assert_eq!(frame(None, true), (id, Some(false), false));
 }
 
 fn list_field(ui: &mut Ui, object: &mut Map<String, Value>, key: &str, label: &str) -> bool {

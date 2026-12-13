@@ -58,17 +58,34 @@ function Confirm-Idle {
     throw "Worker still active in $mode"
 }
 
+function Wait-LanguageState($language,$expected){
+    $end=(Get-Date).AddSeconds(6)
+    do{
+        $node=Find-Control $language 'ComboBox'
+        if($node){
+            $pattern=$node.GetCurrentPattern([Windows.Automation.ExpandCollapsePattern]::Pattern)
+            $current=[string]$pattern.Current.ExpandCollapseState
+            if($current -ceq $expected){return $current}
+        }
+        Start-Sleep -Milliseconds 100
+    }until((Get-Date) -ge $end)
+    throw "Expected $language to be $expected, saw $current"
+}
+
 function Switch-Draft($settings,$language,$choice,$overview){
     Use-SettingsControl (Wait-Label $app @($settings) -Exact) 'Select'
-    # This combo exposes ExpandCollapse but rejects Expand. Click the
-    # measured combo, not the adjacent text label with the same name.
-    $combo=(Scroll-To $language 'ComboBox').Current
-    if($combo.ProcessId -ne $app.Id -or $combo.IsOffscreen -or -not $combo.IsEnabled){
-        throw 'Expected the original visible Language combo box'
+    $null=Scroll-To $language 'ComboBox'
+    Wait-LanguageState $language 'Collapsed'
+    foreach($action in 'Expand','Collapse','Expand'){
+        Use-SettingsControl (Scroll-To $language 'ComboBox') $action
+        if($action -eq 'Expand'){
+            Wait-LanguageState $language 'Expanded'
+            $null=Wait-Label $app @($choice) -Exact
+        }else{
+            Wait-LanguageState $language 'Collapsed'
+        }
     }
-    $box=$combo.BoundingRectangle
-    [NativeEditor]::Click($app.Id,[int]($box.Left+$box.Width/2),[int]($box.Top+$box.Height/2))
-    Click-Label $app @($choice)
+    Use-SettingsControl (Wait-Label $app @($choice) -Exact) 'Select'
     Use-SettingsControl (Wait-Label $app @($overview) -Exact) 'Select'
 }
 
@@ -123,10 +140,10 @@ switch($mode){
     }
     'languages' {
         $null=Confirm-Idle
-        Switch-Draft 'Settings' 'Language' 'Deutsch' 'Übersicht'
+        $result.toGerman=@(Switch-Draft 'Settings' 'Language' 'Deutsch' 'Übersicht')
         $result.german=Wait-PausedScan $true
         $null=Confirm-Idle
-        Switch-Draft 'Einstellungen' 'Sprache' 'English' 'Overview'
+        $result.toEnglish=@(Switch-Draft 'Einstellungen' 'Sprache' 'English' 'Overview')
         $result.englishAgain=Wait-PausedScan $false
         $null=Confirm-Idle
         Click-Label $app @('Reload saved profile')

@@ -19,6 +19,9 @@ heading before retrying. Keep the editor open for both language changes.
 Use the [standalone Windows language trial](../../tools/rust-qa/windows-local/desktop-connection/README.md#manual-scan-in-two-languages-on-windows)
 for the pending file. The portable login test checks the two saved
 languages in separate profiles and leaves this additional test out.
+At `e1b3b728` [the pointer path passed but Expand failed](../status.md#windows-manual-scan-and-language-control-at-e1b3b728).
+In the successor require UI Automation to expand, collapse and reopen
+the Language combo box in each direction without a pointer fallback.
 
 Use the [installed Flatpak history comparison](../../tools/rust-qa/prototype/flatpak/README.md#existing-transfer-history-after-a-path-change)
 with `6d89e7d4` as the failing control. Require two preserved rows in
