@@ -846,7 +846,10 @@ upload and the saved log from that session.
   replay the separate screen capture against the notification history from the same job.
   Preserve the [original job CPU and member working sets](docs/rust/rw02-windows-window.md#process-accounting-for-the-same-host-wpf-budget)
   in the three-trial WPF budget. On the local Windows x64 VM use the [installed WPF and ordinary GUI comparison](tools/rust-qa/windows-local/performance.md) with the original ETW observers. Compare Windows renderer timings with the same host's WPF reference and
-  qualify the [GDI control](tools/rust-qa/windows-gdi-control/README.md)
+  run the [packaged Windows comparison](tools/rust-qa/windows-local/desktop-connection/product_budget/README.md)
+  and the [installed GNOME comparison](tools/rust-qa/performance/product/README.md)
+  without a concurrent build. Preserve missing scan and presentation results.
+  Qualify the [GDI control](tools/rust-qa/windows-gdi-control/README.md)
   with observed screen pixels and independent file activity.
   Use the [Windows x64 frame observer](tools/rust-qa/windows-frame-cost/README.md)
   to diagnose scan response delays. Compare the ordinary GUI with the same-host WPF limits.

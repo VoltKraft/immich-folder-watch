@@ -1,0 +1,121 @@
+"""Replay the COM1 evidence on any host, without native processes or network access."""
+from hashlib import sha256
+import json
+from pathlib import Path
+import runpy
+from types import SimpleNamespace
+import unittest
+
+
+O = SimpleNamespace(**runpy.run_path(str(Path(__file__).with_name('observer.py'))))
+POLICY = O.rules()
+HZ = 10_000_000
+PAIR = {O.GUI: '1' * 64, O.WORKER: '2' * 64}
+INPUTS = dict(trial='product-budget', revision='3' * 40, packageSha256='4' * 64,
+              files={'app/' + name: value for name, value in PAIR.items()})
+DESKTOP = dict(user='ifw-ui', administrator=False, fs='NTFS', session=2)
+CONSOLE = dict(windowStation='WinSta0', stationVisible=True, session=2, activeConsoleSession=2,
+               wts=dict(session=2, connectionState=0, lockFlags=1), threadDesktop='Default',
+               inputDesktop='Default', threadReceivesInput=True, inputObjectReceivesInput=True)
+
+
+def sample(index, subject, admitted):
+    start = (1000 + index * 100) * HZ
+    pid = 12340 + index
+    rust = subject == 'rust'
+    members = {str(pid): dict(parent=99, image=O.GUI if rust else O.WPF, creation100ns=start)}
+    if rust:
+        members[str(pid + 10)] = dict(parent=pid, image=O.WORKER, creation100ns=start + 1)
+    memory = {key: 50 * 1048576 for key in members}
+    memory[str(pid)] = (50 if rust else 100) * 1048576
+
+    def idle(offset):
+        begin = start + offset * HZ
+        job = [[100_000 * i, memory.copy()] for i in range(62)]
+        return dict(span=[begin, begin + 15 * HZ], job=job)
+
+    requests = []
+    for i, t in enumerate([2, 3, 23, 43] + [44 + i for i in range(16)]):
+        begin = start + HZ * t
+        requests.append(['reopen' if i % 2 else 'close', begin, begin + HZ // 100, 987654])
+    control = dict(reopenControls=[1, 3], providers=['DXGI' if rust else 'D3D9'], idleCounts=dict(visible=0, hidden=0))
+    return dict(pid=pid, initialHwnd=987654, workerPid=pid + 10, watcherReady=True, reconciliations=2,
+                startupQpc=[start, start + HZ], members=members, requests=requests,
+                calibration=[[requests[i][1], requests[i][2] + HZ * 3 // 4] for i in (1, 3)],
+                presentation=control if admitted else dict(reason='START_ERROR 5'), visible=idle(7), hidden=idle(27))
+
+
+def report(admitted=True, slow=False):
+    trials = {'wpf': [], 'rust': []}
+    for i in range(6):
+        subject = 'wpf' if i < 3 else 'rust'
+        row = sample(i, subject, admitted)
+        if subject == 'rust' and slow:
+            row['startupQpc'][1] += HZ // 2
+        row['metrics'] = O.evidence(row, subject, HZ, POLICY, admitted)
+        trials[subject].append(row)
+    fixed = O.freeze(trials['wpf'], POLICY)
+    result = dict(standardUser=True, architecture='AMD64', sourceRevision=INPUTS['revision'],
+                  packageSha256=INPUTS['packageSha256'], sha256=PAIR, reference=O.reference().observer_receipt(),
+                  cleanupConfirmed=True, console=CONSOLE, returnedConsole=CONSOLE, scanUnavailable='No scan gate',
+                  frequency=HZ, etw=dict(present=dict(admitted=admitted), files=dict(admitted=False)),
+                  trials=trials, budget=fixed, budgetSha256=sha256(O.encoded(fixed)).hexdigest())
+    result.update(O.comparison(result, POLICY))
+    return json.loads(O.encoded(result))
+
+
+class ObservationTests(unittest.TestCase):
+    def test_partial_is_transportable_and_fails_qualification(self):
+        data = report()
+        self.assertLess(len(O.encoded(data)), 131072)
+        self.assertEqual(data['missing'], ['scan_close_p95_ms', 'scan_reopen_p95_ms'])
+        self.assertEqual(data['comparison']['startup_ms'], dict(maximum=1200, candidate=1000, passed=True))
+        self.assertEqual(data['comparison']['hidden_working_set_mib']['maximum'], 110)
+        self.assertEqual(data['comparison']['visible_present_per_second']['maximum'], .067)
+        self.assertEqual(data['comparison']['idle_close_p95_ms']['maximum'], 20)
+        with self.assertRaisesRegex(RuntimeError, 'partial'):
+            O.verify(INPUTS, DESKTOP, data)
+
+    def test_denied_etw_never_becomes_zero(self):
+        data = report(admitted=False)
+        self.assertEqual(len(data['missing']), 4)
+        self.assertIsNone(data['comparison']['visible_present_per_second']['candidate'])
+        with self.assertRaisesRegex(RuntimeError, 'partial'):
+            O.verify(INPUTS, DESKTOP, data)
+
+    def test_violation_wins_over_missing(self):
+        data = report(slow=True)
+        self.assertEqual(data['overBudget'], ['startup_ms'])
+        with self.assertRaisesRegex(RuntimeError, 'over-budget'):
+            O.verify(INPUTS, DESKTOP, data)
+
+    def test_unqualified_controls_and_wrong_subject_are_rejected(self):
+        for mutate in (
+            lambda row: row['calibration'].pop(),
+            lambda row: row['presentation']['reopenControls'].__setitem__(1, 0),
+            lambda row: row['hidden']['job'][1][1].pop(str(row['workerPid'])),
+            lambda row: row['visible']['span'].__setitem__(1, row['visible']['span'][1] - 1),
+            lambda row: row['requests'].pop(),
+            lambda row: row['members'][str(row['workerPid'])].update(parent=0),
+            lambda row: row.update(watcherReady=False),
+            lambda row: row['metrics'].update(scan_close_p95_ms=0),
+        ):
+            data = report()
+            mutate(data['trials']['rust'][0])
+            with self.assertRaises(ValueError):
+                O.verify(INPUTS, DESKTOP, data)
+
+    def test_budget_and_verdict_must_match_raw_trials(self):
+        data = report()
+        data['budget']['maximums']['startup_ms'] += 1
+        data['budgetSha256'] = sha256(O.encoded(data['budget'])).hexdigest()
+        with self.assertRaisesRegex(ValueError, 'frozen WPF'):
+            O.verify(INPUTS, DESKTOP, data)
+        data = report()
+        data.update(status='within-limits', missing=[])
+        with self.assertRaisesRegex(ValueError, 'verdict'):
+            O.verify(INPUTS, DESKTOP, data)
+
+
+if __name__ == '__main__':
+    unittest.main()

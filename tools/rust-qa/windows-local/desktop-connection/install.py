@@ -73,6 +73,7 @@ GUIDED_STAGES = {
     'guided-return': ('install', 'remove', 'reinstall'),
     'guided-repeat': ('install', 'remove', 'reinstall', 'remove-again'),
 }
+SHIPPING_STAGES = {**GUIDED_STAGES, 'product-budget': ('install',)}
 DEFERRED_OBSERVERS = (*GUIDED_STAGES, 'build-language', 'three-folders', 'real-immich-https', 'real-immich-video', 'offline-connection', 'prototype-msi', 'installed-cutover')
 FIRST_LAUNCH = ('real-immich', 'real-immich-https')
 
@@ -115,6 +116,8 @@ def observer_files(job, trial, output, *, compare_albums=False, compare_inventor
                    check_login_connection=False, check_tray_restart=False, check_build_language=False, check_realtime_history=False, log_target=False, service_inputs=(), service_profile_guards=False, check_login_peer=False, check_upload_new_replacement=False, check_encoded_inventory=False,
                    check_cleanup_permissions=False):
     files = {}
+    if trial == 'product-budget':
+        return runpy.run_path(str(HERE/'product_budget/observer.py'))['stage'](job)
     if trial == 'ntfs-unlink':
         return files  # Staged with the selected workspace harnesses.
     if trial == 'upload-new-in-place':
@@ -465,17 +468,21 @@ def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=N
     if space_control or first_start_control:
         volume = runpy.run_path(str(HERE/'hot_space.py'))['create'](root)
         write_json(seed/'hot-space.json', volume)
-    if trial in GUIDED_STAGES:
+    if trial in SHIPPING_STAGES:
         release = json.loads((REPO/'tools/RustCompatibilityOracle/installed/release.json').read_bytes())['assets']['windows-x64']
         if (msi.stat().st_size != release['bytes'] or bootstrap.digest(msi) != release['sha256']
-                or release['sha256'] != MSI_SHA or bootstrap.digest(powershell) != PWSH_SHA):
+                or release['sha256'] != MSI_SHA or trial in GUIDED_STAGES and bootstrap.digest(powershell) != PWSH_SHA):
             raise ValueError('Different archived release MSI or PowerShell x64 editor observer.')
         with tempfile.TemporaryDirectory(dir=root) as temp:
             release_dir = Path(temp)
             shutil.copyfile(msi,release_dir/'shipping.msi')
             make_dvd(root/'shipping.iso','IFWMSI304',release_dir)
         shipping = dict(msiSha256=MSI_SHA,bytes=release['bytes'],asset=release['id'],
-                        discSha256=bootstrap.digest(root/'shipping.iso'),powershellSha256=PWSH_SHA)
+                        discSha256=bootstrap.digest(root/'shipping.iso'))
+        if trial == 'product-budget':
+            (seed/'install-only').touch()
+        else:
+            shipping['powershellSha256'] = PWSH_SHA
         shutil.copyfile(HERE/'shipping_msi.ps1',seed/'shipping_msi.ps1')
         if trial == 'guided-repeat':
             (seed/'repeat-import').touch()
@@ -617,7 +624,7 @@ def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=N
             inputs['hotJournalControl']['spaceVolume'] = volume
             inputs['hotJournalControl']['spaceWorker'] = add_worker_control(
                 job, 'hot-journal-control/space-worker', *space_control, files, version='space-worker')
-    if trial in GUIDED_STAGES:
+    if trial in SHIPPING_STAGES:
         inputs['shipping'] = shipping
     if trial in DEFERRED_OBSERVERS:
         with tempfile.TemporaryDirectory(dir=root) as temp:
@@ -692,7 +699,7 @@ def launch(root, iso, max_file, drive, trial, disk_options=(), *, hot_space=Fals
     if hot_space:
         args.extend(['-drive', 'if=none,id=hot-ntfs,format=raw,cache=writethrough,file=hot-space.ntfs',
                      '-device', 'usb-storage,id=hot-usb,drive=hot-ntfs,removable=on'])
-    if trial in GUIDED_STAGES:
+    if trial in SHIPPING_STAGES:
         args.extend(['-drive','if=none,id=shipping,format=raw,media=cdrom,readonly=on,file=shipping.iso',
                      '-device','ide-cd,id=shipping-disc,drive=shipping,bus=ide.4'])
     # The supervisor owns this foreground helper and its private process group.
@@ -791,6 +798,9 @@ def validate_result(inputs, desktop, result):
             or not desktop['session'] or not desktop['explorer']
             or not desktop['preparationMediumAbsent'] or not desktop['logonCleanup']):
         raise RuntimeError('Guest identity or runtime inputs do not match the pinned trial.')
+    if inputs['trial'] == 'product-budget':
+        runpy.run_path(str(HERE/'product_budget/observer.py'))['verify'](inputs, desktop, result)
+        return
     if inputs['trial'] == 'ntfs-unlink':
         runpy.run_path(str(HERE/'ntfs_unlink.py'))['verify'](inputs, result)
         return
@@ -957,6 +967,8 @@ def record_desktop_result(inputs, stats, result):
 
 
 def require_combined_checks(inputs, stats):
+    if inputs['trial'] == 'product-budget' and stats.get('productBudgetAccepted') is not True:
+        raise RuntimeError(stats.get('productBudgetError', 'Missing the native product budget comparison.'))
     if paired_notebook(inputs) and stats.get('jobNotebookAccepted') is not True:
         raise RuntimeError(stats.get('jobNotebookError', 'Missing the requested Job Notebook comparison.'))
     if inputs.get('checkUploadNewReplacement') and stats.get('uploadNewReplacementAccepted') is not True:
@@ -1001,10 +1013,37 @@ def save_cleanup_permissions(output, inputs, stats, phase, details):
         stats['cleanupPermissionsAccepted'] = True
 
 
+def check_budget_install(inputs, stats):
+    """Only the fixed WPF 3.0.4 installation may precede the single standard-user attempt."""
+    receipts = stats.get('shippingReceipts', {})
+    if (set(receipts) != {'install'} or stats.get('budgetInstalledBeforeLogin') is not True
+            or stats.get('budgetAttempt') != '1' or stats.get('observerFailures') or stats.get('retryInputs')):
+        raise RuntimeError('Expected one clean Windows product budget run after the shipping installation.')
+    msi = receipts['install']
+    if (msi['stage'] != 'install' or msi['exitCode'] != 0 or msi['productState'] != 5
+            or msi['imagePresent'] is not True or msi['msiSha256'] != MSI_SHA or inputs['shipping']['msiSha256'] != MSI_SHA
+            or msi['productCode'] != '{50554B02-DB63-4388-A959-8F0B25856F5A}'
+            or msi['wpfSha256'] != 'b8354424bd6c6eba133bb7939ce0de42afbe234bcbb77853b30c25dd645f8675'
+            or not re.fullmatch(r'S-1-5-21-\d+-\d+-\d+-500', msi['actorSid'])
+            or not re.fullmatch('[a-f0-9]{64}', msi['logSha256']) or msi['authenticode'] != 'NotSigned'):
+        raise RuntimeError('The installed WPF image or 3.0.4 shipping MSI receipt differs.')
+
+
 def save_result(output, inputs, stats, details):
     payload = base64.b64decode(details, validate=True)
     result = json.loads(payload)
-    if inputs['trial'] in ('upload-new-in-place', 'ntfs-unlink'):
+    if inputs['trial'] == 'product-budget':
+        native = output/'native-com1-result.json'
+        native.write_bytes(payload)
+        stats['nativeDesktopSha256'] = bootstrap.digest(native)
+        # A failed comparison must still return its raw evidence and shut Windows down normally.
+        try:
+            check_budget_install(inputs, stats)
+            validate_result(inputs, stats['desktop'], result)
+        except (AssertionError, AttributeError, KeyError, TypeError, IndexError, ValueError, RuntimeError) as error:
+            stats['productBudgetError'] = f'{type(error).__name__}: {error}'
+        stats['productBudgetAccepted'] = 'productBudgetError' not in stats
+    elif inputs['trial'] in ('upload-new-in-place', 'ntfs-unlink'):
         native = output/('native-ntfs-unlink.json' if inputs['trial'] == 'ntfs-unlink'
                          else 'native-ntfs-upload-new-in-place.json')
         native.write_bytes(payload)
@@ -1039,7 +1078,7 @@ def save_result(output, inputs, stats, details):
                 raise RuntimeError('The inventory comparison must follow this exact guided desktop result.')
             stats['inventoryComparisonAccepted'] = True
     write_json(output/'result.json', result)
-    stats['uiResultAccepted'] = stats.get('ntfsComparisonAccepted', True)
+    stats['uiResultAccepted'] = stats.get('ntfsComparisonAccepted', True) and stats.get('productBudgetAccepted', True)
     return result
 
 
@@ -1363,10 +1402,10 @@ def observe(root, output, iso, inputs, stats, requested, backend, console_login=
                     if (phase == b'MEMBERSHIP' and inputs['trial']=='guided-handover' and 'membershipControl' in inputs
                             and 'nativeMembershipSha256' not in stats):
                         save_guided_membership(output, inputs, stats, details)
-                    if phase == b'MSI' and inputs['trial'] in GUIDED_STAGES:
+                    if phase == b'MSI' and inputs['trial'] in SHIPPING_STAGES:
                         record = json.loads(details)
                         stage = record['stage']
-                        if stage not in GUIDED_STAGES[inputs['trial']]:
+                        if stage not in SHIPPING_STAGES[inputs['trial']]:
                             raise ValueError('Unexpected shipping MSI receipt.')
                         receipts = stats.setdefault('shippingReceipts',{})
                         if receipts.setdefault(stage,record) != record:
@@ -1379,11 +1418,15 @@ def observe(root, output, iso, inputs, stats, requested, backend, console_login=
                         stats['seedEjected'] = True
                     if phase == b'READY' and 'desktop' not in stats:
                         stats['desktop'] = json.loads(details)
+                        if inputs['trial'] == 'product-budget':
+                            stats['budgetInstalledBeforeLogin'] = 'install' in stats.get('shippingReceipts', {})
                         if inputs.get('serviceRdpGuard'):
                             rdp = runpy.run_path(str(HERE/'service_rdp.py'))
                             rdp_client = stack.enter_context(rdp['client'](monitor, root, stats['desktop'], console_login))
                         write_json(output / 'desktop-ready.json', dict(desktop=stats['desktop'], scratch=str(root),
                                    availableHost=memory, freeTmpfs=free, elapsedSeconds=elapsed))
+                    if phase == b'ATTEMPT' and inputs['trial'] == 'product-budget':
+                        stats['budgetAttempt'] = details.decode('ascii')
                     if phase == b'OBSERVER64':
                         failed, encoded = details.split(b' ',1)
                         if failed not in (b'1',b'2',b'3'):
@@ -1396,6 +1439,12 @@ def observe(root, output, iso, inputs, stats, requested, backend, console_login=
                     if phase in (b'ERROR', b'ERROR64'):
                         diag = base64.b64decode(details, validate=True) if phase == b'ERROR64' else details
                         message = diag.decode('utf-8', errors='replace')
+                        if inputs['trial'] == 'product-budget' and 'desktop' in stats:
+                            stats['productBudgetAccepted'] = False
+                            stats['productBudgetError'] = message
+                            if stop is None:
+                                stop = shutdown_guest()
+                            continue
                         if rdp_client is None:
                             raise RuntimeError(message)
                         stop_failed_rdp(message)
@@ -1517,7 +1566,7 @@ def observe(root, output, iso, inputs, stats, requested, backend, console_login=
                                for event in stats['shutdownEvents']):
                         raise RuntimeError('The desktop test completed without a confirmed guest shutdown.')
                     if result is None:
-                        raise RuntimeError(stats.get('rdpError', 'The guest exited before producing the UI result.'))
+                        raise RuntimeError(stats.get('productBudgetError') or stats.get('rdpError', 'The guest exited before producing the UI result.'))
                     return
                 limit = 50*60 if inputs['trial'] in DEFERRED_OBSERVERS else 35*60
                 if 'syncInventoryControl' in inputs:
@@ -1557,7 +1606,7 @@ def observe(root, output, iso, inputs, stats, requested, backend, console_login=
                 failures = stats.get('observerFailures',{})
                 supplied = stats.setdefault('retryInputs',{})
                 next_attempt = str(len(supplied)+2)
-                if retry.exists() and str(len(supplied)+1) in failures and int(next_attempt) <= 4:
+                if inputs['trial'] != 'product-budget' and retry.exists() and str(len(supplied)+1) in failures and int(next_attempt) <= 4:
                     retry.unlink()
                     directory = root / ('retry-inputs-'+next_attempt)
                     supplied[next_attempt] = observer_files(directory, inputs['trial'], output,
@@ -1609,7 +1658,7 @@ def observe(root, output, iso, inputs, stats, requested, backend, console_login=
         finally:
             early.close()
         stats['elapsedSeconds'] = round(time.monotonic()-started,1)
-        if not stats.get('uiResultAccepted'):
+        if not stats.get('uiResultAccepted') and 'productBudgetAccepted' not in stats:
             try:
                 for phase, details in serial_records(root):
                     if phase == b'READY':
@@ -1628,7 +1677,7 @@ def main():
     parser.add_argument('--guest-ram-mib', type=int, choices=(2048, 3072, 4096), default=DEFAULT_GUEST_RAM_MIB,
                         help='fixed Windows guest RAM in MiB (default 2048)')
     parser.add_argument('--trial', choices=('connection-history','connection-details','log-target','tray-restart','real-immich','desktop-consumer','offline-membership',
-                                          'membership-interruption','upload-new-in-place','ntfs-unlink','album-selection','cleanup-permissions',*DEFERRED_OBSERVERS), default='connection-history')
+                                          'membership-interruption','upload-new-in-place','ntfs-unlink','album-selection','cleanup-permissions','product-budget',*DEFERRED_OBSERVERS), default='connection-history')
     parser.add_argument('--log-target-control', nargs=2, type=Path, metavar=('OLD_ZIP','OLD_RECEIPT'),
                         help='Compare the archived worker before the foreign-target editor trial')
     parser.add_argument('--check-tray-restart', action='store_true',
@@ -1788,6 +1837,10 @@ def main():
         parser.error('The hot journal trial uses the first installed-WPF handover.')
     if args.hot_space_control and not args.hot_journal_control:
         parser.error('Use --hot-space-control with --hot-journal-control.')
+    if args.trial == 'product-budget' and (not args.msi or args.powershell):
+        parser.error('The product budget trial needs the pinned shipping --msi without --powershell.')
+    if args.trial == 'product-budget' and args.guest_ram_mib != 3072:
+        parser.error('Match the Windows performance reference with --guest-ram-mib 3072.')
     if args.trial in (*GUIDED_STAGES, 'installed-cutover'):
         storage = ('ram-zstd', 'encrypted-local') if args.trial in ('guided-handover','guided-repeat','installed-cutover') else ('ram-zstd',)
         if not args.msi or not args.powershell or args.storage not in storage:
@@ -1847,6 +1900,8 @@ def main():
                     staging += 2*(args.consumer_build/'job-notebook.exe').stat().st_size
                 if args.trial in GUIDED_STAGES:
                     staging += 2*(args.msi.stat().st_size + args.powershell.stat().st_size)
+                if args.trial == 'product-budget':
+                    staging += 2*args.msi.stat().st_size
                 previous = args.first_start_control or args.batch_control or args.album_control or args.sync_inventory_control or args.membership_control or args.connection_control or args.hot_journal_control or args.log_target_control
                 if args.hot_space_control or args.first_start_control:
                     staging += 32*1024**2
