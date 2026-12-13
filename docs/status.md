@@ -5990,6 +5990,27 @@ and successor rows after two reopens.
 | `registration-01/evidence.sha256` | `ec7cd9836de74daf54e1c43c042ea5faaf17588c019649d897c695e41e34d94a` |
 | `registration-offline-01/evidence.sha256` | `8659bb490a33f94cff0c5909fa62bf4da545c219be99fced2a4e3541f32fb37b` |
 
+### Interrupted large imports at 78c47669
+
+The [six large WAL cases](../tools/rust-qa/prototype/shipping-handover/imported_tombstone.md#interrupt-a-large-wal-import-before-the-first-seal)
+used 134,397,952-byte databases and 8,272-byte WALs. Stop points were
+the reservation and the two hard-link windows for the snapshot and
+manifest. With the original staged file, each first restart uploaded
+the replacement once and the next uploaded nothing. The first seal,
+YAML, full mapping and clock rows matched. With a byte-identical
+substitute, both scans held the file. Returning the original after
+these scans retained the hold and the two intervening backups. This
+case requires independent verification of the correct history before
+any recovery. The observer preserved the entire displaced SQLite family.
+All nine small ordinary controls, four small WAL controls and four
+seal tests passed.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `large-interruption-01/evidence.sha256` | `c03084ec9942ad2dd95f98a456f8b0bd153d07920a8c6fa897409c6dd36b2a57` |
+| `large-interruption-01/comparison.json` | `fe394ab9282875cadde744281387166b56a470951203cd92d71ab71835dc9829` |
+| `large-interruption-01/large-02.json` | `84fe80b041f0ee961e3554eaf8384fb550fc057067a60aa76da10911fe2093e7` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

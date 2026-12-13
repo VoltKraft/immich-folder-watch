@@ -101,3 +101,59 @@ presence at the end of the trial. Use a fresh run for seal evidence.
 Run `python3 -IB tools/rust-qa/prototype/shipping-handover/test_imported_tombstone.py`
 to check that the observer detects a new inode with identical bytes,
 damaged manifest fields and altered rows or settings under a new seal.
+
+## Interrupt a large WAL import before the first seal
+
+Use the [Linux interruption supervisor](imported_interruption.md) with
+`--large --wal`. Its existing `--wal` option alone still runs the four
+small hard-link cases. Use a fresh private directory on a healthy local
+filesystem for `checks`, with several GiB free. Set `worker` to the verified
+Linux x64 executable. The following command uses one CPU and limits the
+test scope, including the disk cache, to 1,000 MiB.
+
+```bash
+set -euo pipefail
+umask 077
+qa=tools/rust-qa/prototype/shipping-handover
+mkdir "$checks/scratch"
+printf '127.0.0.1 localhost\n' > "$checks/hosts"
+printf 'tester:x:%s:%s:Test:/tmp:/bin/false\n' "$(id -u)" "$(id -g)" > "$checks/passwd"
+gcc -fPIC -shared -O2 -Wall -Wextra -Werror "$qa/imported_interruption.c" -o "$checks/interruption.so"
+cpu=$(awk '/^Cpus_allowed_list:/{split($2,a,/[-,]/);print a[1]}' /proc/self/status)
+systemd-run --user --scope --quiet -p MemoryMax=1000M -p MemorySwapMax=0 -p CPUQuota=100% -- \
+  taskset -c "$cpu" bwrap --unshare-all --die-with-parent --clearenv --setenv PATH /usr/bin --setenv HOME /tmp \
+  --ro-bind /usr /usr --symlink usr/bin /bin --symlink usr/lib /lib --symlink usr/lib64 /lib64 \
+  --ro-bind /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt \
+  --ro-bind "$checks/hosts" /etc/hosts --ro-bind "$checks/passwd" /etc/passwd --proc /proc --dev /dev \
+  --bind "$checks/scratch" /tmp --ro-bind "$worker" /worker --ro-bind "$qa/first_claim.py" /first_claim.py \
+  --ro-bind "$qa/../connection_stop.py" /connection_stop.py --ro-bind "$qa/../connection_status.py" /connection_status.py \
+  --ro-bind "$qa/imported_interruption.py" /fixture.py --ro-bind "$checks/interruption.so" /observer.so \
+  --ro-bind "$qa/imported_tombstone.py" /imported_tombstone.py --ro-bind "$qa/../sync_flow.py" /sync_flow.py \
+  --chdir /tmp python3 -IB /fixture.py /worker /observer.so --large --wal > "$checks/result.partial"
+rmdir "$checks/scratch"
+mv "$checks/result.partial" "$checks/result.json"
+```
+
+In all six cases the import has already checkpointed the donor WAL into
+the standalone active database. The supervisor stops the first worker
+after reservation or while the snapshot or manifest has both hard links.
+Check the committed rows, IDs, clock and YAML before and after each stop.
+For each unchanged database, expect one upload and none on restart.
+Check `initialSeal` for the reserved generation. At the two link stops
+the incomplete directory must survive separately with both names intact.
+
+With an identical replacement inode, expect two refusals and no upload.
+Each refused start writes an ordinary sealed backup. Keep both backups and
+move the entire replacement database family aside before putting the
+original inode back. The third scan must preserve the two seals and hold
+the filename again. The [first checkpoint check](../../../../rust/apps/immich-folder-watch/src/worker/legacy_import.rs)
+requires the original database and no intervening ordinary backup history.
+Check `restoredOriginal` and `retainedCopy` for the observed boundary.
+
+At `78c47669` all six cases passed with 134,397,952-byte databases.
+The three replacement profiles each retained a zero-byte WAL and a
+32,768-byte SHM beside the replacement before the original was returned.
+The first attempt assumed a standalone database after refusal. The
+corrected observer compares the complete family on a disposable copy.
+The report `checks/large-interruption-01/large-02.json` has SHA-256
+`84fe80b041f0ee961e3554eaf8384fb550fc057067a60aa76da10911fe2093e7`.

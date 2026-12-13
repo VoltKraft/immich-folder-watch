@@ -714,7 +714,11 @@ upload and the saved log from that session.
   after reservation, after publishing the snapshot and after sealing the
   first backup. Also stop while both hard links to the snapshot or manifest
   exist. Compare both file identities and bytes after two restarts with
-  the controls and an identical database replacement. After [a backward clock change](tools/rust-qa/prototype/shipping-handover/imported_clock.md)
+  the controls and an identical database replacement. For a
+  [large WAL import](tools/rust-qa/prototype/shipping-handover/imported_tombstone.md#interrupt-a-large-wal-import-before-the-first-seal)
+  also check the original database after two refused starts with its
+  replacement. Preserve both intervening backups and the complete
+  replacement database family. After [a backward clock change](tools/rust-qa/prototype/shipping-handover/imported_clock.md)
   check four restarts and seven distinct sealed backups in each profile.
   For [ordinary mapping writes](tools/rust-qa/storage/README.md#exchanging-ordinary-mapped-entries),
   run both writer orders and verify row IDs, the pending repair and account history after reopen.

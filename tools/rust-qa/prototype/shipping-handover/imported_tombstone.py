@@ -63,7 +63,7 @@ def mapping(path, *, main_only=False):
 
 
 def database_family(directory):
-    return {p.name: dict(size=p.stat().st_size, sha256=hashlib.sha256(p.read_bytes()).hexdigest())
+    return {p.name: dict(size=p.stat().st_size, sha256=digest(p))
             for p in sorted(directory.glob('sync-state.db*'))}
 
 
@@ -75,10 +75,21 @@ def digest(path):
 def stopped_history(path):
     """Compare every column and row ID in the closed, standalone donor and its first backup."""
     assert not any(path.parent.glob(path.name + '-*'))
-    with closing(sqlite3.connect(path.as_uri() + '?mode=ro&immutable=1', uri=True)) as db:
+    return history_rows(path, '?mode=ro&immutable=1')
+
+
+def history_rows(path, options):
+    with closing(sqlite3.connect(path.as_uri() + options, uri=True)) as db:
         assert db.execute('PRAGMA integrity_check').fetchall() == [('ok',)]
         return tuple(db.execute('SELECT rowid,* FROM ' + table).fetchall()
                      for table in ('sync_entries', 'sync_account_status'))
+
+
+def current_history(path):
+    """Startup may create new WAL sidecars. Inspect only a disposable copy of the complete family."""
+    with tempfile.TemporaryDirectory(dir='/tmp') as tmp:
+        copy_database(path, Path(tmp))
+        return history_rows(Path(tmp)/path.name, '?mode=ro')
 
 
 def initial_seal(profile, profile_id, donor, config_hash, history, size):
@@ -121,7 +132,7 @@ def pad_database(db):
 
 
 def trial(home, worker, peer, *, save, extra_tick, control, intervention, interrupt=None, after_scan=None, wal=False,
-          large=False, after_scans=None):
+          large=False, after_scans=None, restore_original=None):
     env = private_environment(home)
     seed, media = home/'seed', home/'media'
     media.mkdir(mode=0o700)
@@ -219,6 +230,8 @@ def trial(home, worker, peer, *, save, extra_tick, control, intervention, interr
         history = stopped_history(source)
         assert stopped_history(database) == history
         config_hash = digest(active/'config.yaml')
+        assert result['importedProfile']['configSha256'] == digest(donor/'config.yaml')
+        assert config_hash == (saved if save else draft)['revision']
 
     if intervention == 'replaced':
         former = home/'before.db'
@@ -255,8 +268,14 @@ def trial(home, worker, peer, *, save, extra_tick, control, intervention, interr
         assert peer.assets['remote-id']['trashed'] and peer.originals == ['remote-id']
         assert not (peer.trash or peer.creates or peer.renames or peer.removals)
         if large:
+            assert digest(active/'config.yaml') == config_hash
             if intervention == 'replaced':
                 assert not (profile/CHECKPOINT).exists()
+            elif intervention == 'after-reservation':
+                # The interrupted generation is absent or unsealed. The interruption
+                # observer checks the original reservation and any retained pair.
+                assert blocked and interrupt is not None and (profile/CHECKPOINT).is_file()
+                assert current_history(database) == history
             else:
                 sealed = initial_seal(profile, draft['profileId'], result['importedProfile']['sourceGeneration'],
                                       config_hash, history, evidence['databaseBytes'])
@@ -269,6 +288,13 @@ def trial(home, worker, peer, *, save, extra_tick, control, intervention, interr
             after_scan()
     checkpoint = (profile/CHECKPOINT).is_file()
     assert checkpoint == (intervention in (None, 'after-reservation') and not missing_provenance)
+    if restore_original is not None:
+        assert large and wal and blocked and intervention == 'after-reservation'
+        evidence['restoredOriginal'] = restore_original(call)
+        assert current_history(database) == history and digest(active/'config.yaml') == config_hash
+        assert snapshot(media) == files and snapshot(donor) == donor_files
+        assert not peer.uploads and peer.originals == ['remote-id'] and peer.assets['remote-id']['trashed']
+        assert not (peer.trash or peer.creates or peer.renames or peer.removals)
     if after_scans is not None:
         assert not blocked
         evidence['shippingReturn'] = after_scans(call, profile, media, saved if save else draft, clock)

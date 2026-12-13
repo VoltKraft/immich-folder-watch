@@ -274,6 +274,11 @@ Repeat the [NTFS comparison](../../tools/rust-qa/windows-local/desktop-connectio
 with three separate profiles. Require both the standalone and the
 WAL-only large removal marks. Compare each replacement and its
 original donor after two starts with the [Linux result](../status.md#large-imports-on-linux-at-78c47669).
+Use the [two MSI upgrade pairs](../status.md#package-checks-at-78c47669)
+in separate guests for 0.2.2121 and standalone 0.1.4 to 0.2.2126.
+Independently check the [compiler disc](../../tools/rust-qa/prototype/offline/windows/README.md)
+and [MSI disc](../../tools/rust-qa/prototype/msi/offline-msi.md#preparation-at-78c47669)
+in disconnected guests.
 
 For [47f0cd28](candidate-artifacts.md#accessible-settings-lists-at-47f0cd28)
 use [the matching workspace](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49152485266/artifacts/16692696897)
@@ -533,6 +538,10 @@ Use the separate migration trials for older application formats.
    and Nautilus for the log location check.
 
 ### Return to the signed Linux desktop
+
+Before the desktop switch, repeat the [archived profile checks](../status.md#archived-profiles-and-registration-at-78c47669)
+and [large WAL interruption cases](../status.md#interrupted-large-imports-at-78c47669).
+Preserve all backup generations when checking a substituted database.
 
 Use the [signed 3.0.4 fixture and reviewed runtime](../../tools/rust-qa/prototype/shipping-handover/README.md#import-into-a-writable-gnome-profile-and-return-to-net)
 in a disposable account. Keep the matching extracted portable pair in
