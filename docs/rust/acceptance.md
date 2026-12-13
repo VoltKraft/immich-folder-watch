@@ -19,8 +19,8 @@ establish that the Rust release package built successfully.
 
 | Experimental target | Required build | Rust release evidence |
 | --- | --- | --- |
-| Windows ARM64 | ARM64 MSI | [Private build and inventory](candidate-artifacts.md#first-registration-control-at-63f54660) passed at `63f54660` |
-| Linux ARM64 | aarch64 Flatpak | [Private build and reimport](candidate-artifacts.md#first-registration-control-at-63f54660) passed at `63f54660` |
+| Windows ARM64 | ARM64 MSI | [Private build and inventory](candidate-artifacts.md#manual-import-control-at-9c2f5565) passed at `9c2f5565` |
+| Linux ARM64 | aarch64 Flatpak | [Private build and reimport](candidate-artifacts.md#manual-import-control-at-9c2f5565) passed at `9c2f5565` |
 
 Keep ARM64 test failures, unavailable environments and untested behavior
 visible as diagnostics. They do not block release on their own. Never
@@ -29,6 +29,14 @@ native acceptance. The [Windows ARM64 observations](#deferred-windows-arm64-test
 remain available for follow-up.
 
 ## Candidate build evidence
+
+The [manual first import at 9c2f5565](../status.md#manual-import-and-crowded-data-directory-at-9c2f5565)
+allowed duplicate uploads after registration loss. The corrected
+worker at `f68b7bef` passed locally. Verify both packaged x64 workers.
+The [NTFS and Linux comparisons](../status.md#windows-ntfs-and-linux-transfer-comparison-at-63f54660)
+at `63f54660` agreed on seven transfer fixtures and 15 album cases.
+The [two offline Linux rebuilds](../status.md#ubuntu-native-object-comparison-at-63f54660)
+matched that revision, including the independent SQLite and ring check.
 
 The [four packages at 63f54660](candidate-artifacts.md#first-registration-control-at-63f54660)
 are controls. The [competing writer trial](../status.md#concurrent-first-imports-at-63f54660)
@@ -2665,6 +2673,15 @@ original report is
 [Windows x64 compiler archives](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46257896577).
 
 #### Linux Digest proxy findings
+
+At [9c2f5565](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49067676108)
+the [Linux SARIF](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49067676108/artifacts/16657372535)
+named all 241 files but counted one extraction error at the Windows
+alias assertion in `successor.rs:1040`. It reported both Digest hashes
+and no cleartext URL finding. The [Windows SARIF](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49067676108/artifacts/16656889255)
+matched all 241 sources and completed 40 queries with zero alerts.
+Both jobs failed with a type inference consistency diagnostic.
+Require a new complete scan before comparing security results.
 
 At [63f54660](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49065233190)
 the revised memory allowance let both scans complete 40 queries over

@@ -1431,8 +1431,9 @@ This rules out using `63f54660` as a release candidate.
 
 At `f25afd81` the first import persists a second record before publication.
 It can veto a conflicting selection. Only the original registration can
-admit a writer. With both files unavailable, the visible imported directory
-still blocks a second switch in the same data home. Recovery of an older
+admit a writer. With both files unavailable, the suggested desktop name
+still blocks a second switch in the same data home. A custom name
+[needed a further correction](#manual-import-and-crowded-data-directory-at-9c2f5565). Recovery of an older
 copy with all registration records lost and its data home moved elsewhere
 remains outside this observation.
 
@@ -1502,6 +1503,145 @@ port. It rejected HTTP with the exception disabled. The Linux gate at
 | `gnome-budget/probe-pair-01/result.json` | `2ea8f96dea5f5059f3fa90c11815fd4030725d12d159c0c159cfab8a0d1d224c` |
 | `close-mailbox-01/result.json` | `6ccf2e1fe6f034b458edff6b7c3155e03545c7787fc0daf792748aac0f9b2606` |
 | `http-revised/replay.trace` | `7c963aa7e47b049536731d3f7d3da9dfbcf58d113cac3da6ea265790d029cbe9` |
+
+### Windows NTFS and Linux transfer comparison at 63f54660
+
+The [local NTFS comparison](../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md)
+ran on a fresh encrypted Windows x64 disk with 3,072 MiB RAM and no
+network adapter. The standard account passed all nine native tests,
+seven album cases and seven transfer fixtures. Both cancellation cases,
+the surviving link, replacement, offline edit and both removal timings
+passed. The Linux x64 worker from the same commit passed the same
+transfer verifier in a private loopback namespace. Its first Stop run
+lacked the adjacent revision file in the namespace. The retry included
+the original package file and reused the other six complete reports.
+
+Both workers retained the mapping on Stop, preserved the clock on a
+refused download, matched both cross-source orders and protected copies
+during overlapping deletion. The four upload-new cases and four retried
+downloads passed. Each of the 15 album cases had the same local outcome
+on both systems, with no server mutation. All temporary profiles were
+removed. The guest acknowledged shutdown after 1,230.4 seconds. The
+host removed the scratch directory and encrypted disk and destroyed the
+ephemeral key. Btrfs stayed at 725 historical corruption errors with
+all other device counters at zero.
+
+| Evidence under `63f54660` in `local-1213/checks/` | SHA-256 |
+| --- | --- |
+| `win-ntfs-01/native-ntfs-unlink.json` | `bc8192a2ee1c95d75005ff6eaa995a075de7a70e849e1c34fed8e286972729a6` |
+| `win-ntfs-01/result.json` | `2e50df3478c6190ea3c7614331fc4417a2e18ca51bcea971ccf949d64dc8b0af` |
+| `win-ntfs-01/installation.json` | `c924ff56b57009c96e620c9fc61c8dff82181cd478e3d76a5eeb4f9774195d74` |
+| `transfer-seven/verified.json` | `1d92cfd553604977c99be2ce0e96ab2cc7590e67573664b12eafcadbe093fc59` |
+
+### Ubuntu native object comparison at 63f54660
+
+The [offline package replay](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49067672162)
+and [separate native link capture](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49067672159)
+ran from `9c2f5565` with the original inputs of `63f54660`. Both
+six-entry manifests matched the retained input ZIP and extracted
+packages. The native package lists matched. The locally verified link
+report matched the original compiler receipt and both shipped executable
+hashes. The observer checked 22 SQLite crate files and 391 ring files.
+For the worker it traced 1,875 SQLite and 90 ring text sections. The
+byte comparison covered 1,777,420 identical bytes and separately
+accounted for 39 linker instruction changes and 100,180 relocation
+bytes. The ring test library contributed no retained code. This covers
+the two selected libraries on Linux x64. The remaining platform and
+licensing checks are open.
+
+| Evidence under `9c2f5565` in `local-1213/checks/` | SHA-256 |
+| --- | --- |
+| `hosted-49067672162/archive.zip` | `6ccdfb3f407042e7f5ac45b6dcb1ac940d9778435e42e5936cc0378e994ce9cd` |
+| `hosted-49067672159/archive.zip` | `035b5ef00f302744823bff92f9e21c125ee3f3e4066afb8ed782213c6b83652f` |
+| `hosted-49067672159/link/linked-objects.json` | `e475de86b1d64743176a32c86e9525ee68293cac27854d0ac941d05fc95b8120` |
+
+### Manual import and crowded data directory at 9c2f5565
+
+The [Linux x64 package](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49067672107)
+passed the suggested first import with one upload, interrupted flushes,
+older reservations and the WAL-only donor. The claim that any visible
+first copy protected the data home at `f25afd81` was too broad.
+[Two new controls](../tools/rust-qa/prototype/shipping-handover/README.md#lose-the-first-registration-during-an-upload)
+failed on the packaged worker. With both records temporarily unavailable
+and a previously published custom name in the same data home, a second
+writer submitted the same 68-byte original. Only one request was
+acknowledged. After a refused first import, 4,097 unrelated files beside
+the empty registry's candidate profiles caused four enumeration refusals.
+
+At `f68b7bef` a separate transfer lock protects the full synchronization
+session, including the final database drain. It is also held before
+first staging and through publication. A direct, readable imported
+sibling can veto a second first import even after shutdown. With an
+empty registry the marker budget excludes unrelated files. The bounds
+on staged receipts and on an unavailable predecessor remain in force.
+
+The local worker `4f3786ec6880eef3cb1f33f7d2df692315b65ab02e185b741fb538d4b485d8ce`
+passed both first names, the live alternate data home, the stopped
+manual copy and all four crowded-directory operations. Each upload
+produced one body, one acknowledgement, one mapping and one unchanged
+file on restart. The other profile, original files and donor survived.
+Both interrupted flushes and WAL recovery passed again. All 42 worker
+tests, formatting and Clippy passed. This assumes a stable registry
+directory and lock file. An older running binary cannot acquire a lock
+it does not implement. With all records missing, a stopped copy in a
+different parent remains undiscoverable. Repeat on both x64 packages.
+
+| Evidence under `9c2f5565` in `local-1213/checks/` | SHA-256 |
+| --- | --- |
+| `first-claim-fixed-1/held.json` | `e2ddd4b8d7fd64757e78842965e60f3e5df1503aee6bdd58a6a9c71283eb7670` |
+| `manual-control-package-1/manual.json` | `5a211b17303a072c4cd7aa7a1049b8d592ff4e8c44484a8e5024e9778a6a893d` |
+| `manual-control-package-1/crowded.json` | `0f933d29304c6e0092e88ba9859fa8f04b8cc2f9802d60015de81423e7590b66` |
+| `manual-fixed-debug-3/manual.json` | `5860d8593cf398bc6eec621252bcfd013b65a29f02bba21c14f0de35491e79fa` |
+| `manual-fixed-debug-3/crowded.json` | `009f78a8ee759bf1cae067974e22e99641113a8ef4f3d2744cd25eee482d907a` |
+| `manual-final/successor-flush.json` | `3a65d801deddd42ebb9ecf6a1025210b9a9f4d03acac2f3798949fa776e1b109` |
+| `manual-final/successor-wal.json` | `720c9ba5f722f48741ac856824429270ccbf5762ff3cd9e97404da0f99fa0d8d` |
+
+### Installed GNOME and package comparison at 9c2f5565
+
+All [four private packages](rust/candidate-artifacts.md#manual-import-control-at-9c2f5565)
+built from the same commit. Both Windows inventories passed, including
+the repeat process guard hashes. The x64 MSI matched all ten portable
+payload entries. Missing or changed content, a different revision and a
+different repeat digest were refused. Both the 0.1.4 and 0.2.1978 pairs
+passed local media verification. The Windows source kit passed source
+replay offline on Linux. Native Windows compilation remains separate.
+
+Independent x64 Flatpak reimport confirmed 13 files, 1,809 original
+notices, 346 Cargo packages, 460 SPDX packages and five fonts. Both
+[hosted GNOME runs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49067672107)
+passed. The local [installed GNOME comparison](../tools/rust-qa/performance/product/README.md)
+verified both evidence manifests and the signed 3.0.4 reference.
+Three trials per product included six scan launches over 100,000
+synthetic entries. No VM, local build or package download overlapped.
+
+Ten of eleven limits passed with all measurements present. Closing
+during a scan took 28.421 ms at p95 against 25.568 ms. Reopening took
+13.234 ms against 31.187 ms. Startup took 333.291 ms. Median resident
+memory was 140.297 MiB visible and 140.301 MiB hidden. Each idle
+interval used 0.067% of one core with no damage or rendering. The
+session bus again reported exhausted inotify capacity. The isolated
+session logged a broken pipe during teardown. The comparison completed
+and returned failure for the close latency.
+
+At `ea05ae46` the X11 editor requests a maximum frame latency of two
+on surfaces advertising Mailbox. The driver can clamp the request.
+Wayland keeps its original depth. All 80 desktop tests and Clippy
+passed. GNOME Shell 51.2 reopened the retained X11 editor 24 times
+and quit normally with the local worker. This functional check does
+not measure installed timing. Repeat with the next original Flatpak.
+
+The [Linux and Windows CodeQL reports](rust/acceptance.md#linux-digest-proxy-findings)
+both reported non-unique inferred types. Linux counted 240 files
+without errors and one error expanding the Windows alias assertion.
+At `ea931a33` both targets type-check this call, and only Windows
+executes the assertion. The 42 local worker tests and Clippy passed.
+
+| Evidence under `9c2f5565` in `local-1213/checks/` | SHA-256 |
+| --- | --- |
+| `independent-inventory.json` | `e55276d5596f7435b037a389790ef19fb5b2609f8b4a2bec749f31aa33ec62c2` |
+| `gnome-budget/probe-pair-01/result.json` | `a435c068233b1803f50779b4c3fd1fa6bf4a96a0e37a153ae0ff4f2d73cfbc93` |
+| `gnome-budget/probe-pair-01/evidence.sha256` | `6e8ec37b5848a94b1987a3f195a01f189dcd8734255750124d4032bccf95f7f2` |
+| `close-mailbox-two-images-01/result.json` | `5110ff99a81eed689a821c874684d3f981d08014f9ea4a30740ebcfd1e819dea` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

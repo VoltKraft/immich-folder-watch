@@ -1,5 +1,28 @@
 # Private Rust candidate artifacts
 
+## Manual import control at 9c2f5565
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49067672207)
+and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49067672107)
+passed at `9c2f55657fc4bab7fcbfaaf87162adfb2e9d042b`.
+All [20 original archives](candidate-9c2f5565.sha256) matched Actions.
+Both installer inventories and both Flatpak reimports passed. Both
+process guards reproduced exactly. The [manual import control](../status.md#manual-import-and-crowded-data-directory-at-9c2f5565)
+and the installed GNOME close latency prevent acceptance.
+
+| Private package | SHA-256 |
+| --- | --- |
+| Windows x64 MSI 0.2.1986 | `fb3fc08be429a0ef9c63f6f9376fc8164523c01d2fe39ffc920620bdf3ae9c97` |
+| Windows ARM64 MSI 0.2.1986 (experimental) | `219867fd3ba5c588337ccd07add8300462015efff16835d8e92a0d359c384649` |
+| Linux x64 Flatpak | `895ddf26d11f0baaecf8240cb247f3283d8be101f203482710a36b49c6bc0b31` |
+| Linux ARM64 Flatpak (experimental) | `baa22e79878e42e616678deba40bd479f1ebaf637539417b140b8264e151f82c` |
+
+The [Windows x64 workspace](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49067672041/artifacts/16656089810)
+matched SHA-256 `ad4e1026d2ad54cce86bebec026f0b8c4b453193497302bb2dade65bf9814b38`.
+The portable ZIP matched `c1cb3efb3e18e53d8fce11dae086428072c3cd5f505ac1a142831e890ca8960a`.
+Use x64 ProductCode `{06134AC5-5660-59B5-AF5F-646E5CFB47EA}` and
+the authenticated 0.2.1978 and 0.1.4 predecessors on separate guests.
+
 ## First registration control at 63f54660
 
 The [Windows](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49065229277)

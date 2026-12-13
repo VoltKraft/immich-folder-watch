@@ -1,5 +1,13 @@
 # Private x64 candidate checks
 
+Use `9c2f5565` for the [manual first import and large directory controls](../status.md#manual-import-and-crowded-data-directory-at-9c2f5565).
+Run [all three first registration cases](../../tools/rust-qa/prototype/shipping-handover/README.md#lose-the-first-registration-during-an-upload)
+on the replacement. Require a single upload with the alternate data home,
+refusal after shutdown in the same parent and a normal launch among
+4,097 unrelated files. On Windows check the manual name with the
+original NTFS identities and an unavailable transfer lock during the
+guided second handover. Record the lock test separately from a live upload.
+
 Use the [0.2.1978 packages](candidate-artifacts.md#first-registration-control-at-63f54660)
 as controls. The x64 ProductCode is `{5A3C51E0-7BCC-5B98-BD65-168DC6F27D7C}`.
 For the [first registration comparison](../../tools/rust-qa/prototype/shipping-handover/README.md#lose-the-first-registration-during-an-upload),
