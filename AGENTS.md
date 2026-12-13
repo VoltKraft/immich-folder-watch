@@ -278,6 +278,8 @@ before and after freeing space in the same profile.
 For same-folder rename changes, run the [257-photo trial](tools/rust-qa/prototype/large_folder_moves.py)
 and verify [local removal beyond the first 256 files](tools/rust-qa/prototype/large_folder_deletion.py)
 against a surviving outside link, a replacement and a restarted watcher.
+If the desktop account cannot register an inotify watch, retain its
+diagnostic and repeat the [GNOME deletion with a separate UID](tools/rust-qa/prototype/gnome-inventory-uid.md#remove-the-257th-photo).
 For [large upload folders](tools/rust-qa/prototype/README.md#upload-all-from-a-large-local-folder),
 check the filtered source, the first ordered batch of 100,001 JPEGs and the
 reopened mapping history on both packaged x64 workers. On GNOME use

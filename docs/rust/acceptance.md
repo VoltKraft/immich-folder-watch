@@ -44,6 +44,11 @@ SPDX conclusions open. Native Windows execution, offline guest rebuilds,
 MSI upgrades, remaining desktop checks and final review are separate.
 The [eleven installed Flatpak checks](../status.md#installed-flatpak-and-protected-folders-at-1782c07f)
 passed, including both interrupted path edits and rollback after trash.
+The [HTTPS photo, video and portal login](../status.md#gnome-https-transfers-and-flatpak-login-selection-at-1782c07f),
+[album switch and space recovery](../status.md#gnome-album-selection-and-download-reserve-at-1782c07f)
+and [desktop queue checks](../status.md#native-gnome-removal-and-queue-checks-at-1782c07f)
+passed. The 257th unlink required a separate UID with available
+inotify watches. The portal launches do not cover a full login.
 
 The [Linux x64 worker at 1782c07f](../status.md#large-imports-and-combined-recovery-at-1782c07f)
 passed the twenty recovery cases, including all four combinations that

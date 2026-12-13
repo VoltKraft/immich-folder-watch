@@ -1,4 +1,4 @@
-"""Run GNOME final inventory or folder scope under a separate Linux x64 inotify UID."""
+"""Run GNOME inventory, folder scope or large deletion under a separate Linux x64 inotify UID."""
 import argparse
 from contextlib import ExitStack
 import ctypes
@@ -20,7 +20,14 @@ EDITOR = "immich-folder-watch"
 WORKER = EDITOR + "-worker"
 SCRIPTS = ("gnome_inventory_uid.py", "gnome_desktop.py", "gnome_scan.py", "gnome_final_inventory.py", "sync_flow.py",
            "worker_flow.py", "native_watch.py", "upload_new_final_inventory.py", "upload_new_stop.py")
-SCOPE_SCRIPTS = ("gnome_folder_scope.py", "gnome_logs.py", "accepted_clock.py")
+SCOPE = ("--new-folder-scope", "root")
+DELETION = ("--large-deletion", "trash")
+EXTRA_SCRIPTS = {
+    (): (),
+    SCOPE: ("gnome_folder_scope.py", "gnome_logs.py", "accepted_clock.py"),
+    DELETION: ("gnome_large_deletion.py", "large_folder_deletion.py", "large_folder_moves.py",
+               "gnome_logs.py", "accepted_clock.py"),
+}
 SYSTEM = ("/usr/bin", "/usr/lib64", "/usr/libexec", "/usr/share", "/etc/fonts", "/etc/ld.so.cache")
 ICD = "/usr/share/vulkan/icd.d/lvp_icd.x86_64.json"
 ETC = {"passwd": "observer:x:65532:65532:Test user:/tmp:/bin/false\n", "group": "observer:x:65532:\n",
@@ -32,7 +39,7 @@ def digest(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
-def stage(area, exe, folder_scope=False):
+def stage(area, exe, case=()):
     """Match the copied siblings to the portable checksums before sharing the disposable copies."""
     image = runpy.run_path(str(HERE / "native_watch_container.py"))["IMAGE"]
     payload = area / "trial"
@@ -41,7 +48,7 @@ def stage(area, exe, folder_scope=False):
     if exe.name != EDITOR:
         raise ValueError("Supply the packaged Linux editor")
     inputs = {}
-    scripts = SCRIPTS + SCOPE_SCRIPTS if folder_scope else SCRIPTS
+    scripts = SCRIPTS + EXTRA_SCRIPTS[case]
     for name in (EDITOR, WORKER, "REVISION.txt", *scripts):
         source = (HERE if name in scripts else exe.parent) / name
         target = payload / name
@@ -60,7 +67,7 @@ def stage(area, exe, folder_scope=False):
     return dict(image=image, uid=65532, sourceRevision=revision, inputs=inputs, systemPaths=SYSTEM)
 
 
-def command(area, image, preflight, folder_scope=False):
+def command(area, image, preflight, case=()):
     """Only private copies receive SELinux labels. Host system paths exclude nested mounts."""
     args = ["docker", "run", "--rm", "--pull=never", "--network=none", "--read-only", "--log-driver=none",
             "--user", "65532:65532", "--cap-drop=ALL", "--security-opt=no-new-privileges",
@@ -74,7 +81,7 @@ def command(area, image, preflight, folder_scope=False):
     for name in ETC:
         args += ["--volume", f"{area}/{name}:/etc/{name}:ro,Z"]
     return [*args, image, "/usr/bin/timeout", "220", "/usr/bin/python3", "-B", "/trial/gnome_inventory_uid.py",
-            "--inside-preflight" if preflight else "--inside", *(["--new-folder-scope", "root"] if folder_scope else [])]
+            "--inside-preflight" if preflight else "--inside", *case]
 
 
 def probe():
@@ -117,14 +124,16 @@ def probe():
                 python=sys.version.split()[0], capabilities=0, network="loopback")
 
 
-def inside(preflight, folder_scope=False):
+def inside(preflight, case=()):
     """Leave session logs and private profiles on tmpfs. Return only the bounded trial report."""
     report = dict(preflight=probe())
-    if folder_scope:
+    if case == SCOPE:
         import gnome_folder_scope
+    elif case == DELETION:
+        import gnome_large_deletion
     if not preflight:
         output = Path("/tmp/observation")
-        flags = ["--new-folder-scope", "root"] if folder_scope else ["--check-final-inventory"]
+        flags = case or ("--check-final-inventory",)
         process = subprocess.run([sys.executable, "-B", HERE / "gnome_desktop.py", "--exe", HERE / EDITOR,
                                   *flags, "--output", output], capture_output=True, timeout=200)
         if process.returncode:
@@ -163,7 +172,24 @@ def verify_scope(result, inputs):
         raise ValueError("Unexpected new folder scope result")
 
 
-def run(exe, output, preflight, folder_scope=False):
+def verify_deletion(result, inputs):
+    """Check that the 257th photo alone reached recoverable trash across restart."""
+    expected = {name: inputs[name] for name in (EDITOR, WORKER)}
+    before, after = result["before"], result["after"]
+    pids = result["watcherPids"]
+    if (result["sha256"] != expected or result["protocol"] != "Wayland" or result["normalQuit"] is not True
+            or len(pids) != 2 or not all(type(p) is int and p > 0 for p in pids) or pids[0] == pids[1]
+            or result["initialFiles"] != 257 or result["otherOriginalsUnchanged"] != 256
+            or result["initialHandles"] != {"count": 256, "tail": False}
+            or len(before) != 5 or before[1:] != ["photo-256", "Large Album", 0, None]
+            or len(after) != 5 or after[:3] != before[:3] or after[3] != 1 or not after[4]
+            or result["trashed"] is not True
+            or result["mutations"] != [["DELETE", "/api/assets", {"ids": ["photo-256"], "force": False}]]
+            or result["afterRestartLabel"] != "0 uploaded  ·  0 downloaded  ·  256 unchanged  ·  0 pending  ·  0 failed"):
+        raise ValueError("Unexpected large deletion result")
+
+
+def run(exe, output, preflight, case=()):
     output.mkdir(mode=0o700)
 
     def save(name, value):
@@ -171,9 +197,9 @@ def run(exe, output, preflight, folder_scope=False):
 
     with tempfile.TemporaryDirectory(prefix="ifw-gnome-inventory-") as private:
         area = Path(private)
-        receipt = stage(area, exe, folder_scope)
+        receipt = stage(area, exe, case)
         save("inputs.json", receipt)
-        result = subprocess.run(command(area, receipt["image"], preflight, folder_scope), check=True, stdout=subprocess.PIPE,
+        result = subprocess.run(command(area, receipt["image"], preflight, case), check=True, stdout=subprocess.PIPE,
                                 timeout=245)
         report = json.loads(result.stdout)
         save("preflight.json", report["preflight"])
@@ -181,19 +207,22 @@ def run(exe, output, preflight, folder_scope=False):
             save("failure.json", report["failure"])
             raise RuntimeError(f"GNOME inventory failed at {report['failure']['frames']}")
         if not preflight:
-            check = verify_scope if folder_scope else verify
+            check = {(): verify, SCOPE: verify_scope, DELETION: verify_deletion}[case]
             check(report["result"], receipt["inputs"])
             save("result.json", report["result"])
 
 
 if __name__ == "__main__":
-    if sys.argv[1:2] in (["--inside"], ["--inside-preflight"]) and sys.argv[2:] in ([], ["--new-folder-scope", "root"]):
-        inside(sys.argv[1] == "--inside-preflight", bool(sys.argv[2:]))
+    if sys.argv[1:2] in (["--inside"], ["--inside-preflight"]) and tuple(sys.argv[2:]) in EXTRA_SCRIPTS:
+        inside(sys.argv[1] == "--inside-preflight", tuple(sys.argv[2:]))
     else:
         parser = argparse.ArgumentParser(description=__doc__)
         parser.add_argument("--exe", type=Path, required=True, help="Extracted Linux x64 editor beside the worker")
         parser.add_argument("--output", type=Path, required=True, help="New private evidence directory")
         parser.add_argument("--preflight", action="store_true", help="Check container prerequisites without starting GNOME")
-        parser.add_argument("--new-folder-scope", choices=["root"], help="Check the default folder and explicit opt-in")
+        cases = parser.add_mutually_exclusive_group()
+        cases.add_argument("--large-deletion", choices=["trash"], help="Check unlink of the 257th photo")
+        cases.add_argument("--new-folder-scope", choices=["root"], help="Check the default folder and explicit opt-in")
         options = parser.parse_args()
-        run(options.exe, options.output, options.preflight, options.new_folder_scope == "root")
+        case = DELETION if options.large_deletion else SCOPE if options.new_folder_scope else ()
+        run(options.exe, options.output, options.preflight, case)

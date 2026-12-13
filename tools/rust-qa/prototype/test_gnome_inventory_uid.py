@@ -90,13 +90,13 @@ class GnomeInventoryUidTests(unittest.TestCase):
     def test_scope_command_stages_only_its_additional_dependencies(self):
         area = self.root / "private"
         area.mkdir()
-        receipt = trial.stage(area, self.exe, folder_scope=True)
+        receipt = trial.stage(area, self.exe, case=trial.SCOPE)
         expected = set(trial.SCRIPTS) | {"gnome_folder_scope.py", "gnome_logs.py", "accepted_clock.py"}
         self.assertEqual(receipt["inputs"].keys(), expected | self.package.keys())
         for name in expected:
             self.assertEqual(receipt["inputs"][name], trial.digest(trial.HERE / name))
         for preflight in (True, False):
-            command = trial.command(area, receipt["image"], preflight, folder_scope=True)
+            command = trial.command(area, receipt["image"], preflight, case=trial.SCOPE)
             self.assertEqual(command[-3:], ["--inside-preflight" if preflight else "--inside",
                                             "--new-folder-scope", "root"])
 
@@ -105,9 +105,9 @@ class GnomeInventoryUidTests(unittest.TestCase):
     def test_scope_runs_the_original_observer_only_after_preflight(self, launch, _probe):
         launch.return_value.returncode = 0
         with patch("builtins.print"), patch.object(Path, "read_bytes", return_value=b"{}"):
-            trial.inside(True, folder_scope=True)
+            trial.inside(True, case=trial.SCOPE)
             launch.assert_not_called()
-            trial.inside(False, folder_scope=True)
+            trial.inside(False, case=trial.SCOPE)
         command = launch.call_args.args[0]
         self.assertIn(trial.HERE / "gnome_desktop.py", command)
         self.assertEqual(command[-4:-2], ["--new-folder-scope", "root"])
@@ -127,6 +127,47 @@ class GnomeInventoryUidTests(unittest.TestCase):
                        dict(uploadsAfterOptInAndRestart=final + ["child/before-opt-in.jpg"])):
             with self.subTest(change=change), self.assertRaises(ValueError):
                 trial.verify_scope(result | change, self.hashes)
+
+
+    def test_deletion_stages_and_runs_the_unmodified_desktop_observer(self):
+        area = self.root / "private"
+        area.mkdir()
+        receipt = trial.stage(area, self.exe, trial.DELETION)
+        expected = set(trial.SCRIPTS) | {"gnome_large_deletion.py", "large_folder_deletion.py",
+                                         "large_folder_moves.py", "gnome_logs.py", "accepted_clock.py"}
+        self.assertEqual(receipt["inputs"].keys(), expected | self.package.keys())
+        for name in expected:
+            self.assertEqual(receipt["inputs"][name], trial.digest(trial.HERE / name))
+        for preflight in (True, False):
+            cmd = trial.command(area, receipt["image"], preflight, trial.DELETION)
+            self.assertEqual(cmd[-3:], ["--inside-preflight" if preflight else "--inside",
+                                       "--large-deletion", "trash"])
+        with patch.object(trial, "probe", return_value={}), patch.object(trial.subprocess, "run") as launch:
+            launch.return_value.returncode = 0
+            with patch("builtins.print"), patch.object(Path, "read_bytes", return_value=b"{}"):
+                trial.inside(True, trial.DELETION)
+                launch.assert_not_called()
+                trial.inside(False, trial.DELETION)
+            self.assertEqual(launch.call_args.args[0][-4:-2], ["--large-deletion", "trash"])
+
+    def test_deletion_requires_one_exact_recoverable_request_and_persistent_mapping(self):
+        result = dict(sha256={k: self.hashes[k] for k in (trial.EDITOR, trial.WORKER)},
+                      protocol="Wayland", normalQuit=True, watcherPids=[4, 5], initialFiles=257,
+                      initialHandles={"count": 256, "tail": False}, otherOriginalsUnchanged=256,
+                      before=[257, "photo-256", "Large Album", 0, None],
+                      after=[257, "photo-256", "Large Album", 1, "2026-12-13T21:37:19Z"],
+                      trashed=True, mutations=[["DELETE", "/api/assets", {"ids": ["photo-256"], "force": False}]],
+                      afterRestartLabel="0 uploaded  ·  0 downloaded  ·  256 unchanged  ·  0 pending  ·  0 failed")
+        trial.verify_deletion(result, self.hashes)
+        for change in (dict(sha256={}), dict(watcherPids=[4, 4]), dict(normalQuit=False),
+                       dict(initialHandles={"count": 257, "tail": True}), dict(otherOriginalsUnchanged=255),
+                       dict(after=[256, *result["after"][1:]]), dict(after=result["before"]),
+                       dict(trashed=False), dict(mutations=[]), dict(mutations=result["mutations"] * 2),
+                       dict(mutations=[["DELETE", "/api/assets", {"ids": ["photo-256"], "force": True}]]),
+                       dict(mutations=[["DELETE", "/api/assets", {"ids": ["photo-255"], "force": False}]]),
+                       dict(afterRestartLabel="1 failed")):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                trial.verify_deletion(result | change, self.hashes)
 
 
 if __name__ == "__main__":

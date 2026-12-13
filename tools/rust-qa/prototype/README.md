@@ -467,7 +467,9 @@ Run `large_folder_deletion.py /path/to/immich-folder-watch-worker` for the
 cases. Check the exact soft-trash request, the surviving rows and originals,
 and the next scan. For the native desktops use `gnome_desktop.py --large-deletion trash`
 or include `windows_media.py --large-folder-deletion trash` in the offline
-VM procedure. The Windows test records the held file's accessible-link
+VM procedure. If the GNOME account runs out of inotify watches, use
+the [isolated deletion trial](gnome-inventory-uid.md#remove-the-257th-photo).
+The Windows test records the held file's accessible-link
 count and normalized name on its volume. The ordinary watcher checks both
 the first and the 257th photo with `--windows-cancel-disposition-guard`.
 Verify that marking the moved file for deletion, waiting across three

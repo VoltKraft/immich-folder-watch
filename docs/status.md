@@ -2,6 +2,12 @@
 
 ## Local candidate verification on 2026-12-13
 
+Current package [1782c07f](rust/candidate-artifacts.md#keep-interrupted-settings-during-handover-at-1782c07f)
+includes the [large import and settings recovery corrections](#large-imports-and-combined-recovery-at-1782c07f).
+See the [current acceptance record](rust/acceptance.md#candidate-build-evidence)
+for outstanding work. The chronological record below keeps older results
+with the packages on which they ran.
+
 Goal run `01a26c83-822a-7730-a84b-c71819f66f0e` continues
 [M-RUST-IMPLEMENTATION-20261114](project.md#m-rust-implementation-20261114).
 The local branch advanced from `f520698a` to the Cloud and draft PR #46
@@ -6763,6 +6769,100 @@ at three depths and the inbox arrival during shutdown.
 | `profile-uid-01/03-connection_status.json` | `ce160888c9ff62f161400609668880a63fbdc7f379009f96c43fa9ec6eb61aeb` |
 | `profile-limit-01/01-profile_albums.json` | `1d0033040ba82b189bfa8028a585b1a977db88b4ab4f9652c18ed0926bc88c89` |
 | `profile-uid-02/evidence.sha256` | `8dec2ecf958d436773c174692ad3e8f197930d17d387236434e62fe9f30afd38` |
+
+### GNOME HTTPS transfers and Flatpak login selection at 1782c07f
+
+Both private Immich trials refused the untrusted issuer with zero
+authenticated transfers and zero mappings. The HTTP exception stayed
+off. Trust in the isolated sessions left the host trust bundle unchanged.
+Both retrieved originals matched. Overview named `prototype-camera.mp4`
+before a mapping existed. Both reads returned the same asset ID and
+6,078,464 bytes with SHA-256
+`dd62d79a4caacd040f98ff4d4c28ebc79d0ee66fa305f6d72765b33e2d8e59d4`.
+Both profiles reopened with one unchanged file and no repeat transfer.
+
+The [two-profile control](../tools/rust-qa/prototype/flatpak/README.md)
+used `f0659bae`. After the installed update to `1782c07f`, the stale
+window preserved the second profile's selection. Two GIO launches
+of the portal entry started different editor and worker processes on
+the same database inode. The hidden upload matched the server original.
+The other profile kept zero rows. The activated editor showed one
+unchanged file and the owner could remove the entry. This covers the
+entry itself. A full logout and login remains open.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `gnome-https-first-01/result.json` | `859926bf9a0b38cb0368099e08a3d5cc68270ff15b2073a6c292a8623d36ff59` |
+| `gnome-https-video-01/result.json` | `531fae7302a171ca9526806052fc49474d03964f23a4089c9496773c6c8a120a` |
+| `flatpak-login-control-01/result.json` | `c2923c58d0cd737d5007e6f595051556491d887f14551289af4aca792f403cfd` |
+| `flatpak-login-profiles-01/inputs.json` | `c1f6cb1a0af160964d73510c0fd8c3507b6cf6db802caf4141332da6b0122607` |
+| `flatpak-login-profiles-01/result.json` | `ecae42c7edbc2aeb835ffe3d4db98dc4332b5c6c78f3fd2db31132c11826d051` |
+
+### GNOME album selection and download reserve at 1782c07f
+
+All 18 worker cases for switching albums passed with the first
+download from `600e58ab`. The native Wayland editor changed the
+selected album while the same server original belonged to both.
+Only the album name changed in the mapping. The file identity,
+last successful sync, both memberships and the row ID survived
+restart. Overview showed one unchanged file. There was no upload,
+assignment or further original request on restart.
+
+All seven stream cases at the 1 GiB reserve matched the signed
+3.0.4 worker. The small-volume and competing-album trials also passed.
+The Rust worker made one blocked request before space returned,
+the signed worker two. Each received the independent original.
+Four Rust partial-download cases exercised space recovery, a new ID,
+a shorter original and contention. The first test namespace lacked
+an fstab for cleanup. The repeat used an empty private fstab.
+On GNOME the English and German failures cleared after space was
+restored. The paced run recorded one refused original request.
+None of the three restarts repeated a download.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `album-selection-01/result.json` | `1e448a025fe51b39debaf031888340b0a08da736edd5df9e863c603b243f664f` |
+| `gnome-album-select-01/result.json` | `14182eb203b86d04b190b6fb7dd38d2fec58a16cb097ee9fdbb7d3e06214f33b` |
+| `reserve-01/evidence.sha256` | `b78d4a860bf5fc06c53466c7b7825947df11b581e8a64317180c5034e1bc9df6` |
+| `gnome-space-reserve-01/result.json` | `23cb40243749b63663535ada2720c6c6954cc05f75951c283512dcd434b56bc8` |
+| `gnome-space-paced-01/result.json` | `5165bfb02983e4bba551df9f8763e62ea521e5a3a9748b96083d457824b22c94` |
+
+### Native GNOME removal and queue checks at 1782c07f
+
+The desktop account reported 256 unchanged and one failed after
+unlinking photo 257. It retained the server original because it could
+not observe the unlink. The host UID could not register even one
+inotify watch on an empty test directory (`ENOSPC`).
+
+With a [separate watch quota](../tools/rust-qa/prototype/gnome-inventory-uid.md#remove-the-257th-photo)
+the same package and observer passed on Wayland. The worker held
+256 photos open. The 257th was outside those 256. Exactly one
+`DELETE /api/assets` requested recoverable trash for `photo-256`.
+The original row ID remained with its expiry. After a watcher restart,
+Overview showed 256 unchanged and zero pending or failed. The separate
+album membership trial preserved the active remote asset and made
+no mutation.
+
+Ten launcher tests passed. The two existing isolated UID trials also
+passed again. The folder opt-in retained exactly three mappings. In
+the final inventory trial Stop took 0.723 seconds. The arrival in the
+periodically scanned source uploaded once across two starts. The
+ordinary GNOME conflict checks passed with two unchanged files for
+the repeated filename and four after the album titles diverged.
+Both queue orders completed with zero repeat uploads.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `gnome-deletion-host-quota-01.json` | `e66632bdf5dacb61eb42ec3a04079b6aef853ef618d2735855bbbe06c8dd567f` |
+| `gnome-large-delete-01/failed-tree.json` | `29882d18c667e5b6ac3e5aac93600c117a7d32775106470d8461dc4ef9bd3911` |
+| `gnome-deletion-uid-01/inputs.json` | `0e86c68526023359b611fdaf3f1d64fa212a22e88c8c55141f79ab35c9b63b74` |
+| `gnome-deletion-uid-01/result.json` | `37014f9264e1967d5847475341b60930c0b14ebe52e6e7d1d8e046133870744b` |
+| `gnome-scope-uid-02/result.json` | `003d7360a037c08f25be1719bf4c153218a1f12ff74f656d0a6c0ad746a751fe` |
+| `gnome-final-uid-02/result.json` | `f7349f4e49cce04e7e8873ff4c03a1febf1cea238b3788bacf1cdf370ee6eaf3` |
+| `gnome-large-unassign-01/result.json` | `57d5c89c877be84cab448d24ec09a500560bb15808f3afa1b4e13668b3921a94` |
+| `gnome-duplicate-names-01/result.json` | `0fe06d0c47913754271e0b1b26977aaa53f86c612c313162963d6b266d6afabf` |
+| `gnome-duplicate-albums-01/result.json` | `4da2d11cbdb94df8a4815e7dc2b03305c28c858ba04fb04d27eb2226da956255` |
+| `gnome-queue-first-01/result.json` | `af67b07f5c9563a430a9bdb71130daf844ed100f90e2e9966deefce0d006704d` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

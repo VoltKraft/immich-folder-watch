@@ -56,3 +56,29 @@ session, inspect the fixture frame names and line numbers in `failure.json`
 when present. Repeat with a new output directory after addressing the cause.
 Keep this software-rendered result separate from measurements on an idle
 desktop and from physical display or login checks.
+
+## Remove the 257th photo
+
+The [ordinary GNOME deletion observer](gnome_large_deletion.py)
+removes the last file after all 257 downloads have settled. The Linux
+worker uses an inode watch to establish the unlink of an original beyond
+its first 256 open files. If the editor reports that it could not observe
+the absence and retained the server original, check whether a single
+inotify watch on an empty private directory also fails with `ENOSPC`.
+Record both results. Leave the host's limits and other applications alone.
+
+With the package and prerequisites above, run the same observer in the
+private session. Use fresh output directories for both steps.
+
+```sh
+python3 -IB "$qa/gnome_inventory_uid.py" --exe "$bin/immich-folder-watch" \
+  --large-deletion trash --preflight --output "$checks/gnome-deletion-preflight-01"
+python3 -IB "$qa/gnome_inventory_uid.py" --exe "$bin/immich-folder-watch" \
+  --large-deletion trash --output "$checks/gnome-deletion-uid-01"
+```
+
+Check the package hashes, 256 open photos and no open handle on
+`photo-256.jpg` before unlink. Require exactly one recoverable trash
+request for `photo-256`, the original mapping ID with its expiry, and
+the other 256 originals unchanged. The second watcher must report no
+pending or failed transfers. Keep the two quota conditions separate.
