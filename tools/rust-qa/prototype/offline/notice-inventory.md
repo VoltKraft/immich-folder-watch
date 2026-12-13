@@ -111,3 +111,5 @@ the misc Wayland binding references a text from the Plasma crate.
 include examples in scripts. An empty list says nothing about other
 parts of a file. The report preserves the existing SPDX conclusions.
 See the [four-target counts at 473eca1e](../../../../docs/rust/native-473eca1e.md#source-attributions).
+Use the [excerpt index](notice-excerpt-index.md) to trace an identical
+notice to all its source locations and target manifests.

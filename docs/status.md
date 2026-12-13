@@ -4345,6 +4345,19 @@ Of 152 host tests, 147 passed and five were skipped. The new cases check
 shared executables, substitutions and retention of a failed observation.
 Repeat the native comparison in a fresh guest.
 
+### Tracing source excerpts at `6d89e7d4`
+
+The [notice index](../tools/rust-qa/prototype/offline/notice-excerpt-index.md)
+matched the original file worksheet across all four packages. It covers
+2,648 source ranges in 1,982 files and 916 target entries. Of the 1,188
+different excerpts, 118 occur in multiple packages. The first review
+list has 103 packages citing one range each and 77 different excerpts.
+Five packages cite only protocol grants. The two index runs produced
+identical bytes. All 17 tests passed. The separate comparison at
+`checks/notice-excerpt-index-01/comparison.json` has SHA-256
+`4872d5573e4d2989e076e2fd851924fb45cf0a12e139c313b8bbac8c3401e567`.
+All 271 Cargo conclusions remain open.
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`
