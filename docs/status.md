@@ -5363,6 +5363,78 @@ errors. All 37 GNOME host tests passed, including simulated recovery
 on the fifth attempt and a persistent failure. No live result for
 this changed schedule is claimed.
 
+### Native Linux transfers and recovery at e9d077f7
+
+The extracted Linux x64 package passed all eight shared transfer groups,
+16 file, queue and connection checks, nine native watcher trials and
+six large directory cases including 100,001 photos and a last arrival
+before Stop. The worker transferred identical originals through private
+Immich 3.4.2. The second launch sent no duplicate. Realtime delivery took
+1.025 seconds. The restricted account saw the change after 10.8 seconds.
+Removing an album membership preserved the other mirror. The remote trash
+case removed only the affected copy and allowed recovery. Each of five
+lost acknowledgements produced HTTP 201 then 200 with one ID and digest.
+
+All 19 recovery cases and five checkpoint suites passed. These included
+nine interruption cases, four WAL cases, two account clocks across seven
+generations each, four full-disk refusals followed by space recovery and
+six reads by .NET 10.0.12. Only the worker changed among 235 recovery
+inputs compared with `e1b3b728`.
+
+On native GNOME, the first 19 reports cover the pending and bilingual
+scan, missing album, eight graphics cases, Orca in both languages, IBus,
+mixed DPI, Job Notebook, rapid activation and Quit during a check and
+a login change. The two hosted GNOME receipts also match the archive
+and application hashes in [the package record](rust/candidate-artifacts.md#xkb-and-parser-credits-at-e9d077f7).
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `transfer-uid-01/result.json` | `b9500cf1f7186cb1ad7c5cd84e2a6060d922140ee20bb339b332be3c9665b210` |
+| `files-01/evidence.sha256` | `2d7dc0cc4697bd7e7fca769a976ae0f69d105af4becb5e762c4b0d1c3c18772e` |
+| `watch-uid-01/evidence.sha256` | `809f682b24d495f4b2f96f3b478561904b9e12406c393ae3bee73386ec488c06` |
+| `large-uid-01/evidence.sha256` | `5540ad22f3df8c1d76554ddf860d97c2ecaf79a1514cb2e5a70de43f233b27e3` |
+| `real-worker-01/immich.json` | `db7a023d908ca7aec37b4d289b3a1c14870661f86afccf9ce190a95db6bbbd69` |
+| `real-worker-01/accepted_upload.json` | `afa6cb3f9c7587b6889e963e632e954b713829a8155f9cde84cc04a877c3a36f` |
+| `recovery-01/evidence.sha256` | `41327cf13674e967a2ecf404eb80de6df8680a1021c6f598e8a16b19f57810a4` |
+| `ckpt-uid-01/evidence.sha256` | `0e056079ad2a74e0493c39d21d70bea120fd33c6d742e02f37fda4696d0cbab5` |
+| `gnome-first-01.sha256` | `50c23fcb9f04c9372b8384d0f1e305b853367fb6ebf0004e75e1b0b73445a16b` |
+
+### Package checks at e9d077f7
+
+All [20 original archives](rust/candidate-artifacts.md#xkb-and-parser-credits-at-e9d077f7)
+matched Actions, including the experimental ARM64 MSI and Flatpak.
+Both MSIs report 0.2.2113. The four x64 font and notice comparisons and
+eight program and target Cargo lists passed. The compiler lists retain
+39 warnings across 14 names. The file review counts 1,982 files with
+2,648 ranges and 1,188 distinct excerpts across 916 rows. The
+[additional 30 records](rust/cargo-notice-review-shared.md) at the
+predecessor include two attribution questions involving fastrand and
+polling. All 271 Cargo conclusions under review remain open.
+
+The host matched both Windows upgrade pairs against the portable ZIP.
+The extracted MSI process check matched the local relink. Its five Python
+and three Rust tests passed. The desktop driver ran 152 tests including
+one disk reserve trial run separately on a private 8 MiB filesystem.
+The Windows observers passed 63 tests. The replay workflows and Windows
+reference link passed 40 and nine host checks respectively.
+
+The compiler kit and MSI media each matched a second independent copy.
+The compiler preparation passed 67 tests and MSI preparation passed 23.
+Neither preparation started a guest. Native Windows compilation,
+installer reconstruction and both upgrade trials still need results.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `package-fonts-01.json` | `c501409980053d2b887d1bf897c7ee65064ee8ec090051d3323a5af295bf7292` |
+| `notice-files-01.json` | `9b85755d3fd519b35b5472d4b4a2cf85f5575e5c7d5a715ba92a9ce1e57f24e8` |
+| `notice-reference-01/index.json` | `3f3a6aeefb12f701eb7ec305dabe5636d90416d5ac280edefbae57bc4c799b53` |
+| `notice-reference-01/matches.json` | `2e751e5570b1aefba6937e4124025d1cbf969b5fd03e6fa01e227e0644049f34` |
+| `deny-repeat/evidence.sha256` | `3c1b7188f29ab74ad2463e788153941327fedc1c3fca7ace7da521553312dee5` |
+| `msi-pair-01.json` | `6aecb161e5dd4f600dc9f1c212f056fd20514ad5f27ca06e6e7631c526b5ad3f` |
+| `guard-relink-01/embedded.dll` | `4eae4154cf01481a9766a5321586518693f133ecf2b3701dc359f282aa3200fe` |
+| `compiler-kit-01.json` | `0ab4b5b0278bb5cf688f49199373b1c634e354052b21f51515589342d9d0ea16` |
+| `msi-control-prep/msi-inputs.iso` | `0a4b814b65dd6be956e1ae32f926bd859b7f37ff3b713bc58970041d34f4bc78` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

@@ -19,8 +19,8 @@ establish that the Rust release package built successfully.
 
 | Experimental target | Required build | Rust release evidence |
 | --- | --- | --- |
-| Windows ARM64 | ARM64 MSI | [Private build](candidate-artifacts.md#seven-upstream-files-at-e1b3b728) passed at `e1b3b728` |
-| Linux ARM64 | aarch64 Flatpak | [Private build](candidate-artifacts.md#seven-upstream-files-at-e1b3b728) passed at `e1b3b728` |
+| Windows ARM64 | ARM64 MSI | [Private build](candidate-artifacts.md#xkb-and-parser-credits-at-e9d077f7) passed at `e9d077f7` |
+| Linux ARM64 | aarch64 Flatpak | [Private build](candidate-artifacts.md#xkb-and-parser-credits-at-e9d077f7) passed at `e9d077f7` |
 
 Keep ARM64 test failures, unavailable environments and untested behavior
 visible as diagnostics. They do not block release on their own. Never
@@ -29,6 +29,16 @@ native acceptance. The [Windows ARM64 observations](#deferred-windows-arm64-test
 remain available for follow-up.
 
 ## Candidate build evidence
+
+All [four builds at e9d077f7](candidate-artifacts.md#xkb-and-parser-credits-at-e9d077f7)
+passed. The [archive and installation input comparisons](../status.md#package-checks-at-e9d077f7)
+cover both private 0.2.2113 MSIs and the x64 notice sets. The
+[Linux import](../status.md#linux-import-and-notice-comparison-at-e9d077f7),
+[recovery, transfers and first GNOME checks](../status.md#native-linux-transfers-and-recovery-at-e9d077f7)
+passed. The Windows worker matched the previous package but the editor
+and four NTFS inputs changed. Repeat the local trials. The
+[shared notice review](cargo-notice-review-shared.md) leaves two
+attribution questions open. Native and licensing acceptance remain open.
 
 The [four private packages at e1b3b728](candidate-artifacts.md#seven-upstream-files-at-e1b3b728)
 include seven additional upstream files. All 20 archived inputs and
@@ -41,8 +51,8 @@ groups. The [first 19 GNOME checks](../status.md#native-gnome-and-compiler-prepa
 [additional desktop checks and hosted reconstructions](../status.md#native-package-reconstructions-and-gnome-permissions-at-e1b3b728)
 and [three folder modes and TLS](../status.md#three-folder-modes-and-tls-at-e1b3b728)
 passed. The [seven-record source review](cargo-notice-review-e1b3b728.md)
-identified missing XKB credits. Verify the [updated notice sets](../status.md#source-credits-after-e1b3b728)
-in the next packages.
+identified missing XKB credits. The [updated notice sets](../status.md#source-credits-after-e1b3b728)
+are included in the successor.
 
 The Windows sign-in control at `982ec3a9` retained five originals
 and added a sixth. Its [separate permission check](../status.md#windows-sign-in-and-a-failed-permission-observation-at-982ec3a9)

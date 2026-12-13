@@ -4,7 +4,8 @@ Use the [original archives](candidate-artifacts.md) for each control.
 For a new package compare the program and test input hashes with its
 own build receipts before reusing a result. In particular, repeat the
 [notice inventory](../../tools/rust-qa/prototype/offline/notice-inventory.md)
-with all seven additional files from `e1b3b728`. Check the expected
+with the [13 Linux and ten Windows files](rw02-combined-notices.md#xkb-and-parser-credits)
+from `e9d077f7`. Check the expected
 Cargo owner of each text in every target. Record outstanding license
 decisions separately from these byte comparisons.
 
@@ -251,6 +252,14 @@ build, timestamps, expected and actual outcomes. Keep credentials, settings,
 database contents and raw desktop recordings out of issue reports.
 
 ## Windows x64
+
+For [e9d077f7](candidate-artifacts.md#xkb-and-parser-credits-at-e9d077f7)
+upgrade 0.2.2105 to 0.2.2113. Start again in a separate guest from
+standalone 0.1.4. The [host checks](../status.md#package-checks-at-e9d077f7)
+matched both inputs. Verify the live refusals, both repairs, the upgrade
+after Quit and retained history after removal. Rebuild the
+[offline MSI](../../tools/rust-qa/prototype/msi/offline-msi.md#preparation-at-e9d077f7)
+on a third disk.
 
 For [e1b3b728](candidate-artifacts.md#seven-upstream-files-at-e1b3b728)
 use the [0.2.2099 predecessor](candidate-artifacts.md#localized-diagnostics-at-982ec3a9)

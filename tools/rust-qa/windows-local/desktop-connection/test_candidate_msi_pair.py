@@ -132,7 +132,7 @@ class CandidateInputs(unittest.TestCase):
                        ('08551812', '0bbaf0d7'), ('0bbaf0d7', '77569b9f'),
                        ('77569b9f', 'dab7a4d5'), ('dab7a4d5', '63f54660'), ('63f54660', '9c2f5565'), ('9c2f5565', 'b97c7ae0'), ('b97c7ae0', '6fb3f711'), ('6fb3f711', '5f8f3644'), ('5f8f3644', 'df8cb56f'), ('df8cb56f', 'db0ade09'), ('db0ade09', '25221fec'), ('25221fec', 'c4612411'),
                        ('c4612411', '473eca1e'), ('473eca1e', '659dcc94'),
-                       ('659dcc94', '6d89e7d4'), ('6d89e7d4', 'fea47882'), ('fea47882', '982ec3a9'), ('982ec3a9', 'e1b3b728')]
+                       ('659dcc94', '6d89e7d4'), ('6d89e7d4', 'fea47882'), ('fea47882', '982ec3a9'), ('982ec3a9', 'e1b3b728'), ('e1b3b728', 'e9d077f7')]
         permitted = set(transitions) | {('standalone', new) for _, new in transitions}
         with ExitStack() as stack:
             stack.enter_context(patch.dict(pair.STANDALONE, pins('old', 'standalone')))
