@@ -646,6 +646,9 @@ upload and the saved log from that session.
   both native stores writing the same profile and with simultaneous completions.
   Check [tombstone expiry](docs/rust/acceptance.md#rw-03-expiration-of-stored-tombstones)
   at the 100 ns boundary in both path modes against the host's shipping fixtures.
+  For an [imported 120-second tombstone](tools/rust-qa/prototype/shipping-handover/imported_tombstone.md),
+  save a language change before the first scan. Check the replacement upload
+  and the refusal after replacing the staged database with an identical copy.
   For [ordinary mapping writes](tools/rust-qa/storage/README.md#exchanging-ordinary-mapped-entries),
   run both writer orders and verify row IDs, the pending repair and account history after reopen.
   For [source and individual file reads](docs/rust/acceptance.md#rw-03-source-and-file-mapping-reads),

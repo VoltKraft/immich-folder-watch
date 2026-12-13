@@ -513,11 +513,7 @@ pub(super) fn initial_mapping_checkpoint(
     }
     // Already-used legacy imports may not have this optional provenance. Avoid
     // repeatedly hashing their live database on ordinary monitoring starts.
-    if !profile
-        .backup_directory
-        .entries(0)
-        .is_ok_and(|rows| rows.is_empty())
-    {
+    if !editor::transaction::only_settings_backups(&profile.backup_directory) {
         return Ok(ImportCheckpoint::default());
     }
     let Some(staged) = import.get("stagedDatabase") else {

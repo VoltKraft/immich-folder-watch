@@ -42,6 +42,54 @@ fn archive(bytes: &[u8]) -> String {
     format!("settings-receipt-{}.json", hex(digest(bytes)))
 }
 
+// A settings save can precede the first opening of an imported database.
+// This only permits checking the staged database's identities and digests.
+pub(crate) fn only_settings_backups(dir: &Directory) -> bool {
+    dir.entries(LIMIT).is_ok_and(|rows| {
+        rows.iter().all(|entry| {
+            entry.kind == EntryKind::File && entry.name.to_str().is_some_and(settings_backup_name)
+        })
+    })
+}
+
+fn settings_backup_name(name: &str) -> bool {
+    [
+        ("settings-", ".yaml"),
+        ("settings-receipt-", ".json"),
+        ("upload-resume-", ".json"),
+    ]
+    .iter()
+    .any(|&(prefix, suffix)| {
+        name.strip_prefix(prefix)
+            .and_then(|part| part.strip_suffix(suffix))
+            .is_some_and(|id| {
+                id.len() == 64 && id.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+            })
+    })
+}
+
+#[test]
+fn only_exact_settings_archive_names_allow_checking_staged_data() {
+    let id = "0123456789abcdef".repeat(4);
+    for (prefix, suffix) in [
+        ("settings-", ".yaml"),
+        ("settings-receipt-", ".json"),
+        ("upload-resume-", ".json"),
+    ] {
+        assert!(settings_backup_name(&format!("{prefix}{id}{suffix}")));
+        for invalid in [
+            &id[1..],
+            &format!("0{id}"),
+            &id.to_uppercase(),
+            &id.replace('f', "g"),
+        ] {
+            assert!(!settings_backup_name(&format!("{prefix}{invalid}{suffix}")));
+        }
+    }
+    assert!(!settings_backup_name(&format!("settings-{id}.json")));
+    assert!(!settings_backup_name(&format!("snapshot-{id}.yaml")));
+}
+
 fn reserved(dir: &Directory) -> Result<[bool; 3]> {
     let mut present = [false; 3];
     for entry in dir.entries(LIMIT)? {

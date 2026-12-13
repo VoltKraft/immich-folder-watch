@@ -2645,6 +2645,80 @@ See `guided-second/`, `export-settings/`, `notebook/`, `tray/`,
 under the same revision's checks. Installed resource measurements and
 the local Windows tray retest remain separate.
 
+### GNOME transfers and disk recovery at 25221fec
+
+The private Immich 3.4.2 trial read one 378-byte original after
+restart. The three-mode test completed pause, resume and restart with
+seven unchanged files and zero uploads, downloads, pending or failed
+items on reopening. The [interrupted membership test](../tools/rust-qa/prototype/README.md#album-membership-changes-while-gnome-is-closed)
+recovered the original without reassigning it. Only two GETs followed
+the offline change. Both [GNOME package forms](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49085542365)
+also passed their hosted checks.
+
+All [four disk-full cases](../tools/rust-qa/prototype/hot_journal_space.py)
+preserved the database and rollback journal at refusal. Each recorded
+one upload after space returned and zero on the next launch.
+The six archived Windows compiler and MSI driver files matched the
+original input discs after pinning them to `38239d22`. The 67 MSI and
+74 Windows offline tests passed again. These inputs are for the
+`25221fec` reference, before both fixes in `c4612411`.
+
+| File under `25221fec…/local-1213/checks/` | SHA-256 |
+| --- | --- |
+| `first/result.json` | `d3c522f9dc99203492901efa1f37fa64f91ca914fe5e4a4143b226abc79cefc7` |
+| `modes/result.json` | `04e4846da3c905d098bc049c1fbf02543145a8e0af63485bbe8bbaabf0bb10f5` |
+| `interrupted/result.json` | `7f12ba07fe49825b1efa202f1909ab2cb2e01ae1a4622cc12fdac9897da64d67` |
+| `recovery.json` | `e30d6421673f6821c30b722a01a4da9e9e206102bd63808702a6bba78d1f1dd9` |
+
+### Windows display scaling at db0ade09
+
+A new encrypted Windows Server 2025 x64 guest ran the
+[display trial](../tools/rust-qa/windows-local/desktop-connection/product_display.py)
+in standard-user session 2. At 1,600 × 1,000 and 96 DPI the client
+measured 820 × 630 pixels and the focused field 804 × 22. At
+2,560 × 1,600 and 192 DPI these measured 1,640 × 1,260 and
+1,608 × 43. The two edits changed 475 and 1,599 pixels. Discard left
+the saved configuration unchanged. The profile was removed.
+The 3 GiB guest shut down normally at 1,230.5 s. The controller removed
+the scratch disk and destroyed its key. The host corruption count stayed
+at 725. SHA-256 for `checks/win-display-01/native-com1-result.json`
+is `d17fd84ef1aec4288daa5b0f1f6c52a6905bbee5d89d546a99178a4042a37eff`.
+
+### Returning from the Linux packages at 25221fec
+
+The private [Flatpak trials](../tools/rust-qa/prototype/flatpak/README.md)
+completed ten sessions including the portal repair and reversal of the
+update. The [signed 3.0.4 comparison](../tools/rust-qa/prototype/shipping-handover/README.md)
+counted two uploads with mapping counts 1, 2, 2 for the portable path and
+three with counts 1, 2, 3 after updating. A second copy was refused
+and the donor preserved. The [shared profile](../tools/rust-qa/prototype/shipping-handover/same-profile.md)
+again required the writer lock and the returning shipping desktop
+read the Rust transfer from the WAL.
+
+| Evidence under `25221fec…/local-1213/checks/` | SHA-256 |
+| --- | --- |
+| `flatpak-repair-portal/result.json` | `f09d5b9031d111983ea04b19d45d32a7fa2882d1848bc65b156dc8905d1a4e24` |
+| `flatpak-single-folder/result.json` | `353de5b140dc3414d21bc018e6c506beb5a232d0c5c58f66409c0f9bf661fab7` |
+| `flatpak-update/result.json` | `9bb6e015051abc1afad1a173b5339e0270a53d5fccb6c64d9bba590e532d6229` |
+| `portable-return-2.json` | `e5a014ff218edca588eb0879ecb5c8ea93f75520edb3fbdd5030cfb3de857b9d` |
+| `updated-return-2.json` | `ad43664e6fcbf700059b7f34292a0b297afffd21c67bc186bebac5057c5f9430` |
+| `same-profile/result.json` | `babe920d4f4eb87952a9dc7a6e4e288b615fb0dc788de1a66de74cc96cd585d8` |
+
+### First scan after saving imported settings
+
+The [six-case comparison](../tools/rust-qa/prototype/shipping-handover/imported_tombstone.md)
+reproduced a blocked replacement at `25221fec`. Saving only the language
+created backup files before the first database start. The worker treated
+them as evidence of a past database session and held an expired 120-second
+.NET deletion as a possible interrupted Rust removal. Both scans refused.
+
+The development worker now permits only the known settings file names
+before comparing all staged database identities and digests. The replacement
+uploaded once, including after Save. A byte-identical database replacement,
+an unexpected file and a directory disguised as a settings archive all
+remained blocked. All 46 worker tests and Clippy passed. Repeat with a
+release package. The trial uses a synthetic .NET-shaped row.
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`
