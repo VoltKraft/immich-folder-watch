@@ -30,6 +30,15 @@ remain available for follow-up.
 
 ## Candidate build evidence
 
+The [77569b9f Linux x64 package](../status.md#disconnected-reservations-at-77569b9f)
+accepted a default selection with a disconnected reservation. Keep it
+as a control. The corrected debug pair passed the guided second import,
+including six refusals and a clean restart with four mappings. Apply
+these checks on both rebuilt desktops. Record the [language and input
+results](../status.md#native-input-and-package-controls-at-77569b9f)
+separately. The [second Windows performance control](../status.md#second-windows-performance-control-at-0bbaf0d7)
+did not establish a reference budget.
+
 Keep `0bbaf0d7` as a control. The [offline profile cases](../status.md#offline-import-paths-at-0bbaf0d7)
 and [GNOME close latency](../status.md#installed-gnome-comparison-at-0bbaf0d7)
 prevent acceptance. Repeat them with the new MSI, worker and editor.

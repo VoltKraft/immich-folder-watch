@@ -1,5 +1,12 @@
 # Private x64 candidate checks
 
+Use `77569b9f` to reproduce the [disconnected registration](../status.md#disconnected-reservations-at-77569b9f).
+For the replacement, require the four disconnected cases on the packaged
+Linux worker and six refusals in the guided second import on both desktops.
+Verify both registration file IDs and the resumed scan with the original
+four mappings. Use `--check-build-language` with the portable Windows
+trial to exercise the DE and EN keyboard paths on the local console.
+
 Repeat the [offline predecessor and stage checks](../../tools/rust-qa/prototype/shipping-handover/README.md)
 and the [installed X11 comparison](../../tools/rust-qa/performance/product/README.md)
 on the replacement pair. Verify the [embedded MSI process check](../../tools/rust-qa/prototype/msi/process-guard.md)
@@ -129,6 +136,9 @@ python3 -B "$vm/prototype_msi_disc.py" "$msi_evidence"
 ```
 
 Check for Installer error 1603 only while the older watcher is running.
+For a package with the Rust process guard, check both the open editor
+and the watcher alone. Verify the same worker PID, start time, shortcut,
+photos and history before and after the second refusal.
 Both repairs must restore the worker and message DLL. Check the owner
 of the event source after each operation. Require three distinct uploads
 and unchanged original files, settings and transfer records after removal.

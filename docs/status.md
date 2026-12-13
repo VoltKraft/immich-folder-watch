@@ -946,6 +946,125 @@ mixed DPI and RDP had no observations. The separate
 [ordinary ARM64 desktop check](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49053375246)
 passed. These observations do not alter the ARM64 build results.
 
+### Second Windows performance control at 0bbaf0d7
+
+A fresh offline Server 2025 x64 guest with 3 GiB ran one complete
+signed WPF idle trial as the standard user. The held `engine-logs`
+directory was removed after one retry. The next console check failed
+before the first WPF scan. That version reported the same error for
+a changed input desktop and a subject still visible in the process
+snapshot. The saved initial desktop was unlocked. The failing snapshot
+was unavailable. There is no reference budget or Rust timing from this
+run. Shutdown was acknowledged after 1,181.5 seconds and the temporary
+encrypted disk was removed. Storage counters were unchanged.
+
+The [updated observer](../tools/rust-qa/windows-local/desktop-connection/product_budget/README.md)
+at `72dc8057` records the failure cases separately. After confirming the
+job drained, it waits at most five seconds for its exact process IDs and
+image names to disappear. A different process or changed desktop fails
+immediately. Nine observer tests and four scan tests passed.
+
+| File under `0bbaf0d7` in `local-1213/checks/win-budget-02/` | SHA-256 |
+| --- | --- |
+| `installation.json` | `a7c77f39399085a51d66acc09589c80ff9333dda4fba000d4acc7699aaf3232c` |
+| `native-com1-result.json` | `b9bb91ec753ee5eae1b06d88ad79bb4a87f36e966a3ef5c6c976911df93fd988` |
+
+### Disconnected reservations at 77569b9f
+
+The archived Linux x64 worker returned a successful default selection
+after the first pending switch lost its original registration while its
+link was still unpublished. The separate previous debug worker reproduced
+the same failure. At `ef77dbe1` the bounded registry walk checks that
+every indexed reservation belongs to the reachable chain. Disconnected
+receipts can exclude destinations and staging directories, without
+authorizing a writer or a second import. A damaged slot can no longer
+hide the intact predecessor receipt. If every record of an earlier path
+is lost, it still cannot be inferred.
+
+The corrected debug worker passed 40 tests, formatting and Clippy. The
+[worker comparison](../tools/rust-qa/prototype/shipping-handover/successor_worker.py)
+passed a missing first receipt, a different first receipt, a broken slot
+and a missing intermediate link. The last case also passed with an
+older `448d53b9` import. WAL, source, album and log checks passed.
+
+An independent review found a queued Open or Quit could be overtaken by
+the X11 close event. At `ecd73f06` a pending command stays first for
+the normal frame. All 76 desktop tests, formatting, Clippy and 24
+reopens on the same X11 window and watcher passed.
+
+The [guided GNOME second import](../tools/rust-qa/prototype/shipping-handover/README.md)
+ran with the corrected debug pair and signed 3.0.4. The first scan
+kept all three mappings. After one upload the stopped test moved the
+previous directory, destination and published link aside. Both with
+and without the first registration, the worker refused a new offer and
+children at the destination and stage. Both index identities and the
+digest matched after restoration. The reopened editor reported four
+unchanged, zero pending, zero failed and no repeated transfers. The tray
+covered offline status, recovery, an upload and German restart. Job
+Notebook completed its hidden work alongside the editor. Repeat on the
+new packaged pair on both x64 systems.
+
+| Local `local-1213/checks/` evidence by control revision | SHA-256 |
+| --- | --- |
+| `77569b9f/disconnected-control/error.log` | `c250368af468a3ac825461261cc24bbad0b3cb2cacb56b978e2f551225a61255` |
+| `0bbaf0d7/disconnected-02/after.json` | `bf7285a14a7c8a4ad04d0f8e73c2a5d4f9c598ea75eca7a6be8ad03931d8ca2f` |
+| `0bbaf0d7/disconnected-02/after-wal.json` | `623ec2147185753fb927161b1c2632ea84d6e90be9e9ba9b184033a2b81c19f6` |
+| `0bbaf0d7/x11-fifo-01/result.json` | `320e954fc8d774190293f5b232cb2d301f399c830d7a50da3157ec8564cf3d54` |
+| `77569b9f/guided-debug-01/result.json` | `ef5354805e915a1d45c99e1ba98c66d8330d08ee4e5f9c948d41ca365c40780c` |
+| `77569b9f/queue-tray/result.json` | `c0994dffc85088e19d4f3a986a5e939a3897eadb78d93d0b2b6fc774ea96b2ef` |
+| `77569b9f/queue-notebook/result.json` | `e2194892120aaac2b28ef0c7d02133917706017cd55f54e0e2071757d4975183` |
+
+### Native input and package controls at 77569b9f
+
+Both [Linux package builds and hosted GNOME runs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49057693996)
+passed. The separate [offline Linux reconstruction](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49057694181)
+passed for the earlier `0bbaf0d7` control. The local Windows
+[workspace ZIP](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49057694160/artifacts/16652532096)
+matched SHA-256 `532f6add05c0a5c87c9e3bc6883f42ef235488a19370ba6018c714ec088bf4a9`.
+The [experimental ARM64 WPF observation](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49057694129)
+failed at the PowerShell Quit request. It is separate from the package build.
+
+On the original Linux x64 package the [Orca trial](../tools/rust-qa/prototype/gnome_reader.py)
+observed three spoken labels and three masked keystrokes in each language.
+Two Tab presses left reveal unchecked. Settings were unchanged at normal
+exit. The [Anthy test](../tools/rust-qa/prototype/gnome_ime.py) observed
+the preedit and commit of `あ`. The album name and original mapping
+survived restart without another upload. Logs and startup settings also
+passed with the corrected debug pair.
+
+| File under `77569b9f` in `local-1213/checks/` | SHA-256 |
+| --- | --- |
+| `orca-de/result.json` | `403404c3fb49598e95cbb4ab1b54410dd2a6132d5f70d6e1c7e76677d78aaf6d` |
+| `orca-en/result.json` | `efa09db1f623fa6541aff114c2068efae0226dfd2eb363f61b1a67eaa32ae09b` |
+| `ime/result.json` | `0c277f232dc5b15bd8a8bdcda65f92c4cde1fc30f0b1f3db8a6afa999b1d6467` |
+| `queue-logs/result.json` | `90b984f908e8b463e9fcc7f2b4c553ce3e4fd0adb71baeca26fb1516fc5a7ecd` |
+| `queue-startup-settings/result.json` | `f28a069b1087fd644ed3c59abcf40bf38ee32cb0ffbc1f4c989bc5703ccc785f` |
+
+The [MSI inventory](../tools/rust-qa/prototype/msi/inventory.md)
+now verifies related-product discovery in both sequences, three upgrade
+rows and the secure property list. The [local MSI observer](../tools/rust-qa/windows-local/desktop-connection/README.md#test-the-two-private-x64-candidate-installers)
+requires a second live refusal with only the installed watcher running.
+Both its process identity and upload history must survive. The host ran
+46 MSI tests and 19 installer observer tests. The broader tooling suite
+ran 220 tests with five skipped. The new native transactions remain open.
+
+The [saved key observer](../tools/rust-qa/prototype/gnome_key_display.py)
+first lost an AT-SPI node while reading control names after a paste.
+It now checks every value immediately and repeats an interrupted
+traversal. An actual exposed value still fails immediately. Two runs
+passed. The second additionally required the reveal control in every
+masked view. After navigation, focus loss and tray reopen the key was
+masked. Stale settings were refused and no credential was observed
+in status or logs. Zero frames were captured. Under the same directory
+`gnome-key-display-03/result.json` has SHA-256
+`28d71ec65980be53ead50c0bb3baf6f5b32b7d482d5279f2d8a532e1452b7280`.
+
+The [Windows keyboard observer](../tools/rust-qa/prototype/shipping-handover/windows/build_language.py)
+at `7ccc3a13` checks the foreground process and localized UI Automation
+labels through Tab, Space and Shift+Tab. Two host evidence tests passed.
+A guest run is required. This observer cannot establish screen reader
+speech or input method composition.
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`
