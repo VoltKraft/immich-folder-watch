@@ -418,6 +418,14 @@ their own data.
 
 ### Private Windows x64 MSI
 
+The [first Rust process guard](../status.md#private-windows-x64-process-guard-at-77569b9f)
+passed the seven installer stages from 0.2.1932 to 0.2.1948 on the
+local x64 NTFS guest. Windows refused the upgrade once with the editor
+open and once with the watcher alone. The same worker and two mappings
+survived the latter refusal. After the upgrade, repair and removal the
+profile retained three mappings and its transfer time. This test covers
+the previous control pair. Repeat it with the replacement installer.
+
 The local x64 guest installed the archived 0.1.3 Rust MSI and upgraded it
 to 0.1.4 from `170eb55a`. Both repairs restored the worker and native message
 DLL. The active watcher survived the refused upgrade and uploaded another

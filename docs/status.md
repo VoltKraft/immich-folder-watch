@@ -1162,6 +1162,39 @@ older third-import case still needs NTFS evidence. Next, complete the
 private MSI transaction with the two live refusals and repeat native
 checks on the rebuilt pair.
 
+### Private Windows x64 process guard at 77569b9f
+
+A fresh offline Windows Server 2025 x64 Desktop Experience guest ran
+the [private update trial](rust/candidate-checks.md#repeat-the-private-msi-upgrade)
+on NTFS with 3 GiB RAM. It used the authenticated evaluation ISO, a
+new encrypted disk without a backing image and a standard desktop user.
+The host verified both installer receipts and cabinets against the
+[original packages](rust/candidate-artifacts.md#first-installer-with-the-rust-process-guard-at-77569b9f).
+The transaction finished on its first attempt.
+
+| Action | MSI exit | Observation |
+| --- | ---: | --- |
+| Install 0.2.1932 | 0 | Start menu launch and first synthetic upload |
+| Repair 0.2.1932 | 0 | Worker and event messages restored |
+| Upgrade while the editor is open | 1603 | Expected refusal, second upload in the same session |
+| Upgrade with the worker alone | 1603 | Same process 1152, start time, shortcut and two mappings |
+| Upgrade to 0.2.1948 after Stop | 0 | Standalone worker exited with code 0 |
+| Repair 0.2.1948 | 0 | Worker and event messages restored |
+| Uninstall | 0 | Provider released, three originals and their mappings retained |
+
+The post-restart and post-removal records matched in full, including
+the database identity, YAML digest and account clock. The host retained
+the two refusal logs. Windows acknowledged shutdown after 1,136.5
+seconds. The encrypted disk was removed and the guest slot released.
+Btrfs counters stayed at the previous values. The separate 0.1.4
+upgrade, offline build and replacement package tests remain open.
+
+| File under `77569b9f` in `local-1213/checks/win-msi-guard-01/` | SHA-256 |
+| --- | --- |
+| `installation.json` | `a8b5c1eebb12256d3f9de1cd430a0d242ba1a8cda168a301af360d1f47f46491` |
+| `native-com1-result.json` | `3d853c927f9332385963bada3fcaa3725f9eda43749904e4865b6a07f3a5aa04` |
+| `verified.json` | `637942b64d025cdb94292dcb252d9c43f36962d36028ec689096debd3d936ea8` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`
