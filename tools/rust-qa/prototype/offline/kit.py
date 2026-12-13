@@ -78,7 +78,26 @@ def archive(root, tar_path):
                 out.addfile(entry, data)
 
 
-def verify_standard_package(files, expected_sha, work, bundle=None):
+def prepare_notice_sources(project, sources):
+    """Recreate the reviewed trees in the detached checkout from staged originals."""
+    shutil.copytree(sources / 'artifacts', project / 'artifacts')
+    if not (project / 'tools/rust-qa/prototype/portable_sbom.py').is_file():
+        # Older packagers only compare and copy the original notices ZIP.
+        return
+    subprocess.run([sys.executable, '-IB', '-c', """
+import sys
+sys.path.insert(0, 'tools/rust-qa')
+from realtime import hyper_util_source
+from gui import source_profile
+from gui.startup import vendor
+
+hyper_util_source.reconstruct(hyper_util_source.ARCHIVE, hyper_util_source.SOURCE)
+source_profile.prepare(fetch=False)
+vendor.compiler_directory(source_profile.ROOT / 'artifacts/rust/assessment-cache/registry')
+"""], cwd=project, check=True)
+
+
+def verify_standard_package(files, expected_sha, work, sources, bundle=None):
     # The replay uses the ordinary package.py invocation, with the binary revision's guide
     # and its default notice format. Check this before publishing a source kit for it.
     with tempfile.TemporaryDirectory(dir=work) as temporary:
@@ -89,9 +108,7 @@ def verify_standard_package(files, expected_sha, work, bundle=None):
         objects = git('rev-parse', '--path-format=absolute', '--git-path', 'objects')
         (project / '.git/objects/info/alternates').write_bytes(objects)
         subprocess.run(['git', 'checkout', '--quiet', '--detach', revision], cwd=project, check=True)
-        # Reuse the producer's verified offline inputs when executing the archived packager.
-        for directory in ('artifacts', 'tools/rust-qa/gui/artifacts'):
-            (project / directory).symlink_to(ROOT / directory, target_is_directory=True)
+        prepare_notice_sources(project, sources)
         desktop = inputs / 'immich-folder-watch'
         worker = inputs / 'immich-folder-watch-worker'
         compiler = inputs / 'compiler.json'
@@ -100,7 +117,7 @@ def verify_standard_package(files, expected_sha, work, bundle=None):
         output = inputs / 'packed'
         subprocess.run([sys.executable, '-B', project / 'tools/rust-qa/prototype/package.py', 'linux-x64',
                         '--desktop', desktop, '--worker', worker, '--linux-build', compiler,
-                        '--notices', ROOT / NOTICE_DIR / 'linux-x64.zip', '--output', output],
+                        '--notices', project / NOTICE_DIR / 'linux-x64.zip', '--output', output],
                        cwd=project, check=True, stdout=subprocess.DEVNULL)
         archive = output / 'immich-folder-watch-linux-x64.tar.gz'
         if digest(archive) != expected_sha:
@@ -136,12 +153,12 @@ def create(args):
     with tempfile.TemporaryDirectory(dir=args.output.parent) as tmp:
         work = Path(tmp)
         bundle = flatpak_input(Path(args.flatpak[0]), args.flatpak[1]) if args.flatpak else None
-        verify_standard_package(files, args.sha256, work, bundle)
         kit = work / 'kit'
         kit.mkdir()
         sources = kit / 'inputs'
         sources.mkdir()
         info = stage(revision, sources)
+        verify_standard_package(files, args.sha256, work, sources, bundle)
         tool = toolchain(sources, revision)
         git_objects(kit, revision)
         for name in ('README.md', 'rebuild.py', 'relink.py'):

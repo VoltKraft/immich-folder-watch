@@ -33,8 +33,13 @@ blobs. Ubuntu 24.04 supplies the linker and C compiler used for the Rust build.
 The host supplies GNU strip and the Python/zlib implementation used for the final
 archive. The full SHA-256 comparison verifies their output on the receiving host.
 The kit reproduces the standard Linux package with the guide and notice format
-selected by its binary revision. Creation verifies that this package matches
-the supplied archive. Windows x64 builds require native Windows compiler and SDK inputs.
+selected by its binary revision. Before writing a kit, the producer checks
+the entire portable archive against a fresh run of that revision's packager.
+It copies the staged originals into a temporary checkout. For revisions
+with a portable SPDX inventory, the checkout reconstructs its own hyper-util,
+GUI text, font and registry inputs. This keeps later connector patches
+out of historical inventories. Earlier packagers use their original notices ZIP.
+Windows x64 builds require native Windows compiler and SDK inputs.
 
 ## Relink the desktop with changed library sources
 
