@@ -127,9 +127,10 @@ fn read_registration() -> Result<Option<successor::Registration>> {
 }
 
 pub(super) fn require_current(root: &Directory) -> Result<()> {
-    let claim = registered()?;
+    let claim = registered()?.ok_or("The installed-profile registration is missing.")?;
     if root.entry_present(OsStr::new(successor::RESERVATION))?
-        || claim.as_ref() != Some(&read_record(root, RECEIPT)?)
+        || claim != read_record(root, RECEIPT)?
+        || successor::indexed_exclusion(&claim)?.is_some()
     {
         return Err(
             "The selected directory does not own the current installed-profile handover.".into(),
@@ -230,6 +231,7 @@ fn verify_registered(
         .directory()
         .entry_present(OsStr::new(successor::RESERVATION))?
         || claimed != &record
+        || successor::indexed_exclusion(claimed)?.is_some()
         || record["version"] != 1
         || record["source"] != json!(source)
         || record["destinationId"] != json!(root.directory().directory_identity()?.to_bytes())
@@ -307,7 +309,16 @@ pub(super) fn current_import_paths(record: &Value, usage: ImportUse<'_>) -> Resu
             successor::Previous::offline_exclusion(record).ok()
         }
     };
-    for claim in std::iter::once(record).chain(pending.as_ref()) {
+    // As with an unreadable root, a damaged index cannot identify additional
+    // names. Keep the known paths protected and independent profiles usable.
+    let indexed = successor::indexed_exclusion(record)
+        .ok()
+        .flatten()
+        .filter(|next| Some(next) != pending.as_ref());
+    for claim in std::iter::once(record)
+        .chain(pending.as_ref())
+        .chain(indexed.as_ref())
+    {
         let Ok(destination) = successor::path(claim) else {
             continue;
         };
@@ -754,7 +765,7 @@ fn import_checked(
             &donor,
             Some(&record),
         )?;
-        if let Some(next) = former.pending()? {
+        if let Some(next) = former.pending_switch()? {
             check_generation(&next, &donor)?;
             if next["destination"] != json!(destination) {
                 return Err(
@@ -778,12 +789,14 @@ fn import_checked(
             donor.recheck()?;
             admission.recheck()?;
             lease.check_current()?;
-            former.commit(&lock, store, &next)?;
+            let index = successor::PendingIndex::prepare(store, &store_path)?;
+            former.commit(&lock, &index, &next)?;
             profile::sync_directory(&store_path, store)?;
             publish_selected(&parent, &destination, &next, &mut donor)?;
             return Ok(json!({"importedProfile": next, "alreadyImported":false}));
         }
-        Some((former, lock))
+        let index = successor::PendingIndex::prepare(store, &store_path)?;
+        Some((former, lock, index))
     } else {
         None
     };
@@ -826,7 +839,7 @@ fn import_checked(
     if matches!(origin, ImportOrigin::Service { .. }) {
         record["serviceMigration"] = json!(true);
     }
-    if let Some((former, _)) = &former {
+    if let Some((former, _, _)) = &former {
         former.annotate(&mut record)?;
     }
     let bytes = serde_json::to_vec(&record)?;
@@ -860,8 +873,8 @@ fn import_checked(
     if let ImportOrigin::Service { check_default, .. } = origin {
         check_default()?;
     }
-    if let Some((former, lock)) = &former {
-        former.commit(lock, store, &record)?;
+    if let Some((former, lock, index)) = &former {
+        former.commit(lock, index, &record)?;
     } else {
         profile::publish_new(store, CLAIM, &bytes)?;
     }

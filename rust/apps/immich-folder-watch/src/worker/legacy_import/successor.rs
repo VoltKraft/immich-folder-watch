@@ -7,6 +7,9 @@ use std::collections::BTreeSet;
 const LIMIT: usize = 256;
 const KIND: &str = "ifw-retired-import-v1";
 pub(super) const RESERVATION: &str = "pending-successor-v1.json";
+// One additional directory keeps the original registry enumeration bound.
+// Only the slot keyed by the current generation can affect a new switch.
+const PENDING: &str = "pending-v1";
 
 fn key(record: &Value) -> Result<String> {
     Ok(format!(
@@ -56,6 +59,87 @@ fn check_link(old: &Value, new: &Value) -> Result<()> {
         return Err("The successor receipt does not match the retained import.".into());
     }
     Ok(())
+}
+
+fn indexed_reservation(store: &Directory, old: &Value) -> Result<Option<Value>> {
+    if !store.entry_present(OsStr::new(PENDING))? {
+        return Ok(None);
+    }
+    let index = store.open_directory(OsStr::new(PENDING))?;
+    let name = key(old)?;
+    if !index.entry_present(OsStr::new(&name))? {
+        return Ok(None);
+    }
+    let saved = read_record(&index, &name)?;
+    check_link(old, &saved["successor"])?;
+    stage_name(&saved["successor"])?;
+    Ok(Some(saved))
+}
+
+/// Reserve the paths even if the entire predecessor and the prepared copy
+/// move offline together. Only the normal successor link selects a writer.
+pub(super) fn indexed_exclusion(record: &Value) -> Result<Option<Value>> {
+    let store = Directory::open_root(&registry()?)?;
+    Ok(indexed_reservation(&store, record)?.map(|saved| saved["successor"].clone()))
+}
+
+pub(super) struct PendingIndex<'a> {
+    store: &'a Directory,
+    path: &'a Path,
+    directory: Directory,
+}
+
+impl<'a> PendingIndex<'a> {
+    /// Make the index directory durable before staging a new copy. A failed
+    /// parent flush must still permit a retry with no stranded successor.
+    pub fn prepare(store: &'a Directory, path: &'a Path) -> Result<Self> {
+        let directory = if store.entry_present(OsStr::new(PENDING))? {
+            store.open_directory(OsStr::new(PENDING))?
+        } else {
+            store.create_private_directory_new(OsStr::new(PENDING))?
+        };
+        profile::sync_directory(path, store)?;
+        let index = Self {
+            store,
+            path,
+            directory,
+        };
+        index.check_current()?;
+        Ok(index)
+    }
+
+    fn check_current(&self) -> Result<()> {
+        if !self
+            .store
+            .same_directory(&Directory::open_root(self.path)?)?
+            || !self
+                .directory
+                .same_directory(&self.store.open_directory(OsStr::new(PENDING))?)?
+        {
+            return Err("The import registry changed during handover.".into());
+        }
+        Ok(())
+    }
+
+    // A crash before the root copy is durable can still resume the same
+    // prepared stage, after checking the original active ID and consent.
+    fn reserve(&self, old: &Value, saved: &Value) -> Result<Vec<u8>> {
+        let bytes = serde_json::to_vec(saved)?;
+        if bytes.len() > 65536 {
+            return Err("The successor reservation exceeds the import registry size limit.".into());
+        }
+        self.check_current()?;
+        let name = key(old)?;
+        if !self.directory.entry_present(OsStr::new(&name))? {
+            profile::publish_new(&self.directory, &name, &bytes)?;
+        }
+        profile::sync_directory(&self.path.join(PENDING), &self.directory)?;
+        self.check_current()?;
+        if read_record(&self.directory, &name)? != *saved {
+            return Err("The registered reservation changed before retirement.".into());
+        }
+        Ok(bytes)
+    }
 }
 
 /// If the previous active directory is offline, its fence is unreadable. The
@@ -385,8 +469,7 @@ impl Previous {
     // The original root survives a replacement of active. Its own receipt
     // reserves the same stage even before the older writer's fence is durable.
     // Resumption still requires the donor, stage, consent and both locks.
-    fn reservation(&self) -> Result<Value> {
-        let saved = read_record(self.root.directory(), RESERVATION)?;
+    fn validate_reservation(&self, saved: Value) -> Result<Value> {
         if saved["activeId"] != json!(self.active.directory_identity()?.to_bytes()) {
             return Err("Restore the original active directory before resuming the switch.".into());
         }
@@ -394,7 +477,30 @@ impl Previous {
         Ok(saved["successor"].clone())
     }
 
-    pub fn pending(&self) -> Result<Option<Value>> {
+    fn reservation(&self) -> Result<Value> {
+        self.validate_reservation(read_record(self.root.directory(), RESERVATION)?)
+    }
+
+    fn pending_in(&self, store: &Directory) -> Result<Option<Value>> {
+        let local = self.pending()?;
+        let Some(saved) = indexed_reservation(store, &self.record)? else {
+            return Ok(local);
+        };
+        let indexed = self.validate_reservation(saved)?;
+        if local.as_ref().is_some_and(|next| next != &indexed) {
+            return Err(
+                "The import registry and previous profile disagree about the pending switch."
+                    .into(),
+            );
+        }
+        Ok(Some(indexed))
+    }
+
+    pub fn pending_switch(&self) -> Result<Option<Value>> {
+        self.pending_in(&Directory::open_root(&registry()?)?)
+    }
+
+    fn pending(&self) -> Result<Option<Value>> {
         let retired = self.retirement()?;
         if !self
             .root
@@ -464,7 +570,8 @@ impl Previous {
 
     /// The reserved name is checked by earlier releases on both sides of their writer
     /// acquisition. An older process paused after selecting its profile cannot resume writes.
-    pub fn commit(&self, lock: &FileLock, store: &Directory, new: &Value) -> Result<()> {
+    pub fn commit(&self, lock: &FileLock, index: &PendingIndex<'_>, new: &Value) -> Result<()> {
+        let store = index.store;
         self.recheck(lock)?;
         check_link(&self.record, new)?;
         let bytes = serde_json::to_vec(new)?;
@@ -472,20 +579,20 @@ impl Previous {
         if fence.len() > 65536 {
             return Err("The successor receipt exceeds the import registry size limit.".into());
         }
-        if self.pending()?.is_some_and(|existing| existing != *new) {
+        if self
+            .pending_in(store)?
+            .is_some_and(|existing| existing != *new)
+        {
             return Err("A different successor was already staged.".into());
         }
+        let saved = json!({
+            "activeId":self.active.directory_identity()?.to_bytes(), "successor":new
+        });
+        let reservation = index.reserve(&self.record, &saved)?;
+        self.recheck(lock)?;
         let root = self.root.directory();
         if !root.entry_present(OsStr::new(RESERVATION))? {
-            let saved = serde_json::to_vec(&json!({
-                "activeId":self.active.directory_identity()?.to_bytes(), "successor":new
-            }))?;
-            if saved.len() > 65536 {
-                return Err(
-                    "The successor reservation exceeds the import registry size limit.".into(),
-                );
-            }
-            profile::publish_new(root, RESERVATION, &saved)?;
+            profile::publish_new(root, RESERVATION, &reservation)?;
         }
         profile::sync_directory(path(&self.record)?, root)?;
         self.recheck(lock)?;
@@ -497,7 +604,11 @@ impl Previous {
         }
         profile::sync_directory(&path(&self.record)?.join("active"), &self.active)?;
         self.verify_retirement(new)?;
-        if self.reservation()? != *new || current(store)?.as_ref() != Some(&self.record) {
+        index.check_current()?;
+        if self.reservation()? != *new
+            || current(store)?.as_ref() != Some(&self.record)
+            || indexed_reservation(store, &self.record)?.as_ref() != Some(&saved)
+        {
             return Err(
                 "The previous import or retirement record changed before publication.".into(),
             );
@@ -626,10 +737,27 @@ mod tests {
         assert!(former.reserve().is_err());
         drop(running);
         let lock = former.reserve().unwrap();
-        let mut next =
-            json!({"version":1,"source":home.join("shipping"),"destination":home.join("second")});
+        let mut next = json!({"version":1,"source":home.join("shipping"),"destination":home.join("second"),
+                   "stagingName":"ifw-import-21-19"});
         former.annotate(&mut next).unwrap();
         assert!(former.verify_retirement(&next).is_err());
+        let registry_path = home.join("registry");
+        let indexed = registry_path.join(PENDING).join(key(&first).unwrap());
+        let saved = json!({
+            "activeId":former.active.directory_identity().unwrap().to_bytes(), "successor":next
+        });
+        let index = PendingIndex::prepare(&store, &registry_path).unwrap();
+        index.reserve(&first, &saved).unwrap();
+        assert_eq!(former.pending_in(&store).unwrap(), Some(next.clone()));
+        assert!(former.pending().unwrap().is_none());
+        let mut stale = saved.clone();
+        stale["activeId"] = json!([0]);
+        fs::write(&indexed, serde_json::to_vec(&stale).unwrap()).unwrap();
+        assert!(former.pending_in(&store).is_err());
+        assert!(former.commit(&lock, &index, &next).is_err());
+        assert!(!old_path.join(RESERVATION).exists());
+        assert_eq!(read_record(&store, CLAIM).unwrap(), first);
+        fs::write(&indexed, serde_json::to_vec(&saved).unwrap()).unwrap();
         assert_eq!(
             registration(&store).unwrap(),
             Some(Registration {
@@ -648,7 +776,13 @@ mod tests {
         former.verify_retirement(&next).unwrap();
         assert!(former.verify_retirement(&first).is_err());
         let resumed = former.reserve().unwrap();
-        former.commit(&resumed, &store, &next).unwrap();
+        former.commit(&resumed, &index, &next).unwrap();
+        drop(index);
+        assert_eq!(
+            fs::read(indexed).unwrap(),
+            fs::read(old_path.join(RESERVATION)).unwrap()
+        );
+        assert!(indexed_reservation(&store, &next).unwrap().is_none());
         drop(resumed);
         assert_eq!(
             registration(&store).unwrap(),

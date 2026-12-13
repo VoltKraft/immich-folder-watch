@@ -53,6 +53,34 @@ def case(worker, flush_probe, parent_link=None, *, manual=False, upgrade_to=None
             return run("--profile", proposal["destination"], "import-legacy", shipping,
                        "--expect-offer", proposal["token"], expected=expected, inject=inject)
 
+        def check_parked_root(previous, pending, stage):
+            root = home / "parked-predecessor"
+            copy = home / "parked-stage"
+            alias = home / "sibling-parent"
+            alias.symlink_to(pending.parent, target_is_directory=True)
+            previous.rename(root)
+            try:
+                # With only the predecessor missing the sibling still vetoes
+                # the child. Then take the sibling offline as well.
+                run("--profile", pending / "child", "describe", expected=False)
+                stage.rename(copy)
+                try:
+                    run("--profile", pending.with_name("immich-folder-watch-imported-77"), "describe")
+                    prior = contents(home)
+                    for options in ((), ("--offer-import",), ("--background",)):
+                        run("select-profile", *options, expected=False)
+                    for reserved in (pending, stage):
+                        run("--profile", reserved / "child", "describe", expected=False)
+                        run("--profile", alias / reserved.name / "child", "describe",
+                            inject=alternate_env, expected=False)
+                    assert not pending.exists() and not stage.exists() and contents(home) == prior
+                    check_reserved_settings(previous, pending, stage, already_parked=True)
+                finally:
+                    copy.rename(stage)
+            finally:
+                root.rename(previous)
+                alias.unlink()
+
         def check_offline_previous(step, original_offer, previous, pending, stage):
             # The fence lives in active. If that directory is unavailable,
             # the staged receipt still names both paths.
@@ -144,17 +172,19 @@ def case(worker, flush_probe, parent_link=None, *, manual=False, upgrade_to=None
                     shutil.rmtree(active)
                 parked.rename(active)
 
-        def check_reserved_settings(previous, pending, stage):
+        def check_reserved_settings(previous, pending, stage, *, already_parked=False):
+            suffix = "-without-root" if already_parked else ""
             parked = home / "temporarily-offline"
-            alias = home / "media-alias"
+            alias = home / ("media-alias" + suffix)
             alias.symlink_to(pending.parent, target_is_directory=True)
-            private = home / "independent-settings"
+            private = home / ("independent-settings" + suffix)
             args = [worker, "--profile", private]
             isolated = dict(env, XDG_DATA_HOME=str(home / "other-user-storage"))
-            media = pending.with_name(pending.name + "-photos")
+            media = pending.with_name(pending.name + "-photos" + suffix)
             media.mkdir()
             admitted = []
-            (previous / "active").rename(parked)
+            if not already_parked:
+                (previous / "active").rename(parked)
             try:
                 for kind, path in (("source", pending / "pictures"), ("source", alias / pending.name),
                                    ("source", stage / "active"), ("source", pending.parent),
@@ -177,6 +207,8 @@ def case(worker, flush_probe, parent_link=None, *, manual=False, upgrade_to=None
                     else:
                         assert not result.stdout and contents(home) == before, (kind, path)
                 assert not admitted, admitted
+                if already_parked:
+                    return
                 refused = []
                 with tempfile.TemporaryDirectory(dir=home) as photos:
                     for counts in ((4097,), (2000, 2000, 2000)):
@@ -194,7 +226,8 @@ def case(worker, flush_probe, parent_link=None, *, manual=False, upgrade_to=None
                             refused.append((counts, result.stderr))
                 assert not refused, refused
             finally:
-                parked.rename(previous / "active")
+                if not already_parked:
+                    parked.rename(previous / "active")
 
         shipping = home / ".var/app/io.github.voltkraft.immich-folder-watch/config/immich-folder-watch"
         shipping.mkdir(parents=True, mode=0o700)
@@ -219,13 +252,27 @@ def case(worker, flush_probe, parent_link=None, *, manual=False, upgrade_to=None
             assert not first["alreadyImported"]
             assert json.loads((registry / "installed-profile-v1.json").read_bytes()) == first["importedProfile"]
             assert run(*args) == dict(first, alreadyImported=True)
-            assert run("select-profile")["path"] == str(destination)
+            selected = run("select-profile")
+            assert selected["path"] == str(destination)
             reopened = run(*ordinary)
             assert reopened["profileId"] == initial["profileId"]
             assert reopened["revision"] == initial["revision"]
             assert contents(shipping) == before
+            if flush_probe:
+                yaml.write_text("localization: {language: de}\n", encoding="utf-8")
+                proposal = offer()
+                index = registry / "pending-v1"
+                for _ in range(2):
+                    error = confirm(proposal, expected=False, inject=flush_error(flush_probe, registry, index))
+                    assert "os error 5" in error["error"], error
+                    assert index.is_dir() and not list(index.iterdir())
+                    parent = Path(proposal["destination"]).parent
+                    assert not list(parent.glob("ifw-import-*"))
+                    assert offer() == proposal
+                assert confirm(proposal)["importedProfile"]["previousSelection"] == selected["selection"]
             return dict(refusedLinkedRegistry=True, createdMissingRegistry=True, reopenedChosenCopy=True,
-                        reopenedOrdinaryParent=True, preservedParentIdAndSettings=True)
+                        reopenedOrdinaryParent=True, preservedParentIdAndSettings=True,
+                        indexParentFlushRefusals=2 if flush_probe else 0)
 
         if parent_link:
             data = home / DATA_HOME
@@ -383,13 +430,18 @@ def case(worker, flush_probe, parent_link=None, *, manual=False, upgrade_to=None
                             run("--profile", reserved / "child", "describe", expected=False)
                             assert contents(home) == before, (label, reserved)
                         if label == "retirement":
+                            check_parked_root(previous, pending, stage)
                             check_offline_previous(step, proposal, previous, pending, stage)
                             # Simulate a pre-reservation build and an in-place restore
                             # that lost the fence without changing the directory ID.
                             parked_fence = home / "parked-fence"
                             parked_receipt = home / "parked-reservation"
+                            indexed = registry / "pending-v1" / linked.name
+                            assert indexed.read_bytes() == reservation.read_bytes()
+                            parked_index = home / "parked-index"
                             fence.rename(parked_fence)
                             reservation.rename(parked_receipt)
+                            indexed.rename(parked_index)
                             try:
                                 prior = contents(home)
                                 run("select-profile", "--offer-import", expected=False)
@@ -399,6 +451,7 @@ def case(worker, flush_probe, parent_link=None, *, manual=False, upgrade_to=None
                                 run("--profile", pending / "child", "describe", expected=False)
                                 assert contents(home) == prior
                             finally:
+                                parked_index.rename(indexed)
                                 parked_receipt.rename(reservation)
                                 parked_fence.rename(fence)
                         assert offer() == step
@@ -485,6 +538,18 @@ def case(worker, flush_probe, parent_link=None, *, manual=False, upgrade_to=None
                                     encoding="utf-8")
                     proposal = offer()
                     assert proposal["previousDestination"] == selected["path"]
+                    if release == "desktop-pipe-closed":
+                        original = Path(first["destination"])
+                        parked = home / "offline-first-import"
+                        original.rename(parked)
+                        try:
+                            before = contents(home)
+                            other = run("select-profile", "--offer-import",
+                                        inject={"XDG_DATA_HOME": str(original.parent)})["importOffer"]
+                            assert Path(other["destination"]) == original.with_name(original.name + "-2"), other
+                            assert not original.exists() and contents(home) == before
+                        finally:
+                            parked.rename(original)
                     confirm(proposal, expected=False)
                     assert not Path(proposal["destination"]).exists()
                     assert not (Path(selected["path"]) / "active/settings-transactions").exists()
@@ -497,11 +562,33 @@ def case(worker, flush_probe, parent_link=None, *, manual=False, upgrade_to=None
                 finally:
                     if held.poll() is None:
                         held.kill()
+            if flush_probe and release == "desktop-pipe-closed":
+                # The registry reservation may survive before the first
+                # predecessor write. Never issue another fresh offer.
+                prior = Path(selected["path"])
+                indexed = registry / "pending-v1" / ("successor-" + selected["selection"] + ".json")
+                for attempt in range(2):
+                    error = confirm(proposal, expected=False,
+                                    inject=flush_error(flush_probe, indexed.parent, indexed))["error"]
+                    assert "os error 5" in error, error
+                    assert not (prior / "pending-successor-v1.json").exists()
+                    assert not (prior / "active/settings-transactions").exists()
+                    entry = json.loads(indexed.read_bytes())
+                    prepared = Path(proposal["destination"]).with_name(entry["successor"]["stagingName"])
+                    if not attempt:
+                        bound = (indexed.stat().st_ino, prepared.stat().st_ino)
+                    assert (indexed.stat().st_ino, prepared.stat().st_ino) == bound
+                    run("--profile", prior, "describe", expected=False)
+                    run("--profile", Path(proposal["destination"]) / "child", "describe", expected=False)
+                    proposal = offer()
+                    assert proposal["resume"] and proposal["destination"] == entry["successor"]["destination"]
+                    assert run("select-profile", "--offer-import", inject=alternate_env)["importOffer"] == proposal
             next_import = confirm(proposal)
             assert next_import["importedProfile"]["previousSelection"] == selected["selection"]
             run(*args, expected=False)
             releases.append(release)
         return dict(generations=generations, rejectedSuccessorFlushes=failed_flushes,
+                    refusedChildWhileRootAndStageOffline=bool(flush_probe), skippedOfflineRetainedName=True,
                     refusedPendingSourcesAndLogs=True, independentSettingsSaved=True,
                     independentMediaCounts=[[4097], [2000, 2000, 2000]],
                     confirmedLoginRemovalBlockedImportUntil=releases,
@@ -524,6 +611,7 @@ def trial(worker, flush_probe=None, upgrade_from=None):
         result["copiedActiveRefusedFreshOfferAndOriginalConsent"] = True
         result["copiedActiveRefusedChangedDataHomeAndEarlierConsent"] = True
         result["reservationFlushRefusals"] = 2
+        result["registryReservationFlushRefusals"] = 2
         result["legacyStageRefusedAfterInPlaceRestore"] = True
         result["reservedWithActiveAndStageOffline"] = True
         result["independentSuggestedNameBesideLink"] = True

@@ -233,8 +233,20 @@ Move both `active` and the prepared copy aside while keeping the root
 receipt. The worker must refuse a new child in either reserved path.
 That receipt alone must never authorize the switch.
 
+The worker also saves the same reservation in the registration directory
+under `pending-v1`, keyed by the previous selection. Before staging,
+fail the parent flush twice and check the manual import's parent identity
+and settings. After staging, interrupt the new reservation flush twice.
+Check the stage identity on both retries. With the whole previous root and
+the stage set aside together, neither path may admit a child profile,
+media source or log directory. Repeat through an alias after changing
+the data home. Keep an independent numbered sibling usable and skip
+the retained profile's name when suggesting the next destination.
+This additional record excludes paths. Selection still requires the
+previous root, its original active directory and the retirement record.
+
 To simulate an older interruption followed by an in-place restore,
-temporarily set aside both records while retaining the stage and
+temporarily set aside all three records while retaining the stage and
 the original directory identities. A matching stage in the previous
 or proposed parent must prevent another offer, confirmation or child
 profile. Restore both records and confirm the original resume offer.

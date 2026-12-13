@@ -14,9 +14,9 @@ pub(super) fn suggested_name(name: &str) -> bool {
             .is_some_and(|n| (2..=MAX_SUGGESTIONS).contains(&n))
 }
 
-fn available_destination(default: &Path) -> Result<PathBuf> {
+fn available_destination(default: &Path, retained: &[PathBuf]) -> Result<PathBuf> {
     let parent = default.parent().ok_or("Missing user data directory.")?;
-    for number in 1..=MAX_SUGGESTIONS {
+    'candidate: for number in 1..=MAX_SUGGESTIONS {
         let name = if number == 1 {
             BASE_NAME.to_owned()
         } else {
@@ -24,7 +24,16 @@ fn available_destination(default: &Path) -> Result<PathBuf> {
         };
         let path = parent.join(name);
         match std::fs::symlink_metadata(&path) {
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(path),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                // An offline generation still owns its name. Offering it would
+                // always fail the disjointness check on confirmation.
+                for previous in retained {
+                    if shipping::same_spelling(previous, &path)? {
+                        continue 'candidate;
+                    }
+                }
+                return Ok(path);
+            }
             Err(error) => return Err(error.into()),
             Ok(_) => {}
         }
@@ -145,7 +154,8 @@ pub(in crate::legacy_import) fn verify(
     let parent = ConfirmedParent::capture(destination)?;
     let pending = match claim {
         Some(record) if record["destination"] != json!(destination) => {
-            let pending = successor::Previous::open(record, source.logical_path())?.pending()?;
+            let pending =
+                successor::Previous::open(record, source.logical_path())?.pending_switch()?;
             if pending.is_none() {
                 check_fresh_successor(record, destination)?;
             }
@@ -226,7 +236,7 @@ pub(crate) fn discover() -> Result<Option<Value>> {
             }
             let former = successor::Previous::open(record, &shipping)?;
             previous = Some(record["destination"].clone());
-            pending = former.pending()?;
+            pending = former.pending_switch()?;
             if let Some(next) = &pending {
                 staged = Some(staged_destination(next, &shipping)?.ok_or(
                     "Restore the prepared successor and its unoccupied destination before switching.",
@@ -248,7 +258,12 @@ pub(crate) fn discover() -> Result<Option<Value>> {
             path
         }
         None => {
-            let destination = available_destination(&default)?;
+            let retained = claim
+                .as_ref()
+                .map(successor::retained)
+                .transpose()?
+                .unwrap_or_default();
+            let destination = available_destination(&default, &retained)?;
             if let Some(record) = &claim {
                 check_fresh_successor(record, &destination)?;
             }
@@ -298,8 +313,13 @@ mod tests {
         let db_path = home.join("sync-state.db");
         fs::write(&db_path, b"before").unwrap();
         let default = data.join("immich-folder-watch-prototype");
-        let offered = available_destination(&default).unwrap();
+        let offered = available_destination(&default, &[]).unwrap();
         assert_eq!(offered, data.join(BASE_NAME));
+        let retained = [offered.clone(), data.join(format!("{BASE_NAME}-2"))];
+        assert_eq!(
+            available_destination(&default, &retained).unwrap(),
+            data.join(format!("{BASE_NAME}-3"))
+        );
         let current = || {
             let donor = LegacyImport::open(&source, profile::TEXT).unwrap();
             binding(
@@ -321,7 +341,7 @@ mod tests {
         assert_ne!(current(), before_parent);
         fs::write(&offered, b"preserve occupant").unwrap();
         assert_eq!(
-            available_destination(&default).unwrap(),
+            available_destination(&default, &[]).unwrap(),
             data.join(format!("{BASE_NAME}-2"))
         );
         assert_eq!(fs::read(&offered).unwrap(), b"preserve occupant");

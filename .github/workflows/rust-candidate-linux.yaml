@@ -162,6 +162,11 @@ jobs:
                  and .copiedActiveRefusedChangedDataHomeAndEarlierConsent == true
                  and .legacyStageRefusedAfterInPlaceRestore == true
                  and .reservationFlushRefusals == 2
+                 and .registryReservationFlushRefusals == 2
+                 and .refusedChildWhileRootAndStageOffline == true
+                 and .skippedOfflineRetainedName == true
+                 and .manualImport.indexParentFlushRefusals == 2
+                 and .manualImport.preservedParentIdAndSettings == true
                  and .reservedWithActiveAndStageOffline == true
                  and .earlierProfilePreserved == true and .resumedBeforeRegistryLink == true' \
             "$OUT/successor-flush.json"
