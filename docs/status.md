@@ -4876,6 +4876,49 @@ inputs. The 19 driver tests and the ordinary offline dependency checks
 for all four platforms passed. Verify the added bytes in the next packages.
 The 271 open Cargo SPDX conclusions remain open.
 
+### Private desktop and archive checks at 982ec3a9
+
+All [20 original archives](rust/candidate-artifacts.md#localized-diagnostics-at-982ec3a9)
+matched the recorded SHA-256 values for the same revision. The x64 and
+experimental ARM64 MSI files matched their respective link outputs.
+The x64 MSI pairs from 0.2.2091 and 0.1.4 to 0.2.2099 passed host
+input validation. The two compiler discs were identical. The Windows
+driver runs passed 151 tests and 60 tests. The remaining disk reserve
+test passed on a private 8 MiB tmpfs. These are preparation results.
+Native installation and offline recompilation require fresh guests.
+
+On Linux x64 the signed profile comparison passed for the default,
+custom and manual destinations. The native filesystem suite passed
+nine cases in a separate user namespace. On GNOME, all three folder
+modes survived pause and resume. Restart reported seven unchanged,
+zero pending and zero failed items with no transfer.
+For both HTTPS trials the untrusted endpoint received no authenticated
+transfer. The private trusted configuration kept the insecure HTTP
+exception off and the host trust bundle unchanged. Overview showed
+`prototype-camera.mp4` while the upload was in progress. Both reads
+returned the same asset ID and 6,078,464 bytes with SHA-256
+`dd62d79a4caacd040f98ff4d4c28ebc79d0ee66fa305f6d72765b33e2d8e59d4`.
+Neither launch repeated a completed transfer.
+
+The x64 font comparison, four package notice inventories and eight
+Cargo lists passed. The compiler lists retain the 39 duplicate
+warnings. These are control packages from before the additional credits.
+All 21 notice driver tests passed.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `msi-pair-01.json` | `107ce5cb8a4d930a8230fe2da05f210321f2311cd0cc3e8684c80d06071a07fd` |
+| `compiler-kit-01.json` | `7cf220b51afbc6bf551528ca66f220a56b3b5433d88ad0959970d1482ecced80` |
+| `archived-import-01.json` | `64ef6b20d41849275efecf3b0efcadefeef67601f4e7d918a5d9ac557ca66632` |
+| `watch-uid-01/evidence.sha256` | `e1f24292be31bb151f84f3cad08c7a8f7b42751dd8bf2986af9487c7cca1b3c0` |
+| `gnome-three-modes-01/result.json` | `e2bb135b0f50f0a52c88366becc018f9e5cd6cb7d5a995e57c4924f32d5120d3` |
+| `gnome-https-first-01/result.json` | `6bcb634889293b5a38549f2862790946dc9630976bbdca62de980ec32c07ca73` |
+| `gnome-https-video-01/result.json` | `f21d84f19bad5905d19d3afbd6077880fbec9fd36726191f9db94ea493068dd9` |
+| `package-fonts-01.json` | `c95fd7fae8f40279674cef19e27d8c28c43ed0e4c3014395d09e8fc41a3fcdc3` |
+| `notice-files-01.json` | `ef154d8c2069529c44d7947170c4d0e2fd91c24b8e8124ede53ab79ba1154a64` |
+| `deny-repeat-02/comparison.json` | `61961355016870de1585c30f1afa4dac93093f875b969eedf9ab83edfe4e3ae2` |
+| `notice-reference-01/matches.json` | `99ef785370fa31872616382b853d06e521e4788a386b0d2d4530459d2f5f64b6` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`
