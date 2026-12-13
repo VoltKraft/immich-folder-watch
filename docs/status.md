@@ -5321,6 +5321,29 @@ to repeat the NTFS comparison.
 | `imported-tombstone-ordinary-01.json` | `7cdc3fdbb99061bea4258c00159d145bded941d951c26f0b003b9880bb080197` |
 | `archived-import-01.json` | `e67b34dc6918b39d8543f86f22245ed899b5b3462be97df276992ed2e7911bd6` |
 
+### Installed Flatpak at e1b3b728
+
+The private GNOME installation passed eleven trials. The stock and
+private file-locking portals each covered a concurrent writer. The
+single-folder run and explicit portal repair retained the private
+profile on ordinary removal. The upgrade from the older control took
+six sessions including rollback and reapplication. The trash comparison
+used ten and retained its tombstone. Both kept the database identity,
+settings, rows and clocks at rollback.
+
+Undo and both portal history modes passed. The history verifier checked
+the original mapped path and final transfer sequence in upload-all and
+the named mirror. Both modes also passed with the SQLite writer holding
+the interrupted save. An extra separator, changed mode and replacement
+directory were refused. The account was unchanged and both reopenings
+succeeded in each trial. The local manifest contains 22 input and result
+hashes. The [procedure](../tools/rust-qa/prototype/flatpak/README.md#existing-transfer-history-after-a-path-change)
+requires a separate check on the new package.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `flatpak-01.sha256` | `cd7f8e43b74a49cabcec1bdfe1cec4dfb43f08c3ea2a7920f76653ec03c034ab` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`
