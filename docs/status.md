@@ -6880,8 +6880,9 @@ uploaded the replacement once, both second scans reported one
 unchanged file, and neither left failures or pending transfers.
 All five ordinary restart scans preserved the history and seven seals.
 
-The changed donor passed before the Save, at the linked original
-and after replacement. Each case refused the stale confirmation
+The changed donor passed before YAML replacement, at the linked original
+and after replacement. The trial reconstructed both endpoints from the
+blocked exchange. Each case refused the stale confirmation
 and the retired watcher, preserved the donor and reopened the
 latest profile. The host revalidated all three receipts, twelve
 NTFS cases, seven album cases and eight transfer groups. All
@@ -7126,6 +7127,51 @@ and scratch directory after 1,416.4 seconds.
 | `win-repeat-01/result.json` | `d37e8fcec68ee6bd96590040482ad3cdd11eb584c837856bbe92c6838127b01e` |
 | `win-repeat-01/large-sync-inventory-previous.json` | `5aaec52e5a66df54bcad9f2f1c0d58a024aa138290331bd859a7dec3cd201407` |
 | `win-repeat-01/large-sync-inventory-current.json` | `fca18473124cdd9004556c7dc5784b67fe767b644d95c856a159a9d58d5d0a10` |
+
+### GNOME membership and rollback journals at 1782c07f
+
+The packaged editor reopened the [same two albums](../tools/rust-qa/prototype/README.md#album-membership-changes-while-gnome-is-closed)
+on the private GNOME desktop with isolated Immich. All four trials
+recovered the original inode, retained the other album and made no
+replacement assignment. Each trial used two desktop sessions.
+
+The interruption before moving the photo left no journal. The two
+[SQLite interruptions](../tools/rust-qa/prototype/README.md#a-rollback-journal-after-sqlite-writes-database-pages)
+each left 12,824 bytes. The first header still had zero magic bytes.
+The second contained the rollback signature and the database differed
+from its rolled-back copy. Passive inspection deferred the read.
+The running editor recovered the original rows and account clock.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `gnome-offline-removal-01/result.json` | `01e325006d3ba688647af89fca02b67788217155b360071e455ea647b34f7e9c` |
+| `gnome-interrupted-removal-01/result.json` | `e8e0387d76c44f8d610510af81be3656bc51594092d733018541b852abd720d5` |
+| `gnome-interrupted-journal-01/result.json` | `2fbbae924f15fe1f6dd8b6b6249db21638f8ca545207d81bbfccefe3eedc39a9` |
+| `gnome-hot-journal-01/result.json` | `930c9c12bdae58b8656f9a2ee7034fd18deacad54d3747728abffc0921dd687f` |
+
+### Additional Linux transfer and inventory checks at 1782c07f
+
+All 25 Python inputs matched the package revision. Twelve isolated
+worker trials passed with a synthetic loopback peer and a periodic
+scan. These results do not measure native notification delivery.
+The inventory cases covered seven identity and compressed paths and
+eight incomplete or corrupt responses. Removal waited for a complete
+empty page and confirmation. A 404 after inventory retained the row,
+inode and account time.
+
+When an upload succeeded but recording its mapping failed, both
+upload-new and upload-all with deletion preserved the previous clock
+and rows. A retry recovered the acknowledgement and the next start
+made no additional upload. The interleaved counter advanced from zero
+to one to two. Album title collisions, reserved titles, overlapping
+inboxes and all three edit and trash layouts passed. An independent
+origin retried after 5.008 seconds with a 120-second scan interval.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `worker-additional-01/summary.json` | `253e6218bb8da3ac9b9188910bd8b678e1b07a65118566f7a4b3a507003e30e0` |
+| `worker-additional-01/receipts.sha256` | `e7e01480ef3537ce7c05458fc56693400da7913ff8ce21d1db89f3cdab2555d2` |
+| `worker-additional-01/all-evidence.sha256` | `01042aaa6df4037f05f5d1e1ed8a87a47d766d7cf20d33f54982b33d678aed3b` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
