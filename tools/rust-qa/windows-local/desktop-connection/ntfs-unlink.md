@@ -76,6 +76,23 @@ replacement once, and the next scan keeps its asset, album, row and clock.
 The donor, both local files and the original seal must survive both starts.
 The archived `473eca1e` report covers the smaller interrupted import only.
 
+For `78c47669`, pin the same full revision in `LARGE_IMPORT_REVISIONS` and
+`WAL_IMPORT_REVISIONS`. Keep the standalone DELETE case, then use a third
+fresh profile and loopback peer for `restart.largeWalImport`. Allow space
+for an additional large seed, frozen donor, staged database and backups.
+After dropping the padding table, commit the removal and account time in
+one WAL transaction. Copy the main database, WAL and SHM while the sole
+writer is idle, before closing it. No worker is interrupted in this case.
+
+On a disposable copy, the main file alone must show the original download
+and its later account time. Adding the sidecars must reveal the exact
+120-second tombstone and the 2021 clock. Compare all mapping and account
+columns and row IDs with the standalone staged database and the first
+sealed backup. Check `largeWalImport.wal` for the three donor file sizes
+and hashes, both clocks and statuses and the distinct staged hash. Require
+one replacement upload and none on restart, with all original donor files
+unchanged. Keep `47f0cd28` and earlier plans on their original checks.
+
 The [guided second import](README.md#repeat-the-import-after-wpf-transfers)
 separately exercises the actual packaged editor and worker.
 

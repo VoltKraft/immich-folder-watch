@@ -53,8 +53,11 @@ LINK_TESTS = {
     'publicationPair': (WORKER_BIN, 'legacy_import::tests::'
                         'interrupted_publication_requires_exactly_two_names_of_the_same_object'),
 }
+# The WAL comparison supplements the standalone control only for this candidate.
+WAL_IMPORT_REVISIONS = {'78c476695b51adba2a429bcdaad1e8462fb63ecc'}
 # Pin the package commit after it is built. Keep older results on their original plan.
 LARGE_IMPORT_REVISIONS = {
+    '78c476695b51adba2a429bcdaad1e8462fb63ecc',
     '47f0cd280e290d86ebc2d60e041151a46dea7e20',
     'e9d077f76a81cac14e33350b6c82d2c8d582cb66',
     'e1b3b728279c123a30ac6ce01f2177bb688e5f4d',
@@ -288,7 +291,8 @@ def verify(inputs, report):
         if (not expected or expected != inputs['files'].get('ntfs_restart.py') or 'restart' not in report):
             raise ValueError('Missing or inconsistent NTFS restart evidence.')
         runpy.run_path(str(HERE/'ntfs_restart.py'))['verify'](
-            report['restart'], inputs['files']['app/'+WORKER], large=inputs['revision'] in LARGE_IMPORT_REVISIONS)
+            report['restart'], inputs['files']['app/'+WORKER], large=inputs['revision'] in LARGE_IMPORT_REVISIONS,
+            wal=inputs['revision'] in WAL_IMPORT_REVISIONS)
     elif 'restartSha256' in workspace or 'ntfs_restart.py' in inputs['files'] or 'restart' in report:
         raise ValueError('Unexpected NTFS restart evidence.')
     # Older archive receipts predate the profile probe. A staged probe always needs its own report.
@@ -374,7 +378,8 @@ def run_cases(area, worker, report):
             if digest(probe) != report['unlinkWorkspace']['restartSha256']:
                 raise ValueError('Different NTFS restart observer in the guest.')
             report['restart'] = runpy.run_path(str(probe))['trial'](
-                area, worker, env, large=report['sourceRevision'] in LARGE_IMPORT_REVISIONS)
+                area, worker, env, large=report['sourceRevision'] in LARGE_IMPORT_REVISIONS,
+                wal=report['sourceRevision'] in WAL_IMPORT_REVISIONS)
         except Exception:
             report['errors']['restart'] = traceback.format_exc()[-2000:]
 

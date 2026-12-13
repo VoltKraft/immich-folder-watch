@@ -5774,6 +5774,130 @@ CA input, media metadata comparison and expected discovery warning.
 | `large-import-return-01/oneTickLater.json` | `49916b7a32c470225bdeb9fc7a23d5433f416018f3eadffd43a0bb4440f0e215` |
 | `large-hot-donor-01/trial-05.json` | `7bbe24630893d8149bd4ed1ada3ca306a65dc053c468ebf5fc3c0aa07abff61c` |
 
+### Native language and desktop checks at 47f0cd28
+
+A fresh Windows x64 NTFS guest ran the standalone language observer
+as a standard user. The original COM1 report and accepted JSON matched.
+For both German and English, UI Automation reported Collapsed, Expanded,
+Collapsed and Expanded in order, without the pointer fallback used on
+`e1b3b728`. The English and German summaries each showed one pending
+file. There were no uploads before retry. The stable retry sent one
+193-byte image. Explorer showed one warning and one completion. The
+editor quit normally, the guest acknowledged shutdown and the temporary
+disk, key and scratch directory were removed.
+
+The next 16 GNOME trials passed on a private Wayland desktop. They
+covered startup settings, folder choice, logs, permissions, appearance,
+login startup and the tray. Both stock and comparison portal observers
+passed the folder label check. These 18 trials bring the local total to
+37 including the [first group](#gnome-and-windows-observer-checks-after-47f0cd28).
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-language-01/inputs.json` | `9604eaa51561af1f8ba7451cb008d4f95dbe61124b90361a1f4c8ba055146abe` |
+| `win-language-01/native-com1-result.json` | `85eda4ec9a4096e42eaffab012ac2b11d24fd463db860321860146154553a37f` |
+| `win-language-01/result.json` | `675b6d4ef8a77b3bd59869cb6c9e8cc8c71ad1ca3f1520c5fedbf79dd69ce560` |
+| `win-language-01/installation.json` | `9dc47ef3dff04abef2da875a7a433e03cb91d380ce2a79e38773f6276c732aed` |
+| `gnome-more-01.sha256` | `62425e6ffd3b01433f22d161dd93ac87771f691611191d7b96350a240e0a60da` |
+| `gnome-grant-stock-01/result.json` | `d4713c50bdc3ff45efb2a18b913969f226212808ed7fed79f232940c7718d602` |
+| `gnome-grant-flock-01/result.json` | `3332f52584a272ddd3f28d340fb6e77bb167db2dd1f80e0170aabc65f838c1c0` |
+
+### Private Immich transfer controls at 47f0cd28
+
+The packaged Linux x64 worker sent and retrieved identical originals
+through private Immich 3.4.2. No duplicate followed restart. Album
+unassignment kept the active asset and its other mirror. Remote trash
+removed only its own local copy and the original remained recoverable.
+The independent inbox and server asset survived. With a 120-second
+scan interval, the realtime result arrived after 1.015 seconds and the
+restricted key polled after 10.812 seconds from the initial inventory.
+
+Four process stops after server acceptance and one response without an
+asset ID each produced one HTTP 201 and a matching HTTP 200 on retry.
+There was one server asset per case. Only the two cleanup cases removed
+the original after verification.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `real-worker-01/immich.json` | `c1f3bec3e374353388ca248e947b3632c79c8ba43bfc380ab17fc7addffa0131` |
+| `real-worker-01/accepted_upload.json` | `36b6ee4fed301a01bcaf283b2425a7a6a45ead94b18001b88dc56e23a56fab20` |
+
+### Notifications and transfers on GNOME at 47f0cd28
+
+Six notification trials passed, including retention, delivery failure
+and first access or sync errors. Against isolated Immich the three-mode
+trial reopened with seven unchanged entries and no new transfer. The
+HTTPS photo and 6,078,464-byte synthetic video trials refused the
+untrusted issuer and then used TLS 1.3 with private trust and the HTTP
+exception off. The host CA bundle was unchanged. Each trial reopened
+with one unchanged entry and no repeat transfer.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `gnome-notification-01.sha256` | `c6f0235a0668a7663c21e317f8ebda3fb3947c91e19f1c672812388344d020b0` |
+| `gnome-three-modes-01/result.json` | `1a5275e725b619e78028302bc5e25f1f7438dbbb0f8c6ebebd37a2cb4c49f0a1` |
+| `gnome-https-first-01/result.json` | `70019c178f95b0e1f9f0bd9735613928b812ba621890013e3c268ddd5df68bd4` |
+| `gnome-https-video-01/result.json` | `0880127d2d761c168012989b1b1fe2cc688c7d246d19eeb121e795b1665bc6ed` |
+
+### Large imports on Linux at 78c47669
+
+The new worker SHA-256 is
+`2d1a27d3e303b4e1e43ae4476e2a31f8ba07887fdad012c0d59c6f7dce348fa2`.
+The original [Linux run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49155967659)
+provided portable ZIP 16694218961. The standalone and WAL comparisons
+passed all ten cases each. Both 134,397,952-byte exports to .NET
+retained the expected configuration, row IDs and clocks and sent only
+one original per case. The hot donor remained intact through refusal.
+After SQLite recovery the new worker advanced only the selected account
+among 385, sent one original and sent none after restart. The 19
+recovery cases and five checkpoint suites passed. The successor
+comparison retained all nine rows and kept both reserved directories
+closed to new profiles until publication.
+
+The paired GNOME editor opened a fresh profile and an interrupted
+first-run profile against separate private Immich sessions. Each case
+retained one 378-byte original after restart.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `imported-tombstone-large-01.json` | `6b015a8fa8242112b0f6fcd5b3b3b2be1491864aed2033a5c38e098d69e82b63` |
+| `imported-tombstone-wal-large-01.json` | `2f9b7dc63d31250b543d3b3799b2862272c352aa7bf3a1d5e51043c7ff0025c6` |
+| `imported-tombstone-ordinary-01.json` | `fbf6115abf535628aca2285cf39c39d807cce55b189db3ed96db12af8ff49bd7` |
+| `imported-tombstone-wal-ordinary-01.json` | `18bf8102175c2ee7b2372f0978177039109df2753acb683065cc868570206d0c` |
+| `large-import-return-01/evidence.sha256` | `086c4e8074bcc474ce22cb4df1ae73508d946fd76694365fa0072578a4f459b1` |
+| `large-hot-donor-01/trial-01.json` | `370e7bcdf72186516b12c1d045e72614ddf211b782fdf4f17e690a728b2324bc` |
+| `recovery-01/evidence.sha256` | `5e4e7d0476c0cc3191c1195cde8ec682d556e2529a29e870152ea8433ecfdfd7` |
+| `ckpt-uid-01/evidence.sha256` | `b89188bde31608537d6b224e60c5f3fab399e9fc51cf07c3af6167ecbb6986a3` |
+| `import-reservation-01/evidence.sha256` | `d57a86b229b5c5f9ad490c808dcdf94513890773ebb7e6c4a58cb70fa9058dca` |
+| `receipt-limit-01/evidence.sha256` | `64bdaaadcd6fc2bfd1fd03df16b9d9be4a252d76068df23be588e47bc8a248f8` |
+| `gnome-first-01/result.json` | `2c52077834eb50ff57f5c1a68865c4363fa60adb7dc7587e5a3c3fa910fd26d3` |
+| `gnome-interrupted-first-01/result.json` | `65cc6b1c80e9c7f4f6e02adb4ea528a4410cc43abe3c5e65d7c412ae1d537d73` |
+
+### Native inputs and portable credits at 78c47669
+
+The [Windows workspace](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49155964593/artifacts/16694168286)
+matched its Actions digest. The new NTFS plan adds a large committed
+WAL import to the earlier standalone and interrupted cases. The host
+matched 23 observer files including all 14 Python inputs shared with
+the Linux worker trial. The 155 driver tests and 63 observer tests passed
+including the disk reserve case in a separate 8 MiB filesystem. This
+covers preparation only.
+
+A separate comparison against the archived source TAR matched the
+[reviewed comment ranges](rust/rw02-combined-notices.md#reviewed-author-comments-and-upstream-files)
+in all four portable archives. Each Linux target had 88 ranges in 74
+files under 35 owners. Each Windows target had 76 ranges in 64 files
+under 27 owners. The separate comparison of upstream files matched 20
+files on Linux and 15 on Windows. The hosted GNOME portable and Flatpak
+reports matched their own package hashes and passed.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `ntfs-inputs-01.json` | `84b7ea6d0ef3d2b592c4a82620e568e23e1300458cc03130227e2a9765e4e4ca` |
+| `credit-portable-01.json` | `6edf4d01fbe41307ece78e1c4056ebdffba5e5fc437a884ab6634abb95337552` |
+| `scan-pwsh-01/desktop-connection.log` | `6eceed2ca27fb7b50f1c14cb1c25e0687a260d8652d43315608d1616481a80b5` |
+| `scan-pwsh-01/windows.log` | `21c069656153336d7049d2c5bdfbdbc07ee6d622f35a817c68bbbc0ae02657f3` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

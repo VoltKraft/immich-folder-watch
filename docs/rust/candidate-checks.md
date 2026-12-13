@@ -268,6 +268,13 @@ database contents and raw desktop recordings out of issue reports.
 
 ## Windows x64
 
+For `78c47669` use the [Windows workspace](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49155964593/artifacts/16694168286)
+with SHA-256 `7c679181ffd72ab32c5f1986d41f54a4796f320ab9619027d06fa52a2121c0cb`.
+Repeat the [NTFS comparison](../../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md#restart-after-importing-a-large-database)
+with three separate profiles. Require both the standalone and the
+WAL-only large removal marks. Compare each replacement and its
+original donor after two starts with the [Linux result](../status.md#large-imports-on-linux-at-78c47669).
+
 For [47f0cd28](candidate-artifacts.md#accessible-settings-lists-at-47f0cd28)
 use [the matching workspace](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49152485266/artifacts/16692696897)
 with SHA-256 `18a7498212703e04443ceb27f6bf6f5972ad6be98224d32667a17fdf294cb3ed`.

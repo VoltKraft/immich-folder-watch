@@ -304,7 +304,7 @@ class Unlink(unittest.TestCase):
                 result['restart'] = restart_evidence(worker=worker, large=not large)
                 with self.assertRaisesRegex(ValueError, 'large-import evidence'):
                     install.validate_result(inputs, desktop, result)
-                result['restart'] = restart_evidence(worker=worker, large=large)
+                result['restart'] = restart_evidence(worker=worker, large=large, wal=revision in trial.WAL_IMPORT_REVISIONS)
                 install.validate_result(inputs, desktop, result)
             else:
                 install.validate_result(inputs, desktop, result)
