@@ -197,6 +197,14 @@ database contents and raw desktop recordings out of issue reports.
 
 ## Windows x64
 
+For `473eca1e` use the [0.2.2061 successor](candidate-artifacts.md#interrupted-backup-publication-at-473eca1e)
+and the 0.2.2038 predecessor from `c4612411`. Repeat the
+[private installer comparison](#repeat-the-private-msi-upgrade)
+with this pair and its own 0.2.2061 portable ZIP and receipt. Use
+a separate fresh guest for 0.1.4 to 0.2.2061. Both input pairs passed
+the host verifier. Keep the following older examples bound to their
+original revisions.
+
 For the earlier replacement comparison use 0.2.1877 as the predecessor and 0.2.1895
 as the successor. Run the separate 0.1.4 to 0.2.1895 comparison on a new
 disk. In both cases use the successor's own ZIP and receipt. The x64

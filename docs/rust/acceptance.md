@@ -30,6 +30,13 @@ remain available for follow-up.
 
 ## Candidate build evidence
 
+The [Linux x64 offline reconstruction](../status.md#independent-linux-rebuild-at-473eca1e)
+and [private Flatpak updates](../status.md#gnome-sessions-and-flatpak-rollback-at-473eca1e)
+passed at `473eca1e`. RI-AC08 still requires the Windows guest results.
+The [Windows Japanese input test](../status.md#japanese-input-and-windows-cleanup-at-de3531ce)
+passed on the earlier portable package at `de3531ce`. Confirmed
+language and layout restorations cover the disposable account.
+
 All [four private packages](candidate-artifacts.md#interrupted-backup-publication-at-473eca1e)
 built at `473eca1e`. Both Linux x64 hosted GNOME runs passed and all 20
 archive hashes matched Actions. The [local GNOME and signed return trials](../status.md#gnome-and-signed-return-at-473eca1e)

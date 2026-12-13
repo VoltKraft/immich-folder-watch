@@ -3555,6 +3555,113 @@ inventory at `6a25a83` was still rejected. All 48 offline tests passed.
 | `473eca1/offline/windows-current/archive-checks.json` | `40099c11ae39f8a507c6aa083502cb3c02476acb152898ffb52b37c93d1e805b` |
 | `473eca1/offline/windows-current/media-comparison.json` | `02f488f68fb752d443bb8eca689d5315c2c0fed671f088ca5f9650087c3f3c5e` |
 
+### Japanese input and Windows cleanup at de3531ce
+
+The fresh local x64 guest passed the [Japanese edit](../tools/rust-qa/prototype/shipping-handover/windows/product-ime.md)
+with the corrected private peer. As a standard user, the first Escape
+closed the list and the second cancelled composition. The next edit
+committed and reopened `Albumあ`. Both editor exits were zero. The
+two permission sequences contained 16 expected empty probes in total
+and no unexpected requests. The language list, layout and original
+Basic Typing capability state were restored. The host revalidated the
+COM1 result, normal shutdown and removal of the test profile, scratch
+area, encrypted disk and key. Total time was 1,224.3 seconds.
+This 2 GiB Server 2025 trial predates the new Windows package.
+
+| Under `de3531ce…/local-1213/checks/win-ime-06/` | SHA-256 |
+| --- | --- |
+| `inputs.json` | `81aa11e0242b545ae570721322e8709f1f85175af28204325e9cad02ab83e742` |
+| `installation.json` | `041ce7783724a9abca2108af5f1bc06391bd0ade3c00d2325a4c7707ef0d8e7b` |
+| `native-com1-result.json` | `501a19e0713072b2efbce1595e0aeaaf805e379026a930494f1410eb90968d33` |
+| `result.json` | `102f9fb71917cae1cfd48e2970f8546c673437604dc015b2ab5d3d4fa40520a5` |
+
+### Independent Linux rebuild at 473eca1e
+
+Workflow revision `91c3eac9` selected the original x64 archive from
+`473eca1e`. Both [archive reconstruction](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49109594707)
+and [native link capture](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49109594773)
+passed. The portable tarball, Flatpak bundle and build receipt matched
+the original digests. Both package lists contained the same 1,229
+records. The original source kit and the comparison ZIP had identical
+package and checksum lists.
+
+The captured shipped hashes matched the extracted editor and worker.
+The [native provenance check](../tools/rust-qa/prototype/offline/native-provenance.md)
+matched the SQLite and ring records. The Fiat comparison identified
+ten source files and two functions. The original ring archive has no
+authors file. The separate supplement was verified in the packages.
+All twelve [assembly outputs](../tools/rust-qa/prototype/offline/assembly-regeneration.md)
+matched in isolation. All ten provenance, eleven Fiat and seven assembly
+controls passed, including both live isolation checks. License conclusions
+remain separate.
+
+| Evidence | SHA-256 |
+| --- | --- |
+| Actions archive comparison 16674139869 | `b7181d675bcd7317430e7f72a46cf0b3885e975ca802843bc22e573fea6a1582` |
+| Actions link comparison 16674776424 | `02aac255e817433456677ac9f44ea77aeede7f1dbfaee4f930573cd037229967` |
+| `hosted-49109594773/native_provenance.json` | `e490b973b12cf3ddbfaf23b0fd37aef502f619dedbbf8594af34d1b341ca8461` |
+| `hosted-49109594773/fiat_sources.json` | `39ed8714b05adee84922aa1475b7558e1c15bdef0f050de79724e1ede48be14b` |
+| `hosted-49109594773/assembly_regeneration.json` | `6aa803be505ab107202626e643e01a4c1d32ff19a56fc08d51f68dcae3b04d44` |
+
+### GNOME sessions and Flatpak rollback at 473eca1e
+
+Against isolated Immich 3.4.2 all three portable folder modes passed
+pause, resume and restart. The reopened Overview showed seven unchanged,
+zero pending, zero failed and no further transfers. Five appearance
+states and startup settings passed. Rapid Close and Open retained the
+draft, owner and watcher. Quit during login registration published the
+entry, left no temporary file and reopened checked. Quit with a connection
+check in flight exited cleanly without a further Stop.
+
+The private Flatpak passed the single-folder and stock portal repair
+cases in two and three sessions respectively. The two update trials
+used the original `cf96c667` control. Six sessions covered rollback
+and reapplication. The ten-session comparison also covered trash and
+repair with four server identities. All four trials retained the
+profile on ordinary uninstall. The installed performance input check
+and twelve host tests passed. No budget result is inferred while the
+host is busy.
+
+| Under `473eca1e…/local-1213/checks/` | SHA-256 of `result.json` |
+| --- | --- |
+| `gnome-app-modes-01` | `9b54a8369e4fbfdee71a76a4dabb08e2df79e6d2a38d250462baf573776fc6a2` |
+| `gnome-app-appearance-01` | `ba6c1e2d40a59381f0ba2da8835ad18bd4ee1d4c573a8657db0f602042d59b58` |
+| `gnome-app-settings-01` | `4bf30dc43334aba53f6cabae8c1c4a9159cba6568d059a71b47fde57ce3e4c0d` |
+| `gnome-rapid-activation-01` | `ef3a917a20df80c14483bc62cf04495fcffd0cecd46eee7e5c7a12d8f571e59c` |
+| `gnome-login-quit-01` | `c383f4ba628411b7b2b094da6dcd7c6365d11eb6c423c47cae054107d6cf81e3` |
+| `gnome-quit-check-01` | `e048581475a3a94f8e216cf2ccc9305e17297dc41b780d2a6cbf886648207561` |
+| `flatpak-single-folder-01` | `0ff6805c0bf2f3f4e479ba671eba14d1b5b8f874ffc61f061650636e32acb4cf` |
+| `flatpak-repair-portal-01` | `4b44deee23c6a3937615cbe2ceac62ede881aecf368a3990151277bd747c2186` |
+| `flatpak-update-01` | `f6c6236befdfb50dfadba26d3105db079d25fafc4b4f2afc9a1253f514c9555a` |
+| `flatpak-trash-01` | `e404f7828baf2f9c35c9f298f19764c7727b2f4fa88fbd217c891e50d7af7bb4` |
+
+### Import ownership and package controls at 473eca1e
+
+The [signed reentry](../tools/rust-qa/prototype/shipping-handover/legacy_reentry.md)
+model and live worker passed. The worker retained the original YAML
+lock while watching the imported copy. A second import was refused
+during monitoring and returned the same receipt while stopped. Both
+[initial ownership trials](../tools/rust-qa/prototype/shipping-handover/README.md#lose-the-first-registration-during-an-upload)
+preserved the writer, original media and donor with one acknowledged
+body each. The crowded, repeat and reserved-name cases also passed.
+The extra trial imported the previously allowed name with the original
+`b97c7ae0` worker and verified the next two offers and the reopened
+second profile.
+
+Both actual predecessor pairs (0.1.4 and 0.2.2038 to 0.2.2061)
+passed host receipt and portable-payload verification. All ten pairing
+tests passed. The two guest upgrades remain open. The local NTFS
+trial uses [workspace artifact 16673169745](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49107388376)
+with SHA-256 `4bed8dca93c6933c4d83211c0554133d3fd0b537ebb0e5770dc10e306276b437`.
+The original three Windows executables contained all twelve selected
+test names. The 22 host tests passed before guest execution.
+
+| Under `473eca1e…/local-1213/checks/` | SHA-256 |
+| --- | --- |
+| `reentry-model-01/result.json` | `c10ef8011a823fe85a18d72e4f314b339dd19f1bc08821299a58d2c2a49ef583` |
+| `reentry-worker-01/result.json` | `fee22c4e82a9a577d6cb22d93b16a75bbd8b70689e24161760ed4fb7b25ab5c0` |
+| `claims-01/cases.sha256` | `9f62aec34c501be2f0ee927e3e4002c9cd93fa4c8d44fa7d42c1d5490ef6cd66` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`
