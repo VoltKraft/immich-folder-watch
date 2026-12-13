@@ -32,6 +32,11 @@ FROZEN_DRIVER_HASHES = {
     'guest_checkout.py': '6c4a622b534f44d0b9cf6b786e6228d76f94c3e733e3fb1edda25aeda63cf2a6',
 }
 FROZEN_CANDIDATES = {
+    'db0ade092c6d1b91a3b24a41c5075acbea7eb93c': (
+        '03eafac939d8b83bbb40a11d2222d757bd4d3f46',
+        {**FROZEN_DRIVER_HASHES,
+         'coff_inputs.py': 'f44b78b9897206ad1897aab46b351d09b8b3744b9bff1c5206d1658a2650f539',
+         'guest_checkout.py': 'beb7121a69ae2c6c5095becd21f18a08c3cc14c25b6a94509843bb536d770426'}),
     'dab7a4d5637924fb013f96e0e300b31bbb11ae06': (
         '54b2613e8c7904be387aa05d6745b5645d8bbc42',
         {**FROZEN_DRIVER_HASHES,

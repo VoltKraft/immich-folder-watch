@@ -69,8 +69,8 @@ class OfflineMsi(unittest.TestCase):
                     with self.subTest(change=change), self.assertRaises(ValueError):
                         offline.selected_control(dict(manifest, **change))
 
-    def test_both_original_drivers_require_the_exact_git_blob(self):
-        for control in (offline.ORIGINAL, offline.UPDATE_1965):
+    def test_archived_drivers_require_the_exact_git_blob(self):
+        for control in (offline.ORIGINAL, offline.UPDATE_1965, offline.UPDATE_2020):
             with self.subTest(control=control.revision), patch.object(offline, 'git') as git, \
                     self.assertRaisesRegex(ValueError, 'archived MSI driver'):
                 git.return_value.stdout = b'changed'
@@ -79,7 +79,7 @@ class OfflineMsi(unittest.TestCase):
             self.assertEqual(offline.digest(self.root / 'offline_msi.ps1'), offline.BOOTSTRAP)
 
     def test_new_driver_stops_before_linking_an_msi_if_messages_fail(self):
-        control = replace(offline.UPDATE_1965, revision='a'*40, archived_driver=None)
+        control = replace(offline.UPDATE_2020, revision='a'*40)
         (self.root / 'inputs.json').write_text(json.dumps(dict(
             revision=control.revision, expectedOutputs=control.outputs,
             originalPayloadSha256=control.payload, packagingRecipeMatched=True)))

@@ -33,6 +33,7 @@ class Control:
     installer: str
     receipt: str
     archived_driver: tuple[str, str] | None = None
+    rebuild_resource: bool = True
 
     @property
     def outputs(self):
@@ -45,6 +46,7 @@ ORIGINAL = Control(
     portable='35cdd2a727718efb90d921b86c085a0c020af2f4d057722f9625eaf711a93922',
     installer='dddad1ebb502ba5a7a04de39d2ae3803ab03faa85c19eb9f78692c53c6523cf7',
     receipt='6393ef9dac0f482902bc1364aca449f07ff4fb53fff5a84b0b1605523702886a',
+    rebuild_resource=False,
     archived_driver=('54b2613e8c7904be387aa05d6745b5645d8bbc42',
                      'c9c959d53b4916f613fff8c5a39b8ecb4ab9baca2f22c7368c46cd443656a708'))
 UPDATE_1965 = Control(
@@ -53,6 +55,7 @@ UPDATE_1965 = Control(
     portable='3f5ac0af6bcea75c10fb265c882e1a905ce873cca226298662495fb2d8fc1393',
     installer='3e5a4490672dc6015ab6a664a424b008bf5df647857e415df917db96730d40ce',
     receipt='0a75f092a6e7fee82c5d37e9a3259c9164e2f555a9df324e026c43bb502db1e3',
+    rebuild_resource=False,
     archived_driver=('53c8d1c9c71321d2ab8a6fc4c8e5674bb9559fdd',
                      '6de68aa9839624c9b2dccefcf66569a2891b8d7838a1f0266af301a723dc18dc'))
 UPDATE_2020 = Control(
@@ -60,7 +63,9 @@ UPDATE_2020 = Control(
     payload='255a930f2bb81cf39e855544100fde14d48625d5827414252570e48d5a08e78c',
     portable='b8464276919e9f13e8c49892e7e1a9a9ad19c6ed7c90bf27a44136dcca9bd78d',
     installer='ded150b017587025b22377d5508722cc8325274c4825933d5f4751df4de0b478',
-    receipt='82a4e08541c7c848f75b06dcf3d0829c93e9f42db72963cc7750bca58aeacdc9')
+    receipt='82a4e08541c7c848f75b06dcf3d0829c93e9f42db72963cc7750bca58aeacdc9',
+    archived_driver=('03eafac939d8b83bbb40a11d2222d757bd4d3f46',
+                     'b006df90a773cb728cbc4be488133360f57d3d2d864bc51a082945934c8a938c'))
 CONTROLS = {control.revision: control for control in (ORIGINAL, UPDATE_1965, UPDATE_2020)}
 
 # This subprocess imports from the detached candidate tree rather than the
@@ -185,7 +190,7 @@ def prepare(payload, receipt, tools, wix, output, revision=ORIGINAL.revision):
         for name in names:
             archive.extract(name, output / 'payload')
     validate_payload(output / 'payload', facts, control)
-    if control.archived_driver is None:
+    if control.rebuild_resource:
         verify_message_tools(output / 'payload', output / 'tools.zip', control)
     pack = output / 'project.pack'
     with pack.open('xb') as stream:
@@ -271,7 +276,7 @@ def rebuild(work):
                       VCTOOLSVERSION=control.vc_tools_version, TMP=str(work), TEMP=str(work))
     project = work / 'project'
     restore(HERE / 'project.pack', project, control)
-    if control.archived_driver is None:
+    if control.rebuild_resource:
         rebuild_messages(work, project, tools, control)
     result = work / 'rebuilt'
     subprocess.run([sys.executable, '-B', 'tools/rust-qa/prototype/msi/candidate.py', 'x64',

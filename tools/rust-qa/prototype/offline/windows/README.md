@@ -146,6 +146,9 @@ For the original `182d21a4` and `a531bdfd` DVDs, the assembler reads
 the original media records before validating the portable package receipt.
 The host uses the same archived driver to repack the returned executables.
 
+The `db0ade09` compiler and installer discs use the drivers at
+`03eafac939d8b83bbb40a11d2222d757bd4d3f46`. This includes the COFF
+layout report and independent reconstruction of the message resource.
 The `77569b9f` and `dab7a4d5` discs use the driver set at
 `54b2613e8c7904be387aa05d6745b5645d8bbc42`, before the
 [data section comparison](coff-inputs.md#compare-the-rust-objects-in-the-data-section).

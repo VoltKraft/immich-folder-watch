@@ -104,10 +104,10 @@ leave the native message, process guard and installer builds open.
 | Expected `prototype.msi` | `ded150b017587025b22377d5508722cc8325274c4825933d5f4751df4de0b478` |
 | Expected `build.json` | `82a4e08541c7c848f75b06dcf3d0829c93e9f42db72963cc7750bca58aeacdc9` |
 
-When adding a later control, retain this Python driver as a checked
-Git blob from the commit that introduced the 0.2.2020 pins. Use its
-hash above for `archived_driver`. Keep the three message tool pins in
-the supervisor when replaying this disc.
+The host retrieves this driver from `03eafac939d8b83bbb40a11d2222d757bd4d3f46`
+and verifies the hash above. It still checks all three message tools
+when replaying this disc. Only 0.2.1948 and 0.2.1965 predate the
+independent message resource build.
 
 ## Prepare on Linux
 
