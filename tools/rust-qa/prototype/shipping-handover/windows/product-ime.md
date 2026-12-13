@@ -45,3 +45,17 @@ The separate assessment executable's internal IME event trace is outside
 this product observation. A missing composition, incomplete restoration,
 restart request or timeout leaves acceptance open. Retain the failure
 and use a new disposable guest for the next run.
+
+## Cancellation after the last visible composition
+
+The `db0ade09` control on Server 2025 showed `Albumあ` and timed out
+waiting for `Album` after Escape. The UI Automation result records the
+visible values, without a trace of native IME events. On Windows,
+[WM_IME_ENDCOMPOSITION](https://learn.microsoft.com/en-us/windows/win32/intl/wm-ime-endcomposition)
+can reach the winit 0.30.13 backend without a commit or an explicit
+empty preedit. [Ime::Disabled](https://docs.rs/winit/latest/winit/event/enum.Ime.html#variant.Disabled)
+requires clearing any remaining composition. egui-winit 0.37 ignores
+that event. The [desktop event adapter](../../../../../rust/desktop/src/graphics.rs)
+forwards an empty preedit in this case for the current root window.
+Repeat the same cancel, commit, save and reopen sequence in the next
+package. Check the original keyboard layout and capability separately.

@@ -75,6 +75,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Clear uncommitted Windows input when an IME ends composition without sending a final empty edit.
 - Refuse an oversized Rust import receipt before it can register a profile that cannot reopen.
 - Explain how to retry a Linux profile import when monitoring still holds the original settings.
 - Return keyboard focus to the Windows editor when reopening it from the tray after closing a minimized window.

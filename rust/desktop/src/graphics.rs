@@ -53,6 +53,8 @@ impl Progress {
 #[derive(Default)]
 struct Surface {
     root: Cell<Option<WindowId>>,
+    #[cfg(any(windows, test))]
+    preedit: Cell<bool>,
     window: RefCell<std::sync::Weak<winit::window::Window>>,
     closed: Cell<bool>,
     lost: Arc<AtomicBool>,
@@ -62,6 +64,23 @@ struct Surface {
 }
 
 impl Surface {
+    // WM_IME_ENDCOMPOSITION may deliver only Disabled. egui-winit 0.37
+    // ignores it, leaving the provisional text in the editable draft.
+    #[cfg(any(windows, test))]
+    fn cancel_preedit(&self, id: WindowId, event: &WindowEvent) -> bool {
+        use winit::event::Ime;
+        if self.root.get() != Some(id) {
+            return false;
+        }
+        match event {
+            WindowEvent::Ime(Ime::Preedit(text, _)) => self.preedit.set(!text.is_empty()),
+            WindowEvent::Ime(Ime::Commit(_)) => self.preedit.set(false),
+            WindowEvent::Ime(Ime::Disabled) => return self.preedit.replace(false),
+            _ => {}
+        }
+        false
+    }
+
     fn attach(&self, cc: &eframe::CreationContext<'_>, wake: EventLoopProxy<UserEvent>) {
         self.root.set(cc.winit_window().map(|w| w.id()));
         if let Some(window) = cc.winit_window() {
@@ -156,6 +175,13 @@ impl ApplicationHandler<UserEvent> for Handler<'_> {
             window.set_visible(false);
             self.surface.closed.set(false);
             return;
+        }
+        #[cfg(windows)]
+        if self.surface.cancel_preedit(id, &event) {
+            let clear = winit::event::Ime::Preedit(String::new(), None);
+            self.dispatch(events, |r| {
+                r.window_event(events, id, WindowEvent::Ime(clear))
+            });
         }
         self.dispatch(events, |r| r.window_event(events, id, event));
         if painted && !self.surface.lost() {
@@ -259,6 +285,58 @@ impl Windows {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn windows_ime_cancel_restores_the_album_and_commit_survives_disable() {
+        use winit::event::Ime;
+        let root = WindowId::from(1);
+        let surface = Surface::default();
+        surface.root.set(Some(root));
+        let ctx = egui::Context::default();
+        let mut album = String::from("Album");
+        let mut frame = |event: Ime, expected: &str| {
+            let mut input = egui::RawInput::default();
+            let clear = surface.cancel_preedit(root, &WindowEvent::Ime(event.clone()));
+            let enabled = matches!(event, Ime::Enabled);
+            let text = match event {
+                Ime::Preedit(text, _) => Some(egui::ImeEvent::Preedit {
+                    text,
+                    active_range_chars: None,
+                }),
+                Ime::Commit(text) => Some(egui::ImeEvent::Commit(text)),
+                _ if clear => Some(egui::ImeEvent::Preedit {
+                    text: String::new(),
+                    active_range_chars: None,
+                }),
+                _ => None,
+            };
+            input.events.extend(text.map(egui::Event::Ime));
+            ctx.run_ui(input, |ui| {
+                let field = ui.text_edit_singleline(&mut album);
+                if enabled {
+                    field.request_focus();
+                } else {
+                    assert!(field.has_focus());
+                }
+            })
+            .drop_without_applying_deltas();
+            assert_eq!(album, expected);
+        };
+        frame(Ime::Enabled, "Album");
+        frame(Ime::Preedit("あ".into(), None), "Albumあ");
+        assert!(!surface.cancel_preedit(WindowId::from(2), &WindowEvent::Ime(Ime::Disabled)));
+        frame(Ime::Disabled, "Album");
+        frame(Ime::Enabled, "Album");
+        frame(Ime::Preedit("あ".into(), None), "Albumあ");
+        frame(Ime::Preedit(String::new(), None), "Album");
+        frame(Ime::Disabled, "Album");
+        frame(Ime::Enabled, "Album");
+        frame(Ime::Preedit("あ".into(), None), "Albumあ");
+        frame(Ime::Preedit(String::new(), None), "Album");
+        frame(Ime::Commit("あ".into()), "Albumあ");
+        frame(Ime::Disabled, "Albumあ");
+        assert!(!surface.cancel_preedit(root, &WindowEvent::Ime(Ime::Disabled)));
+    }
 
     #[test]
     fn independent_losses_get_a_new_attempt_without_spinning_on_startup() {
