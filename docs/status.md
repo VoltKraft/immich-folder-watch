@@ -6926,6 +6926,103 @@ The eleven resource limits remain unmeasured on this package.
 | `gnome-exclusions-01/result.json` | `425f630190d34ebcf255e98e6392f85f9a126fbd7371004999aa6366287ed467` |
 | `perf-smoke-01/evidence.sha256` | `47451a4153ce40595067e7a9a2078178504d27e008d900af04e7e9844e867d38` |
 
+### First launch and interrupted setup on GNOME at 1782c07f
+
+The ordinary and interrupted first launches ran on private GNOME
+Wayland sessions against isolated Immich 3.4.2. Both reopened with
+one 378-byte original and one unchanged file. Neither repeated an
+upload or download. Both editors exited normally on both starts.
+The interrupted profile recovered row 1 for `from-gnome.png` with
+the same asset ID and account time on restart.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `gnome-first-01/result.json` | `7fcb43c33b042cbe605317e2bc41d7c54aafa24e49e25dca0ab2d6630c08f3dd` |
+| `gnome-interrupted-first-01/interrupted-setup.json` | `30abeca487ea5a0a372bd27329581cf248239abba024062dc0cfedc0d93b3111` |
+| `gnome-interrupted-first-01/result.json` | `b19a2598b35f1bb53116437d0f93d23d9794b30703287bc28106e581f9bb47c0` |
+
+### Interrupted removal of album membership at 1782c07f
+
+All 18 receipts passed the local comparison against the archived
+worker hashes. Sixteen interruption runs include the duplicate
+upload and assignment reproduced on `5ec834d`. The current worker
+recovered the old removal mark even after its actual 120-second
+expiry. Two restarts preserved the recovery inode and clock with
+no transfer. Twelve directory flush failures covered three directory
+levels, edited recovery and upgrades from `182d21a4`. Restoring
+membership kept the edit and downloaded the original once. A new
+file at the vacated name after expiry acquired a separate asset ID
+without a repeat upload.
+
+Seven cold starts and two `76d04ef` controls used isolated loopback
+peers. In seven additional 257-photo cases under UID 65532, all
+256 unaffected originals and mappings survived. The open writer
+reached the recovered inode. The interruption and cold tests
+allowed periodic scans. Native wakeups, remounting and desktop
+recovery against Immich need their own evidence.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `offline-membership-01/summary.json` | `6d45b18493aa4e4120f73cc309c885b4b8a9959429dec9db19d758cbccbc0e82` |
+| `offline-membership-01/receipts.sha256` | `4232f8810899cc43c54eb039d37b33840c2352d22b89b82f7062da8aadc0bdfc` |
+| `offline-membership-01/all-evidence.sha256` | `a83ba591153c803edd7e493d9deba6b2320ce82e9f3dfe61bd43b162f5aea568` |
+
+### Signed comparisons and earlier queues at 1782c07f
+
+The signed Linux 3.0.4 assemblies supplied the comparison for cold
+album membership, overlapping uploads and seven dates around both
+Berlin clock changes. The `8d415dc` upgrade corrected the local times
+with zero original requests across two starts. The second reported
+seven unchanged files. Separate signed reference trials recorded the
+fourth mapping on recovery of the unavailable original, the SQLite
+refusal after a successful upload and six reserved album titles.
+Two observer invocations initially omitted the local Python import
+path. Their separate repeats used the same read-only sources in a
+private namespace.
+
+The `5b4bdbe` control completed at 512 direct folders and failed at
+513. The candidate uploaded one root photo and downloaded two
+originals at each size. It passed the directory ownership cases
+and the 64 and 160 file descriptor trials. The two rows created by
+`57ffd9e` kept their IDs after a single edit upload. No upload repeated
+on restart and conflicting asset IDs stayed separate. A queue
+created by `9bada23` recovered the original after filter reordering
+without reviving the earlier album. All three account and source
+controls withheld the stale upload across two restarts.
+
+The native ext4 remount remains open. UDisks refused loop setup
+from this session both without and with a terminal. The test stopped
+before mounting. Both newly created temporary images were removed.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `oracles-01/cold_album_membership.json` | `b62d38714c2bcfb4922d5ae5afb5ba320a566ae0269e334a1eecb5cb38b2c5cd` |
+| `oracles-01/overlapping_uploads.json` | `74e35e67adedd9fa652011f925aa73ea16ca7e7d3c91c4800c6793fcdd6e78eb` |
+| `oracles-03/shipping_download_retry.json` | `b1d25abbd16cf7ff744a15543903b5b4aca21b5656065f7421aa00c507a51c64` |
+| `oracles-04/remote_timestamps.json` | `adea0b519da8f22e62545bd4668f0ad38ce39f4ce8fffb915b62b0b14d1b2ae1` |
+| `oracles-05/previous.json` | `96735eb873dd135b94d5403cd584b7cbcf0771c9a5f09e201cf82d9620878f7f` |
+| `oracles-05/candidate.json` | `1279b1a922010b76fc881cc6f38097a22513b9836a2606f6c97e3e62ee3a59bb` |
+| `oracles-06/shipping_upload_clock.json` | `2916d4dd068e75d52267840704582cd843f681b1ce6b42407b16a10160ceffa9` |
+| `oracles-06/shipping_reserved_albums.json` | `46fdd006b5c1d621e452197d9c0bf4ad28c6858e5f70e39e1180a950ce988e6d` |
+| `oracles-08/overlap.json` | `a7e4f0c4605db185a5d8f06fdd6787fefdbe6d097ccddca357911aceab8d6091` |
+| `oracles-08/reordered.json` | `3310339e13a924417365fcb0c2d5353fe897e67d331cd8eef63fb11eb3e611c5` |
+| `oracles-08/scope.json` | `0a57cbb6316ce4df77c016a28c0bf8e1e92664bfb777d8692080ec2cb8b8207e` |
+
+### GNOME Quit during a queued restart at 1782c07f
+
+The [normal schedule and three busy runs](../tools/rust-qa/prototype/gnome_quit_check.md#quit-and-a-queued-tray-restart)
+all recorded two watcher starts and two stops before reopening.
+Each ended with three starts, three stops and three mappings in
+the saved album. The reopened editor received Quit before the
+transfer reply. No fourth watcher started.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `gnome-perms-tray-01/result.json` | `255ad5679973adaa58bf2e72308f97ff34c9e4955b1798f8ba7622ab66c3ed68` |
+| `gnome-tray-busy-01/result.json` | `2d1483df6b0dcc4af671eb28ec57daa0c34715c9bb1838150f687fa2f13943db` |
+| `gnome-tray-busy-02/result.json` | `8d67de223e099f8f4e4db23711b29003c7c47b8c20c9c030ba4e74f5241e61bb` |
+| `gnome-tray-busy-03/result.json` | `fb11e69ce3d8d21453c2a4c2cbb3aed0fab21e97a2d2fd626dfd520b10f4004f` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

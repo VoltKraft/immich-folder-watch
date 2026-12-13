@@ -49,6 +49,13 @@ The [HTTPS photo, video and portal login](../status.md#gnome-https-transfers-and
 and [desktop queue checks](../status.md#native-gnome-removal-and-queue-checks-at-1782c07f)
 passed. The 257th unlink required a separate UID with available
 inotify watches. The portal launches do not cover a full login.
+[Both first launches](../status.md#first-launch-and-interrupted-setup-on-gnome-at-1782c07f)
+and [four queued restarts](../status.md#gnome-quit-during-a-queued-restart-at-1782c07f)
+passed. The Linux worker passed the
+[interrupted membership cases](../status.md#interrupted-removal-of-album-membership-at-1782c07f)
+and [signed comparisons and earlier queues](../status.md#signed-comparisons-and-earlier-queues-at-1782c07f).
+UDisks refused loop setup for the private ext4 test image.
+Persistence across a native unmount remains open on this revision.
 
 The [Linux x64 worker at 1782c07f](../status.md#large-imports-and-combined-recovery-at-1782c07f)
 passed the twenty recovery cases, including all four combinations that
