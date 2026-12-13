@@ -85,10 +85,12 @@ try {
     if ($markers.Count -eq 0) { throw 'The Rust tests did not exercise the selected UNC fixture.' }
     $checks = @('smb_original_reservation_refused', 'smb_original_withdrawal_refused',
                 'smb_original_replacement_refused', 'smb_settings_preparation_refused_before_staging',
-                'smb_legacy_backup_reconciled')
+                'smb_legacy_backup_reconciled', 'smb_final_unlink_refused')
     foreach ($check in $checks) {
-        $observed = @(Select-String -LiteralPath $log -Pattern "^$check=true$")
-        if ($observed.Count -ne 1) { throw "Missing settings observation on the loopback share ($check)." }
+        $observed = @(Select-String -LiteralPath $log -Pattern "^$check=" -CaseSensitive)
+        if ($observed.Count -ne 1 -or $observed[0].Line -cne "$check=true") {
+            throw "Expected one confirmed observation on the loopback share ($check)."
+        }
         $record[$check] = $true
     }
     $record.syntheticRootsOpened = $markers.Count

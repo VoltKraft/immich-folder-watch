@@ -1563,19 +1563,42 @@ fn file_observation_survives_rename_and_distinguishes_unlink_replacement_and_ali
         root.single_link_identity(OsStr::new("other.jpg")).unwrap()
     );
     fs::write(&original, b"media").unwrap();
-    assert_ne!(
-        pin.identity(),
-        root.single_link_identity(OsStr::new("photo.jpg")).unwrap()
-    );
+    let replacement = root.single_link_identity(OsStr::new("photo.jpg")).unwrap();
+    assert_ne!(pin.identity(), replacement);
     fs::hard_link(&renamed, fixture.0.join("alias.jpg")).unwrap();
     assert!(root.observe_child_file(OsStr::new("alias.jpg")).is_err());
     assert!(root.observe_child_file(OsStr::new("other.jpg")).is_err());
     fs::remove_file(fixture.0.join("alias.jpg")).unwrap();
     fs::remove_file(&renamed).unwrap();
-    assert!(pin.is_unlinked().unwrap());
+    #[cfg(windows)]
+    let smb = support::smb_fixture_name().is_some();
+    #[cfg(not(windows))]
+    let smb = false;
+    if smb {
+        // A UNC client cannot prove irreversible NTFS detachment from
+        // delete-pending or a zero link count. Only this refusal is expected.
+        #[cfg(windows)]
+        assert!(!root.is_local_ntfs().unwrap());
+        let error = pin.is_unlinked().unwrap_err();
+        assert_eq!(error.kind(), std::io::ErrorKind::Other);
+        assert_eq!(
+            error.to_string(),
+            "filesystem cannot confirm a detached final link"
+        );
+    } else {
+        assert!(pin.is_unlinked().unwrap());
+    }
     drop(pin);
-    assert!(!renamed.exists());
+    assert!(!root.entry_present(OsStr::new("other.jpg")).unwrap());
+    assert!(!root.entry_present(OsStr::new("alias.jpg")).unwrap());
+    assert_eq!(
+        root.single_link_identity(OsStr::new("photo.jpg")).unwrap(),
+        replacement
+    );
     assert_eq!(fs::read(original).unwrap(), b"media");
+    if smb {
+        println!("smb_final_unlink_refused=true");
+    }
 }
 
 #[cfg(windows)]
