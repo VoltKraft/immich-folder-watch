@@ -57,6 +57,8 @@ Repeat with `--outage`, `--second-loss` and both [confirmed import](tools/rust-q
 outcomes. Verify the original owner while waiting and one import on completion.
 Run the [Orca traversal](tools/rust-qa/prototype/gnome_reader.md) and
 [IBus composition](tools/rust-qa/prototype/gnome_ime.py) on the paired package.
+Move the [same Wayland editor across two scales](tools/rust-qa/prototype/gnome-mixed-dpi.md).
+Check keyboard focus, draft edits and rendered pixels on both monitors.
 Use the [installed GNOME comparison](tools/rust-qa/performance/product/README.md)
 on an otherwise idle host. Keep Xwayland timings separate from Wayland trials.
 
@@ -64,6 +66,8 @@ For changes to the reusable tray and desktop lifecycle, run
 [Job Notebook](tools/rust-qa/desktop-consumer/README.md) beside the ordinary
 product on GNOME and the local Windows VM. Check the hidden job, saved setting,
 tray Open and Quit, and activation of the correct profile after restart.
+On Wayland [queue Close and Open together](tools/rust-qa/prototype/gnome-rapid-activation.md).
+Check the draft, original watcher and first upload on the new surface.
 The [first functional prototype](docs/project.md#first-functional-rust-prototype)
 prioritizes end-to-end product behavior on Windows x64 and Linux x64 with GNOME.
 Use the [native product entry points and private profile](docs/rust/prototype.md)
