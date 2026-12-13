@@ -7540,6 +7540,50 @@ required for the edit correction.
 | `restored-control-03/result.json` | `1d1cec9f742feb77967bf7332e656e58aab389ae3b9192064789d11825df85b6` |
 | `restored-dev-01/result.json` | `1fe6c340710bade4a20860ee5601a1c605dfe59f77decb432ffca5268d5f9a05` |
 
+### Windows MSI upgrade and GNOME notifications at b38fec32
+
+A fresh Windows Server 2025 x64 guest (build 26100, 3,072 MiB,
+NTFS) ran the application as the standard test user. The installation
+used a new encrypted disk with no backing image. The original verified
+installer pair was 0.2.2138 and 0.2.2155. Install and first repair
+returned 0. Upgrade attempts with the editor and with only the worker
+running each returned 1603. After Quit the upgrade, second repair
+and uninstall each returned 0. The installed history grew from one
+photo to two after repair and three after upgrade. Restart and
+uninstall retained all three originals and mappings.
+
+Both guest result channels and the installed inventories passed the
+host verifier. The VM shut down normally after 1,242.8 seconds. The
+test disk, encryption key and scratch directory were removed. The
+separate standalone upgrade and the newer build require fresh guests.
+All six isolated GNOME notification trials passed, including retention
+for at least five minutes and both orderings of the two kinds of failure.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-msi-update-01/installation.json` | `0c07f88c4be83637590a2bad7bae302c3aff07e9d2695f4da088a6a9a0aa26b7` |
+| `win-msi-update-01/native-com1-result.json` | `5d054c9c9c06c15a9f8fb445172b6003bc243593c27d735bc44af291340ea9c0` |
+| `win-msi-update-01/verified.json` | `bed6c0cd52571e85c7eb0a128b5db940d33da6b7779b333796f83e6535c55ec9` |
+| `notifications-01.sha256` | `2572b06a502d3fa0af116a0f65d76e938cd01770fe5f205153805c6b59e6a123` |
+
+### Windows test inputs at 9153d990
+
+The [restored membership observer](../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md)
+uses the two scripts pinned to the new revision. The host accepted
+the corrected development receipt and refused the previous worker's
+missed edit. The NTFS job retains all three Save positions and both
+large imports. The guided second import requires the changed donor
+comparison. All 161 local driver tests and 71 handover tests passed,
+including the reserve test repeated on a private 8 MiB tmpfs. The guest
+runs remain open. Local receipts are under
+`artifacts/rust/prototype/9153d990cc4868b043839c9288f9c14f4ef56579/local-1214/`.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `scan-pwsh-01/desktop-connection.log` | `85e6cc7303f18902f20f0b15d8f1a294743b6cb4d237971a4002713281de855a` |
+| `scan-pwsh-01/reserve.log` | `6d118751079d25553ffb8b98dd2968bc5b17a68bea7e410d8ec3d0974bf058cc` |
+| `scan-pwsh-01/windows.log` | `7f6e800f8d62bdbef0b08565ce958c315ba29e859a219816f57bad41f3753203` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

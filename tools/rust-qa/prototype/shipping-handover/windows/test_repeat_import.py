@@ -124,7 +124,8 @@ class ChangedDonor(unittest.TestCase):
             self.assertFalse(seen)
             self.assertEqual(phases, ['ordinary'])
             for revision in ('600e58ab6a2d083fbb72faaf840f9a3d32cbd976', '1782c07f84f89d880aa7639234373b7d5db6f225',
-                             'b38fec328663985b84575b55d61cb08c5c904332'):
+                             'b38fec328663985b84575b55d61cb08c5c904332',
+                             '9153d990cc4868b043839c9288f9c14f4ef56579'):
                 with self.subTest(revision=revision):
                     seen.clear()
                     phases.clear()
@@ -169,7 +170,7 @@ class ChangedDonor(unittest.TestCase):
         for revision in sorted(revisions):
             with self.subTest(revision=revision):
                 self.assertEqual(verify(dict(report, sourceRevision=revision), latest)['preservedDirectory'], 1)
-        report['sourceRevision'] = 'b38fec328663985b84575b55d61cb08c5c904332'
+        report['sourceRevision'] = '9153d990cc4868b043839c9288f9c14f4ef56579'
         for obj, change in [(changed, dict(uploadedBodies=1)), (kept, dict(beforeKeep=1)),
                             (accepted['prompt'], dict(previous=a['path'])), (changed, dict(sourceRowsSha256='9'*64)),
                             (opened['watcher'], dict(command=a['path']+' '+a['selection'])),

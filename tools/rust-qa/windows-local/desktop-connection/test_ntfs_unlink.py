@@ -96,6 +96,28 @@ def synthetic_result(*, guards=False):
     return inputs, desktop, report
 
 
+def restored_album_result(worker):
+    cold = runpy.run_path(str(install.QA/'cold_album_membership.py'))
+    photo = cold['PHOTO']
+    original = dict(device=3, fileId='201', mtimeNs='1717060500000000000',
+                    sha256=hashlib.sha256(photo).hexdigest())
+    rows = {name: dict(path='photo.jpg', id=cold['ASSET'], album=album, status=0, direction=1, rowId=index,
+                       synchronizedAt='2026-12-14T01:02:03.0000000+00:00')
+            for index, (name, album) in enumerate((('first', 'One'), ('second', 'Two')), 1)}
+    cases = {}
+    for case in ('unchanged', 'edited', 'replaced'):
+        retained = original.copy()
+        if case == 'edited':
+            retained['sha256'] = hashlib.sha256(b'E' * len(photo)).hexdigest()
+        if case == 'replaced':
+            retained['fileId'] = '202'
+        failed = int(case != 'unchanged')
+        cases[case] = dict(restarts=[dict(failed=failed, unchanged=2-failed) for _ in range(2)],
+                           original=original.copy(), retained=retained, explicitRecovery=case == 'edited',
+                           mappings=rows)
+    return dict(workerSha256=worker, control=False, cases=cases)
+
+
 class Unlink(unittest.TestCase):
     def test_stage_two_libraries_and_worker_test_bin_separately_from_the_product(self):
         with tempfile.TemporaryDirectory() as name:
@@ -270,6 +292,16 @@ class Unlink(unittest.TestCase):
                 files = {}
                 receipt = trial.stage(root, install.QA, path, sha, revision, files)
                 self.assertEqual(receipt['backupTests'], list(plan))
+                if revision in trial.RESTORED_ALBUM_REVISIONS:
+                    self.assertEqual(receipt['restoredAlbumInputs'], trial.RESTORED_ALBUM_INPUTS)
+                    for script, expected in trial.RESTORED_ALBUM_INPUTS.items():
+                        self.assertEqual(files[script], expected)
+                        self.assertEqual(trial.digest(root/script), expected)
+                    subprocess.run([sys.executable, '-IB', root/'restored_album_edit.py', '--help'],
+                                   cwd=root, check=True, stdout=subprocess.DEVNULL)
+                else:
+                    self.assertNotIn('restoredAlbumInputs', receipt)
+                    self.assertFalse(trial.RESTORED_ALBUM_INPUTS.keys() & files.keys())
                 if 'publicationPair' in plan:
                     self.assertEqual(receipt['restartSha256'], files['ntfs_restart.py'])
                     self.assertEqual(receipt['restartSha256'], trial.digest(root/'ntfs_restart.py'))
@@ -278,7 +310,10 @@ class Unlink(unittest.TestCase):
                     self.assertNotIn('ntfs_restart.py', files)
 
     def test_changed_save_revisions_require_both_large_imports_and_link_recovery(self):
-        for revision in ('1782c07f84f89d880aa7639234373b7d5db6f225', 'b38fec328663985b84575b55d61cb08c5c904332'):
+        self.assertIn('9153d990cc4868b043839c9288f9c14f4ef56579', trial.RESTORED_ALBUM_REVISIONS)
+        self.assertNotIn('b38fec328663985b84575b55d61cb08c5c904332', trial.RESTORED_ALBUM_REVISIONS)
+        for revision in ('1782c07f84f89d880aa7639234373b7d5db6f225', 'b38fec328663985b84575b55d61cb08c5c904332',
+                         *trial.RESTORED_ALBUM_REVISIONS):
             with self.subTest(revision=revision):
                 self.assertIn(revision, trial.SAVE_CHANGED_REVISIONS)
                 self.assertIn(revision, trial.WAL_IMPORT_REVISIONS)
@@ -323,6 +358,18 @@ class Unlink(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError, 'retained Save'):
                         install.validate_result(inputs, desktop, result)
                     result['restart']['saveChanged'] = cases
+                if revision in trial.RESTORED_ALBUM_REVISIONS:
+                    inputs['files'].update(trial.RESTORED_ALBUM_INPUTS)
+                    for record in (inputs, result):
+                        record['unlinkWorkspace']['restoredAlbumInputs'] = trial.RESTORED_ALBUM_INPUTS.copy()
+                    with self.assertRaisesRegex(ValueError, 'restored album evidence'):
+                        install.validate_result(inputs, desktop, result)
+                    result['restoredAlbumEdit'] = restored_album_result(worker)
+                    for script, expected in trial.RESTORED_ALBUM_INPUTS.items():
+                        inputs['files'][script] = '0'*64
+                        with self.assertRaisesRegex(ValueError, 'restored album evidence'):
+                            install.validate_result(inputs, desktop, result)
+                        inputs['files'][script] = expected
                 install.validate_result(inputs, desktop, result)
             else:
                 install.validate_result(inputs, desktop, result)
@@ -339,6 +386,55 @@ class Unlink(unittest.TestCase):
                 install.validate_result(inputs, desktop, result)
             with self.assertRaisesRegex(ValueError, 'guest backup test plan'):
                 trial.run_exact_tests(None, {}, result)
+
+    def test_restored_album_guest_uses_private_area_and_checks_its_staged_inputs(self):
+        with tempfile.TemporaryDirectory() as name:
+            root = Path(name)
+            path = root/'workspace.zip'
+            revision = '9153d990cc4868b043839c9288f9c14f4ef56579'
+            sha = archive(path, trial.HARNESSES, revision=revision)
+            receipt = trial.stage(root, install.QA, path, sha, revision, {})
+            worker = root/trial.WORKER
+            worker.write_bytes(b'packaged worker')
+            expected = restored_album_result(trial.digest(worker))
+            env = {'TEMP': str(root)}
+            with patch.object(trial, 'HERE', root), patch.object(subprocess, 'run') as invoke:
+                invoke.return_value = subprocess.CompletedProcess([], 0, stdout=json.dumps(expected))
+                self.assertEqual(trial.run_restored_album(root, worker, env, receipt), expected)
+                self.assertEqual(invoke.call_args.args[0],
+                                 [sys.executable, '-X', 'utf8', '-IB', root/'restored_album_edit.py', worker])
+                self.assertEqual(invoke.call_args.kwargs['cwd'], root)
+                self.assertEqual(invoke.call_args.kwargs['env'], env)
+                invoke.return_value = subprocess.CompletedProcess([], 1, stderr='failed cold start')
+                with self.assertRaisesRegex(RuntimeError, 'failed cold start'):
+                    trial.run_restored_album(root, worker, env, receipt)
+                (root/'cold_album_membership.py').write_bytes(b'different')
+                with self.assertRaisesRegex(ValueError, 'Different restored album observer'):
+                    trial.run_restored_album(root, worker, env, receipt)
+                self.assertEqual(invoke.call_count, 2)
+
+    def test_restored_album_rejects_stale_control_failed_recovery_and_mixed_file_ids(self):
+        inputs, desktop, legacy = synthetic_result()
+        worker = inputs['files']['app/'+trial.WORKER]
+        legacy['restoredAlbumEdit'] = restored_album_result(worker)
+        with self.assertRaisesRegex(ValueError, 'Unexpected restored album evidence'):
+            install.validate_result(inputs, desktop, legacy)
+        for change in (
+            lambda x: x.update(control=True),
+            lambda x: x.update(workerSha256='b'*64),
+            lambda x: x['cases'].pop('replaced'),
+            lambda x: x['cases']['edited'].update(explicitRecovery=False),
+            lambda x: x['cases']['edited']['restarts'][1].update(failed=0, unchanged=2),
+            lambda x: x['cases']['edited']['retained'].update(fileId='202'),
+            lambda x: x['cases']['replaced']['retained'].update(fileId='201'),
+            lambda x: x['cases']['edited']['retained'].update(mtimeNs='1'),
+            lambda x: x['cases']['unchanged']['retained'].update(sha256='c'*64),
+            lambda x: x['cases']['edited']['mappings']['second'].update(rowId=1),
+        ):
+            result = restored_album_result(worker)
+            change(result)
+            with self.assertRaisesRegex(ValueError, 'restored album'):
+                trial.verify_restored_album(result, worker)
 
     def test_existing_donor_is_never_reused_or_removed(self):
         with tempfile.TemporaryDirectory() as name:

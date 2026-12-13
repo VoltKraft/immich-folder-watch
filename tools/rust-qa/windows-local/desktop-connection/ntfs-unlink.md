@@ -217,6 +217,24 @@ The host sets `singleScan` in the workspace receipt. Only the archived
 observer digests from `c6c1130a`, `f63545e8` and `0ef64328` allow
 reports without this scan. Those runs provide no single-scan evidence.
 
+## Restore membership after a late edit
+
+For `9153d990` and later packages pinned in `RESTORED_ALBUM_REVISIONS`,
+the same NTFS job runs the [restored album trial](../../prototype/restored_album_edit.py)
+before the profile import. Keep both fixture hashes in `restoredAlbumInputs`
+aligned with the package commit. Check the separate `restoredAlbumEdit`
+result alongside the eight transfer groups. Earlier receipts omit this trial.
+
+The loopback peer reinstates a photo in its album after the worker has
+compared the original. Check two starts with each of three local files.
+The unchanged original must reopen without errors. A same-size edit with
+the old modification time must retain its file ID and report a conflict
+on both starts. After saving the edit separately, restore the original
+bytes on that same file and verify two more clean starts. An independent
+replacement with identical bytes and time must keep its distinct file ID
+and report a conflict. All cases must preserve both mappings and leave
+the server originals untouched.
+
 ## Repeat the transfers on a separate Linux inotify quota
 
 Use the Linux x64 package from the same commit, with `REVISION.txt`

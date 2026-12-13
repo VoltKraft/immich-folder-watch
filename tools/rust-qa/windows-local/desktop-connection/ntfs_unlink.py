@@ -53,13 +53,22 @@ LINK_TESTS = {
     'publicationPair': (WORKER_BIN, 'legacy_import::tests::'
                         'interrupted_publication_requires_exactly_two_names_of_the_same_object'),
 }
+RESTORED_ALBUM_REVISIONS = {
+    '9153d990cc4868b043839c9288f9c14f4ef56579',
+}
+RESTORED_ALBUM_INPUTS = {
+    'restored_album_edit.py': '7dca67234cc62ab5cc87b2954b19340a3f35f061bbc5347f8e78f884de467bd9',
+    'cold_album_membership.py': '81cc9f0d7169c5da79981ba60bdccd7eaf75e9da21ddf4a0dba89c4d443289b5',
+}
 # Preserve interrupted settings in an unopened import after a second donor change.
 SAVE_CHANGED_REVISIONS = {
+    *RESTORED_ALBUM_REVISIONS,
     'b38fec328663985b84575b55d61cb08c5c904332',
     '1782c07f84f89d880aa7639234373b7d5db6f225',
 }
 # The WAL comparison supplements the standalone control for the listed revisions.
 WAL_IMPORT_REVISIONS = {
+    *RESTORED_ALBUM_REVISIONS,
     'b38fec328663985b84575b55d61cb08c5c904332',
     '1782c07f84f89d880aa7639234373b7d5db6f225',
     '600e58ab6a2d083fbb72faaf840f9a3d32cbd976',
@@ -68,6 +77,7 @@ WAL_IMPORT_REVISIONS = {
 }
 # Pin the package commit after it is built. Keep older results on their original plan.
 LARGE_IMPORT_REVISIONS = {
+    *RESTORED_ALBUM_REVISIONS,
     'b38fec328663985b84575b55d61cb08c5c904332',
     '1782c07f84f89d880aa7639234373b7d5db6f225',
     '600e58ab6a2d083fbb72faaf840f9a3d32cbd976',
@@ -153,6 +163,9 @@ def stage(job, qa, archive, expected, revision, files):
             raise ValueError('The worker test harness must come from the application package.')
     transfers = HERE/'ntfs_transfers.py'
     scripts = set(SCRIPTS) | set(runpy.run_path(str(transfers))['SCRIPTS'])
+    restored = revision in RESTORED_ALBUM_REVISIONS
+    if restored:
+        scripts.update(RESTORED_ALBUM_INPUTS)
     observers = [HERE/'ntfs_unlink.py', HERE/'ntfs_profile_media.py', transfers]
     restart = LINK_TESTS.keys() <= BACKUP_PLANS.get(revision, {}).keys()
     if restart:
@@ -160,11 +173,14 @@ def stage(job, qa, archive, expected, revision, files):
     for source in [*observers, *(qa/name for name in sorted(scripts))]:
         shutil.copyfile(source, job/source.name)
         files[source.name] = digest(job/source.name)
+    if restored and any(files[name] != sha for name, sha in RESTORED_ALBUM_INPUTS.items()):
+        raise ValueError('Different restored album observer or cold-start fixture.')
     return dict(archiveSha256=sha, compilerSha256=manifest['compilerSha256'], harnesses=selected,
                 alignment54=True, lateLogClaim=True, guardTests=True, profileMediaSha256=files['ntfs_profile_media.py'],
                 transferSha256=files['ntfs_transfers.py'], indexTests=revision not in PRE_INDEX,
                 writerSha256=files['cleanup_open_writer.py'], keepAfterUpload=True, singleScan=True,
                 backupTests=list(BACKUP_PLANS.get(revision, {})),
+                **({'restoredAlbumInputs': RESTORED_ALBUM_INPUTS.copy()} if restored else {}),
                 **({'restartSha256': files['ntfs_restart.py']} if restart else {}))
 
 
@@ -267,6 +283,32 @@ def verify_album(case, record, worker):
         raise ValueError('Missing comparison of the edited file with its original.')
 
 
+def verify_restored_album(result, worker):
+    cases = result['cases']
+    if (result['workerSha256'] != worker or result['control'] is not False
+            or set(cases) != {'unchanged', 'edited', 'replaced'}):
+        raise ValueError('Incomplete restored album comparison or wrong worker.')
+    original = '48286a6e69635e3b677c2cf12b01e54fce742ee2dad4b40666b240e758bd21df'
+    edit = '3e93a09d33a0981d50f20761cb58cb56c5c06a07cc2aff828b43736f0179fa1a'
+    for name, case in cases.items():
+        before, retained = case['original'], case['retained']
+        failures = int(name != 'unchanged')
+        if (case['restarts'] != [dict(failed=failures, unchanged=2-failures)] * 2
+                or case['explicitRecovery'] is not (name == 'edited')
+                or before['sha256'] != original or retained['sha256'] != (edit if name == 'edited' else original)
+                or before['device'] != retained['device'] or before['mtimeNs'] != retained['mtimeNs']
+                or any(not re.fullmatch('[1-9][0-9]*', f['fileId']) for f in (before, retained))
+                or (before['fileId'] != retained['fileId']) != (name == 'replaced')):
+            raise ValueError(f'Unexpected restored album history for {name}.')
+        rows = case['mappings']
+        if (set(rows) != {'first', 'second'} or len({row['rowId'] for row in rows.values()}) != 2
+                or any(row['path'] != 'photo.jpg' or row['album'] != album
+                       or row['id'] != 'afc16e7d-4594-4193-88bd-96d955c2c69a'
+                       or row['status'] != 0 or row['direction'] != 1 or row['rowId'] <= 0
+                       for row, album in ((rows['first'], 'One'), (rows['second'], 'Two')))):
+            raise ValueError(f'Unexpected restored album mappings for {name}.')
+
+
 def verify(inputs, report):
     if (report['unlinkWorkspace'] != inputs['unlinkWorkspace'] or report['packageSha256'] != inputs['packageSha256']
             or report['temporaryProfilesRemoved'] is not True):
@@ -327,6 +369,28 @@ def verify(inputs, report):
         runpy.run_path(str(HERE/'ntfs_transfers.py'))['verify'](
             report['transfers'], inputs['files']['app/'+WORKER], inputs['revision'],
             **writer_plan(workspace, inputs['files']))
+    if inputs['revision'] in RESTORED_ALBUM_REVISIONS:
+        if (workspace.get('restoredAlbumInputs') != RESTORED_ALBUM_INPUTS
+                or any(inputs['files'].get(name) != sha for name, sha in RESTORED_ALBUM_INPUTS.items())
+                or 'restoredAlbumEdit' not in report):
+            raise ValueError('Missing or inconsistent restored album evidence.')
+        verify_restored_album(report['restoredAlbumEdit'], inputs['files']['app/'+WORKER])
+    elif ('restoredAlbumInputs' in workspace or 'restoredAlbumEdit' in report
+          or RESTORED_ALBUM_INPUTS.keys() & inputs['files'].keys()):
+        raise ValueError('Unexpected restored album evidence.')
+
+
+def run_restored_album(area, worker, env, workspace):
+    if (workspace.get('restoredAlbumInputs') != RESTORED_ALBUM_INPUTS
+            or any(digest(HERE/name) != sha for name, sha in RESTORED_ALBUM_INPUTS.items())):
+        raise ValueError('Different restored album observer in the guest.')
+    command = [sys.executable, '-X', 'utf8', '-IB', HERE/'restored_album_edit.py', worker]
+    run = subprocess.run(command, cwd=area, env=env, encoding='utf-8', capture_output=True, timeout=300)
+    if run.returncode:
+        raise RuntimeError(f'Restored album trial exited {run.returncode}. {run.stderr[-1500:]}')
+    result = json.loads(run.stdout)
+    verify_restored_album(result, digest(worker))
+    return result
 
 
 def run_exact_tests(area, env, report):
@@ -387,6 +451,11 @@ def run_cases(area, worker, report):
         raise ValueError('Different NTFS transfer observer in the guest.')
     report['transfers'] = {}
     runpy.run_path(str(probe))['exercise'](area, worker, env, report['transfers'], report['errors'])
+    if report['sourceRevision'] in RESTORED_ALBUM_REVISIONS:
+        try:
+            report['restoredAlbumEdit'] = run_restored_album(area, worker, env, report['unlinkWorkspace'])
+        except Exception:
+            report['errors']['restoredAlbumEdit'] = traceback.format_exc()[-2000:]
     # Import registers its destination in the disposable account. Keep this last.
     if 'restartSha256' in report['unlinkWorkspace']:
         try:
