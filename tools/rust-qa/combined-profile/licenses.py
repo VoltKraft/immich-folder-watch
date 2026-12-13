@@ -9,6 +9,64 @@ import unix_adapter
 FIAT_AUTHORS = "rust/audit/notices/ring-0.17.14-fiat-AUTHORS"
 FIAT_AUTHORS_SHA256 = "ad74c036a6afaedc418fed65f171c877c2f74a4c70938a03930aa11c98a20508"
 
+# Ports and adaptations identified by the original crate. Keep the upstream
+# documents separate from Cargo's own license files and source excerpts.
+UPSTREAM_NOTICES = {
+    # neon.rs cites main. Preserve a documented comparison from before the port.
+    "simd-adler32": (
+        "0.3.10", "3a219298ac11a56ea9a6d2120044824d6f01aeb034955e7af7bc16858527deea",
+        "src/imp/neon.rs",
+        "41a418417214ca11634d93d38824fbb51edfa7e77b874aba7f36c4e89665c2e3",
+        {
+            "rust/audit/notices/simd-adler32-0.3.10-Chromium-header":
+                "08a959077fe4d731c9571891fe49d3f6adc2b3581ead46a2f5752520bd97d645",
+            "rust/audit/notices/simd-adler32-0.3.10-Chromium-BSD":
+                "368cca1106be99d39ecd32a38d8305585d802a475effb66380b91ffc9bcf709b",
+        },
+    ),
+    "zmij": (
+        "1.0.23", "29666d0abbfad1e3dc4dcf6144730dd3a3ab225bbbdac83319345b1b44ccfc1b",
+        "README.md",
+        "2ea276e5dbe105bd56dfdcf400746d07a70a20cf5f47e76d544054a78cd7e6a6",
+        {
+            "rust/audit/notices/zmij-1.0.23-vitaut-MIT":
+                "a69b36adb8d116376bcd580772fa45f08fffecc17833cb9822532f4e4f5ec372",
+        },
+    ),
+    "tower": (
+        "0.5.3", "ebe5ef63511595f1344e2d5cfa636d973292adc0eec1f0ad45fae9f0851ab1d4",
+        "src/load/peak_ewma.rs",
+        "24a5e76918466916009a981393383835bdf51081199705529e35a3f2c773222e",
+        {
+            "rust/audit/notices/tower-0.5.3-finagle-NOTICE":
+                "834671219aab8f95be5f5dfd6db3891a6b256c133c68bd065c417e1f358d4086",
+            "rust/audit/notices/tower-0.5.3-finagle-LICENSE":
+                "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+        },
+    ),
+    "winit": (
+        "0.30.13", "a6755fa58a9f8350bd1e472d4c3fcc25f824ec358933bba33306d0b63df5978d",
+        "src/platform_impl/web/cursor.rs",
+        "4c44bb489893ffa0ce6f72e3949d4f6ec208ef0848ab76e2f2491d49227dd63b",
+        {
+            "rust/audit/notices/winit-0.30.13-softbuffer-MIT":
+                "0463bfa47d6d763d8c824333efb0e6d6df3946c13c3b077c78ed9f23ca50d0f2",
+        },
+    ),
+}
+
+
+def upstream_notices(row, files):
+    name = row["name"]
+    if name not in UPSTREAM_NOTICES:
+        return {}
+    version, archive, citation, expected, notices = UPSTREAM_NOTICES[name]
+    if (row["version"] != version or row["archiveSha256"] != archive
+            or not files or files.get(citation) != expected
+            or any(sha256(ROOT / path) != digest for path, digest in notices.items())):
+        raise ValueError(f"Changed upstream attribution requires review for {name}")
+    return notices
+
 
 def fiat_supplement(row, files):
     """Bind the omitted authors list to the exact reviewed crate and its vendored Fiat sources."""
@@ -85,6 +143,7 @@ def inventory(rows, vendor, staged, text):
             raise ValueError(f"Conflicting prior license selection in {prefix}")
         row["selected"] = next(iter(selects)) if selects else GUI_BRANCH[row["declared"]]
         row["supplementalNotices"] = {path: sha256(ROOT / path) for path in supplements(name)}
+        row["supplementalNotices"].update(upstream_notices(row, files))
         if name == "ring":
             row["supplementalNotices"].update(fiat_supplement(row, files))
         if not row["notices"] and not row["supplementalNotices"]:
@@ -117,7 +176,8 @@ def inventory(rows, vendor, staged, text):
     record = {"packages": rows, "fonts": fonts, "originalNoticeFiles": {
             **{"rust/" + f["path"]: f["sha256"] for f in read(ROOT / "rust/audit/gui-inputs.json")["files"]
                if Path(f["path"]).suffix not in {".ttf", ".otf"}},
-            **text["noticeFiles"], FIAT_AUTHORS: FIAT_AUTHORS_SHA256}}
+            **text["noticeFiles"], FIAT_AUTHORS: FIAT_AUTHORS_SHA256,
+            **{path: digest for *_, notices in UPSTREAM_NOTICES.values() for path, digest in notices.items()}}}
     source_notices.complete_inventory(record, [vendor.parent.parent / "cache" / vendor.name])
     adapter = next(row for row in rows if "registryCorrection" in row)
     for change in adapter["compilerTree"]["transformations"]:

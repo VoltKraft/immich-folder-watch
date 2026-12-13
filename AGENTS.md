@@ -61,6 +61,8 @@ to check source ranges and cross-crate protocol grants against the original arch
 For the [Cargo review](tools/rust-qa/prototype/offline/cargo-inventory.md),
 match all eight program and target lists to their compiler receipts.
 Retain the duplicate warnings and check their parent requirements.
+Check the [six upstream files](docs/rust/rw02-combined-notices.md#upstream-notices-for-four-rust-ports-and-adaptations)
+against the original citations and the notices for each target that includes the crate.
 For a [Linux x64 object comparison](tools/rust-qa/prototype/offline/native-provenance.md),
 match the hosted link record to the original package revision and check
 the SQLite and ring sources against their packaged notices.

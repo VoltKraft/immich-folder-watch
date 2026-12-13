@@ -11,11 +11,31 @@ from unittest.mock import patch
 from zipfile import ZIP_STORED, ZipFile
 
 import notices
+import licenses
 import sbom
 import source_notices
 
 
 class Controls(unittest.TestCase):
+    def test_upstream_grants_require_the_original_crate_citation_and_repository_bytes(self):
+        self.assertEqual(licenses.upstream_notices({"name": "unrelated"}, None), {})
+        for name, (version, archive, citation, digest, expected) in licenses.UPSTREAM_NOTICES.items():
+            row = dict(name=name, version=version, archiveSha256=archive)
+            files = {citation: digest}
+            with self.subTest(name=name):
+                self.assertEqual(licenses.upstream_notices(row, files), expected)
+                for other, sources in [(dict(row, version="0.0.0"), files),
+                                       (dict(row, archiveSha256="0"*64), files),
+                                       (row, None), (row, {}), (row, {citation: "0"*64})]:
+                    with self.assertRaisesRegex(ValueError, "Changed upstream attribution"):
+                        licenses.upstream_notices(other, sources)
+                for changed in expected:
+                    def altered(path):
+                        key = path.relative_to(licenses.ROOT).as_posix()
+                        return "0"*64 if key == changed else expected[key]
+                    with patch.object(licenses, "sha256", side_effect=altered), self.assertRaises(ValueError):
+                        licenses.upstream_notices(row, files)
+
     def setUp(self):
         self.area = tempfile.TemporaryDirectory()
         self.addCleanup(self.area.cleanup)

@@ -74,6 +74,29 @@ three reconstructed packages also identify their reviewed source trees.
   retention by the final installed executable requires separate evidence.
   [Original ring crate](https://static.crates.io/crates/ring/ring-0.17.14.crate).
 
+## Upstream notices for four Rust ports and adaptations
+
+The original source archives cite earlier implementations. Keep each
+upstream notice beside the crate's own files and source excerpts. The
+[inventory](../../tools/rust-qa/combined-profile/licenses.py) checks the
+crate version, archive SHA-256, full citing file and supplemental bytes.
+Changing any one requires another review. The references describe source
+provenance. Whether a platform links a particular module is a separate
+question.
+
+| Crate and citation | Source of the added files |
+| --- | --- |
+| [zmij 1.0.23](https://docs.rs/crate/zmij/1.0.23/source/README.md) describes the Rust port of Victor Zverovich's C++ implementation. | Keep Victor Zverovich's [MIT notice at b32688a1](https://github.com/vitaut/zmij/blob/b32688a1849d1b8f092c1740c61a6b05ea4679ae/LICENSE) in [its own file](../../rust/audit/notices/zmij-1.0.23-vitaut-MIT). |
+| [tower 0.5.3](https://docs.rs/crate/tower/0.5.3/source/src/load/peak_ewma.rs) names Finagle in its load estimator. | Preserve the complete Finagle [NOTICE](https://github.com/twitter/finagle/blob/9cc08d15216497bb03a1cafda96b7266cfbbcff1/NOTICE) and [LICENSE](https://github.com/twitter/finagle/blob/9cc08d15216497bb03a1cafda96b7266cfbbcff1/LICENSE) at 9cc08d15. The Thrift credit comes from that upstream document. Its inclusion does not establish a Thrift dependency. |
+| [winit 0.30.13](https://docs.rs/crate/winit/0.30.13/source/src/platform_impl/web/cursor.rs) credits the web cursor adaptation. | The cited [softbuffer source](https://github.com/rust-windowing/softbuffer/blob/ab7688e2ed2e2eca51b3c4e1863a5bd7fe85800e/src/web.rs#L196-L223) offers [two alternatives](https://github.com/rust-windowing/softbuffer/blob/ab7688e2ed2e2eca51b3c4e1863a5bd7fe85800e/Cargo.toml). Include the [MIT notice](https://github.com/rust-windowing/softbuffer/blob/ab7688e2ed2e2eca51b3c4e1863a5bd7fe85800e/LICENSE-MIT) with Kirill Chibisov's credit. |
+| [simd-adler32 0.3.10](https://docs.rs/crate/simd-adler32/0.3.10/source/src/imp/neon.rs) cites a moving Chromium branch. | Retain the first 191 bytes of [adler32_simd.c](https://github.com/chromium/chromium/blob/52183f9e99a61056f9b78535f53d256f1516f2a0/third_party/zlib/adler32_simd.c) and the [Chromium BSD terms](https://github.com/chromium/chromium/blob/52183f9e99a61056f9b78535f53d256f1516f2a0/LICENSE) at 52183f9e. This is a fixed comparison. The exact revision used by the port remains unknown. |
+
+The full Chromium C file has SHA-256
+`2e813211c76bc5d91fd16afc2ed3d0ea4eed9d3b0d47f9fb3aadc74996d8b577`.
+The 2017 header and the 2015 license file have different copyright
+years. Preserve both originals. These six files leave the package-level
+SPDX conclusions open. Earlier package receipts retain their own inventories.
+
 ## Fiat authors for ring 0.17.14
 
 The [source archive](https://static.crates.io/crates/ring/ring-0.17.14.crate)

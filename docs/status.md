@@ -4864,6 +4864,18 @@ allowed the unchanged tests to run.
 | `recovery-01/evidence.sha256` | `7cf98046eacacccdf04b588085aa82210ac728a300b46800e3160c41c1a6a79c` |
 | `ckpt-uid-01/evidence.sha256` | `f0748920c8a2f70d69ed7d075cf9df7df29b00dadbe4cbd2e2ac1eef10256ca3` |
 
+### Additional author credits after 982ec3a9
+
+The source comparison found four crates that credit earlier implementations.
+The [six additional files](rust/rw02-combined-notices.md#upstream-notices-for-four-rust-ports-and-adaptations)
+include the upstream terms and author credits. The inventory now checks
+the citing source, crate archive and each additional file by SHA-256.
+The combined inventory changed only in these four rows and their file list.
+All 352 package rows retained their existing license choices and compiler
+inputs. The 19 driver tests and the ordinary offline dependency checks
+for all four platforms passed. Verify the added bytes in the next packages.
+The 271 open Cargo SPDX conclusions remain open.
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`
