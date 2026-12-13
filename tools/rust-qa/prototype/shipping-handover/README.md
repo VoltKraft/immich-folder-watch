@@ -162,7 +162,12 @@ The first Rust desktop enables login through Settings, verifies the generated
 XDG entry and disables it before returning to .NET. On the second handover the
 ordinary foreground launcher shows the donor, previous Rust location and new
 destination. Quitting preserves the first registration and leaves the new
-destination free. Explicit confirmation opens the reviewed generation with the
+destination free. Before confirmation, create a private empty
+`ifw-import-42-314` alongside the destination to simulate a stop before
+the first receipt. Check the exact path and recovery advice in the editor.
+Quit without a watcher and move the directory outside the data folder.
+Verify that its inode survives through the next two launches.
+Explicit confirmation opens the reviewed generation with the
 three stored asset IDs and the clock from .NET. Rust uploads only the fourth
 arrival. A fresh ordinary launch reports four unchanged and the new clock.
 The observer compares all four multipart bodies with the original files.
@@ -221,6 +226,17 @@ root. To include an earlier receipt, mount the original `448d53b9` worker
 read-only as `/previous` and add `--upgrade-from /previous` to the
 `--flush-probe` command below. Verify the retained selection and both
 generations in `olderReceipt`.
+
+Also bind the verified Linux x64 worker from `0bbaf0d7` read-only as
+`/root-only` and add `--root-only-from /root-only`. Interrupt a third
+import, set aside the first registration and verify `rootOnlyReceipt`
+with both local records and each record on its own. Restore the first
+registration before resuming the original stage. In `unregisteredStage`,
+verify the refusal before the first receipt and after a parent directory
+flush failure. Preserve the staged directory and review a new offer.
+An inaccessible link must give no advice to move it. Searches for an
+unregistered copy cover the previous and proposed parent directories.
+If the data location changed again, check the earlier location separately.
 
 Before retiring the old writer the worker saves `pending-successor-v1.json`
 beside `active`. The receipt binds the active directory identity and

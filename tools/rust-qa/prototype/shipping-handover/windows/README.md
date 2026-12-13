@@ -802,8 +802,12 @@ In the first Rust profile, the observer enables
 the Windows login option, reads the actual startup shortcut and disables it
 through Settings. WPF then uploads its third photo and reopens it after
 restart. Once the MSI is removed again, the Rust editor should show the .NET
-source, the first Rust directory and a new destination. Cancel and reopen
-the offer before confirming.
+source, the first Rust directory and a new destination. Cancel the offer.
+Create an empty private `ifw-import-42-314` next to the destination and
+launch the editor. Check the exact directory and the instruction to keep
+the copy. Verify that no watcher started, quit, retain the directory under
+the private test area and reopen the same offer. Compare its original
+NTFS directory ID after the final restart.
 
 The [host verifier](verify_fresh_handover.py) compares the second imported
 database with WPF's last state. Replaying the former shortcut's exact target

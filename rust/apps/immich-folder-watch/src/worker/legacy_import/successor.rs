@@ -146,9 +146,22 @@ impl<'a> PendingIndex<'a> {
     }
 }
 
-/// If the previous active directory is offline, its fence is unreadable. The
-/// staged copy already has its own receipt. Use it only to exclude a path,
-/// never to resume the import. An unrelated sibling needs no directory scan.
+const UNSAFE_STAGE: &str = "The profile switch is blocked by an unreadable or unsafe staging directory. Quit both applications and keep both profiles. Check the data folder and its permissions before trying again.";
+
+fn recovery_guidance(path: &Path) -> String {
+    let unsafe_char =
+        |c: char| c.is_control() || matches!(c, '\u{2028}'..='\u{202e}' | '\u{2066}'..='\u{2069}');
+    let Some(path) = path.to_str().filter(|s| !s.chars().any(unsafe_char)) else {
+        return UNSAFE_STAGE.to_owned();
+    };
+    format!(
+        "An unregistered copy interrupted the profile switch.\n{path}\nQuit both applications and keep both profiles. If this is the interrupted copy, move only this directory to a private location outside the data folder. Keep the copy. Reopen the desktop and review the import."
+    )
+}
+
+/// A crash can leave a private stage even before its receipt or reservation
+/// exists. A sibling can veto a conflicting path but cannot prove its own
+/// provenance for resumption. Never discard an interrupted copy.
 pub(super) fn check_unavailable_fence(record: &Value, usage: ImportUse<'_>) -> Result<()> {
     let mut budget = 4096_usize;
     let mut receipts = 16_usize;
@@ -175,15 +188,43 @@ pub(super) fn check_unavailable_fence(record: &Value, usage: ImportUse<'_>) -> R
             Ok(())
         })?;
         for entry in stages {
-            let stage = directory.open_directory(&entry)?;
-            let receipt = read_record(&stage, RECEIPT)?;
-            if !shipping::same_spelling(Path::new(stage_name(&receipt)?), Path::new(&entry))?
-                || receipt["destinationId"] != json!(stage.directory_identity()?.to_bytes())
-                || profile::Profile::signature(&stage)? != SIGNATURE
-                || (check_link(record, &receipt).is_ok()
-                    && (switching || path(&receipt)?.file_name() == Some(OsStr::new(name))))
-            {
-                return Err(refusal.into());
+            let conflict = || -> Result<Option<Directory>> {
+                let stage = directory.open_directory(&entry)?;
+                if !stage.entry_present(OsStr::new(RECEIPT))? {
+                    return Ok(Some(stage));
+                }
+                let receipt = read_record(&stage, RECEIPT)?;
+                if !shipping::same_spelling(Path::new(stage_name(&receipt)?), Path::new(&entry))?
+                    || receipt["destinationId"] != json!(stage.directory_identity()?.to_bytes())
+                {
+                    return Err(UNSAFE_STAGE.into());
+                }
+                if check_link(record, &receipt).is_ok()
+                    && (switching || path(&receipt)?.file_name() == Some(OsStr::new(name)))
+                {
+                    return Ok(Some(stage));
+                }
+                if profile::Profile::signature(&stage)? != SIGNATURE {
+                    return Err(UNSAFE_STAGE.into());
+                }
+                Ok(None)
+            };
+            match conflict() {
+                Ok(None) => (),
+                Ok(Some(stage)) if switching => {
+                    // Give a recovery path only while both names still refer
+                    // to the directories that were actually inspected.
+                    let current = || -> std::io::Result<bool> {
+                        Ok(stage.same_directory(&directory.open_directory(&entry)?)?
+                            && directory.same_directory(&Directory::open_root(parent)?)?)
+                    };
+                    if !current().unwrap_or(false) {
+                        return Err(UNSAFE_STAGE.into());
+                    }
+                    return Err(recovery_guidance(&parent.join(entry)).into());
+                }
+                Err(_) if switching => return Err(UNSAFE_STAGE.into()),
+                _ => return Err(refusal.into()),
             }
         }
 
@@ -378,8 +419,28 @@ fn disconnected_paths(store: &Directory) -> Result<Vec<PathBuf>> {
             }
         }
     };
+    // Older workers kept the only reservation inside the predecessor.
+    // Even an orphaned link can identify its own intact root and active
+    // directory. Never use these local records to select a writer.
+    let shipping = shipping::installed_package_profile()?;
+    let mut visit = |record: &Value| {
+        exclude(record);
+        if record["version"] == 1
+            && record["source"] == json!(shipping)
+            && let Ok(root) = Previous::identify_root(record, &shipping)
+        {
+            if let Ok(next) = Previous::root_reservation(&root, record) {
+                exclude(&next);
+            }
+            if let Ok(active) = imported_active(root.directory(), record)
+                && let Ok(Some(next)) = Previous::active_retirement(&active, record)
+            {
+                exclude(&next);
+            }
+        }
+    };
     if let Ok(record) = read_record(store, CLAIM) {
-        exclude(&record);
+        visit(&record);
     }
     let index = store.open_directory(OsStr::new(PENDING)).ok();
     for (directory, pending) in
@@ -402,7 +463,7 @@ fn disconnected_paths(store: &Directory) -> Result<Vec<PathBuf>> {
                     && token.bytes().all(|b| b.is_ascii_hexdigit())
                     && name == format!("successor-{token}.json")
                 {
-                    exclude(record);
+                    visit(record);
                 }
             }
             Ok(())
@@ -512,6 +573,10 @@ impl Previous {
     /// root record can veto a conflicting path. It cannot admit a writer.
     pub fn offline_exclusion(record: &Value) -> Result<Value> {
         let root = Self::identify_root(record, &shipping::installed_package_profile()?)?;
+        Self::root_reservation(&root, record)
+    }
+
+    fn root_reservation(root: &ConfigDirectory, record: &Value) -> Result<Value> {
         let saved = read_record(root.directory(), RESERVATION)?;
         check_link(record, &saved["successor"])?;
         Ok(saved["successor"].clone())
@@ -546,17 +611,21 @@ impl Previous {
     }
 
     fn retirement(&self) -> Result<Option<Value>> {
-        if !self.active.entry_present(OsStr::new(FENCE))? {
+        Self::active_retirement(&self.active, &self.record)
+    }
+
+    fn active_retirement(active: &Directory, record: &Value) -> Result<Option<Value>> {
+        if !active.entry_present(OsStr::new(FENCE))? {
             return Ok(None);
         }
-        let fence = read_record(&self.active, FENCE)?;
+        let fence = read_record(active, FENCE)?;
         if fence["format"] != KIND {
             return Err(
                 "Inspect the existing settings reservation in the previous Rust profile.".into(),
             );
         }
         let next = &fence["successor"];
-        check_link(&self.record, next)?;
+        check_link(record, next)?;
         Ok(Some(next.clone()))
     }
 
@@ -715,6 +784,27 @@ impl Previous {
 mod tests {
     use super::*;
     use std::fs;
+
+    #[test]
+    fn interrupted_stage_names_must_fit_one_unambiguous_line() {
+        let stage = Path::new("Données/ifw-import-42-314");
+        let message = recovery_guidance(stage);
+        assert_eq!(message.lines().count(), 3);
+        assert_eq!(message.lines().nth(1), stage.to_str());
+        let paths = Vec::from(
+            ["a\nb", "a\tb", "a\u{2028}b", "a\u{202e}b", "a\u{2066}b"].map(PathBuf::from),
+        );
+        #[cfg(unix)]
+        let paths = {
+            use std::os::unix::ffi::OsStrExt;
+            let mut paths = paths;
+            paths.push(PathBuf::from(OsStr::from_bytes(b"bad\xff")));
+            paths
+        };
+        for unsafe_path in paths {
+            assert_eq!(recovery_guidance(&unsafe_path), UNSAFE_STAGE);
+        }
+    }
 
     #[test]
     fn stage_names_follow_platform_case_rules_and_require_both_numbers() {

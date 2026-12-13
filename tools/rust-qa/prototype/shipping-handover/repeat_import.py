@@ -129,6 +129,26 @@ def run(root, donor, previous, fourth, mode, donor_ids):
                 report['cancelFallback'] = 'Alt+F4'
             unchanged_claim()
             assert not destination.exists() and not link.exists() and not fence.exists()
+            # Simulate interruption between creation of a private directory
+            # and the first receipt. Retain the exact directory outside XDG data.
+            stage = destination.with_name('ifw-import-42-314')
+            stage.mkdir(mode=0o700)
+            identity = stage.stat().st_ino
+            app, log = launch('unregistered')
+            message = 'An unregistered copy interrupted the profile switch.'
+            assert visible(app, log, message) == message
+            assert visible(app, log, str(stage)) == str(stage)
+            advice = visible(app, log, 'Keep the copy.')
+            assert 'Quit both applications' in advice and 'outside the data folder' in advice
+            assert watcher_pid(app, worker) is None
+            quit_editor(app, log)
+            unchanged_claim()
+            assert not destination.exists() and not link.exists() and not fence.exists()
+            held = Path.home() / 'unregistered-copy'
+            assert not held.exists() and not any(stage.iterdir())
+            stage.rename(held)
+            assert held.stat().st_ino == identity != 0
+            report['unregisteredCopy'] = dict(path=str(stage), retainedInode=identity, advice=advice)
             app, log = prompt('confirm')
             seat.uncover()
             click_dialog_button(app, root/'repeat-confirm-click', 'Import updated profile')
@@ -160,6 +180,7 @@ def run(root, donor, previous, fourth, mode, donor_ids):
             reopened, log = launch('reopened')
             report['reopenedScan'] = control_in(reopened, log, f'0 uploaded  ·  0 downloaded  ·  {len(donor_ids)+1} unchanged', 'label').get_name()
             report['reopenedClock'] = control_in(reopened, log, 'Last successful sync:', 'label').get_name()
+            assert held.stat().st_ino == identity and not any(held.iterdir())
             next_worker = wait_for(lambda: watcher_pid(reopened, worker), 12, 'Ordinary launch did not reopen the updated generation')
             assert next_worker != first and holds_file(next_worker, db)
             quit_editor(reopened, log)

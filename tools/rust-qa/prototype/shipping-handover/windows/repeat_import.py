@@ -47,6 +47,10 @@ def observe(gui, mode, destination=None, clock='', *, previous=PREVIOUS, fresh_d
                IFW_REPEAT_ERROR='Das gespeicherte Profil konnte nicht geöffnet werden')
     if fresh_desktop:
         env['IFW_REPEAT_FRESH'] = '1'
+    if mode == 'unregistered':
+        env.update(IFW_REPEAT_STAGE=str(destination.with_name('ifw-import-42-314')),
+                   IFW_REPEAT_STAGE_DE='Eine noch nicht registrierte Kopie blockiert den Profilwechsel.',
+                   IFW_REPEAT_KEEP_DE='Bewahren Sie die Kopie auf.')
     if login:
         assert Path(login['target']) == gui
         env.update(IFW_REPEAT_LOGIN_TARGET=login['target'], IFW_REPEAT_LOGIN_ARGS=login['arguments'])
@@ -144,6 +148,22 @@ def fresh(roundtrip, port, gui, saved):
 
     before = saved('repeat-cancelled', cancel)
 
+    def unregistered():
+        stage = dest.with_name('ifw-import-42-314')
+        stage.mkdir(mode=0o700)
+        identity = stage.stat().st_ino
+        result = phase('unregistered')
+        retained()
+        assert not dest.exists() and not any(stage.iterdir())
+        held = AREA / 'unregistered-copy'
+        assert not held.exists()
+        stage.rename(held)
+        assert held.stat().st_ino == identity != 0
+        assert selected(worker, 'select-profile', '--offer-import')['importOffer'] == offer
+        return dict(**result, retainedId=identity)
+
+    interrupted = saved('repeat-unregistered', unregistered)
+
     def confirm():
         assert not dest.exists()
         result = phase('confirm', clock(donor))
@@ -203,13 +223,16 @@ def fresh(roundtrip, port, gui, saved):
             return result
     cleanup = saved('repeat-login-cleanup', cleanup_login)
     index_after = reservation['reservation_index'](successor)
+    held = AREA / 'unregistered-copy'
+    assert held.stat().st_ino == interrupted['retainedId'] and not any(held.iterdir())
     reservation['verify_index'](roundtrip['sha256'][worker.name], token,
                                 inventory(previous).get(reservation['NAME'], [None, None])[1],
                                 accepted.get('indexBefore'), index_after)
     return dict(offer=offer, priorClaim=old_claim, priorClaimSha256=token, newClaim=claim, newClaimSha256=new_token,
                 indexBefore=accepted.get('indexBefore'), indexAfter=index_after, offlineReservations=offline['checks'],
                 selection=accepted['choice'], staleLoginRefusal=stale['refusal'], loginShortcut=login, retiredLogin=cleanup,
-                cancelled=before['ui'], accepted=accepted['ui'], staleLogin=stale['ui'], arrival=arrival['ui'], reopened=final['ui'],
+                unregisteredCopy=interrupted, cancelled=before['ui'], accepted=accepted['ui'],
+                staleLogin=stale['ui'], arrival=arrival['ui'], reopened=final['ui'],
                 rows=dict(donor=donor,imported=accepted['rows'],afterStaleLogin=stale['rows'],latest=arrival['rows'],reopened=reopened),
                 uploads={name:visit['posted'] for name,visit in [('cancel',before),('confirm',accepted),('staleLogin',stale),('arrival',arrival),('reopen',final)]},
                 photosBefore=baseline['photos'], photosAfter=inventory(MEDIA), priorFilesBefore=baseline['priorFiles'], priorFilesAfter=inventory(previous),

@@ -1,6 +1,7 @@
 """Exercise successive imports and an interrupted publication in a private Linux namespace."""
 import argparse
 import fcntl
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -26,7 +27,8 @@ def flush_error(probe, directory, witness):
             "IFW_TEST_FLUSH_DIRECTORY": str(directory), "IFW_TEST_FLUSH_WITNESS": str(witness)}
 
 
-def case(worker, flush_probe, parent_link=None, *, manual=False, upgrade_to=None):
+def case(worker, flush_probe, parent_link=None, *, manual=False, upgrade_to=None,
+         root_only_from=None, stage_flush=False):
     with tempfile.TemporaryDirectory() as temporary:
         home = Path(temporary)
         env = dict(os.environ, HOME=temporary)
@@ -264,6 +266,113 @@ def case(worker, flush_probe, parent_link=None, *, manual=False, upgrade_to=None
         yaml = shipping / "config.yaml"
         yaml.write_text("logging: {target: file}\n", encoding="utf-8")
         registry = home / ".local/share/immich-folder-watch-imports"
+        if root_only_from or stage_flush:
+            candidate = worker
+            if root_only_from:
+                # This Linux package recorded the reservation only in the
+                # predecessor root and active tree, before pending-v1 existed.
+                worker = root_only_from
+                assert hashlib.sha256(worker.read_bytes()).hexdigest() == (
+                    "9a5250a9b738069a5f55a15469993cd474b1b17b43575a2b8e16cf3acde4c01a")
+            first = confirm(offer())
+            yaml.write_text("localization: {language: de}\n", encoding="utf-8")
+            if root_only_from:
+                first = confirm(offer())
+                yaml.write_text("localization: {language: en}\n", encoding="utf-8")
+            previous = Path(first["importedProfile"]["destination"])
+            env["XDG_DATA_HOME"] = str(home / "new-storage")
+            proposal = offer()
+            pending = Path(proposal["destination"])
+            active = previous / "active"
+            fence = active / "settings-transactions"
+            reservation = previous / "pending-successor-v1.json"
+            index = registry / "pending-v1"
+            injection = (flush_error(flush_probe, active, fence) if root_only_from else
+                         flush_error(flush_probe, pending.parent, index))
+            donor = contents(shipping)
+            error = confirm(proposal, expected=False, inject=injection)["error"]
+            assert "os error 5" in error, error
+            stage, = pending.parent.glob("ifw-import-*")
+            assert not pending.exists() and contents(shipping) == donor
+            assert not (registry / ("successor-" + first["selection"] + ".json")).exists()
+            identity = stage.stat().st_ino
+            worker = candidate
+            if root_only_from:
+                assert not index.exists() and fence.is_file() and reservation.is_file()
+                assert len(list(registry.glob("successor-*.json"))) == 1
+                claim = registry / "installed-profile-v1.json"
+                held = home / "original-claim"
+                claim.rename(held)
+                try:
+                    for absent in (None, reservation, active):
+                        parked = home / "parked"
+                        if absent:
+                            absent.rename(parked)
+                        try:
+                            before = contents(home)
+                            for reserved in (pending, stage):
+                                run("--profile", reserved / "child", "describe", expected=False)
+                            run("select-profile", "--offer-import", expected=False)
+                            assert not pending.exists() and contents(home) == before
+                        finally:
+                            if absent:
+                                parked.rename(absent)
+                    check_reserved_settings(previous, pending, stage, disconnected="root-only")
+                finally:
+                    held.rename(claim)
+                recovery = offer()
+                assert recovery["resume"] and recovery["destination"] == str(pending)
+                confirm(recovery)
+                assert pending.stat().st_ino == identity and not stage.exists()
+                assert contents(shipping) == donor
+                return dict(missingClaim=True, retainedRootAndFence=True, retainedRootOnly=True,
+                            retainedFenceOnly=True, protectedSettings=True, resumedOriginalStage=True)
+
+            assert not list(index.iterdir()) and not fence.exists() and not reservation.exists()
+            receipt = stage / "legacy-import.json"
+            assert json.loads(receipt.read_bytes())["destination"] == str(pending)
+            preserved = contents(stage)
+            held = home / "interrupted-receipt"
+            marker = stage / "prototype-v1"
+            saved_marker = home / "interrupted-marker"
+            for incomplete in (False, True):
+                if incomplete:
+                    marker.rename(saved_marker)
+                    receipt.rename(held)
+                try:
+                    before = contents(home)
+                    refusal = run("select-profile", "--offer-import", expected=False)["error"]
+                    assert refusal.splitlines()[:2] == [
+                        "An unregistered copy interrupted the profile switch.", str(stage)], refusal
+                    assert "Keep the copy." in refusal and "private location" in refusal
+                    confirm(proposal, expected=False)
+                    run("--profile", pending / "child", "describe", expected=False)
+                    assert not pending.exists() and contents(home) == before
+                finally:
+                    if incomplete:
+                        held.rename(receipt)
+                        saved_marker.rename(marker)
+            private = home / "private-recovery"
+            private.mkdir(mode=0o700)
+            recovered = private / stage.name
+            stage.rename(recovered)
+            assert recovered.stat().st_ino == identity
+            stage.symlink_to(recovered, target_is_directory=True)
+            try:
+                refusal = run("select-profile", "--offer-import", expected=False)["error"]
+                assert "unreadable or unsafe staging directory" in refusal and str(stage) not in refusal
+            finally:
+                stage.unlink()
+            reviewed = offer()
+            assert not reviewed["resume"] and reviewed["destination"] == str(pending)
+            assert reviewed["token"] != proposal["token"]
+            confirm(proposal, expected=False)
+            confirm(reviewed)
+            assert pending.stat().st_ino != identity and contents(recovered) == preserved
+            assert contents(shipping) == donor and run("select-profile")["path"] == str(pending)
+            return dict(refusedParentFlush=True, refusedBeforeReceipt=True, identifiedExactStage=True,
+                        refusedLinkedStageWithoutMoveAdvice=True,
+                        preservedPrivateCopy=True, reviewedNewOffer=True)
         if manual:
             original = home / "existing private profile"
             ordinary = ("--profile", original, "describe")
@@ -651,10 +760,13 @@ def case(worker, flush_probe, parent_link=None, *, manual=False, upgrade_to=None
                     disconnectedRootAndIntermediateRefused=True, missingPublishedLinkRefused=True)
 
 
-def trial(worker, flush_probe=None, upgrade_from=None):
+def trial(worker, flush_probe=None, upgrade_from=None, root_only_from=None):
     result = case(worker, flush_probe)
     result["manualImport"] = case(worker, flush_probe, manual=True)
     if flush_probe:
+        result["unregisteredStage"] = case(worker, flush_probe, stage_flush=True)
+        if root_only_from:
+            result["rootOnlyReceipt"] = case(worker, flush_probe, root_only_from=root_only_from)
         if upgrade_from:
             result["olderReceipt"] = case(upgrade_from, flush_probe, upgrade_to=worker)
         result["reservedBothPathsWithoutPreviousBackups"] = True
@@ -678,8 +790,10 @@ if __name__ == "__main__":
     parser.add_argument("--flush-probe", type=Path,
                         help="shared library built from the adjacent import_flush.c")
     parser.add_argument("--upgrade-from", type=Path, help="repeat with a worker predating active directory IDs")
+    parser.add_argument("--root-only-from", type=Path, help="also interrupt the Linux 0bbaf0d7 worker before publication")
     args = parser.parse_args()
-    if args.upgrade_from and not args.flush_probe:
-        parser.error("--upgrade-from requires --flush-probe")
+    if (args.upgrade_from or args.root_only_from) and not args.flush_probe:
+        parser.error("upgrade trials require --flush-probe")
     print(json.dumps(trial(args.worker.resolve(), args.flush_probe and args.flush_probe.resolve(strict=True),
-                           args.upgrade_from and args.upgrade_from.resolve(strict=True)), indent=2))
+                           args.upgrade_from and args.upgrade_from.resolve(strict=True),
+                           args.root_only_from and args.root_only_from.resolve(strict=True)), indent=2))

@@ -20,13 +20,35 @@ struct Problem {
     german: bool,
 }
 
+// Only the two surrounding messages are translatable. The native path
+// remains a separate, selectable label even when it wraps across lines.
+fn import_detail(german: bool, detail: &str) -> Vec<&str> {
+    let text = |s| crate::language::text(german, s);
+    if let Some((heading, rest)) = detail.split_once('\n')
+        && heading == "An unregistered copy interrupted the profile switch."
+        && let Some((path, advice)) = rest.split_once('\n')
+        && !path.is_empty()
+        && !advice.contains('\n')
+    {
+        return vec![text(heading), path, text(advice)];
+    }
+    vec![text(detail)]
+}
+
 impl eframe::App for Problem {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let text = |s| crate::language::text(self.german, s);
         egui::CentralPanel::default().show(ui, |ui| {
             ui.heading(text(self.title));
-            ui.label(text(&self.detail));
-            ui.label(text(self.help));
+            let action_space = ui.spacing().interact_size.y + 2. * ui.spacing().item_spacing.y;
+            egui::ScrollArea::vertical()
+                .max_height((ui.available_height() - action_space).max(40.))
+                .show(ui, |ui| {
+                    for line in import_detail(self.german, &self.detail) {
+                        ui.add(egui::Label::new(line).wrap().selectable(true));
+                    }
+                    ui.label(text(self.help));
+                });
             ui.horizontal(|ui| {
                 if ui.button(text("Try again")).clicked() {
                     self.retry.set(true);
@@ -72,7 +94,11 @@ fn retry_dialog(
 ) -> Result<bool, eframe::Error> {
     let decision = Rc::new(Cell::new(false));
     let retry = decision.clone();
-    let options = dialog_options([540., 210.]);
+    let options = dialog_options(if detail.contains('\n') || detail.len() > 140 {
+        [660., 350.]
+    } else {
+        [540., 210.]
+    });
     windows.dialog(
         options,
         Box::new(move |cc| {
@@ -248,7 +274,10 @@ impl eframe::App for ImportDialog {
                     }
                 }
                 if let Some(error) = &self.detail {
-                    ui.colored_label(ui.visuals().error_fg_color, crate::language::text(self.german, error));
+                    for line in import_detail(self.german, error) {
+                        let label = egui::RichText::new(line).color(ui.visuals().error_fg_color);
+                        ui.add(egui::Label::new(label).wrap().selectable(true));
+                    }
                 }
             });
             if self.progress.pending.is_some() { ui.spinner(); ui.label(text("Importing profile…")); }
@@ -351,6 +380,21 @@ pub(super) fn import(
 mod tests {
     use super::*;
     use egui::{Context, RawInput, ViewportCommand as Window, ViewportEvent, ViewportId};
+
+    #[test]
+    fn interrupted_import_explains_recovery_without_translating_the_path() {
+        let heading = "An unregistered copy interrupted the profile switch.";
+        let advice = "Quit both applications and keep both profiles. If this is the interrupted copy, move only this directory to a private location outside the data folder. Keep the copy. Reopen the desktop and review the import.";
+        let path = "/home/Test/Größe/私の写真/ifw-import-12-34";
+        let detail = format!("{heading}\n{path}\n{advice}");
+        assert_eq!(import_detail(false, &detail), [heading, path, advice]);
+        let translated = import_detail(true, &detail);
+        assert!(translated[0].contains("Profilwechsel"));
+        assert_eq!(translated[1], path);
+        assert!(translated[2].contains("Bewahren Sie die Kopie auf"));
+        let other = "Other problem\nSettings\nQuit";
+        assert_eq!(import_detail(true, other), [other]);
+    }
 
     #[test]
     fn terminal_renderer_failure_still_waits_for_the_confirmed_import() {

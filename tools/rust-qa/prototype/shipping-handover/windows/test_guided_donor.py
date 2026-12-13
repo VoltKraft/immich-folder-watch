@@ -10,6 +10,27 @@ import unittest
 from unittest.mock import patch
 
 
+class UnregisteredCopy(unittest.TestCase):
+    def test_require_the_interrupted_directory_and_no_activation_in_both_languages(self):
+        verify = runpy.run_path(str(Path(__file__).with_name('verify_fresh_handover.py')))['verify_unregistered_copy']
+        destination = r'C:\User\Test\Local\new profile'
+        ui = dict(stage=r'C:\User\Test\Local\ifw-import-42-314', exit=0, watcherCount=0,
+                  startupLinks=[], mode='unregistered', hwnd=89)
+        observation = dict(ui=ui, posted=[], retainedId=902)
+        for reason, advice in [('An unregistered copy interrupted the profile switch.', 'Keep the copy.'),
+                               ('Eine noch nicht registrierte Kopie blockiert den Profilwechsel.',
+                                'Bewahren Sie die Kopie auf.')]:
+            ui.update(reason=reason, advice=advice)
+            verify(observation, destination)
+            for change in (dict(stage=destination), dict(watcherCount=1), dict(exit=1), dict(mode='cancel'),
+                           dict(advice=''), dict(reason=''), dict(startupLinks=['new.lnk'])):
+                with self.subTest(change=change), self.assertRaises(AssertionError):
+                    verify(dict(observation, ui=dict(ui, **change)), destination)
+            for change in (dict(retainedId=0), dict(retainedId=True), dict(posted=['unexpected'])):
+                with self.subTest(change=change), self.assertRaises(AssertionError):
+                    verify(dict(observation, **change), destination)
+
+
 class DonorAccess(unittest.TestCase):
     def setUp(self):
         area = self.enterContext(tempfile.TemporaryDirectory())

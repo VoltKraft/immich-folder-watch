@@ -157,6 +157,17 @@ def verify_msi(stages, release, repeat):
     assert len(log_digests) == len(expected)
 
 
+def verify_unregistered_copy(blocked, destination):
+    ui = blocked['ui']
+    assert type(blocked['retainedId']) is int and blocked['retainedId'] > 0
+    assert blocked['posted'] == [] and not ui['startupLinks']
+    assert ui['hwnd'] and ui['exit'] == ui['watcherCount'] == 0 and ui['mode'] == 'unregistered'
+    assert PureWindowsPath(ui['stage']) == PureWindowsPath(destination).with_name('ifw-import-42-314')
+    assert (ui['reason'] == 'An unregistered copy interrupted the profile switch.' and 'Keep the copy.' in ui['advice']
+            or ui['reason'] == 'Eine noch nicht registrierte Kopie blockiert den Profilwechsel.'
+            and 'Bewahren Sie die Kopie auf.' in ui['advice'])
+
+
 def verify_retained_profiles(report, repeat):
     former = report['destination']
     offer = repeat['offer']
@@ -185,6 +196,7 @@ def verify_retained_profiles(report, repeat):
     reservation['verify_index'](worker, report['claimSha256'], digest, repeat.get('indexBefore'), repeat.get('indexAfter'))
     if repeat.get('indexBefore'):
         reservation['verify_offline'](repeat['offlineReservations'])
+        verify_unregistered_copy(repeat['unregisteredCopy'], offer['destination'])
     assert fence_id > 0 and retained == old_files
     assert repeat['donorFilesBefore'] == repeat['donorFilesAfter']
     assert {'config.yaml', 'sync-state.db'} <= repeat['donorFilesBefore'].keys()

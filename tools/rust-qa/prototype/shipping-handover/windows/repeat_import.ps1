@@ -55,6 +55,14 @@ public static class RepeatLoginArguments {
         $r.detail=$detail
         $r.watcherCount=@(Watcher $app).Count
     }
+    if($mode -ceq 'unregistered'){
+        $r.reason=Wait-LabelText $app @('An unregistered copy interrupted the profile switch.',$env:IFW_REPEAT_STAGE_DE) -Exact
+        $r.stage=Wait-LabelText $app @($env:IFW_REPEAT_STAGE) -Exact
+        $r.advice=Wait-LabelText $app @('Keep the copy.',$env:IFW_REPEAT_KEEP_DE)
+        $null=Wait-LabelText $app @('Try again','Erneut versuchen') -Exact
+        $r.watcherCount=@(Watcher $app).Count
+        if($r.watcherCount -ne 0 -or (Test-Path -LiteralPath $env:IFW_REPEAT_DEST)){throw 'Unregistered copy activated'}
+    }
     if($mode -in 'cancel','confirm'){
         $heading=Wait-LabelText $app @('Import the updated .NET profile?',$env:IFW_REPEAT_TITLE) -Exact
         $previousLabel=Wait-LabelText $app @('Previous Rust profile','Bisheriges Rust-Profil') -Exact

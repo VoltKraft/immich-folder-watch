@@ -139,6 +139,15 @@ pub(crate) fn text(german: bool, source: &str) -> &str {
         "Review paths again" => "Pfade erneut prüfen",
         "Continue without importing" => "Ohne Übernahme fortfahren",
         "Importing profile…" => "Profil wird übernommen…",
+        "An unregistered copy interrupted the profile switch." => {
+            "Eine noch nicht registrierte Kopie blockiert den Profilwechsel."
+        }
+        "Quit both applications and keep both profiles. If this is the interrupted copy, move only this directory to a private location outside the data folder. Keep the copy. Reopen the desktop and review the import." => {
+            "Beenden Sie beide Anwendungen und behalten Sie beide Profile. Wenn der angezeigte Ordner die Kopie aus dem abgebrochenen Import enthält, verschieben Sie nur diesen Ordner an einen privaten Ort außerhalb des Datenordners. Bewahren Sie die Kopie auf. Öffnen Sie die Anwendung erneut und prüfen Sie die Übernahme."
+        }
+        "The profile switch is blocked by an unreadable or unsafe staging directory. Quit both applications and keep both profiles. Check the data folder and its permissions before trying again." => {
+            "Der Ordner für die Zwischenkopie ist nicht lesbar oder konnte nicht sicher geprüft werden. Der Profilwechsel ist blockiert. Beenden Sie beide Anwendungen und behalten Sie beide Profile. Prüfen Sie vor dem nächsten Versuch den Datenordner und seine Zugriffsrechte."
+        }
         "Could not update login startup" => "Autostart konnte nicht aktualisiert werden",
         "Check the existing login entry and open the updated application again." => {
             "Prüfen Sie den vorhandenen Autostart-Eintrag und öffnen Sie die aktualisierte Anwendung erneut."

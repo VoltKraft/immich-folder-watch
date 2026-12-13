@@ -1,5 +1,14 @@
 # Private x64 candidate checks
 
+In both guided second imports, check the interrupted copy before
+confirmation. Compare its path in the dialog and its identity after
+the next restart on [GNOME](../../tools/rust-qa/prototype/shipping-handover/README.md#import-an-updated-net-profile-on-gnome)
+and [Windows](../../tools/rust-qa/prototype/shipping-handover/windows/README.md#import-again-after-returning-to-wpf).
+The older Windows and Linux workers at `0bbaf0d7` can leave a pending
+third import with only a local reservation in the second profile.
+Remove the initial registration temporarily and check that explicit
+profiles cannot use the reserved paths.
+
 Use `77569b9f` to reproduce the [disconnected registration](../status.md#disconnected-reservations-at-77569b9f).
 For the replacement, require the four disconnected cases on the packaged
 Linux worker and six refusals in the guided second import on both desktops.
