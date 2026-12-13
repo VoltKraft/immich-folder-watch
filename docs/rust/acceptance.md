@@ -64,7 +64,10 @@ blocked `600e58ab`. Both large removal marks passed. The
 passed both large imports and all three interrupted Save positions,
 including the linked original. The [signed Linux startup comparison](../status.md#signed-linux-reentry-and-imported-exclusions-at-1782c07f)
 passed with both locks. The installed performance smoke run supplies
-no budget measurements. The [guided Windows switch and MSI upgrades](candidate-checks.md#windows-x64)
+no budget measurements. The [second Windows import](../status.md#guided-second-import-on-windows-at-1782c07f)
+passed with three retained mappings between two four-row profiles.
+The same NTFS guest passed the 100,001-entry comparison.
+The [two-session switch and MSI upgrades](candidate-checks.md#windows-x64)
 still require separate guests. The [earlier package comparison](../status.md#private-packages-and-net-return-at-600e58ab)
 remains evidence for its own revision only.
 

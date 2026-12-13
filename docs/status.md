@@ -7085,6 +7085,48 @@ That sample cannot prove the original enumeration order.
 | `recursive-01/1024.json` | `a7df9f93841ec2e558dee3f771933cea839fc1376ceebd833ee24aa36e4ca92f` |
 | `recursive-01/inplace.json` | `d1aa35c428d94a0394f30ac4fb8bfccc12428ca750c623adb2ee6f9341893c6c` |
 
+### Tilde in source names and cleanup permissions at 1782c07f
+
+On isolated Immich 3.4.2 the Linux x64 package retained the distinct
+originals in the two folders containing a tilde and in the regular
+folder. Four starts recorded three, zero, one and zero uploads.
+All four mappings were present after restoring the source list.
+
+With either `asset.read` or `asset.download` missing, both upload modes
+refused the proposed local cleanup and retained the saved settings.
+The existing upload-all original stayed local until verification.
+The upload-new trial accepted a new arrival after correction. Each
+case retained a single active original after restart.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `real-worker-02/literal.json` | `279b0e20cd6febc32785d65d3c250437b39b2229e11e54f83e4c4b0ce04c2dba` |
+| `real-worker-02/cleanup.json` | `01b1f478aedd3f0e976161b7dd4d254b00e87d34247f90e6329f0261a754be23` |
+
+### Guided second import on Windows at 1782c07f
+
+A fresh local x64 guest completed the [second WPF switch](../tools/rust-qa/prototype/shipping-handover/windows/repeat-import-changed-donor.md)
+as a standard user. The separate host check required the former login
+entry to be gone and the guest allocation to be 3,072 MiB. Both passed.
+The editor kept three staged mappings between two four-row profiles.
+The first review made no connection. The previous files retained their
+identities and the final restart sent no originals. This trial reconstructed
+a registered staging directory. It did not interrupt a filesystem flush.
+
+At 100,000 directory entries both workers uploaded the selected file.
+At 100,001 entries `87319f0b` refused enumeration. The current worker
+uploaded one original, retained both mappings after download and
+reopened without a transfer, failure or delete. The installer reported
+normal shutdown, key destruction and removal of the encrypted disk
+and scratch directory after 1,416.4 seconds.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-repeat-01/installation.json` | `c85fe30bf94a233af9904a8a593b5d63dac5d6d707536cc20ecf7e27a974e843` |
+| `win-repeat-01/result.json` | `d37e8fcec68ee6bd96590040482ad3cdd11eb584c837856bbe92c6838127b01e` |
+| `win-repeat-01/large-sync-inventory-previous.json` | `5aaec52e5a66df54bcad9f2f1c0d58a024aa138290331bd859a7dec3cd201407` |
+| `win-repeat-01/large-sync-inventory-current.json` | `fca18473124cdd9004556c7dc5784b67fe767b644d95c856a159a9d58d5d0a10` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`
