@@ -38,7 +38,7 @@ resource. A mismatch stops the trial before MSI assembly. The MSI builder
 still consumes the original read-only payload, including the hosted
 receipt whose digest contributes to the package code.
 
-For 0.2.2020 the preparation script also compares all three tool files in
+From 0.2.2020 the preparation script also compares all three tool files in
 `tools.zip` with the original `message-resource/compiler.json` before
 packing the source. The supervisor requires one `IFW-MSI-MESSAGE` JSON
 line in `returned/stdout.log`. It checks the revision, DLL and original
@@ -56,6 +56,7 @@ receipt, DLL and assembly checks. A native guest run is still required.
 | `77569b9fdd139e4f13fece40d4d0cf8a87a6ce1e` | 0.2.1948 | [49057694082](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49057694082) | `msi-offline-02` |
 | `dab7a4d5637924fb013f96e0e300b31bbb11ae06` | 0.2.1965 | [49061683255](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49061683255) | `msi-control-prep` |
 | `db0ade092c6d1b91a3b24a41c5075acbea7eb93c` | 0.2.2020 | [49082302786](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49082302786) | `msi-control-prep` and `msi-control-prep-repeat` |
+| `25221fec504d627563d0a3a29d1b8dc0cbdf080f` | 0.2.2028 | [49085539906](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49085539906) | `msi-control-prep` and `msi-control-prep-02` |
 
 All controls use the same verified PowerShell bootstrap. The first two predate the
 independent event message comparison and reuse the original message DLL.
@@ -109,6 +110,34 @@ and verifies the hash above. It still checks all three message tools
 when replaying this disc. Only 0.2.1948 and 0.2.1965 predate the
 independent message resource build.
 
+### Preparation at 25221fec
+
+The host matched the x64 payload, link output and private installer archives
+to the three records in `local-1213/verified.json`. Both installer archives
+contained identical MSI and build receipt bytes. The private archive's
+`SHA256SUMS` also covered `companion.zip`. See
+`msi-control-prep/archive-verification.json` for the individual digests.
+
+Both preparations restored the 2,028 first-parent commits, matched the
+packaging recipe and produced byte-identical 543,401,984-byte discs.
+Each `media-verification.json` compares all eleven staged files with the
+files extracted from that disc. The supervisor verified the installation
+ISO and assembled a temporary seed. `msi-control-prep/supervisor/preparation.json`
+records `guestStarted: false`. Native assembly still requires the separate
+Windows run below.
+
+| 0.2.2028 input or expected output | SHA-256 |
+|---|---|
+| `windows-payload-x64` archive | `195dbc5bcd063212e68894a0143815224c8e28647a0b5cba18a90c04cda3694c` |
+| `windows-linked-x64` archive | `412d7102e7f81a18b49b1b1e41f4da289207c35d225a5c77b729f93cab709aef` |
+| `private-rust-msi-x64` archive | `a205a4cae61428ee9827a4d6198f0b80c34ad2a011147641fb2839bbb083efb3` |
+| `msi-inputs.iso` | `a8aa178e3f313f34ff9cce19ba8f7b59f0fee6e5438143b7d5fc699f51569d2c` |
+| `files/inputs.json` | `2781d2cb23253ae265770ff15cce50af3cadc0957755aaa6180c6933e1d3afef` |
+| `files/offline_msi.py` | `2795efe3caed77264f9f77ce4cea05ac9e688a8749441eb931de735e8563526a` |
+| Expected message DLL | `1570b4fb61b2e627c206789240e999ca5ec71793af364b0447265e36aae0eb54` |
+| Expected `prototype.msi` | `92a0b51e245eb3c1164b2f17d17afda93b31ac6c6159615e0901cd45e7b276ee` |
+| Expected `build.json` | `5c26c75ff69a6d431bbb7f3e41216257b464992bcf9cf4d3467846b706959c14` |
+
 ## Prepare on Linux
 
 Run in the complete local repository. Supply the original WiX SDK NuGet
@@ -120,7 +149,7 @@ tools, libraries and full repository history.
 ```sh
 set -eu
 umask 077
-revision=db0ade092c6d1b91a3b24a41c5075acbea7eb93c
+revision=25221fec504d627563d0a3a29d1b8dc0cbdf080f
 inputs=artifacts/rust/prototype/$revision/local-1213
 compiler=artifacts/rust/prototype/170eb55/offline/windows-current/guest-media/files
 qa=tools/rust-qa/prototype/msi
@@ -169,7 +198,7 @@ its own reviewed pins.
 ```sh
 set -eu
 umask 077
-revision=db0ade092c6d1b91a3b24a41c5075acbea7eb93c
+revision=25221fec504d627563d0a3a29d1b8dc0cbdf080f
 inputs=artifacts/rust/prototype/$revision/local-1213
 media="$inputs/checks/msi-control-prep"
 supervisor=tools/rust-qa/prototype/offline/windows/guest_vm.py

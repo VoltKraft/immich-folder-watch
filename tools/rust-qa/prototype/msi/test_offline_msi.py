@@ -70,7 +70,9 @@ class OfflineMsi(unittest.TestCase):
                         offline.selected_control(dict(manifest, **change))
 
     def test_archived_drivers_require_the_exact_git_blob(self):
-        for control in (offline.ORIGINAL, offline.UPDATE_1965, offline.UPDATE_2020):
+        for control in offline.CONTROLS.values():
+            if not control.archived_driver:
+                continue
             with self.subTest(control=control.revision), patch.object(offline, 'git') as git, \
                     self.assertRaisesRegex(ValueError, 'archived MSI driver'):
                 git.return_value.stdout = b'changed'
@@ -78,8 +80,23 @@ class OfflineMsi(unittest.TestCase):
             self.assertFalse((self.root / 'offline_msi.py').exists())
             self.assertEqual(offline.digest(self.root / 'offline_msi.ps1'), offline.BOOTSTRAP)
 
+    def test_only_the_two_earliest_discs_omit_the_resource_build(self):
+        for control in offline.CONTROLS.values():
+            with self.subTest(revision=control.revision):
+                self.assertEqual(control.rebuild_resource, control not in (offline.ORIGINAL, offline.UPDATE_1965))
+        for control in (offline.ORIGINAL, offline.UPDATE_1965, offline.UPDATE_2020):
+            self.assertIsNotNone(control.archived_driver)
+
+    def test_current_driver_stages_the_checked_source_without_git_fallback(self):
+        control = replace(offline.UPDATE_2028, archived_driver=None)
+        with patch.object(offline, 'git') as git:
+            offline.stage_drivers(self.root, control)
+        git.assert_not_called()
+        for name in ('offline_msi.py', 'offline_msi.ps1'):
+            self.assertEqual((self.root / name).read_bytes(), (offline.HERE / name).read_bytes())
+
     def test_new_driver_stops_before_linking_an_msi_if_messages_fail(self):
-        control = replace(offline.UPDATE_2020, revision='a'*40)
+        control = replace(offline.UPDATE_2028, revision='a'*40)
         (self.root / 'inputs.json').write_text(json.dumps(dict(
             revision=control.revision, expectedOutputs=control.outputs,
             originalPayloadSha256=control.payload, packagingRecipeMatched=True)))

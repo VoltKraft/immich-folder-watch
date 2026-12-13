@@ -152,6 +152,14 @@ class ReadbackTests(unittest.TestCase):
 
 
 class MsiReadbackTests(unittest.TestCase):
+    def test_revision_specific_msi_media_cannot_alias_another_archived_control(self):
+        for field in ('dvd', 'manifest', 'portable', 'reference', 'installer'):
+            with self.subTest(field=field):
+                pins = [getattr(build, field) for build in vm.MSI_BUILDS.values()]
+                for pin in pins:
+                    self.assertRegex(pin, '^[0-9a-f]{64}$')
+                self.assertEqual(len(pins), len(set(pins)))
+
     def test_exact_msi_revisions_and_default_are_separate_from_compiler_mode(self):
         opts = ['--windows-iso', 'win.iso', '--compiler-iso', 'media.iso', '--python', 'python.zip',
                 '--output', 'unused', '--prepare-only']

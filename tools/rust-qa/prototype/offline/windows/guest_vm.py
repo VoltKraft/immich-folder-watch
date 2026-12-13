@@ -61,6 +61,9 @@ class Build:
 
 HISTORICAL = Build(REV, DVD_SHA, INPUT_SHA, PORTABLE_SHA, REFERENCE_SHA, Path('offline/isolated'))
 CANDIDATE_MEDIA = {
+    '25221fec504d627563d0a3a29d1b8dc0cbdf080f': (
+        '73b6c08b865f3e1ed0e849b8d365172b0d8687048b4ac60bf2dfbfcaea355f83',
+        '3db1fd79d9b03f9f228c9819254ceb436e2c2fa4962360d748dccf075f9b59f4'),
     'db0ade092c6d1b91a3b24a41c5075acbea7eb93c': (
         'fec0869b3dbc8c2c9789a08fadcdf2c8ad1edf70ccf0d4ad7f7e3e5017cd42fe',
         '2eb86778add00323b2fb0774d26b2322ca830f3219208480a895281d09b9463b'),
@@ -157,7 +160,19 @@ MSI_UPDATE_2020 = MsiBuild(
         ('mc.exe', '2775d7d6839cff1723f3b921dfa3e4d908c1a5ab012258ce083917b35c87510e'),
         ('rc.exe', '9e2ee68da28b3318f50a9f1008d64567a9b402bda384a007a9b71a3f16bd011b'),
         ('rust-lld.exe', '9f3aa9de13df67e33628e552f0560d72923b45d7c9f81f9f3cd2b8191f3c8e62')))
-MSI_BUILDS = {build.revision: build for build in (MSI_BUILD, MSI_UPDATE_1965, MSI_UPDATE_2020)}
+MSI_UPDATE_2028 = MsiBuild(
+    revision='25221fec504d627563d0a3a29d1b8dc0cbdf080f',
+    dvd='a8aa178e3f313f34ff9cce19ba8f7b59f0fee6e5438143b7d5fc699f51569d2c',
+    manifest='2781d2cb23253ae265770ff15cce50af3cadc0957755aaa6180c6933e1d3afef',
+    bootstrap='43971a97d9c27e26250ef691c3a03a81dcc29812dabcc9f645d909154b99e71b',
+    portable='0b986afa3541cfa8a268de3c2178f51dda161999f8b1f9767ae8ee65ce5b3306',
+    reference='5c26c75ff69a6d431bbb7f3e41216257b464992bcf9cf4d3467846b706959c14',
+    installer='92a0b51e245eb3c1164b2f17d17afda93b31ac6c6159615e0901cd45e7b276ee',
+    message_tools=(
+        ('mc.exe', '2775d7d6839cff1723f3b921dfa3e4d908c1a5ab012258ce083917b35c87510e'),
+        ('rc.exe', '9e2ee68da28b3318f50a9f1008d64567a9b402bda384a007a9b71a3f16bd011b'),
+        ('rust-lld.exe', '9f3aa9de13df67e33628e552f0560d72923b45d7c9f81f9f3cd2b8191f3c8e62')))
+MSI_BUILDS = {build.revision: build for build in (MSI_BUILD, MSI_UPDATE_1965, MSI_UPDATE_2020, MSI_UPDATE_2028)}
 MSI_FILES = {'stdout.log', 'stderr.log', 'prototype.msi', 'build.json'}
 
 
