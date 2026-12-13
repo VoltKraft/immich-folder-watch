@@ -177,6 +177,49 @@ All three local layout and decision tests passed. Alignment remains
 a hypothesis pending a comparison with the native status and the
 same file handle. No deletion rule changed.
 
+### GNOME editor recovery and transfer comparisons
+
+The `a531bdfd` Flatpak passed both stock portal cases and the ten-session
+update, rollback and reapplication from `182d21a4`. All four IDs and the
+recoverable deletion survived. The signed 3.0.4 Wayland return cases and
+the separate X11 WAL return passed again. The packaged worker passed the
+stop, download clock and order, overlapping deletion, remote timestamp,
+upload-new stop, download retry and album removal cases. The signed .NET
+timestamp comparison included an upgrade from `8d415dc`.
+
+On GNOME Shell 51.2 the [Orca trial](../tools/rust-qa/prototype/gnome_reader.md)
+announced the localized Connection fields in both languages and masked
+all three keystrokes. The saved configuration did not change. Orca used
+English roles in both runs. IBus Anthy composed `あ` in the album field.
+One photo and one assignment survived restart without a second transfer.
+The isolated environment needed the public CA bundle mounted read-only.
+These trials used virtual input and the extracted package.
+
+The [software Vulkan trial](../tools/rust-qa/prototype/README.md#restore-the-editor-after-graphics-device-loss)
+found a frozen editor at `a531bdfd`. After the simulated loss the observer
+still counted 24 frames, although the watcher uploaded a new file.
+The local debug editor now stops the affected event loop, drains the
+failed device for up to 500 ms and creates a new surface. The original
+watcher, draft and keyboard focus survived. The second successful run
+observed the recovery notice and 76 additional frames after the transfer.
+Discard and quit left the saved file unchanged. Job Notebook passed
+beside this build. The 69 desktop tests and Clippy passed. Direct access
+to the existing winit 0.30.13 uses the same 375 registry packages.
+Repeat with release binaries. No hardware reset was attempted.
+
+| File in the replacement checks directory | SHA-256 |
+| --- | --- |
+| `flatpak-update/result.json` | `7c18c26e8a29bdc5536538407e420c8aa87bd3d3aae037c936736cf592634a83` |
+| `same-profile/result.json` | `487acd91dc669d36baaab1b24f4125267cbabb8011df997fcee9df7d767eafdc` |
+| `worker/timestamp-upgrade.json` | `1455fdd962133e4469815a769a4fc2ea0314c0f3956476d4f490e48260c93f3e` |
+| `orca-product-de-02/result.json` | `59516414a6d321672669780abe6f0cae20dae70cf15438c5d61b5dcac087e48e` |
+| `orca-product-en-02/result.json` | `34ae9d0126b0bc19cd0d2206865938fe3a350a8180e4a6faeba60844c0758c23` |
+| `gnome-ime-3/result.json` | `a09a181929300d4f216b24b5d89101ec03929d77f1c8412e06b83ff53c670ca4` |
+| `graphics-loss-1/result.json` | `d2f56ce4384c622a449beb68f9f97affc67aab6a43e62c532bc06a6a74bca0d4` |
+| `graphics-fix-2/result.json` | `abe1ab06fd024ce51a032e091efb49e2ed1746c996bf0817180fc9af9b728353` |
+
+### Offline package checks
+
 For `182d21a4` two [offline compiler DVDs](../tools/rust-qa/prototype/offline/windows/README.md#rebuild-a-pinned-candidate-in-the-local-x64-guest)
 matched. Repacking the archived binaries with the original Ubuntu zlib
 reproduced the portable ZIP. Fedora zlib-ng produced different compressed

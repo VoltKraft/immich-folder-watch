@@ -40,16 +40,24 @@ impl eframe::App for Problem {
     }
 }
 
-pub(super) fn retry(detail: String) -> Result<bool, eframe::Error> {
+pub(super) fn retry(
+    windows: &mut crate::graphics::Windows,
+    detail: String,
+) -> Result<bool, eframe::Error> {
     retry_dialog(
+        windows,
         "Could not open the saved profile",
         "Check the registered import and its original location, then try again.",
         detail,
     )
 }
 
-pub(super) fn retry_login(detail: String) -> Result<bool, eframe::Error> {
+pub(super) fn retry_login(
+    windows: &mut crate::graphics::Windows,
+    detail: String,
+) -> Result<bool, eframe::Error> {
     retry_dialog(
+        windows,
         "Could not update login startup",
         "Check the existing login entry and open the updated application again.",
         detail,
@@ -57,6 +65,7 @@ pub(super) fn retry_login(detail: String) -> Result<bool, eframe::Error> {
 }
 
 fn retry_dialog(
+    windows: &mut crate::graphics::Windows,
     title: &'static str,
     help: &'static str,
     detail: String,
@@ -64,8 +73,7 @@ fn retry_dialog(
     let decision = Rc::new(Cell::new(false));
     let retry = decision.clone();
     let options = dialog_options([540., 210.]);
-    eframe::run_native(
-        "Immich Folder Watch",
+    windows.dialog(
         options,
         Box::new(move |cc| {
             crate::configure_window(cc);
@@ -267,6 +275,7 @@ impl eframe::App for ImportDialog {
 }
 
 pub(super) fn import(
+    windows: &mut crate::graphics::Windows,
     worker: &Path,
     offer: Option<ImportOffer>,
     detail: Option<String>,
@@ -283,8 +292,7 @@ pub(super) fn import(
         desktop: desktop.clone(),
         german: crate::language::system_german(),
     };
-    eframe::run_native(
-        "Immich Folder Watch",
+    windows.dialog(
         dialog_options([660., 350.]),
         Box::new(move |cc| {
             crate::configure_window(cc);

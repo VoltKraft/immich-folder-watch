@@ -14,6 +14,7 @@ name = "immich-folder-watch"
 path = "src/main.rs"
 
 [dependencies]
+winit = { version = "=0.30.13", default-features = false }
 desktop-lifecycle = { path = "../crates/desktop-lifecycle" }
 desktop-tray = { path = "../desktop-tray" }
 eframe = { version = "=0.37.0", default-features = false, features = ["accesskit", "clipboard", "wgpu_no_default_features"] }

@@ -55,6 +55,11 @@ pub(crate) fn text(german: bool, source: &str) -> &str {
         "Downloading" => "Wird heruntergeladen",
         "Inactive" => "Inaktiv",
         "Sync error" => "Synchronisationsfehler",
+        "Graphics device lost" => "Verbindung zum Grafikgerät verloren",
+        "The graphics device was lost. The editor reopened with your changes." => {
+            "Die Verbindung zum Grafikgerät ging verloren. Der Editor wurde mit deinen Änderungen wieder geöffnet."
+        }
+        "Dismiss" => "Ausblenden",
         "Desktop notification could not be sent" => {
             "Desktop-Benachrichtigung konnte nicht gesendet werden"
         }

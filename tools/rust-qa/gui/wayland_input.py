@@ -187,8 +187,8 @@ def configure_outputs(observer, second_scale, *, initial=False):
     return [g[5][0][0] for g in desired]
 
 
-def app_surface(trace):
-    tops = re.findall(r'xdg_toplevel#(\d+)\.set_title\("Desktop input probe"\)', trace)
+def app_surface(trace, window_title="Desktop input probe"):
+    tops = re.findall(r'xdg_toplevel#(\d+)\.set_title\("' + re.escape(window_title) + r'"\)', trace)
     if not tops:
         return None
     xdg = re.search(r"xdg_surface#(\d+)\.get_toplevel\(new id xdg_toplevel#" + tops[-1] + r"\)", trace)

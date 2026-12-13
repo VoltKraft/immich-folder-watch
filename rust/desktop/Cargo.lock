@@ -1391,6 +1391,7 @@ dependencies = [
  "serde_json",
  "wgpu",
  "windows",
+ "winit",
  "zbus",
 ]
 

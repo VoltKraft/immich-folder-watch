@@ -5,6 +5,7 @@ mod app;
 mod appearance;
 mod autostart;
 mod controller;
+mod graphics;
 mod language;
 mod login_settings;
 mod model;
@@ -94,6 +95,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     } else {
         "immich-folder-watch-worker"
     });
+    let mut windows = graphics::Windows::default();
     let scheduled = background;
     let mut election = None;
     let (profile, desktop, login_update, _default_reservation) = loop {
@@ -118,7 +120,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         ) = match selection {
             Ok(selection) => selection,
             Err(error) => {
-                if !startup::retry(error)? {
+                if !startup::retry(&mut windows, error)? {
                     return Ok(());
                 }
                 background = false;
@@ -139,7 +141,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 drop(old);
                 let Some(desktop) = platform::Desktop::elect(&profile.path, background)? else {
                     if let Some(error) = login_update
-                        && startup::retry_login(error)?
+                        && startup::retry_login(&mut windows, error)?
                     {
                         continue;
                     }
@@ -151,7 +153,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         if offer.is_none() && warning.is_none() {
             break (profile, desktop, login_update, reservation);
         }
-        let (action, desktop) = startup::import(&worker, offer, warning, desktop)?;
+        let (action, desktop) = startup::import(&mut windows, &worker, offer, warning, desktop)?;
         match action {
             startup::ImportDecision::Quit => return Ok(()),
             startup::ImportDecision::Continue => {
@@ -176,6 +178,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     app.suspended = !visible;
     let app = std::rc::Rc::new(std::cell::RefCell::new(app));
+    let mut retry = false;
+    let mut focus = None;
     loop {
         if !app.borrow_mut().wait_hidden(&initial) {
             break;
@@ -191,8 +195,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         #[cfg(target_os = "linux")]
         window::configure_surface(&mut options, mailbox.clone());
         let state = app.clone();
-        eframe::run_native(
-            "Immich Folder Watch",
+        let outcome = windows.run(
             options,
             Box::new(move |cc| {
                 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
@@ -201,12 +204,31 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     .is_ok_and(|h| matches!(h.as_raw(), RawWindowHandle::Wayland(_)));
                 state.borrow_mut().mapped(cc, wayland);
                 configure_window(cc);
+                if let Some(id) = focus {
+                    cc.egui_ctx.memory_mut(|m| m.request_focus(id));
+                }
                 Ok(Box::new(window::Window(
                     state,
                     wayland && mailbox.load(std::sync::atomic::Ordering::Acquire),
                 )))
             }),
-        )?;
+        );
+        match outcome {
+            Ok(graphics::Outcome::Lost(previous)) => {
+                focus = previous.or(focus);
+                retry = app.borrow_mut().graphics_lost(retry);
+                continue;
+            }
+            Err(eframe::Error::AppCreation(_)) if retry => {
+                // A failed replacement must not drop the worker or the unsaved draft.
+                retry = app.borrow_mut().graphics_lost(true);
+                continue;
+            }
+            Err(error) => return Err(error.into()),
+            Ok(graphics::Outcome::Closed) => {}
+        }
+        retry = false;
+        focus = None;
         if !app.borrow().suspended {
             break;
         }

@@ -146,6 +146,7 @@ pub struct App {
     status: String,
     error: bool,
     key_display: KeyDisplay,
+    graphics_notice: bool,
     saved_key_readers: controller::SavedKeyReaders,
     show_log: bool,
     access: PermissionCheck,
@@ -343,6 +344,7 @@ impl App {
             status: String::new(),
             error: false,
             key_display: KeyDisplay::Hidden,
+            graphics_notice: false,
             saved_key_readers: Default::default(),
             show_log: false,
             access: PermissionCheck::Unchecked,
@@ -1141,6 +1143,18 @@ impl App {
         self.allow_close = false;
         self.desktop.attach(cc);
     }
+    pub(crate) fn graphics_lost(&mut self, repeated: bool) -> bool {
+        self.key_display = KeyDisplay::Hidden;
+        // A lost surface must never undo a close or interrupt a worker shutdown.
+        // On repeated failure keep the profile alive for the next explicit Open.
+        self.suspended = repeated
+            || self.lifecycle.shutdown() != desktop_lifecycle::Shutdown::Running
+            || self.lifecycle.window_intent() == desktop_lifecycle::WindowIntent::HiddenByUser;
+        self.graphics_notice = true;
+        self.add_log(crate::language::text(self.german(), "Graphics device lost").to_string());
+        !self.suspended
+    }
+
     pub(crate) fn wait_hidden(&mut self, ctx: &egui::Context) -> bool {
         while self.suspended && self.lifecycle.shutdown() != desktop_lifecycle::Shutdown::Finished {
             self.receive(ctx);
@@ -2231,6 +2245,14 @@ impl eframe::App for App {
         });
         egui::Panel::bottom("profile-actions").show(ui, |ui| {
             ui.add_space(4.0);
+            if self.graphics_notice {
+                ui.horizontal_wrapped(|ui| {
+                    ui.label(tr(ui, "The graphics device was lost. The editor reopened with your changes."));
+                    if ui.button(tr(ui, "Dismiss")).clicked() {
+                        self.graphics_notice = false;
+                    }
+                });
+            }
             if self.desktop.control.notification_failed() {
                 ui.strong_label(tr(ui, "Desktop notification could not be sent"));
                 ui.label(tr(ui, "Check your desktop notification settings. You can read the latest status in Overview."));

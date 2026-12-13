@@ -1,5 +1,32 @@
 # Local x64 Linux prototype
 
+## Restore the editor after graphics device loss
+
+Use the extracted Linux x64 package and a fresh output directory for each
+trial. The [observer](gnome_graphics.py) admits the retained build of
+[submit_loss.rs](../graphics/submit_loss.rs) by SHA-256. It loads only
+in the private editor process on Mesa lavapipe, without a hardware node.
+After a successful submission and queue drain it returns one simulated
+device loss. Do not inject a fault into the host compositor.
+
+```sh
+qa=tools/rust-qa/prototype
+probe=artifacts/rust/graphics/quiesced-submit-01/subject/submit-observer/libvulkan.so.1
+python3 -B "$qa/gnome_graphics.py" "$package/immich-folder-watch" "$probe" "$checks/control" --control
+python3 -B "$qa/gnome_graphics.py" "$package/immich-folder-watch" "$probe" "$checks/loss"
+python3 -B "$qa/gnome_ime.py" "$package" "$checks/ime"
+```
+
+In the loss run observe the original surface unmap, a new surface map,
+the recovery notice and new frames. In both runs require the focused
+unsaved album name, another keystroke, exactly one upload by the same
+watcher and unchanged saved settings after discarding the draft.
+The [IME trial](gnome_ime.py) uses IBus Anthy to compose a Japanese album
+name, then checks the transfer and mapping after restart. Run the
+[Orca traversal](gnome_reader.md) separately in both editor languages.
+
+## Protect private profiles
+
 Run `python3 -B tools/rust-qa/prototype/profile_media.py WORKER` on a
 portable Linux build. The trial uses disposable profiles, a loopback peer
 and a synthetic import record. A recursive YAML watch with local cleanup

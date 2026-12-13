@@ -78,6 +78,9 @@ jobs:
           read -r digest _ < <(sha256sum "$archive")
           /usr/bin/python3 -B "$proto/flatpak/build.py" --revision "$GITHUB_SHA" --arch "$ARCH" \
             --archive "$archive" --sha256 "$digest" --notices "$REVIEW/inventory.json" --output "$OUT/flatpak"
+          read -r bundle _ < <(sha256sum "$OUT/flatpak/immich-folder-watch.flatpak")
+          jq -e --arg revision "$GITHUB_SHA" --arg archive "$digest" --arg bundle "$bundle" \
+            '.revision == $revision and .portableSha256 == $archive and .bundleSha256 == $bundle' "$OUT/flatpak/build.json"
 
       - name: Retain the source revision, original inputs and native build versions
         run: |

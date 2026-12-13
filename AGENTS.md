@@ -50,6 +50,14 @@ VM and record native checks still needed for the exact revision.
 
 ## Rust validation by change
 
+For changes to the product renderer, compare the ordinary GNOME editor
+with and without [a single lost Vulkan submission](tools/rust-qa/prototype/README.md#restore-the-editor-after-graphics-device-loss).
+Check the draft, keyboard focus, new surface, original watcher and Quit.
+Run the [Orca traversal](tools/rust-qa/prototype/gnome_reader.md) and
+[IBus composition](tools/rust-qa/prototype/gnome_ime.py) on the paired package.
+Use the [installed GNOME comparison](tools/rust-qa/performance/product/README.md)
+on an otherwise idle host. Keep Xwayland timings separate from Wayland trials.
+
 For changes to the reusable tray and desktop lifecycle, run
 [Job Notebook](tools/rust-qa/desktop-consumer/README.md) beside the ordinary
 product on GNOME and the local Windows VM. Check the hidden job, saved setting,

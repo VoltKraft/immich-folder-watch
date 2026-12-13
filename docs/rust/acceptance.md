@@ -38,8 +38,11 @@ passed both repairs, live refusal, upgrade and removal for 0.2.1877.
 Two [interrupted publication failures](../status.md#interrupted-publication-on-linux)
 block acceptance of those binaries. The worker fixes at `9f26e517`
 passed [packaged Linux x64 fault injection](../status.md#replacement-packages-at-a531bdfd)
-at `a531bdfd`. The hosted namespace launch failed. Keep the remaining
-package and x64 checks open for this revision.
+at `a531bdfd`. The hosted rerun and Linux x64 archive reconstruction passed.
+The [GNOME loss trial](../status.md#gnome-editor-recovery-and-transfer-comparisons)
+found that the packaged editor froze after device loss. The local fix
+passed with the same worker. Rebuild all four packages and repeat the
+native x64 checks before selecting a release candidate.
 
 Use the [MSI recipe](../../tools/rust-qa/prototype/msi/README.md#compile-a-current-x64-and-experimental-arm64-pair)
 and [Flatpak recipe](../../tools/rust-qa/prototype/flatpak/README.md#native-package-builds)
