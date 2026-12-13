@@ -38,11 +38,13 @@ resource. A mismatch stops the trial before MSI assembly. The MSI builder
 still consumes the original read-only payload, including the hosted
 receipt whose digest contributes to the package code.
 
-For a new control using this driver, retain the single `IFW-MSI-MESSAGE`
-JSON line in `returned/stdout.log` beside the MSI comparison. Check the
-revision, DLL and original receipt digests against `build.json`, the tool
-digests against `message-resource/compiler.json` and
-`matchedExceptToolPaths: true`. The rebuilt receipt's hash can differ
+For 0.2.2020 the preparation script also compares all three tool files in
+`tools.zip` with the original `message-resource/compiler.json` before
+packing the source. The supervisor requires one `IFW-MSI-MESSAGE` JSON
+line in `returned/stdout.log`. It checks the revision, DLL and original
+receipt digests against `build.json`, the tool digests against the
+independently pinned values and `matchedExceptToolPaths: true`. Inspect
+`eventMessages` in the successful `verified.json`. The rebuilt receipt's hash can differ
 because its paths are local to the guest. The synthetic host checks in
 [`test_offline_msi.py`](test_offline_msi.py) exercise failures in the tool,
 receipt, DLL and assembly checks. A native guest run is still required.
@@ -53,8 +55,9 @@ receipt, DLL and assembly checks. A native guest run is still required.
 |---|---|---|---|
 | `77569b9fdd139e4f13fece40d4d0cf8a87a6ce1e` | 0.2.1948 | [49057694082](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49057694082) | `msi-offline-02` |
 | `dab7a4d5637924fb013f96e0e300b31bbb11ae06` | 0.2.1965 | [49061683255](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49061683255) | `msi-control-prep` |
+| `db0ade092c6d1b91a3b24a41c5075acbea7eb93c` | 0.2.2020 | [49082302786](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49082302786) | `msi-control-prep` and `msi-control-prep-repeat` |
 
-Both controls use the same verified PowerShell bootstrap. They predate the
+All controls use the same verified PowerShell bootstrap. The first two predate the
 independent event message comparison and reuse the original message DLL.
 Preparation verifies the archived Python driver from Git commit `54b2613e`
 for 0.2.1948 and `53c8d1c9` for 0.2.1965 against each original disc's
@@ -75,6 +78,37 @@ The supervisor prepared the seed and returned `guestStarted: false`.
 | Expected `prototype.msi` | `3e5a4490672dc6015ab6a664a424b008bf5df647857e415df917db96730d40ce` |
 | Expected `build.json` | `0a75f092a6e7fee82c5d37e9a3259c9164e2f555a9df324e026c43bb502db1e3` |
 
+### Preparation at db0ade09
+
+The host verified the three archives against `local-1213/verified.json`.
+The original link output and the final private archive contained identical
+MSI and build receipt bytes. `msi-control-prep/archive-verification.json`
+records the Actions run, artifact IDs, outer hashes and selected members.
+Both preparations restored the 2,020 first-parent commits, matched the
+packaging recipe and produced identical 543,496,192-byte discs. Each
+`media-verification.json` records all eleven files after ISO extraction.
+The [supervisor](../offline/windows/guest_vm.py) prepared the provisioning
+seed in a temporary directory. `msi-control-prep/supervisor/preparation.json`
+records `seedCreated: true` and `guestStarted: false`. These host checks
+leave the native message, process guard and installer builds open.
+
+| 0.2.2020 input or expected output | SHA-256 |
+|---|---|
+| `windows-payload-x64` archive | `255a930f2bb81cf39e855544100fde14d48625d5827414252570e48d5a08e78c` |
+| `windows-linked-x64` archive | `9bf0d157c3f3bd471352c08c13a500b472936b84c183cdc63f71792405bf5aca` |
+| `private-rust-msi-x64` archive | `c1556d44a795e1bd6cbd14a33881ca40c9f93a69064b2c6d1b6308fd06d238ff` |
+| `msi-inputs.iso` | `348ec92034ab175dfc9ad5aee19dcc32252fc40a107d70adf78461e8516051ef` |
+| `files/inputs.json` | `d2aaa132edf4bd27b53997bd3cfe980423e1bbf2b606f0e83fc397c948e1b05f` |
+| `files/offline_msi.py` | `b006df90a773cb728cbc4be488133360f57d3d2d864bc51a082945934c8a938c` |
+| Expected message DLL | `1570b4fb61b2e627c206789240e999ca5ec71793af364b0447265e36aae0eb54` |
+| Expected `prototype.msi` | `ded150b017587025b22377d5508722cc8325274c4825933d5f4751df4de0b478` |
+| Expected `build.json` | `82a4e08541c7c848f75b06dcf3d0829c93e9f42db72963cc7750bca58aeacdc9` |
+
+When adding a later control, retain this Python driver as a checked
+Git blob from the commit that introduced the 0.2.2020 pins. Use its
+hash above for `archived_driver`. Keep the three message tool pins in
+the supervisor when replaying this disc.
+
 ## Prepare on Linux
 
 Run in the complete local repository. Supply the original WiX SDK NuGet
@@ -86,20 +120,39 @@ tools, libraries and full repository history.
 ```sh
 set -eu
 umask 077
-revision=dab7a4d5637924fb013f96e0e300b31bbb11ae06
+revision=db0ade092c6d1b91a3b24a41c5075acbea7eb93c
 inputs=artifacts/rust/prototype/$revision/local-1213
 compiler=artifacts/rust/prototype/170eb55/offline/windows-current/guest-media/files
 qa=tools/rust-qa/prototype/msi
 python3 -B "$qa/test_offline_msi.py"
+python3 -B "$qa/../offline/windows/test_guest_vm.py" MsiReadbackTests
 python3 -B "$qa/offline_msi.py" --revision "$revision" "$inputs/archives/windows-payload-x64-$revision.zip" \
   "$inputs/private-rust-msi-x64/build.json" "$compiler" "$wix" "$work/files"
-SOURCE_DATE_EPOCH=$(git show -s --format=%ct "$revision") \
-  xorriso -as mkisofs -quiet -iso-level 3 -J -R -V IFWMSI -o "$work/msi-inputs.iso" "$work/files"
-xorriso -indev "$work/msi-inputs.iso" -compare_r "$work/files" /
+export TZ=UTC
+SOURCE_DATE_EPOCH=$(git show -s --format=%ct "$revision")
+export SOURCE_DATE_EPOCH
+find "$work/files" -depth -exec touch -d "@$SOURCE_DATE_EPOCH" {} +
+xorriso -as mkisofs -quiet -iso-level 3 -J -R -V IFWMSI -o "$work/msi-inputs.iso" "$work/files"
+python3 -IB - "$work" <<'PY'
+from pathlib import Path
+import subprocess, sys, tempfile
+root = Path(sys.argv[1])
+with tempfile.TemporaryDirectory(dir=root) as scratch:
+    tree = Path(scratch) / 'disc'
+    subprocess.run(['xorriso', '-osirrox', 'on', '-indev', root / 'msi-inputs.iso',
+                    '-extract', '/', tree], check=True)
+    subprocess.run(['diff', '-qr', '--no-dereference', root / 'files', tree], check=True)
+PY
 sha256sum "$work/msi-inputs.iso" "$work/files/inputs.json" "$work/files/offline_msi.ps1"
 ```
 
-Record the three hashes with the run. The temporary Linux check uses the
+Normalize timestamps only in the newly staged copy. A direct
+`xorriso -compare_r` reports differing inode change times after this
+normalization. Compare the extracted tree and file contents instead.
+The older controls
+retain their original discs. Repeat preparation with a second fresh
+destination and compare both the manifest and the complete ISO with
+`cmp`. Retain the three hashes with the run. The temporary Linux check uses the
 guard receipt from the original build to recover the recipe. A matching
 recipe alone leaves the native link and the complete MSI digest unverified.
 
@@ -116,13 +169,13 @@ its own reviewed pins.
 ```sh
 set -eu
 umask 077
-revision=dab7a4d5637924fb013f96e0e300b31bbb11ae06
+revision=db0ade092c6d1b91a3b24a41c5075acbea7eb93c
 inputs=artifacts/rust/prototype/$revision/local-1213
 media="$inputs/checks/msi-control-prep"
 supervisor=tools/rust-qa/prototype/offline/windows/guest_vm.py
 python3 -B "$supervisor" --prepare-only --msi-only "$revision" --windows-iso "$windows_iso" \
   --compiler-iso "$media/msi-inputs.iso" --python "$media/files/python.zip" \
-  --output "$inputs/checks/msi-offline-prepare"
+  --output "$media/supervisor"
 ```
 
 Check `inputs.json` and `preparation.json` for the expected media and

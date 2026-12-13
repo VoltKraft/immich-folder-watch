@@ -158,6 +158,26 @@ class MessageRebuild(unittest.TestCase):
     def run_driver(self):
         offline.rebuild_messages(self.work, self.project, self.tools, self.control)
 
+    def test_disc_must_supply_all_three_original_message_tools_before_startup(self):
+        archive = self.work / 'tools.zip'
+
+        def verify(*, changed=None, missing=None, duplicate=None):
+            with zipfile.ZipFile(archive, 'w') as staged:
+                for path in self.tools.rglob('*.exe'):
+                    if path.name == missing:
+                        continue
+                    relative = path.relative_to(self.tools).as_posix()
+                    staged.writestr(relative, b'wrong' if path.name == changed else path.read_bytes())
+                    if path.name == duplicate:
+                        staged.writestr(relative.upper(), path.read_bytes())
+            offline.verify_message_tools(self.payload, archive, self.control)
+
+        verify()
+        for name in ('mc.exe', 'rc.exe', 'rust-lld.exe'):
+            for mutation in ('missing', 'changed', 'duplicate'):
+                with self.subTest(tool=name, mutation=mutation), self.assertRaisesRegex(ValueError, name):
+                    verify(**{mutation: name})
+
     def fake_compiler(self, args, *, cwd, check):
         self.assertEqual(cwd, self.project)
         self.assertTrue(check)

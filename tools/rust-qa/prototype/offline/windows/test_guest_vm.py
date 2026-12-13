@@ -164,6 +164,13 @@ class MsiReadbackTests(unittest.TestCase):
             control = helper['CONTROLS'][revision]
             self.assertEqual((build.installer, build.reference, build.portable, build.bootstrap),
                              (control.installer, control.receipt, control.portable, helper['BOOTSTRAP']))
+            # A future frozen driver can still include the independent DLL comparison.
+            legacy = (helper['ORIGINAL'].revision, helper['UPDATE_1965'].revision)
+            self.assertEqual(bool(build.message_tools), revision not in legacy)
+            if build.message_tools:
+                self.assertEqual(set(dict(build.message_tools)), {'mc.exe', 'rc.exe', 'rust-lld.exe'})
+                for _, digest in build.message_tools:
+                    self.assertRegex(digest, '^[0-9a-f]{64}$')
             self.assertIn(revision, build.reference_path.parts)
         for extra in ([vm.MSI_BUILD.revision[:8]], [vm.CURRENT_REV], ['--hosted-checkout'],
                       ['--revision', vm.CURRENT_REV]):
@@ -183,7 +190,8 @@ class MsiReadbackTests(unittest.TestCase):
                 self.assertIn(f"$bootstrap = '{bootstrap}'", script)
                 self.assertTrue(script.isascii())
 
-    def exercise(self, *, build=vm.MSI_BUILD, changed=None, missing=None, extra=None, status=0, **actor_changes):
+    def exercise(self, *, build=vm.MSI_BUILD, changed=None, missing=None, extra=None, status=0,
+                 message_changes=None, repetitions=1, **actor_changes):
         with tempfile.TemporaryDirectory() as name:
             root = Path(name)
             source = root/'synthetic'
@@ -193,8 +201,17 @@ class MsiReadbackTests(unittest.TestCase):
                 (source/item).write_text(item)
             digest = vm.SHA(source/'prototype.msi')
             ref = root/'original.json'
-            ref.write_text(json.dumps(dict(revision=build.revision, architecture='x64',
-                                           sha256=digest, repeatedSha256=digest, archiveSha256=build.portable)))
+            facts = dict(revision=build.revision, architecture='x64', sha256=digest, repeatedSha256=digest,
+                         archiveSha256=build.portable)
+            if build.message_tools:
+                facts['eventMessages'] = dict(sha256='d'*64, compilerSha256='c'*64)
+                observation = dict(revision=build.revision, dllSha256='d'*64, originalReceiptSha256='c'*64,
+                                   rebuiltReceiptSha256='e'*64, toolSha256=dict(build.message_tools),
+                                   matchedExceptToolPaths=True)
+                observation.update(message_changes or {})
+                record = 'IFW-MSI-MESSAGE ' + json.dumps(observation) + '\r\n'
+                (source/'stdout.log').write_bytes(('build\r\n' + record*repetitions + 'done\r\n').encode())
+            ref.write_text(json.dumps(facts))
             build = replace(build, installer=digest, reference=vm.SHA(ref))
             shutil.copyfile(ref, source/'build.json')
             if changed:
@@ -221,10 +238,27 @@ class MsiReadbackTests(unittest.TestCase):
             self.assertNotIn('nativeZipByteIdentical', result)
             self.assertEqual(result['nativeMsiSha256'], result['files']['prototype.msi'])
             self.assertEqual(result['buildReceiptSha256'], result['files']['build.json'])
+            if build.message_tools:
+                self.assertIs(result['eventMessages']['matchedExceptToolPaths'], True)
+            else:
+                self.assertNotIn('eventMessages', result)
             for other in vm.MSI_BUILDS.values():
                 if build != other:
                     with self.assertRaisesRegex(ValueError, 'packaging session'):
                         self.exercise(build=build, inputsSha256=other.manifest)
+
+    def test_new_msi_requires_one_bound_native_message_comparison(self):
+        for build in vm.MSI_BUILDS.values():
+            if not build.message_tools:
+                continue
+            for count in (0, 2):
+                with self.subTest(count=count), self.assertRaisesRegex(ValueError, 'MSI message'):
+                    self.exercise(build=build, repetitions=count)
+            for key, value in (('revision', 'a'*40), ('dllSha256', 'a'*64), ('originalReceiptSha256', 'b'*64),
+                               ('rebuiltReceiptSha256', 'invalid'), ('toolSha256', {}), ('extra', True),
+                               ('matchedExceptToolPaths', False), ('matchedExceptToolPaths', 1)):
+                with self.subTest(key=key), self.assertRaisesRegex(ValueError, 'MSI message'):
+                    self.exercise(build=build, message_changes={key: value})
 
     def test_rejects_replaced_results_even_if_disk_and_serial_hashes_agree(self):
         for item in ('prototype.msi', 'build.json'):

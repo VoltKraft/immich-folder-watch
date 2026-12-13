@@ -61,6 +61,9 @@ class Build:
 
 HISTORICAL = Build(REV, DVD_SHA, INPUT_SHA, PORTABLE_SHA, REFERENCE_SHA, Path('offline/isolated'))
 CANDIDATE_MEDIA = {
+    'db0ade092c6d1b91a3b24a41c5075acbea7eb93c': (
+        'fec0869b3dbc8c2c9789a08fadcdf2c8ad1edf70ccf0d4ad7f7e3e5017cd42fe',
+        '2eb86778add00323b2fb0774d26b2322ca830f3219208480a895281d09b9463b'),
     'dab7a4d5637924fb013f96e0e300b31bbb11ae06': (
         'c9cb9e69cba06fa716a38333f0eb4dc3b85112206f0546aed79fbb2427d0ee7a',
         '5b0ac6f093c3b4c4fa73b6ba4642580f14d1e0413ca300d16a096a24c59e42b4'),
@@ -117,6 +120,7 @@ class MsiBuild:
     portable: str
     reference: str
     installer: str
+    message_tools: tuple[tuple[str, str], ...] = ()
     hosted_checkout = False
     capture_coff = False
 
@@ -141,7 +145,19 @@ MSI_UPDATE_1965 = MsiBuild(
     portable='3f5ac0af6bcea75c10fb265c882e1a905ce873cca226298662495fb2d8fc1393',
     reference='0a75f092a6e7fee82c5d37e9a3259c9164e2f555a9df324e026c43bb502db1e3',
     installer='3e5a4490672dc6015ab6a664a424b008bf5df647857e415df917db96730d40ce')
-MSI_BUILDS = {build.revision: build for build in (MSI_BUILD, MSI_UPDATE_1965)}
+MSI_UPDATE_2020 = MsiBuild(
+    revision='db0ade092c6d1b91a3b24a41c5075acbea7eb93c',
+    dvd='348ec92034ab175dfc9ad5aee19dcc32252fc40a107d70adf78461e8516051ef',
+    manifest='d2aaa132edf4bd27b53997bd3cfe980423e1bbf2b606f0e83fc397c948e1b05f',
+    bootstrap='43971a97d9c27e26250ef691c3a03a81dcc29812dabcc9f645d909154b99e71b',
+    portable='b8464276919e9f13e8c49892e7e1a9a9ad19c6ed7c90bf27a44136dcca9bd78d',
+    reference='82a4e08541c7c848f75b06dcf3d0829c93e9f42db72963cc7750bca58aeacdc9',
+    installer='ded150b017587025b22377d5508722cc8325274c4825933d5f4751df4de0b478',
+    message_tools=(
+        ('mc.exe', '2775d7d6839cff1723f3b921dfa3e4d908c1a5ab012258ce083917b35c87510e'),
+        ('rc.exe', '9e2ee68da28b3318f50a9f1008d64567a9b402bda384a007a9b71a3f16bd011b'),
+        ('rust-lld.exe', '9f3aa9de13df67e33628e552f0560d72923b45d7c9f81f9f3cd2b8191f3c8e62')))
+MSI_BUILDS = {build.revision: build for build in (MSI_BUILD, MSI_UPDATE_1965, MSI_UPDATE_2020)}
 MSI_FILES = {'stdout.log', 'stderr.log', 'prototype.msi', 'build.json'}
 
 
@@ -393,6 +409,27 @@ def check_link_indexes(directory):
     return summary
 
 
+def message_comparison(log, receipt, build):
+    """Require the separate message DLL comparison on media that rebuild the resource."""
+    prefix = b'IFW-MSI-MESSAGE '
+    with log.open('rb') as stream:
+        rows = [line for line in stream if line.startswith(prefix.rstrip())]
+    if len(rows) != 1 or not rows[0].startswith(prefix):
+        raise ValueError('Missing or repeated MSI message comparison')
+    record = json.loads(rows[0][len(prefix):])
+    original = receipt['eventMessages']
+    if (not isinstance(record, dict)
+            or set(record) != {'revision', 'dllSha256', 'originalReceiptSha256', 'rebuiltReceiptSha256',
+                               'toolSha256', 'matchedExceptToolPaths'}
+            or record['revision'] != build.revision or record['dllSha256'] != original['sha256']
+            or record['originalReceiptSha256'] != original['compilerSha256']
+            or not isinstance(record['rebuiltReceiptSha256'], str)
+            or not re.fullmatch('[a-f0-9]{64}', record['rebuiltReceiptSha256'])
+            or record['toolSha256'] != dict(build.message_tools) or record['matchedExceptToolPaths'] is not True):
+        raise ValueError('The MSI message resource comparison differs from the original build')
+    return record
+
+
 def readback_msi(dest, report, reference, build):
     """Require the original installer and receipt, even if COM1 reports success."""
     if (type(report['exitCode']) is not int or report['exitCode'] != 0
@@ -407,9 +444,12 @@ def readback_msi(dest, report, reference, build):
             or receipt['archiveSha256'] != build.portable or digest != build.installer
             or receipt['sha256'] != digest or receipt['repeatedSha256'] != digest):
         raise ValueError('The independently linked MSI differs from the original package')
-    return dict(revision=build.revision, mode='msi-only', standardAccount=report['actor'],
-                originalPortableSha256=build.portable, nativeMsiSha256=digest, expectedMsiSha256=build.installer,
-                nativeMsiByteIdentical=True, buildReceiptSha256=build.reference, files=report['files'])
+    result = dict(revision=build.revision, mode='msi-only', standardAccount=report['actor'],
+                  originalPortableSha256=build.portable, nativeMsiSha256=digest, expectedMsiSha256=build.installer,
+                  nativeMsiByteIdentical=True, buildReceiptSha256=build.reference, files=report['files'])
+    if build.message_tools:
+        result['eventMessages'] = message_comparison(dest/'stdout.log', receipt, build)
+    return result
 
 
 def readback(work, output, report, token, reference, build):

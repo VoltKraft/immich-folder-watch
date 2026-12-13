@@ -18,6 +18,8 @@ MESSAGE = 'message-resource/ImmichFolderWatchMessages.dll'
 COMPILER = 'message-resource/compiler.json'
 TARGET = 'x86_64-pc-windows-msvc'
 SDK = '10.0.26100.0'
+MESSAGE_TOOLS = {'mc.exe': f'sdk/bin/{SDK}/x64/mc.exe', 'rc.exe': f'sdk/bin/{SDK}/x64/rc.exe',
+                 'rust-lld.exe': f'rust/lib/rustlib/{TARGET}/bin/rust-lld.exe'}
 BOOTSTRAP = '43971a97d9c27e26250ef691c3a03a81dcc29812dabcc9f645d909154b99e71b'
 
 
@@ -53,7 +55,13 @@ UPDATE_1965 = Control(
     receipt='0a75f092a6e7fee82c5d37e9a3259c9164e2f555a9df324e026c43bb502db1e3',
     archived_driver=('53c8d1c9c71321d2ab8a6fc4c8e5674bb9559fdd',
                      '6de68aa9839624c9b2dccefcf66569a2891b8d7838a1f0266af301a723dc18dc'))
-CONTROLS = {control.revision: control for control in (ORIGINAL, UPDATE_1965)}
+UPDATE_2020 = Control(
+    'db0ade092c6d1b91a3b24a41c5075acbea7eb93c', 2020, '14.52.37025',
+    payload='255a930f2bb81cf39e855544100fde14d48625d5827414252570e48d5a08e78c',
+    portable='b8464276919e9f13e8c49892e7e1a9a9ad19c6ed7c90bf27a44136dcca9bd78d',
+    installer='ded150b017587025b22377d5508722cc8325274c4825933d5f4751df4de0b478',
+    receipt='82a4e08541c7c848f75b06dcf3d0829c93e9f42db72963cc7750bca58aeacdc9')
+CONTROLS = {control.revision: control for control in (ORIGINAL, UPDATE_1965, UPDATE_2020)}
 
 # This subprocess imports from the detached candidate tree rather than the
 # checkout containing this later verification driver.
@@ -109,6 +117,28 @@ def validate_payload(directory, facts, control):
     check(directory / MESSAGE, facts['eventMessages']['sha256'])
 
 
+def message_receipt(original, control):
+    receipt = json.loads((original / COMPILER).read_bytes())
+    if (receipt['revision'] != control.revision or receipt['target'] != TARGET
+            or receipt['windowsSdkVersion'] != SDK or receipt['vcToolsVersion'] != control.vc_tools_version
+            or set(receipt['tools']) != set(MESSAGE_TOOLS) or receipt['dll']['name'] != Path(MESSAGE).name):
+        raise ValueError('Wrong Windows message compiler receipt')
+    check(original / MESSAGE, receipt['dll']['sha256'])
+    return receipt
+
+
+def verify_message_tools(original, tools, control):
+    """Reject an incompatible SDK or linker before packing the disconnected guest DVD."""
+    receipt = message_receipt(original, control)
+    with zipfile.ZipFile(tools) as archive:
+        for name, path in MESSAGE_TOOLS.items():
+            if [entry for entry in archive.namelist() if entry.lower() == path.lower()] != [path]:
+                raise ValueError('Missing or ambiguous Windows message tool: ' + name)
+            with archive.open(path) as stream:
+                if hashlib.file_digest(stream, 'sha256').hexdigest() != receipt['tools'][name]['sha256']:
+                    raise ValueError('Unexpected Windows message tool: ' + name)
+
+
 def stage_drivers(output, control):
     shutil.copyfile(HERE / 'offline_msi.ps1', output / 'offline_msi.ps1')
     check(output / 'offline_msi.ps1', BOOTSTRAP)
@@ -155,6 +185,8 @@ def prepare(payload, receipt, tools, wix, output, revision=ORIGINAL.revision):
         for name in names:
             archive.extract(name, output / 'payload')
     validate_payload(output / 'payload', facts, control)
+    if control.archived_driver is None:
+        verify_message_tools(output / 'payload', output / 'tools.zip', control)
     pack = output / 'project.pack'
     with pack.open('xb') as stream:
         git(HERE, '-c', 'pack.windowMemory=96m', 'pack-objects', '--stdout', '--revs',
@@ -188,16 +220,11 @@ def selected_control(manifest):
 def rebuild_messages(work, project, tools, control):
     """Rebuild the event resource separately, leaving the authenticated MSI inputs untouched."""
     original = HERE / 'payload'
-    receipt = json.loads((original / COMPILER).read_bytes())
+    receipt = message_receipt(original, control)
     sdk = tools / 'sdk/bin' / SDK / 'x64'
     toolchain = project / 'artifacts/rust/toolchain'
     paths = {'mc.exe': sdk / 'mc.exe', 'rc.exe': sdk / 'rc.exe',
              'rust-lld.exe': toolchain / 'lib/rustlib' / TARGET / 'bin/rust-lld.exe'}
-    if (receipt['revision'] != control.revision or receipt['target'] != TARGET
-            or receipt['windowsSdkVersion'] != SDK or receipt['vcToolsVersion'] != control.vc_tools_version
-            or set(receipt['tools']) != set(paths) or receipt['dll']['name'] != Path(MESSAGE).name):
-        raise ValueError('Wrong Windows message compiler receipt')
-    check(original / MESSAGE, receipt['dll']['sha256'])
     # The original builder looks up Rust in its checkout and the SDK tools on PATH.
     # Relocate the private extracted compiler once, on the same disposable NTFS volume.
     toolchain.parent.mkdir(parents=True, exist_ok=True)
