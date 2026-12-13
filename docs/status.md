@@ -4752,6 +4752,118 @@ local evidence. The new packages require their own checks.
 | `scan-labels-dev-05/source.sha256` | `aa28242a9c2f2ab2c71dcd088106a266b140b6932c9ceba891a8af4a9e26511c` |
 | `scan-dev-pending-05/result.json` | `82a447724282ec13090278dbe8e28a695832cffae019a0c008753f74f5b4e0db` |
 
+### Monitoring startup and activity in the 982ec3a9 development editor
+
+The private GNOME session saved an extra source that disappeared before
+the watcher started. The warning below **Synchronisationsfehler**, the
+activity log and the status line all identified the missing folder in
+German and retained its original settings index and path. Switching
+back and reloading the saved settings kept monitoring stopped until
+the folder was restored. The editor then restarted monitoring.
+
+The German view of the paused bidirectional scan displayed the same
+translated counts three times. All ten permission rows used
+**Erfolgreich**, with no remaining **Passed** state. The saved German
+setting survived relaunch. The source digests and both executable
+hashes match the preceding development trial in the `fea47882` test
+directory. The four replacement packages are being built from
+`982ec3a9725a353a7140da1e1c8948528c978d6e`.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `scan-dev-switch-05/result.json` | `9020f0e84c64566b4ade9c26ed2bd1804ca3ff05ed3369633237b1abc358938e` |
+| `scan-dev-switch-05/screens.json` | `6c7fe038d58f16233a8d9e25542b4fdffbf62f176484663f564d5d6a489131da` |
+
+### Native Windows storage and Linux transfer checks before 982ec3a9
+
+The fresh local Windows x64 Server 2025 guest at `fea47882` used a
+standard account, no network adapter and a new encrypted disk.
+The host checked all 2,200 returned files, the 40 C# assertions and four
+worker restarts. The snapshot handoffs covered the baseline, upload,
+deletion and repair. Guest shutdown was acknowledged and the encrypted
+disk and its key were removed. The following two files belong to the
+`fea47882` comparison.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-storage-01/verified.json` | `15e6d069dec842c1c7426e565450c8499734600a475f2cab9dc043ec3fd62473` |
+| `win-storage-01/returned/storage.zip` | `e7dad713c5cf23cdc5a8fc0a514b75b1837600b71452a559ba66fe78acaf9b93` |
+
+### Linux worker and private Immich at f6f4ace6
+
+With the extracted x64 worker and private Immich 3.4.2, the server
+and receiver held identical original bytes. Restart produced no
+duplicate. Removing album membership preserved the other mirror and
+the active asset. Remote trash removed the intended local copy and
+the server original remained recoverable.
+
+All five interrupted acknowledgement cases preserved the local state
+until retry and ended with one remote asset and no repeat upload on the
+last scan. Both cleanup cases removed the original only after verification.
+Eight transfer groups passed the shared verifier. The 16 filesystem,
+queue and connection cases also passed. All paths refer to the
+`f6f4ace6` evidence.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `real-worker-01/immich.json` | `b20e58316ba39d4da8d64195a14a2581d9c08996e93a506510221f45a1c5128d` |
+| `real-worker-01/accepted_upload.json` | `e2a8a8bdf90814fe4e8bf9428e89014fc7b6a383e95fcd09e8de3bb9fec5d711` |
+| `transfer-uid-01/result.json` | `27c27b9355d1676dfb08969ea2469f8f79b127c3ec6ecdf260e4e2660522cd4c` |
+| `files-01/evidence.sha256` | `b45916abe65118225be956fe22dc824b2bf02be420e8d218f9d2eb655ae187c9` |
+
+### Private packages and dependency controls at f6f4ace6
+
+Both private build workflows produced the [20 verified archives](rust/candidate-artifacts.md#scan-results-at-f6f4ace6).
+The x64 portable and installed font checks, four notice inventories
+and eight Cargo lists passed. The first font check needed the historical
+Linux package pin. For the Cargo check I restored the exact revision's
+Rust sources in a private read-only mount. The current checkout had
+advanced. All twelve Linux replay tests passed. The eight Cargo lists
+retain 39 duplicate warnings across the four targets. These counts
+include repeated warnings on different targets.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `package-fonts-03.json` | `df13350f23cd78e7c0e8b1852841c01360958f4a78fb14991913df46365f60af` |
+| `notice-files-01.json` | `cbbb16c1aea04445910b224386a14fc12bfbb43b2707d8c58ea1afa85b06136f` |
+| `deny-repeat-02/comparison.json` | `d5bb79eef699a05b145f658e2ae3b1171c0a86f833be2bca20f4f857ec184c7e` |
+
+### Linux x64 transfers and recovery at 982ec3a9
+
+The extracted GNOME editor on private Wayland displays switched scan
+counts and a failure description between English and German. A pending
+file produced one warning. A successful retry produced one completion.
+The missing-folder message and permission log followed the new language.
+Restart preserved German.
+
+Both import sizes passed all ten checks. The large donors were
+134,397,952 bytes. The original cases transferred once, then zero times.
+A replacement stayed local through both refusals.
+Private Immich 3.4.2 returned the same bytes to the receiving worker.
+The next launch produced no duplicate. All five lost acknowledgements
+returned the original asset ID on retry. Eight transfer groups and 16
+filesystem, queue and connection cases passed.
+
+All 19 interruption, WAL, clock and low-space checks passed. In each
+of four disk-full cases, the original survived two failures. After
+freeing space the next two starts uploaded one and zero photos.
+All five checkpoint suites passed, including six .NET 10.0.12 readbacks.
+The first isolated run lacked the system CA store. Mounting it read-only
+allowed the unchanged tests to run.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `gnome-scan-switch-01/result.json` | `4772d8c99a58b30b74ee694de0f1a3a5fe55254a6c3c3c9e7579e277c51811c0` |
+| `gnome-pending-scan-01/result.json` | `293eaf1a6bd97655d1933b344ae2141d3e7d01ed21784e1d871e6de6e2fe52f4` |
+| `gnome-album-failure-01/result.json` | `152c08128553c53ef7354576676fa5c14047ae49b81305044fdf3b7d88950609` |
+| `imported-tombstone-large-01.json` | `f9de9c7e8a0271ee0b9ecd9a97f2752935f54f86e99eaa9473549dfa7b5c6348` |
+| `real-worker-01/immich.json` | `b4ede902646865d098c006369503263d63f7bea1c97b146fb7ae279b27acfa90` |
+| `real-worker-01/accepted_upload.json` | `e054b7a483b5246672578835946f77a80bb1f0dac30be2d555ffaaf0c5b8360f` |
+| `transfer-uid-01/result.json` | `3d25855c407efadb1cabef50eaff0b6f2a1a9eed232c86316b685065b71d0577` |
+| `files-01/evidence.sha256` | `7437192a9481c36b4174df6d7a2fc0760cdf2912c5e8039348a0dec4dad2ff6c` |
+| `recovery-01/evidence.sha256` | `7cf98046eacacccdf04b588085aa82210ac728a300b46800e3160c41c1a6a79c` |
+| `ckpt-uid-01/evidence.sha256` | `f0748920c8a2f70d69ed7d075cf9df7df29b00dadbe4cbd2e2ac1eef10256ca3` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

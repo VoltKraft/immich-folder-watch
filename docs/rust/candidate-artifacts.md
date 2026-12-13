@@ -1,5 +1,22 @@
 # Private Rust candidate artifacts
 
+## Scan results at `f6f4ace6`
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49139071553)
+and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49139074800)
+passed at `f6f4ace62809893b0fc46ecdb1e3546f495e6058`. All [20 original archives](candidate-f6f4ace6.sha256)
+matched Actions. The x64 MSI ProductCode is `{1CC609EC-AE32-5FB1-AFB9-0D59E72CD15E}`.
+Both editors translate scan counts when the language changes. A manual
+scan waits for a successful worker exit before announcing completion.
+
+| Private package | SHA-256 |
+| --- | --- |
+| Windows x64 portable ZIP | `5a45865b6cb619cba8b02024ad51839b19a2e826454757c1fdf6a3b4ab24659e` |
+| Windows x64 MSI 0.2.2097 | `a78071d93c3ab59d270333b2b21b8f6d156ec08ca5840444036605ca218a6719` |
+| Windows ARM64 MSI 0.2.2097 (experimental) | `101d1fd5b530df38e90482e66f10380680849a2e9d505bd06b5bcda9f3c99f43` |
+| Linux x64 Flatpak | `83397a5f2e809aad2cbfec5086a7e7c47085ff5e5339242034d17fae804c6daa` |
+| Linux ARM64 Flatpak (experimental) | `06ac0eb69ee6923c3f2add20c364a3b390d0d6522386c9d0c6d672e8a1626330` |
+
 ## Direct folder history at `fea47882`
 
 The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49133086402)
