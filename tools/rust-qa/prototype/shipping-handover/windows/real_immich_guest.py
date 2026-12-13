@@ -113,9 +113,16 @@ def first_launch(server, profile, folder, photo, sample, sample_digest, url, des
 def trial(work, server, spec):
     profile, folder = work / 'profile', work / 'Windows Camera'
     folder.mkdir()
+    previous = spec.get('previous') and not spec.get('acceptedClock')
     for exe in (WIN['GUI'], WIN['WORKER']):
-        disc_name = 'previous-' + exe if spec.get('previous') and not spec.get('acceptedClock') else exe
+        disc_name = 'previous-' + exe if previous else exe
         shutil.copyfile(DISC / disc_name, work / exe)
+    if spec.get('acceptedClock') or spec.get('keyDisplay') == 'imported':
+        # This DVD copies just the binaries. Retain the package revision beside
+        # them so the imported-profile observer can identify historical labels.
+        pair = spec['previous'] if previous else spec
+        with (work / 'REVISION.txt').open('x', encoding='ascii') as marker:
+            marker.write(pair['revision'])
     def describe():
         return json.loads(subprocess.check_output([work / WIN['WORKER'], '--profile', profile, 'describe'], timeout=20))
     if spec.get('contrast'):

@@ -31,8 +31,7 @@ function Wait-Gate([string]$name) {
 }
 $app=Start-Editor ''
 try {
-    $baseline=Wait-LabelText $app @('2 unchanged')
-    if(-not $baseline.Contains('0 uploaded')){throw 'The initial scan repeated a mapped upload'}
+    $baseline=Wait-Scan $app @{uploaded=0;unchanged=2}
     $watch=@(Watcher $app)
     if($watch.Count -ne 1 -or -not $watch[0].CommandLine.Contains($profile)){throw 'Invalid imported watcher'}
     $hwnd=$app.MainWindowHandle.ToInt64()
@@ -65,7 +64,8 @@ try {
     if($app.MainWindowHandle.ToInt64() -ne $hwnd -or @(Watcher $app).Count){throw 'Return replaced the editor or resumed the watcher'}
     Quit-Editor $app
     @{editorPid=$app.Id;hwnd=$hwnd;watcherPid=$watch[0].ProcessId;cancelledWatcherPid=$same[0].ProcessId;
-      prompt=$prompt;scanWarning=$scope;baseline=$baseline;refusal=$refusal;reason=$reason;success=$success;directory=$directory;exit=$app.ExitCode} | ConvertTo-Json -Compress
+      prompt=$prompt;scanWarning=$scope;baseline=$baseline.canonical;visibleBaseline=$baseline.visible;scanHeading=$baseline.heading;
+      refusal=$refusal;reason=$reason;success=$success;directory=$directory;exit=$app.ExitCode} | ConvertTo-Json -Compress
 } finally {
     [NativeEditor]::Restore($cursor)
     $null=[NativeEditor]::SetThreadDpiAwarenessContext($prior)

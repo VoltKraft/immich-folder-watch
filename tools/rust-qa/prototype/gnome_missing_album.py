@@ -7,6 +7,7 @@ import subprocess
 import duplicate_album_titles as albums
 import missing_named_album as fixture
 from gnome_logs import invoke
+from gnome_scan import ScanLabels, packaged_revision
 
 
 
@@ -39,6 +40,7 @@ def verify(app, exe, profile, media, peer, output, mode, initial, relaunch, ui):
     from gi.repository import GLib
 
     german = mode == 'upload'
+    scan = ScanLabels(german, packaged_revision(exe))
     message = fixture.GERMAN if german else fixture.ENGLISH
     heading = 'Synchronisationsfehler' if german else 'Sync error'
     quit_button = 'Beenden' if german else 'Quit'
@@ -56,9 +58,10 @@ def verify(app, exe, profile, media, peer, output, mode, initial, relaunch, ui):
         shown = labels()
         return message if message in shown and heading in shown else None
 
-    def idle():
+    def idle(*expected):
         shown = labels()
-        return ('Inaktiv' if german else 'Inactive') in shown and heading not in shown and message not in shown
+        if ('Inaktiv' if german else 'Inactive') in shown and heading not in shown and message not in shown:
+            return shown if scan.match(shown, *expected) else None
 
     def cold_start():
         nonlocal app
@@ -77,8 +80,7 @@ def verify(app, exe, profile, media, peer, output, mode, initial, relaunch, ui):
     assert Path(f'/proc/{pids[0]}/exe').samefile(worker)
     ui.wait(lambda: peer.album_reads > 1, 'album listing by the desktop watcher')
     if mode == 'previous':
-        ui.wait(lambda: idle() and any('0 failed' in s for s in labels()), 'successful empty scan without a diagnostic')
-        events['missing'] = labels()
+        events['missing'] = ui.wait(lambda: idle(scan.worker()), 'successful empty scan without a diagnostic')
         ui.snapshot('missingAlbumPrevious')
     else:
         events['missing'] = ui.wait(missing, 'name and recovery instructions on Overview')
@@ -95,7 +97,9 @@ def verify(app, exe, profile, media, peer, output, mode, initial, relaunch, ui):
         path = media/name
         def mapped():
             return albums.state(profile)[0].get(name, [0, None])[1] == asset
-        ui.wait(lambda: mapped() and idle(), 'mapped photo and cleared Overview error', 55)
+        transferred = scan.worker(downloaded=1) if mode == 'external' else scan.worker(uploaded=1)
+        events['recovered'] = ui.wait(lambda: mapped() and idle(transferred, scan.worker(unchanged=1)),
+                                      'mapped photo and cleared Overview error', 55)
         assert ui.worker_pid() == pids[0] and path.read_bytes() == data
         assert peer.assets[asset]['bytes'] == data and not peer.assets[asset]['trashed']
         saved = albums.state(profile)
@@ -108,7 +112,6 @@ def verify(app, exe, profile, media, peer, output, mode, initial, relaunch, ui):
             assert peer.created == [fixture.CREATED_ALBUM] and peer.assets[asset]['album'] == fixture.CREATED_ALBUM
             assert mutations == [['POST', name, hashlib.sha256(data).hexdigest()], ['CREATE', fixture.TITLE],
                                  ['PUT', f'/api/albums/{fixture.CREATED_ALBUM}/assets', {'ids': [asset]}]], mutations
-        events['recovered'] = labels()
         ui.snapshot('recoveredAlbum')
         if mode == 'external':
             fixture.hide(peer)
@@ -120,9 +123,8 @@ def verify(app, exe, profile, media, peer, output, mode, initial, relaunch, ui):
             events['reopenedWhileMissing'] = ui.wait(missing, 'missing album after restarting the editor')
             assert path.read_bytes() == data and path.stat().st_ino == file_id and albums.state(profile) == saved
             fixture.publish(peer)
-        ui.wait(lambda: idle() and any('1 unchanged' in s and '0 failed' in s for s in labels()),
-                'healthy existing photo after restart', 55)
-        events['reopenedHealthy'] = labels()
+        events['reopenedHealthy'] = ui.wait(lambda: idle(scan.worker(unchanged=1)),
+                                           'healthy existing photo after restart', 55)
         ui.snapshot('reopenedAlbum')
         assert ui.worker_pid() == pids[-1]
         assert albums.state(profile) == saved and path.stat().st_ino == file_id and path.read_bytes() == data
@@ -131,7 +133,7 @@ def verify(app, exe, profile, media, peer, output, mode, initial, relaunch, ui):
     ui.click(quit_button)
     assert app.wait(timeout=12) == 0
     result = dict(gnome=subprocess.check_output(['gnome-shell','--version'],text=True).strip(), protocol='Wayland',
-                  revision=exe.with_name('REVISION.txt').read_text().strip(), case=mode, initialWorkerScan=initial,
+                  revision=scan.revision, case=mode, initialWorkerScan=initial,
                   editorPids=editors, watcherPids=pids, overview=events, albumQueries=peer.album_reads,
                   originalRequests=peer.originals, serverMutations=peer.mutations,
                   sha256={p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in (exe, worker)})

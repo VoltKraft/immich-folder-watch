@@ -59,7 +59,7 @@ def trial(gui, worker, area, case, control):
         def ui(expect, report_contains=''):
             env = dict(os.environ, IFW_EDITOR_EXE=str(gui), IFW_EDITOR_PROFILE=str(profile),
                        IFW_EDITOR_PID=str(app.pid), IFW_ALBUM_EXPECT=expect, IFW_ALBUM_TITLE=fixture.TITLE,
-                       IFW_ALBUM_REPORT=report_contains)
+                       IFW_ALBUM_LANGUAGE=lang, IFW_ALBUM_PREVIOUS=str(int(control)), IFW_ALBUM_REPORT=report_contains)
             shown = windows_guest.run_ps(body, env=env, timeout=85)
             if expect == 'hint':
                 assert shown['hint'] == (fixture.GERMAN if lang == 'de' else fixture.ENGLISH), shown
@@ -83,7 +83,7 @@ def trial(gui, worker, area, case, control):
         with desktop() as ui:
             wait_for(lambda: peer.album_reads > 0, 'Initial album lookup')
             states = {'empty': ui('quiet' if control else 'hint')}
-            assert states['empty']['report'].endswith('0 failed' if control else '1 failed'), states['empty']
+            assert states['empty']['counts']['failed'] == (0 if control else 1), states['empty']
             assert snapshot(profile, media) == dict(rows=[], files={}, lastSuccessfulSync=None)
             assert not peer.originals and not peer.mutations and not peer.created and not peer.assets, receipts()
             if control:
@@ -128,8 +128,8 @@ def trial(gui, worker, area, case, control):
                 fixture.publish(peer)
                 states['restored'] = ui('quiet', '1 unchanged')
                 assert states['restored']['watcherPid'] == states['restarted']['watcherPid']
-            healthy = states.get('restored', states['restarted'])['report']
-            assert '1 unchanged' in healthy and healthy.endswith('0 failed'), healthy
+            healthy = states.get('restored', states['restarted'])['counts']
+            assert healthy['unchanged'] == 1 and healthy['failed'] == 0, healthy
         assert snapshot(profile, media) == settled and receipts() == transfers
         assert (profile / 'active/config.yaml').read_bytes() == config
         assert peer.assets[asset]['album'] == album and not peer.assets[asset]['trashed']

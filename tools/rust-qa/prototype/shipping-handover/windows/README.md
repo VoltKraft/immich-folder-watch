@@ -1006,6 +1006,40 @@ Valkey. Background media jobs are disabled to fit alongside the 2 GiB guest.
 The host report and the guest's successful result and shutdown belong to the
 same installation. Their package digest and test image must agree.
 
+#### Check the language of the last scan
+
+The [Windows observer](launch_controls.ps1) reads the next visible label
+after **Last scan** or **Letzter Durchlauf** in the same UI Automation
+traversal. An older line in the activity log cannot satisfy the wait.
+On the German desktop check the restarted PNG with this exact row.
+
+```text
+0 hochgeladen  ·  0 heruntergeladen  ·  1 unverändert  ·  0 ausstehend  ·  0 fehlgeschlagen
+```
+
+The [host check](verify_first_scan.py) compares both raw `overview` lines
+with `scanHeading`. The two launches must use the same language. When
+present, the deletion count precedes failures. The imported-profile and
+missing-album trials retain visible text beside English field names and
+normalized values for the existing receipt readers. Worker JSON and log
+files keep their original format.
+
+Keep the portable package's `REVISION.txt` beside its executables. The
+listed historical packages, including `fea47882` and `6d89e7d4`, require
+English counts under either heading. Use `--previous` for the older space
+and queue controls and `--expect-silent` for the old missing-album case.
+Only listed legacy first-launch receipts may omit the heading.
+
+Run the host checks with PowerShell and synthetic UI Automation responses.
+Keep this result separate from the native desktop trial.
+
+```sh
+IFW_TEST_PWSH="$PWD/artifacts/rust/qa-powershell/7.7.0/pwsh" \
+  python3 -B -m unittest discover -s tools/rust-qa/prototype/shipping-handover/windows -p test_launch_controls.py
+```
+
+#### Prepare the test DVD
+
 Prepare a read-only DVD from the portable package. Select a stopped, clean
 Windows test overlay as the parent. Its runtime control directory contains
 the console adapter and disk-location record used by the local supervisor.

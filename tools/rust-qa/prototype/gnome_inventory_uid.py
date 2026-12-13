@@ -18,7 +18,7 @@ import tempfile
 HERE = Path(__file__).resolve().parent
 EDITOR = "immich-folder-watch"
 WORKER = EDITOR + "-worker"
-SCRIPTS = ("gnome_inventory_uid.py", "gnome_desktop.py", "gnome_final_inventory.py", "sync_flow.py",
+SCRIPTS = ("gnome_inventory_uid.py", "gnome_desktop.py", "gnome_scan.py", "gnome_final_inventory.py", "sync_flow.py",
            "worker_flow.py", "native_watch.py", "upload_new_final_inventory.py", "upload_new_stop.py")
 SYSTEM = ("/usr/bin", "/usr/lib64", "/usr/libexec", "/usr/share", "/etc/fonts", "/etc/ld.so.cache")
 ICD = "/usr/share/vulkan/icd.d/lvp_icd.x86_64.json"

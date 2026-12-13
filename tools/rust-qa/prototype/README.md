@@ -274,6 +274,22 @@ comparison against the shipping Linux worker, using its own database.
 Use `upload_queue_edits.py WORKER --selected-batch` to edit the second
 photo after the peer receives the first of three photos in one batch.
 
+### Manual scan with a file still changing
+
+Run `python3 -B gnome_desktop.py --exe DESKTOP --failure-notification pending-scan --output RESULTS`
+on the extracted x64 pair. Use a separate directory and
+`pending-scan-control` on `fea47882`. The trial stops the empty watcher,
+starts writing a synthetic photo and requests a scan in Overview.
+The three-second limit expires with one pending file and zero file errors.
+Check the worker exit, empty upload history, unchanged database and
+one synchronization warning. The control also announces completion.
+
+After the writer closes, a second manual scan must upload the final bytes
+once and report completion once. Check the original editor's entire
+notification stream again after Quit. The ordinary trial without
+`--failure-notification` also compares both languages on the same scan
+before saving a new settings revision.
+
 ### Open a synchronization warning on GNOME
 
 Run `python3 -B gnome_desktop.py --exe DESKTOP --failure-notification open --output GNOME_RESULTS`

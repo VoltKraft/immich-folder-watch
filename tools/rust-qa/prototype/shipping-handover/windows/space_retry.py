@@ -72,9 +72,9 @@ def trial(gui, worker, area, marker, language, previous):
         paths = {low: blocked/reserve_retry.BLOCKED_NAME, good: healthy/reserve_retry.HEALTHY_NAME}
         message = free_space.fixture.GERMAN if language == 'de' else free_space.fixture.ENGLISH_GUIDANCE
         expected = f'{paths[low]}: {message}'
-        with free_space.desktop(gui, profile, expected) as observe:
+        with free_space.desktop(gui, profile, expected, language, previous) as observe:
             warning = observe('hint')
-            assert warning['hint'] == expected and warning['report'].endswith('1 failed'), warning
+            assert warning['hint'] == expected and warning['counts']['failed'] == 1, warning
             denied = free_space.completed_failure(database, blocked)
             assert not paths[good].exists() and not received(peer, good)
             initial_reads = received(peer, low)
@@ -125,7 +125,7 @@ def trial(gui, worker, area, marker, language, previous):
             first, retry = received(peer, low)
             assert retry['monotonic'] >= released and retry['monotonic'] - first['monotonic'] >= 10
         reads = len(peer.events)
-        with free_space.desktop(gui, profile, expected) as observe:
+        with free_space.desktop(gui, profile, expected, language, previous) as observe:
             restart = observe('quiet', '2 unchanged')
             assert all(restart[k] != recovered_ui[k] for k in ('editorPid', 'watcherPid'))
         assert len(peer.events) > reads and list(peer.receipts) == receipts and not peer.mutations

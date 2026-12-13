@@ -7,6 +7,7 @@ import threading
 from http.server import ThreadingHTTPServer
 
 import remote_poll
+from gnome_scan import ScanLabels, read_last_scan
 
 
 class EditorPeer(remote_poll.Peer):
@@ -56,22 +57,8 @@ def prepare(stack, exe, profile, media):
     return peer, file
 
 
-def read_last_scan(ui, suffix):
-    """Discard a partial AT-SPI traversal when the language or tab changes."""
-    try:
-        labels = (node.get_name() for node in ui.nodes() if node.get_role_name() == 'label')
-        for label in labels:
-            if label in ('Last scan', 'Letzter Durchlauf'):
-                report = next(labels, '')
-                return report if report.endswith(suffix) else None
-    except ui.access_error:
-        # ui.wait bounds retries. Each new traversal checks both processes.
-        return None
-
-
 def verify(app, exe, profile, peer, file, notify_log, output, ui):
-    def last_scan_ending(suffix):
-        return read_last_scan(ui, suffix)
+    en, de = ScanLabels(), ScanLabels.german_editor(exe)
 
     def durable_failures():
         return sum('failed.jpg' in line and '403' in line for p in (profile / 'active/activity').glob('*.log')
@@ -79,14 +66,13 @@ def verify(app, exe, profile, peer, file, notify_log, output, ui):
 
     watcher = ui.wait(ui.worker_pid, 'automatically started monitoring')
     ui.wait(lambda: peer.upload_attempts and durable_failures() == 1, 'one rejected local upload')
-    english = ui.wait(lambda: last_scan_ending('Local errors awaiting recheck (1)'), 'English partial scan report')
+    english = ui.wait(lambda: read_last_scan(ui, en, en.worker(unchecked=1)), 'English partial scan report')
     ui.snapshot('unresolvedEnglish')
     ui.click('Settings')
     ui.select('Language', 'Deutsch')
     ui.click('Übersicht')
-    german = ui.wait(lambda: last_scan_ending('Lokale Fehler, erneute Prüfung ausstehend (1)'), 'German partial scan report')
+    german = ui.wait(lambda: read_last_scan(ui, de, de.worker(unchecked=1)), 'German partial scan report')
     ui.snapshot('unresolvedGerman')
-    assert english.startswith('0 uploaded') and german.startswith('0 uploaded')
     assert len(peer.upload_attempts) == 1 and durable_failures() == 1
     messages = notify_log.read_text()
     assert 'Synchronization needs attention' not in messages and 'Die Synchronisierung benötigt' not in messages
@@ -96,7 +82,7 @@ def verify(app, exe, profile, peer, file, notify_log, output, ui):
     inbox_watched = file.parent.stat().st_ino in remote_poll.native['registered_inodes'](watcher)
     file.write_bytes(changed)
     # A worker with no native filesystem subscription sees the edit on its next local scan.
-    recovered = ui.wait(lambda: peer.uploads == [changed] and last_scan_ending('0 failed'),
+    recovered = ui.wait(lambda: peer.uploads == [changed] and read_last_scan(ui, de, de.worker(uploaded=1)),
                         'successful upload after correction', 18 if inbox_watched else remote_poll.BATCH_SECONDS + 15)
     ui.snapshot('recoveredGerman')
     assert len(peer.upload_attempts) == 2 and durable_failures() == 1 and ui.worker_pid() == watcher

@@ -1,5 +1,6 @@
 $gui=$env:IFW_EDITOR_EXE
 $mode='Windows upload queue'
+$legacy=$env:IFW_QUEUE_PREVIOUS -eq '1' -or (Test-LegacyScan $gui)
 $app=Start-Editor $env:IFW_EDITOR_PROFILE
 $held=$app.Handle
 $watcherPid=0
@@ -17,14 +18,16 @@ try {
         }
         $app.Refresh()
         if($app.HasExited){throw 'Editor closed while observing its upload queue'}
+        $stale=$false
         $labels=@(foreach($node in $root.FindAll([Windows.Automation.TreeScope]::Descendants,$textOnly)){
             try{
                 $state=$node.Current
                 if(-not $state.IsOffscreen -and $state.ProcessId -eq $app.Id -and $state.Name){
                     $state.Name
                 }
-            }catch [Windows.Automation.ElementNotAvailableException]{}
+            }catch [Windows.Automation.ElementNotAvailableException]{$stale=$true;break}
         })
+        if($stale){Start-Sleep -Milliseconds 65;continue}
         $header=[array]::IndexOf($labels,'Last scan')
         if($header -lt 0){$header=[array]::IndexOf($labels,'Letzter Durchlauf')}
         $observation=[ordered]@{editorPid=$app.Id;watcherPid=$watcherPid;window=$app.MainWindowHandle.ToInt64();operation=$null}
@@ -36,10 +39,12 @@ try {
         }
         if($header -ge 0 -and $header+1 -lt $labels.Count){
             $summary=$labels[$header+1]
-            if($summary -match '^(\d+) uploaded'){
+            $scan=Read-OverviewScan $labels[$header] $summary $legacy
+            if($scan -and $scan.counts.ContainsKey('uploaded')){
                 $observation.visibleSummary=$summary
-                foreach($m in [regex]::Matches($summary,'(\d+) (uploaded|downloaded|unchanged|pending|failed)')){
-                    $observation[$m.Groups[2].Value]=[int]$m.Groups[1].Value
+                $observation.scanHeading=$scan.heading
+                foreach($key in $scan.counts.Keys){
+                    $observation[$key]=$scan.counts[$key]
                 }
             }
         }

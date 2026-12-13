@@ -10,6 +10,7 @@ import subprocess
 
 import unicode_filters as filters
 from gnome_logs import invoke
+from gnome_scan import ScanLabels, read_last_scan
 
 
 def digest(path):
@@ -59,7 +60,8 @@ def verify(app, exe, profile, trial, peer, output, ui):
         name: hashlib.sha256(body).hexdigest() for body, name in bodies.items() if name in filters.ALLOWED
     }}
     first = ui.wait(ui.worker_pid, 'watcher on the normally launched imported profile')
-    ui.control('2 uploaded  ·  0 downloaded  ·  0 unchanged  ·  0 pending  ·  0 failed', ('label',))
+    scan = ScanLabels()
+    ui.wait(lambda: read_last_scan(ui, scan, scan.worker(uploaded=2)), 'two uploads in the imported profile')
     ui.snapshot('allowedUploads')
     assert sorted(bodies[body] for body in peer.uploads) == sorted(filters.ALLOWED)
     ui.click('Quit')
@@ -68,8 +70,8 @@ def verify(app, exe, profile, trial, peer, output, ui):
     app = ui.relaunch()
     second = ui.wait(ui.worker_pid, 'restarted watcher on the imported profile')
     assert first != second
-    idle = '0 uploaded  ·  0 downloaded  ·  2 unchanged  ·  0 pending  ·  0 failed'
-    ui.control(idle, ('label',))
+    idle = scan.worker(unchanged=2)
+    ui.wait(lambda: read_last_scan(ui, scan, idle), 'two unchanged files in the reopened profile')
     ui.snapshot('exclusionsAfterRestart')
     ui.click('Quit')
     assert app.wait(timeout=12) == 0

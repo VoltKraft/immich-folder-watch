@@ -53,8 +53,7 @@ try{
     }
     $null=Get-Control 'stop' 'Button'
     if($phase -eq 'upload'){
-        $baseline=Wait-LabelText $proc @('0 uploaded  ·  0 downloaded  ·  0 unchanged')
-        if(-not $baseline.Contains('0 pending') -or -not $baseline.Contains('0 failed')){throw 'The empty inbox has pending work'}
+        $baseline=Wait-Scan $proc @{uploaded=0;downloaded=0;unchanged=0;pending=0;failed=0}
         [IO.File]::Move($env:IFW_STAGED_VIDEO,$env:IFW_TRIAL_PHOTO)
         $until=(Get-Date).AddSeconds(30)
         while(-not [IO.File]::Exists((Join-Path $env:IFW_TLS_WORK 'prefix-received'))){
@@ -72,11 +71,10 @@ try{
             if((Get-Date) -gt $until){throw 'Immich did not accept the streamed video'}
             Start-Sleep -Milliseconds 150
         }
-        $overview=Wait-LabelText $proc @('1 uploaded  ·  0 downloaded')
+        $scan=Wait-Scan $proc @{uploaded=1;downloaded=0;unchanged=0;pending=0;failed=0}
     }else{
-        $overview=Wait-LabelText $proc @('0 uploaded  ·  0 downloaded  ·  1 unchanged')
+        $scan=Wait-Scan $proc @{uploaded=0;downloaded=0;unchanged=1;pending=0;failed=0}
     }
-    if(-not $overview.Contains('0 pending') -or -not $overview.Contains('0 failed')){throw "Unexpected scan: $overview"}
     $clock=Wait-LabelText $proc @('Letzte erfolgreiche Synchronisierung:','Last successful sync:')
     $children=@(Watcher $proc)
     if($children.Count -ne 1 -or -not $children[0].CommandLine.Contains($env:IFW_EDITOR_PROFILE)){throw 'Missing the video watcher'}
@@ -85,7 +83,7 @@ try{
     Use-Control 'quit'
     $exit=[NativeEditor]::ExitCode($handle,16000)
     if($exit -ne 0 -or -not $child.WaitForExit(16000)){throw 'Ordinary editor Quit failed'}
-    @{editorPid=$proc.Id;workerPid=$child.Id;exit=$exit;overview=$overview;clock=$clock;active=$active;
+    @{editorPid=$proc.Id;workerPid=$child.Id;exit=$exit;overview=$scan.visible;scanHeading=$scan.heading;clock=$clock;active=$active;
       httpOff=$true;actions=$actions.ToArray();uiCulture=[Globalization.CultureInfo]::CurrentUICulture.Name} |
         ConvertTo-Json -Depth 5 -Compress
 }finally{

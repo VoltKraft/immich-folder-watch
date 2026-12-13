@@ -4,11 +4,12 @@ from pathlib import Path
 import subprocess
 
 import download_free_space as fixture
+from gnome_scan import ScanLabels, packaged_revision
 
 
 def verify(exe, work, output, previous, launch, click, nodes, worker_pid, wait, stale_node):
     worker = exe.with_name('immich-folder-watch-worker')
-    result = dict(revision=exe.with_name('REVISION.txt').read_text().strip(),
+    result = dict(revision=packaged_revision(exe),
                   executableSha256={p.name: fixture.digest(p) for p in (exe, worker)},
                   gnome=subprocess.check_output(['gnome-shell', '--version'], text=True).strip(), cases={})
 
@@ -31,6 +32,7 @@ def verify(exe, work, output, previous, launch, click, nodes, worker_pid, wait, 
             original_config = fixture.digest(config)
             database = config.with_name('sync-state.db')
             german = language == 'de'
+            scan = ScanLabels(german, result['revision'])
             error_label = 'Synchronisationsfehler' if german else 'Sync error'
             quit_button = 'Beenden' if german else 'Quit'
             expected = fixture.OLD if previous else (fixture.GERMAN if german else fixture.ENGLISH_GUIDANCE)
@@ -44,14 +46,11 @@ def verify(exe, work, output, previous, launch, click, nodes, worker_pid, wait, 
                 shown = overview(language)
                 if error_label in shown or ('Inaktiv' if german else 'Inactive') not in shown:
                     return None
-                heading = 'Letzter Durchlauf' if german else 'Last scan'
-                if heading not in shown:
-                    return None
-                index = shown.index(heading) + 1
-                summary = shown[index] if index < len(shown) else ''
                 # Another scheduled scan can replace the one-transfer summary before AT-SPI reads it.
-                counts = ('1 unchanged',) if unchanged else ('1 downloaded', '1 unchanged')
-                return shown if '0 failed' in summary and any(n in summary for n in counts) else None
+                expected = [scan.worker(unchanged=1)]
+                if not unchanged:
+                    expected.append(scan.worker(downloaded=1))
+                return shown if scan.match(shown, *expected) else None
 
             app = launch(profile, 'reserve-' + language + '.log')
             editor = app.pid
@@ -138,7 +137,7 @@ def retry_trial(exe, work, output, previous, launch, click, nodes, worker_pid, w
     area.mkdir()
     evidence = reserve_retry.trial(worker, area, previous=previous, start=start)
     assert len(sessions) == 2 and sessions[0]['editorPid'] != sessions[1]['editorPid']
-    result = dict(revision=exe.with_name('REVISION.txt').read_text().strip(),
+    result = dict(revision=packaged_revision(exe),
                   executableSha256={p.name: fixture.digest(p) for p in (exe, worker)},
                   gnome=subprocess.check_output(['gnome-shell','--version'],text=True).strip(),
                   sessions=sessions, trial=evidence)

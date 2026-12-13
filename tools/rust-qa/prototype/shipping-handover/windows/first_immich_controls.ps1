@@ -153,18 +153,11 @@ try{
     }
     $null=Get-Control 'stop' 'Button'
     if($phase -eq 'upload'){
-        $baseline=(Wait-Label $proc @('0 unchanged')).Current.Name
-        foreach($count in @('0 uploaded','0 downloaded','0 pending','0 failed')){
-            if(-not $baseline.Contains($count)){throw 'The new empty inbox did not complete its baseline'}
-        }
+        $baseline=Wait-Scan $proc @{uploaded=0;downloaded=0;unchanged=0;pending=0;failed=0}
         [IO.File]::Copy($env:IFW_TRIAL_SAMPLE,$env:IFW_TRIAL_PHOTO,$false)
-        $overview=(Wait-Label $proc @('1 uploaded')).Current.Name
+        $scan=Wait-Scan $proc @{uploaded=1;downloaded=0;unchanged=0;pending=0;failed=0}
     }else{
-        $overview=(Wait-Label $proc @('1 unchanged')).Current.Name
-        if(-not $overview.Contains('0 uploaded')){throw 'An already mapped photo uploaded after restart'}
-    }
-    foreach($count in @('0 downloaded','0 pending','0 failed')){
-        if(-not $overview.Contains($count)){throw "Unexpected transfer count in $mode"}
+        $scan=Wait-Scan $proc @{uploaded=0;downloaded=0;unchanged=1;pending=0;failed=0}
     }
     $children=@(Watcher $proc)
     if($children.Count -ne 1 -or -not $children[0].CommandLine.Contains($env:IFW_EDITOR_PROFILE)){throw 'Missing the private watcher'}
@@ -173,7 +166,7 @@ try{
     Use-Control 'quit'
     $exit=[NativeEditor]::ExitCode($heldProcess,12000)
     if($exit -ne 0 -or -not $watcher.WaitForExit(12000)){throw "Editor or worker did not quit normally in $mode"}
-    $result=@{editorPid=$proc.Id;workerPid=$watcher.Id;exit=$exit;overview=$overview;actions=$actions.ToArray();
+    $result=@{editorPid=$proc.Id;workerPid=$watcher.Id;exit=$exit;overview=$scan.visible;scanHeading=$scan.heading;actions=$actions.ToArray();
       uiCulture=[Globalization.CultureInfo]::CurrentUICulture.Name}
     if($env:IFW_HTTPS_TRIAL -eq '1'){
         $result.httpOff=$true

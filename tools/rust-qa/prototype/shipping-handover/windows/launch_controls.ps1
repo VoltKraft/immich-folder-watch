@@ -2,10 +2,11 @@ function Start-Editor([string]$path){
     if ($path) {return Start-Process -FilePath $gui -PassThru -ArgumentList @('--profile',('"'+$path+'"'))}
     return Start-Process -FilePath $gui -PassThru
 }
-function Wait-Label([Diagnostics.Process]$app,[string[]]$names,[switch]$Exact,[switch]$Text){
+function Wait-Label([Diagnostics.Process]$app,[string[]]$names,[switch]$Exact,[switch]$Text,[hashtable]$Scan){
     $end=(Get-Date).AddSeconds(26)
     $readFailures=0
     $lastFailure=''
+    if($Scan){$legacy=Test-LegacyScan $app.Path}
     do{
         $app.Refresh()
         if($app.HasExited){throw "Editor exited before displaying the requested control ($mode)"}
@@ -26,12 +27,22 @@ function Wait-Label([Diagnostics.Process]$app,[string[]]$names,[switch]$Exact,[s
                 )){throw $lastFailure}
                 $all=$null
             }
+            $heading=$null
             foreach($node in $all){
                 try{
                     $current=$node.Current
                     if($current.ProcessId -eq $app.Id -and -not $current.IsOffscreen){
                         $seen=$current.Name
                         if(-not $seen){continue}
+                        if($Scan){
+                            if($heading){
+                                $row=Read-OverviewScan $heading $seen $legacy
+                                if($row -and (Test-ScanCounts $row.counts $Scan)){return $row}
+                                break
+                            }
+                            if($seen -cin $names){$heading=$seen}
+                            continue
+                        }
                         foreach($name in $names){
                             if($seen -ceq $name -or (-not $Exact -and $seen.Contains($name))){
                                 if($Text){return $seen}
@@ -39,7 +50,7 @@ function Wait-Label([Diagnostics.Process]$app,[string[]]$names,[switch]$Exact,[s
                             }
                         }
                     }
-                }catch [Windows.Automation.ElementNotAvailableException]{}
+                }catch [Windows.Automation.ElementNotAvailableException]{if($Scan){break}}
             }
         }
         Start-Sleep -Milliseconds 120
@@ -71,6 +82,61 @@ function Watcher([Diagnostics.Process]$app){
     @(Get-CimInstance Win32_Process -Filter ('ParentProcessId = '+$app.Id) | Where-Object {
         $_.ExecutablePath -ieq $worker -and $_.CommandLine -match '\s"?watch"?(?:\s|$)'
     })
+}
+function Test-LegacyScan([string]$exe){
+    $path=Join-Path ([IO.Path]::GetDirectoryName($exe)) 'REVISION.txt'
+    if(-not [IO.File]::Exists($path)){return $false}
+    # Archived packages printed English counts even under the German heading.
+    return [IO.File]::ReadAllText($path).Trim() -cin @(
+        'fea47882d9e42d8743e26b331e1b099eb1ec18bf',
+        '6d89e7d45497f7c485250cc57811d31cc8cd56e1',
+        '6fb3f71156456944769cf20107ff49a8e343a022',
+        '659dcc94dbef2d72ad33e375680aad1db17186ba',
+        '473eca1e0359b33561aef7531243c9dc78895991',
+        '79b81cc357eaf7b8f952a1cf05a1045775029d1c',
+        '182d21a443d1ee9abe0ae5043bfc22d1c87e9c1d',
+        '2261254c5fcbe74cb27efbfa78b8369025fac108',
+        '81f5b6b017b1d6f78c35fee884c9349f79d9ddec',
+        'f283d0e6a8b43f4bc7ac0f4132429d6e5c676a1c',
+        '585aef446109c60de744f2f714b605a5a689c3d1',
+        '56dfbd890bf3690a614017fdc23fbe450294cb2a',
+        '232be0d66636c77c5d8ce756a8c21a63bbc0bd8b',
+        'e581dd7649281132d55694a34c761c8917df1f6a',
+        '289cac03b18a168014c4303bb42b8476f55056c2',
+        '27e52c1f04b6fb208b27ff4e3ff0ab1c4e753e64'
+    )
+}
+function Read-OverviewScan([string]$heading,[string]$line,[bool]$legacy){
+    if($heading -cnotin @('Last scan','Letzter Durchlauf')){return}
+    $keys=@('uploaded','downloaded','unchanged','pending','deleted','failed')
+    $words=$keys
+    if($heading -ceq 'Letzter Durchlauf' -and -not $legacy){
+        $words=@('hochgeladen','heruntergeladen',('unver'+[char]0xe4+'ndert'),'ausstehend',('gel'+[char]0xf6+'scht'),'fehlgeschlagen')
+    }
+    $sep='  '+[char]0xb7+'  '
+    $last=-1
+    $counts=@{}
+    $english=@()
+    foreach($part in ($line -csplit $sep)){
+        if($part -cnotmatch '\A(0|[1-9][0-9]*) ([^ ]+)\z'){return}
+        $i=[array]::IndexOf($words,$Matches[2])
+        [uint64]$number=0
+        if($i -le $last -or -not [uint64]::TryParse($Matches[1],[ref]$number)){return}
+        $last=$i
+        $counts[$keys[$i]]=$number
+        $english+="$number $($keys[$i])"
+    }
+    return @{heading=$heading;visible=$line;canonical=($english -join $sep);counts=$counts}
+}
+function Test-ScanCounts([hashtable]$counts,[hashtable]$expected){
+    foreach($key in $expected.Keys){
+        if(-not $counts.ContainsKey($key) -or $counts[$key] -ne $expected[$key]){return $false}
+    }
+    return $true
+}
+function Wait-Scan([Diagnostics.Process]$app,[hashtable]$expected){
+    # The next visible label in this traversal must match. Never search the activity log.
+    return Wait-Label $app @('Last scan','Letzter Durchlauf') -Scan $expected
 }
 function Check-StartupLink([Diagnostics.Process]$app,[switch]$UseUIA){
     $folder=[Environment]::GetFolderPath('Startup')

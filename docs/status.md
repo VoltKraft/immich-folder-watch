@@ -4671,6 +4671,42 @@ All paths below are relative to the `fea47882` local evidence.
 | `gnome-grant-stock-01/result.json` | `a3322388bca5cb1cb43afaba8be2a8d002c055345974d005c71f3908ce85d841` |
 | `gnome-grant-flock-01/result.json` | `64d18eab0339565b776a2c3d9d93845cffdfe96b7b3b54abd29a45c645d463c1` |
 
+### Manual scan notification and German counts at f6f4ace6
+
+With `fea47882`, a [manual scan](../tools/rust-qa/prototype/README.md#manual-scan-with-a-file-still-changing)
+of a still-changing photo reached the three-second deadline. Overview
+showed one pending and zero failed. GNOME received a completion followed
+by a warning. The worker emits its counts before flushing storage and
+checks the pending count before it exits. The editor now defers the
+notification until it knows the exit result.
+
+The development editor from `f6f4ace6` and the same packaged `fea47882`
+worker sent only the warning. Neither trial uploaded the changing photo
+or changed the mappings. Each second scan sent one completion and
+uploaded the final bytes once. The observer checked the full message
+stream again after Quit.
+
+In a paused GNOME editor the same scan showed one upload, one download,
+four unchanged, zero pending and zero failed in both languages.
+The album trial changed the display language with one local failure
+awaiting recheck. The same watcher then uploaded the corrected photo
+and the German counters reflected the transfer.
+
+Formatting, Clippy and 97 desktop tests passed. The host checks passed
+32 GNOME and 60 Windows observer tests and all 152 desktop connection
+tests. The disk reserve case skipped by the main run passed separately
+on a private 8 MiB tmpfs. The following control and development results are
+under the `fea47882` local evidence. Packaged checks remain separate.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `gnome-pending-control-01/result.json` | `913036e863423ce95c7aa762343ddfc351cfa00ad9aeedfa92f60c60dbc7bf13` |
+| `scan-labels-dev-02/SHA256SUMS` | `4de853f232d972eefe3818dbb158788b245efdf991d1716c6f96520f2982537a` |
+| `scan-labels-dev-02/source.sha256` | `2f4080f0a1e3cbc880ba88a35ac16b60471ebea9a2bb5d7f9c0b39bbc7f31c86` |
+| `scan-dev-pending-02/result.json` | `d9686111d6be91f2bd565dec17a37974dae48764263ce78ad8906c608c8b5088` |
+| `scan-dev-switch-02/result.json` | `8bc0797a005739988b12a1e294a72710ab7180360107b60e0b6a01c4d521ba07` |
+| `scan-dev-album-02/result.json` | `41f8985674ed180327275c893c76c83ab1d500cb3abba2f7fdbf461527e073e7` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

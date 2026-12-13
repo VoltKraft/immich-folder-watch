@@ -121,19 +121,22 @@ try {
     if($mode -in 'confirm','reopen'){
         if($mode -eq 'confirm'){Invoke-ImportButton $app @($env:IFW_GUIDED_CONFIRM,'Import profile')}
         $clock=Wait-LabelText $app @($env:IFW_GUIDED_CLOCK)
-        $expected=if($mode -eq 'confirm'){'1 unchanged'}else{'2 unchanged'}
-        $scan=Wait-LabelText $app @($expected)
-        if(-not $scan.Contains('0 uploaded')){throw 'The initial scan repeated an upload'}
+        $expected=if($mode -eq 'confirm'){1}else{2}
+        $scan=Wait-Scan $app @{uploaded=0;unchanged=$expected}
         $r.clock=$clock
-        $r.initialScan=$scan
+        $r.initialScan=$scan.canonical
+        $r.visibleInitialScan=$scan.visible
+        $r.scanHeading=$scan.heading
         $r.watcher=Read-Watcher $app
         if($checkDonor){$access.monitoring=Read-DonorAccess}
         if($mode -eq 'confirm'){
             $data=[Convert]::FromBase64String($env:IFW_GUIDED_PHOTO)
             $file=[IO.File]::Open($env:IFW_GUIDED_NEW,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None)
             try {$file.Write($data,0,$data.Length);$file.Flush($true)} finally {$file.Dispose()}
-            $transfer=Wait-LabelText $app @('1 uploaded')
-            $r.newScan=$transfer
+            $transfer=Wait-Scan $app @{uploaded=1}
+            $r.newScan=$transfer.canonical
+            $r.visibleNewScan=$transfer.visible
+            if($transfer.heading -cne $scan.heading){throw 'Overview language changed during transfer'}
         }
     }
     $r.hwnd=$app.MainWindowHandle.ToInt64()

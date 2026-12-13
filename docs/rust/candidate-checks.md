@@ -1,5 +1,11 @@
 # Private x64 candidate checks
 
+Use `fea47882` as the [manual scan control](../../tools/rust-qa/prototype/README.md#manual-scan-with-a-file-still-changing).
+Require a single warning for the incomplete scan and a single completion
+after a successful retry. Switch the paused editor between English and
+German. Check the exact counts under the last scan heading on GNOME and
+in the local Windows x64 editor.
+
 Use the [installed Flatpak history comparison](../../tools/rust-qa/prototype/flatpak/README.md#existing-transfer-history-after-a-path-change)
 with `6d89e7d4` as the failing control. Require two preserved rows in
 upload-all and three in the named mirror. Check each standard path edit

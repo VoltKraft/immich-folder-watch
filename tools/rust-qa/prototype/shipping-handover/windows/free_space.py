@@ -138,12 +138,13 @@ def completed_failure(database, media):
 
 
 @contextmanager
-def desktop(gui, profile, expected):
+def desktop(gui, profile, expected, language, previous):
     body = windows_editor.EDITOR_INPUT + (HERE / 'launch_controls.ps1').read_text('ascii') + (HERE / 'missing_album.ps1').read_text('ascii')
     with subprocess.Popen([gui, '--profile', profile], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) as app:
         def ui(mode, report=''):
             env = dict(os.environ, IFW_EDITOR_EXE=str(gui), IFW_EDITOR_PROFILE=str(profile), IFW_EDITOR_PID=str(app.pid),
-                       IFW_ALBUM_EXPECT=mode, IFW_ALBUM_TITLE=expected, IFW_ALBUM_REPORT=report)
+                       IFW_ALBUM_EXPECT=mode, IFW_ALBUM_TITLE=expected, IFW_ALBUM_REPORT=report,
+                       IFW_ALBUM_LANGUAGE=language, IFW_ALBUM_PREVIOUS=str(int(previous)))
             return windows_guest.run_ps(body, env=env, timeout=85)
         try:
             yield ui
@@ -170,9 +171,9 @@ def trial(gui, worker, area, marker, language, old):
             config = (profile / 'active/config.yaml').read_bytes()
             message = fixture.OLD if old else (fixture.GERMAN if language == 'de' else fixture.ENGLISH_GUIDANCE)
             expected = f'{media / fixture.NAME}: {message}'
-            with desktop(gui, profile, expected) as observe:
+            with desktop(gui, profile, expected, language, old) as observe:
                 warning = observe('hint')
-                assert warning['hint'] == expected and warning['report'].endswith('1 failed'), warning
+                assert warning['hint'] == expected and warning['counts']['failed'] == 1, warning
                 refused = completed_failure(database, media)
                 # Gate the next allowed body across the capacity change.
                 arm.set()
@@ -195,7 +196,7 @@ def trial(gui, worker, area, marker, language, old):
                 received = list(peer.bodies)
                 assert len(received) == len(rejected) + 1 and all(r == rejected[0] for r in received)
             reads = len(peer.events)
-            with desktop(gui, profile, expected) as observe:
+            with desktop(gui, profile, expected, language, old) as observe:
                 restarted = observe('quiet', '1 unchanged')
                 assert restarted['watcherPid'] != healthy['watcherPid'] and restarted['editorPid'] != healthy['editorPid']
             assert len(peer.events) > reads and list(peer.bodies) == received and not peer.mutations

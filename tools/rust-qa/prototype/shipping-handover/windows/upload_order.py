@@ -74,7 +74,7 @@ def shipping_command(shipping, observer, area):
                     workerAssemblies={n:v for n,v in claim['msiFiles'].items() if n.startswith('ImmichFolderWatch.')})
 
 
-def observed_start(area, sessions, *, gui=None, shipping=None):
+def observed_start(area, sessions, *, gui=None, shipping=None, previous=False):
     if gui:
         ps = ("[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false);$ErrorActionPreference='Stop';"
               + windows_editor.EDITOR_INPUT + (HERE / 'launch_controls.ps1').read_text('ascii')
@@ -86,7 +86,8 @@ def observed_start(area, sessions, *, gui=None, shipping=None):
         stderr, stop = area / f'session-{index}.stderr', area / f'session-{index}.stop'
         if gui:
             command = [*windows_guest.PS, ps]
-            env = dict(env, IFW_EDITOR_EXE=str(gui), IFW_EDITOR_PROFILE=str(profile), IFW_QUEUE_STOP=str(stop))
+            env = dict(env, IFW_EDITOR_EXE=str(gui), IFW_EDITOR_PROFILE=str(profile), IFW_QUEUE_STOP=str(stop),
+                       IFW_QUEUE_PREVIOUS=str(int(previous)))
         else:
             command = [*shipping, profile / 'active/config.yaml', database, '--observe-queue']
         with stderr.open('wb') as errors, subprocess.Popen(command, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
@@ -141,7 +142,7 @@ def run_trial(worker, desktop, area, order, *, shipping=None, previous=False):
     home = area / order
     home.mkdir()
     records = []
-    start = observed_start(area, records, gui=None if shipping else desktop, shipping=shipping)
+    start = observed_start(area, records, gui=None if shipping else desktop, shipping=shipping, previous=previous)
     evidence = fixture.trial(worker, home, order, previous=previous, start=start, shipping=bool(shipping))
     assert len(records) == 2, records
     if not shipping:

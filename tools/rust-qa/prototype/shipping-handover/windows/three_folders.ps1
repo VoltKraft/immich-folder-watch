@@ -168,8 +168,8 @@ try{
         # Six existing photos settle before the live arrival, seven after it.
         # The first inventory also reports zero transfers while those files are pending.
         $unchanged=if ($phase -eq 'restart') {7} else {6}
-        $expected="0 uploaded  ·  0 downloaded  ·  $unchanged unchanged  ·  0 pending  ·  0 failed"
-        $overview=Wait-LabelText $proc @($expected) -Exact
+        $scan=Wait-Scan $proc @{uploaded=0;downloaded=0;unchanged=$unchanged;pending=0;failed=0}
+        $overview=$scan.visible
         if ($env:IFW_PORTABLE_UPDATE) {
             $relocation=Read-UpdatedEntry
             if ($phase -eq 'login') {Observe 'live'}
@@ -182,6 +182,7 @@ try{
     $report=@{editorPid=$proc.Id;editorStart=$editorStart;workerPids=$workers.ToArray();workerStarts=$workerTimes.ToArray();
       exit=$exit;overview=$overview;visibleClocks=$clocks;
       actions=$actions.ToArray();uiCulture=[Globalization.CultureInfo]::CurrentUICulture.Name}
+    if ($phase -ne 'configure') {$report.scanHeading=$scan.heading}
     if ($portableLaunch) {$report.portableLaunch=$portableLaunch;$report.runtimeImages=$runtimeImages.ToArray()}
     if ($env:IFW_PORTABLE_UPDATE) {
         if ($phase -eq 'configure') {Restore-WithMissingDonor}

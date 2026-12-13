@@ -964,8 +964,8 @@ def validate_result(inputs, desktop, result):
                 or original['filename'] != 'windows-camera.png' or not original['configRevision']
                 or first['ui']['exit'] != 0 or restarted['ui']['exit'] != 0
                 or any(first['ui'][k] == restarted['ui'][k] for k in ('editorPid', 'workerPid'))
-                or '1 uploaded' not in first['ui']['overview'] or '0 uploaded' not in restarted['ui']['overview']
-                or '1 unchanged' not in restarted['ui']['overview']):
+                or not runpy.run_path(str(QA/'shipping-handover/windows/verify_first_scan.py'))['verify'](
+                    inputs['revision'], first['ui'], restarted['ui'])):
             raise RuntimeError('The real Immich trial did not confirm the same transfer after restart.')
         if inputs['trial'] == 'real-immich-https':
             tls = result['tls']

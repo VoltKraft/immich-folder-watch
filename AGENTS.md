@@ -86,6 +86,8 @@ completed scan. Check the last scan under its own heading before a new
 report arrives. Repeat the [pending failure and recovery](tools/rust-qa/prototype/gnome_album_poll.py)
 on GNOME and compare the ordinary German Windows x64 editor on NTFS.
 Keep worker reports and saved activity separate from translated desktop text.
+For manual scan notifications, [keep a file changing until the deadline](tools/rust-qa/prototype/README.md#manual-scan-with-a-file-still-changing).
+Count both warning and completion messages before and after the retry.
 
 For changes to the reusable tray and desktop lifecycle, run
 [Job Notebook](tools/rust-qa/desktop-consumer/README.md) beside the ordinary

@@ -59,7 +59,7 @@ try{
             $retry.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
             $restored=Wait-Label $app @($env:IFW_LAUNCH_CLOCK)
             $result.clockAfterRetry=$restored.Current.Name
-            $null=Wait-Label $app @('1 unchanged')
+            $null=Wait-Scan $app @{unchanged=1}
             $watchers=@(Watcher $app)
             if($watchers.Count -ne 1 -or $watchers[0].CommandLine.IndexOf(('"'+$profile+'"'),[StringComparison]::OrdinalIgnoreCase) -lt 0){throw 'Retry did not start the original profile watcher'}
             $result.watcherAfterRetry=$watchers[0].ProcessId
@@ -69,10 +69,11 @@ try{
         $result.normalControl=$open.Current.Name
     }else{
         $stamp=Wait-Label $app @($env:IFW_LAUNCH_CLOCK)
-        $summary=Wait-Label $app @('1 unchanged')
-        if(-not $summary.Current.Name.Contains('0 uploaded')){throw 'The first scan did not skip the WPF original'}
+        $summary=Wait-Scan $app @{uploaded=0;unchanged=1}
         $result.clockText=$stamp.Current.Name
-        $result.scanText=$summary.Current.Name
+        $result.scanText=$summary.canonical
+        $result.visibleScan=$summary.visible
+        $result.scanHeading=$summary.heading
         $watchers=@(Watcher $app)
         if($watchers.Count -ne 1 -or $watchers[0].CommandLine.IndexOf(('"'+$profile+'"'),[StringComparison]::OrdinalIgnoreCase) -lt 0){throw 'Incorrect active watch profile'}
         $result.watcher=$watchers[0].ProcessId

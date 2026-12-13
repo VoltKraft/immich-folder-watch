@@ -165,7 +165,7 @@ try{
         $report=@{savedValueUnavailable=$true;enteredDraftRevealed=$true;concealedAgain=$true}
     }elseif($mode -eq 'imported'){
         $null=Wait-Label $app @('Stop watching',([string][char]0xdc+'berwachung stoppen')) -Exact
-        $null=Wait-Label $app @('1 unchanged')
+        $null=Wait-Scan $app @{unchanged=1}
         Open-Connection
         Reveal
         Toggle

@@ -148,7 +148,7 @@ try{
     [IO.File]::Copy($archive,$entry)
     $r.reconfirmed=Signature $entry
     Toggle-Control @('Overview',$env:IFW_REPEAT_OVERVIEW_DE) $false
-    $null=Wait-LabelText $app @('4 unchanged')
+    $null=Wait-Scan $app @{unchanged=4}
     Toggle-Control @('Settings','Einstellungen') $false
     Open-Prompt
     Press $confirm
@@ -161,8 +161,11 @@ try{
     try{
         if(-not $activation.WaitForExit(15000) -or $activation.ExitCode -ne 0){throw 'Ordinary foreground activation failed'}
     }finally{$activation.Dispose()}
-    $r.scan=Wait-LabelText $app @('4 unchanged')
-    if(-not $r.scan.Contains('0 uploaded') -or (Check-Watcher).ProcessId -ne $watch.ProcessId){throw 'Current login repeated transfers or replaced its watcher'}
+    $scan=Wait-Scan $app @{uploaded=0;unchanged=4}
+    $r.scan=$scan.canonical
+    $r.visibleScan=$scan.visible
+    $r.scanHeading=$scan.heading
+    if((Check-Watcher).ProcessId -ne $watch.ProcessId){throw 'Current login replaced its watcher'}
     $r.watcherCommand=$watch.CommandLine
     $r.watcherPid=$watch.ProcessId
     Toggle-Control @('Settings','Einstellungen') $false

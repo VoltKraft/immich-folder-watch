@@ -189,6 +189,9 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
         elif mixed_delete:
             import gnome_mixed_mode_delete
             peer = gnome_mixed_mode_delete.prepare(stack, exe, profile, media)
+        elif failure_notification in ('pending-scan', 'pending-scan-control'):
+            import gnome_scan_notification as gnome_failure_notification
+            peer = gnome_failure_notification.prepare(stack, exe, profile, media)
         elif failure_notification and failure_notification not in ('open', 'previous'):
             import gnome_access_notification
             peer = gnome_access_notification.prepare(stack, exe, profile, media)
@@ -700,7 +703,7 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
                 app = run(command_line, 'desktop-import-reopened.log')
                 return app
             ui = SimpleNamespace(click=click, control=control, worker_pid=worker_pid, snapshot=snapshot,
-                                 wait=wait_for, relaunch=reopen_import)
+                                 wait=wait_for, relaunch=reopen_import, nodes=nodes, access_error=GLib.Error)
             gnome_exclusions.verify(app, exe, profile, filter_trial, peer, output, ui)
             return
         if check_logs:
@@ -1518,7 +1521,14 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
             for event in gate.resume.values():
                 event.set()
             server.transfer_gate = None
-        control('1 uploaded  ·  1 downloaded', ('label',), prefix=True)
+        from types import SimpleNamespace
+        from gnome_scan import ScanLabels, read_last_scan
+        en, de = ScanLabels(), ScanLabels.german_editor(exe)
+        overview = SimpleNamespace(nodes=nodes, access_error=GLib.Error)
+        def completed_scan(language):
+            expected = language.worker(uploaded=1, downloaded=1, unchanged=len(expected_uploads))
+            return read_last_scan(overview, language, expected)
+        english_scan = wait_for(lambda: completed_scan(en), 'completed bidirectional scan')
         assert (both / 'remote.jpg').read_bytes() == sync_flow.EXISTING
         assert server.uploads == [sync_flow.NEW] and server.assets['local-id']['album'] == sync_flow.COLLECTION
         snapshot('bidirectional')
@@ -1526,6 +1536,10 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
 
         click('Settings')
         select('Language', 'Deutsch')
+        click('Übersicht')
+        german_scan = wait_for(lambda: completed_scan(de), 'last completed scan after switching to German')
+        snapshot('bidirectionalGerman')
+        click('Einstellungen')
         click('Änderungen speichern')
         control('Konfiguration gespeichert', ('label',))
         click('Beenden')
@@ -1557,7 +1571,8 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
                    'activityAfterRestart': True, 'uploadAllAfterRestart': True, 'scanAfterRestart': True,
                    'twoWayUploadedBytes': len(sync_flow.NEW), 'twoWayDownloadedBytes': len(sync_flow.EXISTING),
                    'liveFileProgress': ['download', 'upload'], 'activeOperationCounts': True,
-                   'germanAfterRestart': True, 'scanNotification': completed_notice}
+                   'germanAfterRestart': True, 'scanNotification': completed_notice,
+                   'lastScanEnglish': english_scan, 'lastScanGerman': german_scan}
         if check_autostart:
             summary['confirmedXdgAutostartEnableDisable'] = True
         if check_tray:
@@ -1619,6 +1634,7 @@ def main():
                         help='read a transfer in the open log viewer and open the saved directory in GNOME Files')
     large = parser.add_mutually_exclusive_group()
     large.add_argument('--failure-notification', choices=('open', 'access', 'previous', 'delivery', 'delivery-control',
+                       'pending-scan', 'pending-scan-control',
                        'access-first', 'sync-first', 'access-first-control', 'sync-first-control', 'retained'),
                        help='check GNOME notification actions or refuse and restore notification delivery')
     large.add_argument('--download-free-space', choices=('reserve', 'previous', 'paced', 'repeated-control'),

@@ -31,6 +31,7 @@ class GnomeInventoryUidTests(unittest.TestCase):
         self.assertEqual(receipt["sourceRevision"], "a" * 40)
         files = {f.name for f in (area / "trial").iterdir()}
         self.assertEqual(files, self.package.keys() | set(trial.SCRIPTS))
+        self.assertIn("gnome_scan.py", files)
         for name in self.package:
             self.assertFalse((area / "trial" / name).samefile(self.root / name))
             self.assertEqual(receipt["inputs"][name], self.hashes[name])

@@ -84,19 +84,22 @@ public static class RepeatLoginArguments {
     if($mode -in 'confirm','arrival','reopen'){
         $count=if($mode -ceq 'reopen'){4}else{3}
         $clock=Wait-LabelText $app @($env:IFW_REPEAT_CLOCK)
-        $scan=Wait-LabelText $app @("$count unchanged")
-        if(-not $scan.Contains('0 uploaded')){throw 'Repeated a previously mapped original'}
+        $scan=Wait-Scan $app @{uploaded=0;unchanged=$count}
         $watch=@(Watcher $app)
         if($watch.Count -ne 1 -or -not $watch[0].CommandLine.Contains($env:IFW_REPEAT_DEST)){throw 'The watcher did not use the updated destination'}
         $r.watcher=@{pid=$watch[0].ProcessId;command=$watch[0].CommandLine}
         $r.clock=$clock
-        $r.scan=$scan
+        $r.scan=$scan.canonical
+        $r.scanHeading=$scan.heading
+        $r.visibleScan=$scan.visible
         if($mode -ceq 'arrival'){
             $photo=[Convert]::FromBase64String($env:IFW_REPEAT_BYTES)
             $f=[IO.File]::Open($env:IFW_REPEAT_FILE,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None)
             try{$f.Write($photo,0,$photo.Length);$f.Flush($true)}finally{$f.Dispose()}
-            $updated=Wait-LabelText $app @('1 uploaded')
-            $r.arrival=$updated
+            $updated=Wait-Scan $app @{uploaded=1}
+            $r.arrival=$updated.canonical
+            $r.visibleArrival=$updated.visible
+            if($updated.heading -cne $scan.heading){throw 'Overview language changed during transfer'}
         }
     }
     $r.hwnd=$app.MainWindowHandle.ToInt64()

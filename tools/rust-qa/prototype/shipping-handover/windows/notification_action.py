@@ -61,10 +61,12 @@ def trial(gui, home, previous):
                 self.server.statuses.append(200)
             return super().do_GET()
 
-    script = (windows_editor.EDITOR_INPUT + windows_tray.TRAY_NATIVE
-              + (HERE/'launch_controls.ps1').read_text('ascii')
-              + (HERE/'notification_surface.ps1').read_text('ascii')
-              + (HERE/'notification_action.ps1').read_text('ascii'))
+    # Keep the shared observers off the Windows command line.
+    script = windows_editor.EDITOR_INPUT + windows_tray.TRAY_NATIVE + r"""
+foreach($file in @('launch_controls.ps1','notification_surface.ps1','notification_action.ps1')) {
+    . ([ScriptBlock]::Create([IO.File]::ReadAllText((Join-Path $env:IFW_NOTICE_SCRIPTS $file))))
+}
+"""
     with missing_named_album.albums.running_peer(Peer) as peer:
         missing_named_album.initialize(peer)
         peer.statuses = []
@@ -74,7 +76,7 @@ def trial(gui, home, previous):
         saved, = session.call('save', payload=draft)
         assert saved['batchIntervalSeconds'] == 1
         config = (profile/'active/config.yaml').read_bytes()
-        env = dict(os.environ, IFW_OBSERVE_NOTIFICATION='1', IFW_NOTICE_EXPECT=OLD if previous else CURRENT,
+        env = dict(os.environ, IFW_NOTICE_SCRIPTS=str(HERE), IFW_OBSERVE_NOTIFICATION='1', IFW_NOTICE_EXPECT=OLD if previous else CURRENT,
                    IFW_NOTICE_GUI=str(gui), IFW_NOTICE_PROFILE=str(profile), IFW_NOTICE_MEDIA=str(error_path),
                    IFW_NOTICE_AREA=str(home), IFW_NOTICE_OLD=str(int(previous)), IFW_NOTICE_TEST_KEY=download_order.KEY)
         settings = (HERE/'notification_settings.ps1').read_text('ascii')
