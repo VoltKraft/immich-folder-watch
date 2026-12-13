@@ -61,21 +61,32 @@ fn check_link(old: &Value, new: &Value) -> Result<()> {
 /// staged copy already has its own receipt. Use it only to exclude a path,
 /// never to resume the import. An unrelated sibling needs no directory scan.
 pub(super) fn check_unavailable_fence(record: &Value, usage: ImportUse<'_>) -> Result<()> {
-    let mut budget = 4096;
+    let mut budget = 4096_usize;
     let mut receipts = 16_usize;
     let refusal = "Restore the previous import before choosing this directory.";
     // Only a possible generated destination needs sibling receipt checks.
     let mut inspect = |parent: &Path, name: &str| -> Result<()> {
         let directory = Directory::open_root(parent)?;
-        for entry in directory.entries_with_budget(&mut budget)? {
-            if !entry.name.to_str().is_some_and(stage_component) {
-                continue;
+        // A data directory can contain unrelated junctions. Enumerate names
+        // only, then open candidate stages relative to the pinned parent.
+        let mut stages = Vec::new();
+        directory.visit_child_names(|entry| {
+            budget = budget
+                .checked_sub(1)
+                .ok_or_else(|| std::io::Error::other("directory enumeration limit reached"))?;
+            if entry.to_str().is_some_and(stage_component) {
+                // Bound receipt reads to one MiB even in an untrusted parent.
+                receipts = receipts
+                    .checked_sub(1)
+                    .ok_or_else(|| std::io::Error::other(refusal))?;
+                stages.push(entry);
             }
-            // Bound receipt reads to one MiB even in an untrusted parent.
-            receipts = receipts.checked_sub(1).ok_or(refusal)?;
-            let stage = directory.open_directory(&entry.name)?;
+            Ok(())
+        })?;
+        for entry in stages {
+            let stage = directory.open_directory(&entry)?;
             let receipt = read_record(&stage, RECEIPT)?;
-            if stage_name(&receipt)? != entry.name
+            if !shipping::same_spelling(Path::new(stage_name(&receipt)?), Path::new(&entry))?
                 || receipt["destinationId"] != json!(stage.directory_identity()?.to_bytes())
                 || profile::Profile::signature(&stage)? != SIGNATURE
                 || (check_link(record, &receipt).is_ok()
@@ -85,6 +96,9 @@ pub(super) fn check_unavailable_fence(record: &Value, usage: ImportUse<'_>) -> R
             }
         }
 
+        if !directory.same_directory(&Directory::open_root(parent)?)? {
+            return Err(refusal.into());
+        }
         Ok(())
     };
     let mut check = |selected: &Path, media: bool| -> Result<()> {
@@ -115,10 +129,15 @@ pub(super) fn check_unavailable_fence(record: &Value, usage: ImportUse<'_>) -> R
             // changed. Stream only the names, without opening photos or
             // following any children. Ordinary media never spend the budget
             // for inspecting possible successor receipts.
-            for entry in std::fs::read_dir(&base)? {
-                if entry?.file_name().to_str().is_some_and(stage_component) {
-                    return Err(refusal.into());
+            let directory = Directory::open_root(&base)?;
+            directory.visit_child_names(|name| {
+                if name.to_str().is_some_and(stage_component) {
+                    return Err(std::io::Error::other(refusal));
                 }
+                Ok(())
+            })?;
+            if !directory.same_directory(&Directory::open_root(&base)?)? {
+                return Err(refusal.into());
             }
         }
         Ok(())
@@ -138,9 +157,12 @@ pub(super) fn check_unavailable_fence(record: &Value, usage: ImportUse<'_>) -> R
 }
 
 fn stage_component(name: &str) -> bool {
-    name.strip_prefix("ifw-import-")
-        .and_then(|s| s.split_once('-'))
-        .is_some_and(|(pid, ticks)| {
+    const PREFIX: &str = "ifw-import-";
+    let Some((prefix, suffix)) = name.split_at_checked(PREFIX.len()) else {
+        return false;
+    };
+    (prefix == PREFIX || cfg!(windows) && prefix.eq_ignore_ascii_case(PREFIX))
+        && suffix.split_once('-').is_some_and(|(pid, ticks)| {
             [pid, ticks]
                 .iter()
                 .all(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
@@ -415,6 +437,72 @@ impl Previous {
 mod tests {
     use super::*;
     use std::fs;
+
+    #[test]
+    fn stage_names_follow_platform_case_rules_and_require_both_numbers() {
+        assert!(stage_component("ifw-import-42-314"));
+        assert_eq!(stage_component("IfW-ImPoRt-42-314"), cfg!(windows));
+        for ordinary in [
+            "ifw-import-42-summer",
+            "ifw-import--314",
+            "ifw-import-42-",
+            "ifw-import-42-314-1",
+        ] {
+            assert!(!stage_component(ordinary));
+        }
+    }
+
+    #[test]
+    fn offline_fence_checks_the_stage_beside_an_unrelated_link() {
+        let home = std::env::temp_dir().join(format!("ifw-offline-stage-{}", std::process::id()));
+        profile::private_dir(&home).unwrap();
+        let target = home.join("unrelated");
+        fs::create_dir(&target).unwrap();
+        let alias = home.join("alias");
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(&target, &alias).unwrap();
+        #[cfg(windows)]
+        assert!(
+            std::process::Command::new("cmd.exe")
+                .args(["/d", "/c", "mklink", "/J"])
+                .arg(&alias)
+                .arg(&target)
+                .output()
+                .unwrap()
+                .status
+                .success()
+        );
+
+        let base = Directory::open_root(&home).unwrap();
+        let stage_name = if cfg!(windows) {
+            "IfW-ImPoRt-42-314"
+        } else {
+            "ifw-import-42-314"
+        };
+        let stage = base
+            .create_private_directory_new(OsStr::new(stage_name))
+            .unwrap();
+        let pending = home.join("immich-folder-watch-imported-2");
+        let old =
+            json!({"version":1,"destination":home.join("first"),"source":home.join("shipping")});
+        let next = json!({
+            "version":1, "source":old["source"], "destination":pending,
+            "previousSelection":crate::selection::import_token(&old).unwrap(),
+            "previousDestination":old["destination"], "retainedDestinations":[old["destination"]],
+            "stagingName":"ifw-import-42-314", "destinationId":stage.directory_identity().unwrap().to_bytes()
+        });
+        profile::publish_new(&stage, RECEIPT, &serde_json::to_vec(&next).unwrap()).unwrap();
+        profile::publish_new(&stage, MARKER, SIGNATURE).unwrap();
+        let check = |path: &Path| check_unavailable_fence(&old, ImportUse::Directory(path));
+        check(&home.join("immich-folder-watch-imported-42")).unwrap();
+        assert!(check(&pending.join("child")).is_err());
+        assert!(check(&home.join(stage_name).join("child")).is_err());
+        assert!(!pending.exists());
+        drop((stage, base));
+        #[cfg(windows)]
+        fs::remove_dir(alias).unwrap();
+        fs::remove_dir_all(home).unwrap();
+    }
 
     #[test]
     fn earlier_writer_cannot_resume_after_a_durable_retirement_before_the_registry_link() {

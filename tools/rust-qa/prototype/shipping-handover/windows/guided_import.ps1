@@ -35,6 +35,22 @@ function Read-Watcher([Diagnostics.Process]$app) {
     if($found.Count -ne 1 -or $found[0].CommandLine -notmatch $profileArgument){throw 'Wrong monitoring worker after GUI handover'}
     return @{pid=$found[0].ProcessId;command=$found[0].CommandLine}
 }
+function Read-DonorAccess {
+    $path=Join-Path $env:IFW_GUIDED_SOURCE 'config.yaml'
+    $observed=@{}
+    # Use the shipping loader's read and the save access mode. Never create,
+    # truncate or write to the donor, even when the expected guard is absent.
+    foreach($access in 'Read','Write'){
+        try {
+            if($access -eq 'Read'){$null=[IO.File]::ReadAllText($path)}
+            else {[IO.File]::Open($path,[IO.FileMode]::Open,[IO.FileAccess]::Write,[IO.FileShare]::Read).Dispose()}
+            $observed[$access]=0
+        } catch {
+            $observed[$access]=$_.Exception.GetBaseException().HResult -band 65535
+        }
+    }
+    return $observed
+}
 function Open-MinimizedPrompt([Diagnostics.Process]$app) {
     Add-Type -TypeDefinition @'
 using System;
@@ -72,6 +88,8 @@ public static class ImportPromptWindow {
         $second.Dispose()
     }
 }
+$checkDonor=$env:IFW_GUIDED_CHECK_DONOR -eq '1' -and $mode -in 'confirm','reopen'
+if($checkDonor){$access=@{before=Read-DonorAccess}}
 $app=Start-Editor ''
 try {
     $null=$app.Handle
@@ -109,6 +127,7 @@ try {
         $r.clock=$clock
         $r.initialScan=$scan
         $r.watcher=Read-Watcher $app
+        if($checkDonor){$access.monitoring=Read-DonorAccess}
         if($mode -eq 'confirm'){
             $data=[Convert]::FromBase64String($env:IFW_GUIDED_PHOTO)
             $file=[IO.File]::Open($env:IFW_GUIDED_NEW,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None)
@@ -121,7 +140,15 @@ try {
     if($mode -ceq 'reopen' -and $env:IFW_GUIDED_CAPTURE_LOGIN -eq '1'){
         $r.loginShortcut=Check-StartupLink $app -UseUIA
     }
+    if($checkDonor){
+        $access.beforeQuit=Read-DonorAccess
+        if((Read-Watcher $app).pid -ne $r.watcher.pid){throw 'The imported watcher changed before Quit'}
+    }
     Quit-Editor $app
+    if($checkDonor){
+        $access.released=Read-DonorAccess
+        $r.donorAccess=$access
+    }
     $r.exit=$app.ExitCode
     $r|ConvertTo-Json -Compress -Depth 4
 } finally {

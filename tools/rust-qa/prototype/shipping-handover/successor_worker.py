@@ -61,6 +61,10 @@ def case(worker, flush_probe, parent_link=None, *, manual=False):
                 try:
                     sibling = pending.with_name(pending.name + "-independent-" + name)
                     run("--profile", sibling, "describe")
+                    # A link unrelated to the stage must not make all other
+                    # suggested names in this data directory unavailable.
+                    unrelated = pending.with_name("unrelated-link-" + name)
+                    unrelated.symlink_to(sibling, target_is_directory=True)
                     # Another suggested name is not part of this receipt.
                     run("--profile", pending.with_name("immich-folder-watch-imported-42"), "describe")
                     alias = home / ("storage-alias-" + name)
@@ -421,6 +425,7 @@ def trial(worker, flush_probe=None):
     if flush_probe:
         result["reservedBothPathsWithoutPreviousBackups"] = True
         result["reservedBothPathsWithoutPreviousActive"] = True
+        result["independentSuggestedNameBesideLink"] = True
         result["ordinaryBootstrap"] = dict(refusals=2, markerFlushRefusals=2, reopenedExisting=True)
         result["parentFlushes"] = {name: case(worker, flush_probe, name) for name in PARENT_LINKS}
     return result

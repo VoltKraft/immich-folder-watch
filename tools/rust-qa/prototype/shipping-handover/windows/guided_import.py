@@ -19,7 +19,22 @@ CLAIM = REGISTRY/'installed-profile-v1.json'
 PHOTO = MEDIA/'guided-rust.jpg'
 
 
-def observe(mode, gui, clock, *, quit_on_refusal=False, capture_login=None):
+def donor_snapshot():
+    path = SOURCE/'config.yaml'
+    info = path.stat()
+    return dict(ntfsId=info.st_ino, createdNs=info.st_birthtime_ns, modifiedNs=info.st_mtime_ns,
+                attributes=info.st_file_attributes, size=info.st_size, sha256=TRIAL['digest'](path))
+
+
+def verify_donor(observation):
+    free, held = dict(Read=0, Write=0), dict(Read=32, Write=32)
+    if observation['donorAccess'] != dict(before=free, monitoring=held, beforeQuit=held, released=free):
+        raise RuntimeError(f"Unexpected WPF access during guided import: {observation['donorAccess']}")
+    if observation['donorBefore'] != observation['donorAfter'] or not observation['donorBefore']['ntfsId']:
+        raise RuntimeError('The retained WPF configuration or its NTFS metadata changed.')
+
+
+def observe(mode, gui, clock, *, quit_on_refusal=False, capture_login=None, check_donor=False):
     env = dict(os.environ,IFW_LAUNCH_CASE=mode,IFW_LAUNCH_GUI=str(gui),IFW_GUIDED_CLOCK=clock,
                IFW_GUIDED_SOURCE=str(SOURCE),IFW_GUIDED_DEST=str(DEST),IFW_GUIDED_DEFAULT=str(DEFAULT),
                IFW_GUIDED_REGISTRY=str(REGISTRY),IFW_GUIDED_NEW=str(PHOTO),IFW_GUIDED_PHOTO=base64.b64encode(NEW).decode(),
@@ -33,7 +48,14 @@ def observe(mode, gui, clock, *, quit_on_refusal=False, capture_login=None):
         env['IFW_GUIDED_LOGIN_ARCHIVE'] = str(TRIAL['AREA'] / 'previous-login.lnk')
     controls = (HERE/'launch_controls.ps1').read_text(encoding='ascii')
     observer = (HERE/'guided_import.ps1').read_text(encoding='ascii')
-    return TRIAL['WINDOWS']['run_ps'](EDITOR + controls + observer,env=env,timeout=140)
+    env['IFW_GUIDED_CHECK_DONOR'] = '1' if check_donor else '0'
+    if check_donor:
+        before = donor_snapshot()
+    result = TRIAL['WINDOWS']['run_ps'](EDITOR + controls + observer,env=env,timeout=140)
+    if check_donor:
+        result.update(donorBefore=before, donorAfter=donor_snapshot())
+        verify_donor(result)
+    return result
 
 
 def photo(path):

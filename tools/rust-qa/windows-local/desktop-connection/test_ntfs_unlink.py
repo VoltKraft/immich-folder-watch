@@ -93,6 +93,7 @@ class Unlink(unittest.TestCase):
             receipt = trial.stage(root, install.QA, path, 'sha256:'+sha, REVISION, files)
             self.assertTrue(receipt['alignment54'])
             self.assertEqual(receipt['profileMediaSha256'], files['ntfs_profile_media.py'])
+            self.assertIs(receipt['lateLogClaim'], True)
             self.assertEqual(runpy.run_path(str(root/'ntfs_profile_media.py'))['SPELLINGS'], media.SPELLINGS)
             self.assertEqual(set(receipt['harnesses']), set(trial.TESTS))
             self.assertEqual({n for n in files if n.endswith('.exe')}, {target+'.exe' for target in trial.TESTS})
@@ -155,6 +156,22 @@ class Unlink(unittest.TestCase):
             with self.subTest(field=field), self.assertRaises(ValueError):
                 result['profileMedia'] = dict(observation, **{field: altered})
                 install.validate_result(inputs, desktop, result)
+        result['profileMedia'] = observation
+        inputs['unlinkWorkspace']['lateLogClaim'] = True
+        with self.assertRaises(KeyError):
+            install.validate_result(inputs, desktop, result)
+        logs = {'day.log': [23, '1' * 64]}
+        claim = dict(exit=1, refused=True, before=logs, after=logs, privateDiagnostics=2,
+                     extraUploads=0, claimRemoved=True)
+        result['profileMedia'] = dict(observation, lateClaim=claim)
+        install.validate_result(inputs, desktop, result)
+        for field, altered in [('before', {}), ('exit', 0), ('refused', False), ('privateDiagnostics', 1),
+                               ('after', {'day.log': [24, '1' * 64]}), ('after', {'day.log': [23, '2' * 64]}),
+                               ('extraUploads', 1), ('claimRemoved', False)]:
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                result['profileMedia'] = dict(observation, lateClaim=dict(claim, **{field: altered}))
+                install.validate_result(inputs, desktop, result)
+        del inputs['unlinkWorkspace']['lateLogClaim']
         result['profileMedia'] = observation
         inputs['files']['ntfs_profile_media.py'] = 'a'*64
         with self.assertRaises(ValueError):

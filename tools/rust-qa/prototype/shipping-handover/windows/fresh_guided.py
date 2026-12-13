@@ -128,7 +128,7 @@ def seal(seed, editor, *, capture_login=False, desktop_return=None, hot=None):
     if desktop_return:
         retain(desktop_return['pending_photo'](AREA))
     with TRIAL['peer'](seed['port'], 'guided-rust-asset') as server:
-        imported = GUIDED['observe']('confirm', editor, clock(seed['before']))
+        imported = GUIDED['observe']('confirm', editor, clock(seed['before']), check_donor=True)
         rows = TRIAL['rows'](ACTIVE, stopped=True)
         old, new = rows['sync_entries']
         assert old == seed['before']['sync_entries'][0]
@@ -141,7 +141,7 @@ def seal(seed, editor, *, capture_login=False, desktop_return=None, hot=None):
             proof = hot['interrupt'](DEST, WORK/'hot-journal-control/immich-folder-watch-worker.exe',
                                      rows, TRIAL['rows'], GUIDED['PHOTO'])
             assert not server.uploads
-        reopened = GUIDED['observe']('reopen', editor, clock(rows), capture_login=token)
+        reopened = GUIDED['observe']('reopen', editor, clock(rows), capture_login=token, check_donor=True)
         again = TRIAL['rows'](ACTIVE, stopped=True)
         assert rows == again and not server.uploads
         if hot:
@@ -276,6 +276,9 @@ def main():
     rejection = saved('rejection', reject)
     removal = msi('remove')
     switched = saved('rust', lambda: seal(seed, editor, capture_login=repeat, desktop_return=desktop_return, hot=hot))
+    for phase in ('imported', 'reopened'):
+        GUIDED['verify_donor'](switched[phase])
+    assert switched['imported']['donorBefore'] == switched['reopened']['donorAfter']
     reinstalled = msi('reinstall')
     retained = AREA / 'original-shipping-profile'
 

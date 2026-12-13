@@ -838,6 +838,26 @@ impl Directory {
         mut before_entry: impl FnMut() -> io::Result<()>,
         mut visit: impl FnMut(Entry) -> io::Result<()>,
     ) -> io::Result<()> {
+        self.visit_child_names(|name| {
+            before_entry()?;
+            if internal_name(&name) {
+                return Ok(());
+            }
+            validate_child(&name)?;
+            let kind = native::entry_info(&self.0.file, &name)?.kind;
+            visit(Entry { name, kind })
+        })
+    }
+
+    /// Stream names from the held directory without inspecting or following children.
+    /// Names include links and reserved entries and do not authorize any operation.
+    /// Use this for exclusion checks, never as a verified media inventory. A matching
+    /// child must still be opened through the same directory. The callback must not
+    /// start another enumeration on this handle.
+    pub fn visit_child_names(
+        &self,
+        mut visit: impl FnMut(OsString) -> io::Result<()>,
+    ) -> io::Result<()> {
         #[cfg(windows)]
         let _scan = self
             .0
@@ -848,13 +868,7 @@ impl Directory {
             if name == "." || name == ".." {
                 return Ok(());
             }
-            before_entry()?;
-            if internal_name(&name) {
-                return Ok(());
-            }
-            validate_child(&name)?;
-            let kind = native::entry_info(&self.0.file, &name)?.kind;
-            visit(Entry { name, kind })
+            visit(name)
         })
     }
 }
@@ -1226,6 +1240,33 @@ mod identity_tests {
         fs::remove_dir_all(fixture.0.join(".ifw-internal-other")).unwrap();
         fs::DirBuilder::new().mode(0o700).create(&cache).unwrap();
         assert!(held.verify(&root).is_err());
+    }
+
+    #[test]
+    fn child_name_filter_keeps_the_open_parent_and_propagates_interruptions() {
+        let fixture = test_support::Synthetic::new();
+        let root = fixture.root();
+        let original = fixture.0.join("original");
+        std::fs::create_dir(&original).unwrap();
+        let held = root.open_directory(OsStr::new("original")).unwrap();
+        std::fs::write(original.join("kept"), b"synthetic").unwrap();
+        #[cfg(target_os = "linux")]
+        {
+            std::fs::rename(&original, fixture.0.join("moved")).unwrap();
+            std::fs::create_dir(&original).unwrap();
+            std::fs::write(original.join("replacement"), b"unrelated").unwrap();
+        }
+        assert!(
+            held.visit_child_names(|_| Err(io::Error::other("stop")))
+                .is_err()
+        );
+        let mut names = Vec::new();
+        held.visit_child_names(|name| {
+            names.push(name);
+            Ok(())
+        })
+        .unwrap();
+        assert_eq!(names, [OsString::from("kept")]);
     }
 
     #[test]

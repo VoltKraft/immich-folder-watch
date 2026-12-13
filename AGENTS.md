@@ -353,6 +353,11 @@ For a second import after newer .NET transfers, exercise the
 and the [local Windows handover](tools/rust-qa/prototype/shipping-handover/windows/README.md#import-again-after-returning-to-wpf).
 Verify the former profile and its backups, the new transfer clock, refusal of
 the previous login selection and an ordinary restart after one new upload.
+For changes to import reservations, also check an unrelated link beside
+the proposed destination, both missing predecessor directories and the
+[late log reservation](tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md#keep-private-profiles-out-of-media-cleanup).
+After WPF removal, compare access to the original configuration before,
+during and after each imported Windows session.
 For the previous login entry, check cancellation and explicit removal in
 Settings on both x64 desktops. Preserve an entry replaced during confirmation,
 then verify the current generation starts from its own login entry.

@@ -75,7 +75,7 @@ def stage(job, qa, archive, expected, revision, files):
         shutil.copyfile(source, job/source.name)
         files[source.name] = digest(job/source.name)
     return dict(archiveSha256=sha, compilerSha256=manifest['compilerSha256'], harnesses=selected,
-                alignment54=True, profileMediaSha256=files['ntfs_profile_media.py'])
+                alignment54=True, lateLogClaim=True, profileMediaSha256=files['ntfs_profile_media.py'])
 
 
 def verify_names(names, *, alignment54=False):
@@ -179,7 +179,9 @@ def verify(inputs, report):
             or 'profileMedia' in report):
         if inputs['unlinkWorkspace']['profileMediaSha256'] != inputs['files']['ntfs_profile_media.py']:
             raise ValueError('Different NTFS profile observer in the workspace receipt.')
-        runpy.run_path(str(HERE/'ntfs_profile_media.py'))['verify'](report['profileMedia'], inputs['files']['app/'+WORKER])
+        runpy.run_path(str(HERE/'ntfs_profile_media.py'))['verify'](
+            report['profileMedia'], inputs['files']['app/'+WORKER],
+            late_claim=inputs['unlinkWorkspace'].get('lateLogClaim', False))
     # Original workspace receipts predate the alignment comparison.
     verify_names(report['names'], alignment54=inputs['unlinkWorkspace'].get('alignment54', False))
     for case in CASES:

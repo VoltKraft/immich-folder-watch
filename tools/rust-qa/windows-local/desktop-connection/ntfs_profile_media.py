@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import platform
+import queue
 import runpy
 import subprocess
 import threading
@@ -25,7 +26,7 @@ def original(name):
     return f'# Synthetic NTFS private fixture {name}\n'.encode()
 
 
-def verify(report, worker):
+def verify(report, worker, *, late_claim=False):
     if (report['workerSha256'] != worker or report['refused'] != {n: list(DRAFT) for n in SPELLINGS}
             or report['savedRefused'] != list(SAVED) or report['protectedConnections'] != 0
             or report['settingsUnchanged'] is not True or report['fixturesRemoved'] is not True
@@ -37,6 +38,15 @@ def verify(report, worker):
         before, after, digest = report['private'][name]
         if not before or before != after or digest != hashlib.sha256(original(name)).hexdigest():
             raise ValueError(f'Changed private data in {name}.')
+    if late_claim or 'lateClaim' in report:
+        claim = report['lateClaim']
+        if (claim['exit'] != 1 or claim['privateDiagnostics'] != 2 or not claim['before']
+                or claim['before'] != claim['after'] or claim['claimRemoved'] is not True
+                or claim['extraUploads'] != 0 or claim['refused'] is not True):
+            raise ValueError('The worker did not protect the newly reserved log directory.')
+        for identity, digest in claim['before'].values():
+            if not identity or len(digest) != 64 or len(bytes.fromhex(digest)) != 32:
+                raise ValueError('Expected the NTFS identity and digest of each external log.')
 
 
 class Peer(ThreadingHTTPServer):
@@ -154,6 +164,65 @@ def exercise(area, worker, env, peer, key, media, files, spellings):
                 uploads=[hashlib.sha256(data).hexdigest() for data in peer.uploads])
 
 
+def late_log_claim(area, worker, env, peer, key, local):
+    """Reserve an already active log directory after the first healthy report."""
+    registry = local/'immich-folder-watch-imports'
+    profile, media = area/'log-profile', area/'log-inbox'
+    target = area/'claimed'
+    logs = target/'logs'
+    media.mkdir()
+    command = [worker, '--profile', profile]
+    draft = json.loads(subprocess.check_output([*command, 'describe'], env=env, timeout=30))
+    draft.update(serverUrl=f'http://127.0.0.1:{peer.server_port}/api', apiKey=key, allowInsecureHttp=True,
+                 batchIntervalSeconds=1, sources=[dict(path=str(media), mode='uploadAll', extensions=['.jpg'])])
+    draft['logging'].update(target='file', level='Information', logDirectory=str(logs))
+    subprocess.run([*command, 'save'], env=env, input=json.dumps(draft), text=True, capture_output=True,
+                   timeout=30, check=True)
+
+    def snapshot():
+        return {p.name: [p.stat().st_ino, hashlib.sha256(p.read_bytes()).hexdigest()] for p in logs.glob('*.log')}
+
+    count = len(peer.uploads)
+    with ExitStack() as stack:
+        # Fail if the account has an existing registry. Never replace a donor.
+        registry.mkdir(mode=0o700)
+        stack.callback(registry.rmdir)
+        pending = registry/'pending.json'
+        claim = registry/'installed-profile-v1.json'
+        with subprocess.Popen([*command, 'watch'], env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                              stderr=subprocess.PIPE, encoding='utf-8') as watcher:
+            try:
+                first = queue.Queue(maxsize=1)
+                reader = threading.Thread(target=lambda: first.put(watcher.stdout.readline()), daemon=True)
+                reader.start()
+                if json.loads(first.get(timeout=30))['failed'] != 0:
+                    raise RuntimeError('Expected a healthy first scan before log reservation.')
+                reader.join()
+                before = snapshot()
+                if not before:
+                    raise RuntimeError('No initial external log.')
+                with pending.open('x', encoding='utf-8') as stream:
+                    stack.callback(pending.unlink, missing_ok=True)
+                    json.dump(dict(version=1, destination=str(target), retainedDestinations=[],
+                                   stagingName='ifw-import-1234-5678'), stream)
+                pending.rename(claim)
+                stack.callback(claim.unlink)
+                watcher.wait(timeout=30)
+                stdout, stderr = watcher.communicate(timeout=5)
+                if key in stdout + stderr:
+                    raise RuntimeError('Worker printed the synthetic key during log reservation.')
+                refused = 'separate directories' in json.loads(stderr)['error']
+            finally:
+                if watcher.poll() is None:
+                    watcher.kill()
+                    watcher.wait(timeout=10)
+    private = b''.join(p.read_bytes() for p in (profile/'active/activity').glob('*.log'))
+    diagnostics = sum(item + b' Configured log directory unavailable.' in private
+                      for item in (b'Folder monitoring stopped.', b'Worker operation failed.'))
+    return dict(exit=watcher.returncode, refused=refused, before=before, after=snapshot(),
+                privateDiagnostics=diagnostics, claimRemoved=not registry.exists(), extraUploads=len(peer.uploads)-count)
+
+
 def trial(area, worker, env):
     work = Path(r'C:\ifw-ui')
     local = Path(r'C:\Users\ifw-ui\AppData\Local')
@@ -175,6 +244,7 @@ def trial(area, worker, env):
         threading.Thread(target=peer.serve_forever, daemon=True).start()
         stack.callback(peer.shutdown)
         result = exercise(area, worker, env, peer, flow['KEY'], media, files, paths)
+        result['lateClaim'] = late_log_claim(area, worker, env, peer, flow['KEY'], local)
     with worker.open('rb') as program:
         result['workerSha256'] = hashlib.file_digest(program, 'sha256').hexdigest()
     result['fixturesRemoved'] = all(not path.exists() for path in files.values())

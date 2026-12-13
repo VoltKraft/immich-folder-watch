@@ -65,6 +65,13 @@ the five private file IDs and hashes, and the zero uploads after restart.
 The [service migration and second session](README.md) require their own
 installed package and user sessions.
 
+For workspace receipts with `lateLogClaim`, also compare the external
+logs after the first healthy scan with the files after a new import
+reservation. The test creates a fresh registry only in the disposable
+account. Require the same file IDs and SHA-256 values, no extra transfer
+and both the shutdown and failure lines in the private log. No registry
+may remain after the comparison. Earlier receipts omit this case.
+
 ## Review the guest result
 
 Keep `inputs.json`, `native-ntfs-unlink.json`, `result.json` and

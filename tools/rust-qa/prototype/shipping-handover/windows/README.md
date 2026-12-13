@@ -114,6 +114,15 @@ Its SHA-256 is `f1b7122229b5972bbc0fb62c2284ffafde9e2dc28cd75d68a502a2a55860970f
 
 ### Guided round trip on a fresh Windows desktop
 
+On the current x64 worker check `rust.imported.donorAccess` and
+`rust.reopened.donorAccess` in the fresh guest's handover record.
+The [observer](guided_import.ps1) reads the original configuration
+using .NET and requests write access without writing or truncating it.
+Require success before launch, sharing violation 32 twice while the
+same watcher runs, then success after Quit. The donor file ID, size,
+attributes, creation and modification times and SHA-256 must agree.
+This tests the configuration guard. Keep the two-session test separate.
+
 The [fresh local Windows installer](../../../windows-local/desktop-connection/README.md)
 can run the complete switch in a single disposable standard-user session.
 Use the `guided-handover` trial, the original 3.0.4 x64 release MSI and
