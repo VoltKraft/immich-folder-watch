@@ -1065,6 +1065,103 @@ labels through Tab, Space and Shift+Tab. Two host evidence tests passed.
 A guest run is required. This observer cannot establish screen reader
 speech or input method composition.
 
+### Third Windows performance control at 0bbaf0d7
+
+On the third fresh offline guest, the `engine-logs` directory was
+removed after one retry. A subsequent file disposition failed with
+Win32 error 5 on the first WPF idle trial. The file name and the cause
+of the denial were unavailable. The trial produced no usable reference
+or Rust measurements. Shutdown was acknowledged after 1,144.3 seconds,
+the temporary encrypted disk was removed and the host storage counters
+were unchanged.
+
+The [product observer](../tools/rust-qa/windows-local/desktop-connection/product_budget/README.md)
+at `6e271127` records the relative file name and identity. For that error
+only, it retries the same regular file handle for up to five seconds
+after checking the volume, file ID and type. Unconfirmed cleanup still
+fails the trial. The native comparison needs a fresh guest.
+
+| File under `0bbaf0d7` in `local-1213/checks/win-budget-03/` | SHA-256 |
+| --- | --- |
+| `installation.json` | `0d29c7649e85512d0e08beca8f22b1a4931f770a60438d2a61b558c41c39d28d` |
+| `native-com1-result.json` | `30430d055ea7b7ed931384526f0eac7790bf9f944dfb84e043e5cb74f93cc221` |
+
+### Interrupted copies before registration
+
+Independent review identified two failure cases in the second and third
+imports. Both reproduced with the earlier debug worker `a48a79ea`.
+A failed parent directory flush left an unregistered copy blocking the
+next import. A third import started by `0bbaf0d7` also lost protection
+of its destination when the initial registration went offline, even
+though the second profile retained a readable reservation.
+
+At `a3d2e1df` the worker uses those surviving records only to exclude
+paths. The [Linux x64 controls](../tools/rust-qa/prototype/shipping-handover/README.md#import-an-updated-net-profile-on-gnome)
+used older workers from `448d53b9` and `0bbaf0d7`. The latter preserved
+the original staged directory through recovery with either reservation
+or both. The tests covered incomplete copies, a parent flush failure,
+WAL, media, album and log paths. The 41 worker tests, 77 desktop tests,
+formatting and Clippy passed. The two desktop observer suites ran six
+shared tests and ten Windows tests on Linux. Windows PowerShell syntax
+was checked locally with PowerShell 7.
+
+On GNOME the signed 3.0.4 test desktop and the debug pair completed the
+guided second switch twice. The final run used worker `86867004` and
+editor `b5ffdcfb` by binary SHA-256 prefix. An empty private directory
+simulated interruption before the receipt. The dialog showed the exact
+path and identified the copy to preserve. No watcher started.
+After Quit the observer moved the directory out of the data folder.
+The same inode survived renewed consent, the fourth upload and a restart
+with four unchanged mappings and no further transfers. A link or unsafe
+name receives no move instruction. The worker searches the previous and
+proposed parent directories. An unregistered copy in a third data home
+can remain undiscovered. The updated package and the local Windows
+[guided comparison](../tools/rust-qa/prototype/shipping-handover/windows/README.md#import-again-after-returning-to-wpf)
+still need native verification.
+
+| Evidence under each control's `local-1213/checks/` | SHA-256 |
+| --- | --- |
+| `0bbaf0d7/stage-interruption-02/after.json` | `e0a11de1b64551990a357b3bc54a9b0ce43dc53c05448d372dc10e60c52046ad` |
+| `77569b9f/guided-recovery-01/result.json` | `8883d7c41ff4511302bb281ed6d7f165d408d00be7306a91237d28153c662712` |
+| `77569b9f/guided-recovery-02/result.json` | `557b6183cba0600ae855f9ad5fdca9ca9f093ec0533e7c8293eb3a9949c49e48` |
+
+### Private installer and CodeQL evidence at 77569b9f
+
+All four private packages passed their builds and both experimental ARM64
+targets met the build requirement for [this control](rust/candidate-artifacts.md#first-installer-with-the-rust-process-guard-at-77569b9f).
+The independent [installer comparison](../tools/rust-qa/prototype/msi/inventory.md#private-pair-at-77569b9f)
+found one embedded Rust DLL per architecture, no Util actions and 12
+matching installed files. A separate Linux link reproduced the x64
+guard. The installer package and 13 of 17 file entries still have
+`NOASSERTION` in the concluded license field. The disconnected Windows
+rebuild and remaining license work are open.
+
+At [CodeQL run 49057698519](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49057698519)
+both targets extracted all 241 files without error. Both ran 40 queries.
+The local comparison checked each source against Git and each SARIF file
+against its summary. The [Windows report](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49057698519/artifacts/16653132050)
+had 215 active files and no findings. The [Linux report](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49057698519/artifacts/16654420096)
+had 216 active files and the job failed with three findings. The HTTP
+trace begins at `transfer_tests.rs:246` and reaches `transport.rs:493`.
+The two Digest traces start at `digest_proxy.rs:198` and reach lines
+28 and 29. These findings remain visible. Neither the checked queries
+nor the compatibility behavior changed.
+
+| Target | SHA-256 of results.sarif |
+| --- | --- |
+| Windows x64 | `89f42b2d18319454fb2ab2c82490e849411004989944283a560a4105facd764b` |
+| Linux x64 | `0287e2ce023f57539a66778aac500c35fa47109c699ccddb155d99b786aedf32` |
+
+The tool suite ran 220 tests with five skipped after the temporary
+signing fixture was allowed to start its private agent. Independent
+review of the Windows handover found a path spelling and a retry
+problem in the observer. It now checks both exact drive spellings and
+saves the original directory ID before observing the dialog. Eleven
+Windows observer tests and the PowerShell parse passed locally. The
+older third-import case still needs NTFS evidence. Next, complete the
+private MSI transaction with the two live refusals and repeat native
+checks on the rebuilt pair.
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

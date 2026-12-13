@@ -1,5 +1,11 @@
 # Private x64 candidate checks
 
+The [first MSI pair with the Rust guard](candidate-artifacts.md#first-installer-with-the-rust-process-guard-at-77569b9f)
+uses version 0.2.1948. The x64 ProductCode is
+`{3D7C1986-4D6F-513A-97C6-8191794DD3E5}`. Check 0.2.1932 and the
+standalone 0.1.4 predecessor on separate fresh guests. Use the x64
+0.2.1948 ZIP and its matching receipt for both comparisons.
+
 In both guided second imports, check the interrupted copy before
 confirmation. Compare its path in the dialog and its identity after
 the next restart on [GNOME](../../tools/rust-qa/prototype/shipping-handover/README.md#import-an-updated-net-profile-on-gnome)

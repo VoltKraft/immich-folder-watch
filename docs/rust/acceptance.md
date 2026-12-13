@@ -30,6 +30,13 @@ remain available for follow-up.
 
 ## Candidate build evidence
 
+The [two interruption cases](../status.md#interrupted-copies-before-registration)
+found in independent review reproduced with the earlier debug worker.
+The corrected worker and GNOME desktop passed their local checks at
+`a3d2e1df`. Repeat on both native x64 packages. The [third Windows
+performance comparison](../status.md#third-windows-performance-control-at-0bbaf0d7)
+stopped during WPF cleanup before any Rust measurements.
+
 Both [0.2.1948 MSI inventories](../../tools/rust-qa/prototype/msi/inventory.md#private-pair-at-77569b9f)
 matched the linked packages. The x64 process guard was independently
 rebuilt byte for byte. Full reconstruction, executable provenance and
