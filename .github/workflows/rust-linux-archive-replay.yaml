@@ -16,7 +16,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     env:
-      REVISION: 77569b9fdd139e4f13fece40d4d0cf8a87a6ce1e
+      REVISION: dab7a4d5637924fb013f96e0e300b31bbb11ae06
       NATIVE_TARGET: x86_64-unknown-linux-gnu
       CARGO_HOME: ${{ github.workspace }}/artifacts/rust/cargo-home
       REVIEW: artifacts/rust/combined-profile/runs/candidate
@@ -25,13 +25,13 @@ jobs:
       run:
         shell: bash
     steps:
-      - name: Fetch only the original x64 input archive from run 49057693996
+      - name: Fetch only the original x64 input archive from run 49061683254
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           cd "$RUNNER_TEMP"
-          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16652119149/zip" > inputs.zip
-          echo '54339548c5102389d81e2e0ef81d505af185fec3b614338e0c9fcc0c1f80de70  inputs.zip' | sha256sum --strict --check
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16654820179/zip" > inputs.zip
+          echo '5af61cc5d301b6ba46724a0af2f3962dfe817b88121ec9cda914ec6e781bd872  inputs.zip' | sha256sum --strict --check
 
       - name: Restore one Git commit and the original crate and font caches
         run: |
@@ -111,9 +111,9 @@ jobs:
           kit="$RUNNER_TEMP/inputs/candidate"
           cd "$output"
           sha256sum --strict --check - <<'SUMS'
-          b640c77c2116a2edcc1563f6a409c058f161e1afcf986840008a0e68734be204  portable/immich-folder-watch-linux-x64.tar.gz
-          e41b39013ded9f0bfe6201379a24bd14bfee7326978830905d57753ee885bf6a  flatpak/build.json
-          305da79db3d01f5a3f32e10697efe38b173a5035c6201d21d9f145d40d08e2f3  flatpak/immich-folder-watch.flatpak
+          2cf8fc5a516ec9d64b54b4584f8196dff2b8d5b1b48b9522a97813e5c0d0732b  portable/immich-folder-watch-linux-x64.tar.gz
+          8645e7cace462bb655f700d45022ea2ec262c02acd1659876fdaf7abd9c27cc2  flatpak/build.json
+          0e3709d3657b3a9a2f35110b27c88c185aeecd703848f7022347664665e6f745  flatpak/immich-folder-watch.flatpak
           SUMS
 
           cp "$kit"/{project.pack,originals.tar,native-packages.txt,SHA256SUMS} .

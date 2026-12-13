@@ -1,5 +1,13 @@
 # Private x64 candidate checks
 
+Use the [0.2.1965 packages](candidate-artifacts.md#import-interruption-control-at-dab7a4d5)
+to reproduce the two [interrupted imports](../status.md#two-further-import-interruptions-at-dab7a4d5).
+On the replacement worker, repeat the [Linux flush and WAL trials](../../tools/rust-qa/prototype/shipping-handover/README.md#import-an-updated-net-profile-on-gnome)
+and the [Windows second import](../../tools/rust-qa/prototype/shipping-handover/windows/README.md#import-again-after-returning-to-wpf).
+Verify the two pre-index records separately when the other one is
+damaged. Check both names before registration with the original claim
+set aside. Preserve the private copy and repeat the consent check.
+
 The [first MSI pair with the Rust guard](candidate-artifacts.md#first-installer-with-the-rust-process-guard-at-77569b9f)
 uses version 0.2.1948. The x64 ProductCode is
 `{3D7C1986-4D6F-513A-97C6-8191794DD3E5}`. Check 0.2.1932 and the

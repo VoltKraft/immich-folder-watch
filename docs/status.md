@@ -1236,6 +1236,112 @@ passed for `77569b9f`. The two [Windows compiler images](../tools/rust-qa/protot
 for that control matched. The private MSI source image was prepared
 separately. Neither preparation establishes a successful Windows rebuild.
 
+### Two further import interruptions at dab7a4d5
+
+Independent review identified two paths that could admit an ordinary
+child profile. Both reproduced on the unmodified Linux x64 package,
+with disposable profiles and isolated namespaces. In both tests
+`--profile <destination>/child describe` returned success. The
+child could occupy the name required to publish a preserved copy.
+Neither test showed an overwrite of the original or a second writer
+on its database. Keep `dab7a4d5` as a comparison package.
+
+- For the old `0bbaf0d7` worker, interrupt the third transfer of
+  settings after the retirement record is visible. Keep the chain
+  connected and set the private copy aside. Damage the root
+  reservation while leaving the active record intact. The original
+  check discarded the active record when their joint validation
+  failed. The root-only fallback then read the damaged file again.
+- For the current worker, interrupt the parent flush before the third
+  reservation. The original registration is temporarily unavailable,
+  while the second link and the new private copy remain. The worker
+  checked known reservations but skipped the search beside the
+  proposed destination. The earlier second-import trial did not cover
+  this combination.
+
+The [Linux trial](../tools/rust-qa/prototype/shipping-handover/README.md#import-an-updated-net-profile-on-gnome)
+now keeps both old workers and includes these interruptions, the
+converse damaged record, media and log paths, a missing staging receipt
+and a first copy with no claim. The first-claim case uses the original
+directory returned to its staging name. Check the preserved directory
+and review the offer again. Do not recover from a private copy without
+its own validated registration.
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49061683255)
+and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49061683254)
+passed for both architectures, including both installer inventories
+and both Linux x64 GNOME jobs. The experimental Windows ARM64
+[backup](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49061683244/job/150914525813)
+and [activation](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49061683279/job/150914525696)
+observations failed during WPF shutdown. The other two activation
+jobs passed. These runtime observations are separate from ARM64
+build acceptance.
+
+### Windows inventory observation at 77569b9f
+
+On the fourth native attempt the signed WPF desktop completed the first
+idle measurement. The observer recorded nine metrics. Two directories
+with error 145 each needed two retries. One file with error 5 needed one
+retry. All three original handles accepted disposition. The WPF PID
+disappeared on the first additional process check.
+
+The first 100,000-file WPF scan reached the observer's 120-second limit
+before it recognized a completed reconciliation. The ETW controller
+also reported a missing trace stop on cleanup. There are no scan metrics,
+fixed WPF budget or Rust measurements. Do not infer a product regression
+from the observation timeout. The guest acknowledged shutdown after
+1,301.8 seconds and the host removed the encrypted disk. Btrfs counters
+were unchanged.
+
+| File under `77569b9f` in `local-1213/checks/win-budget-04/` | SHA-256 |
+| --- | --- |
+| `installation.json` | `1e638070a3e5b02f7542b8acaf431cc0a814d6c5fa3b33ac8fe3c7be11aad0c1` |
+| `native-com1-result.json` | `72248bd5c4447f2226ba6e78c5f14e8e597c85f4198e3da3444652fc50855b2a` |
+
+### Reservation checks after b8c4dd57
+
+The worker now treats each valid predecessor record as an exclusion,
+including when the records disagree. Admission and resumption still
+require agreement. When the registry is disconnected, the worker
+checks for a private copy beside the selected directory. A first copy
+can also survive before the first registration exists. Its recovery
+dialog takes precedence over the nonblocking warning for an unusable
+.NET donor. A directory without a matching claim cannot be promoted
+to an active profile. Keep the original and the private copy.
+The earlier limit still applies when a third data location leaves the
+interrupted copy outside all known and selected directories.
+
+The Linux debug worker passed the two new cases with media, log and
+explicit profile paths. The original `0bbaf0d7` stage resumed with its
+original inode after the damaged records were restored. The trial with
+`448d53b9`, the first copy, refusal of a linked stage and the updated
+WAL-only donor passed. The guided GNOME repeat import preserved inode
+3360, refused all six offline attempts and reopened four unchanged
+files with no failed, pending or repeated transfers. The native Windows
+comparison at `e699d7c0` still needs the replacement package. Its
+host tests check the expected 28 refusals and two positive controls.
+
+Formatting, Clippy, 41 worker tests and four default-profile tests passed.
+The tool suite ran 220 tests, five skipped. The handover, installer and
+Windows offline test suites passed 15, 51 and 61 tests respectively.
+The tightened installer inventory at `9f1f9e81` also matched both
+archived 0.2.1948 packages for language, Restart Manager and five
+action conditions. Review used the original OLE tables because the
+host lacks `msiinfo`. The companion archives were checked separately.
+
+| File under `dab7a4d5` in `local-1213/checks/reservations-02/` | SHA-256 |
+| --- | --- |
+| `bin/immich-folder-watch-worker` | `a774d42d3b8300b3d5d4f08af9903a4b3fe69f0aa0cd994c911e36d6eed9b025` |
+| `successor-flush.json` | `1a81873ce53af1f7ec54d04994dcb75c3ad48842e0f8dab3a7bdf562c603633a` |
+| `successor-wal.json` | `509c6d5668ca1db24653b2c683e842b2543bb06f2fbe2f660063406aa9787a99` |
+| `guided-second/result.json` | `57e943ba5f1c2c3c59a8f512c5fb9f9184ff325ebbe524eaa7efa14751d5fe1b` |
+
+With the original `dab7a4d5` Linux package, Job Notebook, the delayed
+permission response, appearance, login startup, startup settings,
+tray and log viewer passed on private GNOME displays. The tray and
+log viewer ran after the Windows measurement. Repeat these checks on
+the selected package.
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

@@ -19,8 +19,8 @@ establish that the Rust release package built successfully.
 
 | Experimental target | Required build | Rust release evidence |
 | --- | --- | --- |
-| Windows ARM64 | ARM64 MSI | [Private build and inventory](candidate-artifacts.md#first-installer-with-the-rust-process-guard-at-77569b9f) passed at `77569b9f` |
-| Linux ARM64 | aarch64 Flatpak | [Private build and reimport](candidate-artifacts.md#first-installer-with-the-rust-process-guard-at-77569b9f) passed at `77569b9f` |
+| Windows ARM64 | ARM64 MSI | [Private build and inventory](candidate-artifacts.md#import-interruption-control-at-dab7a4d5) passed at `dab7a4d5` |
+| Linux ARM64 | aarch64 Flatpak | [Private build and reimport](candidate-artifacts.md#import-interruption-control-at-dab7a4d5) passed at `dab7a4d5` |
 
 Keep ARM64 test failures, unavailable environments and untested behavior
 visible as diagnostics. They do not block release on their own. Never
@@ -29,6 +29,13 @@ native acceptance. The [Windows ARM64 observations](#deferred-windows-arm64-test
 remain available for follow-up.
 
 ## Candidate build evidence
+
+Keep `dab7a4d5` as a control. Two [further interruptions](../status.md#two-further-import-interruptions-at-dab7a4d5)
+allowed an independent child profile to occupy a reserved name. The
+Linux worker at `b8c4dd57` passed both new cases and the first-copy
+trial. Repeat on the rebuilt x64 packages. The [fourth Windows
+performance comparison](../status.md#windows-inventory-observation-at-77569b9f)
+stopped during the first WPF scan. There is no paired budget yet.
 
 The [packaged GNOME trial at dab7a4d5](../status.md#packaged-second-import-at-dab7a4d5)
 passed both registration outages and all six refusals. The preserved
