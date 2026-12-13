@@ -40,6 +40,13 @@ after checking the volume and file ID again. It never removes a new
 child on retry. Inspect `cleanupWaits` for the attempts and the outcome.
 If cleanup fails, the report retains any preceding measurement error.
 
+Between measurements, require the same unlocked console and an empty
+subject list. After the owned job drains, allow up to five seconds
+for its PID and image to disappear from Toolhelp snapshots and record
+`processWaits`. A different subject or a changed console fails the
+comparison immediately. Check the original user's activation state
+again before launching any subject.
+
 The supervisor retains the COM1 evidence in `native-com1-result.json`.
 The host recomputes the comparison using the recorded clocks and job
 samples. Presentation rates require both PID-filtered ETW calibration

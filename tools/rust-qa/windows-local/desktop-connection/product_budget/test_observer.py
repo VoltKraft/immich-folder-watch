@@ -6,7 +6,7 @@ import runpy
 import sys
 from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 
 O = SimpleNamespace(**runpy.run_path(str(Path(__file__).with_name('observer.py'))))
@@ -67,6 +67,44 @@ def report(admitted=True, slow=False):
 
 
 class ObservationTests(unittest.TestCase):
+    def test_waits_for_a_drained_job_but_never_admits_a_visible_process(self):
+        api = Mock()
+        desktop = Mock()
+        desktop.context.return_value = CONSOLE
+        win32 = SimpleNamespace(ordinary_console=lambda c, name: c == CONSOLE)
+        observation = dict(console=CONSOLE, phase='wpf-0-idle')
+        previous = {964: O.WPF.lower()}
+        visible = {964: (321, O.WPF)}
+        def verify():
+            O.check_quiet_console(api, desktop, win32, 'Test', observation, previous)
+        api.processes.side_effect = [visible, {}]
+        with patch.object(O.time, 'sleep'):
+            verify()
+        api.ensure_no_primary.assert_called_once_with('Test')
+        self.assertEqual(observation['processWaits'], [
+            dict(subjects=previous, phase='wpf-0-idle', gone=True, retries=1)])
+        api.processes.side_effect = [visible, visible]
+        with patch.object(O.time, 'monotonic', side_effect=[0, 0, 5]), patch.object(O.time, 'sleep'), \
+                self.assertRaisesRegex(ValueError, 'still visible'):
+            verify()
+        api.processes.side_effect = [{123: (321, O.WPF)}, {964: (321, O.GUI)}]
+        for _ in range(2):
+            with self.assertRaisesRegex(ValueError, 'outside'):
+                verify()
+        desktop.context.return_value = dict(CONSOLE, session=3)
+        with self.assertRaisesRegex(ValueError, 'console'):
+            verify()
+        api.ensure_no_primary.assert_called_once()
+
+    def test_host_rejects_an_unrelated_pid_or_incomplete_process_wait(self):
+        data = report()
+        wait = dict(phase='wpf-0-idle', gone=True, retries=1, subjects={'12340': O.WPF.lower()})
+        for change in (dict(gone=False), dict(retries=0), dict(subjects={'12341': O.WPF.lower()}),
+                       dict(subjects={'12340': O.GUI})):
+            data['processWaits'] = [dict(wait, **change)]
+            with self.assertRaisesRegex(ValueError, 'Unconfirmed process disappearance'):
+                O.verify(INPUTS, DESKTOP, data)
+
     def test_incomplete_profile_cleanup_never_counts_as_a_measurement(self):
         data = report()
         data['cleanupWaits'] = [dict(initialWin32Error=145, dispositionAccepted=False, retries=2, fileId=14)]

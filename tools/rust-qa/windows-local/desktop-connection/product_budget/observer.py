@@ -177,6 +177,19 @@ def verify(inputs, desktop, result):
         check(wait['initialWin32Error'] == 145 and wait['dispositionAccepted'] is True
               and type(wait['retries']) is int and wait['retries'] > 0 and wait['fileId'] > 0,
               'Unconfirmed cleanup of a held directory')
+    for wait in result.get('processWaits', []):
+        subject, number, phase = wait['phase'].split('-')
+        row = result['trials'][subject][int(number)]
+        if phase == 'idle':
+            expected_pids = {str(pid): member['image'].lower() for pid, member in row['members'].items()}
+        else:
+            check(phase == 'scan', 'Unknown process wait phase')
+            expected_pids = {str(row['scan']['guiPid']): GUI if subject == 'rust' else WPF.lower()}
+            if subject == 'rust':
+                expected_pids[str(row['scan']['inventoryPid'])] = WORKER
+        check(wait['gone'] is True and type(wait['retries']) is int and wait['retries'] > 0
+              and wait['subjects'] and wait['subjects'].items() <= expected_pids.items(),
+              'Unconfirmed process disappearance')
     ordinary = runpy.run_path(str(QA / 'windows-desktop/win32.py'))['ordinary_console']
     check(all(ordinary(result[key], 'Default') and result[key]['session'] == desktop['session']
               for key in ('console', 'returnedConsole')), 'The measurement console changed')
@@ -438,6 +451,33 @@ def load_modules():
     return (rec, native, fixture, scan), win32
 
 
+def check_quiet_console(api, desktop, win32, sid, report, previous):
+    """Wait only for the last drained job to disappear from Toolhelp snapshots."""
+    started = time.monotonic()
+    retry = None
+    while True:
+        context = desktop.context()
+        if not win32.ordinary_console(context, 'Default') or context['session'] != report['console']['session']:
+            report['unexpectedConsole'] = context
+            raise ValueError('The original ordinary console is no longer unlocked and active')
+        subjects = {pid: name.lower() for pid, (_, name) in api.processes().items()
+                    if name.lower() in (WPF.lower(), GUI, WORKER)}
+        if not subjects:
+            api.ensure_no_primary(sid)
+            if retry is not None:
+                retry['gone'] = True
+            return
+        if not subjects.items() <= previous.items():
+            report['unexpectedSubjects'] = subjects
+            raise ValueError('A subject outside the previous job is present')
+        if retry is None:
+            retry = dict(subjects=subjects, phase=report['phase'], retries=0, gone=False)
+            report.setdefault('processWaits', []).append(retry)
+        check(time.monotonic() - started < 5, 'The previous job is still visible in the process list')
+        retry['retries'] += 1
+        time.sleep(.05)
+
+
 def measure(editor, work, report):
     policy = rules()
     ref = reference()
@@ -446,13 +486,12 @@ def measure(editor, work, report):
     desktop, api = win32.Desktop(), native.Win32()
     sid = native.sid()
     report.update(console=desktop.context(), frequency=api.frequency, trials={'wpf': [], 'rust': []})
+    previous = {}
 
     def idle_console():
         known_folders(native)
-        api.ensure_no_primary(sid)
-        check(win32.ordinary_console(desktop.context(), 'Default')
-              and not any(name.lower() in (WPF.lower(), GUI, WORKER) for _, name in api.processes().values()),
-              'Expected an unlocked ordinary console with no existing subjects')
+        check_quiet_console(api, desktop, win32, sid, report, previous)
+        previous.clear()
 
     idle_console()
     wpf, report['installedProduct'] = ref.installed_app()
@@ -507,6 +546,7 @@ def measure(editor, work, report):
                 report['phase'] = f'{subject}-{number}-idle'
                 rows.append(trial(modules, api, subject, image, area / report['phase'], endpoint, sid, client,
                                   report['cleanupWaits']))
+                previous.update({int(pid): item['image'].lower() for pid, item in rows[-1]['members'].items()})
                 if 'scanUnavailable' not in report:
                     idle_console()
                     report['phase'] = f'{subject}-{number}-scan'
@@ -519,6 +559,9 @@ def measure(editor, work, report):
                         if scan.get('phase') not in ('streaming decode', 'qualification') or native.CleanupUnconfirmed.in_chain(error):
                             raise
                         scan['error'] = f'{type(error).__name__}: {error}'[:500]
+                    previous[scan['guiPid']] = image.name.lower()
+                    if subject == 'rust':
+                        previous[scan['inventoryPid']] = WORKER
             if subject == 'wpf':
                 report['budget'] = freeze(rows, policy)
                 budget.write_bytes(encoded(report['budget']))
