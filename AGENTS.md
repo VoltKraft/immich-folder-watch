@@ -360,6 +360,9 @@ For [loss of the first registration](tools/rust-qa/prototype/shipping-handover/R
 keep the original upload in flight. Compare the number of submitted
 originals, acknowledgements and retained mappings with the older worker.
 Check both the default and a chosen destination before registration.
+Use `--case manual` for a published custom name, including a change
+of data home during the request and a stopped writer. Use `--case crowded`
+after a refused first import with 4,097 unrelated files.
 For [interrupted successor imports](tools/rust-qa/prototype/shipping-handover/README.md#import-an-updated-net-profile-on-gnome),
 repeat the reservation flush failure and change the data home. Compare
 both earlier confirmations with the same staged copy and a restored

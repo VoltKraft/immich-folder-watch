@@ -2,7 +2,8 @@
 
 Run in a private Bubblewrap network namespace with only loopback, a tmpfs /tmp and
 read-only copies of the worker, this script, connection_stop.py and connection_status.py.
-Use --control only for a predecessor without a second copy of the first claim.
+The default --control needs an older worker without a second copy of the first claim.
+For --case manual and --case crowded the control is the first worker with that second record.
 """
 import argparse
 from contextlib import closing, contextmanager
@@ -143,7 +144,7 @@ def parked(*paths):
                 target.rename(source)
 
 
-def trial(home, worker, peer, control):
+def trial(home, worker, peer, control, manual=False):
     env = private_environment(home)
     data = Path(env['XDG_DATA_HOME'])
     media = home/'media'
@@ -189,21 +190,31 @@ def trial(home, worker, peer, control):
     def confirm(proposal):
         return call('--profile', proposal['destination'], 'import-legacy', donor, '--expect-offer', proposal['token'])
 
-    first = offer()['importOffer']
-    accepted = confirm(first)
-    previous = Path(first['destination'])
-    assert previous == data/'immich-folder-watch-imported'
+    if manual:
+        previous = data/'My personal copy'
+        accepted = call('--profile', previous, 'import-legacy', donor)
+        accepted['selection'] = call('select-profile')['selection']
+        assert accepted['importedProfile']['destination'] == str(previous)
+    else:
+        first = offer()['importOffer']
+        accepted = confirm(first)
+        previous = Path(first['destination'])
+        assert previous == data/'immich-folder-watch-imported'
     assert accepted['importedProfile'] == json.loads(claim.read_bytes())
-    assert witness.is_file() != control
+    assert witness.is_file() == (manual or not control)
+    if manual:
+        assert witness.read_bytes() == claim.read_bytes()
     selected = dict(path=str(previous), selection=accepted['selection'])
     assert offer() == selected and snapshot(donor) == original
     registered = snapshot(store)
-    second = data/'immich-folder-watch-imported-2'
+    second = data/('immich-folder-watch-imported' if manual else 'immich-folder-watch-imported-2')
     photo = media/'one-private-pixel.png'
     photo.write_bytes(PNG)
     images = snapshot(media)
     first_gate, second_gate = peer.gates
     observations = {}
+    if manual:
+        observations['manualPublishedSibling'] = True
 
     independent = ('--profile', home/'independent', 'describe')
     sibling = call(*independent)['profileId']
@@ -218,6 +229,10 @@ def trial(home, worker, peer, control):
                     call('select-profile', *options, refused=True, other_home=True)
             call('--profile', previous/'child', 'describe', refused=True)
             call('--profile', second, 'import-legacy', donor, refused=True)
+            if manual and changed_home:
+                # The alternate destination has no sibling from which to infer the held writer.
+                call('--profile', alternate/second.name, 'import-legacy', donor, refused=True, other_home=True)
+                assert call(*independent, other_home=True)['profileId'] == sibling
             assert call(*independent)['profileId'] == sibling
             assert list(map(snapshot, roots)) == before
             observations[label] = dict(refusedSelection=True, refusedBackground=True, refusedOffer=True,
@@ -229,8 +244,10 @@ def trial(home, worker, peer, control):
     with watching(worker, env, previous, accepted['selection'], first_gate) as original_process:
         before = snapshot(previous)
         if control:
-            # Leave the published profile and its live writer in place. Only the claim disappears.
-            with parked(claim):
+            # For a custom name simulate a lost legacy registration by removing both
+            # records. Keep the published directory and live writer in the same data home.
+            records = (claim, witness) if manual else (claim,)
+            with parked(*records):
                 stale = offer()['importOffer']
                 assert not stale['resume'] and 'previousDestination' not in stale
                 assert stale['destination'] == str(second) and stale['source'] == str(donor)
@@ -249,10 +266,12 @@ def trial(home, worker, peer, control):
                                                             sameOriginalSentTwice=True, secondAcknowledged=False)
                 # Retain this controlled second copy separately and restore the original claim.
                 claim.rename(home/'competing-claim')
+                if manual:
+                    assert witness.read_bytes() == (home/'competing-claim').read_bytes()
+                    witness.rename(home/'competing-witness')
             call('--profile', second, '--expect-profile', replacement['selection'], 'describe', refused=True)
-            # Publishing the competing claim also creates a private staging
-            # directory for the registry transaction. Only the old worker
-            # may add this empty directory. Every original entry must match.
+            # The competing registry transaction also creates one empty
+            # staging directory. Every original entry must still match.
             after = snapshot(store)
             assert all(after[path] == item for path, item in registered.items())
             created, = after.keys() - registered.keys()
@@ -264,7 +283,7 @@ def trial(home, worker, peer, control):
                 assert offer() == selected
                 observations['olderRegistrationAccepted'] = True
             refuse('missingClaim', (claim,), True)
-            refuse('missingBoth', (claim, witness), False)
+            refuse('missingBoth', (claim, witness), manual)
 
         assert original_process.poll() is None and locked(previous)
         assert not first_gate.accept_upload.is_set()
@@ -284,6 +303,10 @@ def trial(home, worker, peer, control):
     reopened = call('scan')
     assert reopened['unchanged'] == 1
     assert not any(reopened[k] for k in ('uploaded', 'downloaded', 'pending', 'failed'))
+    if manual and not control:
+        # With both writers stopped, only the published custom sibling can veto reuse.
+        assert not locked(previous)
+        refuse('missingBothAfterStop', (claim, witness), False)
     assert database(previous) == (rows, clocks) and snapshot(media) == images
     assert snapshot(donor) == original and snapshot(store) == registered
     assert peer.count == (2 if control else 1) and not peer.unexpected.is_set()
@@ -293,16 +316,82 @@ def trial(home, worker, peer, control):
                 originalMediaPreserved=True, donorPreserved=True)
 
 
+def crowded(home, worker, control):
+    """Keep the empty registry left by a real refusal, then exercise unrelated names."""
+    env = private_environment(home)
+    data = Path(env['XDG_DATA_HOME'])
+    default = data/'immich-folder-watch-prototype'
+    independent = data/'new independent profile'
+    donor = home/'.var/app/io.github.voltkraft.immich-folder-watch/config/immich-folder-watch'
+    donor.mkdir(mode=0o700, parents=True)
+    (donor/'config.yaml').write_text('logging: {target: file}\n', encoding='utf-8')
+    store = home/'.local/share/immich-folder-watch-imports'
+
+    def call(*args, error=None):
+        run = subprocess.run([worker, *args], env=env, capture_output=True, timeout=15)
+        assert run.returncode == int(error is not None), (args, run.returncode)
+        if error is not None:
+            assert not run.stdout and error in json.loads(run.stderr)['error']
+            return
+        return json.loads(run.stdout)
+
+    first = call('describe')
+    before = snapshot(default), snapshot(donor)
+    assert not store.exists()
+    call('--profile', default, 'import-legacy', donor, error='Existing profiles are preserved')
+    assert (store/'writer.lock').is_file() and not list(store.glob('*.json'))
+    assert not list(data.glob('ifw-import-*'))
+    assert (snapshot(default), snapshot(donor)) == before
+    registry = snapshot(store)
+    ordinary = dict(path=str(default), selection='default')
+    explicit = ('--profile', independent)
+    assert call('select-profile') == ordinary
+    assert call(*explicit, 'select-profile') == dict(path=str(independent), selection=None)
+    assert not independent.exists()
+    for i in range(4097):
+        (data/f'unrelated-{i:04d}').touch(exist_ok=False)
+    files = snapshot(data)
+    error = 'directory enumeration limit reached' if control else None
+    selected = call('select-profile', error=error)
+    scheduled = call('select-profile', '--background', error=error)
+    reopened = call('describe', error=error)
+    private = call(*explicit, 'describe', error=error)
+    if control:
+        assert not independent.exists()
+        # Verify the original profile is intact despite the failed implicit launch.
+        assert call('--profile', default, 'describe')['profileId'] == first['profileId']
+    else:
+        assert selected == scheduled == ordinary
+        assert reopened['profileId'] == first['profileId'] and reopened['revision'] == first['revision']
+        assert private['profileId'] != first['profileId']
+        assert call(*explicit, 'describe')['profileId'] == private['profileId']
+    after = snapshot(data)
+    assert {k: v for k, v in after.items() if k.parts[0] != independent.name} == files
+    assert snapshot(store) == registry and (snapshot(default), snapshot(donor)) == before
+    return dict(control=control, unrelatedFiles=4097, occupiedFirstImportRefused=True,
+                implicitOpened=not control, backgroundSelected=not control, independentOpened=not control,
+                enumerationLimitRefusals=4 if control else 0, originalProfilePreserved=True,
+                donorAndRegistryPreserved=True, unrelatedFilesPreserved=True)
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('worker', type=Path)
-    parser.add_argument('--control', action='store_true', help='require the old conflicting watcher failure')
+    parser.add_argument('--case', choices=('first', 'manual', 'crowded'), default='first',
+                        help='guided first import, published custom first import or crowded data home')
+    parser.add_argument('--control', action='store_true', help='require the earlier failure for this case')
     args = parser.parse_args()
     if not __debug__ or {name for _, name in socket.if_nameindex()} != {'lo'}:
         parser.error('Use a private loopback-only namespace and keep Python assertions enabled.')
     worker = args.worker.resolve(strict=True)
     with worker.open('rb') as binary:
         digest = hashlib.file_digest(binary, 'sha256').hexdigest()
-    with tempfile.TemporaryDirectory(dir='/tmp') as tmp, private_peer() as peer:
-        result = trial(Path(tmp), worker, peer, args.control)
+    with tempfile.TemporaryDirectory(dir='/tmp') as tmp:
+        if args.case == 'crowded':
+            result = crowded(Path(tmp), worker, args.control)
+        else:
+            with private_peer() as peer:
+                result = trial(Path(tmp), worker, peer, args.control, manual=args.case == 'manual')
+    if args.case != 'first':
+        result['case'] = args.case
     print(json.dumps(dict(result, workerSha256=digest), indent=2))

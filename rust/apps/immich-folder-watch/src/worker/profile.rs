@@ -318,6 +318,13 @@ impl Profile {
         Ok(())
     }
 
+    pub fn guard_transfers(&self) -> Result<Option<safe_fs::FileLock>> {
+        self.admission
+            .as_ref()
+            .map(|_| super::legacy_import::guard_transfers(&self.root_directory))
+            .transpose()
+    }
+
     /// Admit a writer before modifying settings, recovering a transaction or
     /// starting storage. Imported profiles use their own publication protocol.
     pub fn acquire_writer(&self) -> Result<PrivateProfileWriter> {

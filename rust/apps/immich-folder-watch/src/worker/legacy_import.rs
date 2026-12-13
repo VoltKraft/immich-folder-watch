@@ -38,6 +38,9 @@ const CLAIM: &str = "installed-profile-v1.json";
 // An independent copy can veto a second first import if CLAIM is lost.
 // It never authorizes selecting, publishing or recovering a profile.
 const FIRST_IMPORT: &str = "first-import-v1.json";
+// Independent of the short registry election used by Settings and log writers.
+// Never remove this empty file. Its contents cannot authorize a selection.
+const TRANSFERS: &str = "import-transfers.lock";
 const RECEIPT: &str = "legacy-import.json";
 
 /// Hold the platform's installed handover from the first donor snapshot
@@ -118,6 +121,19 @@ fn read_record(directory: &Directory, name: &str) -> Result<Value> {
 /// Looking up an import never reserves its registry or finishes a staged import.
 pub(super) fn registered() -> Result<Option<Value>> {
     Ok(read_registration()?.map(|entry| entry.current))
+}
+
+/// Hold across requests and the final storage drain, including for imports
+/// from versions that only wrote CLAIM. Recheck admission under this lock.
+pub(super) fn guard_transfers(root: &Directory) -> Result<safe_fs::FileLock> {
+    let path = registry()?;
+    let store = Directory::open_root(&path)?;
+    let guard = store.try_lock_file(OsStr::new(TRANSFERS))?;
+    require_current(root)?;
+    if !store.same_directory(&Directory::open_root(&path)?)? || !guard.is_current()? {
+        return Err("The import registry changed before synchronization.".into());
+    }
+    Ok(guard)
 }
 
 fn read_registration() -> Result<Option<successor::Registration>> {
@@ -772,6 +788,11 @@ fn import_checked(
             profile::sync_directory(&store_path, store)?;
             let parent = open_parent()?;
             if !parent.directory().entry_present(name)? {
+                let _first_transfer = record
+                    .get("previousSelection")
+                    .is_none()
+                    .then(|| store.try_lock_file(OsStr::new(TRANSFERS)))
+                    .transpose()?;
                 admission.recheck()?;
                 publish_selected(store, &parent, &destination, &record, &mut donor)?;
             }
@@ -838,6 +859,12 @@ fn import_checked(
             "Choose a destination that does not yet exist. Existing profiles are preserved.".into(),
         );
     }
+    // Take the transfer lease before creating any first stage. A live
+    // writer outside this data home must also exclude a competing import.
+    let _first_transfer = former
+        .is_none()
+        .then(|| store.try_lock_file(OsStr::new(TRANSFERS)))
+        .transpose()?;
     // The marker is assembled inside a private staging directory. Its final name
     // becomes visible atomically. Only the matching durable claim admits a writer.
     let nonce = super::now()?.ticks();

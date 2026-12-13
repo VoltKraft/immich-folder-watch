@@ -369,6 +369,21 @@ keep the published directory in the same data home. Restore the original
 registration, release the upload and verify one saved mapping, its
 account time and an unchanged original on restart.
 
+Run the same command with `--case manual --control` after `/worker`
+on the [9c2f5565 package](../../../../docs/rust/candidate-artifacts.md).
+This first copy has a custom name. Temporarily moving both records
+reproduces the loss of the single registration used by older imports.
+Repeat with `--case manual` on the replacement. While the server holds
+the first body, check the normal and alternate data homes. After stopping
+the writer, check the original parent again with both records absent.
+The imported directory must still prevent a second first import.
+
+Use `--case crowded --control` at `9c2f5565` and `--case crowded` on
+the replacement. A refused import at an occupied destination leaves
+an empty registry. Check ordinary launch, background selection, the
+default editor profile and a new independent profile beside 4,097 files.
+Preserve the donor, the default profile and all unrelated files.
+
 The `successor_worker.py` trial also covers two failed directory flushes
 for this extra record. Check `interruptedManual` and `interruptedDefault`
 for a private stage before either record exists. Both tests must retain

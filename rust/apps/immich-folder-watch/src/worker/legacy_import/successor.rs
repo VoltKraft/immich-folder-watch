@@ -185,18 +185,16 @@ fn published_import(directory: &Directory) -> bool {
     profile::Profile::signature(directory).is_ok_and(|bytes| bytes == SIGNATURE)
 }
 
-fn desktop_name(name: &str) -> bool {
-    #[cfg(windows)]
-    let normalized = name.to_ascii_lowercase();
-    #[cfg(windows)]
-    let name = normalized.as_str();
-    offer::suggested_name(name) || name == "immich-folder-watch-prototype"
-}
-
 // A disconnected registry cannot tell us which predecessor to trust.
 // Inspect the selected location once and use surviving stages only as vetoes.
 pub(super) fn check_stages(record: Option<&Value>, usage: ImportUse<'_>) -> Result<()> {
     let mut budget = 4096_usize;
+    let mut count = || -> std::io::Result<()> {
+        budget = budget
+            .checked_sub(1)
+            .ok_or_else(|| std::io::Error::other("directory enumeration limit reached"))?;
+        Ok(())
+    };
     let mut receipts = 16_usize;
     let refusal = "Restore the previous import before choosing this directory.";
     // A new successor must not compete with any stage for this predecessor,
@@ -205,14 +203,15 @@ pub(super) fn check_stages(record: Option<&Value>, usage: ImportUse<'_>) -> Resu
     let selecting_default = matches!(usage, ImportUse::Default(_));
     let mut inspect = |parent: &Path, name: &str| -> Result<()> {
         let directory = Directory::open_root(parent)?;
-        // A data directory can contain unrelated junctions. Enumerate names
-        // only, then open candidate stages relative to the pinned parent.
+        // A first import may have any basename. Inspect only the marker
+        // below direct, accessible directories through the pinned parent.
+        // An empty registry left by a refused first import must still allow
+        // normal profiles beside large numbers of unrelated media files.
         let mut stages = Vec::new();
-        let mut published = Vec::new();
         directory.visit_child_names(|entry| {
-            budget = budget
-                .checked_sub(1)
-                .ok_or_else(|| std::io::Error::other("directory enumeration limit reached"))?;
+            if record.is_some() {
+                count()?;
+            }
             if entry.to_str().is_some_and(stage_component) {
                 // Bound receipt reads to one MiB even in an untrusted parent.
                 receipts = receipts
@@ -221,21 +220,20 @@ pub(super) fn check_stages(record: Option<&Value>, usage: ImportUse<'_>) -> Resu
                 stages.push(entry);
             } else if record.is_none()
                 && (switching || selecting_default)
-                && entry.to_str().is_some_and(desktop_name)
+                && let Ok(child) = directory.open_directory(&entry)
+                && child
+                    .entry_present(OsStr::new(profile::MARKER))
+                    .unwrap_or(false)
             {
-                published.push(entry);
+                count()?;
+                if published_import(&child) {
+                    return Err(std::io::Error::other(
+                        "Restore the missing registration for the existing imported profile.",
+                    ));
+                }
             }
             Ok(())
         })?;
-        if published.iter().any(|entry| {
-            directory
-                .open_directory(entry)
-                .is_ok_and(|child| published_import(&child))
-        }) {
-            return Err(
-                "Restore the missing registration for the existing imported profile.".into(),
-            );
-        }
         for entry in stages {
             let conflict = || -> Result<Option<Directory>> {
                 let stage = directory.open_directory(&entry)?;
@@ -408,6 +406,13 @@ fn successor_names(directory: &Directory) -> Result<BTreeSet<String>> {
 }
 
 pub(super) fn registration(store: &Directory) -> Result<Option<Registration>> {
+    // Both records can disappear while an older imported profile still
+    // has a request in flight. Its directory may be outside this data home.
+    if !store.entry_present(OsStr::new(CLAIM))? && store.entry_present(OsStr::new(TRANSFERS))? {
+        store.try_lock_existing_file(OsStr::new(TRANSFERS)).map_err(|_| {
+            "Quit the imported watcher and restore its missing registration before continuing."
+        })?;
+    }
     if store.entry_present(OsStr::new(FIRST_IMPORT))?
         && (!store.entry_present(OsStr::new(CLAIM))?
             || read_record(store, FIRST_IMPORT)? != read_record(store, CLAIM)?)

@@ -842,6 +842,15 @@ app uses a different `XDG_DATA_HOME`. On a fresh account the importer
 creates missing directories there. A link in the registration path stops
 the import. Use a separate, existing private parent for your chosen copy.
 
+Keep the entire `immich-folder-watch-imports` directory and its empty
+`import-transfers.lock` file in place. The worker holds this lock while
+syncing an imported profile. Quit older workers before switching versions.
+If registration files are missing, restore the original registration and
+the matching profile before importing again. A readable imported profile
+in the proposed parent can block a conflicting first import. Once the
+worker has stopped, a copy in another directory can go undetected if
+all registration records are missing.
+
 ```sh
 old="$HOME/.var/app/io.github.voltkraft.immich-folder-watch/config/immich-folder-watch"
 new="$HOME/Immich Folder Watch Rust"

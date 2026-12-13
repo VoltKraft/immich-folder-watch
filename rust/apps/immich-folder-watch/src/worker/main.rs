@@ -427,6 +427,7 @@ async fn command(profile: &Profile, verb: &str, options: Options) -> Result<()> 
     );
     let http = AccessHttp::for_system(target, env!("CARGO_PKG_VERSION"))
         .map_err(|e| format!("HTTP setup failed: {e}"))?;
+    let _transfers = profile.guard_transfers()?;
     let mut lease = profile.acquire_writer()?;
     let utc = now()?;
     let imported = legacy_import::initial_mapping_checkpoint(profile, utc.ticks())?;
