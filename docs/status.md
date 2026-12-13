@@ -5898,6 +5898,70 @@ reports matched their own package hashes and passed.
 | `scan-pwsh-01/desktop-connection.log` | `6eceed2ca27fb7b50f1c14cb1c25e0687a260d8652d43315608d1616481a80b5` |
 | `scan-pwsh-01/windows.log` | `21c069656153336d7049d2c5bdfbdbc07ee6d622f35a817c68bbbc0ae02657f3` |
 
+### Package checks at 78c47669
+
+The [four private builds](rust/candidate-artifacts.md#additional-source-credits-at-78c47669)
+passed. The 20 archive hashes matched. Both 0.2.2126 MSIs matched their
+portable payloads. The x64 editor fonts and notices matched the original
+source and installation inputs. The x64 process guard rebuilt identically.
+The upgrade fixtures accepted both 0.2.2121 and 0.1.4 as predecessors
+in separate trials. Installation and native rebuild results are separate.
+
+All eight compiler inventories matched. The duplicate reports retained
+the same 39 warnings under 14 names as the [reviewed parent requirements](../tools/rust-qa/prototype/offline/duplicate-versions.md).
+The [open notice review](rust/cargo-notice-review-shared.md) now indexes
+2,736 ranges in 2,015 files with 1,244 distinct excerpts. The 916 target
+rows still include 271 Cargo packages without a concluded license.
+The reference and workflow suites passed nine and 40 tests respectively.
+
+Two independent preparations matched for each Windows disc. The
+compiler disc contained 1,225,457,664 bytes and the MSI disc 544,075,776.
+Both seed checks passed without starting a guest.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `archives.sha256` | `8a369caba405759e8642878a9be1a9ac1383865af67a8597a75be0db51804c16` |
+| `msi-pair-01.json` | `860bc61a6b3da230fd9b10d7e6ac82ab3da1a5deb187368c8b8f2149c62fc6dc` |
+| `package-fonts-01.json` | `4cd8005cefb576da1bfe691f6181c6a66563ba654e474b18cab1636ffae83571` |
+| `notice-files-01.json` | `5f5a66b3b03f2e764cfc6c5ad24ac51f4e7d31d709786992de91fa0bea7d96ae` |
+| `notice-reference-01/index.json` | `aec7736bb34b89595ef04f8281ffb5e85401260fbdcc640c5bc1b9a0edcd5c35` |
+| `notice-reference-01/matches.json` | `65dd3e77a2b25f11159aa58bc35b0c69ba6cbf5058ff7d0ea773dd23a4749c51` |
+| `deny-repeat/evidence.sha256` | `3c1b7188f29ab74ad2463e788153941327fedc1c3fca7ace7da521553312dee5` |
+| `guard-relink-01/process-guard.dll` | `4eae4154cf01481a9766a5321586518693f133ecf2b3701dc359f282aa3200fe` |
+| `compiler-kit-01.json` | `84e629dd083950e7f5c066ae65ad7e41b8a77ba7a79fca6aef16c43143b76ecb` |
+| `msi-control-prep/media-verification.json` | `f7ac9af9a75e27a7b7aa02643fd10f2f707810f03109e2ad1231edb1aea00e32` |
+
+### Linux transfer and desktop checks at 78c47669
+
+The packaged Linux worker passed eight transfer groups, 16 file and
+connection trials, nine filesystem notification trials, six large-folder
+cases, 19 recovery cases and five checkpoint suites. The evidence
+manifests verified after the runs. In private GNOME sessions, ordinary
+and interrupted first launch against Immich each retained a single
+original through restart. The 19 additional checks covered graphics
+recovery and refusal, language changes during a pending scan, album
+errors, Orca in both languages, IBus, mixed DPI, Job Notebook, rapid
+activation and Quit. They used virtual displays.
+
+One Windows host test read an empty PID from the mock supervisor.
+The child PID and mock startup result are now published by rename after
+close. All 20 repeats of the four loss cases passed. The driver and
+observer suites passed again (155 including a separate small-volume
+test, and 63 respectively). This change affects only the test harness.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `transfer-uid-01/result.json` | `a446226d24ccfca34e457afa1987f6c0a22bb64d0135b695a54621576f70ef94` |
+| `files-01/evidence.sha256` | `7ea76bf4f415bb824552b4926d8fb42f4c95b323e244d809255df1b750c88acf` |
+| `watch-uid-01/evidence.sha256` | `0f7dfee93055911e72cca6bf278324c8daf4046bab6bb02415058f1604b279f4` |
+| `large-uid-01/evidence.sha256` | `15c325eb24676e918076647b7038578c4ba2476f49c553962db8e1ba62dc0685` |
+| `recovery-01/evidence.sha256` | `5e4e7d0476c0cc3191c1195cde8ec682d556e2529a29e870152ea8433ecfdfd7` |
+| `ckpt-uid-01/evidence.sha256` | `b89188bde31608537d6b224e60c5f3fab399e9fc51cf07c3af6167ecbb6986a3` |
+| `gnome-first-01/result.json` | `2c52077834eb50ff57f5c1a68865c4363fa60adb7dc7587e5a3c3fa910fd26d3` |
+| `gnome-interrupted-first-01/result.json` | `65cc6b1c80e9c7f4f6e02adb4ea528a4410cc43abe3c5e65d7c412ae1d537d73` |
+| `gnome-first-01.sha256` | `13e5ad182d8b9f361dac5a7b0ea83ac0c55cea5f460d5971c8749db846cf18c7` |
+| `scan-pwsh-03/repeat.log` | `c8845896d29a96a34de6aca7722e49590ae723925a62a77c78d78a5389abd0f6` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

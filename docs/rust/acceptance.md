@@ -19,8 +19,8 @@ establish that the Rust release package built successfully.
 
 | Experimental target | Required build | Rust release evidence |
 | --- | --- | --- |
-| Windows ARM64 | ARM64 MSI | [Private build](candidate-artifacts.md#accessible-settings-lists-at-47f0cd28) passed at `47f0cd28` |
-| Linux ARM64 | aarch64 Flatpak | [Private build](candidate-artifacts.md#accessible-settings-lists-at-47f0cd28) passed at `47f0cd28` |
+| Windows ARM64 | ARM64 MSI | [Private build](candidate-artifacts.md#additional-source-credits-at-78c47669) passed at `78c47669` |
+| Linux ARM64 | aarch64 Flatpak | [Private build](candidate-artifacts.md#additional-source-credits-at-78c47669) passed at `78c47669` |
 
 Keep ARM64 test failures, unavailable environments and untested behavior
 visible as diagnostics. They do not block release on their own. Never
@@ -29,6 +29,15 @@ native acceptance. The [Windows ARM64 observations](#deferred-windows-arm64-test
 remain available for follow-up.
 
 ## Candidate build evidence
+
+All [four builds at 78c47669](candidate-artifacts.md#additional-source-credits-at-78c47669)
+passed. The [20 original archives](../status.md#package-checks-at-78c47669)
+and [additional source credits](../status.md#native-inputs-and-portable-credits-at-78c47669)
+matched. The [large imports](../status.md#large-imports-on-linux-at-78c47669)
+and [first native Linux checks](../status.md#linux-transfer-and-desktop-checks-at-78c47669)
+passed. Native Windows tests, installed upgrades and independent rebuilds
+remain separate. The [Windows language comparison](../status.md#native-language-and-desktop-checks-at-47f0cd28)
+passed at the previous revision.
 
 The [four packages at 47f0cd28](candidate-artifacts.md#accessible-settings-lists-at-47f0cd28)
 passed the [archive, attribution and initial Linux checks](../status.md#package-checks-at-47f0cd28).

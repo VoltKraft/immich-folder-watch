@@ -23,7 +23,9 @@ import json, os, signal, sys
 from pathlib import Path
 spec = sys.argv[sys.argv.index('-add-fd') + 1]
 fd = int(spec.split(',', 1)[0].split('=', 1)[1])
-Path('started').write_text(json.dumps([os.getpid(), os.fstat(fd).st_ino, sys.argv[sys.argv.index('-m')+1]]))
+pending = Path('started.tmp')
+pending.write_text(json.dumps([os.getpid(), os.fstat(fd).st_ino, sys.argv[sys.argv.index('-m')+1]]))
+pending.replace('started')
 while True:
     signal.pause()
 """
@@ -55,7 +57,10 @@ def supervise(directory, phase, options):
     if phase == 'after-exec':
         os.write(release, b'1')
         os.close(release)
-    (directory/'child').write_text(str(pid))
+    # The reader treats existence as readiness for both process receipts.
+    pending = directory/'child.tmp'
+    pending.write_text(str(pid))
+    pending.replace(directory/'child')
     while True:
         signal.pause()
 

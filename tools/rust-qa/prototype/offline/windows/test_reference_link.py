@@ -103,7 +103,7 @@ class ReferenceLinkTests(unittest.TestCase):
                     self.assertIs(result['matchesOriginal'], True)
                     if revision == link.CANDIDATE:
                         self.assertIs(result['matchesReceipt'], True)
-                        self.assertEqual(result['source']['run'], 49152486312)
+                        self.assertEqual(result['source']['run'], 49155964828)
                     else:
                         self.assertNotIn('source', result)
                     self.assertEqual(result['indexSha256'], hashlib.sha256((path/'index.json').read_bytes()).hexdigest())
