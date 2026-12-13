@@ -6165,6 +6165,58 @@ The [Linux Digest decision](rust/acceptance.md#linux-digest-proxy-findings) rema
 | `changed-donor-01/local-worker/worker-68d-test.log` | `838d908c09118a79cb7875422a950784ae46c0a764636ea10792c23f8a92bc5e` |
 | `changed-donor-01/local-worker/worker-68d-clippy.log` | `8a010823706ce953493df592b75fa51309703308bd282006f3f43ba88ae3f2c5` |
 
+### Installed Linux and return checks at 78c47669
+
+The previous Linux x64 package passed eleven private Flatpak trials.
+The update and trash runs covered six and ten sessions respectively.
+Both retained the rollback files. The trash run retained its deletion
+record. The stock and comparison portal writer checks, folder selection
+and repair, undo, both transfer histories and both interruptions passed.
+
+The signed .NET Wayland desktop reopened the portable import after two
+uploads with mapping counts 1/2/2. The installed update followed by the
+portable return refused an unguarded copy, preserved the donor and
+finished at 1/2/3 mappings after three uploads. These runs precede the
+changes to interrupted imports.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `flatpak-01.sha256` | `94488675abb020963918d71999d5f08c0000c0a99c46b11deaba59b0b8e31f85` |
+| `portable-return-02-receipt.json` | `fa22fb701ed293489de4d2ce6a37e1861675894732b11fde05f92be240753cfb` |
+| `updated-return-01-receipt.json` | `63bfdbc837a3bf72c23712294ebec3d42d7b2acc5a5fd731b42bb210ada702d3` |
+
+### Restart with an unchanged donor after 9ada7480
+
+On the development worker built from `9ada7480` (SHA-256
+`45cf7bf63e3a66b8ef676de56b1bce4bebbe7b142dc109f35e0f3b59a4ac4e02`),
+the ordinary foreground profile query failed in two private homes. One
+had lost its settings writer just before exchanging the YAML. In the
+other a 512-byte rollback journal triggered a second import and then
+disappeared after the first profile was retired. The old generation
+matched again and hid the pending import.
+
+The foreground query now checks the registered identity, preservation
+marker and pending switch before requiring readable settings for a
+handover. Confirmation also checks the reservation before rejecting an
+unchanged source. The [four restart cases](../tools/rust-qa/prototype/shipping-handover/changed-donor.md#restart-with-the-first-donor-generation)
+passed with development worker
+`661de5b94f88db1a092328ac8e189ad30438dd69baa8e5718445d3ef09a4e3ad`.
+Both sides of the actual settings exchange recovered the expected
+batch size on two opens. Both retirement and registry interruptions
+preserved the prepared copy and reopened a fresh destination with the
+original generation. All twelve earlier recovery cases passed.
+
+Formatting, Clippy, 494 workspace tests outside safe-fs, 75 isolated
+filesystem tests and four private TLS cases passed. The dependency
+warning in hyper-util remains. These files are under the `9ada7480`
+test directory. New packages and native checks are required.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `first-donor-debug-03/save.json` | `90d458744781e8fbc2b1f38dfaac71e25b6f91cd5881f172b3d95750f19084fa` |
+| `first-donor-debug-03/journal-removed.json` | `52591d5108e2acd1841de3e60a8324af35061861b4ef3a22f4fba32d3187dca3` |
+| `first-donor-debug-03/ordinary.json` | `c07ce107ec31bcd952af0b50e0d8dc0fa8be513c8450d50ac901311673a74523` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

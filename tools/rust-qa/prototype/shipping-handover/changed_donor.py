@@ -91,6 +91,38 @@ def check_login(run, home, previous, current, pending, destination, accepted, li
         assert run(*command) == expected
 
 
+def interrupted_save(home, worker, env, run, previous, current, original, applied):
+    draft = run('--profile', previous, 'describe')
+    batch = draft['maxBatchSize']
+    assert batch != 23
+    draft.update(serverUrl='https://settings.invalid/api', maxBatchSize=23)
+    edit = home / 'edit.json'
+    edit.write_text(json.dumps(draft), encoding='utf-8')
+    active = previous / 'active'
+    marker = active / 'settings-save.receipt'
+    staged = active / 'settings-save-next.yaml'
+    config = active / 'config.yaml'
+    old = config.read_bytes()
+    command = ['gdb', '--nx', '--batch', '-iex', 'set debuginfod enabled off',
+               '-ex', 'set confirm off', '-ex', 'catch syscall renameat2',
+               '-ex', 'condition 1 $r8 == 2', '-ex', f'run --profile {previous} save < {edit}']
+    if applied:
+        command.extend(['-ex', 'continue'])
+    command.extend(['-ex', 'kill', '--args', worker])
+    subprocess.run(command, env=env, capture_output=True, timeout=45, check=True)
+    assert marker.is_file() and staged.is_file() and (config.read_bytes() != old) == applied
+    before = contents(previous)
+    selected = run('select-profile', '--offer-import')
+    assert 'importOffer' not in selected and selected['selection'] == current['selection']
+    assert selected['path'] == str(previous) and contents(previous) == before
+    for _ in range(2):
+        state = run('--profile', previous, '--expect-profile', selected['selection'], 'describe')
+        assert state['maxBatchSize'] == (23 if applied else batch)
+        assert not marker.exists() and not staged.exists()
+        assert stopped_rows(active / 'sync-state.db') == original
+    return dict(edit='save', applied=applied, recovered=True)
+
+
 def trial(home, args, phase, edit):
     env = private_environment(home)
     standalone_case = edit in ('journal', 'marker')
@@ -102,6 +134,11 @@ def trial(home, args, phase, edit):
     with closing(sqlite3.connect(db)) as conn:
         conn.executescript(args.fixture.read_text(encoding='utf-8'))
         assert conn.execute('PRAGMA journal_mode=WAL').fetchone() == ('wal',)
+    journal = shipping / 'sync-state.db-journal'
+    reverse = edit == 'journal-removed'
+    if reverse:
+        with closing(sqlite3.connect(db)) as conn:
+            assert conn.execute('PRAGMA journal_mode=DELETE').fetchone() == ('delete',)
     original = stopped_rows(db)
     assert all(original.values())
 
@@ -144,14 +181,22 @@ def trial(home, args, phase, edit):
         assert not list(previous.parent.glob('ifw-import-*'))
     current = confirm(first)
     reopen(previous, current, original)
-    yaml.write_text('localization: {language: de}\n', encoding='utf-8')
-    change_wal(db, 1)
+    if edit == 'save':
+        return interrupted_save(home, args.worker, env, run, previous, current, original,
+                                phase == 'after')
+    if reverse:
+        initial = contents(shipping)
+        with journal.open('xb') as file:
+            file.write(bytes(512))
+    else:
+        yaml.write_text('localization: {language: de}\n', encoding='utf-8')
+        change_wal(db, 1)
     if standalone_case:
         with closing(sqlite3.connect(db)) as conn:
             assert conn.execute('PRAGMA journal_mode=DELETE').fetchone() == ('delete',)
         assert not list(shipping.glob('sync-state.db-*'))
     staged_rows = stopped_rows(db)
-    assert all(staged_rows[t] != original[t] for t in TABLES)
+    assert (staged_rows == original if reverse else all(staged_rows[t] != original[t] for t in TABLES))
     proposal = offer()
     pending = Path(proposal['destination'])
     assert not proposal['resume'] and proposal['previousDestination'] == str(previous)
@@ -188,10 +233,12 @@ def trial(home, args, phase, edit):
         change_wal(db, 2)
         changed_rows = stopped_rows(db)
         assert sha(db) == main and all(changed_rows[t] != staged_rows[t] for t in TABLES)
+    elif reverse:
+        journal.unlink()
+        assert contents(shipping) == initial
     elif standalone_case:
         standalone = contents(shipping)
         stamps = (yaml.stat().st_ctime_ns, db.stat().st_ctime_ns)
-        journal = shipping / 'sync-state.db-journal'
         with journal.open('xb') as file:
             file.write(bytes(512))
     else:
@@ -326,6 +373,9 @@ def trial(home, args, phase, edit):
     confirm(fresh, PRESERVE, refuse=True)
     assert contents(home) == before
     accepted = confirm(fresh)
+    if reverse:
+        assert accepted['importedProfile']['sourceGeneration'] == current['importedProfile']['sourceGeneration']
+        result['returnedToFirstGeneration'] = True
     if standalone_case:
         assert accepted['importedProfile']['sourceGeneration'] == record['sourceGeneration']
         result['originalGenerationStillInactive'] = True
@@ -351,17 +401,21 @@ def main():
     parser.add_argument('--fixture', type=Path, default=Path('/donor.sql'))
     parser.add_argument('--flush-probe', type=Path, required=True)
     parser.add_argument('--control', action='store_true', help='require the blocked 78c47669 worker')
+    parser.add_argument('--restart', choices=['save', 'journal-removed'],
+                        help='exercise a second start with the first donor generation')
     args = parser.parse_args()
     if not __debug__ or [name for _, name in socket.if_nameindex()] != ['lo']:
         parser.error('Use the isolated Linux namespace in changed-donor.md with assertions enabled.')
     worker = sha(args.worker)
-    if args.control != (worker == CONTROL):
+    if args.control != (worker == CONTROL) or (args.restart and args.control):
         parser.error('Use --control only with the original 78c47669 Linux x64 package.')
     results = []
     edits = ['none', 'metadata-only', 'same-length', 'wal', 'journal']
     if not args.control:
         edits.append('marker')
-    for phase in ('retirement', 'registry'):
+    if args.restart:
+        edits = [args.restart]
+    for phase in (('before', 'after') if args.restart == 'save' else ('retirement', 'registry')):
         for edit in edits:
             with tempfile.TemporaryDirectory(dir='/tmp') as root:
                 results.append(trial(Path(root), args, phase, edit))

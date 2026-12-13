@@ -439,6 +439,9 @@ If the [retained .NET profile changes after the interruption](tools/rust-qa/prot
 repeat both flush failures with a metadata change, edited YAML and a
 committed WAL. Check separate confirmation of preservation and import,
 refusal to monitor the retained copy and the four tables after restart.
+Run both [first-generation restart trials](tools/rust-qa/prototype/shipping-handover/changed-donor.md#restart-with-the-first-donor-generation).
+Check an interrupted settings save and the disappearance of a temporary
+journal before and after the second import's registry link is written.
 Run the [GNOME recovery dialog comparison](tools/rust-qa/prototype/shipping-handover/gnome-changed-donor.md)
 in both languages and verify that only the fresh destination starts a watcher.
 For changes to import reservations, also check an unrelated link beside

@@ -1069,9 +1069,7 @@ fn import_checked(
             return Err("An installed-profile handover already exists for this user. Open its original destination.".into());
         }
         let former = successor::Previous::open(&record, &shipping)?;
-        if record["sourceGeneration"] == editor::hex(donor.source_generation()?)
-            && !former.preserved()?
-        {
+        if former.ordinary_reopen(&donor)? {
             return Err("An installed-profile handover already exists for this user. Open its original destination.".into());
         }
         former.require_disjoint(&destination)?;

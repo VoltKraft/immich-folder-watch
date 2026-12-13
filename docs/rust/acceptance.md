@@ -30,6 +30,10 @@ remain available for follow-up.
 
 ## Candidate build evidence
 
+Two [foreground restart failures](../status.md#restart-with-an-unchanged-donor-after-9ada7480)
+exclude `9ada7480` from acceptance. Recheck all sixteen recovery cases
+on its replacement and repeat the native installed handover.
+
 All [four builds at 78c47669](candidate-artifacts.md#additional-source-credits-at-78c47669)
 passed. The [20 original archives](../status.md#package-checks-at-78c47669)
 and [additional source credits](../status.md#native-inputs-and-portable-credits-at-78c47669)

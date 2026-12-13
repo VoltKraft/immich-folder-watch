@@ -547,6 +547,9 @@ and the [changed donor comparison](../../tools/rust-qa/prototype/shipping-handov
 Check both confirmation dialogs in the foreground. Preserve the staged
 copy without monitoring it. Decline the subsequent offer and reopen it
 before importing the newer .NET state into a fresh destination.
+Exercise [both restart commands](../../tools/rust-qa/prototype/shipping-handover/changed-donor.md#restart-with-the-first-donor-generation)
+with an interrupted Save and a removed journal. Check the batch size and
+all transfer rows after reopening the selected profile.
 
 Use the [signed 3.0.4 fixture and reviewed runtime](../../tools/rust-qa/prototype/shipping-handover/README.md#import-into-a-writable-gnome-profile-and-return-to-net)
 in a disposable account. Keep the matching extracted portable pair in

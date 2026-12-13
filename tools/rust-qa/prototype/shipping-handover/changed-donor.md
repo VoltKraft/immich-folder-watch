@@ -21,10 +21,11 @@ TMPDIR="$checks" /usr/bin/cc -shared -fPIC -Wall -Wextra -Werror \
 changed_donor_trial() (
   selected=$1
   shift
-  ulimit -v 452000
+  if [ "${2-}" = save ]; then ulimit -v 2500000; else ulimit -v 452000; fi
   bwrap --die-with-parent --unshare-all --new-session --clearenv \
     --ro-bind /usr/bin /usr/bin --ro-bind /usr/lib64 /usr/lib64 \
     --ro-bind /usr/lib /usr/lib --ro-bind /usr/share /usr/share \
+    --ro-bind /usr/libexec/gdb /usr/libexec/gdb \
     --symlink usr/bin /bin --symlink usr/lib /lib --symlink usr/lib64 /lib64 \
     --ro-bind "$checks/passwd" /etc/passwd --ro-bind "$checks/group" /etc/group \
     --ro-bind /etc/ld.so.cache /etc/ld.so.cache --proc /proc --dev /dev \
@@ -39,7 +40,28 @@ changed_donor_trial() (
 )
 changed_donor_trial "$older" --control > "$checks/control.json"
 changed_donor_trial "$worker" > "$checks/current.json"
+changed_donor_trial "$worker" --restart save > "$checks/save.json"
+changed_donor_trial "$worker" --restart journal-removed > "$checks/journal-removed.json"
 ```
+
+### Restart with the first donor generation
+
+The two extra commands run four cases on the new worker. The save trial
+uses the Fedora x64 GDB executable and a larger address space for its
+debugger. Stop the worker immediately before and after the settings file
+exchange. The foreground profile query must leave the pending receipt
+and both versions untouched. Open the selected profile twice. Require the
+old batch size before the exchange, the new value afterwards and unchanged
+transfer rows in both cases.
+
+For the second trial, import a standalone database. Add a 512-byte
+zero-filled journal to trigger a second import and interrupt it at each
+flush. Remove the journal. The donor now matches the first import again.
+Require the staging directory to remain available for preservation.
+Confirm a separate import and verify the original generation, retained
+copies, all transfer rows and the previous login entry.
+
+### Changed donor controls
 
 Run ten controls and twelve cases on the new worker. Each case starts
 with a synthetic home in a loopback-only namespace. The probe returns

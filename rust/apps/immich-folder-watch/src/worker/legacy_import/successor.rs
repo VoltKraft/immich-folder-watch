@@ -705,7 +705,7 @@ impl Previous {
         Ok(root)
     }
 
-    fn identify(record: &Value, shipping: &Path) -> Result<Self> {
+    pub(super) fn identify(record: &Value, shipping: &Path) -> Result<Self> {
         let root = Self::identify_root(record, shipping)?;
         let active = imported_active(root.directory(), record)?;
         Ok(Self {
@@ -749,13 +749,17 @@ impl Previous {
 
     pub fn open(record: &Value, shipping: &Path) -> Result<Self> {
         let previous = Self::identify(record, shipping)?;
+        previous.require_ready()?;
+        Ok(previous)
+    }
+
+    pub(super) fn require_ready(&self) -> Result<()> {
         // A missing backup directory blocks handover, but must not release
         // the paths reserved by a readable retirement fence.
-        previous
-            .root
+        self.root
             .directory()
             .open_directory(OsStr::new("backups"))?;
-        let active = &previous.active;
+        let active = &self.active;
         let (_, settings) = ActiveConfigFile::open(active, profile::TEXT)?;
         if settings.had_decoding_errors() {
             return Err("Restore the previous Rust configuration before switching again.".into());
@@ -772,7 +776,17 @@ impl Previous {
         if editor::transaction::pending(active)? {
             return Err("Finish the previous settings change before switching again.".into());
         }
-        Ok(previous)
+        Ok(())
+    }
+
+    // A temporary donor journal can disappear again while the successor
+    // is still staged. Its reservation takes precedence over that match.
+    pub(super) fn ordinary_reopen(&self, donor: &LegacyImport<'_>) -> Result<bool> {
+        Ok(
+            self.record["sourceGeneration"] == editor::hex(donor.source_generation()?)
+                && !self.preserved()?
+                && self.pending_switch()?.is_none(),
+        )
     }
 
     fn retirement(&self) -> Result<Option<Value>> {

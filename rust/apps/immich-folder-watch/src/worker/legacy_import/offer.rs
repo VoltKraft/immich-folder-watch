@@ -243,12 +243,13 @@ pub(crate) fn discover() -> Result<Option<Value>> {
         if staged.is_some() {
             previous = record.get("previousDestination").cloned();
         } else {
-            let former = successor::Previous::open(record, &shipping)?;
-            if record["sourceGeneration"] == editor::hex(donor.source_generation()?)
-                && !former.preserved()?
-            {
+            // An ordinary launch must be able to recover an interrupted Save
+            // under the writer lock before the settings are readable again.
+            let former = successor::Previous::identify(record, &shipping)?;
+            if former.ordinary_reopen(&donor)? {
                 return Ok(None);
             }
+            former.require_ready()?;
             previous = Some(record["destination"].clone());
             pending = former.pending_switch()?;
             if let Some(next) = &pending {
