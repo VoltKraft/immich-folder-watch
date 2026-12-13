@@ -17,12 +17,13 @@ on the two archived Actions ZIPs in the documented locations. It requires the
 historical compiler commits locally. The supervisor installs the original
 shipping MSI before the standard user's first login. The observer checks
 the registered WPF version and executable, the unlocked console and the
-packaged editor and worker. Each launch uses a new private uploadNew profile,
-an empty synthetic JPEG directory and an exclusive, unserved loopback port.
+packaged editor and worker. Each launch uses a new private uploadNew profile
+and an exclusive, unserved loopback port. Idle launches watch an empty
+directory. Scan launches watch a shared corpus of synthetic JPEG names.
 The installed application uses its real Known Folders only while the observer
 owns the newly created data directory.
 
-Each subject runs three times. The recorded WPF medians and
+Each subject runs three idle and three scan trials. The recorded WPF medians and
 [original tolerances](../../../windows-performance/metrics.py) are frozen
 before the first Rust launch. Both applications receive WM_CLOSE and their
 native Open signal. The observer records the first visible window, two
@@ -34,15 +35,51 @@ Quit or persistence.
 The supervisor retains the COM1 evidence in `native-com1-result.json`.
 The host recomputes the comparison using the recorded clocks and job
 samples. Presentation rates require both PID-filtered ETW calibration
-reopens. An ETW refusal stays recorded under the original user token.
-The file observer probes admission only. The product worker lacks the
-old inventory probe's pre-scan gate and completion markers for both
-100,000-file passes. Both scan p95 values therefore remain open even if
-the guest admits file ETW. A partial comparison or measured excess makes
-the supervisor fail after normal shutdown.
+reopens. Direct ETW admission under the original user token is recorded
+separately. The [ETW controller](etw-controller.md) records the specified
+process from its own session. Both applications and the decoder run under
+the standard test account.
+A partial comparison or measured excess makes the supervisor fail after
+normal shutdown.
 
-Run the portable evidence tests without an installed guest.
+## Active scan coverage
+
+The [historical file observer](../../../windows-inventory/file-observer.cpp)
+assigns each file open to the last completed enumeration of its directory.
+The [development workload](../../../performance/worker/src/main.rs)
+collects every name before opening files. The [packaged watcher](../../../../../rust/apps/immich-folder-watch/src/upload_worker.rs)
+opens each selected file from inside the directory callback. On
+[Windows](../../../../../rust/crates/safe-fs/src/windows.rs) that callback
+runs before the query returning the end-of-directory status.
+
+For WPF, the controller attaches before resuming the suspended GUI. Two
+reconciliation log entries bound its two inventories. For Rust, the
+observer waits for a quiet interval after the initial uploadNew baseline
+and records the next two periodic passes by the original worker. Process
+I/O counters select recording boundaries. The ETL proves coverage.
+
+The [streaming decoder](../../../windows-inventory/StreamDecoder.cs)
+compiles with the guest's x64 .NET Framework compiler and first checks its
+own positive and negative fixtures. It reads the completed Rust ETL and
+binds each successful file lease to the active directory cursor. Its D
+record marks the first data batch and E marks the final end-of-directory
+status. Both sweeps need all 100 directories and 100,000 distinct successful
+file leases, without loss, ambiguity or overlap. The original decoder must
+report exactly the 100,000 first-pass ordering differences on Rust and none
+on WPF. The two readers must agree on native create and operation counts.
+
+The host replays the losslessly compressed ledgers and QPC requests through
+the [original coverage check](../../../windows-inventory/scan.py). At least
+five responses in each direction must begin and end during the first pass
+with file activity within the original half-second bound. The report retains
+the trace digest and byte count. The controller removes each raw ETL before
+starting the next recording. An unavailable or unqualified scan leaves its
+metrics open.
+
+Run the portable evidence tests without a guest. The decoder self-test
+uses the local .NET 10 SDK when available.
 
 ~~~sh
 python3 -IB tools/rust-qa/windows-local/desktop-connection/product_budget/test_observer.py
+python3 -IB tools/rust-qa/windows-local/desktop-connection/product_budget/test_scan.py
 ~~~

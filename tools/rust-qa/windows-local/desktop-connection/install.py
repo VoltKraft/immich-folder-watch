@@ -335,7 +335,7 @@ def manifest(inputs, files):
                 packageExecutables={n: inputs['files']['app/' + n] for n in PACKAGE_FILES if n.endswith('.exe')},
                 files=files, **{key: inputs[key] for key in
                                 ('portableUpdate','runtimeControl','firstStartControl','batchControl','albumControl','syncInventoryControl','membershipControl','rollbackControl','connectionControl','hotJournalControl','logTargetControl',
-                                 'photoSha256','consumerSha256','installedProfile','serviceProfileGuards','serviceRdpGuard','checkUploadNewReplacement','ntfsInputs','unlinkWorkspace') if key in inputs})
+                                 'photoSha256','consumerSha256','installedProfile','serviceProfileGuards','serviceRdpGuard','checkUploadNewReplacement','ntfsInputs','unlinkWorkspace','etwControllerSha256') if key in inputs})
 
 
 def add_worker_control(job, dirname, package, receipt_file, files, *, version=None):
@@ -481,6 +481,8 @@ def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=N
                         discSha256=bootstrap.digest(root/'shipping.iso'))
         if trial == 'product-budget':
             (seed/'install-only').touch()
+            shutil.copyfile(HERE/'product_budget/etw_controller.py', seed/'etw_controller.py')
+            controller_sha = bootstrap.digest(seed/'etw_controller.py')
         else:
             shipping['powershellSha256'] = PWSH_SHA
         shutil.copyfile(HERE/'shipping_msi.ps1',seed/'shipping_msi.ps1')
@@ -520,6 +522,8 @@ def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=N
     inputs = dict(revision=receipt['revision'], packageSha256=receipt['packageSha256'], trial=trial,
                   files=files, isoSha256=bootstrap.ISO_SHA, pythonSha256=bootstrap.PYTHON_SHA,
                   nativeImports=imports)
+    if trial == 'product-budget':
+        inputs['etwControllerSha256'] = controller_sha
     if unlink_workspace:
         archive, expected = unlink_workspace
         inputs['unlinkWorkspace'] = runpy.run_path(str(HERE/'ntfs_unlink.py'))['stage'](

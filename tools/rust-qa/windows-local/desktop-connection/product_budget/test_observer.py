@@ -3,8 +3,10 @@ from hashlib import sha256
 import json
 from pathlib import Path
 import runpy
+import sys
 from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 
 
 O = SimpleNamespace(**runpy.run_path(str(Path(__file__).with_name('observer.py'))))
@@ -65,6 +67,29 @@ def report(admitted=True, slow=False):
 
 
 class ObservationTests(unittest.TestCase):
+    def test_file_etw_rejects_streaming_order_even_with_complete_totals(self):
+        native = SimpleNamespace(**runpy.run_path(str(O.QA / 'windows-performance/native.py')))
+        with patch.dict(sys.modules, {'native': native}):
+            coverage = runpy.run_path(str(O.QA / 'windows-inventory/scan.py'))['coverage']
+        lines = ['READY 23 rust', 'COUNTS 200000 200000 0 0 0 0 0 0']
+        for sweep in (0, 1):
+            base = 1 + sweep * HZ
+            lines.extend(f'D {sweep} {i} {base + i} 1000' for i in range(100))
+            for i in range(0, 100000, 32):
+                lines.append(f'B {sweep} {base + 100 + i} {base + 131 + i} 32')
+        lines.append('COMPLETE')
+        requests = [dict(action='reopen' if i % 2 else 'close', hwnd=123,
+                         issuedQpc=200 + i * 10, responseQpc=201 + i * 10) for i in range(10)]
+
+        def replay():
+            return coverage('\n'.join(lines), requests, HZ, 2 * HZ, HZ, 23, 'rust')
+
+        self.assertEqual(len(replay()['eligibleResponses']), 10)
+        # A regular-file lease before STATUS_NO_MORE_FILES increments the final counter.
+        lines[1] = 'COUNTS 200000 200000 0 0 0 0 0 1'
+        with self.assertRaisesRegex(ValueError, 'ambiguous native operation'):
+            replay()
+
     def test_partial_is_transportable_and_fails_qualification(self):
         data = report()
         self.assertLess(len(O.encoded(data)), 131072)

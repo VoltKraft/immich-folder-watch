@@ -373,7 +373,9 @@ try {
             $port.WriteLine('IFW-DESKTOP MSI '+$receipt)
         }
     }
-    if ($bytes.Length -gt 131072) { throw 'Unexpected UI result size.' }
+    # Six complete inventory timing ledgers travel inside the existing 1 MiB serial cap.
+    $resultLimit = if ($job.mode -ceq 'product-budget') { 655360 } else { 131072 }
+    if ($bytes.Length -gt $resultLimit) { throw 'Unexpected UI result size.' }
     if ($job.albumControl) {
         $albumBytes = [IO.File]::ReadAllBytes([IO.Path]::ChangeExtension($output, 'albums.json'))
         if ($albumBytes.Length -gt 131072) { throw 'Unexpected album result size.' }

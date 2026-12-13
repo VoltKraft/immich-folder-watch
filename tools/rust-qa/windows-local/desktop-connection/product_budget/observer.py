@@ -15,6 +15,7 @@ from statistics import median
 import subprocess
 import sys
 import time
+import traceback
 from types import SimpleNamespace
 import uuid
 
@@ -23,11 +24,12 @@ HERE = Path(__file__).resolve().parent
 QA = HERE / 'qa' if (HERE / 'qa').is_dir() else HERE.parents[2]
 GUI, WORKER = 'immich-folder-watch.exe', 'immich-folder-watch-worker.exe'
 WPF = 'ImmichFolderWatch.exe'
+SCANS = SimpleNamespace(**runpy.run_path(str(HERE / 'scan_product.py')))
 METRICS_SHA = '2948799951833951e4b4def079c31854df09a48ce9d568f9ae553e3ce94f4093'
 HELPERS = ('windows-local/performance_guest.py', 'windows-desktop/win32.py', 'observe-windows-gui.py',
            'windows_observer.py', 'windows-performance/metrics.py', 'windows-performance/native.py',
            'windows-performance/run.py', 'windows-performance/build.py', 'windows-inventory/subject.py',
-           'windows-inventory/scan.py')
+           'windows-inventory/scan.py', SCANS.SOURCE)
 
 
 def digest(path):
@@ -65,7 +67,8 @@ def stage(job):
         file_archive=artifacts / 'hosted-msi-interop/45902089309/x64-Rust.zip',
         present_archive=artifacts / 'hosted-windows-transitions/45979619561/windows-x64.zip',
         output=root / 'etw'))
-    shutil.copyfile(__file__, root / 'observer.py')
+    for name in ('observer.py', 'scan_product.py', 'etw_client.py'):
+        shutil.copyfile(HERE / name, root / name)
     for name in HELPERS:
         target = root / 'qa' / name
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -173,17 +176,57 @@ def verify(inputs, desktop, result):
     ordinary = runpy.run_path(str(QA / 'windows-desktop/win32.py'))['ordinary_console']
     check(all(ordinary(result[key], 'Default') and result[key]['session'] == desktop['session']
               for key in ('console', 'returnedConsole')), 'The measurement console changed')
-    check(result['scanUnavailable'], 'Missing diagnosis for unavailable scan measurements')
     admitted = result['etw']['present']['admitted']
     check(type(admitted) is bool and type(result['etw']['files']['admitted']) is bool,
           'Missing ETW admission results')
+    live = 'etwControllerSha256' in inputs
+    if live:
+        info = result['controller']
+        pins = {name: item['sha256'] for name, item in reference().OBSERVER_INPUTS.items()}
+        check(info['controllerSha256'] == inputs['etwControllerSha256'] and info['session'] == 0
+              and info['controllerSid'] == 'S-1-5-18' and info['standardSid'] == desktop['sid']
+              and type(info['pid']) is int and info['pid'] > 0 and info['observers'] == pins,
+              'The separate ETW controller identity differs')
+        admitted = True
+        # Replay the original readers while keeping their short module names local to this check.
+        from unittest.mock import patch
+        with patch.dict(sys.modules), patch.object(sys, 'path', sys.path.copy()):
+            for name in ('native', 'scan', 'build', 'metrics', 'win32', 'subject', 'windows_observer'):
+                sys.modules.pop(name, None)
+            modules, _ = load_modules()
+            coverage = modules[3].coverage
+            present_counts = modules[0].present_counts
+    if 'scanUnavailable' in result:
+        check(result['scanUnavailable'], 'Missing diagnosis for unavailable scan measurements')
+    else:
+        check(live and result['workload'] == dict(directories=100, files=100000, fileBytes=0,
+              orderedPathsSha256='985d0383e6e21eed7ca61ebfccd8314b6b09d5ebb3998df8d8bbef21d39c8969')
+              and result['decoder']['selfTestSha256'] == SCANS.SELFTEST_SHA
+              and result['decoder']['sourceSha256'] == digest(QA / SCANS.SOURCE)
+              == inputs['files']['product_budget/qa/' + SCANS.SOURCE],
+              'Different native inventory or decoder')
     last = 0
     for subject in ('wpf', 'rust'):
         for row in result['trials'][subject]:
             check(row['startupQpc'][0] > last, 'Overlapping or reordered launches')
             last = row['requests'][-1][2]
-            check(encoded(evidence(row, subject, result['frequency'], policy, admitted)) == encoded(row['metrics']),
-                  'Reported values do not match the job samples')
+            metrics = evidence(row, subject, result['frequency'], policy, admitted)
+            if live:
+                trace = SCANS.unpack(row['trace'])
+                spans = {name: row[name]['span'] for name in ('visible', 'hidden')}
+                _, events = present_counts(trace, spans, row['calibration'], result['frequency'])
+                check(trace.splitlines()[0] == 'READY' and trace.splitlines()[-1] == 'COMPLETE'
+                      and sha256(trace.encode('ascii')).hexdigest() == row['traceSha256']
+                      and encoded(events) == encoded(row['presentation']), 'Different presentation evidence')
+            if 'scanUnavailable' not in result:
+                scan = row['scan']
+                check(scan['startupQpc'] > last, 'Overlapping inventory observation')
+                last = scan['completedQpc'][1]
+                if 'error' not in scan:
+                    values, observed = SCANS.validate(scan, subject, result['frequency'], coverage, policy.p95)
+                    check(observed == scan['coverage'] and scan['phase'] == 'qualified', 'Different inventory evidence')
+                    metrics.update(values)
+            check(encoded(metrics) == encoded(row['metrics']), 'Reported values do not match the job samples')
     expected = comparison(result, policy)
     check(encoded({key: result[key] for key in expected}) == encoded(expected), 'Incorrect budget verdict')
     if result['status'] != 'within-limits':
@@ -203,19 +246,22 @@ def known_folders(native):
     return paths
 
 
-def configure(worker, profile, media, logs, endpoint, env):
+def configure(worker, profile, media, logs, endpoint, env, *, interval=None):
     def invoke(verb, draft=None):
         run = subprocess.run([worker, '--profile', profile, verb], env=env, cwd=media.parent, timeout=40, check=True,
                              input=encoded(draft) if draft else b'', capture_output=True, creationflags=subprocess.CREATE_NO_WINDOW)
         return json.loads(run.stdout)
     draft = invoke('describe')
+    if interval is not None:
+        draft['batchIntervalSeconds'] = interval
     draft.update(serverUrl=endpoint + '/api', allowInsecureHttp=True, apiKey='synthetic-benchmark',
                  sources=[dict(path=str(media), mode='uploadNew', includeSubdirectories=True, extensions=['.jpg'])])
     draft['logging'].update(level='Information', target='file', logDirectory=str(logs))
     saved = invoke('save', draft)
     source, = saved['sources']
     check(source['mode'] == 'uploadNew' and source['includeSubdirectories'] is True
-          and Path(source['path']) == media and saved['serverUrl'] == endpoint + '/api',
+          and Path(source['path']) == media and saved['serverUrl'] == endpoint + '/api'
+          and (interval is None or saved['batchIntervalSeconds'] == interval),
           'The private Rust profile did not save the requested watcher')
 
 
@@ -237,7 +283,7 @@ def rust_open(native, api, windows, pid, sid, stack):
     return lambda: native.checked(signal(event))
 
 
-def launch(stack, api, native, command, area, env):
+def launch(stack, api, native, command, area, env, *, suspended=False):
     """Start suspended so even the real non-instrumented editor's earliest child is included."""
     job = api.new_job()
     stack.callback(api.close, job)
@@ -260,11 +306,12 @@ def launch(stack, api, native, command, area, env):
 
     stack.callback(cleanup)
     api.assign_suspended(job, proc, command[0])
-    api.resume_owned_process(proc.pid)
+    if not suspended:
+        api.resume_owned_process(proc.pid)
     return proc, job, started
 
 
-def trial(modules, api, subject, image, area, endpoint, sid, present):
+def trial(modules, api, subject, image, area, endpoint, sid, client):
     rec, native, fixture, scan = modules
     rust = subject == 'rust'
     area.mkdir()
@@ -321,7 +368,8 @@ def trial(modules, api, subject, image, area, endpoint, sid, present):
                 api.activate_wpf(sid, proc.pid)
         check(all(api.machine(handle) == (0x8664, 0x8664) for handle in required.values()), 'Emulated subject')
         tree = rec.SubjectTree(api, stack, job, required)
-        finish, trace = rec.trace_start(stack, present, proc.pid, area, unavailable='Presentation ETW admission failed')
+        finish = client.start('present', proc.pid, area)
+        trace = area / 'present.log'
 
         def transition(action):
             issued = api.clock()
@@ -335,9 +383,14 @@ def trial(modules, api, subject, image, area, endpoint, sid, present):
             row['requests'].append([action, issued, api.clock(), hwnd])
             return issued
 
+        def wait_interval(seconds):
+            deadline = api.clock() + seconds * api.frequency
+            while (remaining := deadline - api.clock()) > 0:
+                time.sleep(remaining / api.frequency)
+
         def calibrate():
             tick = transition('reopen')
-            time.sleep(.75)
+            wait_interval(.75)
             return [tick, api.clock()]
 
         spans = {}
@@ -346,7 +399,7 @@ def trial(modules, api, subject, image, area, endpoint, sid, present):
         for name in ('visible', 'hidden'):
             if name == 'hidden':
                 transition('close')
-            time.sleep(rec.SETTLE_SECONDS)
+            wait_interval(rec.SETTLE_SECONDS)
             spans[name], sample = rec.sample_idle(api, proc, tree, windows, name == 'visible')
             row[name] = dict(span=spans[name], job=[[s['cpu100ns'], {str(pid): size for pid, size in s['workingSetBytes'].items()}]
                                                   for s in sample['jobSamples']])
@@ -356,11 +409,13 @@ def trial(modules, api, subject, image, area, endpoint, sid, present):
                 transition(action)
                 time.sleep(.1)
         finish()
+        client.release()
         row['calibration'] = controls
         row['members'] = {str(pid): record for pid, record in tree.records.items()}
         _, row['presentation'] = rec.present_counts(trace.read_text(errors='replace'), spans, controls, api.frequency)
+        row['trace'] = SCANS.pack(trace.read_bytes().decode('ascii'))
         row['traceSha256'] = digest(trace)
-        row['metrics'] = evidence(row, subject, api.frequency, rec, present is not None)
+        row['metrics'] = evidence(row, subject, api.frequency, rec, True)
         rec.wait_running(proc)
         for pid, handle in required.items():
             api.verify_job_member(job, pid, handle)
@@ -414,18 +469,49 @@ def measure(editor, work, report):
         offline.bind(('127.0.0.1', 0))
         endpoint = f'http://127.0.0.1:{offline.getsockname()[1]}'
         present = HERE / 'etw/present.exe'
-        etw = report['etw'] = dict(present=ref.probe_trace(present, area / 'present', True),
-                                   files=ref.probe_trace(HERE / 'etw/file-observer.exe', area / 'files', False))
-        report['scanUnavailable'] = (
-            'No product pre-scan worker gate or second-pass completion marker for the PID-bound 100,000-file observer.'
-            if etw['files']['admitted'] else 'File ETW admission failed: ' + etw['files']['output'].strip())
+        report['etw'] = dict(present=ref.probe_trace(present, area / 'probe-present', True),
+                             files=ref.probe_trace(HERE / 'etw/file-observer.exe', area / 'probe-files', False))
+        client = SimpleNamespace(**runpy.run_path(str(HERE / 'etw_client.py')))
+        report['controller'] = client.connect()
+        def close_client(error_type, error, tb):
+            try:
+                client.close()
+            except Exception as cleanup:
+                if error_type is None:
+                    raise
+                report['controllerCleanupError'] = str(cleanup)[:300]
+        stack.push(close_client)
+        check(report['controller']['standardSid'] == sid, 'Controller selected another desktop account')
+        observer = SimpleNamespace(configure=configure, known_folders=known_folders, launch=launch, WORKER=WORKER,
+                                   rust_open=rust_open, digest=digest)
+        try:
+            check(shutil.disk_usage(area).free >= 4 * 1024**3, 'Less than 4 GiB available for inventory ETL')
+            reader, report['decoder'] = SCANS.compile_reader(QA, area, digest)
+        except (OSError, ValueError, subprocess.SubprocessError) as error:
+            report['scanUnavailable'] = f'{type(error).__name__}: {error}'[:500]
+        else:
+            stack.enter_context(native.pin_path(api, reader, False))
+            report['workload'] = SCANS.make_tree(area)
+            stack.enter_context(native.pin_path(api, area / 'files', True))
         budget = area / 'reference-budget.json'
         for subject, image in (('wpf', wpf), ('rust', editor)):
             rows = report['trials'][subject]
             for number in range(policy.TRIALS):
                 idle_console()
-                rows.append(trial(modules, api, subject, image, area / f'{subject}-{number}', endpoint, sid,
-                                  present if etw['present']['admitted'] else None))
+                report['phase'] = f'{subject}-{number}-idle'
+                rows.append(trial(modules, api, subject, image, area / report['phase'], endpoint, sid, client))
+                if 'scanUnavailable' not in report:
+                    idle_console()
+                    report['phase'] = f'{subject}-{number}-scan'
+                    scan = rows[-1]['scan'] = {}
+                    try:
+                        values = SCANS.capture(observer, modules, api, client, reader, subject, image,
+                                               area / report['phase'], endpoint, sid, scan)
+                        rows[-1]['metrics'].update(values)
+                    except (ValueError, subprocess.TimeoutExpired) as error:
+                        if scan.get('phase') not in ('streaming decode', 'qualification') or native.CleanupUnconfirmed.in_chain(error):
+                            raise
+                        scan['error'] = f'{type(error).__name__}: {error}'[:500]
             if subject == 'wpf':
                 report['budget'] = freeze(rows, policy)
                 budget.write_bytes(encoded(report['budget']))
@@ -433,7 +519,7 @@ def measure(editor, work, report):
         check(digest(budget) == report['budgetSha256'], 'The fixed budget changed during the Rust trials')
         report.update(comparison(report, policy))
     idle_console()
-    report.update(returnedConsole=desktop.context(), cleanupConfirmed=True)
+    report.update(returnedConsole=desktop.context(), cleanupConfirmed=True, phase='complete')
 
 
 def main():
@@ -458,9 +544,16 @@ def main():
     try:
         measure(args.editor, work, report)
     except Exception as error:
-        report.update(status='error', error=f'{type(error).__name__}: {error}'[:500])
+        report.update(status='error', error=f'{type(error).__name__}: {error}'[:500],
+                      location=[f'{Path(f.filename).name}:{f.lineno}' for f in traceback.extract_tb(error.__traceback__)[-6:]])
     payload = encoded(report)
-    check(len(payload) <= 131072, 'Result exceeds the COM1 evidence limit')
+    if len(payload) > 655360:
+        report.update(status='error', error=f'{len(payload)} bytes exceed the COM1 evidence limit')
+        for rows in report.get('trials', {}).values():
+            for row in rows:
+                row.get('scan', {}).pop('ledger', None)
+        payload = encoded(report)
+    check(len(payload) <= 655360, 'Diagnostic result exceeds the COM1 evidence limit')
     with args.output.open('xb') as output:
         output.write(payload)
 

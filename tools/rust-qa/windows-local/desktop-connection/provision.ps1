@@ -48,6 +48,32 @@ try {
     $logon = New-ScheduledTaskTrigger -AtLogon -User ($env:COMPUTERNAME+'\ifw-ui')
     Register-ScheduledTask -TaskName IFWDesktopQA -Action $action -Trigger $logon -Principal $principal | Out-Null
     $system = New-ScheduledTaskPrincipal -UserId 'S-1-5-18' -LogonType ServiceAccount
+    if ([IO.File]::Exists((Join-Path $PSScriptRoot 'etw_controller.py'))) {
+        $jobs = @([IO.DriveInfo]::GetDrives() | Where-Object {
+            $_.DriveType -eq 'CDRom' -and $_.IsReady -and $_.VolumeLabel -ceq 'IFWGUIJOB'
+        })
+        if ($jobs.Count -ne 1 -or -not $handover -or -not [IO.File]::Exists((Join-Path $PSScriptRoot 'install-only'))) {
+            throw 'The ETW task requires the disposable product comparison.'
+        }
+        $jobRoot = $jobs[0].RootDirectory.FullName
+        $job = Get-Content -Raw -LiteralPath (Join-Path $jobRoot 'manifest.json') | ConvertFrom-Json
+        if ($job.mode -cne 'product-budget') { throw 'Unexpected ETW job.' }
+        $capture = Join-Path $runtime 'budget-etw'
+        New-Item -Path $capture -ItemType Directory | Out-Null
+        & icacls.exe $capture /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' ('*' + $user.SID.Value + ':(OI)(CI)RX') | Out-Null
+        if ($LASTEXITCODE) { throw 'Cannot protect the private ETW controller.' }
+        Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'etw_controller.py') -Destination $capture
+        if ((Get-FileHash -LiteralPath (Join-Path $capture 'etw_controller.py')).Hash -ine $job.etwControllerSha256) {
+            throw 'Unexpected ETW controller.'
+        }
+        foreach ($binary in 'present.exe','file-observer.exe') {
+            Copy-Item -LiteralPath (Join-Path $jobRoot ('product_budget\etw\' + $binary)) -Destination $capture
+        }
+        [IO.File]::WriteAllText((Join-Path $capture 'standard.sid'), $user.SID.Value)
+        $recorder = New-ScheduledTaskAction -Execute 'C:\ifw-runtime\python.exe' -WorkingDirectory $capture -Argument '-X utf8 -IB C:\ifw-runtime\budget-etw\etw_controller.py'
+        $deadline = New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Minutes 25)
+        Register-ScheduledTask -TaskName IFWProductBudgetETW -Action $recorder -Trigger $logon -Principal $system -Settings $deadline | Out-Null
+    }
     if (Test-Path -LiteralPath (Join-Path $PSScriptRoot 'install_vc_runtime.ps1')) {
         Copy-Item (Join-Path $PSScriptRoot 'VC_redist.x64.exe') $runtime
         Copy-Item (Join-Path $PSScriptRoot 'install_vc_runtime.ps1') $runtime

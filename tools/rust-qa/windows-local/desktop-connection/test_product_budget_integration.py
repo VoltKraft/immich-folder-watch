@@ -83,6 +83,9 @@ class ProductBudget(unittest.TestCase):
         self.assertEqual(media['IFWMSI304'], {'shipping.msi': b'synthetic MSI'})
         self.assertIn('install-only', media['IFWGUISEED'])
         self.assertIn('shipping_msi.ps1', media['IFWGUISEED'])
+        controller = media['IFWGUISEED']['etw_controller.py']
+        self.assertEqual(controller, (install.HERE/'product_budget/etw_controller.py').read_bytes())
+        self.assertEqual(hashlib.sha256(controller).hexdigest(), inputs['etwControllerSha256'])
         self.assertNotIn('powershellSha256', inputs['shipping'])
         self.assertNotIn('IFWGUIWAIT', media)
         job = media['IFWGUIJOB']
@@ -90,6 +93,7 @@ class ProductBudget(unittest.TestCase):
                                     *('app/'+name for name in install.PACKAGE_FILES)})
         manifest = json.loads(job['manifest.json'])
         self.assertEqual(manifest['mode'], 'product-budget')
+        self.assertEqual(manifest['etwControllerSha256'], inputs['etwControllerSha256'])
         self.assertEqual(manifest['files'], {name: hashlib.sha256(data).hexdigest()
                                             for name, data in job.items() if name != 'manifest.json'})
         self.module.assert_called_once_with(str(install.HERE/'product_budget/observer.py'))
@@ -113,6 +117,8 @@ class ProductBudget(unittest.TestCase):
     def test_guided_handover_keeps_its_listener_and_deferred_observer(self):
         inputs, media = self.prepare('guided-handover')
         self.assertNotIn('install-only', media['IFWGUISEED'])
+        self.assertNotIn('etw_controller.py', media['IFWGUISEED'])
+        self.assertNotIn('etwControllerSha256', inputs)
         self.assertIn('powershellSha256', inputs['shipping'])
         self.assertIn('powershell.zip', inputs['files'])
         self.assertIn('IFWGUIWAIT', media)
