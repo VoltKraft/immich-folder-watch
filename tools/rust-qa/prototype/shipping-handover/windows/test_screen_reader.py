@@ -52,6 +52,23 @@ def fixture():
 
 
 class Reader(unittest.TestCase):
+    def test_only_the_self_extractor_uses_the_disposable_unpack_directory(self):
+        with tempfile.TemporaryDirectory() as guest:
+            with tempfile.TemporaryDirectory(dir=guest, prefix='speech-') as name:
+                profile = Path(name)
+                program = reader['reader_program'](profile)
+                common = dict(cwd=profile, env=dict(TEMP=name, TMP=name, APPDATA=name))
+                options = reader['installer_options'](program, common)
+                unpack = Path(guest)/'nvda-program'/'unpack'
+                self.assertEqual(options, dict(cwd=profile, env=dict(
+                    TEMP=str(unpack), TMP=str(unpack), APPDATA=name)))
+                self.assertEqual(common['env'], dict(TEMP=name, TMP=name, APPDATA=name))
+                (unpack/'IAccessible2proxy.dll').write_bytes(b'fixture')
+                with self.assertRaises(FileExistsError):
+                    reader['installer_options'](program, common)
+            self.assertFalse(profile.exists())
+            self.assertTrue((unpack/'IAccessible2proxy.dll').is_file())
+
     def test_program_is_outside_profile_and_never_reused(self):
         with tempfile.TemporaryDirectory() as guest:
             with tempfile.TemporaryDirectory(dir=guest, prefix='speech-') as name:

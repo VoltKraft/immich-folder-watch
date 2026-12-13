@@ -269,10 +269,18 @@ def exercise(area, exe, language, reader, tail, speech, script):
 
 def reader_program(area):
     # Windows can keep IA2 proxy images mapped beyond reader shutdown.
-    # Keep only the program on the disposable guest disk until teardown.
+    # Keep program binaries on the disposable guest disk until teardown.
     directory = area.parent/'nvda-program'
     directory.mkdir()
     return directory/'portable'
+
+
+def installer_options(portable, common):
+    # The self-extractor also loads its own copy of IAccessible2proxy.dll.
+    # Redirect only its temporary directory, before any speech is observed.
+    unpack = portable.parent/'unpack'
+    unpack.mkdir()
+    return dict(common, env=dict(common['env'], TEMP=str(unpack), TMP=str(unpack)))
 
 
 def run_reader(area, exe, report, helper):
@@ -285,7 +293,7 @@ def run_reader(area, exe, report, helper):
     flags = ['--minimal', '--disable-addons', '--no-sr-flag', f'--config-path={config}']
     check_installer(ROOT/ASSET)
     subprocess.run([ROOT/ASSET, '--create-portable-silent', f'--portable-path={portable}', *flags],
-                   **common, check=True, timeout=240)
+                   **installer_options(portable, common), check=True, timeout=240)
     nvda = portable/'nvda.exe'
     if helper['architecture'](nvda) != 'x64' or subprocess.run([nvda, *flags, '--check-running'],
                                                             **common, timeout=25).returncode != 1:

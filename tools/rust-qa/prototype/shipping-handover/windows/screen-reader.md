@@ -60,7 +60,11 @@ only NVDA speech output for the announcements. It retains a log digest
 and the matched labels and mask counts. The observer must remove the raw log,
 reader configuration and both test profiles before reporting success.
 Windows can retain the NVDA accessibility proxy DLL after Quit. The program
-uses a separate, newly created `C:\ifw-ui\nvda-program` directory. Never
+uses a separate, newly created `C:\ifw-ui\nvda-program` directory.
+The self-extractor alone receives its own `unpack` subdirectory as
+`TEMP` and `TMP`. A mapped copy of the proxy in the extracted installer
+can also outlive the reader. The reader process, editor profiles, logs
+and configuration still use the temporary speech profile. Never
 reuse it. Confirm removal of the disposable disk and its encryption key
 after shutdown before accepting the run. A failure can report an exception type
 and line in the combined PowerShell driver. When available, `window/foreground`

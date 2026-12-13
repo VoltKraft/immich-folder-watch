@@ -2968,6 +2968,20 @@ passed 28 workflow tests.
 | `guard-cleanup_retry_connection-01.json` | `56c33d6213f5d4392a3140f78b9e40346edf7828d888f54a94c9001f6d4d5a88` |
 | `guard-overlap_cleanup_albums-01.json` | `303c04781593d07c29a054a81e2477928c535ce7e5aa9b73a9968000ed9aa41f` |
 
+### NVDA installer cleanup on Windows x64
+
+The fresh encrypted Server 2025 guest at `8eb2be54` reached the
+standard NTFS desktop in 846 seconds. The
+[NVDA run](../tools/rust-qa/prototype/shipping-handover/windows/screen-reader.md)
+failed during profile removal. Windows held the installer's extracted
+copy of `IAccessible2proxy.dll` in the temporary speech profile.
+The supervisor confirmed shutdown and removal of the scratch directory,
+disk and key after 984.6 seconds. No speech pass is claimed.
+`checks/win-nvda-05/installation.json` matched
+`807ade027be0eb73ad4ef62af042dc8746aeb647bce24b0c1287580bebe157e3`.
+Only the self-extractor now uses a separate temporary program directory.
+All 12 host tests passed. Repeat in a new guest.
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`
