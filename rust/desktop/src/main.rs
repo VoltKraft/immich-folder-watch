@@ -199,19 +199,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let outcome = windows.run_with_close(
             options,
             Box::new(move |cc| {
-                use raw_window_handle::{HasWindowHandle, RawWindowHandle};
-                let wayland = cc
-                    .window_handle()
-                    .is_ok_and(|h| matches!(h.as_raw(), RawWindowHandle::Wayland(_)));
-                state.borrow_mut().mapped(cc, wayland);
+                use raw_window_handle::HasWindowHandle;
+                let surface = window::editor_surface(
+                    cc.window_handle().ok().map(|h| h.as_raw()),
+                    mailbox.load(std::sync::atomic::Ordering::Acquire),
+                );
+                state.borrow_mut().mapped(cc, surface.recreate_on_hide);
                 configure_window(cc);
                 if let Some(id) = focus {
                     cc.egui_ctx.memory_mut(|m| m.request_focus(id));
                 }
-                Ok(Box::new(window::Window(
-                    state,
-                    wayland && mailbox.load(std::sync::atomic::Ordering::Acquire),
-                )))
+                Ok(Box::new(window::Window(state, surface.mailbox)))
             }),
             &|ctx| {
                 cfg!(target_os = "linux")

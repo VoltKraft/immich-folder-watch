@@ -1,6 +1,7 @@
 //! A Wayland toplevel is closed and recreated on Open while the supervisor retains the media worker.
 use crate::app::App;
 use eframe::egui;
+use raw_window_handle::RawWindowHandle;
 use std::{cell::RefCell, rc::Rc};
 
 pub(crate) fn viewport() -> egui::ViewportBuilder {
@@ -11,6 +12,29 @@ pub(crate) fn viewport() -> egui::ViewportBuilder {
     egui::ViewportBuilder::default()
         .with_title("Immich Folder Watch")
         .with_app_id(app_id)
+}
+
+pub(crate) struct EditorSurface {
+    pub(crate) recreate_on_hide: bool,
+    pub(crate) mailbox: bool,
+}
+
+pub(crate) fn editor_surface(
+    handle: Option<RawWindowHandle>,
+    offers_mailbox: bool,
+) -> EditorSurface {
+    let wayland = matches!(handle, Some(RawWindowHandle::Wayland(_)));
+    let x11 = matches!(
+        handle,
+        Some(RawWindowHandle::Xlib(_) | RawWindowHandle::Xcb(_))
+    );
+    // On X11 a burst of redraws on remap can block the event loop in a FIFO
+    // acquire before it dispatches CloseRequested. Let newer frames replace
+    // queued ones when supported, while retaining the same X11 window.
+    EditorSurface {
+        recreate_on_hide: wayland,
+        mailbox: offers_mailbox && (wayland || x11),
+    }
 }
 
 pub(crate) struct Window(pub(crate) Rc<RefCell<App>>, pub(crate) bool);
@@ -65,4 +89,36 @@ pub(crate) fn configure_surface(
         );
         Ok(selected.clone())
     }));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use raw_window_handle::{WaylandWindowHandle, XcbWindowHandle, XlibWindowHandle};
+
+    #[test]
+    fn x11_keeps_its_window_and_uses_only_advertised_mailbox_presentation() {
+        for handle in [
+            RawWindowHandle::Xlib(XlibWindowHandle::new(1)),
+            RawWindowHandle::Xcb(XcbWindowHandle::new(std::num::NonZeroU32::MIN)),
+        ] {
+            for offered in [false, true] {
+                let surface = editor_surface(Some(handle), offered);
+                assert!(!surface.recreate_on_hide);
+                assert_eq!(surface.mailbox, offered);
+            }
+        }
+        assert!(!editor_surface(None, true).mailbox);
+    }
+
+    #[test]
+    fn wayland_still_recreates_the_hidden_toplevel_with_either_presentation_mode() {
+        let surface = std::ptr::NonNull::from(&()).cast();
+        let handle = RawWindowHandle::Wayland(WaylandWindowHandle::new(surface));
+        for offered in [false, true] {
+            let surface = editor_surface(Some(handle), offered);
+            assert!(surface.recreate_on_hide);
+            assert_eq!(surface.mailbox, offered);
+        }
+    }
 }

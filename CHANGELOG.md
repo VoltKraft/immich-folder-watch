@@ -75,6 +75,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- On X11, let a newer editor frame replace a queued frame when the graphics surface supports Mailbox presentation. Keep the existing window and watcher on tray Open.
 - Keep a second record of the first Rust import so a missing registration cannot silently start a second copy from older .NET data. Protect an interrupted manual import at the default or a custom destination.
 - Protect an interrupted profile import when one of the two older reservation files is damaged or the registration chain is incomplete. An independent profile can no longer occupy the destination while a surviving record or the private copy still identifies it.
 - Keep older pending imports reserved when the first registration is missing. If a profile switch stops before registration, show where to preserve the interrupted copy before trying again.
