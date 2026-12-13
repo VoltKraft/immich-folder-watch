@@ -140,6 +140,18 @@ class HelperPins(unittest.TestCase):
         self.assertIn("fn installed_update_from_08551812_to_ab0b7922()", writer)
         self.assertIn("verify_installed_update(QA_08551812_PROFILE_PACKAGE, QA_AB0B7922_PROFILE_PACKAGE);", writer)
 
+    def test_numeric_import_order_preserves_chronological_writer_order(self):
+        candidate = dict(
+            revision="0bbaf0d7ec7cb127a6aab2251c7729a70b2f4d4b", commit="3ec420d76eeb1302bf6ec57b0124870e7dcfc6c93b9a62c030abba94cc2eaae0",
+            bundleSha256="e8ba3f8693f253481081ac69cb8b14b9124623a58e903d221b73c7322cb9a3ca",
+            bundleBytes=21_664_960, files={
+                "bin/immich-folder-watch": "ee154aaa7582752ce8eeba688a6f9cd3c2746ee8e895144be32f53d1e979bc47",
+                "bin/immich-folder-watch-worker": "9a5250a9b738069a5f55a15469993cd474b1b17b43575a2b8e16cf3acde4c01a"})
+        diff = pins.proposal(candidate, "7c735bdde356dd035598a9b7dce13b993b3229b131dfb9bbc46d40f8c2819c9d")
+        for path, text in apply_in_scratch(candidate["revision"], diff).items():
+            self.assertEqual(text.encode(), pins.build.git("show", f"{pins.APPROVED_0BBAF0D7}:{path}"))
+        self.assertEqual(pins.reviewed_policy(pins.APPROVED_0BBAF0D7)[1], "QA_0BBAF0D7_PROFILE_PACKAGE")
+
     def test_reject_foreign_history_and_reverted_or_partly_changed_policy(self):
         git = pins.build.git
 

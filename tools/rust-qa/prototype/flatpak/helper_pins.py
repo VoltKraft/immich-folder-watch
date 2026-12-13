@@ -29,6 +29,11 @@ BASE = {
 APPROVED_170EB55A = "2bcc140a82f05ff8e27807ee8ff88aa5bc4fcda1"
 APPROVED_448D53B9 = "f83ff77e2eedbe74f585b3bf1f449965229e25b8"
 APPROVED_08551812 = "ab0b7922541392112bdf6bc7dd024ffb4628747e"
+APPROVED_0BBAF0D7 = "856a79d0bf20ad45da4de8b3bf53cbe995ef7385"
+AFTER_0BBAF0D7 = {
+    LINUX: "9eae4d2a35156efd0ec72571eb2b2451ac44b3681b283f796f616f56ce8acac5",
+    WRITER: "0d8db2465dadaeefb3027524c1531ed0a1b53475b6a1c94d80a5920270de4e3c",
+}
 AFTER_448D53B9 = {
     LINUX: "bdb39bb627773e451d06c122923d1e9c2e46f56ed0b2b94b0f84185e70670d51",
     WRITER: "ff8475ce800d8c226b77dce4216b217853f3fc72fe6080f8da588fb9bc92410d",
@@ -121,6 +126,7 @@ def reviewed_policy(revision):
         build.git("merge-base", "--is-ancestor", revision, "refs/heads/rewrite/rust")
         build.git("merge-base", "--is-ancestor", APPROVED_170EB55A, revision)
         for baseline, expected, previous in (
+                (APPROVED_0BBAF0D7, AFTER_0BBAF0D7, "QA_0BBAF0D7_PROFILE_PACKAGE"),
                 (APPROVED_08551812, AFTER_08551812, "QA_08551812_PROFILE_PACKAGE"),
                 (APPROVED_448D53B9, AFTER_448D53B9, "QA_448D53B9_PROFILE_PACKAGE"),
                 (APPROVED_170EB55A, BASE, "CURRENT_PROFILE_PACKAGE")):
@@ -192,7 +198,17 @@ const {name}: Package = Package {{
     linux = linux.replace("    #[test]", test + "    #[test]", 1)
     writer = originals[WRITER].replace(end, extended)
     anchor = "use super::super::{"
-    writer = writer.replace(anchor, f"use super::super::{name};\n" + anchor)
+    # rustfmt orders numeric runs in these standalone imports by value.
+    # The package array above always retains its chronological upgrade order.
+    def import_order(label):
+        return [(0, int(part)) if part.isdigit() else (1, part)
+                for part in re.findall(r"[0-9]+|[^0-9]+", label.removeprefix("QA_"))]
+
+    for existing in re.findall(r"^use super::super::(QA_[0-9A-F]{8}_PROFILE_PACKAGE);$", writer, re.M):
+        if import_order(name) < import_order(existing):
+            anchor = f"use super::super::{existing};"
+            break
+    writer = writer.replace(anchor, f"use super::super::{name};\n" + anchor, 1)
     updated = f"        verify_installed_update({previous}, {name});\n"
     if previous == "CURRENT_PROFILE_PACKAGE":
         transition = "        verify_installed_update(PORTAL_PATH_PROFILE_PACKAGE, CURRENT_PROFILE_PACKAGE);\n"
