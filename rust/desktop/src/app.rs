@@ -7,7 +7,7 @@ use crate::model::{
     permissions_state,
 };
 use crate::platform::{Command, Control, Desktop};
-use desktop_lifecycle::{DesktopLifecycle, HostCommand, TrayAvailability, WindowIntent};
+use desktop_lifecycle::{DesktopLifecycle, HostCommand, Shutdown, TrayAvailability, WindowIntent};
 use eframe::egui::{self, Ui};
 use serde_json::{Map, Value};
 use std::collections::VecDeque;
@@ -29,6 +29,15 @@ impl PendingCommand {
     fn next(&mut self, commands: &Receiver<Command>) -> Option<Command> {
         self.0.take().or_else(|| commands.try_recv().ok())
     }
+
+    fn next_for_frame(&mut self, commands: &Receiver<Command>, suspended: bool) -> Option<Command> {
+        // A Wayland hide has already queued the native Close. The supervisor
+        // must handle a subsequent activation after this surface is gone.
+        if suspended {
+            return None;
+        }
+        self.next(commands)
+    }
 }
 
 #[test]
@@ -46,6 +55,28 @@ fn an_early_close_cannot_overtake_a_queued_open_or_quit() {
         send.send(Command::Open).unwrap();
         assert_eq!(pending.next(&commands), Some(Command::Open));
         assert_eq!(pending.next(&commands), None);
+    }
+}
+
+#[test]
+fn a_closing_wayland_frame_leaves_activation_and_quit_for_the_supervisor() {
+    for next in [Command::Open, Command::Quit] {
+        let (control, commands) = Control::channel();
+        let mut pending = PendingCommand::default();
+        control.send(Command::Close).unwrap();
+        control.send(next).unwrap();
+        assert_eq!(
+            pending.next_for_frame(&commands, false),
+            Some(Command::Close)
+        );
+        // Neither the rest of the same frame nor a final redraw can take it.
+        assert_eq!(pending.next_for_frame(&commands, true), None);
+        assert_eq!(pending.next_for_frame(&commands, true), None);
+        assert_eq!(pending.next(&commands), Some(next));
+        assert_eq!(pending.next(&commands), None);
+        // A retained X11 or Windows editor continues handling commands.
+        control.send(next).unwrap();
+        assert_eq!(pending.next_for_frame(&commands, false), Some(next));
     }
 }
 
@@ -91,10 +122,10 @@ fn foreground_launch_is_visible_with_or_without_the_tray() {
     }
 }
 
-fn can_hide_on_close(lifecycle: &DesktopLifecycle, recreate: bool, allow_close: bool) -> bool {
+fn can_hide_on_close(lifecycle: &DesktopLifecycle, recreate: bool, suspended: bool) -> bool {
     !recreate
-        && !allow_close
-        && lifecycle.shutdown() == desktop_lifecycle::Shutdown::Running
+        && !suspended
+        && lifecycle.shutdown() == Shutdown::Running
         && lifecycle.tray() == TrayAvailability::Available
 }
 
@@ -111,6 +142,58 @@ fn an_early_hide_requires_a_retained_editor_and_a_working_tray() {
     lifecycle.tray_result(true);
     lifecycle.request_quit();
     assert!(!can_hide_on_close(&lifecycle, false, false));
+}
+
+// eframe also honors Close on logic-only passes for minimized or occluded
+// windows. Let only a Wayland surface teardown or a completed Quit through.
+fn intercept_native_close(ctx: &egui::Context, suspended: bool, shutdown: Shutdown) -> bool {
+    if suspended || shutdown == Shutdown::Finished || !ctx.input(|i| i.viewport().close_requested())
+    {
+        return false;
+    }
+    ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+    true
+}
+
+#[test]
+fn logic_only_close_keeps_the_editor_alive_until_hide_or_quit_is_authorized() {
+    use egui::{Context, RawInput, ViewportCommand as Window, ViewportEvent, ViewportId};
+
+    let ctx = Context::default();
+    let root = ViewportId::ROOT;
+    for minimized in [true, false] {
+        let mut input = RawInput::default();
+        let viewport = input.viewports.get_mut(&root).unwrap();
+        viewport.minimized = Some(minimized);
+        viewport.occluded = Some(!minimized);
+        viewport.events.push(ViewportEvent::Close);
+        let mut lifecycle = DesktopLifecycle::new(false);
+        let close = ctx.run_logic(&input, |ctx| {
+            assert!(intercept_native_close(ctx, false, lifecycle.shutdown()));
+            assert_eq!(lifecycle.close_window(), Some(HostCommand::Hide));
+        });
+        assert_eq!(close.viewport_commands[&root], [Window::CancelClose]);
+        let teardown = ctx.run_logic(&input, |ctx| {
+            assert!(!intercept_native_close(ctx, true, lifecycle.shutdown()));
+        });
+        assert!(teardown.viewport_commands.is_empty());
+
+        assert_eq!(lifecycle.activate(), Some(HostCommand::ShowAndFocus));
+        assert_eq!(lifecycle.request_quit(), Some(HostCommand::StopBackground));
+        let draining = ctx.run_logic(&input, |ctx| {
+            assert!(intercept_native_close(ctx, false, lifecycle.shutdown()));
+            assert_eq!(lifecycle.close_window(), None);
+        });
+        assert_eq!(draining.viewport_commands[&root], [Window::CancelClose]);
+        assert_eq!(
+            lifecycle.background_stopped(),
+            Some(HostCommand::ExitEventLoop)
+        );
+        let finished = ctx.run_logic(&input, |ctx| {
+            assert!(!intercept_native_close(ctx, false, lifecycle.shutdown()));
+        });
+        assert!(finished.viewport_commands.is_empty());
+    }
 }
 
 fn version_label(label: &str, revision: Option<&str>) -> String {
@@ -238,7 +321,6 @@ pub struct App {
     stopping: bool,
     close_prompt: bool,
     quit_after_work: bool,
-    allow_close: bool,
     remove_prompt: bool,
     reload_prompt: bool,
     dotnet_return: DotnetReturn,
@@ -298,14 +380,15 @@ impl PermissionCheck {
 // A connection check reads a snapshot and never writes the saved settings.
 // The preflight for Apply owns a different transition: it stops the original
 // watcher only after verification, then applies the checked draft.
-fn permits_with_inspection(request: Action, inspection: Option<Action>) -> bool {
-    inspection.is_none_or(|active| request == Action::Watch && active.is_connection_check())
+fn permits_start(shutdown: Shutdown, request: Action, inspection: Option<Action>) -> bool {
+    shutdown == Shutdown::Running
+        && inspection.is_none_or(|active| request == Action::Watch && active.is_connection_check())
 }
 
 #[test]
 fn restarting_the_saved_watch_can_overlap_only_a_read_only_connection_check() {
     for check in [Action::Check, Action::CheckDraft] {
-        assert!(permits_with_inspection(Action::Watch, Some(check)));
+        assert!(permits_start(Shutdown::Running, Action::Watch, Some(check)));
         for request in [
             Action::Check,
             Action::CheckDraft,
@@ -313,14 +396,32 @@ fn restarting_the_saved_watch_can_overlap_only_a_read_only_connection_check() {
             Action::Apply,
             Action::Scan,
         ] {
-            assert!(!permits_with_inspection(request, Some(check)));
+            assert!(!permits_start(Shutdown::Running, request, Some(check)));
         }
     }
-    assert!(!permits_with_inspection(
+    assert!(!permits_start(
+        Shutdown::Running,
         Action::Watch,
         Some(Action::CheckBeforeApply)
     ));
-    assert!(permits_with_inspection(Action::Watch, None));
+    assert!(permits_start(Shutdown::Running, Action::Watch, None));
+}
+
+#[test]
+fn quit_cannot_restart_a_stopped_watcher_while_an_independent_check_drains() {
+    let mut lifecycle = DesktopLifecycle::new(false);
+    let check = Some(Action::Check);
+    assert!(permits_start(lifecycle.shutdown(), Action::Watch, check));
+    assert_eq!(lifecycle.request_quit(), Some(HostCommand::StopBackground));
+    assert!(!permits_start(lifecycle.shutdown(), Action::Watch, check));
+    for request in [Action::Watch, Action::Scan, Action::Save, Action::Apply] {
+        assert!(!permits_start(lifecycle.shutdown(), request, None));
+    }
+    assert_eq!(
+        lifecycle.background_stopped(),
+        Some(HostCommand::ExitEventLoop)
+    );
+    assert!(!permits_start(lifecycle.shutdown(), Action::Watch, None));
 }
 
 #[cfg(any(windows, test))]
@@ -440,7 +541,6 @@ impl App {
             stopping: false,
             close_prompt: false,
             quit_after_work: false,
-            allow_close: false,
             remove_prompt: false,
             reload_prompt: false,
             dotnet_return: DotnetReturn::Idle,
@@ -564,8 +664,11 @@ impl App {
             matches!(action, Action::Apply | Action::Check | Action::CheckDraft)
                 && self.watching()
                 && !self.stopping;
-        if !permits_with_inspection(action, self.inspection.as_ref().map(|r| r.action))
-            || (self.running.is_some() && !inspect_while_watching)
+        if !permits_start(
+            self.lifecycle.shutdown(),
+            action,
+            self.inspection.as_ref().map(|r| r.action),
+        ) || (self.running.is_some() && !inspect_while_watching)
         {
             return;
         }
@@ -1247,11 +1350,10 @@ impl App {
     }
     pub(crate) fn mapped(&mut self, cc: &eframe::CreationContext<'_>, wayland: bool) {
         self.recreate_on_hide = wayland;
-        self.allow_close = false;
         self.desktop.attach(cc);
     }
     pub(crate) fn hide_on_x11_close(&mut self, ctx: &egui::Context) -> bool {
-        if !can_hide_on_close(&self.lifecycle, self.recreate_on_hide, self.allow_close)
+        if !can_hide_on_close(&self.lifecycle, self.recreate_on_hide, self.suspended)
             || !self.desktop.primary.tray_available()
             || self.pending_command.pending(&self.desktop.commands)
         {
@@ -1277,7 +1379,7 @@ impl App {
         // A lost surface must never undo a close or interrupt a worker shutdown.
         // On repeated failure keep the profile alive for the next explicit Open.
         self.suspended = repeated
-            || self.lifecycle.shutdown() != desktop_lifecycle::Shutdown::Running
+            || self.lifecycle.shutdown() != Shutdown::Running
             || self.lifecycle.window_intent() == desktop_lifecycle::WindowIntent::HiddenByUser;
         self.graphics_notice = true;
         self.add_log(crate::language::text(self.german(), "Graphics device lost").to_string());
@@ -1285,17 +1387,18 @@ impl App {
     }
 
     pub(crate) fn wait_hidden(&mut self, ctx: &egui::Context) -> bool {
-        while self.suspended && self.lifecycle.shutdown() != desktop_lifecycle::Shutdown::Finished {
+        while self.suspended && self.lifecycle.shutdown() != Shutdown::Finished {
             self.receive(ctx);
-            while let Some(command) = self.pending_command.next(&self.desktop.commands) {
+            while self.suspended
+                && let Some(command) = self.pending_command.next(&self.desktop.commands)
+            {
                 self.command(ctx, command);
             }
-            if self.suspended && self.lifecycle.shutdown() != desktop_lifecycle::Shutdown::Finished
-            {
+            if self.suspended && self.lifecycle.shutdown() != Shutdown::Finished {
                 std::thread::park();
             }
         }
-        self.lifecycle.shutdown() != desktop_lifecycle::Shutdown::Finished
+        self.lifecycle.shutdown() != Shutdown::Finished
     }
     fn host(&mut self, ctx: &egui::Context, command: Option<HostCommand>) {
         use egui::ViewportCommand as Window;
@@ -1324,7 +1427,6 @@ impl App {
                 }
                 if self.recreate_on_hide {
                     self.suspended = true;
-                    self.allow_close = true;
                     ctx.send_viewport_cmd(Window::Close);
                     return;
                 }
@@ -1350,13 +1452,10 @@ impl App {
                     self.host(ctx, next);
                 }
             }
-            Some(HostCommand::ExitEventLoop) => {
-                self.allow_close = true;
-                if !self.suspended {
-                    ctx.send_viewport_cmd(Window::Close);
-                }
+            Some(HostCommand::ExitEventLoop) if !self.suspended => {
+                ctx.send_viewport_cmd(Window::Close);
             }
-            None => {}
+            Some(HostCommand::ExitEventLoop) | None => {}
         }
     }
     fn open_notification(&mut self, page: Option<Page>) -> Option<HostCommand> {
@@ -1402,7 +1501,8 @@ impl App {
                     .is_some_and(|r| r.action == Action::Watch)
                 {
                     if self.stopping
-                        || !permits_with_inspection(
+                        || !permits_start(
+                            self.lifecycle.shutdown(),
                             Action::Watch,
                             self.inspection.as_ref().map(|r| r.action),
                         )
@@ -2016,7 +2116,8 @@ impl App {
     }
 
     fn settings(&mut self, ui: &mut Ui) {
-        if self.suspended
+        if self.quit_after_work
+            || self.suspended
             || ui.input(|input| input.viewport().minimized == Some(true))
             || (self.lifecycle.window_intent() == desktop_lifecycle::WindowIntent::HiddenByUser
                 && self.lifecycle.tray() == TrayAvailability::Available)
@@ -2303,6 +2404,11 @@ impl App {
 
 impl eframe::App for App {
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        if self.suspended {
+            // Even a failed initial profile lookup can reactivate the editor.
+            // Let wait_hidden receive it once the native close completes.
+            return;
+        }
         if ctx.input(|i| {
             i.viewport().minimized == Some(true)
                 || (self.recreate_on_hide
@@ -2325,32 +2431,39 @@ impl eframe::App for App {
                 ctx,
             );
         }
-        while let Some(command) = self.pending_command.next(&self.desktop.commands) {
+        while let Some(command) = self
+            .pending_command
+            .next_for_frame(&self.desktop.commands, self.suspended)
+        {
             self.command(ctx, command);
         }
-    }
-
-    fn ui(&mut self, ui: &mut Ui, frame: &mut eframe::Frame) {
-        let german = self.german();
-        ui.ctx()
-            .data_mut(|d| d.insert_temp(egui::Id::unique("editor-german"), german));
-        #[cfg(target_os = "linux")]
-        self.desktop.primary.apply_appearance(ui.ctx());
-        if ui.input(|i| i.viewport().close_requested()) && !self.allow_close {
-            ui.ctx()
-                .send_viewport_cmd(egui::ViewportCommand::CancelClose);
-            self.command(ui.ctx(), Command::Close);
+        if intercept_native_close(ctx, self.suspended, self.lifecycle.shutdown()) {
+            self.command(ctx, Command::Close);
             // On X11 the normal viewport command waits for the current
             // render pass. Unmap the approved tray hide immediately, before
             // preparing another full frame. Winit coalesces the later hide.
             #[cfg(target_os = "linux")]
             if !self.recreate_on_hide
-                && self.lifecycle.window_intent() == desktop_lifecycle::WindowIntent::HiddenByUser
+                && self.lifecycle.window_intent() == WindowIntent::HiddenByUser
                 && self.lifecycle.tray() == TrayAvailability::Available
-                && let Some(window) = frame.winit_window()
+                && let Some(window) = _frame.winit_window()
             {
                 window.set_visible(false);
             }
+        }
+    }
+
+    fn ui(&mut self, ui: &mut Ui, frame: &mut eframe::Frame) {
+        if self.suspended {
+            return;
+        }
+        let german = self.german();
+        ui.ctx()
+            .data_mut(|d| d.insert_temp(egui::Id::unique("editor-german"), german));
+        #[cfg(target_os = "linux")]
+        self.desktop.primary.apply_appearance(ui.ctx());
+        if self.quit_after_work {
+            ui.disable();
         }
         egui::Panel::top("navigation").show(ui, |ui| {
             ui.add_space(4.0);
@@ -2527,6 +2640,10 @@ impl eframe::App for App {
                     }
                 });
         });
+        if self.quit_after_work {
+            // Context-level modals do not inherit the root UI's disabled state.
+            return;
+        }
         if let Some(old) = self.previous_login_prompt.clone() {
             egui::Modal::new(egui::Id::unique("remove-previous-login")).show(ui.ctx(), |ui| {
                 ui.heading(tr(ui, "Remove login entry for the previous profile?"));
