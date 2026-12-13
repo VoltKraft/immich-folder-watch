@@ -35,6 +35,23 @@ After `77569b9f`, run three more exact tests from the same worker test
 executable. Check the disconnected original claim, a retired writer
 before publication of its link, and preservation of an original service
 import across ordinary successors. Require all nine results on NTFS.
+For `9334ec76` check two more worker tests for occupied sequences
+and retention of the first incomplete copy. For `473eca1e` also
+verify the two exact hard-link pairs, equal but independent files,
+a third link and an unrelated file. Check all 12 results against the
+workspace harness. These filesystem tests complement the Linux
+[interruption](../../prototype/shipping-handover/imported_interruption.md)
+and [clock](../../prototype/shipping-handover/imported_clock.md) trials.
+They do not reproduce a Windows process interruption. Bind future
+revisions to their original harness in `BACKUP_PLANS`.
+
+At `473eca1e`, run the [packaged restart trial](ntfs_restart.py) last.
+It registers an import in the disposable account. Keep the synthetic
+future reservation and two names of the initial snapshot separate
+from actual process loss. Verify one upload across the first scan
+and four restarts, two checkpoints, seven sealed generations, the
+original hard links and the donor history. Neither clock is changed.
+
 The [guided second import](README.md#repeat-the-import-after-wpf-transfers)
 separately exercises the actual packaged editor and worker.
 

@@ -44,6 +44,19 @@ INDEX_TESTS = {
     'serviceOrigin': (WORKER_BIN, 'legacy_import::successor::tests::'
                       'ordinary_successors_remember_an_original_service_import'),
 }
+# Only select tests compiled into the corresponding original worker harness.
+BACKUP_TESTS = {
+    'occupiedGenerations': (WORKER_BIN, 'tests::occupied_generations_are_skipped_without_replacing_them'),
+    'unsealedCopy': (WORKER_BIN, 'legacy_import::tests::only_a_private_unsealed_copy_can_be_set_aside'),
+}
+LINK_TESTS = {
+    'publicationPair': (WORKER_BIN, 'legacy_import::tests::'
+                        'interrupted_publication_requires_exactly_two_names_of_the_same_object'),
+}
+BACKUP_PLANS = {
+    '9334ec7681b2496e6d2447d92a3d2fedfe4abea1': BACKUP_TESTS,
+    '473eca1e0359b33561aef7531243c9dc78895991': BACKUP_TESTS | LINK_TESTS,
+}
 # These archived controls predate the disconnected-claim regression test.
 PRE_INDEX = {
     '448d53b9d669cf6046438e48acc4ed4a20e4ef50',
@@ -111,13 +124,19 @@ def stage(job, qa, archive, expected, revision, files):
             raise ValueError('The worker test harness must come from the application package.')
     transfers = HERE/'ntfs_transfers.py'
     scripts = set(SCRIPTS) | set(runpy.run_path(str(transfers))['SCRIPTS'])
-    for source in [HERE/'ntfs_unlink.py', HERE/'ntfs_profile_media.py', transfers, *(qa/name for name in sorted(scripts))]:
+    observers = [HERE/'ntfs_unlink.py', HERE/'ntfs_profile_media.py', transfers]
+    restart = LINK_TESTS.keys() <= BACKUP_PLANS.get(revision, {}).keys()
+    if restart:
+        observers.append(HERE/'ntfs_restart.py')
+    for source in [*observers, *(qa/name for name in sorted(scripts))]:
         shutil.copyfile(source, job/source.name)
         files[source.name] = digest(job/source.name)
     return dict(archiveSha256=sha, compilerSha256=manifest['compilerSha256'], harnesses=selected,
                 alignment54=True, lateLogClaim=True, guardTests=True, profileMediaSha256=files['ntfs_profile_media.py'],
                 transferSha256=files['ntfs_transfers.py'], indexTests=revision not in PRE_INDEX,
-                writerSha256=files['cleanup_open_writer.py'], keepAfterUpload=True, singleScan=True)
+                writerSha256=files['cleanup_open_writer.py'], keepAfterUpload=True, singleScan=True,
+                backupTests=list(BACKUP_PLANS.get(revision, {})),
+                **({'restartSha256': files['ntfs_restart.py']} if restart else {}))
 
 
 def writer_plan(workspace, files):
@@ -239,6 +258,10 @@ def verify(inputs, report):
             raise ValueError('Mismatched import reservation test plan.')
         if workspace.get('indexTests'):
             tests = tests | INDEX_TESTS
+    plan = BACKUP_PLANS.get(inputs['revision'], {})
+    if workspace.get('backupTests', []) != list(plan) or (plan and workspace.get('indexTests') is not True):
+        raise ValueError('Mismatched first backup test plan.')
+    tests = tests | plan
     if report['tests'].keys() != tests.keys():
         raise ValueError('Unexpected or incomplete native test results.')
     for key, (_, test) in tests.items():
@@ -249,6 +272,13 @@ def verify(inputs, report):
             raise ValueError(f'{key} failed its exact test. {log[-900:]}')
     if report['errors']:
         raise ValueError(f"Native NTFS observations failed: {', '.join(report['errors'])}.")
+    if LINK_TESTS.keys() <= plan.keys():
+        expected = workspace.get('restartSha256')
+        if (not expected or expected != inputs['files'].get('ntfs_restart.py') or 'restart' not in report):
+            raise ValueError('Missing or inconsistent NTFS restart evidence.')
+        runpy.run_path(str(HERE/'ntfs_restart.py'))['verify'](report['restart'], inputs['files']['app/'+WORKER])
+    elif 'restartSha256' in workspace or 'ntfs_restart.py' in inputs['files'] or 'restart' in report:
+        raise ValueError('Unexpected NTFS restart evidence.')
     # Older archive receipts predate the profile probe. A staged probe always needs its own report.
     if ('profileMediaSha256' in inputs['unlinkWorkspace'] or 'ntfs_profile_media.py' in inputs['files']
             or 'profileMedia' in report):
@@ -271,6 +301,10 @@ def run_exact_tests(area, env, report):
     tests = TESTS | GUARD_TESTS
     if report['unlinkWorkspace'].get('indexTests'):
         tests.update(INDEX_TESTS)
+    plan = BACKUP_PLANS.get(report.get('sourceRevision'), {})
+    if report['unlinkWorkspace'].get('backupTests', []) != list(plan):
+        raise ValueError('Mismatched guest backup test plan.')
+    tests.update(plan)
     for key, (target, test) in tests.items():
         program = HERE/HARNESSES[target][1]
         if digest(program) != report['unlinkWorkspace']['harnesses'][target]['sha256']:
@@ -321,6 +355,15 @@ def run_cases(area, worker, report):
         raise ValueError('Different NTFS transfer observer in the guest.')
     report['transfers'] = {}
     runpy.run_path(str(probe))['exercise'](area, worker, env, report['transfers'], report['errors'])
+    # Import registers its destination in the disposable account. Keep this last.
+    if 'restartSha256' in report['unlinkWorkspace']:
+        try:
+            probe = HERE/'ntfs_restart.py'
+            if digest(probe) != report['unlinkWorkspace']['restartSha256']:
+                raise ValueError('Different NTFS restart observer in the guest.')
+            report['restart'] = runpy.run_path(str(probe))['trial'](area, worker, env)
+        except Exception:
+            report['errors']['restart'] = traceback.format_exc()[-2000:]
 
 
 def main():

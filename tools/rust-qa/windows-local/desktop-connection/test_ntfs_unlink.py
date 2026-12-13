@@ -17,6 +17,7 @@ import install
 import ntfs_profile_media as media
 import ntfs_transfers as transfers
 import ntfs_unlink as trial
+from test_ntfs_restart import evidence as restart_evidence
 
 
 REVISION = 'c' * 40
@@ -259,6 +260,62 @@ class Unlink(unittest.TestCase):
             record['unlinkWorkspace']['indexTests'] = False
         with self.assertRaisesRegex(ValueError, 'reservation test plan'):
             install.validate_result(inputs, desktop, result)
+
+    def test_restart_observer_is_staged_only_for_the_link_recovery_package(self):
+        for revision, plan in trial.BACKUP_PLANS.items():
+            with tempfile.TemporaryDirectory() as name:
+                root = Path(name)
+                path = root/'workspace.zip'
+                sha = archive(path, trial.HARNESSES, revision=revision)
+                files = {}
+                receipt = trial.stage(root, install.QA, path, sha, revision, files)
+                self.assertEqual(receipt['backupTests'], list(plan))
+                if 'publicationPair' in plan:
+                    self.assertEqual(receipt['restartSha256'], files['ntfs_restart.py'])
+                    self.assertEqual(receipt['restartSha256'], trial.digest(root/'ntfs_restart.py'))
+                else:
+                    self.assertNotIn('restartSha256', receipt)
+                    self.assertNotIn('ntfs_restart.py', files)
+
+    def test_first_backup_controls_and_link_recovery_require_separate_native_results(self):
+        for revision, plan in trial.BACKUP_PLANS.items():
+            inputs, desktop, result = synthetic_result(guards=True)
+            inputs['revision'] = result['sourceRevision'] = revision
+            inputs['unlinkWorkspace'].update(indexTests=True, backupTests=list(plan))
+            result['unlinkWorkspace'] = inputs['unlinkWorkspace'].copy()
+            for key, (_, test) in (trial.INDEX_TESTS | plan).items():
+                result['tests'][key] = dict(exit=0, log=f'test {test} ... ok\ntest result: ok. 1 passed; 0 failed; '
+                                             '0 ignored; 0 measured; 8 filtered out;')
+            if 'publicationPair' in plan:
+                inputs['files']['ntfs_restart.py'] = 'd'*64
+                for record in (inputs, result):
+                    record['unlinkWorkspace']['restartSha256'] = 'd'*64
+                with self.assertRaisesRegex(ValueError, 'NTFS restart'):
+                    install.validate_result(inputs, desktop, result)
+                result['restart'] = {'observed': True}
+                inputs['files']['ntfs_restart.py'] = 'b'*64
+                with self.assertRaisesRegex(ValueError, 'NTFS restart'):
+                    install.validate_result(inputs, desktop, result)
+                inputs['files']['ntfs_restart.py'] = 'd'*64
+                with self.assertRaises(ValueError):
+                    install.validate_result(inputs, desktop, result)
+                result['restart'] = dict(restart_evidence(), workerSha256=inputs['files']['app/'+trial.WORKER])
+                install.validate_result(inputs, desktop, result)
+            else:
+                install.validate_result(inputs, desktop, result)
+                with self.assertRaisesRegex(ValueError, 'Unexpected NTFS restart'):
+                    trial.verify(inputs, dict(result, restart={}))
+            for key in plan:
+                saved = result['tests'].pop(key)
+                with self.assertRaisesRegex(ValueError, 'incomplete native'):
+                    install.validate_result(inputs, desktop, result)
+                result['tests'][key] = saved
+            for record in (inputs, result):
+                record['unlinkWorkspace']['backupTests'] = []
+            with self.assertRaisesRegex(ValueError, 'backup test plan'):
+                install.validate_result(inputs, desktop, result)
+            with self.assertRaisesRegex(ValueError, 'guest backup test plan'):
+                trial.run_exact_tests(None, {}, result)
 
     def test_existing_donor_is_never_reused_or_removed(self):
         with tempfile.TemporaryDirectory() as name:

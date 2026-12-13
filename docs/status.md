@@ -3384,6 +3384,43 @@ The Linux trials cover process loss with a standalone database.
 | `links-development-01/result.json` | `c5f50eda64b905c8765de873064b46e13fb5e94907b804559bcae4421a98fa40` |
 | `clock-development-03/result.json` | `4201233e1b110dd1496214f7c5eefc2050218e37e4328c5d1bdecdf54245e16d` |
 
+### Packaged hard-link controls at 9334ec76
+
+Both interrupted publications on the original Linux x64 package refused
+two subsequent scans. Each reported one failure and no uploads on
+each start. The separate backward-clock trial passed. Independent review
+of the correction at `473eca1e` verified the development results,
+observer and exact two-name checks. It found no further functional issue
+in the reviewed Linux process-loss cases with a standalone database.
+NTFS, abrupt power loss, other journal layouts and packaged recovery
+need separate evidence.
+
+| Under `9334ec76…/local-1213/checks/` | SHA-256 |
+| --- | --- |
+| `links-packaged-control-01.json` | `fbe3421714d30a858c4c970eec6e5158b318ebbaca69b7be522633fa00a19750` |
+| `clock-package-01/result.json` | `cd13174b649de0a2cb1f2c7b68d27e241ff90fe9e728bc926b99adc0a55be372` |
+
+### NVDA on both Connection pages at de3531ce
+
+The [portable Windows x64 editor](../tools/rust-qa/prototype/shipping-handover/windows/screen-reader.md)
+passed the fresh 2 GiB Server 2025 trial as a standard user without a
+network adapter. NVDA 2026.3.1 initialized eSpeak. The observer matched
+six ordered speech requests for each of English and German among 23
+utterances. Both runs covered address, password, three successive masks
+and reveal. Both returned zero and preserved the configuration. The
+reader exited, its private profile was removed, and the guest acknowledged
+shutdown after the test. The host removed the scratch directory and
+encrypted disk and destroyed its key. Total guest time was 1,018 seconds.
+This measures speech requests on Connection. It leaves audio output,
+other pages, the installed MSI and the replacement revision open.
+
+| Under `de3531ce…/local-1213/checks/win-nvda-06/` | SHA-256 |
+| --- | --- |
+| `inputs.json` | `9dea7662ca65ec702e953f4eaf3df4b10287f3912354a3534b4f9c9c47266c6d` |
+| `installation.json` | `4deafddcfde854075afb56d5fce11de0fef12145fe23af121700db82cdb9b7a5` |
+| `native-com1-result.json` | `59710fa1d8f8a9141787437ebae53f3c4a8566b51cc607d02d0894446ccc5831` |
+| `result.json` | `c929fdd1b81e42e2c4d6b5183820e102ee18fc6f94dc44616b8d157156507881` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

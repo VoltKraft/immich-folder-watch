@@ -30,6 +30,18 @@ remain available for follow-up.
 
 ## Candidate build evidence
 
+The [Windows x64 NVDA trial](../status.md#nvda-on-both-connection-pages-at-de3531ce)
+passed at `de3531ce` with six speech cues each in English and German
+on the portable Connection page. This is partial RI-AC06 evidence.
+
+The [two Linux hard-link controls](../status.md#packaged-hard-link-controls-at-9334ec76)
+failed on `9334ec76` after publication of a snapshot or its manifest.
+The [correction](../status.md#both-names-of-a-first-backup-after-process-loss)
+at `473eca1e` passed independent review for the tested Linux process
+interruptions on tmpfs with one standalone database. RI-AC03, RI-AC05
+and RI-AC10 remain open for the packaged pair, Windows, other journal
+layouts, power loss and wider integration.
+
 The [four packages and both hosted GNOME runs](candidate-artifacts.md#fiat-author-supplement-at-de3531ce)
 passed at `de3531ce`. The [independent migration review and two Linux
 controls](../status.md#restart-after-an-unfinished-copy-or-an-earlier-clock)
