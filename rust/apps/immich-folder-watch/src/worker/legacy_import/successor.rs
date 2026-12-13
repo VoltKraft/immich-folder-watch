@@ -1041,8 +1041,10 @@ mod tests {
         fs::remove_file(home.join(stage_name).join(RECEIPT)).unwrap();
         profile::publish_new(&stage, RECEIPT, &serde_json::to_vec(&first).unwrap()).unwrap();
         assert!(disconnected(&manual.join("child")).is_err());
-        #[cfg(windows)]
-        assert!(disconnected(&home.join("MY PRIVATE IMPORT. ").join("child")).is_err());
+        if cfg!(windows) {
+            disconnected(&home.join("MY PRIVATE IMPORT. ").join("child"))
+                .expect_err("a Windows alias must not occupy the manual import");
+        }
         disconnected(&home.join("unrelated sibling")).unwrap();
         assert!(!manual.exists());
         drop((stage, base));
