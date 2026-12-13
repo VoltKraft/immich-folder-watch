@@ -2360,6 +2360,119 @@ x64 cross-check including tests and the seven observer tests passed.
 A fresh guest must still verify the original field focus, watcher and
 draft, pending Quit and Job Notebook with the rebuilt pair.
 
+### Portable startup and desktop checks at db0ade09
+
+The [Linux x64 release pair](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49082304978)
+passed both [signed 3.0.4 startup comparisons](../tools/rust-qa/prototype/shipping-handover/legacy_reentry.md).
+In separate XDG runtimes the signed desktop made 15 requests before the
+lock, zero while held and 14 after release in each trial. The actual
+Rust watcher held the exclusive descriptor on the original YAML inode.
+Profile selection succeeded explicitly and by default. The signed
+editor displayed the load failure and opened defaults. The original
+database family was unchanged. All six signed sessions quit normally.
+The host returned inotify error 28. The observer read the desktop footer
+and compared file identities and digests, without counting kernel events.
+Retirement of the original application remains required.
+
+Under `artifacts/rust/prototype/db0ade092c6d1b91a3b24a41c5075acbea7eb93c/local-1213/checks/`
+see `reentry-model-01`, `reentry-worker-01`, `import-cases`,
+`reserved-upgrade`, `successor-flush.json` and `successor-wal.json`.
+All five worker import comparisons passed. The older `6fb3f711` first
+import retained its claim, reopened the successor and refused a replacement.
+The WAL reproduction preserved the original rows and IDs, donor database
+family and first Rust copy. The guided second import retained the
+unregistered copy and reopened with four unchanged rows and zero transfers,
+failures or pending items. In a separate Settings export the signed
+application reopened the four returned mappings. The original external
+log was unchanged. See `guided-second` and `export-settings`.
+
+On GNOME the original editor and watcher survived immediate reopening.
+Quit waited for a login change and a pending saved connection check in
+separate trials. The same Wayland window retained field focus through
+scale 1, 2 and 1. See `activation-01`, `login-quit-01`, `quit-check-01`
+and `gnome-mixed-dpi-01`. This package predates the Windows tray focus
+correction at `00769d62`.
+
+### Hosted reconstructions of df8cb56f
+
+Both [Ubuntu archive reconstruction](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49082288449)
+and [native link inspection](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49082288425)
+reproduced the six reference digests. Original archive inputs, compiler
+receipt, executable digests and object index matched the independent
+reports. Both [Windows reference links](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49082288539)
+reproduced the original executable bytes and complete compiler receipts.
+The desktop index had 166 files and the worker index 173. See the
+`hosted-*` and `winlink-*` directories in the `db0ade09` checks.
+The results apply to `df8cb56f` only. The previous `5f8f3644` difference
+remains recorded.
+
+For `db0ade09` the [Windows compiler input check](../tools/rust-qa/prototype/offline/windows/README.md#offline-inputs-for-db0ade09)
+passed after offline source reconstruction. Two compiler DVDs were
+byte-identical and the supervisor created the seed without booting.
+Host readback also verified the 11 IME and 12 display trial files against
+the respective job manifests. These preparations provide no guest result.
+
+### Windows screen reader at df8cb56f
+
+In `win-nvda-03` on a fresh encrypted Server 2025 x64 guest (3,072 MiB,
+no NIC), the corrected NVDA observer matched six English speech cues.
+The German editor started and exposed its Connection button. The initial
+foreground check expired before the first German speech cue. The reader
+was running. The observer did not record the foreground owner, so this
+result does not establish a tray issue or a German speech failure.
+No bilingual pass is recorded. The guest acknowledged shutdown and the
+supervisor removed the encrypted disk, key and scratch directory after
+1,212.7 seconds. No storage counter increased. See `installation.json`
+under the `df8cb56f` checks. Repeat with the replacement editor.
+
+### Package inventories at db0ade09
+
+All [20 package archives](rust/candidate-artifacts.md#portable-startup-protection-at-db0ade09)
+matched the original Actions digests. Both x64 predecessors (0.1.4 and
+0.2.2017) passed the host input checks against 0.2.2020. Four modified
+ZIP receipts were rejected. The independent MSI inventory reproduced
+12 installed files and all eight companion records for each architecture.
+Eleven SPDX file entries in each remain `NOASSERTION`. The two independent
+[installer input DVDs](../tools/rust-qa/prototype/msi/offline-msi.md)
+matched at `348ec92034ab175dfc9ad5aee19dcc32252fc40a107d70adf78461e8516051ef`.
+Readback matched all 11 staged files. The prepared supervisor seed did
+not start the guest. The native installer rebuild is pending.
+
+Private OSTree reimport produced `checks/independent-inventory.json`
+with SHA-256 `b4ba4572b74ffe97c4f3da1067fc20c279e7a8c0941784f5ef620b79ee766d42`.
+Both original x64 editors and their packages passed the
+[five-font check](../tools/rust-qa/prototype/offline/package-fonts.md).
+Reports `package-fonts-01.json` and `package-fonts-02.json` matched at
+`46d09715a70f7903c9789898fc60e60042995cc558561adc8c8ecd77b559825a`.
+The GNOME portable editor passed Job Notebook, permission draft, appearance,
+autostart, startup settings, tray, logs and the tray restart check. Two
+Restart clicks during the first drain left three mappings and the saved
+album. The hidden notebook job completed.
+
+For the previous `df8cb56f` reference the [native source comparison](../tools/rust-qa/prototype/offline/native-provenance.md)
+matched 31 archive members and 201 source ranges against 185 notice
+excerpts. The [isolated generator comparison](../tools/rust-qa/prototype/offline/assembly-regeneration.md)
+recreated all twelve ring x64 ELF assembly files (593,773 bytes).
+See `native-provenance-03.json` and `assembly-regeneration-01.json` in
+that revision's checks. Ten provenance and seven generation tests passed.
+This excludes the two Fiat sources from regeneration and does not settle
+the remaining data, relocation or distribution review.
+
+### Repeat import during Linux monitoring
+
+Independent review of the retired portable import and storage drain at
+`00769d62` identified a difference in the manual command. In
+`db0ade09` the stopped repeat returned the original receipt. During
+monitoring it refused with only `operation would block`. The receipt
+and donor family stayed unchanged. The worker now explains how to stop
+monitoring and retry. The local `dadc6df7` code passed the same comparison
+with signed 3.0.4. The watcher still owned its exclusive descriptor and
+both profile selections worked. See `reentry-worker-02` and
+`reentry-worker-debug-03` under the `db0ade09` checks. Six observer tests,
+43 worker tests, 87 desktop tests, Clippy and the Windows x64 desktop
+cross-check passed. Repeat with the release build. This focused review
+and the Windows foreground review leave final integration review open.
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

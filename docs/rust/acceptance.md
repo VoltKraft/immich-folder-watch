@@ -19,8 +19,8 @@ establish that the Rust release package built successfully.
 
 | Experimental target | Required build | Rust release evidence |
 | --- | --- | --- |
-| Windows ARM64 | ARM64 MSI | [Private build and inventory](candidate-artifacts.md#desktop-shutdown-checks-at-df8cb56f) passed at `df8cb56f` |
-| Linux ARM64 | aarch64 Flatpak | [Private build and reimport](candidate-artifacts.md#desktop-shutdown-checks-at-df8cb56f) passed at `df8cb56f` |
+| Windows ARM64 | ARM64 MSI | [Private build and inventory](candidate-artifacts.md#portable-startup-protection-at-db0ade09) passed at `db0ade09` |
+| Linux ARM64 | aarch64 Flatpak | [Private build and reimport](candidate-artifacts.md#portable-startup-protection-at-db0ade09) passed at `db0ade09` |
 
 Keep ARM64 test failures, unavailable environments and untested behavior
 visible as diagnostics. They do not block release on their own. Never
@@ -29,6 +29,16 @@ native acceptance. The [Windows ARM64 observations](#deferred-windows-arm64-test
 remain available for follow-up.
 
 ## Candidate build evidence
+
+The [db0ade09 startup checks](../status.md#portable-startup-and-desktop-checks-at-db0ade09)
+passed with signed Linux 3.0.4, both reentry observers and the packaged
+worker. The GNOME editor passed the second import, Settings return,
+rapid activation, both pending Quit checks and the scale change.
+The [Windows tray control](../status.md#windows-tray-focus-after-minimizing-at-df8cb56f)
+restored the editor but left its invisible tray receiver in front.
+The correction at `00769d62` still needs the native x64 test. The
+[independent package comparisons](../status.md#hosted-reconstructions-of-df8cb56f)
+reproduced the previous `df8cb56f` executables on both systems.
 
 The [packaged GNOME editor](../status.md#desktop-shutdown-checks-at-df8cb56f)
 at `df8cb56f` passed both early exit regressions, Quit with a pending
@@ -2704,6 +2714,14 @@ original report is
 [Windows x64 compiler archives](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46257896577).
 
 #### Linux Digest proxy findings
+
+At [db0ade09](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49082292381)
+the [Windows result](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49082292381/artifacts/16663144754)
+passed with zero alerts. The [Linux result](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49082292381/artifacts/16663771633)
+failed on the two open Digest findings in `digest_proxy.rs` at lines
+28 and 29. Both targets completed 40 queries. Both SARIF digests,
+the Rust tree and all 241 source hashes matched. The
+[compatibility decision](../project.md#m-rust-implementation-20261114) is unchanged.
 
 At [5f8f3644](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49077909637)
 the [Windows result](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49077909637/artifacts/16661252737)

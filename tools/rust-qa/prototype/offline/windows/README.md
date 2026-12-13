@@ -113,13 +113,13 @@ For `170eb55a`, the retained Windows compiler artifacts are `16475405426`
 
 The [private reference link workflow](../../../../../.github/workflows/rust-windows-x64-reference-link.yaml)
 compiles the editor and worker separately on Windows Server 2025.
-Changing that workflow on `rewrite/rust` selects `df8cb56f`. The two
-choices for manual dispatch are `df8cb56f` and the historical control
+Changing that workflow on `rewrite/rust` selects `db0ade09`. The two
+choices for manual dispatch are `db0ade09` and the historical control
 `589014bd`. The observer verifies its own inputs before switching to
 the selected compiler checkout. It never launches the product.
 
-For `df8cb56f`, compare each `comparison.json` with its `index.json`
-and the original [compiler and payload archives](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49079849697).
+For `db0ade09`, compare each `comparison.json` with its `index.json`
+and the original [compiler and payload archives](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49082302786).
 The executable bytes must match. Compare complete compiler JSON content
 including array order. The observer separately reports differences in
 receipt bytes such as changes in object key order. Preserve a mismatch
@@ -277,6 +277,21 @@ and encrypted disk disposal. A ZIP assembled on the host from the returned
 programs has a separate result. Different DEFLATE implementations such as
 zlib and zlib-ng can encode identical members differently. Preserve both
 archive hashes and report the native result independently.
+
+### Offline inputs for `db0ade09`
+
+Set `revision` to `db0ade092c6d1b91a3b24a41c5075acbea7eb93c` for the
+[Windows x64 archives](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49082302786).
+The isolated replay restored the source kit. Two independent preparations
+matched, including the COFF object observer. With `--prepare-only` the
+supervisor created a 160 MiB seed without starting a guest. Windows
+compilation and comparison remain separate from this input check.
+
+| File in `db0ade0/offline/windows-current` | SHA-256 |
+| --- | --- |
+| `candidate-media/compiler.iso` | `fec0869b3dbc8c2c9789a08fadcdf2c8ad1edf70ccf0d4ad7f7e3e5017cd42fe` |
+| `candidate-media/files/inputs.json` | `2eb86778add00323b2fb0774d26b2322ca830f3219208480a895281d09b9463b` |
+| `media-comparison.json` | `996d6fffc24c6973205ce6efa8e026f28ee383b44e833299f3ae91869848abcb` |
 
 ### Offline inputs for `dab7a4d5`
 

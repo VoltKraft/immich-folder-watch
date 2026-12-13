@@ -1,5 +1,16 @@
 # Private x64 candidate checks
 
+Use the [0.2.2020 packages](candidate-artifacts.md#portable-startup-protection-at-db0ade09)
+as the portable Linux startup control and Windows upgrade predecessor.
+For the [tray focus failure](../status.md#windows-tray-focus-after-minimizing-at-df8cb56f)
+run the same [Windows observer](../../tools/rust-qa/prototype/shipping-handover/windows/tray-minimized.md)
+on the replacement release pair with matching Job Notebook. Require the
+original foreground HWND and field focus without any observer activation.
+Repeat the signed Linux startup check, second import, Settings return,
+installed update and resource comparison on the same replacement revision.
+Verify both independent x64 reference links and [native Linux source notices](../../tools/rust-qa/prototype/offline/native-provenance.md)
+against that revision's original archives.
+
 Use the [0.2.2017 packages](candidate-artifacts.md#desktop-shutdown-checks-at-df8cb56f)
 as the desktop shutdown control. Repeat the [signed Linux startup check](../../tools/rust-qa/prototype/shipping-handover/legacy_reentry.md)
 on the rebuilt pair. Verify the default and explicit profile while the
