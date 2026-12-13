@@ -98,3 +98,17 @@ To exercise just the host checks with synthetic receipts and no VM, use
 ```sh
 python3 -B -m unittest discover -s tools/rust-qa/windows-local/desktop-connection -p test_ntfs_unlink.py
 ```
+
+## Transfer checks in the same standard account
+
+The [transfer observer](ntfs_transfers.py) runs seven more fixtures on
+the packaged worker with private profiles and guest loopback servers.
+Every new workspace receipt pins the observer in `transferSha256`.
+Compare the seven `transfers` reports with the same revision on Linux.
+Check Stop during upload, the refused download mapping and account clock,
+both cross-source orders, overlapping deletion and the last upload-new
+batch through restart. Verify four successful downloads after retry
+and all fifteen album removal cases. Each surviving album must retain
+its original without a server mutation. A missing, failed or mismatched
+report fails the run. Older reports without the observer provide no
+transfer coverage.

@@ -87,11 +87,14 @@ def stage(job, qa, archive, expected, revision, files):
             selected[target] = dict(name=name, sha256=entry['sha256'])
         if rows[selected[WORKER_BIN]['name']]['package'] != rows[selected['immich_folder_watch']['name']]['package']:
             raise ValueError('The worker test harness must come from the application package.')
-    for source in [HERE/'ntfs_unlink.py', HERE/'ntfs_profile_media.py', *(qa/name for name in SCRIPTS)]:
+    transfers = HERE/'ntfs_transfers.py'
+    scripts = set(SCRIPTS) | set(runpy.run_path(str(transfers))['SCRIPTS'])
+    for source in [HERE/'ntfs_unlink.py', HERE/'ntfs_profile_media.py', transfers, *(qa/name for name in sorted(scripts))]:
         shutil.copyfile(source, job/source.name)
         files[source.name] = digest(job/source.name)
     return dict(archiveSha256=sha, compilerSha256=manifest['compilerSha256'], harnesses=selected,
-                alignment54=True, lateLogClaim=True, guardTests=True, profileMediaSha256=files['ntfs_profile_media.py'])
+                alignment54=True, lateLogClaim=True, guardTests=True, profileMediaSha256=files['ntfs_profile_media.py'],
+                transferSha256=files['ntfs_transfers.py'])
 
 
 def verify_names(names, *, alignment54=False):
@@ -215,6 +218,11 @@ def verify(inputs, report):
     verify_names(report['names'], alignment54=inputs['unlinkWorkspace'].get('alignment54', False))
     for case in CASES:
         verify_album(case, report['albums'][case], inputs['files']['app/'+WORKER])
+    if 'transferSha256' in workspace or 'ntfs_transfers.py' in inputs['files'] or 'transfers' in report:
+        if workspace['transferSha256'] != inputs['files']['ntfs_transfers.py']:
+            raise ValueError('Different NTFS transfer observer in the workspace receipt.')
+        runpy.run_path(str(HERE/'ntfs_transfers.py'))['verify'](
+            report['transfers'], inputs['files']['app/'+WORKER], inputs['revision'])
 
 
 def run_exact_tests(area, env, report):
@@ -263,6 +271,11 @@ def run_cases(area, worker, report):
                 report['albums'][case] = json.loads(run.stdout)
         except Exception:
             report['errors'][case] = traceback.format_exc()[-2000:]
+    probe = HERE/'ntfs_transfers.py'
+    if digest(probe) != report['unlinkWorkspace']['transferSha256']:
+        raise ValueError('Different NTFS transfer observer in the guest.')
+    report['transfers'] = {}
+    runpy.run_path(str(probe))['exercise'](area, worker, env, report['transfers'], report['errors'])
 
 
 def main():

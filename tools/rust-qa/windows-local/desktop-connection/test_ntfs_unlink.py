@@ -106,6 +106,13 @@ class Unlink(unittest.TestCase):
             files = {}
             receipt = trial.stage(root, install.QA, path, 'sha256:'+sha, REVISION, files)
             self.assertTrue(receipt['alignment54'])
+            self.assertEqual(receipt['transferSha256'], files['ntfs_transfers.py'])
+            transfers = runpy.run_path(str(root/'ntfs_transfers.py'))
+            for case in transfers['CASES']:
+                subprocess.run([sys.executable, '-IB', '-c', transfers['ENTRY'], root/(case+'.py'), '--help'],
+                               cwd=root, check=True, stdout=subprocess.DEVNULL)
+            with self.assertRaisesRegex(ValueError, 'Missing or unexpected'):
+                transfers['verify']({}, 'a'*64, REVISION)
             self.assertEqual(receipt['profileMediaSha256'], files['ntfs_profile_media.py'])
             self.assertIs(receipt['lateLogClaim'], True)
             self.assertEqual(runpy.run_path(str(root/'ntfs_profile_media.py'))['SPELLINGS'], media.SPELLINGS)
