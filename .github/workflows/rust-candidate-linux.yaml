@@ -157,6 +157,13 @@ jobs:
             --setenv PATH /usr/bin --chdir /tmp --ro-bind "$dir/immich-folder-watch-worker" /worker \
             --ro-bind "$qa/successor_worker.py" /fixture.py --ro-bind "$trial/import-flush.so" /probe.so \
             /usr/bin/python3 -IB /fixture.py /worker --flush-probe /probe.so > "$OUT/successor-flush.json"
+          bwrap --unshare-all --clearenv --die-with-parent --new-session \
+            --ro-bind /usr /usr --ro-bind /etc /etc --proc /proc --dev /dev --tmpfs /tmp \
+            --symlink usr/bin /bin --symlink usr/lib /lib --symlink usr/lib64 /lib64 \
+            --setenv PATH /usr/bin --chdir /tmp --ro-bind "$dir/immich-folder-watch-worker" /worker \
+            --ro-bind "$qa/successor_wal.py" /fixture.py \
+            --ro-bind rust/tests/fixtures/legacy/linux/sqlite/sensitive.sql /donor.sql \
+            /usr/bin/python3 -IB /fixture.py /worker /donor.sql > "$OUT/successor-wal.json"
           /usr/bin/python3 -B tools/rust-qa/prototype/profile_media.py "$dir/immich-folder-watch-worker" > "$OUT/profile_media.json"
           /usr/bin/python3 -B tools/rust-qa/prototype/profile_albums.py "$dir/immich-folder-watch-worker" > "$OUT/profile_albums.json"
           /usr/bin/python3 -B tools/rust-qa/prototype/pull_immich.py
@@ -179,6 +186,7 @@ jobs:
             artifacts/rust/candidate/profile_media.json
             artifacts/rust/candidate/profile_albums.json
             artifacts/rust/candidate/successor-flush.json
+            artifacts/rust/candidate/successor-wal.json
           if-no-files-found: error
           retention-days: 14
 

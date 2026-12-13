@@ -231,8 +231,9 @@ jobs:
              and .target == (if $arch == "arm64" then "aarch64-pc-windows-msvc" else "x86_64-pc-windows-msvc" end)' \
             artifacts/linked/build.json
           read -r msi_digest _ < <(sha256sum artifacts/linked/prototype.msi)
-          jq -e --arg digest "$msi_digest" \
-            '.sha256 == $digest and .repeatedSha256 == $digest' artifacts/linked/build.json
+          read -r payload_digest _ < <(sha256sum "artifacts/payload/immich-folder-watch-windows-$ARCH.zip")
+          jq -e --arg digest "$msi_digest" --arg payload "$payload_digest" \
+            '.sha256 == $digest and .repeatedSha256 == $digest and .archiveSha256 == $payload' artifacts/linked/build.json
           sudo apt-get update
           sudo apt-get install --yes --no-install-recommends msitools p7zip-full
           curl -fsSL --retry 3 https://api.nuget.org/v3-flatcontainer/wixtoolset.util.wixext/6.0.2/wixtoolset.util.wixext.6.0.2.nupkg -o artifacts/util.nupkg

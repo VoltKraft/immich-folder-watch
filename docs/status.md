@@ -356,6 +356,39 @@ replacement results in the corresponding combined tests. All 67 host
 tests passed, including a separate 8 MiB tmpfs reserve test. Release
 tooling ran 220 tests with five skips and no failures.
 
+### Follow-up on NTFS import handling
+
+The [Windows](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49046138464)
+and [Linux](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49046138393)
+jobs at `485cd259` predate two further corrections. Independent review
+found that a mixed-case stage could be missed on Windows and that a
+retained WPF executable could reopen the original configuration after
+MSI removal. No duplicate upload was observed. On Linux an unrelated
+link beside the pending copy caused an independent import name to fail.
+
+At `a1502ed0` the worker filters names through the same held directory
+and opens only relevant stages. The x64 Windows worker holds the donor
+configuration across the imported session. Five host tests and an offline
+Windows x64 type and lint check of the admission module passed. Confirm
+the [actual WPF access modes](../tools/rust-qa/prototype/shipping-handover/windows/README.md#guided-round-trip-on-a-fresh-windows-desktop)
+and the [late log reservation](../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md#keep-private-profiles-out-of-media-cleanup)
+on fresh guests. A second account session is still needed.
+
+The 38 worker tests passed. The networkless test container ran 46
+safe-fs unit and 26 integration tests under an independent UID, including
+an exchanged parent path. Under `held-parent-02/` beside the graphics
+reports, both import tests and the independent profile, transfer log
+and album controls passed. The first run could not import a Python
+helper with isolated mode enabled. The repeat kept the private mounts
+and used the fixture's own module path. Two offline source resolutions
+produced the same receipt, SHA-256
+`85150a0d1559a6735d66c2adf736ac3699a955426b8cb0e434c05dd3c2a93c03`.
+
+The [installed GNOME performance driver](../tools/rust-qa/performance/product/README.md)
+can count render passes in separate launches. The two offline probes,
+input verification and nine driver tests passed. The installed comparison
+must run without a concurrent guest or build.
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`
