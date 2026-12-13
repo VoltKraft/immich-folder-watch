@@ -62,6 +62,10 @@ FROZEN_CANDIDATES = {
          'guest_checkout.py': '7a60372f94b59a4f6d9225a52aad60cd32bc6efca004036c7e86373bad6478e4'}),
 }
 CANDIDATES = {
+    'c4612411aa52b1e4f570326342305e8452f4096e': dict(
+        sources='0f19bb9793882267c366fbb43f651b7f9bf370c3b5df1501f0a0325952de1ead',
+        reference='b6270be9701cb5e55c752d7e582cc0f2fc8433100a195e3590ac8a19b6e1e417',
+        portable='18e46b35c4ade68ccd3350ff08dea9eda4592217c43313464fddb432c0322611'),
     '25221fec504d627563d0a3a29d1b8dc0cbdf080f': dict(
         sources='fb1807def86d2f7f9e58d228489587b45242734ebe090a56b05e0160e8e3f49d',
         reference='ead05562fe8efbb82ba56028b6db31f9942c638b99809b1ae1f178b36dcf6652',
