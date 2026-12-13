@@ -94,6 +94,9 @@ Count both warning and completion messages before and after the retry.
 On the [local Windows desktop](tools/rust-qa/windows-local/desktop-connection/README.md#manual-scan-in-two-languages-on-windows),
 check the warning and final completion in Explorer and the scan error and
 counts in the same paused editor in English, German and English again.
+For changes to settings lists, check the Language combo box's expanded
+state through Windows UI Automation. Expand, collapse and reopen it in
+both languages before choosing a value.
 
 For changes to the reusable tray and desktop lifecycle, run
 [Job Notebook](tools/rust-qa/desktop-consumer/README.md) beside the ordinary

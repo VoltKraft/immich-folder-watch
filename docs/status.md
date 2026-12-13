@@ -5481,6 +5481,68 @@ requires the Windows provider to report both expansions and the intervening
 collapse in each language. Repeat on the new native packages before
 accepting the correction.
 
+### Hosted x64 reconstruction at e9d077f7
+
+The [Windows reference link](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49151728722)
+matched both original executable images and both receipt files. The
+[Linux archive replay](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49151728683)
+and [Linux link comparison](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49151728895)
+each reproduced six original file digests. The native source comparison
+and Fiat inventory passed against the archived package inputs. All 12
+x64 assembly outputs matched after regeneration. These checks used
+`2ed77f70` to select the original `e9d077f7` records. Windows guest
+reconstruction and the newer accessibility correction require separate checks.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `hosted-49151728722/desktop.zip` | `53542d2116069d5415c5b8b9aecaa2388af0be98ae7863c6d833c52c38025f2b` |
+| `hosted-49151728722/worker.zip` | `a308a00c9a6ba4d2dd190f0de3a8e42a41c5b1da97cf72202c8f5346ae336e4a` |
+| `hosted-49151728683/archive.zip` | `44f344a16e42ffa49b7e52fc1f82f12b3c11a0f5f3ff1f75605b45860676f97f` |
+| `hosted-49151728895/archive.zip` | `17a11114c62efa5c4f6bd5a1d59385e48ae071628ca7df0c44fa242c82d7604d` |
+| `hosted-49151728895/native_provenance.json` | `0abf299978818aae395d09b6bf025fdff589aa8f01659986cf172826cd05dec4` |
+| `hosted-49151728895/fiat_sources.json` | `09e534a245ee62f13df0c964b51ee408fbd5c16e2beeca4340489289dca5655b` |
+| `hosted-49151728895/assembly_regeneration.json` | `a08fa090554e203266b3669563b0fd4663904a4be0c25d36fed8c6918dab83de` |
+
+### Further native GNOME checks at e9d077f7
+
+Sixteen additional Wayland cases passed, including startup settings,
+folder selection, saved and live logs, permission reporting, appearance,
+autostart, tray status and retention of the correct permission draft.
+Five notification cases covered opening the error, access failure,
+delivery failure and both orders of access and synchronization warnings.
+The retained-warning case needs a separate result.
+
+Both portal trials displayed the host path after reopening. In the stock
+portal the protected file lock failed with errno 38. Both the watcher and
+the manual scan explained the reason. The explicit direct selection then
+uploaded the same bytes as the portal with lock support, SHA-256
+`c165fcc694f6df4f53124cc83c1ef4c9c0f9e79d4043b8e22de5e9bcd901661d`.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `gnome-more-01.sha256` | `2aa849ee2f561c4525f816bce8b6045a9efd01f40ddb5b3d44965a35c53201d9` |
+| `gnome-grant-stock-01/result.json` | `e5c3f3a64e7926c4af986a9043769e3620f4cffce775072cf298c3370690163f` |
+| `gnome-grant-flock-01/result.json` | `e7fc80b0d02adbba96627e9a67fca5c4566c891e57217a98497f2534bc98d3ac` |
+| `notify-open-01/result.json` | `570cf7dfa03356dbb7138f688940924db030765e3461e6929fe28b0150e65b70` |
+| `notify-access-01/result.json` | `1febc57e6513151a8c77c2f34a188a442bf3b2cf366a2cb23c8594689c0888a2` |
+| `notify-delivery-01/result.json` | `e6f9818619f7cbc4d0e86c7727378ae4c9735737a2a5a800d29fd3a3f5d4eaef` |
+| `notify-access-first-01/result.json` | `d265e046ed16b96fd755a2ca2c520fe334a2d65584e358f6c8d648e962a58adf` |
+| `notify-sync-first-01/result.json` | `5f699e2990a3cc71b047b879844079ebd1e153cc630a4110ffc9623b3f94d102` |
+
+### Source attribution inventory at e9d077f7
+
+The [disjoint key comparison](rust/cargo-notice-review-shared-07.md)
+accounts for all 271 Cargo keys and 916 target rows under review.
+The [clipboard and RenderDoc](rust/cargo-notice-review-shared-02.md),
+[queue and portability](rust/cargo-notice-review-shared-03.md),
+[font](rust/cargo-notice-review-shared-04.md),
+[remaining A through L](rust/cargo-notice-review-shared-05.md)
+and [remaining M through Z](rust/cargo-notice-review-shared-06.md)
+groups extend the earlier source comparisons. Some comments referring
+to upstream work fall outside the indexed ranges. The checks cover
+originals and packaged bytes. They do not resolve applicable terms,
+linkage or any of the open SPDX conclusions.
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`
