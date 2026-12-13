@@ -8,6 +8,7 @@ import struct
 import zipfile
 
 import linked_inputs as linked
+import ucrt_codeview as cv
 from inventory import ACTION_IMAGES, build, require, sha
 
 
@@ -69,10 +70,11 @@ def text_sections(obj):
         yield i+1, obj[raw:raw+size], offsets
 
 
-def compare_member(member, obj, contributions, counts, unresolved):
+def compare_member(member, obj, contributions, counts, unresolved, module=None, resolved=None):
     functions = linked.coff_functions(obj)
     sections = list(text_sections(obj))
     used = set()
+    debug = None
     for image, offset, names in contributions:
         counts.update(contributions=1, textBytes=len(image))
         matches = {}
@@ -88,19 +90,42 @@ def compare_member(member, obj, contributions, counts, unresolved):
             if candidate == image:
                 matches[index] = len(data)-4*len(offsets)
         choices = list(matches)
+        method = 'byBytes'
+        evidence = {}
         if len(choices) > 1:
             choices = [s['section'] for s in named if s['section'] in matches]
+            method = 'bySymbol'
+        if len(choices) != 1 and module:
+            if debug is None:
+                debug = cv.read(module, obj)
+            pdb, coff = debug
+            if matches:
+                candidates = cv.candidates(pdb, coff, offset, len(image), matches)
+                evidence['codeViewSections'] = candidates
+                if len(candidates) == 1 and len(pdb.procedures[offset, len(image)]) == 1:
+                    section, = candidates
+                    require(not named or section in choices, 'Conflicting UCRT procedure identity')
+                    choices = [section]
+                    method = 'byCodeView'
+                    resolved.append(dict(member=PureWindowsPath(member).name, textOffset=offset,
+                                         candidates=sorted(matches), **evidence))
+            elif len(named) == 1 and named[0]['size'] != len(image):
+                section, size = named[0]['section'], named[0]['size']
+                require(pdb.procedures[offset, len(image)] & coff.procedures[section, size],
+                        'Different CodeView procedures for size discrepancy')
+                evidence['lineFiles'] = dict(pdb=pdb.location(offset, len(image)),
+                                             coff=coff.location(section, size))
         if len(choices) != 1:
             reason = 'ambiguous' if matches else 'missing'
             counts[reason] += 1
             unresolved.append(dict(member=PureWindowsPath(member).name, textOffset=offset,
                                    size=len(image), reason=reason, candidates=sorted(matches),
-                                   functions=sorted(names), sameSymbolSections=named))
+                                   functions=sorted(names), sameSymbolSections=named, **evidence))
             continue
         selected, = choices
         require(selected not in used, 'UCRT section attributed twice')
         used.add(selected)
-        counts['byBytes' if len(matches) == 1 else 'bySymbol'] += 1
+        counts[method] += 1
         counts.update(matchedBytes=len(image), comparedBytes=matches[selected])
 
 
@@ -139,14 +164,15 @@ def inspect(util, pdb, ucrt):
                if PureWindowsPath(origin).name.lower() == 'libucrt.lib'}
     archive = objects(pinned(ucrt, UCRT), members)
     counts = Counter(members=len(members))
-    unresolved = []
+    debug = cv.pdb_modules(streams, members)
+    unresolved, resolved = [], []
     for member, contributions in members.items():
         if contributions:
-            compare_member(member, archive[member], contributions, counts, unresolved)
+            compare_member(member, archive[member], contributions, counts, unresolved, debug[member], resolved)
     require(counts['contributions'] > 0, 'Missing UCRT code')
     return dict(architecture='x64', licenseConcluded='NOASSERTION', relocationValuesVerified=False,
                 sha256=dict(utilNuget=build.UTIL, actionDll=DLL, pdb=PDB, libucrt=UCRT),
-                pdbContributions=total, ucrtText=counts, unresolvedText=unresolved,
+                pdbContributions=total, ucrtText=counts, unresolvedText=unresolved, resolvedByCodeView=resolved,
                 unverifiedData=outstanding_data(streams, modules))
 
 

@@ -234,9 +234,14 @@ matched. Repacking the archived binaries with the original Ubuntu zlib
 reproduced the portable ZIP. Fedora zlib-ng produced different compressed
 bytes with identical contents. A native rebuild still needs a fresh guest.
 The [WiX x64 UCRT comparison](../tools/rust-qa/prototype/msi/inventory.md#compare-the-x64-ucrt-and-count-outstanding-data)
-found 345 unique matches in 357 code contributions. Eleven remain
-ambiguous and one has a different size. Data and relocation checks
-and redistribution review remain open under RI-AC09.
+matched 345 of 357 code contributions using section data. The local
+procedure symbols identified six more. Five addresses still have
+multiple aliases and one contribution in `output.obj` has a different
+size (1,397 and 1,408 bytes). Its two line tables refer to different
+hashes of the same header and the recorded compiler builds differ.
+That does not establish a cause. All 26 MSI tests passed. The report
+SHA-256 is `96771f9bb1ac7bcd98168cdcee705c5c31ec079d09cbbc216865948c69f477f2`.
+Data, relocation and redistribution review remain open under RI-AC09.
 
 ### Graphics loss during activation and confirmed import
 

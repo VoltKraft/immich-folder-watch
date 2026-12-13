@@ -97,13 +97,26 @@ python3 -B -m unittest discover -s tools/rust-qa/prototype/msi -p 'test_*inputs.
 The local library has SHA-256
 `c3a20426b5142bfd0848468a3b95c47440759f0391ef2764e5020672811803cb`.
 The JSON line including LF had SHA-256
-`642aca4948d718471ad9b0ed6b232a0e5ea8f3b5698ed65c6146af125ad5bda7`.
+`96771f9bb1ac7bcd98168cdcee705c5c31ec079d09cbbc216865948c69f477f2`.
 All 161 member paths matched. Of 357 UCRT code contributions, 284 matched
-by bytes and 61 required a function symbol to resolve a tie. The comparison
-covered 63,841 of the 70,357 bytes in those matches, excluding four bytes
-per relocation. Eleven matches remain ambiguous. At DLL text offset 188916,
-`output.obj` has a 1,397-byte contribution. The same symbol in local COFF
-section 1530 has 1,408 bytes. The SDK version alone cannot establish provenance.
+by bytes and 61 required a function symbol to resolve a tie. The
+[CodeView comparison](ucrt_codeview.py) resolved six more using the
+procedure name, scope and size in the owning PDB module. Both COFF debug
+relocations for that procedure must identify the same function at the
+start of a matching code section. See `resolvedByCodeView` for the six
+choices. The comparison covered 63,977 of the 70,529 bytes in the 351
+matches, excluding four bytes per code relocation.
+
+Five addresses still have multiple matching procedures. The report retains
+all candidates at text offsets 192204, 198956, 199696, 245648 and 245664.
+At offset 188916, `output.obj` has a 1,397-byte contribution. The same
+procedure in local COFF section 1530 has 1,408 bytes. Both line tables
+reference `minkernel/crts/ucrt/inc/corecrt_internal_stdio_output.h` with
+49 entries each. The PDB records compiler backend `19.38.33140.100` and
+the local object records `19.38.33145.100`. Their SHA-256 checksums for
+that header also differ. See `lineFiles` in the unresolved record. These
+differences establish that the build inputs differ. They do not isolate
+the cause of the size change.
 
 The PDB counts below leave all data bytes unverified. Zero-filled memory
 has no corresponding bytes in the file.

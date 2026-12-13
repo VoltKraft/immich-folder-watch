@@ -70,3 +70,64 @@ class UcrtComparison(unittest.TestCase):
         data = ucrt.outstanding_data({3: dbi, 4: sections}, [('a.obj', 'DUtil.lib')])
         self.assertEqual(data['dutil.lib']['.data'],
                          dict(contributions=3, size=20, fileBytes=10, zeroFillBytes=10))
+
+
+def procedure(kind, name, offset=0, size=5):
+    record = bytearray(39)+name.encode('ascii')+b'\0'
+    struct.pack_into('<HH', record, 0, len(record)-2, kind)
+    struct.pack_into('<I', record, 16, size)
+    struct.pack_into('<IH', record, 32, offset, int(bool(offset)))
+    return bytes(record)
+
+
+def with_debug(second_symbol=1):
+    obj = bytearray(object_file())
+    first = procedure(0x1146, 'narrow')
+    symbols = first+procedure(0x1146, 'wide')
+    debug = struct.pack('<III', 4, 0xf1, len(symbols))+symbols
+    obj[100:108] = b'.debug$S'
+    struct.pack_into('<III4xH', obj, 116, len(debug), len(obj), len(obj)+len(debug), 4)
+    obj.extend(debug)
+    for offset, index in ((44, 0), (44+len(first), 1)):
+        obj.extend(struct.pack('<IIHIIH', offset, index, 11, offset+4, second_symbol if index else 0, 10))
+    return bytes(obj)
+
+
+class CodeViewComparison(unittest.TestCase):
+    def compare(self, symbols):
+        counts, unresolved, resolved = Counter(), [], []
+        ucrt.compare_member('test.obj', with_debug(), [(b'a0000', 40, set())], counts, unresolved,
+                            (symbols, b'', b''), resolved)
+        return counts, unresolved, resolved
+
+    def test_exact_scoped_procedure_selects_one_byte_match(self):
+        counts, unresolved, resolved = self.compare(procedure(0x110f, 'wide', 40))
+        self.assertEqual((counts['byCodeView'], counts['comparedBytes']), (1, 1))
+        self.assertEqual(resolved[0]['codeViewSections'], {2: ['wide']})
+        self.assertFalse(unresolved)
+
+    def test_aliases_wrong_scope_offset_and_size_stay_ambiguous(self):
+        aliases = procedure(0x110f, 'wide', 40)+procedure(0x110f, 'narrow', 40)
+        for symbols in (aliases, procedure(0x1110, 'wide', 40), procedure(0x110f, 'wide', 41),
+                        procedure(0x110f, 'wide', 40, 4)):
+            counts, unresolved, resolved = self.compare(symbols)
+            self.assertEqual(counts['ambiguous'], 1)
+            self.assertFalse(resolved)
+            if symbols == aliases:
+                self.assertEqual(unresolved[0]['codeViewSections'], {1: ['narrow'], 2: ['wide']})
+
+    def test_disagreeing_debug_relocations_rejected(self):
+        with self.assertRaisesRegex(ValueError, 'Unpaired'):
+            ucrt.cv.read((b'', b'', b''), with_debug(second_symbol=0))
+
+    def test_single_file_line_table_requires_the_recorded_sha256(self):
+        evidence = ucrt.cv.Evidence()
+        evidence.lines[9, 24].append(struct.pack('<IHHIIIIII', 9, 1, 0, 24, 0, 1, 20, 0, 203))
+        evidence.names.append(b'\0internal.h\0')
+        evidence.compilers.append('19.38.1.0')
+        evidence.checksums.append(struct.pack('<IBB', 1, 32, 3)+bytes(range(32)))
+        self.assertEqual(evidence.location(9, 24), dict(path='internal.h', backend='19.38.1.0',
+                                                      lineEntries=1, sha256=bytes(range(32)).hex()))
+        evidence.checksums[0] = evidence.checksums[0][:-1]
+        with self.assertRaisesRegex(ValueError, 'SHA-256'):
+            evidence.location(9, 24)
