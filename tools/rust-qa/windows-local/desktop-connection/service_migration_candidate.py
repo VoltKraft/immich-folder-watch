@@ -20,14 +20,14 @@ PROTECTED = STATE.parent/'prototype-msi'
 
 def stage(root, seed, package, receipt, old, sdk, extension, receipt_sha, *, connected_sample=None):
     builder = HERE.parents[1]/'prototype/msi'
-    build = runpy.run_path(str(builder/'build.py'))
+    build = runpy.run_path(str(builder/'build_service_update.py'))
     approved = build['service_package']((receipt, receipt_sha))
     assert FIXTURE['digest'](package) == approved['packageSha256'] and FIXTURE['digest'](old) == FIXTURE['LEGACY']
     assert FIXTURE['digest'](sdk) == build['WIX'] and FIXTURE['digest'](extension) == build['UTIL']
     directory = seed/'prototype-msi'
     directory.mkdir()
     sources = {'new.zip':package, 'windows-package.json':receipt, 'legacy-service.msi':old, 'wix.nupkg':sdk, 'util.nupkg':extension}
-    for name in ('build.py','Prototype.wxs','ServiceSuccessor.wxs','ServiceUpgradeNative.cs','service_upgrade.ps1'):
+    for name in ('build.py','build_service_update.py','Prototype.wxs','ServiceSuccessor.wxs','ServiceUpgradeNative.cs','service_upgrade.ps1'):
         sources[name] = builder/name
     for name in ('prototype_msi_system.py','prototype_msi_launch.ps1','service_migration.py',
                  'service_migration.ps1','service_migration_candidate.py','service_migration_operations.ps1'):
@@ -120,8 +120,8 @@ def _system_trial(system, volume, connected=None):
     pin = inputs['receiptSha256']
     assert FIXTURE['digest'](HERE/'windows-package.json')==pin
     with (state/'compiler.log').open('wb') as log:
-        proc = subprocess.run([sys.executable,'-X','utf8','-IB',HERE/'build.py',HERE/'new.zip',HERE/'wix.nupkg',HERE/'util.nupkg',
-                               build,'--service-successor',HERE/'windows-package.json',pin],cwd=state,stdout=log,stderr=subprocess.STDOUT,timeout=780)
+        proc = subprocess.run([sys.executable,'-X','utf8','-IB',HERE/'build_service_update.py',HERE/'new.zip',HERE/'wix.nupkg',HERE/'util.nupkg',
+                               build,HERE/'windows-package.json',pin],cwd=state,stdout=log,stderr=subprocess.STDOUT,timeout=780)
     exported = volume/'new'; exported.mkdir()
     shutil.copyfile(state/'compiler.log',exported/'compiler.log')
     for f in ('prototype.msi','build.json','wix-1.log','wix-2.log'):
@@ -295,6 +295,10 @@ def verify_native_outputs(directory, inputs):
         stages['trust-cleanup']=json.loads((directory/'trust-cleanup.json').read_bytes())
     assert stages==result['stages'] and all(s['actorSid']=='S-1-5-18' for s in stages.values())
     build=json.loads((directory/'new/build.json').read_bytes())
+    if 'build_service_update.py' in inputs['msiBuildInputs']:
+        assert build['serviceBuilderSha256']==inputs['msiBuildInputs']['build_service_update.py']
+        assert build['builderSha256']==inputs['msiBuildInputs']['build.py']
+        assert build['portableReceiptSha256']==inputs['msiBuildInputs']['windows-package.json']
     assert build['archiveSha256']==inputs['packageSha256'] and build['sha256']==build['repeatedSha256']==FIXTURE['digest'](directory/'new/prototype.msi')
     assert build['servicePredecessor']=='{6763A86C-D420-4F63-8AF1-966E66548DEA}' and stages['commit']['machineRecord']['PackageSha256']==build['sha256']
     assert stages['rollback']['result']['msiExit']==1603 and stages['commit']['machineRecord']['Complete']==1

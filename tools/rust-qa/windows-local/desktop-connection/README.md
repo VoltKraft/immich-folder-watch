@@ -1096,6 +1096,15 @@ same original service MSI. Supply the verified NuGet package files for WiX
 and its Util extension, the Microsoft x64 redistributable and the SHA-256 of
 the portable package receipt passed to the supervisor.
 
+Use the original authenticated x64 payload receipt. The
+[service builder](../../prototype/msi/build_service_update.py) accepts the historical
+`standardPackaging` format and the [offline kit's receipt](../../prototype/offline/windows/kit.py).
+For the kit it checks both compiler archive digests are present,
+compares all ten file hashes with the extracted ZIP and verifies the
+SPDX digest and the three executable hashes in the embedded notices.
+An explicit false packaging flag remains a refusal. Do not edit the
+receipt or substitute the private 0.2 series installer.
+
 ```sh
 python3 -B tools/rust-qa/windows-local/desktop-connection/install.py \
   "$windows_iso" "$python_zip" "$windows_package" "$windows_receipt" "$new_evidence" \
