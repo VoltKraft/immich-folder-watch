@@ -754,6 +754,92 @@ All 31 MSI tests passed. The report at `08551812` in
 `local-1213/checks/ucrt-data.json` has SHA-256
 `1cbb997ecb253f12ca17bc23d74cab4ba0c2e4be981873a280ae12b37b059773`.
 
+### Private Linux packages at 0bbaf0d7
+
+[Both Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49053375320)
+compiled and reimported their Flatpaks at
+`0bbaf0d7ec7cb127a6aab2251c7729a70b2f4d4b`. This includes the required
+experimental ARM64 build. The extracted x64 archive passed its internal
+inventory. The worker and editor hashes matched the reimported Flatpak.
+The [x64 input archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49053375320/artifacts/16650174811)
+matched SHA-256 `f0a584c5cc96cacf7c90fa87c2e3a729f6a1750fb3050461bbf6f4530849bccf`.
+
+On Linux the package retained both reserved names with the original
+stage and active folder offline. The previous and current receipt tests
+passed two failed root flushes, changed data homes and the retirement,
+registry and rename interruptions. The CI worker reported the same
+refusals. The media and album fixtures produced identical local and CI
+reports. Ten permission checks against isolated Immich passed. The inbox
+survived a denied original read, the trashed original was recoverable
+and restarting produced no duplicate.
+
+All 15 archived signed 3.0.4 imports and three refusals without SHM
+passed. The guided second import from the updated signed donor verified
+the exact additional reservation, retained the earlier tree and refused
+its old login selection. The new editor saw three unchanged transfers,
+then four on restart after one additional upload. The two automatic
+graphics recoveries preserved the draft and watcher. The trial observed
+369 healthy frames in 6.185 seconds between failures and one upload.
+
+The Linux worker passed all seven [shared transfer cases](../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md#transfer-checks-in-the-same-standard-account),
+the remote timestamps test and the upgrade comparison with the signed
+reference. Run the seven shared cases on the new Windows x64 package.
+The [private host helper](../tools/rust-qa/prototype/flatpak/README.md)
+was built offline at `856a79d0`. The two original package archives were
+verified again before adding the reviewed commit. All 23 helper and
+11 generator tests passed, including byte-for-byte regeneration of both
+Rust source files after sorting the imports.
+
+| File under `artifacts/rust/prototype/0bbaf0d7ec7cb127a6aab2251c7729a70b2f4d4b/local-1213/checks/` | SHA-256 |
+| --- | --- |
+| `successor/successor_worker.json` | `6c144d90a2367b189267eaa5362784a9cd3bfde09b2c833da83ce213de43c4e8` |
+| `successor/successor_wal.json` | `e0a8a8e4495bcbaba24556798eec7b525f6911484d36b92d30294d6264b515f1` |
+| `signed-snapshots.json` | `396e7eb7e9b650a8199d9dc465619aa4aa73d8c5fe99953b62e40615197cd97b` |
+| `guided-second/result.json` | `d6377a92af8aceecc39f7e3c96261b0baaba465cb2079f6b65daee57bcf055fe` |
+| `graphics-paired-release/result.json` | `288094069302d9d3d00c3d6798f4c4e61371ae2b45c0cce46b44a122e97a5ca8` |
+| `worker/timestamp-upgrade.json` | `ff5b00050862f03ff81e044d94f6a2940708bf17a09c8fe7992f20ba5f60f1ff` |
+| `host-856a79d0/flatpak-upgrade-compiler.json` | `762f116c21b4df3728933c8cc31896cd35598aa9b432f049f14a1d6c70ac67a1` |
+| `host-856a79d0/immich-folder-watch-flatpak-upgrade` | `98ce247f39ac4773aad4ea39c0d7fa2a0812e9581558f63c3b3b2c87da621831` |
+
+### Signed return and Windows inputs at 0bbaf0d7
+
+The [hosted GNOME runs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49053375320)
+passed. The portable editor reopened the single 378-byte original and
+exited cleanly. The Flatpak kept its one folder grant across two
+launches. The neighboring folder stayed hidden. Uninstall preserved
+the original.
+
+Both local [signed 3.0.4 round trips](../tools/rust-qa/prototype/shipping-handover/README.md)
+used private Xvnc displays and the separate helper at `856a79d0`.
+The direct transition kept one donor mapping, returned two and ended
+with three. Updating the earlier Rust package from `a75c82d` returned
+three and ended with four. Both final signed starts only pinged the peer.
+
+| File under the same local `checks/` directory | SHA-256 |
+| --- | --- |
+| `signed-direct-01/result.json` | `52dc733478e721b10d83ebb45c837943d11bc8f8100a268789347a5a7586d353` |
+| `signed-direct-01/run/installed-gui.json` | `c16900bbdf08a81acbf506e1d914cb5901efe8f18794f8999ed0389322b204c0` |
+| `signed-second-01/result.json` | `0716aef036815ecd09f883d5ab9986bfa0a0f97af6ecb1894f72e14ad549a8a9` |
+| `signed-second-01/run/installed-gui.json` | `79d01fc25c33882a6c85f85ad2324527b8828ebc8affe217b7245537f0e86903` |
+
+The [workspace archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49053375303)
+included all six exact NTFS tests and the UNC refusal marker. The
+staged NTFS and UNC inputs contained 20 and four files respectively.
+The host checked the approved 0.1.4 and 0.2.1917 inputs against
+0.2.1932, both repeated builds and all twelve cabinet files. Fifteen
+host tests passed. Six approved combinations and 30 refused combinations
+matched the expected outcomes. Both historical 0.2.1877 guest exports
+still verified. Repeat the two 0.2.1932 upgrades in fresh guests.
+
+Two [compiler DVDs](../tools/rust-qa/prototype/offline/windows/README.md)
+matched byte for byte after independent staging and readback. The
+source replay checked 475 registry archives and the worker inventory.
+All ten portable files and both compiler archives matched. All 57
+host tests passed. The local comparison at
+`artifacts/rust/prototype/0bbaf0d/offline/windows-current/media-comparison.json`
+has SHA-256 `ce0736fb281b0d40c35e23367fa1578c57c6945083b5d6d54bc68d74513bae14`.
+The disconnected Windows build remains open.
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

@@ -1,5 +1,14 @@
 # Private x64 candidate checks
 
+Use the [0bbaf0d7 packages](candidate-artifacts.md#successor-reservation-packages-at-0bbaf0d7)
+for native verification after the reservation change. Pair the original
+Linux x64 bundle with the separate host helper at `856a79d0`. Use the
+Windows x64 0.2.1932 portable receipt and the matching workspace ZIP for
+the [NTFS comparison](../../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md)
+and the [private UNC check](../../tools/rust-qa/windows-local/desktop-connection/README.md#exercise-a-private-unc-share-on-the-fresh-windows-guest).
+Use separate fresh guests for the 0.1.4 and 0.2.1917 predecessors.
+The x64 0.2.1932 ProductCode is `{76B7CAC1-A752-5FF2-BBDC-04FDA96D3C25}`.
+
 Use `08551812640401294e09668d7d0e70f6f52bc3ea` as a control for the
 [active directory recovery and desktop performance checks](../status.md#packaged-import-and-graphics-checks-at-08551812).
 Use its own verified x64 package receipts on each system. The separate
@@ -31,7 +40,7 @@ database contents and raw desktop recordings out of issue reports.
 
 ## Windows x64
 
-For the replacement upgrade use 0.2.1877 as the predecessor and 0.2.1895
+For the earlier replacement comparison use 0.2.1877 as the predecessor and 0.2.1895
 as the successor. Run the separate 0.1.4 to 0.2.1895 comparison on a new
 disk. In both cases use the successor's own ZIP and receipt. The x64
 0.2.1895 ProductCode is `{7E3733A2-435D-59E3-AEDD-880CADCAD340}`.

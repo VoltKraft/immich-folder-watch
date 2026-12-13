@@ -19,8 +19,8 @@ establish that the Rust release package built successfully.
 
 | Experimental target | Required build | Rust release evidence |
 | --- | --- | --- |
-| Windows ARM64 | ARM64 MSI | [Private build and inventory](candidate-artifacts.md#legacy-receipt-control-at-08551812) passed at `08551812` |
-| Linux ARM64 | aarch64 Flatpak | [Private build and reimport](candidate-artifacts.md#legacy-receipt-control-at-08551812) passed at `08551812` |
+| Windows ARM64 | ARM64 MSI | [Private build and inventory](candidate-artifacts.md#successor-reservation-packages-at-0bbaf0d7) passed at `0bbaf0d7` |
+| Linux ARM64 | aarch64 Flatpak | [Private build and reimport](candidate-artifacts.md#successor-reservation-packages-at-0bbaf0d7) passed at `0bbaf0d7` |
 
 Keep ARM64 test failures, unavailable environments and untested behavior
 visible as diagnostics. They do not block release on their own. Never
@@ -29,6 +29,13 @@ native acceptance. The [Windows ARM64 observations](#deferred-windows-arm64-test
 remain available for follow-up.
 
 ## Candidate build evidence
+
+The [four private packages at 0bbaf0d7](candidate-artifacts.md#successor-reservation-packages-at-0bbaf0d7)
+passed their build checks. The [Linux x64 worker and desktop](../status.md#private-linux-packages-at-0bbaf0d7)
+passed both receipt generations, the new interrupted switch cases and
+the second guided import. The [Windows hot journal trial](../status.md#wpf-handover-with-an-interrupted-sqlite-commit-at-08551812)
+passed on the preceding control. Repeat the native comparisons on the
+same revision before accepting the x64 pair.
 
 **Local verification on December 13.** The original `182d21a4` packages
 remain comparison inputs. The [local GNOME results](../status.md#native-gnome-checks-at-182d21a4)

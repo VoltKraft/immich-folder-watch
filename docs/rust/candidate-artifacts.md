@@ -1,5 +1,32 @@
 # Private Rust candidate artifacts
 
+## Successor reservation packages at 0bbaf0d7
+
+The [Windows](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49053375310)
+and [Linux](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49053375320)
+workflows passed at `0bbaf0d7ec7cb127a6aab2251c7729a70b2f4d4b`.
+All [20 original archives](candidate-0bbaf0d7.sha256) matched Actions.
+Both installer inventories and both Flatpak reimports passed. The ten
+x64 portable file hashes matched the corresponding MSI entries. The
+new comparison refused a missing file, a changed hash, another revision
+and a different repeat-build digest.
+
+| Private package | SHA-256 |
+| --- | --- |
+| Windows x64 MSI 0.2.1932 | `71a4e7207b58ae0f4fdc6a362bcfc5adfdd2146cf086ea1bbfffa190f27e0850` |
+| Windows ARM64 MSI 0.2.1932 (experimental) | `7cdba468e0ba900e08e678f8b73fbe2c67cafcae445f60a0b495a507aea7c1f0` |
+| Linux x64 Flatpak | `e8ba3f8693f253481081ac69cb8b14b9124623a58e903d221b73c7322cb9a3ca` |
+| Linux ARM64 Flatpak (experimental) | `e0ab216c39e844cd9b0d28bbc689d3042766bee50f72398737330bc598bfef03` |
+
+The [Windows x64 workspace](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49053375303/artifacts/16649894692)
+has SHA-256 `ebfb6779e47e5e8b22e72d7127271096b94d30695436ba6c75bf3f59acb2dfdc`.
+The portable ZIP has SHA-256
+`f5630df13bd79f35d68e70aca6289d7bef6695c6a0b941538d096d37c859083c`.
+The NTFS and UNC inputs passed local staging checks. Record actual
+guest observations separately. See the [x64 Linux checks](../status.md#private-linux-packages-at-0bbaf0d7)
+for the input archive and verified helper. The [independent Linux rebuild](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49053375265)
+at this head reproduced the preceding `08551812` package.
+
 ## Legacy receipt control at 08551812
 
 The [Windows](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49049565872)
