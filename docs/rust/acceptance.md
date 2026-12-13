@@ -19,8 +19,8 @@ establish that the Rust release package built successfully.
 
 | Experimental target | Required build | Rust release evidence |
 | --- | --- | --- |
-| Windows ARM64 | ARM64 MSI | [Private build](candidate-artifacts.md#portal-cleanup-refusal-at-0ef64328) passed at `0ef64328` |
-| Linux ARM64 | aarch64 Flatpak | [Private build](candidate-artifacts.md#portal-cleanup-refusal-at-0ef64328) passed at `0ef64328` |
+| Windows ARM64 | ARM64 MSI | [Private build](candidate-artifacts.md#fiat-author-supplement-at-de3531ce) passed at `de3531ce` |
+| Linux ARM64 | aarch64 Flatpak | [Private build](candidate-artifacts.md#fiat-author-supplement-at-de3531ce) passed at `de3531ce` |
 
 Keep ARM64 test failures, unavailable environments and untested behavior
 visible as diagnostics. They do not block release on their own. Never
@@ -29,6 +29,16 @@ native acceptance. The [Windows ARM64 observations](#deferred-windows-arm64-test
 remain available for follow-up.
 
 ## Candidate build evidence
+
+The [four packages and both hosted GNOME runs](candidate-artifacts.md#fiat-author-supplement-at-de3531ce)
+passed at `de3531ce`. The [independent migration review and two Linux
+controls](../status.md#restart-after-an-unfinished-copy-or-an-earlier-clock)
+identified a blocked restart after an unfinished first snapshot and
+a backup collision after the clock moved backwards. Both corrections
+passed on the development worker. Require new packages, the partial
+snapshot and clock trials, native Windows execution and a fresh review
+for RI-AC03, RI-AC05 and RI-AC10. The Linux [eight transfer cases](../status.md#transfer-suite-and-private-packages-at-a98ebe9e)
+at `a98ebe9e` do not establish an NTFS result.
 
 The [signed desktop return](../status.md#packaged-return-to-the-signed-desktop-at-a98ebe9e)
 and [ten-session rollback](../status.md#flatpak-rollback-and-wal-recovery-at-a98ebe9e)

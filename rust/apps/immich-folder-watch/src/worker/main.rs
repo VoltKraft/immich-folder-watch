@@ -146,6 +146,19 @@ fn checkpoint_sequence(startup: u64, current: u64) -> Result<u64> {
     ))
 }
 
+/// The writer lease serializes cooperating callers. A repeated or earlier
+/// clock tick can point to an existing startup *or* post-transfer backup.
+/// The actual publisher still claims the selected name without replacement.
+fn free_checkpoint(backups: &safe_fs::Directory, mut sequence: u64) -> Result<u64> {
+    for _ in 0..=32768 {
+        if !backups.entry_present(std::ffi::OsStr::new(&format!("ifw-backup-{sequence:016x}")))? {
+            return Ok(sequence);
+        }
+        sequence = checkpoint_sequence(sequence, 0)?;
+    }
+    Err("Too many occupied backup generations to select a free checkpoint.".into())
+}
+
 fn emit(value: Value) -> Result<()> {
     let mut stdout = io::stdout().lock();
     writeln!(stdout, "{value}")?;
@@ -755,7 +768,10 @@ async fn command(profile: &Profile, verb: &str, options: Options) -> Result<()> 
         return Err("scan ended with pending or failed files".into());
     }
     if let Some(mut config) = export_config {
-        let sequence = checkpoint_sequence(checkpoint.startup, now()?.ticks())?;
+        let sequence = free_checkpoint(
+            &profile.backup_directory,
+            checkpoint_sequence(checkpoint.startup, now()?.ticks())?,
+        )?;
         let sealed = drained.backup(sequence)?;
         return emit(recovery::export_for_dotnet(
             profile,
@@ -766,7 +782,10 @@ async fn command(profile: &Profile, verb: &str, options: Options) -> Result<()> 
         )?);
     }
     if options.checkpoint {
-        let sequence = checkpoint_sequence(checkpoint.startup, now()?.ticks())?;
+        let sequence = free_checkpoint(
+            &profile.backup_directory,
+            checkpoint_sequence(checkpoint.startup, now()?.ticks())?,
+        )?;
         let sealed = drained.backup(sequence)?;
         // A reader can start recovery as soon as it receives the receipt.
         drop(drained);
@@ -1154,6 +1173,28 @@ mod tests {
         assert_eq!(checkpoint_sequence(50, 50).unwrap(), 51);
         assert_eq!(checkpoint_sequence(50, 45).unwrap(), 51);
         assert!(checkpoint_sequence(u64::MAX, 0).is_err());
+    }
+
+    #[test]
+    fn occupied_generations_are_skipped_without_replacing_them() {
+        use std::{ffi::OsStr, fs};
+        let home = std::env::temp_dir().join(format!("ifw-backup-tick-{}", std::process::id()));
+        profile::private_dir(&home).unwrap();
+        let root = safe_fs::Directory::open_root(&home).unwrap();
+        for n in [51, 52, 54, u64::MAX] {
+            root.create_private_directory_new(OsStr::new(&format!("ifw-backup-{n:016x}")))
+                .unwrap();
+        }
+        let start = free_checkpoint(&root, checkpoint_sequence(50, 45).unwrap()).unwrap();
+        assert_eq!(start, 53);
+        assert_eq!(
+            free_checkpoint(&root, checkpoint_sequence(start, 46).unwrap()).unwrap(),
+            55
+        );
+        assert!(free_checkpoint(&root, u64::MAX).is_err());
+        assert_eq!(root.entries(4).unwrap().len(), 4);
+        drop(root);
+        fs::remove_dir_all(home).unwrap();
     }
 
     #[test]

@@ -16,13 +16,17 @@ process uses the observer. The two ordinary restarts have no preload.
 | Stop | Required state before process loss |
 | --- | --- |
 | `reserved` | Profile directory flushed with a matching first-checkpoint reservation and an empty backup directory |
+| `snapshot` | Generation directory flushed after publication of `snapshot.db`, before writing `config.yaml` or `recovery.manifest` |
+| `snapshot-replaced` | Same stop as `snapshot`, followed by the identical database substitution below |
 | `sealed` | Generation directory flushed after publication of `recovery.manifest` and removal of its temporary name |
 | `replaced` | Same stop as `reserved`. After process loss, preserve the original database and put identical bytes at its name in a new inode before trying to start again. |
 
 Use a private evidence directory and a verified worker. For the older
 `c4612411` package run only the seal case because it first publishes the
-checkpoint selection after expiry. For the correction omit `--control`,
-which runs all three cases, and select a separate report path. Require exit
+checkpoint selection after expiry. For the `a98ebe9e` control use
+`--snapshot-control` to check two refusals after loss before the seal.
+For the correction omit both control flags to run all five cases.
+Use separate report paths. Require exit
 zero in each invocation.
 
 ```sh
@@ -45,9 +49,12 @@ schema flags, both lengths and hashes, SQLite integrity and original mapping.
 An existing first generation must survive both restarts intact. The control
 requires two occupied-file refusals and zero uploads. With an unchanged
 database the corrected worker must use the reserved sequence, upload once
-and reopen the same mapping without another upload. With a replacement
-inode it must leave the reserved generation absent and retain the original
-mapping and clock on both starts, with two refusals and zero uploads.
+and reopen the same mapping without another upload. If the first copy was interrupted before the seal, verify the same
+snapshot inode and digest in the retained directory. Verify the new
+sealed generation independently. With a replacement database inode,
+the worker must leave the reservation as found, either absent or
+containing the unfinished copy. Both starts must preserve the original
+mapping and clock with two refusals and zero uploads.
 This covers process loss on tmpfs with a standalone
-SQLite donor. Power loss, a partial backup and other journal layouts need
+SQLite donor. Power loss and other journal layouts need
 separate trials.

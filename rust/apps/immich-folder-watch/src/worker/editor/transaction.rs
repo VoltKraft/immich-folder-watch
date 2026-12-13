@@ -44,10 +44,15 @@ fn archive(bytes: &[u8]) -> String {
 
 // A settings save can precede the first opening of an imported database.
 // This only permits checking the staged database's identities and digests.
-pub(crate) fn only_settings_backups(dir: &Directory) -> bool {
+pub(crate) fn only_settings_or_interrupted_backups(
+    dir: &Directory,
+    mut interrupted: impl FnMut(&OsStr) -> bool,
+) -> bool {
     dir.entries(LIMIT).is_ok_and(|rows| {
-        rows.iter().all(|entry| {
-            entry.kind == EntryKind::File && entry.name.to_str().is_some_and(settings_backup_name)
+        rows.iter().all(|entry| match entry.kind {
+            EntryKind::File => entry.name.to_str().is_some_and(settings_backup_name),
+            EntryKind::Directory => interrupted(&entry.name),
+            _ => false,
         })
     })
 }

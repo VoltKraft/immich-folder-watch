@@ -3232,6 +3232,89 @@ pair was refused in all three profile locations.
 | `wal-return-01/result.json` | `c4660a420c6ffb1bbf50ee20d677e57d404c181228dfe6e72724bc82e765ceb6` |
 | `archived-import-01.json` | `107775cd9099fd897744dab35293514446802de204ec26fe94d349638fb7e887` |
 
+### Private GNOME restart at a98ebe9e
+
+All four [GNOME trials](../tools/rust-qa/prototype/README.md) passed.
+The native chooser and private Immich 3.4.2 instance produced one
+378-byte original after two starts. With all three modes enabled,
+pause, resume and restart ended with seven unchanged files, zero
+uploads, downloads, pending items or failures on restart. The two
+sessions exited normally. The separate appearance test recorded
+five states and one upload. The saved cleanup preference survived a
+mode change and relaunch in the startup settings test.
+
+| Local `a98ebe9e…/local-1213/checks/` receipt | SHA-256 |
+| --- | --- |
+| `gnome-app-first-01/result.json` | `e92713357054bead379775fc1e9367f20f925d55020c7d87e1259f207fb5a7de` |
+| `gnome-app-modes-01/result.json` | `54fa4272df697ce9f46d74cb9a73200d196e83ba25596ddacf7d09e3fe297ab6` |
+| `gnome-app-appearance-01/result.json` | `c0c5f0b18c1e19e58413da35bc786f79c47aaad614fbbdd9439f638250dcb551` |
+| `gnome-app-settings-01/result.json` | `6aca630dfd380c44beffa4e5089f71e0cf102ae278406be448de53a8e3ebbe37` |
+
+### Windows x64 setup and offline controls
+
+During setup for the `0ef64328` IME trial with 3,072 MiB of guest
+RAM the independent host reserve monitor stopped the guest after
+368 seconds. The disk, key and scratch directory were removed.
+No editor ran. See `0ef64328…/local-1213/checks/win-ime-04/installation.json`.
+Keep the local server trials separate from the next installation.
+
+The [offline driver comparison](../tools/rust-qa/prototype/offline/windows/README.md#rebuild-a-pinned-candidate-in-the-local-x64-guest)
+matched all four files in both original `c4612411` compiler stages
+to Git commit `a3326b35`. The selection now uses that commit for
+both stages. All 74 offline Windows host tests passed. This preserves
+the earlier control for comparison with a new offline build.
+
+### Transfer suite and private packages at a98ebe9e
+
+All [20 archives](rust/candidate-artifacts.md#return-scope-and-cleanup-history-at-a98ebe9e)
+matched Actions, including the two experimental ARM64 packages. The
+x64 MSI inventory ZIP matched the independently regenerated file.
+Both editor font reports had SHA-256
+`6f52da41ce0261f580c660f5cb98f423c5ed61628f1301589850c393fd69640b`.
+
+The [NTFS observer](../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md#transfer-checks-in-the-same-standard-account)
+now requires a separate scan alongside the running writer and four
+retention cases. All 13 host tests passed. The first Linux comparison
+lacked two fixture modules. With the full guest script set the packaged
+Linux worker passed the same verifier for all eight fixtures, including
+the 15 album cases, against isolated loopback peers. The report
+`a98ebe9e…/local-1213/checks/transfer-eight-02/report.json` has SHA-256
+`66cdaf770508d2354f81f52c30af033502a17c9862d7c1c6a67f4a30c32201bb`.
+Both Windows x64 workspaces passed staging with that observer.
+The NTFS guest result remains open.
+
+### Restart after an unfinished copy or an earlier clock
+
+Independent migration review identified two failures. The Linux x64
+packages at `a98ebe9e` and `de3531ce` reproduced both with disposable
+profiles and synthetic images. The [first process](../tools/rust-qa/prototype/shipping-handover/imported_interruption.md)
+stopped after flushing the snapshot directory and before sealing the
+first generation. Both restarts held the expired 120-second tombstone
+and refused the replacement. Separately, a [clock change](../tools/rust-qa/prototype/shipping-handover/imported_clock.md)
+limited to the first process left the next generation occupied after
+one normal start. The next restart failed with a backup collision
+in both the ordinary scan and explicit checkpoint cases.
+
+The development worker keeps an unfinished directory under its own
+identity. It retries the reservation only after matching the staged
+database identities and bytes and excluding other history. The reader
+still requires the complete seal. Starts and final checkpoints skip
+occupied generations under the writer lease. The five interruption
+cases retained the partial snapshot and uploaded once on each of
+the three unchanged profiles. Both database substitutions were
+refused twice. Six related tombstone cases passed. In both clock
+trials four restarts preserved seven complete generations, one upload,
+the mapping and account clock. Formatting, Clippy and 168 ordinary
+application tests passed. All four separate TLS cases passed with
+ephemeral loopback peers. Repeat against the replacement packages.
+
+| Receipt below `local-1213/checks/` | SHA-256 |
+| --- | --- |
+| `de3531ce…/partial-control-01.json` | `911d9b8977971acc1d2d767d0ae6ea4376f38c9fe312306b657646d3c9c51f16` |
+| `de3531ce…/clock-control-01/result.json` | `59b9127509b8ece3761cc0303ef1bfa8b8dcb1645cec969ae3f8228dd1d0e1da` |
+| `a98ebe9e…/imported-interruption-development-02.json` | `17d53df29487aa70f4311617195c2e217897ad005828ae5ed832ce5ae03230b6` |
+| `a98ebe9e…/clock-development-02/result.json` | `46f64c01b29d78eadf1434eeb64faa0fcc8d9b03dc1b8120a708e873a2ae829d` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

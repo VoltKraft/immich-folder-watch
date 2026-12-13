@@ -1,5 +1,39 @@
 # Private Rust candidate artifacts
 
+## Fiat author supplement at `de3531ce`
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49104006624)
+and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49104008902)
+passed at `de3531ce0c35a39d1c70bb90fb2cb7f1bd9339a1`.
+All [20 original archives](candidate-de3531ce.sha256) matched Actions.
+The x64 MSI ProductCode is `{F067489A-0BBE-51AF-8DD5-A754A1BAE074}`.
+Both hosted GNOME runs passed. The [local import checks](../status.md#restart-after-an-unfinished-copy-or-an-earlier-clock) reproduced two restart failures. This package is a control.
+
+| Private package | SHA-256 |
+| --- | --- |
+| Windows x64 portable ZIP | `c3c8391f6d6634a1cf9096042cedbd73fce5de8deb9303354ee70363f8765c77` |
+| Windows x64 MSI 0.2.2054 | `f79c4c5317cff78614ef255bf356cf86573b8aedcc5c426b24767a63a488112b` |
+| Windows ARM64 MSI 0.2.2054 (experimental) | `1deb7bfb3cf88113926314f73a4dfd0ff04dd269395752e1d645f69ea80c0996` |
+| Linux x64 Flatpak | `def3143a1fec109529dcd580ab3f5fd69a5d3a9957ab62b4af7e54796c8b6766` |
+| Linux ARM64 Flatpak (experimental) | `c3ca99b5a5d42739dcd9d28833425c76ce864fe17af3f6b5dac654b57dbe4ff9` |
+
+## Return scope and cleanup history at `a98ebe9e`
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49102481842)
+and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49102484881)
+passed at `a98ebe9e3107f53c77af861952ee8de586ef0557`.
+All [20 original archives](candidate-a98ebe9e.sha256) matched Actions.
+The x64 MSI ProductCode is `{1D04D3D2-7D04-53F7-AAF6-B760EA607B47}`.
+The [GNOME checks](../status.md#flatpak-rollback-and-wal-recovery-at-a98ebe9e) exercised rollback with a retained tombstone. Use this package as the interrupted backup and clock control.
+
+| Private package | SHA-256 |
+| --- | --- |
+| Windows x64 portable ZIP | `ad86b763958f751c3dee7d14f611ce5bb0e7b8807e3ac57abdc1ff01d296b8bc` |
+| Windows x64 MSI 0.2.2051 | `38f18094a74b5c4b50f984b795b4e437c6e13db40eec1515512197ff9c41f605` |
+| Windows ARM64 MSI 0.2.2051 (experimental) | `e6005fed0d5d9825ebc181f400ab94448dd8c76e1cc38c78dd2232193e8ee934` |
+| Linux x64 Flatpak | `de8c01f754458f86a53dc5b6b4f97da7fa6f2c9ebf5bf6972977b40864fa9621` |
+| Linux ARM64 Flatpak (experimental) | `0e3c378d29c917c74eb6da2c84d8c62036ec303aa23c371b0e20059a704fdae4` |
+
 ## Portal cleanup refusal at `0ef64328`
 
 The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49101179846)

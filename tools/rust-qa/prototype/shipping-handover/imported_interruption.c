@@ -28,6 +28,14 @@ static int selected(int fd) {
             fstatat(fd, "import-mapping-checkpoint-v1.json", &member, AT_SYMLINK_NOFOLLOW)) {
             return 0;
         }
+    } else if (!strcmp(cut, "snapshot")) {
+        struct stat parent, other;
+        if (fstatat(fd, "..", &parent, AT_SYMLINK_NOFOLLOW) || !same(&root, &parent)
+            || fstatat(fd, "snapshot.db", &member, AT_SYMLINK_NOFOLLOW)
+            || !fstatat(fd, "config.yaml", &other, AT_SYMLINK_NOFOLLOW) || errno != ENOENT
+            || !fstatat(fd, "recovery.manifest", &other, AT_SYMLINK_NOFOLLOW) || errno != ENOENT) {
+            return 0;
+        }
     } else if (!strcmp(cut, "sealed")) {
         struct stat parent;
         if (fstatat(fd, "..", &parent, AT_SYMLINK_NOFOLLOW) || !same(&root, &parent)

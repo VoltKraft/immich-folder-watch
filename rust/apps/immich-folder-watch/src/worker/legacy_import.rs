@@ -464,6 +464,61 @@ pub(super) struct ImportCheckpoint {
     pub startup: u64,
 }
 
+// Keep each incomplete first copy outside the set of selectable generations.
+// A previous crash may have completed this rename but not the next backup.
+fn incomplete_name(directory: &Directory, sequence: u64) -> Result<String> {
+    use sha2::{Digest, Sha256};
+    let identity = directory.directory_identity()?.to_bytes();
+    let digest = editor::hex(Sha256::digest(identity).into());
+    Ok(format!("ifw-incomplete-{sequence:016x}-{digest}"))
+}
+
+fn unsealed_copy(directory: &Directory) -> bool {
+    directory.entries(6).is_ok_and(|entries| {
+        entries.iter().all(|entry| {
+            entry.kind == safe_fs::EntryKind::File
+                && matches!(
+                    entry.name.to_str(),
+                    Some(
+                        "snapshot.partial"
+                            | "snapshot.partial-journal"
+                            | "snapshot.db"
+                            | "config.yaml"
+                            | "recovery.partial"
+                    )
+                )
+                && directory.observe_child_file(&entry.name).is_ok()
+        })
+    })
+}
+
+fn preserve_incomplete(profile: &profile::Profile, sequence: u64, copy: Directory) -> Result<()> {
+    let backups = &profile.backup_directory;
+    let generation = format!("ifw-backup-{sequence:016x}");
+    let target = incomplete_name(&copy, sequence)?;
+    let source = OsStr::new(&generation);
+    let name = OsStr::new(&target);
+    if !unsealed_copy(&copy) {
+        return Err("The interrupted first backup changed before it could be retained.".into());
+    }
+    #[cfg(target_os = "linux")]
+    backups.publish_staged_directory(source, &copy, name)?;
+    #[cfg(windows)]
+    {
+        let witness = backups.observe_child_directory(source)?;
+        if !copy.matches_observation(&witness)? {
+            return Err("The interrupted backup directory changed.".into());
+        }
+        drop(copy);
+        backups.rename_child_directory_noreplace(source, name, &witness)?;
+    }
+    let retained = backups.open_directory(name)?;
+    if incomplete_name(&retained, sequence)? != target || !unsealed_copy(&retained) {
+        return Err("The retained first backup could not be verified.".into());
+    }
+    Ok(())
+}
+
 /// Reserve the first backup under the transfer and writer leases, before
 /// SQLite can change the copied files. A reservation alone proves no row.
 /// AlbumCheckpointHistory verifies the actual seal, profile and full row.
@@ -473,7 +528,7 @@ pub(super) fn initial_mapping_checkpoint(
 ) -> Result<ImportCheckpoint> {
     let mut ordinary = ImportCheckpoint {
         imported: None,
-        startup: now,
+        startup: super::free_checkpoint(&profile.backup_directory, now)?,
     };
     if profile.config_base == profile.live {
         return Ok(ordinary);
@@ -481,6 +536,8 @@ pub(super) fn initial_mapping_checkpoint(
     let root = &profile.root_directory;
     let import = read_record(root, RECEIPT)?;
     let saved = root.entry_present(OsStr::new(IMPORT_CHECKPOINT))?;
+    let mut partial = None;
+    let backups = &profile.backup_directory;
     let sequence = if saved {
         let record = read_record(root, IMPORT_CHECKPOINT)?;
         if record["profile"] != editor::hex(profile.id)
@@ -495,29 +552,44 @@ pub(super) fn initial_mapping_checkpoint(
             .ok_or("Invalid imported mapping checkpoint sequence.")?;
         // A repeated clock tick must not let an unrelated startup or its
         // final checkpoint populate an abandoned reservation.
-        ordinary.startup = super::checkpoint_sequence(sequence, now)?;
+        ordinary.startup =
+            super::free_checkpoint(backups, super::checkpoint_sequence(sequence, now)?)?;
         let generation = format!("ifw-backup-{sequence:016x}");
-        if profile
-            .backup_directory
-            .entry_present(OsStr::new(&generation))?
-        {
-            return Ok(ImportCheckpoint {
-                imported: Some(sequence),
-                startup: ordinary.startup,
-            });
+        let name = OsStr::new(&generation);
+        if backups.entry_present(name)? {
+            let copy = backups.open_directory(name)?;
+            if record["reserved"] != true
+                || copy.entry_present(OsStr::new("recovery.manifest"))?
+                || !unsealed_copy(&copy)
+            {
+                // A sealed generation must still pass the independent reader.
+                return Ok(ImportCheckpoint {
+                    imported: Some(sequence),
+                    startup: ordinary.startup,
+                });
+            }
+            partial = Some(copy);
         }
-        // Never reconstruct a missing completed legacy backup. A new reservation
-        // is reusable only while all the staged database files still match.
         if record["reserved"] != true {
             return Ok(ordinary);
         }
         sequence
     } else {
-        now
+        ordinary.startup
     };
-    // A previous backup, an unfamiliar entry or a replaced database prevents
-    // a later Rust session from claiming provenance for its own removals.
-    if !editor::transaction::only_settings_backups(&profile.backup_directory) {
+    // Never re-establish provenance from the interrupted snapshot. Require
+    // the original staged identities and bytes, and no other backup history.
+    if !editor::transaction::only_settings_or_interrupted_backups(backups, |name| {
+        saved
+            && backups.open_directory(name).is_ok_and(|dir| {
+                (partial
+                    .as_ref()
+                    .is_some_and(|seen| seen.same_directory(&dir).unwrap_or(false))
+                    || incomplete_name(&dir, sequence)
+                        .is_ok_and(|expected| OsStr::new(&expected) == name))
+                    && unsealed_copy(&dir)
+            })
+    }) {
         return Ok(ordinary);
     }
     let Some(staged) = import.get("stagedDatabase") else {
@@ -525,6 +597,12 @@ pub(super) fn initial_mapping_checkpoint(
     };
     if *staged != staged_database(profile.active_directory()?.directory())? {
         return Ok(ordinary);
+    }
+    if let Some(copy) = partial {
+        preserve_incomplete(profile, sequence, copy)?;
+    }
+    if saved {
+        profile::sync_directory(&profile.backups, backups)?;
     }
     if !saved {
         let record = json!({
@@ -1029,6 +1107,33 @@ mod tests {
         fs,
         io::{Seek, SeekFrom, Write},
     };
+
+    #[test]
+    fn only_a_private_unsealed_copy_can_be_set_aside() {
+        let home = std::env::temp_dir().join(format!("ifw-unsealed-{}", std::process::id()));
+        profile::private_dir(&home).unwrap();
+        let root = Directory::open_root(&home).unwrap();
+        let first = root
+            .create_private_directory_new(OsStr::new("first"))
+            .unwrap();
+        let second = root
+            .create_private_directory_new(OsStr::new("second"))
+            .unwrap();
+        let name = incomplete_name(&first, 7).unwrap();
+        assert_ne!(name, incomplete_name(&second, 7).unwrap());
+        assert_ne!(name, incomplete_name(&first, 8).unwrap());
+        assert!(unsealed_copy(&first));
+        profile::publish_new(&first, "snapshot.db", b"interrupted").unwrap();
+        assert!(unsealed_copy(&first));
+        profile::publish_new(&first, "config.yaml", b"copy").unwrap();
+        assert!(unsealed_copy(&first));
+        profile::publish_new(&first, "recovery.manifest", b"sealed").unwrap();
+        assert!(!unsealed_copy(&first));
+        profile::publish_new(&second, "unexpected", b"unknown").unwrap();
+        assert!(!unsealed_copy(&second));
+        drop((first, second, root));
+        fs::remove_dir_all(home).unwrap();
+    }
 
     #[test]
     fn import_history_leaves_room_for_the_entire_database_family_before_copying() {

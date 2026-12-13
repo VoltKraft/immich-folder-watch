@@ -1,5 +1,15 @@
 # Private x64 candidate checks
 
+Use [a98ebe9e](candidate-artifacts.md#return-scope-and-cleanup-history-at-a98ebe9e)
+for the [unsealed snapshot](../../tools/rust-qa/prototype/shipping-handover/imported_interruption.md)
+and [backward clock](../../tools/rust-qa/prototype/shipping-handover/imported_clock.md)
+controls. Confirm the two refused scans and both occupied generations.
+With the next pair, verify the retained incomplete snapshot, the new seal,
+refusal after a database substitution and all seven generations after
+four restarts. On Windows use the isolated NTFS guest and keep the
+host clock unchanged. Repeat the [native transfer suite](../../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md#transfer-checks-in-the-same-standard-account)
+including the separate single scan on both systems.
+
 Use [8eb2be54](candidate-artifacts.md#first-scan-and-graphics-recovery-at-8eb2be54)
 as the Linux [shared writer](../../tools/rust-qa/prototype/cleanup_open_writer.md)
 control. Verify the replacement in one scan, a running watcher, the
