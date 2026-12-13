@@ -2331,6 +2331,35 @@ SHA-256 `48f8bd18c240ddd13d06b7002bf9d0ae98501e00016361a3584ad522e4be27b4`.
 This covers those exact five files only. Native library provenance and
 the full distribution review remain open under RI-AC09.
 
+### Windows tray focus after minimizing at df8cb56f
+
+The [minimized Close trial](../tools/rust-qa/prototype/shipping-handover/windows/tray-minimized.md)
+failed on a fresh encrypted Server 2025 x64 guest with 3,072 MiB and no
+NIC. The editor hid during an upload with a saved connection check pending.
+Explorer's **Open GUI** showed and restored the original HWND, but the
+foreground check expired. On the third attempt HWND 393254 was visible
+and no longer iconic. The foreground HWND 524312 was the invisible tray
+receiver in the same process, PID 3244. The observer never activated the
+editor. A fourth, diagnostic run omitted minimization and retained the
+foreground editor, focused field, watcher and draft.
+
+See `df8cb56f1ab5c7d5709d3ae00c2622cc06fcc269/local-1213/checks/win-tray-notebook-02`
+under `artifacts/rust/prototype`, including the three observer failures,
+the separate control and `installation.json`. The control deliberately
+returned an error. There was no normal shutdown acknowledgement. The
+supervisor removed the encrypted disk, key and scratch directory after
+1,173.1 seconds. Storage counters were unchanged. Neither the pending
+Quit nor Job Notebook counts as a pass for this run.
+
+The editor now distinguishes a menu selection from a second application
+launch. After lifecycle approval the UI thread restores the retained
+window and requests the foreground once if its own menu receiver still
+holds it. Existing visibility commands preserve the order of queued
+Close and Open requests. All 86 Linux desktop tests, Clippy, the Windows
+x64 cross-check including tests and the seven observer tests passed.
+A fresh guest must still verify the original field focus, watcher and
+draft, pending Quit and Job Notebook with the rebuilt pair.
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

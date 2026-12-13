@@ -169,7 +169,7 @@ impl ImportProgress {
         }
         for command in commands {
             match command {
-                Command::Open => {
+                request if request.opens_editor() => {
                     ctx.send_viewport_cmd(Window::Visible(true));
                     ctx.send_viewport_cmd(Window::Minimized(false));
                     ctx.send_viewport_cmd(Window::Focus);
@@ -421,17 +421,22 @@ mod tests {
             quitting: false,
         };
         input.viewports.get_mut(&root).unwrap().occluded = Some(true);
-        let reopened = ctx.run_logic(&input, |ctx| {
-            assert!(progress.advance(ctx, [Command::Open].into_iter()).is_none());
-        });
-        assert_eq!(
-            reopened.viewport_commands[&root],
-            [
-                Window::Visible(true),
-                Window::Minimized(false),
-                Window::Focus
-            ]
-        );
+        let mut check_open = |request| {
+            let reopened = ctx.run_logic(&input, |ctx| {
+                assert!(progress.advance(ctx, [request].into_iter()).is_none());
+            });
+            assert_eq!(
+                reopened.viewport_commands[&root],
+                [
+                    Window::Visible(true),
+                    Window::Minimized(false),
+                    Window::Focus
+                ]
+            );
+        };
+        check_open(Command::Open);
+        #[cfg(windows)]
+        check_open(Command::OpenMenu);
         input
             .viewports
             .get_mut(&root)

@@ -75,6 +75,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Return keyboard focus to the Windows editor when reopening it from the tray after closing a minimized window.
 - Keep the signed Linux 3.0.4 application from automatically restarting with its original settings during a portable Rust import or while the imported watcher runs.
 - Keep the unsaved draft and watcher when reopening the editor immediately after a Wayland close. Handle closing a minimized window the same way as closing a visible window.
 - Finish an approved login startup change before exiting and prevent a new watcher from starting during Quit.

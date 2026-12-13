@@ -58,6 +58,13 @@ verified `jobNotebook` result. The test observes the ordinary product's
 native window transitions. It cannot identify a particular internal
 eframe pass or prove GPU device recovery.
 
+On a timeout the observer reports both window handles, process IDs, visibility,
+minimized state and whether the foreground window is the product's hidden tray
+receiver. A restored editor with the receiver still in front fails this check.
+Only the editor thread requests a [native foreground handoff](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setforegroundwindow)
+from its own menu receiver. Windows can decline the request. Do not retry
+by sending keyboard input or activating the editor from the observer.
+
 ## Verify the observer on the host
 
 The following command parses the composed PowerShell and tests the host

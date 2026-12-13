@@ -1,6 +1,7 @@
 //! Explorer notification icon and message pump, owned by one native thread.
 use crate::platform::{Command, Control};
 use desktop_tray::windows::NotificationIcon;
+use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use std::{
     cell::Cell,
     collections::VecDeque,
@@ -25,8 +26,8 @@ use windows::{
         System::{
             LibraryLoader::GetModuleHandleW,
             Threading::{
-                OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION,
-                QueryFullProcessImageNameW,
+                GetCurrentThreadId, OpenProcess, PROCESS_NAME_WIN32,
+                PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW,
             },
         },
         UI::{Shell::*, WindowsAndMessaging::*},
@@ -118,6 +119,46 @@ fn notify(window: HWND, body: &str, problem: bool) -> bool {
         eprintln!("Explorer did not accept a desktop notification.");
     }
     accepted
+}
+
+/// The popup runs on a separate thread. After restoring an iconic editor,
+/// winit's cached focus may still disagree with the actual foreground HWND.
+/// Handle that handoff synchronously on the editor thread, once per Open.
+pub(super) fn restore_from_menu(receiver: usize, window: &winit::window::Window) {
+    let Ok(handle) = window.window_handle() else {
+        return;
+    };
+    let RawWindowHandle::Win32(raw) = handle.as_raw() else {
+        return;
+    };
+    let editor = HWND(raw.hwnd.get() as _);
+    let tray = HWND(receiver as _);
+    let mut pid = 0;
+    // The borrowed window owns the root HWND. The menu receiver is only
+    // compared with the foreground window, never used as an activation target.
+    unsafe {
+        if GetForegroundWindow() != tray
+            || GetWindowThreadProcessId(tray, Some(&mut pid)) == 0
+            || pid != std::process::id()
+            || GetWindowThreadProcessId(editor, Some(&mut pid)) != GetCurrentThreadId()
+            || pid != std::process::id()
+            || GetAncestor(editor, GA_ROOT) != editor
+        {
+            return;
+        }
+    }
+    window.set_visible(true);
+    window.set_minimized(false);
+    // Showing the window can itself change activation. Respect the new
+    // foreground owner and Windows' right to decline the request.
+    unsafe {
+        if IsWindowVisible(editor).as_bool()
+            && !IsIconic(editor).as_bool()
+            && GetForegroundWindow() == tray
+        {
+            let _ = SetForegroundWindow(editor);
+        }
+    }
 }
 
 pub(super) fn grant_foreground(name: &str) {
@@ -216,7 +257,7 @@ impl Receiver {
             ["Open GUI", "Restart", "Quit"]
         };
         Ok(match self.icon().menu(&labels, 1)? {
-            1 => Some(Command::Open),
+            1 => Some(Command::OpenMenu),
             2 => Some(Command::RestartWorker),
             3 => Some(Command::Quit),
             _ => None,

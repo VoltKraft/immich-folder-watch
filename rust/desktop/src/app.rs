@@ -1410,19 +1410,28 @@ impl App {
         }
         self.lifecycle.shutdown() != Shutdown::Finished
     }
+    fn show_editor(&mut self, ctx: &egui::Context, _from_menu: bool) {
+        use egui::ViewportCommand as Window;
+        self.desktop.control.set_hidden(false);
+        if self.suspended {
+            self.suspended = false;
+            return;
+        }
+        // Keep visibility ordered with any earlier Hide in this pass.
+        ctx.send_viewport_cmd(Window::Visible(true));
+        ctx.send_viewport_cmd(Window::Minimized(false));
+        #[cfg(windows)]
+        if _from_menu {
+            self.desktop.primary.restore_from_menu();
+            return;
+        }
+        ctx.send_viewport_cmd(Window::Focus);
+    }
+
     fn host(&mut self, ctx: &egui::Context, command: Option<HostCommand>) {
         use egui::ViewportCommand as Window;
         match command {
-            Some(HostCommand::ShowAndFocus) => {
-                self.desktop.control.set_hidden(false);
-                if self.suspended {
-                    self.suspended = false;
-                    return;
-                }
-                ctx.send_viewport_cmd(Window::Visible(true));
-                ctx.send_viewport_cmd(Window::Minimized(false));
-                ctx.send_viewport_cmd(Window::Focus);
-            }
+            Some(HostCommand::ShowAndFocus) => self.show_editor(ctx, false),
             Some(HostCommand::Hide) => {
                 self.desktop.control.set_hidden(
                     self.recreate_on_hide || self.lifecycle.tray() == TrayAvailability::Available,
@@ -1481,6 +1490,13 @@ impl App {
     fn command(&mut self, ctx: &egui::Context, intent: Command) {
         let action = match intent {
             Command::Open => self.lifecycle.activate(),
+            #[cfg(windows)]
+            Command::OpenMenu => {
+                if self.lifecycle.activate() == Some(HostCommand::ShowAndFocus) {
+                    self.show_editor(ctx, true);
+                }
+                return;
+            }
             #[cfg(target_os = "linux")]
             Command::OpenOverview => self.open_notification(Some(Page::Overview)),
             #[cfg(target_os = "linux")]

@@ -35,8 +35,22 @@ function Assert-Retained([IntPtr]$handle) {
         throw 'The original watcher or saved check changed across minimized Close'
     }
 }
-function Read-FocusedDraft([IntPtr]$handle) {
-    $null=Until {[NativeEditor]::Foreground($proc.Id,$handle)} 'the original foreground HWND'
+function Read-FocusedDraft([IntPtr]$handle,[string]$stage) {
+    try {
+        $null=Until {[NativeEditor]::Foreground($proc.Id,$handle)} 'the original foreground HWND'
+    } catch {
+        $front=[TrayClose]::GetForegroundWindow()
+        $owner=if($front -eq [IntPtr]::Zero){0}else{[ProductTray]::Pid($front)}
+        $proc.Refresh()
+        $visible=[ProductTray]::IsWindowVisible($handle)
+        $iconic=[TrayClose]::IsIconic($handle)
+        $main=$proc.MainWindowHandle
+        $alive=-not $proc.HasExited
+        $isReceiver=$owner -eq $proc.Id -and [ProductTray]::Class($front) -ceq 'ImmichFolderWatch.Prototype.Tray'
+        $frontVisible=[ProductTray]::IsWindowVisible($front)
+        $frontIconic=[TrayClose]::IsIconic($front)
+        throw "Foreground failure at $stage. Expected $handle PID $($proc.Id) main $main alive $alive visible $visible iconic $iconic. Actual $front PID $owner receiver $isReceiver visible $frontVisible iconic $frontIconic Explorer $explorer"
+    }
     $field=Find-Control 'Immich album' 'Edit'
     $null=Until {$field.Current.HasKeyboardFocus} 'keyboard focus on the album field'
     $value=$field.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).Current.Value
@@ -50,7 +64,7 @@ function Read-FocusedDraft([IntPtr]$handle) {
 function Test-MinimizedClose {
     $handle=$proc.MainWindowHandle
     Assert-Retained $handle
-    $original=Read-FocusedDraft $handle
+    $original=Read-FocusedDraft $handle 'before-minimize'
     if([TrayClose]::IsIconic($handle) -or -not [TrayClose]::ShowWindowAsync($handle,6)){
         throw 'Could not minimize the visible editor'
     }
@@ -75,7 +89,7 @@ function Test-MinimizedClose {
     Select-Tray 1
     $null=Until {[ProductTray]::IsWindowVisible($handle) -and -not [TrayClose]::IsIconic($handle)} 'restored original HWND'
     # Do not activate the window or focus the field from the observer.
-    $restored=Read-FocusedDraft $handle
+    $restored=Read-FocusedDraft $handle 'after-tray-open'
     Assert-Retained $handle
     return @{hwnd=$handle.ToInt64();reopenedHwnd=$proc.MainWindowHandle.ToInt64();pid=[ProductTray]::Pid($handle);
         minimizedAtClose=$true;message='WM_CLOSE';hiddenDuringUpload=$true;menuLabel='Open GUI';
@@ -108,6 +122,7 @@ try {
 using System;
 using System.Runtime.InteropServices;
 public static class TrayClose {
+    [DllImport("user32")] public static extern IntPtr GetForegroundWindow();
     [DllImport("user32")] public static extern bool IsIconic(IntPtr hwnd);
     [DllImport("user32")] public static extern bool ShowWindowAsync(IntPtr hwnd,int action);
     [DllImport("user32",ExactSpelling=true)] public static extern bool PostMessageW(IntPtr hwnd,uint message,IntPtr w,IntPtr l);

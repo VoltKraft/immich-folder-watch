@@ -10,6 +10,8 @@ use std::sync::{
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Command {
     Open,
+    #[cfg(windows)]
+    OpenMenu,
     #[cfg(target_os = "linux")]
     OpenOverview,
     #[cfg(target_os = "linux")]
@@ -20,6 +22,16 @@ pub(crate) enum Command {
     RestartWorker,
     Quit,
     TrayStatusChanged,
+}
+impl Command {
+    pub(crate) fn opens_editor(self) -> bool {
+        match self {
+            Self::Open => true,
+            #[cfg(windows)]
+            Self::OpenMenu => true,
+            _ => false,
+        }
+    }
 }
 #[derive(Clone)]
 pub(crate) struct Control {
@@ -61,6 +73,16 @@ impl Control {
         self.hidden.load(Ordering::Acquire)
     }
 
+    #[cfg(windows)]
+    pub(crate) fn editor_window(&self) -> Option<Arc<winit::window::Window>> {
+        self.wake
+            .lock()
+            .expect("desktop repaint state")
+            .as_ref()?
+            .window
+            .upgrade()
+    }
+
     fn wake_editor(&self, activation: bool) {
         self.main_thread.unpark();
         let current = self.wake.lock().expect("desktop repaint state").clone();
@@ -96,7 +118,7 @@ impl Control {
     }
     pub(crate) fn send(&self, command: Command) -> Result<(), TrySendError<Command>> {
         let result = self.send.try_send(command);
-        self.wake_editor(result.is_ok() && command == Command::Open);
+        self.wake_editor(result.is_ok() && command.opens_editor());
         result
     }
 }

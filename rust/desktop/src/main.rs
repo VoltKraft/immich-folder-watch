@@ -183,7 +183,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         if !app.borrow_mut().wait_hidden(&initial) {
             break;
         }
-        let mut options = eframe::NativeOptions {
+        let options = eframe::NativeOptions {
             viewport: window::viewport()
                 .with_inner_size([820., 630.])
                 .with_min_inner_size([420., 350.]),
@@ -192,7 +192,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         };
         let mailbox = Arc::new(std::sync::atomic::AtomicBool::new(false));
         #[cfg(target_os = "linux")]
-        window::configure_surface(&mut options, mailbox.clone());
+        let options = {
+            let mut options = options;
+            window::configure_surface(&mut options, mailbox.clone());
+            options
+        };
         let surface_config = options.wgpu_options.surface;
         let state = app.clone();
         let outcome = windows.run_with_close(

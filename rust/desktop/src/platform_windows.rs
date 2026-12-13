@@ -48,6 +48,15 @@ pub(crate) struct Primary {
     control: Control,
 }
 impl Primary {
+    pub(crate) fn restore_from_menu(&self) {
+        let receiver = self.window.load(Ordering::Acquire);
+        if receiver != 0
+            && let Some(window) = self.control.editor_window()
+        {
+            tray::restore_from_menu(receiver, &window);
+        }
+    }
+
     pub(crate) fn set_tooltip(&self, text: String) {
         let mut tooltip = self.tooltip.lock().expect("tray tooltip");
         if *tooltip != text {
