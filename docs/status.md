@@ -176,8 +176,14 @@ remained unchanged. The SHA-256 of `win-ntfs/native-ntfs-unlink.json`
 is `4059051ad42a793548395f85b9d87387d6a98d334d5c2714f5c5724797f34e4a`.
 The next trial also checks private profile aliases, junctions and
 stage names. Its eight host tests passed.
-An earlier separate 0.1.4 to 0.2.1877 guest setup ended with SIGTERM
-before the installer comparison. It needs a new disk and a full rerun.
+An earlier 0.1.4 to 0.2.1877 guest setup ended with SIGTERM before
+the comparison. A new encrypted 3,072 MiB guest completed the test
+in 1,249 seconds. The running watcher blocked the upgrade with 1603.
+Both repairs, installation, upgrade and removal returned zero. The
+verifier checked three distinct uploads, the remaining profile,
+cabinet files, native receipts and released guest slot. The SHA-256
+of `checks/win-msi-standalone-2/verified.json` in the original evidence
+directory is `02db78375ac067f3747762b782f52576316ab8eed1cb7244eb712dfcd617ab82`.
 
 The [ARM64 observation](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49041868153/job/150849950274)
 at `ae5efbbf` again reported error 998 on the first NTFS query.
@@ -300,6 +306,55 @@ The reports below are under `artifacts/rust/prototype/bfeb00c3d15cdc2024698ae82c
 | `graphics-second-control-02/result.json` | `aba5020ea8fa4fcbe5bc0f26865e039b761b679e764e6ae9323b6b69fbc6dc7f` |
 | `graphics-paired-01/result.json` | `4329adb29973ba9ce2fff2c60bdebdb2c8e691046992e8ca0a28a7b510bc4194` |
 | `graphics-paired-02/result.json` | `745df6f6b79654506ef7a98366c227d19aa729f719147a8b3fb66a12c88d8fa0` |
+
+### Reservations during a second import
+
+The original `a531bdfd` worker admitted a child profile inside a
+reserved successor after the former backup directory went offline.
+Separating backup validation from the retirement check still left
+the same problem when `active` was missing. A staged receipt now
+excludes the reserved destination even through aliases. It cannot
+authorize resuming the import. The check for a suggested profile
+name reads at most 4,096 entries and 16 receipts. Independent media
+roots check only direct names, with work proportional to their size
+when the previous registration is unavailable.
+
+The [worker trial](../tools/rust-qa/prototype/shipping-handover/successor_worker.py)
+also reproduced six unsafe media or log configurations. The worker at
+`2ac236f1` refused all seven protected cases including a previously
+covered stage, while accepting an independent folder with 4,097
+entries and three folders with 2,000 entries each. A new reservation
+while monitoring previously sent a final line to an external log.
+The [corrected trial](../tools/rust-qa/prototype/profile_media.py)
+kept that file unchanged and retained both diagnoses privately.
+The two WAL generations, four tables, log levels and ordinary transfer
+restart passed, as did 36 worker tests, Clippy and formatting.
+Two offline resolutions agreed for all four targets. Their receipt
+SHA-256 was `ebf2ed410ad877ae4d82dc1b8ef735f7036850a2214626e56b827c0e9f4378bd`.
+
+The reports below are in `fence-missing-backups/` beside the graphics
+reports above. Repeat with the packaged application on both x64 systems.
+
+| Report | SHA-256 |
+| --- | --- |
+| `successor-final-flush.json` | `0e4d4da267d6a1305669efe550ed06e365ff6311ca3e9a6218c465c7d80b5d82` |
+| `successor-final-wal.json` | `a99a4104ad52468674014eabf5569e632768b56b4cd429a3d3dcb9bed46b7f95` |
+| `profile-final.json` | `4241ce6c800c1b7e9494a9f093c9ed817fb1fdcb2b47354fb567f1cd70c5a121` |
+| `transfer-log-final.json` | `a847e96a6b67e075bf5421497ec2b09eb13de21f95fd2677da164354a2a7e38d` |
+
+### Package controls and test drivers
+
+The [bfeb00c3 package workflows](rust/candidate-artifacts.md#recovery-control-at-bfeb00c3)
+passed, including both experimental targets. Separate ARM64 runtime
+jobs [lacked display evidence](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49043879184)
+and [reported incomplete WPF shutdown](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49043879092).
+The x64 product checks remain required. The candidate workflows now
+compare each declared target and experimental flag with the build matrix.
+Each of four original receipts passed and each inverted flag failed.
+The host runner now rejects missing or failed Job Notebook and NTFS
+replacement results in the corresponding combined tests. All 67 host
+tests passed, including a separate 8 MiB tmpfs reserve test. Release
+tooling ran 220 tests with five skips and no failures.
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

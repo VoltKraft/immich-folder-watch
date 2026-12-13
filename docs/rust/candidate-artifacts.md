@@ -1,5 +1,24 @@
 # Private Rust candidate artifacts
 
+## Recovery control at bfeb00c3
+
+The [Windows](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49043879168)
+and [Linux](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49043879123)
+workflows passed for `bfeb00c3d15cdc2024698ae82cc0d7e60430f3d4`.
+All [20 original archives](candidate-bfeb00c3.sha256) were downloaded
+and verified before extraction. Retention starts expiring on December 27 UTC.
+The [Windows x64 workspace](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49043879148/artifacts/16646394229)
+has SHA-256 `80b230c206cc1f925974e299a954d2c80a99f293136f85db576c8e82aa993c11`.
+Use this revision to check the first NTFS alignment fix and to reproduce
+the [second graphics failure](../status.md#two-independent-failures-in-the-same-editor).
+
+| Private package | SHA-256 |
+| --- | --- |
+| Windows x64 MSI 0.2.1901 | `e5fc4f53250b15ad723b29724bc601088e9fa2d501df735b45d9f44178b92e7d` |
+| Windows ARM64 MSI 0.2.1901 (experimental) | `cbcb12b3a17cc7028179488f4b74456bfc951b982d5d4781215313619b4a5e1c` |
+| Linux x64 Flatpak | `6977cce6a7a5318cc54161f63ecd48b92193739212d044076ef2aa0dbd6a319a` |
+| Linux ARM64 Flatpak (experimental) | `5d436d25dc8695e3367da9d3e547a6e6f74915e9209b5d95e2e94c21d61eef6c` |
+
 ## Replacement build at a531bdfd
 
 The [replacement run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49039754185)

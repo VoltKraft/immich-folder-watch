@@ -226,7 +226,10 @@ jobs:
         shell: bash
         run: |
           jq -e --arg revision "$GITHUB_SHA" --arg arch "$ARCH" \
-            '.revision == $revision and .architecture == $arch' artifacts/linked/build.json
+            '.revision == $revision and .architecture == $arch
+             and .experimental == ($arch == "arm64")
+             and .target == (if $arch == "arm64" then "aarch64-pc-windows-msvc" else "x86_64-pc-windows-msvc" end)' \
+            artifacts/linked/build.json
           read -r msi_digest _ < <(sha256sum artifacts/linked/prototype.msi)
           jq -e --arg digest "$msi_digest" \
             '.sha256 == $digest and .repeatedSha256 == $digest' artifacts/linked/build.json

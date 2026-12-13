@@ -1,7 +1,9 @@
 # Private x64 candidate checks
 
-Use the [replacement packages](candidate-artifacts.md#replacement-build-at-a531bdfd)
-from `a531bdfd6b57fc6ccd0288ec58f2847142db4e78` for current checks.
+Use the [recovery control](candidate-artifacts.md#recovery-control-at-bfeb00c3)
+for the NTFS comparison with the [first replacement](candidate-artifacts.md#replacement-build-at-a531bdfd).
+For acceptance repeat the full x64 sequence on one revision containing
+both the repeated graphics recovery and the import reservation fixes.
 For the original comparisons below use `182d21a443d1ee9abe0ae5043bfc22d1c87e9c1d` with disposable
 accounts, synthetic photos and an isolated Immich server. The
 [acceptance record](acceptance.md#candidate-build-evidence) distinguishes
