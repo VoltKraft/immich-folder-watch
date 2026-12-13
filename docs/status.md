@@ -117,7 +117,12 @@ The [Linux job](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49
 built both Flatpaks. Ubuntu refused loopback setup in the new isolated
 worker check before it could contact Immich. The workflow now prepares
 and removes the same job-specific launcher used by the archive rebuild.
-All 28 local workflow tests passed. A hosted repeat is pending.
+All 28 local workflow tests passed. The [hosted repeat](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49041868146)
+and [archive reconstruction](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49041868148)
+passed. The two replay checks in PR CI still expected the earlier
+archive. Commit `afe1b135` checks each workflow against its own input
+and output digests. The release tooling suite ran 220 tests locally
+with five skips and no failures.
 
 Local evidence is under
 `artifacts/rust/prototype/a531bdfd6b57fc6ccd0288ec58f2847142db4e78/local-1213/checks/`.
@@ -161,7 +166,16 @@ matched SHA-256 `716d0331b90e4da07c1d73a2a36b7fd2ecdbd368be0c2670234a0ee4a506afe
 The [NTFS driver](../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md)
 staged both library tests and checked the readback. The 58 desktop
 supervisor tests passed. Error 998 has only been simulated in the
-reporting test. The native x64 observation remains open.
+reporting test on Linux. The native x64 observation remains open.
+An earlier separate 0.1.4 to 0.2.1877 guest setup ended with SIGTERM
+before the installer comparison. It needs a new disk and a full rerun.
+
+The [ARM64 observation](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49041868153/job/150849950274)
+at `ae5efbbf` again reported error 998 on the first NTFS query.
+The new output allocation aligns the 12-byte record to eight bytes.
+All three local layout and decision tests passed. Alignment remains
+a hypothesis pending a comparison with the native status and the
+same file handle. No deletion rule changed.
 
 For `182d21a4` two [offline compiler DVDs](../tools/rust-qa/prototype/offline/windows/README.md#rebuild-a-pinned-candidate-in-the-local-x64-guest)
 matched. Repacking the archived binaries with the original Ubuntu zlib

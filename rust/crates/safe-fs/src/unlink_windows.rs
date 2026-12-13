@@ -13,6 +13,13 @@ struct StandardLinkInfo {
 
 const _: () = assert!(size_of::<StandardLinkInfo>() == 12);
 
+// Keep the native payload at offset zero on an eight-byte boundary. The
+// trailing padding belongs to the allocation, not to the 12-byte NT record.
+#[cfg(any(windows, test))]
+#[repr(C, align(8))]
+#[derive(Default)]
+struct LinkBuffer(StandardLinkInfo);
+
 impl StandardLinkInfo {
     fn last_removed(&self, returned: usize) -> io::Result<bool> {
         if returned != size_of::<Self>()
@@ -75,14 +82,14 @@ fn no_accessible_link(file: &std::fs::File) -> io::Result<bool> {
     }
 
     let mut status = IoStatusBlock::default();
-    let mut links = StandardLinkInfo::default();
+    let mut links = LinkBuffer::default();
     // SAFETY: media observations hold synchronous file objects. Both output
     // objects remain writable and have their complete native layouts.
     let result = unsafe {
         NtQueryInformationFile(
             file.as_raw_handle(),
             &raw mut status,
-            (&raw mut links).cast(),
+            (&raw mut links.0).cast(),
             size_of::<StandardLinkInfo>() as u32,
             FILE_STANDARD_LINK_INFORMATION,
         )
@@ -93,7 +100,7 @@ fn no_accessible_link(file: &std::fs::File) -> io::Result<bool> {
             unsafe { RtlNtStatusToDosError(result) } as i32,
         ));
     }
-    links.last_removed(status.information)
+    links.0.last_removed(status.information)
 }
 
 #[cfg(windows)]
@@ -116,6 +123,16 @@ pub(super) fn last_link_removed(file: &std::fs::File) -> io::Result<bool> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn link_query_aligns_each_buffer_without_extending_the_native_record() {
+        let buffers = [LinkBuffer::default(), LinkBuffer::default()];
+        for item in &buffers {
+            assert_eq!((&raw const item.0).addr() % 8, 0);
+            assert_eq!(std::mem::size_of_val(&item.0), 12);
+            assert!(item.0.last_removed(size_of::<LinkBuffer>()).is_err());
+        }
+    }
 
     #[test]
     fn a_delete_pending_link_cannot_remove_a_surviving_hard_link() {
