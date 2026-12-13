@@ -2942,6 +2942,32 @@ disk, key and scratch directory. The 24 selected desktop tests and ten
 handover cases passed. Four PowerShell scripts parsed. Both new guest
 trials remain open.
 
+### Package inventory and shared-writer follow-up at 8eb2be54
+
+The separate [Linux source archive](rust/candidate-8eb2be54.sha256)
+from run 49091079232, artifact 16666397863, supplied the original
+portable, Flatpak and receipt digests. Both x64 inventory comparisons
+agreed. The regenerated MSI companion matched all eight entries and
+12 installed files. Both editors contained the original five fonts.
+The archived payloads have the same unresolved notice conclusions as
+the [earlier review](rust/notices-review-8eb2be54.md), including the
+Fiat author list. This does not close RI-AC09.
+
+With the first guard (`f63545e8`) the development worker retried a
+refused server original in the same watcher. The response sequence
+was 200, 503, 200. A second trial preserved the original asset and
+reconciled both overlapping albums after a same-size replacement and
+a refused album assignment. The new [Linux source pins](../tools/tests/linux_replay_pins.py)
+passed 28 workflow tests.
+
+| Local `8eb2be54…/local-1213/checks/` report | SHA-256 |
+| --- | --- |
+| `package-review-01/independent-inventory.json` | `c50582ba010d432fa30aa077affc905a52dabc760214c06ba039263f4deec4f8` |
+| `package-review-01/package-fonts-01.json` and `-02` | `6db63a16a8c85ac4f724d85e4a5bd5c3fa741d609bb83a7dfe88844e8318ca43` |
+| `package-review-01/regenerated.zip` | `52f488802223a0018bc957894bcd8d23f46315b126811f6b4df4627872e057fc` |
+| `guard-cleanup_retry_connection-01.json` | `56c33d6213f5d4392a3140f78b9e40346edf7828d888f54a94c9001f6d4d5a88` |
+| `guard-overlap_cleanup_albums-01.json` | `303c04781593d07c29a054a81e2477928c535ce7e5aa9b73a9968000ed9aa41f` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`
