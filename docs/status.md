@@ -4194,6 +4194,103 @@ recognized the edit with restored mtime and restarted without a repeat.
 | `watch-uid-01/evidence.sha256` | `b644495e15356108c45f9b54091ce57ad5eef43e8159d0a45cf0fe35b8b9e30e` |
 | `flatpak-single-01/result.json` | `6b8222d1fa1bab21836549834770fdb65d0b065647c9a7ab2781b2d4141ed8b6` |
 
+### Large folders and Linux handover at 6d89e7d4
+
+The packaged Linux worker completed six large-folder tests on a
+private tmpfs under UID 65532. With 100,000 exclusions the mirror
+transferred one original in each direction and reopened without a
+repeat after an incomplete remote inventory. Upload-all covered a
+single eligible file in 100,001 entries, the first ordered batch from
+100,001 eligible files and 100,001 historical mappings. Upload-new
+covered a live arrival and an arrival just before Stop.
+
+The first 257-photo fixture had only 208 MiB of space and correctly
+hit the 1 GiB reserve. I stopped that comparison and used a fresh
+1,536 MiB tmpfs. The last rename kept its mapping without any server
+mutation. Deletion, movement, replacement and restored-content controls
+passed. Five scripts initially failed to import their siblings under
+isolated Python. A separate run loaded them from the read-only trial
+directory. `files-uid-verified.sha256` selects 16 successful results,
+including filename collisions, upload order, batch size, offline checks
+and logging. The ping and fallback deadlines were each 120 seconds.
+`profiles-uid-01` passed the pending-upload export, passive inspection,
+connection and 512/513 album directory tests including limited handles.
+
+The installed GNOME Flatpak passed three folder-repair sessions,
+six update and rollback sessions and ten sessions with grant repair,
+deletion and rollback. Every second activation reached the existing
+profile. The original stayed in Immich trash, the four other originals
+matched byte for byte and uninstall preserved the profile.
+
+The original runtime pin was absent on this host. The five signed
+3.0.4 handovers used the [reviewed local runtime](rust/candidate-checks.md#return-to-the-signed-linux-desktop)
+with `--local-runtime-update`. The portable and updated handovers
+recorded 1/2/2 and 1/2/3 mappings. The first recovered six interrupted
+directory flushes. The same-profile trial refused a missing writer lock,
+returned two rows with the WAL and saw just one in the copy without it.
+The second guided import and the desktop return export each finished
+with four rows. The former login selection stayed disabled.
+
+| Local evidence under `checks/` | SHA-256 |
+| --- | --- |
+| `flatpak-repair-01/result.json` | `c7d2428efe7400a60ffe04616b6d5f958642963bb4fc4602016a0a1c3d5fd1c6` |
+| `flatpak-update-01/result.json` | `7a87ed0b8720b6e221354f7ec3ccfa4fd094f3747f4e2cdb03c3787c2696616d` |
+| `flatpak-trash-01/result.json` | `2efe0c0acdffac63bc80f43b2225625b6c377f6161cdaaae76b954d36a8fd91c` |
+| `large-uid-01/evidence.sha256` | `215063472f43af163d664132ee5ce2e7630fd724050317823a189ff79eac4c5f` |
+| `files-uid-verified.sha256` | `300a21de8adfe000e217e761c404077c2f4573a95549b39947a8c930a01e94b8` |
+| `portable-return-02-receipt.json` | `21804252fa2c1548f5452d9557f44919230cf264f9c1e4185a290cb5e0829587` |
+| `updated-return-01-receipt.json` | `9bdab25d47ddb0fd77b2f7d4470d9568048d166210bc0efb9baf4387b7053dd8` |
+| `same-profile-01/result.json` | `5ec78959db53c4d74b464ea6178c5d7f5b51531249a3a53feab70ab98a0f739d` |
+| `profiles-uid-01/evidence.sha256` | `edcabf7a4358c141a26e2fc37dcbacac3e015e63f34df1aae227a3d885d645ce` |
+| `guided-second-01/result.json` | `195051a68634a7348ca215f1f717b8d26380a4f7a649c3e4c562be22e55c6e9d` |
+| `desktop-export-01/result.json` | `f9f8c0c6ba4910466c5c53a160310329bbb4b6c42728972dba998cf03c8ba561` |
+
+### Local Windows NTFS and GNOME HTTPS at 6d89e7d4
+
+The new encrypted local Windows Server 2025 x64 guest used NTFS,
+3,072 MiB and a standard account. All 12 native tests, seven album cases
+and eight transfer groups passed. The Linux and Windows reports shared
+all 14 trial script hashes. The 134,397,952-byte database and snapshot
+matched in size. The first scan uploaded one file and the next scan
+reported it unchanged with no failures or pending work. The original
+donor remained intact. The verifier confirmed cleanup of the temporary
+profiles, guest shutdown and removal of the disk, key and scratch area.
+`checks/win-ntfs-01/native-ntfs-unlink.json` has SHA-256
+`3c7ac63510bb69d7f607b508548d0918aa29f148a48d8ab917b973720cb5ff83`.
+
+All three folder modes passed pause, resume and restart against private
+Immich 3.4.2 on GNOME Shell 51.2 Wayland. The reopened editor reported
+seven unchanged files and no transfers, failures or pending items.
+HTTPS rejected the unknown issuer and accepted the original after a
+private trust change. Both runs left the host trust bundle unchanged
+and HTTP disabled. The video name appeared during upload. Its 6,078,464
+bytes matched the retrieved original. The signed 3.0.4 assemblies and Rust
+each posted the photo and video once to the correct address and never
+to the mismatched address. Across the two Berlin clock changes, Rust
+repaired offsetless times left by `8d415dc` without requesting any of
+the seven originals on either new start. File and mapping identities
+were preserved.
+
+### Repeated transfers after a GNOME folder path edit at 6d89e7d4
+
+The existing [mapped portal trial](../tools/rust-qa/prototype/flatpak/README.md#existing-transfer-history-after-a-path-change)
+requires a lock-capable Documents portal. Its initial inventory found
+the test observer's own `writer-control.txt`. The observer now retires
+the verified probe before the first transfer. The ordinary stock portal
+repair with no prior mappings and the four-step Undo trial passed.
+
+With prior mappings, keeping the grant while adding direct access
+transferred just the new photo. Replacing the saved grant with the
+direct path to the same folder then repeated two uploads in upload-all
+and three original requests in the named mirror. Both sessions kept two
+active rows per prior photo. The server retained one asset per original.
+After another restart the profiles still had six rows for four assets
+and eight rows for five assets. See
+`checks/flatpak-history-uploadAll-02/result.json` and
+`checks/flatpak-history-sync-02/result.json`. Both failed
+`mappedPathRetained`. The path change needs a correction and a new pair
+of native trials.
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

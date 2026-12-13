@@ -66,6 +66,10 @@ def compare(grant, media, patched):
         result['after'] = pair()
         assert os.path.samestat(expected, source.stat()) and source.read_bytes() == data
         assert os.path.samestat(identity, app.stat()) and app.read_bytes() == data
+        # The following history trial inventories every original in this private folder.
+        # Retire only the probe created above while its two handles still pin the file.
+        source.unlink()
+    assert not os.path.lexists(source)
     assert result['before'] == result['after']
     assert result['before']['direct'] == dict(flockErrno=None, leaseErrno=None, leaseGranted=True)
     assert result['busy']['direct'] == dict(flockErrno=None, leaseErrno=errno.EAGAIN, leaseGranted=False)
