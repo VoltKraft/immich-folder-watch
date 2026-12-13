@@ -202,7 +202,8 @@ def capture(o, modules, api, client, reader, subject, image, area, endpoint, sid
             command.extend(['--profile', profile])
         else:
             api.ensure_no_primary(sid)
-            profile = stack.enter_context(native.owned_wpf_profile(media, endpoint, *o.known_folders(native)))
+            profile = stack.enter_context(native.owned_wpf_profile(
+                media, endpoint, *o.known_folders(native), directory_waits=o.waits))
             logs = profile / 'engine-logs'
         proc, job, started = o.launch(stack, api, native, command, area, env, suspended=not rust)
         windows = fixture.Windows(proc.pid)

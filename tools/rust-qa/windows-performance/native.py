@@ -329,12 +329,12 @@ def wpf_profile(media, endpoint):
 
 
 @contextlib.contextmanager
-def owned_wpf_profile(media, endpoint, product, shortcut):
+def owned_wpf_profile(media, endpoint, product, shortcut, *, directory_waits=None):
     """Own only the newly created settings directory on an authenticated disposable desktop."""
     absent(shortcut)
     absent(product)
     api = Win32()
-    with owned_directory(api, product.parent, product.name):
+    with owned_directory(api, product.parent, product.name, directory_waits=directory_waits):
         token = uuid.uuid4().hex
         marker = product / (".rw02-owned-" + token)
         with contextlib.ExitStack() as pins:

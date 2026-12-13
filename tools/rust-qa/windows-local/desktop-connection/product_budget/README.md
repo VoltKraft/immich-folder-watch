@@ -32,6 +32,14 @@ and eight timed close/reopen pairs. After sampling it terminates the owned
 process tree and checks for surviving processes. This trial does not measure
 Quit or persistence.
 
+After each idle and scan trial the WPF profile and the shared scratch
+area use the same [held-directory cleanup](../../../windows-performance/native.py).
+For Win32 error 145 alone, the observer waits up to five seconds for
+pending child deletions. It retries the original directory handle only
+after checking the volume and file ID again. It never removes a new
+child on retry. Inspect `cleanupWaits` for the attempts and the outcome.
+If cleanup fails, the report retains any preceding measurement error.
+
 The supervisor retains the COM1 evidence in `native-com1-result.json`.
 The host recomputes the comparison using the recorded clocks and job
 samples. Presentation rates require both PID-filtered ETW calibration

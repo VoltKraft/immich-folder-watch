@@ -173,6 +173,10 @@ def verify(inputs, desktop, result):
           and desktop['user'].lower() == 'ifw-ui' and desktop['administrator'] is False and desktop['fs'] == 'NTFS'
           and result['reference'] == reference().observer_receipt() and result['cleanupConfirmed'] is True,
           'Different product, observer or guest')
+    for wait in result.get('cleanupWaits', []):
+        check(wait['initialWin32Error'] == 145 and wait['dispositionAccepted'] is True
+              and type(wait['retries']) is int and wait['retries'] > 0 and wait['fileId'] > 0,
+              'Unconfirmed cleanup of a held directory')
     ordinary = runpy.run_path(str(QA / 'windows-desktop/win32.py'))['ordinary_console']
     check(all(ordinary(result[key], 'Default') and result[key]['session'] == desktop['session']
               for key in ('console', 'returnedConsole')), 'The measurement console changed')
@@ -311,7 +315,7 @@ def launch(stack, api, native, command, area, env, *, suspended=False):
     return proc, job, started
 
 
-def trial(modules, api, subject, image, area, endpoint, sid, client):
+def trial(modules, api, subject, image, area, endpoint, sid, client, waits):
     rec, native, fixture, scan = modules
     rust = subject == 'rust'
     area.mkdir()
@@ -328,7 +332,8 @@ def trial(modules, api, subject, image, area, endpoint, sid, client):
             command.extend(['--profile', profile])
         else:
             api.ensure_no_primary(sid)
-            profile = stack.enter_context(native.owned_wpf_profile(media, endpoint, *known_folders(native)))
+            profile = stack.enter_context(native.owned_wpf_profile(
+                media, endpoint, *known_folders(native), directory_waits=waits))
             logs = profile / 'engine-logs'
         proc, job, started = launch(stack, api, native, command, area, env)
         windows = fixture.Windows(proc.pid)
@@ -483,6 +488,7 @@ def measure(editor, work, report):
         stack.push(close_client)
         check(report['controller']['standardSid'] == sid, 'Controller selected another desktop account')
         observer = SimpleNamespace(configure=configure, known_folders=known_folders, launch=launch, WORKER=WORKER,
+                                   waits=report['cleanupWaits'],
                                    rust_open=rust_open, digest=digest)
         try:
             check(shutil.disk_usage(area).free >= 4 * 1024**3, 'Less than 4 GiB available for inventory ETL')
@@ -499,7 +505,8 @@ def measure(editor, work, report):
             for number in range(policy.TRIALS):
                 idle_console()
                 report['phase'] = f'{subject}-{number}-idle'
-                rows.append(trial(modules, api, subject, image, area / report['phase'], endpoint, sid, client))
+                rows.append(trial(modules, api, subject, image, area / report['phase'], endpoint, sid, client,
+                                  report['cleanupWaits']))
                 if 'scanUnavailable' not in report:
                     idle_console()
                     report['phase'] = f'{subject}-{number}-scan'
@@ -545,7 +552,11 @@ def main():
         measure(args.editor, work, report)
     except Exception as error:
         report.update(status='error', error=f'{type(error).__name__}: {error}'[:500],
+                      notes=[str(note)[:250] for note in getattr(error, '__notes__', ())[:4]],
                       location=[f'{Path(f.filename).name}:{f.lineno}' for f in traceback.extract_tb(error.__traceback__)[-6:]])
+        if error.__context__ is not None:
+            earlier = error.__context__
+            report['priorError'] = f'{type(earlier).__name__}: {earlier}'[:500]
     payload = encoded(report)
     if len(payload) > 655360:
         report.update(status='error', error=f'{len(payload)} bytes exceed the COM1 evidence limit')

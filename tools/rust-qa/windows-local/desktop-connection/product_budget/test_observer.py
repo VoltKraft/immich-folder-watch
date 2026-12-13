@@ -67,6 +67,12 @@ def report(admitted=True, slow=False):
 
 
 class ObservationTests(unittest.TestCase):
+    def test_incomplete_profile_cleanup_never_counts_as_a_measurement(self):
+        data = report()
+        data['cleanupWaits'] = [dict(initialWin32Error=145, dispositionAccepted=False, retries=2, fileId=14)]
+        with self.assertRaisesRegex(ValueError, 'Unconfirmed cleanup'):
+            O.verify(INPUTS, DESKTOP, data)
+
     def test_file_etw_rejects_streaming_order_even_with_complete_totals(self):
         native = SimpleNamespace(**runpy.run_path(str(O.QA / 'windows-performance/native.py')))
         with patch.dict(sys.modules, {'native': native}):

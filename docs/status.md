@@ -840,6 +840,29 @@ host tests passed. The local comparison at
 has SHA-256 `ce0736fb281b0d40c35e23367fa1578c57c6945083b5d6d54bc68d74513bae14`.
 The disconnected Windows build remains open.
 
+### First Windows performance control at 08551812
+
+The [product comparison](../tools/rust-qa/windows-local/desktop-connection/product_budget/README.md)
+started in a fresh 3 GiB guest without a NIC. Both direct standard-user
+traces returned access denied. The separate controller authenticated
+the two pinned observers. The streaming decoder compiled and its self-test
+passed. Cleanup during the first WPF idle trial failed with Win32 error
+145 on a child directory. The previous observer supplied its wait ledger
+to the scratch directory only, leaving no retry in the WPF profile.
+No reference budget or Rust measurement was produced. Windows shut
+down normally after 1,189.3 seconds. The scratch directory was removed
+and the host storage counters stayed unchanged.
+
+The idle and scan observers now pass the same wait ledger to the
+newly created WPF profile. Only an unchanged, held directory can be
+retried for up to five seconds. The observer retains earlier errors if
+cleanup also fails. Repeat the full comparison in a new guest.
+
+| File under `08551812` in `local-1213/checks/win-budget-01/` | SHA-256 |
+| --- | --- |
+| `installation.json` | `e115f92d74fbf7219248a1088cf943b45c37064b704c872324aaf29da7e83786` |
+| `native-com1-result.json` | `748e16b60216ac511b596b0b45bc7cff4494eb0efb1cc13e35c55045071b0a4d` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

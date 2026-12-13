@@ -210,7 +210,8 @@ class FixtureTests(unittest.TestCase):
             path = Path(temp)
             scopes = []
             @contextmanager
-            def tracked(api, parent, name):
+            def tracked(api, parent, name, *, directory_waits):
+                self.assertIsNone(directory_waits)
                 scopes.append(name)
                 try:
                     yield parent / name
@@ -222,6 +223,19 @@ class FixtureTests(unittest.TestCase):
                 with self.assertRaisesRegex(OSError, "marker failed"), native.wpf_profile(path, "http://127.0.0.1:9"):
                     self.fail("unexpected yield")
             self.assertEqual(scopes, ["Immich Folder Watch", "cleaned"])
+
+    def test_native_profile_passes_its_wait_ledger_to_the_held_directory(self):
+        waits = []
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp)
+            product = path / "Immich Folder Watch"
+            with (patch.object(native, "Win32") as win, patch.object(native, "owned_directory") as owned,
+                  patch.object(native, "pin_new_marker", side_effect=OSError("marker failed"))):
+                with self.assertRaisesRegex(OSError, "marker failed"), native.owned_wpf_profile(
+                        path, "http://127.0.0.1:9", product, path / "unused.lnk", directory_waits=waits):
+                    self.fail("unexpected yield")
+                owned.assert_called_once_with(win.return_value, path, product.name, directory_waits=waits)
+                self.assertIs(owned.call_args.kwargs["directory_waits"], waits)
 
     def test_original_marker_handle_is_held_until_the_deny_write_reader_matches(self):
         api = Mock()
