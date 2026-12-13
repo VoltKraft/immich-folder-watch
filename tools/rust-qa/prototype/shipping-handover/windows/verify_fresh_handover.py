@@ -162,7 +162,9 @@ def verify_unregistered_copy(blocked, destination):
     assert type(blocked['retainedId']) is int and blocked['retainedId'] > 0
     assert blocked['posted'] == [] and not ui['startupLinks']
     assert ui['hwnd'] and ui['exit'] == ui['watcherCount'] == 0 and ui['mode'] == 'unregistered'
-    assert PureWindowsPath(ui['stage']) == PureWindowsPath(destination).with_name('ifw-import-42-314')
+    expected = PureWindowsPath(destination).with_name('ifw-import-42-314')
+    assert re.fullmatch(r'[A-Za-z]:', expected.drive) and expected.is_absolute()
+    assert ui['stage'] in (str(expected), '\\\\?\\' + str(expected))
     assert (ui['reason'] == 'An unregistered copy interrupted the profile switch.' and 'Keep the copy.' in ui['advice']
             or ui['reason'] == 'Eine noch nicht registrierte Kopie blockiert den Profilwechsel.'
             and 'Bewahren Sie die Kopie auf.' in ui['advice'])

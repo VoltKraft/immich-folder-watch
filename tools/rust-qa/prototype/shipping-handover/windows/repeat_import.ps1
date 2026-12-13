@@ -57,7 +57,7 @@ public static class RepeatLoginArguments {
     }
     if($mode -ceq 'unregistered'){
         $r.reason=Wait-LabelText $app @('An unregistered copy interrupted the profile switch.',$env:IFW_REPEAT_STAGE_DE) -Exact
-        $r.stage=Wait-LabelText $app @($env:IFW_REPEAT_STAGE) -Exact
+        $r.stage=Wait-LabelText $app @($env:IFW_REPEAT_STAGE,('\\?\'+$env:IFW_REPEAT_STAGE)) -Exact
         $r.advice=Wait-LabelText $app @('Keep the copy.',$env:IFW_REPEAT_KEEP_DE)
         $null=Wait-LabelText $app @('Try again','Erneut versuchen') -Exact
         $r.watcherCount=@(Watcher $app).Count

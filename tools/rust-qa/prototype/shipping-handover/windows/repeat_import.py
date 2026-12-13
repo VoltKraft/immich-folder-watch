@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import runpy
+import stat
 import subprocess
 import sys
 import tempfile
@@ -80,6 +81,34 @@ def retired_login(gui, previous, destination, selection, login):
     return report
 
 
+def retain_interruption(stage, held, saved, inspect):
+    """Resume a failed UI observation only with the original empty NTFS directory."""
+    def create():
+        assert not os.path.lexists(held)
+        stage.mkdir(mode=0o700)
+        return stage.lstat().st_ino
+
+    identity = saved('repeat-stage-created', create)
+
+    def check(path):
+        info = path.lstat()
+        assert stat.S_ISDIR(info.st_mode) and info.st_ino == identity != 0
+        assert not getattr(info, 'st_file_attributes', 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
+        assert not any(path.iterdir())
+
+    def observe_once():
+        check(stage)
+        return inspect()
+
+    result = saved('repeat-stage-checked', observe_once)
+    if os.path.lexists(stage):
+        check(stage)
+        assert not os.path.lexists(held)
+        stage.rename(held)
+    check(held)
+    return dict(**result, retainedId=identity)
+
+
 def fresh(roundtrip, port, gui, saved):
     """Re-import the WPF return from this guest, then replay its previous real login shortcut."""
     worker = gui.with_name(trial['WINDOWS']['WORKER'])
@@ -150,17 +179,11 @@ def fresh(roundtrip, port, gui, saved):
 
     def unregistered():
         stage = dest.with_name('ifw-import-42-314')
-        stage.mkdir(mode=0o700)
-        identity = stage.stat().st_ino
-        result = phase('unregistered')
+        result = retain_interruption(stage, AREA / 'unregistered-copy', saved, lambda: phase('unregistered'))
         retained()
-        assert not dest.exists() and not any(stage.iterdir())
-        held = AREA / 'unregistered-copy'
-        assert not held.exists()
-        stage.rename(held)
-        assert held.stat().st_ino == identity != 0
+        assert not dest.exists() and not stage.exists()
         assert selected(worker, 'select-profile', '--offer-import')['importOffer'] == offer
-        return dict(**result, retainedId=identity)
+        return result
 
     interrupted = saved('repeat-unregistered', unregistered)
 

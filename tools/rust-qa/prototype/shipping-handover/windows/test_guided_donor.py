@@ -11,6 +11,39 @@ from unittest.mock import patch
 
 
 class UnregisteredCopy(unittest.TestCase):
+    def test_resume_only_the_original_interrupted_directory(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        with patch.dict(os.environ, LOCALAPPDATA=str(root)):
+            retain = runpy.run_path(str(Path(__file__).with_name('repeat_import.py')))['retain_interruption']
+        stage, held = root / 'stage', root / 'retained'
+        receipts = {}
+
+        def saved(key, action):
+            if key not in receipts:
+                receipts[key] = action()
+            return receipts[key]
+
+        with self.assertRaises(TimeoutError):
+            retain(stage, held, saved, lambda: self.fail_timeout())
+        original = stage.stat().st_ino
+        other = root / 'other'
+        stage.rename(other)
+        stage.mkdir()
+        with self.assertRaises(AssertionError):
+            retain(stage, held, saved, lambda: self.fail('accepted a replacement'))
+        stage.rename(root / 'replacement')
+        other.rename(stage)
+        result = retain(stage, held, saved, lambda: dict(observed=True))
+        self.assertEqual(result, dict(observed=True, retainedId=original))
+        self.assertEqual(result, retain(stage, held, saved, lambda: self.fail('replayed a completed phase')))
+        (held / 'late').touch()
+        with self.assertRaises(AssertionError):
+            retain(stage, held, saved, lambda: self.fail('replayed after modification'))
+
+    @staticmethod
+    def fail_timeout():
+        raise TimeoutError('UI Automation')
+
     def test_require_the_interrupted_directory_and_no_activation_in_both_languages(self):
         verify = runpy.run_path(str(Path(__file__).with_name('verify_fresh_handover.py')))['verify_unregistered_copy']
         destination = r'C:\User\Test\Local\new profile'
@@ -22,6 +55,7 @@ class UnregisteredCopy(unittest.TestCase):
                                 'Bewahren Sie die Kopie auf.')]:
             ui.update(reason=reason, advice=advice)
             verify(observation, destination)
+            verify(dict(observation, ui=dict(ui, stage='\\\\?\\' + ui['stage'])), destination)
             for change in (dict(stage=destination), dict(watcherCount=1), dict(exit=1), dict(mode='cancel'),
                            dict(advice=''), dict(reason=''), dict(startupLinks=['new.lnk'])):
                 with self.subTest(change=change), self.assertRaises(AssertionError):
