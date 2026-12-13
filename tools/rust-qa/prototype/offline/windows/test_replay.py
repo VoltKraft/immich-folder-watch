@@ -14,6 +14,16 @@ from replay import TARGET, check_kit, check_toolset, digest, unpack
 
 
 class WindowsSourceKitTests(unittest.TestCase):
+    def test_e9113400_kit_retains_the_original_guide_and_replay_as_new_candidates_are_added(self):
+        kit = runpy.run_path(str(Path(__file__).with_name('kit.py')))
+        recipe = kit['RECIPE_COMMITS'][kit['CLEANUP_ACCESS']]
+        for name, expected in {
+                'README.md': '16d1af999cbc1fabec8fa6f366725f26b6e1b139b307cab5de312ea132698704',
+                'replay.py': 'a48aae8a758134621205967e4a9aea53aebfccc343b44fb1392ad00f4e204e9c',
+        }.items():
+            path = (kit['HERE'] / name).relative_to(kit['ROOT']).as_posix()
+            self.assertEqual(hashlib.sha256(kit['git_blob'](recipe, path)).hexdigest(), expected)
+
     def test_worker_embeds_the_same_extension_list_with_both_checkout_policies(self):
         project = Path(__file__).resolve().parents[5]
         name = 'rust/apps/immich-folder-watch/src/worker/default-extensions.txt'

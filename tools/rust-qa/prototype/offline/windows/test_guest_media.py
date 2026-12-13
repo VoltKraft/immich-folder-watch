@@ -39,6 +39,15 @@ class LocalCompilerMediaTests(unittest.TestCase):
                 stage_drivers(root, next(iter(guest_media.FROZEN_CANDIDATES)))
             self.assertEqual(list(root.iterdir()), [])
 
+    def test_08551812_can_reproduce_its_own_dvd_driver_hashes(self):
+        revision = '08551812640401294e09668d7d0e70f6f52bc3ea'
+        expected = {**guest_media.FROZEN_DRIVER_HASHES,
+                    'guest_checkout.py': '7a60372f94b59a4f6d9225a52aad60cd32bc6efca004036c7e86373bad6478e4'}
+        with tempfile.TemporaryDirectory() as name:
+            root = Path(name)
+            stage_drivers(root, revision)
+            self.assertEqual({p.name: sha(p) for p in root.iterdir()}, expected)
+
     def test_later_candidate_uses_the_matching_checkout_driver(self):
         revision = 'a'*40
         with tempfile.TemporaryDirectory() as name:

@@ -44,6 +44,10 @@ CANDIDATES = {
         sources='1373d8844ff4c8c861e67af9f8812d4362a3c204c50e175dc772fa5aaec4bedd',
         reference='5d75de74f4a64ac89adab5ea823bd77fd31f56201707d530f9db306d930bf5be',
         portable='8380f59636ba01a64e1fa62cff71f031bf5f60226097b0a235158a442854d2ff'),
+    '08551812640401294e09668d7d0e70f6f52bc3ea': dict(
+        sources='333a566409aa77d1c4ec4fb68f8650de5505aeffee97fa28bcb6a9a9fe86d436',
+        reference='d34a0eaee1fc25a96aa4e9593d99d8a4acc917fa5f9a711a5dc17c245c25d24b',
+        portable='e5be00b4d0da88a2b51ef99ba4456fa9aca962db87c4a157e986626ab91f8078'),
 }
 REVIEW = {
     'inventory.json': 'd1d2398653c898048638c27a07c62658037d59b2cdacf1c477daa371a2b8e32a',

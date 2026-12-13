@@ -71,7 +71,7 @@ python3 -B tools/rust-qa/prototype/offline/windows/kit.py \
 
 For earlier packages, select the directory of the corresponding build.
 The assembler restores the original README and replay script for
-`170eb55a` from `1d5c6a06`, for `589014bd` from `aecc876c` and for
+`e9113400` from `77ecfed4`, for `170eb55a` from `1d5c6a06`, for `589014bd` from `aecc876c` and for
 `6dc70469` from `fa11ce32`.
 For the historical assembly set `base=artifacts/rust/prototype/cb1668f`
 and omit `--package-receipt`.
@@ -121,15 +121,18 @@ original compiler directory on a disposable NTFS partition.
 
 Use the Linux project checkout with the full Git history, Python 3.12 or
 newer, Rust 1.100.0 and xorriso. Select one full revision from
-[`CANDIDATES`](guest_media.py). The example uses `182d21a4`. For the
-replacement use `a531bdfd6b57fc6ccd0288ec58f2847142db4e78` throughout.
-For these two DVDs, the assembler reads `cold_build.ps1`, `cold_build.py`,
+[`CANDIDATES`](guest_media.py). Use the same revision throughout.
+For the original `182d21a4` and `a531bdfd` DVDs, the assembler reads
+`cold_build.ps1`, `cold_build.py`,
 `coff_inputs.py` and `guest_checkout.py` from Git commit
 `ae5efbbf233f70ed539ae781629fb275ebc37941`. It checks each SHA-256 against
 the original media records before validating the portable package receipt.
 The host uses the same archived driver to repack the returned executables.
 
-For a later candidate, add its measured source TAR, package receipt and
+The `08551812` DVD uses the extended checkout driver. Before editing
+these drivers for another candidate, preserve the measured set from Git
+and check its hashes with [the driver tests](test_guest_media.py).
+For a new candidate, add its measured source TAR, package receipt and
 portable ZIP hashes to `guest_media.CANDIDATES` and its full revision to
 `guest_checkout.CANDIDATES`. Leave `FROZEN_CANDIDATES` unchanged. The new
 stage uses the four current driver files and checks that its checkout
@@ -138,11 +141,32 @@ the ISO and `inputs.json` hashes in `guest_vm.CANDIDATE_MEDIA`. Check the
 driver selection and media bindings before preparing the guest.
 
 ```sh
-python3 -B -m unittest discover -s tools/rust-qa/prototype/offline/windows -p 'test_guest*.py'
+python3 -B -m unittest discover -s tools/rust-qa/prototype/offline/windows -p 'test_*.py'
 ```
 
 Keep the [Actions run ID and artifact digests](../../../../../docs/rust/candidate-artifacts.md)
-with the evidence. Set
+with the evidence. When the verified download has a local `verified.json`
+beside `archives/`, use the following check on the two original x64 ZIPs.
+The [input verifier](candidate_inputs.py) checks their hashes and run ID,
+then compares the source TAR, compiler ZIPs, receipts, packaged programs
+and SPDX inventory. It verifies the unpacker against the candidate commit
+before the first run. Review the measured pins in `archive-checks.json`
+before adding a candidate. Use a fresh destination.
+
+```bash
+set -euo pipefail
+umask 077
+qa=tools/rust-qa/prototype/offline/windows
+revision=08551812640401294e09668d7d0e70f6f52bc3ea
+download=artifacts/rust/prototype/$revision/local-1213
+base=artifacts/rust/prototype/${revision:0:7}/offline/windows-current
+export PATH="$PWD/artifacts/rust/toolchain/bin:$PATH" CARGO_NET_OFFLINE=true
+python3 -B "$qa/candidate_inputs.py" --revision "$revision" \
+  --verified "$download/verified.json" --output "$base"
+(cd "$base/isolated" && python3 -B kit/replay.py --work replay)
+```
+
+For archives with only the original Actions digests, set
 `source_sha` and `payload_sha` to those SHA-256 values without the prefix.
 The Bash example assumes the original Actions archives are in `archives`.
 Use an empty destination for each extraction.
@@ -188,6 +212,11 @@ review=artifacts/rust/combined-profile/runs/encoded-http-projection-02
 media=$base/candidate-media
 python3 -B "$qa/guest_media.py" --revision "$revision" --tools-from "$tools" \
   --review "$review" --output "$media/files" --iso "$media/compiler.iso"
+repeat=$base/candidate-repeat
+python3 -B "$qa/guest_media.py" --revision "$revision" --tools-from "$tools" \
+  --review "$review" --output "$repeat/files" --iso "$repeat/compiler.iso"
+cmp "$media/files/inputs.json" "$repeat/files/inputs.json"
+cmp "$media/compiler.iso" "$repeat/compiler.iso"
 python_zip=$media/files/python.zip
 guest=(python3 -B "$qa/guest_vm.py" --revision "$revision" --ram 3072
        --compiler-iso "$media/compiler.iso" --windows-iso "$windows_iso" --python "$python_zip")
@@ -216,6 +245,25 @@ and encrypted disk disposal. A ZIP assembled on the host from the returned
 programs has a separate result. Different DEFLATE implementations such as
 zlib and zlib-ng can encode identical members differently. Preserve both
 archive hashes and report the native result independently.
+
+### Offline inputs for `08551812`
+
+In Windows run `49049565872`, the source and payload archives yielded
+identical copies of the full package receipt. On Linux, Rust 1.100.0
+restored 475 original archives and reproduced the worker source receipt.
+Two independent assemblies passed DVD readback and the byte comparisons
+above. Each ISO has 1,224,396,800 bytes. These checks cover the inputs
+to the native build. Check the guest result separately.
+
+| Input | SHA-256 |
+|---|---|
+| Actions source ZIP `16648902918` | `5b82f4e7b2ca42a9f168835210db19901af1b4a77bbb3a2a753b0cd49d605a3f` |
+| Actions payload ZIP `16649790480` | `714d62923d07c9edb19cb511cfdf8f977dd0d16dddd29a6aabf9c11467ecc38b` |
+| `windows-x64-sources.tar` | `333a566409aa77d1c4ec4fb68f8650de5505aeffee97fa28bcb6a9a9fe86d436` |
+| `windows-package.json` | `d34a0eaee1fc25a96aa4e9593d99d8a4acc917fa5f9a711a5dc17c245c25d24b` |
+| Portable ZIP | `e5be00b4d0da88a2b51ef99ba4456fa9aca962db87c4a157e986626ab91f8078` |
+| `inputs.json` | `20792c020c12fdeb45599cabc41a74c9a0411c9b6777d5ff66292a6d94678e3b` |
+| `compiler.iso` | `e8a989ae4476726157304ea3104b6865ad3811fa34888d058b0e528ce462eaba` |
 
 ## Native compilation and comparison
 

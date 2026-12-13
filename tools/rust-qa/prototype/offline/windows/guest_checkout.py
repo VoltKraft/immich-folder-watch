@@ -15,7 +15,11 @@ from urllib.parse import unquote, urlsplit
 
 PREVIOUS = '589014bd62d2fed1c67958b826e7429aeced0bf1'
 REVISION = '170eb55a178f121aa570d42730b572cfc4bf9093'
-CANDIDATES = ('182d21a443d1ee9abe0ae5043bfc22d1c87e9c1d', 'a531bdfd6b57fc6ccd0288ec58f2847142db4e78')
+CANDIDATES = (
+    '182d21a443d1ee9abe0ae5043bfc22d1c87e9c1d',
+    'a531bdfd6b57fc6ccd0288ec58f2847142db4e78',
+    '08551812640401294e09668d7d0e70f6f52bc3ea',
+)
 HOSTED = PureWindowsPath('D:/a/immich-folder-watch/immich-folder-watch')
 TARGET = 'x86_64-pc-windows-msvc'
 ROOTS = {
