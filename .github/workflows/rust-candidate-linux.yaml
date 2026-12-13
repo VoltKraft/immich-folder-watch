@@ -157,6 +157,9 @@ jobs:
             --setenv PATH /usr/bin --chdir /tmp --ro-bind "$dir/immich-folder-watch-worker" /worker \
             --ro-bind "$qa/successor_worker.py" /fixture.py --ro-bind "$trial/import-flush.so" /probe.so \
             /usr/bin/python3 -IB /fixture.py /worker --flush-probe /probe.so > "$OUT/successor-flush.json"
+          jq -e '.reservedBothPathsWithEmptyAndCopiedActive == true
+                 and .earlierProfilePreserved == true and .resumedBeforeRegistryLink == true' \
+            "$OUT/successor-flush.json"
           bwrap --unshare-all --clearenv --die-with-parent --new-session \
             --ro-bind /usr /usr --ro-bind /etc /etc --proc /proc --dev /dev --tmpfs /tmp \
             --symlink usr/bin /bin --symlink usr/lib /lib --symlink usr/lib64 /lib64 \

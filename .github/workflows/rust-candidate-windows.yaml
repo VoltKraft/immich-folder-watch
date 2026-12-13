@@ -232,6 +232,11 @@ jobs:
             artifacts/linked/build.json
           read -r msi_digest _ < <(sha256sum artifacts/linked/prototype.msi)
           read -r payload_digest _ < <(sha256sum "artifacts/payload/immich-folder-watch-windows-$ARCH.zip")
+          if [[ "$ARCH" == x64 ]]; then
+            jq -e --arg revision "$GITHUB_SHA" --arg digest "$payload_digest" \
+              '.revision == $revision and .packageSha256 == $digest and .repeatSha256 == $digest' \
+              artifacts/payload/windows-package.json
+          fi
           jq -e --arg digest "$msi_digest" --arg payload "$payload_digest" \
             '.sha256 == $digest and .repeatedSha256 == $digest and .archiveSha256 == $payload' artifacts/linked/build.json
           sudo apt-get update
