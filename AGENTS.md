@@ -87,6 +87,9 @@ product on GNOME and the local Windows VM. Check the hidden job, saved setting,
 tray Open and Quit, and activation of the correct profile after restart.
 On Wayland [queue Close and Open together](tools/rust-qa/prototype/gnome-rapid-activation.md).
 Check the draft, original watcher and first upload on the new surface.
+For [Restart followed by Quit](tools/rust-qa/prototype/gnome_quit_check.md#quit-and-a-queued-tray-restart),
+compare the ordinary editor and a busy main thread. Check the start and
+stop counts before relaunch and after the last upload returns.
 During [Quit with a pending check](tools/rust-qa/prototype/gnome_quit_check.md),
 try starting another watcher after the first one exits. On the local
 [Windows desktop](tools/rust-qa/prototype/shipping-handover/windows/tray-minimized.md),

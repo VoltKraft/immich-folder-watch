@@ -41,8 +41,10 @@ The [Windows x64 NTFS check](../status.md#ntfs-large-import-and-native-transfer-
 passed the large import, both scans, 12 native tests, seven album cases
 and eight transfer cases. The [Linux archive and object checks](../status.md#independent-linux-reconstruction-and-wayland-receipts-at-659dcc94)
 also passed. Windows desktop, installer, resource and independent guest
-checks remain open. The GNOME tray trial recorded an unexpected extra
-watcher start and stop. Its restart ordering still needs verification.
+checks remain open. The [tray restart comparison](../status.md#queued-quit-during-a-tray-restart-after-659dcc94)
+reproduced an extra watcher start after Quit on this package. The
+corrected local editor passed all six repeats. Verify the replacement
+packages on both x64 desktops.
 
 The [WPF two-session handover, GNOME and .NET readback](native-473eca1e.md)
 passed on `473eca1e`. **RI-AC03 remains open.** The [large import control](../status.md#large-import-recovery-after-473eca1e)

@@ -4003,6 +4003,45 @@ The host filesystem counters stayed at the preflight values.
 | `transfer-uid-02/inputs.json` | `7b8eca108cbcb0ff48bb4d7ecdbef98488c85ff2ed0761513c1e6248dd9f5be8` |
 | `transfer-uid-02/result.json` | `6bc181182b0daa7e0185d837910ab6f7ee6bc95cbd8756622cf87e33df517819` |
 
+### Queued Quit during a tray restart after 659dcc94
+
+The packaged GNOME editor at `659dcc94` logged four starts and stops
+where [three were expected](../tools/rust-qa/prototype/gnome_quit_check.md#quit-and-a-queued-tray-restart).
+Ten ordinary repeats passed. A single busy CPU shared with just the
+reopened editor's main thread exposed the extra start in three of
+seven trials. All three showed two starts and stops before relaunch,
+then four of each after Quit. The worker completion could start the
+replacement before the editor handled Quit in its separate queue.
+
+The editor now checks for pending commands after receiving a successful
+watcher exit with a tray restart pending. It keeps the old watcher in
+the stopping state until the commands run. The visible editor requests
+another frame. The hidden editor continues without parking. Both retain
+the completion across a Wayland surface change.
+
+Formatting, desktop Clippy and 94 desktop tests including both queue
+tests passed. The reviewed egui dependency still warned about the
+deprecated EPSILON constant. Sixteen GNOME driver tests passed.
+The local debug editor used the original packaged
+worker from `659dcc94`. The ordinary run and five busy runs each
+reported two starts and stops before relaunch and three of each after
+Quit. All three original mappings used Saved, and the draft Edited
+remained unsaved. Repeat on the new packages, including the portable
+Windows tray trial. These debug observations do not qualify an installer.
+
+| Under `659dcc94…/local-1213/checks/` | SHA-256 |
+| --- | --- |
+| `gnome-perms-tray-03/private-session.log` | `7c0ea98ded4922316be0e6c60760635ba11001e3c995db330f4e08254c198f4a` |
+| `tray-busy-control-02-01/private-session.log` | `943bbf57f02f66962f194bfff5c910b28ee398a43c24d3c0e8d2dd54a3279c03` |
+| `tray-busy-control-02-02/private-session.log` | `70e313609e988f8f8f5819aa78622a8568569ad64e65ad9d16b7b162c1800788` |
+| `tray-busy-control-04-02/private-session.log` | `35dc01514d9613f6f0e8dba2e8bcf66cac668001b87327e5dca7b66395bd0a60` |
+| `tray-wip-1-01/result.json` | `dc614c1f1611285eb580d4fe1d854dbdf58abb2c28c932a18b8fec9e2a3ea951` |
+| `tray-wip-2-01/result.json` | `b3c4377d61b15cf84626944c8538a5a80541fa775657887446660c6cb39528a1` |
+| `tray-wip-3-01/result.json` | `82fc383b095c3fa6f2d158c0037b59894f40c1a8cc44ecd593a6c033f10a7898` |
+| `tray-wip-4-01/result.json` | `3db741914b894b4b412c8ac991b22ac8211dda97360d6a076ac74c4995526958` |
+| `tray-wip-5-01/result.json` | `d69967f0edad4e2eeb710e1a6501276301fffec2316aa1400d2704ee69ec92fc` |
+| `tray-wip-6-01/result.json` | `5a58f56cc78396bcab30fb66d7d7eefb8d65ee61a5770dfd8383746337e74aa2` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

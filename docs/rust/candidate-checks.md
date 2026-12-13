@@ -1,5 +1,10 @@
 # Private x64 candidate checks
 
+Use `659dcc94` as the [queued Restart and Quit control](../../tools/rust-qa/prototype/gnome_quit_check.md#quit-and-a-queued-tray-restart).
+Repeat the normal and busy schedules. Both must retain the saved album
+and all three mappings with no fourth watcher. On local Windows x64,
+include the tray restart check during the portable update.
+
 Compare [large imports](../../tools/rust-qa/prototype/shipping-handover/imported_tombstone.md#large-first-backup)
 with the `473eca1e` control. Check a replacement after an exact 120-second
 mark with and without a settings change and repeat with a one-tick offset.

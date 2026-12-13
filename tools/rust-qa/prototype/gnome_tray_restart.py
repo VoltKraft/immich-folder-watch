@@ -1,9 +1,12 @@
 """Use the ordinary GNOME tray menu while the desktop checks its saved Immich permissions."""
-from contextlib import closing, contextmanager
+from contextlib import ExitStack, closing, contextmanager
 import hashlib
 import json
+import os
+import select
 import sqlite3
 import subprocess
+import sys
 import threading
 
 from gnome_logs import invoke
@@ -52,7 +55,39 @@ def prepare(exe, profile, media, peer, url):
     peer.permission_gate = threading.Event(), threading.Event(), 200
 
 
-def verify(app, exe, profile, media, peer, output, ui, bus, call, previous):
+def watch_counts(description):
+    activity = description['activity']
+    return tuple(sum(line.endswith(f'Folder monitoring {state}.') for line in activity)
+                 for state in ('started', 'stopped'))
+
+
+def busy_frame(editor, stack):
+    # Only the disposable editor's main thread competes with the short
+    # load. Its tray and controller threads must remain able to deliver
+    # both the Quit command and the worker exit before the next frame.
+    assert editor.poll() is None
+    allowed = os.sched_getaffinity(editor.pid)
+    assert len(allowed) >= 2
+    cpu = max(allowed)
+    load = stack.enter_context(subprocess.Popen([sys.executable, '-I', '-B', '-c', '''
+import os, sys, time
+os.sched_setaffinity(0, {int(sys.argv[1])})
+until = time.monotonic() + 1
+print("ready", flush=True)
+while time.monotonic() < until:
+    pass
+''', str(cpu)], stdout=subprocess.PIPE))
+    stack.callback(load.terminate)
+    if not select.select([load.stdout], [], [], 4)[0]:
+        raise TimeoutError('No ready signal from the private load process')
+    assert load.stdout.readline() == b'ready\n'
+    assert editor.poll() is None
+    os.sched_setaffinity(editor.pid, {cpu})
+    os.sched_setscheduler(editor.pid, os.SCHED_IDLE, os.sched_param(0))
+    return load
+
+
+def verify(app, exe, profile, media, peer, output, ui, bus, call, previous, *, busy=False):
     from gi.repository import Atspi
 
     entered, finish_check, _ = peer.permission_gate
@@ -108,12 +143,17 @@ def verify(app, exe, profile, media, peer, output, ui, bus, call, previous):
         ui.click('Discard and quit')
         assert app.wait(timeout=12) == 0 and yaml.read_bytes() == saved
 
+    before_relaunch = watch_counts(invoke(exe, profile, 'describe'))
+    expected = 1 if previous else 2
+    assert before_relaunch == (expected, expected), ('before relaunch', before_relaunch)
+
     # On a fresh activation there is no draft to discard. Quit during drain must
     # reap the original watcher even when its pending restart and check overlap.
     entered, finish_check = threading.Event(), threading.Event()
     peer.permission_gate = entered, finish_check, 200
     reopened = ui.relaunch()
-    try:
+    with ExitStack() as stack:
+        stack.callback(finish_check.set)
         assert entered.wait(12)
         final, = ui.wait(lambda: ui.workers(b'watch'), 'reopened watcher')
         final_check, = ui.workers(b'check')
@@ -126,18 +166,18 @@ def verify(app, exe, profile, media, peer, output, ui, bus, call, previous):
             menu_click('Restart')
             if not previous:
                 ui.control('Waiting for the current scan to finish…', ('label',))
+            load = busy_frame(reopened, stack) if busy else None
             menu_click('Quit')
             assert reopened.poll() is None and ui.workers(b'watch') == [final]
+            assert load is None or load.poll() is None
             finish_check.set()
+        if load:
+            assert load.wait(timeout=4) == 0
         assert reopened.wait(timeout=15) == 0
-    finally:
-        finish_check.set()
 
     description = invoke(exe, profile, 'describe')
-    activity = description['activity']
-    starts = sum(line.endswith('Folder monitoring started.') for line in activity)
-    stops = sum(line.endswith('Folder monitoring stopped.') for line in activity)
-    assert starts == stops == (2 if previous else 3), (starts, stops)
+    starts, stops = watch_counts(description)
+    assert starts == stops == expected + 1, ('after Quit', before_relaunch, starts, stops)
     assert peer.assignments == ['synthetic-photo-id', 'second-photo-id', 'last-photo-id']
     assert peer.uploads == [PHOTO, second_body, third_body]
     assigned = [line.split()[1] for line in peer.http_log.read_text().splitlines()
@@ -153,7 +193,8 @@ def verify(app, exe, profile, media, peer, output, ui, bus, call, previous):
                   desktop=subprocess.check_output(['gnome-shell', '--version'], text=True).strip(),
                   protocol='Wayland', editorPid=app.pid, checkPid=checker, initialWatcher=first,
                   watcherBeforeCheckFinished=current, menuPath=menu, menuEntries=entries, restartClicksDuringFirstDrain=2,
-                  watchStarts=starts, watchStops=stops, stopAndQuitBeforeTransferReply=True,
+                  beforeRelaunch=before_relaunch, busyFrame=busy, watchStarts=starts, watchStops=stops,
+                  stopAndQuitBeforeTransferReply=True,
                   lastEditorPid=reopened.pid, lastWatcherPid=final, lastCheckPid=final_check, savedAlbum='Saved',
                   unsavedAlbum='Edited', assignments=assigned, mappings=rows,
                   configSha256=hashlib.sha256(saved).hexdigest(),

@@ -12,22 +12,48 @@ use eframe::egui::{self, Ui};
 use serde_json::{Map, Value};
 use std::collections::VecDeque;
 use std::path::PathBuf;
-use std::sync::mpsc::Receiver;
+use std::sync::mpsc::{Receiver, TryRecvError};
 use std::time::{Duration, Instant};
 
 // Receiver has no peek operation. Keep the oldest command for the ordinary
 // frame when an X11 close arrives before that command has been processed.
 #[derive(Default)]
-struct PendingCommand(Option<Command>);
+struct PendingCommand {
+    command: Option<Command>,
+    watcher_stopped: bool,
+}
 
 impl PendingCommand {
     fn pending(&mut self, commands: &Receiver<Command>) -> bool {
-        self.0 = self.0.or_else(|| commands.try_recv().ok());
-        self.0.is_some()
+        self.command = self.command.or_else(|| commands.try_recv().ok());
+        self.command.is_some()
     }
 
     fn next(&mut self, commands: &Receiver<Command>) -> Option<Command> {
-        self.0.take().or_else(|| commands.try_recv().ok())
+        self.command.take().or_else(|| commands.try_recv().ok())
+    }
+
+    fn worker_event(
+        &mut self,
+        events: &Receiver<Event>,
+        commands: &Receiver<Command>,
+        restarting_watch: bool,
+    ) -> Result<Event, TryRecvError> {
+        let event = if self.watcher_stopped {
+            Event::Finished(Ok(()))
+        } else {
+            events.try_recv()?
+        };
+        // Check the command queue *after* observing completion. Quit or a
+        // second Restart can arrive while the final report is being read.
+        // Keep the draining watcher in place until the commands run, even
+        // if a Wayland close hands them to the hidden editor.
+        self.watcher_stopped =
+            restarting_watch && matches!(event, Event::Finished(Ok(()))) && self.pending(commands);
+        if self.watcher_stopped {
+            return Err(TryRecvError::Empty);
+        }
+        Ok(event)
     }
 
     fn next_for_frame(&mut self, commands: &Receiver<Command>, suspended: bool) -> Option<Command> {
@@ -38,6 +64,79 @@ impl PendingCommand {
         }
         self.next(commands)
     }
+}
+
+#[test]
+fn a_queued_quit_precedes_restart_even_across_a_wayland_close() {
+    for close in [false, true] {
+        let (control, commands) = Control::channel();
+        let (send, events) = std::sync::mpsc::channel();
+        let mut pending = PendingCommand::default();
+        let mut lifecycle = DesktopLifecycle::new(false);
+        send.send(Event::Transfer(None)).unwrap();
+        if close {
+            control.send(Command::Close).unwrap();
+        }
+        control.send(Command::RestartWorker).unwrap();
+        control.send(Command::Quit).unwrap();
+        send.send(Event::Finished(Ok(()))).unwrap();
+        drop(send);
+        assert!(matches!(
+            pending.worker_event(&events, &commands, true),
+            Ok(Event::Transfer(None))
+        ));
+        assert!(matches!(
+            pending.worker_event(&events, &commands, true),
+            Err(TryRecvError::Empty)
+        ));
+        assert!(pending.watcher_stopped);
+        if close {
+            assert_eq!(
+                pending.next_for_frame(&commands, false),
+                Some(Command::Close)
+            );
+            assert_eq!(pending.next_for_frame(&commands, true), None);
+            assert!(matches!(
+                pending.worker_event(&events, &commands, true),
+                Err(TryRecvError::Empty)
+            ));
+        }
+        assert_eq!(pending.next(&commands), Some(Command::RestartWorker));
+        assert_eq!(pending.next(&commands), Some(Command::Quit));
+        assert_eq!(lifecycle.request_quit(), Some(HostCommand::StopBackground));
+        assert!(matches!(
+            pending.worker_event(&events, &commands, true),
+            Ok(Event::Finished(Ok(())))
+        ));
+        assert!(!permits_start(
+            lifecycle.shutdown(),
+            Action::Watch,
+            Some(Action::Check)
+        ));
+        assert!(!pending.watcher_stopped);
+        assert!(matches!(
+            pending.worker_event(&events, &commands, true),
+            Err(TryRecvError::Disconnected)
+        ));
+    }
+}
+
+#[test]
+fn a_failed_watcher_or_an_uncontested_restart_finishes_immediately() {
+    let (control, commands) = Control::channel();
+    let (send, events) = std::sync::mpsc::channel();
+    let mut pending = PendingCommand::default();
+    send.send(Event::Finished(Ok(()))).unwrap();
+    assert!(matches!(
+        pending.worker_event(&events, &commands, true),
+        Ok(Event::Finished(Ok(())))
+    ));
+    control.send(Command::Open).unwrap();
+    send.send(Event::Finished(Err("failed".into()))).unwrap();
+    assert!(
+        matches!(pending.worker_event(&events, &commands, true), Ok(Event::Finished(Err(message))) if message == "failed")
+    );
+    assert_eq!(pending.next(&commands), Some(Command::Open));
 }
 
 #[test]
@@ -837,7 +936,6 @@ impl App {
         self.receive_queries();
         self.refresh_log_reader(ctx);
         while let Some(check) = self.inspection.as_ref() {
-            use std::sync::mpsc::TryRecvError;
             let action = check.action;
             let result = match check.events.try_recv() {
                 Ok(Event::Finished(result)) => result,
@@ -925,7 +1023,12 @@ impl App {
         }
         while let Some(running) = self.running.as_mut() {
             let action = running.action;
-            match running.events.try_recv() {
+            let restarting = action == Action::Watch && self.after_watch == Some(Action::Watch);
+            match self.pending_command.worker_event(
+                &running.events,
+                &self.desktop.commands,
+                restarting,
+            ) {
                 Ok(Event::Reachable(online, check)) => {
                     self.saved_url_check = Some(online);
                     self.server_check = check;
@@ -1404,7 +1507,10 @@ impl App {
             {
                 self.command(ctx, command);
             }
-            if self.suspended && self.lifecycle.shutdown() != Shutdown::Finished {
+            if self.suspended
+                && self.lifecycle.shutdown() != Shutdown::Finished
+                && !self.pending_command.watcher_stopped
+            {
                 std::thread::park();
             }
         }
@@ -2462,6 +2568,9 @@ impl eframe::App for App {
             .next_for_frame(&self.desktop.commands, self.suspended)
         {
             self.command(ctx, command);
+        }
+        if self.pending_command.watcher_stopped && !self.suspended {
+            ctx.request_repaint();
         }
         if intercept_native_close(ctx, self.suspended, self.lifecycle.shutdown()) {
             self.command(ctx, Command::Close);

@@ -36,6 +36,35 @@ watcher start and stop, and exit normally once the check returns. Both runs
 verify that the editor kept its configuration. The private network and
 desktop disappear at the end of each run.
 
+## Quit and a queued tray restart
+
+Run both schedules with the ordinary Linux x64 package. Choose a new
+output directory on each repeat.
+
+```sh
+for trial in tray-restart tray-restart-busy
+do
+  python3 -B tools/rust-qa/prototype/gnome_desktop.py \
+    --exe "${BIN:?}/immich-folder-watch" --check-permission-draft "$trial" \
+    --output "${CHECKS:?}/$trial-01"
+done
+```
+
+The first launch issues Restart twice during one transfer, then stops
+the replacement during another transfer. Require two starts and two
+stops before relaunch. The reopened editor receives Restart and Quit
+while the final upload and permission check are still pending. Require
+three starts and three stops in total, the original settings and three
+distinct mappings in the saved album.
+
+The busy trial needs at least two allowed CPUs. It gives only the reopened
+editor's main thread idle scheduling priority on one CPU shared with a
+one-second load. The tray and worker threads can still deliver events.
+This changes timing without changing the product executables. The extra
+start at `659dcc94` is intermittent. Repeat the busy trial and keep the
+two counts from each attempt. The Rust queue test covers both events
+already waiting, including a Close that hands control to the hidden editor.
+
 ## Local results on GNOME Shell 51.2
 
 Both observations used the packaged `5f8f3644` worker and the same driver.

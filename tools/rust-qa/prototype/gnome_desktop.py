@@ -369,7 +369,7 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
         if check_logs in ('native-target', 'native-target-control'):
             import gnome_log_target
             original_log_config = gnome_log_target.prepare(exe, profile, media, url)
-        tray_restart = check_permission_draft in ('tray-restart', 'tray-restart-control')
+        tray_restart = check_permission_draft in ('tray-restart', 'tray-restart-control', 'tray-restart-busy')
         if tray_restart:
             import gnome_tray_restart
             gnome_tray_restart.prepare(exe, profile, media, peer, url)
@@ -570,7 +570,8 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
             ui = SimpleNamespace(click=click, control=control, type_field=type_field, wait=wait_for,
                                  workers=lambda verb: sorted(worker_pids((verb,))), snapshot=snapshot, relaunch=reopen_tray_editor)
             gnome_tray_restart.verify(app, exe, profile, media, peer, output, ui, bus, call,
-                                      check_permission_draft == 'tray-restart-control')
+                                      check_permission_draft == 'tray-restart-control',
+                                      busy=check_permission_draft == 'tray-restart-busy')
             return
         if failure_notification:
             from types import SimpleNamespace
@@ -1607,7 +1608,8 @@ def main():
                         help='check one release query per primary launch and preserve hidden folder preferences across mode changes')
     parser.add_argument('--check-permission-draft', nargs='?', const='draft',
                         choices=('draft', 'explained', 'unexplained-control', 'offline-folder', 'offline-folder-control',
-                                 'cleanup-read', 'cleanup-download', 'tray-restart', 'tray-restart-control'),
+                                 'cleanup-read', 'cleanup-download', 'tray-restart', 'tray-restart-control',
+                                 'tray-restart-busy'),
                         help='check permission results, draft attribution or tray restart during an open check')
     parser.add_argument('--check-album-failure', action='store_true',
                         help='observe unresolved local uploads between album polls and verify recovery')

@@ -76,6 +76,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Quitting the Rust desktop while a tray restart is waiting for an upload to finish no longer starts another watcher before exit.
 - After importing a large .NET profile, the Rust worker can upload a replacement photo at a previously deleted name when the original 120-second deletion record has expired.
 
 - The Rust worker keeps existing backups and can start again after the clock moves backwards.
