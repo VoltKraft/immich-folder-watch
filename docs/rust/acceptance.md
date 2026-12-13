@@ -32,8 +32,11 @@ remain available for follow-up.
 
 The [four packages at 47f0cd28](candidate-artifacts.md#accessible-settings-lists-at-47f0cd28)
 passed the [archive, attribution and initial Linux checks](../status.md#package-checks-at-47f0cd28).
-Both x64 programs changed. Repeat the native desktop, worker, installation
-and reconstruction checks. The [preceding Windows session](../status.md#windows-folder-modes-and-sign-in-at-e9d077f7)
+Both [hosted reconstructions](../status.md#independent-x64-reconstruction-at-47f0cd28)
+matched. The [Linux recovery and return comparison](../status.md#large-database-recovery-and-return-to-net-at-47f0cd28)
+covers committed WAL edits and a hot donor with changed pages. The
+readers opened the two return pairs. Keep the writable desktop and
+native Windows tests separate. The [preceding Windows session](../status.md#windows-folder-modes-and-sign-in-at-e9d077f7)
 passed sign-in but left a permission case open.
 
 All [four builds at e9d077f7](candidate-artifacts.md#xkb-and-parser-credits-at-e9d077f7)

@@ -121,7 +121,7 @@ def pad_database(db):
 
 
 def trial(home, worker, peer, *, save, extra_tick, control, intervention, interrupt=None, after_scan=None, wal=False,
-          large=False):
+          large=False, after_scans=None):
     env = private_environment(home)
     seed, media = home/'seed', home/'media'
     media.mkdir(mode=0o700)
@@ -212,7 +212,10 @@ def trial(home, worker, peer, *, save, extra_tick, control, intervention, interr
     for name, info in staged.items():
         assert digest(active/name) == info['sha256']
     if large:
-        assert not wal and database.stat().st_size == evidence['databaseBytes']
+        # With WAL, closing the seed connection has checkpointed the reference
+        # copy. The imported profile must contain the same rows and row IDs
+        # even though its frozen donor still needs the two sidecars.
+        assert database.stat().st_size == evidence['databaseBytes']
         history = stopped_history(source)
         assert stopped_history(database) == history
         config_hash = digest(active/'config.yaml')
@@ -266,6 +269,13 @@ def trial(home, worker, peer, *, save, extra_tick, control, intervention, interr
             after_scan()
     checkpoint = (profile/CHECKPOINT).is_file()
     assert checkpoint == (intervention in (None, 'after-reservation') and not missing_provenance)
+    if after_scans is not None:
+        assert not blocked
+        evidence['shippingReturn'] = after_scans(call, profile, media, saved if save else draft, clock)
+        assert snapshot(media) == files and snapshot(donor) == donor_files
+        assert peer.uploads == [flow.NEW] and peer.originals == ['remote-id']
+        assert peer.assets['remote-id']['trashed'] and peer.assets['local-id']['album'] == flow.COLLECTION
+        assert not (peer.trash or peer.creates or peer.renames or peer.removals)
     return dict(preScanSave=save, lifetimeTicks=1200000000 + int(extra_tick), scans=summaries,
                 heldAsInterruptedRemoval=blocked, uploadedBodies=len(peer.uploads),
                 initialMappingCheckpoint=checkpoint, intervention=intervention,
@@ -278,17 +288,21 @@ if __name__ == '__main__':
     parser.add_argument('--control', action='store_true', help='require refusal only for an exact 120 s mark after save')
     parser.add_argument('--large', action='store_true',
                         help='Use a donor larger than the history cache. With --control expect exact marks to stall.')
+    parser.add_argument('--wal', action='store_true',
+                        help='Keep the committed tombstone and account time in the donor WAL until import.')
     args = parser.parse_args()
     if not __debug__ or {name for _, name in socket.if_nameindex()} != {'lo'}:
         parser.error('Use a private loopback-only namespace and keep Python assertions enabled.')
     worker = args.worker.resolve(strict=True)
     result = dict(workerSha256=digest(worker), control=args.control)
+    if args.wal:
+        result['wal'] = True
     cases = ('noSave', 'oneTickLater', 'exact', 'replaced', 'directory', 'unknown')
     if args.large:
         cases = ('noSave', 'oneTickLater', 'exact', 'replaced')
     for label in cases:
         with tempfile.TemporaryDirectory(dir='/tmp') as tmp, album_peer() as peer:
             result[label] = trial(Path(tmp), worker, peer, save=label != 'noSave' and not (args.large and label == 'oneTickLater'),
-                                  extra_tick=label == 'oneTickLater', large=args.large,
+                                  extra_tick=label == 'oneTickLater', large=args.large, wal=args.wal,
                                   control=args.control, intervention=label if label in ('replaced', 'directory', 'unknown') else None)
     print(json.dumps(result, indent=2))

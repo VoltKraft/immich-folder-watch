@@ -60,6 +60,16 @@ tests as a separate check that genuine old Rust removals still require proof.
 
 ## Large first backup
 
+Repeat the corrected worker with `--wal` and `--large --wal` in
+separate directories. The frozen donor's main database still contains
+the live mapping. Only the committed WAL contains the removal mark and
+account time. Check these values on disposable copies with and without
+the sidecars. The staged database must contain the committed values
+without either sidecar. In the large trial compare mapping and account rows and
+row IDs against the checkpointed reference and the first sealed backup.
+Compare both scan summaries and upload counts with the corresponding
+trial without WAL. Preserve the donor family throughout.
+
 Run the command above with `--large --control` for `473eca1e` and
 `--large` for the corrected worker. Give each run its own evidence file.
 Allow several GiB for disposable copies. For a disk-backed trial replace

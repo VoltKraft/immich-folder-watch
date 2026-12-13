@@ -44,6 +44,12 @@ Compare [large imports](../../tools/rust-qa/prototype/shipping-handover/imported
 with the `473eca1e` control. Check a replacement after an exact 120-second
 mark with and without a settings change and repeat with a one-tick offset.
 A substituted database must still prevent the upload.
+For the [WAL comparison](../status.md#large-wal-imports-and-successor-recovery-at-47f0cd28)
+use the same package and run the corrected worker with `--wal` and
+`--large --wal`. Verify the original main database has the live row
+and that the committed view has the removal mark. Compare the first
+sealed snapshot and both scans with the standalone controls.
+
 For [`fea47882`](candidate-artifacts.md#direct-folder-history-at-fea47882),
 use the [original Windows workspace archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49133086262/artifacts/16684516984) and the
 [two NTFS restart profiles](../../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md#restart-after-importing-a-large-database).
@@ -261,6 +267,14 @@ build, timestamps, expected and actual outcomes. Keep credentials, settings,
 database contents and raw desktop recordings out of issue reports.
 
 ## Windows x64
+
+For [47f0cd28](candidate-artifacts.md#accessible-settings-lists-at-47f0cd28)
+use [the matching workspace](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49152485266/artifacts/16692696897)
+with SHA-256 `18a7498212703e04443ceb27f6bf6f5972ad6be98224d32667a17fdf294cb3ed`.
+The [installer input review](../status.md#package-checks-at-47f0cd28)
+matched both upgrades to 0.2.2121. Use 0.2.2113 and standalone 0.1.4
+as separate predecessors. The [hosted replay](../status.md#independent-x64-reconstruction-at-47f0cd28)
+does not establish that either installer works in the guest.
 
 For [e9d077f7](candidate-artifacts.md#xkb-and-parser-credits-at-e9d077f7)
 upgrade 0.2.2105 to 0.2.2113. Start again in a separate guest from

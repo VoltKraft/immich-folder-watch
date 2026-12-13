@@ -5619,8 +5619,9 @@ duplicate warnings matched the review inputs. The x64 editor and
 worker hashes changed from the preceding package. The private GNOME
 trials passed the manual scan with a growing file, language changes and
 recovery from the album failure. All six ordinary and four large import
-cases passed. Each large database was 134,397,952 bytes. Both scans
-preserved a replacement and sent no replacement bytes. The archived
+cases passed. Each large database was 134,397,952 bytes. Three large
+cases sent one photo on the first scan and none on the second. Only
+the substituted database blocked both scans. The archived
 donor and all 16 file and connection trials also passed.
 
 | File in `checks/` | SHA-256 |
@@ -5687,6 +5688,91 @@ needs a fresh Windows sign-in trial.
 | `gnome-first-01.sha256` | `7ce4dc720bffb3ec6d70d24dbab803e839aa87a53469f9aa4693f4355f5afb4a` |
 | `scan-pwsh-02/desktop-connection.log` | `e64f4416162482e9a6b41dc22f4313bf7cc6c31a6b2b1328490aec3724bd3981` |
 | `scan-pwsh-02/windows.log` | `5d3c5a4a37e63cadf5446f67e652bd00e5efc663e4bee962decd7fe9ef4261db` |
+
+### Independent x64 reconstruction at 47f0cd28
+
+The [Windows link comparison](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49155462434)
+at `206cd019` matched both original images and their compiler receipts.
+The [Linux archive replay](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49155462400)
+and [Linux link comparison](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49155462355)
+each matched all six input and output digests, including the portable
+tarball and Flatpak. The host verified the archive digests, native
+objects, Fiat sources and all 12 ring assembly outputs. The hosted
+Windows comparison does not exercise installation or offline builds
+in the Windows VM.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `hosted-49155462434/worker.zip` | `6fae95a06d0ab0c6a6c97f379e60694e743fb93a532797c6dc39da282f13bd74` |
+| `hosted-49155462434/desktop.zip` | `508fff0070a5c01cf67e0d5bee1431f8027e3783b48abe530fa2d6a14058e8c5` |
+| `hosted-49155462400/archive.zip` | `077f7a6cc861f5f38f99df768c54a423c16e2b0a61ab03d13e5babd7949cf942` |
+| `hosted-49155462355/archive.zip` | `d2853e94c9e0f51be1c22f8a2c6f2e5661535d326006c8141b5b6d1b682441b8` |
+| `hosted-49155462355/native_provenance.json` | `e7d2351d58f6c3dbccb3a2efb4d6909ab4497a705077afade26485a2b661cb25` |
+| `hosted-49155462355/fiat_sources.json` | `36a55debe4159ab3576ab1f193561df179db749193c7417992087b0aaeed6e65` |
+| `hosted-49155462355/assembly_regeneration.json` | `cae64c9e58d8695db63031c9b6d7030484068e385d2722b4ee67de58545f0d8c` |
+
+### Large WAL imports and successor recovery at 47f0cd28
+
+The [large import comparison](../tools/rust-qa/prototype/shipping-handover/imported_tombstone.md#large-first-backup)
+passed again with the committed mark and account time present only in
+the WAL. The staged database held both values without sidecars. All six
+ordinary and four large cases matched the earlier two scan reports and
+body counts. The three accepted large cases preserved the first seal.
+An identical copy with a different file identity blocked both uploads.
+
+At the [receipt limit](../tools/rust-qa/prototype/shipping-handover/receipt_limit.md)
+both workers reached 28 imports. The next paths alone required 65,571
+bytes. The `25221fec` control left a stage. The new worker left none,
+preserved the earlier profiles and selected the shorter retry from both
+data homes. The separate successor trials preserved the independent
+parent and blocked child profiles in both reserved directories. Resuming
+the interrupted WAL import reused the staged receipt and retained all
+nine rows and their row IDs in four tables. The combined observer first
+expected a repeat import before publication. The corrected check confirmed
+a new publication followed by an already imported result on retry.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `imported-tombstone-wal-large-01.json` | `beb518c0bacd67cf85b656928a3a8fefdeac6fcdc0e3f23ee062d5d222c579cc` |
+| `imported-tombstone-wal-ordinary-01.json` | `8d69a73ec542a328c0f2e1cbd9fb29327ef44b972471d0b227183303c70a215d` |
+| `receipt-limit-01/evidence.sha256` | `5538032f6db7bcd7e0407d79b54b9ae4400492d07bcee4021e9325caa7412fb8` |
+| `import-reservation-01/evidence.sha256` | `5de141ede16b7b5217d86383af2341e635773ac42b45604e1b5c6fac06f075bd` |
+| `import-reservation-01/combined.json` | `ce4fa806980c782f0db37696bc1ff348b8688b0ecb394946f4abd764a8548faa` |
+
+### Large database recovery and return to .NET at 47f0cd28
+
+An independent review of `659dcc94` through `78c47669` traced the
+first sealed backup, the comparison of ordered database pages and
+the removal decision. It found no confirmed duplicate transfer or
+lost row in those paths. It identified missing combined WAL, rollback
+and return cases. The following Linux tests used the earlier packaged
+worker. They cover database size with a large freelist and one mapped
+photo, not an equivalent number of active records.
+
+The [return test](../tools/rust-qa/prototype/shipping-handover/large-import-return.md)
+put the removal and account time in an 8,272-byte WAL on a 134,397,952-byte
+database. Exact expiry after a language save and the next tick without a
+save each sent a single replacement. Neither restart nor export sent it
+again. All four tables and row IDs matched. The .NET 10.0.12 readers
+confirmed the settings, mapping and clocks on private copies. The account
+times were 639327890028324475 and 639327890169920183 ticks respectively.
+These were reader checks, leaving the writable .NET desktop trial separate.
+
+In the [hot donor comparison](../tools/rust-qa/prototype/shipping-handover/large-hot-donor.md)
+the main file had changed pages and a 60,936-byte rollback journal.
+Discovery warned without offering the donor. The earlier offer failed
+without changing the donor or publishing a profile. SQLite recovered
+the committed bytes. The subsequent import preserved the original seal,
+advanced one account clock and left the other 384 unchanged. Two scans
+sent one photo and then none. Earlier attempts corrected the test mounts,
+CA input, media metadata comparison and expected discovery warning.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `large-import-return-01/inputs.json` | `c1e5887b6373a0c2e32b72beca153773694bfe9a8fb357ff5d294386124ea467` |
+| `large-import-return-01/exact.json` | `db534f46105a3aa92f235a8f4d1b0d89a3541326b976ad07c9e8316f35b5483d` |
+| `large-import-return-01/oneTickLater.json` | `49916b7a32c470225bdeb9fc7a23d5433f416018f3eadffd43a0bb4440f0e215` |
+| `large-hot-donor-01/trial-05.json` | `7bbe24630893d8149bd4ed1ada3ca306a65dc053c468ebf5fc3c0aa07abff61c` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
