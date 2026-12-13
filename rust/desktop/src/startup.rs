@@ -411,6 +411,17 @@ mod tests {
     }
 
     #[test]
+    fn import_limit_keeps_the_existing_profile_instructions_in_both_languages() {
+        let advice = "The import history is too large. Keep the existing profiles and choose a shorter destination path.";
+        assert_eq!(import_detail(false, advice), [advice]);
+        let [translated] = import_detail(true, advice)[..] else {
+            panic!("expected a single instruction");
+        };
+        assert!(translated.contains("Behalten Sie die vorhandenen Profile"));
+        assert!(translated.contains("kürzeren Zielpfad"));
+    }
+
+    #[test]
     fn busy_import_explains_how_to_release_the_settings() {
         let advice = "The original settings are in use. Stop monitoring and close both applications before repeating the import.";
         assert_eq!(import_detail(false, advice), [advice]);

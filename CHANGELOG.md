@@ -75,6 +75,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Refuse an oversized Rust import receipt before it can register a profile that cannot reopen.
 - Explain how to retry a Linux profile import when monitoring still holds the original settings.
 - Return keyboard focus to the Windows editor when reopening it from the tray after closing a minimized window.
 - Keep the signed Linux 3.0.4 application from automatically restarting with its original settings during a portable Rust import or while the imported watcher runs.

@@ -128,10 +128,7 @@ impl<'a> PendingIndex<'a> {
     // A crash before the root copy is durable can still resume the same
     // prepared stage, after checking the original active ID and consent.
     fn reserve(&self, old: &Value, saved: &Value) -> Result<Vec<u8>> {
-        let bytes = serde_json::to_vec(saved)?;
-        if bytes.len() > 65536 {
-            return Err("The successor reservation exceeds the import registry size limit.".into());
-        }
+        let bytes = encode_record(saved)?;
         self.check_current()?;
         let name = key(old)?;
         if !self.directory.entry_present(OsStr::new(&name))? {
@@ -854,26 +851,31 @@ impl Previous {
         Ok(())
     }
 
+    // Both envelopes must fit before the stage receives a marker. A retry
+    // after interruption checks them again under the previous writer lock.
+    pub(super) fn retirement_records(&self, new: &Value) -> Result<(Vec<u8>, Value)> {
+        let fence = encode_record(&json!({"format":KIND, "successor":new}))?;
+        let saved = json!({
+            "activeId":self.active.directory_identity()?.to_bytes(), "successor":new
+        });
+        encode_record(&saved)?;
+        Ok((fence, saved))
+    }
+
     /// The reserved name is checked by earlier releases on both sides of their writer
     /// acquisition. An older process paused after selecting its profile cannot resume writes.
     pub fn commit(&self, lock: &FileLock, index: &PendingIndex<'_>, new: &Value) -> Result<()> {
         let store = index.store;
         self.recheck(lock)?;
         check_link(&self.record, new)?;
-        let bytes = serde_json::to_vec(new)?;
-        let fence = serde_json::to_vec(&json!({"format":KIND, "successor":new}))?;
-        if fence.len() > 65536 {
-            return Err("The successor receipt exceeds the import registry size limit.".into());
-        }
+        let bytes = encode_record(new)?;
+        let (fence, saved) = self.retirement_records(new)?;
         if self
             .pending_in(store)?
             .is_some_and(|existing| existing != *new)
         {
             return Err("A different successor was already staged.".into());
         }
-        let saved = json!({
-            "activeId":self.active.directory_identity()?.to_bytes(), "successor":new
-        });
         let reservation = index.reserve(&self.record, &saved)?;
         self.recheck(lock)?;
         let root = self.root.directory();
@@ -1171,6 +1173,17 @@ mod tests {
             "activeId":former.active.directory_identity().unwrap().to_bytes(), "successor":next
         });
         let index = PendingIndex::prepare(&store, &registry_path).unwrap();
+        let mut oversized = next.clone();
+        oversized["padding"] = json!("");
+        let available = RECORD_LIMIT - encode_record(&oversized).unwrap().len();
+        oversized["padding"] = json!("x".repeat(available));
+        assert_eq!(encode_record(&oversized).unwrap().len(), RECORD_LIMIT);
+        assert!(former.retirement_records(&oversized).is_err());
+        assert!(former.commit(&lock, &index, &oversized).is_err());
+        assert!(!indexed.exists());
+        assert!(!old_path.join(RESERVATION).exists());
+        assert!(!active_path.join(FENCE).exists());
+        assert_eq!(read_record(&store, CLAIM).unwrap(), first);
         index.reserve(&first, &saved).unwrap();
         assert_eq!(former.pending_in(&store).unwrap(), Some(next.clone()));
         assert!(former.pending().unwrap().is_none());

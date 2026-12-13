@@ -134,6 +134,9 @@ pub(crate) fn text(german: bool, source: &str) -> &str {
             "Beenden Sie die .NET-App in allen Sitzungen und deinstallieren Sie sie. Behalten Sie die Anwendungsdaten. Rust öffnet eine beschreibbare Kopie der Einstellungen und des Synchronisierungsverlaufs und überwacht die konfigurierten Ordner."
         }
         "Import profile" => "Profil übernehmen",
+        "The import history is too large. Keep the existing profiles and choose a shorter destination path." => {
+            "Der Übernahmeverlauf ist zu groß. Behalten Sie die vorhandenen Profile und wählen Sie einen kürzeren Zielpfad."
+        }
         "The original settings are in use. Stop monitoring and close both applications before repeating the import." => {
             "Die ursprünglichen Einstellungen werden gerade verwendet. Stoppen Sie die Überwachung und beenden Sie beide Anwendungen, bevor Sie die Übernahme wiederholen."
         }

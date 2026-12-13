@@ -42,6 +42,7 @@ const FIRST_IMPORT: &str = "first-import-v1.json";
 // Never remove this empty file. Its contents cannot authorize a selection.
 const TRANSFERS: &str = "import-transfers.lock";
 const RECEIPT: &str = "legacy-import.json";
+const RECORD_LIMIT: usize = 64 * 1024;
 
 /// Hold the platform's installed handover from the first donor snapshot
 /// through publication or the end of the writer session.
@@ -123,11 +124,23 @@ pub(super) fn registry() -> Result<PathBuf> {
     Ok(base.join("immich-folder-watch-imports"))
 }
 
+// A durable claim must remain readable after restart, including when JSON
+// escaping or a retained path history expands the serialized record.
+fn encode_record(record: &Value) -> Result<Vec<u8>> {
+    let bytes = serde_json::to_vec(record)?;
+    if bytes.len() > RECORD_LIMIT {
+        return Err("The import history is too large. Keep the existing profiles and choose a shorter destination path.".into());
+    }
+    Ok(bytes)
+}
+
 fn read_record(directory: &Directory, name: &str) -> Result<Value> {
     let mut file = directory.open_single_link_file(OsStr::new(name))?;
     let mut bytes = Vec::new();
-    (&mut file).take(65537).read_to_end(&mut bytes)?;
-    if bytes.len() > 65536 || !file.is_current_single_link()? {
+    (&mut file)
+        .take(RECORD_LIMIT as u64 + 1)
+        .read_to_end(&mut bytes)?;
+    if bytes.len() > RECORD_LIMIT || !file.is_current_single_link()? {
         return Err("The import receipt changed or exceeds its size limit.".into());
     }
     Ok(serde_json::from_slice(&bytes)?)
@@ -380,17 +393,39 @@ pub(super) fn current_import_paths(record: &Value, usage: ImportUse<'_>) -> Resu
     Ok(paths)
 }
 
+const DATABASE_FAMILY: [&str; 4] = [
+    "sync-state.db",
+    "sync-state.db-wal",
+    "sync-state.db-shm",
+    "sync-state.db-journal",
+];
+
+// Reserve enough room for every sidecar and the longest decimal encoding
+// of each file ID. Never write these estimates into a receipt.
+fn check_record_capacity(partial: &Value, previous: Option<&successor::Previous>) -> Result<()> {
+    let mut bound = partial.clone();
+    let id = [u8::MAX; 24];
+    let hash = "f".repeat(64);
+    bound["destinationId"] = json!(id);
+    bound["activeId"] = json!(id);
+    bound["sourceGeneration"] = json!(hash);
+    bound["stagedDatabase"] = json!({});
+    for name in DATABASE_FAMILY {
+        bound["stagedDatabase"][name] = json!({"id":id, "sha256":hash});
+    }
+    encode_record(&bound)?;
+    if let Some(previous) = previous {
+        previous.retirement_records(&bound)?;
+    }
+    Ok(())
+}
+
 /// Bind the private SQLite files after their first clean close. Only unpublished
 /// staging is checked against these bytes; normal activity can change the live database.
 fn staged_database(active: &Directory) -> Result<Value> {
     use sha2::{Digest, Sha256};
     let mut files = serde_json::Map::new();
-    for name in [
-        "sync-state.db",
-        "sync-state.db-wal",
-        "sync-state.db-shm",
-        "sync-state.db-journal",
-    ] {
+    for name in DATABASE_FAMILY {
         let entry = OsStr::new(name);
         if name != "sync-state.db" && !active.entry_present(entry)? {
             continue;
@@ -436,7 +471,7 @@ impl ImportCheckpoint {
             profile::publish_new(
                 &profile.root_directory,
                 IMPORT_CHECKPOINT,
-                &serde_json::to_vec(&record)?,
+                &encode_record(&record)?,
             )?;
             profile::sync_directory(
                 profile.live.parent().ok_or("missing profile root")?,
@@ -593,7 +628,7 @@ fn publish_selected(
     require_stage(&held, &parent.logical_path().join(stage), record, donor)?;
     if record.get("previousSelection").is_none() {
         if !store.entry_present(OsStr::new(FIRST_IMPORT))? {
-            profile::publish_new(store, FIRST_IMPORT, &serde_json::to_vec(record)?)?;
+            profile::publish_new(store, FIRST_IMPORT, &encode_record(record)?)?;
         }
         profile::sync_directory(&registry()?, store)?;
         if read_record(store, FIRST_IMPORT)? != *record || read_record(store, CLAIM)? != *record {
@@ -899,6 +934,22 @@ fn import_checked(
     let stage_name = format!("ifw-import-{}-{nonce}", std::process::id());
     let stage_name = OsStr::new(&stage_name);
     let stage_path = parent_path.join(stage_name);
+    // Check paths and history before creating a private copy. Native IDs and
+    // the SQLite family only become known once the copy exists.
+    let mut record = json!({
+        "version":1, "source":shipping, "sourceId":source.directory().directory_identity()?.to_bytes(),
+        "destination":destination,
+        "configSha256":editor::hex(donor.settings().original_sha256()),
+        "stagingName":stage_name.to_str().ok_or("invalid staging name")?,
+        "watchFolders":runtime.settings().watch.sources.len(),
+    });
+    if matches!(origin, ImportOrigin::Service { .. }) {
+        record["serviceMigration"] = json!(true);
+    }
+    if let Some((former, _, _)) = &former {
+        former.annotate(&mut record)?;
+    }
+    check_record_capacity(&record, former.as_ref().map(|(previous, _, _)| previous))?;
     let stage = parent
         .directory()
         .create_private_directory_new(stage_name)?;
@@ -914,22 +965,14 @@ fn import_checked(
         return Err("The import staging directory changed.".into());
     }
     donor.copy_to(&writer, &live_path)?;
-    let mut record = json!({
-        "version":1, "source":shipping, "sourceId":source.directory().directory_identity()?.to_bytes(),
-        "destination":destination, "destinationId":stage.directory_identity()?.to_bytes(),
-        "activeId":active.directory_identity()?.to_bytes(),
-        "stagedDatabase": staged_database(&active)?,
-        "configSha256":editor::hex(donor.settings().original_sha256()),
-        "sourceGeneration":editor::hex(donor.source_generation()?), "stagingName":stage_name.to_str().ok_or("invalid staging name")?,
-        "watchFolders":runtime.settings().watch.sources.len(),
-    });
-    if matches!(origin, ImportOrigin::Service { .. }) {
-        record["serviceMigration"] = json!(true);
-    }
+    record["destinationId"] = json!(stage.directory_identity()?.to_bytes());
+    record["activeId"] = json!(active.directory_identity()?.to_bytes());
+    record["stagedDatabase"] = staged_database(&active)?;
+    record["sourceGeneration"] = json!(editor::hex(donor.source_generation()?));
+    let bytes = encode_record(&record)?;
     if let Some((former, _, _)) = &former {
-        former.annotate(&mut record)?;
+        former.retirement_records(&record)?;
     }
-    let bytes = serde_json::to_vec(&record)?;
     profile::publish_new(&stage, RECEIPT, &bytes)?;
     profile::publish_new(&stage, MARKER, SIGNATURE)?;
     profile::sync_directory(&live_path, &active)?;
@@ -978,6 +1021,34 @@ mod tests {
         fs,
         io::{Seek, SeekFrom, Write},
     };
+
+    #[test]
+    fn import_history_leaves_room_for_the_entire_database_family_before_copying() {
+        let path = "あ".repeat(340);
+        let mut partial = json!({"destination":"album", "retainedDestinations":vec![&path; 63]});
+        assert!(encode_record(&partial).is_ok());
+        assert!(check_record_capacity(&partial, None).is_err());
+        partial["retainedDestinations"] = json!([path]);
+        let original = partial.clone();
+        check_record_capacity(&partial, None).unwrap();
+        assert_eq!(partial, original);
+    }
+
+    #[test]
+    fn receipt_size_is_measured_after_utf8_and_json_escaping() {
+        let mut record = json!({"destination":"C:\\写真\\あ", "retainedDestinations":[]});
+        let overhead = encode_record(&record).unwrap().len();
+        let path = "a".repeat(RECORD_LIMIT - overhead - 2);
+        record["retainedDestinations"] = json!([path]);
+        let encoded = encode_record(&record).unwrap();
+        assert_eq!(encoded.len(), RECORD_LIMIT);
+        assert_eq!(serde_json::from_slice::<Value>(&encoded).unwrap(), record);
+        record["retainedDestinations"][0] = json!(format!("{path}x"));
+        assert!(encode_record(&record).is_err());
+        record["destination"] = json!("あ".repeat(RECORD_LIMIT / 3));
+        record["retainedDestinations"] = json!([]);
+        assert!(encode_record(&record).is_err());
+    }
 
     #[test]
     fn imported_active_rejects_replacement_but_reopens_the_original_and_legacy_receipts() {
