@@ -74,6 +74,10 @@ function Publish($path,$record) {
 }
 if ($Mode -eq 'Peer') {
     if ($protocol -ne 2) { throw 'Expected an RDP session.' }
+    if ([IO.File]::Exists((Join-Path $runtime 'product_display_peer.ps1'))) {
+        & (Join-Path $runtime 'product_display_peer.ps1') -Identity $sessionInfo
+        return
+    }
     Await-File $request 1200
     try {
         $asked = [IO.File]::ReadAllText($request) | ConvertFrom-Json

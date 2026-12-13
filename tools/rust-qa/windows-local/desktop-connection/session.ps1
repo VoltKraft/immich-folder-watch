@@ -1,4 +1,22 @@
 $ErrorActionPreference = 'Stop'
+function Wait-InputMethod([bool]$finished) {
+    $until = (Get-Date).AddSeconds(360)
+    $receipt = 'C:\ifw-runtime\product-ime-capability.json'
+    while ((Get-Date) -lt $until) {
+        if ([IO.File]::Exists('C:\ifw-runtime\ime-failed')) { throw 'IME servicing failed.' }
+        if ([IO.File]::Exists($receipt)) {
+            $record = [IO.File]::ReadAllText($receipt) | ConvertFrom-Json
+            if ($finished -and $record.state -ceq 'restored' -and [IO.File]::Exists('C:\ifw-runtime\ime-finished')) { return $record }
+            if (-not $finished -and $record.state -ceq 'ready') { return $record }
+        }
+        Start-Sleep 1
+    }
+    throw 'The IME servicing receipt did not arrive in time.'
+}
+function Restore-InputMethod {
+    [IO.File]::WriteAllText('C:\ifw-ui\ime-complete','done')
+    return Wait-InputMethod $true
+}
 # Only the console owns COM1. The opted-in RDP observer starts through Explorer.
 if ((Test-Path -LiteralPath 'C:\ifw-runtime\service_rdp.ps1') -and $env:SESSIONNAME -like 'RDP-*') { return }
 $port = [IO.Ports.SerialPort]::new('COM1', 115200, 'None', 8, 'One')
@@ -163,6 +181,8 @@ try {
         'cleanup-permissions' { 'permission_report.py' }
         'tray-restart' { 'tray_restart.py' }
         'screen-reader' { 'screen_reader.py' }
+        'product-display' { 'product_display.py' }
+        'product-ime' { 'product_ime.py' }
         'build-language' { 'build_language.py' }
         'real-immich' { 'real_immich_guest.py' }
         'real-immich-https' { 'real_immich_guest.py' }
@@ -234,11 +254,15 @@ try {
     }
     $comparison = $job.albumControl -or $job.syncInventoryControl
     Set-Location $work
+    if ($job.mode -ceq 'product-ime') {
+        $imeStarted = $true
+        $null = Wait-InputMethod $false
+    }
     foreach ($attempt in 1..4) {
         $port.WriteLine('IFW-DESKTOP ATTEMPT ' + $attempt)
         $script = Join-Path $jobs ('tools\rust-qa\prototype\shipping-handover\windows\' + $entry)
         if ($job.mode -ceq 'desktop-consumer') { $script = Join-Path $jobs ('tools\rust-qa\desktop-consumer\' + $entry) }
-        if ($job.mode -in 'offline-membership','membership-interruption','offline-connection','prototype-msi','installed-cutover','upload-new-in-place','ntfs-unlink','smb-loopback','product-budget') { $script = Join-Path $jobs $entry }
+        if ($job.mode -in 'offline-membership','membership-interruption','offline-connection','prototype-msi','installed-cutover','upload-new-in-place','ntfs-unlink','smb-loopback','product-budget','product-ime','product-display') { $script = Join-Path $jobs $entry }
         if ($comparison) { $script = Join-Path $jobs 'guided_with_albums.py' }
         if ($job.mode -ceq 'guided-handover' -and $job.membershipControl) {
             $script = Join-Path $jobs 'guided_with_membership.py'
@@ -309,7 +333,7 @@ try {
             }
             $errorText = $stderr.GetAwaiter().GetResult()
             $message = $errorText.Substring([Math]::Max(0,$errorText.Length-3500))
-            if ($attempt -eq 4 -or $job.mode -in 'upload-new-in-place','ntfs-unlink','smb-loopback','product-budget','screen-reader') { throw ('Observer exit ' + $process.ExitCode + ' ' + $message) }
+            if ($attempt -eq 4 -or $job.mode -in 'upload-new-in-place','ntfs-unlink','smb-loopback','product-budget','screen-reader','product-ime','product-display') { throw ('Observer exit ' + $process.ExitCode + ' ' + $message) }
             $encoded = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($message))
             $port.WriteLine('IFW-DESKTOP OBSERVER64 ' + $attempt + ' ' + $encoded)
             $expectedLabel = 'IFWGUIR0' + ($attempt+1)
@@ -369,6 +393,13 @@ try {
         return
     }
     $bytes = [IO.File]::ReadAllBytes($output)
+    if ($imeStarted) {
+        $restored = Restore-InputMethod
+        $imeStarted = $false
+        $report = [Text.Encoding]::UTF8.GetString($bytes) | ConvertFrom-Json
+        $report | Add-Member -NotePropertyName capabilityRestored -NotePropertyValue $restored
+        $bytes = [Text.Encoding]::UTF8.GetBytes(($report | ConvertTo-Json -Depth 20 -Compress))
+    }
     if ($job.mode -in 'guided-handover','guided-return','guided-repeat') {
         $stages = @('install','remove','reinstall')
         if ($job.mode -ceq 'guided-repeat') { $stages += 'remove-again' }
@@ -399,6 +430,10 @@ try {
     $port.WriteLine('IFW-DESKTOP RESULT ' + [Convert]::ToBase64String($bytes))
 } catch {
     $details = [Text.Encoding]::UTF8.GetBytes($_.Exception.Message)
+    if ($imeStarted) {
+        try { $null = Restore-InputMethod }
+        catch { $details = [Text.Encoding]::UTF8.GetBytes('IME observer failed and restoration was not confirmed.') }
+    }
     $port.WriteLine('IFW-DESKTOP ERROR64 ' + [Convert]::ToBase64String($details))
     throw
 } finally { $port.Close() }

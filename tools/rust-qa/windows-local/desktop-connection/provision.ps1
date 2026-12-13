@@ -25,6 +25,9 @@ try {
     if ($LASTEXITCODE) { throw 'Cannot grant write access to the private QA directory.' }
     if (Test-Path -LiteralPath (Join-Path $PSScriptRoot 'service_rdp.ps1')) {
         Copy-Item (Join-Path $PSScriptRoot 'service_rdp.ps1') $runtime
+        if (Test-Path -LiteralPath (Join-Path $PSScriptRoot 'product_display_peer.ps1')) {
+            Copy-Item (Join-Path $PSScriptRoot 'product_display_peer.ps1') $runtime
+        }
         Copy-Item (Join-Path $PSScriptRoot 'service-rdp-package.json') $runtime
         & (Join-Path $runtime 'service_rdp.ps1') Setup
     }
@@ -48,6 +51,15 @@ try {
     $logon = New-ScheduledTaskTrigger -AtLogon -User ($env:COMPUTERNAME+'\ifw-ui')
     Register-ScheduledTask -TaskName IFWDesktopQA -Action $action -Trigger $logon -Principal $principal | Out-Null
     $system = New-ScheduledTaskPrincipal -UserId 'S-1-5-18' -LogonType ServiceAccount
+    if ([IO.File]::Exists((Join-Path $PSScriptRoot 'ime_servicing.ps1'))) {
+        if ($handover -or @(Get-NetAdapter).Count) { throw 'Expected an offline IME test guest.' }
+        foreach ($script in 'ime_servicing.ps1','product_ime_capability.ps1') {
+            Copy-Item -LiteralPath (Join-Path $PSScriptRoot $script) -Destination $runtime
+        }
+        $ime = New-ScheduledTaskAction -Execute 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe' -Argument '-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File C:\ifw-runtime\ime_servicing.ps1'
+        $limits = New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Minutes 25)
+        Register-ScheduledTask -TaskName IFWProductIME -Action $ime -Trigger $logon -Principal $system -Settings $limits | Out-Null
+    }
     if ([IO.File]::Exists((Join-Path $PSScriptRoot 'smb-loopback'))) {
         $jobs = @([IO.DriveInfo]::GetDrives() | Where-Object {
             $_.DriveType -eq 'CDRom' -and $_.IsReady -and $_.VolumeLabel -ceq 'IFWGUIJOB'

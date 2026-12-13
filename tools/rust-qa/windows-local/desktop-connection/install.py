@@ -31,6 +31,10 @@ GIB = 1024**3
 MIB = 1024**2
 DEFAULT_GUEST_RAM_MIB = 2048
 RDP_ADAPTER_MAC = '52:54:00:49:46:57'
+PRODUCT_UI = ('screen-reader', 'product-ime', 'product-display')
+IME_CAB = 'Microsoft-Windows-LanguageFeatures-Basic-ja-jp-Package~31bf3856ad364e35~amd64~~.cab'
+IME_BYTES = 60_590_466
+IME_DIGEST = '1e2f24108e78da689d1a7607110e9c5bd564ec35119ba5e5b754cb8e059a385a'
 CONTROL_REVISIONS = {
     'log-target-control': '1e88621dbe4f34af4f66a3edf59ae85e4b6780aa',
     'first-start-control': '86e55443788f9db9f22a7eab0224ec77ef5473d1',
@@ -118,8 +122,11 @@ def observer_files(job, trial, output, *, compare_albums=False, compare_inventor
     files = {}
     if trial == 'product-budget':
         return runpy.run_path(str(HERE/'product_budget/observer.py'))['stage'](job)
-    if trial == 'screen-reader':
-        return runpy.run_path(str(QA/'shipping-handover/windows/screen_reader.py'))['stage'](job)
+    if trial in PRODUCT_UI:
+        files = product_observer(trial)['stage'](job)
+        if trial == 'product-ime':
+            add_ime_cab(job, files, REPO/'artifacts/rust/windows-ime/offline-ja')
+        return files
     if trial in ('ntfs-unlink', 'smb-loopback'):
         return files  # Staged with the selected workspace harnesses.
     if trial == 'upload-new-in-place':
@@ -327,6 +334,28 @@ def observer_files(job, trial, output, *, compare_albums=False, compare_inventor
     return files
 
 
+def product_observer(trial):
+    if trial not in PRODUCT_UI:
+        raise ValueError('Unknown product observer')
+    folder = HERE if trial == 'product-display' else QA/'shipping-handover/windows'
+    return runpy.run_path(str(folder/(trial.replace('-', '_')+'.py')))
+
+
+def add_ime_cab(job, files, root):
+    name = 'LanguagesAndOptionalFeatures/' + IME_CAB
+    source = root/name
+    if (source.is_symlink() or not source.is_file() or source.stat().st_size != IME_BYTES
+            or bootstrap.digest(source) != IME_DIGEST):
+        raise ValueError('Expected the verified Server 2025 x64 Japanese Basic Typing input.')
+    dest = job/name
+    dest.parent.mkdir()
+    with source.open('rb') as src, dest.open('xb') as out:
+        shutil.copyfileobj(src, out)
+    if bootstrap.digest(dest) != IME_DIGEST:
+        raise ValueError('Japanese Basic Typing input changed while staging.')
+    files[name] = IME_DIGEST
+
+
 def make_dvd(path, label, directory):
     subprocess.run(['xorriso', '-as', 'mkisofs', '-quiet', '-J', '-joliet-long', '-R', '-V', label,
                     '-o', path, directory], check=True)
@@ -417,8 +446,8 @@ def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=N
             check_cleanup_permissions=False, unlink_workspace=None, smb_workspace=None):
     if bool(smb_workspace) != (trial == 'smb-loopback') or (smb_workspace and (mode != 'encrypted-local' or service_rdp_guard or connected_service)):
         raise ValueError('SMB requires the isolated encrypted-local desktop without a network adapter.')
-    if trial == 'screen-reader' and (mode != 'encrypted-local' or service_rdp_guard or connected_service):
-        raise ValueError('The screen reader requires the encrypted-local desktop without a network adapter.')
+    if trial in PRODUCT_UI and (mode != 'encrypted-local' or service_rdp_guard or connected_service):
+        raise ValueError('Use a standalone encrypted-local product desktop trial.')
     if bootstrap.digest(iso) != bootstrap.ISO_SHA or bootstrap.digest(python) != bootstrap.PYTHON_SHA:
         raise ValueError('The ISO or Python runtime differs from the verified input.')
     receipt = json.loads(receipt_file.read_bytes())
@@ -443,7 +472,12 @@ def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=N
         runpy.run_path(str(HERE/'runtime_disc.py'))['stage_seed'](seed, redist)
         msi_inputs = runpy.run_path(str(HERE/'service_migration_candidate.py'))['stage'](
             root, seed, package, receipt_file, old, sdk, extension, pin, connected_sample=output/'sample.png' if connected_service else None)
-    if service_rdp_guard:
+    if trial == 'product-ime':
+        shutil.copyfile(HERE/'ime_servicing.ps1', seed/'ime_servicing.ps1')
+        shutil.copyfile(QA/'shipping-handover/windows/product_ime_capability.ps1', seed/'product_ime_capability.ps1')
+    if trial == 'product-display':
+        shutil.copyfile(HERE/'product_display_peer.ps1', seed/'product_display_peer.ps1')
+    if service_rdp_guard or trial == 'product-display':
         shutil.copyfile(HERE/'service_rdp.ps1', seed/'service_rdp.ps1')
         write_json(seed/'service-rdp-package.json', dict(revision=receipt['revision'],
                    sha256=receipt['entries']['immich-folder-watch.exe'], adapterMac=RDP_ADAPTER_MAC))
@@ -823,8 +857,8 @@ def validate_result(inputs, desktop, result):
     if inputs['trial'] == 'product-budget':
         runpy.run_path(str(HERE/'product_budget/observer.py'))['verify'](inputs, desktop, result)
         return
-    if inputs['trial'] == 'screen-reader':
-        runpy.run_path(str(QA/'shipping-handover/windows/screen_reader.py'))['verify'](inputs, desktop, result)
+    if inputs['trial'] in PRODUCT_UI:
+        product_observer(inputs['trial'])['verify'](inputs, desktop, result)
         return
     if inputs['trial'] == 'smb-loopback':
         runpy.run_path(str(HERE/'smb_loopback.py'))['verify'](inputs, desktop, result)
@@ -995,6 +1029,8 @@ def record_desktop_result(inputs, stats, result):
 
 
 def require_combined_checks(inputs, stats):
+    if inputs['trial'] in PRODUCT_UI and stats.get('productObserverAccepted') is not True:
+        raise RuntimeError(stats.get('productObserverError', 'Missing the native desktop observation.'))
     if inputs['trial'] == 'smb-loopback' and stats.get('smbAccepted') is not True:
         raise RuntimeError(stats.get('smbError', 'Missing the native SMB loopback result.'))
     if inputs['trial'] == 'product-budget' and stats.get('productBudgetAccepted') is not True:
@@ -1071,15 +1107,16 @@ def save_result(output, inputs, stats, details):
     if inputs['trial'] == 'product-budget' and len(payload) > 2*MIB:
         raise ValueError('Unexpected product budget result length.')
     result = json.loads(payload)
-    if inputs['trial'] == 'smb-loopback':
+    if inputs['trial'] in (*PRODUCT_UI, 'smb-loopback'):
+        scope = 'smb' if inputs['trial'] == 'smb-loopback' else 'productObserver'
         native = output/'native-com1-result.json'
         native.write_bytes(payload)
         stats['nativeDesktopSha256'] = bootstrap.digest(native)
         try:
             validate_result(inputs, stats['desktop'], result)
         except (AssertionError, AttributeError, KeyError, TypeError, IndexError, ValueError, RuntimeError) as error:
-            stats['smbError'] = f'{type(error).__name__}: {error}'
-        stats['smbAccepted'] = 'smbError' not in stats
+            stats[scope+'Error'] = f'{type(error).__name__}: {error}'
+        stats[scope+'Accepted'] = scope+'Error' not in stats
     elif inputs['trial'] == 'product-budget':
         native = output/'native-com1-result.json'
         native.write_bytes(payload)
@@ -1109,7 +1146,7 @@ def save_result(output, inputs, stats, details):
     combined_membership = inputs['trial']=='guided-handover' and 'membershipControl' in inputs
     if ('firstStartControl' in inputs or 'batchControl' in inputs or 'albumControl' in inputs or 'syncInventoryControl' in inputs or 'hotJournalControl' in inputs or combined_membership or inputs['trial'] in
             ('three-folders', 'album-selection', 'build-language', 'log-target', 'cleanup-permissions', 'real-immich-https', 'real-immich-video', 'guided-return', 'desktop-consumer', 'tray-restart',
-             'offline-membership', 'membership-interruption', 'offline-connection', 'prototype-msi', 'installed-cutover', 'screen-reader')):
+             'offline-membership', 'membership-interruption', 'offline-connection', 'prototype-msi', 'installed-cutover')):
         original = output/'native-com1-result.json'
         original.write_bytes(payload)
         stats['nativeDesktopSha256'] = bootstrap.digest(original)
@@ -1318,12 +1355,14 @@ def observe(root, output, iso, inputs, stats, requested, backend, console_login=
     stats.update(diskFileLimit=max_file, vcpus=2, network='none', logicalDiskGiB=42,
                  imageIndex=2, compact=stats['storage'] == 'qcow2', minHostAvailable=bootstrap.available(),
                  minTmpfsFree=shutil.disk_usage(root).free, maxDiskAllocated=0)
-    if inputs.get('serviceRdpGuard'):
+    display = inputs['trial'] == 'product-display'
+    use_rdp = bool(inputs.get('serviceRdpGuard') or display)
+    if use_rdp:
         stats['network'] = 'restrict=on, loopback RDP only'
     started = time.monotonic()
     early = ExitStack()
     pid, channel, release = launch(root, iso, max_file, drive, inputs['trial'], disk_options,
-                                   guest_ram_mib=guest_ram_mib, service_rdp_guard=inputs.get('serviceRdpGuard', False),
+                                   guest_ram_mib=guest_ram_mib, service_rdp_guard=use_rdp,
                                    service_peer=bool({'service-successor.json','service-portable.json'} & inputs.get('msiBuildInputs', {}).keys()),
                                    hot_space='firstStartControl' in inputs or 'spaceVolume' in inputs.get('hotJournalControl', {}))
     try:
@@ -1469,8 +1508,8 @@ def observe(root, output, iso, inputs, stats, requested, backend, console_login=
                         stats['desktop'] = json.loads(details)
                         if inputs['trial'] == 'product-budget':
                             stats['budgetInstalledBeforeLogin'] = 'install' in stats.get('shippingReceipts', {})
-                        if inputs.get('serviceRdpGuard'):
-                            rdp = runpy.run_path(str(HERE/'service_rdp.py'))
+                        if use_rdp:
+                            rdp = product_observer('product-display') if display else runpy.run_path(str(HERE/'service_rdp.py'))
                             rdp_client = stack.enter_context(rdp['client'](monitor, root, stats['desktop'], console_login))
                         write_json(output / 'desktop-ready.json', dict(desktop=stats['desktop'], scratch=str(root),
                                    availableHost=memory, freeTmpfs=free, elapsedSeconds=elapsed))
@@ -1488,8 +1527,8 @@ def observe(root, output, iso, inputs, stats, requested, backend, console_login=
                     if phase in (b'ERROR', b'ERROR64'):
                         diag = base64.b64decode(details, validate=True) if phase == b'ERROR64' else details
                         message = diag.decode('utf-8', errors='replace')
-                        if inputs['trial'] == 'screen-reader' and 'desktop' in stats:
-                            stats['screenReaderError'] = message
+                        if inputs['trial'] in PRODUCT_UI and 'desktop' in stats:
+                            stats['productObserverError'] = message
                             if stop is None:
                                 stop = shutdown_guest()
                             continue
@@ -1620,9 +1659,9 @@ def observe(root, output, iso, inputs, stats, requested, backend, console_login=
                                for event in stats['shutdownEvents']):
                         raise RuntimeError('The desktop test completed without a confirmed guest shutdown.')
                     if result is None:
-                        raise RuntimeError(stats.get('screenReaderError') or stats.get('productBudgetError') or stats.get('rdpError', 'The guest exited before producing the UI result.'))
+                        raise RuntimeError(stats.get('productObserverError') or stats.get('productBudgetError') or stats.get('rdpError', 'The guest exited before producing the UI result.'))
                     return
-                limit = 50*60 if inputs['trial'] in DEFERRED_OBSERVERS else 35*60
+                limit = 50*60 if inputs['trial'] in (*DEFERRED_OBSERVERS, *PRODUCT_UI) else 35*60
                 if inputs['trial'] == 'product-budget':
                     # The 200-minute desktop observer starts only after Windows setup.
                     limit = 240*60
@@ -1734,7 +1773,7 @@ def main():
     parser.add_argument('--guest-ram-mib', type=int, choices=(2048, 3072, 4096), default=DEFAULT_GUEST_RAM_MIB,
                         help='fixed Windows guest RAM in MiB (default 2048)')
     parser.add_argument('--trial', choices=('connection-history','connection-details','log-target','tray-restart','real-immich','desktop-consumer','offline-membership',
-                                          'membership-interruption','upload-new-in-place','ntfs-unlink','smb-loopback','album-selection','cleanup-permissions','product-budget','screen-reader',*DEFERRED_OBSERVERS), default='connection-history')
+                                          'membership-interruption','upload-new-in-place','ntfs-unlink','smb-loopback','album-selection','cleanup-permissions','product-budget',*PRODUCT_UI,*DEFERRED_OBSERVERS), default='connection-history')
     parser.add_argument('--log-target-control', nargs=2, type=Path, metavar=('OLD_ZIP','OLD_RECEIPT'),
                         help='Compare the archived worker before the foreign-target editor trial')
     parser.add_argument('--check-tray-restart', action='store_true',
@@ -1827,8 +1866,8 @@ def main():
     args = parser.parse_args()
     if bool(args.smb_workspace) != (args.trial == 'smb-loopback') or (args.smb_workspace and args.storage != 'encrypted-local'):
         parser.error('Use --smb-workspace with --trial smb-loopback --storage encrypted-local.')
-    if args.trial == 'screen-reader' and args.storage != 'encrypted-local':
-        parser.error('Use --trial screen-reader with --storage encrypted-local.')
+    if args.trial in PRODUCT_UI and args.storage != 'encrypted-local':
+        parser.error('Use --trial ' + args.trial + ' with --storage encrypted-local.')
     if bool(args.unlink_workspace) != (args.trial == 'ntfs-unlink'):
         parser.error('Use --unlink-workspace with --trial ntfs-unlink.')
     if bool(args.upload_new_ntfs_inputs) != (args.trial == 'upload-new-in-place'):
@@ -1924,7 +1963,7 @@ def main():
     output = args.output.resolve()
     output.mkdir(parents=True,exist_ok=False)
     # Use keys common to German and US layouts for the disposable account's second console sign-in.
-    console_login = secrets.token_hex(18) + 'Af91' if args.portable_update_from or args.service_rdp_guard else None
+    console_login = secrets.token_hex(18) + 'Af91' if args.portable_update_from or args.service_rdp_guard or args.trial == 'product-display' else None
     stats = {'completed':False, 'storage':args.storage, 'trial':args.trial, 'ramMiB':args.guest_ram_mib}
     try:
         with tempfile.TemporaryDirectory(dir=TMP,prefix='ifw-de-') as name:
@@ -1940,7 +1979,9 @@ def main():
                 # screenshots and the optional exchange volume use the margin.
                 staging = 2*(args.python_zip.stat().st_size + application) + 128*1024**2
                 if args.trial == 'screen-reader':
-                    staging += 2*runpy.run_path(str(QA/'shipping-handover/windows/screen_reader.py'))['SIZE']
+                    staging += 2*product_observer(args.trial)['SIZE']
+                if args.trial == 'product-ime':
+                    staging += 2*IME_BYTES
                 if args.unlink_workspace or args.smb_workspace:
                     with zipfile.ZipFile((args.unlink_workspace or args.smb_workspace)[0]) as workspace:
                         sizes = sorted(item.file_size for item in workspace.infolist() if item.filename.endswith('.exe'))

@@ -1,0 +1,213 @@
+"""Verify cancellation and commitment through the ordinary Windows album editor."""
+import argparse
+import ctypes
+import hashlib
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+import os
+from pathlib import Path
+import platform
+import re
+import runpy
+import subprocess
+import tempfile
+import threading
+
+
+HERE = Path(__file__).resolve().parent
+WORK = Path(r'C:\ifw-ui')
+READY = Path(r'C:\ifw-runtime\product-ime-capability.json')
+GUI, WORKER = 'immich-folder-watch.exe', 'immich-folder-watch-worker.exe'
+CAB = 'Microsoft-Windows-LanguageFeatures-Basic-ja-jp-Package~31bf3856ad364e35~amd64~~.cab'
+CAB_SHA256 = '1e2f24108e78da689d1a7607110e9c5bd564ec35119ba5e5b754cb8e059a385a'
+FEATURE = 'Language.Basic~~~ja-JP~0.0.1.0'
+SEED = 'Album'
+COMMITTED = SEED + '\u3042'
+INPUTS = ('product_ime.py', 'product_ime.ps1', 'product_ime_capability.ps1', 'launch_controls.ps1',
+          'language-list.ps1', 'product_ime_keys.cs', 'product_ime_editor.ps1')
+
+
+def check(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def digest(path):
+    with path.open('rb') as stream:
+        return hashlib.file_digest(stream, 'sha256').hexdigest()
+
+
+def stage(job):
+    """The host separately admits and adds the sole optical CAB."""
+    job.mkdir(exist_ok=True)
+    ime = HERE.parents[2] / 'windows-ime'
+    bridge = runpy.run_path(str(HERE.parents[1] / 'windows_editor.py'))['EDITOR_INPUT']
+    keys = (ime / 'Ime.cs').read_text('utf-8')
+    enter = 'case "enter": key = 0x0d; break;'
+    check(keys.count(enter) == 1, 'The IME gesture observer changed')
+    # Keep the original ownership, modifier and SendInput checks for Escape.
+    keys = keys.replace(enter, enter + '\n                case "escape": key = 0x1b; break;')
+    generated = {'product_ime_editor.ps1': bridge.encode('ascii'), 'product_ime_keys.cs': keys.encode('ascii'),
+                 'language-list.ps1': (ime / 'language-list.ps1').read_bytes()}
+    files = {}
+    for name in INPUTS:
+        data = generated[name] if name in generated else (HERE / name).read_bytes()
+        with (job / name).open('xb') as output:
+            output.write(data)
+        files[name] = hashlib.sha256(data).hexdigest()
+    return files
+
+
+def verify_ready(record, revision):
+    check(record['sourceRevision'] == revision and record['capability'] == FEATURE
+          and record['cabSha256'] == CAB_SHA256 and record['state'] == 'ready'
+          and record['originalCapability'] in ('Installed', 'NotPresent') and record['finalCapability'] is None
+          and record['system'] is True and type(record['controllerSession']) is int and record['controllerSession'] == 0
+          and record['addNeedsRestart'] is False and record['removeNeedsRestart'] is False
+          and isinstance(record['installedPackages'], list) and record['installedPackages']
+          and all(re.fullmatch(re.escape(CAB[:-4]) + r'10\.0\.26100\.\d+', name, re.I)
+                  for name in record['installedPackages']), 'Unverified Japanese capability preparation')
+
+
+def verify(inputs, desktop, result):
+    """Reconcile the raw standard-user observation with independent SYSTEM cleanup."""
+    if result.get('error'):
+        raise RuntimeError(result['error'])
+    pair = {name: inputs['files']['app/' + name] for name in (GUI, WORKER)}
+    check(inputs['trial'] == 'product-ime' and result['sourceRevision'] == inputs['revision']
+          and result['packageSha256'] == inputs['packageSha256'] and result['sha256'] == pair
+          and inputs['files']['LanguagesAndOptionalFeatures/' + CAB] == CAB_SHA256
+          and result['observer'] == {name: inputs['files'][name] for name in INPUTS}
+          and result['standardUser'] is True and result['architecture'] == 'AMD64'
+          and desktop['user'].lower() == 'ifw-ui' and desktop['administrator'] is False
+          and desktop['label'] == 'IFWDesktop' and desktop['fs'] == 'NTFS', 'Different product, observer or guest')
+    ready = result['capabilityReady']
+    verify_ready(ready, inputs['revision'])
+    check(ready['helperSha256'] == inputs['files']['product_ime_capability.ps1'], 'Different SYSTEM helper')
+    restored = dict(ready, state='restored', finalCapability=ready['originalCapability'])
+    check(json.dumps(result['capabilityRestored'], sort_keys=True) == json.dumps(restored, sort_keys=True),
+          'Missing or inconsistent SYSTEM restoration')
+    ui = result['ui']
+    check(result['status'] == ui['status'] == 'passed' and result['profileRemoved'] is True
+          and result['savedAlbum'] == COMMITTED and type(result['unexpectedRequests']) is int
+          and result['unexpectedRequests'] == 0
+          and len(set(result['revisions'])) == len(result['revisions']) == 2
+          and all(re.fullmatch('[a-f0-9]{64}', rev) for rev in result['revisions']),
+          'The private profile, saved revision or cleanup differs')
+    check(ui['field'] == 'Immich album' and type(ui['session']) is int and ui['session'] == desktop['session'] > 0
+          and ui['quitCodes'] == [0, 0] and all(type(code) is int for code in ui['quitCodes'])
+          and len(ui['windows']) == 2
+          and all(type(window[key]) is int and window[key] > 0 for window in ui['windows'] for key in ('pid','hwnd'))
+          and ui['windows'][0]['pid'] != ui['windows'][1]['pid'], 'Expected two editor visits in the test session')
+    check(all(type(ui[key]) is int for key in ('initialLayout','japaneseLayout','finalLayout'))
+          and ui['initialLayout'] == ui['finalLayout'] != 0 and ui['initialLayout'] & 65535 != 0x411
+          and ui['japaneseLayout'] & 65535 == 0x411 and ui['layoutRestored'] is True
+          and (ui['immIme'] is True or type(ui['enabledTsf']) is int and ui['enabledTsf'] > 0)
+          and ui['languageListRestored'] is True and ui['originalLanguages'] and ui['currentLanguages']
+          and not set(ui['originalLanguages']) & {'ja', 'ja-JP'}
+          and ui['requestedLanguages'] == ui['originalLanguages'] + ['ja-JP']
+          # Server 2025 returns the activated Japanese entry as "ja" in some builds.
+          and ui['currentLanguages'][:-1] == ui['originalLanguages'] and ui['currentLanguages'][-1] in ('ja','ja-JP'),
+          'Japanese keyboard activation or original language restoration unconfirmed')
+    tail = ['a', 'escape', 'a', 'enter']
+    check(ui['gestures'] in (['end', 'ime-on', *tail],
+                             ['end', 'ime-on', 'a', 'backspace', 'alt-backquote', *tail])
+          and ui['observations'] == [SEED, COMMITTED, SEED, COMMITTED, COMMITTED, COMMITTED],
+          'Expected a cancellable preedit, a repeated composition, commit and persisted album')
+
+
+class Peer(BaseHTTPRequestHandler):
+    """Only the disposable empty upload folder needs to start watching."""
+    def log_message(self, *_):
+        pass
+
+    def do_GET(self):
+        data = b'[]' if self.path == '/api/albums' else b'{"res":"pong"}'
+        self.send_response(200)
+        self.send_header('Content-Type', 'application/json')
+        self.send_header('Content-Length', str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def reject(self):
+        self.server.refusals.append(self.command)
+        self.send_error(403)
+
+    do_POST = do_DELETE = do_PUT = do_PATCH = reject
+
+
+def trial(editor, area, report, peer):
+    profile, media = area/'profile', area/'Pictures'
+    media.mkdir()
+    env = {k: v for k, v in os.environ.items() if not k.lower().endswith('_proxy')}
+    env.update(NO_PROXY='127.0.0.1', IFW_IME_AREA=str(area), IFW_IME_REVISION=report['sourceRevision'])
+
+    def worker(verb, draft=None):
+        response = subprocess.run([editor.with_name(WORKER), '--profile', profile, verb], env=env,
+                                  input=json.dumps(draft) if draft else '', encoding='utf-8',
+                                  capture_output=True, timeout=16)
+        check(response.returncode == 0, 'Worker failed during ' + verb)
+        return json.loads(response.stdout)
+
+    draft = worker('describe')
+    draft.update(serverUrl=f'http://127.0.0.1:{peer.server_port}/api', apiKey='synthetic-ime-album-key',
+                 allowInsecureHttp=True, batchIntervalSeconds=1,
+                 sources=[dict(path=str(media), albumName=SEED, mode='uploadAll', extensions=['.jpg'])])
+    draft['localization']['language'] = 'en'
+    initial = worker('save', draft)['revision']
+    run = subprocess.run(['powershell.exe', '-NoLogo', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass',
+                          '-File', HERE / 'product_ime.ps1'], env=env, capture_output=True, timeout=175)
+    if (area/'ui.json').is_file():
+        report['ui'] = json.loads((area/'ui.json').read_bytes())
+    if run.returncode:
+        report['observerExit'] = run.returncode
+        report['diagnosticSha256'] = hashlib.sha256(run.stderr).hexdigest()
+    check(run.returncode == 0, 'IME observer failed during ' + report.get('ui', {}).get('phase', 'startup'))
+    saved = worker('describe')
+    source, = saved['sources']
+    check(source['path'] == str(media) and source['albumName'] == COMMITTED and initial != saved['revision']
+          and not any(media.iterdir()), 'Saved profile does not contain the committed album')
+    report.update(savedAlbum=source['albumName'], revisions=[initial, saved['revision']])
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('editor', type=Path)
+    parser.add_argument('--output', type=Path, required=True)
+    args = parser.parse_args()
+    check(os.name == 'nt' and platform.machine().upper() == 'AMD64'
+          and os.environ.get('COMPUTERNAME', '').upper() == 'IFW-DESKTOP-QA'
+          and os.getlogin().lower() == 'ifw-ui' and not ctypes.windll.shell32.IsUserAnAdmin()
+          and not os.getenv('GITHUB_ACTIONS') and args.editor == WORK/'app'/GUI
+          and args.output == WORK/'result-1.json', 'Requires the disposable Windows x64 standard account')
+    job = json.loads((HERE/'manifest.json').read_bytes())
+    pair = {name: digest(args.editor.with_name(name)) for name in (GUI, WORKER)}
+    observer = {name: digest(HERE/name) for name in INPUTS}
+    check(job['mode'] == 'product-ime' and pair == job['packageExecutables']
+          and args.editor.with_name('REVISION.txt').read_text('ascii').strip() == job['sourceRevision']
+          and observer == {name: job['files'][name] for name in INPUTS}, 'Different product or optical observer')
+    report = dict(sourceRevision=job['sourceRevision'], packageSha256=job['packageSha256'], sha256=pair,
+                  observer=observer, standardUser=True, architecture='AMD64', status='error', profileRemoved=False)
+    try:
+        ready = report['capabilityReady'] = json.loads(READY.read_bytes())
+        verify_ready(ready, job['sourceRevision'])
+        with tempfile.TemporaryDirectory(prefix='ime-', dir=WORK) as tmp:
+            with ThreadingHTTPServer(('127.0.0.1', 0), Peer) as peer:
+                peer.refusals = []
+                thread = threading.Thread(target=peer.serve_forever, daemon=True)
+                thread.start()
+                try:
+                    trial(args.editor, Path(tmp), report, peer)
+                finally:
+                    peer.shutdown()
+                    thread.join(5)
+                    report['unexpectedRequests'] = len(peer.refusals)
+        report.update(status='passed', profileRemoved=not os.path.lexists(tmp))
+    except Exception as error:
+        report['error'] = str(error)[:240] if isinstance(error, ValueError) else type(error).__name__
+    with args.output.open('x', encoding='utf-8') as output:
+        json.dump(report, output, separators=(',', ':'))
+
+
+if __name__ == '__main__':
+    main()
