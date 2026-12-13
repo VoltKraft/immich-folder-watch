@@ -1342,6 +1342,44 @@ tray and log viewer passed on private GNOME displays. The tray and
 log viewer ran after the Windows measurement. Repeat these checks on
 the selected package.
 
+### Native debug checks and CodeQL memory at dab7a4d5
+
+With the `b8c4dd57` worker and the `dab7a4d5` desktop sources, native
+GNOME Wayland and isolated Immich 3.4.2 retained one 378-byte photo
+across restart. Three folder modes passed pause and resume. All five
+transfer records survived restart, with seven unchanged items and
+zero repeat, failed or pending transfers. The first debug run lacked a
+revision label for the report. The second used a fresh profile and
+recorded both source revisions explicitly. After an interrupted album
+removal, inode 304343 survived in recovery without reassignment. The
+two subsequent original requests were reads.
+
+| File under `dab7a4d5` in `local-1213/checks/reservations-02/` | SHA-256 |
+| --- | --- |
+| `first/result.json` | `1c06592f6dab6111f15ec414f3ac3f866a8cb479ae0be12be905dbc4cc09e162` |
+| `modes-2/result.json` | `be85b32c747458908480992b35476224a36778daca184ff86ee32f72bfe562ea` |
+| `interrupted-2/result.json` | `9e5507eee85bab971f2cec20b346b4ab95844cb0b06da9de83fe3284457fd1c8` |
+
+The isolated user namespace prevented the four legacy socket tests
+from trusting the filesystem root. On the native host all 157 regular
+application tests passed. Four explicit TLS fixture cases remained
+ignored in this command. The new Windows observer checks passed 48
+focused tests. The two compiler DVDs for `dab7a4d5` matched. Both the
+[compiler](../tools/rust-qa/prototype/offline/windows/README.md#offline-inputs-for-dab7a4d5)
+and [installer](../tools/rust-qa/prototype/msi/offline-msi.md) preparations
+passed without starting guests. Handover, MSI and compiler tooling
+passed 15, 53 and 62 tests.
+
+[Windows CodeQL](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49061686701/job/150914537489)
+checked all 241 source hashes and 40 queries with no alerts. The SARIF
+SHA-256 was `232eeb7af76d7d8b8a95be5e0dd11ac5fb447d3636b7ca9870ead38cfa3d04ed`.
+[Linux extraction](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49061686701/job/150914537681)
+created the database. Query evaluation exhausted the 1,126 MiB Java
+heap and exited 99 without a SARIF report. Use the same 6,000 MiB
+analysis budget as the Windows target. Extraction, coverage queries,
+the security suite and finding checks are unchanged. The earlier proxy
+and loopback findings remain open.
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

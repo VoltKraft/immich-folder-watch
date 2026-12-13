@@ -10,8 +10,7 @@ target=$2
 work=$(realpath -m "$3")
 revision=$4
 case "$target" in
-    x86_64-unknown-linux-gnu) analysis_ram=3000 ;;
-    x86_64-pc-windows-msvc) analysis_ram=6000 ;;
+    x86_64-unknown-linux-gnu|x86_64-pc-windows-msvc) analysis_ram=6000 ;;
     *) echo "Unsupported analysis target $target" >&2; exit 2 ;;
 esac
 root=$(git rev-parse --show-toplevel)
