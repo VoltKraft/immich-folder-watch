@@ -137,10 +137,13 @@ def source_tar(archive):
 
 
 CREDITS = 'tools/rust-qa/combined-profile/source-credits.json'
-CREDITS_SHA256 = 'e443138a7b7483f9846fc7e5245df0bebc0407ef9806e1cf289f88e83da47644'
+HALF = 'half v2.7.1'
+HALF_ARCHIVE = '6ea2d84b969582b4b1864a92dc5d27cd2b77b622a8d79306834f1be5ba20d84b'
+HALF_DEP5 = 'd3824f88d34cd8a6eb4b015e7cd209eb0a06e159501bc5760c7b0e465cbb7ec4'
+REUSE_REVIEW = 'ef213dc2147ed2ebce253d1d361405eab7300276ca927eea082a01a6dcef0685'
 LINUX_CREDITS = {'async-process v2.5.0', 'calloop v0.14.5', 'event-listener-strategy v0.5.4',
                  'petgraph v0.8.3', 'polling v3.11.0', 'rustix v0.38.44', 'rustix v1.1.6',
-                 'wl-clipboard-rs v0.9.5'}
+                 'wl-clipboard-rs v0.9.5', 'x11rb v0.13.2', 'x11rb-protocol v0.13.2'}
 
 
 def reviewed_credits(revision):
@@ -153,13 +156,27 @@ def reviewed_credits(revision):
         return {}
     require(entry.startswith(b'100644 blob '), 'Unexpected source credit mode')
     data = subprocess.check_output([*git, 'cat-file', 'blob', revision + ':' + CREDITS], env=env, timeout=30)
-    require(sha(data) == CREDITS_SHA256, 'Review changed source credit inventory')
+    require(sha(data) in fiat.provenance.CREDIT_REVIEWS, 'Review changed source credit inventory')
     return json.loads(data)
+
+
+def credit_digest(credits):
+    return sha((json.dumps(credits, sort_keys=True, indent=2) + '\n').encode())
+
+
+def check_reuse(packages, notices):
+    name = 'crates/half-2.7.1/.reuse/dep5'
+    row = packages.get(HALF, {})
+    require(row.get('archiveSha256') == HALF_ARCHIVE and name in row['notices']
+            and sha(notices.get(name, b'')) == HALF_DEP5, 'Different half REUSE attribution')
+    return HALF_DEP5
 
 
 def original_inputs(source, credits):
     """Read ring and the credited comments directly from the authenticated source kit."""
     keys = credits.keys() | {RING}
+    if credit_digest(credits) == REUSE_REVIEW:
+        keys.add(HALF)
     wanted = {key.replace(' v', '-') + '.crate': key for key in keys}
     found, excerpts = set(), {}
     ring = None
@@ -180,6 +197,9 @@ def original_inputs(source, credits):
             files = fiat.provenance.unpack(raw, name.removesuffix('.crate'))
             if key == RING:
                 ring = files
+            if key == HALF:
+                require(checksum == HALF_ARCHIVE and sha(files.get('.reuse/dep5', b'')) == HALF_DEP5,
+                        'Different original half attribution')
             for path, spec in credits.get(key, {}).get('files', {}).items():
                 require(path in files and sha(files[path]) == spec['sha256'], 'Different credit source ' + path)
                 data = files[path]
@@ -223,7 +243,8 @@ def check_credits(credits, excerpts, packages, notices, platform):
             require(notices.get(path) == block, 'Different source credit bytes on ' + platform)
         else:
             require(path not in notices, 'Unexpected source credit bytes on ' + platform)
-    return dict(inventorySha256=CREDITS_SHA256, owners=len(owners), files=sum(len(credits[k]['files']) for k in owners),
+    digest = credit_digest(credits)
+    return dict(inventorySha256=digest, owners=len(owners), files=sum(len(credits[k]['files']) for k in owners),
                 ranges=expected.total(), excerpts=len(selected))
 
 
@@ -349,6 +370,8 @@ def inspect(raw, platform, revision, target, files, credits, excerpts):
         summary['upstreamNotices'] = ports
     if credits:
         summary['sourceCredits'] = check_credits(credits, excerpts, manifest['packages'], notices, platform)
+        if summary['sourceCredits']['inventorySha256'] == REUSE_REVIEW:
+            summary['halfDep5Sha256'] = check_reuse(manifest['packages'], notices)
     return summary, (rows, manifest['notices'])
 
 

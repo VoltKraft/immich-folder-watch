@@ -78,6 +78,28 @@ class Controls(unittest.TestCase):
             with self.subTest(change=change), self.assertRaises(ValueError):
                 inventory(**change)
 
+    def test_credit_block_ends_at_the_first_closing_delimiter(self):
+        comment = b"/* Authors:\n * Example\n */\n"
+
+        def credit(data):
+            span = source_notices.blocks(data, [(0, len(data))])
+            return source_notices.add_credits(data, [], dict(sha256=sbom.sha(data), ranges=span))
+
+        self.assertEqual(credit(comment), source_notices.blocks(comment, [(0, len(comment))]))
+        for data in (comment + b"int x;\n", comment + b"int x; /* more */", b"/* unfinished", b"/*/"):
+            with self.subTest(data=data), self.assertRaises(ValueError):
+                credit(data)
+
+    def test_reuse_files_retain_the_original_path_and_line_endings(self):
+        dep5 = b"Files: *\r\nCopyright: Example\r\nLicense: MIT\r\n"
+        files = {".reuse/dep5": dep5, "nested/REUSE.toml": b"version = 1\n"}
+        digest = self.crate([*files.items(), ("tests/dep5", b"unrelated example")])
+        row = dict(name="fixture", version="1", notices={}, archiveSha256=digest)
+        source_notices.complete_inventory(dict(packages=[row]), [self.directory])
+        self.assertEqual(row["notices"], {path: sbom.sha(data) for path, data in files.items()})
+        self.assertEqual(self.selected(digest, row["notices"]),
+                         {"crates/fixture-1/" + path: data for path, data in files.items()})
+
     def test_only_original_selected_bytes_are_copied(self):
         original = b"\xffupstream text\r\n"
         digest = self.crate([("parent/COPYING", original), ("promotional.png", b"unreviewed asset")])
@@ -163,6 +185,9 @@ class Controls(unittest.TestCase):
         self.assertTrue(audit.protocol_input("wayland-client", PurePosixPath("wayland.xml")))
         self.assertFalse(audit.protocol_input("wayland-scanner", PurePosixPath("tests/scanner_assets/test-protocol.xml")))
         self.assertTrue(audit.notice_path(PurePosixPath("nested/LICENSES/MIT-CMU.txt")))
+        self.assertTrue(source_notices.package_notice(PurePosixPath(".reuse/dep5")))
+        self.assertTrue(source_notices.package_notice(PurePosixPath("nested/REUSE.toml")))
+        self.assertFalse(source_notices.package_notice(PurePosixPath("tests/dep5")))
         with self.assertRaisesRegex(ValueError, "Incomplete Plasma REUSE"):
             source_notices.protocol_license_texts({"packages": [{"name": "wayland-protocols-plasma",
                 "version": "1", "notices": {}}]}, ["wayland-protocols-plasma v1"])

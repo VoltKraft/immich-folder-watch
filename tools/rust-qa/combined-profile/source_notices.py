@@ -102,9 +102,12 @@ def add_credits(data, spans, reviewed):
         raise ValueError("Empty source credit")
     excerpts = excerpt_members(reviewed, data)
     for text in excerpts.values():
-        if not text.strip() or any(line.strip() and not line.lstrip().startswith((b"//", b"#"))
-                                   for line in text.splitlines()):
-            raise ValueError("Expected standalone comment lines for source credits")
+        block = text.strip()
+        if block.startswith(b"/*") and block.find(b"*/", 2) == len(block) - 2 and block.endswith(b"*/"):
+            continue
+        if not block or any(line.strip() and not line.lstrip().startswith((b"//", b"#"))
+                            for line in text.splitlines()):
+            raise ValueError("Expected standalone comments for source credits")
     result = sorted(spans + reviewed["ranges"], key=lambda item: item["start"])
     previous = 0
     for item in result:
@@ -171,6 +174,13 @@ def ring_targets(build, inputs):
     return result
 
 
+def package_notice(path):
+    # Keep the older GUI graph reproducible. Add REUSE metadata to the
+    # combined distribution when reading the original crate archive.
+    return (audit.notice_path(path) or path.name.lower() == "reuse.toml"
+            or (path.name.lower() == "dep5" and path.parent.name.lower() == ".reuse"))
+
+
 def inspect_package(row, directories, credits=None):
     records = {}
     pending = {}
@@ -193,7 +203,7 @@ def inspect_package(row, directories, credits=None):
                 path = PurePosixPath(member.name).relative_to(prefix)
                 relative = path.as_posix()
                 protocol = audit.protocol_input(row["name"], path)
-                notice = audit.notice_path(path) or relative in row["notices"]
+                notice = package_notice(path) or relative in row["notices"]
                 source = path.suffix.lower() in SOURCE_SUFFIXES
                 ring_input = row["name"] == "ring" and path.suffix.lower() in RING_INPUT_SUFFIXES
                 if not any((protocol, notice, source, ring_input)):

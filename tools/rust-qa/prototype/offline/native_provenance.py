@@ -253,6 +253,12 @@ def git(*args):
                                             GIT_CONFIG_GLOBAL='/dev/null', GIT_CONFIG_NOSYSTEM='1'))
 
 
+CREDIT_REVIEWS = {
+    'e443138a7b7483f9846fc7e5245df0bebc0407ef9806e1cf289f88e83da47644',
+    'ef213dc2147ed2ebce253d1d361405eab7300276ca927eea082a01a6dcef0685',
+}
+
+
 def source_credits(revision):
     # Older packages were built before the review of unmarked author comments.
     require(re.fullmatch('[a-f0-9]{40}', revision), 'Expected original revision')
@@ -261,8 +267,7 @@ def source_credits(revision):
     if not entry:
         return {}
     raw = git('cat-file', 'blob', revision + ':' + path)
-    require(entry.startswith(b'100644 blob ') and
-            sha(raw) == 'e443138a7b7483f9846fc7e5245df0bebc0407ef9806e1cf289f88e83da47644',
+    require(entry.startswith(b'100644 blob ') and sha(raw) in CREDIT_REVIEWS,
             'Changed source credit review')
     return json.loads(raw)
 

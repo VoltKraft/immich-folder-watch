@@ -127,6 +127,49 @@ are identical. Separate paths preserve each manifest owner's attribution.
 The [comparison](cargo-notice-review-e1b3b728.md#three-adaptations-with-a-shared-permission-text)
 explains the limits on identifying a particular donor version.
 
+## REUSE metadata and additional author comments
+
+The four packages at `1782c07f` contained both license files for
+`half 2.7.1` but omitted its [REUSE declaration](https://raw.githubusercontent.com/VoidStarKat/half-rs/8cc891f3e4aad956eca7fa79b1f42f87ecd141ae/.reuse/dep5).
+The original crate assigns all files to Kathryn Long and states
+`MIT OR Apache-2.0`. Preserve the original 243 bytes including CRLF
+under `crates/half-2.7.1/.reuse/dep5`. Its SHA-256 is
+`d3824f88d34cd8a6eb4b015e7cd209eb0a06e159501bc5760c7b0e465cbb7ec4`.
+The combined inventory now retains this path and `REUSE.toml` when
+present. Its earlier GUI input comparison remains reproducible.
+
+The [source credit index](../../tools/rust-qa/combined-profile/source-credits.json)
+adds eight ranges in seven files. The original crate digests, source
+file hashes and exact byte offsets bind each entry. The upstream links
+below provide context. In particular, ring recorded a dirty working
+tree when it was packaged. Compare against the actual crate.
+
+| Source | Evidence and scope |
+| --- | --- |
+| [itertools 0.15.0](https://raw.githubusercontent.com/rust-itertools/itertools/37bd72aa6d58e594711d127b52418ca5e58b6091/src/zip_longest.rs) | ZipLongest credit, lines 7–8, desktop library on all targets |
+| [ring 0.17.14](https://raw.githubusercontent.com/briansmith/ring/2723abbca9e83347d82b056d5b239c6604f786df/crypto/fipsmodule/ec/ecp_nistz384.inl) | The P384 include has a separate author and publication reference at bytes 778–1087 after the Intel grant. The 310 bytes include the trailing LF. |
+| [tower-http 0.6.11](https://raw.githubusercontent.com/tower-rs/tower-http/1d082ef7bdb6d80a2964698804a46c338b4c6a99/tower-http/src/compression/pin_project_cfg.rs) | Compression helper credit, lines 1–2. The worker does not enable compression in this crate. |
+| [serde-saphyr 2.2.0 regression 9](https://raw.githubusercontent.com/bourumir-wyngs/serde-saphyr/c0b737af68b8b4bca625bcafb7e228f110e57a48/tests/nested_enums.rs) and [regression 10](https://raw.githubusercontent.com/bourumir-wyngs/serde-saphyr/c0b737af68b8b4bca625bcafb7e228f110e57a48/tests/read_multiple.rs) | Test adapters for the two [YAML contributions](rw02-storage-inputs.md), lines 5–7 and 162–164 |
+| [x11rb 0.13.2](https://raw.githubusercontent.com/psychon/x11rb/1b73245acc5dce4c4987c80dd7589e7b60af3532/x11rb/examples/tutorial.rs) | Linux tutorial example, lines 37–40 |
+| [x11rb-protocol 0.13.2](https://raw.githubusercontent.com/psychon/x11rb/1b73245acc5dce4c4987c80dd7589e7b60af3532/x11rb-protocol/src/parse_display/mod.rs) | Linux test comments at lines 230 and 530. The bytes are identical. Check both locations. |
+
+The combined inventory has 642 notice files and 1,251 distinct source
+texts in 2,020 files. Its canonical SHA-256 is
+`d968b3a5d5408662079a9b9f7e24f1b600f17a53cce675f36d977fb7e6e15c6b`.
+For the additional credit index with SHA-256
+`ef213dc2147ed2ebce253d1d361405eab7300276ca927eea082a01a6dcef0685`,
+expect these counts in each package.
+
+| Target | Owners | Files | Ranges | Distinct texts |
+| --- | ---: | ---: | ---: | ---: |
+| Linux x64 and experimental ARM64, each | 40 | 81 | 96 | 63 |
+| Windows x64 and experimental ARM64, each | 30 | 69 | 81 | 53 |
+
+The previous [index](#reviewed-author-comments-and-upstream-files)
+applies through `1782c07f`. Tests and examples are included in source
+coverage. Their presence does not establish linkage or a license
+conclusion.
+
 ## Reviewed author comments and upstream files
 
 The [eight groups of file reviews](../status.md#source-attribution-inventory-at-e9d077f7)

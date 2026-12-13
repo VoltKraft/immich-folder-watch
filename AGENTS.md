@@ -59,6 +59,8 @@ When the package revision contains the [reviewed source credits](tools/rust-qa/c
 verify the original archive, owner, comment offsets and installed text
 for each target. Compare the [additional upstream files](docs/rust/rw02-combined-notices.md#reviewed-author-comments-and-upstream-files)
 with the candidate tree. Recheck earlier packages against their own trees.
+For [REUSE metadata and additional author comments](docs/rust/rw02-combined-notices.md#reuse-metadata-and-additional-author-comments),
+check the original half declaration on all four targets and both libxcb test credits on Linux.
 Keep outstanding SPDX conclusions separate from these byte comparisons.
 Use [individual file review](tools/rust-qa/prototype/offline/notice-inventory.md#trace-the-open-records-to-individual-files)
 to check source ranges and cross-crate protocol grants against the original archives.

@@ -62,7 +62,10 @@ output on any error. The report separates these observations.
   must be absent and the report omits this field.
 - If the revision includes [the source credit index](../../combined-profile/source-credits.json),
   check `sourceCredits` against the [per-target totals](../../../../docs/rust/rw02-combined-notices.md#reviewed-author-comments-and-upstream-files).
-  Verify the 88 original comments in the authenticated source TAR.
+  Verify the 88 original comments through `1782c07f`. With the
+  [REUSE update](../../../../docs/rust/rw02-combined-notices.md#reuse-metadata-and-additional-author-comments)
+  check 96 locations on Linux and 81 on Windows. Compare
+  `halfDep5Sha256` with the original 243 bytes in the source kit.
   For each target check the exact owner, location and packaged text.
   The two additional Linux-only upstream files belong to fastrand and
   wl-clipboard-rs. The four FreeType files and RenderDoc header occur on

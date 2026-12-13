@@ -7189,6 +7189,25 @@ previous bytes.
 | `divergent-save-01/evidence.sha256` | `c243a28b68b3f263eeade9e3bb9fad63aea99a3a7ca13d0fe05189db8b13fd17` |
 | `divergent-save-01/08/report.json` | `e2c678fcbe9acfd58ad242b86a1384cbdbdae09ea3cd95953b694614711675b5` |
 
+### REUSE declaration and author credits after 1782c07f
+
+The original `half 2.7.1` archive contains a 243-byte declaration missing
+from the four package inventories. The [updated index](rust/rw02-combined-notices.md#reuse-metadata-and-additional-author-comments)
+also preserves eight additional comment locations, including the
+separate P384 author block. The test for `.reuse/dep5` failed before
+the change. Updating the earlier GUI comparison would have changed
+its archived evidence. The combined distribution instead collects
+the additional files directly from the pinned crates.
+
+The offline combined and ordinary profiles passed in
+`artifacts/rust/combined-profile/runs/reuse-1214-05` and its
+`-ordinary` sibling. The full inventory file has SHA-256
+`99258b9295352327f4343c1c3f54a011238d2f4e7d8655c8049220fb5b55dd81`.
+All 12 combined notice, three profile, seven SBOM and 28 offline
+notice controls passed. The original source TAR yielded all 63
+distinct additional texts and the half declaration. Rebuild and
+compare all packages. Keep SPDX conclusions separate.
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

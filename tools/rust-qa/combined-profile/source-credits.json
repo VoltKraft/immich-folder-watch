@@ -289,6 +289,21 @@
       }
     }
   },
+  "itertools v0.15.0": {
+    "archiveSha256": "8b4baf93f58d4425749ca49a51c50ebab072c5df6994d08fed93541c331481dc",
+    "files": {
+      "src/zip_longest.rs": {
+        "ranges": [
+          {
+            "bytes": 123,
+            "sha256": "9c1401f72bf453aaa694ad7b5d908715c8c43e58460912c6bd3c971ed4e634f5",
+            "start": 151
+          }
+        ],
+        "sha256": "5572699564dd5717cc074b7733333ed238c2e9f3e6819d45e33e3a2dbda74478"
+      }
+    }
+  },
   "kurbo v0.13.1": {
     "archiveSha256": "4b60dfc32f652b926df6192e55525b16d186c69d47876c3ead4da5cc9f8450e2",
     "files": {
@@ -732,6 +747,16 @@
         ],
         "sha256": "029ce13a55ccf289f3cb58271ab6e1602f4b68ec244c3cbe739cc0858944ad50"
       },
+      "crypto/fipsmodule/ec/ecp_nistz384.inl": {
+        "ranges": [
+          {
+            "bytes": 310,
+            "sha256": "f06469b472a26d50f060c4eef45a84ac17cda38c0d76f478a42739419367f150",
+            "start": 778
+          }
+        ],
+        "sha256": "0229835ebc9bdfe9268c53cf3e5d346831a9b2f66377a320d92407f2293b5412"
+      },
       "crypto/fipsmodule/sha/asm/sha256-armv4.pl": {
         "ranges": [
           {
@@ -844,6 +869,31 @@
       }
     }
   },
+  "serde-saphyr v2.2.0": {
+    "archiveSha256": "969cde0349344dbbf58b5f9badbfb8f806db13969364eb8007c057ef687007d9",
+    "files": {
+      "tests/nested_enums.rs": {
+        "ranges": [
+          {
+            "bytes": 191,
+            "sha256": "8dd907cf3e742ae84ed70aa7add2b942bbd0f4c4f35b2a600cc5753aeb8b24f7",
+            "start": 100
+          }
+        ],
+        "sha256": "aad11083c0702ae2e51427f3ace40f98c3a43939499fb5861ecd569e1ce92d9e"
+      },
+      "tests/read_multiple.rs": {
+        "ranges": [
+          {
+            "bytes": 186,
+            "sha256": "3e8db4af1fff21dd9cb451c7bb8404186c08d71aef622b250197bc456eba1e37",
+            "start": 5352
+          }
+        ],
+        "sha256": "9efde609807b9d2ddd48d423175ed1be39da27c74707c9712a6808a4677167e0"
+      }
+    }
+  },
   "skrifa v0.44.0": {
     "archiveSha256": "819ab7d62b1d3e72d9d9dea5650bac30424f9111364bb94928dbf5ecad1baa68",
     "files": {
@@ -866,6 +916,21 @@
           }
         ],
         "sha256": "fbba9ff97a74a3425ffd6489fd5c5c08a786f1be8336ba99af17f89f476de951"
+      }
+    }
+  },
+  "tower-http v0.6.11": {
+    "archiveSha256": "4cfcf7e2740e6fc6d4d688b4ef00650406bb94adf4731e43c096c3a19fe40840",
+    "files": {
+      "src/compression/pin_project_cfg.rs": {
+        "ranges": [
+          {
+            "bytes": 150,
+            "sha256": "1777118cae17c4291a82d7bf9215d6081f54c8540722e51a29b4d5c150cc390d",
+            "start": 0
+          }
+        ],
+        "sha256": "a98033f4b8b12f8372ba51522f22a8610d005e82e29b3e24e28b4a8cb902b2ef"
       }
     }
   },
@@ -981,6 +1046,41 @@
           }
         ],
         "sha256": "24f9ef43e7b3f5adc374720edd5639ff34779b0f60373e08f290ac17d688d39e"
+      }
+    }
+  },
+  "x11rb v0.13.2": {
+    "archiveSha256": "9993aa5be5a26815fe2c3eacfc1fde061fc1a1f094bf1ad2a18bf9c495dd7414",
+    "files": {
+      "examples/tutorial.rs": {
+        "ranges": [
+          {
+            "bytes": 296,
+            "sha256": "e64ed232132ff9d7ceaa43d9d24c6367b567108875ebd4948c7c5e66da1ab931",
+            "start": 1517
+          }
+        ],
+        "sha256": "413dd0aef2f023d52d4bcbddd4dd5a5189c4c7a7356b5ebe78b2bbc12d8055b0"
+      }
+    }
+  },
+  "x11rb-protocol v0.13.2": {
+    "archiveSha256": "ea6fc2961e4ef194dcbfe56bb845534d0dc8098940c7e5c012a258bfec6701bd",
+    "files": {
+      "src/parse_display/mod.rs": {
+        "ranges": [
+          {
+            "bytes": 95,
+            "sha256": "81639681fac53444c5497ae4e4b74b01cba3f65e2e5333cddb8da38c7372c2db",
+            "start": 7648
+          },
+          {
+            "bytes": 95,
+            "sha256": "81639681fac53444c5497ae4e4b74b01cba3f65e2e5333cddb8da38c7372c2db",
+            "start": 16512
+          }
+        ],
+        "sha256": "991201d515d97c5119348314a08f8dfde904260ad651b78a79030fc07aeeb0b3"
       }
     }
   }

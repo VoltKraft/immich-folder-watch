@@ -12,6 +12,17 @@ import notice_inventory as audit
 
 
 class NoticeTests(unittest.TestCase):
+    def test_dep5_is_bound_to_original_owner_and_bytes(self):
+        path = 'crates/half-2.7.1/.reuse/dep5'
+        data = b'Files: *\r\n'
+        row = dict(archiveSha256=audit.HALF_ARCHIVE, notices=[path])
+        with patch.object(audit, 'HALF_DEP5', audit.sha(data)):
+            self.assertEqual(audit.check_reuse({audit.HALF: row}, {path: data}), audit.sha(data))
+            for packages, content in [({'other': row}, data), ({audit.HALF: dict(row, notices=[])}, data),
+                                      ({audit.HALF: row}, data.replace(b'\r', b''))]:
+                with self.assertRaisesRegex(ValueError, 'REUSE'):
+                    audit.check_reuse(packages, {path: content})
+
     def setUp(self):
         self.text = audit.sha(b'license')
         self.path = 'source-notices/' + self.text + '.txt'
@@ -302,10 +313,10 @@ class SourceCreditTests(unittest.TestCase):
             git.side_effect = [entry, data]
             credits = audit.reviewed_credits(revision)
             self.assertEqual(git.call_args.args[0][-1], revision + ':' + audit.CREDITS)
-        self.assertEqual((len(credits), len(credits.keys() & audit.LINUX_CREDITS)), (35, 8))
+        self.assertEqual((len(credits), len(credits.keys() & audit.LINUX_CREDITS)), (40, 10))
         files = [source for owner in credits.values() for source in owner['files'].values()]
         spans = [span for source in files for span in source['ranges']]
-        self.assertEqual((len(files), len(spans), len({s['sha256'] for s in spans})), (74, 88, 56))
+        self.assertEqual((len(files), len(spans), len({s['sha256'] for s in spans})), (81, 96, 63))
 
     def test_ranges_are_recovered_from_each_original_crate_even_without_file_review(self):
         ring = FileReviewTests.archive([('ring-0.17.14/build.rs', b'build recipe')])
@@ -341,7 +352,8 @@ class SourceCreditTests(unittest.TestCase):
         def check(rows, platform='linux-x64'):
             return audit.check_credits(credits, self.excerpts, rows, self.notices, platform)
 
-        self.assertEqual(check(packages), dict(inventorySha256=audit.CREDITS_SHA256,
+        digest = audit.sha((json.dumps(credits, sort_keys=True, indent=2) + '\n').encode())
+        self.assertEqual(check(packages), dict(inventorySha256=digest,
                                                owners=2, files=2, ranges=4, excerpts=1))
         for arch in ['x64', 'arm64']:
             self.assertEqual(check({other: self.row}, 'windows-' + arch)['ranges'], 2)
