@@ -1,5 +1,14 @@
 # Private x64 candidate checks
 
+Use the [0.2.2017 packages](candidate-artifacts.md#desktop-shutdown-checks-at-df8cb56f)
+as the desktop shutdown control. Repeat the [signed Linux startup check](../../tools/rust-qa/prototype/shipping-handover/legacy_reentry.md)
+on the rebuilt pair. Verify the default and explicit profile while the
+watcher holds the original settings. Run the signed second import, return
+copy and installed Flatpak switch as separate trials. On Windows check
+[minimized Close and pending Quit](../../tools/rust-qa/prototype/shipping-handover/windows/tray-minimized.md)
+with Job Notebook, then retry NVDA with the corrected path. Track
+the failed desktop reference link independently of the worker and MSI.
+
 Use `5f8f3644` as the [early exit control](../status.md#closing-and-reopening-the-wayland-editor).
 On the next shared release revision, run the [Close and Open pair](../../tools/rust-qa/prototype/gnome-rapid-activation.md)
 and [Quit during login startup](../../tools/rust-qa/prototype/gnome-login-quit.md).

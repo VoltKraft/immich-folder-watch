@@ -19,8 +19,8 @@ establish that the Rust release package built successfully.
 
 | Experimental target | Required build | Rust release evidence |
 | --- | --- | --- |
-| Windows ARM64 | ARM64 MSI | [Private build and inventory](candidate-artifacts.md#early-exit-control-at-5f8f3644) passed at `5f8f3644` |
-| Linux ARM64 | aarch64 Flatpak | [Private build and reimport](candidate-artifacts.md#early-exit-control-at-5f8f3644) passed at `5f8f3644` |
+| Windows ARM64 | ARM64 MSI | [Private build and inventory](candidate-artifacts.md#desktop-shutdown-checks-at-df8cb56f) passed at `df8cb56f` |
+| Linux ARM64 | aarch64 Flatpak | [Private build and reimport](candidate-artifacts.md#desktop-shutdown-checks-at-df8cb56f) passed at `df8cb56f` |
 
 Keep ARM64 test failures, unavailable environments and untested behavior
 visible as diagnostics. They do not block release on their own. Never
@@ -29,6 +29,13 @@ native acceptance. The [Windows ARM64 observations](#deferred-windows-arm64-test
 remain available for follow-up.
 
 ## Candidate build evidence
+
+The [packaged GNOME editor](../status.md#desktop-shutdown-checks-at-df8cb56f)
+at `df8cb56f` passed both early exit regressions, Quit with a pending
+connection check and mixed DPI. The independent Windows desktop link
+of `5f8f3644` differed on the first attempt. The [NVDA path correction](../status.md#windows-reader-path-at-5f8f3644)
+still requires the native run. The [portable Linux startup guard](../status.md#portable-linux-startup-protection)
+passed with a debug worker and signed 3.0.4. Repeat on the rebuilt package.
 
 The [Linux imports and mixed DPI trial](../status.md#linux-import-and-scale-checks-at-5f8f3644)
 passed on `5f8f3644`. That editor exited prematurely on

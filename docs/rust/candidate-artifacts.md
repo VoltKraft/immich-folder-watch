@@ -1,5 +1,29 @@
 # Private Rust candidate artifacts
 
+## Desktop shutdown checks at df8cb56f
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49079849697)
+and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49079852001)
+passed at `df8cb56f1ab5c7d5709d3ae00c2622cc06fcc269`.
+All [20 original archives](candidate-df8cb56f.sha256) matched Actions.
+Both installer inventories and both Flatpak reimports passed.
+The portable GNOME package passed immediate reopening, Quit during a login
+change, Quit during a blocked check and mixed DPI. It predates the
+[portable Linux startup guard](../../tools/rust-qa/prototype/shipping-handover/legacy_reentry.md).
+
+| Private package | SHA-256 |
+| --- | --- |
+| Windows x64 MSI 0.2.2017 | `662ea1575de104dc36f50cab1b1800ca92920d0bca8b9dea806b8a94ae560ec0` |
+| Windows ARM64 MSI 0.2.2017 (experimental) | `498c7b70d22c7fe5e8775f3cc56616104493d2a77fc58fe52322349e4dde2fa1` |
+| Linux x64 Flatpak | `d47e3032275c2f185eb96a4c5d5fcaec1631813ec7a9c969029fabc5433459ab` |
+| Linux ARM64 Flatpak (experimental) | `8f7742504ce631ee34b3da3c29bbb64fad90b90cbf1dd4d1cc62285b3401690a` |
+
+The [x64 workspace](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49079809807/artifacts/16662395543)
+matched SHA-256 `0e44cbd6831c5e3f39ff5b6864aeeea7c14a344698f74fce703381d24370495b`.
+The portable ZIP matched `d8771fe658544066a1d6dd4c9418d49ad86632e6439114f0b66c501dec504797`.
+Use x64 ProductCode `{863B1F0D-513D-52C2-86C7-E5C1DA850487}` and
+the authenticated 0.2.2010 and 0.1.4 predecessors on separate guests.
+
 ## Early exit control at 5f8f3644
 
 The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49077905652)

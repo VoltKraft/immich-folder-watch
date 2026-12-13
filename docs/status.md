@@ -2168,6 +2168,117 @@ tmpfs. Independent review of `34073b24` and `7b453da2` found no further
 blocker within the desktop shutdown paths examined. Build all packages
 again for these corrections and keep the native release checks open.
 
+### Tray Restart and Job Notebook on Windows at 6fb3f711
+
+The private Windows x64 Desktop Experience guest ran the
+[product tray trial](../tools/rust-qa/prototype/shipping-handover/windows/tray_restart.py)
+and [Job Notebook](../tools/rust-qa/desktop-consumer/README.md)
+in the same standard account with the original Explorer process.
+The two Restart clicks produced two watcher starts and two stops.
+The editor kept the unsaved album draft through the pending connection
+check. Both photos mapped to their distinct IDs and reached the saved
+album. The paused state survived the end of the check.
+
+Job Notebook stayed hidden through the job, opened and quit via the
+tray, restarted hidden with the saved checkbox on and accepted a second
+activation. Both notebook sessions, the secondary process and the
+ordinary editor exited normally. The independent verification of the
+serial receipt matched the supervisor result.
+
+This guest used 3,072 MiB of RAM, a new encrypted disk and no network
+adapter. It acknowledged shutdown after 1,093.3 seconds. Seed, disk,
+key and scratch directory were removed. The historical Btrfs count
+stayed at 725 with no read, write, flush or generation errors.
+The check predates the new minimized window and shutdown paths.
+
+| Evidence under `6fb3f711` in `local-1213/checks/win-tray-notebook-01/` | SHA-256 |
+| --- | --- |
+| `installation.json` | `3bdca6ee21c54b3caf05849cd90d5b7641f5277666ca35fa6b8adc6597d0e550` |
+| `native-com1-result.json` | `8a835f90e0cbc324ea931ff9d9d4f4e3f2f698ff274a972d5d5fbc47e5fa8507` |
+| `result.json` | `0046320403840e8663378ab650d96160167f15844d7b75596ada80cc55470867` |
+
+### Desktop shutdown checks at df8cb56f
+
+All [20 original archives](rust/candidate-artifacts.md#desktop-shutdown-checks-at-df8cb56f)
+matched the private runs. Both experimental ARM64 package builds passed.
+Local checks use `artifacts/rust/prototype/df8cb56f1ab5c7d5709d3ae00c2622cc06fcc269/local-1213/checks/`.
+The GNOME Wayland pair processed queued Close and Open with its original
+watcher, draft and one upload (`activation-01`). Login startup survived Quit
+and restart (`login-quit-01`). With the saved check still outstanding, a
+click on Start after Quit started no replacement watcher. The single watcher
+exited normally and nothing uploaded (`quit-check-01`). The same surface
+received preferred scales 120, 240 and 120 and rendered changes on
+20, 17 and 20 pixel rows (`gnome-mixed-dpi-01`).
+
+Independent Fedora MSI inspection and SPDX generation matched the
+original companion ZIPs byte for byte (12 files and eight records per
+architecture). Under `independent-msi-01`, the x64 digest was
+`6fa6642475e075b289e70336bfde85d04d9aec3b8a734aacdd5d845ab10e7842`
+and ARM64 was `0e9c40abc0175cef88b661ce661245ee8694d255e0f2d863d63cf216591906ef`.
+Each retained 11 NOASSERTION entries. The independent Flatpak inventory
+matched the x64 package. Local source preparation reconstructed the
+Windows offline input tree. Neither result establishes an offline guest build.
+
+The [Linux replay](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49079809819)
+and [native object replay](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49079809891)
+of **5f8f3644** reproduced six archived hashes, including the original
+programs and compiler receipt. The two host inventories had 1,225 and
+1,229 packages with identical versions on all 1,197 common names.
+The [Windows reference worker](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49079809883)
+matched its original image and receipt. The first desktop attempt
+produced a different executable. The observed compiler receipt equals
+the original with just the image hash changed. Keep this failure separate
+from the successful package build.
+
+[CodeQL](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49079813564)
+matched all 241 source hashes per target at `df8cb56f` and ran 40 queries
+per target. Windows reported no alerts. Linux failed on the two existing
+Digest proxy findings at `digest_proxy.rs` lines 28 and 29. Neither is waived.
+
+### Portable Linux startup protection
+
+The signed 3.0.4 test at `5f8f3644` used an external lock on the donor
+YAML (`checks/reentry-model-02`). The signed editor made 15 requests before
+the lock, none while locked and 15 after release. The portable worker at
+`32943a00` holds the original single-link file exclusively during import
+and throughout transfers. It checks the source generation again under the
+lock. A change to the original name or file stops admission to the next scan.
+A read-only Rust description of the same retired settings can still run.
+
+The [signed reentry trial](../tools/rust-qa/prototype/shipping-handover/legacy_reentry.md)
+with this **local debug worker** used two distinct runtime directories,
+empty test folders and separate synthetic HTTP servers. In the
+`df8cb56f` evidence area, `reentry-worker-debug-04` recorded the worker's
+exclusive flock and identical explicit and default profile selection.
+The 3.0.4 editor made 14, zero and 15 requests. It displayed the load
+failure during the lock and preserved the YAML and database. All three
+signed launches and the Rust watcher exited normally. The desktop UID had
+no remaining inotify watches, so the observer checked the visible failure,
+file identity, change times and hashes. No individual read events were recorded.
+
+This protects automatic reentry with the original settings. An explicit
+save in a reinstalled 3.0.4 editor can replace the locked inode during an
+active scan. Keep the old package uninstalled as required by the
+[portable handover](rust/prototype.md#switch-from-the-installed-net-application).
+The five registration trials, interrupted successor imports and WAL
+comparison passed in `import-cases-debug16b` and `newlock-16`. All 43
+worker tests passed. The five inotify unit tests hit the host quota.
+All 46 safe-fs unit tests and 27 handle tests passed with a separate UID
+in a networkless container. All 27 passed in 20 consecutive local runs.
+Two fresh and retained offline source selections agreed. Only the two
+safe-fs source digests changed in the three compiler inventories.
+
+### Windows reader path at 5f8f3644
+
+The fresh encrypted Server 2025 x64 guest in `checks/win-nvda-02`
+reported an English address-step failure before the first focus attempt.
+The PowerShell driver still expected NVDA under the temporary profile
+after the executable moved to the guest's separate program directory.
+The guest acknowledged shutdown and removed the encrypted disk, key and
+scratch. The corrected driver verifies the actual process path and session,
+then reports fixed stage names without field contents. Ten local observer
+tests passed. The native speech check remains open.
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`
