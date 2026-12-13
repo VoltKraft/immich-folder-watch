@@ -1,5 +1,14 @@
 # Private x64 candidate checks
 
+Use the [0.2.1996 packages](candidate-artifacts.md#background-startup-control-at-b97c7ae0)
+as controls for the [background startup correction](../status.md#tray-availability-during-background-startup).
+On each replacement x64 desktop check initial visibility, tray restart,
+activation, login startup, Job Notebook and the installed resource limits.
+Repeat the [Linux import checks](../status.md#packaged-linux-imports-at-b97c7ae0)
+and the Windows guided repeat import. For the isolated Windows share,
+record the first native open error or successful marker read before
+counting any product operations.
+
 Use `9c2f5565` for the [manual first import and large directory controls](../status.md#manual-import-and-crowded-data-directory-at-9c2f5565).
 Run [the three first registration cases and the repeat import](../../tools/rust-qa/prototype/shipping-handover/README.md#lose-the-first-registration-during-an-upload)
 on the replacement. Require a single upload with the alternate data home,

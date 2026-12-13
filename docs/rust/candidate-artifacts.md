@@ -1,5 +1,29 @@
 # Private Rust candidate artifacts
 
+## Background startup control at b97c7ae0
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49072751024)
+and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49072751012)
+passed at `b97c7ae074d6597b6717e45e9852e2de5000a122`.
+All [20 original archives](candidate-b97c7ae0.sha256) matched Actions.
+Both installer inventories and both Flatpak reimports passed.
+The [Linux imports](../status.md#packaged-linux-imports-at-b97c7ae0) and all
+11 installed GNOME limits passed. The [tray startup change](../status.md#tray-availability-during-background-startup)
+requires a new package on both x64 platforms.
+
+| Private package | SHA-256 |
+| --- | --- |
+| Windows x64 MSI 0.2.1996 | `f98386d285e0a5e0dc10e8b8340836d8447e1cc6e85e7a3f7e9d9f49a73007ad` |
+| Windows ARM64 MSI 0.2.1996 (experimental) | `0bbeb567ed39e6a463e260cb7415b55e6e734a59daa7f717f0c57e054d9cb359` |
+| Linux x64 Flatpak | `10bdcfad312977013243d4f4b535d91c833a1243c6167137022d6e451eb2ecfb` |
+| Linux ARM64 Flatpak (experimental) | `7d6adeeb19a6aa842a88de21ee906355279933fedee1f04f4833a100b318a12c` |
+
+The [x64 workspace](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49072751019/artifacts/16659081969)
+matched SHA-256 `5f0e4cc7df5fcff4b4db34e9d4250d3795dc2d5f26932cdb161ba4b6bb44cf2a`.
+The portable ZIP matched `f18aa9221fa2c420d175a63b0e0a28c1e8f21e6000c198f749df42cdb33c12b5`.
+Use x64 ProductCode `{4688EFD3-42AD-54CA-BF50-8BC638429591}` and
+the authenticated 0.2.1986 and 0.1.4 predecessors on separate guests.
+
 ## Manual import control at 9c2f5565
 
 The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49067672207)

@@ -19,8 +19,8 @@ establish that the Rust release package built successfully.
 
 | Experimental target | Required build | Rust release evidence |
 | --- | --- | --- |
-| Windows ARM64 | ARM64 MSI | [Private build and inventory](candidate-artifacts.md#manual-import-control-at-9c2f5565) passed at `9c2f5565` |
-| Linux ARM64 | aarch64 Flatpak | [Private build and reimport](candidate-artifacts.md#manual-import-control-at-9c2f5565) passed at `9c2f5565` |
+| Windows ARM64 | ARM64 MSI | [Private build and inventory](candidate-artifacts.md#background-startup-control-at-b97c7ae0) passed at `b97c7ae0` |
+| Linux ARM64 | aarch64 Flatpak | [Private build and reimport](candidate-artifacts.md#background-startup-control-at-b97c7ae0) passed at `b97c7ae0` |
 
 Keep ARM64 test failures, unavailable environments and untested behavior
 visible as diagnostics. They do not block release on their own. Never
@@ -29,6 +29,12 @@ native acceptance. The [Windows ARM64 observations](#deferred-windows-arm64-test
 remain available for follow-up.
 
 ## Candidate build evidence
+
+The [Linux first and repeat imports](../status.md#packaged-linux-imports-at-b97c7ae0)
+and [all 11 installed GNOME limits](../status.md#installed-gnome-measurements-at-b97c7ae0)
+passed at `b97c7ae0`. The [background startup correction](../status.md#tray-availability-during-background-startup)
+requires four replacement packages and native checks on both x64
+desktops, including the competing imports and Job Notebook.
 
 The [manual first import at 9c2f5565](../status.md#manual-import-and-crowded-data-directory-at-9c2f5565)
 allowed duplicate uploads after registration loss. The corrected
@@ -2673,6 +2679,17 @@ original report is
 [Windows x64 compiler archives](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46257896577).
 
 #### Linux Digest proxy findings
+
+At [b97c7ae0](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49072755748)
+both analyses matched 241 source hashes and completed 40 queries
+without analysis errors. The [Windows result](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49072755748/artifacts/16659077726)
+covered 215 active files and skipped 26 with zero alerts. The
+[Linux result](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49072755748/artifacts/16658744737)
+covered 216 active files and skipped 25. Only the two
+`rust/weak-sensitive-data-hashing` alerts for the MD5 and SHA-256
+responses remained. The Linux gate still failed. The existing
+[compatibility decision](../project.md#m-rust-implementation-20261114) leaves both
+findings open. Neither target reported a cleartext URL.
 
 At [9c2f5565](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49067676108)
 the [Linux SARIF](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49067676108/artifacts/16657372535)

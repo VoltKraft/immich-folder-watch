@@ -1746,6 +1746,150 @@ the next fresh guest.
 | `installation.json` | `5202a5412da36dbcad608d917571b67a6e3a4e2cc8e0ded54122d33c8792df2b` |
 | `native-com1-result.json` | `d8b37b2bcba44ef15e5751f25dbbb1a0cfeda89b499da44aed7d4573c60f57df` |
 
+### Ubuntu native object comparison at 9c2f5565
+
+The [archive reconstruction](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49072750983)
+and [independent link capture](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49072750977)
+ran at `b97c7ae0` using the archived `9c2f5565` inputs. Both sets of
+six checksums matched the authenticated originals, including the
+portable archive, Flatpak bundle and receipt. The two native package
+lists were identical. The link record matched the compiler receipt
+and both shipped executable hashes. It verified 22 SQLite crate files
+and 391 ring files. The worker comparison traced 1,875 SQLite and 90
+ring code sections. It matched 1,777,420 bytes, with 39 linker changes
+and 100,180 relocation bytes accounted for separately. This check covers
+two native libraries in the Linux x64 control.
+
+| Evidence under `b97c7ae0` in `local-1213/checks/` | SHA-256 |
+| --- | --- |
+| `hosted-49072750983/archive.zip` | `f751ea64106dd6ba00b647b7d1f343bbfea4b9b8b39f62360821c64c453aa473` |
+| `hosted-49072750977/archive.zip` | `c7a3d47c4aa384a236a01772a17fce0009f5af5f04413bfccb5c6cf26c628c00` |
+| `hosted-49072750977/link/linked-objects.json` | `1c5013ab3394c6aaabf94784d4780c2a005353c0c19a2713673577fd91777978` |
+
+### Packaged Linux imports at b97c7ae0
+
+The original Linux x64 worker sent one body and received one
+acknowledgement in each [live first import](../tools/rust-qa/prototype/shipping-handover/README.md#lose-the-first-registration-during-an-upload).
+Each restart kept one unchanged file. Both the custom and default
+destinations resisted a competing import when the registration was
+unavailable. The empty registry after a refused first import allowed
+all four ordinary operations beside 4,097 files. The second import
+after a donor edit succeeded in both data homes, preserving existing
+files, their identities and the first registration pair.
+
+The interrupted directory flush and SQLite WAL comparisons passed.
+On the isolated GNOME desktop, the [guided repeat import](../tools/rust-qa/prototype/shipping-handover/README.md#import-an-updated-net-profile-on-gnome)
+from signed 3.0.4 preserved inode 3368 of the unregistered copy. Both
+disconnected cases refused all three operations. After restart the
+scan found four unchanged originals with zero transfers, pending items
+or failures. Windows x64 needs its own run.
+
+| Evidence under `b97c7ae0` in `local-1213/checks/` | SHA-256 |
+| --- | --- |
+| `import-cases/first-claim.json` | `5b0d270027fd2dcdbf4af7b44e5166db21d8d928cd10effedefc2e7507ee2771` |
+| `import-cases/manual-claim.json` | `5247e6041101687359cbbcbdbc1f3dc707ad9db66199be6b3d5d8e31ca63181e` |
+| `import-cases/crowded-claim.json` | `0aed8f30cd726ca977a4125ffcafe5ee595518dd5329aaac4f387bf665266d9c` |
+| `import-cases/repeat-claim.json` | `c692af60b940c491eb7a07b3756dfa78901daf60ea5a3a9212ec0121b55b31ed` |
+| `successor-flush.json` | `1e71bedd96dcb004b7c33633600d2fee0facd41a6fdd6e7b7e551ceb08382a6f` |
+| `successor-wal.json` | `7d6507f680deb72359bbd1a14aa882c859dc18c50fa22a32a0cef29f1dfe6ab1` |
+| `guided-second/result.json` | `04da5284dbacedc397a1ed5eb303056e2d605805ea93c9342ab220b32e9d258c` |
+
+### Tray availability during background startup
+
+Review of `b97c7ae0` found two independent reads of tray availability.
+A change between them could leave the controller reporting a visible
+window while the GUI thread waited for activation. The reverse order
+could open a window while the controller reported it hidden. This was
+a source review finding. No native timing reproduction was recorded.
+
+At `2f3e1dc6` the lifecycle, visibility hint and initial wait use one
+tray result. An initial refusal opens the window. An immediate change
+after that first decision keeps the current visibility until an explicit
+action. Both startup orders and foreground launch passed with the real
+control channel. All 82 desktop tests and Clippy passed.
+
+The locally built editor ran with the packaged `b97c7ae0` worker and
+Job Notebook on private GNOME displays. The hidden notebook job, tray
+operations, XDG startup toggle and restart passed. The separate tray
+restart observer reached the final report and failed to read a package
+receipt beside the local build. Its rerun used both original executables
+and the actual compiler receipt from `b97c7ae0`. It recorded three watcher
+starts and stops and three assignments to the saved album. That rerun
+covers the package before the startup change. Repeat with the replacement
+on GNOME and the local Windows x64 guest.
+
+| Evidence under `b97c7ae0` in `local-1213/checks/` | SHA-256 |
+| --- | --- |
+| `tray-debug-notebook/result.json` | `7570fd8441326898794dfb03211caaca67e9d36b29b7529a88d75f3e4ee505ac` |
+| `tray-debug-autostart/result.json` | `999ba77722dcbf0497773ad75424484d9cadfb02751adc031a42aadef141712a` |
+| `tray-debug-tray/result.json` | `7c073b8d503025194883bbdcd018347e65520d071cdbbef52c3740136b53aac5` |
+| `tray-restart/result.json` | `b8fd433c775bac8d690a3fd2707d0c76c6e8f586858ae5d7bbbf43620486bb6b` |
+
+### Source diagnostics after b97c7ae0
+
+The [native .NET Flatpak checks](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49072755763)
+both failed to read commit `275e7101`. During the build GitHub replaced
+the temporary merge reference with `558f4f2f`. Both commits had the
+same parents and Git tree `ca6718e608552249b2cb1d6c0eeac29ee9d1c1e3`,
+also the exact tree of the PR head `b97c7ae0`. The [workflow](development.md#ci)
+at `f7f18533` pins that head only for an identical tree and verified
+second parent in the same repository. The six local Git scenarios, 11
+candidate preparation tests and actionlint passed. The two native builds
+need a new PR run.
+
+The [local CodeQL diagnostic](../tools/codeql-rust/non_unique.ql)
+checked the `9c2f5565` database against all 241 Git files. With 2,500 MB
+the query exhausted its Java heap. After guest shutdown it completed
+with 6,000 MB. The only two positions with conflicting inferred types
+were the worker sequence initial value and the XCB test window handle.
+Each reference to `NonZero::MIN` had 12 integer type candidates.
+See `local-1213/checks/types-linux/results/non-unique.csv` under that
+revision (SHA-256 `9990c4351e48594f5978c25d66da0d7efd22affa92903d3c9c227e3ec703f1f6`).
+At `b53d6ad0` the XCB and Win32 tests construct typed nonzero example
+handles. The worker sequence and all CodeQL acceptance rules remain
+unchanged. Check both targets independently on the next run.
+
+### Installed GNOME measurements at b97c7ae0
+
+The [four private packages](rust/candidate-artifacts.md#background-startup-control-at-b97c7ae0)
+built together. All 20 original archives matched their Actions digests.
+The independent x64 Flatpak reimport verified 13 files, 346 Cargo
+packages, five fonts, 1,809 original notices and 460 SPDX packages.
+The independent inventory SHA-256 was
+`60fc6d6a77e55b5efc316e0279281a14662f173d8f40f537c2179a2b1f5c6627`.
+The x64 MSI inventory matched all ten entries and rejected the four
+altered controls. The Windows source archive passed offline preparation
+on Linux. Native Windows compilation and both installed desktops on
+the replacement remain open.
+
+The [product comparison](../tools/rust-qa/performance/product/README.md)
+ran on private GNOME and Xwayland with the installed signed 3.0.4
+reference and installed Rust Flatpak. Each had three trials with two
+100,000-file launches per trial. No VM, builds or package downloads
+ran during measurement. An earlier setup attempt could not confirm
+the download pause and took no measurements. The downloader resumed
+after the successful comparison. The host still reported inotify
+exhaustion. The compositor closed during teardown.
+
+All 11 limits passed with none missing. Startup took 309.091 ms. While
+scanning, the 95th percentile for closing was 19.734 ms (limit 22.786)
+and reopening took 8.835 ms (limit 33.388). Visible and hidden idle
+CPU use was 0.200% and 0.067% of one core, respectively. Median RSS was
+139.922 and 139.930 MiB. Both idle observations recorded zero render
+passes and zero damage rectangles. This is the first passing installed
+comparison in this series. Repeat after the tray change.
+
+The manifest at `local-1213/checks/gnome-budget/probe-pair-01/evidence.sha256`
+under `b97c7ae0` verified again. Its SHA-256 was
+`5b8d661cdab7a0f974699d5658dada7061d55a1f6952b201bbff5d4c4c958ced`.
+The result SHA-256 was
+`c1ea1a7ea6e3dff01423e718dd2d94b56b02ab6cdd9528278b55d48597fac07d`.
+
+The [two CodeQL analyses](rust/acceptance.md#linux-digest-proxy-findings)
+at this revision finished with zero analysis errors. Windows passed.
+The Linux gate failed on both open protocol findings. This predates
+`b53d6ad0`, so the clean extraction cannot be attributed to that change.
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

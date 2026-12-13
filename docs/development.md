@@ -922,7 +922,11 @@ analysis of this public open-source repository on GitHub. Its Rust extractor
 selects 1.99.0. The workspace builds with the compiler in
 `rust/rust-toolchain.toml`. Each Actions artifact contains the SARIF results,
 extractor log, semantic coverage and a summary with source hashes and reported
-alerts. Incomplete coverage, a CodeQL database quality warning, a reported
+alerts. If the type inference consistency diagnostic reports conflicting
+certain types, the [diagnostic query](../tools/codeql-rust/non_unique.ql)
+also writes `non-unique.csv` with source coordinates, node classes and
+the competing types. The original SARIF remains the input to verification.
+Incomplete coverage, a CodeQL database quality warning, a reported
 security alert or an analysis error fails the check. These jobs use a read-only
 repository token and retain the artifacts for 14 days. GitHub's existing default code scanning operates
 independently. [CLI terms](https://github.com/github/codeql-cli-binaries/blob/v2.27.5/LICENSE.md)
