@@ -76,6 +76,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Switching the Rust desktop between English and German now updates the last scan error, monitoring startup messages and permission results in the activity log. Folder names and API permission names stay unchanged.
+
 - A requested scan in the Rust desktop now waits for the worker to finish before announcing success. A scan that times out with files still pending reports only the problem.
 
 - The Rust desktop now shows scan counts in German when you select German. The last scan, status and desktop activity entries change language even while monitoring is paused.

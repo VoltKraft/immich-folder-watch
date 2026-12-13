@@ -381,6 +381,11 @@ enum DotnetReturn {
     Failed(String),
 }
 
+enum SyncError {
+    Exit(DesktopText),
+    File(String, Option<(u64, u64)>),
+}
+
 pub struct App {
     desktop: Desktop,
     pending_command: PendingCommand,
@@ -392,7 +397,7 @@ pub struct App {
     paused: bool,
     restore_on_rejection: bool,
     watch_start_error: Option<&'static str>,
-    apply_note: Option<(String, bool)>,
+    apply_note: Option<(DesktopText, bool)>,
     worker: PathBuf,
     updates: Option<serde_json::Value>,
     update_check: Option<Running>,
@@ -438,7 +443,7 @@ pub struct App {
     last_tray_status: Option<TrayStatus>,
     transfer: Option<DesktopText>,
     active_transfer: Option<controller::LiveTransfer>,
-    sync_error: Option<(String, Option<(u64, u64)>)>,
+    sync_error: Option<SyncError>,
     last_sync: Option<String>,
     autostart: Option<LoginSettings>,
     #[cfg(target_os = "linux")]
@@ -861,16 +866,19 @@ impl App {
         if inspect_while_watching {
             self.inspection = Some(process);
             if request == Action::CheckBeforeApply {
-                self.apply_note = Some((self.status.source.clone(), false));
+                self.apply_note = Some((self.status.clone(), false));
             }
         } else {
             self.running = Some(process);
         }
     }
     pub(crate) fn notice(&mut self, text: String, error: bool) {
+        self.show_notice(DesktopText::message(text), error);
+    }
+    fn show_notice(&mut self, text: DesktopText, error: bool) {
         self.error = error;
-        self.status = DesktopText::message(text.clone());
-        self.add_log(text);
+        self.status = text.clone();
+        self.push_log(text);
     }
     fn watching(&self) -> bool {
         self.running
@@ -888,14 +896,10 @@ impl App {
                 .all(|run| run.action == Action::Watch || run.action.is_connection_check())
     }
     fn add_log(&mut self, text: String) {
-        let mut text = text;
-        if let Some((end, _)) = text.char_indices().nth(8192) {
-            text.truncate(end);
-            text.push('…');
-        }
         self.push_log(DesktopText::message(text));
     }
-    fn push_log(&mut self, text: DesktopText) {
+    fn push_log(&mut self, mut text: DesktopText) {
+        text.limit_log_entry();
         if self.log.len() == 500 {
             self.log.pop_front();
         }
@@ -972,7 +976,7 @@ impl App {
                     ));
                 }
                 Err(error) => {
-                    self.apply_note = Some((error.clone(), true));
+                    self.apply_note = Some((DesktopText::message(error.clone()), true));
                     self.notice(error, true);
                 }
             }
@@ -1132,29 +1136,26 @@ impl App {
         match result {
             Err(error) => {
                 let german = self.german();
-                let mut message = error;
+                let context = if action == Action::Watch {
+                    self.watch_start_error.take()
+                } else {
+                    None
+                };
+                let message = DesktopText::diagnostic(error, context);
                 if action == Action::ExportForDotnet || after_watch == Some(Action::ExportForDotnet)
                 {
-                    self.dotnet_return = DotnetReturn::Failed(message.clone());
+                    self.dotnet_return = DotnetReturn::Failed(message.source.clone());
                     self.autostart = None;
                 }
                 match action {
                     Action::Watch | Action::Scan => {
-                        if action == Action::Watch
-                            && let Some(context) = self.watch_start_error.take()
-                        {
-                            message = format!(
-                                "{} {}",
-                                crate::language::text(german, context),
-                                crate::language::check_message(german, &message),
-                            );
+                        if context.is_some() {
                             self.apply_note = Some((message.clone(), true));
                         }
                         // A failed one-shot scan can publish the specific file error before
                         // exiting with a generic process diagnostic. Keep that report.
                         if action != Action::Scan || !received_report || self.sync_error.is_none() {
-                            self.sync_error =
-                                Some((crate::language::check_message(german, &message), None));
+                            self.sync_error = Some(SyncError::Exit(message.clone()));
                         }
                         if action == Action::Watch {
                             self.notifications
@@ -1166,7 +1167,7 @@ impl App {
                     }
                     _ => {}
                 }
-                self.notice(message, true);
+                self.show_notice(message, true);
                 if restore && !self.quit_after_work {
                     // The draft retains the revision of the previous saved settings.
                     // The new writer checks that revision before starting a scan.
@@ -1214,7 +1215,7 @@ impl App {
     fn invalidate_access(&mut self) {
         self.access = PermissionCheck::Unchecked;
         if let Some((message, _)) = self.apply_note.take()
-            && self.status.source == message
+            && self.status.source == message.source
         {
             self.status = DesktopText::default();
             self.error = false;
@@ -1390,7 +1391,7 @@ impl App {
                         if let (Some(name), Some(state)) =
                             (permission["name"].as_str(), permission["state"].as_str())
                         {
-                            self.add_log(format!("{name} · {state}"));
+                            self.push_log(DesktopText::permission(name, state));
                         }
                     }
                 }
@@ -1414,7 +1415,7 @@ impl App {
                     let counts = report["operation"]["processed"]
                         .as_u64()
                         .zip(report["operation"]["total"].as_u64());
-                    (error.to_owned(), counts)
+                    SyncError::File(error.to_owned(), counts)
                 });
                 let summary = media_summary(&report);
                 if let Some(errors) = report["errors"].as_array() {
@@ -1497,7 +1498,7 @@ impl App {
             || self.lifecycle.shutdown() != Shutdown::Running
             || self.lifecycle.window_intent() == desktop_lifecycle::WindowIntent::HiddenByUser;
         self.graphics_notice = true;
-        self.add_log(crate::language::text(self.german(), "Graphics device lost").to_string());
+        self.add_log("Graphics device lost".into());
         !self.suspended
     }
 
@@ -1787,11 +1788,18 @@ impl App {
                 tr(ui, "of"),
                 active.total
             ));
-        } else if let Some((error, counts)) = &self.sync_error {
+        } else if let Some(error) = &self.sync_error {
             ui.strong_label(tr(ui, "Sync error"));
-            ui.label(self.sync_error_text(error).as_ref());
-            if let Some((processed, total)) = counts {
-                ui.label(format!("({processed} {} {total})", tr(ui, "of")));
+            match error {
+                SyncError::Exit(message) => {
+                    ui.label(message.display(german));
+                }
+                SyncError::File(message, counts) => {
+                    ui.label(self.sync_error_text(message).as_ref());
+                    if let Some((processed, total)) = counts {
+                        ui.label(format!("({processed} {} {total})", tr(ui, "of")));
+                    }
+                }
             }
         } else {
             ui.label(tr(ui, "Inactive"));
@@ -2658,15 +2666,15 @@ impl eframe::App for App {
                 ui.label(tr(ui, "Check your desktop notification settings. You can read the latest status in Overview."));
             }
             if let Some((message, failed)) = &self.apply_note
-                && self.status.source != *message
+                && self.status.source != message.source
             {
                 if *failed {
                     ui.colored_label(
                         ui.visuals().error_fg_color,
-                        crate::language::check_message(german, message),
+                        crate::language::check_message(german, message.display(german)),
                     );
                 } else {
-                    ui.label(tr(ui, message));
+                    ui.label(message.display(german));
                 }
             }
             ui.horizontal_wrapped(|ui| {

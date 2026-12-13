@@ -4,7 +4,59 @@ import tempfile
 from types import SimpleNamespace
 import unittest
 
-from gnome_scan_notification import BODY, COMPLETED, check_posts, notice, posted, still_writing
+from gnome_scan_notification import (
+    BODY, COMPLETED, ScanLabels, check_posts, notice, paused_report, posted, still_writing,
+)
+
+
+EN = 'scan ended with pending or failed files'
+DE = 'Der Scan endete mit ausstehenden oder fehlgeschlagenen Dateiübertragungen.'
+
+
+def overview(*labels):
+    def label(value):
+        return SimpleNamespace(get_role_name=lambda: 'label', get_name=lambda: value)
+    return SimpleNamespace(nodes=lambda: map(label, labels), access_error=RuntimeError)
+
+
+class PausedDiagnostic(unittest.TestCase):
+    def test_selected_language_requires_its_own_heading_reason_and_pending_summary(self):
+        for language, heading, reason, scan in [
+                (ScanLabels(), 'Sync error', EN, 'Last scan'),
+                (ScanLabels(True), 'Synchronisationsfehler', DE, 'Letzter Durchlauf'),
+                (ScanLabels(), 'Sync error', EN, 'Last scan')]:
+            counts = language.worker(pending=1)
+            ui = overview(EN, heading, reason, scan, counts, 'Activity log', EN)
+            self.assertEqual(paused_report(ui, language), dict(heading=heading, reason=reason, report=counts))
+
+    def test_only_the_two_exact_old_revisions_keep_the_english_diagnostic(self):
+        for revision, reason, count in [
+                ('fea47882d9e42d8743e26b331e1b099eb1ec18bf', EN, '1 pending'),
+                ('f6f4ace62809893b0fc46ecdb1e3546f495e6058', EN, '1 ausstehend'),
+                ('f6f4ace62809893b0fc46ecdb1e3546f495e6059', DE, '1 ausstehend'),
+                ('fea47882', DE, '1 ausstehend'), (None, DE, '1 ausstehend')]:
+            with self.subTest(revision=revision):
+                language = ScanLabels(True, revision)
+                def read(text):
+                    return paused_report(overview('Synchronisationsfehler', text, 'Letzter Durchlauf',
+                                                  language.worker(pending=1)), language)
+                self.assertIn(count, read(reason)['report'])
+                self.assertIsNone(read(DE if reason == EN else EN))
+
+    def test_never_accepts_the_footer_activity_log_or_partial_tree(self):
+        language = ScanLabels(True)
+        heading, scan, counts = 'Synchronisationsfehler', 'Letzter Durchlauf', language.worker(pending=1)
+        for labels in [(DE,), (heading,), ('Sync error', DE, scan, counts),
+                       (heading, EN, DE, scan, counts), ('Aktivitätsprotokoll', heading, DE, scan, counts),
+                       (heading, DE, 'Activity log', scan, counts), (heading, DE, scan, language.worker()),
+                       (scan, counts, heading, DE), (DE, heading, EN, scan, counts, 'Aktivitätsprotokoll', DE)]:
+            with self.subTest(labels=labels):
+                self.assertIsNone(paused_report(overview(*labels), language))
+        ui = overview()
+        def stale():
+            raise RuntimeError('retired AT-SPI object')
+        ui.nodes = stale
+        self.assertIsNone(paused_report(ui, language))
 
 
 def notify(body, sender=':1.42'):

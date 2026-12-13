@@ -284,6 +284,12 @@ The three-second limit expires with one pending file and zero file errors.
 Check the worker exit, empty upload history, unchanged database and
 one synchronization warning. The control also announces completion.
 
+Before retrying, switch to German, then back to English. Compare the
+error immediately below **Sync error** and the counts below **Last scan**
+in both languages. On `f6f4ace6` use `pending-scan` to see the English
+diagnostic under the German heading even though the counts are translated.
+Reload the saved settings and verify that monitoring remains paused.
+
 After the writer closes, a second manual scan must upload the final bytes
 once and report completion once. Check the original editor's entire
 notification stream again after Quit. The ordinary trial without

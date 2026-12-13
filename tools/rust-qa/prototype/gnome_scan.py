@@ -5,6 +5,8 @@ from dataclasses import dataclass
 # The reserve control and archived candidate packages translated only the
 # heading and pending-recheck note. Unknown revisions must use localized counts.
 ENGLISH_COUNTS = {
+    '182d21a443d1ee9abe0ae5043bfc22d1c87e9c1d',
+    '6fb3f71156456944769cf20107ff49a8e343a022',
     'e581dd7649281132d55694a34c761c8917df1f6a',
     '77569b9fdd139e4f13fece40d4d0cf8a87a6ce1e',
     'dab7a4d5637924fb013f96e0e300b31bbb11ae06',

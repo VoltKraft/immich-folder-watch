@@ -1437,10 +1437,35 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
         type_field('Local folder', str(disappearing))
         peer.vanish_source, peer.vanish_after_checks = disappearing, 2
         click('Save and apply')
-        control('Settings were saved, but monitoring could not start.', ('label',), prefix=True)
+        from gnome_scan import ENGLISH_COUNTS, ScanLabels, read_last_scan, packaged_revision
+        previous_diagnostics = packaged_revision(exe) in ENGLISH_COUNTS | {'f6f4ace62809893b0fc46ecdb1e3546f495e6058'}
+        prefix = 'Settings were saved, but monitoring could not start.'
+        failure = control(prefix, ('label',), prefix=True).get_name()
         assert not disappearing.exists() and worker_pid() is None
         stored = json.loads(subprocess.check_output([str(worker), '--profile', str(profile), 'describe']))
         assert any(s['path'] == str(disappearing) for s in stored['sources'])
+        if not previous_diagnostics:
+            click('Settings')
+            select('Language', 'Deutsch')
+            click('Übersicht')
+            localized = 'Die Einstellungen wurden gespeichert. Die Überwachung konnte nicht starten.'
+            control(localized, ('label',), prefix=True)
+            snapshot('startErrorGerman')
+            labels = [value for role, value in reports['startErrorGerman'] if role == 'label']
+            error = labels[labels.index('Synchronisationsfehler') + 1]
+            source = next(i for i, folder in enumerate(stored['sources']) if folder['path'] == str(disappearing))
+            field = f'watch.sources[{source}].path'
+            assert failure == f'{prefix} {field} does not exist: {disappearing}'
+            assert error == f'{localized} Der Ordner „{disappearing}“ ({field}) ist nicht vorhanden.'
+            assert not any(s.startswith(prefix) for s in labels)
+            click('Einstellungen')
+            select('Sprache', 'English')
+            click('Overview')
+            control(failure, ('label',))
+            click('Reload saved profile')
+            click('Reload saved settings')
+            control('Profile opened', ('label',))
+            assert worker_pid() is None
         disappearing.with_suffix('.moved').rename(disappearing)
         stale = subprocess.run([str(worker), '--profile', str(profile), 'watch', '--expect-revision',
                                 state['revision']], input='', text=True, capture_output=True, timeout=10)
@@ -1522,7 +1547,6 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
                 event.set()
             server.transfer_gate = None
         from types import SimpleNamespace
-        from gnome_scan import ScanLabels, read_last_scan
         en, de = ScanLabels(), ScanLabels.german_editor(exe)
         overview = SimpleNamespace(nodes=nodes, access_error=GLib.Error)
         def completed_scan(language):
@@ -1539,6 +1563,8 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
         click('Übersicht')
         german_scan = wait_for(lambda: completed_scan(de), 'last completed scan after switching to German')
         snapshot('bidirectionalGerman')
+        permission = 'asset.upload · ' + ('Passed' if previous_diagnostics else 'Erfolgreich')
+        assert ('label', permission) in reports['bidirectionalGerman']
         click('Einstellungen')
         click('Änderungen speichern')
         control('Konfiguration gespeichert', ('label',))

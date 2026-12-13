@@ -497,11 +497,37 @@ pub(crate) fn file_error_guidance(
     }
 }
 
-/// Localize the fixed access-check sentences from the worker. HTTP status and
-/// the probed API route remain visible across languages.
+/// Localize known worker diagnostics. Keep the source index and path,
+/// HTTP status and probed API route intact across languages.
 pub(crate) fn check_message(german: bool, message: &str) -> String {
     if !german {
         return message.into();
+    }
+    if message == "watch.sources must contain at least one source." {
+        return "Füge mindestens einen Ordner hinzu.".into();
+    }
+    if let Some((index, reason)) = message
+        .strip_prefix("watch.sources[")
+        .and_then(|tail| tail.split_once("]."))
+        && !index.is_empty()
+        && index.bytes().all(|c| c.is_ascii_digit())
+    {
+        if let Some(path) = reason.strip_prefix("path does not exist: ") {
+            return format!(
+                "Der Ordner „{path}“ (watch.sources[{index}].path) ist nicht vorhanden."
+            );
+        }
+        match reason {
+            "path is required." => {
+                return format!("Gib einen Ordnerpfad für watch.sources[{index}].path an.");
+            }
+            "extensions must contain at least one file extension." => {
+                return format!(
+                    "Gib mindestens eine Dateiendung für watch.sources[{index}].extensions an."
+                );
+            }
+            _ => {}
+        }
     }
     if let Some(suffix) = message.strip_prefix("Immich did not accept the proposed connection, key or required permissions; settings were preserved") {
         return format!("Immich hat die Verbindung, den Schlüssel oder eine erforderliche Berechtigung abgelehnt{suffix}. Die bisherigen Einstellungen wurden beibehalten.");
@@ -755,6 +781,32 @@ mod tests {
             assert!(translated.contains(detail));
             assert_eq!(text(true, error), translated);
             assert_eq!(check_message(false, error), error);
+        }
+    }
+
+    #[test]
+    fn german_folder_diagnostics_preserve_indices_and_the_entire_path() {
+        let error =
+            "watch.sources[12].path does not exist: D:\\Bilder\\].path does not exist: 世界";
+        assert_eq!(
+            check_message(true, error),
+            "Der Ordner „D:\\Bilder\\].path does not exist: 世界“ (watch.sources[12].path) ist nicht vorhanden."
+        );
+        assert_eq!(check_message(false, error), error);
+        for raw in [
+            "watch.sources[].path is required.",
+            "watch.sources[abc].path is required.",
+            "watch.sources[1].other",
+        ] {
+            assert_eq!(check_message(true, raw), raw);
+        }
+        for raw in [
+            "watch.sources must contain at least one source.",
+            "watch.sources[0].path is required.",
+            "watch.sources[1].extensions must contain at least one file extension.",
+        ] {
+            assert_ne!(check_message(true, raw), raw);
+            assert_eq!(check_message(false, raw), raw);
         }
     }
 

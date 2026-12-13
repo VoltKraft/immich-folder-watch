@@ -78,7 +78,8 @@ class ScanReport(unittest.TestCase):
             exe = Path(tmp)/'immich-folder-watch'
             revision = exe.with_name('REVISION.txt')
             self.assertEqual(ScanLabels.german_editor(exe).worker(), DE)
-            for value in ('fea47882d9e42d8743e26b331e1b099eb1ec18bf', 'e581dd7649281132d55694a34c761c8917df1f6a'):
+            for value in ('fea47882d9e42d8743e26b331e1b099eb1ec18bf', 'e581dd7649281132d55694a34c761c8917df1f6a',
+                          '182d21a443d1ee9abe0ae5043bfc22d1c87e9c1d', '6fb3f71156456944769cf20107ff49a8e343a022'):
                 revision.write_text(value + '\n')
                 de = ScanLabels.german_editor(exe)
                 self.assertEqual(de.worker(unchecked=1), EN+UNCHECKED)

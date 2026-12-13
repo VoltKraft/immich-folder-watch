@@ -454,6 +454,36 @@ pub(crate) struct DesktopText {
 }
 
 impl DesktopText {
+    pub fn permission(name: &str, state: &str) -> Self {
+        Self {
+            source: format!("{name} · {state}"),
+            german: Some(format!("{name} · {}", crate::language::text(true, state))),
+        }
+    }
+
+    pub fn diagnostic(message: String, context: Option<&str>) -> Self {
+        let german = crate::language::check_message(true, &message);
+        match context {
+            Some(prefix) => Self {
+                source: format!("{prefix} {message}"),
+                german: Some(format!("{} {german}", crate::language::text(true, prefix))),
+            },
+            None => Self {
+                source: message,
+                german: Some(german),
+            },
+        }
+    }
+
+    pub fn limit_log_entry(&mut self) {
+        for line in std::iter::once(&mut self.source).chain(self.german.iter_mut()) {
+            if let Some((end, _)) = line.char_indices().nth(8192) {
+                line.truncate(end);
+                line.push('…');
+            }
+        }
+    }
+
     pub fn message(source: String) -> Self {
         Self {
             source,
@@ -739,6 +769,55 @@ mod tests {
         source.insert("mode".into(), json!("sync"));
         suggestion.mode_changed(source);
         assert_eq!(source["albumName"], "Upload");
+    }
+
+    #[test]
+    fn permission_log_preserves_the_api_name_across_language_changes() {
+        for (state, translated) in [
+            ("Passed", "Erfolgreich"),
+            ("Failed", "Fehlgeschlagen"),
+            ("Skipped", "Übersprungen"),
+        ] {
+            let entry = DesktopText::permission("asset.upload", state);
+            assert_eq!(entry.display(true), format!("asset.upload · {translated}"));
+            assert_eq!(entry.display(false), format!("asset.upload · {state}"));
+        }
+    }
+
+    #[test]
+    fn exit_diagnostics_follow_the_draft_language_without_changing_the_reason() {
+        let pending = "scan ended with pending or failed files";
+        let scan = DesktopText::diagnostic(pending.into(), None);
+        assert_eq!(
+            scan.display(true),
+            "Der Scan endete mit ausstehenden oder fehlgeschlagenen Dateiübertragungen."
+        );
+        assert_eq!(scan.display(false), pending);
+
+        let cause = "München/photos.jpg: unavailable";
+        for prefix in [
+            "Settings were saved, but monitoring could not start.",
+            "Monitoring could not resume with the previous settings.",
+        ] {
+            let watch = DesktopText::diagnostic(cause.into(), Some(prefix));
+            let english = format!("{prefix} {cause}");
+            assert_ne!(watch.display(true), english);
+            assert!(watch.display(true).ends_with(cause));
+            assert_eq!(watch.display(false), english);
+        }
+    }
+
+    #[test]
+    fn bilingual_log_entries_keep_the_character_limit_in_each_language() {
+        let mut line = DesktopText::diagnostic(
+            "画".repeat(8192),
+            Some("Monitoring could not resume with the previous settings."),
+        );
+        line.limit_log_entry();
+        for german in [true, false] {
+            assert_eq!(line.display(german).chars().count(), 8193);
+            assert!(line.display(german).ends_with("画…"));
+        }
     }
 
     #[test]

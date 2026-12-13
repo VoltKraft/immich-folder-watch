@@ -4707,6 +4707,51 @@ under the `fea47882` local evidence. Packaged checks remain separate.
 | `scan-dev-switch-02/result.json` | `8bc0797a005739988b12a1e294a72710ab7180360107b60e0b6a01c4d521ba07` |
 | `scan-dev-album-02/result.json` | `41f8985674ed180327275c893c76c83ab1d500cb3abba2f7fdbf461527e073e7` |
 
+### Packaged scan and import controls at f6f4ace6
+
+The extracted Linux x64 package at `f6f4ace62809893b0fc46ecdb1e3546f495e6058`
+passed all six ordinary and four large import cases. The three eligible
+134,397,952-byte databases uploaded once on the first scan and never
+on the second. The substituted copy blocked both scans. Donors were
+preserved. The following evidence is under the revision's `local-1213`.
+
+During the changing-file trial the packaged editor sent one warning
+and one completion on the subsequent successful scan. After switching
+to German the counts changed language. The diagnostic immediately
+under **Synchronisationsfehler** remained in English. A review of
+the original watcher startup failure found the same early choice of
+language in its saved diagnostic. The development editor also showed
+English permission results under **Aktivitätsprotokoll**.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `imported-tombstone-ordinary-01.json` | `e7ff7eca4161421f36a4ee9a575dde4d06a482bb24445c1aa83a08cdf33e2e49` |
+| `imported-tombstone-large-01.json` | `3a9c9396e471aac3b006a84582359355dfecf8984e03b5371cc59e60aca084f9` |
+| `gnome-pending-scan-01/result.json` | `eeb0cb7075880ee1ab418230669311a9b7de8d91f58b4dc5e79f96fbff581fac` |
+
+### Switching the language of a failed scan after f6f4ace6
+
+The desktop keeps both renderings of worker exit messages, permission
+results and monitoring startup context. A reported file error keeps
+its original path and operation counts. The existing portal and album
+guidance still uses the reported file diagnostic. The graphics loss entry
+uses the current display language. The earlier GNOME controls at
+`182d21a4` and `6fb3f711` now select their original English counters.
+
+With the same extracted `fea47882` worker and a new development editor,
+GNOME showed the pending diagnostic and the counters in English, German
+and English again. The saved settings were reloaded with monitoring
+still paused. There was one warning for the incomplete scan and one
+completion after the retry. All 101 desktop tests, formatting, Clippy
+and 35 GNOME driver tests passed. Files below are in the `fea47882`
+local evidence. The new packages require their own checks.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `scan-labels-dev-05/SHA256SUMS` | `ef664111f5b912e5fe70dd8c645a134e6e481ff54c36d7c8259ff6c701269a43` |
+| `scan-labels-dev-05/source.sha256` | `aa28242a9c2f2ab2c71dcd088106a266b140b6932c9ceba891a8af4a9e26511c` |
+| `scan-dev-pending-05/result.json` | `82a447724282ec13090278dbe8e28a695832cffae019a0c008753f74f5b4e0db` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`
