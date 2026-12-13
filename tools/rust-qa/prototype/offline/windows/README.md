@@ -258,6 +258,23 @@ programs has a separate result. Different DEFLATE implementations such as
 zlib and zlib-ng can encode identical members differently. Preserve both
 archive hashes and report the native result independently.
 
+### Offline inputs for `77569b9f`
+
+In the candidate procedure above set `revision` to
+`77569b9fdd139e4f13fece40d4d0cf8a87a6ce1e`. The two
+[Windows archives](../../../../../docs/rust/candidate-artifacts.md#first-installer-with-the-rust-process-guard-at-77569b9f)
+restored 475 registry archives and the original source receipt on Linux.
+Two independent staging directories gave identical inputs and DVD
+images. The native compiler run is still required. Use the separate
+[installer build](../../msi/offline-msi.md) to check the final MSI
+from the original payload.
+
+| File in `77569b9/offline/windows-current` | SHA-256 |
+| --- | --- |
+| `candidate-media/compiler.iso` | `21d1660c65e6c5f037c3d349c6b4f7319ce0858df96e200ee7a4d5e38658964b` |
+| `candidate-media/files/inputs.json` | `96b3e6d363111c2d7f418eb24f466ad3be5675821aa4ac393cb753ac9ea5da8a` |
+| `media-comparison.json` | `627347e03e29b5688376dd18c5936459bdb341de87c507a74dedef2ed31ad8ed` |
+
 ### Offline inputs for `0bbaf0d7`
 
 Windows run `49053375310` produced both inputs. The package receipt in

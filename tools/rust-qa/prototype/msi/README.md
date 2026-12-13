@@ -61,6 +61,9 @@ Get-FileHash C:\IFW\rebuilt\prototype.msi -Algorithm SHA256
 Compare the digest with both recorded builds. This compiles the embedded
 [process check](process-guard.md) twice. To check the three portable
 programs separately use the x64 source kit's `replay.py --compile` procedure.
+For `77569b9f`, the [disconnected x64 installer comparison](offline-msi.md)
+prepares a private input disc with the complete Git history, original
+portable payload, WiX SDK and tools from the separate cold build.
 
 The [WiX custom action](https://docs.firegiant.com/wix/schema/wxs/customaction/)
 uses a [Windows Installer type 1 DLL](https://learn.microsoft.com/en-us/windows/win32/msi/custom-action-type-1)

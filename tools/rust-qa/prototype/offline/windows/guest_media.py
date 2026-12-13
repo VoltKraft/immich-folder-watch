@@ -32,6 +32,10 @@ FROZEN_DRIVER_HASHES = {
     'guest_checkout.py': '6c4a622b534f44d0b9cf6b786e6228d76f94c3e733e3fb1edda25aeda63cf2a6',
 }
 FROZEN_CANDIDATES = {
+    '0bbaf0d7ec7cb127a6aab2251c7729a70b2f4d4b': (
+        'a27ed56cdd5daec3ffef18de9f3347d4b23573fd',
+        {**FROZEN_DRIVER_HASHES,
+         'guest_checkout.py': '78255eb4be1d6f09c0df19740de4e6fa7c7c50ee9fb0d4e6264fbbd419261e21'}),
     '182d21a443d1ee9abe0ae5043bfc22d1c87e9c1d': (FROZEN_DRIVER, FROZEN_DRIVER_HASHES),
     'a531bdfd6b57fc6ccd0288ec58f2847142db4e78': (FROZEN_DRIVER, FROZEN_DRIVER_HASHES),
     '08551812640401294e09668d7d0e70f6f52bc3ea': (
@@ -40,6 +44,10 @@ FROZEN_CANDIDATES = {
          'guest_checkout.py': '7a60372f94b59a4f6d9225a52aad60cd32bc6efca004036c7e86373bad6478e4'}),
 }
 CANDIDATES = {
+    '77569b9fdd139e4f13fece40d4d0cf8a87a6ce1e': dict(
+        sources='df9797459d6d5676fb90755150a83e42ab5ceb687aff44aef61cb2faa34f09d7',
+        reference='523ac30e9f3dbbdaba9b5f4006a0d4b38f39d5690e7d06f4a26225c76053ed7a',
+        portable='35cdd2a727718efb90d921b86c085a0c020af2f4d057722f9625eaf711a93922'),
     '182d21a443d1ee9abe0ae5043bfc22d1c87e9c1d': dict(
         sources='1ddb78d1084c4bfde3ab81808dd7ad5efae6515629ba7680d58abee487993aae',
         reference='7f18630fdeaab263bc59a03e1af7b20c285060b4ba983076338e58703c63cb62',

@@ -61,6 +61,9 @@ class Build:
 
 HISTORICAL = Build(REV, DVD_SHA, INPUT_SHA, PORTABLE_SHA, REFERENCE_SHA, Path('offline/isolated'))
 CANDIDATE_MEDIA = {
+    '77569b9fdd139e4f13fece40d4d0cf8a87a6ce1e': (
+        '21d1660c65e6c5f037c3d349c6b4f7319ce0858df96e200ee7a4d5e38658964b',
+        '96b3e6d363111c2d7f418eb24f466ad3be5675821aa4ac393cb753ac9ea5da8a'),
     '182d21a443d1ee9abe0ae5043bfc22d1c87e9c1d': (
         '7c9852d162226ef9f20de4414387c36e0cdf3c9698a2ff5a4744dd8e4cee78cb',
         '7f55f8762c90abb454b5544742272518ad2c56814201542ae0770c3c1bf315e9'),
@@ -101,6 +104,28 @@ GUEST_FILES = {'stdout.log', 'stderr.log','result.json','smoke.json','sources.js
                *(r+s for r in PROGRAMS for s in ('.exe','.json'))}
 
 
+@dataclass(frozen=True)
+class MsiBuild:
+    """The packaging-only input disc is independent of the same revision's source kit."""
+    revision: str = '77569b9fdd139e4f13fece40d4d0cf8a87a6ce1e'
+    dvd: str = 'e9864dd3414dbbded2a0941a99a2ee942dc2256baf983bd92f488b7932200c25'
+    manifest: str = '3c7262fafc627e01210e4a620d3e6cf0c454e337b5e31c4183a7844c542ee132'
+    bootstrap: str = '43971a97d9c27e26250ef691c3a03a81dcc29812dabcc9f645d909154b99e71b'
+    portable: str = '35cdd2a727718efb90d921b86c085a0c020af2f4d057722f9625eaf711a93922'
+    reference: str = '6393ef9dac0f482902bc1364aca449f07ff4fb53fff5a84b0b1605523702886a'
+    installer: str = 'dddad1ebb502ba5a7a04de39d2ae3803ab03faa85c19eb9f78692c53c6523cf7'
+    hosted_checkout = False
+    capture_coff = False
+
+    @property
+    def reference_path(self):
+        return HERE.parents[4]/'artifacts/rust/prototype'/self.revision/'local-1213/private-rust-msi-x64/build.json'
+
+
+MSI_BUILD = MsiBuild()
+MSI_FILES = {'stdout.log', 'stderr.log', 'prototype.msi', 'build.json'}
+
+
 def read(path):
     return json.loads(path.read_bytes())
 
@@ -124,7 +149,9 @@ def extract_inputs(args, output, build):
                VM/'desktop-connection/provision.ps1', VM/'desktop-connection/reserve_watch.py',
                VM/'core-worker/finish.ps1', VM/'core-worker/unattend.xml', VM/'publication-powercut/supervisor.py']
     options = {}
-    if build.revision in CANDIDATES:
+    if isinstance(build, MsiBuild):
+        options.update(mode='msi-only', msiSha256=build.installer, bootstrapSha256=build.bootstrap)
+    elif build.revision in CANDIDATES:
         drivers.append(HERE/'guest_media.py')
         options['sourceKitSha256'] = CANDIDATES[build.revision]['sources']
     if build.hosted_checkout:
@@ -167,6 +194,13 @@ def partition_answer(path):
     tree.write(path, encoding='utf-8', xml_declaration=True)
 
 
+def session_script(token, build):
+    template = (HERE/'guest_session.ps1').read_text()
+    bootstrap = build.bootstrap if isinstance(build, MsiBuild) else ''
+    return (template.replace('@VOLUME_TOKEN@', token).replace('@INPUTS_SHA@', build.manifest)
+            .replace('@MSI_BOOTSTRAP_SHA@', bootstrap))
+
+
 def seed(work, python, build):
     folder = work/'seed'
     folder.mkdir()
@@ -176,7 +210,7 @@ def seed(work, python, build):
         shutil.copyfile(HERE/'guest_checkout_layout.ps1', folder/'guest_checkout_layout.ps1')
     FAT['create_evidence_disk'](work, folder)
     token = (folder/'BOUND.ID').read_text(encoding='ascii')
-    session = (HERE/'guest_session.ps1').read_text().replace('@VOLUME_TOKEN@',token).replace('@INPUTS_SHA@',build.manifest)
+    session = session_script(token, build)
     (folder/'session.ps1').write_text(session,encoding='ascii')
     parent = VM/'desktop-connection'
     shutil.copyfile(parent/'clear-logon.ps1',folder/'clear-logon.ps1')
@@ -340,6 +374,25 @@ def check_link_indexes(directory):
     return summary
 
 
+def readback_msi(dest, report, reference, build):
+    """Require the original installer and receipt, even if COM1 reports success."""
+    if (type(report['exitCode']) is not int or report['exitCode'] != 0
+            or report['actor'].get('mode') != 'msi-only'
+            or report['actor'].get('inputsSha256') != build.manifest):
+        raise ValueError('The MSI packaging session did not finish successfully')
+    if SHA(reference) != build.reference or SHA(dest/'build.json') != build.reference:
+        raise ValueError('The returned MSI receipt differs from the original build')
+    receipt = read(dest/'build.json')
+    digest = SHA(dest/'prototype.msi')
+    if (receipt['revision'] != build.revision or receipt['architecture'] != 'x64'
+            or receipt['archiveSha256'] != build.portable or digest != build.installer
+            or receipt['sha256'] != digest or receipt['repeatedSha256'] != digest):
+        raise ValueError('The independently linked MSI differs from the original package')
+    return dict(revision=build.revision, mode='msi-only', standardAccount=report['actor'],
+                originalPortableSha256=build.portable, nativeMsiSha256=digest, expectedMsiSha256=build.installer,
+                nativeMsiByteIdentical=True, buildReceiptSha256=build.reference, files=report['files'])
+
+
 def readback(work, output, report, token, reference, build):
     dest=output/'returned'
     dest.mkdir()
@@ -352,7 +405,7 @@ def readback(work, output, report, token, reference, build):
     if not report:
         raise ValueError('No completed build reported on COM1')
     copy('guest.json')
-    expected_files = GUEST_FILES | ({'coff.zip'} if build.capture_coff else set())
+    expected_files = MSI_FILES if isinstance(build, MsiBuild) else GUEST_FILES | ({'coff.zip'} if build.capture_coff else set())
     if build.hosted_checkout:
         expected_files.add('checkout.json')
     if read(dest/'guest.json')!=report or not set(report['files']) <= expected_files:
@@ -367,6 +420,8 @@ def readback(work, output, report, token, reference, build):
         SAVE(output/'coff-indexes.json', check_link_indexes(dest))
     if not expected_files <= set(report['files']):
         raise RuntimeError('The Windows build stopped before it could return every artifact. See the saved logs.')
+    if isinstance(build, MsiBuild):
+        return readback_msi(dest, report, reference, build)
     ref=read(reference)
     if build.revision in CANDIDATES:
         expected = CANDIDATES[build.revision]
@@ -429,7 +484,9 @@ def repack_native_output(directory, build):
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--revision', choices=BUILDS, default=REV, help='exact product revision to rebuild')
+    mode=parser.add_mutually_exclusive_group()
+    mode.add_argument('--revision', choices=BUILDS, default=REV, help='exact product revision to rebuild')
+    mode.add_argument('--msi-only', action='store_true', help='relink the private x64 MSI at 77569b9f from the original payload')
     parser.add_argument('--windows-iso',type=Path,required=True)
     parser.add_argument('--compiler-iso',type=Path,required=True)
     parser.add_argument('--python',type=Path,required=True)
@@ -445,6 +502,8 @@ def main():
     os.umask(0o077)
     args.output.mkdir(parents=True,exist_ok=False)
     build=HOSTED_DIAGNOSTIC if args.hosted_checkout else BUILDS[args.revision]
+    if args.msi_only:
+        build=MSI_BUILD
     reference=build.reference_path
     if SHA(reference)!=build.reference:
         raise ValueError('Unexpected original native package reference')
@@ -471,11 +530,11 @@ def main():
             SAVE(args.output/'encrypted-disk.json',lifecycle)
     if not lifecycle.get('keyDestroyed') or not lifecycle.get('removed') or work.exists():
         raise ValueError('The private Windows guest did not release its temporary storage')
-    if not result['nativeZipByteIdentical']:
+    if not args.msi_only and not result['nativeZipByteIdentical']:
         result['originalPackagingHost'] = repack_native_output(args.output,build)
     SAVE(args.output/'verified.json',result)
     print(args.output/'verified.json',SHA(args.output/'verified.json'))
-    if not result['nativeZipByteIdentical'] and not result['originalPackagingHost']['identical']:
+    if not args.msi_only and not result['nativeZipByteIdentical'] and not result['originalPackagingHost']['identical']:
         raise SystemExit('The images and members matched but both ZIP containers differed')
 
 

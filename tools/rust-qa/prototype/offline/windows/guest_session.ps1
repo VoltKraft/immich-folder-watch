@@ -14,8 +14,10 @@ try {
     }
     $token = '@VOLUME_TOKEN@'
     $pin = '@INPUTS_SHA@'
+    $bootstrap = '@MSI_BOOTSTRAP_SHA@'
+    $label = if ($bootstrap) { 'IFWMSI' } else { 'IFWCOLD' }
     $media = @([IO.DriveInfo]::GetDrives() | Where-Object { $_.IsReady -and $_.DriveType -eq 'CDRom' })
-    $dvd = @($media | Where-Object VolumeLabel -eq 'IFWCOLD')
+    $dvd = @($media | Where-Object VolumeLabel -eq $label)
     if ($dvd.Count -ne 1 -or 'IFWGUISEED' -in $media.VolumeLabel) { throw 'Build or provisioning medium mismatch.' }
     $out = @([IO.DriveInfo]::GetDrives() | Where-Object {
         $_.IsReady -and $_.DriveType -in @('Removable','Fixed') -and $_.VolumeLabel -eq 'IFWMSIBUILD' -and
@@ -30,8 +32,14 @@ try {
     }
     $scope = @{username=$env:USERNAME; sid=$id.User.Value; session=$sessionId; administrator=$admin; token=$token;
                inputsSha256=$pin; edition=(Get-CimInstance Win32_OperatingSystem).Caption; build=[Environment]::OSVersion.Version.Build}
+    if ($bootstrap) {
+        $scope['mode'] = 'msi-only'
+        $script = Join-Path $dvd[0].RootDirectory 'offline_msi.ps1'
+        if ((Get-FileHash -LiteralPath $script).Hash -ine $bootstrap) { throw 'Unexpected MSI bootstrap.' }
+    } else {
+        $script = Join-Path $dvd[0].RootDirectory 'cold_build.ps1'
+    }
     $port.WriteLine('IFW-COLD START ' + ($scope | ConvertTo-Json -Compress))
-    $script = Join-Path $dvd[0].RootDirectory 'cold_build.ps1'
     $exe = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
     $build = Start-Process -FilePath $exe -PassThru -WindowStyle Hidden -ArgumentList @(
         '-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',$script,'-InputsSha256',$pin,'-Work','C:\q\n'
@@ -44,19 +52,26 @@ try {
         $port.WriteLine('IFW-COLD PROGRESS ' + [int]$watch.Elapsed.TotalSeconds + ' ' + $tail)
     }
     $build.Refresh()
-    $files = [ordered]@{
-        'C:\q\stdout.log'='stdout.log'; 'C:\q\stderr.log'='stderr.log';
-        'C:\q\n\result.json'='result.json'; 'C:\q\n\compiler-smoke.json'='smoke.json';
-        'C:\q\n\build\sources.json'='sources.json'; 'C:\q\n\build\pe-comparison.json'='pe.json';
-        'C:\q\n\build\coff.zip'='coff.zip';
-        'C:\q\n\build\checkout.json'='checkout.json';
-        'C:\q\n\build\programs\immich-folder-watch.exe'='desktop.exe';
-        'C:\q\n\build\programs\immich-folder-watch-worker.exe'='worker.exe';
-        'C:\q\n\build\programs\Start-Immich-Folder-Watch.exe'='starter.exe';
-        'C:\q\n\build\programs\compiler.json'='desktop.json';
-        'C:\q\n\build\programs\build.json'='worker.json';
-        'C:\q\n\build\programs\launcher-compiler.json'='starter.json';
-        'C:\q\n\portable\immich-folder-watch-windows-x64.zip'='portable.zip'
+    if ($bootstrap) {
+        $files = [ordered]@{
+            'C:\q\stdout.log'='stdout.log'; 'C:\q\stderr.log'='stderr.log';
+            'C:\q\n\rebuilt\prototype.msi'='prototype.msi'; 'C:\q\n\rebuilt\build.json'='build.json'
+        }
+    } else {
+        $files = [ordered]@{
+            'C:\q\stdout.log'='stdout.log'; 'C:\q\stderr.log'='stderr.log';
+            'C:\q\n\result.json'='result.json'; 'C:\q\n\compiler-smoke.json'='smoke.json';
+            'C:\q\n\build\sources.json'='sources.json'; 'C:\q\n\build\pe-comparison.json'='pe.json';
+            'C:\q\n\build\coff.zip'='coff.zip';
+            'C:\q\n\build\checkout.json'='checkout.json';
+            'C:\q\n\build\programs\immich-folder-watch.exe'='desktop.exe';
+            'C:\q\n\build\programs\immich-folder-watch-worker.exe'='worker.exe';
+            'C:\q\n\build\programs\Start-Immich-Folder-Watch.exe'='starter.exe';
+            'C:\q\n\build\programs\compiler.json'='desktop.json';
+            'C:\q\n\build\programs\build.json'='worker.json';
+            'C:\q\n\build\programs\launcher-compiler.json'='starter.json';
+            'C:\q\n\portable\immich-folder-watch-windows-x64.zip'='portable.zip'
+        }
     }
     $hashes = @{}
     foreach ($item in $files.GetEnumerator()) {

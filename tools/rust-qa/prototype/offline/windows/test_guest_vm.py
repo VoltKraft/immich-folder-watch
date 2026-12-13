@@ -148,6 +148,72 @@ class ReadbackTests(unittest.TestCase):
             self.assertEqual(vm.SHA(root/'out/returned/worker.exe'), vm.SHA(source/'worker.exe'))
 
 
+class MsiReadbackTests(unittest.TestCase):
+    def test_only_the_packaging_seed_selects_the_msi_bootstrap(self):
+        msi = vm.MSI_BUILD
+        self.assertNotIn(msi.dvd, {b.dvd for b in vm.BUILDS.values()})
+        self.assertNotIn(msi.manifest, {b.manifest for b in vm.BUILDS.values()})
+        for build in (msi, *vm.BUILDS.values(), vm.HOSTED_DIAGNOSTIC):
+            with self.subTest(media=build.dvd):
+                script = vm.session_script('test-token', build)
+                self.assertIn("$token = 'test-token'", script)
+                self.assertIn(f"$pin = '{build.manifest}'", script)
+                bootstrap = msi.bootstrap if build is msi else ''
+                self.assertIn(f"$bootstrap = '{bootstrap}'", script)
+                self.assertTrue(script.isascii())
+
+    def exercise(self, *, changed=None, missing=None, extra=None, status=0, **actor_changes):
+        with tempfile.TemporaryDirectory() as name:
+            root = Path(name)
+            source = root/'synthetic'
+            source.mkdir()
+            (source/'BOUND.ID').write_text('test-token')
+            for item in ('stdout.log', 'stderr.log', 'prototype.msi'):
+                (source/item).write_text(item)
+            digest = vm.SHA(source/'prototype.msi')
+            ref = root/'original.json'
+            ref.write_text(json.dumps(dict(revision=vm.MSI_BUILD.revision, architecture='x64',
+                                           sha256=digest, repeatedSha256=digest, archiveSha256=vm.MSI_BUILD.portable)))
+            build = replace(vm.MSI_BUILD, installer=digest, reference=vm.SHA(ref))
+            shutil.copyfile(ref, source/'build.json')
+            if changed:
+                (source/changed).write_bytes(b'replacement')
+            files = {f.name:vm.SHA(f) for f in source.iterdir() if f.name not in ('BOUND.ID', missing)}
+            if extra:
+                files[extra] = digest
+            actor = dict(mode='msi-only', inputsSha256=build.manifest, username='ifw-ui')
+            actor.update(actor_changes)
+            report = dict(actor=actor, exitCode=status, files=files)
+            (source/'guest.json').write_text(json.dumps(report))
+
+            def mcopy(command, **_):
+                shutil.copyfile(source/command[-2].removeprefix('::'), command[-1])
+
+            with patch.object(vm.subprocess, 'run', side_effect=mcopy):
+                return vm.readback(root, root, report, 'test-token', ref, build)
+
+    def test_accepts_the_exact_msi_and_receipt_as_a_separate_result(self):
+        result = self.exercise()
+        self.assertTrue(result['nativeMsiByteIdentical'])
+        self.assertNotIn('nativeZipByteIdentical', result)
+        self.assertEqual(result['nativeMsiSha256'], result['files']['prototype.msi'])
+        self.assertEqual(result['buildReceiptSha256'], result['files']['build.json'])
+
+    def test_rejects_replaced_results_even_if_disk_and_serial_hashes_agree(self):
+        for item in ('prototype.msi', 'build.json'):
+            with self.subTest(item=item), self.assertRaisesRegex(ValueError, 'differs from the original'):
+                self.exercise(changed=item)
+
+    def test_requires_matching_session_and_only_the_expected_files(self):
+        for options in (dict(status=1), dict(status=False), dict(mode='compiler'), dict(inputsSha256=vm.INPUT_SHA)):
+            with self.subTest(options=options), self.assertRaisesRegex(ValueError, 'packaging session'):
+                self.exercise(**options)
+        with self.assertRaisesRegex(RuntimeError, 'before it could return every artifact'):
+            self.exercise(missing='build.json')
+        with self.assertRaisesRegex(ValueError, 'Guest report differs'):
+            self.exercise(extra='worker.exe')
+
+
 class HostedCheckoutTests(unittest.TestCase):
     @staticmethod
     def proof():
