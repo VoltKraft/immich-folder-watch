@@ -153,7 +153,9 @@ The `659dcc94` discs use the four drivers at
 reproduced the previous disc and its input receipt byte for byte.
 The four drivers at `84e8b3fbd1441eab2d74a25a8f4a9751e1eb0ecc` reproduced
 the `6d89e7d4` compiler disc and its input receipt byte for byte.
-For `473eca1e`, `659dcc94`, `6d89e7d4` and `fea47882` set
+The four `fea47882` drivers match Git commit
+`25e879ef7adc868ce6feb22aa4c4b978427662b3`.
+For `473eca1e`, `659dcc94`, `6d89e7d4`, `fea47882` and `982ec3a9` set
 `review=artifacts/rust/combined-profile/runs/fiat-1213-02`
 in the staging example below. The earlier inventory omitted the two
 references to the Fiat authors list. The native feature file is unchanged.
@@ -190,6 +192,19 @@ Both input receipts matched
 `d9759bb085be34ea4bb410f09e16a761b0f6edd30f4a7b8399a0740911ab3609`.
 The supervisor prepared a 160 MiB seed without starting a guest.
 The host report records `nativeBuilt: false`.
+
+For `982ec3a9` the [Windows run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49140652198)
+provided the source kit, compiler archive and payload. The isolated replay
+restored 475 registry archives. All nine compiler files matched the two
+ZIPs in the kit and the message files in the payload. Each independent
+preparation produced a 1,225,195,520-byte disc with SHA-256
+`be883045b5beb28308d8f9fc02505d2e2226957aedf482d681958cb12281553d`.
+Both input receipts matched
+`ab09c120d93a77020d34fc7d1f655e175075a0ce55f60fff6c08205721041ff4`.
+The supervisor verified the installation ISO and prepared a seed and
+a 160 MiB result volume. No guest ran during this host check. See
+`artifacts/rust/prototype/982ec3a/offline/windows-current/media-comparison.json`
+and `candidate-media/prepare-01/preparation.json` in the same directory.
 
 The `c4612411` discs use the drivers at
 `a3326b356d98a70796e03bc98aa1f1704d370907`. All four files in both
@@ -234,7 +249,7 @@ before adding a candidate. Use a fresh destination.
 set -euo pipefail
 umask 077
 qa=tools/rust-qa/prototype/offline/windows
-revision=fea47882d9e42d8743e26b331e1b099eb1ec18bf
+revision=982ec3a9725a353a7140da1e1c8948528c978d6e
 download=artifacts/rust/prototype/$revision/local-1213
 base=artifacts/rust/prototype/${revision:0:7}/offline/windows-current
 export PATH="$PWD/artifacts/rust/toolchain/bin:$PATH" CARGO_NET_OFFLINE=true
@@ -288,7 +303,8 @@ tools=artifacts/rust/prototype/170eb55/offline/windows-current/guest-media/files
 review=artifacts/rust/combined-profile/runs/encoded-http-projection-02
 case "$revision" in
   473eca1e0359b33561aef7531243c9dc78895991|659dcc94dbef2d72ad33e375680aad1db17186ba|\
-  6d89e7d45497f7c485250cc57811d31cc8cd56e1|fea47882d9e42d8743e26b331e1b099eb1ec18bf)
+  6d89e7d45497f7c485250cc57811d31cc8cd56e1|fea47882d9e42d8743e26b331e1b099eb1ec18bf|\
+  982ec3a9725a353a7140da1e1c8948528c978d6e)
     review=artifacts/rust/combined-profile/runs/fiat-1213-02 ;;
 esac
 media=$base/candidate-media

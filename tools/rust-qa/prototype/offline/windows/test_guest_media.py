@@ -94,6 +94,8 @@ class LocalCompilerMediaTests(unittest.TestCase):
                 '164f4725790ae51b9e973879269c7d36286e962ad70b4a196f3d99304e759a71',
             '6d89e7d45497f7c485250cc57811d31cc8cd56e1':
                 'd99763dd8cddd2bb9cfc766074eb91d39c65753cdd56d0d874629cf243f50876',
+            'fea47882d9e42d8743e26b331e1b099eb1ec18bf':
+                'd361ce1a985ba174f489f7ef416159c56b84d78ea4567def8fdc2400d38a2a6f',
         }
         for revision, expected in controls.items():
             with self.subTest(revision=revision), tempfile.TemporaryDirectory() as name:
@@ -145,6 +147,7 @@ class LocalCompilerMediaTests(unittest.TestCase):
         self.assertEqual(guest_media.review_inputs('659dcc94dbef2d72ad33e375680aad1db17186ba'), new)
         self.assertEqual(guest_media.review_inputs('6d89e7d45497f7c485250cc57811d31cc8cd56e1'), new)
         self.assertEqual(guest_media.review_inputs('fea47882d9e42d8743e26b331e1b099eb1ec18bf'), new)
+        self.assertEqual(guest_media.review_inputs('982ec3a9725a353a7140da1e1c8948528c978d6e'), new)
         self.assertEqual(old, guest_media.REVIEW)
         self.assertEqual(set(new), set(old))
         self.assertEqual([name for name in old if new[name] != old[name]], ['inventory.json'])
