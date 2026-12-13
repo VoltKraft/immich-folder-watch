@@ -5667,6 +5667,27 @@ in freshly built packages.
 | `large-uid-01/evidence.sha256` | `f25385e9fd5db9b5b02e0c3ae91ce73c8982f93a73f617418aea360374a16a31` |
 | `notice-files-02.json` | `ef1a75617c77de98443620544b70e5733b35e4c48dcaad2c3a58f0d3a4d79978` |
 
+### GNOME and Windows observer checks after 47f0cd28
+
+The first 19 private GNOME trials passed. They covered eight graphics
+cases, both Orca languages, IBus composition, mixed display scales,
+Job Notebook, three Quit or activation races and the three initial
+language and scan checks.
+
+After the [blocked permission trial](#windows-folder-modes-and-sign-in-at-e9d077f7),
+the observer now verifies the original window and active console before
+a single extra activation request. It must still confirm foreground
+ownership before input. All 153 driver tests, including the separate
+disk reserve check, and 63 observer tests passed. The host checks include
+compilation of the native declarations. The foreground refusal still
+needs a fresh Windows sign-in trial.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `gnome-first-01.sha256` | `7ce4dc720bffb3ec6d70d24dbab803e839aa87a53469f9aa4693f4355f5afb4a` |
+| `scan-pwsh-02/desktop-connection.log` | `e64f4416162482e9a6b41dc22f4313bf7cc6c31a6b2b1328490aec3724bd3981` |
+| `scan-pwsh-02/windows.log` | `5d3c5a4a37e63cadf5446f67e652bd00e5efc663e4bee962decd7fe9ef4261db` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

@@ -3,6 +3,7 @@ import base64
 from copy import deepcopy
 import hashlib
 import json
+import os
 from pathlib import Path
 import runpy
 import shutil
@@ -16,7 +17,7 @@ import install
 
 OBS = runpy.run_path(str(install.QA / 'shipping-handover/windows/permission_report.py'))
 PHOTO = runpy.run_path(str(install.QA / 'worker_flow.py'))['PHOTO']
-EDITOR = runpy.run_path(str(install.QA / 'windows_editor.py'))['EDITOR_HOST']
+SHELL = os.environ.get('IFW_TEST_PWSH') or shutil.which('pwsh') or shutil.which('powershell.exe')
 WINDOWS = install.QA / 'shipping-handover/windows'
 REPORT = (WINDOWS / 'permission_report.ps1').read_text('ascii')
 
@@ -76,12 +77,33 @@ class CleanupPermissions(unittest.TestCase):
         command = subprocess.list2cmdline(call.call_args.args[0])
         self.assertLess(len(command.encode('utf-16-le')) // 2, 32767)
 
-    @unittest.skipUnless(shutil.which('pwsh') or shutil.which('powershell.exe'), 'requires PowerShell')
+    @unittest.skipUnless(SHELL, 'requires PowerShell')
+    def test_permission_script_parses_and_native_declarations_compile_without_invoking_them(self):
+        source = OBS['observer_script']()
+        editor = source[source.index('Add-Type -TypeDefinition @"'):source.index('\n"@') + 3]
+        window = REPORT[REPORT.index("Add-Type -TypeDefinition @'"):REPORT.index("\n'@") + 3]
+        with tempfile.TemporaryDirectory() as name:
+            path = Path(name)
+            (path / 'observer.ps1').write_text(source, encoding='utf-8-sig')
+            probe = path / 'probe.ps1'
+            probe.write_text(r"""
+$ErrorActionPreference='Stop'
+$tokens=$null
+$errors=$null
+$null=[Management.Automation.Language.Parser]::ParseFile(
+    (Join-Path $PSScriptRoot 'observer.ps1'),[ref]$tokens,[ref]$errors)
+if($errors.Count){throw $errors[0].Message}
+""" + editor + '\n' + window + '\n', encoding='ascii')
+            subprocess.run([SHELL, '-NoProfile', '-NonInteractive', '-File', probe], check=True, timeout=30)
+
+    @unittest.skipUnless(SHELL, 'requires PowerShell')
     def test_waits_for_same_window_and_fresh_control_before_one_click(self):
         # Exercise the observer with in-memory UI Automation and Win32 substitutes only.
-        guards = EDITOR[EDITOR.index('public static bool Foreground'):EDITOR.index('public static bool Wheel')]
+        editor = OBS['observer_script']()
+        guards = editor[editor.index('public static IntPtr PermissionTarget'):editor.index('public static bool Wheel')]
+        activation = REPORT[REPORT.index('static uint Owner'):REPORT.index("\n}\n'@")]
         driver = REPORT[REPORT.index('function Assert-Editor'):REPORT.index('function Names')]
-        self.assertNotIn('DllImport', guards + driver)
+        self.assertNotIn('DllImport', guards + driver + activation)
         script = r"""
 $ErrorActionPreference='Stop'
 Add-Type -TypeDefinition @'
@@ -96,10 +118,27 @@ namespace Windows.Automation {
     }
 }
 public static class PermissionWindow {
-    public static bool Blocked;
-    public static void SetForegroundWindow(IntPtr window) {
-        if(!Blocked)NativeEditor.Focus=window;
+    public static bool Blocked,SwitchAllowed,Missing;
+    public static int Switches;
+    public static uint ConsoleSession=2,EditorOwner=7;
+    static uint WTSGetActiveConsoleSessionId() {return ConsoleSession;}
+    static IntPtr GetForegroundWindow() {return NativeEditor.Focus;}
+    static IntPtr GetShellWindow() {return (IntPtr)12;}
+    static uint GetWindowThreadProcessId(IntPtr window,out uint pid) {
+        pid = window==(IntPtr)12 ? 8u : EditorOwner;
+        return 1;
     }
+    static void SwitchToThisWindow(IntPtr window,bool altTab) {
+        if(altTab || window!=(IntPtr)11)throw new Exception("Unsafe switch");
+        Switches++;
+        if(Missing)throw new EntryPointNotFoundException();
+        if(SwitchAllowed)NativeEditor.Focus=window;
+    }
+    public static bool SetForegroundWindow(IntPtr window) {
+        if(!Blocked)NativeEditor.Focus=window;
+        return !Blocked;
+    }
+""" + activation + r"""
 }
 public static class NativeEditor {
     struct Point {public int X,Y;}
@@ -118,6 +157,9 @@ public static class NativeEditor {
 '@
 """ + driver + r"""
 $editorWindow=[IntPtr]11
+[NativeEditor]::PermissionTarget=$editorWindow
+$observerSession=$editorSession=2
+$script:actionNumber=0
 $identity=[pscustomobject]@{Id=7;HasExited=$false}
 $activation=[pscustomobject]@{Requests=0;Allow=$false}
 $activation | Add-Member ScriptMethod AppActivate {
@@ -157,8 +199,21 @@ if($aims -ne 3){throw 'Did not re-read bounds, focus and pointer ownership'}
 [NativeEditor]::UnderCursor=$editorWindow
 [NativeEditor]::Focus=[IntPtr]12
 [PermissionWindow]::Blocked=$true
-Expect-Refusal 'foreground'
-if($activation.Requests -ne 1){throw 'Expected one request for activation'}
+Expect-Refusal '(foreground) action=2 owner=shell'
+if($activation.Requests -ne 1 -or [PermissionWindow]::Switches -ne 1){throw 'Expected one of each activation request'}
+[PermissionWindow]::ConsoleSession=3
+Expect-Refusal 'active console'
+[PermissionWindow]::ConsoleSession=2
+[PermissionWindow]::EditorOwner=8
+Expect-Refusal 'editor owner'
+if([PermissionWindow]::RequestSwitch($editorWindow,7,2) -ne 'refused'){throw 'Switched a replaced window'}
+if([PermissionWindow]::Switches -ne 1){throw 'Switched without ownership'}
+[PermissionWindow]::EditorOwner=7
+[NativeEditor]::Focus=[IntPtr]13
+if([NativeEditor]::Active(7)){throw 'Allowed typing in another window of the editor'}
+[PermissionWindow]::Missing=$true
+Expect-Refusal 'switch=unavailable'
+[PermissionWindow]::Missing=$false
 [PermissionWindow]::Blocked=$false
 $node.Current.ProcessId=8
 Expect-Refusal 'control'
@@ -175,16 +230,19 @@ $identity.HasExited=$false
 [PermissionWindow]::Blocked=$true
 $activation.Allow=$true
 Click-Control Apply Button -Exact
-if($activation.Requests -ne 2){throw 'Did not reactivate the original editor'}
+if($activation.Requests -ne 3 -or [PermissionWindow]::Switches -ne 2){throw 'Redundant activation'}
+$activation.Allow=$false
+[NativeEditor]::Focus=[IntPtr]12
+[PermissionWindow]::SwitchAllowed=$true
 Wheel -240
+if([PermissionWindow]::Switches -ne 3 -or -not [NativeEditor]::Active(7)){throw 'Did not switch to the exact editor'}
 if([NativeEditor]::Scroll -ne -240){throw 'Wrong scroll'}
 if([NativeEditor]::Clicks -ne 1 -or [NativeEditor]::LastX -ne 60){throw 'Wrong target'}
 """
         with tempfile.TemporaryDirectory() as name:
             mock = Path(name) / 'mock.ps1'
             mock.write_text(script, encoding='ascii')
-            shell = shutil.which('pwsh') or shutil.which('powershell.exe')
-            result = subprocess.run([shell, '-NoProfile', '-NonInteractive', '-File', mock],
+            result = subprocess.run([SHELL, '-NoProfile', '-NonInteractive', '-File', mock],
                                     capture_output=True, timeout=30)
             self.assertEqual(result.returncode, 0, result.stderr.decode(errors='replace'))
 

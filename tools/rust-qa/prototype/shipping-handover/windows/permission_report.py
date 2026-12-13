@@ -79,7 +79,14 @@ def fixture(oracle, permission, gate, private_reply, delayed_key):
 def observer_script():
     # Keep the shared observer off the Windows command line in both guest trials.
     controls = str(HERE / 'launch_controls.ps1').replace("'", "''")
-    return (runpy.run_path(str(PROTO / 'windows_editor.py'))['EDITOR_HOST']
+    host = runpy.run_path(str(PROTO / 'windows_editor.py'))['EDITOR_HOST']
+    # Restrict every shared keyboard event to the same top-level window as the clicks.
+    original = 'public static bool Active(uint pid) {return Owner(GetForegroundWindow())==pid;}'
+    if host.count(original) != 1:
+        raise ValueError('The shared editor input guard changed. Review the permission observer.')
+    host = host.replace(original, 'public static IntPtr PermissionTarget;\n'
+                        '    public static bool Active(uint pid) {return Foreground(pid,PermissionTarget);}')
+    return (host
             + f"\n. ([ScriptBlock]::Create([IO.File]::ReadAllText('{controls}')))\n"
             + (HERE / 'permission_report.ps1').read_text('ascii'))
 

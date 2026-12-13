@@ -9,6 +9,7 @@ $photo=$env:IFW_HAS_PHOTO -eq '1'
 $cleanup='Permanently delete local files after verified upload'
 $editorStart=$identity.StartTime.ToUniversalTime().ToString('o')
 $editorSession=$identity.SessionId
+$observerSession=[Diagnostics.Process]::GetCurrentProcess().SessionId
 $sep=' '+[char]0xb7+' '
 Add-Type -TypeDefinition @'
 using System;
@@ -16,6 +17,33 @@ using System.Runtime.InteropServices;
 public static class PermissionWindow {
     [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hwnd,int cmd);
     [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hwnd);
+    [DllImport("user32.dll")] static extern void SwitchToThisWindow(IntPtr hwnd,bool altTab);
+    [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] static extern IntPtr GetShellWindow();
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hwnd,out uint pid);
+    [DllImport("kernel32.dll")] static extern uint WTSGetActiveConsoleSessionId();
+    static uint Owner(IntPtr hwnd) {
+        uint pid;
+        return GetWindowThreadProcessId(hwnd,out pid)==0 ? 0 : pid;
+    }
+    public static bool ConsoleTarget(IntPtr hwnd,uint pid,int session) {
+        return session>0 && session==WTSGetActiveConsoleSessionId() && pid!=0 && Owner(hwnd)==pid;
+    }
+    public static string FocusOwner(IntPtr hwnd,uint pid,uint observer) {
+        IntPtr active=GetForegroundWindow();
+        if(active==IntPtr.Zero)return "none";
+        uint owner=Owner(active);
+        if(owner==0)return "unknown";
+        if(owner==pid)return active==hwnd ? "editor" : "editor-other";
+        if(owner==observer)return "observer";
+        return owner==Owner(GetShellWindow()) ? "shell" : "other";
+    }
+    public static string RequestSwitch(IntPtr hwnd,uint pid,int session) {
+        if(!ConsoleTarget(hwnd,pid,session))return "refused";
+        // Request this exact HWND. No key sequence or input to the current foreground owner.
+        try { SwitchToThisWindow(hwnd,false); return "requested"; }
+        catch(EntryPointNotFoundException) { return "unavailable"; }
+    }
 }
 '@
 function Assert-Editor {
@@ -23,6 +51,10 @@ function Assert-Editor {
     if($proc.HasExited -or $identity.HasExited -or $identity.Id -ne $proc.Id -or
        $editorWindow -eq [IntPtr]::Zero -or $proc.MainWindowHandle -ne $editorWindow){
         throw "The original editor window changed in $phase"
+    }
+    if($editorSession -ne $observerSession -or
+       -not [PermissionWindow]::ConsoleTarget($editorWindow,$identity.Id,$editorSession)){
+        throw "The original editor owner or active console changed in $phase"
     }
 }
 function Read-Target([string]$name,[string]$kind,[bool]$exact){
@@ -47,7 +79,10 @@ function Read-Target([string]$name,[string]$kind,[bool]$exact){
 # Override the host helper for this observer so Type-Key uses the same guarded click.
 function Click-Control([string]$name,[string]$kind='any',[switch]$Exact,[int]$delta=0){
     $timer=[Diagnostics.Stopwatch]::StartNew()
-    $activated=$false
+    $script:actionNumber++
+    $activate='untried'
+    $switchRequest='untried'
+    $accepted=0
     $background=0
     $scroll=$kind -eq 'Wheel'
     if($scroll -ne ($delta -ne 0)){throw 'Invalid scroll request'}
@@ -57,12 +92,13 @@ function Click-Control([string]$name,[string]$kind='any',[switch]$Exact,[int]$de
         if(-not [NativeEditor]::Foreground($proc.Id,$editorWindow)){
             $reason='foreground'
             $background++
-            if($background -ge 4 -and -not $activated){
+            if($background -ge 4 -and $activate -eq 'untried'){
                 # After sign-in, request activation by the original process ID once.
-                $activated=$true
-                $null=$activation.AppActivate($identity.Id)
+                $activate=[string]$activation.AppActivate($identity.Id)
+            }elseif($background -ge 8 -and $switchRequest -eq 'untried'){
+                $switchRequest=[PermissionWindow]::RequestSwitch($editorWindow,$identity.Id,$editorSession)
             }else{
-                $null=[PermissionWindow]::SetForegroundWindow($editorWindow)
+                if([PermissionWindow]::SetForegroundWindow($editorWindow)){$accepted++}
             }
             continue
         }
@@ -92,7 +128,8 @@ function Click-Control([string]$name,[string]$kind='any',[switch]$Exact,[int]$de
             }
         }catch [Windows.Automation.ElementNotAvailableException]{}
     }
-    throw "No safe $kind target in $phase ($reason)"
+    $owner=[PermissionWindow]::FocusOwner($editorWindow,$identity.Id,$PID)
+    throw "No safe $kind target in $phase ($reason) action=$script:actionNumber owner=$owner background=$background accepted=$accepted activate=$activate switch=$switchRequest"
 }
 function Wheel([int]$delta){
     Click-Control '' 'Wheel' -delta $delta
@@ -238,6 +275,8 @@ try {
     $activation=New-Object -ComObject WScript.Shell
     $editorWindow=$proc.MainWindowHandle
     Assert-Editor
+    [NativeEditor]::PermissionTarget=$editorWindow
+    $script:actionNumber=0
     $null=[PermissionWindow]::ShowWindow($editorWindow,3)
     if($phase -ceq 'changed-url'){
         Add-Type -AssemblyName System.Windows.Forms
