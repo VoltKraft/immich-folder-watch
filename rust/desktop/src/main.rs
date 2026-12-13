@@ -195,6 +195,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let mailbox = Arc::new(std::sync::atomic::AtomicBool::new(false));
         #[cfg(target_os = "linux")]
         window::configure_surface(&mut options, mailbox.clone());
+        let surface_config = options.wgpu_options.surface;
         let state = app.clone();
         let outcome = windows.run_with_close(
             options,
@@ -203,13 +204,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 let surface = window::editor_surface(
                     cc.window_handle().ok().map(|h| h.as_raw()),
                     mailbox.load(std::sync::atomic::Ordering::Acquire),
+                    surface_config,
                 );
                 state.borrow_mut().mapped(cc, surface.recreate_on_hide);
                 configure_window(cc);
                 if let Some(id) = focus {
                     cc.egui_ctx.memory_mut(|m| m.request_focus(id));
                 }
-                Ok(Box::new(window::Window(state, surface.mailbox)))
+                Ok(Box::new(window::Window(state, surface.presentation)))
             }),
             &|ctx| {
                 cfg!(target_os = "linux")

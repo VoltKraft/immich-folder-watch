@@ -16,37 +16,44 @@ pub(crate) fn viewport() -> egui::ViewportBuilder {
 
 pub(crate) struct EditorSurface {
     pub(crate) recreate_on_hide: bool,
-    pub(crate) mailbox: bool,
+    pub(crate) presentation: Option<eframe::SurfaceConfig>,
 }
 
 pub(crate) fn editor_surface(
     handle: Option<RawWindowHandle>,
     offers_mailbox: bool,
+    mut config: eframe::SurfaceConfig,
 ) -> EditorSurface {
     let wayland = matches!(handle, Some(RawWindowHandle::Wayland(_)));
     let x11 = matches!(
         handle,
         Some(RawWindowHandle::Xlib(_) | RawWindowHandle::Xcb(_))
     );
-    // On X11 a burst of redraws on remap can block the event loop in a FIFO
-    // acquire before it dispatches CloseRequested. Let newer frames replace
-    // queued ones when supported, while retaining the same X11 window.
+    let presentation = (offers_mailbox && (wayland || x11)).then(|| {
+        config.present_mode = wgpu::PresentMode::Mailbox;
+        if x11 {
+            // Request a spare Vulkan image for remap redraws while the compositor
+            // holds one image and the next is queued. A blocked acquire delays Close.
+            config.desired_maximum_frame_latency = Some(2);
+        }
+        config
+    });
     EditorSurface {
         recreate_on_hide: wayland,
-        mailbox: offers_mailbox && (wayland || x11),
+        presentation,
     }
 }
 
-pub(crate) struct Window(pub(crate) Rc<RefCell<App>>, pub(crate) bool);
+pub(crate) struct Window(
+    pub(crate) Rc<RefCell<App>>,
+    pub(crate) Option<eframe::SurfaceConfig>,
+);
 impl eframe::App for Window {
     fn logic(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
         self.0.borrow_mut().logic(ctx, frame);
     }
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
-        if std::mem::take(&mut self.1)
-            && let Some(mut config) = frame.wgpu_surface_config()
-        {
-            config.present_mode = wgpu::PresentMode::Mailbox;
+        if let Some(config) = self.1.take() {
             frame.set_wgpu_surface_config(config);
         }
         self.0.borrow_mut().ui(ui, frame);
@@ -94,31 +101,53 @@ pub(crate) fn configure_surface(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use raw_window_handle::{WaylandWindowHandle, XcbWindowHandle, XlibWindowHandle};
+    use raw_window_handle::{
+        WaylandWindowHandle, Win32WindowHandle, XcbWindowHandle, XlibWindowHandle,
+    };
 
     #[test]
     fn x11_keeps_its_window_and_uses_only_advertised_mailbox_presentation() {
+        let original = eframe::SurfaceConfig::LOW_LATENCY;
         for handle in [
             RawWindowHandle::Xlib(XlibWindowHandle::new(1)),
             RawWindowHandle::Xcb(XcbWindowHandle::new(std::num::NonZeroU32::MIN)),
         ] {
-            for offered in [false, true] {
-                let surface = editor_surface(Some(handle), offered);
-                assert!(!surface.recreate_on_hide);
-                assert_eq!(surface.mailbox, offered);
-            }
+            let fallback = editor_surface(Some(handle), false, original);
+            assert!(!fallback.recreate_on_hide);
+            assert!(fallback.presentation.is_none());
+            let surface = editor_surface(Some(handle), true, original);
+            assert!(!surface.recreate_on_hide);
+            let config = surface.presentation.unwrap();
+            assert_eq!(config.present_mode, wgpu::PresentMode::Mailbox);
+            assert_eq!(config.desired_maximum_frame_latency, Some(2));
         }
-        assert!(!editor_surface(None, true).mailbox);
+    }
+
+    #[test]
+    fn windows_and_unknown_surfaces_keep_the_native_settings() {
+        let win32 = RawWindowHandle::Win32(Win32WindowHandle::new(std::num::NonZeroIsize::MIN));
+        for handle in [None, Some(win32)] {
+            let surface = editor_surface(handle, true, eframe::SurfaceConfig::LOW_LATENCY);
+            assert!(!surface.recreate_on_hide);
+            assert!(surface.presentation.is_none());
+        }
     }
 
     #[test]
     fn wayland_still_recreates_the_hidden_toplevel_with_either_presentation_mode() {
         let surface = std::ptr::NonNull::from(&()).cast();
         let handle = RawWindowHandle::Wayland(WaylandWindowHandle::new(surface));
-        for offered in [false, true] {
-            let surface = editor_surface(Some(handle), offered);
-            assert!(surface.recreate_on_hide);
-            assert_eq!(surface.mailbox, offered);
-        }
+        let original = eframe::SurfaceConfig::LOW_LATENCY;
+        let fallback = editor_surface(Some(handle), false, original);
+        assert!(fallback.recreate_on_hide);
+        assert!(fallback.presentation.is_none());
+        let surface = editor_surface(Some(handle), true, original);
+        assert!(surface.recreate_on_hide);
+        let config = surface.presentation.unwrap();
+        assert_eq!(config.present_mode, wgpu::PresentMode::Mailbox);
+        assert_eq!(
+            config.desired_maximum_frame_latency,
+            original.desired_maximum_frame_latency
+        );
     }
 }
