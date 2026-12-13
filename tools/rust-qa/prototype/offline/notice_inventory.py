@@ -28,6 +28,42 @@ finally:
 RING = 'ring v0.17.14'
 AUTHORS = 'repository/' + fiat.AUTHORS
 UNKNOWN = 'NOASSERTION'
+# Independent of the package generator. Each of these crates occurs on all four targets.
+PORT_NOTICES = {
+    'simd-adler32 v0.3.10': {
+        'Chromium-header': '08a959077fe4d731c9571891fe49d3f6adc2b3581ead46a2f5752520bd97d645',
+        'Chromium-BSD': '368cca1106be99d39ecd32a38d8305585d802a475effb66380b91ffc9bcf709b'},
+    'tower v0.5.3': {
+        'finagle-LICENSE': 'cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30',
+        'finagle-NOTICE': '834671219aab8f95be5f5dfd6db3891a6b256c133c68bd065c417e1f358d4086'},
+    'winit v0.30.13': {'softbuffer-MIT': '0463bfa47d6d763d8c824333efb0e6d6df3946c13c3b077c78ed9f23ca50d0f2'},
+    'zmij v1.0.23': {'vitaut-MIT': 'a69b36adb8d116376bcd580772fa45f08fffecc17833cb9822532f4e4f5ec372'},
+    'cfg_aliases v0.2.2': {'Tectonic-header': '9b91ad9c3919a71788ecd6f56a7376b46f34790c2f6d5b7be9f08c73e8854582'},
+}
+
+
+def check_ports(revision, packages, notices):
+    """Compare the upstream texts and their Cargo owners against the candidate's Git tree."""
+    paths = {'rust/audit/notices/' + key.replace(' v', '-') + '-' + suffix: (key, digest)
+             for key, texts in PORT_NOTICES.items() for suffix, digest in texts.items()}
+    git = ['git', '--no-replace-objects', '-C', fonts.ROOT]
+    env = dict(PATH='/usr/bin:/bin', GIT_NO_LAZY_FETCH='1', GIT_ALLOW_PROTOCOL='',
+               GIT_CONFIG_GLOBAL='/dev/null', GIT_CONFIG_NOSYSTEM='1')
+    entries = subprocess.check_output([*git, 'ls-tree', '-z', revision, '--', *paths], env=env, timeout=30)
+    tree = {path: meta for meta, path in (entry.split('\t', 1) for entry in entries.decode().split('\0') if entry)}
+    checked = {}
+    for path, (key, expected) in paths.items():
+        member = 'repository/' + path
+        owners = [name for name, row in packages.items() if member in row['notices']]
+        if path not in tree:
+            require(not owners and member not in notices, 'Unexpected upstream notice ' + path)
+            continue
+        require(tree[path].startswith('100644 blob '), 'Unexpected upstream notice mode ' + path)
+        original = subprocess.check_output([*git, 'cat-file', 'blob', revision + ':' + path], env=env, timeout=30)
+        require(sha(original) == expected and notices.get(member) == original, 'Missing or changed upstream notice ' + path)
+        require(owners == [key], 'Wrong upstream notice owner for ' + path)
+        checked.setdefault(key, {})[member] = expected
+    return checked
 
 
 def digest(path):
@@ -187,6 +223,7 @@ def inspect(raw, platform, revision, target, files):
             'Unexpected portable SPDX identity')
     fonts.elf_fonts.sbom.validate_references(doc)
     rows = cargo_rows(manifest, doc['packages'])
+    ports = check_ports(revision, manifest['packages'], notices)
     opened = Counter(p['SPDXID'].split('-')[1] for p in doc['packages'] if p['licenseConcluded'] == UNKNOWN)
     ring = check_ring(files, rows[RING], notices, doc, revision, target)
     summary = dict(noticesSha256=sha(raw), manifestSha256=sha(manifest_raw), spdxSha256=sha(spdx),
@@ -195,6 +232,8 @@ def inspect(raw, platform, revision, target, files):
                    modifiedSources=modified_sources(manifest['packages']),
                    sourceAttributions=sum('sourceAttributions' in r for r in rows.values()),
                    protocolGrants=sum('protocolGrants' in r for r in rows.values()))
+    if ports:
+        summary['upstreamNotices'] = ports
     return summary, (rows, manifest['notices'])
 
 

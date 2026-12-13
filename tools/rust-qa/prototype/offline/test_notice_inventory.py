@@ -57,6 +57,34 @@ class NoticeTests(unittest.TestCase):
             with self.subTest(changed=changed), self.assertRaises(ValueError):
                 audit.cargo_rows(self.manifest, changed)
 
+    def test_upstream_notice_requires_the_git_original_and_its_own_cargo_row(self):
+        key, path = 'example v1', 'rust/audit/notices/example-1-original'
+        member = 'repository/' + path
+        files = {member: b'license'}
+        rows = {key: dict(notices=[member])}
+        entry = f'100644 blob {"a"*40}\t{path}\0'.encode()
+        with patch.object(audit, 'PORT_NOTICES', {key: {'original': self.text}}), \
+                patch.object(audit.subprocess, 'check_output') as git:
+            git.return_value = b''
+            self.assertEqual(audit.check_ports('0'*40, {}, {}), {})
+            with self.assertRaisesRegex(ValueError, 'Unexpected upstream notice'):
+                audit.check_ports('0'*40, rows, files)
+            git.return_value = entry.replace(b'100644', b'120000')
+            with self.assertRaisesRegex(ValueError, 'upstream notice mode'):
+                audit.check_ports('1'*40, rows, files)
+            git.side_effect = [entry, b'license']
+            self.assertEqual(audit.check_ports('1'*40, rows, files), {key: {member: self.text}})
+            for packages, texts, original in [
+                ({}, {}, b'license'), ({}, files, b'license'),
+                ({'other v1': rows[key]}, files, b'license'),
+                (dict(rows, other=rows[key]), files, b'license'),
+                (rows, {member: b'license\r\n'}, b'license'),
+                (rows, {member: b'changed'}, b'changed'),
+            ]:
+                git.side_effect = [entry, original]
+                with self.subTest(packages=packages, texts=texts), self.assertRaisesRegex(ValueError, 'upstream notice'):
+                    audit.check_ports('1'*40, packages, texts)
+
     def test_reconstructed_tree_must_not_claim_the_upstream_archive(self):
         for field in [self.row, self.row['compilerTree']]:
             field['transformations' if field is not self.row else 'verifiedReconstruction'] = ['changed']

@@ -4919,6 +4919,40 @@ All 21 notice driver tests passed.
 | `deny-repeat-02/comparison.json` | `61961355016870de1585c30f1afa4dac93093f875b969eedf9ab83edfe4e3ae2` |
 | `notice-reference-01/matches.json` | `99ef785370fa31872616382b853d06e521e4788a386b0d2d4530459d2f5f64b6` |
 
+### GNOME graphics and desktop lifecycle at 982ec3a9
+
+All 16 private Wayland trials passed on GNOME Shell 51.2. One refused
+graphics device request allowed the editor to recover. Two refusals
+produced the expected exit code 1 without a frame. The control, a single
+submission loss, a longer outage and two losses passed. Both confirmed
+import schedules retained the original owner, preserved the donor and
+performed exactly one import.
+
+IBus composition and Orca in both languages passed. Moving the editor
+between two virtual monitors and back preserved the saved settings.
+Job Notebook finished its hidden job beside the ordinary editor, then
+reopened its own profile. Rapid activation and both Quit tests passed.
+A pending connection check required no extra Stop. These observations
+cover isolated sessions with virtual displays.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `gnome-lifecycle-01.sha256` | `f0199f2eef95ec25576bd51a9e9680143d9e66874143849957c8e00966e536bf` |
+
+### Tectonic source header after 2f93e483
+
+The [file review](rust/cargo-notice-review-982ec3a9.md) found the
+`cfg_aliases` MIT terms in all four portable archives at `982ec3a9`.
+All four lacked the [Tectonic copyright header](rust/rw02-combined-notices.md#tectonic-credit-in-cfg_aliases).
+The generator now includes the original 74 bytes. The [archive check](../tools/rust-qa/prototype/offline/notice-inventory.md)
+also compares each of seven original texts with its own Git file and
+expected Cargo owner. It detected a missing text even when the same
+omission affected every package. All 19 profile tests and 22 notice
+tests passed. The four ordinary offline graphs matched. The independent
+Linux ARM64 portable check at `2f93e483` found its six expected additions.
+The next package comparison must include all seven. This leaves SPDX
+conclusions and native acceptance open.
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

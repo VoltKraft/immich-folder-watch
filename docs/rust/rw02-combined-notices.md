@@ -97,6 +97,17 @@ The 2017 header and the 2015 license file have different copyright
 years. Preserve both originals. These six files leave the package-level
 SPDX conclusions open. Earlier package receipts retain their own inventories.
 
+## Tectonic credit in cfg_aliases
+
+The [cfg_aliases 0.2.2 archive](https://static.crates.io/crates/cfg_aliases/cfg_aliases-0.2.2.crate)
+includes the permission terms in `NOTICES.md`. Its link identifies the
+[Tectonic source at f2439b93](https://github.com/tectonic-typesetting/tectonic/blob/f2439b936470ad27bdf92882064bc4702ee01899/cfg_support/src/lib.rs#L166).
+The local crate credits the macro and omits the original two-line header.
+Keep the [first 74 source bytes](../../rust/audit/notices/cfg_aliases-0.2.2-Tectonic-header)
+beside the original terms. The complete 13,320-byte source file has SHA-256
+`682c8c9480ec08b617d411f9eb2154d93deeed1a034484363b63f7d3713fc0ff`.
+The 2019 project credit is additional to the six files in `2f93e483`.
+
 ## Fiat authors for ring 0.17.14
 
 The [source archive](https://static.crates.io/crates/ring/ring-0.17.14.crate)

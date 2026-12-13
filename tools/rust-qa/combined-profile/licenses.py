@@ -12,6 +12,16 @@ FIAT_AUTHORS_SHA256 = "ad74c036a6afaedc418fed65f171c877c2f74a4c70938a03930aa11c9
 # Ports and adaptations identified by the original crate. Keep the upstream
 # documents separate from Cargo's own license files and source excerpts.
 UPSTREAM_NOTICES = {
+    # NOTICES.md already includes the MIT terms but omits the credited source header.
+    "cfg_aliases": (
+        "0.2.2", "f079e83a288787bcd14a6aea84cee5c87a67c5a3e660c30f557a3d24761b3527",
+        "NOTICES.md",
+        "1e2b7ade3fb228130408b9990cae6a7618eb314c75aa0b164bfe485d9d9756ee",
+        {
+            "rust/audit/notices/cfg_aliases-0.2.2-Tectonic-header":
+                "9b91ad9c3919a71788ecd6f56a7376b46f34790c2f6d5b7be9f08c73e8854582",
+        },
+    ),
     # neon.rs cites main. Preserve a documented comparison from before the port.
     "simd-adler32": (
         "0.3.10", "3a219298ac11a56ea9a6d2120044824d6f01aeb034955e7af7bc16858527deea",

@@ -62,6 +62,7 @@ For the [Cargo review](tools/rust-qa/prototype/offline/cargo-inventory.md),
 match all eight program and target lists to their compiler receipts.
 Retain the duplicate warnings and check their parent requirements.
 Check the [six upstream files](docs/rust/rw02-combined-notices.md#upstream-notices-for-four-rust-ports-and-adaptations)
+and the [Tectonic header](docs/rust/rw02-combined-notices.md#tectonic-credit-in-cfg_aliases)
 against the original citations and the notices for each target that includes the crate.
 For a [Linux x64 object comparison](tools/rust-qa/prototype/offline/native-provenance.md),
 match the hosted link record to the original package revision and check

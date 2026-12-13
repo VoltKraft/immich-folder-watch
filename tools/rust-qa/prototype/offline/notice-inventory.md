@@ -46,6 +46,15 @@ output on any error. The report separates these observations.
   the reviewed build script with each target selection, the original
   archive license with the shipped bytes, and the supplemental authors
   list with the Git blob at the selected revision.
+- Each target's `upstreamNotices` lists the supplemental texts by Cargo
+  name and version. The check verifies the Git blobs at the package
+  commit against independent SHA-256 pins and compares the originals
+  byte-for-byte with their archived copies. Each path must belong to the expected
+  crate on all four targets. This catches omissions shared by every archive.
+  At `2f93e483` expect six files for `simd-adler32`, `tower`, `winit`
+  and `zmij`. The Tectonic header adds a seventh for `cfg_aliases` when
+  present in Git. For earlier packages such as `982ec3a9`, these files
+  must be absent and the report omits this field.
 - Each target's `modifiedSources` indexes changes to compiler inputs by
   Cargo name and version. Check both `compilerTree.transformations` and
   `verifiedReconstruction`. Either can occur alone. The comparison
