@@ -410,15 +410,15 @@ class WorkflowSecurityPolicyTests(unittest.TestCase):
         trigger, job = source.split("\njobs:\n", 1)
         self.assertEqual(re.findall(r"^  ([a-z_]+):$", trigger, re.M), ["push", "workflow_dispatch"])
         self.assertEqual(re.findall(r"^      - '([^']+)'$", trigger, re.M), [".github/workflows/" + WINDOWS_REFERENCE_LINK])
-        self.assertIn("options: ['b97c7ae0', '589014bd']", trigger)
-        self.assertIn("REFERENCE: ${{ github.event_name == 'push' && 'b97c7ae0' || inputs.reference }}", job)
+        self.assertIn("options: ['6fb3f711', '589014bd']", trigger)
+        self.assertIn("REFERENCE: ${{ github.event_name == 'push' && '6fb3f711' || inputs.reference }}", job)
         self.assertIn("    runs-on: windows-2025\n", job)
         self.assertIn("        role: [desktop, worker]\n", job)
         self.assertIn("      NATIVE_TARGET: x86_64-pc-windows-msvc\n", job)
         self.assertIn("switch -CaseSensitive ($env:REFERENCE)", job)
         self.assertEqual(re.findall(r"^            '([0-9a-f]{8})' \{ \$revision = '([^']+)' \}$", job, re.M), [
             ("589014bd", "589014bd62d2fed1c67958b826e7429aeced0bf1"),
-            ("b97c7ae0", "b97c7ae074d6597b6717e45e9852e2de5000a122"),
+            ("6fb3f711", "6fb3f71156456944769cf20107ff49a8e343a022"),
         ])
         self.assertIn("default { throw 'Unknown reference package' }", job)
         self.assertEqual(re.findall(r"^          git (.+)$", job, re.M), ["switch --detach $revision"])
@@ -437,12 +437,12 @@ class WorkflowSecurityPolicyTests(unittest.TestCase):
         normalized = re.sub(r"^(      - uses: actions/[\w-]+)@[0-9a-f]{40}(?: # [^\n]*)?$",
                             r"\1@PINNED", source, flags=re.M)
         self.assertEqual(hashlib.sha256(normalized.encode("utf-8")).hexdigest(),
-                         "f617b9063b653182c7f93da69bad04d4571235388d1bddc96d4c46db0afe443c")
+                         "c28260607a5edf782e9ba9d25badcb3cf031050f5fa2e6551ede1558354b545c")
         # Only these two Python files come from the triggering revision. Review their
         # executable behavior before allowing a change to this hosted compiler exception.
         observers = ROOT / "tools/rust-qa/prototype/offline/windows"
         for name, digest in {
-            "reference_link.py": "9414c0e0ca3f067f418cbc4d0f396d5100c12754fdc073cbdaed330d1d550879",
+            "reference_link.py": "5875344e35052c8fa4dfacbf6858a643dc24d9cd7b89cc427ed442e75c78f784",
             "coff_inputs.py": "3976b137a1b03a8b3aeaf7adee09513e189fb56f3092b2cd62da30ce643ff318",
         }.items():
             with self.subTest(observer=name):

@@ -113,13 +113,13 @@ For `170eb55a`, the retained Windows compiler artifacts are `16475405426`
 
 The [private reference link workflow](../../../../../.github/workflows/rust-windows-x64-reference-link.yaml)
 compiles the editor and worker separately on Windows Server 2025.
-Changing that workflow on `rewrite/rust` selects `b97c7ae0`. The two
-choices for manual dispatch are `b97c7ae0` and the historical control
+Changing that workflow on `rewrite/rust` selects `6fb3f711`. The two
+choices for manual dispatch are `6fb3f711` and the historical control
 `589014bd`. The observer verifies its own inputs before switching to
 the selected compiler checkout. It never launches the product.
 
-For `b97c7ae0`, compare each `comparison.json` with its `index.json`
-and the original [compiler and payload archives](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49072751024).
+For `6fb3f711`, compare each `comparison.json` with its `index.json`
+and the original [compiler and payload archives](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49075588559).
 The executable bytes must match. Compare complete compiler JSON content
 including array order. The observer separately reports differences in
 receipt bytes such as changes in object key order. Preserve a mismatch
