@@ -677,7 +677,12 @@ fn import_checked(
     }
     let admission = Admission::acquire(&source)?;
     #[cfg(target_os = "linux")]
-    admission.guard.prevent_reentry()?;
+    if let Err(error) = admission.guard.prevent_reentry() {
+        if error.kind() == std::io::ErrorKind::WouldBlock {
+            return Err("The original settings are in use. Stop monitoring and close both applications before repeating the import.".into());
+        }
+        return Err(error.into());
+    }
     let mut donor = admission.donor(&source)?;
     let destination = std::path::absolute(destination)?;
     shipping::require_separate_shipping(&destination)?;

@@ -206,6 +206,7 @@ def verify(result, mode):
     if mode == 'worker':
         assert result['exclusiveFd'] and result['separateSourceAndPeer'] and result['watchExit'] == 0
         assert result['selectedWhileLocked'] is True
+        assert result['sameReceiptWhileStopped'] is True and result['repeatRefusedWhileWatching'] is True
 
 
 def trial(root, profile, launch, ref, pins, report):
@@ -283,9 +284,26 @@ def trial(root, profile, launch, ref, pins, report):
         assert not (destination/'active'/config.name).samefile(config)
         assert (identity(config), sha(config)) == original
         report.update(importConfirmed=True, separateDatabases=True)
+        if mode == 'worker':
+            with patch.dict(os.environ, XDG_RUNTIME_DIR=str(runtime)):
+                repeated, = worker(rust, 'import-legacy', profile)
+            assert repeated['alreadyImported'] is True and repeated['importedProfile'] == record
+            report['sameReceiptWhileStopped'] = True
         guard = model(config) if mode == 'model' else watching(root, config, rust, runtime, peer, report)
         with guard as owns:
             assert owns() and shared_denied(config)
+            if mode == 'worker':
+                original_files = files(profile)
+                attempt = subprocess.run([*rust, 'import-legacy', profile], capture_output=True,
+                                         timeout=30, env=dict(os.environ, XDG_RUNTIME_DIR=str(runtime)))
+                assert attempt.returncode == 1 and not attempt.stdout
+                reason = json.loads(attempt.stderr)['error']
+                assert reason == ('The original settings are in use. Stop monitoring and close both '
+                                  'applications before repeating the import.')
+                assert owns() and files(profile) == original_files
+                assert json.loads((destination/'legacy-import.json').read_bytes()) == record
+                report['repeatRefusedWhileWatching'] = True
+                report['repeatError'] = reason
             setup_command(['flatpak', '--user', 'install', '--noninteractive', '--no-deps',
                            '--no-related', '--bundle', '/original.flatpak'])
             assert output(['flatpak', '--user', 'info', '--show-commit', ref]) == pins['ostree']

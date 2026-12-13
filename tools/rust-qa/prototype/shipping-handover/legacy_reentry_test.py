@@ -22,7 +22,8 @@ def receipt(mode='model'):
                   locked=dict(run, read=False, reconciled=False, sharedDenied=True, requests=0,
                               heldThroughout=True, unchangedDatabase=True))
     if mode == 'worker':
-        result.update(exclusiveFd=True, separateSourceAndPeer=True, watchExit=0, selectedWhileLocked=True)
+        result.update(exclusiveFd=True, separateSourceAndPeer=True, watchExit=0, selectedWhileLocked=True,
+                      sameReceiptWhileStopped=True, repeatRefusedWhileWatching=True)
     return result
 
 
@@ -94,7 +95,8 @@ class ReentryTests(unittest.TestCase):
         verify(receipt('worker'), 'worker')
         with self.assertRaises(AssertionError):
             verify(receipt(), 'worker')
-        for field in ('exclusiveFd', 'separateSourceAndPeer', 'separateDatabases', 'watchExit', 'uploads'):
+        for field in ('exclusiveFd', 'separateSourceAndPeer', 'separateDatabases', 'watchExit', 'uploads',
+                      'sameReceiptWhileStopped', 'repeatRefusedWhileWatching', 'selectedWhileLocked'):
             result = receipt('worker')
             result[field] = not result[field]
             with self.assertRaises(AssertionError, msg=field):

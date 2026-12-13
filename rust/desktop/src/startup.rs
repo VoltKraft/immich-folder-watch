@@ -411,6 +411,17 @@ mod tests {
     }
 
     #[test]
+    fn busy_import_explains_how_to_release_the_settings() {
+        let advice = "The original settings are in use. Stop monitoring and close both applications before repeating the import.";
+        assert_eq!(import_detail(false, advice), [advice]);
+        let [translated] = import_detail(true, advice)[..] else {
+            panic!("expected a single instruction");
+        };
+        assert!(translated.contains("Stoppen Sie die Überwachung"));
+        assert!(translated.contains("beenden Sie beide Anwendungen"));
+    }
+
+    #[test]
     fn hidden_dialog_handles_open_and_waits_for_the_confirmed_import_before_quitting() {
         let ctx = Context::default();
         let root = ViewportId::ROOT;

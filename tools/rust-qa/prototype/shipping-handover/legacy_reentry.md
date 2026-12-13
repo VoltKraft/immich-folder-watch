@@ -30,7 +30,11 @@ imported YAML and SQLite files must have distinct identities.
   the worker executable and the exclusive flock in its own file descriptor
   information for the exact original inode. With that lock held, explicit
   and default profile selection must return the same saved settings.
-  No fallback lock is supplied.
+  Repeat the original import while stopped and require the identical
+  receipt. During monitoring the same command must explain how to
+  release the settings, without changing the donor or receipt. Both
+  checks happen before reinstalling the signed application. No fallback
+  lock is supplied.
 
 With the lock held, the driver reinstalls the same signed commit. It checks
 a separate shared lock request for denial before launching 3.0.4. The

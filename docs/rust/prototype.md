@@ -825,7 +825,10 @@ with its existing settings and later synchronization history.
 
 To choose a different destination, use the worker and then launch the
 desktop. Choose a new directory below an existing private directory.
-Repeating the command for the same destination returns its existing receipt.
+With monitoring stopped and both applications closed, repeating the command
+for the same destination returns its existing receipt. On Linux the imported
+watcher holds the original settings open exclusively. Stop it before trying
+the import again. Leave the original settings and registration in place.
 
 Windows PowerShell:
 
