@@ -28,9 +28,14 @@ BASE = {
 }
 APPROVED_170EB55A = "2bcc140a82f05ff8e27807ee8ff88aa5bc4fcda1"
 APPROVED_448D53B9 = "f83ff77e2eedbe74f585b3bf1f449965229e25b8"
+APPROVED_08551812 = "ab0b7922541392112bdf6bc7dd024ffb4628747e"
 AFTER_448D53B9 = {
     LINUX: "bdb39bb627773e451d06c122923d1e9c2e46f56ed0b2b94b0f84185e70670d51",
     WRITER: "ff8475ce800d8c226b77dce4216b217853f3fc72fe6080f8da588fb9bc92410d",
+}
+AFTER_08551812 = {
+    LINUX: "99b1932a718c20607523b4d9c5e434e525f76514276f05975754fa4176c7e39c",
+    WRITER: "fe4b9775bd4391a1080810b6c2a00399022ddbd42b7f5001398d7dfbf6b29d48",
 }
 METADATA = "743c2647f9d9a66c3af32f8fc83a1cb3c2f3a5a4a7b01200224f52c9faf53365"
 
@@ -115,15 +120,19 @@ def reviewed_policy(revision):
     try:
         build.git("merge-base", "--is-ancestor", revision, "refs/heads/rewrite/rust")
         build.git("merge-base", "--is-ancestor", APPROVED_170EB55A, revision)
-        common = build.git("merge-base", revision, APPROVED_448D53B9).decode().strip()
+        for baseline, expected, previous in (
+                (APPROVED_08551812, AFTER_08551812, "QA_08551812_PROFILE_PACKAGE"),
+                (APPROVED_448D53B9, AFTER_448D53B9, "QA_448D53B9_PROFILE_PACKAGE"),
+                (APPROVED_170EB55A, BASE, "CURRENT_PROFILE_PACKAGE")):
+            common = build.git("merge-base", revision, baseline).decode().strip()
+            if common == baseline:
+                break
+            if common != revision:
+                raise ValueError("Review divergent host helper history before adding a new pin")
+        else:
+            raise ValueError("No matching host helper baseline")
     except subprocess.CalledProcessError as error:
         raise ValueError("Missing or unrelated candidate history on rewrite/rust") from error
-    if common == APPROVED_448D53B9:
-        baseline, expected, previous = APPROVED_448D53B9, AFTER_448D53B9, "QA_448D53B9_PROFILE_PACKAGE"
-    elif common == revision:
-        baseline, expected, previous = APPROVED_170EB55A, BASE, "CURRENT_PROFILE_PACKAGE"
-    else:
-        raise ValueError("Review divergent host helper history before adding a new pin")
     if build.git("ls-tree", revision, "--", SOURCE) != build.git("ls-tree", baseline, "--", SOURCE):
         raise ValueError("Review changed host helper sources before adding a new pin")
     originals = {}
@@ -189,7 +198,8 @@ const {name}: Package = Package {{
         transition = "        verify_installed_update(PORTAL_PATH_PROFILE_PACKAGE, CURRENT_PROFILE_PACKAGE);\n"
         writer = writer.replace(transition, transition + updated)
     else:
-        transition = f"    #[test]\n    fn installed_update_from_448d53b9_to_{short}() {{\n" + updated + "    }\n\n"
+        origin = previous.split("_")[1].lower()
+        transition = f"    #[test]\n    fn installed_update_from_{origin}_to_{short}() {{\n" + updated + "    }\n\n"
         writer = writer.replace("    #[test]", transition + "    #[test]", 1)
     return "".join(line for path, text in [(LINUX, linux), (WRITER, writer)]
                    for line in difflib.unified_diff(originals[path].splitlines(True), text.splitlines(True),

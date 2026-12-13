@@ -181,8 +181,8 @@ and [ordered writer updates](../../../../rust/apps/immich-folder-watch/src/flatp
 Extend the transition tests before building a separate helper from that
 follow-up commit with the qualified Ubuntu x64 compiler.
 
-For candidates with the reviewed helper sources at `2bcc140a` or
-`f83ff77e`, [helper_pins.py](helper_pins.py) repeats these checks and
+For candidates with the reviewed helper sources at `2bcc140a`,
+`f83ff77e` or `ab0b7922`, [helper_pins.py](helper_pins.py) repeats these checks and
 writes a proposed diff for review. It checks ancestry, the entire
 helper directory and both source digests as a pair. Obtain the
 receipt hash from the independently authenticated Actions ZIP. The
