@@ -61,6 +61,9 @@ class Build:
 
 HISTORICAL = Build(REV, DVD_SHA, INPUT_SHA, PORTABLE_SHA, REFERENCE_SHA, Path('offline/isolated'))
 CANDIDATE_MEDIA = {
+    'b38fec328663985b84575b55d61cb08c5c904332': (
+        'f410d95ac1748d15d0be7fc84d42d6366862325c40e6833249690e3a19806ef6',
+        'aa118995f3a77472c39c50f141a0a9f3ed1dc4bfe26e13b4122442c03486f868'),
     '1782c07f84f89d880aa7639234373b7d5db6f225': (
         'fcc7a70699d60bf39ce3824653cdb531d543f6c81a6b35b27aa59ce2e0100df0',
         'e034e8eef9ee49495613ae4f1aea9579b734621b657291c3c26d1ca26f5167a3'),
@@ -157,12 +160,13 @@ class MsiBuild:
     reference: str
     installer: str
     message_tools: tuple[tuple[str, str], ...] = ()
+    collection: str = 'local-1213'
     hosted_checkout = False
     capture_coff = False
 
     @property
     def reference_path(self):
-        return HERE.parents[4]/'artifacts/rust/prototype'/self.revision/'local-1213/private-rust-msi-x64/build.json'
+        return HERE.parents[4]/'artifacts/rust/prototype'/self.revision/self.collection/'private-rust-msi-x64/build.json'
 
 
 MSI_BUILD = MsiBuild(
@@ -298,10 +302,19 @@ MSI_UPDATE_2138 = MsiBuild(
     reference='8e56f4079ec9b780fa537f24dd777f1dd0b633a4c4b134dad0beee155c461177',
     installer='0b0e801015e94bb67c4ef488862fba78ac662a3244bc002259a0d2121265aa5a',
     message_tools=MSI_UPDATE_2135.message_tools)
+MSI_UPDATE_2155 = MsiBuild(
+    revision='b38fec328663985b84575b55d61cb08c5c904332',
+    dvd='e5a9cd30f4b4d65f5c85ad6f60390ed3c044a77f84b5ffadcb25dcaa097c73dc',
+    manifest='4fe0c37dd5d2b4d2835c01f4f4ea3046ca13907aade80b79d3059f3e1d185dcb',
+    bootstrap='43971a97d9c27e26250ef691c3a03a81dcc29812dabcc9f645d909154b99e71b',
+    portable='e30be87ef190e3d2d872ee373419784f45848aae773f1d563d02a1c401495819',
+    reference='cd7ca2498486a7084c60c6ea93b1fce918855d79cc59ff88cec589e5814940d6',
+    installer='116bdbdfbd2d81967ffa9fd83a7a0f38fdb0c66d7e18cae2469662caaee25199',
+    message_tools=MSI_UPDATE_2138.message_tools, collection='local-1214')
 MSI_BUILDS = {build.revision: build for build in (
     MSI_BUILD, MSI_UPDATE_1965, MSI_UPDATE_2020, MSI_UPDATE_2028, MSI_UPDATE_2038, MSI_UPDATE_2061,
     MSI_UPDATE_2071, MSI_UPDATE_2079, MSI_UPDATE_2091, MSI_UPDATE_2105, MSI_UPDATE_2113, MSI_UPDATE_2126,
-    MSI_UPDATE_2135, MSI_UPDATE_2138)}
+    MSI_UPDATE_2135, MSI_UPDATE_2138, MSI_UPDATE_2155)}
 MSI_FILES = {'stdout.log', 'stderr.log', 'prototype.msi', 'build.json'}
 
 

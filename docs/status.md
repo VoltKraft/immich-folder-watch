@@ -2,7 +2,7 @@
 
 ## Local candidate verification on 2026-12-13 and 2026-12-14
 
-The [next package revision](#local-tests-and-package-inputs-at-b38fec32)
+The [current package revision](#four-private-packages-at-b38fec32)
 is `b38fec32`. The [previous package](rust/candidate-artifacts.md#keep-interrupted-settings-during-handover-at-1782c07f)
 includes the [large import and settings recovery corrections](#large-imports-and-combined-recovery-at-1782c07f).
 See the [current acceptance record](rust/acceptance.md#candidate-build-evidence)
@@ -7412,6 +7412,37 @@ inputs matched. That comparison has no timing results yet.
 | `guard-relink-01/embedded.dll` | `4eae4154cf01481a9766a5321586518693f133ecf2b3701dc359f282aa3200fe` |
 | `msi-pair-01.json` | `c2857af87cf7271c6914cc0f412f3740d1bb2dde4aec3efb11bcfa2b8a653fe9` |
 | `gnome-first-01.sha256` | `8b7c6f77198b5a385d7d2dfe21635cca57de32bf10a5204c1c56d9a5baa2c475` |
+
+### Recovery, transfer checks and offline media at b38fec32
+
+The packaged Linux worker passed 19 recovery cases and five checkpoint
+groups. The same .NET 10.0.12 reader and native SQLite library returned
+identical results for six checks with the local Core and six with the
+signed Flatpak Core 3.0.4. All four out-of-space runs preserved the
+database and rollback journal, uploaded once after space returned and
+did not repeat the upload at restart. Both bind mounts blocked export
+until unmounted.
+
+A separate UID provided native file watches for nine watcher checks,
+six large-folder checks and eight transfer cases including Stop during
+an upload and a held writer. Sixteen file and connection checks covered
+large moves and removals, remote names, queue edits, batching, saved
+history and request deadlines. These groups used disposable profiles.
+
+The local [compiler discs](../tools/rust-qa/prototype/offline/windows/README.md)
+and [installer discs](../tools/rust-qa/prototype/msi/offline-msi.md#preparation-at-b38fec32)
+each matched across two preparations. All 77 Windows and 16 MSI host
+tests passed. The two preparation receipts do not establish native builds.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `recovery-01/all-evidence.sha256` | `231cc47f3b0619a512d77affcb325cee2fb4f617110b9bfd66f8e60d20c82052` |
+| `recovery-01/readback-comparison.json` | `8333f565a369ec5c6b14c48deeeb3b3ee575838edc93415e7b00f5d1e9dc8f5a` |
+| `watch-uid-01/evidence.sha256` | `62517d34ff9af57adc319c297102f3e10fb4f4359a395efb1ec8b3baf2471459` |
+| `large-uid-01/evidence.sha256` | `ae10ada7258f257e19461e74d741ba90ae00d0183d1e8b4e74c33e6d9f0b1e35` |
+| `transfer-uid-01/result.json` | `531a8fe4ef1c796cf23b6905a09bc9fd0aceec6a9dbdfb90970337ca5b31e9c7` |
+| `files-01/evidence.sha256` | `05336145571184c12048f878bdd38e106aa3dbe4b6533f56c17e1e02e265d76f` |
+| `msi-control-prep/media-verification.json` | `5b97a539524435cce99ea78bb745883f8ecff13cb8ab2ecf09e85612a50a3806` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

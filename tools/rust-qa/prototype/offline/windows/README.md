@@ -305,6 +305,22 @@ See `compiler-kit-01.json`, `media-comparison.json` and
 `candidate-media/prepare-01/preparation.json`
 under `artifacts/rust/prototype/1782c07/offline/windows-current`.
 
+For `b38fec32` use `review=artifacts/rust/combined-profile/runs/reuse-1214-05`.
+The [Windows run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49176426708)
+provided the three x64 inputs. All nine compiler files matched. The
+offline replay restored 475 archives. The host verified 13 references,
+15 upstream files and 53 excerpts from 81 locations across 69 files
+in 30 crates. The two 1,225,603,072-byte compiler discs matched SHA-256
+`f410d95ac1748d15d0be7fc84d42d6366862325c40e6833249690e3a19806ef6`.
+Both input receipts matched
+`aa118995f3a77472c39c50f141a0a9f3ed1dc4bfe26e13b4122442c03486f868`.
+All 77 host tests passed, including seven MSI readback tests.
+The supervisor checked the installation medium and prepared a seed
+and 160 MiB result volume. This step does not run the compiler in Windows.
+See `compiler-kit-01.json`, `media-comparison.json` and
+`candidate-media/prepare-01/preparation.json`
+under `artifacts/rust/prototype/b38fec3/offline/windows-current`.
+
 The `c4612411` discs use the drivers at
 `a3326b356d98a70796e03bc98aa1f1704d370907`. All four files in both
 staging directories matched those Git objects. The compiler discs
@@ -348,8 +364,8 @@ before adding a candidate. Use a fresh destination.
 set -euo pipefail
 umask 077
 qa=tools/rust-qa/prototype/offline/windows
-revision=1782c07f84f89d880aa7639234373b7d5db6f225
-download=artifacts/rust/prototype/$revision/local-1213
+revision=b38fec328663985b84575b55d61cb08c5c904332
+download=artifacts/rust/prototype/$revision/local-1214
 base=artifacts/rust/prototype/${revision:0:7}/offline/windows-current
 export PATH="$PWD/artifacts/rust/toolchain/bin:$PATH" CARGO_NET_OFFLINE=true
 python3 -B "$qa/candidate_inputs.py" --revision "$revision" \
@@ -412,6 +428,8 @@ case "$revision" in
   78c476695b51adba2a429bcdaad1e8462fb63ecc|600e58ab6a2d083fbb72faaf840f9a3d32cbd976|\
   1782c07f84f89d880aa7639234373b7d5db6f225)
     review=artifacts/rust/combined-profile/runs/upstream-1213-06 ;;
+  b38fec328663985b84575b55d61cb08c5c904332)
+    review=artifacts/rust/combined-profile/runs/reuse-1214-05 ;;
 esac
 media=$base/candidate-media
 python3 -B "$qa/guest_media.py" --revision "$revision" --tools-from "$tools" \
