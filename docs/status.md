@@ -1643,6 +1643,86 @@ executes the assertion. The 42 local worker tests and Clippy passed.
 | `gnome-budget/probe-pair-01/evidence.sha256` | `6e8ec37b5848a94b1987a3f195a01f189dcd8734255750124d4032bccf95f7f2` |
 | `close-mailbox-two-images-01/result.json` | `5110ff99a81eed689a821c874684d3f981d08014f9ea4a30740ebcfd1e819dea` |
 
+### Windows standalone upgrade at 9c2f5565
+
+The [private two-installer trial](../tools/rust-qa/windows-local/desktop-connection/README.md#test-the-two-private-x64-candidate-installers)
+used the separate 0.1.4 predecessor and 0.2.1986 successor. The guest
+had a fresh encrypted disk, 3,072 MiB RAM and no network adapter. A
+standard user opened the desktop. Both the running editor and the
+worker alone blocked the update with Installer code 1603. The second
+refusal preserved the worker PID. Install, both repairs, upgrade after
+Quit and removal returned zero. The profile had one row after install,
+two after repair, and three originals, three rows and one account clock
+after upgrade, restart and removal.
+
+The outer wait returned 143. The supervised guest acknowledged shutdown
+at 1,308.3 seconds. Its final records confirmed scratch and encrypted disk
+removal and key destruction. The separate host verifier checked both
+cabinets, seven operation records and three uploads. Device counters
+remained unchanged. Repeat the two predecessor paths separately for
+the final candidate.
+
+| Evidence under `9c2f5565` in `local-1213/checks/win-standalone-01/` | SHA-256 |
+| --- | --- |
+| `installation.json` | `598175fd8a155ad6cc2fe2e8bc47e4259ef62b5da2665d4ad40ac6177ac6e82c` |
+| `result.json` | `35ee37a71799a216cb693714dde10595dd982aa2cc2244df9bbadb3bd9500364` |
+| `verified.json` | `6df7781700830a59c02027dc81235b72deb6b13fac66343b9e6436508e69eca1` |
+
+### Local GNOME repeat before the next package
+
+The local builds with the manual import fix at `f68b7bef`, the X11
+change at `ea05ae46` and the assertion change at `ea931a33` ran on
+private GNOME displays. The signed 3.0.4 [second import](../tools/rust-qa/prototype/shipping-handover/README.md#import-an-updated-net-profile-on-gnome)
+preserved inode 3364 of the interrupted copy. The two disconnected
+registration cases each refused three operations. After restart the
+scan reported four unchanged files, zero transfers, pending items or
+errors. Job Notebook completed its hidden job beside the editor. Tray,
+startup and settings checks passed. The log viewer and disk each had
+one copy of the prior entry after restart. Each photo uploaded once
+and the unsaved URL survived.
+
+After two injected graphics losses the same watcher (PID 988) completed
+one upload. The editor kept the draft and Quit returned zero. These
+are functional results for a locally built pair. Repeat them with the
+original archives and measure installed latency separately.
+
+| Local evidence under `9c2f5565` in `local-1213/checks/` | SHA-256 |
+| --- | --- |
+| `guided-manual-debug/result.json` | `3f99f351f05a6680bad5d1e3a3c9da60367d6cbcaa71ee81331b036d74190ceb` |
+| `manual-debug-notebook/result.json` | `c83fd568392e9bd3f4c4384802bbc3b7e026b88c1702eadb6a7b429aef8819a9` |
+| `manual-debug-startup-settings/result.json` | `9d84d0e1860c69d8a9eb7ddb775e0562ec53c91a8a02789d93916e969e4323e5` |
+| `manual-debug-tray/result.json` | `d916a237391612b928020381f9d9802e7e42761bd927654734a55fc4724bdc34` |
+| `manual-debug-logs/result.json` | `edc40b36b23a91837ef398a312746574f32f61c7c54c229eab01201d7e3a5686` |
+| `graphics-paired-debug-final/result.json` | `1b6eeb1f6bd64b53f8db55dce8981503ec4f52ec22b111a0a2bf6001d34d3e2b` |
+
+### Second import in a large data directory
+
+Independent review identified another refusal after a successful first
+import. On the packaged Linux worker at `9c2f5565` the [repeat case](../tools/rust-qa/prototype/shipping-handover/README.md#lose-the-first-registration-during-an-upload)
+opened the original profile next to 4,097 unrelated files. Changing the
+language in the .NET donor caused the next offer to fail with
+`directory enumeration limit reached`. Selecting a different data home
+failed too because the worker must inspect the original parent.
+
+At `32526747` a switch with a known predecessor streams unrelated names
+and still limits stage receipt reads to 16. The limit for independent
+paths with an unavailable fence remains in place. The local worker
+confirmed the new copy in both locations, verified both registration
+chains, reopened it from both launch environments and preserved the
+original file contents and identities. The donor and unrelated files
+were unchanged. The four Linux CI cases passed in private namespaces,
+including the two live upload tests. All 42 worker tests, Clippy,
+formatting, interrupted flushes and WAL recovery passed. The staged
+link and disconnected profile controls still refused access.
+Repeat with the packaged worker.
+
+| Evidence under `9c2f5565` in `local-1213/checks/` | SHA-256 |
+| --- | --- |
+| `repeat-control-package-1/repeat.json` | `c5595989b2e9b642fd0ff31fb3228fc0d9d0e12281f08febe5c1f220f751de83` |
+| `repeat-fixed-debug-1/repeat.json` | `912c3b61cb48a29df9d571a7f18e0de8a88f3f9eb924c0b634d6a7b362f1cfd8` |
+| `repeat-debug-checks/successor-flush.json` | `d6f09ab68293ce5325a388dfc073f08174e904cc06f04a7f50f93707ea1ed607` |
+| `repeat-debug-checks/successor-wal.json` | `1ece2659c4e94674d86a770671f001e49ce3aa7b2a5cb5c5dfa60f718c87de58` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

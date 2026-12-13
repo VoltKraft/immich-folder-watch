@@ -75,6 +75,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Import an updated .NET profile even when thousands of other files share the first import’s parent directory.
 - Prevent a second import while an imported watcher is transferring files, even if both registration records disappear. Keep ordinary profiles accessible beside thousands of files after a refused first import.
 - On X11, use Mailbox presentation with room for an extra frame when the graphics surface supports it. Keep the existing window and watcher on tray Open.
 - Keep a second record of the first Rust import so a missing registration cannot silently start a second copy from older .NET data. Protect an interrupted manual import at the default or a custom destination.
