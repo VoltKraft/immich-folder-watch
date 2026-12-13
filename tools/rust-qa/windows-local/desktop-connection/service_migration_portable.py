@@ -24,6 +24,8 @@ def stage(root, seed, old, package, receipt_file):
     for name in ('prototype_msi_system.py','prototype_msi_launch.ps1','service_migration.py',
                  'service_migration.ps1','service_migration_candidate.py','service_migration_portable.py','runtime_disc.py'):
         shutil.copyfile(HERE/name,directory/name)
+    if (seed/'service_rdp.ps1').is_file():
+        shutil.copyfile(HERE/'service_rdp_workers.py', directory/'service_rdp_workers.py')
     shutil.copyfile(old,directory/'legacy-service.msi')
     shutil.copyfile(package,directory/'portable.zip')
     shutil.copyfile(receipt_file,directory/'portable-package.json')

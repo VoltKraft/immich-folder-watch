@@ -71,7 +71,39 @@ def client(monitor, root, desktop, password):
             pass  # The guest may already have shut down and released the listener.
 
 
-def verify(inputs, desktop, result):
+def verify_workers(inputs, desktop, check):
+    evidence = desktop['transfer']['writerHandover']
+    binding = evidence['binding']
+    expected = PureWindowsPath(check['remote']['profile']).parent / 'immich-folder-watch-imported'
+    assert PureWindowsPath(binding['profile']) == expected == PureWindowsPath(desktop['destination'])
+    assert PureWindowsPath(desktop['selection']['path']) == expected
+    assert re.fullmatch('[a-f0-9]{64}', binding['selection']) and binding['selection'] == desktop['selection']['selection']
+    assert binding['revision'] == inputs['revision']
+    assert binding['workerSha256'] == inputs['files']['app/immich-folder-watch-worker.exe']
+    assert binding['observerSha256'] == inputs['msiBuildInputs']['service_rdp_workers.py']
+    locks = binding['locks']
+    assert len(locks) == 2 and locks[0] != locks[1]
+    assert all(re.fullmatch('[a-f0-9]+:[1-9a-f][a-f0-9]*', name) for name in locks)
+    assert locks[0].split(':')[0] == locks[1].split(':')[0]
+    for role, participant in (('upload', 'console'), ('rdpDenied', 'remote'), ('rdp', 'remote'),
+                              ('consoleDenied', 'console'), ('restart', 'console')):
+        row = evidence[role]
+        assert type(row['pid']) is int and row['pid'] > 0
+        assert type(row['session']) is int and row['session'] == check[participant]['session']
+        assert type(row['exit']) is int
+        if role.endswith('Denied'):
+            assert row['exit'] == 1 and row['busy'] is True
+            assert row['before'] == row['after'] == [33, 33]
+        else:
+            assert type(row['unchanged']) is int and row['unchanged'] > 0
+            assert row['exit'] == 0 and row['held'] == [33, 33] and row['released'] == [0, 0]
+            assert all(type(code) is int for code in row['released'])
+    # Windows may reuse a PID after exit. Only simultaneous PIDs must differ.
+    assert evidence['upload']['pid'] != evidence['rdpDenied']['pid']
+    assert evidence['rdp']['pid'] != evidence['consoleDenied']['pid']
+
+
+def verify(inputs, desktop, result, *, legacy=False):
     check = result['firstStart']['enabled']['otherSession']
     console, remote = check['console'], check['remote']
     assert console['protocol'] == 0 and remote['protocol'] == 2
@@ -91,3 +123,8 @@ def verify(inputs, desktop, result):
         assert re.fullmatch(r'[A-Fa-f0-9]{64}', check['before'][key])
     assert result['desktop']['migrated']['exit'] == result['desktop']['repeat']['exit'] == 0
     assert result['desktop']['transfer']['upload'] == result['desktop']['transfer']['restart']
+    if legacy:
+        assert 'service_rdp_workers.py' not in inputs.get('msiBuildInputs', {})
+        assert 'writerHandover' not in result['desktop']['transfer']
+    else:
+        verify_workers(inputs, result['desktop'], check)

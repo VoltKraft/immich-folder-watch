@@ -1224,6 +1224,48 @@ IDs, protocols, Explorer processes, editor digest and migration exit status.
 The ordinary successful migration, login shortcut and transfer after closing
 the console editor are checked in the same trial.
 
+Use a new guest and the exact portable build for the worker handover.
+Keep the standard console and the supervisor's pinned RDP client connected
+until the result arrives.
+
+```sh
+python3 -B tools/rust-qa/windows-local/desktop-connection/install.py \
+  "$windows_iso" "$python_zip" "$windows_package" "$windows_receipt" "$new_evidence" \
+  --trial prototype-msi --storage encrypted-local --guest-ram-mib 3072 \
+  --service-portable-inputs "$service_msi" "$vc_redist" \
+  --service-profile-guards --service-rdp-guard --check-upload-new-replacement
+```
+
+In another terminal, use the new scratch directory printed by this invocation.
+Start the peer once `immich.sock` and the sealed sample exist. After
+`desktop-ready.json` appears in the evidence directory, create the empty
+`load-observer` marker in the scratch directory. Keep both terminals open
+through normal guest shutdown.
+
+```sh
+python3 -B tools/rust-qa/prototype/shipping-handover/windows/first_launch_peer.py \
+  "$scratch/immich.sock" "$new_evidence/sample.png" "$new_evidence/immich"
+```
+
+The [worker observer](service_rdp_workers.py) uses the imported service
+profile after migration. The RDP watcher must report lock contention during
+the console watcher's first inventory. That same console process then uploads
+the photo and exits on `stop`. The RDP watcher takes over, completes its own
+inventory and excludes a console watcher before stopping normally. The
+ordinary console restart must reacquire the profile with the original mapping,
+file identity and account time. The private server must still have one upload.
+The optional `--check-upload-new-replacement` uses its own profile.
+
+Check `desktop.transfer.writerHandover` in `native-com1-result.json`. Both
+participants check the packaged worker digest, registered selection and NTFS
+identities of `import-transfers.lock` and `active/writer.lock`. Independent
+nonblocking probes must return Windows error 33 on both files during each
+refusal and succeed on both after each normal stop. No probe holds a lock
+across a worker launch. Older editor-only records can be inspected with
+`service_rdp.verify(..., legacy=True)`. They cannot satisfy the worker check.
+This tests two Rust workers after retiring the service. It leaves concurrent
+launches of a shipping WPF process to the separate old/new comparison.
+
 For either Rust route, release the observer at `desktop-ready.json` and
 attach the [private Immich peer](../../prototype/shipping-handover/windows/first_launch_peer.py)
 to `$scratch/immich.sock` with `$new_evidence/sample.png` and

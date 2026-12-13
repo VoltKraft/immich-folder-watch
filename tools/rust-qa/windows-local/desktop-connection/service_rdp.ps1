@@ -107,7 +107,11 @@ if ($Mode -eq 'Peer') {
         $sessionInfo.profile=$profile; $sessionInfo.consoleEditor=$open.Id; $sessionInfo.consoleSession=$open.SessionId
         $sessionInfo.consoleStateDuringAttempt=[ServiceObserverWts]::Read($open.SessionId,8)
         Publish $response @{nonce=$asked.nonce;remote=$sessionInfo}
-    } catch { Publish $response @{error=$_.Exception.Message} }
+    } catch { Publish $response @{error=$_.Exception.Message}; return }
+    # Keep the original standard-user Explorer participant, with no additional
+    # logon or credentials. The read-only helper accepts no paths or commands.
+    $probe = Join-Path $runtime 'prototype-msi\service_rdp_workers.py'
+    & (Join-Path $runtime 'python.exe') -IB $probe
     return
 }
 if ($protocol -ne 0 -or $ConsoleEditor -lt 1) { throw 'Expected the open editor in the console session.' }

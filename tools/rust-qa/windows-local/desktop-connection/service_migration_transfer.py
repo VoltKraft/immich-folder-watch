@@ -19,7 +19,7 @@ def original(path, data):
         stream.write(data)
 
 
-def exercise(worker, destination, settings, sample, url, key, verify_remote, *, legacy_photo=None):
+def exercise(worker, destination, settings, sample, url, key, verify_remote, *, legacy_photo=None, handover=None):
     argv = [worker, '--profile', destination]
     env = {k: v for k, v in os.environ.items() if not k.lower().endswith('_proxy')}
     env['NO_PROXY'] = '127.0.0.1'
@@ -79,6 +79,8 @@ def exercise(worker, destination, settings, sample, url, key, verify_remote, *, 
         with WATCH['monitoring'](argv, env) as (process, reports):
             initial = WATCH['wait_report'](reports, lambda r: r['unchanged'] >= 1 and not r['pending'], timeout=90)
             assert initial['failed'] == initial['uploaded'] == 0
+            if handover:
+                handover.opened(phase, process, initial)
             if phase == 'upload':
                 original(ignored, sample + b'filtered')
                 original(nested / 'child.png', sample + b'child')
@@ -86,11 +88,18 @@ def exercise(worker, destination, settings, sample, url, key, verify_remote, *, 
                 done = WATCH['wait_report'](reports, lambda r: r['uploaded'] > 0, timeout=90)
                 assert done['uploaded'] == 1 and not done['failed']
             assert WATCH['stop'](process) == 0
+            if handover:
+                handover.stopped(phase, process)
         current = snapshot()
         if phase == 'restart':
             assert current == receipts['upload']
         verify_remote(phase, current)
         receipts[phase] = current
+        if handover and phase == 'upload':
+            handover.takeover()
+            assert snapshot() == current
+    if handover:
+        receipts['writerHandover'] = handover.evidence
     return receipts
 
 
@@ -106,9 +115,13 @@ def run(editor, destination, reported_settings, *, peer=None):
                         peer.sample, fixture['URL'], None, peer.check,
                         legacy_photo=(fixture['NAME'], fixture['original'](peer.sample)))
     relay = runpy.run_path(str(HERE / 'real_immich_guest.py'))
+    handover = None
+    if Path('C:/ifw-runtime/service_rdp.ps1').is_file():
+        probe = Path('C:/ifw-runtime/prototype-msi/service_rdp_workers.py')
+        handover = runpy.run_path(str(probe))['Console'](editor, destination)
     with relay['bridge'](fresh=True) as server:
         def verify(phase, snapshot):
             assert server.exchange(dict(check=phase, snapshot=snapshot)) == {'verified': phase}
         return exercise(editor.with_name('immich-folder-watch-worker.exe'), destination, reported_settings,
                         (HERE / 'sample.png').read_bytes(), f'http://127.0.0.1:{server.server_port}/api',
-                        relay['MARKER'], verify)
+                        relay['MARKER'], verify, handover=handover)
