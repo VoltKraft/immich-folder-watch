@@ -1,0 +1,292 @@
+"""Compare the portable notices, installer evidence and open SPDX records on all four targets."""
+import argparse
+from collections import Counter
+import hashlib
+import io
+from itertools import combinations
+import json
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tarfile
+import tempfile
+from zipfile import ZipFile
+
+search = sys.path[:]
+try:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import fiat_sources as fiat
+    import package_fonts as fonts
+    from package_fonts import flatpak, members, msi, require, sha, NOTICE
+    # product_directory uses the experimental upgrade family from the current MSI driver.
+    sys.path.insert(0, str(fonts.QA/'prototype/msi'))
+    import candidate
+finally:
+    sys.path[:] = search
+
+RING = 'ring v0.17.14'
+AUTHORS = 'repository/' + fiat.AUTHORS
+UNKNOWN = 'NOASSERTION'
+
+
+def digest(path):
+    with path.open('rb') as stream:
+        return hashlib.file_digest(stream, 'sha256').hexdigest()
+
+
+def originals(verified, revision):
+    """Bind the local Actions receipt to the independent archive list and each consumed ZIP."""
+    records = json.loads(verified.read_bytes())
+    listing = fonts.ROOT/'docs/rust'/f'candidate-{revision[:8]}.sha256'
+    if not listing.exists():
+        listing = verified.parent/'checks/archives.sha256'
+    lines = listing.read_text().splitlines()
+    require(len(records) == 20 and sorted(lines) == sorted(
+        r['sha256'] + '  ' + r['archive'] for r in records.values()), 'Incomplete or inconsistent Actions list')
+    used = {}
+
+    def archive(kind):
+        row = records[kind]
+        name = f'{kind}-{revision}.zip'
+        path = verified.parent/'archives'/name
+        require(row['archive'] == name and digest(path) == row['sha256'], 'Different Actions archive ' + name)
+        used[kind] = dict(run=row['run'], id=row['id'], sha256=row['sha256'])
+        return path
+
+    return archive, used
+
+
+def ring_sources(archive):
+    """Use the authenticated extracted source TAR without loading the complete kit in memory."""
+    name = 'windows-x64-sources.tar'
+    path = archive.parent.parent/'windows-x64-sources'/name
+    with ZipFile(archive) as source:
+        require(source.namelist().count('SHA256SUMS') == 1, 'Ambiguous source list')
+        lines = source.read('SHA256SUMS').decode().splitlines()
+        require([line for line in lines if line.endswith('  ' + name)] == [digest(path) + '  ' + name],
+                'Unexpected source TAR')
+    with tarfile.open(path, 'r:') as kit:
+        item, = [m for m in kit if m.name.endswith('/ring-0.17.14.crate')]
+        require(item.isfile() and item.size < 16 << 20, 'Unexpected ring archive member')
+        raw = kit.extractfile(item).read()
+    require(sha(raw) == fiat.CRATES[fiat.RING]['checksum'], 'Different original ring archive')
+    return fiat.provenance.unpack(raw, 'ring-0.17.14')
+
+
+def check_ring(files, row, notices, doc, revision, target):
+    """Reconstruct the target selection and verify original and supplemental attributions separately."""
+    rule = fiat.provenance.source_notices
+    inputs = {path: sha(data) for path, data in files.items() if Path(path).suffix.lower() in rule.RING_INPUT_SUFFIXES}
+    selection = rule.ring_targets(files['build.rs'], inputs)[target]
+    require(row['ringSourceInputs'] == inputs and row['ringTargetSelection'] == selection,
+            'Wrong target-specific ring inputs for ' + target)
+    metadata = fiat.metadata(fiat.RING, files, row, doc)
+    evidence = fiat.notice_set(fiat.RING, files, row, notices, revision)
+    grant = files[fiat.FIAT]
+    require(b'AUTHORS file' in grant and AUTHORS in row['notices'] and sha(notices[AUTHORS]) == fiat.AUTHORS_SHA256,
+            'Expected the separate Fiat attribution')
+    return dict(crateSha256=metadata['crateSha256'], licenseSha256=sha(grant),
+                crateAuthors=[p for p in sorted(files) if 'authors' in p.lower()],
+                authorsSha256=sha(notices[AUTHORS]), authorsBytes=len(notices[AUTHORS]),
+                generatedInputs=len(selection['generatedFrom']), attributedFiles=evidence['attributedFiles'])
+
+
+def check_texts(key, row, notices):
+    """Tie each cited excerpt and Wayland grant to its retained text in this package."""
+    names = set(row['notices'])
+    require(names and len(names) == len(row['notices']) and names <= notices.keys(), 'Missing notice for ' + key)
+    spans = {block['sha256'] for source in row.get('sourceAttributions', {}).values() for block in source['ranges']}
+    excerpts = {f'source-notices/{digest}.txt': digest for digest in spans}
+    require(excerpts == {p: notices[p] for p in names if p.startswith('source-notices/')},
+            'Unmatched source excerpts for ' + key)
+    grants = row.get('protocolGrants', {})
+    require(grants.keys() == set(row.get('protocolXml', []))
+            and all(xml in names and grant['text'] in names for xml, grant in grants.items()),
+            'Unmatched protocol grant for ' + key)
+
+
+def cargo_rows(manifest, packages):
+    """Match every Cargo identity and distinguish unmodified archives from private compiler trees."""
+    cargo = [p for p in packages if p['SPDXID'].startswith('SPDXRef-Cargo-')]
+    indexed = {p['name'] + ' v' + p['versionInfo']: p for p in cargo}
+    require(len(cargo) == len(indexed) and indexed.keys() == manifest['packages'].keys(), 'Different Cargo identities')
+    unresolved = {}
+    for key, row in manifest['packages'].items():
+        package = indexed[key]
+        check_texts(key, row, manifest['notices'])
+        require(all(package[f] == row[f] for f in ('licenseDeclared', 'licenseConcluded', 'sourceInfo')),
+                'Different SPDX declaration for ' + key)
+        if 'archiveSha256' in row:
+            tree = row['compilerTree']
+            private = tree.get('transformations') or row.get('verifiedReconstruction')
+            expected = [] if private else msi.checksums(row['archiveSha256'])
+            require(package.get('checksums', []) == expected
+                    and package['downloadLocation'] == (UNKNOWN if private else row['upstreamArchive']),
+                    'Inconsistent upstream or modified source for ' + key)
+        if package['licenseConcluded'] == UNKNOWN:
+            require(row.get('reviewedTopLevelLicense') and row.get('compilerTree') and row.get('archiveSha256')
+                    and (row.get('sourceAttributions') or row.get('protocolGrants')),
+                    'Missing open Cargo evidence for ' + key)
+            unresolved[key] = row
+    return unresolved
+
+
+def inspect(raw, platform, revision, target, files):
+    notices = members(raw)
+    manifest_raw = notices.pop('manifest.json')
+    manifest = json.loads(manifest_raw)
+    spdx = notices.pop('portable.spdx.json')
+    doc = json.loads(spdx)
+    title = flatpak.DESKTOP + '-' + platform
+    require(notices.pop('NOTICE.txt').startswith(f'{title} at {revision}\n\n'.encode())
+            and manifest['platform'] == platform and manifest['revision'] == revision
+            and manifest['notices'] == {path: sha(data) for path, data in notices.items()},
+            'Unexpected notice identity or digest for ' + platform)
+    namespace = doc.pop('documentNamespace')
+    body = (json.dumps(doc, ensure_ascii=False, sort_keys=True, indent=2) + '\n').encode()
+    name = f'{title}-{revision}'
+    require(doc['name'] == name and doc['spdxVersion'] == 'SPDX-2.3'
+            and doc['documentDescribes'] == ['SPDXRef-PortablePackage']
+            and namespace == f'https://github.com/VoltKraft/immich-folder-watch/spdx/{name}-{sha(body)}',
+            'Unexpected portable SPDX identity')
+    fonts.elf_fonts.sbom.validate_references(doc)
+    rows = cargo_rows(manifest, doc['packages'])
+    opened = Counter(p['SPDXID'].split('-')[1] for p in doc['packages'] if p['licenseConcluded'] == UNKNOWN)
+    ring = check_ring(files, rows[RING], notices, doc, revision, target)
+    summary = dict(noticesSha256=sha(raw), manifestSha256=sha(manifest_raw), spdxSha256=sha(spdx),
+                   namespace=namespace, notices=len(notices), openPackages=opened, totalOpen=sum(opened.values()),
+                   cargoPackages=len(manifest['packages']), ring=ring,
+                   sourceAttributions=sum('sourceAttributions' in r for r in rows.values()),
+                   protocolGrants=sum('protocolGrants' in r for r in rows.values()))
+    return summary, (rows, manifest['notices'])
+
+
+def compare(left, right):
+    """Return differences between unresolved Cargo rows, rejecting unexplained evidence drift."""
+    a, left_hashes = left
+    b, right_hashes = right
+    shared = a.keys() & b.keys()
+    changes = {}
+    for key in sorted(shared):
+        fields = sorted(f for f in a[key].keys() | b[key].keys() if a[key].get(f) != b[key].get(f))
+        require(not fields or (key == RING and fields == ['ringTargetSelection']), 'Different shared row ' + key)
+        if fields:
+            changes[key] = fields
+        require(all(left_hashes[p] == right_hashes[p] for p in a[key]['notices']), 'Different shared notice ' + key)
+    return dict(shared=len(shared), distinct=len(a.keys() | b.keys()), differences=changes,
+                leftOnly=sorted(a.keys() - shared), rightOnly=sorted(b.keys() - shared))
+
+
+def linux(archive, revision, arch, files):
+    machine = 'x86_64' if arch == 'x64' else 'aarch64'
+    suffix = machine if arch == 'x64' else machine + '-experimental'
+    platform = 'linux-' + arch
+    prefix = flatpak.DESKTOP + '-' + platform
+    with ZipFile(archive('rust-portable-' + suffix)) as source:
+        packed = source.read(prefix + '.tar.gz')
+    with tarfile.open(fileobj=io.BytesIO(packed), mode='r:gz') as tar:
+        item, = [m for m in tar if m.name == prefix + '/' + NOTICE]
+        require(item.isfile() and item.size < 32 << 20, 'Unexpected portable notice member')
+        raw = tar.extractfile(item).read()
+    original = archive('rust-flatpak-' + suffix)
+    bundle = original.parent.parent/('rust-flatpak-' + suffix)/(flatpak.DESKTOP + '.flatpak')
+    with ZipFile(original) as source:
+        facts = json.loads(source.read('build.json'))
+    ref = f'app/{flatpak.APP}/{machine}/master'
+    path = f'share/licenses/{flatpak.APP}/{NOTICE}'
+    require(facts['ref'] == ref and facts['experimental'] is (arch != 'x64') and facts['revision'] == revision
+            and facts['portableSha256'] == sha(packed) and facts['bundleSha256'] == digest(bundle)
+            and facts['files'][path] == sha(raw), 'Different Flatpak receipt or portable notices')
+    with tempfile.TemporaryDirectory(prefix='ifw-notices-', dir='/tmp') as tmp:
+        env = dict(PATH='/usr/bin:/bin', LC_ALL='C', HOME=tmp, TMPDIR=tmp, XDG_RUNTIME_DIR=tmp,
+                   FLATPAK_USER_DIR=tmp + '/user', FLATPAK_SYSTEM_DIR=tmp + '/system', FLATPAK_CONFIG_DIR=tmp + '/config')
+
+        def run(*cmd):
+            return subprocess.check_output(cmd, cwd=tmp, env=env, timeout=90)
+
+        run('ostree', '--repo=repo', 'init', '--mode=archive')
+        run('flatpak', 'build-import-bundle', '--no-update-summary', 'repo', bundle.resolve())
+        require(run('ostree', '--repo=repo', 'rev-parse', ref).decode().strip() == facts['commit']
+                and run('ostree', '--repo=repo', 'cat', ref, '/files/' + path) == raw,
+                'Different Flatpak commit or installed notice archive')
+    summary, common = inspect(raw, platform, revision, machine + '-unknown-linux-gnu', files)
+    return dict(summary, portableSha256=sha(packed), bundleSha256=facts['bundleSha256'],
+                experimental=facts['experimental'], commit=facts['commit']), common
+
+
+def windows(archive, revision, arch, files):
+    suffix = arch if arch == 'x64' else arch + '-experimental'
+    platform = 'windows-' + arch
+    name = flatpak.DESKTOP + '-' + platform
+    with ZipFile(archive('windows-payload-' + arch)) as source:
+        packed = source.read(name + '.zip')
+        message = sha(source.read('message-resource/' + msi.MESSAGE))
+    original = archive('private-rust-msi-' + suffix)
+    image = original.parent.parent/('private-rust-msi-' + suffix)/'prototype.msi'
+    with ZipFile(original) as source:
+        facts = json.loads(source.read('build.json'))
+        companion = members(source.read('companion.zip'))
+    require(facts['revision'] == revision and facts['architecture'] == arch and facts['experimental'] is (arch != 'x64')
+            and facts['target'] == candidate.TARGETS[arch] and facts['archiveSha256'] == sha(packed)
+            and facts['sha256'] == facts['repeatedSha256'] == digest(image), 'Different MSI receipt')
+    hashes, spdx = msi.portable_members(io.BytesIO(packed), facts)
+    with ZipFile(io.BytesIO(packed)) as payload:
+        raw = payload.read(name + '/' + NOTICE)
+    require(spdx == companion['portable.spdx.json'], 'Different portable SPDX in MSI companion')
+    installed = msi.cabinet_files(image, hashes | {msi.MESSAGE: message}, msi.product_directory(image, facts))
+    inventory = json.loads(companion['inventory.json'])
+    require(inventory['revision'] == revision and inventory['installed'] == installed
+            and inventory['msiSha256'] == facts['sha256'] and inventory['portableSha256'] == sha(packed),
+            'Different MSI inventory')
+    summary, common = inspect(raw, platform, revision, facts['target'], files)
+    installer = json.loads(companion['installer.spdx.json'])
+    fonts.check_companion(installer, summary, installed)
+    opened = {p['fileName'] for p in installer['files'] if p['licenseConcluded'] == UNKNOWN}
+    require(opened == {'./' + installed[k]['directory'] + '/' + k for k in hashes},
+            'Review changed installer file conclusions')
+    return dict(summary, portableSha256=sha(packed), msiSha256=facts['sha256'], experimental=facts['experimental'],
+                installerSpdxSha256=sha(companion['installer.spdx.json']), installerFiles=len(installer['files']),
+                openInstallerFiles=len(opened), openInstallerPackages=sum(
+                    p['licenseConcluded'] == UNKNOWN for p in installer['packages'])), common
+
+
+def worksheet(records):
+    """Index the open rows for review while preserving each platform's actual inputs."""
+    result = {}
+    for platform, (rows, _) in records.items():
+        for key, row in rows.items():
+            record = result.setdefault(key, dict(archiveSha256=row['archiveSha256'],
+                declared=row['licenseDeclared'], selected=row['reviewedTopLevelLicense'],
+                notices=len(row['notices']), attributedSources=len(row.get('sourceAttributions', {})),
+                protocolGrants=len(row.get('protocolGrants', {})), manifestRowSha256={}))
+            data = json.dumps(row, sort_keys=True, ensure_ascii=False, separators=(',', ':')).encode()
+            record['manifestRowSha256'][platform] = sha(data)
+    return result
+
+
+def verify(verified, revision):
+    """Read one authenticated local candidate set without installing or executing its programs."""
+    require(re.fullmatch('[a-f0-9]{40}', revision), 'Expected the full candidate revision')
+    archive, used = originals(verified, revision)
+    files = ring_sources(archive('windows-x64-sources'))
+    results, records = {}, {}
+    for platform, reader in [('linux', linux), ('windows', windows)]:
+        for arch in ['x64', 'arm64']:
+            key = platform + '-' + arch
+            results[key], records[key] = reader(archive, revision, arch, files)
+    for linux_archive in (True, False):
+        require(len({r['run'] for kind, r in used.items() if kind.startswith('rust-') == linux_archive}) == 1,
+                'Mixed Actions runs for one operating system')
+    comparisons = {a + '/' + b: compare(records[a], records[b]) for a, b in combinations(records, 2)}
+    rows = worksheet(records)
+    return dict(revision=revision, archives=used, targets=results, comparisons=comparisons,
+                distinctOpenCargo=len(rows), openCargo=rows)
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--revision', required=True)
+    parser.add_argument('verified', type=Path, help='Local verified.json beside archives and extracted packages')
+    args = parser.parse_args()
+    print(json.dumps(verify(args.verified, args.revision), indent=2, sort_keys=True))

@@ -53,6 +53,9 @@ VM and record native checks still needed for the exact revision.
 For an x64 package review, [verify the embedded editor fonts](tools/rust-qa/prototype/offline/package-fonts.md)
 against the revision's original files, notices and SPDX references in
 the portable archives, Flatpak and MSI.
+For packages with the Fiat authors list, [compare the four notice inventories](tools/rust-qa/prototype/offline/notice-inventory.md)
+with their original archives, installed payloads and shared source evidence.
+Keep outstanding SPDX conclusions separate from these byte comparisons.
 For a [Linux x64 object comparison](tools/rust-qa/prototype/offline/native-provenance.md),
 match the hosted link record to the original package revision and check
 the SQLite and ring sources against their packaged notices.

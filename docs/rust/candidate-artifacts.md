@@ -1,5 +1,22 @@
 # Private Rust candidate artifacts
 
+## Unsealed backup recovery at `9334ec76`
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49106479808)
+and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49106482395)
+passed at `9334ec7681b2496e6d2447d92a3d2fedfe4abea1`.
+All [20 original archives](candidate-9334ec76.sha256) matched Actions.
+The x64 MSI ProductCode is `{8E8DFF25-D873-575F-AD14-B1F95C3C0E96}`.
+Use this build as a control for process loss with both hard links.
+
+| Private package | SHA-256 |
+| --- | --- |
+| Windows x64 portable ZIP | `1372966bd160c15818f5c1acda9f0bd5cdbb722c47004e9f04f5526232d5d2b8` |
+| Windows x64 MSI 0.2.2059 | `2212caca909302a35391eec57090de61656900351e449b69f826abcc78070168` |
+| Windows ARM64 MSI 0.2.2059 (experimental) | `2e8e8f6b83ddb8fdbad8ac47afa0e37cb0dc1cd03204f318581e2ad1ce4b85a2` |
+| Linux x64 Flatpak | `4b32e009323cccbdd657404c0d87e76c1b18304ce44b713c61943de7d574626e` |
+| Linux ARM64 Flatpak (experimental) | `0c83ab54e09e917968dec51a1e42f3c93e536b6a6e5b2cf1d128a4286a1973cf` |
+
 ## Fiat author supplement at `de3531ce`
 
 The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49104006624)

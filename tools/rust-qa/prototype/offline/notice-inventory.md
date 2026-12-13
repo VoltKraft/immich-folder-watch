@@ -1,0 +1,63 @@
+# Compare the four portable notice sets and their installed copies
+
+Use [notice_inventory.py](notice_inventory.py) for candidates with the
+[separate Fiat AUTHORS file](fiat-sources.md). Run from the repository root
+on Linux with Python 3.11+, Git, Flatpak, OSTree, 7z and msiinfo. The script
+imports both bundles into temporary OSTree repositories, reads each MSI
+cabinet and removes temporary files. It does not install or run the product.
+
+Use one complete, authenticated Actions download with the 20-entry
+`verified.json`, original ZIPs under `archives/` and extracted directories
+for both Flatpaks, both MSIs and `windows-x64-sources/`. The comparison
+rechecks the nine consumed archive hashes. It uses the checked-in
+[candidate digest list](../../../../docs/rust/candidate-artifacts.md) when
+present. Before that list is committed, it compares the local
+`checks/archives.sha256` with the receipt. The two local records depend on
+the original Actions authentication.
+
+```bash
+set -euo pipefail
+umask 077
+revision=de3531ce0c35a39d1c70bb90fb2cb7f1bd9339a1
+area=artifacts/rust/prototype/$revision/local-1213
+qa=tools/rust-qa/prototype/offline
+python3 -B -m unittest discover -s "$qa" -p test_notice_inventory.py
+python3 -IB "$qa/notice_inventory.py" --revision "$revision" "$area/verified.json" \
+  > "$area/checks/notice-inventory.json"
+sha256sum "$area/checks/notice-inventory.json"
+```
+
+If using the retained Fedora 45 MSI tools, first verify them and set
+their search paths in the same shell.
+
+```bash
+tools="$PWD/artifacts/rust/qa-msiinfo/fedora45"
+(cd "$tools" && sha256sum --strict -c tools.sha256 --quiet)
+export PATH="$tools/extracted/usr/bin:/usr/bin:/bin"
+export LD_LIBRARY_PATH="$tools/extracted/usr/lib64"
+```
+
+A successful run writes JSON to standard output. Discard incomplete
+output on any error. The report separates these observations.
+
+- `targets` records the portable and installed package hashes, notice and
+  SPDX digests, open package counts by type and installer file counts.
+  The two ARM64 records are experimental. The ring section compares
+  the reviewed build script with each target selection, the original
+  archive license with the shipped bytes, and the supplemental authors
+  list with the Git blob at the selected revision.
+- `comparisons` covers the six pairs of unresolved Cargo inventories.
+  Shared records must agree, except for the verified target selection
+  in ring. All their shared texts must have identical hashes.
+- `openCargo` indexes each unresolved name and version. Keep the
+  top-level selection distinct from the open aggregate conclusion.
+  Use the key in each original `manifest.json` for the file-level review.
+  The per-target row digest uses UTF-8 JSON with sorted keys, no optional
+  whitespace, no ASCII escaping of Unicode and no trailing newline.
+
+The [earlier review](../../../../docs/rust/notices-review-8eb2be54.md)
+explains the open conclusions. This comparison checks the evidence
+present in the packages. Additional checks include the
+[embedded fonts](package-fonts.md), [native object provenance](native-provenance.md),
+[MSI companion reconstruction](../msi/inventory.md) and review of
+individual source grants. It makes no licensing or distribution decision.

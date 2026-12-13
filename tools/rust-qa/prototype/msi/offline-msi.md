@@ -145,6 +145,10 @@ Windows run below.
 
 ### Preparation at c4612411
 
+The archived Python driver comes from
+`a3326b356d98a70796e03bc98aa1f1704d370907`. Its Git object matched
+both staging directories and the recorded SHA-256 below.
+
 The three x64 archives matched the Actions digests in `local-1213/verified.json`.
 The original link output and the final private archive contained identical
 MSI and build receipt bytes. `msi-control-prep/archive-verification.json`

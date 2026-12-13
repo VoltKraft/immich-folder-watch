@@ -3460,6 +3460,31 @@ The earlier profiles and their files survived.
 | `ntfs-linux-control-01.json` | `bd790eb41e7a3232e4e9343390790bfaff55eb3b855ebc0e3549b239601cb5b6` |
 | `receipt-limit-01.json` | `ec928a3ce65753dc3c9a5f3bd6230318fa901524fbf567e11bf0564f6af1d7d4` |
 
+### Four package notice sets at 9334ec76
+
+Both [private builds](rust/candidate-artifacts.md#unsealed-backup-recovery-at-9334ec76)
+and both hosted GNOME runs passed. All 20 original archives matched
+their Actions digests. Both x64 font reports matched. The locally
+recreated MSI companion matched the original. The
+[four-target comparison](../tools/rust-qa/prototype/offline/notice-inventory.md)
+read the two OSTree commits and both MSI cabinets. All four contained
+the portable notice bytes and original Fiat authors list. Six focused
+tests passed. The two Linux targets had 273 and 272 open SPDX package
+conclusions and Windows had 231 and 230, each in x64 then ARM64 order.
+Across all four, 271 distinct Cargo entries remain for review.
+This comparison does not conclude licensing or establish an ARM64
+runtime pass.
+
+The original `c4612411` MSI driver in both retained preparations matched
+`a3326b35`. All 15 offline installer driver tests passed after binding
+that archived selection.
+
+| Under `9334ec76…/local-1213/checks/` | SHA-256 |
+| --- | --- |
+| `package-review-01/package-fonts-01.json` | `e00adfc757cd3a9a20dfb72fdf1974b31a6df08f66808eccdf537e6eb3b3362c` |
+| `package-review-01/regenerated.zip` | `9c3bf3cba63ef72d1feec9d1b4e63f98e6298cc7281fde3de869b58d90d640f2` |
+| `notice-inventory.json` | `a03cf5d439e62d2e15a5b5b965580767766e250f57a06c1c125681634d8b5b06` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

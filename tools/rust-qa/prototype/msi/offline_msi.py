@@ -79,7 +79,9 @@ UPDATE_2038 = Control(
     payload='a81220e8d57d87f8bef9a75faee1a3d352b5cac3b86d46883ab39f09d35705e3',
     portable='18e46b35c4ade68ccd3350ff08dea9eda4592217c43313464fddb432c0322611',
     installer='34542dcd5042228679fcdee4e6214af3bcf6baddb250232ff1f9291c2ef63025',
-    receipt='2d00d3e21ef2622c44e65486a999eec33c826ca51db7a7d1c233e4629d36b3f9')
+    receipt='2d00d3e21ef2622c44e65486a999eec33c826ca51db7a7d1c233e4629d36b3f9',
+    archived_driver=('a3326b356d98a70796e03bc98aa1f1704d370907',
+                     'fc9eb35a42ca38eb2637d400ef8e9161bac731dfb432f2671283a351eed8c08a'))
 CONTROLS = {control.revision: control for control in (ORIGINAL, UPDATE_1965, UPDATE_2020, UPDATE_2028, UPDATE_2038)}
 
 # This subprocess imports from the detached candidate tree rather than the
