@@ -130,10 +130,17 @@ fn staged_destination(claim: &Value, shipping: &Path) -> Result<Option<(PathBuf,
 }
 
 /// A reservation made before the registry link became durable is part of consent.
-fn consent_claim(claim: Option<&Value>, pending: Option<&Value>) -> Option<Value> {
-    match pending {
+fn consent_claim(claim: Option<&Value>, pending: Option<&Value>, preserve: bool) -> Option<Value> {
+    let confirmed = match pending {
         Some(next) => Some(json!({"current":claim, "pendingSuccessor":next})),
         None => claim.cloned(),
+    };
+    if preserve {
+        // A disappearing SQLite sidecar can restore the donor's original
+        // generation. A prior approval to finish must never mean "keep".
+        Some(json!({"preserveInterruptedImport":confirmed}))
+    } else {
+        confirmed
     }
 }
 
@@ -150,6 +157,7 @@ pub(in crate::legacy_import) fn verify(
     destination: &Path,
     donor: &LegacyImport<'_>,
     claim: Option<&Value>,
+    preserve: bool,
 ) -> Result<ConfirmedParent> {
     let parent = ConfirmedParent::capture(destination)?;
     let pending = match claim {
@@ -167,7 +175,7 @@ pub(in crate::legacy_import) fn verify(
         }
         _ => None,
     };
-    let confirmed = consent_claim(claim, pending.as_ref());
+    let confirmed = consent_claim(claim, pending.as_ref(), preserve);
     if binding(source, destination, donor, &parent, confirmed.as_ref())? != expected {
         return Err(
             "The import source or destination changed. Review the current paths before importing."
@@ -235,10 +243,12 @@ pub(crate) fn discover() -> Result<Option<Value>> {
         if staged.is_some() {
             previous = record.get("previousDestination").cloned();
         } else {
-            if record["sourceGeneration"] == editor::hex(donor.source_generation()?) {
+            let former = successor::Previous::open(record, &shipping)?;
+            if record["sourceGeneration"] == editor::hex(donor.source_generation()?)
+                && !former.preserved()?
+            {
                 return Ok(None);
             }
-            let former = successor::Previous::open(record, &shipping)?;
             previous = Some(record["destination"].clone());
             pending = former.pending_switch()?;
             if let Some(next) = &pending {
@@ -249,10 +259,11 @@ pub(crate) fn discover() -> Result<Option<Value>> {
         }
     }
     let resume = staged.is_some();
+    let mut preserve_only = false;
     let destination = match staged {
         Some((path, held)) => {
             let record = pending.as_ref().or(claim.as_ref()).expect("staged import");
-            check_generation(record, &donor)?;
+            preserve_only = super::preserve_only(record, &source, &donor)?;
             super::require_stage(
                 &held,
                 &path.with_file_name(super::stage_name(record)?),
@@ -276,7 +287,7 @@ pub(crate) fn discover() -> Result<Option<Value>> {
             destination
         }
     };
-    let confirmed = consent_claim(claim.as_ref(), pending.as_ref());
+    let confirmed = consent_claim(claim.as_ref(), pending.as_ref(), preserve_only);
     let token = binding(
         &source,
         &destination,
@@ -300,6 +311,9 @@ pub(crate) fn discover() -> Result<Option<Value>> {
     }
     if let Some(previous) = previous {
         result["importOffer"]["previousDestination"] = previous;
+    }
+    if preserve_only {
+        result["importOffer"]["preserveOnly"] = json!(true);
     }
     Ok(Some(result))
 }

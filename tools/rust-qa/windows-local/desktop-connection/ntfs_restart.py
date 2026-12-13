@@ -45,19 +45,20 @@ def digest(path):
         return hashlib.file_digest(stream, 'sha256').hexdigest()
 
 
-def identity(path, links=1):
+def identity(path, links=1, *, modified=False):
     info = path.lstat()
     require(stat.S_ISREG(info.st_mode) and info.st_ino and info.st_nlink == links,
             f'Unexpected file or link count for {path.name}.')
-    return [info.st_dev, info.st_ino, info.st_nlink, info.st_size, digest(path)]
+    stamp = [info.st_mtime_ns] if modified else []
+    return [info.st_dev, info.st_ino, info.st_nlink, *stamp, info.st_size, digest(path)]
 
 
-def inventory(folder, names, links=1):
+def inventory(folder, names, links=1, *, modified=False):
     info = folder.lstat()
     require(stat.S_ISDIR(info.st_mode) and info.st_ino and {p.name for p in folder.iterdir()} == set(names),
             'Unexpected directory or backup inventory.')
     return dict(directory=[info.st_dev, info.st_ino],
-                files={name: identity(folder/name, links) for name in names})
+                files={name: identity(folder/name, links, modified=modified) for name in names})
 
 
 def rows(database, *, album=False, complete=False):
@@ -122,7 +123,7 @@ def _freeze_wal(source, donor):
 
 def _wal_history(area, donor, original, database, staged):
     """Let SQLite read the WAL only on a disposable copy. It can write the shared memory index."""
-    require(inventory(donor, original['files']) == original, 'The import changed the WAL donor.')
+    require(inventory(donor, original['files'], modified=True) == original, 'The import changed the WAL donor.')
     with tempfile.TemporaryDirectory(dir=area) as temp:
         scratch = Path(temp)
         main = scratch/'sync-state.db'
@@ -137,7 +138,7 @@ def _wal_history(area, donor, original, database, staged):
             and download[6] == scope == account and download[8] > MARKED and download[9:] == ('Summer', None)
             and clock > MARKED and marked[4] == 1 and marked[8:] == (MARKED, 'Summer', EXPIRES)
             and previous == MARKED, 'Expected a removal and clock change committed only to WAL.')
-    family = {name: dict(bytes=original['files'][name][3], sha256=original['files'][name][4])
+    family = {name: dict(bytes=original['files'][name][-2], sha256=original['files'][name][-1])
               for name in WAL_FAMILY}
     require({p.name for p in database.parent.glob('sync-state.db*')} == {database.name}
             and staged[3] == family[database.name]['bytes'] and staged[4] != family[database.name]['sha256']
@@ -155,7 +156,9 @@ def _large_scans(call, profile, registry, receipt, donor, original, staged, peer
     if wal:
         before, history, evidence = _wal_history(profile.parent, donor, original, database, staged)
     else:
-        history = before = rows(donor/'sync-state.db', album=True)
+        before = rows(donor/'sync-state.db', album=True)
+        history = rows(donor/'sync-state.db', complete=True)
+        require(rows(database, complete=True) == history, 'Staging changed the standalone donor rows.')
     (marked,), ((scope, previous),) = before
     require(marked[1:6] == ('remote.jpg', 'remote-id', len(flow['EXISTING']), 1, 1)
             and marked[6] == scope and marked[8:] == (MARKED, 'Summer', EXPIRES) and previous == MARKED
@@ -163,7 +166,8 @@ def _large_scans(call, profile, registry, receipt, donor, original, staged, peer
             'Expected the original expired tombstone in the large imported copy.')
     protected = (profile/'legacy-import.json', profile/'active/config.yaml',
                  registry/'installed-profile-v1.json', photo, former)
-    initial = [identity(p) for p in protected]
+    initial = [identity(p, modified=True) for p in protected]
+    require(initial[1][-1] == receipt['configSha256'], 'Active settings differ from the imported settings.')
     profile_id = (bytes(receipt['activeId']) + b'IFW-PV01').hex()
     scans = []
     for attempt in range(2):
@@ -177,17 +181,20 @@ def _large_scans(call, profile, registry, receipt, donor, original, staged, peer
                 and peer.assets['local-id']['album'] == flow['COLLECTION'] and peer.assets['remote-id']['trashed']
                 and peer.originals == ['remote-id'] and not (peer.trash or peer.creates or peer.renames or peer.removals),
                 'Unexpected album membership, mutation or transfer in the large import.')
-        require([identity(p) for p in protected] == initial and identity(database)[:2] == staged[:2]
-                and inventory(donor, original['files']) == original, 'Changed large donor, media or import identity.')
-        marker = json.loads((profile/'import-mapping-checkpoint-v1.json').read_bytes())
+        require([identity(p, modified=True) for p in protected] == initial and identity(database)[:2] == staged[:2]
+                and inventory(donor, original['files'], modified=True) == original,
+                'Changed large donor, media or import identity.')
+        marker_file = profile/'import-mapping-checkpoint-v1.json'
+        marker = json.loads(marker_file.read_bytes())
         sequence = marker['sequence']
         require(marker == dict(profile=profile_id, sequence=sequence, reserved=True, donor=receipt['sourceGeneration']),
                 'Incorrect mapping reservation for the large donor.')
         folder = profile/'backups'/f'ifw-backup-{sequence:016x}'
-        first = sealed(folder, sequence, profile_id, receipt['configSha256'], history, album=True, complete=wal)
+        first = sealed(folder, sequence, profile_id, receipt['configSha256'], history, complete=True)
+        observed = rows(database, complete=True), identity(marker_file, modified=True), first
         if not attempt:
-            baseline = current, marker, first
-        require((current, marker, first) == baseline, 'Repeated scan changed the transfer, clock or initial seal.')
+            baseline = observed
+        require(observed == baseline, 'Repeated scan changed the transfer, clock, reservation or initial seal.')
     return dict(databaseBytes=staged[3], snapshotBytes=first['files']['snapshot.db'][3],
                 firstSeal=first['files']['recovery.manifest'][-1], marked=marked[8], expires=marked[10],
                 scans=scans, assetId=row[2], accountClock=clock, donorPreserved=True, historyPreserved=True,
@@ -234,7 +241,7 @@ def _exercise(area, worker, env, donor, registry, peer, key, *, large_flow=None,
                 if wal:
                     _freeze_wal(area, donor)
     family = WAL_FAMILY if wal else ('sync-state.db',)
-    original = inventory(donor, ('config.yaml', *family))
+    original = inventory(donor, ('config.yaml', *family), modified=bool(large_flow))
     if large_flow:
         photo = media/'remote.jpg'
         require(photo.read_bytes() == large_flow['EXISTING'] and peer.originals == ['remote-id'],

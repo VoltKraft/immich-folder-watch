@@ -93,6 +93,12 @@ and hashes, both clocks and statuses and the distinct staged hash. Require
 one replacement upload and none on restart, with all original donor files
 unchanged. Keep `47f0cd28` and earlier plans on their original checks.
 
+With the observer after `78c47669`, compare every mapping and account
+column including row IDs on both starts for each large import. Check
+the original modification times of the donor and media, the active YAML
+against the receipt, and the original reservation file's identity and
+modification time. The first run at `78c47669` used the earlier observer.
+
 The [guided second import](README.md#repeat-the-import-after-wpf-transfers)
 separately exercises the actual packaged editor and worker.
 

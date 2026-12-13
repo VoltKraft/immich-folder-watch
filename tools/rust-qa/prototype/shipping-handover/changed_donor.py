@@ -1,0 +1,373 @@
+"""Reopen or preserve an interrupted second import inside a fresh Linux namespace."""
+import argparse
+from contextlib import closing
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import socket
+import sqlite3
+import subprocess
+import sys
+import tempfile
+import time
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from successor_wal import TABLES, change_wal, sha, stopped_rows
+from successor_worker import contents, flush_error
+
+
+CONTROL = '2d1a27d3e303b4e1e43ae4476e2a31f8ba07887fdad012c0d59c6f7dce348fa2'
+PRESERVE = 'preserve-interrupted-import'
+CHANGED = 'The .NET profile changed since handover. Reconcile its newer state before resuming the imported profile.'
+ALREADY = 'An installed-profile handover already exists for this user. Open its original destination.'
+
+
+def private_environment(home):
+    env = dict(os.environ, HOME=str(home))
+    for key in ('XDG_RUNTIME_DIR', 'XDG_CONFIG_HOME', 'XDG_DATA_HOME', 'XDG_CACHE_HOME',
+                'FLATPAK_CONFIG_DIR', 'FLATPAK_SYSTEM_DIR', 'FLATPAK_USER_DIR'):
+        directory = home / key.lower()
+        directory.mkdir(mode=0o700)
+        env[key] = str(directory)
+        if key == 'FLATPAK_SYSTEM_DIR':
+            subprocess.run(['ostree', f'--repo={directory}/repo', 'init', '--mode=bare-user-only'],
+                           check=True, timeout=15)
+    return env
+
+
+def change_yaml(yaml, edit):
+    original = yaml.stat()
+    digest = sha(yaml)
+    time.sleep(0.02)
+    if edit == 'same-length':
+        yaml.write_text('localization: {language: en}\n', encoding='utf-8')
+    os.utime(yaml, ns=(original.st_atime_ns, original.st_mtime_ns))
+    after = yaml.stat()
+    assert after.st_ino == original.st_ino and after.st_size == original.st_size
+    assert after.st_ctime_ns != original.st_ctime_ns and after.st_mtime_ns == original.st_mtime_ns
+    assert (sha(yaml) == digest) == (edit == 'metadata-only')
+
+
+def check_history(pending, staged, *, retired):
+    history = contents(pending)
+    markers = {Path('active/settings-transactions')}
+    if retired:
+        markers.add(Path('pending-successor-v1.json'))
+    additions = history.keys() - staged.keys()
+    assert markers <= additions
+    for name in additions - markers:
+        # A receipt can create an empty safe-fs staging directory alongside it.
+        assert name.parent in {marker.parent for marker in markers}
+        assert re.fullmatch(r'\.ifw-internal-[0-9a-f]{32}', name.name)
+        assert (pending / name).is_dir() and not any((pending / name).iterdir())
+    for name, value in staged.items():
+        if name != Path('active'):
+            assert history[name] == value, name
+        else:
+            assert history[name][0] == value[0]
+    return history
+
+
+def check_login(run, home, previous, current, pending, destination, accepted, link):
+    command = ('--profile', destination, '--expect-profile', accepted['selection'], 'retired-login-profile')
+    expected = {'current': {'path': str(destination), 'selection': accepted['selection']},
+                'previous': {'path': str(previous), 'selection': current['selection']}}
+    assert run(*command) == expected
+    second_link = link.with_name('successor-' + sha(link) + '.json')
+    assert json.loads(second_link.read_bytes()) == accepted['importedProfile']
+    # A preserved profile cannot stand in for either missing retirement proof.
+    for proof in (previous / 'active/settings-transactions', pending / 'active/settings-transactions',
+                  pending / 'pending-successor-v1.json', link, second_link):
+        parked = home / 'held-proof'
+        proof.rename(parked)
+        try:
+            damaged = contents(home)
+            run(*command, refuse=True)
+            assert contents(home) == damaged
+        finally:
+            parked.rename(proof)
+        assert run(*command) == expected
+
+
+def trial(home, args, phase, edit):
+    env = private_environment(home)
+    standalone_case = edit in ('journal', 'marker')
+    shipping = home / '.var/app/io.github.voltkraft.immich-folder-watch/config/immich-folder-watch'
+    shipping.mkdir(parents=True, mode=0o700)
+    registry = home / '.local/share/immich-folder-watch-imports'
+    yaml, db = shipping / 'config.yaml', shipping / 'sync-state.db'
+    yaml.write_text('logging: {target: file}\n', encoding='utf-8')
+    with closing(sqlite3.connect(db)) as conn:
+        conn.executescript(args.fixture.read_text(encoding='utf-8'))
+        assert conn.execute('PRAGMA journal_mode=WAL').fetchone() == ('wal',)
+    original = stopped_rows(db)
+    assert all(original.values())
+
+    def run(*command, refuse=False, inject=None):
+        result = subprocess.run([args.worker, *command], env={**env, **(inject or {})},
+                                stdin=subprocess.DEVNULL, capture_output=True, timeout=30)
+        if refuse:
+            assert result.returncode == 1 and not result.stdout, (phase, edit, command[:1], result.returncode)
+            error = json.loads(result.stderr)['error']
+            assert error
+            return error.replace(str(home), '$HOME')
+        assert result.returncode == 0, (phase, edit, command[:1], result.returncode)
+        return json.loads(result.stdout)
+
+    def offer():
+        proposal = run('select-profile', '--offer-import')['importOffer']
+        assert proposal['source'] == str(shipping) and proposal['token']
+        return proposal
+
+    def confirm(proposal, verb='import-legacy', **options):
+        return run('--profile', proposal['destination'], verb, shipping,
+                   '--expect-offer', proposal['token'], **options)
+
+    def reopen(path, accepted, expected):
+        for options in (('--offer-import',), (), ('--background',)):
+            result = run('select-profile', *options)
+            assert result['path'] == str(path) and result['selection'] == accepted['selection']
+            assert 'importOffer' not in result
+        run('--profile', path, '--expect-profile', accepted['selection'], 'describe')
+        assert (path / 'active/config.yaml').read_bytes() == yaml.read_bytes()
+        assert stopped_rows(path / 'active/sync-state.db') == expected
+
+    first = offer()
+    previous = Path(first['destination'])
+    if not args.control:
+        # The first installed-package query may initialize the private Flatpak cache.
+        saved = contents(shipping)
+        confirm(first, PRESERVE, refuse=True)
+        assert contents(shipping) == saved and not registry.exists() and not previous.exists()
+        assert not list(previous.parent.glob('ifw-import-*'))
+    current = confirm(first)
+    reopen(previous, current, original)
+    yaml.write_text('localization: {language: de}\n', encoding='utf-8')
+    change_wal(db, 1)
+    if standalone_case:
+        with closing(sqlite3.connect(db)) as conn:
+            assert conn.execute('PRAGMA journal_mode=DELETE').fetchone() == ('delete',)
+        assert not list(shipping.glob('sync-state.db-*'))
+    staged_rows = stopped_rows(db)
+    assert all(staged_rows[t] != original[t] for t in TABLES)
+    proposal = offer()
+    pending = Path(proposal['destination'])
+    assert not proposal['resume'] and proposal['previousDestination'] == str(previous)
+    active = previous / 'active'
+    fence = active / 'settings-transactions'
+    link = registry / ('successor-' + current['selection'] + '.json')
+    directory, witness = (active, fence) if phase == 'retirement' else (registry, link)
+    fault = flush_error(args.flush_probe, directory, witness)
+    donor = contents(shipping)
+    error = confirm(proposal, refuse=True, inject=fault)
+    assert 'os error 5' in error and fence.is_file() and link.exists() == (phase == 'registry')
+    record = json.loads(fence.read_bytes())['successor']
+    stage = pending.with_name(record['stagingName'])
+    assert not pending.exists() and stage.is_dir() and contents(shipping) == donor
+    assert stopped_rows(stage / 'active/sync-state.db') == staged_rows
+    stage_id, staged = stage.stat().st_ino, contents(stage)
+    retired = contents(previous)
+    resume = offer()
+    assert resume['resume'] and not resume.get('preserveOnly') and resume['destination'] == str(pending)
+    result = dict(phase=phase, edit=edit, flush=error, linkVisible=link.exists())
+    if edit == 'none':
+        if not args.control:
+            saved = contents(home)
+            confirm(resume, PRESERVE, refuse=True)
+            assert saved == contents(home)
+        accepted = confirm(resume)
+        assert not stage.exists() and pending.stat().st_ino == stage_id
+        reopen(pending, accepted, staged_rows)
+        assert contents(previous) == retired and contents(shipping) == donor
+        return dict(result, resumedOriginal=True)
+
+    if edit == 'wal':
+        main = sha(db)
+        change_wal(db, 2)
+        changed_rows = stopped_rows(db)
+        assert sha(db) == main and all(changed_rows[t] != staged_rows[t] for t in TABLES)
+    elif standalone_case:
+        standalone = contents(shipping)
+        stamps = (yaml.stat().st_ctime_ns, db.stat().st_ctime_ns)
+        journal = shipping / 'sync-state.db-journal'
+        with journal.open('xb') as file:
+            file.write(bytes(512))
+    else:
+        change_yaml(yaml, edit)
+    saved = contents(home)
+    result['staleResume'] = confirm(resume, refuse=True)
+    if args.control:
+        for key in ('reviewPathsAgain', 'foreground'):
+            result[key] = run('select-profile', '--offer-import', refuse=True)
+            assert result[key] == CHANGED
+        result['freshExplicit'] = run('--profile', home / 'fresh', 'import-legacy', shipping, refuse=True)
+        assert result['freshExplicit'] == ALREADY
+        run('select-profile', refuse=True)
+        run('select-profile', '--background', refuse=True)
+        assert contents(home) == saved
+        return dict(result, blocked=True)
+
+    preserve = offer()
+    assert offer() == preserve and preserve['resume'] and preserve['preserveOnly'] is True
+    assert preserve['destination'] == str(pending) and preserve['previousDestination'] == str(previous)
+    assert preserve['token'] != resume['token']
+    confirm(resume, PRESERVE, refuse=True)
+    confirm(preserve, refuse=True)
+    run('--profile', home / 'fresh', PRESERVE, shipping, '--expect-offer', preserve['token'], refuse=True)
+    run('--profile', pending, PRESERVE, shipping, refuse=True)
+    run(PRESERVE, shipping, '--expect-offer', preserve['token'], refuse=True)
+    assert contents(home) == saved
+    if edit == 'metadata-only':
+        # A byte-identical directory replacement is a different donor.
+        original_dir = home / 'original-donor'
+        shipping.rename(original_dir)
+        shutil.copytree(original_dir, shipping)
+        replaced = contents(home)
+        run('select-profile', '--offer-import', refuse=True)
+        confirm(preserve, PRESERVE, refuse=True)
+        assert contents(home) == replaced
+        shipping.rename(home / 'replacement')
+        original_dir.rename(shipping)
+        assert offer() == preserve
+    pending.mkdir()
+    occupant = pending / 'keep'
+    occupant.write_bytes(b'occupied')
+    occupied = contents(home)
+    confirm(preserve, PRESERVE, refuse=True)
+    assert contents(home) == occupied
+    occupant.unlink()
+    pending.rmdir()
+    if edit == 'wal':
+        change_wal(db, 3)
+        assert sha(db) == main
+        changed = contents(home)
+        confirm(preserve, PRESERVE, refuse=True)
+        assert contents(home) == changed
+        next_offer = offer()
+        assert next_offer['token'] != preserve['token'] and next_offer['preserveOnly']
+        preserve = next_offer
+    expected = stopped_rows(db)
+    if edit == 'wal':
+        assert all(expected[t] != staged_rows[t] and expected[t] != changed_rows[t] for t in TABLES)
+    else:
+        assert expected == staged_rows
+    donor = contents(shipping)
+    if edit == 'same-length':
+        # A modified staged copy is never acknowledged or replaced.
+        staged_yaml = stage / 'active/config.yaml'
+        staged_yaml.write_bytes(yaml.read_bytes())
+        altered = contents(home)
+        confirm(preserve, PRESERVE, refuse=True)
+        assert contents(home) == altered
+        staged_yaml.write_bytes(staged[Path('active/config.yaml')][2])
+        os.utime(staged_yaml, ns=(staged_yaml.stat().st_atime_ns, staged[Path('active/config.yaml')][1]))
+        assert contents(stage) == staged
+    lock = stage / 'active/writer.lock'
+    held = home / 'held-writer'
+    lock.rename(held)
+    try:
+        missing = contents(home)
+        confirm(preserve, PRESERVE, refuse=True)
+        assert contents(home) == missing
+    finally:
+        held.rename(lock)
+    assert lock.stat().st_ino == staged[Path('active/writer.lock')][0]
+    assert offer() == preserve
+    marker = Path('active/settings-transactions')
+    if edit == 'marker':
+        # Lose the marker flush before the reserved name becomes visible. The
+        # original generation returns while B is still a staging directory.
+        injection = flush_error(args.flush_probe, stage / 'active', stage / marker)
+        error = confirm(preserve, PRESERVE, refuse=True, inject=injection)
+        assert 'os error 5' in error and not pending.exists()
+        held_marker = check_history(stage, staged, retired=False)[marker]
+        assert contents(previous) == retired and contents(shipping) == donor
+        journal.unlink()
+        donor = contents(shipping)
+        interrupted = contents(home)
+        current_offer = offer()
+        assert current_offer['preserveOnly'] and current_offer['resume']
+        assert current_offer['destination'] == str(pending)
+        assert current_offer['token'] not in (resume['token'], preserve['token'])
+        confirm(current_offer, refuse=True)
+        confirm(resume, refuse=True)
+        confirm(resume, PRESERVE, refuse=True)
+        confirm(preserve, PRESERVE, refuse=True)
+        assert contents(home) == interrupted
+        preserve = current_offer
+    assert confirm(preserve, PRESERVE) == {'preservedDestination': str(pending)}
+    assert not stage.exists() and pending.stat().st_ino == stage_id
+    assert json.loads(link.read_bytes()) == record
+    assert json.loads((pending / marker).read_bytes()) == {
+        'format': 'ifw-preserved-import-v1', 'selection': sha(link)}
+    archived = check_history(pending, staged, retired=False)
+    assert contents(previous) == retired and contents(shipping) == donor
+    if standalone_case:
+        if edit == 'journal':
+            journal.unlink()
+            donor = contents(shipping)
+        else:
+            assert archived[marker] == held_marker
+        assert donor == standalone and stamps == (yaml.stat().st_ctime_ns, db.stat().st_ctime_ns)
+    before = contents(home)
+    confirm(preserve, PRESERVE, refuse=True)
+    run('select-profile', refuse=True)
+    run('select-profile', '--background', refuse=True)
+    for path in (previous, pending):
+        refusal = run('--profile', path, 'describe', refuse=True)
+        assert run('--profile', path, 'watch', refuse=True) == refusal
+    fresh = offer()
+    assert not fresh['resume'] and not fresh.get('preserveOnly')
+    assert fresh['previousDestination'] == str(pending)
+    destination = Path(fresh['destination'])
+    assert destination not in (pending, stage, previous) and not destination.exists()
+    confirm(fresh, PRESERVE, refuse=True)
+    assert contents(home) == before
+    accepted = confirm(fresh)
+    if standalone_case:
+        assert accepted['importedProfile']['sourceGeneration'] == record['sourceGeneration']
+        result['originalGenerationStillInactive'] = True
+    reopen(destination, accepted, expected)
+    for path in (previous, pending):
+        run('--profile', path, 'describe', refuse=True)
+    assert contents(previous) == retired and contents(shipping) == donor
+    assert check_history(pending, staged, retired=True)[marker] == archived[marker]
+    check_login(run, home, previous, current, pending, destination, accepted, link)
+    assert stopped_rows(pending / 'active/sync-state.db') == staged_rows
+    extra = {'wal': 'staleWalRefused', 'same-length': 'alteredStageRefused',
+             'metadata-only': 'replacedDonorRefused', 'marker': 'markerInterruptedBeforeReversion'}
+    if edit in extra:
+        result[extra[edit]] = True
+    return dict(result, preservedOriginal=True, retiredRefused=True, latestReopened=True, occupiedRefused=True,
+                missingWriterRefused=True, preservedMarkerRetained=True, loginPreviousVerified=True,
+                rows={table: len(expected[table]) for table in TABLES})
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('worker', type=Path)
+    parser.add_argument('--fixture', type=Path, default=Path('/donor.sql'))
+    parser.add_argument('--flush-probe', type=Path, required=True)
+    parser.add_argument('--control', action='store_true', help='require the blocked 78c47669 worker')
+    args = parser.parse_args()
+    if not __debug__ or [name for _, name in socket.if_nameindex()] != ['lo']:
+        parser.error('Use the isolated Linux namespace in changed-donor.md with assertions enabled.')
+    worker = sha(args.worker)
+    if args.control != (worker == CONTROL):
+        parser.error('Use --control only with the original 78c47669 Linux x64 package.')
+    results = []
+    edits = ['none', 'metadata-only', 'same-length', 'wal', 'journal']
+    if not args.control:
+        edits.append('marker')
+    for phase in ('retirement', 'registry'):
+        for edit in edits:
+            with tempfile.TemporaryDirectory(dir='/tmp') as root:
+                results.append(trial(Path(root), args, phase, edit))
+    print(json.dumps(dict(workerSha256=worker, fixtureSha256=sha(args.fixture),
+                          control=args.control, cases=results), indent=2))
+
+
+if __name__ == '__main__':
+    main()

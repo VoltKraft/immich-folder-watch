@@ -37,7 +37,7 @@ use std::{
 };
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
-const USAGE: &str = "immich-folder-watch-worker [--profile DIRECTORY] select-profile|describe|logs|save|apply|check|check-draft|inspect-connection|scan|watch|updates|export-for-dotnet|restore-copy SEQUENCE\nimmich-folder-watch-worker inspect-legacy DIRECTORY\nimmich-folder-watch-worker --profile NEW_DIRECTORY import-legacy SHIPPING_DIRECTORY\nimmich-folder-watch-worker --profile DIRECTORY --expect-profile TOKEN retired-login-profile [--hold]\nUse inspect-legacy to read the selected .NET settings and list occupied database names. Use describe to open a private prototype profile. Use logs to inspect its saved log target and activity, or logs --open to open the selected external viewer. Use logs --follow to follow saved activity until input or EOF. Save accepts its edited JSON on stdin.\nUse scan --progress or watch --progress for live file events. Add --checkpoint to seal a recovery copy after the storage worker drains. Use restore-copy SEQUENCE to recover a selected generation to a separate directory. Add --connection-status to watch to receive server reachability. Add --connection-details with --connection-status for the local check time and final probe result. Use export-for-dotnet for a final scan and a verified .NET profile copy. Add --expect-revision HASH to check, scan, watch or export-for-dotnet to require the selected settings. Watch stops on a line containing stop or when stdin closes.";
+const USAGE: &str = "immich-folder-watch-worker [--profile DIRECTORY] select-profile|describe|logs|save|apply|check|check-draft|inspect-connection|scan|watch|updates|export-for-dotnet|restore-copy SEQUENCE\nimmich-folder-watch-worker inspect-legacy DIRECTORY\nimmich-folder-watch-worker --profile NEW_DIRECTORY import-legacy SHIPPING_DIRECTORY\nimmich-folder-watch-worker --profile RESERVED_DIRECTORY preserve-interrupted-import SHIPPING_DIRECTORY --expect-offer TOKEN\nimmich-folder-watch-worker --profile DIRECTORY --expect-profile TOKEN retired-login-profile [--hold]\nUse inspect-legacy to read the selected .NET settings and list occupied database names. Use describe to open a private prototype profile. Use logs to inspect its saved log target and activity, or logs --open to open the selected external viewer. Use logs --follow to follow saved activity until input or EOF. Save accepts its edited JSON on stdin.\nUse scan --progress or watch --progress for live file events. Add --checkpoint to seal a recovery copy after the storage worker drains. Use restore-copy SEQUENCE to recover a selected generation to a separate directory. Add --connection-status to watch to receive server reachability. Add --connection-details with --connection-status for the local check time and final probe result. Use export-for-dotnet for a final scan and a verified .NET profile copy. Add --expect-revision HASH to check, scan, watch or export-for-dotnet to require the selected settings. Watch stops on a line containing stop or when stdin closes.";
 
 #[derive(Default)]
 struct Options {
@@ -897,7 +897,7 @@ async fn run() -> Result<()> {
         drop(election);
         return Ok(());
     }
-    if verb == "import-legacy" {
+    if verb == "import-legacy" || verb == "preserve-interrupted-import" {
         let source = PathBuf::from(args.next().filter(|s| !s.is_empty()).ok_or(USAGE)?);
         let offer = match args.next() {
             None => None,
@@ -915,12 +915,23 @@ async fn run() -> Result<()> {
         if expected.is_some() {
             return Err(USAGE.into());
         }
+        let preserve = verb == "preserve-interrupted-import";
+        if preserve && (profile.is_none() || offer.is_none()) {
+            return Err(USAGE.into());
+        }
         let destination = match profile {
             Some(path) => path,
             None => profile::default_path()?,
         };
         #[cfg(all(windows, target_arch = "x86_64"))]
         let _default_reservation = service_default::share(&destination)?;
+        if preserve {
+            return emit(legacy_import::preserve_interrupted(
+                &source,
+                &destination,
+                offer.as_deref().ok_or(USAGE)?,
+            )?);
+        }
         let mut result = legacy_import::import(&source, &destination, offer.as_deref())?;
         if offer.is_some() {
             result["selection"] = json!(selection::import_token(&result["importedProfile"])?);

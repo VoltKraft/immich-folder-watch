@@ -35,8 +35,13 @@ passed. The [20 original archives](../status.md#package-checks-at-78c47669)
 and [additional source credits](../status.md#native-inputs-and-portable-credits-at-78c47669)
 matched. The [large imports](../status.md#large-imports-on-linux-at-78c47669)
 and [first native Linux checks](../status.md#linux-transfer-and-desktop-checks-at-78c47669)
-passed. Native Windows tests, installed upgrades and independent rebuilds
-remain separate. The [Windows language comparison](../status.md#native-language-and-desktop-checks-at-47f0cd28)
+passed. Both [hosted reconstructions](../status.md#independent-x64-reconstruction-at-78c47669),
+[Windows NTFS transfers](../status.md#windows-ntfs-and-private-immich-at-78c47669)
+and [320,000 historical mappings](../status.md#populated-large-history-at-78c47669)
+passed. A [blocked second import](../status.md#changed-source-after-an-interrupted-second-import)
+requires replacement packages. The [development pair](../status.md#keeping-a-prepared-copy-without-opening-it)
+passed the worker and GNOME cases. Repeat the packaged trials and installed
+handover on both x64 targets. The [Windows language comparison](../status.md#native-language-and-desktop-checks-at-47f0cd28)
 passed at the previous revision.
 
 The [four packages at 47f0cd28](candidate-artifacts.md#accessible-settings-lists-at-47f0cd28)

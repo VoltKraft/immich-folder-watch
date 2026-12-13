@@ -542,6 +542,11 @@ Use the separate migration trials for older application formats.
 Before the desktop switch, repeat the [archived profile checks](../status.md#archived-profiles-and-registration-at-78c47669)
 and [large WAL interruption cases](../status.md#interrupted-large-imports-at-78c47669).
 Preserve all backup generations when checking a substituted database.
+Repeat the [populated history comparison](../../tools/rust-qa/prototype/shipping-handover/large-populated.md)
+and the [changed donor comparison](../../tools/rust-qa/prototype/shipping-handover/changed-donor.md).
+Check both confirmation dialogs in the foreground. Preserve the staged
+copy without monitoring it. Decline the subsequent offer and reopen it
+before importing the newer .NET state into a fresh destination.
 
 Use the [signed 3.0.4 fixture and reviewed runtime](../../tools/rust-qa/prototype/shipping-handover/README.md#import-into-a-writable-gnome-profile-and-return-to-net)
 in a disposable account. Keep the matching extracted portable pair in

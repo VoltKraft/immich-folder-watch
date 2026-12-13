@@ -126,7 +126,7 @@ class RestartTests(unittest.TestCase):
                 restart._large_donor(db, wal=True)
                 restart._freeze_wal(area, donor)
             # Closing the writer checkpointed the reference, leaving the frozen donor unchanged.
-            original = restart.inventory(donor, restart.WAL_FAMILY)
+            original = restart.inventory(donor, restart.WAL_FAMILY, modified=True)
             def compare():
                 return restart._wal_history(area, donor, original, staged, restart.identity(staged))
 
@@ -144,7 +144,18 @@ class RestartTests(unittest.TestCase):
             shutil.copyfile(donor/staged.name, staged)
             with self.assertRaisesRegex(ValueError, 'committed WAL history'):
                 compare()
-            self.assertEqual(restart.inventory(donor, restart.WAL_FAMILY), original)
+            self.assertEqual(restart.inventory(donor, restart.WAL_FAMILY, modified=True), original)
+
+    def test_large_import_observes_timestamp_only_change(self):
+        with tempfile.TemporaryDirectory() as name:
+            path = Path(name)/'remote.jpg'
+            path.write_bytes(restart.REPLACEMENT)
+            before = restart.identity(path, modified=True)
+            original = restart.identity(path)
+            info = path.stat()
+            os.utime(path, ns=(info.st_atime_ns, info.st_mtime_ns - 2_000_000_000))
+            self.assertNotEqual(before, restart.identity(path, modified=True))
+            self.assertEqual(original, restart.identity(path))
 
     def test_refuse_changed_identity_link_count_or_digest(self):
         for component, change in enumerate((7, 42, 3, 1, 'f'*64)):

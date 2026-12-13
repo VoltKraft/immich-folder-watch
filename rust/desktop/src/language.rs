@@ -121,6 +121,49 @@ pub(crate) fn text(german: bool, source: &str) -> &str {
         }
         "Import the updated .NET profile?" => "Aktualisiertes .NET-Profil übernehmen?",
         "Finish your .NET profile import?" => "Übernahme des .NET-Profils abschließen?",
+        "The .NET profile has changed" => "Das .NET-Profil hat sich geändert",
+        "Reserved destination for the copy" => "Reservierter Zielordner für die Kopie",
+        "The .NET profile changed after this copy was prepared. Rust will keep the copy at the reserved destination without monitoring its folders. Review the current .NET profile next and confirm its import separately." => {
+            "Seit der Vorbereitung dieser Kopie hat sich das .NET-Profil geändert. Rust behält die Kopie im reservierten Zielordner, ohne ihre Ordner zu überwachen. Prüfen Sie anschließend das aktuelle .NET-Profil und bestätigen Sie dessen Übernahme separat."
+        }
+        "Keep copy and review" => "Kopie behalten und prüfen",
+        "Keeping prepared copy…" => "Vorbereitete Kopie wird aufbewahrt…",
+        "Quit Immich Folder Watch in all sessions and uninstall the Flatpak, keeping its app data. Open the portable Rust application and choose Keep copy and review." => {
+            "Beenden Sie Immich Folder Watch in allen Sitzungen. Deinstallieren Sie das Flatpak und behalten Sie die Anwendungsdaten. Öffnen Sie die portable Rust-Anwendung und wählen Sie „Kopie behalten und prüfen“."
+        }
+        "Invalid interrupted import offer" => {
+            "Die Angaben zur abgebrochenen Übernahme sind ungültig."
+        }
+        "Invalid import offer" => "Die Angaben zur Profilübernahme sind ungültig.",
+        "Invalid import path" => "Ein Pfad für die Profilübernahme ist ungültig.",
+        "The import paths overlap" => "Die Pfade für die Profilübernahme überschneiden sich.",
+        "The import returned a different destination" => {
+            "Die Übernahme hat einen anderen Zielordner gemeldet."
+        }
+        "The worker did not confirm the reserved copy. Review the paths again." => {
+            "Der Hintergrundprozess hat die Kopie im reservierten Zielordner nicht bestätigt. Prüfen Sie die Pfade erneut."
+        }
+        "The import worker stopped unexpectedly" => {
+            "Der Hintergrundprozess für die Übernahme wurde unerwartet beendet."
+        }
+        "The import source or destination changed. Review the current paths before importing." => {
+            "Quelle oder Ziel der Übernahme hat sich geändert. Prüfen Sie vor der Übernahme die aktuellen Pfade."
+        }
+        "The registered import changed. Review the current paths before importing." => {
+            "Die registrierte Übernahme hat sich geändert. Prüfen Sie vor der Übernahme die aktuellen Pfade."
+        }
+        "The prepared import still matches the original profile." => {
+            "Die vorbereitete Kopie stimmt weiterhin mit dem ursprünglichen Profil überein."
+        }
+        "Review the interrupted successor before keeping its copy." => {
+            "Prüfen Sie die abgebrochene Profilübernahme, bevor Sie die Kopie behalten."
+        }
+        "The destination is already occupied. Review the current paths." => {
+            "Der Zielordner ist bereits belegt. Prüfen Sie die aktuellen Pfade."
+        }
+        "The interrupted successor is no longer reserved." => {
+            "Das Ziel für die abgebrochene Profilübernahme ist nicht mehr reserviert."
+        }
         "Existing .NET profile" => "Vorhandenes .NET-Profil",
         "Previous Rust profile" => "Bisheriges Rust-Profil",
         "Continue if the .NET profile contains the sync history you want to use. Quit and uninstall the .NET app, keeping its data. Rust will start monitoring its folders. Your previous Rust settings, history and backups stay in the folder shown above." => {

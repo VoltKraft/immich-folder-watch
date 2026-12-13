@@ -307,9 +307,63 @@ fn verify_registered(
     Ok((active, source, parent, admission))
 }
 
+const DONOR_CHANGED: &str = "The .NET profile changed since handover. Reconcile its newer state before resuming the imported profile.";
+
 fn check_generation(record: &Value, donor: &LegacyImport<'_>) -> Result<()> {
     if record["sourceGeneration"] != editor::hex(donor.source_generation()?) {
-        return Err("The .NET profile changed since handover. Reconcile its newer state before resuming the imported profile.".into());
+        return Err(DONOR_CHANGED.into());
+    }
+    Ok(())
+}
+
+// A changed donor can never authorize a writer for an old staging generation.
+// Only an intact, unpublished successor with a recorded database can be kept
+// at its reserved path, under a new confirmation. Normal opens still require
+// check_generation, including between this action and the next offer.
+fn preserve_only(
+    record: &Value,
+    source: &ConfigDirectory,
+    donor: &LegacyImport<'_>,
+) -> Result<bool> {
+    if record["sourceGeneration"] == editor::hex(donor.source_generation()?) {
+        if !record["previousSelection"].is_string() || !record["destination"].is_string() {
+            return Ok(false);
+        }
+        let destination = successor::path(record)?;
+        let parent =
+            Directory::open_root(destination.parent().ok_or("Missing destination parent.")?)?;
+        let name = stage_name(record)?;
+        if !parent.entry_present(name)?
+            || !successor::preserved(
+                &imported_active(&parent.open_directory(name)?, record)?,
+                record,
+            )?
+        {
+            return Ok(false);
+        }
+    }
+    if record["previousSelection"].is_string()
+        && record["previousDestination"].is_string()
+        && record["stagedDatabase"]["sync-state.db"]["sha256"].is_string()
+        && record["sourceId"] == json!(source.directory().directory_identity()?.to_bytes())
+        && record["source"] == json!(source.logical_path())
+    {
+        return Ok(true);
+    }
+    Err(DONOR_CHANGED.into())
+}
+
+fn check_stage_action(
+    record: &Value,
+    source: &ConfigDirectory,
+    donor: &LegacyImport<'_>,
+    preserve: bool,
+) -> Result<()> {
+    if !preserve {
+        return check_generation(record, donor);
+    }
+    if !preserve_only(record, source, donor)? {
+        return Err("The prepared import still matches the original profile.".into());
     }
     Ok(())
 }
@@ -730,6 +784,7 @@ fn publish_selected(
     destination: &Path,
     record: &Value,
     donor: &mut LegacyImport<'_>,
+    preserve: bool,
 ) -> Result<()> {
     let directory = parent.directory();
     let stage = stage_name(record)?;
@@ -740,6 +795,13 @@ fn publish_selected(
         return Err("The reserved import directory changed. Keep it for recovery.".into());
     }
     require_stage(&held, &parent.logical_path().join(stage), record, donor)?;
+    if preserve {
+        successor::keep_stage(&held, &parent.logical_path().join(stage), record)?;
+    } else if successor::preserved(&imported_active(&held, record)?, record)? {
+        return Err(
+            "Keep the reserved copy and review the current profile before importing.".into(),
+        );
+    }
     if record.get("previousSelection").is_none() {
         if !store.entry_present(OsStr::new(FIRST_IMPORT))? {
             profile::publish_new(store, FIRST_IMPORT, &encode_record(record)?)?;
@@ -776,8 +838,22 @@ pub(super) fn import(
     )
 }
 
+pub(super) fn preserve_interrupted(
+    selected: &Path,
+    destination: &Path,
+    expected_offer: &str,
+) -> Result<Value> {
+    import_checked(
+        selected,
+        destination,
+        Some(expected_offer),
+        ImportOrigin::PreserveInterrupted,
+    )
+}
+
 enum ImportOrigin<'a> {
     Ordinary,
+    PreserveInterrupted,
     #[cfg_attr(not(all(windows, target_arch = "x86_64")), allow(dead_code))]
     Service {
         proof: Option<&'a service_copy::Provenance>,
@@ -881,13 +957,17 @@ fn import_checked(
         vec![shipping.clone(), store_path.clone()],
     )?;
     let before = registration.as_ref().map(|entry| &entry.current);
+    let preserve = matches!(origin, ImportOrigin::PreserveInterrupted);
+    if preserve && (before.is_none() || expected_offer.is_none()) {
+        return Err("Review the interrupted successor before keeping its copy.".into());
+    }
     if matches!(origin, ImportOrigin::Service { .. })
         && before.is_some_and(|r| r["serviceMigration"] != true)
     {
         return Err("An independent profile is already registered.".into());
     }
     let confirmed_parent = if let Some(expected) = expected_offer {
-        let parent = offer::verify(expected, &source, &destination, &donor, before)?;
+        let parent = offer::verify(expected, &source, &destination, &donor, before, preserve)?;
         if before.is_none() && std::fs::symlink_metadata(&destination).is_ok() {
             return Err(
                 "Choose a destination that does not yet exist. Existing profiles are preserved."
@@ -961,7 +1041,7 @@ fn import_checked(
     }
     let former = if let Some(record) = claim.map(|entry| entry.current) {
         if record["destination"] == json!(destination) {
-            check_generation(&record, &donor)?;
+            check_stage_action(&record, &source, &donor, preserve)?;
             profile::sync_directory(&store_path, store)?;
             let parent = open_parent()?;
             if !parent.directory().entry_present(name)? {
@@ -971,17 +1051,29 @@ fn import_checked(
                     .then(|| store.try_lock_file(OsStr::new(TRANSFERS)))
                     .transpose()?;
                 admission.recheck()?;
-                publish_selected(store, &parent, &destination, &record, &mut donor)?;
+                donor.recheck()?;
+                lease.check_current()?;
+                publish_selected(store, &parent, &destination, &record, &mut donor, preserve)?;
+                if preserve {
+                    return Ok(json!({"preservedDestination":destination}));
+                }
+            } else if preserve {
+                return Err(
+                    "The destination is already occupied. Review the current paths.".into(),
+                );
             }
             check_imported(&ConfigDirectory::open(&destination)?, None)?;
             return Ok(json!({"importedProfile": record, "alreadyImported":true}));
         }
-        if expected_offer.is_none()
-            || record["sourceGeneration"] == editor::hex(donor.source_generation()?)
-        {
+        if expected_offer.is_none() {
             return Err("An installed-profile handover already exists for this user. Open its original destination.".into());
         }
         let former = successor::Previous::open(&record, &shipping)?;
+        if record["sourceGeneration"] == editor::hex(donor.source_generation()?)
+            && !former.preserved()?
+        {
+            return Err("An installed-profile handover already exists for this user. Open its original destination.".into());
+        }
         former.require_disjoint(&destination)?;
         check_media_and_log_paths(&runtime, |path| former.require_disjoint(path))?;
         let lock = former.reserve()?;
@@ -991,9 +1083,10 @@ fn import_checked(
             &destination,
             &donor,
             Some(&record),
+            preserve,
         )?;
         if let Some(next) = former.pending_switch()? {
-            check_generation(&next, &donor)?;
+            check_stage_action(&next, &source, &donor, preserve)?;
             if next["destination"] != json!(destination) {
                 return Err(
                     "The staged successor destination changed. Restore it before switching.".into(),
@@ -1012,6 +1105,14 @@ fn import_checked(
                 &next,
                 &mut donor,
             )?;
+            if preserve {
+                successor::keep_stage(&stage, &parent_path.join(stage_name(&next)?), &next)?;
+            } else if successor::preserved(&imported_active(&stage, &next)?, &next)? {
+                return Err(
+                    "Keep the reserved copy and review the current profile before importing."
+                        .into(),
+                );
+            }
             drop(stage);
             donor.recheck()?;
             admission.recheck()?;
@@ -1019,8 +1120,14 @@ fn import_checked(
             let index = successor::PendingIndex::prepare(store, &store_path)?;
             former.commit(&lock, &index, &next)?;
             profile::sync_directory(&store_path, store)?;
-            publish_selected(store, &parent, &destination, &next, &mut donor)?;
+            publish_selected(store, &parent, &destination, &next, &mut donor, preserve)?;
+            if preserve {
+                return Ok(json!({"preservedDestination":destination}));
+            }
             return Ok(json!({"importedProfile": next, "alreadyImported":false}));
+        }
+        if preserve {
+            return Err("The interrupted successor is no longer reserved.".into());
         }
         let index = successor::PendingIndex::prepare(store, &store_path)?;
         Some((former, lock, index))
@@ -1123,7 +1230,7 @@ fn import_checked(
         profile::publish_new(store, CLAIM, &bytes)?;
     }
     profile::sync_directory(&store_path, store)?;
-    publish_selected(store, &parent, &destination, &record, &mut donor)?;
+    publish_selected(store, &parent, &destination, &record, &mut donor, false)?;
     Ok(json!({"importedProfile":record, "alreadyImported":false}))
 }
 
@@ -1325,6 +1432,46 @@ mod tests {
         assert!(!inside.exists() && !outside.exists());
         fs::remove_dir(&default).unwrap();
         fs::remove_dir(&home).unwrap();
+    }
+
+    #[test]
+    fn preservation_requires_a_changed_donor_and_a_bound_successor() {
+        let home = std::env::temp_dir().join(format!("ifw-keep-stage-{}", std::process::id()));
+        profile::private_dir(&home).unwrap();
+        fs::write(home.join("config.yaml"), b"logging: {target: file}\n").unwrap();
+        let source = ConfigDirectory::open(&home).unwrap();
+        let donor = LegacyImport::open(&source, profile::TEXT).unwrap();
+        let mut record = json!({
+            "source":source.logical_path(),
+            "sourceId":source.directory().directory_identity().unwrap().to_bytes(),
+            "sourceGeneration":editor::hex(donor.source_generation().unwrap()),
+            "previousDestination":home.with_file_name("previous"),
+            "previousSelection":"a".repeat(64),
+            "stagedDatabase":{"sync-state.db":{"sha256":"b".repeat(64)}}
+        });
+        check_stage_action(&record, &source, &donor, false).unwrap();
+        assert!(check_stage_action(&record, &source, &donor, true).is_err());
+        record["sourceGeneration"] = json!("c".repeat(64));
+        check_stage_action(&record, &source, &donor, true).unwrap();
+        assert!(check_stage_action(&record, &source, &donor, false).is_err());
+        assert!(check_generation(&record, &donor).is_err());
+        for field in [
+            "source",
+            "sourceId",
+            "previousDestination",
+            "previousSelection",
+            "stagedDatabase",
+        ] {
+            let mut incomplete = record.clone();
+            incomplete.as_object_mut().unwrap().remove(field);
+            assert!(
+                check_stage_action(&incomplete, &source, &donor, true).is_err(),
+                "{field}"
+            );
+        }
+        drop(donor);
+        drop(source);
+        fs::remove_dir_all(&home).unwrap();
     }
 
     #[test]

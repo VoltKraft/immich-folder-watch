@@ -146,9 +146,16 @@ pub(crate) struct ImportOffer {
     pub destination: PathBuf,
     pub previous_destination: Option<PathBuf>,
     pub resume: bool,
+    pub preserve_only: bool,
     pub requires_portable: bool,
     pub prepared_flatpak: bool,
     token: String,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum ImportConfirmation {
+    Imported(PathBuf, String),
+    Preserved,
 }
 
 fn confirmed_token(value: &Value) -> Result<String, String> {
@@ -160,7 +167,7 @@ fn confirmed_token(value: &Value) -> Result<String, String> {
 }
 
 impl ImportOffer {
-    fn read(value: &Value) -> Result<Self, String> {
+    pub(crate) fn read(value: &Value) -> Result<Self, String> {
         let path = |key: &str| {
             value[key]
                 .as_str()
@@ -181,11 +188,21 @@ impl ImportOffer {
         {
             return Err("The import paths overlap".into());
         }
+        let resume = value["resume"].as_bool().ok_or("Invalid import offer")?;
+        let preserve_only = value
+            .get("preserveOnly")
+            .map(|flag| flag.as_bool().ok_or("Invalid interrupted import offer"))
+            .transpose()?
+            .unwrap_or(false);
+        if preserve_only && (!resume || previous_destination.is_none()) {
+            return Err("Invalid interrupted import offer".into());
+        }
         Ok(Self {
             source,
             destination,
             previous_destination,
-            resume: value["resume"].as_bool().ok_or("Invalid import offer")?,
+            resume,
+            preserve_only,
             requires_portable: value
                 .get("requiresPortable")
                 .map(|value| value.as_bool().ok_or("Invalid portable import instruction"))
@@ -204,16 +221,46 @@ impl ImportOffer {
         })
     }
 
-    pub(crate) fn confirm(&self, worker: &Path) -> Result<String, String> {
+    pub(crate) fn confirm(&self, worker: &Path) -> Result<ImportConfirmation, String> {
+        self.confirm_with(worker, query)
+    }
+
+    fn confirm_with(
+        &self,
+        worker: &Path,
+        run: impl FnOnce(&mut Command) -> Result<Value, String>,
+    ) -> Result<ImportConfirmation, String> {
+        if self.requires_portable {
+            return Err("Open your .NET profile in the portable application".into());
+        }
         let mut command = worker_command(worker);
         command
             .arg("--profile")
             .arg(&self.destination)
-            .arg("import-legacy")
+            .arg(if self.preserve_only {
+                "preserve-interrupted-import"
+            } else {
+                "import-legacy"
+            })
             .arg(&self.source)
             .arg("--expect-offer")
             .arg(&self.token);
-        let value = query(&mut command)?;
+        let value = run(&mut command)?;
+        if self.preserve_only {
+            // Keeping an interrupted copy never grants permission to start its watcher.
+            if value["preservedDestination"]
+                .as_str()
+                .map(std::ffi::OsStr::new)
+                != Some(self.destination.as_os_str())
+                || value.get("selection").is_some()
+                || value.get("importedProfile").is_some()
+            {
+                return Err(
+                    "The worker did not confirm the reserved copy. Review the paths again.".into(),
+                );
+            }
+            return Ok(ImportConfirmation::Preserved);
+        }
         if value["importedProfile"]["destination"]
             .as_str()
             .map(Path::new)
@@ -221,7 +268,10 @@ impl ImportOffer {
         {
             return Err("The import returned a different destination".into());
         }
-        confirmed_token(&value["selection"])
+        Ok(ImportConfirmation::Imported(
+            self.destination.clone(),
+            confirmed_token(&value["selection"])?,
+        ))
     }
 }
 
@@ -1106,6 +1156,100 @@ mod tests {
         assert!(ImportOffer::read(&offer).is_err());
         offer["previousDestination"] = serde_json::json!("relative");
         assert!(ImportOffer::read(&offer).is_err());
+    }
+
+    #[test]
+    fn only_a_resumable_successor_can_offer_preservation() {
+        let parent = std::env::temp_dir();
+        let mut offer = serde_json::json!({
+            "source":parent.join("shipping"), "destination":parent.join("next"),
+            "resume":true, "preserveOnly":true, "token":"7".repeat(64)
+        });
+        assert!(ImportOffer::read(&offer).is_err());
+        offer["previousDestination"] = serde_json::json!(parent.join("old"));
+        assert!(ImportOffer::read(&offer).unwrap().preserve_only);
+        for flag in [serde_json::json!(null), serde_json::json!("false")] {
+            offer["preserveOnly"] = flag;
+            assert!(ImportOffer::read(&offer).is_err());
+        }
+        offer["preserveOnly"] = serde_json::json!(true);
+        offer["resume"] = serde_json::json!(false);
+        assert!(ImportOffer::read(&offer).is_err());
+    }
+
+    #[test]
+    fn preserving_a_copy_binds_the_offer_and_never_accepts_an_import_selection() {
+        use serde_json::json;
+        let parent = std::env::temp_dir();
+        let source = parent.join("ältere .NET-Daten");
+        let destination = parent.join("neue Kopie");
+        let worker = parent.join("test worker");
+        let token = "7".repeat(64);
+        let mut value = json!({
+            "source":source, "destination":destination, "previousDestination":parent.join("old"),
+            "resume":true, "token":token
+        });
+        let imported =
+            json!({"importedProfile":{"destination":destination},"selection":"a".repeat(64)});
+        let preserved = json!({"preservedDestination":destination});
+        for preserve in [false, true] {
+            if preserve {
+                value["preserveOnly"] = json!(true);
+            }
+            let offer = ImportOffer::read(&value).unwrap();
+            let result = offer.confirm_with(&worker, |command| {
+                let verb = if preserve {
+                    "preserve-interrupted-import"
+                } else {
+                    "import-legacy"
+                };
+                assert_eq!(command.get_program(), worker.as_os_str());
+                assert_eq!(
+                    command.get_args().collect::<Vec<_>>(),
+                    [
+                        "--profile".as_ref(),
+                        destination.as_os_str(),
+                        verb.as_ref(),
+                        source.as_os_str(),
+                        "--expect-offer".as_ref(),
+                        token.as_ref(),
+                    ]
+                );
+                Ok(if preserve {
+                    preserved.clone()
+                } else {
+                    imported.clone()
+                })
+            });
+            let expected = if preserve {
+                ImportConfirmation::Preserved
+            } else {
+                ImportConfirmation::Imported(destination.clone(), "a".repeat(64))
+            };
+            assert_eq!(result, Ok(expected));
+        }
+        let offer = ImportOffer::read(&value).unwrap();
+        for invalid in [
+            json!({}),
+            imported,
+            json!({"preservedDestination":source}),
+            json!({"preservedDestination":destination.join(".")}),
+            json!({"preservedDestination":destination,"selection":"a".repeat(64)}),
+            json!({"preservedDestination":destination,"importedProfile":{"destination":destination}}),
+        ] {
+            assert!(offer.confirm_with(&worker, |_| Ok(invalid)).is_err());
+        }
+        assert_eq!(
+            offer.confirm_with(&worker, |_| Err("refused".into())),
+            Err("refused".into())
+        );
+        value["requiresPortable"] = json!(true);
+        let portable = ImportOffer::read(&value).unwrap();
+        assert!(
+            portable
+                .confirm_with(&worker, |_| panic!("unexpected worker"))
+                .is_err()
+        );
     }
 
     #[test]

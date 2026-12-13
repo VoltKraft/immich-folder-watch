@@ -435,6 +435,12 @@ For [interrupted successor imports](tools/rust-qa/prototype/shipping-handover/RE
 repeat the reservation flush failure and change the data home. Compare
 both earlier confirmations with the same staged copy and a restored
 active folder, including an older worker's original receipt.
+If the [retained .NET profile changes after the interruption](tools/rust-qa/prototype/shipping-handover/changed-donor.md),
+repeat both flush failures with a metadata change, edited YAML and a
+committed WAL. Check separate confirmation of preservation and import,
+refusal to monitor the retained copy and the four tables after restart.
+Run the [GNOME recovery dialog comparison](tools/rust-qa/prototype/shipping-handover/gnome-changed-donor.md)
+in both languages and verify that only the fresh destination starts a watcher.
 For changes to import reservations, also check an unrelated link beside
 the proposed destination, both missing predecessor directories and the
 [late log reservation](tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md#keep-private-profiles-out-of-media-cleanup).

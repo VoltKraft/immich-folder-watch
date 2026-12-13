@@ -76,6 +76,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Recover an interrupted second Rust import when the original .NET profile changes. Keep the verified copy and review the current profile before starting monitoring.
+
 - Restore omitted author comments and upstream credits in the private Rust packages, including both FreeType license options.
 - Assistive tools can open and close the Rust editor's settings lists and read whether each list is expanded.
 - Private Rust packages include additional author credits and license texts for code adapted by cfg_aliases, zmij, tower, winit and simd-adler32.

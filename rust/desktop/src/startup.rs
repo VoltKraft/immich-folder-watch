@@ -1,7 +1,7 @@
 //! A failed import selection has no profile of its own for tray or IPC election.
 use crate::{
     appearance::EditorUi as _,
-    controller::ImportOffer,
+    controller::{ImportConfirmation, ImportOffer},
     platform::{Command, Desktop},
 };
 use eframe::egui;
@@ -141,7 +141,7 @@ pub(super) enum ImportDecision {
 
 #[derive(Default)]
 struct ImportProgress {
-    pending: Option<Receiver<Result<String, String>>>,
+    pending: Option<Receiver<Result<ImportConfirmation, String>>>,
     quitting: bool,
 }
 
@@ -161,7 +161,7 @@ impl ImportProgress {
         &mut self,
         ctx: &egui::Context,
         commands: impl Iterator<Item = Command>,
-    ) -> Option<Result<String, String>> {
+    ) -> Option<Result<ImportDecision, String>> {
         use egui::ViewportCommand as Window;
         if ctx.input(|i| i.viewport().close_requested()) && self.pending.is_some() {
             self.quitting = true;
@@ -195,7 +195,12 @@ impl ImportProgress {
         if self.quitting && self.pending.is_none() {
             ctx.send_viewport_cmd(Window::Close);
         }
-        result
+        result.map(|result| {
+            result.map(|outcome| match outcome {
+                ImportConfirmation::Preserved => ImportDecision::Review,
+                ImportConfirmation::Imported(path, token) => ImportDecision::Imported(path, token),
+            })
+        })
     }
 }
 
@@ -212,15 +217,7 @@ struct ImportDialog {
 impl eframe::App for ImportDialog {
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         match self.progress.advance(ctx, self.desktop.commands.try_iter()) {
-            Some(Ok(token)) => {
-                let destination = self
-                    .offer
-                    .as_ref()
-                    .expect("confirmed offer")
-                    .destination
-                    .clone();
-                self.decision = Some(ImportDecision::Imported(destination, token));
-            }
+            Some(Ok(decision)) => self.decision = Some(decision),
             Some(Err(error)) => self.detail = Some(error),
             None => {}
         }
@@ -230,13 +227,58 @@ impl eframe::App for ImportDialog {
         if self.progress.quitting && self.progress.pending.is_none() {
             return;
         }
-        let text = |s| crate::language::text(self.german, s);
+        match Self::panel(
+            ui,
+            self.offer.as_ref(),
+            self.detail.as_deref(),
+            self.german,
+            self.progress.pending.is_some(),
+        ) {
+            Some(ImportAction::Confirm) => {
+                let (send, receive) = mpsc::channel();
+                let offer = self.offer.clone().expect("confirmed offer");
+                let worker = self.worker.clone();
+                let wake = self.desktop.control.clone();
+                self.progress.pending = Some(receive);
+                self.detail = None;
+                std::thread::spawn(move || {
+                    let _ = send.send(offer.confirm(&worker));
+                    wake.notify();
+                });
+            }
+            Some(ImportAction::Close(decision)) => {
+                self.decision = Some(decision);
+                ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
+            }
+            None => {}
+        }
+    }
+}
+
+enum ImportAction {
+    Confirm,
+    Close(ImportDecision),
+}
+
+impl ImportDialog {
+    fn panel(
+        ui: &mut egui::Ui,
+        offer: Option<&ImportOffer>,
+        detail: Option<&str>,
+        german: bool,
+        busy: bool,
+    ) -> Option<ImportAction> {
+        let text = |s| crate::language::text(german, s);
+        let mut action = None;
         egui::CentralPanel::default().show(ui, |ui| {
-            let resume = self.offer.as_ref().is_some_and(|offer| offer.resume);
-            let portable = self.offer.as_ref().is_some_and(|offer| offer.requires_portable);
-            let previous = self.offer.as_ref().and_then(|offer| offer.previous_destination.as_ref());
+            let resume = offer.is_some_and(|offer| offer.resume);
+            let preserve = offer.is_some_and(|offer| offer.preserve_only);
+            let portable = offer.is_some_and(|offer| offer.requires_portable);
+            let previous = offer.and_then(|offer| offer.previous_destination.as_ref());
             let (title, confirm) = if portable {
                 ("Open your .NET profile in the portable application", "")
+            } else if preserve {
+                ("The .NET profile has changed", "Keep copy and review")
             } else if resume {
                 ("Finish your .NET profile import?", "Finish import")
             } else if previous.is_some() {
@@ -247,10 +289,10 @@ impl eframe::App for ImportDialog {
             ui.heading(text(title));
             let action_space = ui.spacing().interact_size.y * 2. + ui.spacing().item_spacing.y * 4.;
             egui::ScrollArea::vertical().max_height((ui.available_height() - action_space).max(40.)).show(ui, |ui| {
-                if let Some(offer) = &self.offer {
+                if let Some(offer) = offer {
                     ui.label(text("Existing .NET profile"));
                     ui.label(offer.source.display().to_string());
-                    if portable {
+                    if portable && !preserve {
                         ui.add_space(8.);
                         ui.label(text("Quit Immich Folder Watch in all sessions and uninstall the Flatpak, keeping its app data. Open the portable Rust application and choose Import profile."));
                     } else {
@@ -258,58 +300,59 @@ impl eframe::App for ImportDialog {
                             ui.label(text("Previous Rust profile"));
                             ui.label(previous.display().to_string());
                         }
-                        ui.label(text("Rust profile destination"));
+                        ui.label(text(if preserve {
+                            "Reserved destination for the copy"
+                        } else {
+                            "Rust profile destination"
+                        }));
                         ui.label(offer.destination.display().to_string());
                         ui.add_space(8.);
-                        ui.label(text(if offer.prepared_flatpak {
+                        ui.label(text(if preserve {
+                            "The .NET profile changed after this copy was prepared. Rust will keep the copy at the reserved destination without monitoring its folders. Review the current .NET profile next and confirm its import separately."
+                        } else if offer.prepared_flatpak {
                             "The update preserved your original .NET profile. Rust will copy its settings and sync history to the destination above and start monitoring its folders."
                         } else if previous.is_some() {
                             "Continue if the .NET profile contains the sync history you want to use. Quit and uninstall the .NET app, keeping its data. Rust will start monitoring its folders. Your previous Rust settings, history and backups stay in the folder shown above."
                         } else {
                             "Quit the .NET app in all sessions and uninstall it, keeping its app data. Rust will open a writable copy of its settings and sync history and monitor its configured folders."
                         }));
-                        if offer.prepared_flatpak && previous.is_some() {
+                        if portable {
+                            ui.label(text("Quit Immich Folder Watch in all sessions and uninstall the Flatpak, keeping its app data. Open the portable Rust application and choose Keep copy and review."));
+                        } else if !preserve && offer.prepared_flatpak && previous.is_some() {
                             ui.label(text("Your previous Rust profile and its backups stay in the folder shown above."));
                         }
                     }
                 }
-                if let Some(error) = &self.detail {
-                    for line in import_detail(self.german, error) {
+                if let Some(error) = detail {
+                    for line in import_detail(german, error) {
                         let label = egui::RichText::new(line).color(ui.visuals().error_fg_color);
                         ui.add(egui::Label::new(label).wrap().selectable(true));
                     }
                 }
             });
-            if self.progress.pending.is_some() { ui.spinner(); ui.label(text("Importing profile…")); }
-            ui.available_ui(self.progress.pending.is_none(), |ui| ui.horizontal_wrapped(|ui| {
-                if let Some(offer) = &self.offer
-                    && !offer.requires_portable
+            if busy {
+                ui.horizontal(|ui| {
+                    ui.spinner();
+                    ui.label(text(if preserve { "Keeping prepared copy…" } else { "Importing profile…" }));
+                });
+            }
+            ui.available_ui(!busy, |ui| ui.horizontal_wrapped(|ui| {
+                if offer.is_some() && !portable
                     && ui.button(text(confirm)).clicked() {
-                    let (send, receive) = mpsc::channel();
-                    let offer = offer.clone();
-                    let worker = self.worker.clone();
-                    let wake = self.desktop.control.clone();
-                    self.progress.pending = Some(receive);
-                    self.detail = None;
-                    std::thread::spawn(move || {
-                        let _ = send.send(offer.confirm(&worker));
-                        wake.notify();
-                    });
+                    action = Some(ImportAction::Confirm);
                 }
-                if self.detail.is_some() && ui.button(text("Review paths again")).clicked() {
-                    self.decision = Some(ImportDecision::Review);
-                    ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
+                if detail.is_some() && ui.button(text("Review paths again")).clicked() {
+                    action = Some(ImportAction::Close(ImportDecision::Review));
                 }
                 if !resume && previous.is_none() && ui.button(text("Continue without importing")).clicked() {
-                    self.decision = Some(ImportDecision::Continue);
-                    ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
+                    action = Some(ImportAction::Close(ImportDecision::Continue));
                 }
                 if ui.button(text("Quit")).clicked() {
-                    self.decision = Some(ImportDecision::Quit);
-                    ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
+                    action = Some(ImportAction::Close(ImportDecision::Quit));
                 }
             }));
         });
+        action
     }
 }
 
@@ -382,6 +425,155 @@ mod tests {
     use egui::{Context, RawInput, ViewportCommand as Window, ViewportEvent, ViewportId};
 
     #[test]
+    fn interrupted_copy_shows_three_paths_and_requires_a_separate_import_in_both_languages() {
+        use egui::accesskit::{Action, ActionRequest, Role, TreeId};
+        let parent = std::env::temp_dir();
+        let paths = ["Original .NET", "Bisheriges Profil", "Kopie Größe"].map(|p| parent.join(p));
+        let mut offer = ImportOffer::read(&serde_json::json!({
+            "source":paths[0], "previousDestination":paths[1], "destination":paths[2],
+            "resume":true, "preserveOnly":true, "token":"7".repeat(64)
+        }))
+        .unwrap();
+        for (german, prepared) in [(false, false), (true, false), (false, true), (true, true)] {
+            let ctx = Context::default();
+            ctx.enable_accesskit();
+            let frame = |offer: &ImportOffer, busy, detail: Option<&str>, click| {
+                let mut input = RawInput::default();
+                if let Some(target_node) = click {
+                    input
+                        .events
+                        .push(egui::Event::AccessKitActionRequest(ActionRequest {
+                            action: Action::Click,
+                            target_node,
+                            target_tree: TreeId::ROOT,
+                            data: None,
+                        }));
+                }
+                let mut action = None;
+                let mut output = ctx.run_ui(input, |ui| {
+                    action = ImportDialog::panel(ui, Some(offer), detail, german, busy);
+                });
+                let nodes = output
+                    .platform_output
+                    .accesskit_update
+                    .take()
+                    .unwrap()
+                    .nodes;
+                output.drop_without_applying_deltas();
+                let labels = nodes
+                    .iter()
+                    .filter_map(|(_, node)| node.value().or(node.label()))
+                    .collect::<Vec<_>>()
+                    .join("\n");
+                let buttons = nodes
+                    .iter()
+                    .filter(|(_, n)| n.role() == Role::Button)
+                    .map(|(id, n)| (n.label().unwrap().to_owned(), *id))
+                    .collect::<std::collections::BTreeMap<_, _>>();
+                (labels, buttons, action)
+            };
+            let confirm = if german {
+                "Kopie behalten und prüfen"
+            } else {
+                "Keep copy and review"
+            };
+            let quit = crate::language::text(german, "Quit");
+            offer.prepared_flatpak = prepared;
+            offer.requires_portable = false;
+            offer.preserve_only = true;
+            let (labels, buttons, action) = frame(&offer, false, None, None);
+            assert!(action.is_none());
+            for path in &paths {
+                assert!(labels.contains(path.to_str().unwrap()), "{labels}");
+            }
+            assert!(labels.contains(if german {
+                "ohne ihre Ordner zu überwachen"
+            } else {
+                "without monitoring its folders"
+            }));
+            assert!(labels.contains(if german {
+                "bestätigen Sie dessen Übernahme separat"
+            } else {
+                "confirm its import separately"
+            }));
+            assert_eq!(buttons.len(), 2);
+            assert!(buttons.contains_key(quit));
+            let click = Some(buttons[confirm]);
+            assert!(matches!(
+                frame(&offer, false, None, click).2,
+                Some(ImportAction::Confirm)
+            ));
+            let (labels, _, action) = frame(&offer, true, None, click);
+            assert!(action.is_none());
+            assert!(labels.contains(if german {
+                "Kopie wird aufbewahrt"
+            } else {
+                "Keeping prepared copy"
+            }));
+            let error = "The destination is already occupied. Review the current paths.";
+            let (labels, buttons, _) = frame(&offer, false, Some(error), None);
+            assert!(labels.contains(if german {
+                "Zielordner ist bereits belegt"
+            } else {
+                error
+            }));
+            let review = crate::language::text(german, "Review paths again");
+            assert!(matches!(
+                frame(&offer, false, Some(error), Some(buttons[review])).2,
+                Some(ImportAction::Close(ImportDecision::Review))
+            ));
+            offer.prepared_flatpak = false;
+            offer.requires_portable = true;
+            let (labels, buttons, _) = frame(&offer, false, None, None);
+            assert!(labels.contains(confirm));
+            assert_eq!(buttons.len(), 1);
+            assert!(buttons.contains_key(quit));
+
+            offer.requires_portable = false;
+            offer.preserve_only = false;
+            for (resume, button) in [(true, "Finish import"), (false, "Import updated profile")] {
+                offer.resume = resume;
+                let (_, buttons, action) = frame(&offer, false, None, None);
+                assert!(action.is_none());
+                assert!(!buttons.contains_key(confirm));
+                assert!(buttons.contains_key(crate::language::text(german, button)));
+            }
+            offer.resume = true;
+        }
+    }
+
+    #[test]
+    fn only_a_confirmed_preservation_reopens_discovery_and_quit_wins() {
+        let ctx = Context::default();
+        let input = RawInput::default();
+        for quit in [false, true] {
+            let (send, receive) = mpsc::channel();
+            let mut progress = ImportProgress {
+                pending: Some(receive),
+                quitting: false,
+            };
+            send.send(Err("refused".into())).unwrap();
+            let _ = ctx.run_logic(&input, |ctx| {
+                assert!(matches!(progress.advance(ctx, std::iter::empty()), Some(Err(e)) if e == "refused"));
+            });
+            assert!(!progress.quitting && progress.pending.is_none());
+            let (send, receive) = mpsc::channel();
+            progress.pending = Some(receive);
+            send.send(Ok(ImportConfirmation::Preserved)).unwrap();
+            let output = ctx.run_logic(&input, |ctx| {
+                let result = progress.advance(ctx, quit.then_some(Command::Quit).into_iter());
+                if quit {
+                    assert!(result.is_none());
+                } else {
+                    assert!(matches!(result, Some(Ok(ImportDecision::Review))));
+                }
+            });
+            assert_eq!(output.viewport_commands[&ViewportId::ROOT], [Window::Close]);
+            assert!(progress.quitting && progress.pending.is_none());
+        }
+    }
+
+    #[test]
     fn interrupted_import_explains_recovery_without_translating_the_path() {
         let heading = "An unregistered copy interrupted the profile switch.";
         let advice = "Quit both applications and keep both profiles. If this is the interrupted copy, move only this directory to a private location outside the data folder. Keep the copy. Reopen the desktop and review the import.";
@@ -406,7 +598,7 @@ mod tests {
         // A rendezvous makes success depend on the receiver actually draining
         // the confirmed operation, regardless of thread scheduling.
         let owner = std::thread::spawn(move || drop(progress));
-        send.send(Ok("import selection".into())).unwrap();
+        send.send(Ok(ImportConfirmation::Preserved)).unwrap();
         owner.join().unwrap();
     }
 
@@ -470,7 +662,11 @@ mod tests {
         });
         assert_eq!(waiting.viewport_commands[&root], [Window::CancelClose]);
         assert!(progress.pending.is_some());
-        send.send(Ok("test selection".into())).unwrap();
+        send.send(Ok(ImportConfirmation::Imported(
+            PathBuf::from("profile"),
+            "test selection".into(),
+        )))
+        .unwrap();
         input.viewports.get_mut(&root).unwrap().events.clear();
         let drained = ctx.run_logic(&input, |ctx| {
             assert!(progress.advance(ctx, std::iter::empty()).is_none());

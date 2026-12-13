@@ -6,6 +6,7 @@ use std::collections::BTreeSet;
 
 const LIMIT: usize = 256;
 const KIND: &str = "ifw-retired-import-v1";
+const PRESERVED: &str = "ifw-preserved-import-v1";
 pub(super) const RESERVATION: &str = "pending-successor-v1.json";
 // One additional directory keeps the original registry enumeration bound.
 // Only the slot keyed by the current generation can resume a switch.
@@ -580,9 +581,8 @@ fn disconnected_paths(store: &Directory) -> Result<Vec<PathBuf>> {
     Ok(paths.into_iter().collect())
 }
 
-/// Identify only the direct predecessor of the import currently open in Settings.
-/// The immutable registry link and the predecessor's separate retirement fence
-/// must both name this successor. Ordinary startup does not need the old directory.
+/// Skip only copies permanently excluded from monitoring. Each step must
+/// match both the registry and the original predecessor's retirement.
 pub(crate) fn retired_login_profile(
     selected: &Path,
     expected: &str,
@@ -609,10 +609,28 @@ pub(crate) fn retired_login_profile(
     let (active, shipping, _, _admission) = verify_registered(&root, &current)?;
     let active = active.directory();
     let old = match previous {
-        Some(record) => {
-            let former = Previous::open(&record, &shipping)?;
-            former.verify_retirement(&current)?;
-            json!({"path":path(&record)?, "selection":crate::selection::import_token(&record)?})
+        Some(mut record) => {
+            let mut successor = current.clone();
+            loop {
+                let former = Previous::open(&record, &shipping)?;
+                former.verify_retirement(&successor)?;
+                if read_record(registry.directory(), &key(&record)?)? != successor {
+                    return Err("The previous login registration changed.".into());
+                }
+                if !former.preserved()? {
+                    break json!({"path":path(&record)?, "selection":crate::selection::import_token(&record)?});
+                }
+                // check_link requires a strictly shorter retained history.
+                let earlier = record["previousDestination"]
+                    .as_str()
+                    .map(Path::new)
+                    .filter(|p| p.is_absolute())
+                    .ok_or("Missing previous login destination.")?;
+                let earlier = read_record(&Directory::open_root(earlier)?, RECEIPT)?;
+                check_link(&earlier, &record)?;
+                successor = record;
+                record = earlier;
+            }
         }
         None => Value::Null,
     };
@@ -631,6 +649,33 @@ pub(crate) fn retired_login_profile(
         json!({"current":{"path":selected, "selection":expected}, "previous":old}),
         election,
     ))
+}
+
+fn preserved_marker(record: &Value) -> Result<Value> {
+    Ok(json!({"format":PRESERVED, "selection":crate::selection::import_token(record)?}))
+}
+
+pub(super) fn preserved(active: &Directory, record: &Value) -> Result<bool> {
+    Ok(record["previousSelection"].is_string()
+        && active.entry_present(OsStr::new(FENCE))?
+        && read_record(active, FENCE)? == preserved_marker(record)?)
+}
+
+/// Older workers also refuse this reserved name. Publish it before the
+/// directory can be selected, even if the donor later loses a sidecar and
+/// exactly matches the original generation again.
+pub(super) fn keep_stage(stage: &Directory, path: &Path, record: &Value) -> Result<()> {
+    let active = imported_active(stage, record)?;
+    // The exclusive acquisition checks both the length and the link count.
+    let lock = active.try_lock_existing_file(OsStr::new("writer.lock"))?;
+    if !active.entry_present(OsStr::new(FENCE))? {
+        profile::publish_new(&active, FENCE, &encode_record(&preserved_marker(record)?)?)?;
+    }
+    profile::sync_directory(&path.join("active"), &active)?;
+    if !preserved(&active, record)? || !lock.is_current()? {
+        return Err("The staged profile could not be reserved for preservation.".into());
+    }
+    Ok(())
 }
 
 pub(super) struct Previous {
@@ -734,11 +779,18 @@ impl Previous {
         Self::active_retirement(&self.active, &self.record)
     }
 
+    pub(super) fn preserved(&self) -> Result<bool> {
+        preserved(&self.active, &self.record)
+    }
+
     fn active_retirement(active: &Directory, record: &Value) -> Result<Option<Value>> {
         if !active.entry_present(OsStr::new(FENCE))? {
             return Ok(None);
         }
         let fence = read_record(active, FENCE)?;
+        if record["previousSelection"].is_string() && fence == preserved_marker(record)? {
+            return Ok(None);
+        }
         if fence["format"] != KIND {
             return Err(
                 "Inspect the existing settings reservation in the previous Rust profile.".into(),
@@ -830,7 +882,8 @@ impl Previous {
     }
 
     fn verify_retirement(&self, current: &Value) -> Result<()> {
-        if self.retirement()?.as_ref() != Some(current) || self.pending()?.as_ref() != Some(current)
+        if !(self.preserved()? || self.retirement()?.as_ref() == Some(current))
+            || self.pending()?.as_ref() != Some(current)
         {
             return Err("The previous import has no matching retirement record.".into());
         }
@@ -887,7 +940,7 @@ impl Previous {
         if self.reservation()? != *new {
             return Err("The successor reservation changed before retirement.".into());
         }
-        if self.retirement()?.is_none() {
+        if self.retirement()?.is_none() && !self.preserved()? {
             profile::publish_new(&self.active, FENCE, &fence)?;
         }
         profile::sync_directory(&path(&self.record)?.join("active"), &self.active)?;

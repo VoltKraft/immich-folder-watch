@@ -1006,7 +1006,10 @@ and profile available throughout the switch.
    **Start in background at login** for the current profile if desired.
 
 The portable desktop can remove a login entry created by the same executable
-for the immediately preceding import with its recorded selection token.
+for the preceding monitored import with its recorded selection token.
+When an interrupted copy was kept without monitoring, the worker verifies
+its permanent reservation and the retirement links back to the preceding
+profile. A missing link blocks removal.
 Windows can have a separate shortcut for the current profile. Removing the
 previous shortcut preserves the current one. GNOME uses a shared startup
 filename. If an entry no longer matches, the desktop leaves it in place.
@@ -1027,6 +1030,25 @@ fail. It leaves the profile data and the operating system's login entry intact.
 If publication was interrupted, start the desktop in the foreground and check
 the paths in **Finish your .NET profile import?**. Keep the named staging and
 profile directories in place while finishing the import.
+
+If .NET changed during an interrupted second import, the desktop can show
+**The .NET profile has changed**. A file timestamp change alone can trigger
+this prompt. Quit both applications and keep the original .NET directory,
+the previous Rust directory and the entire staged copy. On reopening Rust,
+check all three locations. **Keep copy and review** puts the verified
+staged copy at the reserved location without starting a watcher. It then
+shows a separate offer for the current .NET profile and a fresh destination.
+Only accept **Import updated profile** after checking that the current .NET
+profile contains the history you intend to use. The two retained profiles
+stay on disk. Keep the preserved copy's `active/settings-transactions`
+record in place. It prevents activation even if the original .NET files
+later return to the state they had before the interruption. A background
+launch cannot make either decision.
+
+The recovery action requires an intact staging directory with its recorded
+database, the original source directory and a vacant destination. If any
+of these checks fail, keep all copies and resolve the reported discrepancy
+before retrying. Do not remove the registration or retirement records.
 
 ## Native checks
 

@@ -1,0 +1,88 @@
+# Recover a second import after the .NET profile changes
+
+Run the [worker comparison](changed_donor.py) on Linux x64 with the
+[successor flush probe](import_flush.c) and the [SQLite fixture](../../../../rust/tests/fixtures/legacy/linux/sqlite/sensitive.sql).
+Use the verified portable worker from `78c47669` as `older` and the new
+worker as `worker`. Set `checks` to a new private directory under ignored
+artifacts. Run from the repository root on a host with Bubblewrap, Flatpak,
+OSTree, a C compiler and Python 3 with SQLite. The following mounts use the
+Fedora x64 layout.
+
+```sh
+set -eu
+umask 077
+qa=$PWD/tools/rust-qa/prototype/shipping-handover
+fixture=$PWD/rust/tests/fixtures/legacy/linux/sqlite/sensitive.sql
+mkdir -m 700 "$checks"
+printf 'qa:x:%s:%s:qa:/tmp:/bin/bash\n' "$(id -u)" "$(id -g)" > "$checks/passwd"
+printf 'qa:x:%s:\n' "$(id -g)" > "$checks/group"
+TMPDIR="$checks" /usr/bin/cc -shared -fPIC -Wall -Wextra -Werror \
+  -o "$checks/import-flush.so" "$qa/import_flush.c"
+changed_donor_trial() (
+  selected=$1
+  shift
+  ulimit -v 452000
+  bwrap --die-with-parent --unshare-all --new-session --clearenv \
+    --ro-bind /usr/bin /usr/bin --ro-bind /usr/lib64 /usr/lib64 \
+    --ro-bind /usr/lib /usr/lib --ro-bind /usr/share /usr/share \
+    --symlink usr/bin /bin --symlink usr/lib /lib --symlink usr/lib64 /lib64 \
+    --ro-bind "$checks/passwd" /etc/passwd --ro-bind "$checks/group" /etc/group \
+    --ro-bind /etc/ld.so.cache /etc/ld.so.cache --proc /proc --dev /dev \
+    --size 33554432 --tmpfs /tmp --chdir /tmp \
+    --ro-bind "$selected" /worker --ro-bind "$checks/import-flush.so" /probe.so \
+    --ro-bind "$qa/changed_donor.py" /trial.py --ro-bind "$fixture" /donor.sql \
+    --ro-bind "$qa/successor_worker.py" /successor_worker.py \
+    --ro-bind "$qa/successor_wal.py" /successor_wal.py \
+    --setenv PATH /usr/bin --setenv LC_ALL C --setenv TOKIO_WORKER_THREADS 1 \
+    --setenv MALLOC_ARENA_MAX 2 /usr/bin/python3 -IB /trial.py /worker \
+    --flush-probe /probe.so "$@"
+)
+changed_donor_trial "$older" --control > "$checks/control.json"
+changed_donor_trial "$worker" > "$checks/current.json"
+```
+
+Run ten controls and twelve cases on the new worker. Each case starts
+with a synthetic home in a loopback-only namespace. The probe returns
+EIO when flushing the prior profile's
+retirement record or the registry link. Both failures precede publication
+of the second directory. The unchanged controls must resume the original
+directory in place. The other cases change only the YAML change time,
+edit the YAML without changing its size or modification time, commit
+new rows to the WAL with the main database unchanged, or add an inert
+512-byte zeroed rollback journal beside a standalone database.
+
+The old worker must refuse a fresh explicit import and both foreground
+requests, including the request used by **Review paths again**. On the new
+worker, require `resume` and `preserveOnly` together. Only the explicit
+`preserve-interrupted-import` command with the current offer can keep
+the staged directory at its reserved path. Check refusal of stale consent,
+an occupied destination, a replaced donor directory, changed staged YAML
+and another WAL commit after the offer. Temporarily move the staged
+`active/writer.lock` aside. Require refusal without any changes, then
+return the same empty file before accepting the offer.
+
+Call the first import A, the preserved copy B and the new import C.
+Check the `ifw-preserved-import-v1` marker in B's `active/settings-transactions`
+against the original selection digest. For the standalone database,
+remove the inert journal before requesting the next offer. The .NET
+profile now has the exact generation B originally copied. Neither A nor B
+may open for monitoring. A new confirmation must select C. Check foreground
+and background selection, YAML and all four SQLite tables including row IDs.
+Keep the donor, A and B's files intact. Retirement adds a reservation in
+B's root and may create empty staging directories. The original archive
+marker must retain its identity and contents.
+
+In the two additional cases, fail the archive marker's directory flush
+before publication of B. Remove the inert journal at this point. Require
+a new preservation offer even though the original generation has returned.
+Refuse both the original ordinary consent and the preservation consent
+from before journal removal. Keep the same marker across the retry, final
+rename and fresh import.
+
+Request `retired-login-profile` with C's path and selection. Require A's
+path and selection. Repeat with each registry link, A's retirement record
+and B's archive marker and successor reservation temporarily unavailable,
+one at a time.
+Each removal must block the lookup until the original proof returns.
+This tests the worker commands. Desktop interaction, actual login startup,
+Windows and power loss require separate checks.

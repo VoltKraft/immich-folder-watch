@@ -6063,6 +6063,108 @@ The active folder size and writable .NET desktop require separate tests.
 | `large-populated-01/evidence.sha256` | `8a18bb913743944e2b3b51704cfe8a1052f8aa58a3b536b91633abbb73ad39f1` |
 | `large-populated-01/full-02/report.json` | `d20c5c1e801bc456ba3e763e7adc37a0ed8f11daf199fb4a15b336d2a4327d74` |
 
+### Changed source after an interrupted second import
+
+The [Linux worker comparison](../tools/rust-qa/prototype/shipping-handover/changed-donor.md)
+reproduced a blocked handover at `78c47669`. After the previous writer
+retired or the registry link appeared, either a metadata-only YAML
+change, a same-size edit or a committed WAL transaction could prevent
+all six affected resumes. Restoring the modification time did not restore
+the native change time. The two unchanged controls resumed normally.
+
+For an intact staged successor the worker now requires an explicit
+[decision to keep the copy](rust/prototype.md#switch-back-to-rust-after-further-net-transfers).
+The new action requires a fresh confirmation and preserves the verified
+files at their reserved destination. It returns no writer selection.
+The changed donor still blocks monitoring of that copy. A second offer
+requires fresh consent before copying the latest history to a different
+destination. The development worker passed eight cases including the
+four-table restart comparison and stale consent refusals.
+
+Local checks passed 494 Rust tests, 75 filesystem tests and four private
+TLS cases. The desktop UID ran out of inotify watches in five filesystem
+tests. Both complete filesystem binaries passed under UID 65532 without
+network access. The desktop passed 106 tests including both languages
+and the confirmation buttons. Both workspaces passed formatting and
+Clippy checks. Packaged and native desktop checks remain open.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `changed-donor-01/guide-01/control.json` | `c722cb949996bb93210f5bf5f358a2c0249a84f2c1a7193a3a051fe579712dda` |
+| `changed-donor-01/guide-01/current.json` | `bbdfd5ab5da31d8d2ae5bf25a709181ec75a784968d55865b657963621ae9370` |
+| `changed-donor-01/local-worker/tests.log` | `5aa07f4092cfdeb45121187c8a1ac98404d7384f6c7868353f55dcbad89a59a2` |
+| `changed-donor-01/local-worker/fix68-safe_fs.log` | `beaa380383f3fb3b43902abb1aab1d407cc075eec918ff3ae2df2b334588c6cb` |
+| `changed-donor-01/local-worker/fix68-handles.log` | `6f0220fef20c97e0cd90053f1042f8385c714a3a352cab689ebd541ff3444709` |
+| `changed-donor-01/local-worker/tls-trusted/result.json` | `6ab284c0fc0a0f89a4ec100ebbb618d1a310c8c93941534b842950d410850c00` |
+| `changed-donor-01/local-worker/tls-untrusted/result.json` | `77668c8d18aedafb465cb74bac5857ca9b49d49cf09dba4faac74ed26e01e274` |
+| `changed-donor-01/desktop/test.log` | `8c420a1ce146bc963deda8ec580a67213cf35d5c73cfebf11d4a352e397b1390` |
+
+### Windows NTFS and private Immich at 78c47669
+
+The fresh encrypted local Windows x64 guest completed 12 NTFS
+checks, seven album cases and eight transfer groups. Fourteen shared
+test files matched the Linux worker comparison. Both large databases
+and their snapshots measured 134,397,952 bytes. The WAL case recorded
+the switch from a live download to the 2021 removal only in its
+8,272-byte WAL. Both imports uploaded the replacement once, retained
+the donor and repeated no transfer. The standard account removed its
+test profiles. The host verified shutdown, key destruction and removal
+of the guest disk and scratch directory. The subsequent observer also
+compares timestamps, active settings, complete rows and reservation
+identity. Its two portable rehearsals and 12 host tests passed.
+Repeat the extended observer on the next native Windows package.
+
+The private Immich 3.4.2 trial verified the original bytes at both ends,
+recoverable trash, an independent upload inbox and five interrupted
+acknowledgements. GNOME reopened all three folder modes with seven
+unchanged items and no transfer, failure or pending item. The HTTPS
+photo and video trials passed with the HTTP exception off, unchanged
+host trust and no repeat transfer.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-ntfs-01/installation.json` | `66abe2647898266bd9dbc75427d2be976714857b34a54a5b68455287122db5f5` |
+| `win-ntfs-01/result.json` | `991d8a29f9af8c55680f5255f87b8c58770d28d8a23ea6f6299adb2711b464db` |
+| `ntfs-review-01/portable-01.json` | `8237ffffef2ca48bac6891ba004a4526baa318f530df52103e6ef5aef6e27d70` |
+| `real-worker-01/immich.json` | `65351f0fe31499d9117b15fad0bf45470ced5bd6450597e058a979c543c8efc1` |
+| `real-worker-01/accepted_upload.json` | `8bc3c05b7d529ed1c2b8c65d17afb966cd1c83cd18487500d1f1c69db553afba` |
+| `gnome-three-modes-01/result.json` | `06220b2b68c86650a252063d92eb5481d0ce69f7f7801d7811dbf35f5c87bdb8` |
+| `gnome-https-first-01/result.json` | `a1b4ab59543859a1e4dee4dadf0bee4d975ca265987018f63da723324819d1cc` |
+| `gnome-https-video-01/result.json` | `88efa42c9eae2128e4dbcf0f1f657083d3aaf4a0c4dba639bd3c1de4a9e9c849` |
+
+### Keeping a prepared copy without opening it
+
+Review of the [changed donor fix](#changed-source-after-an-interrupted-second-import)
+identified three gaps. A sidecar can disappear and restore the old donor
+generation. The preserved copy also needs its empty writer lock, and
+the real predecessor can still own the login entry. The worker now
+checks that lock, persists a permanent reservation before rename,
+binds confirmation to the action and checks each retirement link
+back to the last eligible login profile. A missing proof blocks removal.
+
+The final [Linux worker trial](../tools/rust-qa/prototype/shipping-handover/changed-donor.md)
+passed 12 cases, including interruption before the final rename.
+Eight of ten controls at `78c47669` reproduced the blocked selection.
+The [private GNOME trial](../tools/rust-qa/prototype/shipping-handover/gnome-changed-donor.md)
+passed in English and German with the development pair. Only the
+separately confirmed new destination started monitoring. The original
+donor, preserved copy, latest YAML and eleven row IDs survived restart.
+These results require repetition on the next packages.
+
+The [Windows coverage job](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49159442310)
+expected a Linux portal module to be active. `36f1b1c5` records the
+four Linux-only source paths for both targets. The inventory test passed.
+The [Linux Digest decision](rust/acceptance.md#linux-digest-proxy-findings) remains open.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `changed-donor-01/guide-02/control.json` | `1a0b7f821de99fcc24cff8e80bb4027a0d6a176274728e6fd4f92be6eeab382e` |
+| `changed-donor-01/guide-02/current.json` | `31cdf0700721692068cb46265a10d2c050896037746bde739ab48c0d5cd152cb` |
+| `changed-donor-01/gnome-local-06/result.json` | `e9fe405065f1372bdea927324e71dcf0b27eba43accc376eb48627a2b411279e` |
+| `changed-donor-01/gnome-local-07/result.json` | `5a5aed22de46fe2773a976d1bd0f3701f18d6b15ec1c509251bfd28b3770e0c4` |
+| `changed-donor-01/local-worker/worker-68d-test.log` | `838d908c09118a79cb7875422a950784ae46c0a764636ea10792c23f8a92bc5e` |
+| `changed-donor-01/local-worker/worker-68d-clippy.log` | `8a010823706ce953493df592b75fa51309703308bd282006f3f43ba88ae3f2c5` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`
