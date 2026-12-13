@@ -1,6 +1,7 @@
 //! Advance the already imported profile under its existing marker lease.
 //! The first release stops writing as soon as returning.json is published.
 //! Later releases select their grant by its authenticated commit and worker.
+use super::super::QA_0BBAF0D7_PROFILE_PACKAGE;
 use super::super::QA_448D53B9_PROFILE_PACKAGE;
 use super::super::QA_08551812_PROFILE_PACKAGE;
 use super::super::{
@@ -56,6 +57,7 @@ const APPROVED: &[Package] = &[
     CURRENT_PROFILE_PACKAGE,
     QA_448D53B9_PROFILE_PACKAGE,
     QA_08551812_PROFILE_PACKAGE,
+    QA_0BBAF0D7_PROFILE_PACKAGE,
 ];
 
 fn grant(record: &Value, from: &Package, to: &Package, state: &str) -> Value {
@@ -461,6 +463,11 @@ fn update_once(origin: &Origin, policy: &str, donor: &Donor, index: usize) -> io
 mod tests {
     use super::*;
     const NEXT: Package = APPROVED[1];
+
+    #[test]
+    fn installed_update_from_08551812_to_0bbaf0d7() {
+        verify_installed_update(QA_08551812_PROFILE_PACKAGE, QA_0BBAF0D7_PROFILE_PACKAGE);
+    }
 
     #[test]
     fn installed_update_from_448d53b9_to_08551812() {
