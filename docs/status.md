@@ -3133,6 +3133,28 @@ preserved both originals and completed after space was released.
 | `job-notebook-01/result.json` | `bfa55a838d43f292fa2e71e578b66358a91e29cba906c3d722bacde699f92448` |
 | `hot-journal-space-02.json` | `05512700b912572af78000a071191b4c03d3121f542ca3af2d0071fbaa47c475` |
 
+### Packaged return to the signed desktop at a98ebe9e
+
+On the private GNOME desktop, the editor displayed the complete
+selection and checksum warning before confirmation. Cancelling
+created no directory. The refused final upload left the previous
+mapping and clock intact. The same editor retried successfully,
+showed the sealed export and cleared its instructions after a reload.
+The signed 3.0.4 Flatpak reopened the copy and added the fourth
+mapping. Both desktop sessions passed. The [Windows observer](../tools/rust-qa/prototype/shipping-handover/windows/return_copy.ps1)
+now checks the visible text as well. All 53 host observer tests passed.
+A Windows desktop result is still required.
+
+The [Linux worker](../tools/rust-qa/prototype/cleanup_open_writer.md)
+passed the single-scan and live checks, five retries, four settings
+cases and both export cases. Both installed Documents portal checks
+retained the original. The four disk-full cases passed again.
+
+| Local `a98ebe9e…/local-1213/checks/` receipt | SHA-256 |
+| --- | --- |
+| `return-scope-01/result.json` | `26596e620b35eac73bee2c7e210b885dfbda3894931d731cfdd58655d91729db` |
+| `return-scope-01/run/desktop-export.json` | `ad34765a0695ed68d8cca1ff130b5aa2ed2a3f9600e8372421267f7cd4b25877` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

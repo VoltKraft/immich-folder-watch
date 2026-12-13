@@ -15,6 +15,8 @@ ORIGINAL = b'\xff\xd8new arrival before returning the profile to WPF\xff\xd9'
 ASSET = 'gui-final-scan-asset'
 GERMAN = dict(prepare='Rückkehr zu .NET vorbereiten', confirm='Abschlussscan starten und Kopie vorbereiten',
               prompt='Geprüfte Kopie für .NET vorbereiten?', refused='Rückkehrkopie konnte nicht vorbereitet werden',
+              scope='Der Abschlussscan berücksichtigt nur ausgewählte Dateien. Sichere Änderungen an ausgeschlossenen '
+                    'Dateien und inaktiven Ordnern separat. Die Prüfsummen für ausstehende Bereinigungen bleiben im Rust-Profil.',
               reason='Der Scan endete mit ausstehenden oder fehlgeschlagenen Dateiübertragungen.',
               ready='Geprüfte Kopie für .NET')
 

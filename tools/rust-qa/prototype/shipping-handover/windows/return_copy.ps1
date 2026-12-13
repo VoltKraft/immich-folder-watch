@@ -38,6 +38,7 @@ try {
     $hwnd=$app.MainWindowHandle.ToInt64()
     Press-ReturnControl $app @('Settings','Einstellungen')
     $prompt=Open-ReturnPrompt $app
+    $scope=Wait-LabelText $app @('The final scan covers only selected files. Back up edits to excluded files and inactive folders separately. Cleanup checksums stay in the Rust profile.',$de.scope) -Exact
     Press-ReturnControl $app @('Cancel','Abbrechen')
     $null=Wait-LabelText $app @('Prepare return to .NET',$de.prepare) -Exact
     $same=@(Watcher $app)
@@ -64,7 +65,7 @@ try {
     if($app.MainWindowHandle.ToInt64() -ne $hwnd -or @(Watcher $app).Count){throw 'Return replaced the editor or resumed the watcher'}
     Quit-Editor $app
     @{editorPid=$app.Id;hwnd=$hwnd;watcherPid=$watch[0].ProcessId;cancelledWatcherPid=$same[0].ProcessId;
-      prompt=$prompt;baseline=$baseline;refusal=$refusal;reason=$reason;success=$success;directory=$directory;exit=$app.ExitCode} | ConvertTo-Json -Compress
+      prompt=$prompt;scanWarning=$scope;baseline=$baseline;refusal=$refusal;reason=$reason;success=$success;directory=$directory;exit=$app.ExitCode} | ConvertTo-Json -Compress
 } finally {
     [NativeEditor]::Restore($cursor)
     $null=[NativeEditor]::SetThreadDpiAwarenessContext($prior)

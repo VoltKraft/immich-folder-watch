@@ -54,6 +54,9 @@ def run(root, profile, media):
         file_id = photo.stat().st_ino
         keyboard.press(app, log, start)
         visible(app, log, 'Prepare a verified copy for .NET?')
+        scope = visible(app, log, 'The final scan covers only selected files.')
+        assert scope == ('The final scan covers only selected files. Back up edits to excluded files '
+                         'and inactive folders separately. Cleanup checksums stay in the Rust profile.')
         keyboard.press(app, log, 'Cancel')
         assert set(profile.glob('ifw-restored-*')) == copies and not (root / 'refused-originals.log').exists()
         keyboard.press(app, log, start)
@@ -102,7 +105,7 @@ def run(root, profile, media):
     evidence = dict(directory=str(copy), sequence=str(int(copy.name.removeprefix('ifw-restored-'), 16)),
                     configSha256=sha(copy / 'config.yaml'), databaseSha256=sha(copy / 'sync-state.db'),
                     refused=refused, refusedOriginalSha256=rejections, clockBefore=stamp, exportedClock=final_clock,
-                    editorPid=app.pid, stoppedWatcherPid=watcher, newFileId=file_id)
+                    editorPid=app.pid, stoppedWatcherPid=watcher, newFileId=file_id, scanWarning=scope)
     (root / 'desktop-export.json').write_text(json.dumps(evidence, indent=2) + '\n')
 
 
