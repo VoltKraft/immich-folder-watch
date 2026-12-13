@@ -128,6 +128,16 @@ fn consent_claim(claim: Option<&Value>, pending: Option<&Value>) -> Option<Value
     }
 }
 
+// A copy of a legacy active directory may predate the retirement fence.
+// Check sibling receipts on discovery and again at both confirmation points.
+// A stage can veto a fresh transfer but cannot authorize a resume.
+fn check_fresh_successor(record: &Value, destination: &Path) -> Result<()> {
+    if record.get("activeId").is_none() {
+        successor::check_unavailable_fence(record, ImportUse::Successor(destination))?;
+    }
+    Ok(())
+}
+
 pub(in crate::legacy_import) fn verify(
     expected: &str,
     source: &ConfigDirectory,
@@ -138,7 +148,11 @@ pub(in crate::legacy_import) fn verify(
     let parent = ConfirmedParent::capture(destination)?;
     let pending = match claim {
         Some(record) if record["destination"] != json!(destination) => {
-            successor::Previous::open(record, source.logical_path())?.pending()?
+            let pending = successor::Previous::open(record, source.logical_path())?.pending()?;
+            if pending.is_none() {
+                check_fresh_successor(record, destination)?;
+            }
+            pending
         }
         _ => None,
     };
@@ -236,7 +250,13 @@ pub(crate) fn discover() -> Result<Option<Value>> {
             )?;
             path
         }
-        None => available_destination(&default)?,
+        None => {
+            let destination = available_destination(&default)?;
+            if let Some(record) = &claim {
+                check_fresh_successor(record, &destination)?;
+            }
+            destination
+        }
     };
     let confirmed = consent_claim(claim.as_ref(), pending.as_ref());
     let token = binding(

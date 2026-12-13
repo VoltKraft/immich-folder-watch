@@ -53,7 +53,7 @@ def case(worker, flush_probe, parent_link=None, *, manual=False, upgrade_to=None
             return run("--profile", proposal["destination"], "import-legacy", shipping,
                        "--expect-offer", proposal["token"], expected=expected, inject=inject)
 
-        def check_offline_previous(step, previous, pending, stage):
+        def check_offline_previous(step, original_offer, previous, pending, stage):
             # The fence lives in active. If that directory is unavailable,
             # the staged receipt still names both paths.
             for name in ("backups", "active"):
@@ -113,6 +113,17 @@ def case(worker, flush_probe, parent_link=None, *, manual=False, upgrade_to=None
                         assert contents(home) == before, (copied, reserved)
                     confirm(step, expected=False)
                     assert contents(home) == before
+                    if copied:
+                        # The original consent did not include a retirement fence.
+                        # A stale copy must not recreate it or permit another stage.
+                        run("select-profile", "--offer-import", expected=False)
+                        confirm(original_offer, expected=False)
+                        assert contents(home) == before
+                        pending.mkdir(mode=0o700)
+                        occupied = contents(home)
+                        run("select-profile", "--offer-import", expected=False)
+                        assert contents(home) == occupied
+                        pending.rmdir()
                     shutil.rmtree(active)
             finally:
                 if active.exists():
@@ -335,7 +346,7 @@ def case(worker, flush_probe, parent_link=None, *, manual=False, upgrade_to=None
                             run("--profile", reserved / "child", "describe", expected=False)
                             assert contents(home) == before, (label, reserved)
                         if label == "retirement":
-                            check_offline_previous(step, previous, pending, stage)
+                            check_offline_previous(step, proposal, previous, pending, stage)
                         assert offer() == step
                     failed_flushes.append(label)
                 accepted = run("--profile", pending, "import-legacy", shipping)
@@ -456,6 +467,7 @@ def trial(worker, flush_probe=None, upgrade_from=None):
         result["reservedBothPathsWithoutPreviousBackups"] = True
         result["reservedBothPathsWithoutPreviousActive"] = True
         result["reservedBothPathsWithEmptyAndCopiedActive"] = True
+        result["copiedActiveRefusedFreshOfferAndOriginalConsent"] = True
         result["independentSuggestedNameBesideLink"] = True
         result["ordinaryBootstrap"] = dict(refusals=2, markerFlushRefusals=2, reopenedExisting=True)
         result["parentFlushes"] = {name: case(worker, flush_probe, name) for name in PARENT_LINKS}

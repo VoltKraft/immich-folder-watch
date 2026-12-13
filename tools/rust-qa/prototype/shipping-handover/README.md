@@ -19,7 +19,8 @@ This is a loopback Immich API fixture. The separate [Immich server trial](../imm
 
 ### Import the archived signed-worker profiles
 
-Use the Linux x64 package from `182d21a4` or `a531bdfd`. The worker
+Use the Linux x64 package from `08551812` for the active directory
+recovery checks or `182d21a4` and `a531bdfd` as controls. The worker
 digest must match its own `REVISION.txt`. Set `package` to its extracted
 directory and `handover` to the verified [x64 report ZIP](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49001733243/artifacts/16635103648).
 Both paths must be absolute. Keep the synthetic configuration and database
@@ -210,7 +211,11 @@ for two refusals and a successful retry.
 
 At the retirement barrier, also check an empty replacement for `active`
 and a copy without the retirement record. Neither may free the staging
-or destination name. Restore the original and resume in the same profile.
+or destination name. With the copy in place, request another offer and
+replay the original confirmation issued before interruption. Both must
+fail without changing either profile. Occupy the first suggested name
+and check that the next suggestion cannot start a second import. Restore
+the original directory and resume in the same profile.
 New import receipts bind the active directory identity as well as the
 root. To include an earlier receipt, mount the original `448d53b9` worker
 read-only as `/previous` and add `--upgrade-from /previous` to the

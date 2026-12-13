@@ -74,7 +74,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- An interrupted import keeps its destination reserved even when an empty directory or an earlier copy replaces the previous profile's active folder.
+- An interrupted import keeps its destination reserved even when an empty directory or an earlier copy replaces the previous profile's active folder. Reopening the import dialog or accepting an earlier offer no longer starts a competing copy.
 - The Rust desktop skips repeated identical idle reports and requests a prompt redraw when opened from the tray.
 - On Windows x64, the imported profile keeps the original .NET configuration locked against WPF access while the Rust watcher runs, including after MSI removal.
 - Reopening an unrelated profile no longer fails because its parent contains a link. On Windows the worker recognizes reserved import folders with mixed-case names.

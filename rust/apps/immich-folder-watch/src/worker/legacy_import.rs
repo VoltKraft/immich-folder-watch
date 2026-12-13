@@ -272,6 +272,7 @@ fn stage_name(record: &Value) -> Result<&OsStr> {
 
 pub(super) enum ImportUse<'a> {
     Directory(&'a Path),
+    Successor(&'a Path),
     Media(&'a ifw_persistence::config_yaml::RuntimeConfig),
 }
 

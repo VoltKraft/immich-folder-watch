@@ -64,7 +64,9 @@ pub(super) fn check_unavailable_fence(record: &Value, usage: ImportUse<'_>) -> R
     let mut budget = 4096_usize;
     let mut receipts = 16_usize;
     let refusal = "Restore the previous import before choosing this directory.";
-    // Only a possible generated destination needs sibling receipt checks.
+    // A new successor must not compete with any stage for this predecessor,
+    // even if an occupied name advances the desktop to its next suggestion.
+    let switching = matches!(usage, ImportUse::Successor(_));
     let mut inspect = |parent: &Path, name: &str| -> Result<()> {
         let directory = Directory::open_root(parent)?;
         // A data directory can contain unrelated junctions. Enumerate names
@@ -90,7 +92,7 @@ pub(super) fn check_unavailable_fence(record: &Value, usage: ImportUse<'_>) -> R
                 || receipt["destinationId"] != json!(stage.directory_identity()?.to_bytes())
                 || profile::Profile::signature(&stage)? != SIGNATURE
                 || (check_link(record, &receipt).is_ok()
-                    && path(&receipt)?.file_name() == Some(OsStr::new(name)))
+                    && (switching || path(&receipt)?.file_name() == Some(OsStr::new(name))))
             {
                 return Err(refusal.into());
             }
@@ -143,7 +145,7 @@ pub(super) fn check_unavailable_fence(record: &Value, usage: ImportUse<'_>) -> R
         Ok(())
     };
     match usage {
-        ImportUse::Directory(path) => check(path, false),
+        ImportUse::Directory(path) | ImportUse::Successor(path) => check(path, false),
         ImportUse::Media(draft) => {
             for source in &draft.settings().watch.sources {
                 if !source.path.is_empty() {
@@ -246,8 +248,8 @@ pub(crate) fn retired_login_profile(
     if profile::Profile::signature(root.directory())? != SIGNATURE {
         return Err("The selected directory has no original import marker.".into());
     }
-    let (_, shipping, _, _admission) = verify_registered(&root, &current)?;
-    let active = root.directory().open_directory(OsStr::new("active"))?;
+    let (active, shipping, _, _admission) = verify_registered(&root, &current)?;
+    let active = active.directory();
     let old = match previous {
         Some(record) => {
             let former = Previous::open(&record, &shipping)?;
@@ -495,6 +497,8 @@ mod tests {
         profile::publish_new(&stage, MARKER, SIGNATURE).unwrap();
         let check = |path: &Path| check_unavailable_fence(&old, ImportUse::Directory(path));
         check(&home.join("immich-folder-watch-imported-42")).unwrap();
+        let alternate = home.join("immich-folder-watch-imported-42");
+        assert!(check_unavailable_fence(&old, ImportUse::Successor(&alternate)).is_err());
         assert!(check(&pending.join("child")).is_err());
         assert!(check(&home.join(stage_name).join("child")).is_err());
         assert!(!pending.exists());
