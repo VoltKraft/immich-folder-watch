@@ -276,9 +276,8 @@ def case(worker, flush_probe, parent_link=None, *, manual=False, upgrade_to=None
                     "9a5250a9b738069a5f55a15469993cd474b1b17b43575a2b8e16cf3acde4c01a")
             first = confirm(offer())
             yaml.write_text("localization: {language: de}\n", encoding="utf-8")
-            if root_only_from:
-                first = confirm(offer())
-                yaml.write_text("localization: {language: en}\n", encoding="utf-8")
+            first = confirm(offer())
+            yaml.write_text("localization: {language: en}\n", encoding="utf-8")
             previous = Path(first["importedProfile"]["destination"])
             env["XDG_DATA_HOME"] = str(home / "new-storage")
             proposal = offer()
@@ -300,6 +299,25 @@ def case(worker, flush_probe, parent_link=None, *, manual=False, upgrade_to=None
             if root_only_from:
                 assert not index.exists() and fence.is_file() and reservation.is_file()
                 assert len(list(registry.glob("successor-*.json"))) == 1
+                # With the registry still connected, either surviving local
+                # record must protect both names even when the copy is offline.
+                for damaged in (reservation, fence):
+                    offline = home / "offline-copy"
+                    saved = home / "saved-record"
+                    stage.rename(offline)
+                    damaged.rename(saved)
+                    try:
+                        damaged.write_bytes(b"{")
+                        before = contents(home)
+                        for reserved in (pending, stage):
+                            run("--profile", reserved / "child", "describe", expected=False)
+                        run("select-profile", "--offer-import", expected=False)
+                        assert not pending.exists() and contents(home) == before
+                        check_reserved_settings(previous, pending, stage,
+                                                disconnected="broken-" + damaged.name)
+                    finally:
+                        saved.replace(damaged)
+                        offline.rename(stage)
                 claim = registry / "installed-profile-v1.json"
                 held = home / "original-claim"
                 claim.rename(held)
@@ -326,9 +344,11 @@ def case(worker, flush_probe, parent_link=None, *, manual=False, upgrade_to=None
                 assert pending.stat().st_ino == identity and not stage.exists()
                 assert contents(shipping) == donor
                 return dict(missingClaim=True, retainedRootAndFence=True, retainedRootOnly=True,
-                            retainedFenceOnly=True, protectedSettings=True, resumedOriginalStage=True)
+                            retainedFenceOnly=True, protectedSettings=True, resumedOriginalStage=True,
+                            damagedRootWithOfflineStage=True, damagedFenceWithOfflineStage=True)
 
-            assert not list(index.iterdir()) and not fence.exists() and not reservation.exists()
+            assert not (index / ("successor-" + first["selection"] + ".json")).exists()
+            assert not fence.exists() and not reservation.exists()
             receipt = stage / "legacy-import.json"
             assert json.loads(receipt.read_bytes())["destination"] == str(pending)
             preserved = contents(stage)
@@ -348,6 +368,18 @@ def case(worker, flush_probe, parent_link=None, *, manual=False, upgrade_to=None
                     confirm(proposal, expected=False)
                     run("--profile", pending / "child", "describe", expected=False)
                     assert not pending.exists() and contents(home) == before
+                    claim = registry / "installed-profile-v1.json"
+                    held_claim = home / "original-claim"
+                    claim.rename(held_claim)
+                    try:
+                        without_claim = contents(home)
+                        for reserved in (pending, stage):
+                            run("--profile", reserved / "child", "describe", expected=False)
+                        assert not pending.exists() and contents(home) == without_claim
+                        check_reserved_settings(previous, pending, stage,
+                                                disconnected="stage-incomplete-" + str(incomplete))
+                    finally:
+                        held_claim.rename(claim)
                 finally:
                     if incomplete:
                         held.rename(receipt)
@@ -371,6 +403,7 @@ def case(worker, flush_probe, parent_link=None, *, manual=False, upgrade_to=None
             assert pending.stat().st_ino != identity and contents(recovered) == preserved
             assert contents(shipping) == donor and run("select-profile")["path"] == str(pending)
             return dict(refusedParentFlush=True, refusedBeforeReceipt=True, identifiedExactStage=True,
+                        refusedDisconnectedStageAndDestination=True,
                         refusedLinkedStageWithoutMoveAdvice=True,
                         preservedPrivateCopy=True, reviewedNewOffer=True)
         if manual:
@@ -476,6 +509,28 @@ def case(worker, flush_probe, parent_link=None, *, manual=False, upgrade_to=None
         current = confirm(first)
         previous = Path(first["destination"])
         first_claim = (registry / "installed-profile-v1.json").read_bytes()
+        if flush_probe and not upgrade_to:
+            # Recreate the first private copy just before the original claim.
+            stage = previous.with_name(current["importedProfile"]["stagingName"])
+            claim = registry / "installed-profile-v1.json"
+            held = home / "initial-claim"
+            previous.rename(stage)
+            claim.rename(held)
+            try:
+                before = contents(home)
+                refusal = run("select-profile", "--offer-import", expected=False)["error"]
+                assert refusal.splitlines()[:2] == [
+                    "An unregistered copy interrupted the profile switch.", str(stage)], refusal
+                confirm(first, expected=False)
+                for destination in (previous, stage / "nested", previous.with_name("manual")):
+                    run("--profile", destination, "import-legacy", shipping, expected=False)
+                for reserved in (previous, stage):
+                    run("--profile", reserved / "child", "describe", expected=False)
+                assert not previous.exists() and contents(home) == before
+            finally:
+                held.rename(claim)
+                stage.rename(previous)
+            assert run("select-profile")["selection"] == current["selection"]
         generations = []
         links = []
         disconnected = []
@@ -757,6 +812,7 @@ def case(worker, flush_probe, parent_link=None, *, manual=False, upgrade_to=None
                     previousWriterRefused=True, previousTokenRefused=True,
                     earlierProfilePreserved=True, resumedBeforeRegistryLink=True,
                     createdReviewedMissingParent=True, refusedParentInsideFormerProfile=True,
+                    firstUnregisteredCopyPreserved=bool(flush_probe and not upgrade_to),
                     disconnectedRootAndIntermediateRefused=True, missingPublishedLinkRefused=True)
 
 

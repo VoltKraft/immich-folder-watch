@@ -961,6 +961,7 @@ async fn run() -> Result<()> {
             match legacy_import::offer::discover() {
                 Ok(Some(proposal)) => return emit(proposal),
                 Ok(None) => {}
+                Err(error) if error.is::<legacy_import::InterruptedCopy>() => return Err(error),
                 Err(error) if legacy_import::registered()?.is_none() => {
                     let mut normal = select(false)?.description()?;
                     if normal["selection"] == "default" {

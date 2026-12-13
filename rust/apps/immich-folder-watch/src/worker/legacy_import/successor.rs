@@ -148,6 +148,18 @@ impl<'a> PendingIndex<'a> {
 
 const UNSAFE_STAGE: &str = "The profile switch is blocked by an unreadable or unsafe staging directory. Quit both applications and keep both profiles. Check the data folder and its permissions before trying again.";
 
+/// This copy needs the recovery dialog even before the first registration.
+#[derive(Debug)]
+pub(crate) struct InterruptedCopy(String);
+
+impl std::fmt::Display for InterruptedCopy {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for InterruptedCopy {}
+
 fn recovery_guidance(path: &Path) -> String {
     let unsafe_char =
         |c: char| c.is_control() || matches!(c, '\u{2028}'..='\u{202e}' | '\u{2066}'..='\u{2069}');
@@ -163,6 +175,12 @@ fn recovery_guidance(path: &Path) -> String {
 /// exists. A sibling can veto a conflicting path but cannot prove its own
 /// provenance for resumption. Never discard an interrupted copy.
 pub(super) fn check_unavailable_fence(record: &Value, usage: ImportUse<'_>) -> Result<()> {
+    check_stages(Some(record), usage)
+}
+
+// A disconnected registry cannot tell us which predecessor to trust.
+// Inspect the selected location once and use surviving stages only as vetoes.
+pub(super) fn check_stages(record: Option<&Value>, usage: ImportUse<'_>) -> Result<()> {
     let mut budget = 4096_usize;
     let mut receipts = 16_usize;
     let refusal = "Restore the previous import before choosing this directory.";
@@ -199,7 +217,7 @@ pub(super) fn check_unavailable_fence(record: &Value, usage: ImportUse<'_>) -> R
                 {
                     return Err(UNSAFE_STAGE.into());
                 }
-                if check_link(record, &receipt).is_ok()
+                if record.is_none_or(|old| check_link(old, &receipt).is_ok())
                     && (switching || path(&receipt)?.file_name() == Some(OsStr::new(name)))
                 {
                     return Ok(Some(stage));
@@ -219,11 +237,11 @@ pub(super) fn check_unavailable_fence(record: &Value, usage: ImportUse<'_>) -> R
                             && directory.same_directory(&Directory::open_root(parent)?)?)
                     };
                     if !current().unwrap_or(false) {
-                        return Err(UNSAFE_STAGE.into());
+                        return Err(InterruptedCopy(UNSAFE_STAGE.to_owned()).into());
                     }
-                    return Err(recovery_guidance(&parent.join(entry)).into());
+                    return Err(InterruptedCopy(recovery_guidance(&parent.join(entry))).into());
                 }
-                Err(_) if switching => return Err(UNSAFE_STAGE.into()),
+                Err(_) if switching => return Err(InterruptedCopy(UNSAFE_STAGE.to_owned()).into()),
                 _ => return Err(refusal.into()),
             }
         }
@@ -235,7 +253,7 @@ pub(super) fn check_unavailable_fence(record: &Value, usage: ImportUse<'_>) -> R
     };
     // Older builds only recorded the reservation inside active. The data
     // home can change while the registered predecessor stays in place.
-    if let ImportUse::Successor(selected) = usage {
+    if let (Some(record), ImportUse::Successor(selected)) = (record, &usage) {
         let parent = path(record)?
             .parent()
             .ok_or("Missing predecessor parent.")?;
@@ -245,7 +263,8 @@ pub(super) fn check_unavailable_fence(record: &Value, usage: ImportUse<'_>) -> R
     }
     let mut check = |selected: &Path, media: bool| -> Result<()> {
         let (base, suffix) = profile::resolve_source(selected)?;
-        for candidate in base.join(suffix).ancestors() {
+        let resolved = base.join(suffix);
+        for candidate in resolved.ancestors() {
             let Some(name) = candidate.file_name().and_then(OsStr::to_str) else {
                 continue;
             };
@@ -253,10 +272,12 @@ pub(super) fn check_unavailable_fence(record: &Value, usage: ImportUse<'_>) -> R
             let normalized = name.trim_end_matches([' ', '.']).to_ascii_lowercase();
             #[cfg(windows)]
             let name = normalized.as_str();
-            if stage_component(name) {
+            if stage_component(name) && (record.is_some() || base.starts_with(candidate)) {
                 return Err(refusal.into());
             }
-            if !offer::suggested_name(name) {
+            // A manual first import can have a user-chosen destination.
+            let first_destination = switching && record.is_none() && candidate == resolved;
+            if !first_destination && !offer::suggested_name(name) {
                 continue;
             }
             let parent = candidate.parent().ok_or("Missing destination parent.")?;
@@ -394,6 +415,7 @@ fn follow_links(store: &Directory, index: Option<&Directory>) -> Result<Option<R
 /// receipts still exclude their paths from unrelated explicit profiles.
 pub(crate) fn disconnected_import_paths(usage: ImportUse<'_>) -> Result<Vec<PathBuf>> {
     let Ok(store) = Directory::open_root(&registry()?) else {
+        check_stages(None, usage)?;
         return Ok(Vec::new());
     };
     let mut paths = disconnected_paths(&store)?;
@@ -402,6 +424,8 @@ pub(crate) fn disconnected_import_paths(usage: ImportUse<'_>) -> Result<Vec<Path
     // these exclusions only, never for admission or recovery.
     if let Ok(Some(linked)) = follow_links(&store, None) {
         paths.extend(current_import_paths(&linked.current, usage)?);
+    } else {
+        check_stages(None, usage)?;
     }
     Ok(paths)
 }
@@ -425,16 +449,8 @@ fn disconnected_paths(store: &Directory) -> Result<Vec<PathBuf>> {
     let shipping = shipping::installed_package_profile()?;
     let mut visit = |record: &Value| {
         exclude(record);
-        if record["version"] == 1
-            && record["source"] == json!(shipping)
-            && let Ok(root) = Previous::identify_root(record, &shipping)
-        {
-            if let Ok(next) = Previous::root_reservation(&root, record) {
-                exclude(&next);
-            }
-            if let Ok(active) = imported_active(root.directory(), record)
-                && let Ok(Some(next)) = Previous::active_retirement(&active, record)
-            {
+        if record["version"] == 1 && record["source"] == json!(shipping) {
+            for next in Previous::local_exclusions(record, &shipping) {
                 exclude(&next);
             }
         }
@@ -569,11 +585,23 @@ impl Previous {
         Self::identify(record, &shipping::installed_package_profile()?)?.pending()
     }
 
-    /// Even if both active and the prepared copy are offline, a matching
-    /// root record can veto a conflicting path. It cannot admit a writer.
-    pub fn offline_exclusion(record: &Value) -> Result<Value> {
-        let root = Self::identify_root(record, &shipping::installed_package_profile()?)?;
-        Self::root_reservation(&root, record)
+    /// A broken or conflicting record cannot release a name held by the
+    /// other record. Only pending() can reconcile them for resumption.
+    pub(super) fn local_exclusions(record: &Value, shipping: &Path) -> Vec<Value> {
+        let mut exclusions = Vec::new();
+        let Ok(root) = Self::identify_root(record, shipping) else {
+            return exclusions;
+        };
+        if let Ok(next) = Self::root_reservation(&root, record) {
+            exclusions.push(next);
+        }
+        if let Ok(active) = imported_active(root.directory(), record)
+            && let Ok(Some(next)) = Self::active_retirement(&active, record)
+            && !exclusions.contains(&next)
+        {
+            exclusions.push(next);
+        }
+        exclusions
     }
 
     fn root_reservation(root: &ConfigDirectory, record: &Value) -> Result<Value> {
@@ -912,6 +940,11 @@ mod tests {
         profile::publish_new(&stage, RECEIPT, &serde_json::to_vec(&next).unwrap()).unwrap();
         profile::publish_new(&stage, MARKER, SIGNATURE).unwrap();
         let check = |path: &Path| check_unavailable_fence(&old, ImportUse::Directory(path));
+        let disconnected = |path: &Path| check_stages(None, ImportUse::Directory(path));
+        disconnected(&home.join("ifw-import-99-42").join("child")).unwrap();
+        disconnected(&home.join("immich-folder-watch-imported-42")).unwrap();
+        assert!(disconnected(&pending.join("child")).is_err());
+        assert!(disconnected(&home.join(stage_name).join("child")).is_err());
         check(&home.join("immich-folder-watch-imported-42")).unwrap();
         let alternate = home.join("immich-folder-watch-imported-42");
         assert!(check_unavailable_fence(&old, ImportUse::Successor(&alternate)).is_err());

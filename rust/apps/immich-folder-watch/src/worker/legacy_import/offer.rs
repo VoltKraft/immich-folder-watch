@@ -161,6 +161,10 @@ pub(in crate::legacy_import) fn verify(
             }
             pending
         }
+        None => {
+            check_unregistered_stage(ImportUse::Successor(destination))?;
+            None
+        }
         _ => None,
     };
     let confirmed = consent_claim(claim, pending.as_ref());
@@ -266,6 +270,8 @@ pub(crate) fn discover() -> Result<Option<Value>> {
             let destination = available_destination(&default, &retained)?;
             if let Some(record) = &claim {
                 check_fresh_successor(record, &destination)?;
+            } else {
+                check_unregistered_stage(ImportUse::Successor(&destination))?;
             }
             destination
         }

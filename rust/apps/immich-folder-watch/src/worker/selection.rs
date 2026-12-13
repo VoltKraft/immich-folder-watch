@@ -43,6 +43,10 @@ impl Selection {
     ) -> Result<Self> {
         let explicit = explicit.map(std::path::absolute).transpose()?;
         let registered = match (legacy_import::registered(), &explicit) {
+            (Ok(None), Some(path)) if expected.is_none() => {
+                legacy_import::check_unregistered_stage(legacy_import::ImportUse::Directory(path))?;
+                None
+            }
             (Ok(record), _) => record,
             (Err(_), Some(path))
                 if expected.is_none() && (!scheduled || Profile::is_existing_ordinary(path)) =>

@@ -10,7 +10,8 @@ mod service_copy;
 mod service_windows;
 mod successor;
 pub(crate) use successor::{
-    disconnected_import_paths, retained as retained_destinations, retired_login_profile,
+    InterruptedCopy, disconnected_import_paths, retained as retained_destinations,
+    retired_login_profile,
 };
 #[cfg(windows)]
 #[allow(unsafe_code)]
@@ -285,11 +286,23 @@ pub(super) enum ImportUse<'a> {
     Media(&'a ifw_persistence::config_yaml::RuntimeConfig),
 }
 
+/// The first import takes the registry lock before it creates a private
+/// copy. Its directory can survive a crash before the first claim exists.
+pub(super) fn check_unregistered_stage(usage: ImportUse<'_>) -> Result<()> {
+    if registry()?.try_exists()? {
+        successor::check_stages(None, usage)?;
+    }
+    Ok(())
+}
+
 /// Keep independent profiles away from all known imports.
 pub(super) fn reserved_media_paths(usage: ImportUse<'_>) -> Result<Vec<PathBuf>> {
     let record = match registered() {
         Ok(Some(record)) => record,
-        Ok(None) => return Ok(Vec::new()),
+        Ok(None) => {
+            check_unregistered_stage(usage)?;
+            return Ok(Vec::new());
+        }
         Err(_) => return disconnected_import_paths(usage),
     };
     let mut paths = retained_destinations(&record)?;
@@ -300,15 +313,15 @@ pub(super) fn reserved_media_paths(usage: ImportUse<'_>) -> Result<Vec<PathBuf>>
 pub(super) fn current_import_paths(record: &Value, usage: ImportUse<'_>) -> Result<Vec<PathBuf>> {
     let mut paths = Vec::new();
     let pending = match successor::Previous::reserved_successor(record) {
-        Ok(Some(pending)) => Some(pending),
+        Ok(Some(pending)) => vec![pending],
         // A restore can lose an old fence even when active retains its ID.
         Ok(None) => {
             successor::check_unavailable_fence(record, usage)?;
-            None
+            Vec::new()
         }
         Err(_) => {
             successor::check_unavailable_fence(record, usage)?;
-            successor::Previous::offline_exclusion(record).ok()
+            successor::Previous::local_exclusions(record, &shipping::installed_package_profile()?)
         }
     };
     // As with an unreadable root, a damaged index cannot identify additional
@@ -316,9 +329,9 @@ pub(super) fn current_import_paths(record: &Value, usage: ImportUse<'_>) -> Resu
     let indexed = successor::indexed_exclusion(record)
         .ok()
         .flatten()
-        .filter(|next| Some(next) != pending.as_ref());
+        .filter(|next| !pending.contains(next));
     for claim in std::iter::once(record)
-        .chain(pending.as_ref())
+        .chain(&pending)
         .chain(indexed.as_ref())
     {
         let Ok(destination) = successor::path(claim) else {
@@ -803,6 +816,9 @@ fn import_checked(
         None
     };
     let parent = open_parent()?;
+    if former.is_none() {
+        successor::check_stages(None, ImportUse::Successor(&destination))?;
+    }
     if parent.directory().entry_present(name)? {
         return Err(
             "Choose a destination that does not yet exist. Existing profiles are preserved.".into(),

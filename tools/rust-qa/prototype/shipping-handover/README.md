@@ -231,9 +231,16 @@ Also bind the verified Linux x64 worker from `0bbaf0d7` read-only as
 `/root-only` and add `--root-only-from /root-only`. Interrupt a third
 import, set aside the first registration and verify `rootOnlyReceipt`
 with both local records and each record on its own. Restore the first
-registration before resuming the original stage. In `unregisteredStage`,
-verify the refusal before the first receipt and after a parent directory
-flush failure. Preserve the staged directory and review a new offer.
+registration before resuming the original stage. With the registration
+intact and the stage temporarily offline, damage each local record in
+turn. Check that the other record still protects both paths.
+
+Check `firstUnregisteredCopyPreserved` for the first import with the
+claim set aside. In `unregisteredStage`, interrupt a third import before
+the first receipt and after a parent directory flush failure. Remove
+the first registration temporarily in both cases. Neither the destination
+nor the copy may admit a child profile. Restore the original registration,
+preserve the staged directory and review a new offer.
 An inaccessible link must give no advice to move it. Searches for an
 unregistered copy cover the previous and proposed parent directories.
 If the data location changed again, check the earlier location separately.
