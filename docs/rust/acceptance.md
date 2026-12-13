@@ -19,8 +19,8 @@ establish that the Rust release package built successfully.
 
 | Experimental target | Required build | Rust release evidence |
 | --- | --- | --- |
-| Windows ARM64 | ARM64 MSI | [Private build](candidate-artifacts.md#fiat-author-supplement-at-de3531ce) passed at `de3531ce` |
-| Linux ARM64 | aarch64 Flatpak | [Private build](candidate-artifacts.md#fiat-author-supplement-at-de3531ce) passed at `de3531ce` |
+| Windows ARM64 | ARM64 MSI | [Private build](candidate-artifacts.md#interrupted-backup-publication-at-473eca1e) passed at `473eca1e` |
+| Linux ARM64 | aarch64 Flatpak | [Private build](candidate-artifacts.md#interrupted-backup-publication-at-473eca1e) passed at `473eca1e` |
 
 Keep ARM64 test failures, unavailable environments and untested behavior
 visible as diagnostics. They do not block release on their own. Never
@@ -29,6 +29,13 @@ native acceptance. The [Windows ARM64 observations](#deferred-windows-arm64-test
 remain available for follow-up.
 
 ## Candidate build evidence
+
+All [four private packages](candidate-artifacts.md#interrupted-backup-publication-at-473eca1e)
+built at `473eca1e`. Both Linux x64 hosted GNOME runs passed and all 20
+archive hashes matched Actions. The [local GNOME and signed return trials](../status.md#gnome-and-signed-return-at-473eca1e)
+passed with the same worker. The [Windows build discs](../status.md#offline-inputs-at-473eca1e)
+passed preparation. The native Windows reconstructions, installed
+handover, resource budgets and independent reviews remain open.
 
 The [Linux x64 release worker at 473eca1e](../status.md#packaged-linux-restart-at-473eca1e)
 passed nine first-backup interruption cases, four more with a WAL

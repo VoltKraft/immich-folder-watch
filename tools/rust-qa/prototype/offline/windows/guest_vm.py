@@ -61,6 +61,9 @@ class Build:
 
 HISTORICAL = Build(REV, DVD_SHA, INPUT_SHA, PORTABLE_SHA, REFERENCE_SHA, Path('offline/isolated'))
 CANDIDATE_MEDIA = {
+    '473eca1e0359b33561aef7531243c9dc78895991': (
+        'f29f5897fbc45facb67ac0c06eb26455b195db5e6da1c71556835b07ba6e0545',
+        '5984319059abebbfcfe2441e706e73c56fa00f8375fea92a526b446c1fbe75a5'),
     'c4612411aa52b1e4f570326342305e8452f4096e': (
         'd0bb94fe752e984bf00d1455069ad5ef6e6291d6e7aa9c40c686bf0ad05c8850',
         '6c76ac0ee9bf442908d763cd47de0e2ad3de98c9f36bee9eec6e50866f9fe8a4'),
@@ -187,7 +190,17 @@ MSI_UPDATE_2038 = MsiBuild(
         ('mc.exe', '2775d7d6839cff1723f3b921dfa3e4d908c1a5ab012258ce083917b35c87510e'),
         ('rc.exe', '9e2ee68da28b3318f50a9f1008d64567a9b402bda384a007a9b71a3f16bd011b'),
         ('rust-lld.exe', '9f3aa9de13df67e33628e552f0560d72923b45d7c9f81f9f3cd2b8191f3c8e62')))
-MSI_BUILDS = {build.revision: build for build in (MSI_BUILD, MSI_UPDATE_1965, MSI_UPDATE_2020, MSI_UPDATE_2028, MSI_UPDATE_2038)}
+MSI_UPDATE_2061 = MsiBuild(
+    revision='473eca1e0359b33561aef7531243c9dc78895991',
+    dvd='97281e97690e507214307dfcf1b1c2c9546385c7b6bd323e34a85c90ba4c1bb9',
+    manifest='dcd92754a0d41247afda7053bcb0d49cef61a42aff00abc52321aac5037da203',
+    bootstrap='43971a97d9c27e26250ef691c3a03a81dcc29812dabcc9f645d909154b99e71b',
+    portable='a2b4dfc0b5e6872dbed03c60f7bcdac1d4820c6a3b3acef6b7b59cfa3fd9ff4d',
+    reference='deefd0c5d1e5738edd46cb9e20ce05ece610cb821e183d0c6f7f5ffa712d8567',
+    installer='f4a842449db2161cc81f61820bf632ced814568ce71a030519627c32d4ba65fe',
+    message_tools=MSI_UPDATE_2038.message_tools)
+MSI_BUILDS = {build.revision: build for build in (
+    MSI_BUILD, MSI_UPDATE_1965, MSI_UPDATE_2020, MSI_UPDATE_2028, MSI_UPDATE_2038, MSI_UPDATE_2061)}
 MSI_FILES = {'stdout.log', 'stderr.log', 'prototype.msi', 'build.json'}
 
 

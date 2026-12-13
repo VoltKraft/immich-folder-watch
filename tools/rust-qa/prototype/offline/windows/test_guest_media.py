@@ -133,6 +133,14 @@ class LocalCompilerMediaTests(unittest.TestCase):
                 with self.subTest(key=key), self.assertRaisesRegex(ValueError, 'qualified portable'):
                     qualified_package(kit, dict(candidate, reference=sha(path)))
 
+    def test_fiat_inventory_is_scoped_to_its_own_original_disc(self):
+        old = guest_media.review_inputs('c4612411aa52b1e4f570326342305e8452f4096e')
+        new = guest_media.review_inputs('473eca1e0359b33561aef7531243c9dc78895991')
+        self.assertEqual(old, guest_media.REVIEW)
+        self.assertEqual(set(new), set(old))
+        self.assertEqual([name for name in old if new[name] != old[name]], ['inventory.json'])
+        self.assertEqual(new['inventory.json'], '8ff91fb0fdc418d2e199df32581a8d975d9cbd656781311975bfac44718e8425')
+
     def test_inventory_and_native_features_must_match_the_selected_git_review(self):
         with tempfile.TemporaryDirectory() as name:
             path = Path(name)

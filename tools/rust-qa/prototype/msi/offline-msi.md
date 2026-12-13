@@ -58,6 +58,7 @@ receipt, DLL and assembly checks. A native guest run is still required.
 | `db0ade092c6d1b91a3b24a41c5075acbea7eb93c` | 0.2.2020 | [49082302786](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49082302786) | `msi-control-prep` and `msi-control-prep-repeat` |
 | `25221fec504d627563d0a3a29d1b8dc0cbdf080f` | 0.2.2028 | [49085539906](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49085539906) | `msi-control-prep` and `msi-control-prep-02` |
 | `c4612411aa52b1e4f570326342305e8452f4096e` | 0.2.2038 | [49088344105](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49088344105) | `msi-control-prep` and `msi-control-prep-02` |
+| `473eca1e0359b33561aef7531243c9dc78895991` | 0.2.2061 | [49107388850](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49107388850) | `msi-control-prep` and `msi-control-prep-02` |
 
 All controls use the same verified PowerShell bootstrap. The first two predate the
 independent event message comparison and reuse the original message DLL.
@@ -173,6 +174,22 @@ remain separate Windows checks.
 | Expected message DLL | `1570b4fb61b2e627c206789240e999ca5ec71793af364b0447265e36aae0eb54` |
 | Expected `prototype.msi` | `34542dcd5042228679fcdee4e6214af3bcf6baddb250232ff1f9291c2ef63025` |
 | Expected `build.json` | `2d00d3e21ef2622c44e65486a999eec33c826ca51db7a7d1c233e4629d36b3f9` |
+
+### Preparation at 473eca1e
+
+The original link output and final private archive had identical MSI
+and build receipt bytes. The two independent discs matched byte for
+byte. Each extracted tree matched all eleven staged files. The host
+verified the original tool inputs and Windows ISO and created the seed.
+No guest started during these checks.
+
+| 0.2.2061 input or expected output | SHA-256 |
+| --- | --- |
+| `msi-inputs.iso` | `97281e97690e507214307dfcf1b1c2c9546385c7b6bd323e34a85c90ba4c1bb9` |
+| `files/inputs.json` | `dcd92754a0d41247afda7053bcb0d49cef61a42aff00abc52321aac5037da203` |
+| `files/offline_msi.py` | `89ea14f51b42952958d0fe9e39ea3dedddf8507d4671bb3b8782106cf0e62922` |
+| Expected `build.json` | `deefd0c5d1e5738edd46cb9e20ce05ece610cb821e183d0c6f7f5ffa712d8567` |
+| Expected `prototype.msi` | `f4a842449db2161cc81f61820bf632ced814568ce71a030519627c32d4ba65fe` |
 
 ## Prepare on Linux
 

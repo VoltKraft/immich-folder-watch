@@ -3485,6 +3485,76 @@ that archived selection.
 | `package-review-01/regenerated.zip` | `9c3bf3cba63ef72d1feec9d1b4e63f98e6298cc7281fde3de869b58d90d640f2` |
 | `notice-inventory.json` | `a03cf5d439e62d2e15a5b5b965580767766e250f57a06c1c125681634d8b5b06` |
 
+### GNOME and signed return at 473eca1e
+
+The private GNOME Shell 51.2 Wayland sessions passed Job Notebook beside
+the editor, Orca on the English and German Connection page, the Japanese
+album edit and a move from 100% to 200% and back. The editor kept focus
+on both displays. The reopened album was `あ` with one upload and none
+repeated. When initial device creation failed once, retry produced a
+usable editor and one upload. Two refusals produced the expected clean
+error exit. The control, single loss, outage, second loss and both
+import outcomes passed. Both Documents portal trials preserved the
+edited original and uploaded it once on the ordinary scan with no
+repeat after restart. The 15 result digests are in `desktop-01.sha256`.
+
+The eight worker transfer cases passed in a private Linux container.
+Separate shared-writer runs passed the single scan, live watcher, five
+retries, four retention and two return-copy cases. Four disk-full cases
+preserved the database and rollback journal at the snapshot, original
+journal, YAML and manifest steps. Each uploaded once after space was
+released and zero times on the next launch.
+
+The three archived import modes each passed five positive profiles
+and refused a WAL without its SHM. On the signed Linux desktop return,
+the application reopened four transfer rows and one account clock.
+The second guided import started with three unchanged rows and reopened
+with four after one new arrival. The same-profile trial refused a
+missing lock, retained the original writer lock and read both mappings
+after the return. These checks used private accounts and synthetic
+fixtures. Resource limits and physical desktop integration remain open.
+
+| Under `473eca1e…/local-1213/checks/` | SHA-256 |
+| --- | --- |
+| `desktop-01.sha256` | `d790a42f4076eb88cf211b901fa3e1547ffe09566be1141e0f81145027a5f7df` |
+| `transfer-eight-01/report.json` | `1c57229b7ed566b74fd3b5a26784246d40e70f0f68cab52468a799fcb03e791a` |
+| `hot-journal-space-02.json` | `b1cbde5d0e6286d338c14f232dee7b8c7400dd0b4e9adffa1a7cfb10cb103db7` |
+| `archived-import-01.json` | `b1510472ccc7436dcbf99d54f6612c0960d8a70d20f022261f074f75454b2b0c` |
+| `return-scope-01/result.json` | `bb4c1336beb2842fa589827efdb51454c8087623ecceb82de9885f84befe5289` |
+| `guided-second-01/result.json` | `5534d3ae680c0a3e72cd442867cd7a02a61d2cfed976724c9660367f97a6fa75` |
+| `wal-return-01/result.json` | `e3798e06e0b1f97450a9a28135aeb6a1afb48d4f481ec97907c8c49eb8d3d619` |
+
+### Offline inputs at 473eca1e
+
+Both [private workflows](rust/candidate-artifacts.md#interrupted-backup-publication-at-473eca1e)
+passed, including the hosted GNOME runs. The 20 archives matched
+Actions. The four installed notice payloads matched their portable
+copies. The open totals matched the [earlier comparison](#four-package-notice-sets-at-9334ec76).
+Both x64 font reports and the MSI companion were independently
+reproduced. RI-AC09 remains open.
+
+The earlier Windows compiler inventory was rejected. Its only differences
+were the two missing Fiat author references. The feature file matched.
+The revised [compiler DVD](../tools/rust-qa/prototype/offline/windows/README.md)
+uses the exact reviewed inventory for this revision. Both compiler discs
+matched, as did both [MSI discs](../tools/rust-qa/prototype/msi/offline-msi.md#preparation-at-473eca1e).
+All 75 Windows offline host tests and 15 MSI driver tests passed.
+Both seed checks reported `guestStarted: false`. Windows native
+reconstruction remains open.
+
+The separate `7dd1ec5` Linux control had selected a later hyper-util
+source from the current workspace. Reconstructing the historical inputs
+privately restored the original portable digest. The mismatched
+inventory at `6a25a83` was still rejected. All 48 offline tests passed.
+
+| Local evidence | SHA-256 |
+| --- | --- |
+| `473eca1e…/local-1213/checks/package-review-01/package-fonts-01.json` | `bdefac541b0ffe66a9e9b1a0569b36f25f6cd03e16fe77a384ec3500ffd15349` |
+| `473eca1e…/local-1213/checks/package-review-01/regenerated.zip` | `8158c278d10ce1cd858ad43e1c938583cebe91e23348f19f0140e2989c35270e` |
+| `473eca1e…/local-1213/checks/notice-inventory.json` | `f5e7d2aba406ccddb4833455da00df08743391e7ffabbcd85eb8d4fb2ccdbcb9` |
+| `473eca1/offline/windows-current/archive-checks.json` | `40099c11ae39f8a507c6aa083502cb3c02476acb152898ffb52b37c93d1e805b` |
+| `473eca1/offline/windows-current/media-comparison.json` | `02f488f68fb752d443bb8eca689d5315c2c0fed671f088ca5f9650087c3f3c5e` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

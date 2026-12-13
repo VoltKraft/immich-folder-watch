@@ -67,6 +67,10 @@ FROZEN_CANDIDATES = {
          'guest_checkout.py': '7a60372f94b59a4f6d9225a52aad60cd32bc6efca004036c7e86373bad6478e4'}),
 }
 CANDIDATES = {
+    '473eca1e0359b33561aef7531243c9dc78895991': dict(
+        sources='fffe5a988e397e65b8d6f9123df2c77543ede996b2d07779a60067bdb30d6432',
+        reference='6681047dadd7314c12fc5f4985c3909757b224796c6969aa6cb0091b9c534511',
+        portable='a2b4dfc0b5e6872dbed03c60f7bcdac1d4820c6a3b3acef6b7b59cfa3fd9ff4d'),
     'c4612411aa52b1e4f570326342305e8452f4096e': dict(
         sources='0f19bb9793882267c366fbb43f651b7f9bf370c3b5df1501f0a0325952de1ead',
         reference='b6270be9701cb5e55c752d7e582cc0f2fc8433100a195e3590ac8a19b6e1e417',
@@ -107,6 +111,11 @@ CANDIDATES = {
 REVIEW = {
     'inventory.json': 'd1d2398653c898048638c27a07c62658037d59b2cdacf1c477daa371a2b8e32a',
     TARGET+'.json': '2ed9682bc7cb13ca10c757dedc5c3e24211616747fce8090db8a5bd7888e34a2',
+}
+REVIEW_OVERRIDES = {
+    '473eca1e0359b33561aef7531243c9dc78895991': {
+        'inventory.json': '8ff91fb0fdc418d2e199df32581a8d975d9cbd656781311975bfac44718e8425',
+    },
 }
 SOURCE_KITS = {
     REVISION: ('6dc7046/offline', SOURCES_SHA),
@@ -290,11 +299,15 @@ def checkout_media(original, output):
     (output/'inputs.json').write_text(json.dumps(binding,indent=2)+'\n', encoding='utf-8', newline='\n')
 
 
+def review_inputs(revision):
+    return REVIEW | REVIEW_OVERRIDES.get(revision, {})
+
+
 def candidate_review(directory, revision):
     """Pin the exact DVD bytes and the canonical inventory and target projection from Git."""
     review = json.loads(subprocess.check_output(
         ['git', 'show', revision+':tools/rust-qa/combined-profile/review.json'], cwd=HERE))
-    for name, digest in REVIEW.items():
+    for name, digest in review_inputs(revision).items():
         value = json.loads(checked(directory/name, digest).read_bytes())
         expected = review['inventorySha256']
         if name != 'inventory.json':
@@ -338,9 +351,9 @@ def candidate_media(original, review, output, revision):
         expected = binding['files'][name]
         shutil.copyfile(checked(original/name, expected), output/name)
         checked(output/name, expected)
-    for name in REVIEW:
+    for name, digest in review_inputs(revision).items():
         shutil.copyfile(review/name, output/name)
-        checked(output/name, REVIEW[name])
+        checked(output/name, digest)
     shutil.copyfile(source, output/'sources.tar')
     checked(output/'sources.tar', candidate['sources'])
     write_drivers(output, drivers)

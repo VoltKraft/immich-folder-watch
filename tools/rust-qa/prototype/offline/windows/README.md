@@ -146,6 +146,15 @@ For the original `182d21a4` and `a531bdfd` DVDs, the assembler reads
 the original media records before validating the portable package receipt.
 The host uses the same archived driver to repack the returned executables.
 
+For `473eca1e` set `review=artifacts/rust/combined-profile/runs/fiat-1213-02`
+in the staging example below. The earlier inventory omitted the two
+references to the Fiat authors list. The native feature file is unchanged.
+The host verifies both exact file digests and both canonical Git review
+digests before writing either copy. The two measured compiler discs
+matched SHA-256 `f29f5897fbc45facb67ac0c06eb26455b195db5e6da1c71556835b07ba6e0545`.
+Their input receipts matched
+`5984319059abebbfcfe2441e706e73c56fa00f8375fea92a526b446c1fbe75a5`.
+
 The `c4612411` discs use the drivers at
 `a3326b356d98a70796e03bc98aa1f1704d370907`. All four files in both
 staging directories matched those Git objects. The compiler discs
@@ -241,6 +250,9 @@ Windows Server 2025 x64 installation ISO.
 ```bash
 tools=artifacts/rust/prototype/170eb55/offline/windows-current/guest-media/files
 review=artifacts/rust/combined-profile/runs/encoded-http-projection-02
+if [ "$revision" = 473eca1e0359b33561aef7531243c9dc78895991 ]; then
+  review=artifacts/rust/combined-profile/runs/fiat-1213-02
+fi
 media=$base/candidate-media
 python3 -B "$qa/guest_media.py" --revision "$revision" --tools-from "$tools" \
   --review "$review" --output "$media/files" --iso "$media/compiler.iso"
