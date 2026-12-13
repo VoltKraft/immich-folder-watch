@@ -756,14 +756,12 @@ impl Previous {
     pub(super) fn require_ready(&self) -> Result<()> {
         // A missing backup directory blocks handover, but must not release
         // the paths reserved by a readable retirement fence.
-        self.root
+        let backups = self
+            .root
             .directory()
             .open_directory(OsStr::new("backups"))?;
         let active = &self.active;
-        let (_, settings) = ActiveConfigFile::open(active, profile::TEXT)?;
-        if settings.had_decoding_errors() {
-            return Err("Restore the previous Rust configuration before switching again.".into());
-        }
+        editor::transaction::retained_settings(active, &backups)?;
         let mut db = active.open_single_link_file(OsStr::new("sync-state.db"))?;
         let mut magic = [0; 16];
         db.read_exact(&mut magic)?;
@@ -772,9 +770,6 @@ impl Previous {
             || !db.is_current_single_link()?
         {
             return Err("Restore the previous Rust database before switching again.".into());
-        }
-        if editor::transaction::pending(active)? {
-            return Err("Finish the previous settings change before switching again.".into());
         }
         Ok(())
     }

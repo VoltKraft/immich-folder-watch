@@ -21,7 +21,10 @@ TMPDIR="$checks" /usr/bin/cc -shared -fPIC -Wall -Wextra -Werror \
 changed_donor_trial() (
   selected=$1
   shift
-  if [ "${2-}" = save ]; then ulimit -v 2500000; else ulimit -v 452000; fi
+  case "${2-}" in
+    save|save-changed) ulimit -v 2500000 ;;
+    *) ulimit -v 452000 ;;
+  esac
   bwrap --die-with-parent --unshare-all --new-session --clearenv \
     --ro-bind /usr/bin /usr/bin --ro-bind /usr/lib64 /usr/lib64 \
     --ro-bind /usr/lib /usr/lib --ro-bind /usr/share /usr/share \
@@ -60,6 +63,31 @@ flush. Remove the journal. The donor now matches the first import again.
 Require the staging directory to remain available for preservation.
 Confirm a separate import and verify the original generation, retained
 copies, all transfer rows and the previous login entry.
+
+### New .NET transfers or settings after an interrupted Save
+
+Set `save_control` to the verified Linux x64 worker from `600e58ab`.
+Use the function and private output directory above.
+
+```sh
+changed_donor_trial "$save_control" --restart save-changed --control > "$checks/save-changed-control.json"
+changed_donor_trial "$worker" --restart save-changed > "$checks/save-changed.json"
+```
+
+Stop the first imported worker immediately before or after its settings
+exchange. In each position, test a later .NET YAML edit and a separate
+commit to all four SQLite tables in the WAL. The control refuses foreground
+selection while the original Rust profile still has an unfinished Save.
+
+On the new worker, change the donor again after discovery. Reject the
+earlier confirmation. Replace the Save receipt and the second YAML file
+individually with byte-identical copies. Both discovery and confirmation
+must refuse each replacement. Restore the original files before confirming
+the new import. Check that the old watcher cannot start and the old
+settings, receipt, backups and database retain their contents and file
+identities through retirement. Reopen the fresh import in foreground and
+background mode and compare the latest YAML and all four tables with their
+row IDs. This uses synthetic .NET data and worker commands only.
 
 ### Changed donor controls
 

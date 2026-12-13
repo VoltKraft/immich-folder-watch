@@ -564,6 +564,9 @@ before importing the newer .NET state into a fresh destination.
 Exercise [both restart commands](../../tools/rust-qa/prototype/shipping-handover/changed-donor.md#restart-with-the-first-donor-generation)
 with an interrupted Save and a removed journal. Check the batch size and
 all transfer rows after reopening the selected profile.
+Use [the combined Save and donor comparison](../../tools/rust-qa/prototype/shipping-handover/changed-donor.md#new-net-transfers-or-settings-after-an-interrupted-save)
+with the `600e58ab` worker as the blocked control. Compare every settings
+witness before and after accepting a new destination.
 
 Use the [signed 3.0.4 fixture and reviewed runtime](../../tools/rust-qa/prototype/shipping-handover/README.md#import-into-a-writable-gnome-profile-and-return-to-net)
 in a disposable account. Keep the matching extracted portable pair in

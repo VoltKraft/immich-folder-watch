@@ -126,7 +126,7 @@ pub(crate) fn pending(dir: &Directory) -> Result<bool> {
 }
 
 fn record(
-    profile: &Profile,
+    backups: &Directory,
     dir: &Directory,
     receipt_id: [u8; 24],
     old: Member,
@@ -134,16 +134,14 @@ fn record(
     approved: Option<&[JournalTransition]>,
 ) -> Result<(Value, Vec<u8>)> {
     let backup_name = format!("settings-{}.yaml", hex(old.1));
-    let mut backup = profile
-        .backup_directory
-        .open_single_link_file(OsStr::new(&backup_name))?;
+    let mut backup = backups.open_single_link_file(OsStr::new(&backup_name))?;
     let original_bytes = read_held(&mut backup)?;
     if digest(&original_bytes) != old.1 || old.0 == new.0 || old.1 == new.1 {
         return Err(UNCERTAIN.into());
     }
     let mut data = json!({
         "format": LEGACY,
-        "profile": profile.id, "backupDirectory": profile.backup_directory.directory_identity()?.to_bytes(),
+        "profile": Profile::directory_id(dir)?, "backupDirectory": backups.directory_identity()?.to_bytes(),
         "writer": dir.single_link_identity(OsStr::new("writer.lock"))?.to_bytes(),
         "backup": backup.identity().to_bytes(), "receipt": receipt_id, "original": old, "replacement": new
     });
@@ -275,7 +273,14 @@ pub(super) fn publish(
     candidate.write_all(new_bytes)?;
     let mut marker = dir.begin_download(OsStr::new(RECEIPT))?;
     let receipt_id = marker.identity()?.to_bytes();
-    let (receipt, _) = record(profile, dir, receipt_id, old, new, Some(&approved))?;
+    let (receipt, _) = record(
+        &profile.backup_directory,
+        dir,
+        receipt_id,
+        old,
+        new,
+        Some(&approved),
+    )?;
     #[cfg(target_os = "linux")]
     let receipt = {
         let mut receipt = receipt;
@@ -330,13 +335,18 @@ pub(super) fn publish(
     recover(profile, writer)
 }
 
-pub(crate) fn recover(profile: &Profile, writer: &PrivateProfileWriter) -> Result<()> {
-    profile.check_writer(writer)?;
-    let dir = writer.directory();
-    let [receipt, next, prior] = reserved(dir)?;
-    if !receipt {
-        return Ok(());
-    }
+struct Receipt {
+    marker: VerifiedFile,
+    bytes: Vec<u8>,
+    old: Member,
+    new: Member,
+    approved: Option<Vec<JournalTransition>>,
+    original_bytes: Vec<u8>,
+    #[cfg(target_os = "linux")]
+    data: Value,
+}
+
+fn read_receipt(dir: &Directory, backups: &Directory) -> Result<Receipt> {
     let mut marker = dir.open_single_link_file(OsStr::new(RECEIPT))?;
     let bytes = read_held(&mut marker)?;
     let data: Value = serde_json::from_slice(&bytes).map_err(|_| UNCERTAIN)?;
@@ -350,7 +360,7 @@ pub(crate) fn recover(profile: &Profile, writer: &PrivateProfileWriter) -> Resul
         _ => return Err(UNCERTAIN.into()),
     };
     let (expected, original_bytes) = record(
-        profile,
+        backups,
         dir,
         marker.identity().to_bytes(),
         old,
@@ -363,33 +373,46 @@ pub(crate) fn recover(profile: &Profile, writer: &PrivateProfileWriter) -> Resul
         super::portal_history::restore(&data, &mut expected)?;
         expected
     };
-    if data != expected || read_bytes(&profile.backup_directory, &archive(&bytes))? != bytes {
+    if data != expected || read_bytes(backups, &archive(&bytes))? != bytes {
         return Err(UNCERTAIN.into());
     }
 
-    #[cfg(windows)]
-    if next && prior {
-        // A failed replacement left the active YAML and its original witness
-        // hard-linked. Validate the entire state before removing either name.
-        use std::io::Read;
-        let (_, mut saved) =
-            dir.open_linked_pair(OsStr::new(ACTIVE), OsStr::new(PRIOR), LIMIT, old.0)?;
-        let mut payload = Vec::new();
-        (&mut saved)
-            .take(MAX_FILE_BYTES as u64 + 1)
-            .read_to_end(&mut payload)?;
-        if payload.len() > MAX_FILE_BYTES || digest(&payload) != old.1 {
-            return Err(UNCERTAIN.into());
-        }
-        checked(dir, NEXT, new)?;
-        drop(saved);
-        dir.withdraw_linked_witness(OsStr::new(ACTIVE), OsStr::new(PRIOR), LIMIT, old.0)?;
-        sync_directory(&profile.live, dir)?;
-    }
-    let mut active = dir.open_single_link_file(OsStr::new(ACTIVE))?;
-    let applied = active.identity().to_bytes() == new.0;
-    check(&mut active, if applied { new } else { old })?;
+    Ok(Receipt {
+        marker,
+        bytes,
+        old,
+        new,
+        approved,
+        original_bytes,
+        #[cfg(target_os = "linux")]
+        data,
+    })
+}
 
+#[cfg(windows)]
+fn check_linked_original(dir: &Directory, old: Member, new: Member) -> Result<()> {
+    use std::io::Read;
+    let (_, mut saved) =
+        dir.open_linked_pair(OsStr::new(ACTIVE), OsStr::new(PRIOR), LIMIT, old.0)?;
+    let mut payload = Vec::new();
+    (&mut saved)
+        .take(MAX_FILE_BYTES as u64 + 1)
+        .read_to_end(&mut payload)?;
+    if payload.len() > MAX_FILE_BYTES || digest(&payload) != old.1 {
+        return Err(UNCERTAIN.into());
+    }
+    checked(dir, NEXT, new)?;
+    Ok(())
+}
+
+fn remaining_witness(
+    dir: &Directory,
+    old: Member,
+    new: Member,
+    applied: bool,
+    next: bool,
+    prior: bool,
+) -> Result<Option<VerifiedFile>> {
     #[cfg(target_os = "linux")]
     let cleanup = {
         if prior {
@@ -404,11 +427,76 @@ pub(crate) fn recover(profile: &Profile, writer: &PrivateProfileWriter) -> Resul
         (_, false, false) => None,
         _ => return Err(UNCERTAIN.into()),
     };
+    cleanup
+        .map(|(name, member)| checked(dir, name, member))
+        .transpose()
+}
+
+/// A changed donor prevents opening the original profile for recovery.
+/// Validate its interrupted Save without applying it, dropping a witness,
+/// or replaying a journal against the newly selected account.
+pub(crate) fn retained_settings(dir: &Directory, backups: &Directory) -> Result<()> {
+    let [receipt, next, prior] = reserved(dir)?;
+    if !receipt {
+        let (_, settings) = ifw_persistence::config_file::ActiveConfigFile::open(dir, TEXT)?;
+        if settings.had_decoding_errors() {
+            return Err("Restore the previous Rust configuration before switching again.".into());
+        }
+        return Ok(());
+    }
+    let saved = read_receipt(dir, backups)?;
+    let old = saved.old;
+    let new = saved.new;
+    #[cfg(windows)]
+    if next && prior {
+        check_linked_original(dir, old, new)?;
+        if decode_with_profile(&saved.original_bytes, TEXT)?.had_decoding_errors() {
+            return Err(UNCERTAIN.into());
+        }
+        return Ok(());
+    }
+    let mut active = dir.open_single_link_file(OsStr::new(ACTIVE))?;
+    let applied = active.identity().to_bytes() == new.0;
+    let bytes = check(&mut active, if applied { new } else { old })?;
+    if decode_with_profile(&bytes, TEXT)?.had_decoding_errors() {
+        return Err(UNCERTAIN.into());
+    }
+    remaining_witness(dir, old, new, applied, next, prior)?;
+    Ok(())
+}
+
+pub(crate) fn recover(profile: &Profile, writer: &PrivateProfileWriter) -> Result<()> {
+    profile.check_writer(writer)?;
+    let dir = writer.directory();
+    let [receipt, next, prior] = reserved(dir)?;
+    if !receipt {
+        return Ok(());
+    }
+    let Receipt {
+        mut marker,
+        bytes,
+        old,
+        new,
+        approved,
+        original_bytes,
+        #[cfg(target_os = "linux")]
+        data,
+    } = read_receipt(dir, &profile.backup_directory)?;
+    #[cfg(windows)]
+    if next && prior {
+        // A failed replacement left the active YAML and its original witness
+        // hard-linked. Validate the entire state before removing either name.
+        check_linked_original(dir, old, new)?;
+        dir.withdraw_linked_witness(OsStr::new(ACTIVE), OsStr::new(PRIOR), LIMIT, old.0)?;
+        sync_directory(&profile.live, dir)?;
+    }
+    let mut active = dir.open_single_link_file(OsStr::new(ACTIVE))?;
+    let applied = active.identity().to_bytes() == new.0;
+    check(&mut active, if applied { new } else { old })?;
+
     // A previous owner can have stopped after replacement or cleanup and
     // before its directory flush. Persist the observed state at each boundary.
-    let remaining = cleanup
-        .map(|(name, member)| checked(dir, name, member))
-        .transpose()?;
+    let remaining = remaining_witness(dir, old, new, applied, next, prior)?;
     sync_directory(&profile.live, dir)?;
     // Seal a v1 transition before removing the last witness of the exchange.
     // If recovery stops here, the next owner resumes the same approval.

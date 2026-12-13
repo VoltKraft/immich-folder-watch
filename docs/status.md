@@ -6348,6 +6348,42 @@ twenty reviewed files for thirteen Cargo owners.
 | `recovery-01/all-evidence.sha256` | `94a967abff1a81ffc1feeaaa62257b0745ec610a9201e0148215ec10f030bdb0` |
 | `desktop-imports-01.sha256` | `8d3c626b4e2e93e26ee218997277b3206c67fc4224c56baf0321d03912cae14e` |
 
+### Changed donor after an interrupted Save at 600e58ab
+
+The packaged Linux worker refused the foreground selection when a
+Save was interrupted and the .NET donor subsequently changed. It
+required the Save to finish before offering the next import. Opening
+the old destination to finish the Save required the older donor.
+Both sides of the YAML exchange reproduced this with a later .NET
+settings edit and with committed WAL changes. This blocks acceptance
+of `600e58ab` even though each interruption in isolation passed.
+
+For a new handover, validate the receipt against its independent
+backup, the active directory, writer and both file identities. Leave
+the old transaction and every witness in place in the retired profile.
+Do not start that watcher or replay pending edits into the next
+account. An unchanged donor still permits normal Save recovery.
+
+The [combined trial](../tools/rust-qa/prototype/shipping-handover/changed-donor.md#new-net-transfers-or-settings-after-an-interrupted-save)
+passed twice on development worker
+`d079404f338a92bb51636fa4c55549c92e0b0cc4c6c3a2e4bdd5027ade2d944c`.
+The original destination refused the watcher. Byte-identical receipt
+and YAML replacements and stale consent were refused. The new profile
+reopened the latest settings and all four tables with their row IDs.
+The earlier sixteen recovery cases, both sides of an ordinary Save,
+formatting, Clippy and 494 workspace tests outside safe-fs passed.
+A separate read-only review found no remaining issue in the change.
+Repeat with packaged workers and the NTFS linked-original case.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `save-changed-02/save-changed-control.json` | `57fcf06541e2d72195289935bbea404e60d8dfa8ac705f64423fc08627d896ea` |
+| `save-changed-02/save-changed.json` | `ff1bdabeacf8e9d756cb210a7720746090f421a505153a60fca04e8874e296b6` |
+| `save-changed-02/save.json` | `ed46baaa3d6488a61a984e8423ac2c52943fd3312f1976b94cefb178a0d29269` |
+| `save-changed-02/journal-removed.json` | `e7f0a7c4bd665fb3040f9524700fb2d97d51b4a82cf545777b3f098fbca38551` |
+| `first-donor-retained-dev-01/ordinary.json` | `97d983e1ec5962c578365bfb3c9521da203fb76043922e9fe6955c9025d2c119` |
+| `retained-dev-01/settings.json` | `c44beb1ee063dd18fd77e0f403c60efb5312c978376b761c163d05a4c232f11f` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

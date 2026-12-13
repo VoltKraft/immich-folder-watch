@@ -442,6 +442,9 @@ refusal to monitor the retained copy and the four tables after restart.
 Run both [first-generation restart trials](tools/rust-qa/prototype/shipping-handover/changed-donor.md#restart-with-the-first-donor-generation).
 Check an interrupted settings save and the disappearance of a temporary
 journal before and after the second import's registry link is written.
+For [a changed .NET donor and interrupted Rust Save](tools/rust-qa/prototype/shipping-handover/changed-donor.md#new-net-transfers-or-settings-after-an-interrupted-save),
+compare both sides of the settings exchange with newer YAML and committed
+WAL rows. Verify the retained settings, receipts and backup identities.
 Run the [GNOME recovery dialog comparison](tools/rust-qa/prototype/shipping-handover/gnome-changed-donor.md)
 in both languages and verify that only the fresh destination starts a watcher.
 For changes to import reservations, also check an unrelated link beside

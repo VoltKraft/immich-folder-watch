@@ -19,6 +19,7 @@ from successor_worker import contents, flush_error
 
 
 CONTROL = '2d1a27d3e303b4e1e43ae4476e2a31f8ba07887fdad012c0d59c6f7dce348fa2'
+SAVE_CONTROL = '98c92d3fa4865d6693ea6a2ff445d8b128c1d135a7b635148f49b9fe964c1da9'
 PRESERVE = 'preserve-interrupted-import'
 CHANGED = 'The .NET profile changed since handover. Reconcile its newer state before resuming the imported profile.'
 ALREADY = 'An installed-profile handover already exists for this user. Open its original destination.'
@@ -91,7 +92,7 @@ def check_login(run, home, previous, current, pending, destination, accepted, li
         assert run(*command) == expected
 
 
-def interrupted_save(home, worker, env, run, previous, current, original, applied):
+def stop_save(home, worker, env, run, previous, applied):
     draft = run('--profile', previous, 'describe')
     batch = draft['maxBatchSize']
     assert batch != 23
@@ -111,6 +112,16 @@ def interrupted_save(home, worker, env, run, previous, current, original, applie
     command.extend(['-ex', 'kill', '--args', worker])
     subprocess.run(command, env=env, capture_output=True, timeout=45, check=True)
     assert marker.is_file() and staged.is_file() and (config.read_bytes() != old) == applied
+    before, after = (staged, config) if applied else (config, staged)
+    assert before.read_bytes() == old and after.read_bytes() != old
+    backup = previous / 'backups'
+    assert (backup / f'settings-{sha(before)}.yaml').read_bytes() == old
+    assert (backup / f'settings-receipt-{sha(marker)}.json').read_bytes() == marker.read_bytes()
+    return batch
+
+
+def interrupted_save(run, previous, current, original, applied, batch):
+    active = previous / 'active'
     before = contents(previous)
     selected = run('select-profile', '--offer-import')
     assert 'importOffer' not in selected and selected['selection'] == current['selection']
@@ -118,9 +129,94 @@ def interrupted_save(home, worker, env, run, previous, current, original, applie
     for _ in range(2):
         state = run('--profile', previous, '--expect-profile', selected['selection'], 'describe')
         assert state['maxBatchSize'] == (23 if applied else batch)
-        assert not marker.exists() and not staged.exists()
+        assert not (active / 'settings-save.receipt').exists() and not (active / 'settings-save-next.yaml').exists()
         assert stopped_rows(active / 'sync-state.db') == original
     return dict(edit='save', applied=applied, recovered=True)
+
+
+def replaced_witness(home, path, run, confirm, proposal):
+    """Keep the original inode available while a same-byte replacement occupies its name."""
+    parked = home / 'held-settings-witness'
+    path.rename(parked)
+    try:
+        shutil.copy2(parked, path)
+        assert not path.samefile(parked) and sha(path) == sha(parked)
+        before = contents(home)
+        run('select-profile', '--offer-import', refuse=True)
+        confirm(proposal, refuse=True)
+        assert contents(home) == before
+    finally:
+        path.rename(home / ('replacement-' + path.name))
+        parked.rename(path)
+
+
+def newer_donor(home, run, offer, confirm, reopen, previous, current, shipping, phase, change, control):
+    active = previous / 'active'
+    yaml, db = shipping / 'config.yaml', shipping / 'sync-state.db'
+    original = stopped_rows(db)
+    assert stopped_rows(active / db.name) == original
+    interrupted = contents(previous)
+    main = sha(db)
+
+    def update(index):
+        if change == 'yaml':
+            language = 'de' if index == 1 else 'en'
+            yaml.write_text('localization: {language: ' + language + '}\n', encoding='utf-8')
+        else:
+            change_wal(db, index)
+            assert db.with_name(db.name + '-wal').is_file()
+        assert sha(db) == main
+        rows = stopped_rows(db)
+        assert (rows == original if change == 'yaml' else all(rows[t] != original[t] for t in TABLES))
+        return rows
+
+    earlier = update(1)
+    saved = contents(home)
+    result = dict(phase=phase, edit='save-changed', change=change)
+    if control:
+        refusal = run('select-profile', '--offer-import', refuse=True)
+        assert 'Finish the previous settings change before switching again.' in refusal
+        assert CHANGED in run('--profile', previous, 'describe', refuse=True)
+        assert contents(home) == saved
+        return dict(result, blocked=refusal)
+
+    stale = offer()
+    assert contents(home) == saved
+    latest = update(2)
+    if change == 'wal':
+        assert all(latest[t] != earlier[t] for t in TABLES)
+    donor = contents(shipping)
+    saved = contents(home)
+    confirm(stale, refuse=True)
+    proposal = offer()
+    destination = Path(proposal['destination'])
+    assert not proposal['resume'] and not proposal.get('preserveOnly')
+    assert proposal['previousDestination'] == str(previous) and not destination.exists()
+    assert proposal['token'] != stale['token'] and proposal['destination'] == stale['destination']
+    assert contents(home) == saved
+    for name in ('settings-save.receipt', 'settings-save-next.yaml'):
+        replaced_witness(home, active / name, run, confirm, proposal)
+        assert offer() == proposal
+    saved = contents(home)
+    run('--profile', previous, 'watch', refuse=True)
+    assert contents(home) == saved
+    accepted = confirm(proposal)
+    assert not accepted['alreadyImported']
+    assert accepted['importedProfile']['previousSelection'] == current['selection']
+    assert accepted['importedProfile']['previousDestination'] == str(previous)
+    assert (destination / 'active/config.yaml').read_bytes() == yaml.read_bytes()
+    assert stopped_rows(destination / 'active/sync-state.db') == latest
+    check_history(previous, interrupted, retired=True)
+    retired = contents(previous)
+    run('--profile', previous, 'watch', refuse=True)
+    for verb in ('describe', 'watch'):
+        run('--profile', previous, '--expect-profile', current['selection'], verb, refuse=True)
+    reopen(destination, accepted, latest)
+    assert contents(previous) == retired and contents(shipping) == donor
+    assert stopped_rows(active / db.name) == original
+    return dict(result, witnessesAndBackupsRetained=True, staleConsentRefused=True,
+                replacedReceiptAndYamlRefused=True, retiredWatcherRefused=True, latestReopened=True,
+                rows={table: len(latest[table]) for table in TABLES})
 
 
 def trial(home, args, phase, edit):
@@ -181,9 +277,11 @@ def trial(home, args, phase, edit):
         assert not list(previous.parent.glob('ifw-import-*'))
     current = confirm(first)
     reopen(previous, current, original)
-    if edit == 'save':
-        return interrupted_save(home, args.worker, env, run, previous, current, original,
-                                phase == 'after')
+    if args.restart in ('save', 'save-changed'):
+        batch = stop_save(home, args.worker, env, run, previous, phase == 'after')
+        if args.restart == 'save':
+            return interrupted_save(run, previous, current, original, phase == 'after', batch)
+        return newer_donor(home, run, offer, confirm, reopen, previous, current, shipping, phase, edit, args.control)
     if reverse:
         initial = contents(shipping)
         with journal.open('xb') as file:
@@ -400,22 +498,26 @@ def main():
     parser.add_argument('worker', type=Path)
     parser.add_argument('--fixture', type=Path, default=Path('/donor.sql'))
     parser.add_argument('--flush-probe', type=Path, required=True)
-    parser.add_argument('--control', action='store_true', help='require the blocked 78c47669 worker')
-    parser.add_argument('--restart', choices=['save', 'journal-removed'],
-                        help='exercise a second start with the first donor generation')
+    parser.add_argument('--control', action='store_true', help='require the pinned blocked worker for the selected trial')
+    parser.add_argument('--restart', choices=['save', 'save-changed', 'journal-removed'],
+                        help='exercise a second start with an interrupted save or a temporary journal')
     args = parser.parse_args()
     if not __debug__ or [name for _, name in socket.if_nameindex()] != ['lo']:
         parser.error('Use the isolated Linux namespace in changed-donor.md with assertions enabled.')
     worker = sha(args.worker)
-    if args.control != (worker == CONTROL) or (args.restart and args.control):
+    if args.restart == 'save-changed':
+        if args.control != (worker == SAVE_CONTROL):
+            parser.error('Use --restart save-changed --control only with the 600e58ab Linux x64 package.')
+    elif args.control != (worker == CONTROL) or (args.restart and args.control):
         parser.error('Use --control only with the original 78c47669 Linux x64 package.')
     results = []
     edits = ['none', 'metadata-only', 'same-length', 'wal', 'journal']
     if not args.control:
         edits.append('marker')
     if args.restart:
-        edits = [args.restart]
-    for phase in (('before', 'after') if args.restart == 'save' else ('retirement', 'registry')):
+        edits = ['yaml', 'wal'] if args.restart == 'save-changed' else [args.restart]
+    saving = args.restart in ('save', 'save-changed')
+    for phase in (('before', 'after') if saving else ('retirement', 'registry')):
         for edit in edits:
             with tempfile.TemporaryDirectory(dir='/tmp') as root:
                 results.append(trial(Path(root), args, phase, edit))

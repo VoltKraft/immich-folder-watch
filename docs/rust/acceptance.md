@@ -30,6 +30,12 @@ remain available for follow-up.
 
 ## Candidate build evidence
 
+The [populated history](../status.md#populated-history-and-desktop-recovery-at-600e58ab)
+and [sixteen recovery cases](../status.md#large-imports-and-settings-recovery-at-600e58ab)
+passed on Linux at `600e58ab`. A [combined interruption](../status.md#changed-donor-after-an-interrupted-save-at-600e58ab)
+blocks acceptance. Repeat all twenty cases on the new package. Verify
+the linked original on NTFS before accepting the installed handover.
+
 Two [foreground restart failures](../status.md#restart-with-an-unchanged-donor-after-9ada7480)
 exclude `9ada7480` from acceptance. Recheck all sixteen recovery cases
 on its replacement and repeat the native installed handover.

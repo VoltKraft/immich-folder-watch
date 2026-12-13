@@ -223,9 +223,7 @@ impl Profile {
         {
             return Err("selected prototype directory changed".into());
         }
-        let mut id = [0; 32];
-        id[..24].copy_from_slice(&active.directory().directory_identity()?.to_bytes());
-        id[24..].copy_from_slice(b"IFW-PV01");
+        let id = Self::directory_id(active.directory())?;
         Ok(Self {
             root_directory: dir.clone(),
             active,
@@ -238,6 +236,13 @@ impl Profile {
             id,
             admitted_log: std::sync::Mutex::new(None),
         })
+    }
+
+    pub(super) fn directory_id(active: &Directory) -> Result<[u8; 32]> {
+        let mut id = [0; 32];
+        id[..24].copy_from_slice(&active.directory_identity()?.to_bytes());
+        id[24..].copy_from_slice(b"IFW-PV01");
+        Ok(id)
     }
 
     pub fn check_log_destination(
