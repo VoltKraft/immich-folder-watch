@@ -1,9 +1,19 @@
-"""Reconcile the additional predecessor file with the worker and both import receipts."""
+"""Reconcile both reservations during a synthetic second import."""
+from contextlib import ExitStack, contextmanager
 import hashlib
 import json
+from pathlib import Path
+import re
+import stat
+import subprocess
+import tempfile
 
 
 NAME = 'pending-successor-v1.json'
+ROOT_ONLY = {
+    'e05f68b46d86c6e71e28a9600c3e2c5902e3e47a6720e4141afaf5a50c02a956',  # Windows 0bbaf0d7
+    '9a5250a9b738069a5f55a15469993cd474b1b17b43575a2b8e16cf3acde4c01a',  # Linux 0bbaf0d7
+}
 
 # Only archived controls and earlier candidate workers predate the root
 # reservation. An absent observation must never classify an unknown worker.
@@ -56,3 +66,83 @@ def verify_reservation(files, worker_sha256, prior, successor, previous=None):
     assert hashlib.sha256(expected).hexdigest() == digest
     del files[NAME]
     return digest
+
+
+def reservation_index(link):
+    """Observe the second copy beside the published link, without following a substituted path."""
+    directory = link.parent / 'pending-v1'
+    entry = directory / link.name
+    try:
+        parent = directory.lstat()
+        assert stat.S_ISDIR(parent.st_mode) and not directory.is_junction()
+        info = entry.lstat()
+    except FileNotFoundError:
+        return None
+    assert stat.S_ISREG(info.st_mode) and info.st_nlink == 1 and 0 < info.st_size <= 65536
+    return dict(name=entry.name, directoryId=parent.st_ino, fileId=info.st_ino,
+                sha256=hashlib.sha256(entry.read_bytes()).hexdigest())
+
+
+def verify_index(worker_sha256, token, reservation_sha256, before, after):
+    if worker_sha256 in PRE_RESERVATION or worker_sha256 in ROOT_ONLY:
+        assert before is None and after is None
+        return
+    assert before and before == after, 'Missing or replaced reservation index entry'
+    assert before['name'] == 'successor-' + token + '.json'
+    assert before['fileId'] > 0 and before['directoryId'] > 0
+    assert reservation_sha256 and before['sha256'] == reservation_sha256
+
+
+@contextmanager
+def parked(path):
+    """Keep the original on its volume. Never replace an unexpected occupant."""
+    identity = path.stat().st_ino
+    directory = Path(tempfile.mkdtemp(prefix='ifw-qa-offline-', dir=path.parent))
+    backup = directory / 'original'
+    path.rename(backup)
+    try:
+        yield
+    finally:
+        assert not path.exists() and not path.is_symlink() and backup.stat().st_ino == identity
+        backup.rename(path)
+        assert path.stat().st_ino == identity
+        directory.rmdir()
+
+
+def offline_trial(worker, link, previous, destination):
+    """Only on the stopped private desktop, after its first completed switch."""
+    if reservation_index(link) is None:
+        return None
+    original = link.with_name('installed-profile-v1.json')
+    receipt = json.loads(link.read_bytes())
+    token = hashlib.sha256(original.read_bytes()).hexdigest()
+    assert link.name == 'successor-' + token + '.json' and receipt['previousSelection'] == token
+    assert receipt['previousDestination'] == str(previous) and receipt['destination'] == str(destination)
+    assert re.fullmatch('ifw-import-[0-9-]+', receipt['stagingName'])
+    stage = destination.with_name(receipt['stagingName'])
+    assert not stage.exists() and destination.parent == link.parent.parent and previous != destination
+    slot = reservation_index(link)
+    report = {}
+    with ExitStack() as stack:
+        for path in (previous, destination, link):
+            stack.enter_context(parked(path))
+        for state in ('previousOffline', 'claimOffline'):
+            if state == 'claimOffline':
+                stack.enter_context(parked(original))
+            refused = []
+            for name, args in [('offer', ['select-profile', '--offer-import']),
+                               ('destination', ['--profile', destination / 'child', 'describe']),
+                               ('stage', ['--profile', stage / 'child', 'describe'])]:
+                result = subprocess.run([worker, *args], capture_output=True, timeout=35)
+                assert result.returncode == 1 and not result.stdout and json.loads(result.stderr)['error'], (state, name)
+                assert all(not path.exists() for path in (stage, previous, destination, link))
+                assert reservation_index(link) == slot
+                refused.append(name)
+            report[state] = refused
+    assert reservation_index(link) == slot
+    verify_offline(report)
+    return report
+
+
+def verify_offline(report):
+    assert report == {state: ['offer', 'destination', 'stage'] for state in ('previousOffline', 'claimOffline')}

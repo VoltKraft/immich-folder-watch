@@ -10,7 +10,8 @@ import zipfile
 
 
 RELEASE = Path(__file__).resolve().parents[4] / 'RustCompatibilityOracle/installed/release.json'
-verify_reservation = runpy.run_path(str(Path(__file__).resolve().parents[1] / 'successor_reservation.py'))['verify_reservation']
+reservation = runpy.run_path(str(Path(__file__).resolve().parents[1] / 'successor_reservation.py'))
+verify_reservation = reservation['verify_reservation']
 WPF = 'b8354424bd6c6eba133bb7939ce0de42afbe234bcbb77853b30c25dd645f8675'
 ORIGINALS = (
     ('seed', 'from-dotnet.jpg', 'old-wpf-asset', b'first original from the installed .NET desktop\n'),
@@ -179,7 +180,11 @@ def verify_retained_profiles(report, repeat):
     retained = dict(repeat['priorFilesAfter'])
     assert 'active/settings-transactions' not in old_files
     fence_id, _ = retained.pop('active/settings-transactions')
-    verify_reservation(retained, report['sha256']['immich-folder-watch-worker.exe'], old, new)
+    worker = report['sha256']['immich-folder-watch-worker.exe']
+    digest = verify_reservation(retained, worker, old, new)
+    reservation['verify_index'](worker, report['claimSha256'], digest, repeat.get('indexBefore'), repeat.get('indexAfter'))
+    if repeat.get('indexBefore'):
+        reservation['verify_offline'](repeat['offlineReservations'])
     assert fence_id > 0 and retained == old_files
     assert repeat['donorFilesBefore'] == repeat['donorFilesAfter']
     assert {'config.yaml', 'sync-state.db'} <= repeat['donorFilesBefore'].keys()

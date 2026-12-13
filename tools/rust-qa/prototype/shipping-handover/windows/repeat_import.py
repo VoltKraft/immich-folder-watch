@@ -10,7 +10,8 @@ import sys
 import tempfile
 
 HERE = Path(__file__).resolve().parent
-verify_reservation = runpy.run_path(str(HERE.parent / 'successor_reservation.py'))['verify_reservation']
+reservation = runpy.run_path(str(HERE.parent / 'successor_reservation.py'))
+verify_reservation = reservation['verify_reservation']
 trial = runpy.run_path(str(HERE / 'import_trial.py'))
 DISC, LOCAL, SOURCE, PREVIOUS, AREA, MEDIA = (trial[k] for k in ('DISC', 'LOCAL', 'SOURCE', 'DEST', 'AREA', 'MEDIA'))
 REGISTRY = LOCAL / 'immich-folder-watch-imports'
@@ -156,10 +157,14 @@ def fresh(roundtrip, port, gui, saved):
         choice = selected(worker, 'select-profile')
         assert choice['selection'] == trial['digest'](successor) != token and Path(choice['path']) == dest
         retained(claim)
-        return dict(**result, rows=imported, claim=claim, choice=choice, successorFile=metadata(successor))
+        return dict(**result, rows=imported, claim=claim, choice=choice, successorFile=metadata(successor),
+                    indexBefore=reservation['reservation_index'](successor))
 
     accepted = saved('repeat-accepted', confirm)
     claim = accepted['claim']
+    offline = saved('repeat-offline', lambda: dict(
+        checks=reservation['offline_trial'](worker, successor, previous, dest)))
+    retained(claim)
 
     def reject_stale():
         stale = selected(worker, '--profile', str(previous), '--expect-profile', token, 'select-profile', '--background', refused=True)
@@ -197,7 +202,12 @@ def fresh(roundtrip, port, gui, saved):
             retained(claim)
             return result
     cleanup = saved('repeat-login-cleanup', cleanup_login)
+    index_after = reservation['reservation_index'](successor)
+    reservation['verify_index'](roundtrip['sha256'][worker.name], token,
+                                inventory(previous).get(reservation['NAME'], [None, None])[1],
+                                accepted.get('indexBefore'), index_after)
     return dict(offer=offer, priorClaim=old_claim, priorClaimSha256=token, newClaim=claim, newClaimSha256=new_token,
+                indexBefore=accepted.get('indexBefore'), indexAfter=index_after, offlineReservations=offline['checks'],
                 selection=accepted['choice'], staleLoginRefusal=stale['refusal'], loginShortcut=login, retiredLogin=cleanup,
                 cancelled=before['ui'], accepted=accepted['ui'], staleLogin=stale['ui'], arrival=arrival['ui'], reopened=final['ui'],
                 rows=dict(donor=donor,imported=accepted['rows'],afterStaleLogin=stale['rows'],latest=arrival['rows'],reopened=reopened),

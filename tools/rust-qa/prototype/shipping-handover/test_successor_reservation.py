@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from successor_reservation import NAME, verify_reservation
+from successor_reservation import NAME, ROOT_ONLY, reservation_index, verify_index, verify_reservation
 
 
 HERE = Path(__file__).resolve().parent
@@ -46,6 +46,36 @@ class Reservation(unittest.TestCase):
         self.assertIsNone(verify_reservation(self.baseline, OLD, {}, self.next))
         with self.assertRaises(AssertionError):
             verify_reservation(self.files, OLD, {}, self.next)
+
+    def test_second_copy_matches_the_authenticated_root_across_restart(self):
+        token = self.next['previousSelection']
+        link = self.root / ('successor-' + token + '.json')
+        digest = self.files[NAME][1]
+        self.assertIsNone(reservation_index(link))
+        with self.assertRaises(AssertionError):
+            verify_index(CURRENT, token, digest, None, None)
+        directory = self.root / 'pending-v1'
+        directory.mkdir()
+        self.assertIsNone(reservation_index(link))
+        entry = directory / link.name
+        entry.write_bytes(self.raw)
+        before = reservation_index(link)
+        verify_index(CURRENT, token, digest, before, reservation_index(link))
+        for old in (OLD, *ROOT_ONLY):
+            verify_index(old, token, digest, None, None)
+            with self.assertRaises(AssertionError):
+                verify_index(old, token, digest, before, before)
+        for wrong in (dict(before, name='successor-other.json'), dict(before, sha256='d' * 64),
+                      dict(before, fileId=0), dict(before, directoryId=0)):
+            with self.assertRaises(AssertionError):
+                verify_index(CURRENT, token, digest, wrong, wrong)
+        entry.rename(directory / 'original')
+        entry.write_bytes(self.raw)
+        with self.assertRaises(AssertionError):
+            verify_index(CURRENT, token, digest, before, reservation_index(link))
+        os.link(entry, directory / 'alias')
+        with self.assertRaises(AssertionError):
+            reservation_index(link)
 
     def test_previous_import_without_active_id_requires_live_directory(self):
         del self.prior['activeId']

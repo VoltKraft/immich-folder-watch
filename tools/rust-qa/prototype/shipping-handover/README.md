@@ -244,6 +244,19 @@ the data home. Keep an independent numbered sibling usable and skip
 the retained profile's name when suggesting the next destination.
 This additional record excludes paths. Selection still requires the
 previous root, its original active directory and the retirement record.
+On the guided second import, compare `indexBefore` and `indexAfter`
+across restart on GNOME and Windows. Verify the filename against the
+old selection and the digest against the independently reconstructed
+root reservation. Both directory and file IDs must survive. Keep
+`0bbaf0d7` as the root-only comparison for each platform.
+
+On the stopped synthetic pair, temporarily move the predecessor,
+destination and published registry link aside on the same volume.
+Repeat with the original registration also offline. The remaining
+index entry must prevent a fresh offer and a child under either
+reserved path in both states. Restore the original IDs before
+reopening the editor. This simulates unavailable paths after a
+completed switch. The separate flush tests interrupt a live switch.
 
 To simulate an older interruption followed by an in-place restore,
 temporarily set aside all three records while retaining the stage and

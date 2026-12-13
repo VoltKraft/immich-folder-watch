@@ -140,6 +140,8 @@ def run(root, donor, previous, fourth, mode, donor_ids):
             unchanged_claim()
             new_record = link.read_bytes()
             new_claim_id = link.stat().st_ino
+            from successor_reservation import offline_trial, reservation_index
+            report['indexBefore'] = reservation_index(link)
             claim = json.loads(new_record)
             assert claim == json.loads((destination/'legacy-import.json').read_bytes()) and claim['destination'] == str(destination)
             assert claim['previousSelection'] == old_token and claim['previousDestination'] == str(previous)
@@ -154,6 +156,7 @@ def run(root, donor, previous, fourth, mode, donor_ids):
             control_in(app, log, '1 uploaded', 'label')
             quit_editor(app, log)
             assert not Path('/proc', str(first)).exists()
+            report['offlineReservations'] = offline_trial(worker, link, previous, destination)
             reopened, log = launch('reopened')
             report['reopenedScan'] = control_in(reopened, log, f'0 uploaded  ·  0 downloaded  ·  {len(donor_ids)+1} unchanged', 'label').get_name()
             report['reopenedClock'] = control_in(reopened, log, 'Last successful sync:', 'label').get_name()
@@ -174,6 +177,7 @@ def run(root, donor, previous, fourth, mode, donor_ids):
                                                        destination, hashlib.sha256(new_record).hexdigest(), gui, len(donor_ids)+1)
             unchanged_claim()
             assert link.stat().st_ino == new_claim_id and link.read_bytes() == new_record
+            report['indexAfter'] = reservation_index(link)
             report.update(watcherPids=[first, next_worker], reviewedAgainAfterCancel=True,
                           previousClaimSha256=old_token, successorClaim=link.name,
                           successorClaimSha256=hashlib.sha256(new_record).hexdigest(),
