@@ -50,6 +50,10 @@ VM and record native checks still needed for the exact revision.
 
 ## Rust validation by change
 
+For an x64 package review, [verify the embedded editor fonts](tools/rust-qa/prototype/offline/package-fonts.md)
+against the revision's original files, notices and SPDX references in
+the portable archives, Flatpak and MSI.
+
 For changes to the product renderer, compare the ordinary GNOME editor
 with and without [a single lost Vulkan submission](tools/rust-qa/prototype/README.md#restore-the-editor-after-graphics-device-loss).
 Check the draft, keyboard focus, new surface, original watcher and Quit.

@@ -2316,6 +2316,21 @@ rejected a scan after reinstall and access after the donor changed.
 See `debug-export-16/result.json` in the `df8cb56f` checks directory.
 Repeat the export with the matching package.
 
+### Embedded x64 fonts at df8cb56f
+
+The [independent font comparison](../tools/rust-qa/prototype/offline/package-fonts.md)
+used all four verified installer and portable archives, a private
+OSTree reimport and the MSI cabinet contents. The five original fonts
+each appeared once in read-only load segment 2 of the Linux editor
+and in the Windows editor's read-only `.rdata` section. Neither worker
+nor the portable starter contained a complete copy. Both original
+notice texts and the five SPDX records and owner relationships matched.
+The nine tests passed. Three runs produced identical receipts under
+`local-1213/checks/package-fonts-01.json` through `package-fonts-03.json`,
+SHA-256 `48f8bd18c240ddd13d06b7002bf9d0ae98501e00016361a3584ad522e4be27b4`.
+This covers those exact five files only. Native library provenance and
+the full distribution review remain open under RI-AC09.
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`
