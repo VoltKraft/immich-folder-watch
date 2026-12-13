@@ -30,10 +30,18 @@ remain available for follow-up.
 
 ## Candidate build evidence
 
+The [packaged GNOME trial at dab7a4d5](../status.md#packaged-second-import-at-dab7a4d5)
+passed both registration outages and all six refusals. The preserved
+directory kept its identity. Four mappings reopened with no transfers.
+Both older workers and the WAL-only donor passed the Linux comparison.
+The [private x64 MSI update at 77569b9f](../status.md#private-windows-x64-process-guard-at-77569b9f)
+passed both live refusals, both repairs and removal. Repeat the Windows
+handover and installer checks on the replacement package.
+
 The [two interruption cases](../status.md#interrupted-copies-before-registration)
 found in independent review reproduced with the earlier debug worker.
 The corrected worker and GNOME desktop passed their local checks at
-`a3d2e1df`. Repeat on both native x64 packages. The [third Windows
+`a3d2e1df`. The [third Windows
 performance comparison](../status.md#third-windows-performance-control-at-0bbaf0d7)
 stopped during WPF cleanup before any Rust measurements.
 

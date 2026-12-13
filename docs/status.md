@@ -1195,6 +1195,47 @@ upgrade, offline build and replacement package tests remain open.
 | `native-com1-result.json` | `3d853c927f9332385963bada3fcaa3725f9eda43749904e4865b6a07f3a5aa04` |
 | `verified.json` | `637942b64d025cdb94292dcb252d9c43f36962d36028ec689096debd3d936ea8` |
 
+### Packaged second import at dab7a4d5
+
+The Linux x64 editor and worker from [run 49061683254](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49061683254)
+passed the [guided second import](../tools/rust-qa/prototype/shipping-handover/README.md#import-an-updated-net-profile-on-gnome)
+on a private GNOME desktop with the signed .NET donor. The dialog
+identified the unregistered directory. After the move the preserved
+directory still had inode 3349. With the previous registration
+unavailable, the offer, explicit destination and stage were refused.
+With the claim unavailable the same three attempts were refused. On
+restart, four files were unchanged with zero uploads, downloads,
+pending items or failures.
+
+The isolated worker trial used the previous `448d53b9` and `0bbaf0d7`
+executables. It preserved the private directory after the refused
+parent flush, withheld move advice for a link, protected both paths
+with either surviving reservation and resumed the original stage.
+After a separate WAL-only change the worker refused the stale offer.
+The new copy matched all four tables and row IDs. The donor family
+and the earlier Rust copy stayed unchanged. The Windows comparison
+still needs a native run. The NTFS observer now includes a synthetic
+local-only reservation alongside the actual import.
+
+All 52 HTTP tests passed. A separate replay of the synthetic multipart
+Digest test in a network namespace with only loopback and no routes
+showed one bind and two connects, all to 127.0.0.1. This observation
+covers the fixture only. The production proxy compatibility review
+remains open.
+
+| File under `dab7a4d5` in `local-1213/checks/` | SHA-256 |
+| --- | --- |
+| `guided-second/result.json` | `0358bce2cabec2e1de08fa01147d5a8cdb62884e62b08bc282ab90d7e6eccd4e` |
+| `successor-flush.json` | `3f686e88b770315c33aa3645384f6b0a3ab7e4791c67c4fa3c22b8a344e94e04` |
+| `successor-wal.json` | `de75fe3bc418a9ec4cb9a366972ee1f5e96f95bf3337799fd997de9d8b63be42` |
+| `http-loopback/replay.trace` | `fdf2ca0743ff53574aba4bd4e0aa610af6ecdea268a28eda6dcebf4fb4952797` |
+| `http-loopback/replay.log` | `5779f1d969e67b0e8ea1e0b9d265068091d9eda05a593bb00a3394acd6189180` |
+
+The [independent Ubuntu replay](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49061683208)
+passed for `77569b9f`. The two [Windows compiler images](../tools/rust-qa/prototype/offline/windows/README.md)
+for that control matched. The private MSI source image was prepared
+separately. Neither preparation establishes a successful Windows rebuild.
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`
