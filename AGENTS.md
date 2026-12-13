@@ -56,6 +56,8 @@ the portable archives, Flatpak and MSI.
 For a [Linux x64 object comparison](tools/rust-qa/prototype/offline/native-provenance.md),
 match the hosted link record to the original package revision and check
 the SQLite and ring sources against their packaged notices.
+Check the [ring assembly generators](tools/rust-qa/prototype/offline/assembly-regeneration.md)
+in isolation against the original x64 ELF sources.
 
 For changes to the product renderer, compare the ordinary GNOME editor
 with and without [a single lost Vulkan submission](tools/rust-qa/prototype/README.md#restore-the-editor-after-graphics-device-loss).
