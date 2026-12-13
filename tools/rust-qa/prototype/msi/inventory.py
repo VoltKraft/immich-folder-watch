@@ -254,6 +254,48 @@ def guard_registration(rows):
     return [observe]
 
 
+def guard_upgrade(msi, arch, version):
+    """Only the current family's earlier versions may set the guard's upgrade property."""
+    import candidate
+    own = candidate.FAMILIES[arch]
+    other = candidate.FAMILIES['arm64' if arch == 'x64' else 'x64']
+    # WiX MajorUpgrade migrates features from earlier products. Its downgrade
+    # and opposite-architecture rows only detect, never schedule removal.
+    expected = {
+        'WIX_UPGRADE_DETECTED': (own, '', version, '1033', '1', ''),
+        'WIX_DOWNGRADE_DETECTED': (own, version, '', '1033', '2', ''),
+        'IFW_OTHER_ARCH': (other, '0.0.0', '', '', '258', ''),
+    }
+    rows = table(msi, 'Upgrade')
+    ranges = {row['ActionProperty']: (uuid.UUID(row['UpgradeCode']), row['VersionMin'], row['VersionMax'],
+                                      row['Language'], row['Attributes'], row['Remove']) for row in rows}
+    require(len(rows) == len(expected) and ranges == expected,
+            'Unexpected Upgrade families, version ranges or detection properties')
+    # In a UI installation Windows Installer can skip the second search.
+    # Its public results must survive the transition to the elevated sequence.
+    properties = {row['Property']: row['Value'] for row in table(msi, 'Property')}
+    secure = set(properties.get('SecureCustomProperties', '').split(';'))
+    require(expected.keys() <= secure and expected.keys().isdisjoint(properties),
+            'Expected secure, initially unset upgrade detection properties')
+    conditions = table(msi, 'LaunchCondition')
+    require(len(conditions) == 2 and {row['Condition'] for row in conditions} == {
+        'NOT WIX_DOWNGRADE_DETECTED', 'Installed OR NOT IFW_OTHER_ARCH'},
+        'Missing downgrade or opposite-architecture refusal')
+
+
+def guard_search(rows, before):
+    """Check both entry paths, including a silent installation without UI actions."""
+    actions = {r['Action']: r for r in rows}
+    require(len(actions) == len(rows) and before in actions
+            and all(name in actions and not actions[name]['Condition']
+                    for name in ('FindRelatedProducts', 'LaunchConditions')),
+            'Expected unconditional FindRelatedProducts and LaunchConditions')
+    search = int(actions['FindRelatedProducts']['Sequence'])
+    launch = int(actions['LaunchConditions']['Sequence'])
+    require(0 < search < launch < int(actions[before]['Sequence']),
+            f'FindRelatedProducts must precede launch conditions and {before}')
+
+
 def guard_sequence(msi, rows):
     conditions = {r['Action']: r['Condition'] for r in rows}
     require(len(rows) == len(conditions) and not any(name.startswith('Wix4') for name in conditions)
@@ -263,10 +305,15 @@ def guard_sequence(msi, rows):
             'Unexpected process guard or refusal condition')
     tables = subprocess.check_output(['msiinfo', 'tables', msi]).decode('utf-8').splitlines()
     require('Wix4CloseApplication' not in tables, 'Unexpected WiX close-application table')
+    require('InstallUISequence' in tables, 'Missing interactive upgrade detection')
+    guard_search(rows, 'ObservePrototype')
     for name in tables:
         if name.endswith('Sequence') and name != 'InstallExecuteSequence':
-            require(not any(row['Action'] in ('ObservePrototype', 'RefuseActivePrototype') for row in table(msi, name)),
+            other = table(msi, name)
+            require(not any(row['Action'] in ('ObservePrototype', 'RefuseActivePrototype') for row in other),
                     'Unexpected additional process guard sequence')
+            if name == 'InstallUISequence':
+                guard_search(other, 'ExecuteAction')
 
 
 def guard_inputs(image, facts):
@@ -302,9 +349,9 @@ def verify_candidate(msi, facts, portable, compiler):
     rows = table(msi, 'InstallExecuteSequence')
     sequence = {r['Action']: int(r['Sequence']) for r in rows}
     if 'processGuard' in facts:
+        guard_upgrade(msi, arch, facts['version'])
         guard_sequence(msi, rows)
         observer = 'ObservePrototype'
-        require(sequence[observer] > 0, 'Expected immediate process observation before validation')
     else:
         observer = 'Wix4CloseApplications_' + ACTION_STREAMS[arch].rsplit('_', 1)[1]
     require(sequence[observer] < sequence['RefuseActivePrototype']

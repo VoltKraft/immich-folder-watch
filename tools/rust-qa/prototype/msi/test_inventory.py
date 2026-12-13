@@ -6,6 +6,7 @@ from pathlib import Path
 import tempfile
 import unittest
 from unittest.mock import patch
+import uuid
 import zipfile
 
 import inventory
@@ -92,14 +93,31 @@ class ProcessGuardInventory(unittest.TestCase):
             dict(Action='ObservePrototype', Type='1', Source='IfwProcessGuard', Target='IfwObserveProcesses', ExtendedType=''),
             dict(Action='RefuseActivePrototype', Type='19', Source='', ExtendedType='',
                  Target='Quit the Rust prototype in every session before changing this installation.')]
-        self.sequence = [dict(Action=name, Sequence=str(index), Condition='') for index, name in enumerate(
+        self.sequence = [dict(Action=name, Sequence=str(index), Condition='') for index, name in zip(
+            (1398, 1399, 1400, 1500, 1501, 6600),
             ('ObservePrototype', 'RefuseActivePrototype', 'InstallValidate', 'InstallInitialize',
-             'RemoveExistingProducts', 'InstallFinalize'), 1)]
+             'RemoveExistingProducts', 'InstallFinalize'), strict=True)]
         self.sequence[0]['Condition'] = 'Installed OR WIX_UPGRADE_DETECTED'
         self.sequence[1]['Condition'] = '(Installed OR WIX_UPGRADE_DETECTED) AND IfwPrototypeOpen'
         self.streams = b'Binary.IfwProcessGuard\nprototype.cab\n\x05SummaryInformation\n'
         self.binary = [dict(Name='IfwProcessGuard', Data='Binary.IfwProcessGuard')]
-        self.ui_sequence = []
+        self.ui_sequence = [dict(Action='FindRelatedProducts', Sequence='25', Condition=''),
+                            dict(Action='LaunchConditions', Sequence='100', Condition='')]
+        self.sequence.extend(row.copy() for row in self.ui_sequence)
+        self.ui_sequence.append(dict(Action='ExecuteAction', Sequence='1300', Condition=''))
+        self.launch = [dict(Condition='NOT WIX_DOWNGRADE_DETECTED'),
+                       dict(Condition='Installed OR NOT IFW_OTHER_ARCH')]
+        family = inventory.build.FAMILY
+        other = uuid.uuid5(family, 'experimental arm64')
+        self.upgrades = [
+            dict(UpgradeCode=str(family), VersionMin='', VersionMax=self.recipe['version'], Language='1033',
+                 Attributes='1', Remove='', ActionProperty='WIX_UPGRADE_DETECTED'),
+            dict(UpgradeCode=str(family), VersionMin=self.recipe['version'], VersionMax='', Language='1033',
+                 Attributes='2', Remove='', ActionProperty='WIX_DOWNGRADE_DETECTED'),
+            dict(UpgradeCode=str(other), VersionMin='0.0.0', VersionMax='', Language='',
+                 Attributes='258', Remove='', ActionProperty='IFW_OTHER_ARCH')]
+        self.properties = [dict(Property='SecureCustomProperties',
+                                Value='IFW_OTHER_ARCH;WIX_DOWNGRADE_DETECTED;WIX_UPGRADE_DETECTED')]
 
     def table(self, msi, name, cwd=None):
         if name == 'Binary':
@@ -108,10 +126,10 @@ class ProcessGuardInventory(unittest.TestCase):
             (directory/'Binary.IfwProcessGuard').write_bytes(self.image)
             return self.binary
         if name == 'Property':
-            return [dict(Property=key, Value=self.recipe[field]) for key, field in (
+            return self.properties + [dict(Property=key, Value=self.recipe[field]) for key, field in (
                 ('ProductVersion', 'version'), ('ProductCode', 'productCode'), ('UpgradeCode', 'upgradeCode'))]
-        return {'CustomAction': self.actions, 'InstallExecuteSequence': self.sequence,
-                'InstallUISequence': self.ui_sequence}[name]
+        return {'CustomAction': self.actions, 'InstallExecuteSequence': self.sequence, 'Upgrade': self.upgrades,
+                'InstallUISequence': self.ui_sequence, 'LaunchCondition': self.launch}[name]
 
     def external(self, args, **kwargs):
         if args[:2] == ['git', 'show']:
@@ -177,13 +195,59 @@ class ProcessGuardInventory(unittest.TestCase):
 
     def test_guard_conditions_and_transaction_order(self):
         for index, field, value in [(0, 'Condition', 'Installed'), (1, 'Condition', 'IfwPrototypeOpen'),
-                                    (0, 'Sequence', '2'), (1, 'Sequence', '4'), (4, 'Sequence', '7')]:
+                                    (0, 'Sequence', '1399'), (1, 'Sequence', '1400'), (4, 'Sequence', '6601')]:
             with self.subTest(index=index, field=field), patch.dict(self.sequence[index], {field: value}), \
                     self.assertRaises(ValueError):
                 self.run_inventory()
         self.ui_sequence.append(self.sequence[0])
         with self.assertRaisesRegex(ValueError, 'additional process guard'):
             self.run_inventory()
+
+    def test_silent_and_interactive_upgrades_detect_related_products_before_guard(self):
+        for attribute in ('sequence', 'ui_sequence'):
+            rows = getattr(self, attribute)
+            for change in (None, dict(Condition='Installed'), dict(Sequence='-1'),
+                           dict(Sequence='100'), dict(Sequence='1399')):
+                changed = [r for r in rows if r['Action'] != 'FindRelatedProducts']
+                if change:
+                    changed.append(dict(self.ui_sequence[0], **change))
+                with self.subTest(attribute=attribute, change=change), patch.object(self, attribute, changed), \
+                        self.assertRaisesRegex(ValueError, 'FindRelatedProducts'):
+                    self.run_inventory()
+        with patch.dict(self.sequence[0], Sequence='20'), self.assertRaisesRegex(ValueError, 'FindRelatedProducts'):
+            self.run_inventory()
+        with patch.dict(self.ui_sequence[2], Sequence='90'), self.assertRaisesRegex(ValueError, 'ExecuteAction'):
+            self.run_inventory()
+
+    def test_only_earlier_versions_of_own_family_are_removable(self):
+        for index, field, value in [(0, 'UpgradeCode', self.upgrades[2]['UpgradeCode']),
+                                    (0, 'VersionMin', '0.2.1'), (0, 'VersionMax', '0.2.1900'),
+                                    (0, 'Language', '1031'), (0, 'Attributes', '2'),
+                                    (0, 'Remove', 'SomeFeature'), (0, 'ActionProperty', 'ANOTHER_PROPERTY'),
+                                    (1, 'Attributes', '1'), (2, 'Attributes', '256')]:
+            with self.subTest(index=index, field=field), patch.dict(self.upgrades[index], {field: value}), \
+                    self.assertRaisesRegex(ValueError, 'Upgrade families'):
+                self.run_inventory()
+        for rows in (self.upgrades[1:], self.upgrades + [self.upgrades[0]]):
+            with patch.object(self, 'upgrades', rows), self.assertRaisesRegex(ValueError, 'Upgrade families'):
+                self.run_inventory()
+        with patch.dict(self.properties[0], Value='WIX_DOWNGRADE_DETECTED;IFW_OTHER_ARCH'), \
+                self.assertRaisesRegex(ValueError, 'secure'):
+            self.run_inventory()
+        with patch.dict(self.launch[1], Condition='Installed'), self.assertRaisesRegex(ValueError, 'architecture'):
+            self.run_inventory()
+        self.properties.append(dict(Property='WIX_UPGRADE_DETECTED', Value='1'))
+        with self.assertRaisesRegex(ValueError, 'secure'):
+            self.run_inventory()
+
+    def test_arm64_searches_its_own_family_and_only_detects_x64(self):
+        x64, arm64 = self.upgrades[0]['UpgradeCode'], self.upgrades[2]['UpgradeCode']
+        with patch.object(inventory, 'table', side_effect=self.table):
+            with self.assertRaisesRegex(ValueError, 'Upgrade families'):
+                inventory.guard_upgrade(self.msi, 'arm64', self.recipe['version'])
+            for row, family in zip(self.upgrades, (arm64, arm64, x64), strict=True):
+                row['UpgradeCode'] = family
+            inventory.guard_upgrade(self.msi, 'arm64', self.recipe['version'])
 
     def test_original_sources_and_both_builds_must_agree(self):
         for field in ('sourceSha256', 'builderSha256', 'revision', 'architecture', 'sha256', 'repeatedSha256',

@@ -34,6 +34,18 @@ The type 19 error `RefuseActivePrototype` must follow under
 `InstallValidate`. The verifier rejects extra custom actions, alternate
 sequences for either action and unexpected embedded streams.
 
+The verifier reads the compiled `Upgrade` rows independently of the WiX XML.
+Only earlier versions in the candidate's own upgrade family may populate
+`WIX_UPGRADE_DETECTED` for removal. Newer versions and the other architecture
+must use their separate detection-only properties. All three properties
+must start unset and appear in `SecureCustomProperties` so interactive
+installation can carry the UI search results into the elevated transaction.
+In both the UI and execute sequences, `FindRelatedProducts` must run
+unconditionally before `LaunchConditions`. The latter checks for a newer
+installed version and prevents a fresh installation beside the other
+architecture. Both actions must precede `ExecuteAction` in the UI sequence
+and `ObservePrototype` in the execute sequence, including for a silent upgrade.
+
 The companion includes both source files under `project/` and the nested
 build receipt as `project/process-guard.json`. The SPDX document identifies
 the first-party guard and these files as `AGPL-3.0-only`. Only the installed
