@@ -6217,6 +6217,71 @@ test directory. New packages and native checks are required.
 | `first-donor-debug-03/journal-removed.json` | `52591d5108e2acd1841de3e60a8324af35061861b4ef3a22f4fba32d3187dca3` |
 | `first-donor-debug-03/ordinary.json` | `c07ce107ec31bcd952af0b50e0d8dc0fa8be513c8450d50ac901311673a74523` |
 
+### Linux import controls at 9ada7480
+
+The [Linux x64 portable package](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49162119576)
+matched archive `16696374726`, SHA-256
+`8aafda9c986273c113bcbc2df3847e698ca492ecd70af892c238c112b9860fff`.
+Worker `2d4f23074e1ed3af9a638d3c6708db751a6dd5708ee6c9c95e1a551060dd0def`
+reproduced both foreground query failures described above. The
+pre-exchange Save and pre-link journal removal controls both exited 1.
+Keep this revision for comparison. The replacement is `600e58ab`.
+
+The twelve earlier changed-source cases and ten controls matched.
+GNOME Shell 51.2 on private Wayland displays preserved the prepared
+directory, its marker and the donor at both interruption points in
+German and English. No watcher started before confirmation. The new
+selection retained all eleven rows and their IDs with no repeat upload.
+
+The populated history included 320,000 mappings, a 282,521,600-byte
+database and a 20,632-byte WAL. The historical rows, IDs and account
+clock survived. Row 320001 uploaded once. Both 134,397,952-byte
+WAL return cases passed the shipping readers at 120 seconds and
+100 ns later. The first helper mount was read-only before worker launch.
+The repeat used private staged files. The hot journal case retained
+385 account clocks. Nineteen recovery cases, five checkpoint suites
+and six shipping readbacks passed. Eight further reports cover
+registration loss, reservations, WAL changes and interrupted successor
+imports with the archived workers. Files below are under the
+`9ada7480` local test directory.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `gnome-imports-01.sha256` | `d9259f8c577da6417cf5c869cefdc94550e4960e882c0942cedfb5d5ef8e2b24` |
+| `large-populated-01/evidence.sha256` | `89b3d5e04df68b2941a3d7cc98b389ee0e14de0b7f5281af97f23bc12e710dad` |
+| `recovery-01/all-evidence.sha256` | `bf31b4bddcb209d5658bd1d91762310824b8f915aa91ff9292121bc9899d1ac3` |
+| `successor-01/evidence.sha256` | `e2792979774da9d61beab83dbde153e7ed77c97fa78f6050787849052ff1e309` |
+| `receipt-limit-01/evidence.sha256` | `db10f3927275c1f4debfaad5b2b0234ebbe24696c5f5b9cde37ee9b5b9d98b7e` |
+
+### Isolated Immich and hosted Linux checks at 9ada7480
+
+The [hosted worker job](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49162119576/job/151233219929)
+failed before launching Immich. GHCR rate-limited the four attempts
+to download the pinned PostgreSQL image over 153 seconds. Both hosted
+GNOME jobs passed with the original package hashes. The portable
+application retained one asset with no new upload on restart. The
+private Flatpak activated the original profile in both sessions and
+retained its data on uninstall. The hosted worker report remains missing.
+
+On the local host, the same packaged worker passed the isolated
+Immich 3.4.2 transfer, trash and five interrupted acknowledgement cases.
+Originals matched byte for byte. Denial of original reads preserved
+the inbox and the next start produced no duplicate upload. All eight
+shared transfer groups and nine filesystem and polling trials passed.
+
+The image preparation helper now allows the same final 180-second
+cooldown on the pinned database image as on the server. Two new
+controls failed on the previous helper. All 39 GNOME driver tests
+passed after the change. This affects future test runs. The builds
+already requested at `600e58ab` use the earlier helper.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `real-worker-01/immich.json` | `2a16d600fc6b559a823dadf0da97c70a136205e53cc1376418aaa140fe6ca5fe` |
+| `real-worker-01/accepted_upload.json` | `176d635ae69c4a2070674188573e217d07b50180cf9a92c5511edba7713c150f` |
+| `watch-uid-01/evidence.sha256` | `952862aa32e8d73d313990c0fce0fe418153e42833537a84ee94003ff1b46af0` |
+| `transfer-uid-01/result.json` | `fa5f70e33de6b0f7264cad59ae3805ac430a691f901717a91c216b76e0ff95cc` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

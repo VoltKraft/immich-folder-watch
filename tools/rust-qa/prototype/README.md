@@ -1002,7 +1002,7 @@ original file identities and all five Immich IDs and album memberships.
 
 The hosted [image preparation](pull_immich.py) retries the same pinned
 image after 15, 45 and 90 seconds only for registry rate limits. The
-server image gets one further attempt after 180 seconds. A failed
+server and PostgreSQL images get one further attempt after 180 seconds. A failed
 download stops preparation before the desktop test. A completed
 download provides no evidence of an application launch.
 

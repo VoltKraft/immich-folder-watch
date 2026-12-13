@@ -20,10 +20,10 @@ class ImagePullTests(unittest.TestCase):
             self.assertEqual(call.args[0], ["docker", "pull", "--quiet", pull_immich.SERVER])
         sleep.assert_called_once_with(15)
 
-    def test_persistent_rate_limit_fails(self, run, sleep):
+    def test_valkey_keeps_the_shorter_limit(self, run, sleep):
         run.return_value = subprocess.CompletedProcess([], 1, stderr="429 Too Many Requests")
         with self.assertRaises(subprocess.CalledProcessError):
-            pull_immich.pull(pull_immich.DATABASE)
+            pull_immich.pull(pull_immich.REDIS)
         self.assertEqual(run.call_count, 4)
         self.assertEqual(sleep.call_count, 3)
 
@@ -39,6 +39,21 @@ class ImagePullTests(unittest.TestCase):
         run.return_value = subprocess.CompletedProcess([], 1, stderr="429 Too Many Requests")
         with self.assertRaises(subprocess.CalledProcessError):
             pull_immich.pull(pull_immich.SERVER)
+        self.assertEqual(run.call_count, 5)
+        self.assertEqual(sleep.call_count, 4)
+
+    def test_database_recovers_after_four_rate_limits(self, run, sleep):
+        limited = subprocess.CompletedProcess([], 1, stderr="error pulling image configuration: toomanyrequests")
+        run.side_effect = [limited] * 4 + [subprocess.CompletedProcess([], 0)]
+        pull_immich.pull(pull_immich.DATABASE)
+        self.assertEqual(sleep.call_args_list, [call(15), call(45), call(90), call(180)])
+        self.assertEqual([attempt.args[0] for attempt in run.call_args_list],
+                         [["docker", "pull", "--quiet", pull_immich.DATABASE]] * 5)
+
+    def test_database_exhausts_the_extra_attempt(self, run, sleep):
+        run.return_value = subprocess.CompletedProcess([], 1, stderr="429 Too Many Requests")
+        with self.assertRaises(subprocess.CalledProcessError):
+            pull_immich.pull(pull_immich.DATABASE)
         self.assertEqual(run.call_count, 5)
         self.assertEqual(sleep.call_count, 4)
 

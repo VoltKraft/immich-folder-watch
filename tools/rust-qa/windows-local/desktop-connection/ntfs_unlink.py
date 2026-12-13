@@ -54,9 +54,13 @@ LINK_TESTS = {
                         'interrupted_publication_requires_exactly_two_names_of_the_same_object'),
 }
 # The WAL comparison supplements the standalone control only for this candidate.
-WAL_IMPORT_REVISIONS = {'78c476695b51adba2a429bcdaad1e8462fb63ecc'}
+WAL_IMPORT_REVISIONS = {
+    '9ada748036edc4e6d6feb8ef838fb05e4ac2767f',
+    '78c476695b51adba2a429bcdaad1e8462fb63ecc',
+}
 # Pin the package commit after it is built. Keep older results on their original plan.
 LARGE_IMPORT_REVISIONS = {
+    '9ada748036edc4e6d6feb8ef838fb05e4ac2767f',
     '78c476695b51adba2a429bcdaad1e8462fb63ecc',
     '47f0cd280e290d86ebc2d60e041151a46dea7e20',
     'e9d077f76a81cac14e33350b6c82d2c8d582cb66',
