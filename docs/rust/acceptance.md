@@ -38,6 +38,10 @@ Immich retry reported the same packaged x64 worker hash.
 
 The [packaged Linux checks at `6d89e7d4`](../status.md#packaged-linux-tray-and-import-checks-at-6d89e7d4)
 passed all eight tray schedules and the three related lifecycle checks.
+Both [Linux reconstructions](../status.md#linux-reconstruction-and-installed-gnome-checks-at-6d89e7d4)
+matched six hashes each. The single-folder Flatpak retained the profile
+through uninstall. The [local Windows upgrade](../status.md#private-msi-update-to-022071)
+to 0.2.2071 passed on the preceding pair. The current MSI is 0.2.2079.
 The [Windows storage comparison](../status.md#windows-storage-comparison-at-659dcc94)
 passed 40 C# assertions and four restarts at `659dcc94`. Its compiler
 inputs remain unchanged. The new Windows editor still needs its own

@@ -46,6 +46,14 @@ output on any error. The report separates these observations.
   the reviewed build script with each target selection, the original
   archive license with the shipped bytes, and the supplemental authors
   list with the Git blob at the selected revision.
+- Each target's `modifiedSources` indexes changes to compiler inputs by
+  Cargo name and version. Check both `compilerTree.transformations` and
+  `verifiedReconstruction`. Either can occur alone. The comparison
+  matches the reconstruction receipt to the text embedded in SPDX
+  `sourceInfo` by [the portable notice generator](../portable_notices.py).
+  Each entry keeps the original archive hash, compiler tree, existing
+  conclusion and full manifest row hash. The index includes records
+  with a conclusion, so count open records only in `openCargo`.
 - `comparisons` covers the six pairs of unresolved Cargo inventories.
   Shared records must agree, except for the verified target selection
   in ring. All their shared texts must have identical hashes.
@@ -54,6 +62,16 @@ output on any error. The report separates these observations.
   Use the key in each original `manifest.json` for the file-level review.
   The per-target row digest uses UTF-8 JSON with sorted keys, no optional
   whitespace, no ASCII escaping of Unicode and no trailing newline.
+
+For example, at `6d89e7d4` the `egui`, `epaint` and `unicode-bidi`
+receipts identify reviewed changes even though their compiler trees
+have no transformation list. `accesskit_unix` and `hyper-util` have
+both forms of evidence. The `base64` transformations cover two
+resources and its existing conclusion remains separate. For an open
+entry, compare `modifiedSources[key].manifestRowSha256` within the target
+to `openCargo[key].manifestRowSha256[target]`. This traces recorded
+changes to a packaged manifest. Rebuilding the compiler inputs is a
+separate check.
 
 The [earlier review](../../../../docs/rust/notices-review-8eb2be54.md)
 explains the open conclusions. This comparison checks the evidence

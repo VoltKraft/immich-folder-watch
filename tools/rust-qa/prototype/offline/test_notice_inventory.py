@@ -65,6 +65,41 @@ class NoticeTests(unittest.TestCase):
             audit.cargo_rows(self.manifest, [dict(self.package, checksums=[], downloadLocation=audit.UNKNOWN)])
             self.row.pop('verifiedReconstruction', None)
 
+    def test_receipt_only_and_transformed_sources_keep_target_manifest_hashes(self):
+        receipt = dict(files=2, sha256='c'*64, patchCommit='b'*40)
+        gui = dict(self.row, compilerTree=dict(files=2, sha256='c'*64),
+                   verifiedReconstruction=receipt, sourceInfo='upstream with reviewed changes; '
+                   + json.dumps(receipt, sort_keys=True, separators=(',', ':')))
+        tree = dict(originalSha256='a'*64, transformations=[dict(path='README.md')])
+        filtered = dict(self.row, compilerTree=tree, licenseConcluded='MIT')
+        patched = dict(gui, compilerTree=tree)
+        packages = dict(gui=gui, patched=patched, filtered=filtered, original=self.row)
+        before = copy.deepcopy(packages)
+        changed = audit.modified_sources(packages)
+        self.assertEqual(packages, before)
+        self.assertEqual(set(changed), {'gui', 'patched', 'filtered'})
+        self.assertEqual(changed['filtered']['licenseConcluded'], 'MIT')
+        self.assertNotIn('verifiedReconstruction', changed['filtered'])
+        self.assertEqual(changed['filtered']['compilerTree'], tree)
+        self.assertEqual(changed['patched']['compilerTree'], tree)
+        open_rows = audit.worksheet({'linux-x64': ({'gui': gui, 'patched': patched}, self.hashes)})
+        for key in open_rows:
+            self.assertEqual(changed[key]['licenseConcluded'], audit.UNKNOWN)
+            self.assertEqual(changed[key]['verifiedReconstruction'], receipt)
+            self.assertEqual(changed[key]['manifestRowSha256'], open_rows[key]['manifestRowSha256']['linux-x64'])
+        self.assertNotEqual(changed['gui']['manifestRowSha256'], changed['patched']['manifestRowSha256'])
+
+    def test_modified_sources_refuse_missing_or_conflicting_receipts(self):
+        source = 'upstream with reviewed changes; {"files":2}'
+        for row in [dict(self.row, sourceInfo=source),
+                    dict(self.row, verifiedReconstruction=dict(files=2)),
+                    dict(self.row, sourceInfo=source, verifiedReconstruction=dict(files=3))]:
+            with self.subTest(row=row), self.assertRaisesRegex(ValueError, 'reconstruction'):
+                audit.modified_sources({'example v1': row})
+        tree = dict(originalSha256='c'*64, transformations=[dict(path='README.md')])
+        with self.assertRaisesRegex(ValueError, 'modified source archive'):
+            audit.modified_sources({'example v1': dict(self.row, compilerTree=tree)})
+
     def test_excerpt_bytes_and_protocol_text_are_bound_to_this_row(self):
         audit.check_texts('example', self.row, self.hashes)
         with self.assertRaisesRegex(ValueError, 'source excerpts'):

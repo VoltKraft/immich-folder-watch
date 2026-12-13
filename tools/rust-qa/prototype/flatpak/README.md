@@ -545,6 +545,13 @@ installed files and sandbox permissions after reimporting the bundle.
 
 ## Exercise an installed update
 
+Use `--mode single-folder` for a normal candidate launch. The separate
+`--mode denied` control reproduces the session bus refusal in the
+original `bcd0876` bundle. It expects the old editor to exit with
+`ServiceUnknown` within 20 seconds. An editor that stays open will
+time out in that control. Use the ordinary launch and update trials
+to verify its window, second activation, transfers and exit.
+
 On the x64 GNOME QA host, use two bundles and their adjacent `build.json`
 files. The harness starts a private GNOME Shell, session bus and Immich
 server, installs both versions in sequence and checks the retained profile.

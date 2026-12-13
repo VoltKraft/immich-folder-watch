@@ -136,6 +136,37 @@ def cargo_rows(manifest, packages):
     return unresolved
 
 
+def manifest_row_sha256(row):
+    """Hash the complete portable manifest record, including fields omitted from the worksheet."""
+    return sha(json.dumps(row, sort_keys=True, ensure_ascii=False, separators=(',', ':')).encode())
+
+
+def modified_sources(packages):
+    """Keep both forms of compiler source changes for each target, regardless of SPDX conclusion."""
+    result = {}
+    for key, row in packages.items():
+        tree = row.get('compilerTree', {})
+        # portable_notices.source_record embeds the reconstruction receipt in SPDX sourceInfo.
+        # The GUI records have this receipt but no compilerTree.transformations list.
+        _, marker, payload = row['sourceInfo'].partition(' with reviewed changes; ')
+        if marker or 'verifiedReconstruction' in row:
+            receipt = row.get('verifiedReconstruction')
+            require(marker and isinstance(receipt, dict) and receipt
+                    and payload == json.dumps(receipt, sort_keys=True, separators=(',', ':')),
+                    'Different reconstruction in SPDX sourceInfo for ' + key)
+        if not marker and not tree.get('transformations'):
+            continue
+        require(tree and row.get('archiveSha256')
+                and tree.get('originalSha256', row['archiveSha256']) == row['archiveSha256'],
+                'Different modified source archive for ' + key)
+        evidence = dict(archiveSha256=row['archiveSha256'], compilerTree=tree,
+                        licenseConcluded=row['licenseConcluded'], manifestRowSha256=manifest_row_sha256(row))
+        if marker:
+            evidence['verifiedReconstruction'] = row['verifiedReconstruction']
+        result[key] = evidence
+    return result
+
+
 def inspect(raw, platform, revision, target, files):
     notices = members(raw)
     manifest_raw = notices.pop('manifest.json')
@@ -161,6 +192,7 @@ def inspect(raw, platform, revision, target, files):
     summary = dict(noticesSha256=sha(raw), manifestSha256=sha(manifest_raw), spdxSha256=sha(spdx),
                    namespace=namespace, notices=len(notices), openPackages=opened, totalOpen=sum(opened.values()),
                    cargoPackages=len(manifest['packages']), ring=ring,
+                   modifiedSources=modified_sources(manifest['packages']),
                    sourceAttributions=sum('sourceAttributions' in r for r in rows.values()),
                    protocolGrants=sum('protocolGrants' in r for r in rows.values()))
     return summary, (rows, manifest['notices'])
@@ -264,8 +296,7 @@ def worksheet(records):
                 declared=row['licenseDeclared'], selected=row['reviewedTopLevelLicense'],
                 notices=len(row['notices']), attributedSources=len(row.get('sourceAttributions', {})),
                 protocolGrants=len(row.get('protocolGrants', {})), manifestRowSha256={}))
-            data = json.dumps(row, sort_keys=True, ensure_ascii=False, separators=(',', ':')).encode()
-            record['manifestRowSha256'][platform] = sha(data)
+            record['manifestRowSha256'][platform] = manifest_row_sha256(row)
     return result
 
 

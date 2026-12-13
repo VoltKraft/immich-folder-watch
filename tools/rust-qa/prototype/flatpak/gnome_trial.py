@@ -739,7 +739,8 @@ if __name__ == '__main__':
         inside(sys.argv[2] if len(sys.argv)>2 else None)
     else:
         parser = argparse.ArgumentParser(description=__doc__)
-        parser.add_argument('--mode', choices=('preflight','denied','update','single-folder','login-control','login-profiles',*WRITER_MODES,*REPAIR_MODES), required=True)
+        parser.add_argument('--mode', choices=('preflight','denied','update','single-folder','login-control','login-profiles',*WRITER_MODES,*REPAIR_MODES), required=True,
+                            help='Use single-folder for candidate startup. Only the historical bcd0876 control should exit with ServiceUnknown in denied mode.')
         parser.add_argument('--development-worker', type=Path, help='run a separate development worker in the private Flatpak for writer-cleanup only')
         parser.add_argument('--expect-stale-edit', action='store_true',
                             help='reproduce a missed edit with restored mtime after disabling cleanup')

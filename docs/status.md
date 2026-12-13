@@ -4143,6 +4143,57 @@ in the prototype archive.
   The 75 supervisor and 68 MSI tests passed. A native guest comparison
   remains separate from the media preparation.
 
+### Private MSI update to 0.2.2071
+
+On the local x64 VM a fresh 3,072 MiB Windows Server 2025 guest
+used a new encrypted disk, NTFS and the standard desktop account.
+The [installer comparison](../tools/rust-qa/windows-local/desktop-connection/README.md#test-the-two-private-x64-candidate-installers)
+installed and repaired 0.2.2061. Both the running editor and a lone
+worker blocked the update with 1603. After Quit, upgrade to 0.2.2071,
+repair and uninstall returned zero. All three transfers survived.
+The verifier matched the cabinet files and both result channels,
+confirmed guest shutdown, disk and key removal, scratch cleanup and
+release of the guest slot. This result belongs to `659dcc94`.
+`checks/win-msi-update-01/verified.json` has SHA-256
+`7709fb95ca737e7984757ff896f596eabd33914d3afcde2494ac5c6bef66f6e8`.
+
+### Linux reconstruction and installed GNOME checks at 6d89e7d4
+
+The [archive rebuild](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49127073726)
+and [native link capture](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49127073731)
+each matched all six original hashes. The local SQLite and ring object
+comparison, Fiat source review and all 12 assembly regenerations passed.
+The [notice worksheet](../tools/rust-qa/prototype/offline/notice-inventory.md)
+matches 916 open target records across the four manifests. Its new
+index includes 22 modified-source records across those targets, with
+18 open records and four existing MIT resource records. Twelve tests
+passed. The index matched the same source records at `659dcc94`.
+
+The isolated Linux worker passed nine native watch, cleanup and
+polling trials. Live and manual scans kept the original while a writer
+held it, processed the equal-time change and restarted quietly. On
+GNOME, all six notification trials passed. The second notification
+replaced ID 1 after 300.4 seconds. Both orders of access and sync errors
+opened the corresponding details.
+
+The first `--mode denied` invocation used the current bundle and timed
+out waiting for a historical failure. The [correct control](../tools/rust-qa/prototype/flatpak/README.md#exercise-an-installed-update)
+at `bcd0876` reproduced the expected `ServiceUnknown` exit. The current
+installed Flatpak passed both single-folder sessions with one transfer
+and retained the profile after uninstall. The stock and comparison
+Documents portals both missed a writer on the backing file in the lease
+probe. In both installations the packaged worker kept the original,
+recognized the edit with restored mtime and restarted without a repeat.
+
+| Local evidence under `checks/` | SHA-256 |
+| --- | --- |
+| `hosted-49127073731/native_provenance.json` | `ed6d8168ce212fa2ff6c9e4b40cdc6b02394e81724ca102b23f369e70bc983d4` |
+| `hosted-49127073731/fiat_sources.json` | `0163faa4a908a1436a06c887b5d1e7307c9a5ba0296a8ebbe2a4e931f88ab48b` |
+| `hosted-49127073731/assembly_regeneration.json` | `d8ed3569d242a08c0543bb8edd9dabb7e16d71e0b139251e4708d0821709548d` |
+| `notice-worksheet-02/notice-files.json` | `7c1d65899c2497e1517725a35cf29be1b2c18707a97e6bf5bc66273e1b47b454` |
+| `watch-uid-01/evidence.sha256` | `b644495e15356108c45f9b54091ce57ad5eef43e8159d0a45cf0fe35b8b9e30e` |
+| `flatpak-single-01/result.json` | `6b8222d1fa1bab21836549834770fdb65d0b065647c9a7ab2781b2d4141ed8b6` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`
