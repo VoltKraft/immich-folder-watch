@@ -5543,6 +5543,40 @@ to upstream work fall outside the indexed ranges. The checks cover
 originals and packaged bytes. They do not resolve applicable terms,
 linkage or any of the open SPDX conclusions.
 
+### Reconnect timing in the reference tests
+
+The [Ubuntu CI test](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49151733058/job/151199924877)
+failed in RealtimeClient_StopDuringReconnectPreventsLaterConnections
+at `2ed77f70`. A rerun passed. The same test failed locally on its
+second attempt with the repository's .NET 10.0.401 SDK and cached
+packages. A diagnostic copy received the WebSocket request after 904 ms
+and found another TCP connection already pending before Stop. The
+original test used a 100 ms timeout and treated every subsequent accept
+as evidence of a post-stop connection.
+
+The [reference test](../src/ImmichFolderWatch.Tests.Core/Immich/RealtimeTransportSecurityTests.cs)
+now arms the listener before disconnecting, waits for a real request and
+requires an empty backlog before Stop. The attempt timeout is two seconds.
+It rejects any new connection for three seconds after Stop and still
+checks the disconnected socket. No shipping runtime code changed.
+
+All twelve isolated repetitions passed. The desktop user could not add
+an inotify watch even on a new temporary directory (errno 28). The full
+run under that user passed 548 tests and failed 26 in the filesystem
+watcher suite. With the same Release assembly under UID 65532, all five
+focused cases passed. The first container run passed 566 tests and
+skipped eight for lack of a D-Bus daemon. Seven of those failed when
+the separate daemon lacked an account entry. All eight passed with a
+private daemon and synthetic account. The full rerun passed 574 of 574
+with no skips. Evidence below is in the `47f0cd28` test directory,
+using the `2ed77f70` reference sources plus this test change.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `stop-reference-07/core.log` | `938aadce06fa9557b1252665d62ceeca4aa43d00c19567d5743d304b429c8784` |
+| `stop-reference-uid-01/full-02.log` | `a7705a766d7f53453a7d3fa8ae536afe19f76bf9d0518a3f166c4250c92538ed` |
+| `stop-reference-uid-01/summary.json` | `f191c79360ec377b35b238fb2314f46e88fbc1cdb35183553d909400d52bc4d4` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`
