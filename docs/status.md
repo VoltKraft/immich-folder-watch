@@ -5217,6 +5217,37 @@ Repeat the [archive comparison](../tools/rust-qa/prototype/offline/notice-invent
 on the successor. Expect thirteen supplemental port and adaptation
 files on Linux and ten on Windows. The 271 SPDX decisions remain open.
 
+### Native package reconstructions and GNOME permissions at e1b3b728
+
+The [Linux x64 archive replay](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49147591658)
+and [native object replay](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49147591589)
+at `d09e318a` each matched all six original input and output hashes,
+including the portable program, Flatpak and receipt. The SQLite, ring
+and Fiat comparisons passed for both applications. All twelve assembly
+outputs matched. Both [Windows x64 reference links](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49147591708)
+matched the original executables and receipt bytes. These are hosted
+compiler checks. Separate private Windows guest runs remain necessary.
+
+Another 16 private GNOME trials passed. They exercised the native
+chooser, startup, logs, appearance, tray and permission changes.
+For both `asset.read` and `asset.download` refusal, the required change
+kept the original watcher and YAML. Each profile reopened with one
+mapping and local cleanup disabled. Two more checks compared an
+explicit direct selection after error 38 in the stock portal with
+a private portal supporting file locks. Both showed the original
+directory upon reopening and uploaded the same synthetic bytes.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `hosted-49147591589/native_provenance.json` | `eaae5eab74397238d6739b6d2a707624287f60f10c6b283238babf94db143059` |
+| `hosted-49147591589/fiat_sources.json` | `d9126afa8e14873e202e72996787a57e50b2c89f2f40308eac75759beb8574b7` |
+| `hosted-49147591589/assembly_regeneration.json` | `b07e6d208892bd97dec3dbe1bdcc1945419fe48fed733850937ec45c95034832` |
+| `hosted-49147591708/worker.zip` | `98548a947320ef4183dc57f43762ef213c4a188fd681ed0905e3cd537f19a85e` |
+| `hosted-49147591708/desktop.zip` | `55a4a7b1c25ae733fe33df6f31f0608f2de6aeb9f704efa403b0ab54db95e31a` |
+| `gnome-more-01.sha256` | `089a7025d331516042212961c70a4809ab8b60d4b237095162c45c4a804fd129` |
+| `gnome-grant-stock-01/result.json` | `ea0d804f476b43cce3989c8f702a508e09d80dbb1e677674a5c326ef95e8419b` |
+| `gnome-grant-flock-01/result.json` | `24b49b68cf32fdf6d9a12431c24790814fd2377e333bba5b4f05042fadcde7c1` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`
