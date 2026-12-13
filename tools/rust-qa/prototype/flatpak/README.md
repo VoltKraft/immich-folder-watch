@@ -181,6 +181,20 @@ and [ordered writer updates](../../../../rust/apps/immich-folder-watch/src/flatp
 Extend the transition tests before building a separate helper from that
 follow-up commit with the qualified Ubuntu x64 compiler.
 
+For the original `448d53b9` inputs, [helper_pins.py](helper_pins.py)
+repeats these checks and writes a proposed diff for review. Obtain the
+receipt hash from the independently authenticated Actions ZIP. The
+generator refuses a change to the original helper source or sandbox
+policy. It only creates a new file at the requested output path.
+
+```sh
+python3 -B tools/rust-qa/prototype/flatpak/helper_pins.py \
+  --revision "$full_revision" --receipt-sha256 "$receipt_sha256" \
+  --archive "$portable_tar_gz" --bundle "$original_flatpak" \
+  --notices "$review/inventory.json" --output "$proposed_patch"
+git apply --check "$proposed_patch"
+```
+
 ```sh
 python3 -B tools/rust-qa/prototype/build_linux.py "$helper_revision" \
   --ubuntu --host-only --output "$helper_directory"

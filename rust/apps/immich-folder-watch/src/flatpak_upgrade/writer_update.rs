@@ -1,6 +1,7 @@
 //! Advance the already imported profile under its existing marker lease.
 //! The first release stops writing as soon as returning.json is published.
 //! Later releases select their grant by its authenticated commit and worker.
+use super::super::QA_448D53B9_PROFILE_PACKAGE;
 use super::super::{
     ALBUM_SELECTION_PROFILE_PACKAGE, CURRENT_PROFILE_PACKAGE, D5D06CB0_PROFILE_PACKAGE,
     PORTAL_PATH_PROFILE_PACKAGE, PROFILE_METADATA, PROFILE_PACKAGE, Package, REF, check_images,
@@ -52,6 +53,7 @@ const APPROVED: &[Package] = &[
     ALBUM_SELECTION_PROFILE_PACKAGE,
     PORTAL_PATH_PROFILE_PACKAGE,
     CURRENT_PROFILE_PACKAGE,
+    QA_448D53B9_PROFILE_PACKAGE,
 ];
 
 fn grant(record: &Value, from: &Package, to: &Package, state: &str) -> Value {
@@ -462,6 +464,7 @@ mod tests {
     fn advance_only_to_the_authenticated_writer_after_an_installed_update() {
         verify_installed_update(ALBUM_SELECTION_PROFILE_PACKAGE, PORTAL_PATH_PROFILE_PACKAGE);
         verify_installed_update(PORTAL_PATH_PROFILE_PACKAGE, CURRENT_PROFILE_PACKAGE);
+        verify_installed_update(CURRENT_PROFILE_PACKAGE, QA_448D53B9_PROFILE_PACKAGE);
     }
 
     fn verify_installed_update(from: Package, to: Package) {
