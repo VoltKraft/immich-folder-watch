@@ -225,11 +225,16 @@ jobs:
           name: windows-linked-${{ matrix.arch }}-${{ github.sha }}
           path: artifacts/linked
 
-      - name: Verify the MSI transaction and inventory every installed file
+      - name: Verify upgrade detection, process refusal and every installed file
         shell: bash
         run: |
+          python3 -B -m unittest discover -s tools/rust-qa/prototype/msi -p test_inventory.py
           jq -e --arg revision "$GITHUB_SHA" --arg arch "$ARCH" \
             '.revision == $revision and .architecture == $arch
+             and .processGuard.revision == $revision and .processGuard.architecture == $arch
+             and .processGuard.target == .target
+             and .processGuard.sha256 == .processGuard.repeatedSha256
+             and .processGuard.export == "IfwObserveProcesses" and .processGuard.property == "IfwPrototypeOpen"
              and .experimental == ($arch == "arm64")
              and .target == (if $arch == "arm64" then "aarch64-pc-windows-msvc" else "x86_64-pc-windows-msvc" end)' \
             artifacts/linked/build.json
