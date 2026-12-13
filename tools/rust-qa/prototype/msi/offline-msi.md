@@ -19,6 +19,34 @@ Linux can reproduce the WiX XML and package UUID. The last step requires
 native Windows, WiX 6.0.2 for .NET Framework and Windows Installer's
 summary-information API in `msi.dll`.
 
+## Independent event message comparison
+
+The current driver adds a native check before the MSI build. It uses the
+restored revision's [message builder](../../platform-logs/build_message_dll.py)
+to compile `Messages.mc` in a separate guest directory. The private Rust
+toolchain moves into that checkout's `artifacts/rust/toolchain` directory.
+The driver checks the SHA-256 values of the staged x64 `mc.exe`, `rc.exe`
+and `rust-lld.exe` against the authenticated message compiler receipt
+before invoking the builder. The builder reads the original Git blob and
+checks the generated message table without loading the DLL.
+
+The rebuilt DLL must match the original byte for byte. The complete JSON
+receipt must also match after substituting just the three verified tool
+paths for their hosted locations. This covers the source and converted
+input, command lines, compiler and SDK versions, tool hashes and parsed
+resource. A mismatch stops the trial before MSI assembly. The MSI builder
+still consumes the original read-only payload, including the hosted
+receipt whose digest contributes to the package code.
+
+For a new control using this driver, retain the single `IFW-MSI-MESSAGE`
+JSON line in `returned/stdout.log` beside the MSI comparison. Check the
+revision, DLL and original receipt digests against `build.json`, the tool
+digests against `message-resource/compiler.json` and
+`matchedExceptToolPaths: true`. The rebuilt receipt's hash can differ
+because its paths are local to the guest. The synthetic host checks in
+[`test_offline_msi.py`](test_offline_msi.py) exercise failures in the tool,
+receipt, DLL and assembly checks. A native guest run is still required.
+
 ## Archived inputs
 
 | Revision | MSI version | Original Windows run | Disc directory under `local-1213/checks/` |
@@ -26,10 +54,12 @@ summary-information API in `msi.dll`.
 | `77569b9fdd139e4f13fece40d4d0cf8a87a6ce1e` | 0.2.1948 | [49057694082](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49057694082) | `msi-offline-02` |
 | `dab7a4d5637924fb013f96e0e300b31bbb11ae06` | 0.2.1965 | [49061683255](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49061683255) | `msi-control-prep` |
 
-Both controls use the same verified PowerShell bootstrap. The 0.2.1948
-preparation stages the original Python driver from Git commit `54b2613e`
-after checking its digest. Omitting `--revision` during preparation or the
-value after `--msi-only` on the supervisor retains this original control.
+Both controls use the same verified PowerShell bootstrap. They predate the
+independent event message comparison and reuse the original message DLL.
+Preparation verifies the archived Python driver from Git commit `54b2613e`
+for 0.2.1948 and `53c8d1c9` for 0.2.1965 against each original disc's
+driver digest. Omitting `--revision` during preparation or the value after
+`--msi-only` on the supervisor retains the 0.2.1948 control.
 
 For 0.2.1965 the payload, linked and final archives matched the
 [retained Actions checksums](../../../../docs/rust/candidate-dab7a4d5.sha256).

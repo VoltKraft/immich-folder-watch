@@ -4,7 +4,7 @@ from dataclasses import dataclass
 import hashlib
 import json
 import os
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 import shutil
 import subprocess
 import sys
@@ -16,6 +16,8 @@ HERE = Path(__file__).resolve().parent
 PORTABLE = 'immich-folder-watch-windows-x64.zip'
 MESSAGE = 'message-resource/ImmichFolderWatchMessages.dll'
 COMPILER = 'message-resource/compiler.json'
+TARGET = 'x86_64-pc-windows-msvc'
+SDK = '10.0.26100.0'
 BOOTSTRAP = '43971a97d9c27e26250ef691c3a03a81dcc29812dabcc9f645d909154b99e71b'
 
 
@@ -48,7 +50,9 @@ UPDATE_1965 = Control(
     payload='a35fd4118396f9645c02f7307819c105eac89700d4f4e938b94d17d303a88465',
     portable='3f5ac0af6bcea75c10fb265c882e1a905ce873cca226298662495fb2d8fc1393',
     installer='3e5a4490672dc6015ab6a664a424b008bf5df647857e415df917db96730d40ce',
-    receipt='0a75f092a6e7fee82c5d37e9a3259c9164e2f555a9df324e026c43bb502db1e3')
+    receipt='0a75f092a6e7fee82c5d37e9a3259c9164e2f555a9df324e026c43bb502db1e3',
+    archived_driver=('53c8d1c9c71321d2ab8a6fc4c8e5674bb9559fdd',
+                     '6de68aa9839624c9b2dccefcf66569a2891b8d7838a1f0266af301a723dc18dc'))
 CONTROLS = {control.revision: control for control in (ORIGINAL, UPDATE_1965)}
 
 # This subprocess imports from the detached candidate tree rather than the
@@ -181,6 +185,48 @@ def selected_control(manifest):
     return control
 
 
+def rebuild_messages(work, project, tools, control):
+    """Rebuild the event resource separately, leaving the authenticated MSI inputs untouched."""
+    original = HERE / 'payload'
+    receipt = json.loads((original / COMPILER).read_bytes())
+    sdk = tools / 'sdk/bin' / SDK / 'x64'
+    toolchain = project / 'artifacts/rust/toolchain'
+    paths = {'mc.exe': sdk / 'mc.exe', 'rc.exe': sdk / 'rc.exe',
+             'rust-lld.exe': toolchain / 'lib/rustlib' / TARGET / 'bin/rust-lld.exe'}
+    if (receipt['revision'] != control.revision or receipt['target'] != TARGET
+            or receipt['windowsSdkVersion'] != SDK or receipt['vcToolsVersion'] != control.vc_tools_version
+            or set(receipt['tools']) != set(paths) or receipt['dll']['name'] != Path(MESSAGE).name):
+        raise ValueError('Wrong Windows message compiler receipt')
+    check(original / MESSAGE, receipt['dll']['sha256'])
+    # The original builder looks up Rust in its checkout and the SDK tools on PATH.
+    # Relocate the private extracted compiler once, on the same disposable NTFS volume.
+    toolchain.parent.mkdir(parents=True, exist_ok=True)
+    (tools / 'rust').rename(toolchain)
+    os.environ['PATH'] = str(toolchain / 'bin') + os.pathsep + os.environ['PATH']
+    for name, path in paths.items():
+        record = receipt['tools'][name]
+        hosted = PureWindowsPath(record['path'])
+        if not hosted.is_absolute() or hosted.name != name:
+            raise ValueError('Unexpected original message tool path: ' + name)
+        check(path, record['sha256'])
+        record['path'] = str(path.resolve(strict=True))
+    output = work / 'message-resource'
+    subprocess.run([sys.executable, '-B', 'tools/rust-qa/platform-logs/build_message_dll.py',
+                    '--revision', control.revision, '--target', TARGET, '--output', output],
+                   cwd=project, check=True)
+    # Only the three specific tool locations may differ. The source, transformed
+    # input, tool bytes, compiler versions, command lines and parsed PE must agree.
+    if json.loads((work / COMPILER).read_bytes()) != receipt:
+        raise ValueError('Rebuilt Windows message compiler receipt differs')
+    if (work / MESSAGE).read_bytes() != (original / MESSAGE).read_bytes():
+        raise ValueError('Rebuilt Windows message DLL differs')
+    print('IFW-MSI-MESSAGE', json.dumps(dict(
+        revision=control.revision, dllSha256=receipt['dll']['sha256'],
+        originalReceiptSha256=digest(original / COMPILER), rebuiltReceiptSha256=digest(work / COMPILER),
+        toolSha256={name: row['sha256'] for name, row in receipt['tools'].items()},
+        matchedExceptToolPaths=True), sort_keys=True), flush=True)
+
+
 def rebuild(work):
     """Run only after the guest bootstrap checked the original read-only inputs."""
     if sys.platform != 'win32' or {p.name for p in work.iterdir()} != {'python'}:
@@ -190,14 +236,16 @@ def rebuild(work):
     with zipfile.ZipFile(HERE / 'tools.zip') as archive:
         archive.extractall(tools)
     system = Path(os.environ['SystemRoot'])
-    programs = (tools / 'rust/bin', tools / 'vc/bin/Hostx64/x64', tools / 'sdk/bin/10.0.26100.0/x64',
+    programs = (tools / 'rust/bin', tools / 'vc/bin/Hostx64/x64', tools / 'sdk/bin' / SDK / 'x64',
                 tools / 'git/cmd', work / 'python', system / 'System32', system)
     os.environ.update(PATH=os.pathsep.join(map(str, programs)),
                       GIT_CONFIG_NOSYSTEM='1', GIT_CONFIG_GLOBAL='NUL', CARGO_NET_OFFLINE='true',
-                      WINDOWSSDKDIR=str(tools / 'sdk'), WINDOWSSDKVERSION='10.0.26100.0',
+                      WINDOWSSDKDIR=str(tools / 'sdk'), WINDOWSSDKVERSION=SDK,
                       VCTOOLSVERSION=control.vc_tools_version, TMP=str(work), TEMP=str(work))
     project = work / 'project'
     restore(HERE / 'project.pack', project, control)
+    if control.archived_driver is None:
+        rebuild_messages(work, project, tools, control)
     result = work / 'rebuilt'
     subprocess.run([sys.executable, '-B', 'tools/rust-qa/prototype/msi/candidate.py', 'x64',
                     control.revision, HERE / 'payload', HERE / 'wix.nupkg', result], cwd=project, check=True)
