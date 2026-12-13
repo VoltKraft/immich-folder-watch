@@ -19,8 +19,8 @@ establish that the Rust release package built successfully.
 
 | Experimental target | Required build | Rust release evidence |
 | --- | --- | --- |
-| Windows ARM64 | ARM64 MSI | [Private build and inventory](candidate-artifacts.md#reserved-name-control-at-6fb3f711) passed at `6fb3f711` |
-| Linux ARM64 | aarch64 Flatpak | [Private build and reimport](candidate-artifacts.md#reserved-name-control-at-6fb3f711) passed at `6fb3f711` |
+| Windows ARM64 | ARM64 MSI | [Private build and inventory](candidate-artifacts.md#early-exit-control-at-5f8f3644) passed at `5f8f3644` |
+| Linux ARM64 | aarch64 Flatpak | [Private build and reimport](candidate-artifacts.md#early-exit-control-at-5f8f3644) passed at `5f8f3644` |
 
 Keep ARM64 test failures, unavailable environments and untested behavior
 visible as diagnostics. They do not block release on their own. Never
@@ -29,6 +29,16 @@ native acceptance. The [Windows ARM64 observations](#deferred-windows-arm64-test
 remain available for follow-up.
 
 ## Candidate build evidence
+
+The [Linux imports and mixed DPI trial](../status.md#linux-import-and-scale-checks-at-5f8f3644)
+passed on `5f8f3644`. That editor exited prematurely on
+[immediate reopening](../status.md#closing-and-reopening-the-wayland-editor)
+and [Quit during login startup](../status.md#login-change-during-quit).
+The local debug editor at `7b453da2` passed both comparisons with the
+packaged worker. Rebuild and repeat on the paired packages. The
+[Windows reader cleanup failure](../status.md#windows-screen-reader-cleanup-at-b97c7ae0)
+left the NVDA product check open. The [hosted reconstructions](../status.md#hosted-reconstructions-of-6fb3f711)
+cover `6fb3f711` only.
 
 The [GNOME package](../status.md#packaged-gnome-tray-checks-at-6fb3f711)
 at `6fb3f711` passed tray restart, Job Notebook, the signed repeat
@@ -2687,6 +2697,14 @@ original report is
 [Windows x64 compiler archives](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46257896577).
 
 #### Linux Digest proxy findings
+
+At [5f8f3644](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49077909637)
+the [Windows result](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49077909637/artifacts/16661252737)
+passed. The [Linux result](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49077909637/artifacts/16661588359)
+failed on the two existing Digest response findings at lines 28 and 29.
+Both analyses completed 40 queries. The SARIF digests, Rust tree and
+241 source hashes matched. The [compatibility decision](../project.md#m-rust-implementation-20261114)
+still applies.
 
 At [6fb3f711](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49075582503)
 the [Windows result](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49075582503/artifacts/16660835550)

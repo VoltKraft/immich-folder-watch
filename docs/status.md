@@ -2038,6 +2038,136 @@ an editor pass on Windows.
 | `orca-en/result.json` | `862e47a25dbf285bce1df5d35e58567543173f718c9ba84891067eeeb1c2848d` |
 | `gnome-key-display/result.json` | `b0a2458d003236bfe31631c03e9e92b4ac33a487b008e1751af3d30d7ce8f261` |
 
+### Windows screen reader cleanup at b97c7ae0
+
+The first standard-user [NVDA trial](../tools/rust-qa/prototype/shipping-handover/windows/screen-reader.md)
+ended with Windows error 5 removing `IAccessible2proxy.dll` from the
+portable reader after Quit. The observer produced no accepted speech
+report. The fresh offline guest acknowledged shutdown after 1,152.8
+seconds. Its encrypted disk, key and scratch directory were removed.
+Host storage error counts stayed unchanged. The SHA-256 of
+`checks/win-nvda-01/installation.json` in the local `b97c7ae0` run is
+`249b88e89169c50031cadf446e97ac8334bf5890f1d6d953837c44cb7a2a6a49`.
+
+At `065d81f2` the guest creates the reader program directory separately
+on the disposable disk. The observer still requires immediate cleanup
+of the log, configuration and both synthetic profiles. Eight host tests
+including PowerShell parsing passed. Repeat on a fresh encrypted disk.
+
+### Linux import and scale checks at 5f8f3644
+
+The [five Linux registration cases](../tools/rust-qa/prototype/shipping-handover/README.md#lose-the-first-registration-during-an-upload)
+passed in private namespaces using the extracted x64 worker.
+The verified predecessor `6fb3f711` refused both offers after a manual
+first import named `ifw-import-42-314`. The updated worker refused a
+new reserved name, accepted the original older directory, refused its
+replacement and retained the files and registration after a second
+import. Both parent choices passed with 4,097 unrelated entries.
+Independent source review found no remaining defect in the three
+corrections through `514a136d` within the reviewed paths. The review
+did not cover the native NTFS behavior of the new package.
+
+The interrupted manual and default imports recovered their corresponding
+originals. Both offline reservations, the unregistered stage and the
+private copy survived. The WAL check preserved every row and row ID and
+refused stale consent. The guided second import from signed 3.0.4 reopened
+four unchanged originals with zero uploads, downloads, pending or failed
+items.
+
+In [GNOME Shell 51.2](../tools/rust-qa/prototype/gnome-mixed-dpi.md)
+the original Wayland editor retained its surface, keyboard focus and
+unsaved text across virtual 1920 × 1080 at 1×, 2560 × 1440 at 2× and
+back. Each edit changed the field pixels. Discard left the saved file
+byte-identical. This covers software rendering on virtual monitors.
+
+| Evidence under `5f8f3644` in `local-1213/checks/` | SHA-256 |
+| --- | --- |
+| `reserved-upgrade/upgrade.json` | `5184e355b1a8dfad01b43850c917d95d5589d668de3a367647e30c3f2f4b2d9e` |
+| `successor-flush.json` | `55758d74c1976a110faea705cdeef230cdb90af337d10a2f424e1cda21b4d55d` |
+| `successor-wal.json` | `f98cf5db6b44c5944ce6498712f8bdbeb5c95398bf93ae81fa2a47ff52915724` |
+| `guided-second/result.json` | `f19f1bbef1bd90c0c218a582021257fe7ab998c6e2f90fb6f1918236e74ee8c7` |
+| `gnome-mixed-dpi-01/result.json` | `ceb47cedef1277a580c5b1d8b998846c63dcbc3bf7a59b102890efb5a9b5fb1b` |
+
+### Closing and reopening the Wayland editor
+
+Independent review found a lost activation between a queued Close and
+Open. The [native comparison](../tools/rust-qa/prototype/gnome-rapid-activation.md)
+confirmed both D-Bus replies at `5f8f3644`. The process exited with
+code 0 before Quit and lost an unsaved album edit. At `34073b24` the
+supervisor takes the next command after destroying the Wayland surface.
+The editor also checks native close requests in minimized or obscured
+windows and prevents a new watcher from starting during shutdown.
+
+The local debug editor at `7b453da2` with the identical packaged worker
+kept the original watcher, D-Bus owner and draft across surfaces 21 and
+137. A synthetic photo produced one upload and one mapping. Only a
+confirmed discard and Quit ended the session. All 86 desktop tests and
+Clippy passed, including the pending login change. The two
+`activation-before-01/result.json` and `activation-after-01/result.json`
+files under the same checks directory have SHA-256
+`9a5cae144e763a0089f1b3c76f500b6aea1da640eee66e15565e754df1fd88e3`
+and `d217fb9329fed075d80ae0142dc89193f1459f06e256952f62f1b4c3e263df68`.
+Repeat with the rebuilt release package.
+
+### Login change during Quit
+
+The [Wayland login trial](../tools/rust-qa/prototype/gnome-login-quit.md)
+delayed the return from a successful flush of the editor's own staging
+file. On `5f8f3644`, Quit stopped the watcher and the process exited with
+code 0 before publishing the entry. Only the temporary file remained.
+
+At `7b453da2` the editor waits for confirmed changes, including removal
+of the previous login entry, and wakes the supervisor on completion.
+Read-only checks of current and retired entries do not hold Quit.
+The local debug editor stopped the watcher before release of the flush,
+published the original file, and quit normally. The next launch showed
+the checked setting and Quit returned 0 again. This test covers portable
+XDG startup. Recheck the Flatpak portal and native Windows shortcut.
+
+The SHA-256 values for `login-before-01/result.json` and
+`login-after-01/result.json` under the same checks directory are
+`6141d205b9e476df5ecf909dd013ed5b07d54e1acfec5443213562e90bce5ceb`
+and `ed490b7e8698e568d61cda990ef806238df4fca1a898cbcc6efdb00f6275a15d`.
+
+### Hosted reconstructions of 6fb3f711
+
+The [Ubuntu comparison](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49077905626)
+and [linked object inventory](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49077905602)
+at `5f8f3644` reproduced the six recorded digests of the previous
+`6fb3f711` source archive, including the portable package, Flatpak and
+build receipt. Local verification matched the original editor, worker,
+compiler receipt and native object index. The original host had 32
+packages absent from the reconstruction host, which had 28 additional
+packages. The 1,197 common packages had identical versions.
+
+The [Windows x64 reference build](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49077905579)
+matched the original worker and editor images and both raw compiler
+receipts. The verified indexes contain 173 and 166 inputs respectively.
+For `5f8f3644` local offline input preparation reconstructed the Windows
+source graph under `artifacts/rust/prototype/5f8f364/offline/windows-current/`.
+This is separate from the disconnected Windows build and MSI exercise.
+
+### Private package control at 5f8f3644
+
+All [20 original archives](rust/candidate-artifacts.md#early-exit-control-at-5f8f3644)
+matched Actions. Both experimental ARM64 builds passed. The x64 MSI
+0.2.2010 and portable ZIP matched. The comparison rejected four altered
+receipts. The host accepted the two archived installer input pairs
+from 0.2.2002 and 0.1.4. No installation result is implied. The
+independent Linux inventory reimported the Flatpak and matched its
+13 files. The SHA-256 of `checks/independent-inventory.json` is
+`cb2aa6ca693ee08d6072f7b2120f55d99c79192630da5a167e42be861ed752bd`.
+
+The [reference CI](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49077909624)
+passed. The [Linux CodeQL gate](rust/acceptance.md#linux-digest-proxy-findings)
+remains red on the two open Digest findings. The local tool suite
+ran 224 tests with five skips after the isolated test GPG agent was
+available. The four Windows observer suites ran 35, 64, 71 and 124
+tests. The skipped reserve check passed separately on a private 8 MiB
+tmpfs. Independent review of `34073b24` and `7b453da2` found no further
+blocker within the desktop shutdown paths examined. Build all packages
+again for these corrections and keep the native release checks open.
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

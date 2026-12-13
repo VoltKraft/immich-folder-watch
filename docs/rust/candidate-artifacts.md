@@ -1,5 +1,29 @@
 # Private Rust candidate artifacts
 
+## Early exit control at 5f8f3644
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49077905652)
+and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49077905678)
+passed at `5f8f36445e48589207b4bf9781de56e44281070e`.
+All [20 original archives](candidate-5f8f3644.sha256) matched Actions.
+Both installer inventories and both Flatpak reimports passed.
+The [Linux registration and scale checks](../status.md#linux-import-and-scale-checks-at-5f8f3644)
+passed. Use this version to reproduce [lost activation](../status.md#closing-and-reopening-the-wayland-editor)
+and the [interrupted login change](../status.md#login-change-during-quit).
+
+| Private package | SHA-256 |
+| --- | --- |
+| Windows x64 MSI 0.2.2010 | `610f13ae085091ff4dfcbecf5f10e5faca16641d04a0dd4acff0049221367c02` |
+| Windows ARM64 MSI 0.2.2010 (experimental) | `e65f84bfcc467bf63d516cc98de6086ce6813e330bc26ed3f241168350c06fcb` |
+| Linux x64 Flatpak | `ab7f302c9f70395dad616bd7447f13ad1fda8303e31b8f99416e073ccd5460e9` |
+| Linux ARM64 Flatpak (experimental) | `3f9322bf3ce9c4f4032ff1ed622b7fbfabc9367acf1cbef191cf40aaa667facc` |
+
+The [x64 workspace](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49077905586/artifacts/16660549169)
+matched SHA-256 `457c0e31d827818bea47b56b20cdfb514b26451a7b795d0c16c0efbf904aa95b`.
+The portable ZIP matched `7a919090eb62bae9b1464e4fe2f05bce974759b8b9601efabdef5678d5f73865`.
+Use x64 ProductCode `{1988C3C1-1633-5582-A07C-D40FE72DA7B4}` and
+the authenticated 0.2.2002 and 0.1.4 predecessors on separate guests.
+
 ## Reserved name control at 6fb3f711
 
 The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49075588559)

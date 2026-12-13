@@ -1,5 +1,16 @@
 # Private x64 candidate checks
 
+Use `5f8f3644` as the [early exit control](../status.md#closing-and-reopening-the-wayland-editor).
+On the next shared release revision, run the [Close and Open pair](../../tools/rust-qa/prototype/gnome-rapid-activation.md)
+and [Quit during login startup](../../tools/rust-qa/prototype/gnome-login-quit.md).
+Check the draft, original watcher and new upload on Wayland, then check
+the login file after restart. Move the [same window between scales](../../tools/rust-qa/prototype/gnome-mixed-dpi.md).
+On both desktops check closing a minimized editor and Quit with a connection
+check still pending. Verify tray, Job Notebook, login, resource limits and
+the repeat import on the exact pair. The [first Windows reader attempt](../status.md#windows-screen-reader-cleanup-at-b97c7ae0)
+did not establish a speech result. Check profile cleanup separately from
+the program directory on the disposable disk.
+
 The [0.2.2002 packages](candidate-artifacts.md#reserved-name-control-at-6fb3f711)
 predate the [manual-name correction](../status.md#reserved-first-import-names-and-old-profiles).
 On the next package repeat all five Linux first-import cases including
