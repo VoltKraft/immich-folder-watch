@@ -9,6 +9,7 @@ import zipfile
 
 import linked_inputs as linked
 import ucrt_codeview as cv
+import ucrt_data
 from inventory import ACTION_IMAGES, build, require, sha
 
 
@@ -70,6 +71,24 @@ def text_sections(obj):
         yield i+1, obj[raw:raw+size], offsets
 
 
+def equivalent_sections(obj, sections, matches):
+    """Require the original bytes and complete relocation records of every candidate."""
+    if len(matches) < 2:
+        return None
+    copies = set()
+    for index, data, _ in sections:
+        if index in matches:
+            header = 20+40*(index-1)
+            start = linked.uint(obj, header+24)
+            count = linked.ushort(obj, header+32)
+            copies.add((data, obj[start:start+10*count]))
+    if len(copies) != 1:
+        return None
+    (data, relocations), = copies
+    return dict(codeSha256=sha(data), relocationTableSha256=sha(relocations),
+                relocationCount=len(relocations)//10, comparedBytes=len(data)-4*(len(relocations)//10))
+
+
 def compare_member(member, obj, contributions, counts, unresolved, module=None, resolved=None):
     functions = linked.coff_functions(obj)
     sections = list(text_sections(obj))
@@ -102,6 +121,13 @@ def compare_member(member, obj, contributions, counts, unresolved, module=None, 
             if matches:
                 candidates = cv.candidates(pdb, coff, offset, len(image), matches)
                 evidence['codeViewSections'] = candidates
+                if len(candidates) > 1:
+                    same = equivalent_sections(obj, sections, matches)
+                    if same:
+                        evidence['equivalentCandidates'] = same
+                    lines = cv.alias_lines(pdb, coff, offset, len(image), candidates)
+                    if lines:
+                        evidence['matchingLineBlocks'] = lines
                 if len(candidates) == 1 and len(pdb.procedures[offset, len(image)]) == 1:
                     section, = candidates
                     require(not named or section in choices, 'Conflicting UCRT procedure identity')
@@ -129,8 +155,8 @@ def compare_member(member, obj, contributions, counts, unresolved, module=None, 
         counts.update(matchedBytes=len(image), comparedBytes=matches[selected])
 
 
-def outstanding_data(streams, modules):
-    """Count PDB records only. The virtual tail of a PE section has no file bytes."""
+def outstanding_data(streams, modules, comparison=None):
+    """Only subtract complete byte matches. A PE virtual tail never has file bytes."""
     dbi = streams[3]
     debug = 64 + sum(linked.uint(dbi, i) for i in (24, 28, 32, 36, 40, 52))
     sections = streams[linked.ushort(dbi, debug+10)]
@@ -138,7 +164,7 @@ def outstanding_data(streams, modules):
     require(linked.uint(dbi, table) == 0xf12eba2d, 'Unexpected PDB contribution format')
     rows = struct.iter_unpack('<H2xIIIH2xII', dbi[table+4:table+linked.uint(dbi, 28)])
     result = defaultdict(lambda: defaultdict(Counter))
-    for section, offset, size, _, module, _, _ in rows:
+    for section, offset, size, flags, module, _, _ in rows:
         lib = PureWindowsPath(modules[module][1]).name.lower()
         if lib not in ('dutil.lib', 'wcautil.lib', 'libucrt.lib') or section == 1:
             continue
@@ -147,6 +173,9 @@ def outstanding_data(streams, modules):
         require(name in ('.rdata', '.data', '.fptable') and offset+size <= linked.uint(sections, header+8),
                 'Unexpected data contribution')
         backed = min(size, max(0, linked.uint(sections, header+16)-offset))
+        if comparison and lib == 'libucrt.lib' and backed == size:
+            if comparison.match(modules[module][0], sections, header, name, offset, size, flags):
+                continue
         result[lib][name].update(contributions=1, size=size, fileBytes=backed, zeroFillBytes=size-backed)
     return result
 
@@ -170,10 +199,12 @@ def inspect(util, pdb, ucrt):
         if contributions:
             compare_member(member, archive[member], contributions, counts, unresolved, debug[member], resolved)
     require(counts['contributions'] > 0, 'Missing UCRT code')
+    comparison = ucrt_data.Comparison(image, archive)
+    remaining = outstanding_data(streams, modules, comparison)
     return dict(architecture='x64', licenseConcluded='NOASSERTION', relocationValuesVerified=False,
                 sha256=dict(utilNuget=build.UTIL, actionDll=DLL, pdb=PDB, libucrt=UCRT),
                 pdbContributions=total, ucrtText=counts, unresolvedText=unresolved, resolvedByCodeView=resolved,
-                unverifiedData=outstanding_data(streams, modules))
+                unverifiedData=remaining, ucrtDataMatches=comparison.matches)
 
 
 if __name__ == '__main__':

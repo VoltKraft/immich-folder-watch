@@ -96,8 +96,11 @@ python3 -B -m unittest discover -s tools/rust-qa/prototype/msi -p 'test_*inputs.
 
 The local library has SHA-256
 `c3a20426b5142bfd0848468a3b95c47440759f0391ef2764e5020672811803cb`.
-The JSON line including LF had SHA-256
+The original code comparison before the additional alias and data
+checks produced a JSON line including LF with SHA-256
 `96771f9bb1ac7bcd98168cdcee705c5c31ec079d09cbbc216865948c69f477f2`.
+The extended comparison with the same three inputs produced SHA-256
+`1cbb997ecb253f12ca17bc23d74cab4ba0c2e4be981873a280ae12b37b059773`.
 All 161 member paths matched. Of 357 UCRT code contributions, 284 matched
 by bytes and 61 required a function symbol to resolve a tie. The
 [CodeView comparison](ucrt_codeview.py) resolved six more using the
@@ -107,8 +110,28 @@ start of a matching code section. See `resolvedByCodeView` for the six
 choices. The comparison covered 63,977 of the 70,529 bytes in the 351
 matches, excluding four bytes per code relocation.
 
-Five addresses still have multiple matching procedures. The report retains
-all candidates at text offsets 192204, 198956, 199696, 245648 and 245664.
+Five addresses still have multiple matching procedures. For each address,
+`equivalentCandidates` compares the original, unmasked code and every
+COFF relocation record across **all** byte candidates in the same object.
+Every candidate has the same code and relocation table as its peers.
+The linked DLL matches 254 of the 270 bytes outside the four relocation
+fields. These observations remain separate from the 351 unique matches.
+
+| Text offset | Code bytes | Byte candidates | Scoped procedures | Relocations per candidate |
+| ---: | ---: | ---: | ---: | ---: |
+| 192204 | 182 | 8 | 2 | 2 |
+| 198956 | 65 | 2 | 2 | 2 |
+| 199696 | 3 | 5 | 5 | 0 |
+| 245648 | 10 | 2 | 2 | 0 |
+| 245664 | 10 | 2 | 2 | 0 |
+
+For each address, `matchingLineBlocks` checks the same set of scoped
+procedure names and the same source paths and line records, including
+duplicate blocks. Sorting or taking the first record cannot establish
+which section supplied the linked bytes. At 192204 the two source file
+hashes differ despite the matching line records. The other four addresses
+have matching source file hashes. All five remain in `unresolvedText`.
+
 At offset 188916, `output.obj` has a 1,397-byte contribution. The same
 procedure in local COFF section 1530 has 1,408 bytes. Both line tables
 reference `minkernel/crts/ucrt/inc/corecrt_internal_stdio_output.h` with
@@ -118,7 +141,18 @@ that header also differ. See `lineFiles` in the unresolved record. These
 differences establish that the build inputs differ. They do not isolate
 the cause of the size change.
 
-The PDB counts below leave all data bytes unverified. Zero-filled memory
+The [x64 data comparison](ucrt_data.py) found 539 complete UCRT
+`.rdata` contributions covering 19,020 bytes and 18 `.data` contributions
+covering 1,869 bytes. Each PDB range lies entirely in the file and matches
+exactly one whole non-code COFF section in the named library member.
+The section names agree and the PDB flags have only the additional
+`0x2000` bit. The check excludes all-zero sections, COFF relocations,
+PE loader fixups touching the range and repeated use of a section.
+`ucrtDataMatches` records the member, section number, offset in the DLL
+section, length and SHA-256. These are byte comparisons with the local
+library. The exact inputs of the WiX build remain unconfirmed.
+
+The remaining PDB counts appear in `unverifiedData`. Zero-filled memory
 has no corresponding bytes in the file.
 
 | Library | Section | Contributions | File bytes | Zero-filled bytes |
@@ -127,8 +161,8 @@ has no corresponding bytes in the file.
 | DUtil | `.data` | 9 | 4 | 552 |
 | WcaUtil | `.rdata` | 165 | 5,752 | 0 |
 | WcaUtil | `.data` | 9 | 40 | 4,133 |
-| UCRT | `.rdata` | 694 | 30,988 | 0 |
-| UCRT | `.data` | 64 | 2,389 | 2,403 |
+| UCRT | `.rdata` | 155 | 11,968 | 0 |
+| UCRT | `.data` | 46 | 520 | 2,403 |
 | UCRT | `.fptable` | 1 | 256 | 0 |
 
 A successful run reports the open matches in `unresolvedText`. Exact

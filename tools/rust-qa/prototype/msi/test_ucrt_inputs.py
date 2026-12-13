@@ -61,6 +61,21 @@ class UcrtComparison(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'relocation'):
             list(ucrt.text_sections(object_file(1)))
 
+    def test_equivalent_candidates_require_every_byte_and_relocation_target(self):
+        obj = bytearray(object_file())
+
+        def proof():
+            data = bytes(obj)
+            return ucrt.equivalent_sections(data, list(ucrt.text_sections(data)), {1: 1, 2: 1})
+
+        self.assertIsNone(proof())
+        obj[145:150] = obj[140:145]
+        self.assertIsNone(proof())  # different relocation symbol
+        obj[165:175] = obj[155:165]
+        self.assertEqual(proof()['comparedBytes'], 1)
+        obj[149] ^= 1  # even a field masked for the image comparison must agree
+        self.assertIsNone(proof())
+
     def test_data_spanning_file_and_zero_fill(self):
         rows = b''.join(struct.pack('<H2xIIIH2xII', 2, off, size, 0, 0, 0, 0)
                         for off, size in [(0, 8), (8, 8), (16, 4)])
@@ -120,6 +135,26 @@ class CodeViewComparison(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'Unpaired'):
             ucrt.cv.read((b'', b'', b''), with_debug(second_symbol=0))
 
+    def test_matching_line_blocks_preserve_multiplicity_and_separate_file_hashes(self):
+        pdb, coff = ucrt.cv.read((procedure(0x110f, 'wide', 40)+procedure(0x110f, 'narrow', 40),
+                                  b'', b'\0internal.h\0'), with_debug())
+        coff.names.append(pdb.names[0])
+        for i, evidence in enumerate((pdb, coff)):
+            evidence.compilers.append('19.38.1.0')
+            evidence.checksums.append(struct.pack('<IBB', 1, 32, 3)+bytes([i])*32)
+        line = struct.pack('<IHHIIIIII', 40, 1, 0, 5, 0, 1, 20, 0, 203)
+        pdb.lines[40, 5].extend([line, line])
+        for index in (1, 2):
+            coff.lines[index, 5].append(bytes(6)+line[6:])
+        compare = lambda: ucrt.cv.alias_lines(pdb, coff, 40, 5, [1, 2])
+        proof = compare()
+        self.assertEqual(proof['blocks'], 2)
+        self.assertNotEqual(proof['pdbFiles'], proof['coffFiles'])
+        pdb.lines[40, 5][1] = line[:-4]+struct.pack('<I', 204)
+        self.assertIsNone(compare())
+        pdb.lines[40, 5].pop()
+        self.assertIsNone(compare())
+
     def test_single_file_line_table_requires_the_recorded_sha256(self):
         evidence = ucrt.cv.Evidence()
         evidence.lines[9, 24].append(struct.pack('<IHHIIIIII', 9, 1, 0, 24, 0, 1, 20, 0, 203))
@@ -131,3 +166,50 @@ class CodeViewComparison(unittest.TestCase):
         evidence.checksums[0] = evidence.checksums[0][:-1]
         with self.assertRaisesRegex(ValueError, 'SHA-256'):
             evidence.location(9, 24)
+
+
+class WholeDataSections(unittest.TestCase):
+    def setUp(self):
+        # A PE32+ header, one relocation block with one DIR64 and one pad.
+        self.image = bytearray(512)
+        struct.pack_into('<I', self.image, 60, 64)
+        struct.pack_into('<HH12xH', self.image, 68, 0x8664, 1, 240)
+        struct.pack_into('<H', self.image, 88, 0x20b)
+        struct.pack_into('<I', self.image, 196, 16)
+        struct.pack_into('<II', self.image, 240, 0x3000, 12)
+        struct.pack_into('<8s4xIII', self.image, 328, b'.reloc', 0x3000, 12, 400)
+        struct.pack_into('<IIHH', self.image, 400, 0x1000, 12, 0xa000, 0)
+        self.image[468:473] = b'b3333'
+        self.obj = bytearray(object_file())
+        self.header = struct.pack('<8sIIII16x', b'.data', 20, 0x1000, 20, 460)
+
+    def comparison(self):
+        return ucrt.ucrt_data.Comparison(bytes(self.image), {'example.obj': bytes(self.obj)})
+
+    def match(self, comparison, offset=8, name='.data', flags=0x2040):
+        return comparison.match('example.obj', self.header, 0, name, offset, 5, flags)
+
+    def test_unmodified_data_is_counted_once(self):
+        comparison = self.comparison()
+        self.assertTrue(self.match(comparison))
+        record, = comparison.matches['.data']
+        self.assertEqual((record['section'], record['size']), (3, 5))
+        with self.assertRaisesRegex(ValueError, 'twice'):
+            self.match(comparison)
+
+    def test_different_name_flags_duplicates_or_relocations_excluded(self):
+        self.assertFalse(self.match(self.comparison(), name='.rdata'))
+        self.assertFalse(self.match(self.comparison(), flags=0x2041))
+        struct.pack_into('<H', self.obj, 132, 1)
+        self.assertFalse(self.match(self.comparison()))
+        struct.pack_into('<H', self.obj, 132, 0)
+        self.obj[140:145] = b'b3333'
+        struct.pack_into('<I', self.obj, 56, 0x40)
+        self.assertFalse(self.match(self.comparison()))
+
+    def test_overlap_with_last_fixup_byte_and_unrecognized_kind(self):
+        self.image[467:472] = b'b3333'
+        self.assertFalse(self.match(self.comparison(), offset=7))
+        struct.pack_into('<H', self.image, 408, 0x3000)
+        with self.assertRaisesRegex(ValueError, 'relocation type'):
+            self.comparison()

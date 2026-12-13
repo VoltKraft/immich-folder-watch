@@ -1,5 +1,5 @@
 """Procedure and source records for the pinned x64 UCRT objects with unresolved matches."""
-from collections import defaultdict
+from collections import Counter, defaultdict
 import struct
 
 from inventory import require
@@ -88,6 +88,9 @@ class Evidence:
     def location(self, address, size):
         # The one size mismatch in these inputs has a single file block.
         lines, = self.lines[address, size]
+        return self.line_file(lines)
+
+    def line_file(self, lines):
         index, count, length = struct.unpack_from('<III', lines, 12)
         require(ushort(lines, 6) == 0 and len(lines) == 12+length and length == 12+8*count and count > 0,
                 'Expected one line table file')
@@ -124,3 +127,27 @@ def candidates(pdb, coff, offset, size, matches):
     names = pdb.procedures[offset, size]
     return {section: sorted(name for _, name in common)
             for section in matches if (common := names & coff.procedures[section, size])}
+
+
+def alias_lines(pdb, coff, offset, size, sections):
+    """Compare all line blocks as a multiset. Their order cannot select a procedure."""
+    procedures = pdb.procedures[offset, size]
+    names = [coff.procedures[index, size] for index in sections]
+    if (len(sections) != len(procedures) or any(len(group) != 1 for group in names)
+            or set().union(*names) != procedures):
+        return None
+    linked = pdb.lines[offset, size]
+    original = [coff.lines[index, size] for index in sections]
+    if len(linked) != len(sections) or any(len(group) != 1 for group in original):
+        return None
+    # The first 16 bytes contain the address, flags, code length and local
+    # file index. Address and length were checked when grouping the records.
+    # Compare resolved paths and all line pairs independently of file hashes.
+    def rows(source, blocks):
+        return Counter((source.line_file(block)['path'], block[16:]) for block in blocks)
+
+    local = [group[0] for group in original]
+    if rows(pdb, linked) != rows(coff, local):
+        return None
+    return dict(blocks=len(linked), pdbFiles=sorted({pdb.line_file(b)['sha256'] for b in linked}),
+                coffFiles=sorted({coff.line_file(b)['sha256'] for b in local}))

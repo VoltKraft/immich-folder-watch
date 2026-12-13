@@ -705,6 +705,55 @@ generations refused the child and a new offer, then resumed after both
 directories returned. See `checks/root-double-02/successor_worker.json`
 with SHA-256 `6522cb27a5e1ab335a5bfcccb2e2c141cf4bf9604bea804eab7417c6eb058cde`.
 
+### WPF handover with an interrupted SQLite commit at 08551812
+
+The [guided Windows x64 handover](../tools/rust-qa/windows-local/desktop-connection/README.md#recover-the-imported-database-after-a-write-is-interrupted)
+ran without observer retries in a fresh encrypted Server 2025 x64 guest.
+QEMU reported 3,221,225,472 bytes of fixed memory and no hot-plugged RAM.
+This is the additional 3 GiB comparison. Keep the 2 GiB check separate.
+The host checked the signed 3.0.4 MSI, both packaged binaries and the
+native COM1 report. Both Rust sessions allowed read and write access
+to the retained WPF settings before launch and after Quit. Both returned
+sharing violation 32 during monitoring and just before Quit. The original
+file identity, times, attributes and content matched.
+
+The older worker refused the interrupted 45,056-byte database and
+5,632-byte journal twice. Rust recovered the original rows and clock.
+The returning WPF session retained both transfers, added a third photo
+and did not upload again after restart. The four recorded database
+interruptions and one native spill matched the SQLite controls. On
+the separate 32 MiB NTFS volume both attempts under space pressure
+failed safely. After space was freed, the next upload and restart
+preserved the database identity and transfer time.
+
+The guest shut down normally after 1,214.3 seconds. Its private scratch
+directory was removed and the host Btrfs counters stayed unchanged.
+The [host verifier](../tools/rust-qa/prototype/shipping-handover/windows/verify_fresh_handover.py)
+at `37800743` checked the selected memory against QEMU. Seven host tests
+passed. Repeat the handover with the corrected package.
+
+| File under `08551812` in `local-1213/checks/win-hot-wpf-01/` | SHA-256 |
+| --- | --- |
+| `installation.json` | `f05becb56f2243e80b5719a6e4dc1e116385a22bea8f9afc82bdfd419eab0e79` |
+| `native-com1-result.json` | `2ad9568a98d6f9ea4eb473ca556ff200a3111dbb51c3ffe6dbad5c437780460c` |
+| `verified.json` | `7a50b102950522cc64b966ee48b932a3f78193d457fa949c2f97c586a7534763` |
+
+### Windows x64 installer library comparison
+
+The [extended UCRT comparison](../tools/rust-qa/prototype/msi/inventory.md#compare-the-x64-ucrt-and-count-outstanding-data)
+reproduced the previous receipt before comparing unmasked code and
+relocation tables. Each of the five ambiguous addresses still has
+multiple possible functions. They share the original code bytes and
+relocation table within each group. This leaves 351 unique matches and
+the `output.obj` size discrepancy unchanged. In the same COFF objects
+557 complete data contributions matched 20,889 bytes without object or
+loader relocations. The remaining 202 UCRT contributions include 12,744
+file bytes and 2,403 zero-filled bytes. DUtil, WcaUtil data and the
+redistribution review remain open. The DLL remains `NOASSERTION`.
+All 31 MSI tests passed. The report at `08551812` in
+`local-1213/checks/ucrt-data.json` has SHA-256
+`1cbb997ecb253f12ca17bc23d74cab4ba0c2e4be981873a280ae12b37b059773`.
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`
