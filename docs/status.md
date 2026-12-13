@@ -1890,6 +1890,154 @@ at this revision finished with zero analysis errors. Windows passed.
 The Linux gate failed on both open protocol findings. This predates
 `b53d6ad0`, so the clean extraction cannot be attributed to that change.
 
+### Reserved first-import names and old profiles
+
+The independent migration review at `2f3e1dc6` found a manual Linux
+destination such as `ifw-import-42-314` could be published with a name
+reserved for a staging directory. The [original worker](rust/candidate-artifacts.md#background-startup-control-at-b97c7ae0)
+opened it but rejected both follow-up offers when the donor changed.
+The same review found no new ordinary guided-path overwrite or live
+duplicate under the documented registry and lock assumptions. This was
+a scoped review, with both packaged desktops still to check.
+
+At `514a136d` a new manual import refuses that name before creating the
+registry. A matching current or retained first profile can still be
+recognized by its exact original claim, receipt, marker, spelling of
+the final component and open directory identity. Comparing the open
+directory handles avoids assuming that an ordinary Windows path and
+one with a verbatim prefix have the same spelling. A lost registration
+does not grant this exception. A damaged or disconnected registry can
+still block a new destination beside such an older profile.
+
+All 43 worker tests, formatting and Clippy passed. In a private Linux
+namespace the [five first-import cases](../tools/rust-qa/prototype/shipping-handover/README.md#lose-the-first-registration-during-an-upload)
+passed. The older worker created the reserved profile. The corrected
+worker offered both parents, switched to the alternate data home,
+reopened the new copy and offered a third import in the original
+directory. It rejected a replacement at the former name both before and
+after retirement. The original files and first claim were preserved.
+Directory flush failures, the two interrupted registration formats and
+the WAL-only donor passed again. The local worker SHA-256 was
+`2229d2b40e5d28ded9b57606364bd0820a440b00a38d093a6cef34b57e01263f`.
+The Windows guided repeat observer now checks both case variants on
+fresh NTFS. Native observation and replacement packages are pending.
+
+| Local evidence under the control `b97c7ae0` in `local-1213/checks/` | SHA-256 |
+| --- | --- |
+| `reserved-current/control.json` | `d63444837b0188cdc491b14ea97e5c4dcb8174bb5b640a70f6d7164a1a37cfdb` |
+| `reserved-current/fresh.json` | `2cfde81dec93ce71b2efdf65083fac2f80fbb9937ceef36300fb522e26ae8867` |
+| `reserved-current/upgrade.json` | `945749cfd9bf37c95c74b77a19aa1087c0dc2037587c946d3612327782a2c77e` |
+| `import-current-14/successor-flush.json` | `8647bca6d8c20ff60626c1f1637714e6a80186588c22be0b170d5f6b49235228` |
+| `import-current-14/successor-wal.json` | `1db41d9769abc3a69fc925ae86f7f0baa649b4ab53c7995cd523d55a369e07de` |
+
+### Windows share setup at b97c7ae0
+
+A new Windows Server 2025 x64 guest with 3,072 MiB RAM, an encrypted
+scratch disk and no network adapter created the protected temporary
+share. The standard desktop's first `CreateFileW` for the UNC marker
+returned [Windows error 64](https://learn.microsoft.com/en-us/windows/win32/debug/system-error-codes--0-499-).
+This identifies a failed open. Its cause is still unknown. No marker
+read, live SMB session or product checks passed. The controller removed
+the share and backing directory. Shutdown was acknowledged after
+1,037.8 seconds and the host removed the disk, key and scratch directory.
+The Btrfs counters did not change. No guest policy was relaxed.
+
+Under `local-1213/checks/win-smb-native-01/` the native result SHA-256
+is `c09f1a172b5efdd71e9e5de08e86caeb61ee586395a25f9724b0de7026e8d0ef`
+and the installation report SHA-256 is
+`2411318dec04c6af83746c1052706dcd5d5b81852b2b408e6f79fdab6a99cf49`.
+
+### Independent reconstructions of b97c7ae0
+
+At `6fb3f711` the [Ubuntu archive reconstruction](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49075577013)
+and [Ubuntu object comparison](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49075577032)
+both matched the original manifest and the six archived digests,
+including the portable tarball and Flatpak. The host inventories did
+differ. The original had 28 exclusive packages including the Azure kernel.
+The replay had 32 including the AWS kernel. All 1,197 common packages
+had matching versions. Keep both inventories. The native object report
+matched the compiler and both executable digests. It traced 1,965 SQLite
+and ring code sections with 1,777,420 identical bytes, 39 instruction
+changes and 100,180 relocation bytes handled separately.
+
+Both [Windows x64 reference links](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49075577054)
+matched the original compiler and portable archives by SHA-256. The
+desktop and worker EXEs and both raw compiler receipts matched byte
+for byte. The two comparison reports also matched the normalized JSON
+contents of the original receipts and the SHA-256 of their COFF indexes.
+Those indexes cover 166 desktop and 173 worker inputs. This is a hosted
+comparison. It does not establish a successful disconnected guest build
+or the licensing of all native inputs.
+
+| Evidence under `6fb3f711` in `local-1213/checks/` | SHA-256 |
+| --- | --- |
+| `hosted-49075577013/archive.zip` | `81571d254cc80bcc1386d0de5b3799f39e69b4fe6a31906d3f0e30f612fb2ccc` |
+| `hosted-49075577032/archive.zip` | `8e271ee6441ae6974be71969690c2ddd6f8304c432e6a740fcd4119a21dccb85` |
+| `winlink-49075577054-desktop/archive.zip` | `b75daa8a26e3fe258a2a371f517c21a516cf0ae079c206af08a1cc438b77dffa` |
+| `winlink-49075577054-worker/archive.zip` | `67e498a91023343261e86615c0e00428d15931fce4b9d408ff4a5ba690fc5885` |
+
+### Packaged GNOME tray checks at 6fb3f711
+
+The [Linux builds and two hosted GNOME runs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49075586581)
+passed. On GNOME Shell 51.2 the paired Job Notebook completed its
+hidden job. Permission drafts, appearance, autostart, startup settings,
+tray and log access all passed on private displays. The tray restart
+case recorded three starts, three stops, three mappings and three
+assignments to the saved album. The four Linux first-registration
+checks, flush and WAL comparisons passed. These packages predate the
+[reserved name correction](#reserved-first-import-names-and-old-profiles).
+The Windows source kit passed offline preparation on Linux.
+
+The [reference CI run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49075582501)
+passed. [CodeQL](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49075582503)
+matched the SHA-256 values of 241 sources and both SARIF files. Both
+configurations completed 40 queries without analysis errors. Windows
+passed with no alerts. Linux still failed on both Digest responses.
+No alerts were suppressed.
+
+| Evidence under `6fb3f711` in `local-1213/checks/` | SHA-256 |
+| --- | --- |
+| `notebook/result.json` | `ceb3926f7d64564b7728bf0966e9bc6aa9597dcf568c8e47effbc2b1f01ddf81` |
+| `tray/result.json` | `cf226ded026c23c1ab04662a9106cce197b05e28a77ba01dc116c2fb26f9c935` |
+| `tray-restart/result.json` | `7c9c8e15a64bc0da5acd72f43ecd53aa60e50e44cf75f773298f7a4b697a65e2` |
+
+### Local desktop verification at 6fb3f711
+
+All [20 private archives](rust/candidate-artifacts.md#reserved-name-control-at-6fb3f711)
+matched the original Actions digests. Both experimental ARM64 packages
+built. The independent x64 Flatpak reimport verified 13 files and 460
+SPDX packages. Both the 0.2.1996 and 0.1.4 predecessor selections for
+the 0.2.2002 MSI passed input verification. The x64 MSI matched all
+ten portable entries and rejected the four altered controls.
+
+On GNOME the guided switch from the signed 3.0.4 test installation
+retained the interrupted directory (inode 3362). The repeat import
+reopened four unchanged originals with zero transfers, pending items or
+failures. The Japanese IME composed `あ` in the album field. The album
+reopened with zero repeated uploads. In both languages Orca observed
+protected input of lengths 1, 2 and 3. Reveal remained off and the
+editor quit normally with unchanged settings. The separate explicit
+reveal trial used only a synthetic credential.
+
+The Windows x64 product observers now target the ordinary packaged
+editor. Local staging of the [Japanese input](../tools/rust-qa/prototype/shipping-handover/windows/product-ime.md)
+and [mixed DPI](../tools/rust-qa/windows-local/desktop-connection/product-display.md)
+job discs rechecked all 11 and 12 files respectively. The original
+language ISO and CAB matched their recorded SHA-256 values. On the host
+a private Mutter session and SDL reported two virtual screens with
+effective scales 1 and 2. This was an isolated client check without a
+guest connection. Neither this observation nor script tests establish
+an editor pass on Windows.
+
+| Evidence under `6fb3f711` in `local-1213/checks/` | SHA-256 |
+| --- | --- |
+| `independent-inventory.json` | `b63f71bdc4d7b8db283addc7a798f95e4a1b77e2ce06fa730d0b3410a0b1afb1` |
+| `guided-second/result.json` | `0e265befea261fc3c682ffab5f26ad2f08d2074e0c89ce71b12debed1f80a89a` |
+| `ime/result.json` | `2a7685201e9cb05045b1c6876481558f3c3c9661cd41fcc943abe9931eafd41c` |
+| `orca-de/result.json` | `da5ef38e5e54a060ed89014425cbe4ce5220d35984ccff8350a96c4d63a08e88` |
+| `orca-en/result.json` | `862e47a25dbf285bce1df5d35e58567543173f718c9ba84891067eeeb1c2848d` |
+| `gnome-key-display/result.json` | `b0a2458d003236bfe31631c03e9e92b4ac33a487b008e1751af3d30d7ce8f261` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

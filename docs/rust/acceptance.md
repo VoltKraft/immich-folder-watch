@@ -19,8 +19,8 @@ establish that the Rust release package built successfully.
 
 | Experimental target | Required build | Rust release evidence |
 | --- | --- | --- |
-| Windows ARM64 | ARM64 MSI | [Private build and inventory](candidate-artifacts.md#background-startup-control-at-b97c7ae0) passed at `b97c7ae0` |
-| Linux ARM64 | aarch64 Flatpak | [Private build and reimport](candidate-artifacts.md#background-startup-control-at-b97c7ae0) passed at `b97c7ae0` |
+| Windows ARM64 | ARM64 MSI | [Private build and inventory](candidate-artifacts.md#reserved-name-control-at-6fb3f711) passed at `6fb3f711` |
+| Linux ARM64 | aarch64 Flatpak | [Private build and reimport](candidate-artifacts.md#reserved-name-control-at-6fb3f711) passed at `6fb3f711` |
 
 Keep ARM64 test failures, unavailable environments and untested behavior
 visible as diagnostics. They do not block release on their own. Never
@@ -29,6 +29,14 @@ native acceptance. The [Windows ARM64 observations](#deferred-windows-arm64-test
 remain available for follow-up.
 
 ## Candidate build evidence
+
+The [GNOME package](../status.md#packaged-gnome-tray-checks-at-6fb3f711)
+at `6fb3f711` passed tray restart, Job Notebook, the signed repeat
+import, Orca and Japanese composition. It predates the
+[reserved name fix](../status.md#reserved-first-import-names-and-old-profiles).
+The [independent hosted comparisons](../status.md#independent-reconstructions-of-b97c7ae0)
+cover the previous `b97c7ae0` package. Both installed x64 platforms
+and disconnected reconstruction still require the replacement.
 
 The [Linux first and repeat imports](../status.md#packaged-linux-imports-at-b97c7ae0)
 and [all 11 installed GNOME limits](../status.md#installed-gnome-measurements-at-b97c7ae0)
@@ -2679,6 +2687,13 @@ original report is
 [Windows x64 compiler archives](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46257896577).
 
 #### Linux Digest proxy findings
+
+At [6fb3f711](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49075582503)
+the [Windows result](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49075582503/artifacts/16660835550)
+passed. The [Linux result](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49075582503/artifacts/16660328376)
+reported the two open Digest findings only. Both SARIF files and the
+241 source hashes matched. All 40 queries completed per configuration
+without analysis errors. The Linux gate still failed.
 
 At [b97c7ae0](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49072755748)
 both analyses matched 241 source hashes and completed 40 queries

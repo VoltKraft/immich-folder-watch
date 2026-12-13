@@ -1,5 +1,17 @@
 # Private x64 candidate checks
 
+The [0.2.2002 packages](candidate-artifacts.md#reserved-name-control-at-6fb3f711)
+predate the [manual-name correction](../status.md#reserved-first-import-names-and-old-profiles).
+On the next package repeat all five Linux first-import cases including
+[`--case reserved --stage-from /older`](../../tools/rust-qa/prototype/shipping-handover/README.md#lose-the-first-registration-during-an-upload).
+On Windows require both NTFS spellings to be refused before publishing
+anything during the guided repeat. Use a fresh guest for each of the
+[NVDA](../../tools/rust-qa/prototype/shipping-handover/windows/screen-reader.md),
+[Japanese IME](../../tools/rust-qa/prototype/shipping-handover/windows/product-ime.md)
+and [mixed DPI](../../tools/rust-qa/windows-local/desktop-connection/product-display.md)
+trials. Retain the guest capability restoration result and the two
+actual DPI readings in their respective reports.
+
 Use the [0.2.1996 packages](candidate-artifacts.md#background-startup-control-at-b97c7ae0)
 as controls for the [background startup correction](../status.md#tray-availability-during-background-startup).
 On each replacement x64 desktop check initial visibility, tray restart,
