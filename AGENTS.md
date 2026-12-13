@@ -339,6 +339,8 @@ verify retirement of the original package, the first Rust scan and a second laun
 On the [fresh Windows guest](tools/rust-qa/prototype/shipping-handover/windows/README.md#guided-round-trip-on-a-fresh-windows-desktop),
 read the first Rust transfer and its exact account time in the returning WPF session
 before adding a third photo. Check the next WPF start for repeated uploads.
+For [WPF and Rust in two sessions](tools/rust-qa/windows-local/desktop-connection/README.md#wpf-and-rust-in-two-sessions-of-the-same-windows-account),
+check the original owner, both transfer histories and normal guest cleanup.
 For the [photo exchange between the two x64 desktops](tools/rust-qa/prototype/README.md#exchange-photos-between-gnome-and-windows),
 start both packaged editors against the same disposable Immich album.
 Compare original bytes, asset IDs, and repeat transfers after restart on both sides.

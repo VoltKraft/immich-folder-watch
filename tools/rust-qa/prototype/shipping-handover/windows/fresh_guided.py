@@ -121,7 +121,7 @@ def visible_clock(process, stamp):
     return TRIAL['WINDOWS']['run_ps'](script, env=dict(os.environ, IFW_WPF_PID=str(process.pid), IFW_WPF_STAMP=stamp))
 
 
-def seal(seed, editor, *, capture_login=False, desktop_return=None, hot=None):
+def seal(seed, editor, *, capture_login=False, desktop_return=None, hot=None, rdp=None):
     # An unconfirmed entry/retry runs on the same stopped donor with an empty import destination.
     assert TRIAL['fingerprints']() == seed['files'] and not TRIAL['APP'].exists()
     retain(DEST, GUIDED['REGISTRY'], GUIDED['DEFAULT'], GUIDED['PHOTO'])
@@ -147,9 +147,13 @@ def seal(seed, editor, *, capture_login=False, desktop_return=None, hot=None):
         if hot:
             hot['after_restart'](proof, DEST, GUIDED['PHOTO'])
         uploads['reopen'] = bodies(server)
+        if rdp:
+            rows = rdp.transfer(server, rows, seed)
+            uploads['rdp'] = bodies(server)
+            server.uploads.clear()
         if not desktop_return:
             scan, receipt = TRIAL['invoke'](DEST, 'scan', '--checkpoint')
-            assert scan['unchanged'] == 2 and not any(scan[k] for k in ('uploaded','downloaded','pending','failed'))
+            assert scan['unchanged'] == (3 if rdp else 2) and not any(scan[k] for k in ('uploaded','downloaded','pending','failed'))
             assert not server.uploads
             uploads['checkpoint'] = bodies(server)
     claim = json.loads(GUIDED['CLAIM'].read_bytes())
@@ -182,7 +186,7 @@ def seal(seed, editor, *, capture_login=False, desktop_return=None, hot=None):
     return result
 
 
-def returned_visit(seed, initial, *, add_witness):
+def returned_visit(seed, initial, *, add_witness, rdp=None):
     logs = AREA / 'logs'
     offsets = {p: p.stat().st_size for p in logs.glob('immich-folder-watch-*.log')}
     observation = {}
@@ -200,6 +204,9 @@ def returned_visit(seed, initial, *, add_witness):
                             live = TRIAL['rows'](SOURCE, stopped=False)
                             assert live == initial and not server.uploads
                             observation.update(initialScan=line, rows=live, visibleClock=visible_clock(process, clock(live)))
+                            if rdp:
+                                assert not add_witness and observation['visibleClock']['text'] == observation['visibleClock']['expected']
+                                rdp.refuse(process)
                             if add_witness:
                                 with WITNESS_PATH.open('xb') as photo:
                                     photo.write(WITNESS)
@@ -215,7 +222,8 @@ def returned_visit(seed, initial, *, add_witness):
             return (entries[:-1] == initial['sync_entries'] and entries[-1]['asset_id'] == 'after-return-id'
                     and entries[-1]['relative_path'] == WITNESS_PATH.name and clock(current) > clock(initial))
 
-        ui = TRIAL['wpf_visit'](server, [WITNESS] if add_witness else [], committed, fresh=True, after_start=watch_start)
+        ui = TRIAL['wpf_visit'](server, [WITNESS] if add_witness else [], committed, fresh=True, after_start=watch_start,
+                                retained=rdp is not None)
         return dict(ui=dict(ui, initialScan=observation['initialScan'], visibleClock=observation['visibleClock']), before=observation['rows'],
                     after=TRIAL['rows'](SOURCE, stopped=True), uploads=bodies(server))
 
@@ -240,6 +248,8 @@ def main():
     desktop_return = runpy.run_path(str(HERE/'return_copy.py')) if spec['mode'] == 'guided-return' else None
     hot = runpy.run_path(str(disk/'hot_handover.py')) if 'hotJournalControl' in spec else None
     descriptor = dict(sourceRevision=revision, packageSha256=spec['packageSha256'], sha256=hashes)
+    if 'wpfRdpGuard' in spec:
+        assert spec['mode'] == 'guided-handover' and not STATE.exists()
     if not STATE.exists():
         assert not any(p.exists() for p in (SOURCE, AREA, DEST, GUIDED['REGISTRY'], GUIDED['DEFAULT']))
         STATE.mkdir()
@@ -274,8 +284,21 @@ def main():
             return dict(ui=ui, uploads=bodies(server))
 
     rejection = saved('rejection', reject)
+    rdp = runpy.run_path(str(RUNTIME/'wpf_rdp.py'))['Console'](GUIDED, spec) if 'wpfRdpGuard' in spec else None
     removal = msi('remove')
-    switched = saved('rust', lambda: seal(seed, editor, capture_login=repeat, desktop_return=desktop_return, hot=hot))
+    if rdp:
+        rdp.unclaimed()
+        original_visit = returned_visit(seed, seed['before'], add_witness=False, rdp=rdp)
+        assert not original_visit['uploads'] and original_visit['before'] == original_visit['after'] == seed['before']
+        # WPF writes PRAGMA user_version even when reopening schema v1. Keep the
+        # installed snapshot and pin the last normally stopped donor for import.
+        stopped = TRIAL['fingerprints']()
+        assert stopped['config.yaml'] == seed['files']['config.yaml']
+        assert stopped['sync-state.db'][0] == seed['files']['sync-state.db'][0]
+        rdp.evidence.update(original=original_visit['ui'], originalUploads=original_visit['uploads'],
+                            installedDonor=seed['files'], stoppedRows=original_visit['after'])
+        seed = dict(seed, files=stopped)
+    switched = saved('rust', lambda: seal(seed, editor, capture_login=repeat, desktop_return=desktop_return, hot=hot, rdp=rdp))
     for phase in ('imported', 'reopened'):
         GUIDED['verify_donor'](switched[phase])
     assert switched['imported']['donorBefore'] == switched['reopened']['donorAfter']
@@ -311,6 +334,9 @@ def main():
                   photos={'seed':original, 'rust':switched['photo'], 'return':GUIDED['photo'](WITNESS_PATH)},
                   uploads={'seed':seed['uploads'], 'reject':rejection['uploads'], **switched['uploads'],
                            'return':returned['uploads'], 'wpfReopen':reopened['uploads']})
+    if rdp:
+        assert rdp.evidence['photo'] == GUIDED['photo'](rdp.photo)
+        report['wpfRdpGuard'] = rdp.evidence
     if repeat:
         report['msi']['remove-again'] = msi('remove-again')
         follow = runpy.run_path(str(HERE / 'repeat_import.py'))
@@ -335,7 +361,7 @@ def main():
             report['boundedRecoverySpace'] = limited['compare'](disk, spec['hotJournalControl'], worker)
             limited['verify'](dict(revision=revision, hotJournalControl=spec['hotJournalControl']), report['boundedRecoverySpace'])
     # Keep the five paired recovery reports within the serial packet's bound.
-    payload = json.dumps(report, separators=(',', ':')) if hot or 'batchControl' in spec or 'firstStartControl' in spec else json.dumps(report, indent=2)
+    payload = json.dumps(report, separators=(',', ':')) if rdp or hot or 'batchControl' in spec or 'firstStartControl' in spec else json.dumps(report, indent=2)
     args.output.write_text(payload + '\n', encoding='utf-8')
 
 

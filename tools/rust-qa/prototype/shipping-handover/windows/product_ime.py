@@ -1,5 +1,6 @@
 """Verify cancellation and commitment through the ordinary Windows album editor."""
 import argparse
+from contextlib import contextmanager
 import ctypes
 import hashlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -9,9 +10,11 @@ from pathlib import Path
 import platform
 import re
 import runpy
+import shutil
 import subprocess
 import tempfile
 import threading
+import time
 
 
 HERE = Path(__file__).resolve().parent
@@ -69,6 +72,22 @@ def verify_ready(record, revision):
                   for name in record['installedPackages']), 'Unverified Japanese capability preparation')
 
 
+def verify_composition(ui):
+    """The guest and host must both see the packaged editor cancel and commit."""
+    tail = ['a', 'escape', 'a', 'enter']
+    check(ui.get('status') == 'passed' and ui.get('phase') == 'reopen' and ui.get('editorStopped') is True
+          and not any(key.startswith(('reference', 'failure')) for key in ui)
+          and ui.get('gestures') in (['end', 'ime-on', *tail],
+                                    ['end', 'ime-on', 'a', 'backspace', 'alt-backquote', *tail])
+          and ui.get('observations') == [SEED, COMMITTED, SEED, COMMITTED, COMMITTED, COMMITTED],
+          'Expected a cancellable preedit, a repeated composition, commit and persisted album')
+    for key, expected in (('preeditSample', COMMITTED), ('cancelSample', SEED)):
+        sample = ui.get(key)
+        check(isinstance(sample, dict) and set(sample) == {'value', 'selection'}
+              and sample['value'] == expected and sample['selection'] in ('unknown', 'caret', 'kana', 'other'),
+              'Missing or inconsistent editor evidence for ' + key)
+
+
 def verify(inputs, desktop, result):
     """Reconcile the raw standard-user observation with independent SYSTEM cleanup."""
     if result.get('error'):
@@ -109,11 +128,7 @@ def verify(inputs, desktop, result):
           # Server 2025 returns the activated Japanese entry as "ja" in some builds.
           and ui['currentLanguages'][:-1] == ui['originalLanguages'] and ui['currentLanguages'][-1] in ('ja','ja-JP'),
           'Japanese keyboard activation or original language restoration unconfirmed')
-    tail = ['a', 'escape', 'a', 'enter']
-    check(ui['gestures'] in (['end', 'ime-on', *tail],
-                             ['end', 'ime-on', 'a', 'backspace', 'alt-backquote', *tail])
-          and ui['observations'] == [SEED, COMMITTED, SEED, COMMITTED, COMMITTED, COMMITTED],
-          'Expected a cancellable preedit, a repeated composition, commit and persisted album')
+    verify_composition(ui)
 
 
 class Peer(BaseHTTPRequestHandler):
@@ -163,11 +178,37 @@ def trial(editor, area, report, peer):
         report['observerExit'] = run.returncode
         report['diagnosticSha256'] = hashlib.sha256(run.stderr).hexdigest()
     check(run.returncode == 0, 'IME observer failed during ' + report.get('ui', {}).get('phase', 'startup'))
+    verify_composition(report.get('ui', {}))
     saved = worker('describe')
     source, = saved['sources']
     check(source['path'] == str(media) and source['albumName'] == COMMITTED and initial != saved['revision']
           and not any(media.iterdir()), 'Saved profile does not contain the committed album')
     report.update(savedAlbum=source['albumName'], revisions=[initial, saved['revision']])
+
+
+@contextmanager
+def private_profile(directory, report):
+    """Measure removal even if the UI failed. Allow a short wait for closing NTFS handles."""
+    area = Path(tempfile.mkdtemp(prefix='ime-', dir=directory))
+    report['profileRemoved'] = False
+    try:
+        yield area
+    finally:
+        for attempt in range(21):
+            try:
+                shutil.rmtree(area)
+            except OSError as error:
+                if isinstance(error, PermissionError) and attempt < 20:
+                    time.sleep(0.25)
+                    continue
+            try:
+                area.lstat()
+            except FileNotFoundError:
+                report['profileRemoved'] = True
+            except OSError:
+                pass
+            break
+    check(report['profileRemoved'], 'Could not verify removal of the private IME profile')
 
 
 def main():
@@ -191,18 +232,18 @@ def main():
     try:
         ready = report['capabilityReady'] = json.loads(READY.read_bytes())
         verify_ready(ready, job['sourceRevision'])
-        with tempfile.TemporaryDirectory(prefix='ime-', dir=WORK) as tmp:
+        with private_profile(WORK, report) as area:
             with ThreadingHTTPServer(('127.0.0.1', 0), Peer) as peer:
                 peer.refusals = []
                 thread = threading.Thread(target=peer.serve_forever, daemon=True)
                 thread.start()
                 try:
-                    trial(args.editor, Path(tmp), report, peer)
+                    trial(args.editor, area, report, peer)
                 finally:
                     peer.shutdown()
                     thread.join(5)
                     report['unexpectedRequests'] = len(peer.refusals)
-        report.update(status='passed', profileRemoved=not os.path.lexists(tmp))
+        report['status'] = 'passed'
     except Exception as error:
         report['error'] = str(error)[:240] if isinstance(error, ValueError) else type(error).__name__
     with args.output.open('x', encoding='utf-8') as output:

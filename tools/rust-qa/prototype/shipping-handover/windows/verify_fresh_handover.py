@@ -13,6 +13,7 @@ RELEASE = Path(__file__).resolve().parents[4] / 'RustCompatibilityOracle/install
 reservation = runpy.run_path(str(Path(__file__).resolve().parents[1] / 'successor_reservation.py'))
 verify_reservation = reservation['verify_reservation']
 WPF = 'b8354424bd6c6eba133bb7939ce0de42afbe234bcbb77853b30c25dd645f8675'
+PWSH = '7c74e03b20a75b59715847439d046a6214b1863ee79b187872980f139bb4a05f'
 ORIGINALS = (
     ('seed', 'from-dotnet.jpg', 'old-wpf-asset', b'first original from the installed .NET desktop\n'),
     ('rust', 'guided-rust.jpg', 'guided-rust-asset', b'\xff\xd8new original after the guided WPF import\xff\xd9'),
@@ -38,7 +39,12 @@ def verify_transfers(result):
     originals = list(ORIGINALS)
     phases = ['seed', 'rust', 'returned']
     photos = dict(result['photos'])
-    if desktop:
+    if 'wpfRdpGuard' in result:
+        assert not desktop and 'repeat' not in result
+        photos['rdp'] = result['wpfRdpGuard']['photo']
+        originals.insert(2, ('rdp', 'rdp-rust.jpg', 'rdp-rust-asset', b'\xff\xd8cross-session Rust upload after WPF Quit\xff\xd9'))
+        phases.insert(1, 'reopened')
+    elif desktop:
         assert desktop['rejectedRows'] == stages['reopened'] and desktop['exportsAfterRefusal'] == 0
         assert desktop['rejectedJournal'] and desktop['generation'] == result['checkpoint'] and desktop['copy'] == result['restoredCopy']
         acl = desktop['windowsAcl']
@@ -80,6 +86,8 @@ def verify_transfers(result):
     assert len(file_ids) == len(originals)
     bodies = result['uploads']
     expected = {key: [] for key in ('seed', 'reject', 'import', 'reopen', 'checkpoint', 'return', 'wpfReopen')}
+    if 'wpfRdpGuard' in result:
+        expected['rdp'] = [photos['rdp']['sha256']]
     if desktop:
         del expected['checkpoint']
     for transfer, phase in [('seed', 'seed'), ('import', 'rust'), ('return', 'return')]:
@@ -155,6 +163,84 @@ def verify_msi(stages, release, repeat):
         assert re.fullmatch('[a-f0-9]{64}', stage['logSha256'])
         log_digests.add(stage['logSha256'])
     assert len(log_digests) == len(expected)
+
+
+def verify_rdp(inputs, desktop, result):
+    """Require both live refusals in distinct interactive sessions of one account."""
+    assert inputs['trial'] == 'guided-handover' and result['wpfSha256'] == WPF
+    assert result['packageSha256'] == inputs['packageSha256']
+    assert inputs['shipping']['powershellSha256'] == inputs['files']['powershell.zip'] == PWSH
+    hashes = inputs['wpfRdpGuard']
+    assert set(hashes) == {'service_rdp_workers.py', 'service_rdp.ps1', 'wpf_rdp.py'}
+    assert all(re.fullmatch('[a-f0-9]{64}', value) for value in hashes.values())
+    assert re.fullmatch('[a-f0-9]{64}', inputs['files']['cutover_profile.py'])
+    assert re.fullmatch('[a-f0-9]{64}', desktop['rdpCertificateSha256'])
+    assert desktop['administrator'] is False and desktop['user'].lower() == 'ifw-ui'
+    assert desktop['preparationMediumAbsent'] is True and desktop['logonCleanup'] is True
+    assert re.fullmatch(r'S-1-5-21-\d+-\d+-\d+-\d+', desktop['sid'])
+    machine, rid = desktop['sid'].rsplit('-', 1)
+    assert rid != '500' and result['msi']['install']['actorSid'] == machine + '-500'
+    local = PureWindowsPath('C:/Users/ifw-ui/AppData/Local')
+    assert PureWindowsPath(result['source']) == local/'Immich Folder Watch'
+    assert PureWindowsPath(result['destination']) == local/'immich-folder-watch-imported'
+    proof = result['wpfRdpGuard']
+    remote = proof['remote']
+    assert remote['admin'] is False and remote['protocol'] == 2 and remote['state'] == 0
+    assert remote['sid'] == desktop['sid'] and remote['explorer'] > 0 and remote['explorer'] != desktop['explorer']
+    assert proof['console'] == desktop['session'] > 0 and remote['session'] > 0 and remote['session'] != proof['console']
+    adapter = result['msi']['install']['rdpAdapter']
+    assert adapter['mac'] == '52-54-00-49-46-57' and adapter['pnp'].upper().startswith('PCI\\VEN_8086&DEV_10D3&')
+    assert all(stage['rdpAdapter'] == adapter for stage in result['msi'].values())
+    assert all(stage['authenticode'] == 'NotSigned' for stage in result['msi'].values())
+    assert proof['installed'] == proof['retained'] and proof['installed']['count'] > 1
+    assert re.fullmatch('[a-f0-9]{64}', proof['installed']['sha256'])
+    refused, original = proof['refused'], proof['original']
+    assert refused['pins'] == dict(revision=inputs['revision'], adapterMac='52:54:00:49:46:57', wpfRdpGuard=hashes,
+                                   sha256=inputs['files']['app/immich-folder-watch.exe'],
+                                   workerSha256=inputs['files']['app/immich-folder-watch-worker.exe'])
+    assert refused['source'] == result['source'] and refused['destination'] == result['destination']
+    assert refused['exit'] == 1 and refused['error'] == (
+        'Quit the .NET application in all Windows sessions before using the imported profile.')
+    assert refused['owner'] == dict(pid=original['pid'], created=original['created'], session=proof['console'], sha256=WPF)
+    assert proof['originalUploads'] == [] and proof['stoppedRows'] == result['rows']['seed']
+    assert proof['liveBefore'] == proof['liveAfter']
+    for snapshot in (proof['installedDonor'], proof['liveBefore']):
+        assert snapshot['config.yaml'] == result['donorBefore']['config.yaml']
+        assert snapshot['sync-state.db'][0] == result['donorBefore']['sync-state.db'][0]
+        assert all(ntfs > 0 and re.fullmatch('[a-f0-9]{64}', sha) for ntfs, sha in snapshot.values())
+    area = PureWindowsPath(result['source']).parent/'IFW-QA/portable-import-test'
+    assert original['initialScan'].endswith(f"Persistent reconciliation for uploadAll queued 0 changed file(s) from {area/'Pictures'}.")
+    shown = original['visibleClock']
+    assert (shown['pid'], shown['hwnd']) == (original['pid'], original['root'])
+    stamp = result['rows']['seed']['sync_account_status'][0]['last_successful_sync_utc']
+    assert shown['text'] == shown['expected'] == datetime.fromisoformat(stamp).strftime('%d.%m.%Y %H:%M:%S')
+    blocked, held, stopped = (proof[k] for k in ('blocked', 'held', 'stopped'))
+    assert blocked['session'] == proof['console'] and blocked['defaultGuidance'] in ('de', 'en')
+    assert blocked['sha256'] == WPF and PureWindowsPath(blocked['app']) == area/'retained-wpf/ImmichFolderWatch.exe'
+    assert (blocked['pid'], blocked['hwnd']) == (blocked['quit']['pid'], blocked['quit']['root'])
+    assert blocked['uploadCountBefore'] == blocked['uploadCountAfter'] == 0
+    for visit in original, blocked['quit']:
+        assert visit['pid'] > 0 and visit['root'] and 'verifiedHighlightedCommandId=3; nativeMouseClick' in visit['interaction']
+    assert refused['session'] == held['session'] == remote['session']
+    assert refused['pid'] > 0 and held['pid'] > 0 and refused['pid'] != original['pid'] and held['pid'] != blocked['pid']
+    births = [result['wpf']['seed'], original, refused, held, blocked['quit'], result['wpf']['returned'], result['wpf']['reopened']]
+    assert all(0 < a['created'] < b['created'] for a, b in zip(births, births[1:]))
+    cfg = result['donorBefore']['config.yaml'][1]
+    for phase in ('imported', 'reopened'):
+        visit = result['rust'][phase]
+        assert visit['donorBefore'] == visit['donorAfter'] == result['rust']['imported']['donorBefore']
+        assert [visit['donorBefore']['ntfsId'], visit['donorBefore']['sha256']] == result['donorBefore']['config.yaml']
+        free, denied = dict(Read=0, Write=0), dict(Read=32, Write=32)
+        assert visit['donorAccess'] == dict(before=free, monitoring=denied, beforeQuit=denied, released=free)
+    assert proof['before'] == blocked['sharing'] == proof['after'] == dict(Read=32, Write=32, sha256=cfg)
+    assert proof['released'] == dict(Read=0, Write=0, sha256=cfg)
+    assert proof['ready'] == held == stopped['holder'] and held['unchanged'] == 2 and held['held'] == [33, 33]
+    assert stopped['selection'] == result['claimSha256'] and re.fullmatch('[a-f0-9]{64}', stopped['selection'])
+    assert len(stopped['locks']) == len(set(stopped['locks'])) == 2
+    assert all(re.fullmatch('[a-f0-9]+:[1-9a-f][a-f0-9]*', lock) for lock in stopped['locks'])
+    assert len({lock.split(':')[0] for lock in stopped['locks']}) == 1
+    assert stopped['uploaded'] == 1 and stopped['exit'] == 0 and stopped['released'] == [0, 0]
+    assert PureWindowsPath(proof['photo']['path']) == area/'Pictures/rdp-rust.jpg'
 
 
 def verify_unregistered_copy(blocked, destination):
@@ -392,11 +478,29 @@ def verify_memory(installation, expected):
         assert measured.get('plugged-memory', 0) == 0
 
 
-def verify(run, msi, package, second_import_only=False, require_login_cleanup=False, guest_ram_mib=2048):
+def verify_rdp_run(run, inputs, installation, result):
+    """Replay the original COM1 packet and require an intact, retired test guest."""
+    assert installation['storage'] == 'encrypted-local' and installation['network'] == 'restrict=on, loopback RDP only'
+    assert installation['productObserverAccepted'] is True and not installation.get('observerFailures')
+    assert not installation.get('retryInputs') and not installation.get('rdpError')
+    assert installation['scratchRemoved'] is True and installation['shutdownAcknowledged'] is True
+    disk = installation['encryptedDisk']
+    assert disk['format'] == 'qcow2' and disk['encryption'] == 'luks'
+    assert disk['keyDestroyed'] is True and disk['removed'] is True
+    assert digest(run/'native-com1-result.json') == installation['nativeDesktopSha256']
+    assert read(run/'native-com1-result.json') == result and installation['shippingReceipts'] == result['msi']
+    verify_rdp(inputs, installation['desktop'], result)
+
+
+def verify(run, msi, package, second_import_only=False, require_login_cleanup=False, guest_ram_mib=2048, require_wpf_rdp=False):
     release = read(RELEASE)['assets']['windows-x64']
     assert digest(msi) == release['sha256'] and msi.stat().st_size == release['bytes']
     inputs, installation, result = [read(run / name) for name in ('inputs.json', 'installation.json', 'result.json')]
     assert inputs['trial'] == installation['trial'] and inputs['trial'] in ('guided-handover', 'guided-repeat', 'guided-return')
+    assert ('wpfRdpGuard' in inputs) == ('wpfRdpGuard' in result)
+    assert not require_wpf_rdp or 'wpfRdpGuard' in inputs
+    if 'wpfRdpGuard' in inputs:
+        verify_rdp_run(run, inputs, installation, result)
     if inputs['trial'] == 'guided-return':
         assert result['desktopReturn'] and digest(run/'native-com1-result.json') == installation['nativeDesktopSha256']
         assert read(run/'native-com1-result.json') == result
@@ -450,6 +554,8 @@ def verify(run, msi, package, second_import_only=False, require_login_cleanup=Fa
                 observerRetries=len(installation.get('observerFailures', {})),
                 receipts={name: digest(run / name) for name in
                           ('inputs.json', 'installation.json', 'desktop-ready.json', 'result.json')})
+    if 'wpfRdpGuard' in result:
+        summary['wpfRdpGuard'] = result['wpfRdpGuard']
     if repeat:
         summary['repeat'] = verify_second_import(result, require_login_cleanup)
     if 'desktopReturn' in result:
@@ -470,6 +576,7 @@ if __name__ == '__main__':
                         help='verify the second switch against the returned WPF rows, with its native inputs and receipts')
     parser.add_argument('--require-login-cleanup', action='store_true',
                         help='require native consent, replacement and successor-login evidence in a guided-repeat report')
+    parser.add_argument('--require-wpf-rdp', action='store_true', help='require the opt-in same-account WPF/RDP observation')
     args = parser.parse_args()
     print(json.dumps(verify(args.run, args.msi, args.package, args.second_import_only,
-                            args.require_login_cleanup, args.guest_ram_mib), indent=2))
+                            args.require_login_cleanup, args.guest_ram_mib, args.require_wpf_rdp), indent=2))

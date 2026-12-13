@@ -2923,6 +2923,25 @@ both rebuilt x64 packages still need verification.
 | `imported-interruption-01.json` | `f8f37b4959bde676f04f4e88fdfc9a44d6a4392ee56defd117aa51c6ed39fe59` |
 | `imported-tombstone-01.json` | `e0de8dae0b2672c46c3afd2bb2a3231625ff26757a6bbf321f3d20d263120287` |
 
+### Windows input and handover observers after 8eb2be54
+
+The packaged `c4612411` editor again showed the Japanese preedit, then
+timed out waiting for cancellation. Windows restored the initial input
+layout, language list and capability. The observer did not confirm profile
+removal on that failure. Both [IME observers](../tools/rust-qa/prototype/shipping-handover/windows/product-ime.md)
+now check the preedit and cancellation samples. A failed Escape can
+trigger a separate Windows Forms comparison after the editor stops.
+Only the packaged editor can pass. All 49 isolated Windows handover
+tests passed, including nine IME tests.
+
+The [two-session WPF trial](../tools/rust-qa/windows-local/desktop-connection/README.md#wpf-and-rust-in-two-sessions-of-the-same-windows-account)
+checks whether WPF and Rust can run the same imported profile in
+different sessions of one standard account. The verifier compares
+the COM1 report and MSI receipts and requires disposal of the encrypted
+disk, key and scratch directory. The 24 selected desktop tests and ten
+handover cases passed. Four PowerShell scripts parsed. Both new guest
+trials remain open.
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

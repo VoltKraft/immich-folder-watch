@@ -367,7 +367,7 @@ def manifest(inputs, files):
                 packageExecutables={n: inputs['files']['app/' + n] for n in PACKAGE_FILES if n.endswith('.exe')},
                 files=files, **{key: inputs[key] for key in
                                 ('portableUpdate','runtimeControl','firstStartControl','batchControl','albumControl','syncInventoryControl','membershipControl','rollbackControl','connectionControl','hotJournalControl','logTargetControl',
-                                 'photoSha256','consumerSha256','installedProfile','serviceProfileGuards','serviceRdpGuard','checkUploadNewReplacement','ntfsInputs','unlinkWorkspace','smbWorkspace','etwControllerSha256') if key in inputs})
+                                 'photoSha256','consumerSha256','installedProfile','serviceProfileGuards','serviceRdpGuard','wpfRdpGuard','checkUploadNewReplacement','ntfsInputs','unlinkWorkspace','smbWorkspace','etwControllerSha256') if key in inputs})
 
 
 def add_worker_control(job, dirname, package, receipt_file, files, *, version=None):
@@ -443,7 +443,9 @@ def add_hot_control(job, control, files):
 def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=None, powershell=None, album_control=None,
             consumer_build=None, inventory_control=None, membership_control=None, rollback_control=None, connection_control=None,
             hot_control=None, space_control=None, batch_control=None, first_start_control=None, runtime_control=None, portable_update=None, console_login=None, prototype_msi=None, cutover=None, installed_profile=False, check_launch_aliases=False, minor_update=None, minor_guard_probe=False, minor_guard_client=None, check_login_connection=False, minor_shortcut_starts=False, check_tray_restart=False, check_build_language=False, check_realtime_history=False, log_target_control=None, prototype_events=None, service_reference=None, service_successor=None, service_portable=None, connected_service=False, service_profile_guards=False, service_rdp_guard=False, check_login_peer=False, check_upload_new_replacement=False, ntfs_inputs=None, check_encoded_inventory=False, prototype_event_update=None, prototype_candidate=None,
-            check_cleanup_permissions=False, unlink_workspace=None, smb_workspace=None):
+            check_cleanup_permissions=False, unlink_workspace=None, smb_workspace=None, wpf_rdp_guard=False):
+    if wpf_rdp_guard and (trial != 'guided-handover' or mode != 'encrypted-local' or service_rdp_guard or connected_service):
+        raise ValueError('The WPF RDP guard requires its own encrypted guided handover.')
     if bool(smb_workspace) != (trial == 'smb-loopback') or (smb_workspace and (mode != 'encrypted-local' or service_rdp_guard or connected_service)):
         raise ValueError('SMB requires the isolated encrypted-local desktop without a network adapter.')
     if trial in PRODUCT_UI and (mode != 'encrypted-local' or service_rdp_guard or connected_service):
@@ -477,10 +479,17 @@ def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=N
         shutil.copyfile(QA/'shipping-handover/windows/product_ime_capability.ps1', seed/'product_ime_capability.ps1')
     if trial == 'product-display':
         shutil.copyfile(HERE/'product_display_peer.ps1', seed/'product_display_peer.ps1')
-    if service_rdp_guard or trial == 'product-display':
+    if service_rdp_guard or wpf_rdp_guard or trial == 'product-display':
         shutil.copyfile(HERE/'service_rdp.ps1', seed/'service_rdp.ps1')
-        write_json(seed/'service-rdp-package.json', dict(revision=receipt['revision'],
-                   sha256=receipt['entries']['immich-folder-watch.exe'], adapterMac=RDP_ADAPTER_MAC))
+        binding = dict(revision=receipt['revision'], sha256=receipt['entries']['immich-folder-watch.exe'],
+                       adapterMac=RDP_ADAPTER_MAC)
+        if wpf_rdp_guard:
+            for name in ('wpf_rdp.py', 'service_rdp_workers.py'):
+                shutil.copyfile(HERE/name, seed/name)
+            binding.update(workerSha256=receipt['entries']['immich-folder-watch-worker.exe'],
+                           wpfRdpGuard={name: bootstrap.digest(seed/name)
+                                        for name in ('wpf_rdp.py', 'service_rdp_workers.py', 'service_rdp.ps1')})
+        write_json(seed/'service-rdp-package.json', binding)
     if service_portable:
         old, redist = service_portable
         runpy.run_path(str(HERE/'runtime_disc.py'))['stage_seed'](seed, redist)
@@ -598,6 +607,10 @@ def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=N
         inputs['serviceProfileGuards'] = True
     if service_rdp_guard:
         inputs['serviceRdpGuard'] = True
+    if wpf_rdp_guard:
+        inputs['wpfRdpGuard'] = binding['wpfRdpGuard']
+        shutil.copyfile(HERE/'cutover_profile.py', job/'cutover_profile.py')
+        files['cutover_profile.py'] = bootstrap.digest(job/'cutover_profile.py')
     if service_successor or service_portable:
         files['sample.png'] = bootstrap.digest(output/'sample.png')
     if portable:
@@ -1005,6 +1018,14 @@ def validate_result(inputs, desktop, result):
             except (AssertionError, AttributeError, IndexError, KeyError, RuntimeError, TypeError, ValueError) as error:
                 raise NotebookFailure(f'Job Notebook validation failed: {type(error).__name__}: {error}') from error
     if inputs['trial'] in GUIDED_STAGES:
+        if ('wpfRdpGuard' in inputs) != ('wpfRdpGuard' in result):
+            raise RuntimeError('Unexpected or missing WPF cross-session evidence.')
+        if 'wpfRdpGuard' in inputs:
+            verify = runpy.run_path(str(QA/'shipping-handover/windows/verify_fresh_handover.py'))
+            verify['verify_rdp'](inputs, desktop, result)
+            verify['verify_msi'](result['msi'], {'sha256': MSI_SHA}, False)
+            verify['verify_desktops'](result, verify['verify_transfers'](result))
+            verify['verify_files'](result)
         stages = GUIDED_STAGES[inputs['trial']]
         if set(result['msi']) != set(stages):
             raise RuntimeError('The desktop did not report the expected MSI operations.')
@@ -1029,7 +1050,7 @@ def record_desktop_result(inputs, stats, result):
 
 
 def require_combined_checks(inputs, stats):
-    if inputs['trial'] in PRODUCT_UI and stats.get('productObserverAccepted') is not True:
+    if (inputs['trial'] in PRODUCT_UI or 'wpfRdpGuard' in inputs) and stats.get('productObserverAccepted') is not True:
         raise RuntimeError(stats.get('productObserverError', 'Missing the native desktop observation.'))
     if inputs['trial'] == 'smb-loopback' and stats.get('smbAccepted') is not True:
         raise RuntimeError(stats.get('smbError', 'Missing the native SMB loopback result.'))
@@ -1107,13 +1128,15 @@ def save_result(output, inputs, stats, details):
     if inputs['trial'] == 'product-budget' and len(payload) > 2*MIB:
         raise ValueError('Unexpected product budget result length.')
     result = json.loads(payload)
-    if inputs['trial'] in (*PRODUCT_UI, 'smb-loopback'):
+    if inputs['trial'] in (*PRODUCT_UI, 'smb-loopback') or 'wpfRdpGuard' in inputs:
         scope = 'smb' if inputs['trial'] == 'smb-loopback' else 'productObserver'
         native = output/'native-com1-result.json'
         native.write_bytes(payload)
         stats['nativeDesktopSha256'] = bootstrap.digest(native)
         try:
             validate_result(inputs, stats['desktop'], result)
+            if 'wpfRdpGuard' in inputs and result['msi'] != stats.get('shippingReceipts'):
+                raise RuntimeError('The desktop report differs from the native MSI operation receipts.')
         except (AssertionError, AttributeError, KeyError, TypeError, IndexError, ValueError, RuntimeError) as error:
             stats[scope+'Error'] = f'{type(error).__name__}: {error}'
         stats[scope+'Accepted'] = scope+'Error' not in stats
@@ -1141,7 +1164,7 @@ def save_result(output, inputs, stats, details):
         stats['ntfsComparisonAccepted'] = 'ntfsComparisonError' not in stats
     else:
         record_desktop_result(inputs, stats, result)
-    if inputs['trial'] in GUIDED_STAGES and result['msi'] != stats.get('shippingReceipts'):
+    if inputs['trial'] in GUIDED_STAGES and 'wpfRdpGuard' not in inputs and result['msi'] != stats.get('shippingReceipts'):
         raise RuntimeError('The desktop report differs from the native MSI operation receipts.')
     combined_membership = inputs['trial']=='guided-handover' and 'membershipControl' in inputs
     if ('firstStartControl' in inputs or 'batchControl' in inputs or 'albumControl' in inputs or 'syncInventoryControl' in inputs or 'hotJournalControl' in inputs or combined_membership or inputs['trial'] in
@@ -1164,7 +1187,8 @@ def save_result(output, inputs, stats, details):
             stats['inventoryComparisonAccepted'] = True
     write_json(output/'result.json', result)
     stats['uiResultAccepted'] = (stats.get('ntfsComparisonAccepted', True) and stats.get('productBudgetAccepted', True)
-                                 and stats.get('smbAccepted', True))
+                                 and stats.get('smbAccepted', True)
+                                 and ('wpfRdpGuard' not in inputs or stats['productObserverAccepted']))
     return result
 
 
@@ -1356,7 +1380,7 @@ def observe(root, output, iso, inputs, stats, requested, backend, console_login=
                  imageIndex=2, compact=stats['storage'] == 'qcow2', minHostAvailable=bootstrap.available(),
                  minTmpfsFree=shutil.disk_usage(root).free, maxDiskAllocated=0)
     display = inputs['trial'] == 'product-display'
-    use_rdp = bool(inputs.get('serviceRdpGuard') or display)
+    use_rdp = bool(inputs.get('serviceRdpGuard') or inputs.get('wpfRdpGuard') or display)
     if use_rdp:
         stats['network'] = 'restrict=on, loopback RDP only'
     started = time.monotonic()
@@ -1527,7 +1551,7 @@ def observe(root, output, iso, inputs, stats, requested, backend, console_login=
                     if phase in (b'ERROR', b'ERROR64'):
                         diag = base64.b64decode(details, validate=True) if phase == b'ERROR64' else details
                         message = diag.decode('utf-8', errors='replace')
-                        if inputs['trial'] in PRODUCT_UI and 'desktop' in stats:
+                        if (inputs['trial'] in PRODUCT_UI or 'wpfRdpGuard' in inputs) and 'desktop' in stats:
                             stats['productObserverError'] = message
                             if stop is None:
                                 stop = shutdown_guest()
@@ -1702,7 +1726,7 @@ def observe(root, output, iso, inputs, stats, requested, backend, console_login=
                 failures = stats.get('observerFailures',{})
                 supplied = stats.setdefault('retryInputs',{})
                 next_attempt = str(len(supplied)+2)
-                if inputs['trial'] != 'product-budget' and retry.exists() and str(len(supplied)+1) in failures and int(next_attempt) <= 4:
+                if inputs['trial'] != 'product-budget' and 'wpfRdpGuard' not in inputs and retry.exists() and str(len(supplied)+1) in failures and int(next_attempt) <= 4:
                     retry.unlink()
                     directory = root / ('retry-inputs-'+next_attempt)
                     supplied[next_attempt] = observer_files(directory, inputs['trial'], output,
@@ -1799,6 +1823,8 @@ def main():
     parser.add_argument('--minor-guard-probe', action='store_true',
                         help='Qualify an NTFS directory admission guard on the private installed MSI update.')
     controls = parser.add_mutually_exclusive_group()
+    controls.add_argument('--wpf-rdp-guard', action='store_true',
+                          help='Run the packaged Rust worker opposite retained WPF in a second session of the same standard account.')
     controls.add_argument('--unlink-workspace', nargs=2, metavar=('WORKSPACE_ZIP','SHA256'),
                           help='Check NTFS unlink with the same-revision Windows workspace and its Actions digest.')
     controls.add_argument('--smb-workspace', nargs=2, metavar=('WORKSPACE_ZIP','SHA256'),
@@ -1864,6 +1890,8 @@ def main():
     parser.add_argument('--ram-min-bytes', type=int, help='require a measured minimum backend budget before starting QEMU')
     parser.add_argument('--video', type=Path, help='Synthetic prototype-camera.mp4 next to its video.json receipt')
     args = parser.parse_args()
+    if args.wpf_rdp_guard and (args.trial != 'guided-handover' or args.storage != 'encrypted-local'):
+        parser.error('Use --wpf-rdp-guard with --trial guided-handover --storage encrypted-local.')
     if bool(args.smb_workspace) != (args.trial == 'smb-loopback') or (args.smb_workspace and args.storage != 'encrypted-local'):
         parser.error('Use --smb-workspace with --trial smb-loopback --storage encrypted-local.')
     if args.trial in PRODUCT_UI and args.storage != 'encrypted-local':
@@ -1963,7 +1991,7 @@ def main():
     output = args.output.resolve()
     output.mkdir(parents=True,exist_ok=False)
     # Use keys common to German and US layouts for the disposable account's second console sign-in.
-    console_login = secrets.token_hex(18) + 'Af91' if args.portable_update_from or args.service_rdp_guard or args.trial == 'product-display' else None
+    console_login = secrets.token_hex(18) + 'Af91' if args.portable_update_from or args.service_rdp_guard or args.wpf_rdp_guard or args.trial == 'product-display' else None
     stats = {'completed':False, 'storage':args.storage, 'trial':args.trial, 'ramMiB':args.guest_ram_mib}
     try:
         with tempfile.TemporaryDirectory(dir=TMP,prefix='ifw-de-') as name:
@@ -2029,7 +2057,7 @@ def main():
                              args.hot_space_control,args.batch_control,args.first_start_control,args.runtime_control,args.portable_update_from,console_login,args.prototype_msi_inputs,args.cutover_inputs,args.installed_profile,args.check_launch_aliases,args.minor_update,args.minor_guard_probe,args.minor_guard_client,args.check_login_connection,args.minor_shortcut_starts,check_tray_restart=args.check_tray_restart,check_build_language=args.check_build_language,check_realtime_history=args.check_realtime_history,log_target_control=args.log_target_control,prototype_events=args.prototype_event_log_inputs,service_reference=args.service_reference,service_successor=args.service_successor_inputs,service_portable=args.service_portable_inputs,connected_service=args.connected_service,service_profile_guards=args.service_profile_guards,service_rdp_guard=args.service_rdp_guard,check_login_peer=args.check_portable_login_peer,check_upload_new_replacement=args.check_upload_new_replacement,ntfs_inputs=args.upload_new_ntfs_inputs,check_encoded_inventory=args.check_encoded_inventory,prototype_event_update=args.prototype_event_update_inputs,
                              prototype_candidate=args.prototype_candidate_inputs,
                              check_cleanup_permissions=args.check_cleanup_permissions, unlink_workspace=args.unlink_workspace,
-                             smb_workspace=args.smb_workspace)
+                             smb_workspace=args.smb_workspace, wpf_rdp_guard=args.wpf_rdp_guard)
             write_json(output/'inputs.json',inputs)
             if requested:
                 raise InterruptedError(f'Supervisor received {requested[0]}.')

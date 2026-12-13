@@ -1,8 +1,10 @@
 """Rehearse the product IME observer and reject incomplete guest evidence off Windows."""
 import copy
 import json
+import os
 from pathlib import Path
 import runpy
+import subprocess
 import tempfile
 from types import SimpleNamespace
 import unittest
@@ -25,7 +27,9 @@ def receipt():
                  capability=ime.FEATURE, cabSha256=ime.CAB_SHA256, helperSha256=files['product_ime_capability.ps1'],
                  controllerSession=0, system=True,
                  installedPackages=[ime.CAB[:-4]+'10.0.26100.1'], addNeedsRestart=False, removeNeedsRestart=False)
-    ui = dict(session=2, status='passed', field='Immich album', initialLayout=0x4070407, finalLayout=0x4070407,
+    ui = dict(session=2, status='passed', phase='reopen', editorStopped=True, field='Immich album',
+              preeditSample=dict(value='Albumあ', selection='kana'), cancelSample=dict(value='Album', selection='caret'),
+              initialLayout=0x4070407, finalLayout=0x4070407,
               japaneseLayout=0x4110411, immIme=False, enabledTsf=1, originalLanguages=['de-DE'],
               requestedLanguages=['de-DE','ja-JP'], currentLanguages=['de-DE','ja'],
               layoutRestored=True, languageListRestored=True, quitCodes=[0,0],
@@ -77,6 +81,86 @@ class ProductIme(unittest.TestCase):
             with self.subTest(index=index), self.assertRaises(ValueError):
                 ime.verify(inputs, desktop, changed)
 
+    def test_reference_or_inconsistent_samples_cannot_replace_the_editor(self):
+        inputs, desktop, result = receipt()
+        ui = result['ui']
+        ui['cancelSample']['selection'] = 'unknown'
+        ime.verify(inputs, desktop, result)
+        for field, value in [
+                ('reference', {'samples': [], 'layoutRestored': True}), ('referenceError', 'RuntimeException'),
+                ('failureLine', 77), ('phase', 'cancel'), ('editorStopped', False), ('preeditSample', None),
+                ('preeditSample', ui['cancelSample']), ('cancelSample', ui['preeditSample']),
+                ('cancelSample', dict(value='Album', selection='unfiltered'))]:
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                ime.verify(inputs, desktop, dict(result, ui=dict(ui, **{field:value})))
+
+    @unittest.skipUnless(os.environ.get('IFW_TEST_PWSH'), 'Set IFW_TEST_PWSH for the local parser')
+    def test_selection_diagnostics_retain_only_fixture_values(self):
+        check = r"""
+        $ErrorActionPreference='Stop'
+        $tokens=$null;$errors=$null
+        $tree=[Management.Automation.Language.Parser]::ParseInput([Console]::In.ReadToEnd(),[ref]$tokens,[ref]$errors)
+        if($errors){exit 2}
+        foreach($function in $tree.FindAll({param($n)
+            $n -is [Management.Automation.Language.FunctionDefinitionAst] -and
+            $n.Name -in 'Get-FixtureValue','Get-FixtureSample'
+        },$true)){. ([scriptblock]::Create($function.Extent.Text))}
+        $seed='Album'
+        $kana=[string][char]0x3042
+        $text=$seed+$kana
+        $pattern=[pscustomobject]@{selection=$kana}
+        $pattern|Add-Member ScriptMethod GetSelection { return $this }
+        $pattern|Add-Member ScriptMethod GetText { return $this.selection }
+        $samples=@(Get-FixtureSample $pattern $text
+            $pattern.selection=''
+            Get-FixtureSample $pattern $seed
+            $pattern.selection='unexpected'
+            Get-FixtureSample $pattern 'unexpected'
+            Get-FixtureSample $null 'Albuma')
+        $samples | ConvertTo-Json -Compress
+        """
+        run = subprocess.run([os.environ['IFW_TEST_PWSH'], '-NoProfile', '-NonInteractive', '-Command', check],
+                             input=(ime.HERE/'product_ime.ps1').read_text('ascii'), capture_output=True,
+                             timeout=15, encoding='utf-8')
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertEqual(json.loads(run.stdout), [
+            dict(value='Albumあ', selection='kana'), dict(value='Album', selection='caret'),
+            dict(value='other', selection='other'), dict(value='Albuma', selection='unknown')])
+
+    def test_profile_removal_is_measured_after_cancellation_failure(self):
+        with tempfile.TemporaryDirectory() as name:
+            report = {}
+            with self.assertRaisesRegex(ValueError, 'cancel'), ime.private_profile(name, report) as area:
+                (area/'ui.json').write_text('{}')
+                raise ValueError('cancel')
+            self.assertTrue(report['profileRemoved'])
+            self.assertFalse(area.exists())
+
+    def test_delayed_and_permanently_busy_profiles(self):
+        with tempfile.TemporaryDirectory() as name, patch.object(ime.time, 'sleep') as sleep:
+            report = {}
+            remove = ime.shutil.rmtree
+
+            def transient_busy(area):
+                if not sleep.called:
+                    raise PermissionError()
+                remove(area)
+
+            with patch.object(ime.shutil, 'rmtree', side_effect=transient_busy), ime.private_profile(name, report):
+                pass
+            self.assertTrue(report['profileRemoved'])
+            sleep.assert_called_once_with(0.25)
+            sleep.reset_mock()
+            with patch.object(ime.shutil, 'rmtree', side_effect=PermissionError()):
+                with self.assertRaisesRegex(ValueError, 'removal'), ime.private_profile(name, report) as area:
+                    pass
+                self.assertTrue(area.exists())
+                self.assertFalse(report['profileRemoved'])
+                self.assertEqual(sleep.call_count, 20)
+                with self.assertRaisesRegex(ValueError, 'cancel'), ime.private_profile(name, report):
+                    raise ValueError('cancel')
+                self.assertFalse(report['profileRemoved'])
+
     def test_unrelated_package_incomplete_cleanup_and_servicing_fail(self):
         inputs, desktop, result = receipt()
         for section, key, value in [
@@ -105,7 +189,7 @@ class ProductIme(unittest.TestCase):
             def invoke(args, **kw):
                 if args[0] == 'powershell.exe':
                     self.assertEqual(kw['env']['IFW_IME_AREA'], str(area))
-                    (area/'ui.json').write_text('{"status":"passed"}', encoding='utf-8')
+                    (area/'ui.json').write_text(json.dumps(receipt()[2]['ui']), encoding='utf-8')
                     return SimpleNamespace(returncode=0)
                 self.assertEqual(args[:3], [area/ime.WORKER, '--profile', area/'profile'])
                 requests.append(args[-1])

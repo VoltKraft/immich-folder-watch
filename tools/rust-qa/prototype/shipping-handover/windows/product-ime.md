@@ -41,6 +41,13 @@ revision, an empty media folder and successful private profile cleanup.
 
 Keep the six UI Automation values and keyboard gestures in the receipt.
 They demonstrate visible, cancellable composition and a persisted edit.
+Check `ui.preeditSample.value` for `Albumあ` and `ui.cancelSample.value`
+for `Album`. Both the guest and the host compare these samples with the
+expected edits. Each sample records the last focused read in that phase.
+The optional selection detail distinguishes a caret, selected kana,
+another selection and an unavailable selection. Unrecognized field
+contents appear as `other`. The selection alone cannot establish
+composition or commitment.
 The separate assessment executable's internal IME event trace is outside
 this product observation. A missing composition, incomplete restoration,
 restart request or timeout leaves acceptance open. Retain the failure
@@ -57,5 +64,30 @@ empty preedit. [Ime::Disabled](https://docs.rs/winit/latest/winit/event/enum.Ime
 requires clearing any remaining composition. egui-winit 0.37 ignores
 that event. The [desktop event adapter](../../../../../rust/desktop/src/graphics.rs)
 forwards an empty preedit in this case for the current root window.
-Repeat the same cancel, commit, save and reopen sequence in the next
-package. Check the original keyboard layout and capability separately.
+The `c4612411` package included that adapter change. The same cancellation
+timed out again at the six-second wait, with the original layout and
+language list restored. The previous observer populated `profileRemoved`
+only after a successful visit. Its false value on failure leaves cleanup
+unconfirmed.
+
+On the next guest repeat the same cancel, commit, save and reopen
+sequence. If cancellation fails after Escape, inspect the last focused
+sample. Once the editor has stopped and its keyboard layout is restored,
+the observer replays the recorded keys in a separate Windows Forms
+text box owned by the test process. Compare the per-key fixture values,
+composition starts, ends, result messages and candidate window notifications
+under `ui.reference.samples`. The counters belong only to the reference.
+Check its layout restoration or the recorded reference error separately.
+The original editor failure still fails the trial.
+
+Check `profileRemoved` even on failure. The observer allows up to five
+seconds of retries for delayed handle release and verifies the directory
+is gone. Check the original input layout, language list and capability
+restoration independently.
+
+For an offline check, set `IFW_TEST_PWSH` to the local PowerShell
+executable and run from the repository root.
+
+```sh
+python3 -IB tools/rust-qa/prototype/shipping-handover/windows/test_product_ime.py
+```

@@ -1,4 +1,4 @@
-# The standard user observes only the original product's synthetic album field.
+# The standard user edits only the synthetic album and, on failure, a private reference field.
 $ErrorActionPreference = 'Stop'
 $WarningPreference = 'SilentlyContinue'
 $mode = 'Japanese album edit'
@@ -61,7 +61,107 @@ function Get-AlbumText([switch]$Focused) {
         -not [Windows.Automation.Automation]::Compare($field,[Windows.Automation.AutomationElement]::FocusedElement))) {
         throw 'Album field lost foreground or keyboard focus.'
     }
-    return $field.GetCurrentPattern([Windows.Automation.TextPattern]::Pattern).DocumentRange.GetText(-1).TrimEnd([char]13,[char]10)
+    $pattern = $field.GetCurrentPattern([Windows.Automation.TextPattern]::Pattern)
+    $value = $pattern.DocumentRange.GetText(-1).TrimEnd([char]13,[char]10)
+    if ($result.phase -ceq 'preedit' -or ($result.phase -ceq 'cancel' -and $result.gestures[-1] -ceq 'escape')) {
+        $result[$result.phase + 'Sample'] = Get-FixtureSample $pattern $value
+    }
+    return $value
+}
+
+function Get-FixtureValue([string]$Value) {
+    if ($Value -cin @($seed,$text,($seed + 'a'))) { return $Value }
+    return 'other'
+}
+
+function Get-FixtureSample($Pattern,[string]$Value) {
+    # Keep only known fixture values and the type of selection exposed by AccessKit.
+    $sample = [ordered]@{ value=(Get-FixtureValue $Value); selection='unknown' }
+    try {
+        $ranges = @($Pattern.GetSelection())
+        if ($ranges.Count -eq 1) {
+            $selected = $ranges[0].GetText(-1)
+            if ($selected -ceq '') { $sample.selection = 'caret' }
+            elseif ($selected -ceq [string][char]0x3042) { $sample.selection = 'kana' }
+            else { $sample.selection = 'other' }
+        }
+    } catch { } # Optional detail only. The original DocumentRange check remains mandatory.
+    return $sample
+}
+
+# Only after a failed cancellation, compare a stock EDIT on this observer's own thread.
+# The reference can never supply an editor observation or turn a failure into a pass.
+function Compare-NativeEscape {
+    $probe = $result.reference = [ordered]@{ samples=@(); layoutRestored=$false }
+    Add-Type -AssemblyName System.Windows.Forms
+    Add-Type -ReferencedAssemblies System.Windows.Forms,System.Drawing -TypeDefinition @'
+using System;
+using System.Windows.Forms;
+namespace IfwQaIme {
+    public sealed class Reference : TextBox {
+        public int Starts, Ends, Results, CandidateOpens, CandidateCloses;
+        protected override void WndProc(ref Message message) {
+            switch (message.Msg) {
+                case 0x10d: ++Starts; break; // WM_IME_STARTCOMPOSITION
+                case 0x10e: ++Ends; break;   // WM_IME_ENDCOMPOSITION
+                case 0x10f: // WM_IME_COMPOSITION with GCS_RESULTSTR
+                    if ((message.LParam.ToInt64() & 0x800) != 0) ++Results;
+                    break;
+                case 0x282: // WM_IME_NOTIFY
+                    if (message.WParam.ToInt64() == 5) ++CandidateOpens;
+                    if (message.WParam.ToInt64() == 4) ++CandidateCloses;
+                    break;
+            }
+            base.WndProc(ref message);
+        }
+    }
+}
+'@
+    function Pump-Messages([int]$Milliseconds) {
+        $timer = [Diagnostics.Stopwatch]::StartNew()
+        do {
+            [Windows.Forms.Application]::DoEvents()
+            Start-Sleep -Milliseconds 10
+        } while ($timer.ElapsedMilliseconds -lt $Milliseconds)
+    }
+    function Set-ReferenceLayout([IntPtr]$Layout) {
+        [IfwQaIme.Native]::RequestLayout($form.Handle,$PID,$Layout)
+        for ($i=0; $i -lt 50; $i++) {
+            Pump-Messages 50
+            if ([IfwQaIme.Native]::GetKeyboardLayout($tid) -eq $Layout) { return }
+        }
+        throw 'The reference layout did not change.'
+    }
+    $form = [Windows.Forms.Form]::new()
+    try {
+        $box = [IfwQaIme.Reference]::new()
+        $box.Text = $seed
+        $form.Controls.Add($box)
+        $form.Show()
+        $form.Activate()
+        $null = $box.Focus()
+        Pump-Messages 250
+        $tid = [IfwQaIme.Native]::OwnedThread($form.Handle,$PID)
+        $before = [IfwQaIme.Native]::GetKeyboardLayout($tid)
+        $layout = [IntPtr]::new([long]$result.japaneseLayout)
+        if ($before -eq [IntPtr]::Zero) { throw 'Missing reference layout.' }
+        try {
+            Set-ReferenceLayout $layout
+            foreach ($key in $result.gestures) {
+                if (-not $box.Focused -or [IfwQaIme.Native]::GetKeyboardLayout($tid) -ne $layout) {
+                    throw 'The reference lost focus or changed layout.'
+                }
+                [IfwQaIme.Native]::SendFixtureKey($form.Handle,$PID,$key)
+                Pump-Messages 220
+                $probe.samples += [ordered]@{ key=$key; value=(Get-FixtureValue $box.Text)
+                    starts=$box.Starts; ends=$box.Ends; results=$box.Results
+                    candidateOpens=$box.CandidateOpens; candidateCloses=$box.CandidateCloses }
+            }
+        } finally {
+            Set-ReferenceLayout $before
+            $probe.layoutRestored = [IfwQaIme.Native]::GetKeyboardLayout($tid) -eq $before
+        }
+    } finally { $form.Dispose() }
 }
 
 function Wait-Album([string]$Expected,[switch]$Focused,[switch]$AllowLiteral) {
@@ -172,8 +272,10 @@ function Visit-Editor([bool]$Reopen) {
         if ($code -ne 0) { throw 'Ordinary editor Quit failed.' }
         $result.quitCodes += $code
     } finally {
-        if (-not $app.HasExited) { $app.Kill(); $null = $app.WaitForExit(8000) }
-        $app.Dispose()
+        try {
+            if (-not $app.HasExited) { $app.Kill() }
+            $result.editorStopped = $app.WaitForExit(8000)
+        } finally { $app.Dispose() }
     }
 }
 
@@ -182,7 +284,17 @@ try {
     $original = Get-WinUserLanguageList
     $result.originalLanguages = @($original | ForEach-Object LanguageTag)
     if (@(Get-IfwJapaneseLanguage $original).Count) { throw 'The fresh test account already has Japanese configured.' }
-    Invoke-IfwJapaneseLanguage $original $result { Visit-Editor $false }
+    Invoke-IfwJapaneseLanguage $original $result {
+        try { Visit-Editor $false }
+        catch {
+            if ($result.phase -ceq 'cancel' -and $result.gestures[-1] -ceq 'escape' -and
+                $result.editorStopped -and $result.layoutRestored) {
+                try { Compare-NativeEscape }
+                catch { $result.referenceError = $_.Exception.GetType().Name; $result.referenceLine = $_.InvocationInfo.ScriptLineNumber }
+            }
+            throw
+        }
+    }
     if (-not $result.languageListRestored -or -not $result.layoutRestored) { throw 'Keyboard restoration failed.' }
     Visit-Editor $true
     $result.status = 'passed'

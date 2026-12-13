@@ -25,6 +25,13 @@ try {
     if ($LASTEXITCODE) { throw 'Cannot grant write access to the private QA directory.' }
     if (Test-Path -LiteralPath (Join-Path $PSScriptRoot 'service_rdp.ps1')) {
         Copy-Item (Join-Path $PSScriptRoot 'service_rdp.ps1') $runtime
+        $wpfRdp = Test-Path -LiteralPath (Join-Path $PSScriptRoot 'wpf_rdp.py')
+        if ($wpfRdp) {
+            if (-not $handover) { throw 'Expected the shipping installer for the WPF session trial.' }
+            foreach ($script in 'wpf_rdp.py','service_rdp_workers.py') {
+                Copy-Item -LiteralPath (Join-Path $PSScriptRoot $script) -Destination $runtime
+            }
+        }
         if (Test-Path -LiteralPath (Join-Path $PSScriptRoot 'product_display_peer.ps1')) {
             Copy-Item (Join-Path $PSScriptRoot 'product_display_peer.ps1') $runtime
         }
@@ -136,10 +143,11 @@ try {
     }
     if ($handover) {
         Copy-Item (Join-Path $PSScriptRoot 'shipping_msi.ps1') $runtime
-        & 'C:\ifw-runtime\shipping_msi.ps1' -Operation install
+        & 'C:\ifw-runtime\shipping_msi.ps1' -Operation install -WpfRdpGuard:([bool]$wpfRdp)
         $port.WriteLine('IFW-DESKTOP MSI ' + [IO.File]::ReadAllText('C:\ifw-runtime\msi-install.json'))
         if (-not [IO.File]::Exists((Join-Path $PSScriptRoot 'install-only'))) {
             $arguments = '-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File C:\ifw-runtime\shipping_msi.ps1 -Operation handover'
+            if ($wpfRdp) { $arguments += ' -WpfRdpGuard' }
             if ([IO.File]::Exists((Join-Path $PSScriptRoot 'repeat-import'))) { $arguments += ' -RepeatImport' }
             $msi = New-ScheduledTaskAction -Execute 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe' -Argument $arguments
             Register-ScheduledTask -TaskName IFWDesktopShippingMsi -Action $msi -Trigger $logon -Principal $system | Out-Null

@@ -1,5 +1,5 @@
 # Run from the administrator-owned runtime directory of the disposable NTFS guest.
-param([Parameter(Mandatory)][ValidateSet('install','handover')][string]$Operation, [switch]$RepeatImport)
+param([Parameter(Mandatory)][ValidateSet('install','handover')][string]$Operation, [switch]$RepeatImport, [switch]$WpfRdpGuard)
 $ErrorActionPreference = 'Stop'
 $runtime = 'C:\ifw-runtime'
 $image = 'C:\Program Files\Immich Folder Watch\bin\ImmichFolderWatch.exe'
@@ -16,11 +16,31 @@ public static class ShippingInstaller {
 $system = [Security.Principal.WindowsIdentity]::GetCurrent()
 if ($env:COMPUTERNAME -ine 'IFW-DESKTOP-QA' -or
     (Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='C:'").VolumeName -cne 'IFWDesktop' -or
-    @(Get-NetAdapter).Count -or -not (Get-CimInstance Win32_ComputerSystem).HypervisorPresent -or
+    -not (Get-CimInstance Win32_ComputerSystem).HypervisorPresent -or
     ($Operation -eq 'handover' -and $system.User.Value -ne 'S-1-5-18')) {
     throw 'MSI operations require the isolated desktop and its provisioning identity.'
 }
+function Assert-IsolatedAdapter {
+    $adapters = @(Get-NetAdapter -ErrorAction Stop)
+    if (-not $WpfRdpGuard) {
+        if ($adapters.Count) { throw 'Expected the offline Windows guest without a network adapter.' }
+        return
+    }
+    if ($RepeatImport -or $PSScriptRoot -ine $runtime -or $adapters.Count -ne 1 -or
+        $adapters[0].MacAddress -ine '52-54-00-49-46-57') { throw 'Unexpected WPF RDP environment.' }
+    $binding = Get-Content -Raw -LiteralPath (Join-Path $runtime 'service-rdp-package.json') | ConvertFrom-Json
+    if ($binding.adapterMac -cne '52:54:00:49:46:57') { throw 'Wrong RDP adapter binding.' }
+    foreach ($name in 'wpf_rdp.py','service_rdp_workers.py','service_rdp.ps1') {
+        if ((Get-FileHash -LiteralPath (Join-Path $runtime $name)).Hash -ine $binding.wpfRdpGuard.$name) {
+            throw 'Unexpected protected RDP observer.'
+        }
+    }
+    $adapter = Get-CimInstance Win32_NetworkAdapter -Filter ('InterfaceIndex=' + $adapters[0].ifIndex)
+    if ($adapter.PNPDeviceID -notlike 'PCI\VEN_8086&DEV_10D3&*') { throw 'Unexpected QEMU device.' }
+    return @{mac=$adapters[0].MacAddress; pnp=$adapter.PNPDeviceID}
+}
 function Install-Stage([string]$stage) {
+    $rdpAdapter = Assert-IsolatedAdapter
     $receipt = Join-Path $runtime ('msi-' + $stage + '.json')
     if ([IO.File]::Exists($receipt)) { throw "Stage already completed: $stage" }
     $disc = @([IO.DriveInfo]::GetDrives() | Where-Object {
@@ -54,6 +74,7 @@ function Install-Stage([string]$stage) {
                 imagePresent=$installed; wpfSha256=$actualWpf; logSha256=(Get-FileHash $log).Hash.ToLowerInvariant()
                 authenticode=(Get-AuthenticodeSignature -LiteralPath $msi).Status.ToString()
                 startedUtc=$started.ToString('o'); endedUtc=[DateTime]::UtcNow.ToString('o'); actorSid=$system.User.Value}
+    if ($WpfRdpGuard) { $result.rdpAdapter = $rdpAdapter }
     if ($run.ExitCode -ne 0 -or $state -ne $wanted -or $installed -eq $remove -or ($installed -and $actualWpf -ine $wpf)) {
         throw ("MSI $stage failed, exit " + $run.ExitCode + ", product state $state and image present $installed.")
     }

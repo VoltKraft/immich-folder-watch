@@ -56,7 +56,7 @@ def open_donor(held, expected):
     return result
 
 
-def retained_wpf(server, rows, cfg_sha):
+def retained_wpf(server, rows, cfg_sha, *, console_session=None):
     seen = {}
     def observe(proc):
         script = """
@@ -84,14 +84,21 @@ def retained_wpf(server, rows, cfg_sha):
             if(-not $msg){Start-Sleep -Milliseconds 200}
         } until($msg -or (Get-Date) -ge $until)
         if($p.MainWindowHandle -eq 0){throw 'The retained WPF desktop did not open its own window.'}
-        @{pid=$p.Id;hwnd=$p.MainWindowHandle.ToInt64();app=$p.Path;defaultGuidance=$msg}|ConvertTo-Json -Compress
+        @{pid=$p.Id;session=$p.SessionId;hwnd=$p.MainWindowHandle.ToInt64();app=$p.Path;defaultGuidance=$msg}|ConvertTo-Json -Compress
         """
         seen.update(WPF['WINDOWS']['run_ps'](script, env=dict(os.environ, IFW_TEST_WPF_PID=str(proc.pid))))
+        if console_session is not None:
+            assert seen['session'] == console_session and seen['defaultGuidance']
+            # Keep the matched localization only, never the underlying exception.
+            seen['defaultGuidance'] = 'de' if seen['defaultGuidance'].startswith('Die ') else 'en'
+        else:
+            del seen['session']
         seen['sharing'] = open_donor(True, cfg_sha)
     def held_rows():
         return WPF['rows'](DEST/'active', stopped=False) == rows
     visits = len(server.uploads)
-    quit = WPF['wpf_visit'](server, [GUIDED['NEW']], held_rows, fresh=True, after_start=observe, retained=True)
+    expected = [GUIDED['NEW']] if console_session is None else []
+    quit = WPF['wpf_visit'](server, expected, held_rows, fresh=True, after_start=observe, retained=True)
     assert quit['pid'] == seen['pid'] and quit['root'] == seen['hwnd']
     assert Path(seen['app']) == WPF['AREA']/'retained-wpf'/WPF['APP'].name and not WPF['APP'].exists()
     assert len(server.uploads) == visits and WPF['digest'](Path(seen['app'])) == WPF['WPF_HASH']

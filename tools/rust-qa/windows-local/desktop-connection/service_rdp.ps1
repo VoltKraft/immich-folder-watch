@@ -78,6 +78,12 @@ if ($Mode -eq 'Peer') {
         & (Join-Path $runtime 'product_display_peer.ps1') -Identity $sessionInfo
         return
     }
+    if ([IO.File]::Exists((Join-Path $runtime 'wpf_rdp.py'))) {
+        $sessionInfo.nonce = [Guid]::NewGuid().ToString('N')
+        Publish (Join-Path $work 'wpf-rdp-session.json') $sessionInfo
+        & (Join-Path $runtime 'python.exe') -IB (Join-Path $runtime 'wpf_rdp.py')
+        return
+    }
     Await-File $request 1200
     try {
         $asked = [IO.File]::ReadAllText($request) | ConvertFrom-Json

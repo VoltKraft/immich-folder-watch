@@ -508,6 +508,57 @@ followed by the original UTF-8 bytes from the desktop observer. The host
 checks the MSI records against the observer's copies. This preserves the
 seven fractional digits of the account clock in each transfer record.
 
+### WPF and Rust in two sessions of the same Windows account
+
+Use one fresh encrypted guest, the archived 3.0.4 MSI and the matching
+portable x64 ZIP and receipt. This opt-in variant requires `sdl-freerdp`
+on the host. The [RDP client](service_rdp.py) checks the listener certificate
+against the console receipt and forwards one host loopback port to the
+restricted guest. The shipping installer checks the sole expected emulated
+adapter and the protected peer scripts at each MSI operation. Ordinary guided
+trials still require zero adapters.
+
+```sh
+msi=artifacts/rust/legacy-installer-inputs/v3.0.4/immich-folder-watch-3.0.4-win-x64.msi
+python3 -B tools/rust-qa/windows-local/desktop-connection/install.py \
+  "$windows_iso" "$python_zip" "$windows_package" "$windows_receipt" "$new_evidence" \
+  --trial guided-handover --wpf-rdp-guard --storage encrypted-local --guest-ram-mib 3072 \
+  --msi "$msi" --powershell artifacts/rust/local-windows-server-2025-x64/tool-inputs/PowerShell-7.7.0-win-x64.zip
+```
+
+After `desktop-ready.json` arrives, create the empty `load-observer` marker
+in the printed scratch directory within 12 minutes. Keep both sessions
+connected until the result arrives. Use a fresh guest for another attempt.
+The [observer](wpf_rdp.py) requires all of the following in one pass.
+
+1. Installed WPF uploads a synthetic photo. The Rust editor refuses the
+   installed MSI. Before uninstall, the observer retains a byte-checked copy
+   of the installed WPF executable and its dependencies in the private profile.
+2. With the MSI removed, that copy opens the original donor in the console.
+   A fresh startup reconciliation log and the displayed account time must
+   match the live window before the RDP worker tries to import. Require the
+   specific all-sessions refusal, unchanged database and WAL during the
+   attempt, no transfer and ordinary WPF Quit. WPF initializes SQLite even
+   on reopen. Compare the database file identity, all four tables and config
+   across that restart, then pin the stopped donor bytes for the whole switch.
+3. Perform the ordinary guided import, upload and restart. The packaged
+   RDP watcher now holds both NTFS locks. A second console WPF start must
+   display its configuration-load failure. Check sharing violations before,
+   during and after that launch, a normal Quit and zero WPF uploads.
+   The same watcher uploads one new photo, exits on `stop` and releases
+   both locks and the original configuration.
+4. Restore the checkpoint and reinstall WPF. Require the third transfer's
+   displayed time, a fourth transfer, unchanged history on reopen and
+   normal guest shutdown. Inspect the two session IDs, PIDs, creation times,
+   original COM1 report and MSI receipts with the standalone verifier.
+   It also requires shutdown acknowledgement, scratch removal and disposal
+   of the encrypted test disk and its key.
+
+```sh
+python3 -B tools/rust-qa/prototype/shipping-handover/windows/verify_fresh_handover.py \
+  "$new_evidence" "$msi" "$windows_package" --guest-ram-mib 3072 --require-wpf-rdp
+```
+
 ### Recover the imported database after a write is interrupted
 
 For an additional 3 GiB comparison, select `--guest-ram-mib 3072` at
