@@ -24,6 +24,39 @@ python3 -B "$core/trial.py" "$scratch" "$current_package" "$current_receipt" "$n
   --legacy "$journal_donor_package" "$journal_donor_receipt"
 ```
 
+For [upload-all with 100,001 entries](../../prototype/README.md#upload-all-from-a-large-local-folder),
+use the original `0892ad1` ZIP and its double-build receipt with `--previous`.
+The three cases run sequentially in independent directories on the same
+Core installation. Supply a new evidence directory for each DVD.
+
+```sh
+old=artifacts/rust/prototype/0892ad1
+python3 -B "$core/trial.py" "$scratch" \
+  "$old/windows-x64/immich-folder-watch-windows-x64.zip" "$old/checks/windows-reserve-package.json" \
+  "$old_results/upload-all" --previous --case filtered --case history --case eligible
+python3 -B "$core/trial.py" "$scratch" "$current_package" "$current_receipt" \
+  "$new_results/upload-all" --case filtered --case history --case eligible
+```
+
+In `filtered.json` compare the first two uploads, both mappings and the
+account clock on cold restart, then the third arrival and the manual scan
+of the fourth JPEG. The previous worker must refuse 100,001 entries and
+admit the selected JPEG after removal of one excluded file. In
+`history.json` compare the digest of all 100,000 retained rows, including
+row IDs. Only the missing photo should lose its mapping. The new mapping
+and clock must survive restart. In `eligible.json` require 100,001 pending
+JPEGs and `selected.jpg` first by timestamp. Stop after that first batch
+with 100,000 pending. Check each report's worker hash and `tempRemoved`.
+
+Allow 1 GiB free on the guest NTFS volume before each case. The host
+supervisor still limits total disk allocation to 9.5 GiB. Deleting a
+fixture inside Windows need not reclaim its host allocation. Check
+`resources.jsonl` between DVDs and use a fresh Core installation if the
+remaining space is too small. The [earlier eligible run](../../../../docs/status.md#upload-all-from-a-large-local-folder)
+needed about 768 seconds. The driver allows 900 seconds per scan or
+Stop and the host waits up to 90 minutes per DVD. On a slow guest,
+submit `--case eligible` separately in a new output directory.
+
 For connectivity history, select `--case connection-history`. Use the 8a37872 package with `--previous` to observe the former behavior. Add `--case connection-stop` to check a ping when an upload is still in progress. On the current package, `--case connection-status` also checks an unanswered ping without a concurrent upload. Use `--case connection-deadline` for the first endpoint timeout, fallback timeout and immediate transport failure.
 
 For realtime history, run `--case realtime-history --previous` with the

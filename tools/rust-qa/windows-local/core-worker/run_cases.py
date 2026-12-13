@@ -11,6 +11,23 @@ import sys
 import tempfile
 
 
+UPLOAD_ALL = ('filtered', 'eligible', 'history')
+INVENTORY_TIMEOUT = 900
+
+
+def upload_all(disc, worker, case, directory, previous):
+    script = disc / 'large_upload_inventory.py'
+    output = directory / 'result.json'
+    sys.argv = [str(script), str(worker), '--case', case, '--temp-root', str(directory),
+                '--output', str(output), '--timeout-seconds', str(INVENTORY_TIMEOUT)]
+    if previous:
+        sys.argv.append('--previous')
+    runpy.run_path(str(script), run_name='__main__')
+    if list(directory.iterdir()) != [output]:
+        raise ValueError('The uploadAll trial left a profile or source on the NTFS test volume.')
+    return json.loads(output.read_bytes())
+
+
 def main():
     disc = Path(__file__).resolve().parent
     work = Path(os.environ['TEMP']).resolve(strict=True)
@@ -37,7 +54,11 @@ def main():
         with tempfile.TemporaryDirectory(dir=work, prefix='case-') as tmp:
             out = Path(tmp) / 'result.json'
             print('IFW-CORE CASE ' + case, flush=True)
-            if case == 'encoded-inventory':
+            if case in UPLOAD_ALL:
+                result = upload_all(disc, worker, case, Path(tmp), job['previous'])
+                assert result['case'] == case and result['previous'] is job['previous']
+                assert result['sourceRevision'] == job['revision'] and result['workerSha256'] == job['files'][worker.name]
+            elif case == 'encoded-inventory':
                 script = disc / 'encoded_inventory.py'
                 sys.argv = [str(script), str(worker), '--output', str(out)]
                 if job['previous']:

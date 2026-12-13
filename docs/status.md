@@ -7416,9 +7416,11 @@ inputs matched. That comparison has no timing results yet.
 ### Recovery, transfer checks and offline media at b38fec32
 
 The packaged Linux worker passed 19 recovery cases and five checkpoint
-groups. The same .NET 10.0.12 reader and native SQLite library returned
-identical results for six checks with the local Core and six with the
-signed Flatpak Core 3.0.4. All four out-of-space runs preserved the
+groups. The local Core and the signed Flatpak Core 3.0.4 passed the same
+six checks in separate profiles with the .NET 10.0.12 reader and the
+same native SQLite library. The six query outcome lists matched. The
+configuration hashes and nonempty clocks are profile-specific.
+All four out-of-space runs preserved the
 database and rollback journal, uploaded once after space returned and
 did not repeat the upload at restart. Both bind mounts blocked export
 until unmounted.
@@ -7443,6 +7445,61 @@ tests passed. The two preparation receipts do not establish native builds.
 | `transfer-uid-01/result.json` | `531a8fe4ef1c796cf23b6905a09bc9fd0aceec6a9dbdfb90970337ca5b31e9c7` |
 | `files-01/evidence.sha256` | `05336145571184c12048f878bdd38e106aa3dbe4b6533f56c17e1e02e265d76f` |
 | `msi-control-prep/media-verification.json` | `5b97a539524435cce99ea78bb745883f8ecff13cb8ab2ecf09e85612a50a3806` |
+
+### Hosted x64 reconstruction at b38fec32
+
+At `ba3bbc18` the [Windows link comparison](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49178989139)
+reproduced the `b38fec32` worker and editor images and compiler
+receipts byte for byte. The [Linux archive reconstruction](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49178989281)
+and [Linux link comparison](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49178989167)
+each matched all six original digests, including the portable archive,
+Flatpak and build receipt. Locally the native object, packaged notices
+and Fiat source comparisons passed and all twelve ring assembly outputs
+matched. [CI](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49178995577)
+passed at the workflow revision. The offline Windows guest builds
+remain a separate test.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `hosted-49178989281/archive.zip` | `de2174768b4285b26d7f0f66af88c13b4bf5833c9e9617ccda415553ee03e1c6` |
+| `hosted-49178989167/archive.zip` | `c4c229111921eab8ed9b5856eba711cf284b05ecea6e67dbc53881261c8660b5` |
+| `hosted-49178989167/native_provenance.json` | `5531802bfb0e3e51138e2fe649cbdb46f83cd59943314787e5116bd67090f82f` |
+| `hosted-49178989167/fiat_sources.json` | `5b2a8d96d9953ffb4bf7c1c6921f819d6c59a3b1d18f19b87d287cf4a33b66c0` |
+| `hosted-49178989167/assembly_regeneration.json` | `b1b3ce40e32a6099f2f7643fe77ec2b08df9215f7694a93a68726703f6bf8a4b` |
+| `hosted-49178989139/worker.zip` | `9b2ddf3e6d4341fe2d4bdb74874d2969bde414e77f1d8fb9b89da03d32b2b289` |
+| `hosted-49178989139/desktop.zip` | `19592fc35b57334e44e8591c625738969ca8e3573c0edc571d75e82007a1a116` |
+
+### Writable successor and additional Linux checks at b38fec32
+
+The [opt-in comparison](../tools/rust-qa/prototype/shipping-handover/changed-donor.md#writable-restart-and-net-export-after-a-change-of-donor)
+passed all four combinations of interrupted Save and a later .NET
+change. The first writable scan retained the selected donor mapping at
+row 5 and uploaded just the new arrival at row 6. The second process
+found both unchanged. The exported four tables retained row IDs. The
+signed 3.0.4 Core read the settings, mappings, repairs and account time.
+The test moves the separate Rust-only original outside the watch folder
+before switching. It does not merge histories or start the .NET watcher.
+Initial logging appended to the donor's log directory. A separate
+log directory let the final run compare every retained file. All eight
+earlier worker controls passed.
+
+Sixteen additional GNOME sessions passed, including live log views,
+permissions, appearance, startup and the hidden tray. The stock and
+test Documents portal comparisons passed. All twelve further Linux
+transfer cases matched the earlier expected outcomes. The Windows
+[Core worker driver](../tools/rust-qa/windows-local/core-worker/README.md)
+now supports the three upload-all inventory cases. Ten host tests
+and both DVD extractions passed. A native run is still required.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `divergent-return-01/evidence.sha256` | `b1800f8c4e9590a0fa4e22896103c818d5754bbc42194c57c31c9cb027d1c38b` |
+| `divergent-return-01/03/report.json` | `41e640c4e60fc12e12462ea22f8d62bdc5df63822af8c8321c91b79ed7acd733` |
+| `gnome-more-01.sha256` | `c9568e8f4b0e88f5707607aae2b7e717f32cd01fb4baeb74f163dc06248075a5` |
+| `gnome-grant-stock-01/result.json` | `3596d12aad2d9415f3c5ee06bced82d98ddbc0ad689fe62c9ec2a9dc09d89ae9` |
+| `gnome-grant-flock-01/result.json` | `798afdee205aabce3855815e6e617b6bd3e3907bd1ea6f26776dc3d2aca84c2e` |
+| `worker-additional-01/summary.json` | `ba01bd3c8636423426b202acbf6bb088829fd27e49d231454f89e51bbca37b8f` |
+| `worker-additional-01/comparison.json` | `dfa79ecb82ba632003f5b0720455be2831bc05380148202c445fa22a21ae97d1` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

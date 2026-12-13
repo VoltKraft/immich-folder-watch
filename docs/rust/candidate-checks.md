@@ -1,5 +1,28 @@
 # Private x64 candidate checks
 
+Use the [four packages at b38fec32](candidate-artifacts.md#reuse-declaration-and-source-credits-at-b38fec32)
+for the current run. The older examples below identify their own inputs.
+Keep the earlier results separate and use fresh profiles with the following
+substitutions for this revision.
+
+- On Windows x64, use the [b38fec32 workspace](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49176423225/artifacts/16702931127)
+  with SHA-256 `d321d2d3cd0c5ab012f4f2b6639596e0bc998b179dea4d68c7436e677aa31b91`.
+  Run both large NTFS imports, the three interrupted Save positions
+  and the guided second import with a changed donor.
+- For the [two MSI upgrades](#repeat-the-private-msi-upgrade), use 0.1.4
+  and [0.2.2138](candidate-artifacts.md#keep-interrupted-settings-during-handover-at-1782c07f)
+  in separate guests. Use the 0.2.2155 MSI and portable pair in each.
+  Match the full revision `b38fec328663985b84575b55d61cb08c5c904332`,
+  ProductCode `{74E7DCF7-9402-55BE-A6CF-F7845854B8A3}`, the eleven
+  inventoried files and the separate event message DLL against the
+  original 0.2.2155 receipt. Use the [new offline media](../../tools/rust-qa/prototype/msi/offline-msi.md#preparation-at-b38fec32)
+  for the independent installer build.
+- On Linux x64, keep `cf96c667` as the older bundle for rollback.
+  Set `newer_bundle` to the verified `b38fec32` Flatpak. Repeat the
+  [combined Save and donor checks](#linux-x64-with-gnome), including
+  the first transfer and the next writable start. Match the desktop,
+  worker and Job Notebook with their own build receipts.
+
 Use the [original archives](candidate-artifacts.md) for each control.
 For a new package compare the program and test input hashes with its
 own build receipts before reusing a result. In particular, repeat the

@@ -14,6 +14,10 @@ import time
 import zipfile
 
 from install import HERE, digest
+from run_cases import INVENTORY_TIMEOUT, UPLOAD_ALL
+
+
+UPLOAD_ALL_CONTROL = '0892ad1b16299840a7522444361119e1e55644af'
 
 
 def unpack_worker(package, receipt_path, stage):
@@ -38,7 +42,8 @@ def disk(root, package, receipt_path, previous, cases, legacy):
         stage.mkdir()
         receipt = unpack_worker(package, receipt_path, stage)
         revision = receipt['revision']
-        controls = {'watch': 'f44b0aecdc06553a388ea48446b56f81bf2f3dca',
+        controls = {**dict.fromkeys(UPLOAD_ALL, UPLOAD_ALL_CONTROL),
+                    'watch': 'f44b0aecdc06553a388ea48446b56f81bf2f3dca',
                     'stop': 'f44b0aecdc06553a388ea48446b56f81bf2f3dca',
                     'connection-history': '8a3787200bb1df41a398841fdb8eea4abafc7215',
                     'realtime-history': '9b4e8e5d23a86ac45a86b7da9bbf857dcb5aad98',
@@ -65,7 +70,9 @@ def disk(root, package, receipt_path, previous, cases, legacy):
             scripts.update(('encoded_inventory.py', 'download_order.py', 'sync_flow.py'))
         if 'realtime-history' in cases:
             scripts.update(('realtime_history_worker.py', 'connection_status.py'))
-        if set(cases) - connection - {'large-album-directories', 'encoded-inventory', 'realtime-history'}:
+        if set(cases).intersection(UPLOAD_ALL):
+            scripts.update(('large_upload_inventory.py', 'upload_new_stop.py', 'worker_flow.py'))
+        if set(cases) - connection - {'large-album-directories', 'encoded-inventory', 'realtime-history', *UPLOAD_ALL}:
             scripts.update(['large_upload_new.py', 'large_upload_inventory.py', 'upload_new_stop.py', 'worker_flow.py',
                             'upload_new_final_inventory.py', 'upload_new_legacy_scope.py'])
         for name in scripts:
@@ -98,7 +105,7 @@ def main():
     parser.add_argument('package_receipt', type=Path)
     parser.add_argument('output', type=Path, help='new evidence directory')
     parser.add_argument('--previous', action='store_true')
-    parser.add_argument('--case', choices=['watch', 'stop', 'restart', 'final-inventory', 'reorder', 'legacy-scope',
+    parser.add_argument('--case', choices=[*UPLOAD_ALL, 'watch', 'stop', 'restart', 'final-inventory', 'reorder', 'legacy-scope',
                                           'connection-history', 'connection-status', 'connection-stop', 'connection-deadline',
                                           'large-album-directories', 'encoded-inventory', 'realtime-history'], action='append')
     parser.add_argument('--legacy', nargs=2, type=Path, metavar=('PACKAGE', 'RECEIPT'), help='original 9bada23 queue donor')
@@ -111,7 +118,8 @@ def main():
     cases = args.case or ['watch','stop']
     if len(cases) != len(set(cases)):
         parser.error('Select each case once.')
-    if args.previous and set(cases) - {'watch','stop','connection-history','connection-stop','large-album-directories','encoded-inventory','realtime-history'}:
+    if args.previous and set(cases) - {*UPLOAD_ALL, 'watch', 'stop', 'connection-history', 'connection-stop',
+                                      'large-album-directories', 'encoded-inventory', 'realtime-history'}:
         parser.error('Previous mode requires a documented control package for each selected case.')
     if bool(args.legacy) != bool(set(cases) & {'reorder', 'legacy-scope'}):
         parser.error('The two legacy tests require --legacy PACKAGE RECEIPT.')
@@ -152,6 +160,64 @@ def run_trial(args, cases):
     submit(root, args.output, job_id, img_sha, job, cases)
 
 
+def verify_upload_all(job, result):
+    case = result['case']
+    previous = job['previous']
+    if (result['sourceRevision'] != job['revision'] or result['previous'] is not previous
+            or result['workerSha256'] != job['files']['immich-folder-watch-worker.exe']
+            or result['tempRemoved'] is not True or result['timeoutSeconds'] != INVENTORY_TIMEOUT
+            or result['initialEntries'] != (2 if case == 'history' else 100_001)
+            or result['eligibleAtStart'] != (100_001 if case == 'eligible' else 1)
+            or result['existingHistoryRows'] != (100_001 if case == 'history' else 0)
+            or result['batchSize'] != 1 or result['transferOrder'] != 'oldestFirst'):
+        raise ValueError('Wrong uploadAll worker, inventory or cleanup report.')
+
+    phases = result['phases']
+    if case == 'history':
+        expected = ['original-seed-transfer', 'prepared-history', 'scan-existing-history']
+        if not previous:
+            expected.append('reopen-existing-history')
+    elif previous:
+        expected = ['above-former-limit']
+        if case == 'filtered':
+            expected.extend(['at-former-limit', 'cold-restart'])
+    else:
+        expected = ['first-original']
+        if case == 'filtered':
+            expected.extend(['new-arrival', 'cold-restart', 'new-arrival-after-restart',
+                             'manual-scan-short-readiness-timeout'])
+    if [phase['phase'] for phase in phases] != expected:
+        raise ValueError('Incomplete uploadAll observation sequence.')
+    for phase in phases:
+        if phase['phase'] == 'prepared-history':
+            continue
+        blocked = previous and phase['phase'] in ('above-former-limit', 'scan-existing-history')
+        transfer = not blocked and phase['phase'] not in ('cold-restart', 'reopen-existing-history')
+        if phase['summary']['failed'] != int(blocked) or phase['summary']['uploaded'] != int(transfer):
+            raise ValueError('Unexpected uploadAll transfer or failure.')
+    if case == 'eligible' and not previous:
+        first, = phases
+        if (first['maxReportedPending'] != 100_001 or first['summary']['pending'] != 100_000
+                or [row['relative_path'] for row in first['mappings']] != ['selected.jpg']):
+            raise ValueError('Unexpected first uploadAll batch.')
+    if case == 'filtered':
+        before, restart = phases[1:3]
+        if (len(before['mappings']) != (1 if previous else 2) or len(phases[-1]['mappings']) != (1 if previous else 4)
+                or any(before[k] != restart[k] for k in ('mappings', 'accountClock'))):
+            raise ValueError('Unexpected filtered uploadAll restart.')
+    if case == 'history':
+        before, scan = phases[1:3]
+        if any(p['retainedRows'] != 100_000 or p['retainedRowsSha256'] != before['retainedRowsSha256']
+               for p in phases[1:]):
+            raise ValueError('The retained uploadAll history changed.')
+        unchanged = before if previous else phases[-1]
+        if (before['removedPhotoRows'] != 1 or before['newPhotoRows'] or scan['removedPhotoRows'] != int(previous)
+                or len(scan['newPhotoRows']) != int(not previous)
+                or (not previous and scan['accountClock'] <= before['accountClock'])
+                or any(scan[k] != unchanged[k] for k in ('removedPhotoRows', 'newPhotoRows', 'accountClock'))):
+            raise ValueError('Unexpected uploadAll history after scanning or restarting.')
+
+
 def submit(root, output, job_id, img_sha, job, cases):
     """Mount a prepared job and retain its verified per-case serial results."""
     output.mkdir(parents=True, exist_ok=False)
@@ -177,6 +243,8 @@ def submit(root, output, job_id, img_sha, job, cases):
                     raise ValueError('The guest did not report all selected cases.')
                 for result in results:
                     assert result['sourceRevision'] == job['revision']
+                    if result['case'] in UPLOAD_ALL:
+                        verify_upload_all(job, result)
                     if result['case'] == 'encoded-inventory':
                         assert result['package']['workerSha256'] == job['files']['immich-folder-watch-worker.exe']
                         assert result['old'] == job['previous']

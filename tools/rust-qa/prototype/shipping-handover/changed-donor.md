@@ -164,3 +164,42 @@ after the Rust Save stops. Verify the different filenames and asset IDs
 at the same row number, all four tables and the retained checkpoints.
 The current profile follows the new donor. The older Rust transfer
 remains in its original profile and backups.
+
+### Writable restart and .NET export after a change of donor
+
+Run the [writable comparison](divergent_return.py) in a fresh copy of the
+same private namespace. Add read-only bindings for `divergent_return.py`
+under `/qa/shipping-handover` and for [checkpoint.py](../checkpoint.py)
+and [sync_flow.py](../sync_flow.py) under `/qa`. Bind the prebuilt
+[StorageReadback](../../storage/dotnet/StorageReadback.csproj) Release directory at `/reader`,
+including its native SQLite library. Then bind the signed 3.0.4 file
+`/signed/ImmichFolderWatch.Core.dll` over `/reader/ImmichFolderWatch.Core.dll`
+using its original host path. Both mounts are read-only. Keep the .NET
+10.0.12 runtime, the SDK and the signed upload client from the preceding
+comparison. Use a new report file.
+
+```sh
+python3 -IB /qa/shipping-handover/changed_donor.py /worker \
+  --flush-probe /probe.so --restart save-changed --divergent \
+  --sdk /sdk --signed-package /signed \
+  --writable-return /reader/StorageReadback.dll
+```
+
+In all four cases, keep the same loopback account and album. Direct file
+logging to a private directory outside the donor to check every donor file
+through the final scan. Before switching, move the Rust-only original
+outside the watched folder and keep its inode and bytes. This models
+manual reconciliation. The two histories stay separate. A file known
+only to the retired copy could be a new arrival to the selected profile
+if left in the folder.
+
+Require the new import to keep the .NET mapping at row 5. Add one photo
+and check one upload at row 6 and one unchanged original. Start another
+worker and require both files unchanged. Run `export-for-dotnet` and
+check that no further upload occurred. Compare both sealed generations,
+the export and the active database against the expected rows and IDs
+in all four tables. Check the original donor, retired profile and backups
+again. The signed Core reads the exported configuration, both active
+mappings, repair list and account clock on disposable copies. This
+exercise ends at .NET readback. The installed desktop and the .NET
+watcher need separate trials.

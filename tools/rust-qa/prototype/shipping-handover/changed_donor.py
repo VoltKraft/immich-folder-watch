@@ -1,6 +1,6 @@
 """Reopen or preserve an interrupted second import inside a fresh Linux namespace."""
 import argparse
-from contextlib import closing
+from contextlib import closing, nullcontext
 import hashlib
 import json
 import os
@@ -179,7 +179,7 @@ class Histories(NamedTuple):
     evidence: dict
 
 
-def independent_uploads(home, run, previous, current, db, oracle):
+def independent_uploads(home, run, previous, current, db, oracle, writable):
     """Advance two copies from the same donor without invalidating the first Save."""
     import overlapping_uploads as shared
 
@@ -191,7 +191,7 @@ def independent_uploads(home, run, previous, current, db, oracle):
     common = stopped_rows(db)
     active = previous / 'active'
     profile = ('--profile', previous, '--expect-profile', current['selection'])
-    with shared.serving() as peer:
+    with nullcontext(writable.peer) if writable else shared.serving() as peer:
         settings = run(*profile, 'describe')
         settings.update(apiKey=shared.KEY, serverUrl=f'http://127.0.0.1:{peer.server_port}/api',
                         allowInsecureHttp=True, batchIntervalSeconds=1, maxAttempts=1,
@@ -213,6 +213,8 @@ def independent_uploads(home, run, previous, current, db, oracle):
         assert rust_photo.read_bytes() == peer.originals[rust_photo.name]
         assert net_photo.read_bytes() == peer.originals[net_photo.name]
         assert sha(config) == revision
+        if writable:
+            writable.prepare(config, rust_photo)
     net = stopped_rows(returned)
     for state, photo in ((rust, rust_photo), (net, net_photo)):
         for table in TABLES:
@@ -233,17 +235,20 @@ def independent_uploads(home, run, previous, current, db, oracle):
     assert end['databaseSha256'] == receipt['databaseSha256'] and start['sequence'] < end['sequence']
     assert stopped_rows(db) == common and not list(home.glob(returned.name + '-*'))
     evidence = dict(initial=start, postUpload=end, signedRowsAndIdsSha256=rows_digest(net),
-                    uploads=peer.posts, differingMappingRowId=rust['sync_entries'][-1][0])
+                    uploads=list(peer.posts), differingMappingRowId=rust['sync_entries'][-1][0])
     return Histories(rust, net, contents(previous / 'backups'), evidence)
 
 
-def newer_donor(home, run, offer, confirm, reopen, previous, current, shipping, phase, change, control, histories):
+def newer_donor(home, run, offer, confirm, reopen, previous, current, shipping, phase, change, control, histories,
+                writable):
     active = previous / 'active'
     yaml, db = shipping / 'config.yaml', shipping / 'sync-state.db'
     if histories:
         # Publish the separately advanced .NET copy only after interrupting Save.
         db.rename(home / 'first-donor.db')
         (home / 'returned.db').rename(db)
+        if writable:
+            yaml.write_bytes(writable.config)
     original = stopped_rows(db)
     retained = histories.rust if histories else original
     assert stopped_rows(active / db.name) == retained
@@ -253,7 +258,9 @@ def newer_donor(home, run, offer, confirm, reopen, previous, current, shipping, 
     main = sha(db)
 
     def update(index):
-        if change == 'yaml':
+        if writable:
+            writable.update(change, index, yaml, db)
+        elif change == 'yaml':
             language = 'de' if index == 1 else 'en'
             yaml.write_text('localization: {language: ' + language + '}\n', encoding='utf-8')
         else:
@@ -306,6 +313,8 @@ def newer_donor(home, run, offer, confirm, reopen, previous, current, shipping, 
     for verb in ('describe', 'watch'):
         run('--profile', previous, '--expect-profile', current['selection'], verb, refuse=True)
     reopen(destination, accepted, latest)
+    if writable:
+        result['writableReturn'] = writable.check(run, reopen, destination, accepted, latest, sealed_history)
     assert contents(previous) == retired and contents(shipping) == donor
     assert stopped_rows(active / db.name) == retained
     if histories:
@@ -319,14 +328,20 @@ def newer_donor(home, run, offer, confirm, reopen, previous, current, shipping, 
                 rows={table: len(latest[table]) for table in TABLES})
 
 
-def trial(home, args, phase, edit):
+def trial(home, args, phase, edit, writable=None):
     env = private_environment(home)
     standalone_case = edit in ('journal', 'marker')
     shipping = home / '.var/app/io.github.voltkraft.immich-folder-watch/config/immich-folder-watch'
     shipping.mkdir(parents=True, mode=0o700)
     registry = home / '.local/share/immich-folder-watch-imports'
     yaml, db = shipping / 'config.yaml', shipping / 'sync-state.db'
-    yaml.write_text('logging: {target: file}\n', encoding='utf-8')
+    if writable:
+        # A relative log path would append the worker's activity inside the donor.
+        logs = home / 'activity'
+        logs.mkdir()
+        yaml.write_text('logging: {target: file, logDirectory: ' + str(logs) + '}\n', encoding='utf-8')
+    else:
+        yaml.write_text('logging: {target: file}\n', encoding='utf-8')
     with closing(sqlite3.connect(db)) as conn:
         conn.executescript(args.fixture.read_text(encoding='utf-8'))
         if args.divergent:
@@ -386,12 +401,12 @@ def trial(home, args, phase, edit):
     current = confirm(first)
     reopen(previous, current, original)
     if args.restart in ('save', 'save-changed'):
-        histories = independent_uploads(home, run, previous, current, db, args.oracle) if args.divergent else None
+        histories = independent_uploads(home, run, previous, current, db, args.oracle, writable) if args.divergent else None
         batch = stop_save(home, args.worker, env, run, previous, phase == 'after', keep_server=args.divergent)
         if args.restart == 'save':
             return interrupted_save(run, previous, current, original, phase == 'after', batch)
         return newer_donor(home, run, offer, confirm, reopen, previous, current, shipping, phase, edit,
-                           args.control, histories)
+                           args.control, histories, writable)
     if reverse:
         initial = contents(shipping)
         with journal.open('xb') as file:
@@ -613,11 +628,15 @@ def main():
                         help='exercise a second start with an interrupted save or a temporary journal')
     parser.add_argument('--divergent', action='store_true',
                         help='advance independent Rust and signed .NET histories before interrupting Save')
+    parser.add_argument('--writable-return', type=Path, metavar='READER',
+                        help='scan twice and export the successor to StorageReadback.dll with the signed 3.0.4 Core')
     parser.add_argument('--sdk', type=Path)
     parser.add_argument('--signed-package', type=Path)
     args = parser.parse_args()
     if not __debug__ or [name for _, name in socket.if_nameindex()] != ['lo']:
         parser.error('Use the isolated Linux namespace in changed-donor.md with assertions enabled.')
+    if args.writable_return and not args.divergent:
+        parser.error('--writable-return requires --divergent.')
     if args.divergent:
         if args.control or args.restart != 'save-changed' or not args.sdk or not args.signed_package:
             parser.error('--divergent requires --restart save-changed, --sdk and --signed-package without --control.')
@@ -646,7 +665,13 @@ def main():
         for phase in (('before', 'after') if saving else ('retirement', 'registry')):
             for edit in edits:
                 with tempfile.TemporaryDirectory(dir='/tmp') as root:
-                    summary['cases'].append(trial(Path(root), args, phase, edit))
+                    if args.writable_return:
+                        from divergent_return import WritableReturn
+                        with shared.serving() as peer:
+                            writable = WritableReturn(peer, args.sdk / 'dotnet', args.writable_return)
+                            summary['cases'].append(trial(Path(root), args, phase, edit, writable))
+                    else:
+                        summary['cases'].append(trial(Path(root), args, phase, edit))
     print(json.dumps(summary, indent=2))
 
 
