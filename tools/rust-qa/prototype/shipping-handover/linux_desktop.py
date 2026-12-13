@@ -91,7 +91,11 @@ def main():
                 wait_for(lambda: session['instance'] not in output(['flatpak', 'ps', '--columns=instance']).splitlines(),
                          5, 'Flatpak instance survived Quit')
             try:
-                if pins.get('retiredYamlControl'):
+                if pins.get('legacyReentry'):
+                    from legacy_reentry import trial as reentry_trial
+                    result = report['legacyReentry'] = {}
+                    reentry_trial(root, profile, launch, ref, pins, result)
+                elif pins.get('retiredYamlControl'):
                     from retired_yaml import control
                     report['retiredYaml'] = control(root, profile, launch)
                 elif pins.get('installedProfileCopy'):

@@ -947,7 +947,10 @@ pub(super) fn open_file(parent: &File, name: &OsStr, access: FileAccess) -> io::
     selected.require(EntryKind::File)?;
     if matches!(
         access,
-        FileAccess::ReadSingleLink | FileAccess::WriterLock | FileAccess::ExistingWriterLock
+        FileAccess::ReadSingleLink
+            | FileAccess::RetiredConfig
+            | FileAccess::WriterLock
+            | FileAccess::ExistingWriterLock
     ) && selected.links != 1
     {
         return Err(denied("expected a single-link file"));
@@ -961,6 +964,11 @@ pub(super) fn open_file(parent: &File, name: &OsStr, access: FileAccess) -> io::
         OpenOptions::new()
             .read(true)
             .write(true)
+            .custom_flags(O_NONBLOCK)
+            .open(proc_fd(&pinned))?
+    } else if access == FileAccess::RetiredConfig {
+        OpenOptions::new()
+            .read(true)
             .custom_flags(O_NONBLOCK)
             .open(proc_fd(&pinned))?
     } else {

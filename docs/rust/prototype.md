@@ -899,7 +899,14 @@ once in the imported profile.
 
 For the portable import, keep the .NET application uninstalled while
 monitoring with Rust. The original settings and database represent the
-moment of handover. To return with new transfers, use the following steps
+moment of handover. On Linux the portable worker locks the original
+`config.yaml` while importing and transferring. If 3.0.4 is accidentally
+reinstalled, it can open with a load error and default settings. Quit it
+without saving. A new configuration can replace the locked file, and both
+applications could then work on the same folders. Remove the old package
+again before continuing with Rust.
+
+To return with new transfers, use the following steps
 in the disposable account.
 
 1. Finish any settings edits and turn off **Start in background at login**.

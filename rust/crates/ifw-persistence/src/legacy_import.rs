@@ -78,6 +78,13 @@ struct Member {
 
 impl Member {
     fn open(dir: &Directory, name: &str) -> Result<Self> {
+        #[cfg(target_os = "linux")]
+        let file = if name == CONFIG {
+            dir.open_retired_config()?
+        } else {
+            dir.open_single_link_file(OsStr::new(name))?
+        };
+        #[cfg(windows)]
         let file = dir.open_single_link_file(OsStr::new(name))?;
         Ok(Self {
             stamp: file.change_stamp()?,

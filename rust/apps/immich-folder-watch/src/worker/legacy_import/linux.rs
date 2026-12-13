@@ -8,7 +8,12 @@ use std::{
 const APP: &[u8] = b"io.github.voltkraft.immich-folder-watch";
 
 pub(super) enum Admission {
-    Retired,
+    Retired {
+        source: safe_fs::Directory,
+        path: std::path::PathBuf,
+        yaml: safe_fs::VerifiedFile,
+        stamp: [u8; 16],
+    },
     #[cfg(target_arch = "x86_64")]
     Installed {
         source: safe_fs::Directory,
@@ -32,10 +37,30 @@ impl Admission {
                 guard: Box::new(guard),
             });
         }
-        #[cfg(not(target_arch = "x86_64"))]
-        let _ = source;
         require_retired()?;
-        Ok(Self::Retired)
+        let yaml = source.directory().open_retired_config()?;
+        Ok(Self::Retired {
+            source: source.directory().clone(),
+            path: source.logical_path().to_owned(),
+            stamp: yaml.change_stamp()?,
+            yaml,
+        })
+    }
+
+    // The signed Linux application takes a shared flock on File.ReadAllText.
+    // Hold the original descriptor through publication or the storage drain.
+    // Read-only Rust commands can still run next to the active watcher.
+    pub(super) fn prevent_reentry(&self) -> io::Result<()> {
+        match self {
+            Self::Retired { yaml, .. } => {
+                yaml.lock_legacy_config()?;
+                // A former instance may already have loaded the settings.
+                require_retired()?;
+                self.check()
+            }
+            #[cfg(target_arch = "x86_64")]
+            Self::Installed { .. } => self.check(),
+        }
     }
 
     #[cfg(target_arch = "x86_64")]
@@ -44,26 +69,33 @@ impl Admission {
     }
 
     pub(super) fn check(&self) -> io::Result<()> {
-        #[cfg(target_arch = "x86_64")]
-        if let Self::Installed {
-            source,
-            path,
-            guard,
-        } = self
-        {
-            if !source.same_directory(&safe_fs::Directory::open_root(path)?)? {
-                return Err(io::Error::other(
-                    "The original Flatpak profile directory changed.",
-                ));
-            }
-            return guard.check(source);
+        let (source, path) = match self {
+            Self::Retired { source, path, .. } => (source, path),
+            #[cfg(target_arch = "x86_64")]
+            Self::Installed { source, path, .. } => (source, path),
+        };
+        if !source.same_directory(&safe_fs::Directory::open_root(path)?)? {
+            return Err(io::Error::other(
+                "The original Flatpak profile directory changed.",
+            ));
         }
-        Ok(())
+        match self {
+            Self::Retired { yaml, stamp, .. } => {
+                if !yaml.is_current_single_link()? || yaml.change_stamp()? != *stamp {
+                    return Err(io::Error::other(
+                        "The retired Flatpak settings changed. Stop both applications and review the profile before resuming.",
+                    ));
+                }
+                Ok(())
+            }
+            #[cfg(target_arch = "x86_64")]
+            Self::Installed { guard, .. } => guard.check(source),
+        }
     }
 
     pub(super) fn recheck(&self) -> io::Result<()> {
         match self {
-            Self::Retired => require_retired(),
+            Self::Retired { .. } => require_retired(),
             #[cfg(target_arch = "x86_64")]
             Self::Installed { .. } => Ok(()),
         }

@@ -76,6 +76,21 @@ impl Admission {
         Ok(())
     }
 
+    #[cfg(target_os = "linux")]
+    pub(super) fn protect_transfers(&self, root: &Directory, path: &Path) -> Result<()> {
+        #[cfg(target_arch = "x86_64")]
+        if self.guard.parked() {
+            return self.check_writer();
+        }
+        self.guard.prevent_reentry()?;
+        // Verify the generation again under the lock. The old application
+        // could have run between profile selection and transfer admission.
+        let source = ConfigDirectory::open(path)?;
+        let donor = self.donor(&source)?;
+        check_generation(&read_record(root, RECEIPT)?, &donor)?;
+        self.check_writer()
+    }
+
     fn donor<'a>(&self, source: &'a ConfigDirectory) -> Result<LegacyImport<'a>> {
         #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
         if self.guard.parked() {
@@ -661,6 +676,8 @@ fn import_checked(
         );
     }
     let admission = Admission::acquire(&source)?;
+    #[cfg(target_os = "linux")]
+    admission.guard.prevent_reentry()?;
     let mut donor = admission.donor(&source)?;
     let destination = std::path::absolute(destination)?;
     shipping::require_separate_shipping(&destination)?;

@@ -285,6 +285,8 @@ pub struct Directory(Arc<DirectoryHandles>);
 enum FileAccess {
     Read,
     ReadSingleLink,
+    #[cfg(target_os = "linux")]
+    RetiredConfig,
     #[cfg(windows)]
     ReadDenyWriteAndDelete,
     #[cfg(windows)]
@@ -634,6 +636,18 @@ impl Directory {
         Ok(held)
     }
 
+    /// Read only the original Linux settings, including while our own
+    /// watcher excludes the shipping reader. Admission takes the exclusive
+    /// lock separately before publishing an import or starting transfers.
+    #[cfg(target_os = "linux")]
+    pub fn open_retired_config(&self) -> io::Result<VerifiedFile> {
+        let held = self.file_lease(OsStr::new("config.yaml"), FileAccess::RetiredConfig)?;
+        if !held.is_current_single_link()? {
+            return Err(denied("expected single-link legacy settings"));
+        }
+        Ok(held)
+    }
+
     /// Pin a regular single-link file while denying writes and replacement.
     #[cfg(windows)]
     pub fn hold_read_only_file(&self, name: &OsStr) -> io::Result<VerifiedFile> {
@@ -901,6 +915,19 @@ impl FileLock {
 }
 
 impl VerifiedFile {
+    /// Exclude cooperating Linux readers of the retained configuration until
+    /// this handle closes. A lock follows the inode, not a replacement name.
+    #[cfg(target_os = "linux")]
+    pub fn lock_legacy_config(&self) -> io::Result<()> {
+        self.file.try_lock()?;
+        if !self.is_current_single_link()? {
+            return Err(denied(
+                "expected the current single-link legacy configuration",
+            ));
+        }
+        Ok(())
+    }
+
     /// Compare a previously recorded generation with this held media file.
     pub fn recorded_generation(&self) -> io::Result<Option<[u8; 32]>> {
         recorded_generation(&self.file)

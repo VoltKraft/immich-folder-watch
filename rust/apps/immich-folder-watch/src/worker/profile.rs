@@ -302,7 +302,9 @@ impl Profile {
         self.check_log_destination(draft)?;
         let private = self.live.parent().ok_or("private profile has no parent")?;
         let mut protected = self.retired_profiles.clone();
-        if self.admission.is_some() {
+        if let Some(_admission) = &self.admission {
+            #[cfg(target_os = "linux")]
+            _admission.check_writer()?;
             protected.push(self.config_base.clone());
         } else {
             protected.extend(reserved_media_paths(ImportUse::Media(draft))?);
@@ -319,10 +321,16 @@ impl Profile {
     }
 
     pub fn guard_transfers(&self) -> Result<Option<safe_fs::FileLock>> {
-        self.admission
+        let lock = self
+            .admission
             .as_ref()
             .map(|_| super::legacy_import::guard_transfers(&self.root_directory))
-            .transpose()
+            .transpose()?;
+        #[cfg(target_os = "linux")]
+        if let Some(admission) = &self.admission {
+            admission.protect_transfers(&self.root_directory, &self.config_base)?;
+        }
+        Ok(lock)
     }
 
     /// Admit a writer before modifying settings, recovering a transaction or

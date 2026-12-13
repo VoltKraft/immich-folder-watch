@@ -60,7 +60,8 @@ def run(args):
     worker = args.worker.resolve(strict=True)
     reader_mounts = []
     reader_pins = {}
-    deployment_test = args.deployment_switch or args.same_profile or args.installed_flatpak or args.retired_yaml_control
+    deployment_test = (args.deployment_switch or args.same_profile or args.installed_flatpak
+                       or args.retired_yaml_control or args.legacy_reentry)
     if not deployment_test and not args.album_poll and not args.realtime_history and not args.import_profile:
         dotnet, reader = (p.resolve(strict=True) for p in (args.dotnet, args.reader))
         reader_pins = dict(readerSha256=sha(reader), dotnetSha256=sha(dotnet))
@@ -108,6 +109,9 @@ def run(args):
     if args.retired_yaml_control:
         reader_pins['retiredYamlControl'] = True
         test_sources += [HERE / name for name in ('retired_yaml.py', 'same_profile.py')]
+    if args.legacy_reentry:
+        reader_pins['legacyReentry'] = args.legacy_reentry
+        test_sources += [HERE / name for name in ('legacy_reentry.py', 'retired_yaml.py', 'same_profile.py')]
     if args.installed_profile_copy:
         reader_pins['installedProfileCopy'] = True
         test_sources += [HERE / name for name in ('retired_yaml.py', 'installed_handover.py', 'installed_handover_ui.py')]
@@ -256,6 +260,10 @@ def run(args):
         assert all(hashlib.sha256(archive.read(str(p.relative_to(ROOT)))).hexdigest() == sha(p) for p in test_sources)
     result = json.loads((area / 'result.json').read_bytes())
     sessions = 6 if args.installed_profile_copy else 1 if args.deployment_switch or args.album_poll else 2
+    if args.legacy_reentry:
+        sessions = 3
+        from legacy_reentry import verify
+        verify(result['legacyReentry'], args.legacy_reentry)
     assert result['completed'] and len(result['desktopSessions']) == sessions
     if args.repeat_import == 'updated' and args.ordinary_launch:
         from repeat_import import verify_login
@@ -288,6 +296,8 @@ if __name__ == '__main__':
     parser.add_argument('--interrupted-source-updater', type=Path, metavar='OLD_HOST',
                         help='interrupt the original host after its source receipt and recover after a signed rollback')
     operation = parser.add_mutually_exclusive_group()
+    operation.add_argument('--legacy-reentry', choices=('model', 'worker'),
+                           help='Reopen signed 3.0.4 before and after releasing a portable import lock')
     operation.add_argument('--retired-yaml-control', action='store_true',
                            help='Open the signed shipping desktop with its YAML preserved under the retirement name')
     parser.add_argument('--installed-profile-copy', action='store_true',
@@ -357,6 +367,6 @@ if __name__ == '__main__':
         parser.error('--legacy-stage-worker requires --guided-import')
     if (args.import_file_logs or args.ordinary_launch or args.guided_import or args.repeat_import or args.desktop_export) and not args.import_profile:
         parser.error('the import test options require --import-profile DESKTOP')
-    if not (args.deployment_switch or args.same_profile or args.installed_flatpak or args.retired_yaml_control or args.album_poll or args.realtime_history or args.import_profile) and not (args.dotnet and args.reader):
+    if not (args.deployment_switch or args.same_profile or args.installed_flatpak or args.retired_yaml_control or args.legacy_reentry or args.album_poll or args.realtime_history or args.import_profile) and not (args.dotnet and args.reader):
         parser.error('The writable shipping handover requires --dotnet and --reader')
     run(args)

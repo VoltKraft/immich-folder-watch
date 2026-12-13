@@ -129,6 +129,56 @@ fn private_file_creation_uses_the_held_parent_and_never_replaces_an_occupied_nam
     assert_eq!(std::io::read_to_string(original).unwrap(), "approved");
 }
 
+#[cfg(target_os = "linux")]
+#[test]
+fn legacy_config_excludes_shared_readers_only_for_the_held_inode() {
+    let fixture = Synthetic::new();
+    let root = fixture.root();
+    let name = OsStr::new("config.yaml");
+    let path = fixture.0.join(name);
+    fs::write(&path, b"retained").unwrap();
+    let held = root.open_retired_config().unwrap();
+    let original = File::open(&path).unwrap();
+    let stamp = held.change_stamp().unwrap();
+    original.try_lock_shared().unwrap();
+    assert_eq!(
+        held.lock_legacy_config().unwrap_err().kind(),
+        std::io::ErrorKind::WouldBlock
+    );
+    original.unlock().unwrap();
+    held.lock_legacy_config().unwrap();
+    assert!(matches!(
+        original.try_lock_shared(),
+        Err(std::fs::TryLockError::WouldBlock)
+    ));
+    assert_eq!(held.change_stamp().unwrap(), stamp);
+    assert_eq!(
+        root.open_single_link_file(name).unwrap_err().kind(),
+        std::io::ErrorKind::WouldBlock
+    );
+    assert_eq!(
+        root.open_retired_config().unwrap().identity(),
+        held.identity()
+    );
+    assert_eq!(fs::read(&path).unwrap(), b"retained");
+    fs::rename(&path, fixture.0.join("old")).unwrap();
+    fs::write(&path, b"retained").unwrap();
+    assert!(!held.is_current_single_link().unwrap());
+    File::open(&path).unwrap().try_lock_shared().unwrap();
+    drop(held);
+    // A concurrent test can fork with the descriptor open until exec.
+    // Allow only the release observation to wait for that short window.
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
+    loop {
+        match original.try_lock_shared() {
+            Err(std::fs::TryLockError::WouldBlock) if std::time::Instant::now() < deadline => {
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
+            result => break result.unwrap(),
+        }
+    }
+}
+
 #[cfg(windows)]
 #[test]
 fn installed_profile_guard_excludes_shipping_opens_until_the_last_handle_closes() {
