@@ -45,12 +45,34 @@ and [clock](../../prototype/shipping-handover/imported_clock.md) trials.
 They do not reproduce a Windows process interruption. Bind future
 revisions to their original harness in `BACKUP_PLANS`.
 
-At `473eca1e`, run the [packaged restart trial](ntfs_restart.py) last.
+## Restart after importing a large database
+
+From `473eca1e` onwards, run the [packaged restart trial](ntfs_restart.py) last.
 It registers an import in the disposable account. Keep the synthetic
 future reservation and two names of the initial snapshot separate
 from actual process loss. Verify one upload across the first scan
 and four restarts, two checkpoints, seven sealed generations, the
 original hard links and the donor history. Neither clock is changed.
+
+For `659dcc94` and later packages pinned in `LARGE_IMPORT_REVISIONS`
+in [the NTFS driver](ntfs_unlink.py),
+the same command then runs a second isolated profile in the disposable
+standard account. Both original test directories must have moved back into
+the first fixture before the new profile claims their names. Allow additional
+space for the donor, the active copy and two backups, each over 128 MiB.
+Pin the full product SHA after the candidate build. The driver includes all
+12 native checks and requires both restart results for each selected SHA.
+
+The [large import](../../prototype/shipping-handover/imported_tombstone.md)
+uses a real worker download from a private loopback peer. A dropped padding
+table leaves a large SQLite freelist in the stopped donor. Its only row is
+marked deleted for exactly 120 seconds in 2021. Move the original outside
+the watched folder and put different bytes under the same name. Require
+`restart.largeImport` in the COM1 report. Check the first sealed snapshot
+and the staged database both exceed 128 MiB, the first scan uploads the
+replacement once, and the next scan keeps its asset, album, row and clock.
+The donor, both local files and the original seal must survive both starts.
+The archived `473eca1e` report covers the smaller interrupted import only.
 
 The [guided second import](README.md#repeat-the-import-after-wpf-transfers)
 separately exercises the actual packaged editor and worker.

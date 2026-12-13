@@ -15,16 +15,22 @@ import ntfs_restart as restart
 WORKER = 'a'*64
 
 
-def evidence():
+def evidence(*, worker=WORKER, large=False):
     first = restart.EPOCH + 1_000_000_000_000
     pair = dict(directory=[2, 45], files={n: [2, 49, 2, 45056, 'b'*64] for n in restart.NAMES})
     scans = [dict(uploaded=int(i == 0), unchanged=int(i != 0), lastSequence=first+offset, checkpoint=i in (1, 3))
              for i, offset in enumerate((0, 2, 3, 5, 6))]
-    report = dict(workerSha256=WORKER, syntheticReservation=True, firstSequence=first,
+    report = dict(workerSha256=worker, syntheticReservation=True, firstSequence=first,
                   finishedTicks=first-restart.HOUR+123456, originalPair=pair, retainedPair=pair,
                   scans=scans, accountClock='2026-12-13T04:05:06.0000000+00:00',
                   fixturesRemoved=True, donorPreserved=True, historyPreserved=True,
                   uploads=[hashlib.sha256(restart.PHOTO).hexdigest()], seals=[str(n)*64 for n in range(7)])
+    if large:
+        report['largeImport'] = dict(workerSha256=worker, fixturesRemoved=True, donorPreserved=True,
+            historyPreserved=True, firstSeal='e'*64, databaseBytes=134397952, snapshotBytes=134397952,
+            marked=restart.MARKED, expires=restart.EXPIRES, assetId='local-id', accountClock=report['accountClock'],
+            uploads=[hashlib.sha256(restart.REPLACEMENT).hexdigest()],
+            scans=[dict(uploaded=1-i, unchanged=i, downloaded=0, failed=0, pending=0) for i in range(2)])
     return json.loads(json.dumps(report))
 
 
@@ -41,6 +47,32 @@ class RestartTests(unittest.TestCase):
                      dict(evidence(), seals=[None]*7), dict(evidence(), workerSha256='b'*64)):
             with self.assertRaises(ValueError):
                 restart.verify(data, WORKER)
+
+    def test_large_import_requires_a_large_seal_and_one_transfer_on_the_same_worker(self):
+        restart.verify(evidence(large=True), WORKER, large=True)
+        for large in (True, False):
+            with self.assertRaisesRegex(ValueError, 'large-import evidence'):
+                restart.verify(evidence(large=not large), WORKER, large=large)
+        for mutate in (lambda r: r.update(databaseBytes=restart.HISTORY_BYTES),
+                       lambda r: r.update(snapshotBytes=45056),
+                       lambda r: r.update(firstSeal='1'*64),
+                       lambda r: r.update(workerSha256='f'*64),
+                       lambda r: r.update(expires='2021-01-01T00:02:00.0000001+00:00'),
+                       lambda r: r.update(accountClock=r['marked']),
+                       lambda r: r.update(assetId='remote-id'),
+                       lambda r: r.update(uploads=[hashlib.sha256(restart.PHOTO).hexdigest()]),
+                       lambda r: r.update(uploads=r['uploads']*2),
+                       lambda r: r.update(fixturesRemoved=False),
+                       lambda r: r.update(historyPreserved=False),
+                       lambda r: r.update(donorPreserved=False),
+                       lambda r: r['scans'].pop(),
+                       lambda r: r['scans'][0].update(uploaded=0, failed=1),
+                       lambda r: r['scans'][1].update(uploaded=1),
+                       lambda r: r['scans'][1].update(unchanged=True)):
+            data = evidence(large=True)
+            mutate(data['largeImport'])
+            with self.assertRaises(ValueError):
+                restart.verify(data, WORKER, large=True)
 
     def test_refuse_changed_identity_link_count_or_digest(self):
         for component, change in enumerate((7, 42, 3, 1, 'f'*64)):
@@ -70,17 +102,34 @@ class RestartTests(unittest.TestCase):
 
     def test_no_use_of_existing_directories(self):
         for target in ('donor', 'registry'):
-            with self.subTest(target=target), tempfile.TemporaryDirectory() as name:
-                root = Path(name)
-                existing = root/target
-                existing.mkdir()
-                (existing/'keep').write_bytes(b'preserve this synthetic file')
-                before = restart.inventory(existing, ['keep'])
-                with patch.object(restart.runpy, 'run_path') as launch, self.assertRaises(FileExistsError):
-                    restart._run(root, root/'worker', {}, root/'donor', root/'registry')
-                launch.assert_not_called()
-                self.assertEqual(restart.inventory(existing, ['keep']), before)
-                self.assertFalse((root/('registry' if target == 'donor' else 'donor')).exists())
+            for large in (False, True):
+                with self.subTest(target=target, large=large), tempfile.TemporaryDirectory() as name:
+                    root = Path(name)
+                    existing = root/target
+                    existing.mkdir()
+                    (existing/'keep').write_bytes(b'preserve this synthetic file')
+                    before = restart.inventory(existing, ['keep'])
+                    with patch.object(restart.runpy, 'run_path') as launch, self.assertRaises(FileExistsError):
+                        restart._run(root, root/'worker', {}, root/'donor', root/'registry', large=large)
+                    launch.assert_not_called()
+                    self.assertEqual(restart.inventory(existing, ['keep']), before)
+                    self.assertFalse((root/('registry' if target == 'donor' else 'donor')).exists())
+
+    def test_padding_preserves_schema_and_leaves_the_exact_tombstone(self):
+        with closing(sqlite3.connect(':memory:')) as db, patch.object(restart, 'HISTORY_BYTES', 65536):
+            db.executescript("""
+                CREATE TABLE sync_entries(status, last_synchronized_at_utc, tombstone_expires_at_utc,
+                                          relative_path, asset_id);
+                CREATE TABLE sync_account_status(last_successful_sync_utc);
+                INSERT INTO sync_entries VALUES(0, 'old', NULL, 'remote.jpg', 'remote-id');
+                INSERT INTO sync_account_status VALUES('old');
+            """)
+            restart._large_donor(db)
+            self.assertGreater(db.execute('PRAGMA freelist_count').fetchone()[0], 0)
+            self.assertEqual(db.execute('SELECT * FROM sync_entries').fetchall(),
+                             [(1, restart.MARKED, restart.EXPIRES, 'remote.jpg', 'remote-id')])
+            self.assertEqual(db.execute('SELECT * FROM sync_account_status').fetchall(), [(restart.MARKED,)])
+            self.assertEqual(db.execute('SELECT count(*) FROM sqlite_master').fetchone(), (2,))
 
     def test_reject_outside_guest(self):
         with patch.object(restart, '_run') as run, self.assertRaises(RuntimeError):

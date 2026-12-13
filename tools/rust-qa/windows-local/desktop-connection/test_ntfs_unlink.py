@@ -299,7 +299,12 @@ class Unlink(unittest.TestCase):
                 inputs['files']['ntfs_restart.py'] = 'd'*64
                 with self.assertRaises(ValueError):
                     install.validate_result(inputs, desktop, result)
-                result['restart'] = dict(restart_evidence(), workerSha256=inputs['files']['app/'+trial.WORKER])
+                worker = inputs['files']['app/'+trial.WORKER]
+                large = revision in trial.LARGE_IMPORT_REVISIONS
+                result['restart'] = restart_evidence(worker=worker, large=not large)
+                with self.assertRaisesRegex(ValueError, 'large-import evidence'):
+                    install.validate_result(inputs, desktop, result)
+                result['restart'] = restart_evidence(worker=worker, large=large)
                 install.validate_result(inputs, desktop, result)
             else:
                 install.validate_result(inputs, desktop, result)

@@ -862,6 +862,9 @@ upload and the saved log from that session.
   filesystem refuses to certify a final unlink.
   Compare the [NTFS transfer checks](tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md#transfer-checks-in-the-same-standard-account)
   with the Linux x64 package built at the same revision.
+  For a [large import on NTFS](tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md#restart-after-importing-a-large-database),
+  check the sealed first backup, unchanged donor and single upload across
+  both starts alongside the ordinary hard-link and reservation trial.
   Run the [combined Windows x64 profile](tools/rust-qa/windows-local/README.md#combined-native-profile)
   from its original compiler archive in that guest.
   Use the [GUI compiler and guest harnesses](tools/rust-qa/windows-local/README.md#ordinary-gui-and-native-gui-test-executables)

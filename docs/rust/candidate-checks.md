@@ -4,6 +4,10 @@ Compare [large imports](../../tools/rust-qa/prototype/shipping-handover/imported
 with the `473eca1e` control. Check a replacement after an exact 120-second
 mark with and without a settings change and repeat with a one-tick offset.
 A substituted database must still prevent the upload.
+For `659dcc94`, use the original Windows workspace archive and the
+[two NTFS restart profiles](../../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md#restart-after-importing-a-large-database).
+Require the large donor, first seal and both local originals to survive
+one replacement upload and a second scan without another transfer.
 
 Use [a98ebe9e](candidate-artifacts.md#return-scope-and-cleanup-history-at-a98ebe9e)
 for the [unsealed snapshot](../../tools/rust-qa/prototype/shipping-handover/imported_interruption.md)

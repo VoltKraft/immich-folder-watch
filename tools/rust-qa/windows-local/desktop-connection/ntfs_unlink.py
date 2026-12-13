@@ -53,7 +53,12 @@ LINK_TESTS = {
     'publicationPair': (WORKER_BIN, 'legacy_import::tests::'
                         'interrupted_publication_requires_exactly_two_names_of_the_same_object'),
 }
+# Pin the package commit after it is built. Keep older results on their original plan.
+LARGE_IMPORT_REVISIONS = {
+    '659dcc94dbef2d72ad33e375680aad1db17186ba',
+}
 BACKUP_PLANS = {
+    **{revision: BACKUP_TESTS | LINK_TESTS for revision in LARGE_IMPORT_REVISIONS},
     '9334ec7681b2496e6d2447d92a3d2fedfe4abea1': BACKUP_TESTS,
     '473eca1e0359b33561aef7531243c9dc78895991': BACKUP_TESTS | LINK_TESTS,
 }
@@ -276,7 +281,8 @@ def verify(inputs, report):
         expected = workspace.get('restartSha256')
         if (not expected or expected != inputs['files'].get('ntfs_restart.py') or 'restart' not in report):
             raise ValueError('Missing or inconsistent NTFS restart evidence.')
-        runpy.run_path(str(HERE/'ntfs_restart.py'))['verify'](report['restart'], inputs['files']['app/'+WORKER])
+        runpy.run_path(str(HERE/'ntfs_restart.py'))['verify'](
+            report['restart'], inputs['files']['app/'+WORKER], large=inputs['revision'] in LARGE_IMPORT_REVISIONS)
     elif 'restartSha256' in workspace or 'ntfs_restart.py' in inputs['files'] or 'restart' in report:
         raise ValueError('Unexpected NTFS restart evidence.')
     # Older archive receipts predate the profile probe. A staged probe always needs its own report.
@@ -361,7 +367,8 @@ def run_cases(area, worker, report):
             probe = HERE/'ntfs_restart.py'
             if digest(probe) != report['unlinkWorkspace']['restartSha256']:
                 raise ValueError('Different NTFS restart observer in the guest.')
-            report['restart'] = runpy.run_path(str(probe))['trial'](area, worker, env)
+            report['restart'] = runpy.run_path(str(probe))['trial'](
+                area, worker, env, large=report['sourceRevision'] in LARGE_IMPORT_REVISIONS)
         except Exception:
             report['errors']['restart'] = traceback.format_exc()[-2000:]
 

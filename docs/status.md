@@ -3790,6 +3790,32 @@ and repeat both native suites before qualification.
 | `tombstone-large-04/result.json` (development) | `b04cefd78bf807de400e8f4edcafc8eb04e82b44caa7e69b7b18484b3bbfd1c8` |
 | `tombstone-normal-04/result.json` (development) | `208bd3978a5f4b9d6b5aab0d05dce13bcc37bc1d49729b83aeb1275dca0c61e9` |
 
+### Large import verification at 659dcc94
+
+The [Windows](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49117965633)
+and [Linux](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49117968202)
+candidate builds target `659dcc94dbef2d72ad33e375680aad1db17186ba`.
+The [NTFS comparison](../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md#restart-after-importing-a-large-database)
+requires all 12 workspace tests and both packaged restarts for this revision.
+All 24 host-side observer tests passed. The larger profile must retain
+the original backup and show one replacement upload across two scans.
+
+The Linux development tests ran the four previously skipped TLS cases.
+A process-local CA allowed both drafts, the permission check using the
+original key and the optional delete refusal. The default trust store
+rejected the unknown issuer. The native SQLite and C# stored-key and
+upsert comparisons passed. Both casing modes passed process loss before
+commit and after commit before acknowledgement, SQLite capacity failure
+and actual ENOSPC on private 8 MiB tmpfs mounts. These results cover the
+development harnesses. The new packages still need native checks.
+
+| Evidence under `artifacts/rust/` | SHA-256 |
+| --- | --- |
+| `prototype/659dcc94…/local-1213/checks/native-tls-01/positive/result.json` | `fe0989e393580f13c66f01ae4db89dcbfeff84acceabd4b8e6812b479f3365a0` |
+| `prototype/659dcc94…/local-1213/checks/native-tls-01/untrusted/result.json` | `0a901f6b998ebdbf94fb1128d433fe4919f41fd1f711f94c16f2f20f9b6a8fd0` |
+| `prototype/659dcc94…/local-1213/checks/storage-01/result.json` | `988395912fb09762972ebc0078f8a8d3bbc06b656f0811710562be0bb4793a18` |
+| `storage-faults/659dcc94-02/result.json` | `ca58e44087d60488f017a19ddf098c5c4c788c3a9b7e35a7a2b2fced4c585e72` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`
