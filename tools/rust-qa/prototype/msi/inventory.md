@@ -46,6 +46,16 @@ installed version and prevents a fresh installation beside the other
 architecture. Both actions must precede `ExecuteAction` in the UI sequence
 and `ObservePrototype` in the execute sequence, including for a silent upgrade.
 
+The compiled `ProductLanguage` must match the upgrade search language
+`1033`. The verifier also requires `MSIRESTARTMANAGERCONTROL` to equal
+`DisableShutdown`. This checks the package setting for Restart Manager.
+The [process snapshot](process-guard.md) cannot prevent a later launch.
+The [inventory tests](test_inventory.py) replace or omit these properties,
+insert conflicting duplicates and disable or omit individual steps in
+the UI and execute sequences. Each change must prevent companion creation.
+Run the focused checks from this directory with
+`python3 -B -m unittest test_inventory test_process_guard test_candidate`.
+
 The companion includes both source files under `project/` and the nested
 build receipt as `project/process-guard.json`. The SPDX document identifies
 the first-party guard and these files as `AGPL-3.0-only`. Only the installed
@@ -73,6 +83,14 @@ actions matched the guard and refusal above. Both packages searched for
 related products at sequence 25 before launch conditions at 100, UI
 execution at 1300 and process observation at 1398. The refusal at 1399
 preceded validation at 1400. Removal at 1501 followed initialization at 1500.
+The additional table checks passed on both archived packages. Both had
+`ProductLanguage=1033` and `MSIRESTARTMANAGERCONTROL=DisableShutdown`.
+The condition was empty for `ExecuteAction` in `InstallUISequence` and for
+`InstallValidate`, `InstallInitialize`, `RemoveExistingProducts` and
+`InstallFinalize` in `InstallExecuteSequence`. `InstallFinalize` ran at 6600.
+The comparison used the decoded Compound tables and verified the embedded
+guard and companion inputs against each original build receipt.
+
 The [independent Linux x64 link](process-guard.md#independent-x64-link-on-linux)
 reproduced the exact x64 DLL using the pinned compiler and SDK inputs.
 

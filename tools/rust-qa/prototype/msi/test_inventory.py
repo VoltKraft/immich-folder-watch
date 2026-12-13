@@ -117,7 +117,9 @@ class ProcessGuardInventory(unittest.TestCase):
             dict(UpgradeCode=str(other), VersionMin='0.0.0', VersionMax='', Language='',
                  Attributes='258', Remove='', ActionProperty='IFW_OTHER_ARCH')]
         self.properties = [dict(Property='SecureCustomProperties',
-                                Value='IFW_OTHER_ARCH;WIX_DOWNGRADE_DETECTED;WIX_UPGRADE_DETECTED')]
+                                Value='IFW_OTHER_ARCH;WIX_DOWNGRADE_DETECTED;WIX_UPGRADE_DETECTED'),
+                           dict(Property='ProductLanguage', Value='1033'),
+                           dict(Property='MSIRESTARTMANAGERCONTROL', Value='DisableShutdown')]
 
     def table(self, msi, name, cwd=None):
         if name == 'Binary':
@@ -218,6 +220,31 @@ class ProcessGuardInventory(unittest.TestCase):
             self.run_inventory()
         with patch.dict(self.ui_sequence[2], Sequence='90'), self.assertRaisesRegex(ValueError, 'ExecuteAction'):
             self.run_inventory()
+
+    def test_ui_execution_and_upgrade_transaction_cannot_be_skipped(self):
+        for action in ('ExecuteAction', 'InstallValidate', 'InstallInitialize',
+                       'RemoveExistingProducts', 'InstallFinalize'):
+            attribute = 'ui_sequence' if action == 'ExecuteAction' else 'sequence'
+            rows = getattr(self, attribute)
+            row, = [item for item in rows if item['Action'] == action]
+            with self.subTest(action=action, change='conditional'), patch.dict(row, Condition='0'), \
+                    self.assertRaisesRegex(ValueError, action):
+                self.run_inventory()
+            without = [item for item in rows if item['Action'] != action]
+            with self.subTest(action=action, change='missing'), patch.object(self, attribute, without), \
+                    self.assertRaisesRegex(ValueError, action):
+                self.run_inventory()
+        self.assertFalse(self.output.exists())
+
+    def test_product_language_and_restart_manager_policy_must_be_explicit(self):
+        for key, value in (('ProductLanguage', '1031'), ('MSIRESTARTMANAGERCONTROL', 'Disable')):
+            others = [row for row in self.properties if row['Property'] != key]
+            wrong = dict(Property=key, Value=value)
+            for rows in (others, others + [wrong], [wrong] + self.properties):
+                with self.subTest(key=key, rows=rows), patch.object(self, 'properties', rows), \
+                        self.assertRaisesRegex(ValueError, f'{key}|Duplicate installer property'):
+                    self.run_inventory()
+        self.assertFalse(self.output.exists())
 
     def test_only_earlier_versions_of_own_family_are_removable(self):
         for index, field, value in [(0, 'UpgradeCode', self.upgrades[2]['UpgradeCode']),

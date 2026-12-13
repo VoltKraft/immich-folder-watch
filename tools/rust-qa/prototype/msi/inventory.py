@@ -273,7 +273,14 @@ def guard_upgrade(msi, arch, version):
             'Unexpected Upgrade families, version ranges or detection properties')
     # In a UI installation Windows Installer can skip the second search.
     # Its public results must survive the transition to the elevated sequence.
-    properties = {row['Property']: row['Value'] for row in table(msi, 'Property')}
+    rows = table(msi, 'Property')
+    properties = {row['Property']: row['Value'] for row in rows}
+    require(len(properties) == len(rows), 'Duplicate installer property')
+    # The next package searches for this language. Keep shutdown disabled
+    # even when an application starts after the process snapshot.
+    require(properties.get('ProductLanguage') == '1033', 'Unexpected ProductLanguage for upgrade detection')
+    require(properties.get('MSIRESTARTMANAGERCONTROL') == 'DisableShutdown',
+            'Expected MSIRESTARTMANAGERCONTROL to disable automatic shutdown')
     secure = set(properties.get('SecureCustomProperties', '').split(';'))
     require(expected.keys() <= secure and expected.keys().isdisjoint(properties),
             'Expected secure, initially unset upgrade detection properties')
@@ -286,23 +293,33 @@ def guard_upgrade(msi, arch, version):
 def guard_search(rows, before):
     """Check both entry paths, including a silent installation without UI actions."""
     actions = {r['Action']: r for r in rows}
-    require(len(actions) == len(rows) and before in actions
+    require(len(actions) == len(rows)
             and all(name in actions and not actions[name]['Condition']
                     for name in ('FindRelatedProducts', 'LaunchConditions')),
             'Expected unconditional FindRelatedProducts and LaunchConditions')
+    require(before in actions, f'Missing {before} after upgrade detection')
     search = int(actions['FindRelatedProducts']['Sequence'])
     launch = int(actions['LaunchConditions']['Sequence'])
     require(0 < search < launch < int(actions[before]['Sequence']),
             f'FindRelatedProducts must precede launch conditions and {before}')
+    if before == 'ExecuteAction':
+        require(actions[before]['Condition'] == '', 'Expected unconditional ExecuteAction')
 
 
 def guard_sequence(msi, rows):
     conditions = {r['Action']: r['Condition'] for r in rows}
-    require(len(rows) == len(conditions) and not any(name.startswith('Wix4') for name in conditions)
-            and {'InstallValidate', 'InstallInitialize', 'RemoveExistingProducts', 'InstallFinalize'} <= conditions.keys()
-            and conditions.get('ObservePrototype') == GUARD_CONDITION
-            and conditions.get('RefuseActivePrototype') == f'({GUARD_CONDITION}) AND IfwPrototypeOpen',
-            'Unexpected process guard or refusal condition')
+    require(len(rows) == len(conditions) and not any(name.startswith('Wix4') for name in conditions),
+            'Unexpected duplicate or WiX action in the execute sequence')
+    expected = {
+        'ObservePrototype': GUARD_CONDITION,
+        'RefuseActivePrototype': f'({GUARD_CONDITION}) AND IfwPrototypeOpen',
+        'InstallValidate': '',
+        'InstallInitialize': '',
+        'RemoveExistingProducts': '',
+        'InstallFinalize': '',
+    }
+    for action, condition in expected.items():
+        require(conditions.get(action) == condition, f'Missing action or unexpected condition for {action}')
     tables = subprocess.check_output(['msiinfo', 'tables', msi]).decode('utf-8').splitlines()
     require('Wix4CloseApplication' not in tables, 'Unexpected WiX close-application table')
     require('InstallUISequence' in tables, 'Missing interactive upgrade detection')
