@@ -1723,6 +1723,29 @@ Repeat with the packaged worker.
 | `repeat-debug-checks/successor-flush.json` | `d6f09ab68293ce5325a388dfc073f08174e904cc06f04a7f50f93707ea1ed607` |
 | `repeat-debug-checks/successor-wal.json` | `1ece2659c4e94674d86a770671f001e49ce3aa7b2a5cb5c5dfa60f718c87de58` |
 
+### Windows loopback share at 9c2f5565
+
+The [private SMB trial](../tools/rust-qa/windows-local/desktop-connection/README.md#exercise-a-private-unc-share-on-the-fresh-windows-guest)
+on a fresh networkless Server 2025 x64 guest used 3,072 MiB RAM and an
+encrypted disposable disk. The controller created a temporary encrypted
+share with access for the standard test account. The first Python open
+of the synthetic UNC probe failed with `OSError [Errno 22]`. No live
+SMB dialect or encrypted session was observed. None of the native tests
+ran. This leaves the four file operations, alias and junction checks and
+both settings recoveries unverified for this package.
+
+The controller removed the share and its private directory. The guest
+acknowledged shutdown after the outer wait exited with status 143.
+The supervisor recorded 1,171.1 seconds, removal of the scratch directory
+and disk, and destruction of the key. Btrfs counters stayed unchanged.
+Keep guest policies unchanged and capture the native open result on
+the next fresh guest.
+
+| Evidence under `9c2f5565` in `local-1213/checks/win-smb-01/` | SHA-256 |
+| --- | --- |
+| `installation.json` | `5202a5412da36dbcad608d917571b67a6e3a4e2cc8e0ded54122d33c8792df2b` |
+| `native-com1-result.json` | `d8b37b2bcba44ef15e5751f25dbbb1a0cfeda89b499da44aed7d4573c60f57df` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

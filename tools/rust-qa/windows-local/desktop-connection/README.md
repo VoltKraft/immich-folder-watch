@@ -894,6 +894,14 @@ live SMB 3.1.1 open of `\\localhost\IfwRustQa<nonce>$\probe.txt` and removes
 only that share, marker and empty backing directory. If SMB or 8.3 names
 are unavailable, keep the failure evidence and leave guest policies unchanged.
 
+Check `probeOpenWinErrors` in the native result. The final zero records
+the successful read-only open. Only a missing network path or share
+(Windows errors 53 and 67) can precede it. The observer allows up to
+five attempts during startup and stops retrying after ten seconds.
+The same handle must remain open while the controller observes the
+encrypted session. Preserve the native error on failure. A successful
+share creation alone does not demonstrate a working SMB session.
+
 The standard account runs the original `safe-fs` handle tests and two
 explicitly selected `ifw-persistence` settings recovery cases on synthetic
 profiles. Verify the four refused file operations, junction and short-name

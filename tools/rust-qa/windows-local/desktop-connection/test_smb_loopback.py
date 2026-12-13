@@ -1,5 +1,6 @@
 """Verify the offline SMB recipe and serial evidence without starting a guest."""
 import base64
+import ctypes
 import hashlib
 import json
 from pathlib import Path
@@ -7,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from zipfile import ZipFile
 
 import install
@@ -66,9 +68,96 @@ def report():
         lines.append(f'test result: ok. {len(names)} passed; 0 failed; 0 ignored; 0 measured; 0 filtered out;')
         tests[case] = dict(exit=0, log='\n'.join(lines))
     result = dict(ready=ready, connection=connection, finished=finished, probeMatched=True, tests=tests,
+                  probeOpenWinErrors=[0],
                   temporaryProfilesRemoved=True, sourceRevision=REVISION, packageSha256=inputs['packageSha256'],
                   sha256=pair, standardUser=True, architecture='AMD64', smbWorkspace=data)
     return inputs, desktop, result
+
+
+class NativeProbe(unittest.TestCase):
+    nonce = 'b'*32
+    handle = 0x100000005
+    invalid = ctypes.c_void_p(-1).value
+
+    def setUp(self):
+        self.kernel = mock.MagicMock()
+        self.kernel.CreateFileW.return_value = self.handle
+        self.kernel.ReadFile.side_effect = self.read
+        self.marker = ('ifw-synthetic-' + self.nonce).encode()
+        self.report = {}
+        self.error = self.enterContext(mock.patch.object(ctypes, 'get_last_error', create=True))
+        self.sleep = self.enterContext(mock.patch.object(trial.time, 'sleep'))
+
+    def read(self, handle, buffer, length, count, overlapped):
+        self.assertEqual(handle, self.handle)
+        self.assertIsNone(overlapped)
+        self.assertGreater(length, len(self.marker))
+        buffer[:len(self.marker)] = self.marker
+        ctypes.cast(count, ctypes.POINTER(ctypes.c_uint32))[0] = len(self.marker)
+        return 1
+
+    def test_waits_for_share_then_holds_same_read_only_probe(self):
+        self.kernel.CreateFileW.side_effect = [self.invalid, self.invalid, self.handle]
+        self.error.side_effect = [53, 67]
+        with trial.held_probe(self.kernel, self.nonce, self.report):
+            self.kernel.CloseHandle.assert_not_called()
+            self.assertEqual(self.report, dict(probeOpenWinErrors=[53, 67, 0], probeMatched=True))
+        self.kernel.CloseHandle.assert_called_once_with(self.handle)
+        self.assertEqual(self.sleep.call_count, 2)
+        path = r'\\localhost\IfwRustQa' + self.nonce + r'$\probe.txt'
+        self.assertEqual(self.kernel.CreateFileW.call_args_list,
+                         [mock.call(path, 0x80000000, 1, None, 3, 0x80, None)]*3)
+
+    def test_denial_invalid_path_or_credentials_never_retried_or_disclosed(self):
+        self.kernel.CreateFileW.return_value = self.invalid
+        for code in (5, 87, 123, 1326):
+            self.error.return_value = code
+            with self.subTest(code=code), self.assertRaisesRegex(RuntimeError, f'CreateFileW .*WinError {code}') as exc:
+                with trial.held_probe(self.kernel, self.nonce, self.report):
+                    self.fail('unexpected open')
+            self.assertNotIn(self.nonce, str(exc.exception))
+            self.assertEqual(self.report, dict(probeOpenWinErrors=[code]))
+        self.sleep.assert_not_called()
+        self.kernel.ReadFile.assert_not_called()
+        self.kernel.CloseHandle.assert_not_called()
+
+    def test_missing_share_has_attempt_and_elapsed_limits(self):
+        self.kernel.CreateFileW.return_value = self.invalid
+        self.error.return_value = 67
+        for clock, attempts in [([0]*6, 5), ([0, 11], 1)]:
+            with mock.patch.object(trial.time, 'monotonic', side_effect=clock):
+                with self.assertRaisesRegex(RuntimeError, f'WinError 67, attempt {attempts}'):
+                    with trial.held_probe(self.kernel, self.nonce, self.report):
+                        self.fail('unexpected open')
+            self.assertEqual(self.report, dict(probeOpenWinErrors=[67]*attempts))
+
+    def test_controller_notified_even_if_probe_open_fails(self):
+        self.kernel.OpenEventW.return_value = self.handle
+        self.kernel.CreateFileW.return_value = self.invalid
+        self.error.return_value = 87
+        with mock.patch.object(ctypes, 'WinDLL', create=True, return_value=self.kernel), \
+                mock.patch.object(trial, 'receipt', return_value={}) as receipt:
+            with self.assertRaisesRegex(RuntimeError, 'CreateFileW .*WinError 87'):
+                trial.exercise(dict(nonce=self.nonce), self.report)
+        receipt.assert_called_once_with('ready', self.nonce, 120)
+        for action in (self.kernel.SetEvent, self.kernel.CloseHandle):
+            action.assert_called_once()
+            self.assertEqual(action.call_args.args[0].value, self.handle)
+
+    def test_read_error_and_extra_bytes_fail_without_reopening(self):
+        self.marker += b'!'
+        with self.assertRaisesRegex(ValueError, 'Different synthetic marker'):
+            with trial.held_probe(self.kernel, self.nonce, self.report):
+                self.fail('unexpected match')
+        self.kernel.ReadFile.side_effect = None
+        self.kernel.ReadFile.return_value = 0
+        self.error.return_value = 53
+        with self.assertRaisesRegex(RuntimeError, 'ReadFile .*WinError 53'):
+            with trial.held_probe(self.kernel, self.nonce, self.report):
+                self.fail('unexpected match')
+        self.assertEqual(self.kernel.CloseHandle.call_args_list, [mock.call(self.handle)]*2)
+        self.sleep.assert_not_called()
+        self.assertNotIn('probeMatched', self.report)
 
 
 class Loopback(unittest.TestCase):
@@ -103,8 +192,16 @@ class Loopback(unittest.TestCase):
     def test_live_encryption_at_share_or_whole_session(self):
         inputs, desktop, result = report()
         install.validate_result(inputs, desktop, result)
+        result['probeOpenWinErrors'] = [53, 67, 0]
         result['finished']['observation'].update(connections=0, encryptedConnections=0, sessionEncrypted=True)
         install.validate_result(inputs, desktop, result)
+
+    def test_impossible_probe_history_rejected(self):
+        inputs, desktop, result = report()
+        for attempts in (None, [], [5, 0], [53], [False], [0, 0], [67]*5+[0]):
+            result['probeOpenWinErrors'] = attempts
+            with self.subTest(attempts=attempts), self.assertRaisesRegex(ValueError, 'UNC probe open history'):
+                install.validate_result(inputs, desktop, result)
 
     def test_incomplete_or_different_observation_fails(self):
         for phase, key, value in [

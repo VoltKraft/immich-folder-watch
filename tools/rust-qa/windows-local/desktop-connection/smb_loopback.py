@@ -1,5 +1,6 @@
 """Stage and replay the workspace handle and settings tests on the guest's encrypted UNC share."""
 import argparse
+from contextlib import contextmanager
 import ctypes
 import hashlib
 import json
@@ -18,6 +19,8 @@ from zipfile import ZipFile
 
 HERE = Path(__file__).resolve().parent
 RUNTIME = Path(r'C:\ifw-runtime')
+OPEN_ATTEMPTS = 5
+STARTUP_ERRORS = {53, 67}  # ERROR_BAD_NETPATH, ERROR_BAD_NET_NAME
 TARGETS = {'handles': 'safe_fs', 'recovery_set': 'ifw_persistence'}
 RECOVERY = {
     'network_profile_refuses_before_staging_either_settings_operation': 'smb_settings_preparation_refused_before_staging',
@@ -106,6 +109,11 @@ def verify(inputs, desktop, result):
             and all(data['harnesses'][target]['sha256'] == inputs['files'][target + '.exe'] for target in TARGETS),
             'Unexpected controller, package or test images')
     ready, connection = result['ready'], result['connection']
+    attempts = result.get('probeOpenWinErrors')
+    require(isinstance(attempts, list) and 1 <= len(attempts) <= OPEN_ATTEMPTS
+            and all(type(code) is int for code in attempts)
+            and attempts[-1] == 0 and all(code in STARTUP_ERRORS for code in attempts[:-1]),
+            'Invalid UNC probe open history')
     require(ready['nonce'] == connection['nonce'] == nonce and ready['sid'] == connection['sid'] == sid
             and ready['controllerSid'] == 'S-1-5-18'
             and all(type(ready[k]) is int and ready[k] == 0 for k in ('controllerSession', 'adapters'))
@@ -140,6 +148,45 @@ def receipt(phase, nonce, seconds):
     return data
 
 
+@contextmanager
+def held_probe(kernel, nonce, report):
+    # The CRT maps several unrelated Windows failures to EINVAL. Keep the
+    # native handle open through the controller observation and Rust tests.
+    require(re.fullmatch(r'[a-f0-9]{32}', nonce), 'Invalid SMB fixture nonce')
+    path = fr'\\localhost\IfwRustQa{nonce}$\probe.txt'
+    pointer, dword = ctypes.c_void_p, ctypes.c_uint32
+    kernel.CreateFileW.argtypes = [ctypes.c_wchar_p, dword, dword, pointer, dword, dword, pointer]
+    kernel.CreateFileW.restype = pointer
+    kernel.ReadFile.argtypes = [pointer, pointer, dword, ctypes.POINTER(dword), pointer]
+    kernel.ReadFile.restype = ctypes.c_int
+    kernel.CloseHandle.argtypes = [pointer]
+    kernel.CloseHandle.restype = ctypes.c_int
+    attempts = report['probeOpenWinErrors'] = []
+    deadline = time.monotonic() + 10
+    while True:
+        # GENERIC_READ, FILE_SHARE_READ, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL.
+        handle = kernel.CreateFileW(path, 0x80000000, 1, None, 3, 0x80, None)
+        if handle != pointer(-1).value:
+            attempts.append(0)
+            break
+        code = ctypes.get_last_error()
+        attempts.append(code)
+        if code not in STARTUP_ERRORS or len(attempts) >= OPEN_ATTEMPTS or time.monotonic() + 1 > deadline:
+            raise RuntimeError(f'UNC probe CreateFileW failed (WinError {code}, attempt {len(attempts)})')
+        time.sleep(1)
+    try:
+        buffer = ctypes.create_string_buffer(100)
+        count = dword()
+        if not kernel.ReadFile(handle, buffer, len(buffer), ctypes.byref(count), None):
+            raise RuntimeError(f'UNC probe ReadFile failed (WinError {ctypes.get_last_error()})')
+        require(buffer.raw[:count.value] == ('ifw-synthetic-' + nonce).encode(), 'Different synthetic marker')
+        report['probeMatched'] = True
+        yield
+    finally:
+        if not kernel.CloseHandle(handle):
+            raise RuntimeError(f'UNC probe CloseHandle failed (WinError {ctypes.get_last_error()})')
+
+
 def exercise(data, report):
     nonce = data['nonce']
     require(re.fullmatch(r'[a-f0-9]{32}', nonce), 'Invalid SMB fixture nonce')
@@ -151,10 +198,7 @@ def exercise(data, report):
     if not event:
         raise ctypes.WinError(ctypes.get_last_error())
     try:
-        unc = Path(r'\\localhost') / ('IfwRustQa' + nonce + '$') / 'probe.txt'
-        with unc.open('rb') as probe:
-            require(probe.read(100) == ('ifw-synthetic-' + nonce).encode(), 'Different synthetic marker')
-            report['probeMatched'] = True
+        with held_probe(kernel, nonce, report):
             connection = report['connection'] = receipt('connection', nonce, 155)
             require(connection['probeOpen'] is True and connection['encrypted'] is True
                     and connection['dialect'] == '3.1.1' and connection['sid'] == report['ready']['sid'],
