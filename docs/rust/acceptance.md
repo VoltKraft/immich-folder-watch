@@ -19,8 +19,8 @@ establish that the Rust release package built successfully.
 
 | Experimental target | Required build | Rust release evidence |
 | --- | --- | --- |
-| Windows ARM64 | ARM64 MSI | [Private build](candidate-artifacts.md#localized-diagnostics-at-982ec3a9) passed at `982ec3a9` |
-| Linux ARM64 | aarch64 Flatpak | [Private build](candidate-artifacts.md#localized-diagnostics-at-982ec3a9) passed at `982ec3a9` |
+| Windows ARM64 | ARM64 MSI | [Private build](candidate-artifacts.md#seven-upstream-files-at-e1b3b728) passed at `e1b3b728` |
+| Linux ARM64 | aarch64 Flatpak | [Private build](candidate-artifacts.md#seven-upstream-files-at-e1b3b728) passed at `e1b3b728` |
 
 Keep ARM64 test failures, unavailable environments and untested behavior
 visible as diagnostics. They do not block release on their own. Never
@@ -29,6 +29,18 @@ native acceptance. The [Windows ARM64 observations](#deferred-windows-arm64-test
 remain available for follow-up.
 
 ## Candidate build evidence
+
+The [four private packages at e1b3b728](candidate-artifacts.md#seven-upstream-files-at-e1b3b728)
+include seven additional upstream files. All 20 archived inputs and
+outputs matched Actions. The two MSIs report 0.2.2105. The
+[large database comparisons](../status.md#large-imports-and-linux-recovery-at-e1b3b728)
+and [first 19 GNOME checks](../status.md#native-gnome-and-compiler-preparation-at-e1b3b728)
+passed. The Windows sign-in control at `982ec3a9` retained five originals
+and added a sixth. Its [separate permission check](../status.md#windows-sign-in-and-a-failed-permission-observation-at-982ec3a9)
+could not activate the editor. Repeat on the current package. Full
+native x64 acceptance, offline reconstruction and license review remain
+open. The [CodeQL run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49143856414)
+failed. The package results do not resolve that finding.
 
 The [four private packages](candidate-artifacts.md#localized-diagnostics-at-982ec3a9)
 built at `982ec3a9`. All 20 archives matched the Actions digests. Both

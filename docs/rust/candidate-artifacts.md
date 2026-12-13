@@ -1,5 +1,43 @@
 # Private Rust candidate artifacts
 
+## Seven upstream files at `e1b3b728`
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49143866743)
+and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49143869982)
+passed at `e1b3b728279c123a30ac6ce01f2177bb688e5f4d`. All [20 original archives](candidate-e1b3b728.sha256)
+matched Actions. The x64 MSI ProductCode is `{AAB1C5DD-289A-52CB-8EB5-C093ABB834CB}`.
+This package includes seven [additional upstream files](rw02-combined-notices.md#tectonic-credit-in-cfg_aliases)
+for five Cargo dependencies.
+
+| Private package | SHA-256 |
+| --- | --- |
+| Windows x64 portable ZIP | `f776e219270945ebe61577579a2376941cb7cf4e67caf8af57b8b147f72cb27d` |
+| Windows x64 MSI 0.2.2105 | `1a263af41c2614bbeb4f03547511878298de8d781f532b220acd8e55349700b3` |
+| Windows ARM64 MSI 0.2.2105 (experimental) | `eb15810a7d3134a25bd5845ddcde755655e1895b22c30d13c93aa6ae69673d45` |
+| Linux x64 Flatpak | `15f37609afad098e75f9b7f00d37c4e237f0a86078c2d854dac577fa938d53de` |
+| Linux ARM64 Flatpak (experimental) | `9f14783370be84f712b21214c368728f98b4c8c17960857259e5db23ab26ebc7` |
+
+## Four upstream credits at `2f93e483`
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49142984326)
+and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49142987400)
+produced four packages at `2f93e483111c521247fe0cb51c6a663974deef40`. The x64 MSI ProductCode is `{1A76EAEB-CF71-5BB1-8155-42F3E0F1D646}`.
+The [19 available archives](control-2f93e483-incomplete.sha256) matched Actions.
+The Linux x64 build job failed after packaging when the registry refused the
+pinned server image. The hosted Immich archive is missing. Both separate
+GNOME jobs passed with the packaged binaries. The [local transfer tests](../status.md#large-imports-and-isolated-immich-at-2f93e483)
+passed with the same x64 worker. The package record is incomplete.
+This control includes the first six upstream notice files. It precedes
+the additional Tectonic credit.
+
+| Private package | SHA-256 |
+| --- | --- |
+| Windows x64 portable ZIP | `72c025396cafa650f03e87ef4c31aab0e38f83ca92e81f4ae9292aac33f96b76` |
+| Windows x64 MSI 0.2.2101 | `c0d44a38968af93eec9e29ebf2cf2ab45dfa7411a7d3562dbb19bee35d9375d0` |
+| Windows ARM64 MSI 0.2.2101 (experimental) | `070b727c97b03ca01165cbff9ce691c1de543c802c6c02f639d5b9ce4d650c40` |
+| Linux x64 Flatpak | `05984bfb5a0cfd27d173f67a272e6fa9a2704166f71feb1255e720f601e41b68` |
+| Linux ARM64 Flatpak (experimental) | `59467b30f5031c4602e5b6518213699bf71280815d050c439e9c23cd01e37768` |
+
 ## Localized diagnostics at `982ec3a9`
 
 The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49140652198)
