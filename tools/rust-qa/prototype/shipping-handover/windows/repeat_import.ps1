@@ -63,7 +63,27 @@ public static class RepeatLoginArguments {
         $r.watcherCount=@(Watcher $app).Count
         if($r.watcherCount -ne 0 -or (Test-Path -LiteralPath $env:IFW_REPEAT_DEST)){throw 'Unregistered copy activated'}
     }
-    if($mode -in 'cancel','confirm'){
+    if($mode -ceq 'preserve'){
+        $heading=Wait-LabelText $app @('The .NET profile has changed',$env:IFW_CHANGED_TITLE) -Exact
+        $from=Wait-LabelText $app @($env:IFW_REPEAT_SOURCE) -Exact
+        $previous=Wait-LabelText $app @($env:IFW_REPEAT_PREVIOUS) -Exact
+        $null=Wait-LabelText $app @('Reserved destination for the copy',$env:IFW_CHANGED_RESERVED) -Exact
+        $to=Wait-LabelText $app @($env:IFW_REPEAT_DEST) -Exact
+        $keep=Wait-LabelText $app @('Keep copy and review',$env:IFW_CHANGED_KEEP) -Exact
+        $r.prompt=@{heading=$heading;source=$from;previous=$previous;destination=$to;confirm=$keep}
+        $r.beforeKeep=@(Watcher $app).Count
+        if($r.beforeKeep -or (Test-Path -LiteralPath $to)){throw 'Reserved copy was activated before consent'}
+        $button=Wait-Label $app @($keep) -Exact
+        $button.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+        $r.review=Wait-LabelText $app @('Import the updated .NET profile?',$env:IFW_REPEAT_TITLE) -Exact
+        $null=Wait-LabelText $app @($from) -Exact
+        $null=Wait-LabelText $app @($to) -Exact
+        $null=Wait-LabelText $app @('Import updated profile',$env:IFW_REPEAT_CONFIRM) -Exact
+        $r.beforeImport=@(Watcher $app).Count
+        if($r.beforeImport -or -not (Test-Path -LiteralPath $to -PathType Container)){throw 'Unexpected activation after preservation'}
+        # Quit this offer. Confirm the new destination only on the next launch.
+    }
+    if($mode -in 'cancel','confirm','confirm-current'){
         $heading=Wait-LabelText $app @('Import the updated .NET profile?',$env:IFW_REPEAT_TITLE) -Exact
         $previousLabel=Wait-LabelText $app @('Previous Rust profile','Bisheriges Rust-Profil') -Exact
         $from=Wait-LabelText $app @($env:IFW_REPEAT_SOURCE) -Exact
@@ -74,15 +94,15 @@ public static class RepeatLoginArguments {
         $r.prompt=@{heading=$heading;previousLabel=$previousLabel;source=$from;
                     previous=$previous;destination=$to;confirm=$confirm}
         $r.watcherCount=@(Watcher $app).Count
-        if($mode -ceq 'confirm'){
+        if($mode -in 'confirm','confirm-current'){
             if($env:IFW_REPEAT_FRESH -eq '1'){
                 $button=Wait-Label $app @($confirm) -Exact
                 $button.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
             }else{Click-Label $app @($confirm)}
         }
     }
-    if($mode -in 'confirm','arrival','reopen'){
-        $count=if($mode -ceq 'reopen'){4}else{3}
+    if($mode -in 'confirm','arrival','reopen','capture','confirm-current'){
+        $count=if($mode -in 'reopen','capture','confirm-current'){4}else{3}
         $clock=Wait-LabelText $app @($env:IFW_REPEAT_CLOCK)
         $scan=Wait-Scan $app @{uploaded=0;unchanged=$count}
         $watch=@(Watcher $app)
@@ -92,6 +112,10 @@ public static class RepeatLoginArguments {
         $r.scan=$scan.canonical
         $r.scanHeading=$scan.heading
         $r.visibleScan=$scan.visible
+        if($mode -ceq 'capture'){
+            $profile=$env:IFW_REPEAT_DEST
+            $r.loginShortcut=Check-StartupLink $app -UseUIA
+        }
         if($mode -ceq 'arrival'){
             $photo=[Convert]::FromBase64String($env:IFW_REPEAT_BYTES)
             $f=[IO.File]::Open($env:IFW_REPEAT_FILE,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None)

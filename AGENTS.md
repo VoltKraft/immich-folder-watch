@@ -420,6 +420,10 @@ For a second import after newer .NET transfers, exercise the
 and the [local Windows handover](tools/rust-qa/prototype/shipping-handover/windows/README.md#import-again-after-returning-to-wpf).
 Verify the former profile and its backups, the new transfer clock, refusal of
 the previous login selection and an ordinary restart after one new upload.
+For a [changed donor after an interrupted Save](tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md#import-a-newer-profile-after-an-interrupted-save),
+verify all three NTFS replacement positions and the retained settings.
+For a [changed donor after staging](tools/rust-qa/prototype/shipping-handover/windows/repeat-import-changed-donor.md),
+check the two separate confirmations and the login shortcut after reopening.
 For changes to portable Linux import admission, run both
 [signed reentry trials](tools/rust-qa/prototype/shipping-handover/legacy_reentry.md).
 Check normal profile selection while monitoring, the original settings

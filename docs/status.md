@@ -6384,6 +6384,85 @@ Repeat with packaged workers and the NTFS linked-original case.
 | `first-donor-retained-dev-01/ordinary.json` | `97d983e1ec5962c578365bfb3c9521da203fb76043922e9fe6955c9025d2c119` |
 | `retained-dev-01/settings.json` | `c44beb1ee063dd18fd77e0f403c60efb5312c978376b761c163d05a4c232f11f` |
 
+### Private packages and .NET return at 600e58ab
+
+All [four private packages](rust/candidate-artifacts.md#interrupted-imports-and-settings-recovery-at-600e58ab)
+built successfully. All 20 original archives matched Actions. The two
+MSIs at 0.2.2135 refer to the matching portable ZIPs. The x64 MSI
+process check matched the separately linked DLL. The offline compiler
+and MSI discs each matched a second build. Both preparation runs stopped
+before boot. The [combined interruption](#changed-donor-after-an-interrupted-save-at-600e58ab)
+excludes this revision from acceptance.
+
+The x64 editor fonts, notices and references matched. The four inventory
+comparisons still leave 271 distinct Cargo conclusions open. The eight
+program and target lists were compared with the archived Rust tree and
+their corresponding compiler receipts. The inventory comparison cannot
+establish redistribution rights.
+
+On private GNOME displays the 19 checks below include Orca in both
+languages, IBus, two scales, device creation, graphics loss, the second
+desktop consumer and Quit. The same-profile trial refused to proceed
+without the original lock, kept that lock during Rust operation and
+returned two mappings to .NET after starting with one. A second guided
+import started with three mappings. The older login selection was refused.
+After a new upload the next start showed four unchanged, no transfers
+and no pending or failed items. The settings export reopened all four
+rows in .NET with the original logs unchanged. The separate worker
+comparison used private Immich 3.4.2 and five interrupted acknowledgements.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `archives.sha256` | `6fba87d2b859e86931d939be8f36fb38ccfdb39b358dcfff7f095d0325870eeb` |
+| `package-fonts-01.json` | `56628e5ef1bb2a99bfec38362e92da8e7449b2ccd4c37fabad7f58bb42d70be4` |
+| `notice-files-01.json` | `827e7a337713da4167d4e344b2ff6cc092683c1b07647f10426b2c7e712d7355` |
+| `deny-repeat/evidence.sha256` | `3c1b7188f29ab74ad2463e788153941327fedc1c3fca7ace7da521553312dee5` |
+| `guard-relink-01/process-guard.dll` | `4eae4154cf01481a9766a5321586518693f133ecf2b3701dc359f282aa3200fe` |
+| `gnome-first-01.sha256` | `5b66fcc3b69c0820fb0f4b4c8895517d5e23944d9a0f9fef2eafaadb1503bc5a` |
+| `same-profile-01/result.json` | `d741525d7c8d72022912003d652d8e46c2fc7a44c125c6ccdb5fe43848484284` |
+| `guided-second-01/result.json` | `f16d153d84f2a1a2ff25a11e8e9cd1efdd77f0f59a969a698302f66e7fa579fa` |
+| `desktop-export-01/result.json` | `0a0b8672cf132fdb56db47ea0b63821d10dd847f34f7dbec8bf0d571fd266798` |
+| `real-worker-01/immich.json` | `f5c7778599ba91d7c28119e8d4c27cbbfc1165c7ed250c46e90acfd509d0b9a2` |
+| `real-worker-01/accepted_upload.json` | `d77133193241a44c87e00297f4090a18c1c5612365aaa520b2439f9d1365f436` |
+
+### Large imports and combined recovery at 1782c07f
+
+The [Linux x64 portable archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49165588739/artifacts/16698341318)
+matched SHA-256 `17ab672be25f0a654514010e4f52cb8c76f9adacabf4265f94c3484a9a64077f`.
+The worker matched `7800ea0ca39cbb7f0fdb47b4d62bff9071c9340ccde06073441582ca02833b2b`.
+Evidence for this revision is under
+`artifacts/rust/prototype/1782c07f84f89d880aa7639234373b7d5db6f225/local-1213/`.
+
+All ten standalone and ten WAL comparisons agreed. At the exact
+120-second boundary the large database and first snapshot measured
+134,397,952 bytes. The WAL case required the committed 8,272-byte
+sidecar. In each case the first scan uploaded the replacement once
+and the second reported one unchanged file. Both donors survived.
+
+The packaged worker recovered from both interrupted saves with an
+unchanged donor. All four combinations of an interrupted Save and a
+later YAML or WAL change passed. In each case the earlier consent,
+a replaced receipt or YAML and the retired watcher were refused.
+The private witnesses and backups survived and the latest profile
+reopened. Both removed-journal cases, ten settings checks and eight
+registration and successor comparisons passed. The receipt limit
+check reopened the offer and selected the shorter retry from both
+data homes. The [NTFS comparison](../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md#import-a-newer-profile-after-an-interrupted-save)
+also requires the linked original during replacement.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `imported-tombstone-ordinary-01.json` | `4f43d08da7b4d49a8de6d4156f916cda49ea789a1d3a2240389f5f40029343ae` |
+| `imported-tombstone-large-01.json` | `41f9eaa0af7a4e0aea50e6802bbb5135bdb15002f436d088e0ca7ac6b3e39283` |
+| `imported-tombstone-wal-ordinary-01.json` | `9522806db02ce41542f6dee79e4c8c5793c4550f106046df06ca0f7f9bd53590` |
+| `imported-tombstone-wal-large-01.json` | `d5d28b6c451e7709080472ee25698649eecab9b7ca633b1632135fbbbdd763d6` |
+| `first-donor-package-01/save.json` | `4d5d6e9b21d77bcfeac771c7ddc4fbea7b083e004fe4546fb3d649ea8c2e0709` |
+| `first-donor-package-01/journal-removed.json` | `39844bbbc24848843d0530d85be1446f20043726ad055ab03ecf760c019420fa` |
+| `first-donor-package-01/save-changed.json` | `79950d70dc7a033961bf85a3df49bc0b61788a522ea83f2a75ce32f9d90f709a` |
+| `first-donor-package-01/settings.json` | `c44beb1ee063dd18fd77e0f403c60efb5312c978376b761c163d05a4c232f11f` |
+| `successor-01/evidence.sha256` | `ade488f41674dcda9c758580861ef9077ac7b985ed86140d6cd9ddf044af4985` |
+| `receipt-limit-01/evidence.sha256` | `a130ff98d1db79836255be764c07bd25e5227e4f978dafcbecc8452ef7af6d5d` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

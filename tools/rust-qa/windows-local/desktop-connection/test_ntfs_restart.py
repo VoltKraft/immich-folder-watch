@@ -16,7 +16,7 @@ import ntfs_restart as restart
 WORKER = 'a'*64
 
 
-def evidence(*, worker=WORKER, large=False, wal=False):
+def evidence(*, worker=WORKER, large=False, wal=False, save_changed=False):
     first = restart.EPOCH + 1_000_000_000_000
     pair = dict(directory=[2, 45], files={n: [2, 49, 2, 45056, 'b'*64] for n in restart.NAMES})
     scans = [dict(uploaded=int(i == 0), unchanged=int(i != 0), lastSequence=first+offset, checkpoint=i in (1, 3))
@@ -38,10 +38,104 @@ def evidence(*, worker=WORKER, large=False, wal=False):
             proof = dict(donor=family, stagedSha256='f'*64, mainStatus=0, mainClock=report['accountClock'],
                          committedStatus=1, committedClock=restart.MARKED)
             report['largeWalImport'] = dict(report['largeImport'], firstSeal='d'*64, wal=proof)
+    if save_changed:
+        report['saveChanged'] = []
+        with tempfile.TemporaryDirectory() as name:
+            for phase in restart.SAVE_PHASES:
+                root = Path(name)/phase
+                before = interrupted(root, phase)
+                after = restart._save_inventory(root.rename(root.with_name(phase+'-retired')), phase)
+                report['saveChanged'].append(dict(phase=phase, workerSha256=worker, original=before,
+                    retained=after, fixturesRemoved=True, retiredWatcherRefused=True, donorPreserved=True,
+                    staleConsentRefused=True, latestReopened=True, uploads=report['uploads'],
+                    accountClock=report['accountClock'], yamlSha256='7'*64))
     return json.loads(json.dumps(report))
 
 
+def interrupted(profile, phase):
+    """Make a synthetic pair of real links. No host worker, credentials or profile are needed."""
+    active, backups = profile/'active', profile/'backups'
+    active.mkdir(parents=True)
+    backups.mkdir()
+    config, staged = active/'config.yaml', active/restart.SAVE_NEXT
+    config.write_bytes(b'old YAML')
+    staged.write_bytes(b'new YAML')
+    os.link(config, active/restart.SAVE_PRIOR)
+    (active/'writer.lock').touch()
+    (active/'sync-state.db').write_bytes(b'synthetic database')
+    marker = active/restart.SAVE_RECEIPT
+    marker.write_text(json.dumps({key: [path.stat().st_ino, list(bytes.fromhex(restart.digest(path)))]
+                                 for key, path in (('original', config), ('replacement', staged))}))
+    shutil.copyfile(config, backups/f'settings-{restart.digest(config)}.yaml')
+    shutil.copyfile(marker, backups/f'settings-receipt-{restart.digest(marker)}.json')
+    restart._arrange_save(active, phase)
+    return restart._save_inventory(profile, phase)
+
+
 class RestartTests(unittest.TestCase):
+    def test_save_changed_is_opt_in_and_requires_three_verified_ntfs_positions(self):
+        data = evidence(large=True, wal=True)
+        options = dict(large=True, wal=True, save_changed=True)
+        with self.assertRaisesRegex(ValueError, 'retained Save evidence'):
+            restart.verify(data, WORKER, **options)
+        data = evidence(**options)
+        for case in data['saveChanged']:
+            phase, before = case['phase'], case['original']
+            self.assertEqual('next' in before, phase != 'after')
+            self.assertEqual('prior' in before, phase != 'before')
+            self.assertEqual(before['config'][2], 2 if phase == 'linked' else 1)
+            if phase == 'linked':
+                self.assertEqual(before['config'], before['prior'])
+        restart.verify(data, WORKER, **options)
+        with self.assertRaisesRegex(ValueError, 'retained Save evidence'):
+            restart.verify(data, WORKER, large=True, wal=True)
+        for mutate in (lambda cases: cases.pop(), lambda cases: cases.reverse(),
+                       lambda cases: cases[1].update(workerSha256='1'*64),
+                       lambda cases: cases[0].update(fixturesRemoved=False),
+                       lambda cases: cases[1].update(staleConsentRefused=1),
+                       lambda cases: cases[0].update(retiredWatcherRefused=False),
+                       lambda cases: cases[1].update(donorPreserved=False),
+                       lambda cases: cases[2].update(latestReopened=False),
+                       lambda cases: cases[2].update(yamlSha256=cases[2]['retained']['config'][-1]),
+                       lambda cases: cases[0]['retained']['next'].__setitem__(1, 23),
+                       lambda cases: cases[1]['retained']['prior'].__setitem__(2, 1),
+                       lambda cases: cases[2]['retained']['oldBackup'].__setitem__(-1, 'f'*64),
+                       lambda cases: cases[0]['retained']['receiptBackup'].__setitem__(3, 1),
+                       lambda cases: cases[0]['retained']['writer'].__setitem__(2, True)):
+            changed = json.loads(json.dumps(data))
+            mutate(changed['saveChanged'])
+            with self.assertRaises(ValueError):
+                restart.verify(changed, WORKER, **options)
+        for key, offset, value in (('receiptBackup', -1, 'f'*64), ('oldBackup', -1, 'e'*64),
+                                   ('next', 2, 2), ('prior', 1, 17), ('config', 2, 1)):
+            changed = json.loads(json.dumps(data))
+            for snapshot in ('original', 'retained'):
+                changed['saveChanged'][1][snapshot][key][offset] = value
+            with self.assertRaises(ValueError):
+                restart.verify(changed, WORKER, **options)
+
+    def test_extra_or_substituted_witness_blocks_retention(self):
+        with tempfile.TemporaryDirectory() as name:
+            root = Path(name)
+            before = interrupted(root, 'linked')
+            active = root/'active'
+            extra = active/'settings-save-unknown'
+            extra.touch()
+            with self.assertRaises(ValueError):
+                restart._save_inventory(root, 'linked')
+            extra.unlink()
+            os.link(active/'config.yaml', root/'unexpected')
+            with self.assertRaises(ValueError):
+                restart._save_inventory(root, 'linked')
+            (root/'unexpected').unlink()
+            receipt = active/restart.SAVE_RECEIPT
+            held = receipt.rename(root/'receipt')
+            shutil.copy2(held, receipt)
+            self.assertNotEqual(before, restart._save_inventory(root, 'linked'))
+            (active/restart.SAVE_NEXT).write_bytes(b'other YAML')
+            with self.assertRaises(ValueError):
+                restart._save_inventory(root, 'linked')
+
     def test_require_complete_evidence(self):
         restart.verify(evidence(), WORKER)
         for key in evidence():

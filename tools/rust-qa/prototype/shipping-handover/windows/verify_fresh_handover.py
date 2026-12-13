@@ -396,6 +396,62 @@ def verify_retained_profiles(report, repeat):
     assert {'config.yaml', 'sync-state.db'} <= repeat['donorFilesBefore'].keys()
 
 
+CHANGED_DONOR_REVISIONS = {
+    '1782c07f84f89d880aa7639234373b7d5db6f225',
+    '600e58ab6a2d083fbb72faaf840f9a3d32cbd976',
+}
+
+
+def verify_login_replacement(shortcut, cleanup, previous, destination, selection):
+    prior, identical, foreign, restored, current = [cleanup[name].split(':') for name in (
+        'cancelled', 'refusedIdenticalCopy', 'refusedReplacement', 'reconfirmed', 'current')]
+    assert all(re.fullmatch(r'[0-9a-f]{64}', entry[1]) for entry in (prior, identical, foreign, restored, current))
+    assert len({int(entry[0]) for entry in (prior, identical, foreign, restored, current)}) == 5
+    assert shortcut['sha256'] == prior[1] == identical[1] == restored[1]
+    assert len({prior[1], foreign[1], current[1]}) == 3
+    assert cleanup['former'] == shortcut['path'] != cleanup['currentPath'] and cleanup['previous'] == previous
+    assert PureWindowsPath(cleanup['former']).parent == PureWindowsPath(cleanup['currentPath']).parent
+    assert cleanup['currentTarget'] == shortcut['target']
+    assert cleanup['currentArguments'] == f'--autostart --profile "{destination}" --expect-profile {selection}'
+    assert cleanup['sameEditorRecheckPid'] and cleanup['watcherPid'] and all(s in cleanup['watcherCommand'] for s in (destination, selection))
+    assert '0 uploaded' in cleanup['scan'] and '4 unchanged' in cleanup['scan']
+
+
+def verify_changed_donor(report, latest):
+    repeat = report['repeat']
+    expected = report['sourceRevision'] in CHANGED_DONOR_REVISIONS
+    assert ('changedDonor' in repeat) == expected
+    if not expected:
+        return None
+    changed = repeat['changedDonor']
+    a, b, c = (changed[k] for k in ('previous', 'preserved', 'current'))
+    assert a == repeat['selection']
+    assert len({PureWindowsPath(x['path']) for x in (a, b, c)}) == 3
+    assert len({PureWindowsPath(x['path']).parent for x in (a, b, c)}) == 1
+    assert len({x['selection'] for x in (a, b, c)}) == 3
+    assert all(re.fullmatch(r'[0-9a-f]{64}', x['selection']) for x in (a, b, c))
+    assert b['directoryId'] > 0 and b['marker'][0] > 0 and re.fullmatch(r'[0-9a-f]{64}', b['marker'][1])
+    assert changed['mappings'] == [4, 3, 4] and changed['previousFilesRetained'] is True
+    assert changed['firstOfferConnections'] == changed['uploadedBodies'] == 0
+    assert changed['sourceRowsSha256'] == hashlib.sha256(json.dumps(latest, sort_keys=True).encode()).hexdigest()
+    kept, accepted, reopened = (changed[k] for k in ('kept', 'accepted', 'reopened'))
+    assert all(ui['exit'] == 0 and ui['hwnd'] and not ui['startupLinks'] for ui in (kept, accepted, reopened))
+    assert kept['beforeKeep'] == kept['beforeImport'] == accepted['watcherCount'] == 0
+    assert kept['review'] == accepted['prompt']['heading']
+    for ui, previous, destination in ((kept, a, b), (accepted, b, c)):
+        prompt = ui['prompt']
+        assert prompt['source'] == report['source'] and prompt['confirm']
+        assert prompt['previous'] == previous['path'] and prompt['destination'] == destination['path']
+    for ui in (accepted, reopened):
+        assert all(c[k] in ui['watcher']['command'] for k in ('path', 'selection'))
+        assert '0 uploaded' in ui['scan'] and '4 unchanged' in ui['scan']
+    shortcut = changed['loginShortcut']
+    assert shortcut['disabled'] and shortcut['target'] == repeat['loginShortcut']['target']
+    assert shortcut['arguments'] == f'--autostart --profile "{a["path"]}" --expect-profile {a["selection"]}'
+    verify_login_replacement(shortcut, changed['retiredLogin'], a['path'], c['path'], c['selection'])
+    return dict(mappings=changed['mappings'], preservedDirectory=b['directoryId'], restart=reopened['scan'])
+
+
 def verify_second_import(report, require_login_cleanup=False):
     repeat = report['repeat']
     verify_retained_profiles(report, repeat)
@@ -448,23 +504,12 @@ def verify_second_import(report, require_login_cleanup=False):
     assert stale['exit'] == 0 and stale['hwnd'] and 'reserved for an earlier import' in stale['detail']
     assert 'reserved for an earlier import' in repeat['staleLoginRefusal']
     if require_login_cleanup or 'sha256' in shortcut or 'retiredLogin' in repeat:
-        cleanup = repeat['retiredLogin']
-        prior, identical, foreign, restored, current = [cleanup[name].split(':') for name in (
-            'cancelled', 'refusedIdenticalCopy', 'refusedReplacement', 'reconfirmed', 'current')]
-        assert all(re.fullmatch(r'[0-9a-f]{64}', entry[1]) for entry in (prior, identical, foreign, restored, current))
-        assert len({int(entry[0]) for entry in (prior, identical, foreign, restored, current)}) == 5
-        assert shortcut['sha256'] == prior[1] == identical[1] == restored[1]
-        assert len({prior[1], foreign[1], current[1]}) == 3
-        assert cleanup['former'] == shortcut['path'] != cleanup['currentPath'] and cleanup['previous'] == report['destination']
-        assert PureWindowsPath(cleanup['former']).parent == PureWindowsPath(cleanup['currentPath']).parent
-        assert cleanup['currentTarget'] == shortcut['target']
-        destination = repeat['offer']['destination']
-        selection = repeat['newClaimSha256']
-        assert cleanup['currentArguments'] == f'--autostart --profile "{destination}" --expect-profile {selection}'
-        assert cleanup['sameEditorRecheckPid'] and cleanup['watcherPid'] and all(s in cleanup['watcherCommand'] for s in (destination, selection))
-        assert '0 uploaded' in cleanup['scan'] and '4 unchanged' in cleanup['scan']
+        verify_login_replacement(shortcut, repeat['retiredLogin'], report['destination'],
+                                 repeat['offer']['destination'], repeat['newClaimSha256'])
+    changed = verify_changed_donor(report, latest)
     return dict(assetIds=[row['asset_id'] for row in latest['sync_entries']], fourthOriginalSha256=sha,
                 reopenedClock=stamp, restart=repeat['reopened']['scan'], retiredFiles=len(repeat['priorFilesBefore']),
+                **({'changedDonor': changed} if changed else {}),
                 formerLogin=shortcut['name'], refusedOldLogin=stale['detail'], uploads=repeat['uploads'],
                 **({'retiredLogin': repeat['retiredLogin']} if 'retiredLogin' in repeat else {}))
 

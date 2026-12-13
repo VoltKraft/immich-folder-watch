@@ -1,4 +1,4 @@
-"""Check an interrupted import and, on newer packages, a separate large album import.
+"""Check interrupted imports, large albums and retained settings on the disposable NTFS guest.
 
 This constructs an unfinished first backup. It never stops a process or changes
 a clock. Run last in the disposable standard account after the other NTFS cases.
@@ -33,6 +33,10 @@ MARKED = '2021-01-01T00:00:00.0000000+00:00'
 EXPIRES = '2021-01-01T00:02:00.0000000+00:00'
 REPLACEMENT = b'synthetic new local original\n'
 CHECKPOINTS = (False, True, False, True, False)  # initial scan and four restarts
+SAVE_PHASES = ('before', 'linked', 'after')
+SAVE_NEXT = 'settings-save-next.yaml'
+SAVE_PRIOR = 'settings-save-prior.yaml'
+SAVE_RECEIPT = 'settings-save.receipt'
 
 
 def require(condition, message):
@@ -202,16 +206,170 @@ def _large_scans(call, profile, registry, receipt, donor, original, staged, peer
                 **({'wal': evidence} if wal else {}))
 
 
-def _exercise(area, worker, env, donor, registry, peer, key, *, large_flow=None, wal=False):
+def _block_replace(config, save):
+    """Allow reads and writes but refuse the real worker's replacement of the original."""
+    from ctypes import wintypes
+    kernel = ctypes.WinDLL('kernel32', use_last_error=True)
+    kernel.CreateFileW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, wintypes.LPVOID,
+                                   wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE]
+    kernel.CreateFileW.restype = wintypes.HANDLE
+    kernel.CloseHandle.argtypes = [wintypes.HANDLE]
+    handle = kernel.CreateFileW(str(config), 0x80000000, 3, None, 3, 0, None)
+    if handle == wintypes.HANDLE(-1).value:
+        raise ctypes.WinError(ctypes.get_last_error())
+    try:
+        save()
+    finally:
+        require(kernel.CloseHandle(handle), 'Could not release the NTFS Save barrier.')
+
+
+def _arrange_save(active, phase):
+    """Start from the actual refused replace. Change only the last link or rename."""
+    config, prior, staged = active/'config.yaml', active/SAVE_PRIOR, active/SAVE_NEXT
+    require(phase in SAVE_PHASES and config.samefile(prior) and not config.samefile(staged)
+            and identity(config, 2)[-1] != identity(staged)[-1], 'Missing witnessed NTFS replacement.')
+    if phase == 'before':
+        prior.unlink()
+    elif phase == 'after':
+        os.replace(staged, config)
+
+
+def _save_inventory(profile, phase):
+    active, backups = profile/'active', profile/'backups'
+    receipt = active/SAVE_RECEIPT
+    record = json.loads(receipt.read_bytes())
+    old, new = (bytes(record[k][1]).hex() for k in ('original', 'replacement'))
+    archived = backups/f'settings-receipt-{digest(receipt)}.json'
+    backup = backups/f'settings-{old}.yaml'
+    paths = dict(config=active/'config.yaml', receipt=receipt, oldBackup=backup, receiptBackup=archived,
+                 writer=active/'writer.lock', database=active/'sync-state.db')
+    if phase != 'after':
+        paths['next'] = active/SAVE_NEXT
+    if phase != 'before':
+        paths['prior'] = active/SAVE_PRIOR
+    require({p for p in active.iterdir() if p.name.lower().startswith('settings-save')} ==
+            {p for p in paths.values() if p.name.startswith('settings-save')}
+            and set(backups.iterdir()) == {archived, backup},
+            'Unexpected interrupted settings or backup inventory.')
+    evidence = {k: identity(p, 2 if phase == 'linked' and k in ('config', 'prior') else 1, modified=True)
+                for k, p in paths.items()}
+    require(evidence['config'][-1] == (new if phase == 'after' else old)
+            and evidence.get('next', evidence['config'])[-1] == new and evidence['oldBackup'][-1] == old
+            and evidence.get('prior', evidence['config'])[-1] == old and old != new
+            and receipt.read_bytes() == archived.read_bytes(), 'Incorrect settings or receipt bytes.')
+    return evidence
+
+
+def _copy_seed(seed, area, donor, *, large=False, wal=False):
+    with closing(sqlite3.connect((seed/'active/sync-state.db').as_uri()+'?mode=ro', uri=True)) as source:
+        with closing(sqlite3.connect((area if wal else donor)/'sync-state.db')) as copy:
+            source.backup(copy)
+            require(copy.execute('PRAGMA journal_mode=DELETE').fetchone() == ('delete',), 'Expected standalone DB.')
+            if large:
+                _large_donor(copy, wal=wal)
+                if wal:
+                    _freeze_wal(area, donor)
+
+
+def _save_changed(area, call, donor, registry, profile, receipt, peer, phase, created):
+    """Retire an interrupted Save only after confirming the latest synthetic donor."""
+    active = profile/'active'
+    dest = donor.parent/'immich-folder-watch-imported'
+    require(not os.path.lexists(dest), 'Expected the disposable suggested destination to be absent.')
+    token = digest(registry/'installed-profile-v1.json')
+    draft, = call(profile, '--expect-profile', token, 'describe')
+    require(draft['maxBatchSize'] not in (23, 31), 'Expected distinct saved batch sizes.')
+    _block_replace(active/'config.yaml', lambda: call(profile, 'save', draft=dict(draft, maxBatchSize=23),
+                                                     refuse=True))
+    _arrange_save(active, phase)
+    original = _save_inventory(profile, phase)
+    require(original['oldBackup'][-1] == receipt['configSha256'], 'Wrong interrupted original settings.')
+
+    def offer():
+        selection, = call(None, 'select-profile', '--offer-import')
+        item = selection['importOffer']
+        require(selection['selection'] == token and Path(item['source']) == donor
+                and Path(item['previousDestination']) == profile and Path(item['destination']) == dest
+                and item['resume'] is False and not item.get('preserveOnly') and item['token']
+                and not os.path.lexists(dest), 'Expected a new foreground import after the interrupted Save.')
+        return item['token']
+
+    # Generate both later settings and a real transfer with a separate, ordinary synthetic profile.
+    seed = area/'seed'
+    changed, = call(seed, 'describe')
+    call(seed, 'save', draft=dict(changed, maxBatchSize=31))
+    shutil.copyfile(seed/'active/config.yaml', donor/'config.yaml')
+    stale = offer()
+    photo = area/'media/one.jpg'
+    photo.write_bytes(PHOTO)
+    scan, = call(seed, 'scan')
+    require(scan['uploaded'] == 1 and not scan['failed'] and peer.uploads == [PHOTO],
+            'Expected one new transfer in the synthetic donor.')
+    _copy_seed(seed, area, donor)
+    latest = inventory(donor, ('config.yaml', 'sync-state.db'), modified=True)
+    history = rows(donor/'sync-state.db', complete=True)
+    (row,), ((scope, clock),) = rows(donor/'sync-state.db')
+    require(row[1:6] == (photo.name, 'synthetic-photo-id', len(PHOTO), 0, 0) and row[6] == scope and clock,
+            'Missing donor mapping or account clock.')
+    refused = call(dest, 'import-legacy', donor, '--expect-offer', stale, refuse=True)
+    require('Review the current paths before importing.' in refused, 'Expected expired donor consent.')
+    call(profile, 'watch', refuse=True)
+    consent = offer()
+    require(consent != stale and _save_inventory(profile, phase) == original,
+            'Stale consent survived a new transfer or discovery changed the interrupted Save.')
+    confirmed, = call(dest, 'import-legacy', donor, '--expect-offer', consent)
+    successor = confirmed['importedProfile']
+    require(confirmed['alreadyImported'] is False and successor['previousSelection'] == token
+            and Path(successor['previousDestination']) == profile and Path(successor['destination']) == dest
+            and Path(successor['source']) == donor and successor['sourceGeneration'] != receipt['sourceGeneration']
+            and successor == json.loads((dest/'legacy-import.json').read_bytes())
+            and successor == json.loads((profile/'pending-successor-v1.json').read_bytes())['successor']
+            and json.loads((active/'settings-transactions').read_bytes()) ==
+            dict(format='ifw-retired-import-v1', successor=successor),
+            'Missing confirmation or retirement of the previous profile.')
+    owned = dest.lstat()
+    require(stat.S_ISDIR(owned.st_mode) and owned.st_ino and dest.resolve(strict=True) == dest,
+            'Expected a new ordinary destination.')
+    created[dest] = owned
+    choice = dict(path=str(dest), selection=confirmed['selection'])
+    for flags in (('watch',), ('--expect-profile', token, 'watch')):
+        require('reserved for an earlier import' in call(profile, *flags, refuse=True),
+                'Expected the old watcher to be refused because the profile was retired.')
+    yaml = latest['files']['config.yaml'][-1]
+    require(digest(dest/'active/config.yaml') == yaml and rows(dest/'active/sync-state.db', complete=True) == history,
+            'The newly confirmed profile does not match the latest donor.')
+    for flags in (('--offer-import',), ('--background',)):
+        selected, = call(None, 'select-profile', *flags)
+        require(selected == choice, 'The restart did not select the new profile.')
+        reopened, = call(dest, '--expect-profile', choice['selection'], 'describe')
+        require(reopened['maxBatchSize'] == 31 and digest(dest/'active/config.yaml') == yaml
+                and rows(dest/'active/sync-state.db', complete=True) == history,
+                'The new profile lost the latest settings, mapping, row IDs or account clock.')
+    retained = _save_inventory(profile, phase)
+    require(original == retained and inventory(donor, latest['files'], modified=True) == latest
+            and rows(active/'sync-state.db') == ([], []) and peer.uploads == [PHOTO] and photo.read_bytes() == PHOTO,
+            'Changed retired Save, donor, transfer count or original.')
+    return dict(phase=phase, original=original, retained=retained, staleConsentRefused=True,
+                retiredWatcherRefused=True, donorPreserved=True, latestReopened=True, accountClock=clock,
+                yamlSha256=yaml, uploads=[hashlib.sha256(PHOTO).hexdigest()])
+
+
+def _exercise(area, worker, env, donor, registry, peer, key, *, large_flow=None, wal=False, save_phase=None,
+              created=None):
     """Use only the newly created guest fixtures or their private namespace equivalents."""
     seed, media, profile = area/'seed', area/'media', area/'imported'
     media.mkdir(mode=0o700)
 
-    def call(target, action, *options, draft=None):
-        proc = subprocess.run([worker, '--profile', target, action, *options], cwd=area, env=env,
+    def call(target, action, *options, draft=None, refuse=False):
+        prefix = ['--profile', target] if target is not None else []
+        proc = subprocess.run([worker, *prefix, action, *options], cwd=area, env=env,
                               input=json.dumps(draft).encode() if draft else b'', capture_output=True,
                               timeout=120 if large_flow else 40)
         require(key.encode() not in proc.stdout + proc.stderr, 'Worker disclosed the synthetic test key.')
+        if refuse:
+            require(proc.returncode == 1 and not proc.stdout and json.loads(proc.stderr)['error'],
+                    f'Expected refusal during {action}.')
+            return json.loads(proc.stderr)['error']
         require(proc.returncode == 0, f'Worker exited with {proc.returncode} during {action}.')
         return [json.loads(line) for line in proc.stdout.splitlines()]
 
@@ -232,14 +390,7 @@ def _exercise(area, worker, env, donor, registry, peer, key, *, large_flow=None,
     require(not any(seed_scan[k] for k in ('uploaded', 'failed', 'pending'))
             and seed_scan['downloaded'] == int(bool(large_flow)), 'Unexpected seed transfer.')
     shutil.copyfile(seed/'active/config.yaml', donor/'config.yaml')
-    with closing(sqlite3.connect((seed/'active/sync-state.db').as_uri()+'?mode=ro', uri=True)) as source:
-        with closing(sqlite3.connect((area if wal else donor)/'sync-state.db')) as copy:
-            source.backup(copy)
-            require(copy.execute('PRAGMA journal_mode=DELETE').fetchone() == ('delete',), 'Expected standalone DB.')
-            if large_flow:
-                _large_donor(copy, wal=wal)
-                if wal:
-                    _freeze_wal(area, donor)
+    _copy_seed(seed, area, donor, large=bool(large_flow), wal=wal)
     family = WAL_FAMILY if wal else ('sync-state.db',)
     original = inventory(donor, ('config.yaml', *family), modified=bool(large_flow))
     if large_flow:
@@ -263,6 +414,8 @@ def _exercise(area, worker, env, donor, registry, peer, key, *, large_flow=None,
     profile_id = (bytes(receipt['activeId']) + b'IFW-PV01').hex()
     backups = profile/'backups'
     require(not any(backups.iterdir()) and not peer.uploads, 'Expected a fresh, unopened import.')
+    if save_phase:
+        return _save_changed(area, call, donor, registry, profile, receipt, peer, save_phase, created)
     if large_flow:
         return _large_scans(call, profile, registry, receipt, donor, original, staged, peer, large_flow, wal=wal)
     first = EPOCH + time.time_ns()//100 + HOUR
@@ -319,10 +472,12 @@ def _exercise(area, worker, env, donor, registry, peer, key, *, large_flow=None,
                 seals=[record['files']['recovery.manifest'][-1] for record in history])
 
 
-def _run(area, worker, env, donor, registry, *, large=False, wal=False):
+def _run(area, worker, env, donor, registry, *, large=False, wal=False, save_phase=None):
     """Claim both empty directories exclusively and return only our own trees to the temporary area."""
     require(not wal or large, 'The WAL comparison requires the large import.')
-    root = area/('large-wal-import' if wal else 'large-import' if large else 'restart')
+    require(save_phase is None or (save_phase in SAVE_PHASES and not large), 'Unexpected Save phase.')
+    name = 'large-wal-import' if wal else 'large-import' if large else 'restart'
+    root = area/(f'save-{save_phase}' if save_phase else name)
     root.mkdir(mode=0o700)
     created = {}
     try:
@@ -336,7 +491,7 @@ def _run(area, worker, env, donor, registry, *, large=False, wal=False):
             thread.start()
             try:
                 result = _exercise(root, worker, env, donor, registry, peer, flow['KEY'],
-                                   large_flow=flow if large else None, wal=wal)
+                                   large_flow=flow if large else None, wal=wal, save_phase=save_phase, created=created)
             finally:
                 peer.shutdown()
                 thread.join()
@@ -349,7 +504,7 @@ def _run(area, worker, env, donor, registry, *, large=False, wal=False):
     return result
 
 
-def trial(area, worker, env, *, large=False, wal=False):
+def trial(area, worker, env, *, large=False, wal=False, save_changed=False):
     """Run only for the staged NTFS job on the disposable x64 guest."""
     work = Path(r'C:\ifw-ui')
     local = Path(r'C:\Users\ifw-ui\AppData\Local')
@@ -384,11 +539,46 @@ def trial(area, worker, env, *, large=False, wal=False):
         report['largeImport'] = _run(area, worker, clean, donor, registry, large=True)
         if wal:
             report['largeWalImport'] = _run(area, worker, clean, donor, registry, large=True, wal=True)
-    verify(report, expected, large=large, wal=wal)
+    if save_changed:
+        report['saveChanged'] = [_run(area, worker, clean, donor, registry, save_phase=phase)
+                                 for phase in SAVE_PHASES]
+    verify(report, expected, large=large, wal=wal, save_changed=save_changed)
     return report
 
 
-def verify(report, worker_sha256, *, large=False, wal=False):
+def _verify_save(case, phase, worker, sha):
+    require(case['phase'] == phase and case['workerSha256'] == worker
+            and all(case[k] is True for k in ('staleConsentRefused', 'retiredWatcherRefused',
+                                               'donorPreserved', 'latestReopened', 'fixturesRemoved'))
+            and case['uploads'] == [hashlib.sha256(PHOTO).hexdigest()]
+            and re.fullmatch(r'\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{7}\+00:00', case['accountClock']),
+            'Incomplete confirmation, retirement or transfer after interrupted Save.')
+    names = {'config', 'receipt', 'oldBackup', 'receiptBackup', 'writer', 'database'}
+    if phase != 'after':
+        names.add('next')
+    if phase != 'before':
+        names.add('prior')
+    original = case['original']
+    require(original == case['retained'] and set(original) == names, 'Changed or incomplete retained Save.')
+    for snapshot in (original, case['retained']):
+        for key in names:
+            volume, inode, links, stamp, size, checksum = snapshot[key]
+            linked = phase == 'linked' and key in ('config', 'prior')
+            require(all(type(n) is int and n > 0 for n in (volume, inode, links, stamp))
+                    and links == (2 if linked else 1) and type(size) is int and size >= int(key != 'writer')
+                    and sha(checksum), 'Invalid retained Save identity, link count or digest.')
+    old = original.get('prior', original['config'])
+    new = original.get('next', original['config'])
+    require(len({original[k][0] for k in names}) == 1
+            and len({original[k][1] for k in names}) == len(names) - int(phase == 'linked')
+            and (phase != 'linked' or original['config'] == original['prior'])
+            and old[-2:] == original['oldBackup'][-2:] and old[-1] != new[-1]
+            and original['receipt'][-2:] == original['receiptBackup'][-2:]
+            and sha(case['yamlSha256']) and case['yamlSha256'] not in (old[-1], new[-1]),
+            'Inconsistent interrupted settings, original links, backups or later donor.')
+
+
+def verify(report, worker_sha256, *, large=False, wal=False, save_changed=False):
     """Reject missing or inconsistent guest evidence, including substitutions of a file ID or seal."""
     def sha(value):
         return isinstance(value, str) and re.fullmatch('[a-f0-9]{64}', value)
@@ -423,6 +613,12 @@ def verify(report, worker_sha256, *, large=False, wal=False):
                     and scan['uploaded'] == int(i == 0) and type(scan['unchanged']) is int
                     and scan['unchanged'] == int(i != 0), 'Unexpected transfer or generation after restart.')
         require(('largeImport' in report) == large, 'Missing or unexpected large-import evidence.')
+        require(('saveChanged' in report) == save_changed, 'Missing or unexpected retained Save evidence.')
+        if save_changed:
+            cases = report['saveChanged']
+            require(isinstance(cases, list) and len(cases) == len(SAVE_PHASES), 'Incomplete NTFS Save positions.')
+            for case, phase in zip(cases, SAVE_PHASES):
+                _verify_save(case, phase, worker_sha256, sha)
         require(('largeWalImport' in report) == wal and (not wal or large), 'Missing or unexpected WAL evidence.')
         for name in ('largeImport', 'largeWalImport'):
             if name not in report:

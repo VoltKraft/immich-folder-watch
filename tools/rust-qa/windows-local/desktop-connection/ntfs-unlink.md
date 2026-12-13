@@ -102,6 +102,26 @@ modification time. The first run at `78c47669` used the earlier observer.
 The [guided second import](README.md#repeat-the-import-after-wpf-transfers)
 separately exercises the actual packaged editor and worker.
 
+## Import a newer profile after an interrupted Save
+
+For the revisions in `SAVE_CHANGED_REVISIONS` (starting with `1782c07f`),
+check all three entries of `restart.saveChanged`. An NTFS sharing refusal
+interrupts an ordinary settings replacement while two names still refer
+to the original configuration. Use that result for the middle case. In
+two separate profiles reconstruct the states immediately before linking
+the original and after replacing it. Compare each file's identity, link
+count, modification time, size and digest through the next two selections.
+
+The second source uses a separate synthetic worker profile with a different
+batch size and one real loopback upload. Copy its .NET-compatible YAML and
+standalone SQLite database in two steps. Consent given between the steps
+must expire. Confirm the new offer, verify the mapping and account clock,
+and check that the retired profile cannot watch. Only the seed upload
+should reach the peer. Keep this worker test separate from the
+[installed WPF comparison](../../prototype/shipping-handover/windows/repeat-import-changed-donor.md).
+
+## Observe NTFS names
+
 The [native name observer](../../prototype/windows_delete_name.py) records
 the link counts, volume, names and query results for each operation.
 In `names.delete-both-links.before.alignment54` compare both 12-byte

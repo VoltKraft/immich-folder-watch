@@ -802,6 +802,11 @@ through ACPI and released the shared slot.
 
 ## Import again after returning to WPF
 
+For the [changed donor comparison](repeat-import-changed-donor.md),
+allow the guest to continue after the ordinary second import. Check the
+separate preservation and import confirmations and the previous login
+shortcut in the host's `verify_fresh_handover.py` summary.
+
 For a fresh disposable desktop, use the [local installer](../../../windows-local/desktop-connection/README.md#guided-switch-from-installed-wpf-and-return)
 with `--trial guided-repeat`. Select `--storage encrypted-local` for the
 ephemeral disk on local storage with the host's memory and disk reserves.

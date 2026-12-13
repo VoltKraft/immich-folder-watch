@@ -361,7 +361,8 @@ def main():
             report['boundedRecoverySpace'] = limited['compare'](disk, spec['hotJournalControl'], worker)
             limited['verify'](dict(revision=revision, hotJournalControl=spec['hotJournalControl']), report['boundedRecoverySpace'])
     # Keep the five paired recovery reports within the serial packet's bound.
-    payload = json.dumps(report, separators=(',', ':')) if rdp or hot or 'batchControl' in spec or 'firstStartControl' in spec else json.dumps(report, indent=2)
+    compact = rdp or hot or repeat or 'batchControl' in spec or 'firstStartControl' in spec
+    payload = json.dumps(report, separators=(',', ':')) if compact else json.dumps(report, indent=2)
     args.output.write_text(payload + '\n', encoding='utf-8')
 
 
