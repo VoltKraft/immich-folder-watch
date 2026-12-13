@@ -128,11 +128,13 @@ class Unlink(unittest.TestCase):
             with patch.object(trial, 'HERE', root), patch.object(subprocess, 'run') as invoke:
                 invoke.return_value = subprocess.CompletedProcess([], 0, stdout='synthetic')
                 trial.run_exact_tests(root, {}, report)
-                self.assertEqual(set(report['tests']), set(trial.TESTS) | set(trial.GUARD_TESTS))
-                self.assertEqual(len(invoke.call_args_list), 6)
+                self.assertIs(receipt['indexTests'], True)
+                expected = trial.TESTS | trial.GUARD_TESTS | trial.INDEX_TESTS
+                self.assertEqual(set(report['tests']), set(expected))
+                self.assertEqual(len(invoke.call_args_list), 9)
                 self.assertEqual([call.args[0] for call in invoke.call_args_list],
                                  [[root/trial.HARNESSES[target][1], '--exact', '--nocapture', test]
-                                  for target, test in (trial.TESTS | trial.GUARD_TESTS).values()])
+                                  for target, test in expected.values()])
                 (root/'worker-guard-tests.exe').write_bytes(b'changed')
                 with self.assertRaisesRegex(ValueError, 'Different executable'):
                     trial.run_exact_tests(root, {}, report)
@@ -175,6 +177,21 @@ class Unlink(unittest.TestCase):
         inputs, desktop, result = synthetic_result(guards=True)
         del inputs['unlinkWorkspace']['guardTests']
         with self.assertRaisesRegex(ValueError, 'inconsistent'):
+            install.validate_result(inputs, desktop, result)
+
+    def test_reservation_tests_are_required_together_for_a_new_receipt(self):
+        inputs, desktop, result = synthetic_result(guards=True)
+        inputs['unlinkWorkspace']['indexTests'] = True
+        result['unlinkWorkspace']['indexTests'] = True
+        for key, (_, test) in trial.INDEX_TESTS.items():
+            with self.assertRaisesRegex(ValueError, 'incomplete native'):
+                install.validate_result(inputs, desktop, result)
+            result['tests'][key] = dict(exit=0, log=f'test {test} ... ok\ntest result: ok. 1 passed; 0 failed; '
+                                         '0 ignored; 0 measured; 8 filtered out;')
+        install.validate_result(inputs, desktop, result)
+        for record in (inputs, result):
+            record['unlinkWorkspace']['indexTests'] = False
+        with self.assertRaisesRegex(ValueError, 'reservation test plan'):
             install.validate_result(inputs, desktop, result)
 
     def test_existing_donor_is_never_reused_or_removed(self):

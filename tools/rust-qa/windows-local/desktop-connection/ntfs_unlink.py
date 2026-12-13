@@ -36,6 +36,21 @@ GUARD_TESTS = {
     'portableAdmission': (WORKER_BIN, 'legacy_import::windows::installed::tests::'
                           'portable_admission_blocks_wpf_until_the_last_reader_releases_the_original'),
 }
+INDEX_TESTS = {
+    'disconnectedClaim': (WORKER_BIN, 'legacy_import::successor::tests::'
+                          'a_reservation_without_its_claim_excludes_paths_but_never_selects_a_writer'),
+    'retiredWriter': (WORKER_BIN, 'legacy_import::successor::tests::'
+                      'earlier_writer_cannot_resume_after_a_durable_retirement_before_the_registry_link'),
+    'serviceOrigin': (WORKER_BIN, 'legacy_import::successor::tests::'
+                      'ordinary_successors_remember_an_original_service_import'),
+}
+# These archived controls predate the disconnected-claim regression test.
+PRE_INDEX = {
+    '448d53b9d669cf6046438e48acc4ed4a20e4ef50',
+    '08551812640401294e09668d7d0e70f6f52bc3ea',
+    '0bbaf0d7ec7cb127a6aab2251c7729a70b2f4d4b',
+    '77569b9fdd139e4f13fece40d4d0cf8a87a6ce1e',
+}
 CASES = {
     'survivingLink': (),
     'immediate': ('--move-unlink-guard',),
@@ -94,7 +109,7 @@ def stage(job, qa, archive, expected, revision, files):
         files[source.name] = digest(job/source.name)
     return dict(archiveSha256=sha, compilerSha256=manifest['compilerSha256'], harnesses=selected,
                 alignment54=True, lateLogClaim=True, guardTests=True, profileMediaSha256=files['ntfs_profile_media.py'],
-                transferSha256=files['ntfs_transfers.py'])
+                transferSha256=files['ntfs_transfers.py'], indexTests=revision not in PRE_INDEX)
 
 
 def verify_names(names, *, alignment54=False):
@@ -196,6 +211,11 @@ def verify(inputs, report):
                        for target, (_, filename) in HARNESSES.items())):
             raise ValueError('Incomplete or inconsistent native guard harnesses.')
         tests = TESTS | GUARD_TESTS
+    if 'indexTests' in workspace or 'transferSha256' in workspace:
+        if workspace.get('indexTests', False) is not (inputs['revision'] not in PRE_INDEX) or tests == TESTS:
+            raise ValueError('Mismatched import reservation test plan.')
+        if workspace.get('indexTests'):
+            tests = tests | INDEX_TESTS
     if report['tests'].keys() != tests.keys():
         raise ValueError('Unexpected or incomplete native test results.')
     for key, (_, test) in tests.items():
@@ -226,7 +246,10 @@ def verify(inputs, report):
 
 
 def run_exact_tests(area, env, report):
-    for key, (target, test) in (TESTS | GUARD_TESTS).items():
+    tests = TESTS | GUARD_TESTS
+    if report['unlinkWorkspace'].get('indexTests'):
+        tests.update(INDEX_TESTS)
+    for key, (target, test) in tests.items():
         program = HERE/HARNESSES[target][1]
         if digest(program) != report['unlinkWorkspace']['harnesses'][target]['sha256']:
             raise ValueError(f'Different executable on the guest for {target}.')

@@ -31,6 +31,13 @@ name matching, an independent junction next to an interrupted import
 and exclusion of WPF until the last reader releases its configuration.
 Only earlier receipts may omit those four results.
 
+After `77569b9f`, run three more exact tests from the same worker test
+executable. Check the disconnected original claim, a retired writer
+before publication of its link, and preservation of an original service
+import across ordinary successors. Require all nine results on NTFS.
+The [guided second import](README.md#repeat-the-import-after-wpf-transfers)
+separately exercises the actual packaged editor and worker.
+
 The [native name observer](../../prototype/windows_delete_name.py) records
 the link counts, volume, names and query results for each operation.
 In `names.delete-both-links.before.alignment54` compare both 12-byte
