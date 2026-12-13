@@ -158,3 +158,21 @@ The same target-aware format as above gives
 `5c5518983d468817f3f9fd57eb8232c0a48f59983b062c344587b77de520045c`
 for all 916 key-target pairs. This inventory check leaves earlier
 source findings and any later package changes for separate review.
+
+## Repeat comparison at 1782c07f
+
+The [new package review](../status.md#package-checks-at-1782c07f)
+retains the same 271 keys and 916 key-target pairs. Using the sorting
+and line format above, the new row digest is
+`4608f028c3436391f7fe7fde57e532b523a97759639710c0445f155f360e7267`.
+Compared with `e9d077f7`, 126 rows across 36 keys changed. For every
+key the original crate digest, declared and selected expressions,
+compiler tree, protocol grants and recorded conclusion still agree.
+
+For each `fileReview` entry compare the key, relative path and original
+file digest, then the key, relative path, byte offset, length and
+excerpt digest of each range. All 1,982 older file records and 2,648
+ranges were retained. The [additional credits](rw02-combined-notices.md#reviewed-author-comments-and-upstream-files)
+bring the totals to 2,015 file records and 2,736 ranges.
+The complete `openCargo` and `fileReview` objects match those for
+`78c47669` and `600e58ab`. The unresolved conclusions are unchanged.

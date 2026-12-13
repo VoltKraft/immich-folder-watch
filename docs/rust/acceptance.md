@@ -34,8 +34,16 @@ All [four builds at 1782c07f](candidate-artifacts.md#keep-interrupted-settings-d
 passed. The [archive and package comparisons](../status.md#package-checks-at-1782c07f)
 and the [first native Linux desktop checks](../status.md#native-linux-desktop-and-folders-at-1782c07f)
 passed. The [Windows observer inputs](../status.md#source-coverage-and-windows-inputs-at-1782c07f)
-are pinned. Native Windows execution, installed upgrades, offline
-reconstructions, remaining desktop checks and final review are separate.
+are pinned. Both [hosted x64 reconstructions](../status.md#independent-x64-reconstruction-at-1782c07f)
+matched. The [populated history and native import](../status.md#populated-history-and-native-folder-scope-at-1782c07f),
+[Linux return and transfer trials](../status.md#native-handover-and-transfer-recovery-at-1782c07f)
+and [additional GNOME sessions](../status.md#native-gnome-settings-and-album-changes-at-1782c07f)
+passed. The [source inventory](cargo-notice-review-shared-07.md#repeat-comparison-at-1782c07f)
+and [upstream comparisons](cargo-source-history-1782c07f.md) leave the
+SPDX conclusions open. Native Windows execution, offline guest rebuilds,
+MSI upgrades, remaining desktop checks and final review are separate.
+The [eleven installed Flatpak checks](../status.md#installed-flatpak-and-protected-folders-at-1782c07f)
+passed, including both interrupted path edits and rollback after trash.
 
 The [Linux x64 worker at 1782c07f](../status.md#large-imports-and-combined-recovery-at-1782c07f)
 passed the twenty recovery cases, including all four combinations that

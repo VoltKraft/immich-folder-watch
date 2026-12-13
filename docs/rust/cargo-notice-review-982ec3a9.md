@@ -139,6 +139,10 @@ the next packaged revision.
 
 ## Remaining single-range cases
 
+See the [later package and source comparison](cargo-source-history-1782c07f.md)
+for the two code adaptations. The [updated notice inventory](cargo-notice-review-shared-07.md#repeat-comparison-at-1782c07f)
+records the subsequent changes in the four packaged sets.
+
 | Package | Evidence to resolve before a package conclusion |
 | --- | --- |
 | `http-body-util 0.1.5` | `src/either.rs` embeds an altered `pin-project-lite` expansion. Its lockfile lists 0.2.17. Establish the version actually used to generate the retained source. |

@@ -473,6 +473,13 @@ if ((Get-FileHash -LiteralPath $dll -Algorithm SHA256).Hash -ne $record.eventMes
 
 ## Linux x64 with GNOME
 
+At `1782c07f`, repeat the [four combined failures at 600e58ab](../status.md#changed-donor-after-an-interrupted-save-at-600e58ab)
+in addition to the sixteen earlier worker cases. Test both sides of
+the settings exchange in each language on GNOME. Verify the [retained
+database and latest donor](../status.md#populated-history-and-native-folder-scope-at-1782c07f)
+before and after confirming the new profile. Record the first watcher
+and its first transfer separately from registration and preservation.
+
 For `600e58ab`, check the [populated history](../status.md#populated-history-and-desktop-recovery-at-600e58ab)
 and both interruption points in each language with the matching desktop
 and worker. Keep the four first-generation restart cases separate from

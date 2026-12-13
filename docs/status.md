@@ -6683,6 +6683,87 @@ passed eight host tests.
 | `gnome-scope-uid-01/evidence.sha256` | `cf0b9cf546600017adc33567823dc5a48c54aeb0f8ce3cf2e719a177aafc09f2` |
 | `gnome-scope-uid-01/result.json` | `3f2787bf2a237fa210f9159f4c3107b9fe5d742fb5e378dd5dde8de7601e9500` |
 
+### Independent x64 reconstruction at 1782c07f
+
+The independent workflows ran at `301879e0` with the original
+`1782c07f` source archives. Both [Windows programs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49167990598)
+matched the original executable image and compiler receipt byte for
+byte. The [Linux archive rebuild](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49167990581)
+and [Linux link comparison](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49167990552)
+each reproduced all six expected checksums. The local object and
+Fiat source comparisons passed against the archived inputs and
+packaged notices. All twelve ring assembly outputs matched.
+These hosted checks leave the local Windows compiler and installer
+trials open.
+
+[CI](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49167998806)
+passed on the same workflow revision. The Windows job in
+[Rust CodeQL](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49167998726)
+passed with the corrected target file lists. The Linux analysis
+step failed. Keep the two job results separate.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `hosted-49167990581/archive.zip` | `e9bb2f26067569099253c30810b66e9288943e198f9c1cd8e231588c69a59f48` |
+| `hosted-49167990552/archive.zip` | `be421f4cae11b9f5dca21e4f6c563df6a52228062272cf6e96843f4a4ccea9cc` |
+| `hosted-49167990552/native_provenance.json` | `f24f5fd95059f63dc210a9b8fbf9a6c434517a1b84875f17e100500f52076389` |
+| `hosted-49167990552/fiat_sources.json` | `d57ff66b618db5fd2f8e2e8d4d4f7eba7ddfed1f80dc1ea1e5490bcf34300b42` |
+| `hosted-49167990552/assembly_regeneration.json` | `6fc14a21b405d67eb17ee404ea0f069daff8dbafba2117157690e024d7b17a36` |
+| `hosted-49167990598/worker.zip` | `f671d30587f7c9a2a281c346e6bed4f64a068d10682560ce9fa6b8a0e7d4a9c9` |
+| `hosted-49167990598/desktop.zip` | `f6d78ef7866e2f238f69891b016a42462c5b7326d90b4e49788643b3d059baab` |
+
+### Native GNOME settings and album changes at 1782c07f
+
+Sixteen more private GNOME trials passed. They covered saved keys
+in fresh and imported profiles, two manual scan conflicts, overlapping
+upload sources, filter entry and pending uploads, removal, undo and
+rejected removal, timestamps through both Berlin clock changes and
+both ways to recover a missing album. In the mixed-mode deletion trial
+the only mutation was a recoverable trash request for `mirror-target`.
+After restart three files were unchanged with zero pending, failed or
+repeated transfers.
+
+The stock Documents portal returned error 38 on the selected grant.
+The editor reported the error and the explicit direct folder choice
+survived restart. The comparison portal supported the lock and kept
+the grant without that extra choice. Both reopened the host path.
+The [new-folder scope trial](#populated-history-and-native-folder-scope-at-1782c07f)
+has its own receipt under the separate UID.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `gnome-additional-01.sha256` | `b96ee8c53bc6d5e04eaf45a89bc84619f8fdc7c3ac87922f3bce72590dddd091` |
+
+### Installed Flatpak and protected folders at 1782c07f
+
+All eleven private installations passed on GNOME. The two portal
+writer checks, ordinary launch, repair, undo, both path changes and
+both interrupted path changes used the candidate bundle. The update
+from `cf96c667` covered six sessions. The extended deletion and
+rollback trial covered ten and kept the tombstone. Both rollbacks
+preserved the saved settings, database identity, rows and clocks.
+All nine application trials retained their data on ordinary uninstall.
+The manifest covers all 22 input and result files.
+
+In the extracted worker tests, late profile and log reservations
+stopped monitoring, preserved the original and prevented further
+uploads. The connection observer saw the fallback succeed, then
+the outage. The initial 360 MiB tmpfs could not hold the 1 GiB
+reserve. A diagnostic rerun of the first case exposed the explicit
+reserve errors for both downloads after resolving the conflict.
+With an 8 GiB tmpfs limit, the unchanged eight-case album observer
+passed under the same isolated UID 65532, including the late marker
+at three depths and the inbox arrival during shutdown.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `flatpak-01.sha256` | `73ca90b4ca259b045a1c624a8db5936fb746c30de17c0b23ba51fd7b92025418` |
+| `profile-uid-01/inputs.json` | `8d0e191b565f8230efd2c99792115dc2d0f785e458bf4da5eeb3334fbc04f6af` |
+| `profile-uid-01/01-profile_media.json` | `08cabd5240938ad4c8551c3f09793ee37ca7c79e094a862d2df2c3468dabb33a` |
+| `profile-uid-01/03-connection_status.json` | `ce160888c9ff62f161400609668880a63fbdc7f379009f96c43fa9ec6eb61aeb` |
+| `profile-limit-01/01-profile_albums.json` | `1d0033040ba82b189bfa8028a585b1a977db88b4ab4f9652c18ed0926bc88c89` |
+| `profile-uid-02/evidence.sha256` | `8dec2ecf958d436773c174692ad3e8f197930d17d387236434e62fe9f30afd38` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`
