@@ -164,6 +164,11 @@ jobs:
                  and .reservationFlushRefusals == 2
                  and .registryReservationFlushRefusals == 2
                  and .refusedDisconnectedReservations == ["missing-claim","changed-claim","damaged-slot","missing-intermediate"]
+                 and .firstUnregisteredCopyPreserved == true
+                 and .unregisteredStage.refusedDisconnectedStageAndDestination == true
+                 and .unregisteredStage.refusedLinkedStageWithoutMoveAdvice == true
+                 and .unregisteredStage.preservedPrivateCopy == true
+                 and .unregisteredStage.reviewedNewOffer == true
                  and .refusedChildWhileRootAndStageOffline == true
                  and .skippedOfflineRetainedName == true
                  and .manualImport.indexParentFlushRefusals == 2
