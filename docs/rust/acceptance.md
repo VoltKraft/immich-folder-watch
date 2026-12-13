@@ -19,8 +19,8 @@ establish that the Rust release package built successfully.
 
 | Experimental target | Required build | Rust release evidence |
 | --- | --- | --- |
-| Windows ARM64 | ARM64 MSI | [Private build](candidate-artifacts.md#direct-folder-history-at-fea47882) passed at `fea47882` |
-| Linux ARM64 | aarch64 Flatpak | [Private build](candidate-artifacts.md#direct-folder-history-at-fea47882) passed at `fea47882` |
+| Windows ARM64 | ARM64 MSI | [Private build](candidate-artifacts.md#localized-diagnostics-at-982ec3a9) passed at `982ec3a9` |
+| Linux ARM64 | aarch64 Flatpak | [Private build](candidate-artifacts.md#localized-diagnostics-at-982ec3a9) passed at `982ec3a9` |
 
 Keep ARM64 test failures, unavailable environments and untested behavior
 visible as diagnostics. They do not block release on their own. Never
@@ -29,6 +29,20 @@ native acceptance. The [Windows ARM64 observations](#deferred-windows-arm64-test
 remain available for follow-up.
 
 ## Candidate build evidence
+
+The [four private packages](candidate-artifacts.md#localized-diagnostics-at-982ec3a9)
+built at `982ec3a9`. All 20 archives matched the Actions digests. Both
+MSIs report 0.2.2099. The [Linux x64 checks](../status.md#linux-x64-transfers-and-recovery-at-982ec3a9)
+cover the language change during a failed scan, large imports, recovery
+and real Immich transfers. [Both HTTPS trials](../status.md#private-desktop-and-archive-checks-at-982ec3a9)
+passed on private GNOME displays. The native Windows tests and offline
+rebuilds for this revision remain open. The [CodeQL run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49140657845)
+failed. No finding disposition is inferred from this result.
+
+The [source comparison](cargo-notice-review-982ec3a9.md) verified 58 package
+rows and 136 license files for 18 source records. RI-AC09 remains open.
+The 271 unresolved Cargo SPDX entries retain their original values.
+Repeat the package checks after the additional author credits.
 
 [All four private packages](candidate-artifacts.md#direct-folder-history-at-fea47882)
 and 20 archived inputs and outputs passed digest verification at `fea47882`.
