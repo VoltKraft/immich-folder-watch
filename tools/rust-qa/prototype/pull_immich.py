@@ -9,7 +9,10 @@ from immich_server import DATABASE, REDIS, SERVER
 def pull(image):
     # A shared runner may hit a registry rate limit. Retry only the download,
     # before creating any containers or running a product check.
-    for delay in (15, 45, 90, None):
+    # The server registry has rejected all four attempts over 150 seconds.
+    # Allow one longer cooldown there without extending the other two pulls.
+    delays = (15, 45, 90, 180) if image == SERVER else (15, 45, 90)
+    for delay in (*delays, None):
         result = subprocess.run(["docker", "pull", "--quiet", image], stderr=subprocess.PIPE, text=True)
         if result.returncode == 0:
             return

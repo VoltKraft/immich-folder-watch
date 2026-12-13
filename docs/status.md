@@ -5344,6 +5344,25 @@ requires a separate check on the new package.
 | --- | --- |
 | `flatpak-01.sha256` | `cd7f8e43b74a49cabcec1bdfe1cec4dfb43f08c3ea2a7920f76653ec03c034ab` |
 
+### Hosted GNOME preparation at e9d077f7
+
+Both [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49148598408)
+and the installed Flatpak job passed. The first
+[portable job](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49148598408/job/151194734973)
+stopped at `apt-get update` when the Microsoft repository returned HTTP
+403. The [first retry](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49148598408/job/151195730343)
+reached the server download. The registry refused all four attempts
+at the pinned server digest over 150 seconds. Neither job launched
+the portable application. The second retry passed
+on the original revision.
+
+For subsequent jobs [the image preparation script](../tools/rust-qa/prototype/pull_immich.py)
+allows one final 180-second wait for this server image after a rate
+limit. It keeps both other image schedules and fails on other download
+errors. All 37 GNOME host tests passed, including simulated recovery
+on the fifth attempt and a persistent failure. No live result for
+this changed schedule is claimed.
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

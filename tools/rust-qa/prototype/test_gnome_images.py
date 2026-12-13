@@ -2,7 +2,7 @@
 import io
 import subprocess
 import unittest
-from unittest.mock import patch
+from unittest.mock import call, patch
 
 import pull_immich
 
@@ -26,6 +26,21 @@ class ImagePullTests(unittest.TestCase):
             pull_immich.pull(pull_immich.DATABASE)
         self.assertEqual(run.call_count, 4)
         self.assertEqual(sleep.call_count, 3)
+
+    def test_server_recovers_after_four_rate_limits(self, run, sleep):
+        limited = subprocess.CompletedProcess([], 1, stderr="toomanyrequests: retry-after: 61µs")
+        run.side_effect = [limited] * 4 + [subprocess.CompletedProcess([], 0)]
+        pull_immich.pull(pull_immich.SERVER)
+        self.assertEqual(sleep.call_args_list, [call(15), call(45), call(90), call(180)])
+        self.assertEqual([attempt.args[0] for attempt in run.call_args_list],
+                         [["docker", "pull", "--quiet", pull_immich.SERVER]] * 5)
+
+    def test_server_exhausts_the_extra_attempt(self, run, sleep):
+        run.return_value = subprocess.CompletedProcess([], 1, stderr="429 Too Many Requests")
+        with self.assertRaises(subprocess.CalledProcessError):
+            pull_immich.pull(pull_immich.SERVER)
+        self.assertEqual(run.call_count, 5)
+        self.assertEqual(sleep.call_count, 4)
 
     def test_digest_mismatch_stops_immediately(self, run, sleep):
         run.return_value = subprocess.CompletedProcess([], 1, stderr="digest mismatch")
