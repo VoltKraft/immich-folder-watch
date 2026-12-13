@@ -53,6 +53,40 @@ files and the embedded DLL contribute to the installer verification code.
 The event message DLL is a separate installed resource. Inventory checks
 alone cannot prove that a live worker blocks an upgrade on Windows.
 
+### Private pair at 77569b9f
+
+The local comparison used the final MSI, linked output and payload archives
+for each architecture from [run 49057694082](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49057694082)
+at `77569b9fdd139e4f13fece40d4d0cf8a87a6ce1e`. All six archive SHA-256
+values matched the retained Actions digest record. Both final 0.2.1948
+packages contained the original linked MSI and build receipt byte for byte.
+
+| Target | MSI SHA-256 | Embedded guard SHA-256 |
+|---|---|---|
+| x64 | `dddad1ebb502ba5a7a04de39d2ae3803ab03faa85c19eb9f78692c53c6523cf7` | `4eae4154cf01481a9766a5321586518693f133ecf2b3701dc359f282aa3200fe` |
+| ARM64 experimental | `b85edb400992eabaf9dc41aee18b0df794b5297f827efb64f018abefd67055fb` | `319efefa96d7f36e9f620988f704e0e9d21ef14410c565e6a3f4545cb0207b18` |
+
+Reading the Compound streams and tables directly with Python `olefile`
+identified one 2,560-byte `Binary.IfwProcessGuard` per MSI. The only other
+non-table streams were the cabinet and summary information. The two custom
+actions matched the guard and refusal above. Both packages searched for
+related products at sequence 25 before launch conditions at 100, UI
+execution at 1300 and process observation at 1398. The refusal at 1399
+preceded validation at 1400. Removal at 1501 followed initialization at 1500.
+The [independent Linux x64 link](process-guard.md#independent-x64-link-on-linux)
+reproduced the exact x64 DLL using the pinned compiler and SDK inputs.
+
+All 12 cabinet members extracted with 7-Zip matched their inventory hashes,
+the 11 portable inputs and the native message resource. The portable SPDX
+documents matched the installed notices. Both installer SPDX documents
+matched the regenerated manifests. Neither installer carried a WiX Util
+action and neither companion listed the former WiX source package. The
+WiX SDK remains a build input. In each installer SPDX document the package
+and 13 of the 17 file entries retain `NOASSERTION` for `licenseConcluded`.
+These cover the installed files and the message source. This comparison
+does not determine their license terms, establish object provenance for
+the portable executables or reproduce the complete installer independently.
+
 ## Earlier installers with the WiX Util extension
 
 The [linked-input comparison](linked-inputs.md) traces the historical

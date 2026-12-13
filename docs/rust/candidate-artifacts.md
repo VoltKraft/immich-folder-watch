@@ -1,5 +1,31 @@
 # Private Rust candidate artifacts
 
+## First installer with the Rust process guard at 77569b9f
+
+The [Windows](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49057694082)
+and [Linux](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49057693996)
+workflows passed at `77569b9fdd139e4f13fece40d4d0cf8a87a6ce1e`.
+All [20 archives](candidate-77569b9f.sha256) matched Actions. The two
+Flatpak reimports and both [MSI inventories](../../tools/rust-qa/prototype/msi/inventory.md#private-pair-at-77569b9f)
+passed. The x64 MSI payload matched all ten portable files and refused
+the four altered records. Retain the package as a control for the
+[disconnected import](../status.md#disconnected-reservations-at-77569b9f).
+
+| Private package | SHA-256 |
+| --- | --- |
+| Windows x64 MSI 0.2.1948 | `dddad1ebb502ba5a7a04de39d2ae3803ab03faa85c19eb9f78692c53c6523cf7` |
+| Windows ARM64 MSI 0.2.1948 (experimental) | `b85edb400992eabaf9dc41aee18b0df794b5297f827efb64f018abefd67055fb` |
+| Linux x64 Flatpak | `305da79db3d01f5a3f32e10697efe38b173a5035c6201d21d9f145d40d08e2f3` |
+| Linux ARM64 Flatpak (experimental) | `ef4ed77484467e4cb611854e996c81e6cea6b8361818b1dfae48c971eecca6cf` |
+
+The [Windows x64 workspace](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49057694160/artifacts/16652532096)
+has SHA-256 `532f6add05c0a5c87c9e3bc6883f42ef235488a19370ba6018c714ec088bf4a9`.
+The portable ZIP has SHA-256
+`35cdd2a727718efb90d921b86c085a0c020af2f4d057722f9625eaf711a93922`.
+Use the [Linux input archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49057693996/artifacts/16652119149)
+and the [three recorded digests](../../tools/tests/linux_replay_pins.py)
+to check the portable archive, Flatpak receipt and bundle independently.
+
 ## Successor reservation packages at 0bbaf0d7
 
 The [Windows](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49053375310)

@@ -54,3 +54,49 @@ On the disposable Windows x64 VM verify the [installed update](README.md#exercis
 with both a live editor and a worker running alone. Check refusal before the
 old product is removed, then retry after normal termination. Include repair
 and uninstall. ARM64 is experimental and requires only a successful build.
+
+## Independent x64 link on Linux
+
+Use the checkout at the package revision and the extracted, digest-verified
+`private-rust-msi-x64` directory as `package`. Set `sysroot` to the extracted
+Rust 1.100.0 target sysroot containing `lib/rustlib/x86_64-pc-windows-msvc`
+and `sdk` to the x64 SDK directory containing the two import libraries.
+Use the pinned Linux x64 toolchain and 7-Zip with Compound file support.
+The [Windows input notes](../offline/windows/README.md#archived-windows-x64-build-inputs)
+describe the separate toolchain and SDK inputs.
+
+```sh
+set -eu
+(cd "$package" && sha256sum --strict --check SHA256SUMS)
+work="$(mktemp -d)"
+tools=tools/rust-qa/prototype/msi
+toolchain=artifacts/rust/toolchain
+7z x -so -tCompound -- "$package/prototype.msi" Binary.IfwProcessGuard > "$work/embedded.dll"
+PYTHONPATH="$tools" python3 -B - "$package" "$sdk" "$work" <<'PY'
+import json, sys, zipfile
+from pathlib import Path
+import inventory, process_guard
+package, sdk, work = map(Path, sys.argv[1:])
+facts = json.loads((package / 'build.json').read_bytes())
+libraries = {name: process_guard.sha(sdk / name) for name in ('kernel32.lib', 'msi.lib')}
+process_guard.verify_libraries('x64', libraries)
+process_guard.verify_msi_library(sdk / 'msi.lib', 0x8664)
+material = inventory.guard_inputs(work / 'embedded.dll', facts)
+with zipfile.ZipFile(package / 'companion.zip') as archive:
+    if facts['architecture'] != 'x64' or any(archive.read(k) != v for k, v in material.items()):
+        raise ValueError('Different guard sources or receipt')
+PY
+"$toolchain/bin/rustc" --sysroot "$sysroot" --edition=2024 \
+  --crate-name=ifw_process_guard --crate-type=lib --target x86_64-pc-windows-msvc \
+  --emit=obj -Cpanic=abort -Copt-level=2 -Cdebuginfo=0 \
+  "--remap-path-prefix=$PWD=/ifw/source" -o "$work/guard.obj" "$PWD/$tools/process_guard.rs"
+"$toolchain/lib/rustlib/x86_64-unknown-linux-gnu/bin/rust-lld" -flavor link \
+  /nologo /dll /noentry /nodefaultlib /export:IfwObserveProcesses /machine:x64 \
+  /dynamicbase /highentropyva /nxcompat /opt:ref /incremental:no /timestamp:0 /debug:none \
+  "/out:$work/process-guard.dll" "$work/guard.obj" "$sdk/kernel32.lib" "$sdk/msi.lib"
+cmp "$work/embedded.dll" "$work/process-guard.dll"
+sha256sum "$work/guard.obj" "$work/process-guard.dll"
+```
+
+Only the DLL is compared. The COFF object is an intermediate output of this
+local build. The native compiler receipt records the linked DLL digests.

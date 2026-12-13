@@ -19,8 +19,8 @@ establish that the Rust release package built successfully.
 
 | Experimental target | Required build | Rust release evidence |
 | --- | --- | --- |
-| Windows ARM64 | ARM64 MSI | [Private build and inventory](candidate-artifacts.md#successor-reservation-packages-at-0bbaf0d7) passed at `0bbaf0d7` |
-| Linux ARM64 | aarch64 Flatpak | [Private build and reimport](candidate-artifacts.md#successor-reservation-packages-at-0bbaf0d7) passed at `0bbaf0d7` |
+| Windows ARM64 | ARM64 MSI | [Private build and inventory](candidate-artifacts.md#first-installer-with-the-rust-process-guard-at-77569b9f) passed at `77569b9f` |
+| Linux ARM64 | aarch64 Flatpak | [Private build and reimport](candidate-artifacts.md#first-installer-with-the-rust-process-guard-at-77569b9f) passed at `77569b9f` |
 
 Keep ARM64 test failures, unavailable environments and untested behavior
 visible as diagnostics. They do not block release on their own. Never
@@ -29,6 +29,11 @@ native acceptance. The [Windows ARM64 observations](#deferred-windows-arm64-test
 remain available for follow-up.
 
 ## Candidate build evidence
+
+Both [0.2.1948 MSI inventories](../../tools/rust-qa/prototype/msi/inventory.md#private-pair-at-77569b9f)
+matched the linked packages. The x64 process guard was independently
+rebuilt byte for byte. Full reconstruction, executable provenance and
+license review remain open under RI-AC08 and RI-AC09.
 
 The [77569b9f Linux x64 package](../status.md#disconnected-reservations-at-77569b9f)
 accepted a default selection with a disconnected reservation. Keep it
