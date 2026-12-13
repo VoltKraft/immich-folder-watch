@@ -268,6 +268,16 @@ database contents and raw desktop recordings out of issue reports.
 
 ## Windows x64
 
+For `1782c07f` use the [Windows workspace](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49165585455/artifacts/16698745279)
+with SHA-256 `02cfb97ac1b99fb6bc0501c39a967532c05594807d79e7c8042e8ea51030ed4d`.
+Repeat both [large imports](../../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md#restart-after-importing-a-large-database)
+and verify [all three Save positions](../../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md#import-a-newer-profile-after-an-interrupted-save)
+including the linked original. The [Linux comparison](../status.md#large-imports-and-combined-recovery-at-1782c07f)
+checks the two sides of the exchange. Use another clean guest to check
+[two confirmations after WPF transfers](../../tools/rust-qa/prototype/shipping-handover/windows/repeat-import-changed-donor.md).
+Reconcile the saved login shortcut against the previous working profile,
+the preserved copy and the newly confirmed destination.
+
 For `600e58ab` use the [Windows workspace](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49163138264/artifacts/16697346273)
 with SHA-256 `393454eb2be8150b0c64cb8f112214b031597b6971797ad704c07467642dfe67`.
 Use the [three NTFS profiles](../../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md#restart-after-importing-a-large-database)

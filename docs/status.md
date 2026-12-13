@@ -6463,6 +6463,38 @@ also requires the linked original during replacement.
 | `successor-01/evidence.sha256` | `ade488f41674dcda9c758580861ef9077ac7b985ed86140d6cd9ddf044af4985` |
 | `receipt-limit-01/evidence.sha256` | `a130ff98d1db79836255be764c07bd25e5227e4f978dafcbecc8452ef7af6d5d` |
 
+### Source coverage and Windows inputs at 1782c07f
+
+The [Windows coverage job](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49165592925/job/151244250684)
+stopped at the file inventory check. The Windows list incorrectly
+expected the `source_rebind.rs` integration test crate root to be
+skipped. Its row was active on both targets, just like
+`default_profile.rs`. This does not show Windows execution of the
+Linux test bodies. The updated checker requires both rows to be
+active and still requires the three Linux-only portal modules to
+be skipped on Windows. Local replay of the unmodified coverage
+tables passed for all 246 paths on both targets (217 active on
+Windows and 221 on Linux). This verifies source accounting only.
+
+The [Windows inputs](rust/candidate-checks.md#windows-x64) matched the
+published archive digest. Staging verified 23 files including all
+14 shared Python inputs against the Linux transfer comparison.
+The Windows portable ZIP and its repeated build matched SHA-256
+`b407a672fdeee94ac62349b7d6440827ccfe2d912727ab628380d993f49931cb`.
+The two host suites passed 157 and 71 tests. The one skipped disk
+reserve case passed separately on an 8 MiB private filesystem.
+The additional twelve changed-donor checks passed with the same
+Linux worker as the eight interrupted restart checks above. The
+older worker reproduced its ten controls.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `coverage-01/x86_64-pc-windows-msvc.csv` | `776168e82d12f388db8a03c2fba59f064462c7758675ca45b2019cd12d458985` |
+| `coverage-01/x86_64-unknown-linux-gnu.csv` | `2a3fed3966dcfb6f8ed8668303f237f1ad2405d58b16a36d4b8c2eaba5f62591` |
+| `ntfs-inputs-01.json` | `6572a636a7db005d6d7005573c6dd0429afee81168b762fdb58ad0c0af6ba728` |
+| `changed-donor-01/evidence.sha256` | `f36178c5b6124d84d97af8a5198b72edfcd6e83682123b67542e2c1e98c06a35` |
+| `changed-donor-01/current.json` | `9f69048bf72b9207ee41a3dc430d58f7f769b66df4e2c6b897ab0e773bdac3e1` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

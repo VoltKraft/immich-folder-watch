@@ -30,11 +30,17 @@ remain available for follow-up.
 
 ## Candidate build evidence
 
+The [Linux x64 worker at 1782c07f](../status.md#large-imports-and-combined-recovery-at-1782c07f)
+passed the twenty recovery cases, including all four combinations that
+blocked `600e58ab`. Both large removal marks passed. Recheck the
+[NTFS and installed desktop paths](candidate-checks.md#windows-x64)
+before accepting this change. The [earlier package comparison](../status.md#private-packages-and-net-return-at-600e58ab)
+remains evidence for its own revision only.
+
 The [populated history](../status.md#populated-history-and-desktop-recovery-at-600e58ab)
 and [sixteen recovery cases](../status.md#large-imports-and-settings-recovery-at-600e58ab)
 passed on Linux at `600e58ab`. A [combined interruption](../status.md#changed-donor-after-an-interrupted-save-at-600e58ab)
-blocks acceptance. Repeat all twenty cases on the new package. Verify
-the linked original on NTFS before accepting the installed handover.
+blocks acceptance of that package.
 
 Two [foreground restart failures](../status.md#restart-with-an-unchanged-donor-after-9ada7480)
 exclude `9ada7480` from acceptance. Recheck all sixteen recovery cases

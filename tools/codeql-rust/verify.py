@@ -59,7 +59,6 @@ CFG_SKIPPED = {
         "apps/immich-folder-watch/src/worker/editor/portal_history.rs",
         "crates/ifw-persistence/src/mapping_read/rebind.rs",
         "crates/ifw-persistence/src/mapping_read/rebind/tests.rs",
-        "crates/ifw-persistence/tests/source_rebind.rs",
         "apps/immich-folder-watch/src/worker/legacy_import/linux.rs",
         "apps/immich-folder-watch/src/linux_legacy.rs",
         "apps/immich-folder-watch/src/worker/recovery/mounts.rs",

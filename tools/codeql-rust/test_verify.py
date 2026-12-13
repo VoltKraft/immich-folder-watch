@@ -54,7 +54,6 @@ LINUX_ONLY = {
     "rust/apps/immich-folder-watch/src/worker/editor/portal_history.rs",
     "rust/crates/ifw-persistence/src/mapping_read/rebind.rs",
     "rust/crates/ifw-persistence/src/mapping_read/rebind/tests.rs",
-    "rust/crates/ifw-persistence/tests/source_rebind.rs",
     "rust/apps/immich-folder-watch/src/worker/legacy_import/linux.rs",
     "rust/apps/immich-folder-watch/src/linux_legacy.rs",
     "rust/apps/immich-folder-watch/src/worker/recovery/mounts.rs",
@@ -68,6 +67,10 @@ LINUX_ONLY = {
 }
 TRACKED = WINDOWS_ONLY | LINUX_ONLY | {
     SHARED_PATH,
+    # Both integration test crate roots have active coverage rows even
+    # when the target excludes their Linux-only test bodies.
+    "rust/apps/immich-folder-watch/tests/default_profile.rs",
+    "rust/crates/ifw-persistence/tests/source_rebind.rs",
     "rust/desktop-tray/src/lib.rs",
     "rust/crates/ifw-http/src/local_time.rs",
     "rust/desktop/src/appearance.rs",
