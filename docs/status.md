@@ -4390,6 +4390,17 @@ handle tests passed with the separate networkless UID. The storage tests
 include five real SQLite process stops and refusal of altered evidence.
 Of 24 Flatpak host tests, 20 passed and four were skipped.
 
+### Compiler inputs and interrupted Save at `58faa820`
+
+The retained registry and a fresh extraction of the original crates
+matched across [20 compiler inputs](../tools/rust-qa/combined-profile/ordinary/windows/README.md#reproduce-or-update-the-source-index).
+Of the 24 inventory worker inputs, only the Linux safe-fs adapter changed.
+Both installed development Flatpak interruption runs with this adapter
+passed on GNOME. The worker refused the extra slash, simultaneous mode
+change and replacement directory. Both subsequent opens retained the
+clock and all prior rows under the direct path. Check the original
+candidate packages separately.
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

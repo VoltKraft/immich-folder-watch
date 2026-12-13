@@ -55,6 +55,13 @@ The archive contains the following evidence.
 
 ## Reproduce or update the source index
 
+At `58faa820` the retained registry and a fresh extraction of the cached
+crates gave identical four-target output. The receipt SHA-256 is
+`921758df4d05e5689ef96ec3fd8ee09116cb75e1b1dd1df8bb9214f7f9d0df4d`.
+Compared with `de3531ce`, only the Linux safe-fs adapter hash changed in
+the three project inventories. The other 17 files matched. Both Windows
+indexes and the 24-entry worker list now identify this adapter.
+
 At `de3531ce` the retained and freshly extracted registries produced
 the same 20 files, with receipt SHA-256
 `c49caac230ff37c221fbe08f102238bed0af1f70da2370caaaae42a25715957f`.
