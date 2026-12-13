@@ -68,6 +68,8 @@ product on GNOME and the local Windows VM. Check the hidden job, saved setting,
 tray Open and Quit, and activation of the correct profile after restart.
 On Wayland [queue Close and Open together](tools/rust-qa/prototype/gnome-rapid-activation.md).
 Check the draft, original watcher and first upload on the new surface.
+For login startup changes, [quit while an approved change is being written](tools/rust-qa/prototype/gnome-login-quit.md).
+Verify the saved file identity and checked setting on the next launch.
 The [first functional prototype](docs/project.md#first-functional-rust-prototype)
 prioritizes end-to-end product behavior on Windows x64 and Linux x64 with GNOME.
 Use the [native product entry points and private profile](docs/rust/prototype.md)
