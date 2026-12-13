@@ -32,6 +32,16 @@ python3 -IB tools/rust-qa/windows-local/desktop-connection/install.py \
 
 [screen_reader.py](screen_reader.py) starts the packaged editor twice, each
 time with an explicit fresh profile and an empty Windows configuration.
+Before starting the speech observations the driver checks the foreground
+window against the original editor handle and process. If the editor has
+not become active, the driver clicks its visible **Connection** or
+**Verbindung** button once. It checks the button's name, role, owner and
+center before and after positioning the pointer. A covered target, changed
+window or missing foreground selection stops the trial. The driver restores
+the pointer before the first cue. The result records `selection` as
+`initial` or `page-click` for each language. This tests focus inside the
+selected editor. It does not certify automatic foreground activation on launch.
+
 The [input driver](screen_reader.ps1) selects Connection, focuses the URL and
 presses Tab to reach the protected key field. After each of three synthetic
 keystrokes the next action waits for a new masked NVDA utterance. Another
@@ -53,7 +63,10 @@ Windows can retain the NVDA accessibility proxy DLL after Quit. The program
 uses a separate, newly created `C:\ifw-ui\nvda-program` directory. Never
 reuse it. Confirm removal of the disposable disk and its encryption key
 after shutdown before accepting the run. A failure can report an exception type
-and line in the combined PowerShell driver. Never export raw speech logs.
+and line in the combined PowerShell driver. When available, `window/foreground`
+identifies the editor state and the foreground owner by category. For example,
+`visible/sibling` means a different window of the editor process held focus.
+Never export window titles or raw speech logs.
 
 This measures NVDA speech requests with eSpeak or OneCore initialized.
 NVDA uses English role names while the product displays English and German.

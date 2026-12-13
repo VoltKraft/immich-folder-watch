@@ -43,6 +43,7 @@ def fixture():
             say(probe, text)
         config = sha256(reader['settings'](language)).hexdigest()
         report['cases'].append(dict(session=2, language=language, readerPid=825, editorPid=pid, focus=focus,
+                                    selection='initial' if language == 'en' else 'page-click',
                                     configBefore=config, configAfter=config, configFileId=pid, readerActive=True,
                                     providers={'Text':'three-masks', 'Value':'refused'}, revealChecked=False,
                                     quitExit=0, speech=probe.events[mark:]))
@@ -151,6 +152,85 @@ class Reader(unittest.TestCase):
             self.assertNotIn('Unrelated', error())
             (path/'failure').write_bytes(b'\xff')
             self.assertIn('no UI diagnostic', error())
+            (path/'stage').write_text('page-aim')
+            (path/'window').write_text('visible/sibling')
+            self.assertIn('stage=page-aim', error())
+            self.assertIn('window/foreground=visible/sibling', error())
+            for value in ('editor/other', 'visible/PrivateTitle', 'visible/editor\nPrivateTitle'):
+                (path/'window').write_text(value)
+                self.assertNotIn('window/foreground=', error())
+                self.assertNotIn('PrivateTitle', error())
+
+    @unittest.skipUnless(os.environ.get('IFW_TEST_PWSH'), 'Set IFW_TEST_PWSH for the local parser')
+    def test_select_only_the_verified_connection_button_before_speech(self):
+        # Exercise only the setup functions, with inert UIA, cursor and window stand-ins.
+        check = r"""
+        $ErrorActionPreference='Stop'
+        class NativeEditor {
+            static [bool]$front
+            static [bool]$restored
+            static [bool]Foreground($id,$h){return [NativeEditor]::front}
+            static [bool]GetCursorPos([ref]$pt){return $true}
+            static [void]Restore($pt){[NativeEditor]::restored=$true}
+        }
+        class ReaderPointer {
+            static [int]$clicks
+            static [string]$scenario
+            static [bool]Aim($id,$h,$x,$y){return [ReaderPointer]::scenario -ne 'covered'}
+            static [bool]Click($id,$h,$x,$y){
+                if($id -ne 2 -or $h -ne 9 -or $x -ne 30 -or $y -ne 18){throw 'Wrong target'}
+                [ReaderPointer]::clicks++
+                [NativeEditor]::front=$true
+                return $true
+            }
+        }
+        $tokens=$null;$errors=$null
+        $tree=[Management.Automation.Language.Parser]::ParseInput([Console]::In.ReadToEnd(),[ref]$tokens,[ref]$errors)
+        if($errors){exit 2}
+        foreach($function in $tree.FindAll({param($n)
+            $n -is [Management.Automation.Language.FunctionDefinitionAst] -and
+            $n.Name -in 'Read-PagePoint','Select-ReaderWindow'
+        },$true)){. ([scriptblock]::Create($function.Extent.Text))}
+        function Set-ReaderStage($name){$script:stage=$name}
+        function Test-IdlePointer {return $true}
+        function New-Object($name){return @{}}
+        function Start-Sleep([int]$Milliseconds){}
+        function Find-Control($name,$kind){
+            $script:reads++
+            $box=@{Left=10;Top=10;Width=40;Height=16}
+            $s=@{Name=$page;ProcessId=2;ControlType=@{ProgrammaticName='ControlType.Button'}
+                 IsOffscreen=$false;IsEnabled=$true;BoundingRectangle=$box}
+            if($reads -eq 2){
+                switch([ReaderPointer]::scenario){
+                    moved {$box.Left++}
+                    sibling {$s.ProcessId=3}
+                    hidden {$s.IsOffscreen=$true}
+                    renamed {$s.Name='Other'}
+                }
+            }
+            return @{Current=$s}
+        }
+        $page='Verbindung';$prior=[IntPtr]1;$hwnd=[IntPtr]9
+        $app=[pscustomobject]@{Id=2;MainWindowHandle=$hwnd;HasExited=$false}
+        $app|Add-Member ScriptMethod Refresh {}
+        $reader=@{HasExited=$false}
+        [NativeEditor]::front=$true
+        if((Select-ReaderWindow) -cne 'initial' -or [ReaderPointer]::clicks){exit 3}
+        [NativeEditor]::front=$false
+        foreach($scenario in 'covered','moved','sibling','hidden','renamed'){
+            [ReaderPointer]::scenario=$scenario
+            $reads=0;[NativeEditor]::restored=$false
+            try {Select-ReaderWindow;exit 4}catch{}
+            if([ReaderPointer]::clicks -or -not [NativeEditor]::restored){exit 5}
+        }
+        [ReaderPointer]::scenario='normal'
+        $reads=0;[NativeEditor]::restored=$false
+        if((Select-ReaderWindow) -cne 'page-click' -or [ReaderPointer]::clicks -ne 1 -or
+            $reads -ne 2 -or $stage -ne 'foreground' -or -not [NativeEditor]::restored){exit 6}
+        """
+        result = subprocess.run([os.environ['IFW_TEST_PWSH'], '-NoProfile', '-NonInteractive', '-Command', check],
+                                input=reader['observer_script'](), capture_output=True, timeout=15, encoding='utf-8')
+        self.assertEqual(result.returncode, 0, result.stdout+result.stderr)
 
     @unittest.skipUnless(os.environ.get('IFW_TEST_PWSH'), 'Set IFW_TEST_PWSH for the local parser')
     def test_reader_path_guard_uses_python_staging_location_and_same_session(self):
@@ -199,6 +279,7 @@ class Reader(unittest.TestCase):
             with self.subTest(field=field), self.assertRaises(ValueError):
                 verify(inputs, desktop, dict(report, **{field:value}))
         for path, value in [(('quitExit',), 1), (('language',), 'de'), (('session',), 3),
+                            (('selection',), 'unverified'),
                             (('readerPid',), 1), (('readerActive',), False), (('configAfter',), 'a'*64),
                             (('providers','Text'), 'clear'), (('revealChecked',), True),
                             (('focus',1,'masked'), False), (('focus',0,'focused'), False),

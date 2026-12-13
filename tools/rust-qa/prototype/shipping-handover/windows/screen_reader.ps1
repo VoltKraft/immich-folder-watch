@@ -78,12 +78,101 @@ function Invoke-Button([string]$name) {
     $button=Wait-Label $app @($name) -Exact
     $button.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
 }
+function Read-PagePoint {
+    $app.Refresh()
+    if ($app.HasExited -or $reader.HasExited -or $app.MainWindowHandle -ne $hwnd){
+        throw 'Editor or reader changed during selection'
+    }
+    $state=(Find-Control $page 'Button').Current
+    $box=$state.BoundingRectangle
+    if (-not $state -or $state.ProcessId -ne $app.Id -or $state.Name -cne $page -or
+        $state.ControlType.ProgrammaticName -cne 'ControlType.Button' -or
+        $state.IsOffscreen -or -not $state.IsEnabled -or $box.Width -lt 4 -or $box.Height -lt 4){
+        throw 'No visible Connection button for this editor'
+    }
+    return @{X=[int]($box.Left+$box.Width/2);Y=[int]($box.Top+$box.Height/2)}
+}
+function Test-IdlePointer {
+    return ([Windows.Forms.Control]::ModifierKeys -eq [Windows.Forms.Keys]::None -and
+            [Windows.Forms.Control]::MouseButtons -eq [Windows.Forms.MouseButtons]::None)
+}
+function Select-ReaderWindow {
+    # A previous editor can own the last input. Use a single ordinary click
+    # on this editor's Connection tab before arming any speech observations.
+    if ([NativeEditor]::Foreground($app.Id,$hwnd)){return 'initial'}
+    Start-Sleep -Milliseconds 500
+    if ([NativeEditor]::Foreground($app.Id,$hwnd)){return 'initial'}
+    Set-ReaderStage 'page-point'
+    $target=Read-PagePoint
+    $saved=New-Object NativeEditor+Point
+    if ($prior -eq [IntPtr]::Zero -or -not (Test-IdlePointer) -or -not [NativeEditor]::GetCursorPos([ref]$saved)){
+        throw 'No physical cursor position'
+    }
+    try {
+        Set-ReaderStage 'page-aim'
+        if (-not [ReaderPointer]::Aim($app.Id,$hwnd,$target.X,$target.Y)){throw 'Button covered'}
+        Start-Sleep -Milliseconds 180
+        Set-ReaderStage 'page-click'
+        $now=Read-PagePoint
+        if ($now.X -ne $target.X -or $now.Y -ne $target.Y -or -not (Test-IdlePointer) -or
+            -not [ReaderPointer]::Click($app.Id,$hwnd,$now.X,$now.Y)){throw 'Click target changed'}
+        Set-ReaderStage 'foreground'
+        $end=[DateTime]::UtcNow.AddSeconds(6)
+        while (-not [NativeEditor]::Foreground($app.Id,$hwnd)){
+            if ($app.HasExited -or $reader.HasExited -or [DateTime]::UtcNow -gt $end){throw 'No initial foreground editor'}
+            Start-Sleep -Milliseconds 100
+        }
+        return 'page-click'
+    } finally {
+        [NativeEditor]::Restore($saved)
+    }
+}
 $app=$null
 $reader=$null
 try {
     Set-ReaderStage 'identity'
     [Console]::OutputEncoding=[Text.UTF8Encoding]::new($false)
     Add-Type -AssemblyName System.Windows.Forms
+    Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class ReaderPointer {
+    [StructLayout(LayoutKind.Sequential)] struct Point {public int X,Y;}
+    [DllImport("user32")] static extern IntPtr GetForegroundWindow();
+    [DllImport("user32")] static extern uint GetWindowThreadProcessId(IntPtr window,out uint process);
+    [DllImport("user32")] static extern bool IsIconic(IntPtr window);
+    [DllImport("user32")] static extern bool IsWindowVisible(IntPtr window);
+    [DllImport("user32")] static extern IntPtr WindowFromPoint(Point pt);
+    [DllImport("user32")] static extern bool GetCursorPos(out Point pt);
+    [DllImport("user32")] static extern bool SetCursorPos(int x,int y);
+    [DllImport("user32")] static extern void mouse_event(uint flags,uint x,uint y,uint data,UIntPtr extra);
+    static uint Owner(IntPtr h) {
+        uint pid;
+        return GetWindowThreadProcessId(h,out pid)==0 ? 0 : pid;
+    }
+    public static string State(uint app,IntPtr h,uint reader) {
+        IntPtr front=GetForegroundWindow();
+        uint owner=Owner(front);
+        string target=Owner(h)!=app ? "changed" : !IsWindowVisible(h) ? "hidden" : IsIconic(h) ? "iconic" : "visible";
+        string active=front==IntPtr.Zero ? "none" : front==h ? "editor" :
+                      owner==app ? "sibling" : owner==reader ? "reader" : "other";
+        return target+"/"+active;
+    }
+    static bool Hit(uint app,IntPtr h,Point p) {
+        return h!=IntPtr.Zero && Owner(h)==app && IsWindowVisible(h) && !IsIconic(h) && WindowFromPoint(p)==h;
+    }
+    public static bool Aim(uint app,IntPtr h,int x,int y) {
+        return Hit(app,h,new Point {X=x,Y=y}) && SetCursorPos(x,y);
+    }
+    public static bool Click(uint app,IntPtr h,int x,int y) {
+        Point p;
+        if(!GetCursorPos(out p) || p.X!=x || p.Y!=y || !Hit(app,h,p))return false;
+        mouse_event(2,0,0,0,UIntPtr.Zero);
+        mouse_event(4,0,0,0,UIntPtr.Zero);
+        return true;
+    }
+}
+'@
     $mode='private NVDA'
     $gui=$env:IFW_EDITOR_EXE
     $language=$env:IFW_READER_LANGUAGE
@@ -109,13 +198,8 @@ try {
     if ($app.SessionId -ne $session -or $app.Path -ine $gui){throw 'Unexpected product image'}
     $hwnd=$app.MainWindowHandle
     Set-ReaderStage 'foreground'
-    $shell=New-Object -ComObject WScript.Shell
-    $end=[DateTime]::UtcNow.AddSeconds(6)
-    while (-not [NativeEditor]::Foreground($app.Id,$hwnd)){
-        if ($app.HasExited -or $reader.HasExited -or [DateTime]::UtcNow -gt $end){throw 'No initial foreground editor'}
-        $null=$shell.AppActivate($app.Id)
-        Start-Sleep -Milliseconds 150
-    }
+    $selection=Select-ReaderWindow
+    if (-not [NativeEditor]::Foreground($app.Id,$hwnd)){throw 'Foreground changed after selection'}
     Set-ReaderStage 'select-page'
     Use-SettingsControl (Scroll-To $page 'Button') 'Select'
     $null=Scroll-To $address 'Edit'
@@ -155,10 +239,16 @@ try {
     Invoke-Button $discard
     Set-ReaderStage 'exit'
     if (-not $app.WaitForExit(15000) -or $app.ExitCode -ne 0){throw 'Dirty editor did not Quit normally'}
-    @{language=$language;session=$session;readerPid=$reader.Id;editorPid=$app.Id;focus=$focus;
+    @{language=$language;session=$session;readerPid=$reader.Id;editorPid=$app.Id;focus=$focus;selection=$selection;
       providers=$checks;revealChecked=$false;quitExit=$app.ExitCode} | ConvertTo-Json -Depth 5 -Compress
 }catch{
     Save-ReaderFault $_
+    if ($app -and $reader -and $hwnd){
+        try {
+            $state=[ReaderPointer]::State($app.Id,$hwnd,$reader.Id)
+            [IO.File]::WriteAllText((Join-Path $cues 'window'),$state,[Text.Encoding]::ASCII)
+        }catch{}
+    }
     throw
 }finally{
     if ($app){

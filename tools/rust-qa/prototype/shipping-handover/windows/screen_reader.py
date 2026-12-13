@@ -27,7 +27,8 @@ LABELS = {'en': ('Immich API URL', 'API key', 'Show API key'),
           'de': ('Immich-API-Adresse', 'API-Schlüssel', 'API-Schlüssel anzeigen')}
 STEPS = ('address', 'password', 'mask-1', 'mask-2', 'mask-3', 'reveal')
 STAGES = {'support', 'identity', 'reader-image', 'reader-session', 'language', 'editor-start',
-          'editor-window', 'foreground', 'select-page', 'page-focus', 'cue-ready', 'input',
+          'editor-window', 'foreground', 'page-point', 'page-aim', 'page-click',
+          'select-page', 'page-focus', 'cue-ready', 'input',
           'focus', 'speech', 'providers', 'toggle', 'quit', 'discard', 'exit'}
 ERROR_TYPES = {'RuntimeException', 'InvalidOperationException', 'ElementNotAvailableException',
                'MethodInvocationException', 'ParameterBindingException', 'CommandNotFoundException',
@@ -155,6 +156,7 @@ def verify(inputs, desktop, result):
         address, password, reveal = LABELS[language]
         if (case['session'] != desktop['session'] or case['readerPid'] != result['readerPid']
                 or case['editorPid'] <= 0 or case['editorPid'] == result['readerPid']
+                or case.get('selection') not in ('initial', 'page-click')
                 or case['revealChecked'] is not False or case['quitExit'] != 0
                 or case['configBefore'] != case['configAfter']
                 or case['configAfter'] != sha256(settings(language)).hexdigest()
@@ -205,6 +207,9 @@ def driver_error(cues, step, driver=None, reader=None, speech=None):
         state = next((name for name in ('spoken', 'go', 'ready') if (cues/(step+'.'+name)).is_file()), 'none')
         details.extend((f'cue={state}', f'armed={speech.armed is not None}',
                         f'utterances={speech.utterances}', f'matched={len(speech.events)}'))
+    window = marker(cues/'window')
+    if re.fullmatch(r'(changed|hidden|iconic|visible)/(none|editor|sibling|reader|other)', window):
+        details.append('window/foreground='+window)
     return RuntimeError(f'{language}: failed awaiting {step} ({", ".join(details)})')
 
 
