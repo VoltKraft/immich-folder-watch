@@ -9,6 +9,97 @@ $language=if($de){'Sprache'}else{'Language'}
 $selected=if($de){'Deutsch'}else{'English'}
 $check=if($de){'Nach Updates suchen'}else{'Check for updates'}
 $version=$env:IFW_TEST_VERSION
+Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class LanguageKeys {
+    [StructLayout(LayoutKind.Sequential)] struct Key { public ushort Vk,Scan; public uint Flags,Time; public UIntPtr Extra; }
+    [StructLayout(LayoutKind.Explicit,Size=40)] struct Input {
+        [FieldOffset(0)] public uint Type;
+        [FieldOffset(8)] public Key Key;
+    }
+    [DllImport("user32")] static extern uint SendInput(uint count,Input[] input,int size);
+    [DllImport("user32")] static extern IntPtr GetForegroundWindow();
+    [DllImport("user32")] static extern uint GetWindowThreadProcessId(IntPtr window,out uint process);
+    [DllImport("user32")] static extern short GetAsyncKeyState(int key);
+    [DllImport("kernel32")] public static extern uint WTSGetActiveConsoleSessionId();
+    static Input Event(ushort key,bool up) {
+        return new Input {Type=1,Key=new Key {Vk=key,Flags=up ? 2u : 0u}};
+    }
+    public static void Press(IntPtr window,uint expected,string action) {
+        Input[] keys;
+        switch(action) {
+            case "Tab": keys=new[]{Event(9,false),Event(9,true)};break;
+            case "Shift+Tab": keys=new[]{Event(16,false),Event(9,false),Event(9,true),Event(16,true)};break;
+            case "Space": keys=new[]{Event(32,false),Event(32,true)};break;
+            default: throw new ArgumentException("Unexpected navigation key");
+        }
+        foreach (int vk in new[]{9,16,17,18,32,91,92})
+            if(GetAsyncKeyState(vk)<0)throw new InvalidOperationException("Keyboard already in use");
+        uint pid;
+        if(window==IntPtr.Zero || GetWindowThreadProcessId(window,out pid)==0 || pid!=expected ||
+           GetForegroundWindow()!=window)throw new InvalidOperationException("Lost the foreground editor");
+        if(SendInput((uint)keys.Length,keys,Marshal.SizeOf(typeof(Input)))!=keys.Length)
+            throw new InvalidOperationException("Incomplete navigation input");
+    }
+}
+'@
+function Read-Focus([string]$action,[string]$name,[string]$kind,[bool]$password=$false) {
+    $until=[DateTime]::UtcNow.AddSeconds(8)
+    $requested=$false
+    do {
+        try {
+            if(-not [NativeEditor]::Foreground($app.Id,$hwnd)){
+                if($action -ne 'Focus'){throw 'Editor lost foreground during keyboard navigation'}
+                $null=$shell.AppActivate($app.Id)
+            }
+            $node=Find-Control $name $kind
+            if($node){
+                $s=$node.Current
+                if($s.HasKeyboardFocus -and [NativeEditor]::Foreground($app.Id,$hwnd)){
+                    if(-not $s.IsKeyboardFocusable -or $s.IsPassword -ne $password){throw "Wrong focus or password flags on $name"}
+                    return @{action=$action; name=$s.Name; kind=$s.ControlType.ProgrammaticName;
+                             pid=$s.ProcessId; masked=$s.IsPassword; focused=$s.HasKeyboardFocus}
+                }
+                # Only the two anchors may receive programmatic focus.
+                if($action -eq 'Focus' -and -not $requested -and [NativeEditor]::Foreground($app.Id,$hwnd)){
+                    try{$node.SetFocus();$requested=$true}catch [InvalidOperationException]{}
+                }
+            }
+        }catch [Windows.Automation.ElementNotAvailableException]{}
+        Start-Sleep -Milliseconds 100
+    }until([DateTime]::UtcNow -ge $until)
+    throw "No visible focused $kind '$name' after $action"
+}
+function Check-Navigation {
+    $hwnd=$app.MainWindowHandle
+    if($app.SessionId -le 0 -or $app.SessionId -ne [LanguageKeys]::WTSGetActiveConsoleSessionId()){
+        throw 'Expected the active local console session'
+    }
+    $shell=New-Object -ComObject WScript.Shell
+    if($de){
+        $overview='Übersicht';$folders='Ordner';$connection='Verbindung'
+        $url='Immich-API-Adresse';$key='API-Schlüssel'
+    }else{
+        $overview='Overview';$folders='Folders';$connection='Connection'
+        $url='Immich API URL';$key='API key'
+    }
+    Read-Focus 'Focus' $overview 'Button'
+    [LanguageKeys]::Press($hwnd,$app.Id,'Tab')
+    Read-Focus 'Tab' $folders 'Button'
+    [LanguageKeys]::Press($hwnd,$app.Id,'Tab')
+    Read-Focus 'Tab' $connection 'Button'
+    if(Find-Control $url 'Edit'){throw 'Connection already open before Space'}
+    [LanguageKeys]::Press($hwnd,$app.Id,'Space')
+    $field=(Scroll-To $url 'Edit').Current
+    @{action='Space'; name=$field.Name; kind=$field.ControlType.ProgrammaticName;
+      pid=$field.ProcessId; masked=$field.IsPassword}
+    Read-Focus 'Focus' $url 'Edit'
+    [LanguageKeys]::Press($hwnd,$app.Id,'Tab')
+    Read-Focus 'Tab' $key 'Edit' $true
+    [LanguageKeys]::Press($hwnd,$app.Id,'Shift+Tab')
+    Read-Focus 'Shift+Tab' $url 'Edit'
+}
 $app=if($de){Start-Editor $profile}else{Start-Editor ''}
 try {
     $null=$app.Handle
@@ -57,14 +148,17 @@ try {
     }until(($requests -gt $attempts -and $idle) -or (Get-Date) -ge $until)
     if($requests -le $attempts -or -not $idle){throw 'The manual release check did not finish through the refusing proxy'}
     $after=Wait-LabelText $app @($version) -Exact
+    $phase='checking keyboard navigation and localized accessible fields'
+    $navigation=@(Check-Navigation)
     $process=Get-CimInstance Win32_Process -Filter ('ProcessId='+$app.Id)
     if($process.ExecutablePath -ine $gui){throw 'Unexpected observed editor image'}
-    $evidence=@{saved=$env:IFW_TEST_LANGUAGE;profile=$profileSeen;selection=$observedChoice;state=$state;
+    $evidence=@{saved=$env:IFW_TEST_LANGUAGE;profile=$profileSeen;selection=$observedChoice;state=$state;navigation=$navigation;
+        consoleSession=[LanguageKeys]::WTSGetActiveConsoleSessionId();
         header=$initial;before=$before;after=$after;editor=$process.ExecutablePath;editorPid=$app.Id;
         session=$process.SessionId;userUiCulture=[Globalization.CultureInfo]::CurrentUICulture.Name;command=$process.CommandLine;initialRequests=$attempts;manualRequests=($requests-$attempts)}
     $phase='quitting the editor'
     Quit-Editor $app
-    $evidence | ConvertTo-Json -Compress
+    $evidence | ConvertTo-Json -Depth 5 -Compress
 }catch{
     $reason=$_.Exception.Message
     try {

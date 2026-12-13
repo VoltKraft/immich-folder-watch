@@ -403,6 +403,23 @@ portable archive. A new observer disc can retry in the same guest after a
 reported failure. The observer checks the original donor directory, settings
 file and database against its private fixture identity before reusing them.
 
+For both forms of the language trial, leave the local x64 console unlocked
+and the keyboard idle. In each editor the observer uses UI Automation to
+focus Overview while Settings is open. It sends Tab twice to reach Folders
+and Connection, then Space to open Connection. It focuses the Immich API
+URL field, sends Tab to the masked API key field and Shift+Tab back to the
+URL. Each input requires the original foreground window. No key value is
+entered or read. Compare the localized names, roles, password flags, focus
+and editor PID in each case's `navigation` array. The standalone result is
+in `native-com1-result.json`. The portable sign-in result is in
+`build-language.json`.
+
+The host requires both keyboard traces. For offline replay of archived
+language-only reports, pass `legacy=True` to `build_language.py`'s
+`verify` function. Those reports cover the earlier checks only. UI
+Automation focus and keyboard navigation leave screen-reader speech and
+IME input to separate native trials.
+
 Add `--check-realtime-history` to compare the two packaged workers on the
 same NTFS guest after the transfer checks. Each worker connects to a
 loopback Socket.IO fixture in its own temporary profiles. The host checks

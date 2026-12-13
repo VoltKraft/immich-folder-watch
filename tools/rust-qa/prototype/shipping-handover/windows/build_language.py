@@ -16,6 +16,8 @@ import threading
 
 HERE = Path(__file__).resolve().parent
 CASES = {'eN': ('English', 'Rust prototype version'), 'DE': ('Deutsch', 'Version des Rust-Prototyps')}
+LABELS = {'eN': ('Overview', 'Folders', 'Connection', 'Immich API URL', 'API key'),
+          'DE': ('Übersicht', 'Ordner', 'Verbindung', 'Immich-API-Adresse', 'API-Schlüssel')}
 
 
 class RefusingProxy(BaseHTTPRequestHandler):
@@ -34,7 +36,20 @@ def history(path):
                 for name in ('sync_entries', 'owned_albums', 'sync_account_status', 'sync_timestamp_repairs')}
 
 
-def verify(report, revision, login, exe_digest):
+def verify_navigation(case):
+    assert case['consoleSession'] == case['session'] > 0
+    overview, folders, connection, url, key = LABELS[case['saved']]
+    expected = [('Focus', overview, 'Button'), ('Tab', folders, 'Button'), ('Tab', connection, 'Button'),
+                ('Space', url, 'Edit'), ('Focus', url, 'Edit'), ('Tab', key, 'Edit'), ('Shift+Tab', url, 'Edit')]
+    for row, (action, name, kind) in zip(case['navigation'], expected, strict=True):
+        assert row['action'] == action and row['name'] == name and row['kind'] == 'ControlType.' + kind
+        assert row['pid'] == case['editorPid'] and row['masked'] is (name == key)
+        if action != 'Space':
+            assert row['focused'] is True
+
+
+def verify(report, revision, login, exe_digest, *, legacy=False):
+    """Only opt into legacy mode when replaying an archived language-only report."""
     assert re.fullmatch('[a-f0-9]{40}', revision) and report['revision'] == revision
     assert report['executableSha256'] == exe_digest and report['rows'] == {
         'sync_entries':4, 'owned_albums':2, 'sync_account_status':2, 'sync_timestamp_repairs':1}
@@ -51,6 +66,10 @@ def verify(report, revision, login, exe_digest):
         assert len(case['requests']) >= case['initialRequests'] + case['manualRequests']
         assert set(case['requests']) == {'api.github.com:443 none 403'}
         assert case['configFileId'] > 0 and re.fullmatch('[a-f0-9]{64}', case['unchangedConfigSha256'])
+        if legacy:
+            assert 'navigation' not in case and 'consoleSession' not in case
+        else:
+            verify_navigation(case)
     imported, explicit = cases
     assert '--profile' not in imported['command'] and '--profile' in explicit['command']
     assert explicit['profile'].casefold() in explicit['command'].casefold()
@@ -62,6 +81,8 @@ def verify(report, revision, login, exe_digest):
 def observe(exe, revision, output):
     import ctypes
     if (os.name != 'nt' or os.environ.get('USERNAME', '').lower() != 'ifw-ui'
+            or os.environ.get('COMPUTERNAME', '').upper() != 'IFW-DESKTOP-QA'
+            or platform.machine().upper() != 'AMD64' or ctypes.sizeof(ctypes.c_void_p) != 8
             or ctypes.windll.shell32.IsUserAnAdmin() or output.parent != Path('C:/ifw-ui')
             or not re.fullmatch('[a-f0-9]{40}', revision)):
         raise RuntimeError('Expected the disposable standard-user x64 desktop')
@@ -125,6 +146,7 @@ def observe(exe, revision, output):
                 reply = subprocess.check_output(['powershell.exe','-NoProfile','-ExecutionPolicy','Bypass','-File',ps],
                                                 env=trial_env, timeout=160, cwd=root)
                 case = json.loads(reply.decode('utf-8-sig'))
+                verify_navigation(case)
             finally:
                 proxy.shutdown()
                 thread.join()
