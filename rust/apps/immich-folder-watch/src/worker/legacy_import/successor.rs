@@ -462,18 +462,17 @@ mod tests {
         fs::create_dir(&target).unwrap();
         let alias = home.join("alias");
         #[cfg(unix)]
-        std::os::unix::fs::symlink(&target, &alias).unwrap();
+        let linked = std::os::unix::fs::symlink(&target, &alias).is_ok();
         #[cfg(windows)]
-        assert!(
-            std::process::Command::new("cmd.exe")
-                .args(["/d", "/c", "mklink", "/J"])
-                .arg(&alias)
-                .arg(&target)
-                .output()
-                .unwrap()
-                .status
-                .success()
-        );
+        let linked = std::process::Command::new("cmd.exe")
+            .args(["/d", "/c", "mklink", "/J"])
+            .arg(&alias)
+            .arg(&target)
+            .output()
+            .unwrap()
+            .status
+            .success();
+        assert!(linked, "could not create the unrelated directory link");
 
         let base = Directory::open_root(&home).unwrap();
         let stage_name = if cfg!(windows) {
