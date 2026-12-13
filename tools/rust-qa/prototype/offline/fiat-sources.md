@@ -29,11 +29,33 @@ python3 -IB "$qa/fiat_sources.py" --revision "$revision" \
   --link-archive "$run/archive.zip" --link-sha256 "$digest" "$area/archives"
 ```
 
-The [eight controls](fiat_sources_test.py) include a two-byte disassembly,
+The [eleven controls](fiat_sources_test.py) include a two-byte disassembly,
 missing instructions, substituted registers and bytes, ambiguous entries,
-a relocation, changed source ranges, unassigned notices and a changed
-SPDX conclusion. For the earlier `df8cb56f` control use the four shell
+a relocation, changed source ranges, unassigned notices, a changed
+SPDX conclusion and both generations of Fiat attribution. For the earlier
+`df8cb56f` control use the four shell
 variables from [run 49082288425](native-provenance.md#reproduce-the-comparison).
+
+## Fiat author list
+
+The original ring 0.17.14 crate contains `third_party/fiat/LICENSE`.
+It refers to an `AUTHORS` file absent from the crate. For a revision
+containing the [supplement](../../../../rust/audit/notices/ring-0.17.14-fiat-AUTHORS),
+the check requires the regular Git blob from
+[ring's Fiat directory](https://github.com/briansmith/ring/blob/2723abbca9e83347d82b056d5b239c6604f786df/third_party/fiat/AUTHORS).
+The 648 bytes have SHA-256
+`ad74c036a6afaedc418fed65f171c877c2f74a4c70938a03930aa11c98a20508`.
+The portable package's notice ZIP must include those exact bytes under
+`repository/rust/audit/notices/ring-0.17.14-fiat-AUTHORS` and assign
+that member to ring exactly once. Its digest appears in
+`packages.ring.notices.wholeFiles`. The crate's own
+`packages.ring.fiat.authorFilesInCrate` stays empty.
+
+The check reads the original package revision with Git replacement
+objects and lazy fetching disabled. A successful tree lookup with
+no such entry requires the historical notice set. A changed blob,
+symlink, Git read error or missing required package member fails the
+check. Both archived results below predate the supplement.
 
 ## Evidence and limits
 
@@ -81,7 +103,7 @@ The original crate is the source boundary. A clean checkout, upstream
 Fiat generator inputs, expanded headers and runtime use remain unverified.
 The [Perl regeneration check](assembly-regeneration.md) covers twelve
 other assembly inputs. The packaged `third_party/fiat/LICENSE` matches
-the original and refers to an `AUTHORS` file absent from this crate.
+the original.
 The check establishes the coverage of the existing selection rules.
 Completeness of upstream acknowledgements and redistribution review
 remain open. Both SPDX conclusions stay at `NOASSERTION`.

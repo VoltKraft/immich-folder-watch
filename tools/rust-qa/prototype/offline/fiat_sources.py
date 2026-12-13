@@ -18,6 +18,8 @@ finally:
     sys.path[:] = search
 
 OBJDUMP = Path('/usr/bin/objdump')
+AUTHORS = 'rust/audit/notices/ring-0.17.14-fiat-AUTHORS'
+AUTHORS_SHA256 = 'ad74c036a6afaedc418fed65f171c877c2f74a4c70938a03930aa11c98a20508'
 CRATES = {
     RING: dict(version='0.17.14', checksum='a4689e6c2294d81e88dc6261c768b63bc4fcdb852be6d1352498b114f61383b7'),
     SQLITE: dict(version='0.40.0', checksum='b06e69070b7e12262b0cd90832f0a7396f142a2b330181255562decf9f0c6215'),
@@ -35,7 +37,25 @@ NATIVE_NOTICES = {
 }
 
 
-def notice_set(package, files, record, notices):
+def fiat_authors(revision, notices):
+    """Derive the supplemental notice requirement from the package tree, even on a newer checkout."""
+    require(re.fullmatch('[a-f0-9]{40}', revision), 'Expected the original package revision')
+    git = ['git', '--no-replace-objects', '-C', portable.ROOT]
+    env = dict(PATH='/usr/bin:/bin', GIT_NO_LAZY_FETCH='1', GIT_ALLOW_PROTOCOL='',
+               GIT_CONFIG_GLOBAL='/dev/null', GIT_CONFIG_NOSYSTEM='1')
+    entry = subprocess.check_output([*git, 'ls-tree', '-z', revision, '--', AUTHORS], env=env, timeout=30)
+    member = 'repository/' + AUTHORS
+    if not entry:
+        require(member not in notices, 'Unexpected Fiat AUTHORS for the original package revision')
+        return {}
+    require(entry == f'100644 blob b67f8f97c1585893b44d009ee717b341f79d4ead\t{AUTHORS}\0'.encode(),
+            'Unexpected Fiat AUTHORS blob or mode')
+    data = subprocess.check_output([*git, 'cat-file', 'blob', revision + ':' + AUTHORS], env=env, timeout=30)
+    require(len(data) == 648 and sha(data) == AUTHORS_SHA256, 'Changed Fiat AUTHORS source')
+    return {member: data}
+
+
+def notice_set(package, files, record, notices, revision):
     """Reconstruct the complete per-crate attribution map, including headers and unlinked sources."""
     rule = provenance.source_notices
     prefix = f"crates/{package}-{CRATES[package]['version']}/"
@@ -50,6 +70,8 @@ def notice_set(package, files, record, notices):
             'Changed notice or source range selection for ' + package)
     complete.add('build.rs' if package == RING else 'sqlite3/sqlite3.h')
     originals = {prefix + name: files[name] for name in complete}
+    if package == RING:
+        originals.update(fiat_authors(revision, notices))
     excerpts = {}
     for path, row in ranges.items():
         excerpts.update(rule.excerpt_members(row, files[path]))
@@ -194,7 +216,8 @@ def verify(archives, revision, link_archive, link_sha256):
         version = CRATES[name]['version']
         record = manifest['packages'][f'{name} v{version}']
         files = provenance.unpack(raw, f'{name}-{version}')
-        packages[name] = dict(metadata(name, files, record, spdx), notices=notice_set(name, files, record, notices))
+        packages[name] = dict(metadata(name, files, record, spdx),
+                              notices=notice_set(name, files, record, notices, revision))
         if name == RING:
             members = receipt['packages'][name]['libraries'][CORE]['members']
             packages[name]['fiat'] = fiat(files, members, payload[WORKER], hosted)

@@ -1,5 +1,9 @@
-"""Small synthetic controls for the offline Fiat instruction and attribution checks."""
+"""Small offline controls for the Fiat instruction and attribution checks."""
+from pathlib import Path
+import subprocess
+import tempfile
 import unittest
+from unittest.mock import patch
 
 import fiat_sources as audit
 
@@ -65,7 +69,7 @@ class SourceTests(unittest.TestCase):
         self.record = dict(sourceAttributions=ranges, notices=list(self.notices))
 
     def check(self):
-        return audit.notice_set(audit.SQLITE, self.files, self.record, self.notices)
+        return audit.notice_set(audit.SQLITE, self.files, self.record, self.notices, 'a'*40)
 
     def test_full_selection_and_omitted_attribution(self):
         result = self.check()
@@ -100,6 +104,59 @@ class SourceTests(unittest.TestCase):
         row['licenseConcluded'] = 'MIT'
         with self.assertRaisesRegex(ValueError, 'declarations'):
             audit.metadata(audit.SQLITE, files, record, spdx)
+
+
+class AuthorsTests(unittest.TestCase):
+    def setUp(self):
+        self.data = (audit.portable.ROOT / audit.AUTHORS).read_bytes()
+        self.member = 'repository/' + audit.AUTHORS
+        self.files = {name: b'original' for name in audit.NATIVE_NOTICES[audit.RING] | {'build.rs'}}
+        self.names = {'crates/ring-0.17.14/' + path: data for path, data in self.files.items()}
+        # A bare object store has no working tree or index to supply the expected notice.
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.enterContext(patch.object(audit.portable, 'ROOT', root))
+        self.git('init', '--bare', '--quiet')
+
+    def git(self, *args, data=b''):
+        return subprocess.check_output(['git', '-C', audit.portable.ROOT, *args], input=data,
+                                       env={'PATH': '/usr/bin:/bin', 'GIT_CONFIG_GLOBAL': '/dev/null',
+                                            'GIT_CONFIG_NOSYSTEM': '1'}).decode().strip()
+
+    def tree(self, data, mode='100644'):
+        oid = self.git('hash-object', '-w', '--stdin', data=data)
+        kind = 'blob'
+        for name in reversed(Path(audit.AUTHORS).parts):
+            oid = self.git('mktree', data=f'{mode} {kind} {oid}\t{name}\n'.encode())
+            mode, kind = '040000', 'tree'
+        return oid
+
+    def check(self, revision, notices, assigned):
+        record = dict(sourceAttributions={}, notices=list(assigned))
+        return audit.notice_set(audit.RING, self.files, record, notices, revision)
+
+    def test_require_exact_authors_and_assignment_for_new_tree(self):
+        revision = self.tree(self.data)
+        complete = self.names | {self.member: self.data}
+        result = self.check(revision, complete, complete)
+        self.assertEqual(result['wholeFiles'][self.member], audit.AUTHORS_SHA256)
+        for notices, assigned in [(self.names, self.names), (complete, self.names),
+                                  (complete | {self.member: self.data[:-1]}, complete),
+                                  (complete, [*complete, self.member])]:
+            with self.assertRaisesRegex(ValueError, 'Incomplete package notices'):
+                self.check(revision, notices, assigned)
+
+    def test_old_tree_without_supplement_does_not_inherit_checkout_file(self):
+        revision = self.git('mktree')
+        result = self.check(revision, self.names, self.names)
+        self.assertNotIn(self.member, result['wholeFiles'])
+        with self.assertRaisesRegex(ValueError, 'Unexpected Fiat AUTHORS'):
+            self.check(revision, self.names | {self.member: self.data}, self.names)
+
+    def test_changed_source_and_symlink_are_not_historical_absence(self):
+        for data, mode in [(self.data[:-1], '100644'), (self.data, '120000')]:
+            notices = self.names | {self.member: data}
+            with self.assertRaisesRegex(ValueError, 'Unexpected Fiat AUTHORS'):
+                self.check(self.tree(data, mode), notices, notices)
 
 
 if __name__ == '__main__':

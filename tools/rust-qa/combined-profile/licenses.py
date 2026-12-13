@@ -6,6 +6,23 @@ from sources import HYPER_KEY, HYPER_ROOT, QA, ROOT, read, sha256, source_profil
 import source_notices
 import unix_adapter
 
+FIAT_AUTHORS = "rust/audit/notices/ring-0.17.14-fiat-AUTHORS"
+FIAT_AUTHORS_SHA256 = "ad74c036a6afaedc418fed65f171c877c2f74a4c70938a03930aa11c98a20508"
+
+
+def fiat_supplement(row, files):
+    """Bind the omitted authors list to the exact reviewed crate and its vendored Fiat sources."""
+    import hashlib
+    fields = sorted((p, digest) for p, digest in files.items() if p.startswith("third_party/fiat/"))
+    listing = "".join(f"{digest}  {path}\n" for path, digest in fields).encode()
+    if (row["version"] != "0.17.14"
+            or row["archiveSha256"] != "a4689e6c2294d81e88dc6261c768b63bc4fcdb852be6d1352498b114f61383b7"
+            or len(fields) != 10
+            or hashlib.sha256(listing).hexdigest() != "d77f26a8085301aa31b271d64d6995758003b141f32c26cd43bfa5bc6b4f31cf"
+            or sha256(ROOT / FIAT_AUTHORS) != FIAT_AUTHORS_SHA256):
+        raise ValueError("Changed ring or Fiat attribution requires review")
+    return {FIAT_AUTHORS: FIAT_AUTHORS_SHA256}
+
 # Exact alternatives in the reviewed GUI archives. Preserve cumulative terms and file-level additions.
 GUI_BRANCH = {
     **dict.fromkeys(("MIT", "MIT OR Apache-2.0", "Apache-2.0 OR MIT", "MIT/Apache-2.0", "Apache-2.0/MIT",
@@ -68,6 +85,8 @@ def inventory(rows, vendor, staged, text):
             raise ValueError(f"Conflicting prior license selection in {prefix}")
         row["selected"] = next(iter(selects)) if selects else GUI_BRANCH[row["declared"]]
         row["supplementalNotices"] = {path: sha256(ROOT / path) for path in supplements(name)}
+        if name == "ring":
+            row["supplementalNotices"].update(fiat_supplement(row, files))
         if not row["notices"] and not row["supplementalNotices"]:
             raise ValueError(f"Missing original or supplemental notice for {prefix}")
         if name in text["trees"]:
@@ -98,7 +117,7 @@ def inventory(rows, vendor, staged, text):
     record = {"packages": rows, "fonts": fonts, "originalNoticeFiles": {
             **{"rust/" + f["path"]: f["sha256"] for f in read(ROOT / "rust/audit/gui-inputs.json")["files"]
                if Path(f["path"]).suffix not in {".ttf", ".otf"}},
-            **text["noticeFiles"]}}
+            **text["noticeFiles"], FIAT_AUTHORS: FIAT_AUTHORS_SHA256}}
     source_notices.complete_inventory(record, [vendor.parent.parent / "cache" / vendor.name])
     adapter = next(row for row in rows if "registryCorrection" in row)
     for change in adapter["compilerTree"]["transformations"]:

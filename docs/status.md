@@ -3155,6 +3155,24 @@ retained the original. The four disk-full cases passed again.
 | `return-scope-01/result.json` | `26596e620b35eac73bee2c7e210b885dfbda3894931d731cfdd58655d91729db` |
 | `return-scope-01/run/desktop-export.json` | `ad34765a0695ed68d8cca1ff130b5aa2ed2a3f9600e8372421267f7cd4b25877` |
 
+### Fiat source attribution for the next private packages
+
+All ten archived files matched the corresponding Git blobs in
+[ring's Fiat directory](rust/rw02-combined-notices.md#fiat-authors-for-ring-01714).
+The earlier notice inventories omitted the list referenced in its
+license. Adding the matched authors as a separate notice changes
+the supplemental file count from 19 to 20. Removing the two new
+entries from the regenerated inventory reproduced the previous
+inventory digest. The compiler source trees, locks and all four
+target graphs were unchanged.
+
+The second offline resolution passed with profile SHA-256
+`da6d8a81ec889b35f4b7e2462f740c6db284a68e4c72bd28a6888f4bcafceccd`.
+All 18 combined-profile controls and 11 Fiat tests passed. The two
+historical comparisons retained their original receipt hashes.
+Verify the new packages and their own linker evidence before
+drawing conclusions about shipped files. RI-AC09 remains open.
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

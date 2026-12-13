@@ -74,6 +74,31 @@ three reconstructed packages also identify their reviewed source trees.
   retention by the final installed executable requires separate evidence.
   [Original ring crate](https://static.crates.io/crates/ring/ring-0.17.14.crate).
 
+## Fiat authors for ring 0.17.14
+
+The [source archive](https://static.crates.io/crates/ring/ring-0.17.14.crate)
+has SHA-256 `a4689e6c2294d81e88dc6261c768b63bc4fcdb852be6d1352498b114f61383b7`.
+Its Fiat license refers to an omitted AUTHORS file. The crate's Git
+metadata marks the checkout dirty. To identify the matching directory,
+we compared the Git blob of every one of the ten archived Fiat files
+with the [original ring tree](https://github.com/briansmith/ring/tree/2723abbca9e83347d82b056d5b239c6604f786df/third_party/fiat).
+All ten matched, including both x64 assembly files and the license.
+The directory tree ID is `aea79c24b8d21642b76c2820d71f6a7c34fb9afb`.
+
+The [ring list](https://github.com/briansmith/ring/blob/2723abbca9e83347d82b056d5b239c6604f786df/third_party/fiat/AUTHORS)
+matches the [BoringSSL import](https://boringssl.googlesource.com/boringssl/+/33d1049b1f730d2725bb09b2256fd5fe4c46b17e/third_party/fiat/AUTHORS)
+and [Fiat-Crypto authors](https://github.com/mit-plv/fiat-crypto/blob/6ccc6638716d4632304baf1adbb5c47c3a12ea6f/AUTHORS).
+The [separate notice](../../rust/audit/notices/ring-0.17.14-fiat-AUTHORS)
+retains all 648 bytes. The [inventory check](../../tools/rust-qa/combined-profile/licenses.py)
+pins its digest and the source archive. It hashes the ten sorted
+`<sha256>  <relative path>\n` records from the vendor checksums and
+requires `d77f26a8085301aa31b271d64d6995758003b141f32c26cd43bfa5bc6b4f31cf`.
+
+The [offline package comparison](../../tools/rust-qa/prototype/offline/fiat-sources.md#fiat-author-list)
+uses the original revision for each package. Earlier packages retain
+their original inventory. The source matches establish attribution
+provenance. The SPDX conclusion remains open.
+
 ## Offline generation and checks
 
 The generator requires Python 3.11 or later, Git, the native revision in
