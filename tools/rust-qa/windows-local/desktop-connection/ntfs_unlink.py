@@ -55,10 +55,12 @@ LINK_TESTS = {
 }
 # Preserve interrupted settings in an unopened import after a second donor change.
 SAVE_CHANGED_REVISIONS = {
+    'b38fec328663985b84575b55d61cb08c5c904332',
     '1782c07f84f89d880aa7639234373b7d5db6f225',
 }
 # The WAL comparison supplements the standalone control for the listed revisions.
 WAL_IMPORT_REVISIONS = {
+    'b38fec328663985b84575b55d61cb08c5c904332',
     '1782c07f84f89d880aa7639234373b7d5db6f225',
     '600e58ab6a2d083fbb72faaf840f9a3d32cbd976',
     '9ada748036edc4e6d6feb8ef838fb05e4ac2767f',
@@ -66,6 +68,7 @@ WAL_IMPORT_REVISIONS = {
 }
 # Pin the package commit after it is built. Keep older results on their original plan.
 LARGE_IMPORT_REVISIONS = {
+    'b38fec328663985b84575b55d61cb08c5c904332',
     '1782c07f84f89d880aa7639234373b7d5db6f225',
     '600e58ab6a2d083fbb72faaf840f9a3d32cbd976',
     '9ada748036edc4e6d6feb8ef838fb05e4ac2767f',

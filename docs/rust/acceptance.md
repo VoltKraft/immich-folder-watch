@@ -30,6 +30,11 @@ remain available for follow-up.
 
 ## Candidate build evidence
 
+The [next package inputs at b38fec32](../status.md#local-tests-and-package-inputs-at-b38fec32)
+include the [REUSE declaration and revised source credits](rw02-combined-notices.md#reuse-metadata-and-additional-author-comments).
+The local tests passed. Verify the four new packages before updating
+the target table. The following evidence belongs to earlier packages.
+
 All [four builds at 1782c07f](candidate-artifacts.md#keep-interrupted-settings-during-handover-at-1782c07f)
 passed. The [archive and package comparisons](../status.md#package-checks-at-1782c07f)
 and the [first native Linux desktop checks](../status.md#native-linux-desktop-and-folders-at-1782c07f)
@@ -54,8 +59,12 @@ and [four queued restarts](../status.md#gnome-quit-during-a-queued-restart-at-17
 passed. The Linux worker passed the
 [interrupted membership cases](../status.md#interrupted-removal-of-album-membership-at-1782c07f)
 and [signed comparisons and earlier queues](../status.md#signed-comparisons-and-earlier-queues-at-1782c07f).
-UDisks refused loop setup for the private ext4 test image.
-Persistence across a native unmount remains open on this revision.
+UDisks refused loop setup on the host. A [native x64 guest](../status.md#native-ext4-remount-in-an-isolated-guest-at-1782c07f)
+passed the ext4 detach and remount as root. The [GNOME rollback trials](../status.md#gnome-membership-and-rollback-journals-at-1782c07f),
+[library mirrors](../status.md#gnome-library-mirrors-and-filename-controls-at-1782c07f),
+[additional transfer checks](../status.md#additional-linux-transfer-and-inventory-checks-at-1782c07f)
+and [divergent transfer histories](../status.md#independent-transfer-histories-at-1782c07f)
+passed.
 
 The [Linux x64 worker at 1782c07f](../status.md#large-imports-and-combined-recovery-at-1782c07f)
 passed the twenty recovery cases, including all four combinations that

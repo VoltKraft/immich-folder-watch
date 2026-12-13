@@ -277,6 +277,17 @@ class Unlink(unittest.TestCase):
                     self.assertNotIn('restartSha256', receipt)
                     self.assertNotIn('ntfs_restart.py', files)
 
+    def test_changed_save_revisions_require_both_large_imports_and_link_recovery(self):
+        for revision in ('1782c07f84f89d880aa7639234373b7d5db6f225', 'b38fec328663985b84575b55d61cb08c5c904332'):
+            with self.subTest(revision=revision):
+                self.assertIn(revision, trial.SAVE_CHANGED_REVISIONS)
+                self.assertIn(revision, trial.WAL_IMPORT_REVISIONS)
+                self.assertIn(revision, trial.LARGE_IMPORT_REVISIONS)
+                self.assertEqual(trial.BACKUP_PLANS[revision], trial.BACKUP_TESTS | trial.LINK_TESTS)
+        previous = '600e58ab6a2d083fbb72faaf840f9a3d32cbd976'
+        self.assertIn(previous, trial.WAL_IMPORT_REVISIONS)
+        self.assertNotIn(previous, trial.SAVE_CHANGED_REVISIONS)
+
     def test_first_backup_controls_and_link_recovery_require_separate_native_results(self):
         for revision, plan in trial.BACKUP_PLANS.items():
             inputs, desktop, result = synthetic_result(guards=True)

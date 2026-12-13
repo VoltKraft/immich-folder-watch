@@ -122,10 +122,16 @@ class ChangedDonor(unittest.TestCase):
             old = fresh(dict(sourceRevision='9ada748036edc4e6d6feb8ef838fb05e4ac2767f'), 123, None, saved)
             self.assertEqual(old, dict(selection='A'))
             self.assertFalse(seen)
-            for _ in range(2):
-                result = fresh(dict(sourceRevision='600e58ab6a2d083fbb72faaf840f9a3d32cbd976'), 123, None, saved)
-                self.assertEqual(result['changedDonor']['mappings'], [4, 3, 4])
-        self.assertEqual(phases, ['ordinary', 'ordinary', 'changed'])
+            self.assertEqual(phases, ['ordinary'])
+            for revision in ('600e58ab6a2d083fbb72faaf840f9a3d32cbd976', '1782c07f84f89d880aa7639234373b7d5db6f225',
+                             'b38fec328663985b84575b55d61cb08c5c904332'):
+                with self.subTest(revision=revision):
+                    seen.clear()
+                    phases.clear()
+                    for _ in range(2):
+                        result = fresh(dict(sourceRevision=revision), 123, None, saved)
+                        self.assertEqual(result['changedDonor']['mappings'], [4, 3, 4])
+                    self.assertEqual(phases, ['ordinary', 'changed'])
 
     def test_changed_donor_requires_two_offers_and_the_new_selection_after_restart(self):
         module = runpy.run_path(str(Path(__file__).with_name('verify_fresh_handover.py')))
@@ -138,9 +144,9 @@ class ChangedDonor(unittest.TestCase):
         repeat = dict(selection=a, loginShortcut=dict(target='app.exe'))
         report = dict(source='source', sourceRevision='0'*40, repeat=repeat)
         self.assertIsNone(verify(report, latest))
-        report['sourceRevision'] = sorted(revisions)[0]
-        with self.assertRaises(AssertionError):
-            verify(report, latest)
+        for revision in sorted(revisions):
+            with self.subTest(revision=revision), self.assertRaises(AssertionError):
+                verify(dict(report, sourceRevision=revision), latest)
         ui = dict(exit=0, hwnd=1, startupLinks=[])
         prompt = dict(source='source', confirm='keep', previous=a['path'], destination=b['path'])
         kept = dict(ui, beforeKeep=0, beforeImport=0, review='updated', prompt=prompt)
@@ -160,7 +166,10 @@ class ChangedDonor(unittest.TestCase):
                        sourceRowsSha256=hashlib.sha256(json.dumps(latest, sort_keys=True).encode()).hexdigest(),
                        loginShortcut=login, retiredLogin=cleanup)
         repeat['changedDonor'] = changed
-        self.assertEqual(verify(report, latest)['preservedDirectory'], 1)
+        for revision in sorted(revisions):
+            with self.subTest(revision=revision):
+                self.assertEqual(verify(dict(report, sourceRevision=revision), latest)['preservedDirectory'], 1)
+        report['sourceRevision'] = 'b38fec328663985b84575b55d61cb08c5c904332'
         for obj, change in [(changed, dict(uploadedBodies=1)), (kept, dict(beforeKeep=1)),
                             (accepted['prompt'], dict(previous=a['path'])), (changed, dict(sourceRowsSha256='9'*64)),
                             (opened['watcher'], dict(command=a['path']+' '+a['selection'])),

@@ -1,8 +1,9 @@
 # Project Status
 
-## Local candidate verification on 2026-12-13
+## Local candidate verification on 2026-12-13 and 2026-12-14
 
-Current package [1782c07f](rust/candidate-artifacts.md#keep-interrupted-settings-during-handover-at-1782c07f)
+The [next package revision](#local-tests-and-package-inputs-at-b38fec32)
+is `b38fec32`. The [previous package](rust/candidate-artifacts.md#keep-interrupted-settings-during-handover-at-1782c07f)
 includes the [large import and settings recovery corrections](#large-imports-and-combined-recovery-at-1782c07f).
 See the [current acceptance record](rust/acceptance.md#candidate-build-evidence)
 for outstanding work. The chronological record below keeps older results
@@ -7229,6 +7230,60 @@ the guest powered off. The host desktop permission remains untested.
 | `ext4-guest-01/result.json` | `24b261da02e1ad4306ffb05d9b5ffa9c8e07ac17f1ca3ede50278239a6a03cf3` |
 | `ext4-guest-02/receipt.json` | `b7364b79221071cf88bb388a208ce5e65d99106e8c06f3c81ddbd68e1ed0dee7` |
 | `ext4-guest-02/result.json` | `e665b087534236c61aa9a7037528936d4276293d439eeba445dd6f500dfdfea2` |
+
+### GNOME library mirrors and filename controls at 1782c07f
+
+The private Immich and GNOME comparison passed for the offline
+membership change with an upload inbox, the [literal Linux names](../tools/rust-qa/prototype/README.md#backslashes-in-linux-album-directories)
+and five library mirror cases. The literal names retained all five
+IDs, with no repeat transfers after restart. Running the historical
+`--named-mirror explained` against this package timed out while waiting
+for the old refusal. That command belongs to `18f3d65`. The current
+procedure uses `--named-mirror linux-backslash`.
+
+The ordinary mirror, the 513-directory variant and the activity check
+each reopened four mappings without repeating a transfer. The two
+separator names and their controls retained five mappings. The
+reserved-title check recovered three rows and both sessions quit
+normally.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `gnome-offline-upload-removal-01/result.json` | `cc1e7f1a83ea3297ff8237fa7e22f4dbb502d3a5bd3dd24d3c663b81d94b40d9` |
+| `gnome-linux-backslash-01/result.json` | `0a0355bdbc5e5b69ace797149abf1c9797953ac0dd19e51a2d618d092b9da4d6` |
+| `gnome-library-mirror-01/result.json` | `66d08795e00a0e1ecf0973f2c6d04425947d1a7db4b66a40025c74b8fce7912f` |
+| `gnome-library-many-01/result.json` | `556cba26681cc4ce0b9a6c0937f302872d22546271d9643bf3cdab862380dad2` |
+| `gnome-library-reserved-01/result.json` | `c214afcb832f542873406dd170a505f43d602b0b6400c3a2da7e5c985a14d15b` |
+| `gnome-library-separators-01/result.json` | `9fd00a435676bbc53a9dc65fc96af54197c36db1be63a2a899e7105df3d046dc` |
+| `gnome-library-activity-01/result.json` | `7c76276080be6f449f8c108add1a8549870e3546b8403c6f907b622f18def533` |
+
+### Local tests and package inputs at b38fec32
+
+The [Windows packages](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49176426708),
+[Linux packages](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49176430339)
+and [Windows workspace](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49176423225)
+were requested from `b38fec328663985b84575b55d61cb08c5c904332`.
+The Rust application and desktop sources are unchanged from `1782c07f`.
+The [notice contents](#reuse-declaration-and-author-credits-after-1782c07f)
+changed. The new evidence directory is
+`artifacts/rust/prototype/b38fec328663985b84575b55d61cb08c5c904332/local-1214/`.
+
+Format, Clippy, 494 workspace tests outside safe-fs, 29 handle tests,
+46 other isolated filesystem tests, 106 desktop tests and both pairs
+of private TLS checks passed. Clippy reported dependency warnings in
+hyper-util and egui. The desktop built locally. The NTFS and guided
+second-import lists now require the same cases for this revision.
+All 38 focused Windows driver tests passed. These checks do not
+establish installed behavior.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `desktop-dev-01/test.log` | `17449cd1a925dbc3e61aab81ea3440b3b161399b2c066c90eb49443373877800` |
+| `retained-dev-01/local-worker/tests.log` | `53f13eac27bfbed0aacfac1ec0e99da43903fd513e1172f79505e5bde7af5854` |
+| `retained-dev-01/local-worker/fix71-handles.log` | `3ad21d8d0240639e458f2ac2ad9f893d0f935215132dd48dbe06386bf6ed1d9d` |
+| `retained-dev-01/local-worker/fix71-safe_fs.log` | `ed088b5f051d973dbcb64db6348bc47fe350c12079d68930373573c221c31ef9` |
+| `retained-dev-01/local-worker/tls-trusted/result.json` | `01b3c7e365d3c7e2d3c1056cb9bb8c6bdc503aec432c73f9d41ef501b4821664` |
+| `retained-dev-01/local-worker/tls-untrusted/result.json` | `3c14d901536cd4aa021aca2a3022a7a551fcb2c8f40b70e99be02b61786d0142` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
