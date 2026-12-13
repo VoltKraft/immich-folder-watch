@@ -1380,6 +1380,129 @@ analysis budget as the Windows target. Extraction, coverage queries,
 the security suite and finding checks are unchanged. The earlier proxy
 and loopback findings remain open.
 
+### Offline reconstruction on Windows and Linux
+
+The [x64 MSI with the first Rust process guard](rust/candidate-artifacts.md#first-installer-with-the-rust-process-guard-at-77569b9f)
+was linked again on the local Windows Server 2025 x64 VM. The fresh
+guest used the authenticated installation media, 3 GiB RAM, an
+encrypted disk without a backing image, no network adapter and the
+standard desktop account. It reproduced both the 0.2.1948 installer
+(`dddad1ebb502ba5a7a04de39d2ae3803ab03faa85c19eb9f78692c53c6523cf7`)
+and its build receipt
+(`6393ef9dac0f482902bc1364aca449f07ff4fb53fff5a84b0b1605523702886a`).
+This run used the original portable ZIP as an input. Recompiling its
+Rust binaries is a separate check. Windows shut down normally. The
+test disk and its key were removed. The host storage error counters
+did not change. The local `77569b9f` record at
+`local-1213/checks/msi-offline-guest-01/verified.json` has SHA-256
+`298986d42e8baf0f6aaaf97821d40726fb0488e8e5bf36dbe10edba8754e17dd`.
+
+The [Ubuntu x64 archive replay](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49065117098)
+reproduced the portable tarball, Flatpak and Flatpak receipt from the
+archived inputs of `dab7a4d5`. Independent local OSTree verification
+checked 13 packaged files, 1,809 notice records, 346 Cargo packages,
+460 SPDX packages and five font records. The local
+`local-1213/checks/independent-inventory.json` has SHA-256
+`9c25b5731a3a95690b9f742d05c8dccb2c4b70037f48f74d5e0a271783051993`.
+The [native object comparison](../tools/rust-qa/prototype/offline/linked-objects.md)
+traced 1,965 retained SQLite and ring code sections in the older
+`9b4e8e5` worker. The original LLD inputs matched the static objects.
+100,180 relocation bytes remain outside the byte comparison. The
+later packages require their own capture and licensing review.
+
+### Concurrent first imports at 63f54660
+
+The [Linux x64 package](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49065229293)
+passed the existing profile, interrupted reservation and WAL comparisons
+with the `448d53b9` and `0bbaf0d7` controls. Independent review then
+identified two additional failures. With the first copy still staged
+and no claim, an ordinary open occupied either the default destination
+or a child of a manually chosen destination. The staged copies and
+the shipping donors survived.
+
+In the [live first registration comparison](../tools/rust-qa/prototype/shipping-handover/README.md#lose-the-first-registration-during-an-upload),
+the private loopback server held the first synthetic upload. With just
+`installed-profile-v1.json` temporarily unavailable, the packaged worker
+offered another first import from the same donor. Two different processes
+then held the two writer locks and submitted the same original. The
+observer stopped the competing process before acknowledgement. The
+server acknowledged one body. No second stored asset was demonstrated.
+This rules out using `63f54660` as a release candidate.
+
+At `f25afd81` the first import persists a second record before publication.
+It can veto a conflicting selection. Only the original registration can
+admit a writer. With both files unavailable, the visible imported directory
+still blocks a second switch in the same data home. Recovery of an older
+copy with all registration records lost and its data home moved elsewhere
+remains outside this observation.
+
+The debug worker at SHA-256 `9fcd763bf9263f2b015f01f7e43df3285c485de05d926c7f8e8191c6aa8c2a46`
+sent exactly one body. It refused selection, automatic startup, an offer,
+a child and a competing import while the first registration was missing.
+An independent profile still opened. With only the second record missing,
+the original registration still selected the right profile. After restoring
+both files and accepting the original request, a cold scan saw one unchanged
+file and retained its account time. Both failed directory flushes resumed
+the original stage. The two manual destinations passed. All 42 worker
+tests and Clippy passed.
+
+The same worker and packaged editor passed both guided imports with the
+signed .NET fixture on GNOME. On restart four files were unchanged and no
+transfers were pending, failed or repeated. The Windows handover observer
+has 14 new refusal checks. Its 19 local suite tests passed. Native NTFS
+and packaged confirmation of the fix remain open.
+
+| Evidence under `63f54660` in `local-1213/checks/` | SHA-256 |
+| --- | --- |
+| `successor-flush.json` | `b140c44f3d611b87aaaf06d2cba7475692919449b74562e9f377d44c8636baf2` |
+| `successor-wal.json` | `bb7eeb88a97f4543214fe133f6e558f23c015c959c01779e0d3374de3d4e1e2d` |
+| `first-claim-control-3/held.json` | `a833717230adac03b9ce1056ad7a70ceac265464b9b6902bd9d63f74a35d20b1` |
+| `first-claim-fixed-2/held.json` | `2b4c71ca104eb556309000ae2c3860b876834a5e512bcb78477440989392dcb7` |
+| `first-repair/successor-flush.json` | `7d7570eb13e4377ce4a9338c186da3cec8de0cba09bb6d3cbfbe44b64eb9008a` |
+| `first-repair/successor-wal.json` | `c7891a845e4cde64beb8b8189b07fbc3033989a876aac7a739385f79e4165082` |
+| `guided-first-fix-01/result.json` | `db64aac92200d34d03ec96c4d31471982191d5e72ef58c9fb90fbe453c51f62a` |
+
+### Installed GNOME and package comparison at 63f54660
+
+Both [MSI and Flatpak pairs](rust/candidate-artifacts.md#first-registration-control-at-63f54660)
+built and passed their inventories. All 20 archived packages and test
+inputs matched their Actions digests. Both process guards reproduced
+byte for byte. The independent x64 Flatpak reimport confirmed 13 files,
+1,809 original notice records, 346 Cargo packages, 460 SPDX packages
+and five font records. The Windows source archive passed offline source
+replay on Linux. Matching the native Windows binaries remains separate.
+
+The installed [GNOME comparison](../tools/rust-qa/performance/product/README.md)
+used signed 3.0.4 and the unmodified `63f54660` Flatpak on the same
+isolated Xwayland display with no concurrent VM, build or large
+download. Both evidence manifests verified. Ten of eleven limits
+passed. At p95, closing during an inventory took 33.011 ms against
+24.867 ms. Reopening took 15.492 ms against 30.869 ms. Startup took
+309.971 ms. Median RSS was 137.617 MiB in both states. Hidden and
+visible idle used 0.133% and 0.067% of one core. Neither state recorded
+damage or rendering at rest. The session bus reported exhausted inotify
+capacity, with no missing measurements.
+
+At `c3004eee` an Xlib or Xcb window uses Mailbox presentation when
+its selected adapter offers that mode for the actual surface. X11
+keeps its window and Wayland still recreates the hidden surface.
+All 79 desktop tests and Clippy passed. The private development pair
+passed 24 Xwayland close and tray Open cycles. Repeat the installed
+measurement on a fresh package with the same cadence and limits.
+
+The [Linux and Windows CodeQL reports](rust/acceptance.md#linux-digest-proxy-findings)
+were verified against the source tree. The strengthened HTTP test used
+two loopback listeners and made both connections to the same proxy
+port. It rejected HTTP with the exception disabled. The Linux gate at
+`63f54660` still reports three findings.
+
+| Evidence under `63f54660` in `local-1213/checks/` | SHA-256 |
+| --- | --- |
+| `independent-inventory.json` | `5bb600dd60c249c12bfb61e156b68072a4e418dab9443b7aa9c69e4243cb3dd1` |
+| `gnome-budget/probe-pair-01/result.json` | `2ea8f96dea5f5059f3fa90c11815fd4030725d12d159c0c159cfab8a0d1d224c` |
+| `close-mailbox-01/result.json` | `6ccf2e1fe6f034b458edff6b7c3155e03545c7787fc0daf792748aac0f9b2606` |
+| `http-revised/replay.trace` | `7c963aa7e47b049536731d3f7d3da9dfbcf58d113cac3da6ea265790d029cbe9` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

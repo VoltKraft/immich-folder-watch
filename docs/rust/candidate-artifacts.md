@@ -1,5 +1,28 @@
 # Private Rust candidate artifacts
 
+## First registration control at 63f54660
+
+The [Windows](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49065229277)
+and [Linux](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49065229293)
+jobs passed at `63f546602b673800b9d31085280aeb6a538350cf`.
+All [20 original archives](candidate-63f54660.sha256) matched Actions.
+Both MSI inventories and both Flatpak reimports passed. Both process
+guards reproduced. The x64 MSI payload matched the portable ZIP. Four
+altered inventories failed. Independent x64 OSTree verification matched
+the 13 installed files and nested notices. Use these packages to
+reproduce the [competing import](../status.md#concurrent-first-imports-at-63f54660).
+
+| Private package | SHA-256 |
+| --- | --- |
+| Windows x64 MSI 0.2.1978 | `6786a6978ede78a238076ec4f1b2ef572b7414b3e3c8393e23971d47acf52cb2` |
+| Windows ARM64 MSI 0.2.1978 (experimental) | `8526aa2976ac6ff62241ae46afaa71206a4555f874d01bdf01489463902f483a` |
+| Linux x64 Flatpak | `e2ee201b604042f383d39c4ca35d8c3b9caf909dca30ecadc106847144193f6e` |
+| Linux ARM64 Flatpak (experimental) | `de56a44e07ce60e6101110e139cc0061d718a2c6c07fdcdb9983e9e2a6175bc5` |
+
+The [Windows x64 workspace](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49065288469/artifacts/16655823703)
+matched SHA-256 `c941f0b9e9bd41d0ab16cbedaf54654b016dea86bd736773ce03680f019258e6`.
+The portable ZIP matched `dda74bf5c5a36085a0df2adbca486fba20499ecdb571d073c7113fe08583ca12`.
+
 ## Import interruption control at dab7a4d5
 
 The [Windows](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49061683255)

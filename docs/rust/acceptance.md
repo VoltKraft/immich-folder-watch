@@ -19,8 +19,8 @@ establish that the Rust release package built successfully.
 
 | Experimental target | Required build | Rust release evidence |
 | --- | --- | --- |
-| Windows ARM64 | ARM64 MSI | [Private build and inventory](candidate-artifacts.md#import-interruption-control-at-dab7a4d5) passed at `dab7a4d5` |
-| Linux ARM64 | aarch64 Flatpak | [Private build and reimport](candidate-artifacts.md#import-interruption-control-at-dab7a4d5) passed at `dab7a4d5` |
+| Windows ARM64 | ARM64 MSI | [Private build and inventory](candidate-artifacts.md#first-registration-control-at-63f54660) passed at `63f54660` |
+| Linux ARM64 | aarch64 Flatpak | [Private build and reimport](candidate-artifacts.md#first-registration-control-at-63f54660) passed at `63f54660` |
 
 Keep ARM64 test failures, unavailable environments and untested behavior
 visible as diagnostics. They do not block release on their own. Never
@@ -29,6 +29,14 @@ native acceptance. The [Windows ARM64 observations](#deferred-windows-arm64-test
 remain available for follow-up.
 
 ## Candidate build evidence
+
+The [four packages at 63f54660](candidate-artifacts.md#first-registration-control-at-63f54660)
+are controls. The [competing writer trial](../status.md#concurrent-first-imports-at-63f54660)
+failed on the packaged worker. The fix at `f25afd81` passed locally
+with one upload and one retained mapping. Both x64 packages still need
+verification. The installed Linux x64 close latency exceeded its p95
+budget. The [Windows MSI and Ubuntu reconstruction](../status.md#offline-reconstruction-on-windows-and-linux)
+cover earlier revisions and different build stages.
 
 Keep `dab7a4d5` as a control. Two [further interruptions](../status.md#two-further-import-interruptions-at-dab7a4d5)
 allowed an independent child profile to occupy a reserved name. The
@@ -2657,6 +2665,17 @@ original report is
 [Windows x64 compiler archives](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46257896577).
 
 #### Linux Digest proxy findings
+
+At [63f54660](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49065233190)
+the revised memory allowance let both scans complete 40 queries over
+241 verified sources. The [Linux result](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49065233190/artifacts/16655474634)
+reported the two protocol hashes and one synthetic HTTP target. The
+[Windows result](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49065233190/artifacts/16656780072)
+had no findings. Both SARIF files and source hashes matched. The test
+at `6000d688` now requires both attempts to reach the proxy and a
+separate listener to receive no direct connection. All 52 HTTP tests
+passed in an isolated loopback namespace. Recheck both reports on the
+next revision. The production Digest compatibility decision stands.
 
 At [`182d21a4`](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49001738053)
 both configurations completed 40 queries over 240 files. The Rust tree

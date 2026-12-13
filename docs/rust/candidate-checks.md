@@ -1,5 +1,14 @@
 # Private x64 candidate checks
 
+Use the [0.2.1978 packages](candidate-artifacts.md#first-registration-control-at-63f54660)
+as controls. The x64 ProductCode is `{5A3C51E0-7BCC-5B98-BD65-168DC6F27D7C}`.
+For the [first registration comparison](../../tools/rust-qa/prototype/shipping-handover/README.md#lose-the-first-registration-during-an-upload),
+check two competing uploads on the original Linux worker and only one
+on the replacement. Check both file IDs and 14 refusals in the
+[Windows repeat handover](../../tools/rust-qa/prototype/shipping-handover/windows/README.md#missing-first-receipt-with-a-local-reservation).
+Repeat the [GNOME comparison](../../tools/rust-qa/performance/product/README.md)
+without other builds or a running guest. Keep the existing thresholds.
+
 Use the [0.2.1965 packages](candidate-artifacts.md#import-interruption-control-at-dab7a4d5)
 to reproduce the two [interrupted imports](../status.md#two-further-import-interruptions-at-dab7a4d5).
 On the replacement worker, repeat the [Linux flush and WAL trials](../../tools/rust-qa/prototype/shipping-handover/README.md#import-an-updated-net-profile-on-gnome)
