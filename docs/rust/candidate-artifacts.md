@@ -1,5 +1,26 @@
 # Private Rust candidate artifacts
 
+## Tray restart and Quit at `6d89e7d4`
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49124042397)
+and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49124045202)
+produced both MSI and Flatpak pairs at `6d89e7d45497f7c485250cc57811d31cc8cd56e1`. All [20 original archives](candidate-6d89e7d4.sha256)
+matched Actions. The first x64 run hit a registry rate limit fetching
+PostgreSQL after packaging. The [second Linux run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49125528632)
+supplied only the isolated Immich reports. Both recorded the original
+packaged worker's SHA-256. Both GNOME jobs passed in the first run.
+The x64 MSI ProductCode is `{4AE44013-E15C-5450-8719-F7636F4194A2}`.
+The editor processes queued commands before starting a replacement
+watcher when an upload finishes during a tray restart.
+
+| Private package | SHA-256 |
+| --- | --- |
+| Windows x64 portable ZIP | `c5ce2ce16b8d78cc97efbec1728bca09daea8bf61b0a53b04272b2c7ce7fd052` |
+| Windows x64 MSI 0.2.2079 | `9f0f98d88a82a4e2a241e463c921f431224718429c3c1255a6089bb108dae039` |
+| Windows ARM64 MSI 0.2.2079 (experimental) | `78c592d83a567a0c9c1580593949c47a6a59de5c12110c4436ad1ed45e9d43fa` |
+| Linux x64 Flatpak | `47cf21f527b3455e7166854a1f15febcb03dc25e6247ad0e1ac1f3c0970867f9` |
+| Linux ARM64 Flatpak (experimental) | `3c0f3dfecf64cf2f6e0e97e687f9d5c4fa5c0ff426bae28f11c2c313531b0519` |
+
 ## Large import recovery at `659dcc94`
 
 The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49117965633)

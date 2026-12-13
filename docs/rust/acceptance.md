@@ -19,8 +19,8 @@ establish that the Rust release package built successfully.
 
 | Experimental target | Required build | Rust release evidence |
 | --- | --- | --- |
-| Windows ARM64 | ARM64 MSI | [Private build](candidate-artifacts.md#large-import-recovery-at-659dcc94) passed at `659dcc94` |
-| Linux ARM64 | aarch64 Flatpak | [Private build](candidate-artifacts.md#large-import-recovery-at-659dcc94) passed at `659dcc94` |
+| Windows ARM64 | ARM64 MSI | [Private build](candidate-artifacts.md#tray-restart-and-quit-at-6d89e7d4) passed at `6d89e7d4` |
+| Linux ARM64 | aarch64 Flatpak | [Private build](candidate-artifacts.md#tray-restart-and-quit-at-6d89e7d4) passed at `6d89e7d4` |
 
 Keep ARM64 test failures, unavailable environments and untested behavior
 visible as diagnostics. They do not block release on their own. Never
@@ -29,6 +29,12 @@ native acceptance. The [Windows ARM64 observations](#deferred-windows-arm64-test
 remain available for follow-up.
 
 ## Candidate build evidence
+
+All [four private packages](candidate-artifacts.md#tray-restart-and-quit-at-6d89e7d4)
+built at `6d89e7d4`. Both experimental targets passed their build gate.
+The 20 archive hashes matched. The first Linux run stopped after
+packaging when the registry refused the database pull. The separate
+Immich retry reported the same packaged x64 worker hash.
 
 The [packaged Linux checks at `6d89e7d4`](../status.md#packaged-linux-tray-and-import-checks-at-6d89e7d4)
 passed all eight tray schedules and the three related lifecycle checks.
