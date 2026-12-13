@@ -75,6 +75,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Retry graphics initialization once with a compatible software adapter if the first device fails before the editor opens.
 - Keep expired .NET deletion records from blocking a new photo at the same path after saving settings before the first Rust scan.
 - Clear uncommitted Windows input when an IME ends composition without sending a final empty edit.
 - Refuse an oversized Rust import receipt before it can register a profile that cannot reopen.

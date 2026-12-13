@@ -61,6 +61,8 @@ in isolation against the original x64 ELF sources.
 
 For changes to the product renderer, compare the ordinary GNOME editor
 with and without [a single lost Vulkan submission](tools/rust-qa/prototype/README.md#restore-the-editor-after-graphics-device-loss).
+Check [first device creation](tools/rust-qa/prototype/gnome_first_device.md)
+with one refused request and with both requests refused.
 Check the draft, keyboard focus, new surface, original watcher and Quit.
 Repeat with `--outage`, `--second-loss` and both [confirmed import](tools/rust-qa/prototype/gnome_graphics_import.py)
 outcomes. Verify the original owner while waiting and one import on completion.

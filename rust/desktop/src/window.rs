@@ -2,6 +2,10 @@
 use crate::app::App;
 use eframe::egui;
 use raw_window_handle::RawWindowHandle;
+use std::sync::{
+    Arc,
+    atomic::{AtomicBool, Ordering},
+};
 use std::{cell::RefCell, rc::Rc};
 
 pub(crate) fn viewport() -> egui::ViewportBuilder {
@@ -61,15 +65,12 @@ impl eframe::App for Window {
 }
 
 #[cfg(target_os = "linux")]
-pub(crate) fn configure_surface(
-    options: &mut eframe::NativeOptions,
-    mailbox: std::sync::Arc<std::sync::atomic::AtomicBool>,
-) {
+pub(crate) fn configure_surface(options: &mut eframe::NativeOptions, mailbox: Arc<AtomicBool>) {
     use eframe::egui_wgpu::WgpuSetup;
     let WgpuSetup::CreateNew(setup) = &mut options.wgpu_options.wgpu_setup else {
         return;
     };
-    setup.native_adapter_selector = Some(std::sync::Arc::new(move |adapters, surface| {
+    setup.native_adapter_selector = Some(Arc::new(move |adapters, surface| {
         let supported = || {
             adapters
                 .iter()
@@ -92,10 +93,70 @@ pub(crate) fn configure_surface(
                     .present_modes
                     .contains(&wgpu::PresentMode::Mailbox)
             }),
-            std::sync::atomic::Ordering::Release,
+            Ordering::Release,
         );
         Ok(selected.clone())
     }));
+}
+
+/// One fallback for a renderer that stopped during device initialization.
+pub(crate) struct CpuRetry {
+    requested: Arc<AtomicBool>,
+    options: eframe::NativeOptions,
+}
+
+impl CpuRetry {
+    pub(crate) fn prepare(options: &mut eframe::NativeOptions) -> Option<Self> {
+        use eframe::egui_wgpu::WgpuSetup;
+
+        // NativeOptions::clone omits these one-shot callbacks.
+        if options.window_builder.is_some() || options.event_loop_builder.is_some() {
+            return None;
+        }
+        let mut fallback = options.clone();
+        let (WgpuSetup::CreateNew(first), WgpuSetup::CreateNew(cpu)) = (
+            &mut options.wgpu_options.wgpu_setup,
+            &mut fallback.wgpu_options.wgpu_setup,
+        ) else {
+            return None;
+        };
+        // eframe's external event-loop API keeps its initialization error
+        // private. egui-wgpu 0.37 calls this immediately before request_device,
+        // after creating the window and surface and selecting an adapter.
+        let requested = Arc::new(AtomicBool::new(false));
+        let signal = requested.clone();
+        let descriptor = first.device_descriptor.clone();
+        first.device_descriptor = Arc::new(move |adapter| {
+            let result = descriptor(adapter);
+            signal.store(true, Ordering::Release);
+            result
+        });
+        let select = cpu.native_adapter_selector.take();
+        cpu.native_adapter_selector = Some(Arc::new(move |adapters, surface| {
+            let surface = surface.ok_or_else(|| "Missing editor surface".to_owned())?;
+            let adapter = adapters
+                .iter()
+                .find(|a| {
+                    a.get_info().device_type == wgpu::DeviceType::Cpu
+                        && a.is_surface_supported(surface)
+                })
+                .ok_or_else(|| "No compatible CPU graphics adapter for the editor".to_owned())?;
+            // Recompute Linux Mailbox support for this surface and adapter.
+            if let Some(select) = &select {
+                select(std::slice::from_ref(adapter), Some(surface))
+            } else {
+                Ok(adapter.clone())
+            }
+        }));
+        Some(Self {
+            requested,
+            options: fallback,
+        })
+    }
+
+    pub(crate) fn after_failure(self, creator_pending: bool) -> Option<eframe::NativeOptions> {
+        (creator_pending && self.requested.load(Ordering::Acquire)).then_some(self.options)
+    }
 }
 
 #[cfg(test)]
@@ -104,6 +165,46 @@ mod tests {
     use raw_window_handle::{
         WaylandWindowHandle, Win32WindowHandle, XcbWindowHandle, XlibWindowHandle,
     };
+
+    #[test]
+    fn retry_requires_a_device_request_and_an_unused_app_creator() {
+        for (requested, pending, retry) in [
+            (false, true, false),
+            (true, false, false),
+            (true, true, true),
+        ] {
+            let mut options = eframe::NativeOptions::default();
+            let attempt = CpuRetry::prepare(&mut options).unwrap();
+            attempt.requested.store(requested, Ordering::Release);
+            assert_eq!(attempt.after_failure(pending).is_some(), retry);
+        }
+    }
+
+    #[test]
+    fn a_one_shot_window_builder_cannot_be_replayed() {
+        let mut options = eframe::NativeOptions {
+            window_builder: Some(Box::new(std::convert::identity)),
+            ..Default::default()
+        };
+        assert!(CpuRetry::prepare(&mut options).is_none());
+        assert!(options.window_builder.is_some());
+    }
+
+    #[test]
+    fn fallback_retains_the_original_descriptor_and_refuses_a_missing_surface() {
+        use eframe::egui_wgpu::WgpuSetup;
+        let mut options = eframe::NativeOptions::default();
+        let WgpuSetup::CreateNew(original) = &options.wgpu_options.wgpu_setup else {
+            panic!("expected native device creation");
+        };
+        let descriptor = original.device_descriptor.clone();
+        let attempt = CpuRetry::prepare(&mut options).unwrap();
+        let WgpuSetup::CreateNew(cpu) = attempt.options.wgpu_options.wgpu_setup else {
+            panic!("expected CPU device creation");
+        };
+        assert!(Arc::ptr_eq(&descriptor, &cpu.device_descriptor));
+        assert!(cpu.native_adapter_selector.unwrap()(&[], None).is_err());
+    }
 
     #[test]
     fn x11_keeps_its_window_and_uses_only_advertised_mailbox_presentation() {

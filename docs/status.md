@@ -2719,6 +2719,51 @@ an unexpected file and a directory disguised as a settings archive all
 remained blocked. All 46 worker tests and Clippy passed. Repeat with a
 release package. The trial uses a synthetic .NET-shaped row.
 
+### Linux import capacity and desktop restart at c4612411
+
+The packaged worker retained all 28 earlier generations and the original
+donor when the next path fields alone needed 65,571 bytes. The existing
+64,196-byte receipt was unchanged. No staged directory remained. A shorter
+retry used 64,258 bytes and both data homes selected it. Five registration
+cases, injected publication failures and the WAL comparison also passed.
+The native editor passed rapid reactivation, Quit with a login change,
+Quit during a check and two display scales.
+
+| Evidence under `c4612411…/local-1213/checks/` | SHA-256 |
+| --- | --- |
+| `receipt-limit-corrected-01.json` | `c6cf2b836c04fea8014174f6bc40c89c929e6c873cbf16785b0dfdcb9e2ea987` |
+| `activation-01/result.json` | `a746ce2d91c81d2af39b155b62a70600a82eb03a425971648aa94481d70c5989` |
+| `login-quit-01/result.json` | `c03b2d14af94cd18d6008cee2fbd10e77ac9f149c14e6a5588048f96ebe1e44e` |
+| `quit-check-01/result.json` | `50098af10508993b5ab9cf53f5177c4019f02941851cd14da815478886158ccc` |
+| `gnome-mixed-dpi-01/result.json` | `814a7ee2af6646d74e1f57533436a88facc2f070ddf66369f5a177e10843904a` |
+
+### First graphics device on GNOME x64
+
+The [cold-start comparison](../tools/rust-qa/prototype/gnome_first_device.md)
+at `25221fec` presented 123 frames during normal operation but exited 1
+with no frames after a single synthetic device refusal. The development
+editor retries once with a compatible CPU adapter. The external eframe loop
+does not return the specific initialization cause. The retry requires a
+device descriptor request, a normal event loop return and an unused app
+creator. This can include a failed surface setup after the device request.
+It does not replay user initialization or one-shot window hooks.
+
+With one refusal the new editor presented 178 frames, accepted an edit,
+uploaded one photo and exited 0. With two refusals it exited 1 after
+exactly two attempts, without a frame, upload or settings change. The
+ordinary run, one and two losses, temporary outage and both interruption
+points during confirmed import passed under `graphics-device-debug-*`.
+The 92 desktop tests, Clippy, Windows x64 cross-check and three observer
+tests passed. The private sessions used llvmpipe. Physical GPU switching,
+Windows operation and the next release package need separate evidence.
+
+| Directory under the named local run | SHA-256 of `result.json` |
+| --- | --- |
+| `25221fec` • `device-baseline-01` | `813a7ca88c0f82fc7acbd0398835025d0b4ef5aedb12fb7a923c9c314c88427c` |
+| `25221fec` • `device-control-01` | `011b955620d32f78457f8598044e2771a0cca366bdbd87ad191f29b25ca65b39` |
+| Development under `c4612411` • `device-retry-01` | `629b7e09501ed5251db7b307e8b93f8c12e82c424a70582dec9179a89fb0dbea` |
+| Development under `c4612411` • `device-limit-01` | `9059eff95edac28a6a845f7ce3b8b35a526e7115e657fbcbdac7c0271b456962` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

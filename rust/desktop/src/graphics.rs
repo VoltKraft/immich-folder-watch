@@ -239,7 +239,7 @@ impl Windows {
 
     pub(super) fn run_with_close(
         &mut self,
-        options: NativeOptions,
+        mut options: NativeOptions,
         create: AppCreator<'_>,
         hide_on_close: &dyn Fn(&egui::Context) -> bool,
     ) -> Result<Outcome, Error> {
@@ -247,37 +247,47 @@ impl Windows {
             Some(events) => events,
             empty => empty.insert(EventLoop::with_user_event().build()?),
         };
-        events.set_control_flow(ControlFlow::Wait);
-        let wake = events.create_proxy();
-        let surface = Surface::default();
-        let renderer = eframe::create_native(
-            "Immich Folder Watch",
-            options,
-            Box::new(|cc| {
-                let app = create(cc)?;
-                surface.attach(cc, wake);
-                Ok(app)
-            }),
-            events,
-        );
-        events.run_app_on_demand(&mut Handler {
-            renderer,
-            surface: &surface,
-            hide_on_close,
-        })?;
-        let Some(context) = surface.context.take() else {
-            return Err(Error::AppCreation(
-                "Unable to initialize the editor's graphics device".into(),
-            ));
-        };
-        if surface.lost() {
-            Ok(Outcome::Lost {
-                focus: context.memory(|m| m.focused()),
-                closed: surface.closed.get(),
-                recovered: surface.progress.recovered(Instant::now()),
-            })
-        } else {
-            Ok(Outcome::Closed)
+        let mut retry = crate::window::CpuRetry::prepare(&mut options);
+        let mut create = Some(create);
+        loop {
+            events.set_control_flow(ControlFlow::Wait);
+            let wake = events.create_proxy();
+            let surface = Surface::default();
+            let renderer = eframe::create_native(
+                "Immich Folder Watch",
+                options,
+                Box::new(|cc| {
+                    // Keep the original draft and worker until a device is ready.
+                    // An error in the creator itself must never rerun it.
+                    let creator = create.take().expect("single app creation");
+                    let app = creator(cc)?;
+                    surface.attach(cc, wake);
+                    Ok(app)
+                }),
+                events,
+            );
+            events.run_app_on_demand(&mut Handler {
+                renderer,
+                surface: &surface,
+                hide_on_close,
+            })?;
+            if let Some(context) = surface.context.take() {
+                return if surface.lost() {
+                    Ok(Outcome::Lost {
+                        focus: context.memory(|m| m.focused()),
+                        closed: surface.closed.get(),
+                        recovered: surface.progress.recovered(Instant::now()),
+                    })
+                } else {
+                    Ok(Outcome::Closed)
+                };
+            }
+            let Some(cpu) = retry.take().and_then(|r| r.after_failure(create.is_some())) else {
+                return Err(Error::AppCreation(
+                    "Unable to initialize the editor's graphics device".into(),
+                ));
+            };
+            options = cpu;
         }
     }
 }
