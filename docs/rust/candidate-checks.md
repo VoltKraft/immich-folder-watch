@@ -1,10 +1,12 @@
 # Private x64 candidate checks
 
 Use `9c2f5565` for the [manual first import and large directory controls](../status.md#manual-import-and-crowded-data-directory-at-9c2f5565).
-Run [all three first registration cases](../../tools/rust-qa/prototype/shipping-handover/README.md#lose-the-first-registration-during-an-upload)
+Run [the three first registration cases and the repeat import](../../tools/rust-qa/prototype/shipping-handover/README.md#lose-the-first-registration-during-an-upload)
 on the replacement. Require a single upload with the alternate data home,
 refusal after shutdown in the same parent and a normal launch among
-4,097 unrelated files. On Windows check the manual name with the
+4,097 unrelated files. In the repeat case, verify the next import in
+the original parent and a second data home after changing the donor
+language. On Windows check the manual name with the
 original NTFS identities and an unavailable transfer lock during the
 guided second handover. Record the lock test separately from a live upload.
 

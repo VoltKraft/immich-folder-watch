@@ -179,7 +179,7 @@ jobs:
                  and .reservedWithActiveAndStageOffline == true
                  and .earlierProfilePreserved == true and .resumedBeforeRegistryLink == true' \
             "$OUT/successor-flush.json"
-          for scenario in first manual crowded; do
+          for scenario in first manual crowded repeat; do
             bwrap --unshare-all --clearenv --die-with-parent --new-session \
               --ro-bind /usr /usr --ro-bind /etc /etc --proc /proc --dev /dev --tmpfs /tmp \
               --symlink usr/bin /bin --symlink usr/lib /lib --symlink usr/lib64 /lib64 \
@@ -201,6 +201,13 @@ jobs:
                  and .unrelatedFiles == 4097 and .enumerationLimitRefusals == 0 and .implicitOpened == true
                  and .backgroundSelected == true and .independentOpened == true and .unrelatedFilesPreserved == true
                  and .donorAndRegistryPreserved == true and .originalProfilePreserved == true' "$OUT/crowded-claim.json"
+          jq -e --arg worker "$worker" '.workerSha256 == $worker and .control == false and .case == "repeat"
+                 and .sameParent.changedDataHome == false and .alternateParent.changedDataHome == true
+                 and all(.sameParent, .alternateParent;
+                   .unrelatedFiles == 4097 and .enumerationLimitRefused == false
+                   and .originalReopenedBeforeEdit == true and .confirmedSuccessor == true and .reopenedSuccessor == true
+                   and .preservedPreviousFilesAndIds == true and .originalRegistrationsPreserved == true
+                   and .donorPreserved == true and .unrelatedFilesPreserved == true)' "$OUT/repeat-claim.json"
           bwrap --unshare-all --clearenv --die-with-parent --new-session \
             --ro-bind /usr /usr --ro-bind /etc /etc --proc /proc --dev /dev --tmpfs /tmp \
             --symlink usr/bin /bin --symlink usr/lib /lib --symlink usr/lib64 /lib64 \

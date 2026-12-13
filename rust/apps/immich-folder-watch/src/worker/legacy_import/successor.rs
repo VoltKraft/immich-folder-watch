@@ -209,7 +209,11 @@ pub(super) fn check_stages(record: Option<&Value>, usage: ImportUse<'_>) -> Resu
         // normal profiles beside large numbers of unrelated media files.
         let mut stages = Vec::new();
         directory.visit_child_names(|entry| {
-            if record.is_some() {
+            // A confirmed predecessor can share its parent with unrelated
+            // files. Stream those names on a switch and charge only stages
+            // against the receipt limit. Keep the conservative enumeration
+            // bound for independent paths with a possibly missing fence.
+            if record.is_some() && !switching {
                 count()?;
             }
             if entry.to_str().is_some_and(stage_component) {

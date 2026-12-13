@@ -384,6 +384,16 @@ an empty registry. Check ordinary launch, background selection, the
 default editor profile and a new independent profile beside 4,097 files.
 Preserve the donor, the default profile and all unrelated files.
 
+Use `--case repeat --control` on the same package and `--case repeat`
+on the replacement. Start with a completed first import and put 4,097
+unrelated files beside it. Reopen that profile, change the language in
+the .NET donor and request another import. Compare a new profile in
+the same parent with one in a different data home. After confirmation,
+check both launch paths and the retained files and identities in the
+first profile. The interrupted import trial still requires refusal of
+an independent suggested name when its fence is unavailable and the
+parent exceeds the enumeration limit.
+
 The `successor_worker.py` trial also covers two failed directory flushes
 for this extra record. Check `interruptedManual` and `interruptedDefault`
 for a private stage before either record exists. Both tests must retain

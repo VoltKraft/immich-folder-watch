@@ -3,7 +3,7 @@
 Run in a private Bubblewrap network namespace with only loopback, a tmpfs /tmp and
 read-only copies of the worker, this script, connection_stop.py and connection_status.py.
 The default --control needs an older worker without a second copy of the first claim.
-For --case manual and --case crowded the control is the first worker with that second record.
+For --case manual, crowded and repeat the control is the first worker with that second record.
 """
 import argparse
 from contextlib import closing, contextmanager
@@ -316,8 +316,81 @@ def trial(home, worker, peer, control, manual=False):
                 originalMediaPreserved=True, donorPreserved=True)
 
 
-def crowded(home, worker, control):
-    """Keep the empty registry left by a real refusal, then exercise unrelated names."""
+def repeat_import(call, data, store, donor, destination_parent, control):
+    """Keep the first import healthy while .NET advances in a crowded data home."""
+    def confirm(proposal):
+        return call('--profile', proposal['destination'], 'import-legacy', donor, '--expect-offer', proposal['token'])
+
+    previous = data/'immich-folder-watch-imported'
+    first = confirm(call('select-profile', '--offer-import')['importOffer'])
+    old = dict(path=str(previous), selection=first['selection'])
+    assert call('select-profile') == old
+    old_id = call('describe')['profileId']
+    receipt = first['importedProfile']
+    assert receipt == json.loads((previous/'legacy-import.json').read_bytes())
+    records = ('installed-profile-v1.json', 'first-import-v1.json')
+    assert all(json.loads((store/name).read_bytes()) == receipt for name in records)
+    for i in range(4097):
+        (data/f'unrelated-{i:04d}').touch(exist_ok=False)
+    assert call('select-profile', '--offer-import') == old
+    assert call('describe')['profileId'] == old_id
+    prior = snapshot(previous)
+    previous_id = previous.stat().st_ino
+    directory_ids = {k: v[0] for k, v in prior.items() if v[2] is None}
+    files = snapshot(data)
+    registry = snapshot(store)
+    (donor/'config.yaml').write_text('localization: {language: de}\n', encoding='utf-8')
+    advanced = snapshot(donor)
+    assert (previous/'active/config.yaml').read_bytes() != (donor/'config.yaml').read_bytes()
+
+    moved = destination_parent != data
+    second = destination_parent/('immich-folder-watch-imported' if moved else 'immich-folder-watch-imported-2')
+    assert not second.exists()
+    answer = call('select-profile', '--offer-import', new_home=True,
+                  error='directory enumeration limit reached' if control else None)
+    if control:
+        assert not second.exists() and snapshot(store) == registry and snapshot(data) == files
+        if moved:
+            assert not any(destination_parent.iterdir())
+    else:
+        proposal = answer['importOffer']
+        assert not proposal['resume'] and proposal['previousDestination'] == str(previous)
+        assert proposal['destination'] == str(second) and proposal['source'] == str(donor)
+        accepted = call('--profile', second, 'import-legacy', donor, '--expect-offer', proposal['token'],
+                        new_home=True)
+        updated = accepted['importedProfile']
+        assert updated['sourceGeneration'] != receipt['sourceGeneration']
+        assert updated['previousSelection'] == first['selection']
+        assert updated == json.loads((store/('successor-'+first['selection']+'.json')).read_bytes())
+        assert updated == json.loads((second/'legacy-import.json').read_bytes())
+        assert second.stat().st_ino != previous_id and accepted['selection'] != first['selection']
+        assert (second/'active/config.yaml').read_bytes() == (donor/'config.yaml').read_bytes()
+        current = dict(path=str(second), selection=accepted['selection'])
+        reopened = call('describe', new_home=True)
+        assert reopened['profileId'] != old_id
+        for use_new in (True, False):
+            assert call('select-profile', '--background', new_home=use_new) == current
+            assert call('select-profile', '--offer-import', new_home=use_new) == current
+            assert call('describe', new_home=use_new)['profileId'] == reopened['profileId']
+        after = snapshot(data)
+        assert {k: v for k, v in after.items() if k.name.startswith('unrelated-')} == {
+            k: v for k, v in files.items() if k.name.startswith('unrelated-')}
+        saved = snapshot(store)
+        assert all(saved[Path(name)] == registry[Path(name)] for name in records)
+    # A successful switch adds retirement records but may not modify the old files.
+    retained = snapshot(previous)
+    assert previous.stat().st_ino == previous_id
+    assert all(retained[k][0] == identity for k, identity in directory_ids.items())
+    assert all(retained[k] == v for k, v in prior.items() if v[2] is not None)
+    assert snapshot(donor) == advanced
+    return dict(changedDataHome=moved, unrelatedFiles=4097, originalReopenedBeforeEdit=True,
+                enumerationLimitRefused=control, confirmedSuccessor=not control, reopenedSuccessor=not control,
+                preservedPreviousFilesAndIds=True, originalRegistrationsPreserved=True,
+                donorPreserved=True, unrelatedFilesPreserved=True)
+
+
+def crowded(home, worker, control, *, repeat=False, moved=False):
+    """Exercise a refused first import or a legitimate follow-up beside unrelated names."""
     env = private_environment(home)
     data = Path(env['XDG_DATA_HOME'])
     default = data/'immich-folder-watch-prototype'
@@ -326,14 +399,21 @@ def crowded(home, worker, control):
     donor.mkdir(mode=0o700, parents=True)
     (donor/'config.yaml').write_text('logging: {target: file}\n', encoding='utf-8')
     store = home/'.local/share/immich-folder-watch-imports'
+    parent = home/'another-data' if moved else data
+    if moved:
+        parent.mkdir(mode=0o700)
 
-    def call(*args, error=None):
-        run = subprocess.run([worker, *args], env=env, capture_output=True, timeout=15)
+    def call(*args, error=None, new_home=False):
+        environment = dict(env, XDG_DATA_HOME=str(parent)) if new_home else env
+        run = subprocess.run([worker, *args], env=environment, capture_output=True, timeout=15)
         assert run.returncode == int(error is not None), (args, run.returncode)
         if error is not None:
             assert not run.stdout and error in json.loads(run.stderr)['error']
             return
         return json.loads(run.stdout)
+
+    if repeat:
+        return repeat_import(call, data, store, donor, parent, control)
 
     first = call('describe')
     before = snapshot(default), snapshot(donor)
@@ -377,8 +457,8 @@ def crowded(home, worker, control):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('worker', type=Path)
-    parser.add_argument('--case', choices=('first', 'manual', 'crowded'), default='first',
-                        help='guided first import, published custom first import or crowded data home')
+    parser.add_argument('--case', choices=('first', 'manual', 'crowded', 'repeat'), default='first',
+                        help='guided or custom first import, crowded data home or crowded repeat handover')
     parser.add_argument('--control', action='store_true', help='require the earlier failure for this case')
     args = parser.parse_args()
     if not __debug__ or {name for _, name in socket.if_nameindex()} != {'lo'}:
@@ -387,7 +467,13 @@ if __name__ == '__main__':
     with worker.open('rb') as binary:
         digest = hashlib.file_digest(binary, 'sha256').hexdigest()
     with tempfile.TemporaryDirectory(dir='/tmp') as tmp:
-        if args.case == 'crowded':
+        if args.case == 'repeat':
+            result = dict(control=args.control)
+            for key, moved in (('sameParent', False), ('alternateParent', True)):
+                home = Path(tmp)/key
+                home.mkdir(mode=0o700)
+                result[key] = crowded(home, worker, args.control, repeat=True, moved=moved)
+        elif args.case == 'crowded':
             result = crowded(Path(tmp), worker, args.control)
         else:
             with private_peer() as peer:
