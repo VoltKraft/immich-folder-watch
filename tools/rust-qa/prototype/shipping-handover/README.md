@@ -358,6 +358,17 @@ bwrap --unshare-all --die-with-parent --clearenv --setenv PATH /usr/bin \
   python3 -IB /fixture.py /worker > "$checks/first-claim.json"
 ```
 
+Run the same command with `--case reserved --control` on `b97c7ae0`.
+The original worker accepts a manual destination named `ifw-import-42-314`
+but refuses the next import in both data homes. On the replacement use
+`--case reserved` to check refusal before creating the registry and
+to confirm the ordinary name `ifw-import-42-summer` still works. Then
+add `--ro-bind "$older" /older` before the Python command with the
+verified older worker. Pass `--case reserved --stage-from /older` to
+open an existing profile under the reserved name. Require both offers,
+the second import, its ordinary restart and the third offer. A copied
+directory at the old name must block the offer before and after retirement.
+
 During first publication the worker persists `first-import-v1.json`
 beside `installed-profile-v1.json` before renaming the verified stage.
 The extra record can only block a conflicting selection. An older

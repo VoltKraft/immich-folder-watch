@@ -31,7 +31,7 @@ class FirstRegistration(unittest.TestCase):
         self.lock.touch()
         self.lock_id = self.lock.stat().st_ino
         self.held = False
-        self.custom, self.lease = [], []
+        self.custom, self.lease, self.reserved = [], [], []
         identity = lambda p: [1]*8 + list(p.stat().st_ino.to_bytes(16, 'big'))
         record = dict(destination=str(self.first), source=str(self.donor),
                       destinationId=identity(self.first), activeId=identity(self.first/'active'))
@@ -57,6 +57,14 @@ class FirstRegistration(unittest.TestCase):
         self.assertEqual(worker, self.worker)
         self.assertEqual(refused, not self.claim.exists())
         present = self.witness.exists()
+        if not self.lock.exists():
+            action, dest, verb, donor = args
+            self.assertEqual((action, verb, donor), ('--profile', 'import-legacy', self.donor))
+            self.assertFalse(any(self.claim.parent.iterdir()) or any(dest.parent.iterdir()))
+            self.assertEqual(dest.parent.parent.parent, self.media.parent)
+            self.assertEqual(self.trial.__globals__['inventory'](dest.parent.parent/'original-registry'), self.files)
+            self.reserved.append(dest.name)
+            return 'Choose a different profile name. This name is reserved for an interrupted import.'
         if not self.first.exists():
             moved, = self.first.parent.glob('QA Archive *')
             self.assertFalse(present or self.claim.exists())
@@ -97,6 +105,13 @@ class FirstRegistration(unittest.TestCase):
         verify = runpy.run_path(str(Path(__file__).with_name('verify_fresh_handover.py')))['verify_first_registration']
         args = (report['workerSha256'], report['before']['claim'], json.loads(self.claim.read_bytes()))
         verify(report, *args)
+        self.assertEqual(self.reserved, ['ifw-import-42-314', 'IfW-ImPoRt-42-314'])
+        reserved = report['reservedNames']
+        first, second = reserved['attempts']
+        for attempts in ([first], [first, first], [first, dict(second, error='access denied')],
+                         [first, dict(second, after=dict(second['after'], registryAndParentEmpty=False))]):
+            with self.assertRaises(AssertionError):
+                verify(dict(report, reservedNames=dict(reserved, attempts=attempts)), *args)
         for field in ('childSelection', 'successor', 'boundLogin'):
             changed = dict(report['missingBoth'], **{field: 'unexpected error'})
             with self.assertRaises(AssertionError):
@@ -107,7 +122,8 @@ class FirstRegistration(unittest.TestCase):
                 ('customSibling', 'checks', report['transferLock']['checks']),
                 ('transferLock', 'file', report['transferLock']['original']),
                 ('transferLock', 'checks', report['customSibling']['checks']),
-                ('transferLock', 'released', 'access denied')]:
+                ('transferLock', 'released', 'access denied'),
+                ('reservedNames', 'parent', str(self.first.parent))]:
             changed = dict(report[section], **{field: value})
             with self.assertRaises(AssertionError):
                 verify(dict(report, **{section: changed}), *args)
@@ -171,9 +187,10 @@ class FirstRegistration(unittest.TestCase):
 
     def test_timeout_during_rename_or_lock_restores_original_identities(self):
         first_id = self.first.stat().st_ino
-        for case in ('rename', 'lock'):
+        for case in ('rename', 'lock', 'reserved'):
             def interrupted(*args, **kwargs):
-                if (case == 'rename' and not self.first.exists()) or (case == 'lock' and self.held):
+                if ((case == 'rename' and not self.first.exists()) or (case == 'lock' and self.held)
+                        or (case == 'reserved' and not self.lock.exists())):
                     raise TimeoutError
                 return self.observe(*args, **kwargs)
 
@@ -181,6 +198,23 @@ class FirstRegistration(unittest.TestCase):
                 self.exercise()
             self.check_restored()
             self.assertEqual(self.first.stat().st_ino, first_id)
+
+    def test_reserved_names_refusal_must_leave_no_stage_or_registration(self):
+        for case in ('stage', 'claim', 'other-error'):
+            def contaminated(worker, *args, **kwargs):
+                result = self.observe(worker, *args, **kwargs)
+                if not self.lock.exists():
+                    if case == 'claim':
+                        self.claim.write_bytes(b'{}')
+                    elif case == 'stage':
+                        (args[1].parent/'ifw-import-99-42').mkdir()
+                    else:
+                        return 'Restore the missing registration for the existing imported profile.'
+                return result
+
+            with patch.dict(self.trial.__globals__, selected=contaminated), self.assertRaises(AssertionError):
+                self.exercise()
+            self.check_restored()
 
     def test_equal_bytes_with_replaced_file_id_fail_the_sibling_check(self):
         def replace_marker(*args, **kwargs):

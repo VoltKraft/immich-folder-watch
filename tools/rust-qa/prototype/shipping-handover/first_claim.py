@@ -389,6 +389,96 @@ def repeat_import(call, data, store, donor, destination_parent, control):
                 donorPreserved=True, unrelatedFilesPreserved=True)
 
 
+def reserved_import(home, worker, older, control):
+    """Distinguish a published first import from a stage with a similar name."""
+    env = private_environment(home)
+    data = Path(env['XDG_DATA_HOME'])
+    alternate = home/'another-data'
+    alternate.mkdir(mode=0o700)
+    donor = home/'.var/app/io.github.voltkraft.immich-folder-watch/config/immich-folder-watch'
+    donor.mkdir(mode=0o700, parents=True)
+    config = donor/'config.yaml'
+    config.write_text('logging: {target: file}\n', encoding='utf-8')
+    store = home/'.local/share/immich-folder-watch-imports'
+    reserved = data/'ifw-import-42-314'
+
+    def call(*args, binary=worker, moved=False, error=None):
+        environment = dict(env, XDG_DATA_HOME=str(alternate)) if moved else env
+        run = subprocess.run([binary, *args], env=environment, capture_output=True, timeout=15)
+        assert run.returncode == int(error is not None), (args, run.returncode)
+        if error is not None:
+            assert not run.stdout and error in json.loads(run.stderr)['error']
+            return
+        return json.loads(run.stdout)
+
+    before = snapshot(donor)
+    if not control:
+        call('--profile', reserved, 'import-legacy', donor, error='Choose a different profile name')
+        assert not store.exists() and not list(data.iterdir()) and before == snapshot(donor)
+    previous = reserved if control or older else data/'ifw-import-42-summer'
+    accepted = call('--profile', previous, 'import-legacy', donor, binary=older or worker)
+    receipt = accepted['importedProfile']
+    assert receipt['destination'] == str(previous) and snapshot(donor) == before
+    claim = store/'installed-profile-v1.json'
+    assert json.loads(claim.read_bytes()) == receipt
+    identity = previous.stat().st_ino
+    original = call('describe')['profileId']
+    prior = snapshot(previous)
+    config.write_text('localization: {language: de}\n', encoding='utf-8')
+    changed = snapshot(donor)
+    old = snapshot(store), snapshot(data)
+    unsafe = 'unreadable or unsafe staging directory'
+    if control:
+        for moved in (False, True):
+            call('select-profile', '--offer-import', moved=moved, error=unsafe)
+        assert old == (snapshot(store), snapshot(data)) and not any(alternate.iterdir())
+        assert snapshot(donor) == changed
+        return dict(control=True, refusedOffers=2, previousAndDonorPreserved=True)
+
+    if older:
+        # A copied receipt and signature do not establish the directory's identity.
+        with tempfile.TemporaryDirectory(dir='/tmp') as tmp:
+            copy = Path(tmp)/'replacement'
+            shutil.copytree(previous, copy)
+            with parked(previous):
+                copy.rename(previous)
+                try:
+                    assert previous.stat().st_ino != identity
+                    call('select-profile', '--offer-import', error='import')
+                finally:
+                    previous.rename(copy)
+    for moved in (False, True):
+        proposal = call('select-profile', '--offer-import', moved=moved)['importOffer']
+        assert proposal['previousDestination'] == str(previous) and not proposal['resume']
+        assert Path(proposal['destination']).parent == (alternate if moved else data)
+    assert old == (snapshot(store), snapshot(data)) and not any(alternate.iterdir())
+    second = Path(proposal['destination'])
+    newer = call('--profile', second, 'import-legacy', donor, '--expect-offer', proposal['token'], moved=True)
+    assert newer['importedProfile']['previousDestination'] == str(previous)
+    assert call('describe')['profileId'] != original and snapshot(donor) == changed
+    config.write_text('localization: {language: en}\n', encoding='utf-8')
+    if older:
+        # The old path alone must not exempt a directory from recovery checks
+        # once the original has retired. Only the exact registered receipt can.
+        with tempfile.TemporaryDirectory(dir='/tmp') as tmp:
+            copy = Path(tmp)/'replacement'
+            shutil.copytree(previous, copy)
+            with parked(previous):
+                copy.rename(previous)
+                try:
+                    call('select-profile', '--offer-import', error=unsafe)
+                finally:
+                    previous.rename(copy)
+    third = call('select-profile', '--offer-import')['importOffer']
+    assert third['previousDestination'] == str(second) and not third['resume']
+    saved = snapshot(previous)
+    assert previous.stat().st_ino == identity and json.loads(claim.read_bytes()) == receipt
+    assert all(saved[k] == v for k, v in prior.items() if v[2] is not None)
+    return dict(control=False, freshRefused=True, olderProfile=bool(older), offeredBothParents=True,
+                secondReopened=True, thirdOffered=True, retainedFilesAndClaim=True,
+                replacementRefused=bool(older))
+
+
 def crowded(home, worker, control, *, repeat=False, moved=False):
     """Exercise a refused first import or a legitimate follow-up beside unrelated names."""
     env = private_environment(home)
@@ -457,7 +547,8 @@ def crowded(home, worker, control, *, repeat=False, moved=False):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('worker', type=Path)
-    parser.add_argument('--case', choices=('first', 'manual', 'crowded', 'repeat'), default='first',
+    parser.add_argument('--stage-from', type=Path, help='older worker for a previously accepted reserved name')
+    parser.add_argument('--case', choices=('first', 'manual', 'crowded', 'repeat', 'reserved'), default='first',
                         help='guided or custom first import, crowded data home or crowded repeat handover')
     parser.add_argument('--control', action='store_true', help='require the earlier failure for this case')
     args = parser.parse_args()
@@ -467,7 +558,15 @@ if __name__ == '__main__':
     with worker.open('rb') as binary:
         digest = hashlib.file_digest(binary, 'sha256').hexdigest()
     with tempfile.TemporaryDirectory(dir='/tmp') as tmp:
-        if args.case == 'repeat':
+        if args.stage_from and (args.case != 'reserved' or args.control):
+            parser.error('--stage-from requires --case reserved without --control')
+        if args.case == 'reserved':
+            older = args.stage_from.resolve(strict=True) if args.stage_from else None
+            result = reserved_import(Path(tmp), worker, older, args.control)
+            if older:
+                with older.open('rb') as binary:
+                    result['olderSha256'] = hashlib.file_digest(binary, 'sha256').hexdigest()
+        elif args.case == 'repeat':
             result = dict(control=args.control)
             for key, moved in (('sameParent', False), ('alternateParent', True)):
                 home = Path(tmp)/key

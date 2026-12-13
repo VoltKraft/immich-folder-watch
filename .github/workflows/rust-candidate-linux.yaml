@@ -179,7 +179,7 @@ jobs:
                  and .reservedWithActiveAndStageOffline == true
                  and .earlierProfilePreserved == true and .resumedBeforeRegistryLink == true' \
             "$OUT/successor-flush.json"
-          for scenario in first manual crowded repeat; do
+          for scenario in first manual crowded repeat reserved; do
             bwrap --unshare-all --clearenv --die-with-parent --new-session \
               --ro-bind /usr /usr --ro-bind /etc /etc --proc /proc --dev /dev --tmpfs /tmp \
               --symlink usr/bin /bin --symlink usr/lib /lib --symlink usr/lib64 /lib64 \
@@ -208,6 +208,9 @@ jobs:
                    and .originalReopenedBeforeEdit == true and .confirmedSuccessor == true and .reopenedSuccessor == true
                    and .preservedPreviousFilesAndIds == true and .originalRegistrationsPreserved == true
                    and .donorPreserved == true and .unrelatedFilesPreserved == true)' "$OUT/repeat-claim.json"
+          jq -e --arg worker "$worker" '.workerSha256 == $worker and .control == false and .case == "reserved"
+                 and .freshRefused == true and .offeredBothParents == true and .secondReopened == true
+                 and .thirdOffered == true and .retainedFilesAndClaim == true' "$OUT/reserved-claim.json"
           bwrap --unshare-all --clearenv --die-with-parent --new-session \
             --ro-bind /usr /usr --ro-bind /etc /etc --proc /proc --dev /dev --tmpfs /tmp \
             --symlink usr/bin /bin --symlink usr/lib /lib --symlink usr/lib64 /lib64 \
@@ -240,6 +243,8 @@ jobs:
             artifacts/rust/candidate/first-claim.json
             artifacts/rust/candidate/manual-claim.json
             artifacts/rust/candidate/crowded-claim.json
+            artifacts/rust/candidate/repeat-claim.json
+            artifacts/rust/candidate/reserved-claim.json
             artifacts/rust/candidate/successor-wal.json
           if-no-files-found: error
           retention-days: 14

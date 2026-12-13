@@ -185,6 +185,14 @@ fn published_import(directory: &Directory) -> bool {
     profile::Profile::signature(directory).is_ok_and(|bytes| bytes == SIGNATURE)
 }
 
+// A resolved Windows parent can have a verbatim prefix absent from the
+// original claim. Compare the leaf spelling and the open directory instead.
+fn published_destination(destination: &Path, entry: &OsStr, stage: &Directory) -> Result<bool> {
+    let name = destination.file_name().ok_or(UNSAFE_STAGE)?;
+    Ok(shipping::same_spelling(Path::new(name), Path::new(entry))?
+        && stage.same_directory(&Directory::open_root(destination)?)?)
+}
+
 // A disconnected registry cannot tell us which predecessor to trust.
 // Inspect the selected location once and use surviving stages only as vetoes.
 pub(super) fn check_stages(record: Option<&Value>, usage: ImportUse<'_>) -> Result<()> {
@@ -245,9 +253,23 @@ pub(super) fn check_stages(record: Option<&Value>, usage: ImportUse<'_>) -> Resu
                     return Ok(Some(stage));
                 }
                 let receipt = read_record(&stage, RECEIPT)?;
-                if !shipping::same_spelling(Path::new(stage_name(&receipt)?), Path::new(&entry))?
-                    || receipt["destinationId"] != json!(stage.directory_identity()?.to_bytes())
-                {
+                if receipt["destinationId"] != json!(stage.directory_identity()?.to_bytes()) {
+                    return Err(UNSAFE_STAGE.into());
+                }
+                if !shipping::same_spelling(Path::new(stage_name(&receipt)?), Path::new(&entry))? {
+                    // Earlier manual imports accepted a stage-shaped final name.
+                    // Only the original claim at its published identity can
+                    // explain this mismatch, even after later handovers.
+                    if let Some(current) = record
+                        && (current == &receipt
+                            || retained(current)?.first().map(PathBuf::as_path)
+                                == Some(path(&receipt)?))
+                        && receipt == read_record(&Directory::open_root(&registry()?)?, CLAIM)?
+                        && published_destination(path(&receipt)?, &entry, &stage)?
+                        && published_import(&stage)
+                    {
+                        return Ok(None);
+                    }
                     return Err(UNSAFE_STAGE.into());
                 }
                 let destination = path(&receipt)?.file_name().ok_or(UNSAFE_STAGE)?;
@@ -364,6 +386,14 @@ pub(super) fn check_stages(record: Option<&Value>, usage: ImportUse<'_>) -> Resu
             Ok(())
         }
     }
+}
+
+pub(super) fn reserved_destination(name: &OsStr) -> bool {
+    name.to_str().is_some_and(|name| {
+        #[cfg(windows)]
+        let name = name.trim_end_matches([' ', '.']);
+        stage_component(name)
+    })
 }
 
 fn stage_component(name: &str) -> bool {
@@ -900,8 +930,33 @@ mod tests {
     }
 
     #[test]
+    fn a_published_manual_name_requires_the_original_open_directory() {
+        let home = std::env::temp_dir().join(format!("ifw-published-{}", std::process::id()));
+        fs::create_dir(&home).unwrap();
+        let name = OsStr::new("ifw-import-42-314");
+        let destination = home.join(name);
+        fs::create_dir(&destination).unwrap();
+        let parent = Directory::open_root(&home.canonicalize().unwrap()).unwrap();
+        let stage = parent.open_directory(name).unwrap();
+        assert!(published_destination(&destination, name, &stage).unwrap());
+        assert!(!published_destination(&destination, name, &parent).unwrap());
+        assert!(
+            !published_destination(&destination, OsStr::new("ifw-import-2-3"), &stage).unwrap()
+        );
+        drop(stage);
+        drop(parent);
+        fs::remove_dir(&destination).unwrap();
+        fs::remove_dir(&home).unwrap();
+    }
+
+    #[test]
     fn stage_names_follow_platform_case_rules_and_require_both_numbers() {
         assert!(stage_component("ifw-import-42-314"));
+        assert!(reserved_destination(OsStr::new("ifw-import-42-314")));
+        assert_eq!(
+            reserved_destination(OsStr::new("IfW-ImPoRt-42-314. ")),
+            cfg!(windows)
+        );
         assert_eq!(stage_component("IfW-ImPoRt-42-314"), cfg!(windows));
         for ordinary in [
             "ifw-import-42-summer",
@@ -910,6 +965,7 @@ mod tests {
             "ifw-import-42-314-1",
         ] {
             assert!(!stage_component(ordinary));
+            assert!(!reserved_destination(OsStr::new(ordinary)));
         }
     }
 

@@ -75,6 +75,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Prevent a manual import name from being mistaken for an unfinished copy. Existing imports under such names can receive another .NET update after their original registration and directory have been verified.
 - Keep the editor and background worker in the same visibility state if the tray service changes during startup.
 - Import an updated .NET profile even when thousands of other files share the first import’s parent directory.
 - Prevent a second import while an imported watcher is transferring files, even if both registration records disappear. Keep ordinary profiles accessible beside thousands of files after a refused first import.

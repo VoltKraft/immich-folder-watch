@@ -674,6 +674,12 @@ fn import_checked(
     shipping::require_disjoint(&destination, &store_path)?;
     let runtime = donor.runtime_at(&shipping)?;
     let registration = read_registration()?;
+    if registration.is_none() && successor::reserved_destination(name) {
+        return Err(
+            "Choose a different profile name. This name is reserved for an interrupted import."
+                .into(),
+        );
+    }
     if matches!(origin, ImportOrigin::Service { .. })
         || registration
             .as_ref()

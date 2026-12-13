@@ -313,13 +313,39 @@ def first_registration_trial(worker, previous, token):
     assert state() == before and metadata(TRANSFERS) == actual and metadata(test_lock) == lock_file
     lease = dict(synthetic=True, registryId=temporary_id, file=lock_file, original=actual,
                  unlocked=unlocked, checks=checks, released=released)
+
+    # A real first import must see neither a registered predecessor nor a
+    # published sibling. Keep the existing profile and its registry intact.
+    area = AREA/('reserved-name-' + secrets.token_hex(8))
+    area.mkdir(mode=0o700)
+    isolated, parent = area/'registry', area/'profiles'
+    isolated.mkdir(mode=0o700)
+    parent.mkdir(mode=0o700)
+    assert directory_id(parent)[0] == directory_id(REGISTRY)[0]
+    with temporary_registration(REGISTRY, isolated):
+        def untouched():
+            empty = not any(REGISTRY.iterdir()) and not any(parent.iterdir())
+            assert empty
+            return dict(registryId=directory_id(REGISTRY)[1], parentId=directory_id(parent)[1],
+                        registryAndParentEmpty=empty, filesSha256=fingerprint(area/'original-registry'))
+
+        stable = untouched()
+        attempts = []
+        for name in ('ifw-import-42-314', 'IfW-ImPoRt-42-314'):
+            error = selected(worker, '--profile', parent/name, 'import-legacy', SOURCE, refused=True)
+            assert error == 'Choose a different profile name. This name is reserved for an interrupted import.'
+            after_attempt = untouched()
+            assert after_attempt == stable
+            attempts.append(dict(name=name, error=error, after=after_attempt))
+    assert state() == before and not any(isolated.iterdir()) and not any(parent.iterdir())
+    reserved = dict(parent=str(parent), before=stable, attempts=attempts)
     restored = selected(worker, 'select-profile')
     assert restored == original and selected(worker, 'select-profile', '--offer-import') == offer
     after = state()
     assert after == before
     return dict(workerSha256=trial['digest'](worker), before=before, after=after, original=original,
                 older=older, restored=restored, missingClaim=missing, missingBoth=both,
-                customSibling=sibling, transferLock=lease)
+                customSibling=sibling, transferLock=lease, reservedNames=reserved)
 
 
 def local_reservation_trial(worker, link, claim, choice):

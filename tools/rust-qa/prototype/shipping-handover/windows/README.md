@@ -821,7 +821,7 @@ alone still selects the same profile. After restoring the two files
 compare their identities, the full fixture digest, the selection and
 the first profile's root and active IDs with the original evidence.
 
-Keep those fourteen refusals separate from the next two checks. Both run
+Keep those fourteen refusals separate from the next three checks. They run
 automatically after the imported writer has stopped, before reinstalling
 WPF, on the same disposable standard account.
 
@@ -845,6 +845,16 @@ WPF, on the same disposable standard account.
   empty-file hashes and restored original registry. This exercises real
   Windows lock contention with a synthetic holder. No second watcher
   runs and no transfer takes place during these checks.
+- In `repeat.firstRegistration.reservedNames`, the observer sets aside
+  the original registry as a unit and substitutes an empty registry.
+  A separate, empty NTFS directory under the private test area contains
+  no published sibling. The worker must refuse explicit first imports
+  into both `ifw-import-42-314` and `IfW-ImPoRt-42-314` with
+  “Choose a different profile name. This name is reserved for an
+  interrupted import.” Both the registry and destination parent must
+  remain empty after each attempt. Compare their directory IDs and the
+  fixture digest. Restore the original registry and verify the original
+  selection and import offer before continuing the WPF return.
 
 The same `--trial guided-repeat` command runs a separate
 `repeat-local-reservation` phase after the second editor quits. Use a

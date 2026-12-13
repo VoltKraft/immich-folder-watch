@@ -258,6 +258,16 @@ def verify_first_registration(probe, worker, claim_file, old):
     assert lease['file'][1] == lease['original'][1] == hashlib.sha256(b'').hexdigest()
     ids.extend([original['marker'][0], original['receipt'][0], lease['registryId'],
                 lease['file'][0], lease['original'][0]])
+    reserved = probe['reservedNames']
+    parent = PureWindowsPath(reserved['parent'])
+    assert parent.parent.parent == PureWindowsPath(old['destination']).parent/'IFW-QA'/'portable-import-test'
+    assert parent.name == 'profiles' and re.fullmatch('reserved-name-[a-f0-9]{16}', parent.parent.name)
+    empty = reserved['before']
+    assert empty['registryAndParentEmpty'] is True and re.fullmatch('[0-9a-f]{64}', empty['filesSha256'])
+    ids.extend([empty['parentId'], empty['registryId']])
+    reason = 'Choose a different profile name. This name is reserved for an interrupted import.'
+    assert reserved['attempts'] == [dict(name=name, error=reason, after=empty)
+                                    for name in ('ifw-import-42-314', 'IfW-ImPoRt-42-314')]
     assert all(type(i) is int and i > 0 for i in ids) and len(set(ids)) == len(ids)
 
 
