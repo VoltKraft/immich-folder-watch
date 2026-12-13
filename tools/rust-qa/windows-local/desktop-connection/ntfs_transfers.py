@@ -8,8 +8,8 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 CASES = ('connection_stop', 'download_clock', 'download_order', 'overlap_delete',
-         'upload_new_stop', 'download_retry', 'album_unassign')
-SCRIPTS = tuple(name + '.py' for name in (*CASES, 'connection_status', 'accepted_clock'))
+         'upload_new_stop', 'download_retry', 'album_unassign', 'cleanup_open_writer')
+SCRIPTS = tuple(name + '.py' for name in (*CASES, 'connection_status', 'accepted_clock', 'cleanup_retry'))
 ENTRY = """import runpy, sys
 from pathlib import Path
 script = Path(sys.argv.pop(1)).resolve(strict=True)
@@ -25,6 +25,8 @@ def exercise(area, worker, env, reports, errors):
         command = [sys.executable, '-X', 'utf8', '-IB', '-c', ENTRY, HERE / (case + '.py'), worker]
         if case == 'download_clock':
             command.extend(('--expected', 'atomic'))
+        if case == 'cleanup_open_writer':
+            command.append('--live')
         try:
             result = subprocess.run(command, cwd=area, env=env, encoding='utf-8',
                                     capture_output=True, timeout=300)
@@ -36,8 +38,19 @@ def exercise(area, worker, env, reports, errors):
             errors[case] = type(error).__name__
 
 
-def verify(reports, worker, revision):
-    if set(reports) != set(CASES):
+def verify_writer(result, worker):
+    if (result['workerSha256'] != worker or result['control'] is not False or result['live'] is not True
+            or result['secondsHeldAfterUpload'] < 11 or result['retainedAfterClose'] is not True
+            or result['restoredMtime'] is not True or not result['committedBeforeEdit']
+            or result['quietRestart'] is not True or result['originals'] != [
+                '6977cb43c4d8dafcd327d5e188725d391b3f25d365894db09b74966c88d2574a',
+                'ef5284881ab103e6884c054cbd8ef51c763d2881d2a21013e88931b6c5c148ae']):
+        raise ValueError('Missing shared-writer retention or verified retry.')
+
+
+def verify(reports, worker, revision, *, open_writer=True):
+    expected = set(CASES) if open_writer else set(CASES) - {'cleanup_open_writer'}
+    if set(reports) != expected:
         raise ValueError('Missing or unexpected transfer trial.')
     data = {}
     for name, row in reports.items():
@@ -48,6 +61,8 @@ def verify(reports, worker, revision):
             if result['workerSha256'] != worker:
                 raise ValueError(f'Worker changed in {name}.')
         data[name] = result
+    if open_writer:
+        verify_writer(data['cleanup_open_writer'], worker)
     stop = data['connection_stop']
     if (stop['sourceRevision'] != revision or stop['previous'] is not False or stop['watchExit'] != 0
             or stop['statusAfterStop'] or len(stop['mappings']) != 1 or stop['unchangedAfterRestart'] != 1

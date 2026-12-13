@@ -107,6 +107,7 @@ class Unlink(unittest.TestCase):
             receipt = trial.stage(root, install.QA, path, 'sha256:'+sha, REVISION, files)
             self.assertTrue(receipt['alignment54'])
             self.assertEqual(receipt['transferSha256'], files['ntfs_transfers.py'])
+            self.assertEqual(receipt['writerSha256'], files['cleanup_open_writer.py'])
             transfers = runpy.run_path(str(root/'ntfs_transfers.py'))
             for case in transfers['CASES']:
                 subprocess.run([sys.executable, '-IB', '-c', transfers['ENTRY'], root/(case+'.py'), '--help'],
@@ -138,6 +139,20 @@ class Unlink(unittest.TestCase):
                 (root/'worker-guard-tests.exe').write_bytes(b'changed')
                 with self.assertRaisesRegex(ValueError, 'Different executable'):
                     trial.run_exact_tests(root, {}, report)
+
+    def test_open_writer_needs_a_live_retry_and_both_originals(self):
+        check = runpy.run_path(str(trial.HERE/'ntfs_transfers.py'))['verify_writer']
+        record = dict(workerSha256='a'*64, live=True, control=False, retainedAfterClose=True,
+                      restoredMtime=True, secondsHeldAfterUpload=11, quietRestart=True,
+                      committedBeforeEdit='2026-12-13T10:35:50Z', originals=[
+                          '6977cb43c4d8dafcd327d5e188725d391b3f25d365894db09b74966c88d2574a',
+                          'ef5284881ab103e6884c054cbd8ef51c763d2881d2a21013e88931b6c5c148ae'])
+        check(record, 'a'*64)
+        for field, value in dict(live=False, control=True, retainedAfterClose=False, restoredMtime=False,
+                                 secondsHeldAfterUpload=10, quietRestart=False, committedBeforeEdit=None,
+                                 workerSha256='b'*64, originals=record['originals'][:1]).items():
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                check({**record, field:value}, 'a'*64)
 
     def test_reject_stale_and_ambiguous_inputs(self):
         for overrides in (dict(revision='d'*40), dict(compilerSha256='a'*64), dict(target='aarch64-pc-windows-msvc'),

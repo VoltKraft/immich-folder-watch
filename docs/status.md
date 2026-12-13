@@ -2861,6 +2861,68 @@ The Windows test suites passed 45 handover, 67 MSI, 74 offline and
 passed on its own private tmpfs. The tools suite ran 224 tests with
 five skips and no failures.
 
+### Linux x64 and the shared writer at 8eb2be54
+
+The [four private packages](rust/candidate-artifacts.md#first-scan-and-graphics-recovery-at-8eb2be54)
+and both hosted GNOME runs passed. All 20 Actions archives, the Windows
+workspace and both CodeQL archives matched their recorded SHA-256 values.
+The [Linux analysis](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49091060341)
+still reports the two [Digest proxy findings](rust/acceptance.md#linux-digest-proxy-findings)
+at lines 28 and 29. The Windows analysis reported none.
+
+The packaged Linux worker passed all six imported tombstone cases and
+three interruption cases. The original database recovered after loss
+before and after the first seal. Identical bytes on a replacement inode
+blocked both scans. On private GNOME Wayland, a refused first device
+recovered with one upload and keyboard input. Two refusals exited with
+status 1 and zero frames. All six subsequent graphics trials passed,
+including both import outcomes. Orca passed in English and German.
+Anthy input, upload, reopen and the two-scale move passed.
+
+The [filesystem review](rust/safe-fs-review-8eb2be54.md) found a data
+loss window after upload. The [Linux control](../tools/rust-qa/prototype/cleanup_open_writer.md)
+reproduced it with the packaged worker. A writer held an unlinked file
+with zero links. Its changed bytes disappeared on close with only the
+first original on the peer.
+
+The development worker now verifies the final digest under a writer
+exclusion guard. An early probe avoids repeated transfers while the
+writer stays open. A single scan and a running watcher both retained
+the original inode and committed clock. The watcher sent no duplicate
+request over 11 seconds, then uploaded the same-size edit with its old
+modification time. Both originals reached the album. Restart was quiet.
+All five prior cleanup cases passed.
+
+The host inotify quota blocked five Linux tests. A separate UID with
+private tmpfs passed 46 safe-fs unit tests, 29 handle tests and 46
+worker tests. Formatting, Clippy, the Windows x64 safe-fs cross-check
+and 11 NTFS harness tests passed. The ordinary four-target resolution
+receipt was `d446bbb0fc731095ba1f2b5e4c559c3969053c895d78e2517df665e3987e2235`.
+Only the project inventory changed among the seven files per Windows
+target. Native NTFS, the Documents portal with an outside writer and
+both rebuilt x64 packages still need verification.
+
+| Local `8eb2be54…/local-1213/checks/` report | SHA-256 |
+| --- | --- |
+| `device-limit-01/result.json` | `ff190a555a95a9bb1b225943e921b831ed5735f97907b5d68e99339bf0fce701` |
+| `device-retry-01/result.json` | `09e160bdc6b4828486d18dae31845f85500728efee147f139a4a553c20bda682` |
+| `gnome-ime-01/result.json` | `a98e71de6f0493f68b6fe84a47c5f82d92d4cc4247dec5be6cb87d32c2d4aa5c` |
+| `gnome-mixed-dpi-01/result.json` | `db84992fa0468faca48cb91065f71cedb2b4eef15b5ee134b979f7222d985f3b` |
+| `gnome-orca-de-01/result.json` | `40a3e110f2fed3303879d5d04d505f550fa4248b913d893fca34a22c11a9ec9f` |
+| `gnome-orca-en-01/result.json` | `1ddb8e599b4d76b83d50103770a6ee29fef3963bfe7fcce394f78d1a2f75a2d8` |
+| `graphics-complete-01/result.json` | `960c270de09b7131aa3597abfa293c4e1297d9fbbcc04fc65760aceed6bf3724` |
+| `graphics-control-01/result.json` | `d2aaf8932206018ef2f413d779709d1dd421eecaa2e896633f289dd626bb07f3` |
+| `graphics-outage-01/result.json` | `71f703be7cba849d7981641563f69a775cf16652970c4ae016aef8a1e32dc3e0` |
+| `graphics-quit-01/result.json` | `ff3c6f70ef3af2910f335e5757051bab8cc9a7e2d09194e7b869d5d52266fa55` |
+| `graphics-second-loss-01/result.json` | `22bb561997978f5bdecf848afdad6cf611f7105d493f4561a3ce82e5beaa84f9` |
+| `graphics-single-01/result.json` | `c8e33212366b482fb39f171ade41826d9f9ed8c214f24ded3e5d68b3436c620b` |
+| `guard-linux-control-07.json` | `ccd8656e0878118fa7d6a62f2c414e3e63fc10ad72f81c336b41566223d85ded` |
+| `guard-linux-live-07.json` | `a92ce2a246b913480f057786c1fd035a9e7230e326d77d244b93677f0a0f3015` |
+| `guard-linux-retry-07.json` | `104d95622c932517267ff079a800fb39b56aec5017bebda51a1e525593dcd6b5` |
+| `guard-linux-scan-07.json` | `a4fc3f8b762cabcc6fb06f4de7770d5445a545faad62afbe83d6462fafa6df64` |
+| `imported-interruption-01.json` | `f8f37b4959bde676f04f4e88fdfc9a44d6a4392ee56defd117aa51c6ed39fe59` |
+| `imported-tombstone-01.json` | `e0de8dae0b2672c46c3afd2bb2a3231625ff26757a6bbf321f3d20d263120287` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

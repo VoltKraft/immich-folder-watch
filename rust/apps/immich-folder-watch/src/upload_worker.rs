@@ -2154,6 +2154,11 @@ async fn process(
     if fingerprint != item.fingerprint || !selected.is_current_entry()? {
         return Ok(Outcome::ChangedBeforeUpload(fingerprint));
     }
+    if retry_cleanup {
+        // An open editor must not cause another full upload and download
+        // every cleanup interval. The final digest needs its own fresh guard.
+        selected.check_upload_cleanup()?;
+    }
     let created = match selected.metadata()?.created() {
         Ok(time) => utc(time)?,
         #[cfg(target_os = "linux")]
@@ -2252,8 +2257,7 @@ async fn process(
         // operation fails. Each cleanup retry must upload and verify a fresh lease.
         let cleanup = (|| -> Result<(), Failure> {
             // The mapping commit may have stalled while the bytes changed in place.
-            verify_local(&mut selected, &original)?;
-            selected.delete_current()?;
+            selected.delete_after_upload(|file| verify_local(file, &original))?;
             let key = target
                 .mapping
                 .file(&target.relative)

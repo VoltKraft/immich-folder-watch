@@ -75,6 +75,7 @@ const _: () = assert!(std::mem::offset_of!(Statx, mount_id) == 144);
 const _: () = assert!(std::mem::offset_of!(Statx, inode) == 32);
 
 unsafe extern "C" {
+    fn fcntl(fd: c_int, command: c_int, ...) -> c_int;
     fn fstatfs(fd: c_int, result: *mut StatFs) -> c_int;
     fn name_to_handle_at(
         fd: c_int,
@@ -695,6 +696,49 @@ pub(super) fn recovered_album_file(
     Ok(file)
 }
 
+// Linux x86_64 and aarch64 UAPI. A shared flock alone cannot exclude a
+// writer that doesn't participate in the locking protocol.
+struct UploadLease(File);
+
+impl UploadLease {
+    fn acquire(selected: &VerifiedFile) -> io::Result<Self> {
+        const F_SETSIG: c_int = 10;
+        const SIGURG: c_int = 23;
+        const F_SETLEASE: c_int = 1024;
+        const F_RDLCK: c_int = 0;
+        const F_SETOWN: c_int = 8;
+        // Use a separate open description. Dropping it releases the lease
+        // on every exit, without affecting the upload reader or its clones.
+        let file = read_pinned(&selected.file)?;
+        if info(&file)?.identity != selected.identity {
+            return Err(denied("upload file changed before writer exclusion"));
+        }
+        // Select a default-ignored notification before acquiring the lease,
+        // then clear its owner. No process-wide signal disposition is changed.
+        // F_GETLEASE reports a break as soon as a writer requests one.
+        for (command, value) in [(F_SETSIG, SIGURG), (F_SETLEASE, F_RDLCK), (F_SETOWN, 0)] {
+            // SAFETY: all three commands take a promoted integer argument.
+            // The independently opened descriptor stays live across each call.
+            if unsafe { fcntl(file.as_raw_fd(), command, value) } == -1 {
+                return Err(io::Error::last_os_error());
+            }
+        }
+        Ok(Self(file))
+    }
+
+    fn check(&self, selected: &VerifiedFile) -> io::Result<()> {
+        const F_GETLEASE: c_int = 1025;
+        const F_RDLCK: c_int = 0;
+        // SAFETY: F_GETLEASE has no additional argument and self owns the fd.
+        if unsafe { fcntl(self.0.as_raw_fd(), F_GETLEASE) } != F_RDLCK
+            || !info(&self.0)?.agrees_with_entry(selected.identity, &info(&selected.file)?)
+        {
+            return Err(denied("upload file changed or requested for writing"));
+        }
+        Ok(())
+    }
+}
+
 impl VerifiedFile {
     /// Retain the same inode, including future writes through existing handles,
     /// under its original filename in a fresh, excluded recovery directory.
@@ -741,9 +785,31 @@ impl VerifiedFile {
         verify().map_err(AfterRename)
     }
 
-    /// Remove only the still-selected single-link media file after a confirmed transfer.
-    /// Move the public name into a private directory before authorizing its unlink.
+    /// Probe whether an upload cleanup retry can exclude writers right now.
+    /// This guard ends before any network request and never authorizes deletion.
+    pub fn check_upload_cleanup(&self) -> io::Result<()> {
+        UploadLease::acquire(self)?.check(self)
+    }
+
+    /// Recheck the confirmed original with writers excluded through quarantine.
+    pub fn delete_after_upload<E: From<io::Error>>(
+        &mut self,
+        verify: impl FnOnce(&mut Self) -> Result<(), E>,
+    ) -> Result<(), E> {
+        let lease = UploadLease::acquire(self)?;
+        lease.check(self)?;
+        verify(self)?;
+        lease.check(self)?;
+        self.quarantine_and_remove(Some(&lease))?;
+        Ok(())
+    }
+
+    /// Remove a private file whose contents are controlled by the caller.
     pub fn delete_current(&self) -> io::Result<()> {
+        self.quarantine_and_remove(None)
+    }
+
+    fn quarantine_and_remove(&self, lease: Option<&UploadLease>) -> io::Result<()> {
         if !self.is_current_single_link()? {
             return Err(denied("media identity changed before deletion"));
         }
@@ -760,6 +826,9 @@ impl VerifiedFile {
             let moved = entry_info(&quarantine.directory, OsStr::new("entry"))?;
             if moved.links != 1 || !info(&self.file)?.agrees_with_entry(self.identity, &moved) {
                 return Err(denied("media entry changed during quarantine"));
+            }
+            if let Some(lease) = lease {
+                lease.check(self)?;
             }
             unlink_private(&quarantine.directory, OsStr::new("entry"), &self.file, 0)
         };

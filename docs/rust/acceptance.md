@@ -19,8 +19,8 @@ establish that the Rust release package built successfully.
 
 | Experimental target | Required build | Rust release evidence |
 | --- | --- | --- |
-| Windows ARM64 | ARM64 MSI | [Private build and inventory](candidate-artifacts.md#tray-focus-and-import-retry-at-25221fec) passed at `25221fec` |
-| Linux ARM64 | aarch64 Flatpak | [Private build and reimport](candidate-artifacts.md#tray-focus-and-import-retry-at-25221fec) passed at `25221fec` |
+| Windows ARM64 | ARM64 MSI | [Private build](candidate-artifacts.md#first-scan-and-graphics-recovery-at-8eb2be54) passed at `8eb2be54` |
+| Linux ARM64 | aarch64 Flatpak | [Private build](candidate-artifacts.md#first-scan-and-graphics-recovery-at-8eb2be54) passed at `8eb2be54` |
 
 Keep ARM64 test failures, unavailable environments and untested behavior
 visible as diagnostics. They do not block release on their own. Never
@@ -29,6 +29,15 @@ native acceptance. The [Windows ARM64 observations](#deferred-windows-arm64-test
 remain available for follow-up.
 
 ## Candidate build evidence
+
+The [8eb2be54 packages](candidate-artifacts.md#first-scan-and-graphics-recovery-at-8eb2be54)
+passed both hosted GNOME runs, the local cold start, graphics recovery,
+Orca, input, scaling and nine import checks on Linux x64.
+**RI-AC04 remains open.** The [shared writer](safe-fs-review-8eb2be54.md)
+lost an edit after upload on Linux. The [development fix](../status.md#linux-x64-and-the-shared-writer-at-8eb2be54)
+passed on local tmpfs. Recheck both replacement packages and the external
+portal grant. The [notice review](notices-review-8eb2be54.md) uses earlier
+`c4612411` payloads and leaves RI-AC09 open.
 
 The [four c4612411 builds](../status.md#private-builds-and-offline-inputs-at-c4612411)
 and both hosted GNOME runs passed. The [tray and Job Notebook test](../status.md#tray-focus-and-job-notebook-at-25221fec)

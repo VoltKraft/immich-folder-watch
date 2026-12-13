@@ -75,6 +75,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The Rust watcher keeps an uploaded photo while another application has it open for writing. It checks again before repeating the transfer and verifies the latest contents before local deletion.
 - Retain the identity of the first imported database backup if the watcher stops before processing expired .NET deletions.
 - Retry graphics initialization once with a compatible software adapter if the first device fails before the editor opens.
 - Keep expired .NET deletion records from blocking a new photo at the same path after saving settings before the first Rust scan.

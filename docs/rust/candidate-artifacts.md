@@ -1,5 +1,25 @@
 # Private Rust candidate artifacts
 
+## First scan and graphics recovery at 8eb2be54
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49091075929)
+and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49091079232)
+passed at `8eb2be544443f9dd3c2e6e286bc47cfd100f2144`.
+All [20 original archives](candidate-8eb2be54.sha256) matched Actions.
+The [Windows x64 workspace](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49091057040/artifacts/16666474173)
+matched `34d1689b9aa4b177f521e48ff86b6fd1ee24407a8b265c06a833729cb0c71b1e`.
+The x64 MSI ProductCode is `{3678822D-73F0-576D-881B-48AA60701BAD}`.
+Keep this [affected Linux worker](../status.md#linux-x64-and-the-shared-writer-at-8eb2be54)
+as a private control for deletion after upload.
+
+| Private package | SHA-256 |
+| --- | --- |
+| Windows x64 portable ZIP | `689983cea21e315a5fb0cf421707cdfa411274c0022f554299c831d4294eea00` |
+| Windows x64 MSI 0.2.2044 | `e3ec7403630e469d99432232a2140a4fb682228a7833bd8a0fa7774cdeca2cae` |
+| Windows ARM64 MSI 0.2.2044 (experimental) | `eb7d44a7de3a276fbe2820054ac364a7b9bce937756fcfbc5ab07f2ffccd89dc` |
+| Linux x64 Flatpak | `e1218153c13ace7722fcdde860e29cd4e8e2330dc76bede24c9068898ec63b7c` |
+| Linux ARM64 Flatpak (experimental) | `f301c31afb7ca2f334067e72b4abad2ddc960dc99059908c5d8c08b0ea3c42e9` |
+
 ## Import capacity and Windows IME at c4612411
 
 The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49088344105)

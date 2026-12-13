@@ -1575,6 +1575,83 @@ fn download_identity_capacity_and_timestamps_follow_the_staged_file() {
 }
 
 #[test]
+fn upload_deletion_excludes_a_writer_until_it_releases_the_original() {
+    let fixture = Synthetic::new();
+    let root = fixture.root();
+    let path = fixture.0.join("photo.jpg");
+    fs::write(&path, b"old").unwrap();
+    let mut held = root.open_file(OsStr::new("photo.jpg")).unwrap();
+    let mut options = fs::OpenOptions::new();
+    options.write(true);
+    #[cfg(windows)]
+    std::os::windows::fs::OpenOptionsExt::share_mode(&mut options, 7);
+    let mut writer = options.open(&path).unwrap();
+    assert!(held.check_upload_cleanup().is_err());
+    let mut verified = false;
+    let attempt: std::io::Result<()> = held.delete_after_upload(|_| {
+        verified = true;
+        Ok(())
+    });
+    assert!(attempt.is_err());
+    assert!(!verified);
+    writer.write_all(b"new").unwrap();
+    drop(writer);
+    held.check_upload_cleanup().unwrap();
+    assert_eq!(fs::read(&path).unwrap(), b"new");
+    let changed = held.delete_after_upload(|_| Err(std::io::Error::other("mismatch")));
+    assert!(changed.is_err());
+    assert_eq!(fs::read(&path).unwrap(), b"new");
+    held.delete_after_upload(|file| -> std::io::Result<()> {
+        let mut bytes = Vec::new();
+        file.read_to_end(&mut bytes)?;
+        assert_eq!(bytes, b"new");
+        Ok(())
+    })
+    .unwrap();
+    drop(held);
+    assert!(!path.exists());
+}
+
+#[test]
+fn upload_deletion_protects_the_final_comparison_from_a_new_writer() {
+    let fixture = Synthetic::new();
+    let path = fixture.0.join("photo.jpg");
+    fs::write(&path, b"original").unwrap();
+    let mut held = fixture.root().open_file(OsStr::new("photo.jpg")).unwrap();
+    let mut checked = false;
+    let result: std::io::Result<()> = held.delete_after_upload(|_| {
+        let mut options = fs::OpenOptions::new();
+        options.write(true);
+        #[cfg(target_os = "linux")]
+        std::os::unix::fs::OpenOptionsExt::custom_flags(&mut options, 0x800); // O_NONBLOCK
+        #[cfg(windows)]
+        std::os::windows::fs::OpenOptionsExt::share_mode(&mut options, 7);
+        let error = options.open(&path).unwrap_err();
+        #[cfg(target_os = "linux")]
+        assert_eq!(error.kind(), std::io::ErrorKind::WouldBlock);
+        #[cfg(windows)]
+        assert_eq!(error.raw_os_error(), Some(32));
+        checked = true;
+        Ok(())
+    });
+    assert!(checked);
+    drop(held);
+    // Linux announces a pending lease break. Windows refused the competing
+    // open outright, so the verified original remains eligible for deletion.
+    #[cfg(target_os = "linux")]
+    {
+        assert!(result.is_err());
+        assert_eq!(fs::read(&path).unwrap(), b"original");
+        assert!(fs::OpenOptions::new().write(true).open(&path).is_ok());
+    }
+    #[cfg(windows)]
+    {
+        result.unwrap();
+        assert!(!path.exists());
+    }
+}
+
+#[test]
 fn delete_current_refuses_a_replacement_and_a_second_link() {
     let fixture = Synthetic::new();
     let root = fixture.root();

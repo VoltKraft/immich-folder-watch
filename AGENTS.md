@@ -414,6 +414,10 @@ For [local cleanup after upload](tools/rust-qa/prototype/README.md#retrying-loca
 restore write access or release the NTFS reader in the running watcher. Check
 the transfer time while cleanup is pending, the original and a replacement at
 the same name, and a temporary refusal of the server original after restart.
+With a [shared writer](tools/rust-qa/prototype/cleanup_open_writer.md),
+hold the original open for two cleanup retries. Check the account clock,
+the equal-size edit with restored time, both originals and a quiet restart
+on Linux and on the local NTFS desktop.
 When both overlapping sources request cleanup, [check the album IDs](tools/rust-qa/prototype/overlap_cleanup_albums.py)
 after a same-size, same-time replacement and after a refused assignment.
 For [transfer history after the server reply](tools/rust-qa/prototype/README.md#transfer-history-after-immich-returns-the-asset-id),

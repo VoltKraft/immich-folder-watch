@@ -1,5 +1,13 @@
 # Private x64 candidate checks
 
+Use [8eb2be54](candidate-artifacts.md#first-scan-and-graphics-recovery-at-8eb2be54)
+as the Linux [shared writer](../../tools/rust-qa/prototype/cleanup_open_writer.md)
+control. Verify the replacement in one scan, a running watcher, the
+stock GNOME Documents portal and the local NTFS transfer suite. Compare
+the committed time, retention through a write with restored timestamp,
+both server originals and the first quiet restart. Keep the old control
+separate from the two earlier import and graphics checks.
+
 Use `c4612411` for the [first backup interruption](../../tools/rust-qa/prototype/shipping-handover/imported_interruption.md)
 control. Compare the next package before and after the first seal,
 including an identical database replacement after process loss.

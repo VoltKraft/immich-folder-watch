@@ -497,7 +497,7 @@ pub(super) fn rename_private_file(
 ) -> Result<(), PublishError> {
     let target = RenameName::new(destination).map_err(PublishError::BeforeRename)?;
     let source = file
-        .current_deletion_handle()
+        .current_deletion_handle(SHARE_READ_WRITE)
         .map_err(PublishError::BeforeRename)?;
     set_entry_name(&source, &file.parent.0.file, target, NameOperation::Rename)
         .map_err(PublishError::RenameOutcomeUnknown)
@@ -1061,12 +1061,12 @@ pub(super) fn recovered_album_file(
 }
 
 impl VerifiedFile {
-    fn current_deletion_handle(&self) -> io::Result<File> {
+    fn current_deletion_handle(&self, share: u32) -> io::Result<File> {
         let deletion = open_relative(
             &self.parent.0.file,
             &self.name,
             DELETE | READ_ATTRIBUTES,
-            SHARE_READ_WRITE,
+            share,
             FILE_OPEN,
             FILE_NON_DIRECTORY_FILE,
         )
@@ -1078,17 +1078,40 @@ impl VerifiedFile {
         Ok(deletion)
     }
 
-    /// Mark the exact single-link media object for deletion through its native
-    /// handle. Exclude rename/replacement while confirming the acquired identity.
+    const FILE_SHARE_READ: u32 = 1;
+
+    /// Check the sharing mode before retrying an upload. Release the handle
+    /// before any request and acquire a fresh one for final verification.
+    pub fn check_upload_cleanup(&self) -> io::Result<()> {
+        self.current_deletion_handle(Self::FILE_SHARE_READ)
+            .map(drop)
+    }
+
+    /// Exclude existing and new writers during the final content check and
+    /// until the same handle has marked the original for deletion.
+    pub fn delete_after_upload<E: From<io::Error>>(
+        &mut self,
+        verify: impl FnOnce(&mut Self) -> Result<(), E>,
+    ) -> Result<(), E> {
+        let deletion = self.current_deletion_handle(Self::FILE_SHARE_READ)?;
+        verify(self)?;
+        if !self.is_current_single_link()? || info(&deletion)?.identity != self.identity {
+            return Err(denied("upload file changed before deletion").into());
+        }
+        mark_delete(&deletion)?;
+        Ok(())
+    }
+
+    /// Remove a private file whose contents are controlled by the caller.
     pub fn delete_current(&self) -> io::Result<()> {
-        mark_delete(&self.current_deletion_handle()?)
+        mark_delete(&self.current_deletion_handle(SHARE_READ_WRITE)?)
     }
 
     /// Rename the held object into a fresh excluded directory. Shared writers
     /// continue writing to that recoverable original even after this returns.
     pub fn retain_after_album_removal(&self, generation: &[u8; 32]) -> Result<(), PublishError> {
         let prepare = || -> io::Result<_> {
-            let selected = self.current_deletion_handle()?;
+            let selected = self.current_deletion_handle(SHARE_READ_WRITE)?;
             let leaf = RenameName::new(&self.name)?;
             const FILE_OPEN_IF: u32 = 3;
             let area = open_relative(
