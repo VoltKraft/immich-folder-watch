@@ -112,6 +112,10 @@ independent message resource build.
 
 ### Preparation at 25221fec
 
+Use the driver from `38239d22a85fc8545898a0f0ec8a5ebdf09ad841` to
+reconstruct the same disc. Check the archived Python driver against
+`2795efe3caed77264f9f77ce4cea05ac9e688a8749441eb931de735e8563526a`.
+
 The host matched the x64 payload, link output and private installer archives
 to the three records in `local-1213/verified.json`. Both installer archives
 contained identical MSI and build receipt bytes. The private archive's

@@ -84,7 +84,7 @@ class OfflineMsi(unittest.TestCase):
         for control in offline.CONTROLS.values():
             with self.subTest(revision=control.revision):
                 self.assertEqual(control.rebuild_resource, control not in (offline.ORIGINAL, offline.UPDATE_1965))
-        for control in (offline.ORIGINAL, offline.UPDATE_1965, offline.UPDATE_2020):
+        for control in (offline.ORIGINAL, offline.UPDATE_1965, offline.UPDATE_2020, offline.UPDATE_2028):
             self.assertIsNotNone(control.archived_driver)
 
     def test_current_driver_stages_the_checked_source_without_git_fallback(self):
