@@ -863,6 +863,89 @@ cleanup also fails. Repeat the full comparison in a new guest.
 | `installation.json` | `e115f92d74fbf7219248a1088cf943b45c37064b704c872324aaf29da7e83786` |
 | `native-com1-result.json` | `748e16b60216ac511b596b0b45bc7cff4494eb0efb1cc13e35c55045071b0a4d` |
 
+### Offline import paths at 0bbaf0d7
+
+Two more interrupted switch cases block this package. The editor could
+suggest the name of an offline retained copy. An explicit profile could
+also create a child of a reserved destination when the entire previous
+root and the prepared copy were both absent. The
+[interruption trial](../tools/rust-qa/prototype/shipping-handover/README.md)
+reproduced both on the original worker. The fix at `3a51bc9f` also
+reserves the paths under the registration directory before retiring
+the previous writer. This copy can refuse a conflicting request. It
+cannot authorize a new writer. For older interruptions with no surviving
+reservation or stage, the worker still cannot infer a missing destination.
+
+The debug worker passed 39 tests, formatting and Clippy. The packaged
+workflow's assertions passed locally on the corrected output. Both the
+current and older receipts survived the comparison. Two failed flushes
+each at the reservation and its parent preserved the selected directory
+and stage. Sources, albums and log destinations stayed protected while
+an independent sibling remained usable. The WAL trial retained the four,
+two, one and two rows of its comparison. Repeat on the rebuilt packages.
+
+### Installed GNOME comparison at 0bbaf0d7
+
+On GNOME 51.2 with software rendering and Xwayland, the
+[installed pair](../tools/rust-qa/performance/product/README.md) passed
+ten of eleven limits against signed 3.0.4. The three trials included
+six 100,000-file scan launches per product. The p95 close time of
+28.646 ms exceeded 25.442 ms. Reopening took 12.804 ms at p95.
+Startup took 288.369 ms. Median RSS was 137.543 MiB in both states.
+Hidden and visible idle used 0.133% and 0.067% of one core respectively,
+with zero render passes and damage in both. Both evidence manifests
+verified. Keep these results separate from the next comparison.
+
+At `42500bc8` the X11 root window hides directly on the close event
+with a working tray and running editor. Both the debug editor and the
+original control completed 24 close and reopen cycles without changing
+the window or watcher. The private observer now mounts the public CA
+bundle required to start the watcher. The debug pair passed tray,
+startup settings, logs and concurrent Job Notebook. All 75 desktop
+tests and Clippy passed. The installed timings remain open.
+
+| File under `0bbaf0d7` in `local-1213/checks/` | SHA-256 |
+| --- | --- |
+| `parked-root-03/after.json` | `57f40b59a9ada27e6f9ab1e23b700bc972f6b2607ae64625bf69e8b012301d95` |
+| `parked-root-03/after-wal.json` | `cfa3cd2ca450e5d33a5f67599867a3a8d17f4ec0ef45afb277280c872ccef50e` |
+| `gnome-budget/probe-smoke-01/result.json` | `19b940b2344541debd0f60e4c8691684e3078c727308386170a112bba9c3d0a8` |
+| `gnome-budget/probe-pair-01/result.json` | `5f91020185a63f873e94c84911c7f2062d86db44b77228a60eea539cb9e9a571` |
+| `x11-event-06/result.json` | `4ee0b250db7c3b4044169b7e5876b6983bf3317c1793c69f50f973b3886005f3` |
+| `x11-control-02/result.json` | `1b77557fa977e9ff6e3756be0e2f4d00afbf8ec1ca8874d476266ceb594c3819` |
+| `early-notebook/result.json` | `35e79478f8a9810e5e79dcb3b343250bbdae5bd7dba02e5d0facd3ee7ef86a2e` |
+
+### Private MSI process check at df5179f4
+
+The [new MSI action](../tools/rust-qa/prototype/msi/process-guard.md)
+replaces the embedded WiX Util library in the next private packages.
+The older library's attribution remains incomplete. The new build checks
+the Rust source, both builds, the exported function, all imports, and
+the installer action and refusal conditions. The x64 cross-link produced
+identical 2,560-byte DLLs. NuGet verified the author and repository
+signatures on both Microsoft Windows SDK CPP packages 10.0.26100.9457.
+Both library pairs matched the pinned hashes and both COFF imports
+identified MsiSetPropertyW at ordinal 145. The 43 MSI host tests passed.
+Check both final MSI inventories and exercise live upgrade refusal,
+repair, removal and service transition on the local Windows x64 guest.
+
+### CodeQL and display controls at 0bbaf0d7
+
+[Windows CodeQL](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49053380358)
+verified 241 source hashes and 40 queries with no reported alerts. The
+Linux report listed all 241 files but counted only 240 error-free
+extractions. The remaining macro warning was the Windows-only assertion
+in `safe-fs/tests/handles.rs` at line 1581. The Linux SARIF still
+reported both Digest hash calls and the synthetic HTTP request.
+Keep the gate open. At `079b9130` only the NTFS query depends on the
+target and both configurations share the assertion. Formatting, all
+26 Linux handle tests and Clippy passed. Repeat both analyses.
+
+The [optional source display run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49053375210)
+verified 14 inputs. Both required source-frame calls returned 1 and
+mixed DPI and RDP had no observations. The separate
+[ordinary ARM64 desktop check](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49053375246)
+passed. These observations do not alter the ARM64 build results.
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

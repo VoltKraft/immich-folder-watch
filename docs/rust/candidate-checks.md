@@ -1,5 +1,11 @@
 # Private x64 candidate checks
 
+Repeat the [offline predecessor and stage checks](../../tools/rust-qa/prototype/shipping-handover/README.md)
+and the [installed X11 comparison](../../tools/rust-qa/performance/product/README.md)
+on the replacement pair. Verify the [embedded MSI process check](../../tools/rust-qa/prototype/msi/process-guard.md)
+against each architecture's build record before testing live refusal on x64.
+Keep earlier package measurements and inventory records separate.
+
 Use the [0bbaf0d7 packages](candidate-artifacts.md#successor-reservation-packages-at-0bbaf0d7)
 for native verification after the reservation change. Pair the original
 Linux x64 bundle with the separate host helper at `856a79d0`. Use the

@@ -30,6 +30,13 @@ remain available for follow-up.
 
 ## Candidate build evidence
 
+Keep `0bbaf0d7` as a control. The [offline profile cases](../status.md#offline-import-paths-at-0bbaf0d7)
+and [GNOME close latency](../status.md#installed-gnome-comparison-at-0bbaf0d7)
+prevent acceptance. Repeat them with the new MSI, worker and editor.
+The [Linux extraction failure](../status.md#codeql-and-display-controls-at-0bbaf0d7)
+also needs a new report. The [installer change](../status.md#private-msi-process-check-at-df5179f4)
+requires fresh native repair, live refusal, upgrade and removal evidence.
+
 The [four private packages at 0bbaf0d7](candidate-artifacts.md#successor-reservation-packages-at-0bbaf0d7)
 passed their build checks. The [Linux x64 worker and desktop](../status.md#private-linux-packages-at-0bbaf0d7)
 passed both receipt generations, the new interrupted switch cases and
