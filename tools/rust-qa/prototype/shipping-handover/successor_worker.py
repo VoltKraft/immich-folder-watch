@@ -172,8 +172,38 @@ def case(worker, flush_probe, parent_link=None, *, manual=False, upgrade_to=None
                     shutil.rmtree(active)
                 parked.rename(active)
 
-        def check_reserved_settings(previous, pending, stage, *, already_parked=False):
-            suffix = "-without-root" if already_parked else ""
+        def check_disconnected(missing, previous, pending, stage, recovery, label):
+            held = home / "temporarily-disconnected"
+            index = registry / "pending-v1" / ("successor-" + current["selection"] + ".json")
+            reserved = json.loads(index.read_bytes())["successor"]
+            assert reserved["destination"] == str(pending) and reserved["stagingName"] == stage.name
+            assert not (registry / index.name).exists()
+            missing.rename(held)
+            try:
+                if label == "changed-claim":
+                    other = json.loads(held.read_bytes())
+                    other["stagingName"] = "ifw-import-99-99"
+                    missing.write_text(json.dumps(other), encoding="utf-8")
+                sibling = pending.with_name(pending.name + "-independent")
+                description = run("--profile", sibling, "describe")
+                before = contents(home)
+                for options in ((), ("--offer-import",), ("--background",)):
+                    run("select-profile", *options, expected=False)
+                for directory in (previous, pending, stage):
+                    run("--profile", directory / "child", "describe", expected=False)
+                run("--profile", pending, "import-legacy", shipping, expected=False)
+                confirm(recovery, expected=False)
+                assert run("--profile", sibling, "describe")["profileId"] == description["profileId"]
+                assert not pending.exists() and contents(home) == before, label
+                check_reserved_settings(previous, pending, stage, disconnected=label)
+            finally:
+                held.replace(missing)
+            assert offer() == recovery
+            disconnected.append(label)
+
+        def check_reserved_settings(previous, pending, stage, *, already_parked=False, disconnected=None):
+            suffix = "-" + disconnected if disconnected else "-without-root" if already_parked else ""
+            park_active = not (already_parked or disconnected)
             parked = home / "temporarily-offline"
             alias = home / ("media-alias" + suffix)
             alias.symlink_to(pending.parent, target_is_directory=True)
@@ -183,7 +213,7 @@ def case(worker, flush_probe, parent_link=None, *, manual=False, upgrade_to=None
             media = pending.with_name(pending.name + "-photos" + suffix)
             media.mkdir()
             admitted = []
-            if not already_parked:
+            if park_active:
                 (previous / "active").rename(parked)
             try:
                 for kind, path in (("source", pending / "pictures"), ("source", alias / pending.name),
@@ -207,7 +237,7 @@ def case(worker, flush_probe, parent_link=None, *, manual=False, upgrade_to=None
                     else:
                         assert not result.stdout and contents(home) == before, (kind, path)
                 assert not admitted, admitted
-                if already_parked:
+                if not park_active:
                     return
                 refused = []
                 with tempfile.TemporaryDirectory(dir=home) as photos:
@@ -226,7 +256,7 @@ def case(worker, flush_probe, parent_link=None, *, manual=False, upgrade_to=None
                             refused.append((counts, result.stderr))
                 assert not refused, refused
             finally:
-                if not already_parked:
+                if park_active:
                     parked.rename(previous / "active")
 
         shipping = home / ".var/app/io.github.voltkraft.immich-folder-watch/config/immich-folder-watch"
@@ -339,6 +369,7 @@ def case(worker, flush_probe, parent_link=None, *, manual=False, upgrade_to=None
         first_claim = (registry / "installed-profile-v1.json").read_bytes()
         generations = []
         links = []
+        disconnected = []
         failed_flushes = []
         for edit in ("in-place", "replaced-directory"):
             if edit == "replaced-directory":
@@ -430,6 +461,7 @@ def case(worker, flush_probe, parent_link=None, *, manual=False, upgrade_to=None
                             run("--profile", reserved / "child", "describe", expected=False)
                             assert contents(home) == before, (label, reserved)
                         if label == "retirement":
+                            check_disconnected(links[0], previous, pending, stage, step, "missing-intermediate")
                             check_parked_root(previous, pending, stage)
                             check_offline_previous(step, proposal, previous, pending, stage)
                             # Simulate a pre-reservation build and an in-place restore
@@ -498,6 +530,25 @@ def case(worker, flush_probe, parent_link=None, *, manual=False, upgrade_to=None
                 link.rename(kept)
                 recovery = offer()
                 assert recovery["resume"] and recovery["previousDestination"] == str(previous)
+                if not upgrade_to:
+                    for label in ("missing-claim", "changed-claim"):
+                        check_disconnected(registry / "installed-profile-v1.json", previous, pending,
+                                           stage, recovery, label)
+                    # A damaged slot must not hide the intact root reservation
+                    # and retirement marker from explicit profile selection.
+                    index = registry / "pending-v1" / link.name
+                    intact = home / "observed-reservation"
+                    index.rename(intact)
+                    try:
+                        index.write_bytes(b"{")
+                        before = contents(home)
+                        for reserved in (pending, stage):
+                            run("--profile", reserved / "child", "describe", expected=False)
+                        assert contents(home) == before
+                    finally:
+                        intact.replace(index)
+                    assert offer() == recovery
+                    disconnected.append("damaged-slot")
                 check_reserved_settings(previous, pending, stage)
                 assert offer() == recovery
                 confirm(proposal, expected=False)
@@ -588,6 +639,7 @@ def case(worker, flush_probe, parent_link=None, *, manual=False, upgrade_to=None
             run(*args, expected=False)
             releases.append(release)
         return dict(generations=generations, rejectedSuccessorFlushes=failed_flushes,
+                    refusedDisconnectedReservations=disconnected,
                     refusedChildWhileRootAndStageOffline=bool(flush_probe), skippedOfflineRetainedName=True,
                     refusedPendingSourcesAndLogs=True, independentSettingsSaved=True,
                     independentMediaCounts=[[4097], [2000, 2000, 2000]],

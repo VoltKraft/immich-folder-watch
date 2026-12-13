@@ -163,6 +163,7 @@ jobs:
                  and .legacyStageRefusedAfterInPlaceRestore == true
                  and .reservationFlushRefusals == 2
                  and .registryReservationFlushRefusals == 2
+                 and .refusedDisconnectedReservations == ["missing-claim","changed-claim","damaged-slot","missing-intermediate"]
                  and .refusedChildWhileRootAndStageOffline == true
                  and .skippedOfflineRetainedName == true
                  and .manualImport.indexParentFlushRefusals == 2

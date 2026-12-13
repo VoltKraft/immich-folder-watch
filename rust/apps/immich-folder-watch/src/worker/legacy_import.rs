@@ -9,7 +9,9 @@ mod service_copy;
 #[allow(unsafe_code)]
 mod service_windows;
 mod successor;
-pub(crate) use successor::{retained as retained_destinations, retired_login_profile};
+pub(crate) use successor::{
+    disconnected_import_paths, retained as retained_destinations, retired_login_profile,
+};
 #[cfg(windows)]
 #[allow(unsafe_code)]
 mod windows;
@@ -283,12 +285,12 @@ pub(super) enum ImportUse<'a> {
     Media(&'a ifw_persistence::config_yaml::RuntimeConfig),
 }
 
-/// Keep independent profiles away from all known imports. Explicit selection
-/// also works while a broken registry awaits repair, so only a readable claim
-/// can supply additional destinations. The registry itself is always reserved.
+/// Keep independent profiles away from all known imports.
 pub(super) fn reserved_media_paths(usage: ImportUse<'_>) -> Result<Vec<PathBuf>> {
-    let Ok(Some(record)) = registered() else {
-        return Ok(Vec::new());
+    let record = match registered() {
+        Ok(Some(record)) => record,
+        Ok(None) => return Ok(Vec::new()),
+        Err(_) => return disconnected_import_paths(usage),
     };
     let mut paths = retained_destinations(&record)?;
     paths.extend(current_import_paths(&record, usage)?);

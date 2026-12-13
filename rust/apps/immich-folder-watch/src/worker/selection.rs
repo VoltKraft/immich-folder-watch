@@ -42,17 +42,20 @@ impl Selection {
         scheduled: bool,
     ) -> Result<Self> {
         let explicit = explicit.map(std::path::absolute).transpose()?;
-        let registered = match legacy_import::registered() {
-            Ok(record) => record,
-            Err(_)
-                if explicit
-                    .as_ref()
-                    .is_some_and(|path| !scheduled || Profile::is_existing_ordinary(path))
-                    && expected.is_none() =>
+        let registered = match (legacy_import::registered(), &explicit) {
+            (Ok(record), _) => record,
+            (Err(_), Some(path))
+                if expected.is_none() && (!scheduled || Profile::is_existing_ordinary(path)) =>
             {
+                profile::shipping::require_outside(
+                    path,
+                    &legacy_import::disconnected_import_paths(
+                        legacy_import::ImportUse::Directory(path),
+                    )?,
+                )?;
                 None
             }
-            Err(error) => return Err(error),
+            (Err(error), _) => return Err(error),
         };
         let destination = registered
             .as_ref()

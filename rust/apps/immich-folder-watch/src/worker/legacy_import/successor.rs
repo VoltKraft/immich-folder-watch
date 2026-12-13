@@ -8,7 +8,7 @@ const LIMIT: usize = 256;
 const KIND: &str = "ifw-retired-import-v1";
 pub(super) const RESERVATION: &str = "pending-successor-v1.json";
 // One additional directory keeps the original registry enumeration bound.
-// Only the slot keyed by the current generation can affect a new switch.
+// Only the slot keyed by the current generation can resume a switch.
 const PENDING: &str = "pending-v1";
 
 fn key(record: &Value) -> Result<String> {
@@ -70,10 +70,14 @@ fn indexed_reservation(store: &Directory, old: &Value) -> Result<Option<Value>> 
     if !index.entry_present(OsStr::new(&name))? {
         return Ok(None);
     }
-    let saved = read_record(&index, &name)?;
+    Ok(Some(read_slot(&index, &name, old)?))
+}
+
+fn read_slot(index: &Directory, name: &str, old: &Value) -> Result<Value> {
+    let saved = read_record(index, name)?;
     check_link(old, &saved["successor"])?;
     stage_name(&saved["successor"])?;
-    Ok(Some(saved))
+    Ok(saved)
 }
 
 /// Reserve the paths even if the entire predecessor and the prepared copy
@@ -277,18 +281,39 @@ pub(super) struct Registration {
     pub from_service: bool,
 }
 
-pub(super) fn registration(store: &Directory) -> Result<Option<Registration>> {
-    // A surviving successor still claims the user's installed profile when its
-    // original or intermediate registry entry has been moved out for recovery.
+fn successor_name(name: &OsStr) -> Option<String> {
+    let name = name.to_str()?;
+    #[cfg(windows)]
+    let name = name.to_ascii_lowercase();
+    (name.starts_with("successor-") && name.ends_with(".json")).then(|| name.to_owned())
+}
+
+fn successor_names(directory: &Directory) -> Result<BTreeSet<String>> {
     let mut links = BTreeSet::new();
-    for entry in store.entries(LIMIT + 16)? {
-        if let Some(name) = entry.name.to_str()
-            && name.starts_with("successor-")
-            && name.ends_with(".json")
+    for entry in directory.entries(LIMIT + 16)? {
+        if let Some(name) = successor_name(&entry.name)
+            && !links.insert(name)
         {
-            links.insert(name.to_owned());
+            return Err("The import registry has duplicate successor records.".into());
         }
     }
+    Ok(links)
+}
+
+pub(super) fn registration(store: &Directory) -> Result<Option<Registration>> {
+    let index = store
+        .entry_present(OsStr::new(PENDING))?
+        .then(|| store.open_directory(OsStr::new(PENDING)))
+        .transpose()?;
+    follow_links(store, index.as_ref())
+}
+
+fn follow_links(store: &Directory, index: Option<&Directory>) -> Result<Option<Registration>> {
+    // A reservation survives even before the first successor link exists.
+    // Every slot must belong to a reachable predecessor, including the tip.
+    // Earlier versions published links without a separate index.
+    let mut links = successor_names(store)?;
+    let mut slots = index.map(successor_names).transpose()?.unwrap_or_default();
     let mut current = None;
     if store.entry_present(OsStr::new(CLAIM))? {
         let mut record = read_record(store, CLAIM)?;
@@ -298,11 +323,18 @@ pub(super) fn registration(store: &Directory) -> Result<Option<Registration>> {
         let mut previous = None;
         loop {
             let name = key(&record)?;
+            let reserved = index
+                .filter(|_| slots.remove(&name))
+                .map(|dir| read_slot(dir, &name, &record))
+                .transpose()?;
             if !links.remove(&name) {
                 break;
             }
             let next = read_record(store, &name)?;
             check_link(&record, &next)?;
+            if reserved.is_some_and(|saved| saved["successor"] != next) {
+                return Err("The registered reservation and published successor disagree.".into());
+            }
             previous = Some(std::mem::replace(&mut record, next));
         }
         current = Some(Registration {
@@ -311,10 +343,72 @@ pub(super) fn registration(store: &Directory) -> Result<Option<Registration>> {
             from_service,
         });
     }
-    if !links.is_empty() {
+    if !links.is_empty() || !slots.is_empty() {
         return Err("The import registry has disconnected successor records. Restore its original and intermediate receipts before starting the desktop.".into());
     }
     Ok(current)
+}
+
+/// A damaged chain cannot authorize a writer or a new handover. Surviving
+/// receipts still exclude their paths from unrelated explicit profiles.
+pub(crate) fn disconnected_import_paths(usage: ImportUse<'_>) -> Result<Vec<PathBuf>> {
+    let Ok(store) = Directory::open_root(&registry()?) else {
+        return Ok(Vec::new());
+    };
+    let mut paths = disconnected_paths(&store)?;
+    // An unreadable index must not hide an intact root reservation, active
+    // retirement fence or older stage. Consult the original linked chain for
+    // these exclusions only, never for admission or recovery.
+    if let Ok(Some(linked)) = follow_links(&store, None) {
+        paths.extend(current_import_paths(&linked.current, usage)?);
+    }
+    Ok(paths)
+}
+
+fn disconnected_paths(store: &Directory) -> Result<Vec<PathBuf>> {
+    let mut paths = BTreeSet::new();
+    let mut exclude = |record: &Value| {
+        if let Ok(former) = retained(record) {
+            paths.extend(former);
+        }
+        if let Ok(destination) = path(record) {
+            paths.insert(destination.to_owned());
+            if let (Some(parent), Ok(stage)) = (destination.parent(), stage_name(record)) {
+                paths.insert(parent.join(stage));
+            }
+        }
+    };
+    if let Ok(record) = read_record(store, CLAIM) {
+        exclude(&record);
+    }
+    let index = store.open_directory(OsStr::new(PENDING)).ok();
+    for (directory, pending) in
+        std::iter::once((store, false)).chain(index.as_ref().map(|dir| (dir, true)))
+    {
+        // A single unreadable entry must not hide other intact receipts.
+        // Read each candidate through the same handle with the usual limits.
+        let mut budget = LIMIT + 16;
+        directory.visit_child_names(|entry| {
+            budget = budget.checked_sub(1).ok_or_else(|| {
+                std::io::Error::other("import registry enumeration limit reached")
+            })?;
+            if let Some(name) = successor_name(&entry)
+                && let Ok(saved) = read_record(directory, &name)
+            {
+                let record = if pending { &saved["successor"] } else { &saved };
+                if record["version"] == 1
+                    && let Some(token) = record["previousSelection"].as_str()
+                    && token.len() == 64
+                    && token.bytes().all(|b| b.is_ascii_hexdigit())
+                    && name == format!("successor-{token}.json")
+                {
+                    exclude(record);
+                }
+            }
+            Ok(())
+        })?;
+    }
+    Ok(paths.into_iter().collect())
 }
 
 /// Identify only the direct predecessor of the import currently open in Settings.
@@ -634,6 +728,57 @@ mod tests {
         ] {
             assert!(!stage_component(ordinary));
         }
+    }
+
+    #[test]
+    fn a_reservation_without_its_claim_excludes_paths_but_never_selects_a_writer() {
+        let home = std::env::temp_dir().join(format!("ifw-disconnected-{}", std::process::id()));
+        profile::private_dir(&home).unwrap();
+        let store = Directory::open_root(&home).unwrap();
+        let first =
+            json!({"version":1,"destination":home.join("first"),"source":home.join("shipping")});
+        let second = json!({
+            "version":1, "source":first["source"], "destination":home.join("second"),
+            "previousSelection":crate::selection::import_token(&first).unwrap(),
+            "previousDestination":first["destination"], "retainedDestinations":[first["destination"]],
+            "stagingName":"ifw-import-42-314"
+        });
+        let index = PendingIndex::prepare(&store, &home).unwrap();
+        assert_eq!(current(&store).unwrap(), None);
+        index.reserve(&first, &json!({"successor":second})).unwrap();
+        assert!(current(&store).is_err());
+        let reserved = disconnected_paths(&store).unwrap();
+        for path in ["first", "second", "ifw-import-42-314"] {
+            assert!(reserved.contains(&home.join(path)));
+        }
+        assert_eq!(reserved.len(), 3);
+
+        let mut changed = first.clone();
+        changed["destination"] = json!(home.join("independent-claim"));
+        let claim = home.join(CLAIM);
+        fs::write(&claim, serde_json::to_vec(&changed).unwrap()).unwrap();
+        assert!(current(&store).is_err());
+        assert!(
+            disconnected_paths(&store)
+                .unwrap()
+                .contains(&home.join("second"))
+        );
+        fs::write(&claim, serde_json::to_vec(&first).unwrap()).unwrap();
+        assert_eq!(current(&store).unwrap(), Some(first.clone()));
+
+        let link = home.join(key(&first).unwrap());
+        let mut conflicting = second.clone();
+        conflicting["destination"] = json!(home.join("different"));
+        fs::write(&link, serde_json::to_vec(&conflicting).unwrap()).unwrap();
+        assert!(current(&store).is_err());
+        let reserved = disconnected_paths(&store).unwrap();
+        assert!(reserved.contains(&home.join("second")));
+        assert!(reserved.contains(&home.join("different")));
+        fs::write(link, serde_json::to_vec(&second).unwrap()).unwrap();
+        assert_eq!(current(&store).unwrap(), Some(second));
+        drop(index);
+        drop(store);
+        fs::remove_dir_all(home).unwrap();
     }
 
     #[test]
