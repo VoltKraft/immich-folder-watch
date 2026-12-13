@@ -102,6 +102,18 @@ def case(worker, flush_probe, parent_link=None, *, manual=False, upgrade_to=None
             parked = home / "original-active"
             active.rename(parked)
             try:
+                # The root receipt must still exclude both names when neither
+                # the active folder nor the prepared copy is mounted.
+                unavailable = home / "unavailable-stage"
+                stage.rename(unavailable)
+                try:
+                    prior = contents(home)
+                    for reserved in (pending, stage):
+                        run("--profile", reserved / "child", "describe", expected=False)
+                    run("select-profile", "--offer-import", expected=False)
+                    assert contents(home) == prior
+                finally:
+                    unavailable.rename(stage)
                 for copied in (False, True):
                     if copied:
                         shutil.copytree(parked, active, ignore=shutil.ignore_patterns("settings-transactions"))
@@ -513,6 +525,7 @@ def trial(worker, flush_probe=None, upgrade_from=None):
         result["copiedActiveRefusedChangedDataHomeAndEarlierConsent"] = True
         result["reservationFlushRefusals"] = 2
         result["legacyStageRefusedAfterInPlaceRestore"] = True
+        result["reservedWithActiveAndStageOffline"] = True
         result["independentSuggestedNameBesideLink"] = True
         result["ordinaryBootstrap"] = dict(refusals=2, markerFlushRefusals=2, reopenedExisting=True)
         result["parentFlushes"] = {name: case(worker, flush_probe, name) for name in PARENT_LINKS}

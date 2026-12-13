@@ -298,9 +298,13 @@ pub(super) fn current_import_paths(record: &Value, usage: ImportUse<'_>) -> Resu
     let pending = match successor::Previous::reserved_successor(record) {
         Ok(Some(pending)) => Some(pending),
         // A restore can lose an old fence even when active retains its ID.
-        Ok(None) | Err(_) => {
+        Ok(None) => {
             successor::check_unavailable_fence(record, usage)?;
             None
+        }
+        Err(_) => {
+            successor::check_unavailable_fence(record, usage)?;
+            successor::Previous::offline_exclusion(record).ok()
         }
     };
     for claim in std::iter::once(record).chain(pending.as_ref()) {

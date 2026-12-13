@@ -229,6 +229,9 @@ The resume offer must still point to one stage after changing
 `XDG_DATA_HOME`. Refuse an earlier offer issued for either data home.
 Check the stage and reservation identities across both attempts.
 Only a matching retirement record in `active` permits login retirement.
+Move both `active` and the prepared copy aside while keeping the root
+receipt. The worker must refuse a new child in either reserved path.
+That receipt alone must never authorize the switch.
 
 To simulate an older interruption followed by an in-place restore,
 temporarily set aside both records while retaining the stage and

@@ -696,6 +696,15 @@ passed. The local debug report in
 `8824f6c06778862618b7b42a4ec2f6ce41fbe04631084fd48e85eba3bfd867ca`.
 Repeat with the private packages. The x64 acceptance gates remain open.
 
+When both `active` and the prepared copy were moved aside at
+`695d3589`, a child profile could still occupy the pending destination.
+The worker now uses the verified predecessor's root receipt for exclusion
+even in that case. Resumption still requires the original active
+directory and verified stage. The repeated Linux trial with both receipt
+generations refused the child and a new offer, then resumed after both
+directories returned. See `checks/root-double-02/successor_worker.json`
+with SHA-256 `6522cb27a5e1ab335a5bfcccb2e2c141cf4bf9604bea804eab7417c6eb058cde`.
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

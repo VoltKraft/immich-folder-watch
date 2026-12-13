@@ -293,7 +293,7 @@ pub(super) struct Previous {
 }
 
 impl Previous {
-    fn identify(record: &Value, shipping: &Path) -> Result<Self> {
+    fn identify_root(record: &Value, shipping: &Path) -> Result<ConfigDirectory> {
         let destination = path(record)?;
         #[cfg(target_os = "linux")]
         linux::trusted_directory(destination)?;
@@ -310,7 +310,12 @@ impl Previous {
                 "Restore the original registered import and receipt before switching again.".into(),
             );
         }
-        let active = imported_active(dir, record)?;
+        Ok(root)
+    }
+
+    fn identify(record: &Value, shipping: &Path) -> Result<Self> {
+        let root = Self::identify_root(record, shipping)?;
+        let active = imported_active(root.directory(), record)?;
         Ok(Self {
             record: record.clone(),
             root,
@@ -323,6 +328,15 @@ impl Previous {
     /// exclusion, and must not open another writer's settings or database.
     pub fn reserved_successor(record: &Value) -> Result<Option<Value>> {
         Self::identify(record, &shipping::installed_package_profile()?)?.pending()
+    }
+
+    /// Even if both active and the prepared copy are offline, a matching
+    /// root record can veto a conflicting path. It cannot admit a writer.
+    pub fn offline_exclusion(record: &Value) -> Result<Value> {
+        let root = Self::identify_root(record, &shipping::installed_package_profile()?)?;
+        let saved = read_record(root.directory(), RESERVATION)?;
+        check_link(record, &saved["successor"])?;
+        Ok(saved["successor"].clone())
     }
 
     pub fn open(record: &Value, shipping: &Path) -> Result<Self> {
