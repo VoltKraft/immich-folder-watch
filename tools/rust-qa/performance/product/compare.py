@@ -74,6 +74,24 @@ def inputs(candidate):
     return pins, mounts
 
 
+def session_command(out, mounts):
+    command = HOST['namespace'](out, HOST['LAUNCH'], None)
+    (out/'etc/passwd').write_text('root:x:0:0:Synthetic user:/tmp/home:/bin/false\n')
+    (out/'etc/group').write_text('root:x:0:\n')
+    command[command.index('--chdir'):] = [
+        '--uid', '0', '--gid', '0', '--cap-add', 'CAP_SYS_ADMIN', '--cap-add', 'CAP_SETFCAP',
+        '--cap-add', 'CAP_NET_ADMIN', '--dev-bind', '/dev/fuse', '/dev/fuse', '--tmpfs', '/sys',
+        '--dir', '/var/tmp', *(a for d in HOST['SYS_DIRS'] for a in ('--dir', d)),
+        *(a for src, dst in mounts for a in ('--ro-bind', str(src), str(dst))),
+        '--setenv', 'FLATPAK_SYSTEM_DIR', str(SYSTEM), '--setenv', 'FLATPAK_USER_DIR', '/tmp/home/.local/share/flatpak',
+        '--dir', '/run/user/0', '--setenv', 'XDG_RUNTIME_DIR', '/run/user/0',
+        '--unsetenv', 'DISPLAY', '--unsetenv', 'DBUS_SESSION_BUS_ADDRESS',
+        '--setenv', 'XDG_CURRENT_DESKTOP', 'GNOME', '--setenv', 'XDG_SESSION_TYPE', 'wayland',
+        '--setenv', 'GSETTINGS_BACKEND', 'keyfile', '--chdir', '/tmp', '--', 'dbus-run-session', '--',
+        '/usr/bin/python3', '-B', '/driver/product/desktop.py']
+    return command
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--bundle', default=DEFAULT, type=Path)
@@ -94,20 +112,7 @@ def main():
     out = (args.output or args.smoke).resolve()
     out.mkdir(mode=0o700, parents=True, exist_ok=False)
     save(out/'inputs.json', pins)
-    command = HOST['namespace'](out, HOST['LAUNCH'], None)
-    (out/'etc/passwd').write_text('root:x:0:0:Synthetic user:/tmp/home:/bin/false\n')
-    (out/'etc/group').write_text('root:x:0:\n')
-    command[command.index('--chdir'):] = [
-        '--uid', '0', '--gid', '0', '--cap-add', 'CAP_SYS_ADMIN', '--cap-add', 'CAP_SETFCAP',
-        '--cap-add', 'CAP_NET_ADMIN', '--dev-bind', '/dev/fuse', '/dev/fuse', '--tmpfs', '/sys',
-        '--dir', '/var/tmp', *(a for d in HOST['SYS_DIRS'] for a in ('--dir', d)),
-        *(a for src, dst in mounts for a in ('--ro-bind', str(src), str(dst))),
-        '--setenv', 'FLATPAK_SYSTEM_DIR', str(SYSTEM), '--setenv', 'FLATPAK_USER_DIR', '/tmp/home/.local/share/flatpak',
-        '--dir', '/run/user/0', '--setenv', 'XDG_RUNTIME_DIR', '/run/user/0',
-        '--unsetenv', 'DISPLAY', '--unsetenv', 'DBUS_SESSION_BUS_ADDRESS',
-        '--setenv', 'XDG_CURRENT_DESKTOP', 'GNOME', '--setenv', 'XDG_SESSION_TYPE', 'wayland',
-        '--setenv', 'GSETTINGS_BACKEND', 'keyfile', '--chdir', '/tmp', '--', 'dbus-run-session', '--',
-        '/usr/bin/python3', '-B', '/driver/product/desktop.py']
+    command = session_command(out, mounts)
     with (out/'session.log').open('xb') as log:
         subprocess.run(command, check=True, stdout=log, stderr=subprocess.STDOUT, timeout=1600)
     require(sources() == pins['observer'] and json.loads((out/'inputs.json').read_bytes()) == pins,

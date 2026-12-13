@@ -8,6 +8,21 @@ Xwayland display. The common X11 path gives both clients the same mapping,
 close, tray activation and XDamage observations. Record native Wayland
 behavior and hardware graphics checks separately.
 
+## Check repeated closes during development
+
+Run the portable pair on the same isolated Xwayland display with
+the public system CA bundle mounted read-only. Use a fresh output
+directory and the directory of the extracted pair as `bin`.
+
+```bash
+python3 -B tools/rust-qa/performance/product/portable_close.py \
+  "$bin/immich-folder-watch" "$bin/immich-folder-watch-worker" "$out"
+```
+
+Check 24 close and tray Open cycles, the same X11 window and watcher,
+new damage after every reopen, no uploads and normal Quit. Use the
+installed comparison below for acceptance timings.
+
 ## Run locally
 
 Use the Linux x64 host with the private Flatpak inputs described in the

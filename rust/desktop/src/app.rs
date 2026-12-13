@@ -14,6 +14,28 @@ use std::collections::VecDeque;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
+fn can_hide_on_close(lifecycle: &DesktopLifecycle, recreate: bool, allow_close: bool) -> bool {
+    !recreate
+        && !allow_close
+        && lifecycle.shutdown() == desktop_lifecycle::Shutdown::Running
+        && lifecycle.tray() == TrayAvailability::Available
+}
+
+#[test]
+fn an_early_hide_requires_a_retained_editor_and_a_working_tray() {
+    let mut lifecycle = DesktopLifecycle::new(false);
+    assert!(!can_hide_on_close(&lifecycle, false, false));
+    lifecycle.tray_result(true);
+    assert!(can_hide_on_close(&lifecycle, false, false));
+    assert!(!can_hide_on_close(&lifecycle, true, false));
+    assert!(!can_hide_on_close(&lifecycle, false, true));
+    lifecycle.tray_result(false);
+    assert!(!can_hide_on_close(&lifecycle, false, false));
+    lifecycle.tray_result(true);
+    lifecycle.request_quit();
+    assert!(!can_hide_on_close(&lifecycle, false, false));
+}
+
 fn version_label(label: &str, revision: Option<&str>) -> String {
     let version = env!("CARGO_PKG_VERSION");
     match revision {
@@ -1148,6 +1170,17 @@ impl App {
         self.recreate_on_hide = wayland;
         self.allow_close = false;
         self.desktop.attach(cc);
+    }
+    pub(crate) fn hide_on_x11_close(&mut self, ctx: &egui::Context) -> bool {
+        if !can_hide_on_close(&self.lifecycle, self.recreate_on_hide, self.allow_close)
+            || !self.desktop.primary.tray_available()
+        {
+            return false;
+        }
+        // Use the ordinary close transition, including masking the key, stopping
+        // log readers and retaining the watcher and unsaved draft.
+        self.command(ctx, Command::Close);
+        self.lifecycle.window_intent() == WindowIntent::HiddenByUser
     }
     pub(crate) fn graphics_lost(&mut self, repeated: bool, closed: bool) -> bool {
         if closed {

@@ -53,6 +53,7 @@ impl Progress {
 #[derive(Default)]
 struct Surface {
     root: Cell<Option<WindowId>>,
+    window: RefCell<std::sync::Weak<winit::window::Window>>,
     closed: Cell<bool>,
     lost: Arc<AtomicBool>,
     device: RefCell<Option<wgpu::Device>>,
@@ -63,6 +64,9 @@ struct Surface {
 impl Surface {
     fn attach(&self, cc: &eframe::CreationContext<'_>, wake: EventLoopProxy<UserEvent>) {
         self.root.set(cc.winit_window().map(|w| w.id()));
+        if let Some(window) = cc.winit_window() {
+            self.window.replace(Arc::downgrade(window));
+        }
         self.context.replace(Some(cc.egui_ctx.clone()));
         let Some(render) = &cc.wgpu_render_state else {
             return;
@@ -97,6 +101,7 @@ impl Surface {
 struct Handler<'a> {
     renderer: eframe::EframeWinitApplication<'a>,
     surface: &'a Surface,
+    hide_on_close: &'a dyn Fn(&egui::Context) -> bool,
 }
 
 impl Handler<'_> {
@@ -139,6 +144,19 @@ impl ApplicationHandler<UserEvent> for Handler<'_> {
             self.surface.progress.input.set(true);
         }
         self.surface.observe_close(id, &event);
+        // A tray hide can complete without waiting for another swapchain image.
+        // Dialogs, shutdown and surfaces needing recreation still go through eframe.
+        if matches!(event, WindowEvent::CloseRequested)
+            && self.surface.root.get() == Some(id)
+            && !self.surface.lost()
+            && let Some(window) = self.surface.window.borrow().upgrade()
+            && let Some(ctx) = self.surface.context.borrow().as_ref()
+            && (self.hide_on_close)(ctx)
+        {
+            window.set_visible(false);
+            self.surface.closed.set(false);
+            return;
+        }
         self.dispatch(events, |r| r.window_event(events, id, event));
         if painted && !self.surface.lost() {
             self.surface.progress.drawn(Instant::now());
@@ -190,6 +208,15 @@ impl Windows {
         options: NativeOptions,
         create: AppCreator<'_>,
     ) -> Result<Outcome, Error> {
+        self.run_with_close(options, create, &|_| false)
+    }
+
+    pub(super) fn run_with_close(
+        &mut self,
+        options: NativeOptions,
+        create: AppCreator<'_>,
+        hide_on_close: &dyn Fn(&egui::Context) -> bool,
+    ) -> Result<Outcome, Error> {
         let events = match &mut self.0 {
             Some(events) => events,
             empty => empty.insert(EventLoop::with_user_event().build()?),
@@ -210,6 +237,7 @@ impl Windows {
         events.run_app_on_demand(&mut Handler {
             renderer,
             surface: &surface,
+            hide_on_close,
         })?;
         let Some(context) = surface.context.take() else {
             return Err(Error::AppCreation(

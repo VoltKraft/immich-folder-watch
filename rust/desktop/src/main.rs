@@ -196,7 +196,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         #[cfg(target_os = "linux")]
         window::configure_surface(&mut options, mailbox.clone());
         let state = app.clone();
-        let outcome = windows.run(
+        let outcome = windows.run_with_close(
             options,
             Box::new(move |cc| {
                 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
@@ -213,6 +213,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     wayland && mailbox.load(std::sync::atomic::Ordering::Acquire),
                 )))
             }),
+            &|ctx| {
+                cfg!(target_os = "linux")
+                    && app
+                        .try_borrow_mut()
+                        .is_ok_and(|mut editor| editor.hide_on_x11_close(ctx))
+            },
         );
         match outcome {
             Ok(graphics::Outcome::Lost {

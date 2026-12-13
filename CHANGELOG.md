@@ -75,6 +75,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Hide the Rust editor on an X11 close request as soon as the tray can reopen it, without waiting for another rendered frame.
 - Keep the previous profile name and both pending import paths reserved when the previous profile and staged copy are disconnected together.
 - An interrupted import keeps its destination reserved even if the data directory changes or an earlier copy replaces the previous profile's active folder. Reopening the import dialog or accepting an earlier offer no longer starts a competing copy.
 - The Rust desktop skips repeated identical idle reports and requests a prompt redraw when opened from the tray.
