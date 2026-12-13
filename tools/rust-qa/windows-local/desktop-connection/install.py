@@ -774,6 +774,14 @@ def stop_group(pid):
     os.waitpid(pid, 0)
 
 
+class NotebookFailure(RuntimeError):
+    """The portable update passed its own checks but its paired desktop did not."""
+
+
+def paired_notebook(inputs):
+    return inputs['trial'] == 'three-folders' and 'portableUpdate' in inputs and 'consumerSha256' in inputs
+
+
 def validate_result(inputs, desktop, result):
     pair = {name: inputs['files']['app/' + name] for name in PACKAGE_FILES if name.endswith('.exe')}
     if (result['sourceRevision'] != inputs['revision'] or result['sha256'] != pair
@@ -911,16 +919,19 @@ def validate_result(inputs, desktop, result):
                 inputs, result, require_disabled_check=True)
             if inputs['portableUpdate'].get('checkEncodedInventory'):
                 runpy.run_path(str(QA/'shipping-handover/windows/encoded_update.py'))['verify'](inputs, result)
-            if 'consumerSha256' in inputs and result['jobNotebook']['passed']:
-                notebook = result['jobNotebook']['report']
-                runpy.run_path(str(REPO/'tools/rust-qa/desktop-consumer/windows_trial.py'))['verify'](notebook, inputs)
-                if notebook['ui']['explorerPid'] != desktop['explorer'] or notebook['permissions']['private']['user'] != desktop['sid']:
-                    raise RuntimeError('The notebook ran outside the original standard-user desktop.')
         if (result['packageSha256'] != inputs['packageSha256'] or tuple(observations) != expected
                 or observations['initial'] != observations['stopped'] or observations['live'] != observations['restart']
                 or result['restartInventoryReads'] < 1 or result['observedPauseSeconds'] < 3
                 or len(sessions) != expected_sessions):
             raise RuntimeError('The three-folder session did not confirm pause, resume and an ordinary restart.')
+        if paired_notebook(inputs):
+            try:
+                notebook = result['jobNotebook']
+                if notebook['passed'] is not True:
+                    raise ValueError('Job Notebook did not report success.')
+                validate_result(dict(inputs, trial='desktop-consumer'), desktop, notebook['report'])
+            except (AssertionError, AttributeError, IndexError, KeyError, RuntimeError, TypeError, ValueError) as error:
+                raise NotebookFailure(f'Job Notebook validation failed: {type(error).__name__}: {error}') from error
     if inputs['trial'] in GUIDED_STAGES:
         stages = GUIDED_STAGES[inputs['trial']]
         if set(result['msi']) != set(stages):
@@ -931,6 +942,25 @@ def validate_result(inputs, desktop, result):
             if (receipt['msiSha256'] != MSI_SHA or receipt['exitCode'] != 0
                     or receipt['imagePresent'] is not present or receipt['productState'] != (5 if present else -1)):
                 raise RuntimeError(f'Missing successful shipping MSI {stage} operation.')
+
+
+def record_desktop_result(inputs, stats, result):
+    # Keep the independent sign-in and permission receipts and allow normal guest shutdown.
+    try:
+        validate_result(inputs, stats['desktop'], result)
+    except NotebookFailure as error:
+        stats['jobNotebookAccepted'] = False
+        stats['jobNotebookError'] = str(error)
+    else:
+        if paired_notebook(inputs):
+            stats.setdefault('jobNotebookAccepted', True)  # A later RESULT cannot erase an earlier failure.
+
+
+def require_combined_checks(inputs, stats):
+    if paired_notebook(inputs) and stats.get('jobNotebookAccepted') is not True:
+        raise RuntimeError(stats.get('jobNotebookError', 'Missing the requested Job Notebook comparison.'))
+    if inputs.get('checkUploadNewReplacement') and stats.get('uploadNewReplacementAccepted') is not True:
+        raise RuntimeError('Missing or failed NTFS uploadNew replacement comparison.')
 
 
 def serial_records(root):
@@ -986,7 +1016,7 @@ def save_result(output, inputs, stats, details):
             stats['ntfsComparisonError'] = str(error)
         stats['ntfsComparisonAccepted'] = 'ntfsComparisonError' not in stats
     else:
-        validate_result(inputs, stats['desktop'], result)
+        record_desktop_result(inputs, stats, result)
     if inputs['trial'] in GUIDED_STAGES and result['msi'] != stats.get('shippingReceipts'):
         raise RuntimeError('The desktop report differs from the native MSI operation receipts.')
     combined_membership = inputs['trial']=='guided-handover' and 'membershipControl' in inputs
@@ -1410,8 +1440,8 @@ def observe(root, output, iso, inputs, stats, requested, backend, console_login=
                     if (check_login or check_tray or check_language or check_realtime or check_target or check_cleanup) and phase == b'LOGINPROOF' and 'portableLoginSession' not in stats:
                         login_bytes = base64.b64decode(details, validate=True)
                         login = json.loads(login_bytes)
-                        validate_result(inputs, stats['desktop'], login)
-                        write_json(output/'portable-signin.json', login)
+                        record_desktop_result(inputs, stats, login)
+                        (output/'portable-signin.json').write_bytes(login_bytes)
                         stats['portableLoginSession'] = login['windowsLogin']['session']
                         stats['portableLoginExplorer'] = login['windowsLogin']['explorer']
                         if check_cleanup:
@@ -1870,6 +1900,7 @@ def main():
                     media['retrieve'](root, output, stats.get('uiResultAccepted', False))
                     if stats.get('uiResultAccepted'):
                         stats['msiResults'] = media['verify_native_outputs'](output/'installer', inputs)
+            require_combined_checks(inputs, stats)
             if (args.upload_new_ntfs_inputs or args.unlink_workspace) and not stats.get('ntfsComparisonAccepted'):
                 raise RuntimeError(stats.get('ntfsComparisonError', 'Missing native NTFS comparison.'))
             if args.album_control and not stats.get('albumComparisonAccepted'):
