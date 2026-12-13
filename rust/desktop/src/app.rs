@@ -1,7 +1,7 @@
 use crate::appearance::EditorUi as _;
 use crate::autostart::Status as LoginStatus;
 use crate::controller::{self, Action, Event, Running};
-use crate::login_settings::{LoginAction, LoginSettings, PreviousLogin};
+use crate::login_settings::{LoginAction, LoginChange, LoginSettings, PreviousLogin};
 use crate::model::{
     AlbumSuggestion, Draft, ServerCheck, TrayStatus, check_summary, media_summary,
     permissions_state,
@@ -352,6 +352,7 @@ pub struct App {
 
 struct LoginRequest {
     receive: std::sync::mpsc::Receiver<LoginSettings>,
+    writing: std::sync::Arc<std::sync::atomic::AtomicBool>,
     settings_still_open: bool,
 }
 
@@ -798,7 +799,10 @@ impl App {
         }
         self.log.push_back(text);
     }
-    fn query_autostart(&mut self, ctx: &egui::Context, action: LoginAction) {
+    fn query_autostart(&mut self, action: LoginAction) {
+        if self.quit_after_work || self.autostart_request.is_some() {
+            return;
+        }
         let Some(profile) = self.profile.clone() else {
             return;
         };
@@ -806,16 +810,18 @@ impl App {
             self.dotnet_return = DotnetReturn::Idle;
         }
         let (send, receive) = std::sync::mpsc::channel();
+        let wake = self.desktop.control.clone();
+        let (writing, change) = LoginChange::track(&action, wake.clone());
         self.autostart_request = Some(LoginRequest {
             receive,
+            writing,
             settings_still_open: true,
         });
-        let wake = ctx.clone();
         let worker = self.worker.clone();
         std::thread::spawn(move || {
-            let result = LoginSettings::run(&worker, &profile, action);
+            let result = LoginSettings::run(&worker, &profile, action, change);
             let _ = send.send(result);
-            wake.request_repaint();
+            wake.notify();
         });
     }
     fn leave_login_settings(&mut self) {
@@ -955,6 +961,10 @@ impl App {
 
     fn workers_idle(&self) -> bool {
         self.running.is_none()
+            && !self
+                .autostart_request
+                .as_ref()
+                .is_some_and(|request| request.writing.load(std::sync::atomic::Ordering::Acquire))
             && self.inspection.is_none()
             && self.update_check.is_none()
             && self.log_query.is_none()
@@ -2130,7 +2140,7 @@ impl App {
             self.autostart = None;
         }
         if self.autostart.is_none() && self.autostart_request.is_none() {
-            self.query_autostart(ui.ctx(), LoginAction::Check);
+            self.query_autostart(LoginAction::Check);
         }
         let previous = self.autostart.as_ref().and_then(|s| s.previous.clone());
         if let Some(Ok(LoginStatus::Known(value))) = self.autostart.as_ref().map(|s| &s.current) {
@@ -2143,7 +2153,7 @@ impl App {
                 )
                 .changed()
             {
-                self.query_autostart(ui.ctx(), LoginAction::Set(checked));
+                self.query_autostart(LoginAction::Set(checked));
             }
         } else if let Some(Err(error)) = self.autostart.as_ref().map(|s| &s.current)
             && (cfg!(windows) || previous.is_none())
@@ -2159,7 +2169,7 @@ impl App {
                 )
                 .clicked()
             {
-                self.query_autostart(ui.ctx(), LoginAction::Check);
+                self.query_autostart(LoginAction::Check);
             }
         }
         #[cfg(target_os = "linux")]
@@ -2175,7 +2185,7 @@ impl App {
                 )
                 .clicked()
             {
-                self.query_autostart(ui.ctx(), LoginAction::Set(true));
+                self.query_autostart(LoginAction::Set(true));
             }
         }
         if let Some(old) = previous {
@@ -2655,7 +2665,7 @@ impl eframe::App for App {
                     }
                     if ui.button(tr(ui, "Remove login entry")).clicked() {
                         self.previous_login_prompt = None;
-                        self.query_autostart(ui.ctx(), LoginAction::Remove(old));
+                        self.query_autostart(LoginAction::Remove(old));
                     }
                 });
             });

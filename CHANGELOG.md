@@ -75,6 +75,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Keep the unsaved draft and watcher when reopening the editor immediately after a Wayland close. Handle closing a minimized window the same way as closing a visible window.
+- Finish an approved login startup change before exiting and prevent a new watcher from starting during Quit.
 - Prevent a manual import name from being mistaken for an unfinished copy. Existing imports under such names can receive another .NET update after their original registration and directory have been verified.
 - Keep the editor and background worker in the same visibility state if the tray service changes during startup.
 - Import an updated .NET profile even when thousands of other files share the first import’s parent directory.
