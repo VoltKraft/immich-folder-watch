@@ -113,13 +113,13 @@ For `170eb55a`, the retained Windows compiler artifacts are `16475405426`
 
 The [private reference link workflow](../../../../../.github/workflows/rust-windows-x64-reference-link.yaml)
 compiles the editor and worker separately on Windows Server 2025.
-Changing that workflow on `rewrite/rust` selects `db0ade09`. The two
-choices for manual dispatch are `db0ade09` and the historical control
+Changing that workflow on `rewrite/rust` selects `25221fec`. The two
+choices for manual dispatch are `25221fec` and the historical control
 `589014bd`. The observer verifies its own inputs before switching to
 the selected compiler checkout. It never launches the product.
 
-For `db0ade09`, compare each `comparison.json` with its `index.json`
-and the original [compiler and payload archives](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49082302786).
+For `25221fec`, compare each `comparison.json` with its `index.json`
+and the original [compiler and payload archives](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49085539906).
 The executable bytes must match. Compare complete compiler JSON content
 including array order. The observer separately reports differences in
 receipt bytes such as changes in object key order. Preserve a mismatch
@@ -146,6 +146,8 @@ For the original `182d21a4` and `a531bdfd` DVDs, the assembler reads
 the original media records before validating the portable package receipt.
 The host uses the same archived driver to repack the returned executables.
 
+The `25221fec` compiler and installer discs use the drivers at
+`38239d22a85fc8545898a0f0ec8a5ebdf09ad841`.
 The `db0ade09` compiler and installer discs use the drivers at
 `03eafac939d8b83bbb40a11d2222d757bd4d3f46`. This includes the COFF
 layout report and independent reconstruction of the message resource.
@@ -280,6 +282,20 @@ and encrypted disk disposal. A ZIP assembled on the host from the returned
 programs has a separate result. Different DEFLATE implementations such as
 zlib and zlib-ng can encode identical members differently. Preserve both
 archive hashes and report the native result independently.
+
+### Offline inputs for `25221fec`
+
+Set `revision` to `25221fec504d627563d0a3a29d1b8dc0cbdf080f` for the
+[Windows x64 archives](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49085539906).
+The isolated replay restored the source kit. Two independent preparations
+matched byte for byte. The supervisor created a 160 MiB seed with
+`--prepare-only`. The native offline build still needs a fresh guest.
+
+| File in `25221fe/offline/windows-current` | SHA-256 |
+| --- | --- |
+| `candidate-media/compiler.iso` | `73b6c08b865f3e1ed0e849b8d365172b0d8687048b4ac60bf2dfbfcaea355f83` |
+| `candidate-media/files/inputs.json` | `3db1fd79d9b03f9f228c9819254ceb436e2c2fa4962360d748dccf075f9b59f4` |
+| `media-comparison.json` | `ee2db0b5352dc0d35f27829d8614c28ee61d948c13706e7ba2d6e811332493ea` |
 
 ### Offline inputs for `db0ade09`
 

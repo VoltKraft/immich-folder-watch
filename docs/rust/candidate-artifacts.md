@@ -1,5 +1,28 @@
 # Private Rust candidate artifacts
 
+## Tray focus and import retry at 25221fec
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49085539906)
+and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49085542365)
+passed at `25221fec504d627563d0a3a29d1b8dc0cbdf080f`.
+All [20 original archives](candidate-25221fec.sha256) matched Actions.
+Both installer inventories and both Flatpak reimports passed.
+Use this package to check [Windows tray focus](../status.md#windows-tray-focus-after-minimizing-at-df8cb56f)
+with Job Notebook. It predates the receipt capacity and Windows IME fixes.
+
+| Private package | SHA-256 |
+| --- | --- |
+| Windows x64 MSI 0.2.2028 | `92a0b51e245eb3c1164b2f17d17afda93b31ac6c6159615e0901cd45e7b276ee` |
+| Windows ARM64 MSI 0.2.2028 (experimental) | `0220f4ffa6d08fb1f806f595b515da9dcac5b20457088e7dcf29d625bbb71f7e` |
+| Linux x64 Flatpak | `4b679c3f265bfaabd20d7b565f21c02823425f267e9f4ec3412752820135d45d` |
+| Linux ARM64 Flatpak (experimental) | `e6bb1ab89c4795b0cfa515a4c091cb7fca4bdf77ea8cf55006bd7d51372098dd` |
+
+The [x64 workspace](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49085528150/artifacts/16664826230)
+matched SHA-256 `45ad6eba11726cc359d62a7499471dfe6286b36582dd4041ee6dcee75e48007f`.
+The portable ZIP matched `0b986afa3541cfa8a268de3c2178f51dda161999f8b1f9767ae8ee65ce5b3306`.
+Use x64 ProductCode `{72D28028-3722-550C-99EE-7B5041253305}` and
+the authenticated 0.2.2020 and 0.1.4 predecessors on separate guests.
+
 ## Portable startup protection at db0ade09
 
 The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49082302786)

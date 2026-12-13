@@ -1,5 +1,16 @@
 # Private x64 candidate checks
 
+Use the [0.2.2028 packages](candidate-artifacts.md#tray-focus-and-import-retry-at-25221fec)
+as the prior Windows installer and Linux control for the
+[29th profile import](../../tools/rust-qa/prototype/shipping-handover/receipt_limit.md).
+The older Linux worker leaves an unpublished stage. Require an unchanged
+parent and a successful retry on the replacement. Repeat the
+[Japanese album edit](../../tools/rust-qa/prototype/shipping-handover/windows/product-ime.md)
+on a fresh Windows desktop. Record Escape separately from commit, save,
+reopen and capability restoration. Check the two-session
+[service migration](../../tools/rust-qa/windows-local/desktop-connection/README.md)
+with both packaged workers using the same profile.
+
 Use the [0.2.2020 packages](candidate-artifacts.md#portable-startup-protection-at-db0ade09)
 as the portable Linux startup control and Windows upgrade predecessor.
 For the [tray focus failure](../status.md#windows-tray-focus-after-minimizing-at-df8cb56f)

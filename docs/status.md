@@ -2508,6 +2508,143 @@ Each confirmed one import, unchanged donor and exactly one upload,
 then exited successfully. The observer tests passed. This covers the
 software Vulkan path. Physical graphics device recovery remains separate.
 
+### Independent reconstructions and Flatpak rollback at db0ade09
+
+The [Ubuntu archive rebuild](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49085528027)
+and [native link rebuild](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49085528065)
+reproduced the six reference digests. Both executables and the compiler
+receipt matched the source package records. The two system inventories
+had 1,225 and 1,229 packages. All 1,197 shared versions matched. The
+[Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49085528029)
+reproduced both PE files and compiler receipts. The desktop index
+covered 166 files and the worker index 173. These comparisons used
+the hosted `25221fec` jobs to verify the **previous** release pair.
+See `hosted-*` and `winlink-*` under `25221fec…/local-1213/checks/`.
+
+In the original `db0ade09…/local-1213/checks/`, two independent reads
+produced identical [native provenance](../tools/rust-qa/prototype/offline/native-provenance.md)
+and ring assembly results. The GNOME Flatpak trial completed single-folder
+access, repair with an explicit portal grant and ten sessions covering
+rollback, reapplication and uninstall. The four asset IDs and the
+deletion record survived the update sequence. See the [procedure](../tools/rust-qa/prototype/flatpak/README.md).
+
+| File under the previous revision's checks | SHA-256 |
+| --- | --- |
+| `native-provenance-01.json` | `3e805d8339eba6ad4b0913eb75c44cb63f2269e645dea682aeb967926bd4c64e` |
+| `assembly-regeneration-01.json` | `d18e768836a3fce61a8f71c2f1c998efffdfa99d94a366b32072c518069f8193` |
+| `flatpak-single-folder/result.json` | `5c3f38fefdeda1aef034167a8d95be7d71dbcf12f3472aa18bd2c6b886b1d4b4` |
+| `flatpak-repair-portal/result.json` | `5ef3d26e78e0369b87cd15da54b8bdfd9d3f2bdbbdc50c2b2c30b91c13a28cf6` |
+| `flatpak-update/result.json` | `1c49b4ef11788a5177cbf673401fc12b9c28b2c362e61a48bda3768b52a7662b` |
+
+### Linux import protections at 25221fec
+
+The verified portable worker passed all five [claim cases](../tools/rust-qa/prototype/shipping-handover/README.md#lose-the-first-registration-during-an-upload),
+the legacy reserved-name upgrade, directory flush failures and WAL recovery.
+The [signed Linux comparison](../tools/rust-qa/prototype/shipping-handover/legacy_reentry.md)
+observed 14/0/15 requests before, during and after the model lock and
+15/0/15 with the actual worker. The installed 3.0.4 comparison used
+the desktop observer because inotify returned 28. No upload occurred.
+The manual repeat reported that the original settings were in use,
+instructed the user to stop monitoring and close both applications,
+and returned the same receipt once monitoring stopped. The watcher
+exited normally. See `import-cases/`, `reserved-upgrade/`,
+`successor-{flush,wal}.json` and `reentry-{model,worker}-01/result.json`
+under `artifacts/rust/prototype/25221fec504d627563d0a3a29d1b8dc0cbdf080f/local-1213/checks/`.
+
+### Windows composition at db0ade09
+
+The standard account on a fresh encrypted Server 2025 x64 guest
+(3,072 MiB, no NIC) selected Japanese input and displayed `Albumあ`.
+After Escape, the observer timed out waiting for `Album`. No save or
+restart result was obtained. The layout and language list were restored.
+The Basic Typing capability returned to `NotPresent` without a restart.
+The observer did not confirm profile removal. The VM acknowledged
+shutdown, the scratch directory and anonymous disk were removed and
+the disk key was destroyed. The host retained its 725 historical Btrfs
+corruption errors and no other device errors. See `checks/win-ime-01/`
+in the `db0ade09` evidence. The serial result SHA-256 is
+`e8d8851a56bb092a99050a508f401d0c9a6b1bfefb94668da7711007918ec9fa`.
+
+A [TextEdit regression](../rust/desktop/src/graphics.rs) reproduced
+the retained draft text when the Windows backend ends a composition
+with only `Ime::Disabled`. The original guest supplied UI Automation
+values, so its native event sequence remains unknown. At `865c74f0`
+the adapter clears any remaining preedit for that root window. Explicit
+cancellation, commit, retained focus and another window passed in the
+local test. Repeat the [native observation](../tools/rust-qa/prototype/shipping-handover/windows/product-ime.md)
+unchanged on the next package. Both `db0ade09` and `25221fec` predate
+this correction.
+
+### Import receipt capacity and review
+
+The [independent review](rust/migration-review-25221fec.md) found a
+size mismatch between admission and the 65,536-byte recovery reader.
+At `c200a1ec` the worker checks the actual serialized paths and history
+before staging. It budgets for maximum-width native IDs, all four SQLite
+members, the retirement fence and pending reservation. A near-limit new
+import can therefore require a shorter path even when its current database
+has fewer files. The worker checks exact bytes again before publication.
+Existing receipts retain the original limit.
+
+Both desktop languages, a 63-entry Unicode history, exact and one-byte-over
+limits and a successor whose wrapper exceeds the limit passed. Rejection
+kept the previous claim without creating a reservation or fence. All
+45 worker and 89 desktop tests passed, with Clippy and a Windows x64
+desktop cross-check. The debug worker passed the five Linux admission
+cases, upgrade, WAL and flush cases again in `receipt-limit-02/checks/`
+under the `25221fec` checks. Native release-package evidence is still due.
+
+The [two-session observer](../tools/rust-qa/windows-local/desktop-connection/README.md)
+now compares both writer locks in the same standard account. The 45
+Windows handover and 128 desktop-connection tests passed, including
+the disk reserve test rerun on a private 8 MiB tmpfs. The four PowerShell
+scripts parsed. Console and RDP operation on the actual guest remains open.
+
+### Long import history at 25221fec
+
+The [29-generation comparison](../tools/rust-qa/prototype/shipping-handover/receipt_limit.md)
+reproduced the finding on Linux. Both workers accepted 28 ordinary
+imports. The last receipt was 64,196 bytes. The next three path fields
+alone required 65,571 bytes due to JSON escaping. The packaged control
+left a 66,380-byte receipt in one unpublished directory. The corrected
+debug worker left no stage and preserved the parent, registration, donor
+and prior files. It reopened the original offer and accepted the same
+donor in a shorter data home. Both homes selected that generation using
+the 64,258-byte receipt. This used synthetic YAML and private tmpfs.
+The test did not require a watched source or an NTFS path.
+
+| File under `25221fec…/local-1213/checks/` | SHA-256 |
+| --- | --- |
+| `receipt-limit-control-01.json` | `b7357b4d7c0ebe7603db080118543e655d250fec461d841a311d910226ade059` |
+| `receipt-limit-corrected-01.json` | `77d53f0d7fe365a6795895e22206beffcb6d6929499142c55f498d5da4023060` |
+
+### Desktop and package checks at 25221fec
+
+All four [packages](rust/candidate-artifacts.md#tray-focus-and-import-retry-at-25221fec)
+passed. The two MSI inventories each reproduced twelve files and eight
+companion records. The independent reimport of the x64 Flatpak and two
+font comparisons passed. The [Fiat comparison](../tools/rust-qa/prototype/offline/fiat-sources.md)
+for the previous `db0ade09` worker also reproduced its report on an
+independent run. Attribution of the original generator remains open.
+The [compiler](../tools/rust-qa/prototype/offline/windows/README.md#offline-inputs-for-25221fec)
+and [installer](../tools/rust-qa/prototype/msi/offline-msi.md#preparation-at-25221fec)
+input discs each matched a second assembly without starting a guest.
+The 67 installer and 74 offline Windows tests passed. Repository tooling
+ran 224 tests with five skips and no failures.
+
+On GNOME, rapid activation, Quit during login startup, Quit during a
+connection check and the 1×/2×/1× display transition passed. The signed
+second import reopened with four unchanged rows and no transfers.
+The Settings return reopened four rows in 3.0.4 without changing the
+original file log. Job Notebook, appearance, permission draft, autostart,
+startup settings, logs and both tray checks passed. The restart observer
+recorded three starts, three stops and three mappings. Orca passed in
+German and English, as did Anthy and the synthetic key display.
+See `guided-second/`, `export-settings/`, `notebook/`, `tray/`,
+`tray-restart/`, `orca-{de,en}/`, `ime/` and `gnome-key-display/`
+under the same revision's checks. Installed resource measurements and
+the local Windows tray retest remain separate.
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

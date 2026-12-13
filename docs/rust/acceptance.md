@@ -19,8 +19,8 @@ establish that the Rust release package built successfully.
 
 | Experimental target | Required build | Rust release evidence |
 | --- | --- | --- |
-| Windows ARM64 | ARM64 MSI | [Private build and inventory](candidate-artifacts.md#portable-startup-protection-at-db0ade09) passed at `db0ade09` |
-| Linux ARM64 | aarch64 Flatpak | [Private build and reimport](candidate-artifacts.md#portable-startup-protection-at-db0ade09) passed at `db0ade09` |
+| Windows ARM64 | ARM64 MSI | [Private build and inventory](candidate-artifacts.md#tray-focus-and-import-retry-at-25221fec) passed at `25221fec` |
+| Linux ARM64 | aarch64 Flatpak | [Private build and reimport](candidate-artifacts.md#tray-focus-and-import-retry-at-25221fec) passed at `25221fec` |
 
 Keep ARM64 test failures, unavailable environments and untested behavior
 visible as diagnostics. They do not block release on their own. Never
@@ -29,6 +29,16 @@ native acceptance. The [Windows ARM64 observations](#deferred-windows-arm64-test
 remain available for follow-up.
 
 ## Candidate build evidence
+
+The [25221fec packages](candidate-artifacts.md#tray-focus-and-import-retry-at-25221fec)
+passed the four builds. [Linux imports](../status.md#linux-import-protections-at-25221fec)
+passed the active-lock and second handover comparisons. The
+[independent migration review](migration-review-25221fec.md) identified
+an oversized receipt. The [local correction](../status.md#import-receipt-capacity-and-review)
+and [Windows composition correction](../status.md#windows-composition-at-db0ade09)
+need release-package checks. The two independent native build comparisons
+for [db0ade09](../status.md#independent-reconstructions-and-flatpak-rollback-at-db0ade09)
+cover the previous pair.
 
 The [db0ade09 startup checks](../status.md#portable-startup-and-desktop-checks-at-db0ade09)
 passed with signed Linux 3.0.4, both reentry observers and the packaged
@@ -2714,6 +2724,14 @@ original report is
 [Windows x64 compiler archives](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46257896577).
 
 #### Linux Digest proxy findings
+
+At [25221fec](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49085531970)
+the [Windows analysis](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49085531970/artifacts/16664567395)
+passed with zero alerts. The [Linux analysis](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49085531970/artifacts/16664786455)
+failed on the two open Digest findings in `digest_proxy.rs` at lines
+28 and 29. Both ran all 40 queries without analysis errors. Both
+SARIF digests, the Rust tree and 241 source hashes matched. The
+[compatibility decision](../project.md#m-rust-implementation-20261114) still applies.
 
 At [db0ade09](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49082292381)
 the [Windows result](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49082292381/artifacts/16663144754)
