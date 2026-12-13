@@ -64,7 +64,7 @@ def assemble(qa, job, output, runtime_control=False, portable_update=False, chec
     return files
 
 
-def language_observer(qa, job):
+def language_observer(qa, job, *, pending_scan=False):
     files = {}
     fixtures = qa.parents[2]/'rust/tests/fixtures/legacy/windows'
     sources = {('language-fixtures/' + name): fixtures/name for name in
@@ -73,6 +73,11 @@ def language_observer(qa, job):
                  'shipping-handover/windows/settings_controls.ps1',
                  'shipping-handover/windows/build_language.py', 'shipping-handover/windows/build_language.ps1'):
         sources['tools/rust-qa/prototype/' + name] = qa/name
+    if pending_scan:
+        for name in ('windows_tray.py', 'worker_flow.py', 'shipping-handover/windows/notification_settings.ps1',
+                     'shipping-handover/windows/notification_surface.ps1', 'shipping-handover/windows/pending_scan.py',
+                     'shipping-handover/windows/pending_scan.ps1'):
+            sources['tools/rust-qa/prototype/' + name] = qa/name
     for name, source in sources.items():
         dest = job/name
         dest.parent.mkdir(parents=True, exist_ok=True)

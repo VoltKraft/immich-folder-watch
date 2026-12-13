@@ -135,7 +135,7 @@ def observer_files(job, trial, output, *, compare_albums=False, compare_inventor
         shutil.copyfile(HERE/helper.name, helper)
         return {helper.name: bootstrap.digest(helper)}
     if trial == 'build-language':
-        return runpy.run_path(str(HERE/'three_folder_disc.py'))['language_observer'](QA, job)
+        return runpy.run_path(str(HERE/'three_folder_disc.py'))['language_observer'](QA, job, pending_scan=True)
     if trial == 'installed-cutover':
         return runpy.run_path(str(HERE/'cutover_disc.py'))['observers'](job)
     if trial == 'prototype-msi':
@@ -896,7 +896,7 @@ def validate_result(inputs, desktop, result):
     if inputs['trial'] == 'build-language':
         verify = runpy.run_path(str(QA/'shipping-handover/windows/build_language.py'))['verify']
         verify(result, inputs['revision'], dict(session=desktop['session'], startupTarget=r'C:\ifw-ui\app\immich-folder-watch.exe'),
-               pair['immich-folder-watch.exe'])
+               pair['immich-folder-watch.exe'], pending_scan=True)
         return
     if inputs['trial'] == 'log-target':
         runpy.run_path(str(QA/'shipping-handover/windows/log_target.py'))['verify'](result)

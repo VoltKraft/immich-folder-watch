@@ -392,7 +392,9 @@ the local version shown before and after the manual update check. A loopback
 proxy refuses the release requests. Compare `build-language.json` with
 `portable-signin.json` for the executable and Explorer session.
 
-Run the same two language cases by themselves with `--trial build-language`,
+### Manual scan in two languages on Windows
+
+Run the standalone language checks with `--trial build-language`,
 the ISO, embedded Python, repeated Windows package and receipt, and a fresh
 evidence directory. Create the empty `load-observer` marker in the guest
 scratch directory after `desktop-ready.json` appears. This trial uses one standard account and a
@@ -402,6 +404,28 @@ update check. The guest SHA-256 report binds both program files to the
 portable archive. A new observer disc can retry in the same guest after a
 reported failure. The observer checks the original donor directory, settings
 file and database against its private fixture identity before reusing them.
+
+The standalone trial also runs a [manual scan](../../prototype/shipping-handover/windows/pending_scan.py)
+in a third private profile. It enables notifications and turns off Do Not
+Disturb for this disposable account, then restores both switches. Leave
+the console unlocked and the pointer idle. After the empty scan, the
+[Windows observer](../../prototype/shipping-handover/windows/pending_scan.ps1)
+stops watching and requests a scan while a synthetic JPEG grows every
+50 ms past the three-second readiness deadline. In the same window,
+check **Sync error**, the diagnostic and the pending row under **Last
+scan** in English, German and English again. The observer discards the
+language draft by reloading the saved settings while still paused. Check
+the original configuration file, unchanged history and zero uploads
+before requesting a second scan of the stable file.
+
+Read `pendingScan` in `native-com1-result.json`. Compare the raw labels
+in `phases`, the warning and completion banners, the single upload hash,
+the original NTFS file ID, the mapping and the account clock. The
+cumulative `shown` counts should be 0 after Stop, 1 after the pending
+scan, 1 after reload, 2 after retry and 2 after Quit. These count
+Explorer show callbacks only. Banner text comes from the visible Shell
+surface. Hidden or timed-out callbacks cannot establish a display, and
+Windows can suppress a submission before display.
 
 For both forms of the language trial, leave the local x64 console unlocked
 and the keyboard idle. In each editor the observer uses UI Automation to

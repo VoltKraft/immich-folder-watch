@@ -91,6 +91,9 @@ on GNOME and compare the ordinary German Windows x64 editor on NTFS.
 Keep worker reports and saved activity separate from translated desktop text.
 For manual scan notifications, [keep a file changing until the deadline](tools/rust-qa/prototype/README.md#manual-scan-with-a-file-still-changing).
 Count both warning and completion messages before and after the retry.
+On the [local Windows desktop](tools/rust-qa/windows-local/desktop-connection/README.md#manual-scan-in-two-languages-on-windows),
+check the warning and final completion in Explorer and the scan error and
+counts in the same paused editor in English, German and English again.
 
 For changes to the reusable tray and desktop lifecycle, run
 [Job Notebook](tools/rust-qa/desktop-consumer/README.md) beside the ordinary

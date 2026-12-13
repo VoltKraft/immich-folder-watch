@@ -15,6 +15,9 @@ German. Check the exact counts under the last scan heading on GNOME and
 in the local Windows x64 editor. At `f6f4ace6` the German heading still
 had an English error below it. Check the diagnostic under the current
 heading before retrying. Keep the editor open for both language changes.
+Use the [standalone Windows language trial](../../tools/rust-qa/windows-local/desktop-connection/README.md#manual-scan-in-two-languages-on-windows)
+for the pending file. The portable login test checks the two saved
+languages in separate profiles and leaves this additional test out.
 
 Use the [installed Flatpak history comparison](../../tools/rust-qa/prototype/flatpak/README.md#existing-transfer-history-after-a-path-change)
 with `6d89e7d4` as the failing control. Require two preserved rows in

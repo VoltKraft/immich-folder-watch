@@ -5031,6 +5031,19 @@ the native installer run on the earlier MSI pair.
 | `guard-relink-01/embedded.dll` | `4eae4154cf01481a9766a5321586518693f133ecf2b3701dc359f282aa3200fe` |
 | `guard-relink-01/process-guard.dll` | `4eae4154cf01481a9766a5321586518693f133ecf2b3701dc359f282aa3200fe` |
 
+### Pausing a Windows scan and changing the draft language
+
+The new [Windows desktop trial](../tools/rust-qa/windows-local/desktop-connection/README.md#manual-scan-in-two-languages-on-windows)
+checks the same paused editor, draft settings, saved configuration
+and upload history through a file readiness timeout. It records visible
+banners and cumulative Explorer show callbacks. Windows can suppress
+a submission without displaying it. The portable sign-in comparison
+continues to use its original two profiles.
+
+On the Linux host, the Windows drivers passed 151 tests and 63 tests.
+The remaining disk reserve case passed separately on a private 8 MiB
+tmpfs. Native pending scan evidence is still required.
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

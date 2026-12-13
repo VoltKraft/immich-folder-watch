@@ -48,7 +48,7 @@ def verify_navigation(case):
             assert row['focused'] is True
 
 
-def verify(report, revision, login, exe_digest, *, legacy=False):
+def verify(report, revision, login, exe_digest, *, legacy=False, pending_scan=False):
     """Only opt into legacy mode when replaying an archived language-only report."""
     assert re.fullmatch('[a-f0-9]{40}', revision) and report['revision'] == revision
     assert report['executableSha256'] == exe_digest and report['rows'] == {
@@ -76,9 +76,12 @@ def verify(report, revision, login, exe_digest, *, legacy=False):
     assert PureWindowsPath(report['importDestination']) == PureWindowsPath(imported['profile'])
     assert report['unchangedDonorSha256'] == imported['unchangedConfigSha256']
     assert PureWindowsPath(report['registeredAfterQuit']) == PureWindowsPath(imported['profile'])
+    if pending_scan:
+        assert not legacy
+        runpy.run_path(str(HERE/'pending_scan.py'))['verify'](report['pendingScan'], login)
 
 
-def observe(exe, revision, output):
+def observe(exe, revision, output, *, pending_scan=False):
     import ctypes
     if (os.name != 'nt' or os.environ.get('USERNAME', '').lower() != 'ifw-ui'
             or os.environ.get('COMPUTERNAME', '').upper() != 'IFW-DESKTOP-QA'
@@ -153,6 +156,8 @@ def observe(exe, revision, output):
         assert config.read_bytes() == before and config.stat().st_ino == ident
         cases.append(dict(case, configFileId=ident, unchangedConfigSha256=sha256(before).hexdigest(),
                           requests=attempts.read_text(encoding='ascii').splitlines()))
+    if pending_scan:
+        pending = runpy.run_path(str(HERE/'pending_scan.py'))['observe'](exe, run, env, RefusingProxy, history)
     assert history(root/'English/active/sync-state.db') == original == history(donor/'sync-state.db')
     pair = {p.name: sha256(p.read_bytes()).hexdigest() for p in (exe, worker)}
     registered = json.loads(subprocess.check_output([worker, 'select-profile'], env=env))
@@ -161,6 +166,8 @@ def observe(exe, revision, output):
                   sha256=pair, architecture=platform.machine(), standardUser=not ctypes.windll.shell32.IsUserAnAdmin(),
                   rows={name:len(rows) for name,rows in original.items()}, importDestination=imported['destination'],
                   unchangedDonorSha256=sha256(source.read_bytes()).hexdigest())
+    if pending_scan:
+        report['pendingScan'] = pending
     output.write_text(json.dumps(report, indent=2)+'\n', encoding='utf-8')
 
 
@@ -178,7 +185,7 @@ if __name__ == '__main__':
         assert args.exe.with_name('REVISION.txt').read_text().strip() == revision
         assert {name: sha256(args.exe.with_name(name).read_bytes()).hexdigest()
                 for name in manifest['packageExecutables']} == manifest['packageExecutables']
-        observe(args.exe, revision, args.output)
+        observe(args.exe, revision, args.output, pending_scan=True)
     else:
         if not (args.revision and args.destination):
             parser.error('Supply --output for a standalone trial or REVISION DESTINATION after portable sign-in.')
