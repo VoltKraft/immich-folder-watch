@@ -6011,6 +6011,58 @@ seal tests passed.
 | `large-interruption-01/comparison.json` | `fe394ab9282875cadde744281387166b56a470951203cd92d71ab71835dc9829` |
 | `large-interruption-01/large-02.json` | `84fe80b041f0ee961e3554eaf8384fb550fc057067a60aa76da10911fe2093e7` |
 
+### Independent x64 reconstruction at 78c47669
+
+At `a31f91a4` the [Windows link comparison](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49159437255)
+reproduced both executables and their receipts byte for byte. The
+[Linux archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49159437200)
+and [Linux link comparison](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49159437184)
+each matched all six original hashes. The local object and source
+comparisons passed for SQLite, ring and the Fiat inputs. All 12 x64
+assembly outputs regenerated identically. These hosted results cover
+the package at `78c47669`. Native offline Windows compilation and MSI
+construction remain separate.
+
+In private GNOME sessions 16 additional settings, logging, permission,
+tray and appearance trials passed, as did six notification cases.
+The stock and comparison portal each passed the grant-label check.
+The performance fixture matched its inputs and passed 12 tests.
+A timed product comparison still requires a quiet host.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `hosted-49159437255/desktop.zip` | `5a7cc7c1bc122e0075db151bc290bf952b28d366d8e17abe040d17060ee9b0c7` |
+| `hosted-49159437255/worker.zip` | `d0d66af30f1d07722855569c7f0bee8d09637ff7ab93f2a22f92e9b9e737d3fb` |
+| `hosted-49159437200/archive.zip` | `1fc8f50f01a7e152fb1b1a347b05024ad495411c67739ed506cfdcbc26fb297c` |
+| `hosted-49159437184/archive.zip` | `59fd54784d594407f8df54fe80a401e0acf4a45f701da70f57beba6d8e97274a` |
+| `hosted-49159437184/native_provenance.json` | `d2af47dac011671bf7b5005816c7b615d61c0b5c95337d3661d85932abbc5a1d` |
+| `hosted-49159437184/fiat_sources.json` | `5c3efdbb66d9595e7d322efa65d7aa8a7299f9f5536202247f09664dae562b66` |
+| `hosted-49159437184/assembly_regeneration.json` | `5d72e3d47d89f0b6ae7fd497bbcc8a50b5254e95621beb8d48f78224be8fd333` |
+| `gnome-more-01.sha256` | `753ae03a4e182e47f177ecbc9bd0a207148a5ea5f32a0d51359617d8527d0d94` |
+| `notifications-01.sha256` | `5f2de894468bce9ece143443904a82926a2e812ecc8ec37b0508ca4565d406f0` |
+| `gnome-grant-stock-01/result.json` | `4384881b95ec7e96fcc417e363d3c59a44abde15326c1f13c7884b8aeb6181b7` |
+| `gnome-grant-flock-01/result.json` | `9b4bd3ef2b5e2fe9e721ebdfcd37b6ff50c38924cf126ff886070b93df2fa1f9` |
+| `performance-inputs-01/inputs.log` | `382ba0c7eea8feac2abfb0ca02fd95cc8d04764afe9fcdf0bfca5e8cf6fcc7c8` |
+
+### Populated large history at 78c47669
+
+The [populated history comparison](../tools/rust-qa/prototype/shipping-handover/large-populated.md)
+used the .NET schema, 320,000 historical mappings from an earlier
+account and one active photo. The historical text alone occupied
+143,680,000 bytes. There were no free pages before the 20,632-byte WAL
+recorded the change. The standalone database was 282,521,600 bytes.
+The first backup and reopened history matched the independently
+computed digest across all old values and row IDs. The old account
+time stayed unchanged. After a language change before the first scan,
+the replacement uploaded once and kept row 320001. A restart repeated
+no transfer. The whole Linux worker trial took 73 seconds with one CPU.
+The active folder size and writable .NET desktop require separate tests.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `large-populated-01/evidence.sha256` | `8a18bb913743944e2b3b51704cfe8a1052f8aa58a3b536b91633abbb73ad39f1` |
+| `large-populated-01/full-02/report.json` | `d20c5c1e801bc456ba3e763e7adc37a0ed8f11daf199fb4a15b336d2a4327d74` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`
