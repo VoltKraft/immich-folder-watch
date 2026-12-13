@@ -1,6 +1,8 @@
 """Replay the portable worker fixtures in the private NTFS desktop session."""
+from datetime import datetime
 import hashlib
 import json
+import math
 from pathlib import Path
 import subprocess
 import sys
@@ -23,32 +25,35 @@ def exercise(area, worker, env, reports, errors):
         image = hashlib.file_digest(binary, 'sha256').hexdigest()
     for case in CASES:
         command = [sys.executable, '-X', 'utf8', '-IB', '-c', ENTRY, HERE / (case + '.py'), worker]
+        variants = {'result': ()}
         if case == 'download_clock':
-            command.extend(('--expected', 'atomic'))
-        if case == 'cleanup_open_writer':
-            command.append('--live')
-        try:
-            result = subprocess.run(command, cwd=area, env=env, encoding='utf-8',
-                                    capture_output=True, timeout=300)
-            if result.returncode:
-                errors[case] = dict(exit=result.returncode, log=result.stderr[-1800:])
-                continue
-            reports[case] = dict(worker=image, result=json.loads(result.stdout))
-            if case == 'cleanup_open_writer':
-                result = subprocess.run([*command[:-1], '--keep-after-upload'], cwd=area, env=env,
+            variants['result'] = ('--expected', 'atomic')
+        elif case == 'cleanup_open_writer':
+            # Keep the original live result key for archived reports.
+            variants = {'scan': (), 'result': ('--live',), 'keep': ('--keep-after-upload',)}
+        reports[case] = dict(worker=image)
+        for field, flags in variants.items():
+            label = case if field == 'result' else f'{case}.{field}'
+            try:
+                result = subprocess.run([*command, *flags], cwd=area, env=env,
                                         encoding='utf-8', capture_output=True, timeout=300)
                 if result.returncode:
-                    errors[case] = dict(exit=result.returncode, log=result.stderr[-1800:])
+                    errors[label] = dict(exit=result.returncode, log=result.stderr[-1800:])
                     continue
-                reports[case]['keep'] = json.loads(result.stdout)
-        except (ValueError, OSError, subprocess.TimeoutExpired) as error:
-            errors[case] = type(error).__name__
+                reports[case][field] = json.loads(result.stdout)
+            except (ValueError, OSError, subprocess.TimeoutExpired) as error:
+                errors[label] = type(error).__name__
 
 
-def verify_writer(result, worker):
-    if (result['workerSha256'] != worker or result['control'] is not False or result['live'] is not True
-            or result['secondsHeldAfterUpload'] < 11 or result['retainedAfterClose'] is not True
-            or result['restoredMtime'] is not True or not result['committedBeforeEdit']
+def verify_writer(result, worker, *, live=True):
+    held = result['secondsHeldAfterUpload']
+    stamp = result['committedBeforeEdit']
+    if ('failures' in result or result['workerSha256'] != worker or result['control'] is not False
+            or result['live'] is not live or type(held) not in (int, float) or not math.isfinite(held)
+            or (held < 11 if live else held != 0) or result['retainedAfterClose'] is not True
+            or type(result['linksBeforeClose']) is not int or result['linksBeforeClose'] != 1
+            or result['restoredMtime'] is not True or not isinstance(stamp, str)
+            or datetime.fromisoformat(stamp).tzinfo is None
             or result['quietRestart'] is not True or result['originals'] != [
                 '6977cb43c4d8dafcd327d5e188725d391b3f25d365894db09b74966c88d2574a',
                 'ef5284881ab103e6884c054cbd8ef51c763d2881d2a21013e88931b6c5c148ae']):
@@ -77,7 +82,22 @@ def verify_keep(result, worker, originals):
             raise ValueError('Missing retained file or incorrect album retry.')
 
 
-def verify(reports, worker, revision, *, open_writer=True, keep=True):
+def verify_writer_trials(row, worker, *, keep, scan):
+    expected = {'worker', 'result'}
+    if keep:
+        expected.add('keep')
+    if scan:
+        expected.add('scan')
+    if set(row) != expected or row['worker'] != worker:
+        raise ValueError('Missing or unexpected shared-writer trial.')
+    verify_writer(row['result'], worker)
+    if scan:
+        verify_writer(row['scan'], worker, live=False)
+    if keep:
+        verify_keep(row['keep'], worker, row['result']['originals'])
+
+
+def verify(reports, worker, revision, *, open_writer=True, keep=True, scan=True):
     expected = set(CASES) if open_writer else set(CASES) - {'cleanup_open_writer'}
     if set(reports) != expected:
         raise ValueError('Missing or unexpected transfer trial.')
@@ -91,9 +111,7 @@ def verify(reports, worker, revision, *, open_writer=True, keep=True):
                 raise ValueError(f'Worker changed in {name}.')
         data[name] = result
     if open_writer:
-        verify_writer(data['cleanup_open_writer'], worker)
-        if keep:
-            verify_keep(reports['cleanup_open_writer']['keep'], worker, data['cleanup_open_writer']['originals'])
+        verify_writer_trials(reports['cleanup_open_writer'], worker, keep=keep, scan=scan)
     stop = data['connection_stop']
     if (stop['sourceRevision'] != revision or stop['previous'] is not False or stop['watchExit'] != 0
             or stop['statusAfterStop'] or len(stop['mappings']) != 1 or stop['unchangedAfterRestart'] != 1

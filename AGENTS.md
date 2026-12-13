@@ -845,7 +845,7 @@ upload and the saved log from that session.
   On the [fresh x64 guest](tools/rust-qa/windows-local/desktop-connection/README.md#exercise-a-private-unc-share-on-the-fresh-windows-guest)
   use the package's own workspace archive and check that the remote
   filesystem refuses to certify a final unlink.
-  Compare the [seven NTFS transfer checks](tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md#transfer-checks-in-the-same-standard-account)
+  Compare the [NTFS transfer checks](tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md#transfer-checks-in-the-same-standard-account)
   with the Linux x64 package built at the same revision.
   Run the [combined Windows x64 profile](tools/rust-qa/windows-local/README.md#combined-native-profile)
   from its original compiler archive in that guest.

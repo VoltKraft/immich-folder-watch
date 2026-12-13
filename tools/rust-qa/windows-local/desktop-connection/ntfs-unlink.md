@@ -108,10 +108,10 @@ python3 -B -m unittest discover -s tools/rust-qa/windows-local/desktop-connectio
 
 ## Transfer checks in the same standard account
 
-The [transfer observer](ntfs_transfers.py) runs seven more fixtures on
+The [transfer observer](ntfs_transfers.py) runs eight more fixtures on
 the packaged worker with private profiles and guest loopback servers.
 Every new workspace receipt pins the observer in `transferSha256`.
-Compare the seven `transfers` reports with the same revision on Linux.
+Compare the eight `transfers` reports with the same revision on Linux.
 Check Stop during upload, the refused download mapping and account clock,
 both cross-source orders, overlapping deletion and the last upload-new
 batch through restart. Verify four successful downloads after retry
@@ -119,3 +119,16 @@ and all fifteen album removal cases. Each surviving album must retain
 its original without a server mutation. A missing, failed or mismatched
 report fails the run. Older reports without the observer provide no
 transfer coverage.
+
+The [shared-writer fixture](../../prototype/cleanup_open_writer.md) uses
+separate profiles for a single scan, a running watcher and four cases
+after turning deletion off. In `transfers.cleanup_open_writer`, compare
+`scan` with `result` (the live watcher). Only the live watcher waits
+through two cleanup retry intervals. Both runs must retain the open
+photo, commit the first transfer time, upload the edit after restoring
+the old timestamp and restart quietly. Check both asset IDs in order
+and all four cases under `keep`.
+
+The host sets `singleScan` in the workspace receipt. Only the archived
+observer digests from `c6c1130a`, `f63545e8` and `0ef64328` allow
+reports without this scan. Those runs provide no single-scan evidence.

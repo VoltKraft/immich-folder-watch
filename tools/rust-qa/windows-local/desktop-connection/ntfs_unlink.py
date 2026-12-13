@@ -51,6 +51,13 @@ PRE_INDEX = {
     '0bbaf0d7ec7cb127a6aab2251c7729a70b2f4d4b',
     '77569b9fdd139e4f13fece40d4d0cf8a87a6ce1e',
 }
+# The guest observer, independent of the product revision, determines the
+# required writer trials. Only these archived scripts predate the single scan.
+PRE_SCAN_OBSERVERS = {
+    'af49044a88b12eeacca431facb176ebc7da58d5d83edbb1ea6f885f35f08da55': (False, False),  # c6c1130a
+    'a6dc84acd4bb7af4b0984ccee6ebf490405e553381e3c5689b6335bdd8be21cb': (True, False),   # f63545e8
+    'f6ec03ae84251c33e2a000a3df08f4b36a14a80531e5c10159f9bf8b87705459': (True, True),    # 0ef64328
+}
 CASES = {
     'survivingLink': (),
     'immediate': ('--move-unlink-guard',),
@@ -110,7 +117,22 @@ def stage(job, qa, archive, expected, revision, files):
     return dict(archiveSha256=sha, compilerSha256=manifest['compilerSha256'], harnesses=selected,
                 alignment54=True, lateLogClaim=True, guardTests=True, profileMediaSha256=files['ntfs_profile_media.py'],
                 transferSha256=files['ntfs_transfers.py'], indexTests=revision not in PRE_INDEX,
-                writerSha256=files['cleanup_open_writer.py'], keepAfterUpload=True)
+                writerSha256=files['cleanup_open_writer.py'], keepAfterUpload=True, singleScan=True)
+
+
+def writer_plan(workspace, files):
+    """Require the trials staged by the host even when the guest omits a result."""
+    observer = workspace['transferSha256']
+    if observer != files['ntfs_transfers.py']:
+        raise ValueError('Different NTFS transfer observer in the workspace receipt.')
+    writer, keep = PRE_SCAN_OBSERVERS.get(observer, (True, True))
+    scan = observer not in PRE_SCAN_OBSERVERS
+    if (('writerSha256' in workspace) != writer or ('cleanup_open_writer.py' in files) != writer
+            or (writer and workspace['writerSha256'] != files['cleanup_open_writer.py'])
+            or workspace.get('keepAfterUpload', False) is not keep
+            or workspace.get('singleScan', False) is not scan):
+        raise ValueError('Mismatched NTFS shared-writer test plan.')
+    return dict(open_writer=writer, keep=keep, scan=scan)
 
 
 def verify_names(names, *, alignment54=False):
@@ -240,15 +262,9 @@ def verify(inputs, report):
     for case in CASES:
         verify_album(case, report['albums'][case], inputs['files']['app/'+WORKER])
     if 'transferSha256' in workspace or 'ntfs_transfers.py' in inputs['files'] or 'transfers' in report:
-        if workspace['transferSha256'] != inputs['files']['ntfs_transfers.py']:
-            raise ValueError('Different NTFS transfer observer in the workspace receipt.')
-        # Archived transfer receipts predate the shared-writer observer.
-        writer = 'writerSha256' in workspace or 'cleanup_open_writer.py' in inputs['files']
-        if writer and workspace['writerSha256'] != inputs['files']['cleanup_open_writer.py']:
-            raise ValueError('Different NTFS shared-writer observer in the workspace receipt.')
         runpy.run_path(str(HERE/'ntfs_transfers.py'))['verify'](
-            report['transfers'], inputs['files']['app/'+WORKER], inputs['revision'], open_writer=writer,
-            keep=workspace.get('keepAfterUpload', False))
+            report['transfers'], inputs['files']['app/'+WORKER], inputs['revision'],
+            **writer_plan(workspace, inputs['files']))
 
 
 def run_exact_tests(area, env, report):

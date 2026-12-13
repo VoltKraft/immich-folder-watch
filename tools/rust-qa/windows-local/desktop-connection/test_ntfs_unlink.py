@@ -15,6 +15,7 @@ from zipfile import ZipFile
 
 import install
 import ntfs_profile_media as media
+import ntfs_transfers as transfers
 import ntfs_unlink as trial
 
 
@@ -108,6 +109,10 @@ class Unlink(unittest.TestCase):
             self.assertTrue(receipt['alignment54'])
             self.assertEqual(receipt['transferSha256'], files['ntfs_transfers.py'])
             self.assertEqual(receipt['writerSha256'], files['cleanup_open_writer.py'])
+            self.assertEqual(trial.writer_plan(receipt, files), dict(open_writer=True, keep=True, scan=True))
+            for field in ('singleScan', 'keepAfterUpload', 'writerSha256'):
+                with self.subTest(field=field), self.assertRaises(ValueError):
+                    trial.writer_plan({key: value for key, value in receipt.items() if key != field}, files)
             transfers = runpy.run_path(str(root/'ntfs_transfers.py'))
             for case in transfers['CASES']:
                 subprocess.run([sys.executable, '-IB', '-c', transfers['ENTRY'], root/(case+'.py'), '--help'],
@@ -140,19 +145,65 @@ class Unlink(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, 'Different executable'):
                     trial.run_exact_tests(root, {}, report)
 
-    def test_open_writer_needs_a_live_retry_and_both_originals(self):
-        check = runpy.run_path(str(trial.HERE/'ntfs_transfers.py'))['verify_writer']
-        record = dict(workerSha256='a'*64, live=True, control=False, retainedAfterClose=True,
+    def test_writer_commands_keep_distinct_reports_and_failures(self):
+        with tempfile.TemporaryDirectory() as name, patch.object(transfers, 'CASES', ('cleanup_open_writer',)):
+            root = Path(name)
+            worker = root / 'worker.exe'
+            worker.write_bytes(b'worker')
+            for failed in (False, True):
+                reports, errors = {}, {}
+                with patch.object(subprocess, 'run') as invoke:
+                    invoke.side_effect = [subprocess.CompletedProcess([], int(failed), stdout='"scan"', stderr='scan failed'),
+                                          subprocess.CompletedProcess([], 0, stdout='"live"'),
+                                          subprocess.CompletedProcess([], 0, stdout='"keep"')]
+                    transfers.exercise(root, worker, {}, reports, errors)
+                commands = [call.args[0] for call in invoke.call_args_list]
+                self.assertEqual([cmd[cmd.index(worker)+1:] for cmd in commands],
+                                 [[], ['--live'], ['--keep-after-upload']])
+                expected = dict(worker=trial.digest(worker), result='live', keep='keep')
+                if not failed:
+                    expected['scan'] = 'scan'
+                self.assertEqual(reports['cleanup_open_writer'], expected)
+                self.assertEqual(errors, {'cleanup_open_writer.scan': dict(exit=1, log='scan failed')} if failed else {})
+
+    def test_archived_transfer_plans_do_not_claim_new_coverage(self):
+        for observer, (writer, keep) in trial.PRE_SCAN_OBSERVERS.items():
+            workspace = dict(transferSha256=observer)
+            files = {'ntfs_transfers.py': observer}
+            if writer:
+                workspace['writerSha256'] = files['cleanup_open_writer.py'] = 'b'*64
+            if keep:
+                workspace['keepAfterUpload'] = True
+            with self.subTest(observer=observer):
+                self.assertEqual(trial.writer_plan(workspace, files), dict(open_writer=writer, keep=keep, scan=False))
+                with self.assertRaises(ValueError):
+                    trial.writer_plan(dict(workspace, singleScan=True), files)
+                with self.assertRaises(ValueError):
+                    trial.writer_plan(workspace, {**files, 'ntfs_transfers.py': 'a'*64})
+
+    def test_open_writer_needs_distinct_scan_and_live_retries_and_both_originals(self):
+        record = dict(workerSha256='a'*64, live=True, control=False, retainedAfterClose=True, linksBeforeClose=1,
                       restoredMtime=True, secondsHeldAfterUpload=11, quietRestart=True,
                       committedBeforeEdit='2026-12-13T10:35:50Z', originals=[
                           '6977cb43c4d8dafcd327d5e188725d391b3f25d365894db09b74966c88d2574a',
                           'ef5284881ab103e6884c054cbd8ef51c763d2881d2a21013e88931b6c5c148ae'])
-        check(record, 'a'*64)
-        for field, value in dict(live=False, control=True, retainedAfterClose=False, restoredMtime=False,
-                                 secondsHeldAfterUpload=10, quietRestart=False, committedBeforeEdit=None,
-                                 workerSha256='b'*64, originals=record['originals'][:1]).items():
-            with self.subTest(field=field), self.assertRaises(ValueError):
-                check({**record, field:value}, 'a'*64)
+        single = dict(record, live=False, secondsHeldAfterUpload=0)
+        old = dict(worker='a'*64, result=record)
+        pair = dict(old, scan=single)
+        check = transfers.verify_writer_trials
+        check(old, 'a'*64, keep=False, scan=False)
+        check(pair, 'a'*64, keep=False, scan=True)
+        for row, scan in ((old, True), (pair, False), (dict(pair, result=single), True), (dict(pair, scan=record), True)):
+            with self.assertRaises(ValueError):
+                check(row, 'a'*64, keep=False, scan=scan)
+        with self.assertRaises(ValueError):
+            check(pair, 'a'*64, keep=True, scan=True)
+        for mode in ('result', 'scan'):
+            for field, value in dict(control=True, retainedAfterClose=False, restoredMtime=False, linksBeforeClose=0,
+                                     secondsHeldAfterUpload=10, quietRestart=False, committedBeforeEdit=None,
+                                     workerSha256='b'*64, failures=['edit'], originals=record['originals'][:1]).items():
+                with self.subTest(mode=mode, field=field), self.assertRaises(ValueError):
+                    check({**pair, mode: {**pair[mode], field:value}}, 'a'*64, keep=False, scan=True)
 
     def test_reject_stale_and_ambiguous_inputs(self):
         for overrides in (dict(revision='d'*40), dict(compilerSha256='a'*64), dict(target='aarch64-pc-windows-msvc'),
