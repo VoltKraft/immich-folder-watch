@@ -5435,6 +5435,34 @@ installer reconstruction and both upgrade trials still need results.
 | `compiler-kit-01.json` | `0ab4b5b0278bb5cf688f49199373b1c634e354052b21f51515589342d9d0ea16` |
 | `msi-control-prep/msi-inputs.iso` | `0a4b814b65dd6be956e1ae32f926bd859b7f37ff3b713bc58970041d34f4bc78` |
 
+### Windows manual scan and language control at e1b3b728
+
+The fresh local Windows x64 NTFS guest ran the portable ZIP as a standard
+user. The English import and explicit German profile preceded a third
+private profile. While the JPEG was growing, the first observer saw the
+warning but Windows UI Automation rejected Expand on the Language combo
+box with InvalidOperationException. This remains a product accessibility
+failure under [Microsoft's combo box requirements](https://learn.microsoft.com/en-us/windows/win32/winauto/uiauto-supportcomboboxcontroltype).
+
+The second observer in the same guest used a [pointer control](../tools/rust-qa/prototype/shipping-handover/windows/pending_scan.ps1)
+on the measured combo box. The input SHA-256 in the second disc receipt
+was `e9d20dd2a5ae58eed4478137a50cfb5c7f25517645834c55d0be89671f632bbd`.
+In the original paused editor English, German and English showed one
+pending file, zero failures and the matching localized explanation.
+Reload preserved settings and transfer history. There were no uploads
+until the retry, then one 194-byte JPEG with the original file ID and
+one matching account clock. Explorer displayed a warning and a completion
+message. The cumulative shown counts were 0, 1, 1, 2 and 2. This
+establishes the pointer path only. The supervisor verified shutdown,
+destroyed the key and removed the encrypted disk and scratch directory.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-language-01/observer-failure-1.json` | `1db61967abaa73cc9cce0aeaf10d6f68488e193390bba75993e3a5fed7f97016` |
+| `win-language-01/native-com1-result.json` | `a71e3de5b0652728569bf4c36419587e85f198791cb6da1482f25b15a8154ade` |
+| `win-language-01/result.json` | `e06fc0942d3041e8d9f95cd90030097a9f486ba7f90e299b1ac2567d982c6e5f` |
+| `win-language-01/installation.json` | `14710a27701a4d29a1ee780a773e62fa3cb7ae5128dd47ab84f628783279f60a` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

@@ -60,8 +60,15 @@ function Confirm-Idle {
 
 function Switch-Draft($settings,$language,$choice,$overview){
     Use-SettingsControl (Wait-Label $app @($settings) -Exact) 'Select'
-    Use-SettingsControl (Scroll-To $language 'ComboBox') 'Expand'
-    Use-SettingsControl (Wait-Label $app @($choice) -Exact) 'Select'
+    # This combo exposes ExpandCollapse but rejects Expand. Click the
+    # measured combo, not the adjacent text label with the same name.
+    $combo=(Scroll-To $language 'ComboBox').Current
+    if($combo.ProcessId -ne $app.Id -or $combo.IsOffscreen -or -not $combo.IsEnabled){
+        throw 'Expected the original visible Language combo box'
+    }
+    $box=$combo.BoundingRectangle
+    [NativeEditor]::Click($app.Id,[int]($box.Left+$box.Width/2),[int]($box.Top+$box.Height/2))
+    Click-Label $app @($choice)
     Use-SettingsControl (Wait-Label $app @($overview) -Exact) 'Select'
 }
 
