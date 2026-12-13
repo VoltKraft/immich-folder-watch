@@ -50,7 +50,7 @@ def mapping(path):
         return row, clock[0]
 
 
-def trial(home, worker, peer, *, save, extra_tick, control, intervention, interrupt=None):
+def trial(home, worker, peer, *, save, extra_tick, control, intervention, interrupt=None, after_scan=None):
     env = private_environment(home)
     seed, media = home/'seed', home/'media'
     media.mkdir(mode=0o700)
@@ -149,6 +149,8 @@ def trial(home, worker, peer, *, save, extra_tick, control, intervention, interr
         assert snapshot(media) == files and snapshot(donor) == donor_files
         assert peer.assets['remote-id']['trashed'] and peer.originals == ['remote-id']
         assert not (peer.trash or peer.creates or peer.renames or peer.removals)
+        if after_scan is not None:
+            after_scan()
     checkpoint = (profile/'import-mapping-checkpoint-v1.json').is_file()
     assert checkpoint == (intervention in (None, 'after-reservation') and not missing_provenance)
     return dict(preScanSave=save, lifetimeTicks=1200000000 + int(extra_tick), scans=summaries,

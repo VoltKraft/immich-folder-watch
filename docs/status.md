@@ -3355,6 +3355,35 @@ The original and independently regenerated MSI companion matched
 The earlier `a98ebe9e` entry now distinguishes these two kinds of
 digest. All 224 tools tests and 14 Windows IME host tests passed.
 
+### Both names of a first backup after process loss
+
+The follow-up review of `9334ec76` found two more interruption
+points. The [Linux supervisor](../tools/rust-qa/prototype/shipping-handover/imported_interruption.md)
+stopped the process after creating the second hard link and before
+removing the temporary name. It did this for the snapshot and the
+manifest. Both cases on development worker `c02876d0…` refused two
+scans. An initial 64 MiB test filesystem was below the download
+reserve. The private 1.5 GiB tmpfs supported both complete controls.
+
+The correction recognizes the exact intermediate names under the
+held directory and requires two links to one object. Separate files
+with equal bytes, a third link or an extra file cannot authorize
+recovery. The directory is retained and a fresh backup must pass the
+ordinary seal reader. Development worker `d2eba8e9…` passed all nine
+cases. Five unchanged profiles uploaded one replacement each, then
+none. Four database substitutions were refused twice. Both restarts
+preserved the interrupted directory and all file IDs, link counts and
+digests. The two backward-clock profiles passed again. All 169 ordinary
+application tests, all four private TLS cases, formatting and Clippy
+passed. Repeat on the new packages, including the native NTFS filesystem.
+The Linux trials cover process loss with a standalone database.
+
+| Under `9334ec76…/local-1213/checks/` | SHA-256 |
+| --- | --- |
+| `links-control-02/result.json` | `6d08149333e0f0b5c4e2ce27e6507c738a18205a8c86251c6c193738090c77ce` |
+| `links-development-01/result.json` | `c5f50eda64b905c8765de873064b46e13fb5e94907b804559bcae4421a98fa40` |
+| `clock-development-03/result.json` | `4201233e1b110dd1496214f7c5eefc2050218e37e4328c5d1bdecdf54245e16d` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

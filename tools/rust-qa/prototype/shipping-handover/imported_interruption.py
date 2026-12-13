@@ -7,6 +7,7 @@ from pathlib import Path
 import shutil
 import signal
 import socket
+import stat
 import subprocess
 import sys
 import tempfile
@@ -18,6 +19,10 @@ from imported_tombstone import album_peer, mapping, trial
 
 
 MARKER = 'import-mapping-checkpoint-v1.json'
+LINKS = {
+    'snapshot-links': ('snapshot.partial', 'snapshot.db'),
+    'manifest-links': ('recovery.partial', 'recovery.manifest'),
+}
 
 
 def digest(path):
@@ -35,7 +40,30 @@ def wait_stopped(child, worker):
             assert Path(f'/proc/{child.pid}/exe').samefile(worker)
             return
         time.sleep(0.01)
-    raise TimeoutError('No matching directory flush in this private worker')
+    raise TimeoutError('No matching backup publication in this private worker')
+
+
+def incomplete(directory, cut):
+    """Capture each name and identity before process loss and compare on each restart."""
+    linked = LINKS.get(cut, ())
+    names = {'snapshot.db', *linked}
+    if cut == 'manifest-links':
+        names.add('config.yaml')
+    assert {item.name for item in directory.iterdir()} == names
+    info = directory.lstat()
+    assert stat.S_ISDIR(info.st_mode)
+    members = {}
+    for name in sorted(names):
+        item = directory/name
+        meta = item.lstat()
+        assert stat.S_ISREG(meta.st_mode) and meta.st_nlink == (2 if name in linked else 1)
+        assert meta.st_size > 0
+        if name.startswith('recovery.'):
+            assert meta.st_size == 132
+        members[name] = dict(device=meta.st_dev, inode=meta.st_ino, links=meta.st_nlink, sha256=digest(item))
+    if linked:
+        assert members[linked[0]] == members[linked[1]]
+    return dict(device=info.st_dev, inode=info.st_ino, members=members)
 
 
 def verify_seal(directory, profile_id, old):
@@ -54,9 +82,13 @@ def verify_seal(directory, profile_id, old):
 
 
 def run_case(home, worker, observer, cut, control, *, replace=False, partial_control=False):
-    assert not replace or (cut in ('reserved', 'snapshot') and not control)
+    partial = cut == 'snapshot' or cut in LINKS
+    assert not replace or ((cut == 'reserved' or partial) and not control)
+    retained_copy = None
+    restarts = 0
+
     def interrupt(worker, env, profile, profile_id, receipt, peer, old):
-        nonlocal verify_restart
+        nonlocal verify_restart, retained_copy
         marker, backup_root = profile/MARKER, profile/'backups'
         assert not marker.exists() and not any(backup_root.iterdir())
         database = profile/'active/sync-state.db'
@@ -84,11 +116,9 @@ def run_case(home, worker, observer, cut, control, *, replace=False, partial_con
                     assert not any(backup_root.iterdir())
                 else:
                     generation, = backup_root.iterdir()
-                    if cut == 'snapshot':
-                        image, = generation.iterdir()
-                        assert image.name == 'snapshot.db' and image.stat().st_nlink == 1
-                        original_inode = generation.stat().st_ino
-                        image_inode, image_hash = image.stat().st_ino, digest(image)
+                    if partial:
+                        assert generation.name == f'ifw-backup-{sequence:016x}'
+                        retained_copy = incomplete(generation, cut)
                     else:
                         assert (generation/'recovery.manifest').stat().st_nlink == 1
             finally:
@@ -119,22 +149,23 @@ def run_case(home, worker, observer, cut, control, *, replace=False, partial_con
                 assert not any(backup_root.iterdir())
 
         def verify():
+            nonlocal restarts
+            restarts += 1
             saved = backup_root/f'ifw-backup-{sequence:016x}'
             if control:
                 assert not marker.exists()
             else:
                 after = json.loads(marker.read_bytes())
                 assert all(after[k] == before[k] for k in ('profile', 'donor', 'sequence'))
-            if cut == 'snapshot':
-                previous, = [p for p in backup_root.iterdir() if p.stat().st_ino == original_inode]
+            if partial:
+                previous, = [p for p in backup_root.iterdir() if p.lstat().st_ino == retained_copy['inode']]
                 assert (previous == saved) == (replace or partial_control)
-                item, = previous.iterdir()
-                assert item.name == 'snapshot.db' and item.stat().st_ino == image_inode
-                assert digest(item) == image_hash and mapping(item) == old
+                assert incomplete(previous, cut) == retained_copy
+                assert mapping(previous/'snapshot.db') == old
                 if partial_control:
                     return
             if replace:
-                assert saved.exists() == (cut == 'snapshot')
+                assert saved.exists() == partial
                 assert database.stat().st_ino == replacement_id
                 assert retained_db.stat().st_ino == initial.st_ino
                 assert digest(retained_db) == receipt['stagedDatabase']['sync-state.db']['sha256']
@@ -150,12 +181,12 @@ def run_case(home, worker, observer, cut, control, *, replace=False, partial_con
     verify_restart = None
     with album_peer() as peer:
         result = trial(home, worker, peer, save=False, extra_tick=False, control=control,
-                       intervention='after-reservation' if replace or partial_control else None, interrupt=interrupt)
-    assert verify_restart is not None
-    verify_restart()
+                       intervention='after-reservation' if replace or partial_control else None,
+                       interrupt=interrupt, after_scan=lambda: verify_restart())
+    assert restarts == 2
     return dict(result, interruptedAfter=cut, stoppedWithWriter=True, killedBeforeExpiry=True,
                 firstBackupPresentAtLoss=cut == 'sealed', reservationMatchedAfterRestart=not control,
-                partialGenerationPreserved=cut == 'snapshot',
+                partialGenerationPreserved=partial, retainedCopy=retained_copy, verifiedRestarts=restarts,
                 firstGenerationVerified=not (replace or partial_control), replacementDeniedReservedSequence=replace,
                 noTransferBeforeLoss=True)
 
@@ -165,6 +196,7 @@ if __name__ == '__main__':
     parser.add_argument('worker', type=Path)
     parser.add_argument('observer', type=Path)
     mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--links-control', action='store_true', help='require refusal with both backup names present')
     mode.add_argument('--snapshot-control', action='store_true', help='require refusal after an unsealed copy')
     mode.add_argument('--control', action='store_true', help='require missing provenance after the old first seal')
     args = parser.parse_args()
@@ -172,11 +204,20 @@ if __name__ == '__main__':
         parser.error('Use a private loopback-only namespace and keep Python assertions enabled.')
     worker, observer = args.worker.resolve(strict=True), args.observer.resolve(strict=True)
     result = dict(workerSha256=digest(worker), observerSha256=digest(observer), control=args.control)
-    result['snapshotControl'] = args.snapshot_control
-    cases = ('reserved', 'sealed', 'replaced', 'snapshot', 'snapshot-replaced')
-    for label in (('sealed',) if args.control else ('snapshot',) if args.snapshot_control else cases):
+    result.update(snapshotControl=args.snapshot_control, linksControl=args.links_control)
+    if args.control:
+        cases = ('sealed',)
+    elif args.snapshot_control:
+        cases = ('snapshot',)
+    elif args.links_control:
+        cases = tuple(LINKS)
+    else:
+        cases = ('reserved', 'sealed', 'replaced', 'snapshot', 'snapshot-replaced',
+                 *LINKS, *(cut + '-replaced' for cut in LINKS))
+    for label in cases:
         with tempfile.TemporaryDirectory(dir='/tmp') as tmp:
             cut = 'reserved' if label == 'replaced' else label.removesuffix('-replaced')
             result[label] = run_case(Path(tmp), worker, observer, cut, args.control,
-                                     replace=label.endswith('replaced'), partial_control=args.snapshot_control)
+                                     replace=label.endswith('replaced'),
+                                     partial_control=args.snapshot_control or args.links_control)
     print(json.dumps(result, indent=2))

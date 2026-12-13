@@ -666,8 +666,9 @@ upload and the saved log from that session.
   and the refusal after replacing the staged database with an identical copy.
   [Interrupt the first start](tools/rust-qa/prototype/shipping-handover/imported_interruption.md)
   after reservation, after publishing the snapshot and after sealing the
-  first backup. Compare two restarts with the controls and an identical
-  database replacement. After [a backward clock change](tools/rust-qa/prototype/shipping-handover/imported_clock.md)
+  first backup. Also stop while both hard links to the snapshot or manifest
+  exist. Compare both file identities and bytes after two restarts with
+  the controls and an identical database replacement. After [a backward clock change](tools/rust-qa/prototype/shipping-handover/imported_clock.md)
   check four restarts and seven distinct sealed backups in each profile.
   For [ordinary mapping writes](tools/rust-qa/storage/README.md#exchanging-ordinary-mapped-entries),
   run both writer orders and verify row IDs, the pending repair and account history after reopen.

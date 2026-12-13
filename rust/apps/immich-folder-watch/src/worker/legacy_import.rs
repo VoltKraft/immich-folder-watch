@@ -474,22 +474,53 @@ fn incomplete_name(directory: &Directory, sequence: u64) -> Result<String> {
 }
 
 fn unsealed_copy(directory: &Directory) -> bool {
-    directory.entries(6).is_ok_and(|entries| {
-        entries.iter().all(|entry| {
-            entry.kind == safe_fs::EntryKind::File
-                && matches!(
-                    entry.name.to_str(),
-                    Some(
-                        "snapshot.partial"
-                            | "snapshot.partial-journal"
-                            | "snapshot.db"
-                            | "config.yaml"
-                            | "recovery.partial"
-                    )
-                )
-                && directory.observe_child_file(&entry.name).is_ok()
+    // Recognize only intermediate inventories from backup publication.
+    // hard_link can leave two names before removal of the temporary one.
+    // Never open the partial image as a recovery source.
+    let Ok(entries) = directory.entries(4) else {
+        return false;
+    };
+    let mut names = Vec::new();
+    for entry in &entries {
+        let Some(name) = entry.name.to_str() else {
+            return false;
+        };
+        if entry.kind != safe_fs::EntryKind::File {
+            return false;
+        }
+        names.push(name);
+    }
+    names.sort_unstable();
+    let single = |name: &str| directory.observe_child_file(OsStr::new(name)).is_ok();
+    let pair = |temporary: &str, published: &str| {
+        let temporary = OsStr::new(temporary);
+        let published = OsStr::new(published);
+        directory.file_identity(temporary).is_ok_and(|id| {
+            directory
+                .open_linked_pair(temporary, published, 4, id.to_bytes())
+                .is_ok()
         })
-    })
+    };
+    match names.as_slice() {
+        [] => true,
+        ["snapshot.partial"]
+        | ["snapshot.partial", "snapshot.partial-journal"]
+        | ["snapshot.db"]
+        | ["config.yaml", "snapshot.db"]
+        | ["config.yaml", "recovery.partial", "snapshot.db"] => names.iter().all(|n| single(n)),
+        ["snapshot.db", "snapshot.partial"] => pair("snapshot.partial", "snapshot.db"),
+        [
+            "config.yaml",
+            "recovery.manifest",
+            "recovery.partial",
+            "snapshot.db",
+        ] => {
+            single("config.yaml")
+                && single("snapshot.db")
+                && pair("recovery.partial", "recovery.manifest")
+        }
+        _ => false,
+    }
 }
 
 fn preserve_incomplete(profile: &profile::Profile, sequence: u64, copy: Directory) -> Result<()> {
@@ -558,10 +589,7 @@ pub(super) fn initial_mapping_checkpoint(
         let name = OsStr::new(&generation);
         if backups.entry_present(name)? {
             let copy = backups.open_directory(name)?;
-            if record["reserved"] != true
-                || copy.entry_present(OsStr::new("recovery.manifest"))?
-                || !unsealed_copy(&copy)
-            {
+            if record["reserved"] != true || !unsealed_copy(&copy) {
                 // A sealed generation must still pass the independent reader.
                 return Ok(ImportCheckpoint {
                     imported: Some(sequence),
@@ -1107,6 +1135,49 @@ mod tests {
         fs,
         io::{Seek, SeekFrom, Write},
     };
+
+    #[test]
+    fn interrupted_publication_requires_exactly_two_names_of_the_same_object() {
+        let home = std::env::temp_dir().join(format!("ifw-unsealed-links-{}", std::process::id()));
+        profile::private_dir(&home).unwrap();
+        let root = Directory::open_root(&home).unwrap();
+        for (temporary, published) in [
+            ("snapshot.partial", "snapshot.db"),
+            ("recovery.partial", "recovery.manifest"),
+        ] {
+            let folder = root
+                .create_private_directory_new(OsStr::new(temporary))
+                .unwrap();
+            let base = home.join(temporary);
+            // The snapshot publisher writes directly inside the new generation.
+            // Avoid adding an unrelated safe-fs download staging directory.
+            let write = |name: &str, data: &[u8]| {
+                folder
+                    .create_private_file_noreplace(OsStr::new(name))
+                    .unwrap()
+                    .write_all(data)
+                    .unwrap();
+            };
+            if published == "recovery.manifest" {
+                write("snapshot.db", b"database");
+                write("config.yaml", b"config");
+            }
+            write(temporary, b"copy");
+            write(published, b"copy");
+            assert!(!unsealed_copy(&folder));
+            fs::remove_file(base.join(published)).unwrap();
+            fs::hard_link(base.join(temporary), base.join(published)).unwrap();
+            assert!(unsealed_copy(&folder));
+            fs::hard_link(base.join(temporary), home.join(published)).unwrap();
+            assert!(!unsealed_copy(&folder));
+            fs::remove_file(home.join(published)).unwrap();
+            assert!(unsealed_copy(&folder));
+            write("unexpected", b"extra");
+            assert!(!unsealed_copy(&folder));
+        }
+        drop(root);
+        fs::remove_dir_all(home).unwrap();
+    }
 
     #[test]
     fn only_a_private_unsealed_copy_can_be_set_aside() {

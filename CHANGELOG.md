@@ -77,7 +77,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - The Rust worker keeps existing backups and can start again after the clock moves backwards.
-- After an interrupted first backup of an imported profile, the Rust worker retains the unfinished copy and retries from the original verified database.
+- After an interrupted first backup of an imported profile, the Rust worker retains the unfinished copy and retries from the original verified database, including when a temporary name remains beside the final file.
 - Release saved cleanup checksums when a manually moved upload leaves its inbox and the removal of its mapping has committed.
 - The Rust watcher keeps an uploaded photo while another application has it open for writing. It checks again before repeating the transfer and verifies the latest contents before local deletion.
 - On Linux the Rust watcher retains uploaded files on FUSE mounts, including Documents portal folders, because the mount can hide writers on the original file.
