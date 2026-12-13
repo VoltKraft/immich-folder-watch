@@ -5,8 +5,14 @@ on:
     branches: [rewrite/rust]
     paths:
       - '.github/workflows/rust-windows-x64-reference-link.yaml'
-      - 'tools/rust-qa/prototype/offline/windows/reference_link.py'
   workflow_dispatch:
+    inputs:
+      reference:
+        description: Archived Windows x64 package
+        type: choice
+        required: true
+        default: 'b97c7ae0'
+        options: ['b97c7ae0', '589014bd']
 
 permissions:
   contents: read
@@ -22,6 +28,7 @@ jobs:
         role: [desktop, worker]
     env:
       NATIVE_TARGET: x86_64-pc-windows-msvc
+      REFERENCE: ${{ github.event_name == 'push' && 'b97c7ae0' || inputs.reference }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -32,15 +39,33 @@ jobs:
         shell: pwsh
         run: |
           $observer = New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP 'ifw-link-observer')
-          Copy-Item tools/rust-qa/prototype/offline/windows/reference_link.py,tools/rust-qa/prototype/offline/windows/coff_inputs.py -Destination $observer
-          git switch --detach 589014bd62d2fed1c67958b826e7429aeced0bf1
-          exit $LASTEXITCODE
+          $pins = @{
+            'reference_link.py' = '9414c0e0ca3f067f418cbc4d0f396d5100c12754fdc073cbdaed330d1d550879'
+            'coff_inputs.py' = '3976b137a1b03a8b3aeaf7adee09513e189fb56f3092b2cd62da30ce643ff318'
+          }
+          foreach ($file in $pins.Keys) {
+            $source = Get-Content "tools/rust-qa/prototype/offline/windows/$file" -Raw -Encoding utf8
+            $bytes = [Text.Encoding]::UTF8.GetBytes($source.Replace("`r`n", "`n"))
+            if ([Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($bytes)) -ne $pins[$file]) {
+              throw "Unexpected observer: $file"
+            }
+            [IO.File]::WriteAllBytes((Join-Path $observer.FullName $file), $bytes)
+          }
+          switch -CaseSensitive ($env:REFERENCE) {
+            '589014bd' { $revision = '589014bd62d2fed1c67958b826e7429aeced0bf1' }
+            'b97c7ae0' { $revision = 'b97c7ae074d6597b6717e45e9852e2de5000a122' }
+            default { throw 'Unknown reference package' }
+          }
+          git switch --detach $revision
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          "REPLAY_REVISION=$revision" >> $env:GITHUB_ENV
 
       - name: Install the pinned compiler
         shell: bash
         run: bash tools/rust-qa/install-toolchain.sh "$NATIVE_TARGET"
 
       - name: Compile the archived product and record its native linker inputs
+        id: capture
         shell: pwsh
         run: |
           . ./tools/rust-qa/enter-windows-build.ps1 -Architecture x64
@@ -48,12 +73,13 @@ jobs:
             Where-Object { $_.Name -match '^3\.13\.\d+$' } |
             Sort-Object { [Version]$_.Name } -Descending | Select-Object -First 1
           if (-not $version) { throw 'Python 3.13 is required for the Windows COFF index.' }
-          python -B "$env:RUNNER_TEMP/ifw-link-observer/reference_link.py" ${{ matrix.role }} artifacts/rust/reference-link/${{ matrix.role }} --index-python "$($version.FullName)/x64/python.exe"
+          python -B "$env:RUNNER_TEMP/ifw-link-observer/reference_link.py" ${{ matrix.role }} artifacts/rust/reference-link/${{ matrix.role }} --revision "$env:REPLAY_REVISION" --index-python "$($version.FullName)/x64/python.exe"
           exit $LASTEXITCODE
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() && (success() || (steps.capture.outcome == 'failure' && hashFiles('artifacts/rust/reference-link/*/comparison.json') != '')) }}
         with:
-          name: windows-x64-link-589014bd-${{ matrix.role }}-${{ github.sha }}
+          name: windows-x64-link-${{ env.REFERENCE }}-${{ matrix.role }}-${{ github.sha }}
           path: |
             artifacts/rust/reference-link/${{ matrix.role }}/comparison.json
             artifacts/rust/reference-link/${{ matrix.role }}/index.json

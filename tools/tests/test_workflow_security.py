@@ -409,36 +409,44 @@ class WorkflowSecurityPolicyTests(unittest.TestCase):
         source = (WORKFLOWS / WINDOWS_REFERENCE_LINK).read_text()
         trigger, job = source.split("\njobs:\n", 1)
         self.assertEqual(re.findall(r"^  ([a-z_]+):$", trigger, re.M), ["push", "workflow_dispatch"])
-        self.assertEqual(re.findall(r"^      - '([^']+)'$", trigger, re.M), [
-            ".github/workflows/" + WINDOWS_REFERENCE_LINK, "tools/rust-qa/prototype/offline/windows/reference_link.py",
-        ])
+        self.assertEqual(re.findall(r"^      - '([^']+)'$", trigger, re.M), [".github/workflows/" + WINDOWS_REFERENCE_LINK])
+        self.assertIn("options: ['b97c7ae0', '589014bd']", trigger)
+        self.assertIn("REFERENCE: ${{ github.event_name == 'push' && 'b97c7ae0' || inputs.reference }}", job)
         self.assertIn("    runs-on: windows-2025\n", job)
         self.assertIn("        role: [desktop, worker]\n", job)
         self.assertIn("      NATIVE_TARGET: x86_64-pc-windows-msvc\n", job)
-        self.assertEqual(re.findall(r"^          git (.+)$", job, re.M),
-                         ["switch --detach 589014bd62d2fed1c67958b826e7429aeced0bf1"])
+        self.assertIn("switch -CaseSensitive ($env:REFERENCE)", job)
+        self.assertEqual(re.findall(r"^            '([0-9a-f]{8})' \{ \$revision = '([^']+)' \}$", job, re.M), [
+            ("589014bd", "589014bd62d2fed1c67958b826e7429aeced0bf1"),
+            ("b97c7ae0", "b97c7ae074d6597b6717e45e9852e2de5000a122"),
+        ])
+        self.assertIn("default { throw 'Unknown reference package' }", job)
+        self.assertEqual(re.findall(r"^          git (.+)$", job, re.M), ["switch --detach $revision"])
+        self.assertIn('"REPLAY_REVISION=$revision" >> $env:GITHUB_ENV', job)
         self.assertIn('run: bash tools/rust-qa/install-toolchain.sh "$NATIVE_TARGET"', job)
         self.assertEqual(re.findall(r"^          python -B (.+)$", job, re.M), [
             '"$env:RUNNER_TEMP/ifw-link-observer/reference_link.py" ${{ matrix.role }} '
-            'artifacts/rust/reference-link/${{ matrix.role }} --index-python "$($version.FullName)/x64/python.exe"',
+            'artifacts/rust/reference-link/${{ matrix.role }} --revision "$env:REPLAY_REVISION" '
+            '--index-python "$($version.FullName)/x64/python.exe"',
         ])
         output = "artifacts/rust/reference-link/${{ matrix.role }}/"
         paths = job.split("          path: |\n", 1)[1].split("          if-no-files-found:", 1)[0]
         self.assertEqual([line.strip() for line in paths.splitlines()], [output + "comparison.json", output + "index.json"])
-        # The historical reference may run only the reviewed shell steps. A new step,
+        # Both references may run only the reviewed shell steps. A new step,
         # job or alternate shell needs review even if the commands above remain present.
         normalized = re.sub(r"^(      - uses: actions/[\w-]+)@[0-9a-f]{40}(?: # [^\n]*)?$",
                             r"\1@PINNED", source, flags=re.M)
         self.assertEqual(hashlib.sha256(normalized.encode("utf-8")).hexdigest(),
-                         "d8a6f201915479fb9ab863ce9390ce1152e85aabac774607e195c84e2da04996")
+                         "f617b9063b653182c7f93da69bad04d4571235388d1bddc96d4c46db0afe443c")
         # Only these two Python files come from the triggering revision. Review their
         # executable behavior before allowing a change to this hosted compiler exception.
         observers = ROOT / "tools/rust-qa/prototype/offline/windows"
         for name, digest in {
-            "reference_link.py": "d87aa735e008da37b549647fa8accbbf82d14dc06dfc9aacc52cf57ac7703853",
+            "reference_link.py": "9414c0e0ca3f067f418cbc4d0f396d5100c12754fdc073cbdaed330d1d550879",
             "coff_inputs.py": "3976b137a1b03a8b3aeaf7adee09513e189fb56f3092b2cd62da30ce643ff318",
         }.items():
             with self.subTest(observer=name):
+                self.assertIn(f"'{name}' = '{digest}'", job)
                 source_bytes = (observers / name).read_text(encoding="utf-8").encode("utf-8")
                 self.assertEqual(hashlib.sha256(source_bytes).hexdigest(), digest)
 

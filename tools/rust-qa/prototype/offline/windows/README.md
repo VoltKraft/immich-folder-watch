@@ -109,6 +109,23 @@ For `170eb55a`, the retained Windows compiler artifacts are `16475405426`
 (editor) and `16474590890` (worker and starter). The portable SPDX SHA-256 is
 `2a024ae5caa5b1de2ea72d4f3756d29549e2db9e1da22e46b74e8ad9731c3fe3`.
 
+### Compare the archived Windows x64 link inputs
+
+The [private reference link workflow](../../../../../.github/workflows/rust-windows-x64-reference-link.yaml)
+compiles the editor and worker separately on Windows Server 2025.
+Changing that workflow on `rewrite/rust` selects `b97c7ae0`. The two
+choices for manual dispatch are `b97c7ae0` and the historical control
+`589014bd`. The observer verifies its own inputs before switching to
+the selected compiler checkout. It never launches the product.
+
+For `b97c7ae0`, compare each `comparison.json` with its `index.json`
+and the original [compiler and payload archives](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49072751024).
+The executable bytes must match. Compare complete compiler JSON content
+including array order. The observer separately reports differences in
+receipt bytes such as changes in object key order. Preserve a mismatch
+report for investigation. A hosted link comparison does not replace
+the offline build in the local Windows guest.
+
 For `589014bd`, the retained Windows package receipt records compiler artifacts
 `16469425686` (editor) and `16468895373` (worker and starter). The embedded
 SPDX SHA-256 is `0511dd4d78be01bd595e65d0dfa815cbe23843a421fc789646ba265f0e34886c`.
