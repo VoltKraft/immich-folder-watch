@@ -3,6 +3,7 @@ from collections import Counter
 import math
 from pathlib import Path
 import sys
+import paint
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from linux import budgets, summarize
@@ -35,6 +36,8 @@ def summary(rows):
     if len(rows) != TRIALS:
         raise ValueError('Require three trials with both visibility states')
     for row in rows:
+        if 'paint' in row:
+            paint.validate(row['paint'], SECONDS)
         idle = row['idle']
         if (idle['show_control_damage_rectangles'] <= 0 or
                 any(idle[k]['seconds'] < SECONDS for k in ('shown', 'hidden'))):

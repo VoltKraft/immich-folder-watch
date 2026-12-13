@@ -5,6 +5,7 @@ from http.server import ThreadingHTTPServer
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import threading
@@ -22,6 +23,7 @@ from session import Subject, action, check_alive, checked_start, clock, observe,
 from worker_flow import KEY, Peer
 from x11 import Display
 import budget
+import paint
 
 OUT = Path('/qa')
 HOME = Path('/tmp/home')
@@ -39,6 +41,12 @@ def desktop(stack, pins, report):
                          ('public-key.asc', pins['key']), ('candidate.flatpak', pins['candidate']['bundleSha256'])]:
         require(sha(Path('/')/path) == digest, 'Unexpected mounted input '+path)
     HOME.mkdir()
+    if pins.get('probes'):
+        paint.PROBES.mkdir()
+        for name, digest in paint.LIBRARIES.items():
+            path = paint.PROBES/name
+            shutil.copyfile(Path('/probes')/name, path)
+            require(sha(path) == digest == pins['probes']['receipt']['outputs'][name], 'Wrong private probe')
     runtime = Path('/run/user/0')
     runtime.chmod(0o700)
     prepare_runtime(pins['platform']['commit'], local_refresh=True)
@@ -144,12 +152,16 @@ class Product:
     frames = None
     max_processes = 0
 
-    def __init__(self, stack, session, pins, report, image, rust, media, database, tag):
+    def __init__(self, stack, session, pins, report, image, rust, media, database, tag, instrument=False):
         self.session = session
         self.log = OUT/(tag+'.log')
         self.worker = None
         position = WATCH.stat().st_size
         command = ['flatpak', 'run', '--user', '--nosocket=wayland', '--filesystem='+str(media), REF]
+        if instrument:
+            require(pins.get('probes'), 'Missing render counter receipt')
+            self.frames = paint.Frames(DATA/'cache')
+            command = paint.command(command, rust)
         self.started = clock()
         env = dict(os.environ)
         env.pop('WAYLAND_DISPLAY', None)
@@ -168,6 +180,15 @@ class Product:
             self.proof = dict(guiPid=int(proc.name), window=observed, commit=build['commit'])
         else:
             self.proof = witness(self.child, observed, pins, report, OUT, tag)
+        if instrument:
+            require((proc/'fd/9').samefile(self.frames.path), 'Render records belong to another process')
+            name = 'libvulkan.so.1' if rust else 'AvaloniaFrameProbe.dll'
+            probe = proc/'root'/str(paint.PROBES/name).lstrip('/')
+            require(probe.samefile(paint.PROBES/name) and sha(probe) == paint.LIBRARIES[name],
+                    'Unexpected mounted render observer')
+            if rust:
+                require(sha(proc/'root'/paint.LOADER.lstrip('/')) == paint.LOADER_SHA, 'Unexpected Platform Vulkan loader')
+            self.proof.update(renderObserver=name, renderObserverSha256=sha(probe))
         wait_for(database.is_file, 20, 'Missing active database')
         for path in (media, database):
             require((proc/'root'/str(path).lstrip('/')).samefile(path), 'Wrong mounted media or profile')
@@ -232,13 +253,22 @@ class Product:
 
 def idle(subject, display):
     time.sleep(3)
+    if subject.frames:
+        initial = subject.frames.read()
+        require(initial > 0 and subject.frames.ready, 'Missing initial render or attachment')
     shown = observe(subject, display, budget.SECONDS, True)
     action(subject, display, False)
     time.sleep(3)
     hidden = observe(subject, display, budget.SECONDS, False)
     display.drain()
+    if subject.frames:
+        prior = subject.frames.read()
     action(subject, display, True)
     damage = wait_for(display.drain, 4, 'No XDamage on deliberate reopen')
+    if subject.frames:
+        fresh = wait_for(lambda: subject.frames.read()-prior, 4, 'Reopen produced no new render pass')
+        # Keep timing, CPU, RSS and XDamage rates from the ordinary process only.
+        return paint.measurement(shown, hidden, initial, fresh, damage)
     if subject.worker:
         require(subject.max_processes >= 2, 'The process-tree meter missed the worker')
     return dict(startup_ms=subject.startup, shown=shown, hidden=hidden,
@@ -270,19 +300,26 @@ def trials(session, pins, report, rust, image, empty, tree):
     name = 'rust' if rust else 'dotnet'
     for index in range(budget.TRIALS):
         trial = {}
-        for phase, media in (('idle', empty), ('scan', tree)):
+        phases = [('idle', empty), ('scan', tree)]
+        if pins.get('probes'):
+            phases.append(('paint', empty))
+        for phase, media in phases:
             tag = f'{name}-{index+1}-{phase}'
             database = profile(rust, media, session.peer)
             with ExitStack() as stack:
                 reads = DirectoryReads(stack, media)
                 session.display.drain()
-                subject = Product(stack, session, pins, report, image, rust, media, database, tag)
+                subject = Product(stack, session, pins, report, image, rust, media, database, tag,
+                                  instrument=phase == 'paint')
                 wait_for(lambda: subject.probe(lambda: bool(reads.events)), 40, 'No directory access by watcher')
-                if phase == 'idle':
+                if phase in ('idle', 'paint'):
                     row = idle(subject, session.display)
                 else:
                     row = scan(subject, session.display, reads)
                 subject.quit()
+                if subject.frames:
+                    row['totalPasses'] = subject.frames.read()
+                    shutil.copyfile(subject.frames.path, OUT/(tag+'.frames'))
                 require(not session.peer.uploads, 'uploadNew uploaded an existing file')
                 row.update(identity=subject.proof, normalQuit=True)
                 trial[phase] = row
@@ -301,14 +338,26 @@ def smoke(session, pins, report, empty):
         database = profile(rust, empty, session.peer)
         with ExitStack() as stack:
             reads = DirectoryReads(stack, empty)
-            client = Product(stack, session, pins, report, image, rust, empty, database, name)
+            client = Product(stack, session, pins, report, image, rust, empty, database, name,
+                             instrument=bool(pins.get('probes')))
             wait_for(lambda: client.probe(lambda: bool(reads.events)), 40, 'No directory access by watcher')
             time.sleep(2)
+            if client.frames:
+                initial = client.frames.read()
+                require(initial > 0 and client.frames.ready, 'No initial render or attachment')
             action(client, session.display, False)
             session.display.drain()
+            if client.frames:
+                previous = client.frames.read()
             action(client, session.display, True)
             wait_for(session.display.drain, 4, 'No XDamage on reopen')
+            if client.frames:
+                fresh = wait_for(lambda: client.frames.read()-previous, 4, 'No render on reopen')
+                client.proof.update(initialPasses=initial, reopenPasses=fresh)
             client.quit()
+            if client.frames:
+                client.frames.read()
+                shutil.copyfile(client.frames.path, OUT/(name+'.frames'))
             observations[name] = client.proof
         DATA.rename(HOME/('retired-'+name))
         setup_command(['flatpak', '--user', 'uninstall', '--noninteractive', REF])
@@ -321,7 +370,7 @@ def main():
     report = dict(completed=False, namespaces=namespaces(), revision=pins['candidate']['revision'],
                   workload=dict(files=budget.DIRECTORIES*budget.PER_DIRECTORY, trials=budget.TRIALS,
                                 seconds=budget.SECONDS, inputIntervalMs=budget.INTERVAL*1000,
-                                storage='tmpfs', mode='recursive uploadNew', frameCounter=False))
+                                storage='tmpfs', mode='recursive uploadNew', frameCounter=bool(pins.get('probes'))))
     with ExitStack() as stack:
         session = desktop(stack, pins, report)
         empty, tree = HOME/'empty', HOME/'inventory'

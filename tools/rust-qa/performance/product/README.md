@@ -34,6 +34,27 @@ python3 -B "$qa/compare.py" --smoke "$out/smoke-01"
 python3 -B "$qa/compare.py" --output "$out/pair-01"
 ```
 
+To capture application render counts, prepare the two
+[measurement libraries](build_probes.py) in a fresh directory. Use
+the same directory for the smoke test and comparison. Start with new
+evidence directories and check the probe digests before each run.
+
+```bash
+probes=artifacts/rust/performance/product-probes-01
+python3 -B "$qa/build_probes.py" "$probes"
+python3 -B "$qa/compare.py" --probes "$probes" --check-inputs
+python3 -B "$qa/compare.py" --probes "$probes" --smoke "$out/probe-smoke-01"
+python3 -B "$qa/compare.py" --probes "$probes" --output "$out/probe-pair-01"
+```
+
+In this mode each trial adds a third launch in the private session.
+Only that launch receives the read-only Avalonia or Vulkan observer
+and its frame descriptor. It supplies the two render rates. Startup,
+CPU, memory, scan response and XDamage budgets use the ordinary
+launches. Check each trace for a single attachment, initial rendering
+and at least one new presentation and damage event after reopening.
+The smoke test checks attachment and reopening without measuring rates.
+
 The smoke run verifies the original OSTree commit and its detached GPG
 signature, opens each installed editor, checks directory access, hides the
 window, uses its registered StatusNotifierItem to reopen it, checks the X

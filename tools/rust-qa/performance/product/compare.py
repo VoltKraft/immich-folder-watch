@@ -15,6 +15,7 @@ ART = ROOT / 'artifacts/rust'
 HOST = runpy.run_path(str(QA / 'instance/flatpak-apphost/check.py'))
 from linux import system_identity
 from run import sha, save, require
+import paint
 
 REVISION = 'a531bdfd6b57fc6ccd0288ec58f2847142db4e78'
 RECEIPT = 'd76bc34d6012256eeca432f06c6468d45f5dfab83ba5e534d6a6c7142a244db3'
@@ -30,6 +31,21 @@ def sources():
              QA/'instance/flatpak-apphost/check.py', QA/'instance/flatpak-apphost/observe_apphost.py',
              *[HOST['LAUNCH']/p for p in ('run.py', 'observe.py', 'graphics.py')]]
     return {str(p.relative_to(ROOT)): sha(p) for p in sorted(paths)}
+
+
+def probes(directory, pins, mounts):
+    from build_probes import SOURCES
+    receipt = json.loads((directory/'probes.json').read_bytes())
+    require(receipt['builder'] == sha(HERE/'build_probes.py') and receipt['sources'] == SOURCES
+            and all(sha(HERE.parent/name) == digest for name, digest in SOURCES.items()),
+            'Unexpected probe source or builder')
+    for name, expected in paint.LIBRARIES.items():
+        path = directory/name
+        require(not path.is_symlink() and path.is_file() and sha(path) == receipt['outputs'][name] == expected,
+                'Unexpected render counter '+name)
+        mounts.append((path, '/probes/'+name))
+    pins['probes'] = dict(receipt=receipt, receiptSha256=sha(directory/'probes.json'),
+                         runtimeLoader=paint.LOADER_SHA)
 
 
 def inputs(candidate):
@@ -61,12 +77,15 @@ def inputs(candidate):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--bundle', default=DEFAULT, type=Path)
+    parser.add_argument('--probes', type=Path, help='Add separate paint launches with the pinned build_probes.py outputs')
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument('--check-inputs', action='store_true', help='Verify local pins without starting a session')
     mode.add_argument('--output', type=Path, help='Fresh private evidence directory')
     mode.add_argument('--smoke', type=Path, help='Check signed launch, watcher and tray in a fresh directory only')
     args = parser.parse_args()
     pins, mounts = inputs(args.bundle.resolve(strict=True))
+    if args.probes:
+        probes(args.probes.resolve(strict=True), pins, mounts)
     if args.check_inputs:
         print('Local inputs verified', pins['ostree'], pins['candidate']['commit'])
         return
