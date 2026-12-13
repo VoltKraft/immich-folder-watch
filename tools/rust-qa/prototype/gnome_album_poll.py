@@ -56,13 +56,22 @@ def prepare(stack, exe, profile, media):
     return peer, file
 
 
-def verify(app, exe, profile, peer, file, notify_log, output, ui):
-    def last_scan_ending(suffix):
+def read_last_scan(ui, suffix):
+    """Discard a partial AT-SPI traversal when the language or tab changes."""
+    try:
         labels = (node.get_name() for node in ui.nodes() if node.get_role_name() == 'label')
         for label in labels:
             if label in ('Last scan', 'Letzter Durchlauf'):
                 report = next(labels, '')
                 return report if report.endswith(suffix) else None
+    except ui.access_error:
+        # ui.wait bounds retries. Each new traversal checks both processes.
+        return None
+
+
+def verify(app, exe, profile, peer, file, notify_log, output, ui):
+    def last_scan_ending(suffix):
+        return read_last_scan(ui, suffix)
 
     def durable_failures():
         return sum('failed.jpg' in line and '403' in line for p in (profile / 'active/activity').glob('*.log')

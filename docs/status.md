@@ -4598,6 +4598,44 @@ host tests passed. A fresh guest is required for the new native result.
 | `guard-relink-01/process-guard.dll` | `4eae4154cf01481a9766a5321586518693f133ecf2b3701dc359f282aa3200fe` |
 | `storage-prep-01/comparison.json` | `9ce935cad7848b18cbe1afac05741d3a6f28168b69e963a553bddeeb4344386f` |
 
+### Reconstruction and partial scan reports at fea47882
+
+The [Windows x64 replay](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49136511586)
+matched both native images and both compiler receipts byte for byte.
+The [Linux x64 archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49136511534)
+and [Linux link comparison](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49136511538)
+each matched all six original hashes. Native provenance, Fiat sources
+and assembly regeneration passed locally. The separate Linux storage
+assessment at `7d295f36` used unchanged Rust and reference sources.
+It passed 40 C# assertions, 30 stored-key lookups and ten controls.
+
+The first two GNOME album poll trials lost an AT-SPI object while
+changing language. The [observer](../tools/rust-qa/prototype/gnome_album_poll.py)
+now discards an incomplete traversal within the original deadline.
+All 24 GNOME observer tests passed. The same package then showed the
+pending failure in both languages and uploaded the correction on the
+same watcher without repeating the failure notification. This run
+used periodic scanning. The dedicated quota trial passed separately.
+
+The German pending message still had English scan counts, as in the
+earlier first-launch trial. This is a desktop localization gap.
+The nine isolated worker runs covered native notifications, open
+writers, cleanup selection on export, remote polling and new arrivals.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `hosted-49136511586/desktop.zip` | `8e138e4808e2b22398e9942e0ad2b9f9a27d6ce2d476d8d0c4f034b3bccdec77` |
+| `hosted-49136511586/worker.zip` | `8a6e2f4b12dcf99585de4c4541cf58e78bc1315228a32866f9ba15c88dd0c846` |
+| `hosted-49136511534/archive.zip` | `09abe054f553ef9c0008cf8757fa035b1cd110c9412936807af5f41ff3cdbfe0` |
+| `hosted-49136511538/archive.zip` | `86cbeefe94c1593d2949febb6d41178bae9253edf21dec66da73e4ea7d1748e0` |
+| `hosted-49136511538/native_provenance.json` | `4e9156827711ec553061e3b24bb5f8c7d538ece70e5a1f442cb6a1b51aa4d419` |
+| `hosted-49136511538/fiat_sources.json` | `e7b1fa83f325d284f0eb04bd75efb218bddd74a06d3c75e7d4ca5c13d1f2cfbb` |
+| `hosted-49136511538/assembly_regeneration.json` | `f156243280466aeb72afd619139d8822155b7d8da7d3ce2cab149a24b1dfb95f` |
+| `gnome-album-failure-03/result.json` | `a5d41eba891e6b042c79a886252892a6c6de674191acddf7365cb7014a0ab219` |
+| `gnome-final-uid-01/result.json` | `7c9fb7fa5a2409d02ffbb468660151cb73a232a429557c16503c7eea4b5dd2ec` |
+| `storage-01/result.json` | `b8061cd6da245bf9dbbec4696f6d5acb735e269650c22bcd9cfc62fcf89235fb` |
+| `watch-uid-01/evidence.sha256` | `d4eba5f986a3ab437787899ed3a3e7081c380e4d2045a66a86137864c445bedd` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

@@ -87,7 +87,10 @@ when the worker reports periodic scanning for the inbox.
 Run `gnome_desktop.py --exe /path/to/immich-folder-watch --output /private/new-directory --check-album-failure`
 to follow a failed local upload across an album poll. The fixture checks the
 ordinary editor in English and German, the durable error log, notifications
-and a successful correction without restarting the watcher. To observe the
+and a successful correction without restarting the watcher. If changing
+language invalidates an AT-SPI object, the observer discards the partial
+label list and reads a new tree within the original timeout. The editor
+and GNOME Shell must remain alive throughout. To observe the
 released .NET desktop with the same long batch interval, use the
 [private Flatpak comparison](shipping-handover/README.md).
 

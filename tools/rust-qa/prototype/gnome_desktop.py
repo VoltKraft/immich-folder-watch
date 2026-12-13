@@ -813,7 +813,7 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
         if check_album_failure:
             from types import SimpleNamespace
             ui = SimpleNamespace(click=click, select=select, nodes=nodes, worker_pid=worker_pid,
-                                 snapshot=snapshot, wait=wait_for)
+                                 snapshot=snapshot, wait=wait_for, access_error=GLib.Error)
             gnome_album_poll.verify(app, exe, profile, peer, failed_upload, notify_log, output, ui)
             return
         control('Profile opened')
