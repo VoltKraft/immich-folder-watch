@@ -238,33 +238,41 @@ async fn refuses_redirect_incomplete_metadata_ambiguous_album_and_partial_assign
 async fn proxy_auth_int_replays_the_exact_multiblock_multipart() {
     use sha2::{Digest, Sha256};
     let peer = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    // Keep a distinct origin listening so a proxy bypass is observable on either attempt.
+    let origin = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = origin.local_addr().unwrap();
     let proxy = Url::parse(&format!(
         "http://worker:private@{}",
         peer.local_addr().unwrap()
     ))
     .unwrap();
-    let base = "http://media.test.invalid/prefix/api";
+    let base = format!("http://{address}/prefix/api");
     install_tls_provider().unwrap();
-    let client = AccessHttp::with_options(
-        AccessTarget::new(base, "synthetic-access", true),
-        "prototype",
-        None,
-        Some(proxy),
-    )
-    .unwrap();
+    let connect = |allow_http| {
+        AccessHttp::with_options(
+            AccessTarget::new(&base, "synthetic-access", allow_http),
+            "prototype",
+            None,
+            Some(proxy.clone()),
+        )
+    };
+    assert!(matches!(connect(false), Err(Error::Origin)));
+    let client = connect(true).unwrap();
     let server = tokio::spawn(async move {
+        let uri = format!("http://{address}/prefix/api/assets");
         let first = Exchange::from(&peer).await;
+        assert_eq!(first.method, format!("POST {uri} HTTP/1.1"));
         assert!(
             first
                 .headers
                 .contains("user-agent: immich-folder-watch/prototype\r\n")
         );
         assert!(!first.headers.contains("proxy-authorization:"));
+        assert!(first.body.len() > 700_000);
         let body = first.body.clone();
         first.respond("407 Proxy Authentication Required", "Proxy-Authenticate: Digest realm=\"fixture\", nonce=\"server\", algorithm=SHA-256, qop=\"auth-int\"\r\n", "").await;
         let second = Exchange::from(&peer).await;
         assert_eq!(second.body, body);
-        let uri = "http://media.test.invalid/prefix/api/assets";
         assert_eq!(second.method, format!("POST {uri} HTTP/1.1"));
         let auth = second
             .headers
@@ -278,6 +286,9 @@ async fn proxy_auth_int_replays_the_exact_multiblock_multipart() {
                 .1
                 .trim_matches('"')
         };
+        assert_eq!(field("uri"), uri);
+        assert_eq!(field("qop"), "auth-int");
+        assert_eq!(field("algorithm"), "sha-256");
         let hex = |bytes: &[u8]| {
             Sha256::digest(bytes)
                 .iter()
@@ -301,15 +312,21 @@ async fn proxy_auth_int_replays_the_exact_multiblock_multipart() {
         ..info()
     };
     let file = Arc::new(Mutex::new(Cursor::new(bytes)));
+    let upload = async {
+        let id = client.upload_asset(file, metadata).await.unwrap();
+        assert_eq!(id.as_deref(), Some("large"));
+        server.await.unwrap();
+    };
+    tokio::select! {
+        _ = origin.accept() => panic!("Multipart upload bypassed the proxy"),
+        _ = tokio::time::sleep(Duration::from_secs(15)) => panic!("Proxy replay timed out"),
+        _ = upload => {}
+    }
+    // The upload and an incoming connection could have been ready in the same poll.
     assert_eq!(
-        client
-            .upload_asset(file, metadata)
-            .await
-            .unwrap()
-            .as_deref(),
-        Some("large")
+        origin.into_std().unwrap().accept().unwrap_err().kind(),
+        std::io::ErrorKind::WouldBlock
     );
-    server.await.unwrap();
 }
 
 #[tokio::test]
