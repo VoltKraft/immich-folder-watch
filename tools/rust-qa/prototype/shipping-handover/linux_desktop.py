@@ -119,6 +119,9 @@ def main():
                 elif pins.get('importProfile'):
                     from import_profile import trial as import_profile
                     report['importProfile'] = import_profile(root, profile, launch, ref, pins)
+                elif pins.get('checkpointUid'):
+                    from uid_checkpoint import writable_return
+                    report['handover'] = writable_return(root, profile, launch, pins)
                 else:
                     with serving_peer() as peer:
                         report['handover'] = trial(Path('/worker'), Path('/runtime/dotnet'), Path('/reader/StorageReadback.dll'),

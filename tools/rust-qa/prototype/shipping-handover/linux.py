@@ -68,6 +68,9 @@ def run(args):
         reader_mounts = [(reader.parent, '/reader'), (dotnet, '/runtime/dotnet'),
                          (dotnet.parent / 'host', '/runtime/host'), (dotnet.parent / 'shared', '/runtime/shared')]
     test_sources = [HERE / name for name in ('handover.py', 'linux.py', 'linux_desktop.py')]
+    if args.checkpoint_uid:
+        test_sources += [HERE / 'uid_checkpoint.py', HERE.parent / 'checkpoint_container.py',
+                         HERE.parent / 'native_watch_container.py']
     if deployment_test:
         test_sources += [HERE / 'deployment_switch.py', HERE / 'deployment_lock.py', HERE.parent / 'worker_flow.py']
     if args.same_profile:
@@ -230,6 +233,9 @@ def run(args):
                   sameProfile=args.same_profile, albumPoll=args.album_poll, importProfile=bool(args.import_profile),
                   importFileLogs=args.import_file_logs, ordinaryLaunch=args.ordinary_launch,
                   guidedImport=args.guided_import, repeatImport=args.repeat_import, desktopExport=args.desktop_export)
+    if args.checkpoint_uid:
+        from uid_checkpoint import prepare
+        inputs['checkpointUid'] = prepare(area, worker, dotnet, reader, args.checkpoint_uid)
     HOST['save'](area / 'inputs.json', inputs)
     cmd = HOST['namespace'](area, HOST['LAUNCH'], None)
     (area / 'etc/passwd').write_text('root:x:0:0:Synthetic user:/tmp/home:/bin/false\n')
@@ -296,6 +302,8 @@ if __name__ == '__main__':
     parser.add_argument('--interrupted-source-updater', type=Path, metavar='OLD_HOST',
                         help='interrupt the original host after its source receipt and recover after a signed rollback')
     operation = parser.add_mutually_exclusive_group()
+    operation.add_argument('--checkpoint-uid', type=Path, metavar='ICU_SONAME',
+                           help='Generate the writable return on a separate inotify quota before starting Flatpak')
     operation.add_argument('--legacy-reentry', choices=('model', 'worker'),
                            help='Reopen signed 3.0.4 before and after releasing a portable import lock')
     operation.add_argument('--retired-yaml-control', action='store_true',

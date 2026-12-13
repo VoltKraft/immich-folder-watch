@@ -17,6 +17,43 @@ The launcher installs the original Flatpak inside a new user installation with p
 
 This is a loopback Immich API fixture. The separate [Immich server trial](../immich_server.py) exercises an actual server deployment. The Linux handover uses X11 to identify and quit the original Avalonia editor. The [GNOME test](../gnome_desktop.py) exercises the Rust desktop under Wayland.
 
+### Writable return with an exhausted inotify quota
+
+When the host UID cannot register a native watch, Rust retains the remote
+original on an unobserved unlink. Keep that failed run. To exercise the
+full deletion and date repair under a separate UID, use a fresh output
+directory, the local reviewed Platform and GL pair and the versioned ICU
+library alongside its matching data and i18n libraries.
+
+```sh
+qa=tools/rust-qa/prototype/shipping-handover
+python3 -B "$qa/test_uid_checkpoint.py"
+python3 -B "$qa/linux.py" "$worker" --dotnet "$dotnet" --reader "$readback" \
+  --local-runtime-update --checkpoint-uid /usr/lib64/libicuuc.so.78 --output "$out"
+```
+
+The [optional helper](uid_checkpoint.py) stages copies of the packaged
+worker, .NET reader and runtime using the [checkpoint fixture](../checkpoint_container.py).
+The pinned local Docker image runs as UID 65532 with one CPU, 650 MiB,
+a read-only root, no capabilities, no privilege escalation and loopback
+only. The writable test tree lives on tmpfs at `/qa/run`. After Rust exits,
+the helper returns a private JSON file with the synthetic donor, witnesses,
+receipts and peer history. Keep `checkpoint.json` private with the profile.
+The host records its SHA-256 and the staged input hashes in `inputs.json`.
+
+The separate desktop network binds the same loopback port. The helper
+checks the account, observed upload and original requests, soft trash,
+album, dates and bytes before resuming the fixture. The three exported
+generations must match their sealed copies, SQLite rows and .NET readbacks.
+The source path and YAML stay unchanged. The surviving original receives
+the exact corrected nanosecond timestamp. Both writable starts use the
+usual signed Flatpak checks above. Inspect `handover.checkpointTransfer`
+and both `handover.shippingSessions` in `result.json`.
+
+This comparison covers a stopped copy between independent filesystems
+and HTTP peers. Native file identity is checked within each phase only.
+The default command keeps the original single-namespace trial.
+
 ### Import the archived signed-worker profiles
 
 Use the Linux x64 package from `a98ebe9e` for the return-copy checks,

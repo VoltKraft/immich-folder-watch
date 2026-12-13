@@ -4291,6 +4291,39 @@ and eight rows for five assets. See
 `mappedPathRetained`. The path change needs a correction and a new pair
 of native trials.
 
+### Writable Linux return and album checks at `6d89e7d4`
+
+The host user's inotify quota was exhausted. The first run retained the
+original and did not demonstrate deletion. The [isolated checkpoint
+trial](../tools/rust-qa/prototype/shipping-handover/README.md#writable-return-with-an-exhausted-inotify-quota)
+repeated generation as UID 65532 with no external network. The signed
+3.0.4 Flatpak ran in a second private X11 environment on the local runtime
+update. Both phases used the same synthetic paths and loopback port.
+All three generations matched the .NET readers after the handoff. All
+34 donor files were unchanged. After the date correction, the returning
+desktop downloaded one additional original across two normal starts and
+Quits. Both sessions ended with three mappings and account ticks
+`639327741186843911`. Directory and file identity observations apply within
+each phase. The database bytes differed after writable starts despite equal
+rows. All 14 host tests passed.
+
+The independent album run passed reserved names, an already owned
+directory, duplicate titles, large-album removal and remote timestamps.
+The private Flatpak passed the two-profile login test against `f0659ba`
+and undo of the portal repair. The existing mapped-folder failure above
+remains open on this package.
+
+Checked under `local-1213/checks/` for this revision:
+
+| File | SHA-256 |
+| --- | --- |
+| `writable-uid-01/inputs.json` | `67528621498d0d9b772605be37c64a5cccce613ab0db46ff7ec1c46c4e2ba8bc` |
+| `writable-uid-01/result.json` | `0eb9071c37051b2903ce9216d0d31db65a9375ecdb1245e9be631019c105228d` |
+| `flatpak-login-01/result.json` | `8d39ff2d7317247b8eb4db689ad6e6fc8582e99bd37f84979afced7f4021c9f5` |
+| `flatpak-undo-01/result.json` | `cdcd59ef6e8180975ad64e679ea9eae2568129d3f2b13b3019b0e5fe9d8551ba` |
+
+All six entries in `albums-uid-01/evidence.sha256` matched.
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

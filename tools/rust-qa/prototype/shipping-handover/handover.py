@@ -81,8 +81,8 @@ class Peer(DELETION['Peer']):
 
 
 @contextmanager
-def serving_peer(handler=Peer):
-    with ThreadingHTTPServer(('127.0.0.1', 0), handler) as peer:
+def serving_peer(handler=Peer, *, port=0):
+    with ThreadingHTTPServer(('127.0.0.1', port), handler) as peer:
         peer.assets = {'remote-id': {'name': 'remote.jpg', 'bytes': FLOW['EXISTING'], 'trashed': False, 'album': FLOW['COLLECTION']}}
         peer.albums = {FLOW['COLLECTION']: 'Summer'}
         peer.broken = peer.shipping = False
@@ -102,9 +102,19 @@ def serving_peer(handler=Peer):
 def trial(worker, dotnet, reader, root, peer, launch, *, shipping_profile=None):
     """Run on one native host. launch(profile, media) provides a cleanly stopped desktop context."""
     root = root.resolve(strict=True)
+    result, dates = generate(worker, dotnet, reader, root, peer)
+    return resume(dotnet, reader, root, peer, launch, result, dates, shipping_profile=shipping_profile)
+
+
+def generate(worker, dotnet, reader, root, peer):
     result = DELETION['trial'](worker, dotnet, reader, root, peer)
     dates = runpy.run_path(str(Path(__file__).resolve().parents[1] / 'checkpoint_dates.py'))['after_deletion'](
         worker, dotnet, reader, root, peer, result)
+    return result, dates
+
+
+def resume(dotnet, reader, root, peer, launch, result, dates, *, shipping_profile=None):
+    """Measure file identities within the writable desktop phase, including its second start."""
     later = dates['generation']
     original = root / 'profile' / later['copy']
     media = root / 'media'
