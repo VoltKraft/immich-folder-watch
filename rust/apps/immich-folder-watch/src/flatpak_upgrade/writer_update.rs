@@ -2,6 +2,7 @@
 //! The first release stops writing as soon as returning.json is published.
 //! Later releases select their grant by its authenticated commit and worker.
 use super::super::QA_448D53B9_PROFILE_PACKAGE;
+use super::super::QA_08551812_PROFILE_PACKAGE;
 use super::super::{
     ALBUM_SELECTION_PROFILE_PACKAGE, CURRENT_PROFILE_PACKAGE, D5D06CB0_PROFILE_PACKAGE,
     PORTAL_PATH_PROFILE_PACKAGE, PROFILE_METADATA, PROFILE_PACKAGE, Package, REF, check_images,
@@ -54,6 +55,7 @@ const APPROVED: &[Package] = &[
     PORTAL_PATH_PROFILE_PACKAGE,
     CURRENT_PROFILE_PACKAGE,
     QA_448D53B9_PROFILE_PACKAGE,
+    QA_08551812_PROFILE_PACKAGE,
 ];
 
 fn grant(record: &Value, from: &Package, to: &Package, state: &str) -> Value {
@@ -459,6 +461,11 @@ fn update_once(origin: &Origin, policy: &str, donor: &Donor, index: usize) -> io
 mod tests {
     use super::*;
     const NEXT: Package = APPROVED[1];
+
+    #[test]
+    fn installed_update_from_448d53b9_to_08551812() {
+        verify_installed_update(QA_448D53B9_PROFILE_PACKAGE, QA_08551812_PROFILE_PACKAGE);
+    }
 
     #[test]
     fn advance_only_to_the_authenticated_writer_after_an_installed_update() {
