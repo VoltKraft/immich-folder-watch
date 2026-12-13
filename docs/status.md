@@ -7023,6 +7023,32 @@ transfer reply. No fourth watcher started.
 | `gnome-tray-busy-02/result.json` | `8d67de223e099f8f4e4db23711b29003c7c47b8c20c9c030ba4e74f5241e61bb` |
 | `gnome-tray-busy-03/result.json` | `fb11e69ce3d8d21453c2a4c2cbb3aed0fab21e97a2d2fd626dfd520b10f4004f` |
 
+### Moving the portable GNOME update to 1782c07f
+
+Four [portable update trials](../tools/rust-qa/prototype/README.md#moving-a-portable-update-with-login-startup-enabled)
+from `600e58ab` ran with isolated Immich. With the old editor still
+watching, the update kept the disabled startup setting and later
+opened the new program at session initialization. The compressed
+inventory led to one download between the two uploads. With the
+old program removed, both registered imports went from four rows
+to five after the hidden upload. One used the signed donor's
+language setting and the other an English preference in its
+disposable copy.
+
+The explicit profile retained its special characters across GIO
+and systemd startup. Both launch aliases opened hidden and could
+be activated. All four login processes transferred while hidden
+and exited normally. The two session-manager runs used GNOME's
+initialization signal after authentication. They leave the full
+display-manager login check open.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `gnome-portable-watching-01/result.json` | `25765164eb954dfa45a5c7a49b78f31355ca5e920d7abaee72bd5d2e1c6afe2a` |
+| `gnome-portable-imported-01/result.json` | `9aad7172e8487e04e51d3d61615928aa9b2c31256678cc8edf93d2c26476aa22` |
+| `gnome-portable-literal-01/result.json` | `489070bdcb781d3c6876c9a117dc8e23dd081f0d300a71d465143e872badac64` |
+| `gnome-portable-english-01/result.json` | `a4aa04419a3b743c49c34d765ecb92f6513a1fb61d792d361d32aa735f118e53` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`
