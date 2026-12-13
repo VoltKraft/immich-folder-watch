@@ -200,7 +200,7 @@ def run(args):
                                                  'import_desktop.py', 'guided_import.py', 'import_pointer.py',
                                                  'same_profile.py', 'deployment_switch.py')]
         if args.repeat_import:
-            test_sources += [HERE / 'repeat_import.py', HERE / 'retired_login.py']
+            test_sources += [HERE / 'repeat_import.py', HERE / 'retired_login.py', HERE / 'successor_reservation.py']
         if args.desktop_export:
             test_sources.append(HERE / 'desktop_export.py')
         test_sources += [HERE.parent / 'worker_flow.py', QA / 'gui/desktop_input.py', QA / 'gui/native.py']

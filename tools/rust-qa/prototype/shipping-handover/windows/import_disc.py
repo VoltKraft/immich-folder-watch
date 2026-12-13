@@ -105,6 +105,7 @@ def main():
                     parser.error('Expected a real return of the two mapped originals and one new WPF upload')
                 shutil.copyfile(args.returned_wpf, dvd / 'returned-wpf.json')
                 entrypoint = HERE/'repeat_import.py'
+                sources.append(HERE.parent/'successor_reservation.py')
                 sources += [entrypoint, HERE/'repeat_import.ps1', HERE/'launch_controls.ps1', PROTO/'windows_editor.py']
             for source in sources:
                 target = dvd / source.relative_to(REPO)

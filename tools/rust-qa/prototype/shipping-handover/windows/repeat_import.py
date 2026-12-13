@@ -10,6 +10,7 @@ import sys
 import tempfile
 
 HERE = Path(__file__).resolve().parent
+verify_reservation = runpy.run_path(str(HERE.parent / 'successor_reservation.py'))['verify_reservation']
 trial = runpy.run_path(str(HERE / 'import_trial.py'))
 DISC, LOCAL, SOURCE, PREVIOUS, AREA, MEDIA = (trial[k] for k in ('DISC', 'LOCAL', 'SOURCE', 'DEST', 'AREA', 'MEDIA'))
 REGISTRY = LOCAL / 'immich-folder-watch-imports'
@@ -121,6 +122,7 @@ def fresh(roundtrip, port, gui, saved):
             assert json.loads((previous/'active/settings-transactions').read_bytes()) == {
                 'format':'ifw-retired-import-v1', 'successor':claim}
             del checked['active/settings-transactions']
+            verify_reservation(checked, roundtrip['sha256'][worker.name], old_claim, claim, previous)
         assert checked == baseline['priorFiles']
         for name, identity in baseline['photos'].items():
             assert metadata(MEDIA / name) == identity
@@ -245,6 +247,7 @@ def run():
             assert json.loads((PREVIOUS/'active/settings-transactions').read_bytes()) == {
                 'format': 'ifw-retired-import-v1', 'successor': new_claim}
             del retained['active/settings-transactions']
+            verify_reservation(retained, result['workerSha256'], old_claim, new_claim, PREVIOUS)
         assert retained == prior_files
         for name, metadata in photos.items():
             path = MEDIA / name

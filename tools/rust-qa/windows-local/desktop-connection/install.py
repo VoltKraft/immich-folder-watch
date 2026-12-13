@@ -267,6 +267,7 @@ def observer_files(job, trial, output, *, compare_albums=False, compare_inventor
                 shutil.copyfile(HERE/name, job/name)
                 files[name] = bootstrap.digest(job/name)
         if trial == 'guided-repeat':
+            names.append('tools/rust-qa/prototype/shipping-handover/successor_reservation.py')
             names.extend('tools/rust-qa/prototype/shipping-handover/windows/repeat_import.' + ext
                          for ext in ('py', 'ps1'))
             names.append('tools/rust-qa/prototype/shipping-handover/windows/retired_login.ps1')

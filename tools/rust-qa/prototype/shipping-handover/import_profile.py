@@ -457,8 +457,14 @@ def trial(root, profile, launch, ref, pins):
             assert stopped_rows(active / state.name) == after
             current_files = tree_files(destination)
             if pins['repeatImport'] == 'updated':
+                from successor_reservation import verify_reservation
                 assert 'active/settings-transactions' not in before_files
                 assert current_files.pop('active/settings-transactions')[1] == repeated['retirementFenceSha256']
+                successor = Path(repeated['destination']) / 'legacy-import.json'
+                assert sha(successor) == repeated['successorClaimSha256']
+                repeated['reservationSha256'] = verify_reservation(
+                    current_files, pins['workerSha256'], receipt['importedProfile'],
+                    json.loads(successor.read_bytes()), destination)
             assert current_files == before_files and tree_signature(destination, current_files) == previous_tree
             repeated.update(previousProfile=previous_files, previousTree=previous_tree, updatedDonor=donor_files, returnedRows=returned,
                             loginDisabledAtReturn=not login_entry.exists())
