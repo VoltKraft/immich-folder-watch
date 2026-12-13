@@ -33,9 +33,18 @@ remain available for follow-up.
 The [four private packages at e1b3b728](candidate-artifacts.md#seven-upstream-files-at-e1b3b728)
 include seven additional upstream files. All 20 archived inputs and
 outputs matched Actions. The two MSIs report 0.2.2105. The
-[large database comparisons](../status.md#large-imports-and-linux-recovery-at-e1b3b728)
-and [first 19 GNOME checks](../status.md#native-gnome-and-compiler-preparation-at-e1b3b728)
-passed. The Windows sign-in control at `982ec3a9` retained five originals
+[Linux](../status.md#large-imports-and-linux-recovery-at-e1b3b728)
+and [Windows NTFS](../status.md#large-import-on-local-ntfs-at-e1b3b728)
+large imports passed. Both systems uploaded one replacement without
+repeating it on restart. The two workers passed the eight shared transfer
+groups. The [first 19 GNOME checks](../status.md#native-gnome-and-compiler-preparation-at-e1b3b728),
+[additional desktop checks and hosted reconstructions](../status.md#native-package-reconstructions-and-gnome-permissions-at-e1b3b728)
+and [three folder modes and TLS](../status.md#three-folder-modes-and-tls-at-e1b3b728)
+passed. The [seven-record source review](cargo-notice-review-e1b3b728.md)
+identified missing XKB credits. Verify the [updated notice sets](../status.md#source-credits-after-e1b3b728)
+in the next packages.
+
+The Windows sign-in control at `982ec3a9` retained five originals
 and added a sixth. Its [separate permission check](../status.md#windows-sign-in-and-a-failed-permission-observation-at-982ec3a9)
 could not activate the editor. Repeat on the current package. Full
 native x64 acceptance, offline reconstruction and license review remain

@@ -5248,6 +5248,54 @@ directory upon reopening and uploaded the same synthetic bytes.
 | `gnome-grant-stock-01/result.json` | `ea0d804f476b43cce3989c8f702a508e09d80dbb1e677674a5c326ef95e8419b` |
 | `gnome-grant-flock-01/result.json` | `24b49b68cf32fdf6d9a12431c24790814fd2377e333bba5b4f05042fadcde7c1` |
 
+### Three folder modes and TLS at e1b3b728
+
+The private GNOME editor opened all three folder modes against isolated
+Immich 3.4.2. At initial scan and Stop it had two transfer records and
+two server assets. During pause only the server count rose to three.
+After resuming, both counts reached four. A live arrival raised both to
+five. Restart preserved those counts and both editors exited normally.
+
+The photo and video trials each observed zero authenticated transfers
+and zero mappings before trust was established. The isolated trust
+bundle accepted TLS 1.3 with the HTTP exception disabled. The host
+bundle was unchanged. Each trial ended with two normal exits and no
+repeated transfers. All frames of the 6,078,464-byte synthetic video
+decoded and the original matched SHA-256
+`dd62d79a4caacd040f98ff4d4c28ebc79d0ee66fa305f6d72765b33e2d8e59d4`.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `gnome-three-modes-01/result.json` | `8ed7c9f7be9c074b2333b0749acc261d822224c37ba0be7e0e8bac26cba4a9f3` |
+| `gnome-https-first-01/result.json` | `047b84417ed5f966af1468ce5431a0b64fa369bcc4c503fbda2f463343ac8124` |
+| `gnome-https-video-01/result.json` | `7027c5937e786a4b2c0ba82760b98c9deaee6991b21a8cf77a1c1a3753288487` |
+
+### Large import on local NTFS at e1b3b728
+
+The fresh 3,072 MiB Windows x64 guest used a new encrypted local disk,
+NTFS and a standard console account. The same-revision
+[workspace](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49143851721)
+and packaged worker passed 12 filesystem cases, seven album cases
+and eight transfer groups. The latter used the same 14 Python inputs
+as the [Linux run](#large-imports-and-linux-recovery-at-e1b3b728).
+The host repeated both validations against the package-specific worker
+hashes. The native report recorded no errors.
+
+The large donor and first snapshot each measured 134,397,952 bytes.
+The first seal was
+`f1622b901aab6a0bf3d33fa5c7096503cd3a9814f3607632490b62d544c433bf`.
+The first scan uploaded the replacement once. On restart it was
+unchanged. Neither scan had pending files, failures or downloads.
+The donor and history survived. The guest removed its fixtures,
+shut down normally and the supervisor removed the disk and scratch
+directory and destroyed the key. Total elapsed time was 1,533.4 s.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-ntfs-01/inputs.json` | `0bf280082b9ba0ac4377a8c4dc28326529a40c2a097d384ab3f0f24180a0cb1f` |
+| `win-ntfs-01/native-ntfs-unlink.json` | `4609a2e07b577fdb86d6ce8a50c7e583475f22a6ac6f3c9fd8c17a0a86322b9c` |
+| `win-ntfs-01/installation.json` | `9b4ce0d0d782caa51f55aa18204ca163fd7b578821f6eab5327be42b362ffb53` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`
