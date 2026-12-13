@@ -3033,6 +3033,26 @@ The resolver receipt is
 | `portal-writer-15-stock/result.json` | `2f7789fba2c2a34edafb67b82dd6a37d172c49b7e2d4acd6e65489271d24557b` |
 | `guard-linux-keep-11.json` | `ba4a3092b147383beef0e4609226a5dc6aa63fbbb9c0101fa82e4e65aa4f531a` |
 
+### Windows Japanese candidate list at 8eb2be54
+
+The third [IME trial](../tools/rust-qa/prototype/shipping-handover/windows/product-ime.md)
+failed at cancellation on the local Windows x64 desktop. The editor
+still showed the selected kana after Escape. The native reference field
+recorded one composition start, one candidate list opening and one
+candidate list closing, with zero composition ends and zero results.
+This does not establish a completed cancellation. The language list
+and layout were restored, the added capability returned to NotPresent
+and the private profile was removed. The guest acknowledged shutdown
+at 989 seconds. The disk, key and scratch directory were removed.
+
+The revised observer measures the native sequence first. It permits
+a second Escape only for a matching reference that closed a candidate
+list before cancelling the composition without a result. It still
+requires the original text, repeated composition, commit and persisted
+album after restart. All 12 host tests passed with PowerShell 7.7.0.
+The new native trial is pending. The failed control is in
+`8eb2be54…/local-1213/checks/win-ime-03/native-com1-result.json`.
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

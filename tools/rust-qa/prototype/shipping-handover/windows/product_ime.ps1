@@ -1,4 +1,4 @@
-# The standard user edits only the synthetic album and, on failure, a private reference field.
+# The standard user edits only a private reference field and the synthetic album.
 $ErrorActionPreference = 'Stop'
 $WarningPreference = 'SilentlyContinue'
 $mode = 'Japanese album edit'
@@ -89,8 +89,37 @@ function Get-FixtureSample($Pattern,[string]$Value) {
     return $sample
 }
 
-# Only after a failed cancellation, compare a stock EDIT on this observer's own thread.
-# The reference can never supply an editor observation or turn a failure into a pass.
+# A stock EDIT can establish whether Escape dismisses a candidate list first.
+# It never supplies any of the album observations.
+function Test-CandidateDismissal($Preedit,$First) {
+    return ($Preedit.value -ceq $seed -and $Preedit.starts -eq 1 -and $Preedit.ends -eq 0 -and
+        $Preedit.results -eq 0 -and $Preedit.candidateOpens -eq 1 -and $Preedit.candidateCloses -eq 0 -and
+        $First.value -ceq $seed -and $First.starts -eq 1 -and $First.ends -eq 0 -and
+        $First.results -eq 0 -and $First.candidateOpens -eq 1 -and $First.candidateCloses -eq 1)
+}
+
+function Test-CandidateCancellation($Probe) {
+    $rows = $Probe.samples
+    $last = $rows[-1]
+    return ($Probe.layoutRestored -and $rows.Count -ge 5 -and $rows[-3].key -ceq 'a' -and
+        $rows[-2].key -ceq 'escape' -and $last.key -ceq 'escape' -and
+        (Test-CandidateDismissal $rows[-3] $rows[-2]) -and $last.value -ceq $seed -and
+        $last.starts -eq 1 -and $last.ends -eq 1 -and $last.results -eq 0 -and
+        $last.candidateOpens -eq 1 -and $last.candidateCloses -eq 1)
+}
+
+function Test-SecondEscape($Probe,$Gestures,$Layout) {
+    if (-not (Test-CandidateCancellation $Probe) -or $Probe.japaneseLayout -ne $Layout) { return $false }
+    $keys = @($Probe.samples | ForEach-Object { $_.key })
+    if (($keys[0..($keys.Count-2)] -join ',') -cne ($Gestures -join ',')) { return $false }
+    foreach ($row in $Probe.samples[0..($keys.Count-4)]) {
+        $expected = if ($row.key -ceq 'a') { $seed + 'a' } else { $seed }
+        if ($row.value -cne $expected -or $row.starts -ne 0 -or $row.ends -ne 0 -or
+            $row.results -ne 0 -or $row.candidateOpens -ne 0 -or $row.candidateCloses -ne 0) { return $false }
+    }
+    return $true
+}
+
 function Compare-NativeEscape {
     $probe = $result.reference = [ordered]@{ samples=@(); layoutRestored=$false }
     Add-Type -AssemblyName System.Windows.Forms
@@ -143,11 +172,19 @@ namespace IfwQaIme {
         Pump-Messages 250
         $tid = [IfwQaIme.Native]::OwnedThread($form.Handle,$PID)
         $before = [IfwQaIme.Native]::GetKeyboardLayout($tid)
-        $layout = [IntPtr]::new([long]$result.japaneseLayout)
+        # The language list can update before the new keyboard is available.
+        for ($i=0; $i -lt 60; $i++) {
+            $layouts = @([IfwQaIme.Native]::Layouts() | Where-Object { ($_.ToInt64() -band 65535) -eq 0x0411 })
+            if ($layouts.Count) { break }
+            Pump-Messages 100
+        }
+        if (-not $layouts.Count) { throw 'No reference Japanese layout.' }
+        $layout = $layouts[0]
+        $probe.japaneseLayout = $layout.ToInt64()
         if ($before -eq [IntPtr]::Zero) { throw 'Missing reference layout.' }
         try {
             Set-ReferenceLayout $layout
-            foreach ($key in $result.gestures) {
+            function Send-ReferenceKey([string]$key) {
                 if (-not $box.Focused -or [IfwQaIme.Native]::GetKeyboardLayout($tid) -ne $layout) {
                     throw 'The reference lost focus or changed layout.'
                 }
@@ -157,6 +194,18 @@ namespace IfwQaIme {
                     starts=$box.Starts; ends=$box.Ends; results=$box.Results
                     candidateOpens=$box.CandidateOpens; candidateCloses=$box.CandidateCloses }
             }
+            Send-ReferenceKey 'end'
+            Send-ReferenceKey 'ime-on'
+            Send-ReferenceKey 'a'
+            if ($probe.samples[-1].value -ceq ($seed + 'a') -and $box.Starts -eq 0) {
+                Send-ReferenceKey 'backspace'
+                Send-ReferenceKey 'alt-backquote'
+                Send-ReferenceKey 'a'
+            }
+            Send-ReferenceKey 'escape'
+            if (Test-CandidateDismissal $probe.samples[-2] $probe.samples[-1]) {
+                Send-ReferenceKey 'escape'
+            }
         } finally {
             Set-ReferenceLayout $before
             $probe.layoutRestored = [IfwQaIme.Native]::GetKeyboardLayout($tid) -eq $before
@@ -164,8 +213,9 @@ namespace IfwQaIme {
     } finally { $form.Dispose() }
 }
 
-function Wait-Album([string]$Expected,[switch]$Focused,[switch]$AllowLiteral) {
+function Wait-Album([string]$Expected,[switch]$Focused,[switch]$AllowLiteral,[switch]$AllowPending) {
     $end = [DateTime]::UtcNow.AddSeconds(6)
+    $seen = $null
     do {
         try {
             $seen = Get-AlbumText -Focused:$Focused
@@ -173,6 +223,7 @@ function Wait-Album([string]$Expected,[switch]$Focused,[switch]$AllowLiteral) {
         } catch [Windows.Automation.ElementNotAvailableException] { }
         Start-Sleep -Milliseconds 100
     } until ([DateTime]::UtcNow -gt $end)
+    if ($AllowPending -and $seen -ceq $text) { return $seen }
     if ($AllowLiteral -and $seen -ceq ($seed + 'a')) { return $seen }
     throw 'The expected synthetic album edit did not appear.'
 }
@@ -187,10 +238,14 @@ function Select-Layout([IntPtr]$Layout) {
     throw 'Editor input layout did not change.'
 }
 
-function Send-Gesture([string]$name) {
+function Send-Gesture([string]$name,[switch]$RequirePending) {
     if ([IfwQaIme.Native]::OwnedThread($window,$app.Id) -ne $thread -or
         [IfwQaIme.Native]::GetKeyboardLayout($thread) -ne $japanese) { throw 'Japanese input is not active.' }
-    $null = Get-AlbumText -Focused
+    $current = Get-AlbumText -Focused
+    if ($RequirePending) {
+        if ($current -cne $text) { throw 'The preedit changed before the second Escape.' }
+        $result.firstEscapeSample = $result.cancelSample
+    }
     [IfwQaIme.Native]::SendFixtureKey($window,$app.Id,$name)
     $result.gestures += $name
 }
@@ -232,7 +287,13 @@ function Observe-Composition {
         $result.observations += $seen
         $result.phase = 'cancel'
         Send-Gesture 'escape'
-        $result.observations += Wait-Album $seed -Focused
+        $twoKeys = Test-SecondEscape $result.reference $result.gestures $result.japaneseLayout
+        $after = Wait-Album $seed -Focused -AllowPending:$twoKeys
+        if ($twoKeys -and $after -ceq $text) {
+            Send-Gesture 'escape' -RequirePending
+            $after = Wait-Album $seed -Focused
+        }
+        $result.observations += $after
         $result.phase = 'repeat'
         Send-Gesture 'a'
         $result.observations += Wait-Album $text -Focused
@@ -285,15 +346,10 @@ try {
     $result.originalLanguages = @($original | ForEach-Object LanguageTag)
     if (@(Get-IfwJapaneseLanguage $original).Count) { throw 'The fresh test account already has Japanese configured.' }
     Invoke-IfwJapaneseLanguage $original $result {
-        try { Visit-Editor $false }
-        catch {
-            if ($result.phase -ceq 'cancel' -and $result.gestures[-1] -ceq 'escape' -and
-                $result.editorStopped -and $result.layoutRestored) {
-                try { Compare-NativeEscape }
-                catch { $result.referenceError = $_.Exception.GetType().Name; $result.referenceLine = $_.InvocationInfo.ScriptLineNumber }
-            }
-            throw
-        }
+        $result.phase = 'reference'
+        Compare-NativeEscape
+        if (-not $result.reference.layoutRestored) { throw 'The reference keyboard layout was not restored.' }
+        Visit-Editor $false
     }
     if (-not $result.languageListRestored -or -not $result.layoutRestored) { throw 'Keyboard restoration failed.' }
     Visit-Editor $true

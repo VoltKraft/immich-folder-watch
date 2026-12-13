@@ -72,16 +72,56 @@ def verify_ready(record, revision):
                   for name in record['installedPackages']), 'Unverified Japanese capability preparation')
 
 
+def verify_reference(ui, two_keys):
+    """Only a measured candidate close followed by cancellation licenses a second Escape."""
+    probe = ui.get('reference')
+    check(isinstance(probe, dict) and set(probe) == {'samples', 'japaneseLayout', 'layoutRestored'}
+          and probe['layoutRestored'] is True and probe['japaneseLayout'] == ui.get('japaneseLayout'),
+          'Unverified native reference layout')
+    samples = probe['samples']
+    counts = ('starts', 'ends', 'results', 'candidateOpens', 'candidateCloses')
+    check(isinstance(samples, list) and len(samples) in (4, 5, 7, 8)
+          and all(isinstance(row, dict) and set(row) == {'key', 'value', *counts}
+                  and all(type(row[name]) is int for name in counts) for row in samples),
+          'Missing native IME observations')
+    keys = [row['key'] for row in samples]
+    if two_keys:
+        check(keys == ui['gestures'][:-2], 'Different native and editor cancellation gestures')
+    prefix = ['end', 'ime-on']
+    if len(samples) >= 7:
+        prefix.extend(['a', 'backspace', 'alt-backquote'])
+    opened = samples[len(prefix)]['candidateOpens']
+    dismissed = len(samples) == len(prefix) + 3
+    check(opened in (0, 1) and (not dismissed or opened == 1) and (not two_keys or dismissed)
+          and keys == prefix + ['a', 'escape'] + (['escape'] if dismissed else []),
+          'Unexpected native cancellation sequence')
+    expected = [(SEED + 'a' if key == 'a' else SEED, 0, 0, 0, 0, 0) for key in prefix]
+    expected.append((SEED, 1, 0, 0, opened, 0))
+    if dismissed:
+        expected.append((SEED, 1, 0, 0, 1, 1))
+    expected.append((SEED, 1, 1, 0, opened, opened))
+    check([tuple(row[name] for name in ('value', *counts)) for row in samples] == expected,
+          'Native composition did not cancel cleanly')
+
+
 def verify_composition(ui):
     """The guest and host must both see the packaged editor cancel and commit."""
-    tail = ['a', 'escape', 'a', 'enter']
+    gestures = ui.get('gestures')
+    check(isinstance(gestures, list), 'Missing keyboard gestures')
+    two_keys = gestures.count('escape') == 2
+    tail = ['a', 'escape'] + (['escape'] if two_keys else []) + ['a', 'enter']
     check(ui.get('status') == 'passed' and ui.get('phase') == 'reopen' and ui.get('editorStopped') is True
-          and not any(key.startswith(('reference', 'failure')) for key in ui)
-          and ui.get('gestures') in (['end', 'ime-on', *tail],
-                                    ['end', 'ime-on', 'a', 'backspace', 'alt-backquote', *tail])
+          and not any(key.startswith(('reference', 'failure')) and key != 'reference' for key in ui)
+          and gestures in (['end', 'ime-on', *tail], ['end', 'ime-on', 'a', 'backspace', 'alt-backquote', *tail])
           and ui.get('observations') == [SEED, COMMITTED, SEED, COMMITTED, COMMITTED, COMMITTED],
           'Expected a cancellable preedit, a repeated composition, commit and persisted album')
-    for key, expected in (('preeditSample', COMMITTED), ('cancelSample', SEED)):
+    if two_keys or 'reference' in ui:
+        verify_reference(ui, two_keys)
+    check(('firstEscapeSample' in ui) == two_keys, 'Unexpected or missing first Escape observation')
+    samples = [('preeditSample', COMMITTED), ('cancelSample', SEED)]
+    if two_keys:
+        samples.append(('firstEscapeSample', COMMITTED))
+    for key, expected in samples:
         sample = ui.get(key)
         check(isinstance(sample, dict) and set(sample) == {'value', 'selection'}
               and sample['value'] == expected and sample['selection'] in ('unknown', 'caret', 'kana', 'other'),

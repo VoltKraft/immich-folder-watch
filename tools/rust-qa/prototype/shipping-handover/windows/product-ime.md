@@ -32,7 +32,8 @@ foreground window, UI Automation focus and Japanese keyboard layout.
 After IME On, the A key sent through Windows `SendInput` must produce
 `Albumあ` before Enter.
 If the field contains only an additional Latin a, remove that letter and
-try Alt+backquote once. Escape must restore `Album`. Repeat A, press
+try Alt+backquote once. [Cancellation](#cancellation-after-the-last-visible-composition)
+must restore `Album`. Repeat A, press
 Enter, and check `Albumあ` again. Restore the original input layout,
 save and quit. Restore the original language list and input methods.
 Reopen the same profile in a new editor process and compare the album
@@ -70,15 +71,30 @@ language list restored. The previous observer populated `profileRemoved`
 only after a successful visit. Its false value on failure leaves cleanup
 unconfirmed.
 
-On the next guest repeat the same cancel, commit, save and reopen
-sequence. If cancellation fails after Escape, inspect the last focused
-sample. Once the editor has stopped and its keyboard layout is restored,
-the observer replays the recorded keys in a separate Windows Forms
-text box owned by the test process. Compare the per-key fixture values,
-composition starts, ends, result messages and candidate window notifications
-under `ui.reference.samples`. The counters belong only to the reference.
-Check its layout restoration or the recorded reference error separately.
-The original editor failure still fails the trial.
+After the same timeout at `8eb2be54`, a private Windows Forms text box
+recorded one composition start and one candidate list opening for A.
+Escape closed that list. The reference recorded no composition end or
+result message. The editor still showed selected kana. This comparison
+ended after one Escape, leaving cancellation unconfirmed.
+
+On a new guest the observer runs the private reference before launching
+the editor. Inspect the counters and fixture values in `ui.reference.samples`
+and check the reference layout restoration. A second Escape in the
+editor requires the same Japanese layout and keys through the first
+Escape, with all three transitions in the native reference.
+
+| Reference key | Required cumulative observations for two Escapes |
+| --- | --- |
+| A | One composition start and one candidate list opening |
+| First Escape | One list closure, composition still active |
+| Second Escape | One composition end, no result message, original text intact |
+
+The editor still gets six seconds to show `Album` after the first Escape.
+If the reference proved both steps and the focused editor still shows
+`Albumあ`, retain that read in `ui.firstEscapeSample` and press Escape
+once more. The editor itself must show `Album` before A and Enter can
+be tested. The guest and host verify the reference and the editor
+independently. The reference counters describe only the text box.
 
 Check `profileRemoved` even on failure. The observer allows up to five
 seconds of retries for delayed handle release and verifies the directory

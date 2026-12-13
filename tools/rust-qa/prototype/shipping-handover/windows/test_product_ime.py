@@ -43,6 +43,25 @@ def receipt():
     return inputs, desktop, result
 
 
+def candidate_receipt(retry=False):
+    inputs, desktop, result = receipt()
+    ui = result['ui']
+    ui['gestures'].insert(4, 'escape')
+    if retry:
+        ui['gestures'][2:2] = ['a','backspace','alt-backquote']
+    ui['firstEscapeSample'] = dict(value='Albumあ', selection='kana')
+    samples = [dict(key=key, value='Album', starts=0, ends=0, results=0,
+                    candidateOpens=0, candidateCloses=0) for key in ui['gestures'][:-2]]
+    if retry:
+        samples[2]['value'] = 'Albuma'
+    for row in samples[-3:]:
+        row.update(starts=1, candidateOpens=1)
+    samples[-2].update(candidateCloses=1)
+    samples[-1].update(candidateCloses=1, ends=1)
+    ui['reference'] = dict(samples=samples, layoutRestored=True, japaneseLayout=ui['japaneseLayout'])
+    return inputs, desktop, result
+
+
 class ProductIme(unittest.TestCase):
     def test_stage_private_keyboard_observer_without_language_media(self):
         with tempfile.TemporaryDirectory() as name:
@@ -64,6 +83,85 @@ class ProductIme(unittest.TestCase):
         result['capabilityReady']['originalCapability'] = 'Installed'
         result['capabilityRestored'].update(originalCapability='Installed', finalCapability='Installed')
         ime.verify(inputs, desktop, result)
+
+    def test_two_escapes_require_a_complete_native_trace_and_both_editor_reads(self):
+        for retry in (False, True):
+            inputs, desktop, result = candidate_receipt(retry)
+            ime.verify(inputs, desktop, result)
+            ui = result['ui']
+            for field in ('reference', 'firstEscapeSample', 'cancelSample', 'preeditSample'):
+                changed = copy.deepcopy(ui)
+                del changed[field]
+                with self.subTest(field=field), self.assertRaises(ValueError):
+                    ime.verify_composition(changed)
+            for index, field, value in [
+                    (0, 'key', 'a'), (0, 'starts', 1), (-3, 'starts', True), (-3, 'candidateOpens', 0),
+                    (-2, 'candidateCloses', 0), (-2, 'ends', 1), (-1, 'ends', 0), (-1, 'results', 1),
+                    (-1, 'value', 'Albumあ'), (-1, 'key', 'enter'), (-1, 'candidateOpens', 2)]:
+                changed = copy.deepcopy(ui)
+                changed['reference']['samples'][index][field] = value
+                with self.subTest(field=field, index=index), self.assertRaises(ValueError):
+                    ime.verify_composition(changed)
+            for field, value in [('layoutRestored', False), ('japaneseLayout', 0x4070407),
+                                 ('samples', ui['reference']['samples'][:-1])]:
+                with self.subTest(field=field), self.assertRaises(ValueError):
+                    ime.verify_composition(dict(ui, reference=dict(ui['reference'], **{field:value})))
+            for field, value in [('firstEscapeSample', ui['cancelSample']), ('cancelSample', ui['firstEscapeSample']),
+                                 ('gestures', ui['gestures'][:-2] + ['escape', 'a', 'enter'])]:
+                with self.subTest(field=field), self.assertRaises(ValueError):
+                    ime.verify_composition(dict(ui, **{field:value}))
+
+    def test_reference_can_cancel_in_one_without_authorizing_two(self):
+        inputs, desktop, result = candidate_receipt()
+        ui = result['ui']
+        del ui['reference']['samples'][-2]
+        with self.assertRaises(ValueError):
+            ime.verify_composition(ui)
+        del ui['gestures'][4], ui['firstEscapeSample']
+        ime.verify(inputs, desktop, result)
+        for row in ui['reference']['samples']:
+            row.update(candidateOpens=0, candidateCloses=0)
+        ime.verify(inputs, desktop, result)
+
+    @unittest.skipUnless(os.environ.get('IFW_TEST_PWSH'), 'Set IFW_TEST_PWSH for the local parser')
+    def test_guest_requires_candidate_close_then_end_without_result(self):
+        check = r"""
+        $ErrorActionPreference='Stop'
+        $tokens=$null;$errors=$null
+        $data=[Console]::In.ReadToEnd() | ConvertFrom-Json
+        $tree=[Management.Automation.Language.Parser]::ParseInput($data.script,[ref]$tokens,[ref]$errors)
+        if($errors){exit 2}
+        foreach($function in $tree.FindAll({param($n)
+            $n -is [Management.Automation.Language.FunctionDefinitionAst] -and
+            $n.Name -in 'Test-CandidateDismissal','Test-CandidateCancellation','Test-SecondEscape'
+        },$true)){. ([scriptblock]::Create($function.Extent.Text))}
+        $seed='Album'
+        foreach($ui in $data.trials) {
+            $keys=$ui.gestures[0..($ui.gestures.Count-4)]
+            $probe=$ui.reference
+            function Allowed { Test-SecondEscape $probe $keys $ui.japaneseLayout }
+            if (-not (Allowed)) { throw 'Rejected a complete cancellation.' }
+            $probe.samples[-1].ends=0
+            if (Allowed) { throw 'Accepted unfinished composition.' }
+            $probe.samples[-1].ends=1
+            $probe.samples[-1].results=1
+            if (Allowed) { throw 'Accepted commitment.' }
+            $probe.samples[-1].results=0
+            $probe.samples[-2].candidateCloses=0
+            if (Allowed) { throw 'Accepted missing dismissal.' }
+            $probe.samples[-2].candidateCloses=1
+            $probe.samples[0].starts=1
+            if (Allowed) { throw 'Accepted a prior composition.' }
+            $probe.samples[0].starts=0
+            $keys[0]='a'
+            if (Allowed) { throw 'Accepted mismatched keys.' }
+        }
+        """
+        data = dict(script=(ime.HERE/'product_ime.ps1').read_text('ascii'),
+                    trials=[candidate_receipt(retry)[2]['ui'] for retry in (False, True)])
+        run = subprocess.run([os.environ['IFW_TEST_PWSH'], '-NoProfile', '-NonInteractive', '-Command', check],
+                             input=json.dumps(data), capture_output=True, timeout=15, encoding='utf-8')
+        self.assertEqual(run.returncode, 0, run.stderr)
 
     def test_wrong_gesture_editor_layout_or_confirmation_fails(self):
         inputs, desktop, result = receipt()
