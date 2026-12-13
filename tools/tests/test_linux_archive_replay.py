@@ -6,14 +6,29 @@ import subprocess
 import textwrap
 import unittest
 
+if __package__:
+    from .linux_replay_pins import ARCHIVED, INPUTS, OUTPUTS, checksum_block
+else:
+    from linux_replay_pins import ARCHIVED, INPUTS, OUTPUTS, checksum_block
+
 
 ROOT = Path(__file__).resolve().parents[2]
 FILE = '.github/workflows/rust-linux-archive-replay.yaml'
 SOURCE = (ROOT/FILE).read_text()
-REVISION = '182d21a443d1ee9abe0ae5043bfc22d1c87e9c1d'
 
 
 class ArchivedLinuxBuildTests(unittest.TestCase):
+    def test_each_archived_revision_has_its_own_input_and_outputs(self):
+        for revision, pin in INPUTS.items():
+            with self.subTest(revision=revision):
+                manifest = (ROOT/'docs/rust'/pin.manifest).read_text().splitlines()
+                name = f'rust-linux-inputs-x86_64-{revision}.zip'
+                self.assertEqual([line for line in manifest if line.endswith('  '+name)],
+                                 [f'{pin.sha256}  {name}'])
+                self.assertEqual(len(OUTPUTS[revision]), 3)
+        self.assertEqual(len({p.artifact for p in INPUTS.values()}), len(INPUTS))
+        self.assertEqual(len(set(OUTPUTS.values())), len(OUTPUTS))
+
     def test_only_the_pinned_private_input_is_downloaded(self):
         trigger, jobs = SOURCE.split('\njobs:\n')
         self.assertIn('branches: [rewrite/rust]', trigger)
@@ -23,13 +38,12 @@ class ArchivedLinuxBuildTests(unittest.TestCase):
         self.assertNotRegex(SOURCE, r': write|actions/(checkout|cache)|gh (release|workflow)|--fetch')
         self.assertEqual(jobs.count('github.token'), 1)
         self.assertEqual(jobs.count('gh api '), 1)
-        self.assertIn('REVISION: '+REVISION, jobs)
-        manifest = (ROOT/'docs/rust/candidate-archives.sha256').read_text()
-        name = f'rust-linux-inputs-x86_64-{REVISION}.zip'
-        digest, = [line.split()[0] for line in manifest.splitlines() if line.endswith('  '+name)]
-        self.assertIn('actions/artifacts/16629250490/zip', jobs)
-        self.assertIn(f"echo '{digest}  inputs.zip' | sha256sum --strict --check", jobs)
-        self.assertLess(jobs.index(digest), jobs.index('unzip '))
+        self.assertEqual(re.findall(r'^ +REVISION: (.+)$', jobs, re.M), [ARCHIVED])
+        pin = INPUTS[ARCHIVED]
+        self.assertIn(f'Fetch only the original x64 input archive from run {pin.run}\n', jobs)
+        self.assertIn(f'gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/{pin.artifact}/zip" > inputs.zip\n'
+                      f"          echo '{pin.sha256}  inputs.zip' | sha256sum --strict --check\n", jobs)
+        self.assertLess(jobs.index(pin.sha256), jobs.index('unzip '))
         self.assertLess(jobs.index('git index-pack'), jobs.index('bash tools/rust-qa/install-toolchain.sh'))
 
     def test_rebuild_uses_the_archived_sources_and_independent_output_pins(self):
@@ -39,11 +53,8 @@ class ArchivedLinuxBuildTests(unittest.TestCase):
         for token in ('socket.if_nameindex()', 'workspace_sources.py', '"prepare_gui"](False)',
                       'native-notice-input.py cache', 'combined-profile/run.py', 'build_linux.py', 'flatpak/build.py'):
             self.assertIn(token, block)
-        other = (ROOT/'.github/workflows/rust-linux-candidate-replay.yaml').read_text()
-        checks = re.findall(r'^          ([a-f0-9]{64}  \S+)$', SOURCE, re.M)
-        self.assertEqual(len(checks), 3)
-        for check in checks:
-            self.assertIn(check, other.split('Require byte identity with the original x64 candidate')[1])
+        self.assertEqual(SOURCE.count("sha256sum --strict --check - <<'SUMS'"), 1)
+        self.assertIn(textwrap.indent(checksum_block(ARCHIVED), '          ')+'\n', SOURCE)
         self.assertIn('sha256sum --strict --check SHA256SUMS', SOURCE)
         self.assertIn('retention-days: 14', SOURCE)
 

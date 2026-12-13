@@ -10,17 +10,17 @@ import tempfile
 import textwrap
 import unittest
 
+if __package__:
+    from .linux_replay_pins import ARCHIVE, BUNDLE, CANDIDATE, CONTROL, RECEIPT, checksum_block
+else:
+    from linux_replay_pins import ARCHIVE, BUNDLE, CANDIDATE, CONTROL, RECEIPT, checksum_block
+
 
 WORKFLOWS = Path(__file__).resolve().parents[2] / ".github/workflows"
 NAME = "rust-linux-candidate-replay.yaml"
 SOURCE = (WORKFLOWS / NAME).read_text()
 TRIGGER, JOBS = SOURCE.split("\njobs:\n")
 BUILD, GNOME = JOBS.split("\n  gnome:\n")
-CANDIDATE = "182d21a443d1ee9abe0ae5043bfc22d1c87e9c1d"
-CONTROL = "cf96c667483b4b6d4bffa360eac7872e8fbd4976"
-ARCHIVE = "portable/immich-folder-watch-linux-x64.tar.gz"
-RECEIPT = "flatpak/build.json"
-BUNDLE = "flatpak/immich-folder-watch.flatpak"
 
 
 def script(prefix):
@@ -50,8 +50,9 @@ class CandidateReplayTests(unittest.TestCase):
             self.assertIn("name: rust-linux-replay-packages-" + kind + "-${{ github.sha }}", GNOME)
 
     def test_two_clean_builds_enclose_graph_compilation_and_packaging(self):
-        self.assertIn("CONTROL: " + CONTROL, TRIGGER)
-        self.assertIn("CANDIDATE: " + CANDIDATE, TRIGGER)
+        self.assertNotEqual(CONTROL, CANDIDATE)
+        self.assertEqual(re.findall(r"^ +CONTROL: (.+)$", TRIGGER, re.M), [CONTROL])
+        self.assertEqual(re.findall(r"^ +CANDIDATE: (.+)$", TRIGGER, re.M), [CANDIDATE])
         self.assertEqual(BUILD.count("env.CONTROL || env.CANDIDATE"), 2)
         self.assertIn('grep -Fx "$CANDIDATE" REVISION.txt', GNOME)
         self.assertIn("kind: [control, candidate]", BUILD)
@@ -72,19 +73,14 @@ class CandidateReplayTests(unittest.TestCase):
                          'flatpak/build.py" --revision "$revision"'):
             self.assertIn(required, commands)
         self.assertIn("if: always()\n        run: bash tools/rust-qa/hosted-linux-namespace.sh cleanup", post)
-        self.assertIn("if: matrix.kind == 'control'", post)
-        self.assertIn("if: matrix.kind == 'candidate'", post)
         self.assertEqual(post.count("sha256sum --strict --check"), 2)
         self.assertLess(post.index("sha256sum --strict --check"), post.index("actions/upload-artifact"))
         self.assertIn("name: rust-linux-replay-checksums-${{ matrix.kind }}-${{ github.sha }}", post)
-        self.assertEqual(dict(re.findall(r"^          ([a-f0-9]{64})  (\S+)$", post, re.M)), {
-            "b32341b8b740d0f217963ba171a928713ecd777223423aae62d189cb527f3ae5": ARCHIVE,
-            "c3c471b7184c65161e502e3c3422372828eedbeaa4fb6bdb88c01b5a6828a8e3": RECEIPT,
-            "e929ab3d70ebd9ebf2d841dd279d3c1e7f9b4d6d8ff89c3b66ed9e8d5e89f840": BUNDLE,
-            "e4d92b4fdf8974b2ce0562eed0b7b0ebc73c48e99f943a0b8499de7ff42b3281": ARCHIVE,
-            "b05be41f76be4dc108395f34f79568672d119fec159f11a16053b99aeb9d1141": RECEIPT,
-            "e3e457cb315c0c7872d7394c094b6867547fcb37e49c4aaaad37cc10a98070a4": BUNDLE,
-        })
+        for kind, revision in (("control", CONTROL), ("candidate", CANDIDATE)):
+            with self.subTest(kind=kind):
+                step = "Require byte identity with the original x64 " + kind
+                self.assertIn(f"- name: {step}\n        if: matrix.kind == '{kind}'\n", post)
+                self.assertEqual(script(step).strip(), 'cd "$OUT"\n' + checksum_block(revision))
 
     def test_gnome_runs_independently_and_keeps_no_session_data(self):
         self.assertIn("fail-fast: false", GNOME)

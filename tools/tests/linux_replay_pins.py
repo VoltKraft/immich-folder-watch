@@ -1,0 +1,49 @@
+"""Independent Linux x64 build receipts for the two private replay workflows."""
+from typing import NamedTuple
+
+
+CONTROL = 'cf96c667483b4b6d4bffa360eac7872e8fbd4976'
+CANDIDATE = '182d21a443d1ee9abe0ae5043bfc22d1c87e9c1d'
+ARCHIVED = 'a531bdfd6b57fc6ccd0288ec58f2847142db4e78'
+ARCHIVE = 'portable/immich-folder-watch-linux-x64.tar.gz'
+RECEIPT = 'flatpak/build.json'
+BUNDLE = 'flatpak/immich-folder-watch.flatpak'
+
+
+class ArchiveInput(NamedTuple):
+    run: int
+    artifact: int
+    manifest: str
+    sha256: str
+
+
+# Add the source archive and its three measured outputs before moving a workflow selector.
+INPUTS = {
+    '182d21a443d1ee9abe0ae5043bfc22d1c87e9c1d': ArchiveInput(
+        49001733318, 16629250490, 'candidate-archives.sha256',
+        '9f8e14848a10a0f43e159c39556e572d3974bc9fb683b95ce8840b4af8146676'),
+    'a531bdfd6b57fc6ccd0288ec58f2847142db4e78': ArchiveInput(
+        49039754185, 16644803273, 'candidate-a531bdfd.sha256',
+        '4c4bcc42e1cac06639774f7d4d5658c14d701a17114627a57399ec14c3ed90bd'),
+}
+
+OUTPUTS = {
+    'cf96c667483b4b6d4bffa360eac7872e8fbd4976': (
+        'e4d92b4fdf8974b2ce0562eed0b7b0ebc73c48e99f943a0b8499de7ff42b3281',
+        'b05be41f76be4dc108395f34f79568672d119fec159f11a16053b99aeb9d1141',
+        'e3e457cb315c0c7872d7394c094b6867547fcb37e49c4aaaad37cc10a98070a4'),
+    '182d21a443d1ee9abe0ae5043bfc22d1c87e9c1d': (
+        'b32341b8b740d0f217963ba171a928713ecd777223423aae62d189cb527f3ae5',
+        'c3c471b7184c65161e502e3c3422372828eedbeaa4fb6bdb88c01b5a6828a8e3',
+        'e929ab3d70ebd9ebf2d841dd279d3c1e7f9b4d6d8ff89c3b66ed9e8d5e89f840'),
+    'a531bdfd6b57fc6ccd0288ec58f2847142db4e78': (
+        'ee93096b622cee9efe10d7158ad994c817a742c24f4a447d2ce44f4f604bff31',
+        'd76bc34d6012256eeca432f06c6468d45f5dfab83ba5e534d6a6c7142a244db3',
+        'ef401e5ffdefda580fad7abf8ba3373fdf342b31ba4f2eca940c43ef45661216'),
+}
+
+
+def checksum_block(revision):
+    files = zip(OUTPUTS[revision], (ARCHIVE, RECEIPT, BUNDLE), strict=True)
+    lines = [f'{digest}  {name}' for digest, name in files]
+    return '\n'.join(["sha256sum --strict --check - <<'SUMS'", *lines, "SUMS"])
