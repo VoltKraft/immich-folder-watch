@@ -1572,13 +1572,14 @@ fn file_observation_survives_rename_and_distinguishes_unlink_replacement_and_ali
     fs::remove_file(&renamed).unwrap();
     #[cfg(windows)]
     let smb = support::smb_fixture_name().is_some();
+    #[cfg(windows)]
+    let local_ntfs = smb && root.is_local_ntfs().unwrap();
     #[cfg(not(windows))]
-    let smb = false;
+    let (smb, local_ntfs) = (false, false);
     if smb {
         // A UNC client cannot prove irreversible NTFS detachment from
         // delete-pending or a zero link count. Only this refusal is expected.
-        #[cfg(windows)]
-        assert!(!root.is_local_ntfs().unwrap());
+        assert!(!local_ntfs);
         let error = pin.is_unlinked().unwrap_err();
         assert_eq!(error.kind(), std::io::ErrorKind::Other);
         assert_eq!(
