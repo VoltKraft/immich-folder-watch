@@ -151,7 +151,10 @@ The `473eca1e` compiler discs use the four drivers at
 The `659dcc94` discs use the four drivers at
 `79b81cc357eaf7b8f952a1cf05a1045775029d1c`. Rebuilding with those drivers
 reproduced the previous disc and its input receipt byte for byte.
-For `473eca1e`, `659dcc94` and `6d89e7d4` set `review=artifacts/rust/combined-profile/runs/fiat-1213-02`
+The four drivers at `84e8b3fbd1441eab2d74a25a8f4a9751e1eb0ecc` reproduced
+the `6d89e7d4` compiler disc and its input receipt byte for byte.
+For `473eca1e`, `659dcc94`, `6d89e7d4` and `fea47882` set
+`review=artifacts/rust/combined-profile/runs/fiat-1213-02`
 in the staging example below. The earlier inventory omitted the two
 references to the Fiat authors list. The native feature file is unchanged.
 The host verifies both exact file digests and both canonical Git review
@@ -176,6 +179,17 @@ Both `inputs.json` files matched
 `f951e1146ccfaa256d21b09011cdd72d054ad7905b375067dea65c04476d88c2`.
 Host preparation created a 160 MiB seed with `guestStarted` false.
 Use the fresh guest below for the native comparison.
+
+For `fea47882` the [Windows inputs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49133086402)
+restored 475 registry archives. All nine members of `windows-compiler-x64`
+matched the desktop and worker ZIPs in the source kit and the message
+files in the payload. The two independently staged 1,225,144,320-byte
+compiler discs matched SHA-256
+`84b809b9d4ce53df5db93d8a54fe498705d4b4ed72441ac460b1801fce44cada`.
+Both input receipts matched
+`d9759bb085be34ea4bb410f09e16a761b0f6edd30f4a7b8399a0740911ab3609`.
+The supervisor prepared a 160 MiB seed without starting a guest.
+The host report records `nativeBuilt: false`.
 
 The `c4612411` discs use the drivers at
 `a3326b356d98a70796e03bc98aa1f1704d370907`. All four files in both
@@ -220,7 +234,7 @@ before adding a candidate. Use a fresh destination.
 set -euo pipefail
 umask 077
 qa=tools/rust-qa/prototype/offline/windows
-revision=6d89e7d45497f7c485250cc57811d31cc8cd56e1
+revision=fea47882d9e42d8743e26b331e1b099eb1ec18bf
 download=artifacts/rust/prototype/$revision/local-1213
 base=artifacts/rust/prototype/${revision:0:7}/offline/windows-current
 export PATH="$PWD/artifacts/rust/toolchain/bin:$PATH" CARGO_NET_OFFLINE=true
@@ -273,7 +287,8 @@ Windows Server 2025 x64 installation ISO.
 tools=artifacts/rust/prototype/170eb55/offline/windows-current/guest-media/files
 review=artifacts/rust/combined-profile/runs/encoded-http-projection-02
 case "$revision" in
-  473eca1e0359b33561aef7531243c9dc78895991|659dcc94dbef2d72ad33e375680aad1db17186ba|6d89e7d45497f7c485250cc57811d31cc8cd56e1)
+  473eca1e0359b33561aef7531243c9dc78895991|659dcc94dbef2d72ad33e375680aad1db17186ba|\
+  6d89e7d45497f7c485250cc57811d31cc8cd56e1|fea47882d9e42d8743e26b331e1b099eb1ec18bf)
     review=artifacts/rust/combined-profile/runs/fiat-1213-02 ;;
 esac
 media=$base/candidate-media
