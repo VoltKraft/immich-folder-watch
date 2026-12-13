@@ -1,5 +1,22 @@
 # Private Rust candidate artifacts
 
+## Shared writer and session control at `2ecb1c08`
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49099629074)
+and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49099631517)
+passed at `2ecb1c082b1f39d5b409adf9af7a44b71c751df6`.
+All [20 original archives](candidate-2ecb1c08.sha256) matched Actions.
+The x64 MSI ProductCode is `{6B053E40-5C57-51B8-9765-4DF926AA0B2A}`.
+Use this intermediate build for the two-session WPF trial. It predates the FUSE cleanup correction.
+
+| Private package | SHA-256 |
+| --- | --- |
+| Windows x64 portable ZIP | `543951a2141d423c9ef87dcdad5f4898ed7a36069d297f2be157a4422af725fc` |
+| Windows x64 MSI 0.2.2046 | `4bb1784c39ead7115f8e5d7d8151aedd5a8f378dfc4ee97c81bef8064b715a37` |
+| Windows ARM64 MSI 0.2.2046 (experimental) | `d41caf31808d666439c6f9e7066686fe35568e7c148112f29e2d6cb3af2ddbab` |
+| Linux x64 Flatpak | `3d720c8f91c31b08a1dcc9197cf6c0c72d4116440e765024e9775ac962548c5b` |
+| Linux ARM64 Flatpak (experimental) | `44f893b4ef8c6a2f189232c1d6229a14aba654cbd57cf3940b909cef4125eca1` |
+
 ## First scan and graphics recovery at 8eb2be54
 
 The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49091075929)

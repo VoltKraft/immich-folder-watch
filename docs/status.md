@@ -3104,6 +3104,35 @@ handover, Flatpak and offline inputs. Seven skipped cases passed with
 their original inputs or the small test filesystem. The tools suite
 passed all 224 tests with the pinned 10.0.401 SDK.
 
+### Two x64 inventories and GNOME follow-up
+
+Both [private workflows at 2ecb1c08](rust/candidate-artifacts.md#shared-writer-and-session-control-at-2ecb1c08)
+passed, including the experimental ARM64 packages. The x64 MSI companion
+matched the regenerated inventory byte for byte, covering 12 installed
+files. Two font comparisons returned identical reports with SHA-256
+`e3f428b5db5ddd84ccbe18ee2c74508afe0df6587eb02864cdedf9f1b2234e1b`.
+This intermediate build predates the FUSE correction.
+
+At `0ef64328`, the [Linux workflow](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49101182041)
+passed. The [Linux source comparison](rust/notices-review-0ef64328.md)
+verified the five fonts, source notices and isolated assembly regeneration.
+It leaves linked objects and license conclusions open.
+
+The local portable editor passed the two first-device and six graphics
+trials, both Orca languages, Japanese composition and mixed DPI. The
+worker passed six first-start and three interrupted import checks.
+The signed 3.0.4 second import kept three unchanged items. The old login
+target was refused and a restart kept four unchanged after the next
+upload. Job Notebook completed its hidden job and left the product
+running after Quit. Each of four full-disk tests refused recovery twice,
+preserved both originals and completed after space was released.
+
+| Local `0ef64328…/local-1213/checks/` receipt | SHA-256 |
+| --- | --- |
+| `guided-second-01/result.json` | `f9abee3deb366de6048db5eba4558673b13d00f1ddff3672d9592993fe9572b0` |
+| `job-notebook-01/result.json` | `bfa55a838d43f292fa2e71e578b66358a91e29cba906c3d722bacde699f92448` |
+| `hot-journal-space-02.json` | `05512700b912572af78000a071191b4c03d3121f542ca3af2d0071fbaa47c475` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`
