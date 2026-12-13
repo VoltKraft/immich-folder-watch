@@ -50,6 +50,21 @@ def fixture():
 
 
 class Reader(unittest.TestCase):
+    def test_program_is_outside_profile_and_never_reused(self):
+        with tempfile.TemporaryDirectory() as guest:
+            with tempfile.TemporaryDirectory(dir=guest, prefix='speech-') as name:
+                profile = Path(name)
+                program = reader['reader_program'](profile)
+                self.assertEqual(program, Path(guest)/'nvda-program'/'portable')
+                self.assertFalse(program.exists())
+                program.mkdir()
+                (program/'proxy.dll').write_bytes(b'fixture')
+                (profile/'speech.log').touch()
+            self.assertFalse(profile.exists())
+            self.assertTrue((program/'proxy.dll').is_file())
+            with self.assertRaises(FileExistsError):
+                reader['reader_program'](Path(guest)/'speech-another')
+
     def test_require_armed_real_nvda_output_not_ui_or_stale_log_text(self):
         probe = reader['Speech']()
         say(probe, 'Immich API URL')

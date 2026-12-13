@@ -227,8 +227,16 @@ def exercise(area, exe, language, reader, tail, speech, script):
                 readerActive=reader.poll() is None, speech=speech.events[start:])
 
 
+def reader_program(area):
+    # Windows can keep IA2 proxy images mapped beyond reader shutdown.
+    # Keep only the program on the disposable guest disk until teardown.
+    directory = area.parent/'nvda-program'
+    directory.mkdir()
+    return directory/'portable'
+
+
 def run_reader(area, exe, report, helper):
-    config, portable, raw = area/'config', area/'portable', area/'speech.log'
+    config, portable, raw = area/'config', reader_program(area), area/'speech.log'
     for folder in (config, area/'tmp', area/'Local', area/'Roaming'):
         folder.mkdir()
     env = dict(os.environ, USERPROFILE=str(area), HOME=str(area), LOCALAPPDATA=str(area/'Local'),

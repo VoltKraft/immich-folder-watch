@@ -47,8 +47,12 @@ Keep the compact result from the supervisor. For each run compare the
 localized focus names, roles, password flag, utterance ordinals, original
 editor PID, common reader PID and session. The private log parser reads
 only NVDA speech output for the announcements. It retains a log digest
-and the matched labels and mask counts. The raw log and both test profiles
-are removed with the portable copy. A failure can report an exception type
+and the matched labels and mask counts. The observer must remove the raw log,
+reader configuration and both test profiles before reporting success.
+Windows can retain the NVDA accessibility proxy DLL after Quit. The program
+uses a separate, newly created `C:\ifw-ui\nvda-program` directory. Never
+reuse it. Confirm removal of the disposable disk and its encryption key
+after shutdown before accepting the run. A failure can report an exception type
 and line in the combined PowerShell driver. Never export raw speech logs.
 
 This measures NVDA speech requests with eSpeak or OneCore initialized.
