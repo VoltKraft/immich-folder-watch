@@ -128,9 +128,20 @@ def verify(app, exe, profile, trial, mode, diagnostics, evidence, ui, atspi):
             return False
 
     def hidden():
-        assert not checked()
-        safe(visible_text())
-        assert not any(node.get_name() == copy for node in ui.nodes())
+        def masked_tree():
+            try:
+                assert not checked()
+                saw_toggle = False
+                for text in visible_text():
+                    # Check each value immediately, even if a later node
+                    # disappears from the AT-SPI tree during this traversal.
+                    safe((text,))
+                    assert text != copy
+                    saw_toggle |= text == toggle
+                return saw_toggle
+            except GLib.Error:
+                return False
+        ui.wait(masked_tree, 'a complete masked accessibility tree')
 
     def show_saved(expected):
         ui.click(toggle)
