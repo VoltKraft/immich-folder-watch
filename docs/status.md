@@ -7049,6 +7049,42 @@ display-manager login check open.
 | `gnome-portable-literal-01/result.json` | `489070bdcb781d3c6876c9a117dc8e23dd081f0d300a71d465143e872badac64` |
 | `gnome-portable-english-01/result.json` | `a4aa04419a3b743c49c34d765ecb92f6513a1fb61d792d361d32aa735f118e53` |
 
+### Native recursive uploads and queue order at 1782c07f
+
+The [recursive comparison](../tools/rust-qa/prototype/README.md#in-place-changes-in-a-large-recursive-upload-folder)
+used the packaged worker and signed 3.0.4 assemblies under UID 65532.
+At both 256 and 1,024 children the worker registered the last
+directory before and after restart. Each program posted the same
+six files with matching hashes, including an in-place edit with
+its old timestamp restored. No repeats followed restart. Reading,
+opening for writing without editing and losing the outside link
+did not upload an original. The flat directory and five additional
+Linux boundary checks passed.
+
+The first four requests differed in order. Rust sent the new arrival
+first, then the three older edits. The signed worker sent the content
+edit first. The observer stops all threads while making the changes.
+It does not establish simultaneous admission into both ready queues.
+The [ordering rule](configuration.md#transfer-order-and-status) applies
+to ready queued files. The separate admission and retry comparisons
+under `files-01` passed for both sort directions.
+
+A follow-up at 256 children recorded different queue contents.
+The signed worker admitted the edits at 22:38:07.487 UTC, dispatched
+its first batch at 22:38:07.509 and admitted the arrival at
+22:38:08.451. Rust reported four candidates on the first upload.
+Sending the newest one first agrees with the configured order.
+The tied files matched a directory listing sampled after acknowledgement.
+That sample cannot prove the original enumeration order.
+`recursive-order-01/observed.json` has SHA-256
+`288cd4c811029c6c33ec843c01827427527456cb47f4a6250474af8220fe42f1`.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `recursive-01/256.json` | `d2b255713c9b00bcffeaa39f88547d9c97ad8072bf80f51ab9aa440197c67871` |
+| `recursive-01/1024.json` | `a7df9f93841ec2e558dee3f771933cea839fc1376ceebd833ee24aa36e4ca92f` |
+| `recursive-01/inplace.json` | `d1aa35c428d94a0394f30ac4fb8bfccc12428ca750c623adb2ee6f9341893c6c` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`
