@@ -1,6 +1,8 @@
 """Synthetic negative controls for four-target notice comparisons."""
 import copy
+import io
 import json
+import tarfile
 from pathlib import Path
 import tempfile
 import unittest
@@ -102,6 +104,85 @@ class NoticeTests(unittest.TestCase):
                 audit.check_ring(raw, row, {}, {}, '0'*40, 'arm64')
             with self.assertRaisesRegex(ValueError, 'Fiat attribution'):
                 audit.check_ring(raw, row, {audit.AUTHORS: b'different'}, {}, '0'*40, 'x64')
+
+
+class FileReviewTests(unittest.TestCase):
+    def setUp(self):
+        self.body = b'// SPDX-License-Identifier: MIT\nfn run() {}'
+        self.fragment = self.body.splitlines()[0]
+        self.path = 'source-notices/' + audit.sha(self.fragment) + '.txt'
+        self.hashes = {self.path: audit.sha(self.fragment)}
+        self.source = {'src/lib.rs': dict(sha256=audit.sha(self.body), ranges=[
+            dict(start=0, bytes=len(self.fragment), sha256=audit.sha(self.fragment))])}
+        self.direct = {'LICENSE': audit.sha(b'MIT')}
+
+    @staticmethod
+    def archive(files, mode='w:gz'):
+        stream = io.BytesIO()
+        with tarfile.open(fileobj=stream, mode=mode) as tar:
+            for name, body in files:
+                item = tarfile.TarInfo(name)
+                item.size = len(body)
+                tar.addfile(item, io.BytesIO(body))
+        return stream.getvalue()
+
+    def compare(self, *extra):
+        raw = self.archive([('sample-1/LICENSE', b'MIT'), ('sample-1/src/lib.rs', self.body), *extra])
+        return audit.check_fragments(raw, 'sample-1', self.direct, self.source, self.hashes)
+
+    def test_file_observation_requires_the_original_and_the_excerpt(self):
+        record = self.compare()
+        self.assertEqual(record['src/lib.rs']['observedSpdxLines'], ['MIT'])
+        self.body += b' '
+        with self.assertRaisesRegex(ValueError, 'source checksum'):
+            self.compare()
+        self.body = self.body[:-1]
+        self.hashes[self.path] = audit.sha(b'changed')
+        with self.assertRaisesRegex(ValueError, 'packaged source excerpt'):
+            self.compare()
+
+    def test_missing_repeated_or_different_notice(self):
+        with self.assertRaisesRegex(ValueError, 'Unexpected source member'):
+            self.compare(('sample-1/LICENSE', b'MIT'))
+        self.direct['COPYING'] = self.direct['LICENSE']
+        with self.assertRaisesRegex(ValueError, 'Missing original'):
+            self.compare()
+        self.direct['LICENSE'] = audit.sha(b'CHANGED')
+        with self.assertRaisesRegex(ValueError, 'Different direct'):
+            self.compare()
+
+    def test_out_of_bounds_excerpt(self):
+        self.source['src/lib.rs']['ranges'][0]['start'] = len(self.body)
+        with self.assertRaisesRegex(ValueError, 'byte range'):
+            self.compare()
+
+    def test_license_from_another_crate_has_one_origin(self):
+        grant = 'crates/provider-1/LICENSE'
+        hashes = {grant: audit.sha(b'MIT')}
+        first = self.archive([('provider-1/LICENSE', b'MIT')])
+        second = self.archive([('consumer-2/README', b'example')])
+
+        def row(raw):
+            return dict(archiveSha256=audit.sha(raw), compilerTree={}, reviewedTopLevelLicense='MIT',
+                        licenseConcluded=audit.UNKNOWN, notices=[grant])
+
+        rows = {'provider v1': row(first), 'consumer v2': row(second)}
+        with tempfile.TemporaryDirectory() as work:
+            kit = Path(work)/'sources.tar'
+
+            def review(*inputs):
+                kit.write_bytes(self.archive(inputs, 'w'))
+                return audit.review_sources(kit, '0'*40, {'test': (rows, hashes)})
+
+            provider = ('cache/provider-1.crate', first)
+            consumer = ('cache/consumer-2.crate', second)
+            self.assertEqual(review(provider, consumer)['consumer v2']['notices'], hashes)
+            with self.assertRaisesRegex(ValueError, 'archives missing'):
+                review(consumer)
+            with self.assertRaisesRegex(ValueError, 'Ambiguous input'):
+                review(provider, consumer, provider)
+            with self.assertRaisesRegex(ValueError, 'Different original crate'):
+                review((provider[0], second), consumer)
 
 
 if __name__ == '__main__':

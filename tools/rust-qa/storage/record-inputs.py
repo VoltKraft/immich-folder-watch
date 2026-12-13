@@ -55,7 +55,7 @@ def main() -> None:
         "format": "ifw-rw02-storage-inputs-v1", "review": "docs/rust/rw02-storage-inputs.md",
         "lock_sha256": sha256(HERE / "Cargo.lock"), "packages": entries, "target_graphs": graphs,
         "sqlite": {"version": "3.54.1", "source_id": "2026-10-16 14:45:20 555e07ef33f69a0957d24d8e555b702464a131d6f1607f4c3c1e4551e8e6ca76",
-                   "flags": "-USQLITE_ENABLE_LOAD_EXTENSION -DSQLITE_OMIT_LOAD_EXTENSION"},
+                   "flags": "-USQLITE_ENABLE_LOAD_EXTENSION -DSQLITE_OMIT_LOAD_EXTENSION -DSQLITE_ENABLE_DBPAGE_VTAB -DSQLITE_DEFAULT_DEFENSIVE"},
     })
     print(f"Recorded {len(entries)} already reviewed archive identities and four target graphs.")
 

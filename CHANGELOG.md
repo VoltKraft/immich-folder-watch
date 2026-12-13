@@ -76,6 +76,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- After importing a large .NET profile, the Rust worker can upload a replacement photo at a previously deleted name when the original 120-second deletion record has expired.
+
 - The Rust worker keeps existing backups and can start again after the clock moves backwards.
 - After an interrupted first backup of an imported profile, the Rust worker retains the unfinished copy and retries from the original verified database, including when a temporary name remains beside the final file.
 - Release saved cleanup checksums when a manually moved upload leaves its inbox and the removal of its mapping has committed.

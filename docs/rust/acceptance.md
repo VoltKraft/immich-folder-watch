@@ -30,6 +30,12 @@ remain available for follow-up.
 
 ## Candidate build evidence
 
+The [WPF two-session handover, GNOME and .NET readback](native-473eca1e.md)
+passed on `473eca1e`. **RI-AC03 remains open.** The [large import control](../status.md#large-import-recovery-after-473eca1e)
+reproduced a blocked upload in that package. Repeat the large tests and
+the native checks on the replacement pair. Keep the [file review](native-473eca1e.md#source-attributions)
+separate from any SPDX conclusions.
+
 The [NTFS comparison](../status.md#ntfs-restart-and-transfers-at-473eca1e)
 passed all 12 native tests, seven album cases, eight transfer fixtures
 and the synthetic reservation at `473eca1e`. The [GNOME HTTPS trials](../status.md#gnome-over-https-at-473eca1e)

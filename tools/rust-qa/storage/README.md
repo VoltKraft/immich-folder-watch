@@ -24,7 +24,8 @@ The runner verifies the exact lockfile, 31 original crate archives, all unpacked
 source bytes, 62 supplied notice files, four native SQLite inputs, native feature
 graph and native corpus hashes before compilation. It pins bundled SQLite and
 disables native extension loading, then checks actual runtime compile options and
-the SQLite source ID. MSVC must honor the same `-U`/`-D` options; a missing option
+the SQLite source ID. Both the native storage and fault probes require
+DBPAGE and default defensive mode for the imported checkpoint reader. MSVC must honor the same `-U`/`-D` options; a missing option
 fails the runtime gate. Native compiler commands are retained in build logs.
 All build-flag overrides removed from the subprocess environment are recorded by
 name, without dumping the parent environment.
@@ -490,7 +491,7 @@ directories and a fresh output directory below `artifacts/rust`.
 export CARGO_HOME="$PWD/artifacts/rust/storage-assessment/cargo-home"
 export CARGO_TARGET_DIR="$PWD/artifacts/rust/three-profile-inspector-build"
 export LIBSQLITE3_SYS_USE_PKG_CONFIG=0
-export LIBSQLITE3_FLAGS="-USQLITE_ENABLE_LOAD_EXTENSION -DSQLITE_OMIT_LOAD_EXTENSION"
+export LIBSQLITE3_FLAGS="-USQLITE_ENABLE_LOAD_EXTENSION -DSQLITE_OMIT_LOAD_EXTENSION -DSQLITE_ENABLE_DBPAGE_VTAB -DSQLITE_DEFAULT_DEFENSIVE"
 cargo build --manifest-path tools/rust-qa/storage/Cargo.toml --frozen --release \
   --target x86_64-unknown-linux-gnu --example inspect_stored_keys
 python3 -B tools/rust-qa/storage/study_stored_keys.py \

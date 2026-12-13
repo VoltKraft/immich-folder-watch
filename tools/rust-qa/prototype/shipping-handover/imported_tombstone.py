@@ -65,7 +65,22 @@ def database_family(directory):
             for p in sorted(directory.glob('sync-state.db*'))}
 
 
-def trial(home, worker, peer, *, save, extra_tick, control, intervention, interrupt=None, after_scan=None, wal=False):
+def pad_database(db):
+    """Keep the original schema and rows while exercising a large SQLite freelist."""
+    assert db.execute('PRAGMA auto_vacuum').fetchone() == (0,)
+    catalog = 'SELECT name,sql FROM sqlite_master ORDER BY name'
+    original = db.execute(catalog).fetchall()
+    with db:
+        db.execute('CREATE TABLE ifw_synthetic_pad(x BLOB)')
+        db.execute('INSERT INTO ifw_synthetic_pad VALUES(zeroblob(134217728))')
+    with db:
+        db.execute('DROP TABLE ifw_synthetic_pad')
+    assert db.execute(catalog).fetchall() == original
+    assert db.execute('PRAGMA integrity_check').fetchall() == [('ok',)]
+
+
+def trial(home, worker, peer, *, save, extra_tick, control, intervention, interrupt=None, after_scan=None, wal=False,
+          large=False):
     env = private_environment(home)
     seed, media = home/'seed', home/'media'
     media.mkdir(mode=0o700)
@@ -100,6 +115,9 @@ def trial(home, worker, peer, *, save, extra_tick, control, intervention, interr
         with closing(sqlite3.connect(source)) as copy:
             db.backup(copy)
             assert copy.execute('PRAGMA journal_mode=DELETE').fetchone() == ('delete',)
+            if large:
+                pad_database(copy)
+                assert source.stat().st_size >= 128 * 1024**2
             if wal:
                 assert copy.execute('PRAGMA journal_mode=WAL').fetchone() == ('wal',)
                 assert copy.execute('PRAGMA wal_autocheckpoint=0').fetchone() == (0,)
@@ -115,7 +133,7 @@ def trial(home, worker, peer, *, save, extra_tick, control, intervention, interr
                 copy_database(source, donor)
     old = mapping(donor/'sync-state.db')
     assert old == ((NAME, 'remote-id', 'Summer', 1, expires, MARKED), MARKED)
-    evidence = {}
+    evidence = {'databaseBytes': source.stat().st_size} if large else {}
     if wal:
         main, clock = mapping(donor/'sync-state.db', main_only=True)
         assert main[:5] == (NAME, 'remote-id', 'Summer', 0, None) and clock > MARKED
@@ -166,8 +184,8 @@ def trial(home, worker, peer, *, save, extra_tick, control, intervention, interr
         assert not (save or extra_tick) and intervention in (None, 'after-reservation')
         interrupt(worker, env, profile, draft['profileId'], result['importedProfile'], peer, old)
         assert snapshot(media) == files and snapshot(donor) == donor_files
-    missing_provenance = control and (save or interrupt is not None)
-    blocked = bool(intervention) or (missing_provenance and not extra_tick)
+    missing_provenance = control and not large and (save or interrupt is not None)
+    blocked = bool(intervention) or ((missing_provenance or (large and control)) and not extra_tick)
     summaries = []
     for attempt in range(2):
         report = call('scan', refused=blocked)
@@ -201,6 +219,8 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('worker', type=Path)
     parser.add_argument('--control', action='store_true', help='require refusal only for an exact 120 s mark after save')
+    parser.add_argument('--large', action='store_true',
+                        help='Use a donor larger than the history cache. With --control expect exact marks to stall.')
     args = parser.parse_args()
     if not __debug__ or {name for _, name in socket.if_nameindex()} != {'lo'}:
         parser.error('Use a private loopback-only namespace and keep Python assertions enabled.')
@@ -208,8 +228,12 @@ if __name__ == '__main__':
     with worker.open('rb') as binary:
         digest = hashlib.file_digest(binary, 'sha256').hexdigest()
     result = dict(workerSha256=digest, control=args.control)
-    for label in ('noSave', 'oneTickLater', 'exact', 'replaced', 'directory', 'unknown'):
+    cases = ('noSave', 'oneTickLater', 'exact', 'replaced', 'directory', 'unknown')
+    if args.large:
+        cases = ('noSave', 'oneTickLater', 'exact', 'replaced')
+    for label in cases:
         with tempfile.TemporaryDirectory(dir='/tmp') as tmp, album_peer() as peer:
-            result[label] = trial(Path(tmp), worker, peer, save=label != 'noSave', extra_tick=label == 'oneTickLater',
+            result[label] = trial(Path(tmp), worker, peer, save=label != 'noSave' and not (args.large and label == 'oneTickLater'),
+                                  extra_tick=label == 'oneTickLater', large=args.large,
                                   control=args.control, intervention=label if label in ('replaced', 'directory', 'unknown') else None)
     print(json.dumps(result, indent=2))

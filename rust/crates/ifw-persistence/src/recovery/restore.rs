@@ -267,7 +267,7 @@ fn write_restored_pair(
         target.inventory(&[CONFIG, DATABASE])?;
         check_bytes(&mut target.member(CONFIG)?, &sources.record.config)?;
         check_bytes(&mut target.member(DATABASE)?, &sources.record.snapshot)?;
-        check_snapshot(&published, sources.record.layout)
+        check_snapshot(&published, sources.record.layout).map(drop)
     };
     finish().map_err(|_| RecoveryError::PublicationUncertain)?;
     Ok(sources.record)

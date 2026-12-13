@@ -1882,6 +1882,29 @@ the transfer history and the physical mapping row in that generation.
 The [installed desktop trial](shipping-handover/README.md) resumes a disposable
 copy, downloads another original and restarts the shipping application.
 
+If the Linux x64 host reports zero native registrations because its
+inotify quota is full, repeat the deletion and date repair under a
+separate UID with [checkpoint_container.py](checkpoint_container.py).
+Supply the extracted worker, a .NET 10.0.12 host, the Release
+[StorageReadback build](../storage/repair-codec/README.md) and the
+versioned ICU library beside the matching data and i18n libraries.
+Use a fresh private output directory. The pinned Python image from
+[native_watch_container.py](native_watch_container.py) must already
+be available to Docker.
+
+```sh
+python3 -IB tools/rust-qa/prototype/checkpoint_container.py "$worker" \
+  --dotnet "$dotnet" --reader "$reader" --icu /usr/lib64/libicuuc.so.78 \
+  --output "$results/checkpoint-private-uid"
+```
+
+The script stages copies of the inputs, then runs the fixture on
+loopback as UID 65532 with one CPU and 512 MiB of memory. It retains
+`inputs.json` and the three-generation `result.json` after success.
+On a nonzero container exit, inspect `failure.json` for the exit status
+and fixture locations. The temporary profiles disappear on exit. Use
+the direct trial above to retain the databases for inspection.
+
 For background tray status, add `--check-tray` to the GNOME desktop trial.
 It observes the application's StatusNotifierItem while the editor is closed,
 holds an upload to inspect the queue, and compares the completed time with

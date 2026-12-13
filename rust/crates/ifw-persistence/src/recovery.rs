@@ -4,7 +4,7 @@ use crate::{
     config_file::{
         ActiveConfigFile, ConfigDirectory, ConfigFileError, require_settings_transaction_absent,
     },
-    pre_migration::{ExistingLayout, PreMigrationBackup},
+    pre_migration::{ExistingLayout, inspect_existing},
     validate_input,
     worker::StorageShutdown,
 };
@@ -651,14 +651,21 @@ fn check_bytes(file: &mut VerifiedFile, expected: &RecoveryFile) -> Result<(), R
     single_link(file)
 }
 
-fn check_snapshot(path: &Path, layout: ExistingLayout) -> Result<(), RecoveryError> {
+fn check_snapshot(
+    path: &Path,
+    layout: ExistingLayout,
+) -> Result<rusqlite::Connection, RecoveryError> {
     validate_input(path).map_err(|_| RecoveryError::InvalidSnapshot)?;
-    let pinned =
-        PreMigrationBackup::open_rollback(path).map_err(|_| RecoveryError::InvalidSnapshot)?;
-    if pinned.layout() != layout {
+    let (db, version) =
+        PinnedBackup::read_view(path, false).map_err(|_| RecoveryError::InvalidSnapshot)?;
+    // A donor may have persisted a large default page cache. Use a local
+    // target in KiB before the integrity scan and the subsequent page walk.
+    db.execute_batch("PRAGMA main.cache_size=-2048")
+        .map_err(|_| RecoveryError::InvalidSnapshot)?;
+    if inspect_existing(&db, version).map_err(|_| RecoveryError::InvalidSnapshot)? != layout {
         return Err(RecoveryError::ContentMismatch);
     }
-    Ok(())
+    Ok(db)
 }
 
 fn open_verified(
@@ -668,6 +675,7 @@ fn open_verified(
 ) -> Result<VerifiedSources, RecoveryError> {
     let mut remaining = u64::MAX;
     open_verified_bounded(private_backup_root, sequence, profile_id, &mut remaining)?
+        .map(|(_, files)| files)
         .ok_or(RecoveryError::InvalidSnapshot)
 }
 
@@ -676,7 +684,7 @@ fn open_verified_bounded(
     sequence: u64,
     profile_id: [u8; 32],
     remaining: &mut u64,
-) -> Result<Option<VerifiedSources>, RecoveryError> {
+) -> Result<Option<(rusqlite::Connection, VerifiedSources)>, RecoveryError> {
     let generation = PrivateDirectory::generation(private_backup_root, sequence)?;
     generation.inventory(&MEMBERS)?;
     let mut file = generation.member(MANIFEST)?;
@@ -700,17 +708,20 @@ fn open_verified_bounded(
     let mut snapshot = generation.member(SNAPSHOT)?;
     check_bytes(&mut config, &manifest.config)?;
     check_bytes(&mut snapshot, &manifest.snapshot)?;
-    check_snapshot(&generation.path.join(SNAPSHOT), manifest.layout)?;
+    let db = check_snapshot(&generation.path.join(SNAPSHOT), manifest.layout)?;
     single_link(&file)?;
     if file.metadata()?.len() != MANIFEST_LEN as u64 {
         return Err(RecoveryError::InvalidManifest);
     }
     generation.inventory(&MEMBERS)?;
-    Ok(Some(VerifiedSources {
-        record: manifest,
-        config,
-        snapshot,
-    }))
+    Ok(Some((
+        db,
+        VerifiedSources {
+            record: manifest,
+            config,
+            snapshot,
+        },
+    )))
 }
 
 pub(super) fn seal(

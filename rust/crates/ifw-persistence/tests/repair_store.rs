@@ -204,12 +204,33 @@ fn file_backed_repairs_require_a_durable_journal_and_write_barriers() {
             private.connect(OpenFlags::SQLITE_OPEN_CREATE | OpenFlags::SQLITE_OPEN_READ_WRITE);
         db.execute_batch(FIXTURE).unwrap();
         let repair = ValidatedRepair::from_raw(raw_repair(&db), &private.0).unwrap();
+        let defensive = rusqlite::config::DbConfig::SQLITE_DBCONFIG_DEFENSIVE;
+        assert!(db.db_config(defensive).unwrap());
+        if journal == "off" {
+            // The product build refuses OFF. Also exercise the store against
+            // an already-disabled journal on this synthetic connection.
+            assert_eq!(
+                db.query_one("PRAGMA main.journal_mode=OFF", [], |r| r
+                    .get::<_, String>(0))
+                    .unwrap(),
+                "delete"
+            );
+            assert!(!db.set_db_config(defensive, false).unwrap());
+        }
         let selected: String = db
             .query_one(&format!("PRAGMA main.journal_mode={journal}"), [], |row| {
                 row.get(0)
             })
             .unwrap();
         assert_eq!(selected, journal);
+        if journal == "off" {
+            assert!(db.set_db_config(defensive, true).unwrap());
+            assert_eq!(
+                db.query_one("PRAGMA main.journal_mode", [], |r| r.get::<_, String>(0))
+                    .unwrap(),
+                "off"
+            );
+        }
         db.execute_batch(&format!("PRAGMA main.synchronous={sync}"))
             .unwrap();
         assert_eq!(

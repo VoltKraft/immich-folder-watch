@@ -32,7 +32,7 @@ fn open_checkpoint(
     sequence: u64,
     remaining: &mut u64,
 ) -> Result<Option<Connection>, RecoveryError> {
-    let Some(mut files) = open_verified_bounded(root, sequence, profile_id, remaining)? else {
+    let Some((_, mut files)) = open_verified_bounded(root, sequence, profile_id, remaining)? else {
         return Ok(None);
     };
     // SQLite consumes the bytes of the held file, including on Windows.
@@ -55,6 +55,79 @@ fn open_checkpoint(
     db.execute_batch("PRAGMA trusted_schema=OFF; PRAGMA query_only=ON")
         .map_err(invalid)?;
     Ok(Some(db))
+}
+
+/// A large first import cannot share the bounded cache for speculative older
+/// generations. Keep exactly one read transaction, with a bounded pager cache.
+/// Drop SQLite first: closing another descriptor can release POSIX locks.
+struct ImportedView {
+    db: Connection,
+    files: super::VerifiedSources,
+}
+
+impl ImportedView {
+    fn open(root: &Path, profile_id: [u8; 32], sequence: u64) -> Result<Self, RecoveryError> {
+        let mut budget = u64::MAX;
+        let (db, files) = open_verified_bounded(root, sequence, profile_id, &mut budget)?
+            .ok_or(RecoveryError::InvalidSnapshot)?;
+        // Use the transaction that validated the catalog. Check the exact
+        // bytes SQLite sees against the seal as well as the held file. A
+        // separately opened connection cannot supply the subsequent row.
+        verify_pages(&db, &files.record.snapshot)?;
+        single_link(&files.snapshot)?;
+        Ok(Self { db, files })
+    }
+
+    fn row(&self, rowid: i64) -> Result<Option<SyncEntry>, RecoveryError> {
+        single_link(&self.files.snapshot)?;
+        if self.db.is_autocommit() {
+            return Err(RecoveryError::InvalidSnapshot);
+        }
+        let row = checkpoint_row(&self.db, rowid)?;
+        single_link(&self.files.snapshot)?;
+        Ok(row)
+    }
+}
+
+fn verify_pages(db: &Connection, expected: &super::RecoveryFile) -> Result<(), RecoveryError> {
+    let invalid = |_| RecoveryError::InvalidSnapshot;
+    let size: u32 = db
+        .query_one("PRAGMA main.page_size", [], |r| r.get(0))
+        .map_err(invalid)?;
+    let count: u32 = db
+        .query_one("PRAGMA main.page_count", [], |r| r.get(0))
+        .map_err(invalid)?;
+    if db.is_autocommit()
+        || count == 0
+        || !size.is_power_of_two()
+        || !(512..=65536).contains(&size)
+        || u64::from(count) * u64::from(size) != expected.bytes
+    {
+        return Err(RecoveryError::ContentMismatch);
+    }
+    // DBPAGE walks the pager in page-number order. Reject any gap, repeat
+    // or short page. Avoid a sorting step or a database-sized allocation.
+    let mut statement = db
+        .prepare("SELECT pgno, data FROM sqlite_dbpage('main')")
+        .map_err(invalid)?;
+    let mut pages = statement.query([]).map_err(invalid)?;
+    let mut digest = Sha256::new();
+    let mut seen = 0_u32;
+    while let Some(row) = pages.next().map_err(invalid)? {
+        let number: u32 = row.get(0).map_err(invalid)?;
+        let rusqlite::types::ValueRef::Blob(page) = row.get_ref(1).map_err(invalid)? else {
+            return Err(RecoveryError::InvalidSnapshot);
+        };
+        seen = seen.checked_add(1).ok_or(RecoveryError::InvalidSnapshot)?;
+        if seen != number || seen > count || page.len() != size as usize {
+            return Err(RecoveryError::ContentMismatch);
+        }
+        digest.update(page);
+    }
+    if seen != count || <[u8; 32]>::from(digest.finalize()) != expected.sha256 {
+        return Err(RecoveryError::ContentMismatch);
+    }
+    Ok(())
 }
 
 fn checkpoint_row(db: &Connection, rowid: i64) -> Result<Option<SyncEntry>, RecoveryError> {
@@ -112,6 +185,7 @@ pub struct AlbumCheckpointHistory {
     sequences: Option<Vec<u64>>,
     images: BTreeMap<u64, Result<Option<Connection>, RecoveryError>>,
     remaining: u64,
+    imported: Option<(u64, Result<ImportedView, RecoveryError>)>,
 }
 
 impl AlbumCheckpointHistory {
@@ -122,6 +196,7 @@ impl AlbumCheckpointHistory {
             sequences: None,
             images: BTreeMap::new(),
             remaining: HISTORY_BYTES,
+            imported: None,
         }
     }
 
@@ -189,6 +264,127 @@ impl AlbumCheckpointHistory {
         if marked.status != EntryStatus::Tombstone {
             return Ok(false);
         }
-        Ok(self.row(sequence, marked.rowid)?.as_ref() == Some(marked))
+        let row = self.row(sequence, marked.rowid)?;
+        if !matches!(self.images.get(&sequence), Some(Ok(None))) {
+            return Ok(row.as_ref() == Some(marked));
+        }
+
+        // Only a cache budget refusal may take this route. An invalid seal,
+        // absent row or mismatched row in a verified image remains final.
+        if self
+            .imported
+            .as_ref()
+            .is_none_or(|(seq, _)| *seq != sequence)
+        {
+            self.imported = Some((
+                sequence,
+                ImportedView::open(&self.root, self.profile_id, sequence),
+            ));
+        }
+        let (_, view) = self
+            .imported
+            .as_ref()
+            .ok_or(RecoveryError::InvalidSnapshot)?;
+        let view = view.as_ref().map_err(|e| *e)?;
+        Ok(view.row(marked.rowid)?.as_ref() == Some(marked))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::initialization::{SourceJournal, initialize_profile};
+    use std::fs;
+
+    #[test]
+    fn registered_import_outside_cache_verifies_the_pinned_view() {
+        let home = std::env::temp_dir().join(format!("ifw-paged-import-{}", std::process::id()));
+        let live = home.join("active");
+        let backups = home.join("backups");
+        for path in [&home, &live, &backups] {
+            let mut builder = fs::DirBuilder::new();
+            builder.recursive(false);
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::DirBuilderExt;
+                builder.mode(0o700);
+            }
+            builder.create(path).unwrap();
+        }
+        let config = b"paths: []";
+        fs::write(live.join("config.yaml"), config).unwrap();
+        let db = Connection::open(live.join("sync-state.db")).unwrap();
+        db.execute_batch(include_str!(
+            "../../../../tests/fixtures/legacy/linux/sqlite/sensitive.sql"
+        ))
+        .unwrap();
+        db.execute_batch("PRAGMA default_cache_size=65536").unwrap();
+        let id = db
+            .query_one(
+                "SELECT _rowid_ FROM sync_entries WHERE status=1 LIMIT 1",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        let mut marked = checkpoint_row(&db, id).unwrap().unwrap();
+        drop(db);
+        let profile = [3; 32];
+        initialize_profile(
+            &live,
+            SourceJournal::Rollback,
+            &backups,
+            1,
+            profile,
+            Sha256::digest(config).into(),
+        )
+        .unwrap();
+        let path = backups
+            .join(super::super::generation_name(1))
+            .join("snapshot.db");
+        let before = fs::read(&path).unwrap();
+        let mut history = AlbumCheckpointHistory::new(backups.clone(), profile);
+        history.remaining = 0;
+        assert!(history.checkpoint_has_album_tombstone(1, &marked).unwrap());
+        marked.relative_path.push('x');
+        assert!(!history.checkpoint_has_album_tombstone(1, &marked).unwrap());
+        let view = history.imported.as_ref().unwrap().1.as_ref().unwrap();
+        let cache: i64 = view
+            .db
+            .query_one("PRAGMA main.cache_size", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(cache, -2048);
+        let wrong = super::super::RecoveryFile {
+            bytes: before.len() as u64,
+            sha256: [0; 32],
+        };
+        assert_eq!(
+            verify_pages(&view.db, &wrong),
+            Err(RecoveryError::ContentMismatch)
+        );
+        #[cfg(unix)]
+        {
+            let writer = Connection::open(&path).unwrap();
+            writer.busy_timeout(std::time::Duration::ZERO).unwrap();
+            assert_eq!(
+                writer
+                    .execute_batch("BEGIN EXCLUSIVE")
+                    .unwrap_err()
+                    .sqlite_error_code(),
+                Some(rusqlite::ErrorCode::DatabaseBusy)
+            );
+            drop(history);
+            writer.execute_batch("BEGIN EXCLUSIVE; ROLLBACK").unwrap();
+        }
+        #[cfg(not(unix))]
+        drop(history);
+        assert_eq!(fs::read(&path).unwrap(), before);
+        fs::write(path.with_file_name("config.yaml"), b"different").unwrap();
+        let mut reopened = AlbumCheckpointHistory::new(backups, profile);
+        reopened.remaining = 0;
+        assert_eq!(
+            reopened.checkpoint_has_album_tombstone(1, &marked),
+            Err(RecoveryError::ContentMismatch)
+        );
+        fs::remove_dir_all(home).unwrap();
     }
 }

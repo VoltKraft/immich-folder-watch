@@ -30,6 +30,25 @@ compiler flags and MIT notice are identical to the previous assessment.
 [Product graph](../../tools/rust-qa/workspace-http/review.json) ·
 [Checkpoint reader](../../rust/crates/ifw-persistence/src/recovery/album_mapping.rs).
 
+## Large imported snapshots
+
+On December 13 the same amalgamation gained [DBPAGE](https://www.sqlite.org/dbpage.html)
+and default defensive mode. The product checks both options at runtime
+alongside its source ID and omitted extension loading. The four source
+hashes, locked crate identities and feature graphs are unchanged. The
+new [input record](../../tools/rust-qa/storage/inputs.json) has SHA-256
+`681fde81cbdb9d6007a2164a8eb5cdea0f406d99059436a48604f9271e3cdd30`.
+
+The [reader](../../rust/crates/ifw-persistence/src/recovery/album_mapping.rs)
+keeps one read-only transaction for the registered import if the ordinary
+128 MiB cache has insufficient space. Before reading a row it verifies
+the sealed file and the ordered page bytes visible to SQLite, including
+the page count, size and digest. The same transaction checks the original
+catalog and reads the requested row. A [connection-local cache target](https://www.sqlite.org/pragma.html#pragma_cache_size)
+of 2 MiB overrides the source's persisted default before the integrity scan.
+It is a pager setting, not a process memory limit. Speculative reads of
+older recovery generations retain their original bounds.
+
 ## Exact candidates and graph
 
 The RW-03 typed repair writer at `2898ef2` also uses the reviewed serde_core
@@ -112,7 +131,7 @@ SOUNDEX, DBSTAT, column metadata, API armor, foreign keys and URI handling, with
 `SQLITE_THREADSAFE=1`; these are part of the real native inventory. It also enables
 native extension loading by default, independently of the disabled Rust API.
 The maintained assessment explicitly sets
-`LIBSQLITE3_FLAGS="-USQLITE_ENABLE_LOAD_EXTENSION -DSQLITE_OMIT_LOAD_EXTENSION"`
+`LIBSQLITE3_FLAGS="-USQLITE_ENABLE_LOAD_EXTENSION -DSQLITE_OMIT_LOAD_EXTENSION -DSQLITE_ENABLE_DBPAGE_VTAB -DSQLITE_DEFAULT_DEFENSIVE"`
 and asserts runtime compile options. It fixes `LIBSQLITE3_SYS_USE_PKG_CONFIG=0`
 and records compiler commands and removed build-override variable names.
 No native compiler pin or final candidate ABI is established by this source audit.
@@ -339,7 +358,7 @@ inactive serde configuration dependencies in that lockfile; it is not a list of
 31 linked packages. The exact selected graphs have 24 external packages on Linux
 x64 and both Windows targets, and 25 on Linux ARM64 (the additional `libc`).
 
-Generated [`inputs.json`](../../tools/rust-qa/storage/inputs.json), SHA-256
+The original generated [`inputs.json`](../../tools/rust-qa/storage/inputs.json), SHA-256
 `2e5306ed6b8a951ad64738c508b645e904cf19d2598ceacc1cc655448e36b596`,
 preserves each original archive identity, license selection, **62 supplied notice
 hashes**, four native SQLite source hashes and all four selected feature graphs.

@@ -56,6 +56,8 @@ the portable archives, Flatpak and MSI.
 For packages with the Fiat authors list, [compare the four notice inventories](tools/rust-qa/prototype/offline/notice-inventory.md)
 with their original archives, installed payloads and shared source evidence.
 Keep outstanding SPDX conclusions separate from these byte comparisons.
+Use [individual file review](tools/rust-qa/prototype/offline/notice-inventory.md#trace-the-open-records-to-individual-files)
+to check source ranges and cross-crate protocol grants against the original archives.
 For the [Cargo review](tools/rust-qa/prototype/offline/cargo-inventory.md),
 match all eight program and target lists to their compiler receipts.
 Retain the duplicate warnings and check their parent requirements.
@@ -315,7 +317,9 @@ Exercise a [Linux bind mount](tools/rust-qa/prototype/checkpoint_mount.py) and t
 inherited NTFS permissions on the local x64 VM. For a
 [checkpoint after a local deletion](tools/rust-qa/prototype/checkpoint_deletion.py),
 verify the recoverable Immich trash request and read both generations with
-the shipping mapping and account-clock readers. Run the [uploadNew stop and restart test](tools/rust-qa/prototype/upload_new_stop.py)
+the shipping mapping and account-clock readers. If inotify is exhausted,
+use the [separate UID trial](tools/rust-qa/prototype/README.md#read-both-sides-of-a-recoverable-deletion).
+Run the [uploadNew stop and restart test](tools/rust-qa/prototype/upload_new_stop.py)
 and the [final inventory of new arrivals](tools/rust-qa/prototype/upload_new_final_inventory.py)
 with the packaged worker after a change to pending uploads. Use `--reorder-from`
 with the previous worker to verify a saved queue across reordered filters, an
@@ -670,6 +674,8 @@ upload and the saved log from that session.
   For an [imported 120-second tombstone](tools/rust-qa/prototype/shipping-handover/imported_tombstone.md),
   save a language change before the first scan. Check the replacement upload
   and the refusal after replacing the staged database with an identical copy.
+  Repeat [above the history limit](tools/rust-qa/prototype/shipping-handover/imported_tombstone.md#large-first-backup)
+  with the original package and its successor. Check both scans and the seal.
   [Interrupt the first start](tools/rust-qa/prototype/shipping-handover/imported_interruption.md)
   after reservation, after publishing the snapshot and after sealing the
   first backup. Also stop while both hard links to the snapshot or manifest

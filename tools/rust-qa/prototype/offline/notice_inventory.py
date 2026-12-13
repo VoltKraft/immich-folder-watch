@@ -57,7 +57,7 @@ def originals(verified, revision):
     return archive, used
 
 
-def ring_sources(archive):
+def source_tar(archive):
     """Use the authenticated extracted source TAR without loading the complete kit in memory."""
     name = 'windows-x64-sources.tar'
     path = archive.parent.parent/'windows-x64-sources'/name
@@ -66,7 +66,11 @@ def ring_sources(archive):
         lines = source.read('SHA256SUMS').decode().splitlines()
         require([line for line in lines if line.endswith('  ' + name)] == [digest(path) + '  ' + name],
                 'Unexpected source TAR')
-    with tarfile.open(path, 'r:') as kit:
+    return path
+
+
+def ring_sources(archive):
+    with tarfile.open(source_tar(archive), 'r:') as kit:
         item, = [m for m in kit if m.name.endswith('/ring-0.17.14.crate')]
         require(item.isfile() and item.size < 16 << 20, 'Unexpected ring archive member')
         raw = kit.extractfile(item).read()
@@ -265,11 +269,89 @@ def worksheet(records):
     return result
 
 
-def verify(verified, revision):
+def review_sources(source, revision, records):
+    """Trace every unresolved package to the original archive and each packaged fragment."""
+    rows = {}
+    hashes = {}
+    for platform, (packages, notices) in records.items():
+        for key, row in packages.items():
+            entry = rows.setdefault(key, dict(archiveSha256=row['archiveSha256'], compilerTree=row['compilerTree'],
+                selected=row['reviewedTopLevelLicense'], conclusion=row['licenseConcluded'],
+                grants=row.get('protocolGrants', {}), notices={}, files={}, targets={}))
+            entry['targets'][platform] = row.get('ringTargetSelection')
+            for name in row['notices']:
+                require(hashes.setdefault(name, notices[name]) == notices[name], 'Conflicting notice ' + name)
+                entry['notices'][name] = notices[name]
+    # The misc Wayland protocol refers to a license file supplied by the Plasma crate.
+    # Resolve all paths against their actual source crate, independently of the referring row.
+    original = {key.replace(' v', '-'): key for key in rows}
+    require(len(original) == len(rows), 'Ambiguous crate names')
+    members_by_crate = {prefix: {} for prefix in original}
+    for path, digest_value in hashes.items():
+        if path.startswith('crates/'):
+            _, prefix, filename = path.split('/', 2)
+            require(prefix in original, 'Unresolved crate notice ' + path)
+            members_by_crate[prefix][filename] = digest_value
+        elif path.startswith('repository/'):
+            text = subprocess.check_output(['git', 'show', revision + ':' + path.removeprefix('repository/')],
+                                           cwd=fonts.ROOT)
+            require(sha(text) == digest_value, 'Different repository notice ' + path)
+        else:
+            require(path.startswith('source-notices/'), 'Unknown notice origin ' + path)
+    found = set()
+    with tarfile.open(source, 'r:') as kit:
+        for member in kit:
+            name = Path(member.name).name
+            prefix = name.removesuffix('.crate')
+            if not name.endswith('.crate') or prefix not in original:
+                continue
+            key = original[prefix]
+            require(key not in found and member.isfile() and member.size < 32 << 20, 'Ambiguous input ' + key)
+            found.add(key)
+            raw = kit.extractfile(member).read()
+            require(sha(raw) == rows[key]['archiveSha256'], 'Different original crate ' + key)
+            row = next(packages[key] for packages, _ in records.values() if key in packages)
+            rows[key]['files'] = check_fragments(raw, prefix, members_by_crate[prefix],
+                                                  row.get('sourceAttributions', {}), hashes)
+    require(found == rows.keys(), 'Original source archives missing')
+    return rows
+
+
+def check_fragments(raw, prefix, direct, sources, hashes):
+    """Check selected regular files in memory. Treat SPDX strings as observations, including examples."""
+    wanted = direct.keys() | sources.keys()
+    seen = set()
+    files = {}
+    with tarfile.open(fileobj=io.BytesIO(raw), mode='r|gz') as archive:
+        for member in archive:
+            if not member.name.startswith(prefix + '/'):
+                continue
+            name = member.name[len(prefix) + 1:]
+            if name not in wanted:
+                continue
+            require(name not in seen and member.isfile() and member.size <= 32 << 20,
+                    'Unexpected source member ' + name)
+            seen.add(name)
+            content = archive.extractfile(member).read()
+            if name in direct:
+                require(sha(content) == direct[name], 'Different direct notice ' + name)
+            if name in sources:
+                excerpts = fiat.provenance.source_notices.excerpt_members(sources[name], content)
+                require(excerpts and all(hashes[path] == sha(data) for path, data in excerpts.items()),
+                        'Different packaged source excerpt ' + name)
+                markers = {match.decode('utf-8', 'replace').strip() for data in excerpts.values()
+                           for match in re.findall(rb'SPDX-License-Identifier:[ \t]*([^\r\n]+)', data)}
+                files[name] = dict(sources[name], observedSpdxLines=sorted(markers))
+    require(seen == wanted, 'Missing original notice or attributed source in ' + prefix)
+    return files
+
+
+def verify(verified, revision, *, file_review=False):
     """Read one authenticated local candidate set without installing or executing its programs."""
     require(re.fullmatch('[a-f0-9]{40}', revision), 'Expected the full candidate revision')
     archive, used = originals(verified, revision)
-    files = ring_sources(archive('windows-x64-sources'))
+    source = archive('windows-x64-sources')
+    files = ring_sources(source)
     results, records = {}, {}
     for platform, reader in [('linux', linux), ('windows', windows)]:
         for arch in ['x64', 'arm64']:
@@ -280,13 +362,17 @@ def verify(verified, revision):
                 'Mixed Actions runs for one operating system')
     comparisons = {a + '/' + b: compare(records[a], records[b]) for a, b in combinations(records, 2)}
     rows = worksheet(records)
-    return dict(revision=revision, archives=used, targets=results, comparisons=comparisons,
-                distinctOpenCargo=len(rows), openCargo=rows)
+    result = dict(revision=revision, archives=used, targets=results, comparisons=comparisons,
+                  distinctOpenCargo=len(rows), openCargo=rows)
+    if file_review:
+        result['fileReview'] = review_sources(source_tar(source), revision, records)
+    return result
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--revision', required=True)
     parser.add_argument('verified', type=Path, help='Local verified.json beside archives and extracted packages')
+    parser.add_argument('--file-review', action='store_true', help='Verify attributed files in the original crates')
     args = parser.parse_args()
-    print(json.dumps(verify(args.verified, args.revision), indent=2, sort_keys=True))
+    print(json.dumps(verify(args.verified, args.revision, file_review=args.file_review), indent=2, sort_keys=True))

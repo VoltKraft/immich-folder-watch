@@ -43,11 +43,12 @@ pub(super) fn check_sqlite_build(database: &Connection) -> Result<(), SnapshotEr
     let qualified: bool = database.query_one(
         "SELECT sqlite_source_id() = ?1
             AND sqlite_compileoption_used('OMIT_LOAD_EXTENSION')
+            AND sqlite_compileoption_used('ENABLE_DBPAGE_VTAB')
             AND NOT sqlite_compileoption_used('ENABLE_LOAD_EXTENSION')",
         [SQLITE_SOURCE_ID],
         |row| row.get(0),
     )?;
-    if !qualified {
+    if !qualified || !database.db_config(rusqlite::config::DbConfig::SQLITE_DBCONFIG_DEFENSIVE)? {
         return Err(SnapshotError::UnqualifiedBuild);
     }
     Ok(())

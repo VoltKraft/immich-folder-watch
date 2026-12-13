@@ -61,3 +61,35 @@ present in the packages. Additional checks include the
 [embedded fonts](package-fonts.md), [native object provenance](native-provenance.md),
 [MSI companion reconstruction](../msi/inventory.md) and review of
 individual source grants. It makes no licensing or distribution decision.
+
+## Trace the open records to individual files
+
+Use `--file-review` with the same inputs and a fresh report. The Git
+checkout must have the candidate commit. The authenticated
+`windows-x64-sources.tar` must include the original crate for every
+open name and version across all four targets, including Linux-only
+dependencies. The script reads selected members in memory.
+
+```bash
+set -euo pipefail
+umask 077
+revision=473eca1e0359b33561aef7531243c9dc78895991
+area=artifacts/rust/prototype/$revision/local-1213
+report=$(mktemp "$area/checks/notice-files-XXXXXXXX.json")
+python3 -IB tools/rust-qa/prototype/offline/notice_inventory.py \
+  --file-review --revision "$revision" "$area/verified.json" > "$report"
+sha256sum "$report"
+```
+
+In `fileReview`, look up the same key as in `openCargo`. Check the
+compiler tree, the selected top-level terms and any target-specific
+ring inputs separately. The comparison checks the original archive
+hash, each attributed file and each cited byte range against the
+packaged excerpt. It also checks direct notices in their supplying
+crate and repository supplements at the candidate commit. For example,
+the misc Wayland binding references a text from the Plasma crate.
+
+`observedSpdxLines` lists strings found in the cited ranges. These can
+include examples in scripts. An empty list says nothing about other
+parts of a file. The report preserves the existing SPDX conclusions.
+See the [four-target counts at 473eca1e](../../../../docs/rust/native-473eca1e.md#source-attributions).

@@ -57,3 +57,20 @@ must map the new asset to the named album, advance the clock and reopen
 without another upload. A refusal must retain the old mapping and clock.
 Keep the [interrupted membership removal](../offline_membership_interruption.py)
 tests as a separate check that genuine old Rust removals still require proof.
+
+## Large first backup
+
+Run the command above with `--large --control` for `473eca1e` and
+`--large` for the corrected worker. Give each run its own evidence file.
+Allow several GiB for disposable copies. For a disk-backed trial replace
+`--tmpfs /tmp` with `--bind "$scratch" /tmp` using an empty private
+directory on a healthy local filesystem. Retain the loopback namespace.
+
+The fixture creates and drops a 128 MiB SQLite blob table in the donor
+before import. Check the original catalog, integrity, exact mapping and
+database size after freeing the pages. A valid registration and seal
+must allow one upload and none on restart for both exact marks, before
+and after a settings save. The one-tick offset also uploads once. The
+old package refuses both exact marks on both scans. An identical copy
+substituted for the staged database must still be refused in both builds.
+The donor and replacement bytes must survive all four cases.

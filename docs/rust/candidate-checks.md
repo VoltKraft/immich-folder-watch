@@ -1,5 +1,10 @@
 # Private x64 candidate checks
 
+Compare [large imports](../../tools/rust-qa/prototype/shipping-handover/imported_tombstone.md#large-first-backup)
+with the `473eca1e` control. Check a replacement after an exact 120-second
+mark with and without a settings change and repeat with a one-tick offset.
+A substituted database must still prevent the upload.
+
 Use [a98ebe9e](candidate-artifacts.md#return-scope-and-cleanup-history-at-a98ebe9e)
 for the [unsealed snapshot](../../tools/rust-qa/prototype/shipping-handover/imported_interruption.md)
 and [backward clock](../../tools/rust-qa/prototype/shipping-handover/imported_clock.md)

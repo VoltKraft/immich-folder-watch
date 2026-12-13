@@ -257,6 +257,11 @@ fn worker(
         .query_map([], |row| row.get(0))?
         .collect::<rusqlite::Result<_>>()?;
     check(
+        compile_options.contains(&"ENABLE_DBPAGE_VTAB".to_owned())
+            && database.db_config(rusqlite::config::DbConfig::SQLITE_DBCONFIG_DEFENSIVE)?,
+        "SQLite page verification or defensive mode unavailable",
+    )?;
+    check(
         compile_options.contains(&"OMIT_LOAD_EXTENSION".to_owned())
             && !compile_options.contains(&"ENABLE_LOAD_EXTENSION".to_owned()),
         "extension loading gate failed",

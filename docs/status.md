@@ -3754,6 +3754,42 @@ failed on the final run. The separate 271 unresolved Cargo records
 and RI-AC09 remain open. Local `checks/deny-05/comparison.json`
 has SHA-256 `867b7f6feae4cc6aac88a0b39ac869992d761d9cabfb26587e5e6d8c4a7e5669`.
 
+### Large import recovery after 473eca1e
+
+The [two-session Windows handover, 13 GNOME trials and shipping readers](rust/native-473eca1e.md)
+passed on `473eca1e`. The exhausted host inotify quota prevented the
+first deletion test from witnessing an unlink. The repeat in a separate
+UID with matching ICU libraries confirmed one recoverable trash request
+and three readable generations. The [file inventory](rust/native-473eca1e.md#source-attributions)
+matched 2,648 ranges in 1,982 files. It leaves 271 conclusions open.
+
+An independent checkpoint review found that the registered import could
+exceed the older-history cache. The [control](../tools/rust-qa/prototype/shipping-handover/imported_tombstone.md#large-first-backup)
+used a 134,397,952-byte database. The paired package held the replacement
+on both scans for each exact 120-second tombstone. With one additional
+tick it uploaded once. The development worker checked the sealed SQLite
+pages on the original read transaction and uploaded exactly once in all
+three eligible cases. Both workers refused the substituted database.
+All six ordinary import cases passed on the corrected worker.
+
+The first new cache test observed the donor's 65,536-page default.
+The connection-local override passed, including a different row, writer
+exclusion, unchanged database and rejection of changed configuration.
+The repair fixture now checks that SQLite refuses to turn off journaling
+by default and separately verifies the store's existing rejection of a
+journal already disabled on a synthetic connection. Workspace formatting,
+Clippy and the Linux x64 source check passed. The non-filesystem suites
+passed 481 tests with four private TLS cases ignored. Five filesystem
+tests hit the host inotify quota. All 46 unit tests and 29 handle tests
+passed under a separate UID with no network. Run the new package builds
+and repeat both native suites before qualification.
+
+| Under `473eca1e…/local-1213/checks/` | SHA-256 |
+| --- | --- |
+| `tombstone-large-02/result.json` (original package) | `3419b6e713d3f6761d0921a958c4615287773b482e267da1dfd9e22ebc92eab8` |
+| `tombstone-large-04/result.json` (development) | `b04cefd78bf807de400e8f4edcafc8eb04e82b44caa7e69b7b18484b3bbfd1c8` |
+| `tombstone-normal-04/result.json` (development) | `208bd3978a5f4b9d6b5aab0d05dce13bcc37bc1d49729b83aeb1275dca0c61e9` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`
