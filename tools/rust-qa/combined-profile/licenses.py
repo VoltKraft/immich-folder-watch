@@ -9,7 +9,7 @@ import unix_adapter
 FIAT_AUTHORS = "rust/audit/notices/ring-0.17.14-fiat-AUTHORS"
 FIAT_AUTHORS_SHA256 = "ad74c036a6afaedc418fed65f171c877c2f74a4c70938a03930aa11c98a20508"
 
-# Ports and adaptations identified by the original crate. Keep the upstream
+# Ports and adaptations verified against the original crate. Keep the upstream
 # documents separate from Cargo's own license files and source excerpts.
 UPSTREAM_NOTICES = {
     # NOTICES.md already includes the MIT terms but omits the credited source header.
@@ -43,6 +43,37 @@ UPSTREAM_NOTICES = {
                 "a69b36adb8d116376bcd580772fa45f08fffecc17833cb9822532f4e4f5ec372",
         },
     ),
+    "tinystr": (
+        "0.8.5", "abc840c238154d58f9e86b2792261edfde565a17696e1cda1a449de27979801a",
+        "tests/serde.rs",
+        "cf8cee82f731928375888d1b5e7e5e50368d3e16ce372fced230c9b1ee2a7451",
+        {
+            "rust/audit/notices/tinystr-0.8.5-earlier-tinystr-MIT":
+                "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3",
+        },
+    ),
+    "tracing-core": (
+        "0.1.36", "db97caf9d906fbde555dd62fa95ddba9eecfd14cb388e4f491a66d74cd5fb79a",
+        "src/lazy.rs",
+        "318e3558e4446abf26294287167c0788e343044a28072f9217bd985929809087",
+        {
+            "rust/audit/notices/tracing-core-0.1.36-once_cell-MIT":
+                "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3",
+            "rust/audit/notices/tracing-core-0.1.36-once_cell-credit":
+                "b1fd612ac88ce639f8eb64fe91078f35bd7826bd4abf9ad6eb6b339adb7a252a",
+        },
+    ),
+    "wayland-scanner": (
+        "0.31.11", "338e30461b3a2b67d70eb30a6d89f8e0c93a833e07d2ae89085cd070c4a00ac0",
+        "src/token.rs",
+        "5449879cee3381190c1f187080c50153b6aef4bb11c97e8c046fc3b4027effa5",
+        {
+            "rust/audit/notices/wayland-scanner-0.31.11-syn-MIT":
+                "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3",
+            "rust/audit/notices/wayland-scanner-0.31.11-syn-credit":
+                "ecbccd5e438a06b7493e7615ac9d8eada97cfe5a5f288753b7147eb5e927c4c5",
+        },
+    ),
     "tower": (
         "0.5.3", "ebe5ef63511595f1344e2d5cfa636d973292adc0eec1f0ad45fae9f0851ab1d4",
         "src/load/peak_ewma.rs",
@@ -61,6 +92,16 @@ UPSTREAM_NOTICES = {
         {
             "rust/audit/notices/winit-0.30.13-softbuffer-MIT":
                 "0463bfa47d6d763d8c824333efb0e6d6df3946c13c3b077c78ed9f23ca50d0f2",
+        },
+    ),
+    # The XKB_STATE_* documentation matches the original C header.
+    "xkbcommon-dl": (
+        "0.4.2", "d039de8032a9a8856a6be89cea3e5d12fdd82306ab7c94d74e6deab2460651c5",
+        "src/lib.rs",
+        "0b41b9c6b2989bb8bcdfff879685edafc50d860d888d0462d209831013a7754a",
+        {
+            "rust/audit/notices/xkbcommon-dl-0.4.2-libxkbcommon-header":
+                "c380681f5f27fa42b14f41feaab3c7afee541365e5ba1c640752d7877a027246",
         },
     ),
 }

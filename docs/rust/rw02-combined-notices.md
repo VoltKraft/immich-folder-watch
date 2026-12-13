@@ -108,6 +108,25 @@ beside the original terms. The complete 13,320-byte source file has SHA-256
 `682c8c9480ec08b617d411f9eb2154d93deeed1a034484363b63f7d3713fc0ff`.
 The 2019 project credit is additional to the six files in `2f93e483`.
 
+## XKB and parser credits
+
+The [source comparison at e1b3b728](cargo-notice-review-e1b3b728.md)
+identifies three missing XKB notice blocks in the Linux packages.
+Keep the [first 4,032 bytes](../../rust/audit/notices/xkbcommon-dl-0.4.2-libxkbcommon-header)
+of the [original header](https://github.com/xkbcommon/libxkbcommon/blob/b82e3b764e60df337ca695e8f8642e7bf42b0cca/xkbcommon/xkbcommon.h#L1-L79).
+The [opening parser comment](../../rust/audit/notices/wayland-scanner-0.31.11-syn-credit)
+identifies the adapted syn ranges. Preserve its
+[permission text](../../rust/audit/notices/wayland-scanner-0.31.11-syn-MIT)
+with the Linux scanner.
+
+On all four targets, keep the [no-std explanation](../../rust/audit/notices/tracing-core-0.1.36-once_cell-credit)
+from tracing-core and its [once_cell comparison text](../../rust/audit/notices/tracing-core-0.1.36-once_cell-MIT).
+Keep the [earlier tinystr permission text](../../rust/audit/notices/tinystr-0.8.5-earlier-tinystr-MIT)
+with its reference in the current crate's test. The three MIT files
+are identical. Separate paths preserve each manifest owner's attribution.
+The [comparison](cargo-notice-review-e1b3b728.md#three-adaptations-with-a-shared-permission-text)
+explains the limits on identifying a particular donor version.
+
 ## Fiat authors for ring 0.17.14
 
 The [source archive](https://static.crates.io/crates/ring/ring-0.17.14.crate)

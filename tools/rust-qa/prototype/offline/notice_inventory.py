@@ -28,8 +28,19 @@ finally:
 RING = 'ring v0.17.14'
 AUTHORS = 'repository/' + fiat.AUTHORS
 UNKNOWN = 'NOASSERTION'
-# Independent of the package generator. Each of these crates occurs on all four targets.
+# Independent of the package generator. Two dependencies occur only on Linux.
+LINUX_ONLY = {'wayland-scanner v0.31.11', 'xkbcommon-dl v0.4.2'}
+SHARED_MIT = '23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3'
 PORT_NOTICES = {
+    'tinystr v0.8.5': {'earlier-tinystr-MIT': SHARED_MIT},
+    'tracing-core v0.1.36': {
+        'once_cell-MIT': SHARED_MIT,
+        'once_cell-credit': 'b1fd612ac88ce639f8eb64fe91078f35bd7826bd4abf9ad6eb6b339adb7a252a'},
+    'wayland-scanner v0.31.11': {
+        'syn-MIT': SHARED_MIT,
+        'syn-credit': 'ecbccd5e438a06b7493e7615ac9d8eada97cfe5a5f288753b7147eb5e927c4c5'},
+    'xkbcommon-dl v0.4.2': {
+        'libxkbcommon-header': 'c380681f5f27fa42b14f41feaab3c7afee541365e5ba1c640752d7877a027246'},
     'simd-adler32 v0.3.10': {
         'Chromium-header': '08a959077fe4d731c9571891fe49d3f6adc2b3581ead46a2f5752520bd97d645',
         'Chromium-BSD': '368cca1106be99d39ecd32a38d8305585d802a475effb66380b91ffc9bcf709b'},
@@ -42,7 +53,7 @@ PORT_NOTICES = {
 }
 
 
-def check_ports(revision, packages, notices):
+def check_ports(revision, packages, notices, platform):
     """Compare the upstream texts and their Cargo owners against the candidate's Git tree."""
     paths = {'rust/audit/notices/' + key.replace(' v', '-') + '-' + suffix: (key, digest)
              for key, texts in PORT_NOTICES.items() for suffix, digest in texts.items()}
@@ -55,6 +66,10 @@ def check_ports(revision, packages, notices):
     for path, (key, expected) in paths.items():
         member = 'repository/' + path
         owners = [name for name, row in packages.items() if member in row['notices']]
+        if key in LINUX_ONLY and platform.startswith('windows-'):
+            require(key not in packages and not owners and member not in notices,
+                    'Unexpected Linux upstream notice or Cargo owner on ' + platform)
+            continue
         if path not in tree:
             require(not owners and member not in notices, 'Unexpected upstream notice ' + path)
             continue
@@ -223,7 +238,7 @@ def inspect(raw, platform, revision, target, files):
             'Unexpected portable SPDX identity')
     fonts.elf_fonts.sbom.validate_references(doc)
     rows = cargo_rows(manifest, doc['packages'])
-    ports = check_ports(revision, manifest['packages'], notices)
+    ports = check_ports(revision, manifest['packages'], notices, platform)
     opened = Counter(p['SPDXID'].split('-')[1] for p in doc['packages'] if p['licenseConcluded'] == UNKNOWN)
     ring = check_ring(files, rows[RING], notices, doc, revision, target)
     summary = dict(noticesSha256=sha(raw), manifestSha256=sha(manifest_raw), spdxSha256=sha(spdx),

@@ -50,10 +50,15 @@ output on any error. The report separates these observations.
   name and version. The check verifies the Git blobs at the package
   commit against independent SHA-256 pins and compares the originals
   byte-for-byte with their archived copies. Each path must belong to the expected
-  crate on all four targets. This catches omissions shared by every archive.
+  crate on every target that includes it. This catches omissions shared by every archive.
   At `2f93e483` expect six files for `simd-adler32`, `tower`, `winit`
   and `zmij`. The Tectonic header adds a seventh for `cfg_aliases` when
-  present in Git. For earlier packages such as `982ec3a9`, these files
+  present in Git. With the [XKB and parser comparison](../../../../docs/rust/cargo-notice-review-e1b3b728.md)
+  expect 13 files under nine keys on each Linux target. Both Windows
+  targets have ten files under seven keys. They must omit the two
+  Linux-only keys, `xkbcommon-dl` and `wayland-scanner`, and their three
+  supplemental files. Compare the three identical MIT texts by path
+  and owner as well as digest. For earlier packages such as `982ec3a9`, these files
   must be absent and the report omits this field.
 - Each target's `modifiedSources` indexes changes to compiler inputs by
   Cargo name and version. Check both `compilerTree.transformations` and

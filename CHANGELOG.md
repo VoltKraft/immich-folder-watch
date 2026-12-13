@@ -77,6 +77,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Private Rust packages include additional author credits and license texts for code adapted by cfg_aliases, zmij, tower, winit and simd-adler32.
+- Include the original XKB documentation notices and Wayland parser credits on Linux. Associate the earlier tinystr and once_cell license texts with the crates that reference them on both platforms.
 
 - Switching the Rust desktop between English and German now updates the last scan error, monitoring startup messages and permission results in the activity log. Folder names and API permission names stay unchanged.
 

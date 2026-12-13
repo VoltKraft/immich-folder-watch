@@ -66,14 +66,14 @@ class NoticeTests(unittest.TestCase):
         with patch.object(audit, 'PORT_NOTICES', {key: {'original': self.text}}), \
                 patch.object(audit.subprocess, 'check_output') as git:
             git.return_value = b''
-            self.assertEqual(audit.check_ports('0'*40, {}, {}), {})
+            self.assertEqual(audit.check_ports('0'*40, {}, {}, 'linux-x64'), {})
             with self.assertRaisesRegex(ValueError, 'Unexpected upstream notice'):
-                audit.check_ports('0'*40, rows, files)
+                audit.check_ports('0'*40, rows, files, 'linux-x64')
             git.return_value = entry.replace(b'100644', b'120000')
             with self.assertRaisesRegex(ValueError, 'upstream notice mode'):
-                audit.check_ports('1'*40, rows, files)
+                audit.check_ports('1'*40, rows, files, 'linux-x64')
             git.side_effect = [entry, b'license']
-            self.assertEqual(audit.check_ports('1'*40, rows, files), {key: {member: self.text}})
+            self.assertEqual(audit.check_ports('1'*40, rows, files, 'linux-x64'), {key: {member: self.text}})
             for packages, texts, original in [
                 ({}, {}, b'license'), ({}, files, b'license'),
                 ({'other v1': rows[key]}, files, b'license'),
@@ -83,7 +83,29 @@ class NoticeTests(unittest.TestCase):
             ]:
                 git.side_effect = [entry, original]
                 with self.subTest(packages=packages, texts=texts), self.assertRaisesRegex(ValueError, 'upstream notice'):
-                    audit.check_ports('1'*40, packages, texts)
+                    audit.check_ports('1'*40, packages, texts, 'linux-x64')
+
+    def test_linux_header_is_required_only_for_the_two_linux_packages(self):
+        key = 'xkbcommon-dl v0.4.2'
+        path = 'rust/audit/notices/xkbcommon-dl-0.4.2-libxkbcommon-header'
+        member = 'repository/' + path
+        entry = f'100644 blob {"a"*40}\t{path}\0'.encode()
+        rows = {key: dict(notices=[member])}
+        files = {member: b'license'}
+        with patch.object(audit, 'PORT_NOTICES', {key: {'libxkbcommon-header': self.text}}), \
+                patch.object(audit.subprocess, 'check_output') as git:
+            for arch in ['x64', 'arm64']:
+                git.side_effect = [entry, b'license']
+                self.assertIn(key, audit.check_ports('1'*40, rows, files, 'linux-' + arch))
+                git.side_effect = [entry, b'license']
+                with self.assertRaisesRegex(ValueError, 'upstream notice'):
+                    audit.check_ports('1'*40, {}, {}, 'linux-' + arch)
+                git.side_effect = None
+                git.return_value = entry
+                self.assertEqual(audit.check_ports('1'*40, {}, {}, 'windows-' + arch), {})
+                for owners, texts in [(rows, {}), ({}, files), ({'other v1': rows[key]}, {})]:
+                    with self.assertRaisesRegex(ValueError, 'Linux upstream notice'):
+                        audit.check_ports('1'*40, owners, texts, 'windows-' + arch)
 
     def test_reconstructed_tree_must_not_claim_the_upstream_archive(self):
         for field in [self.row, self.row['compilerTree']]:

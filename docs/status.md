@@ -5183,6 +5183,40 @@ polling, final inventory and replacement of a pending file.
 | `large-uid-01/evidence.sha256` | `7111d7e464b34e21af2b5e0369f33a3299846092ceed1075259878b8220c91f3` |
 | `watch-uid-01/evidence.sha256` | `2e47a81b29e4495b8e0bfbfcca9b318a2d0d434e83b7684852737bd6d950be6d` |
 
+### Isolated Immich transfers at e1b3b728
+
+The packaged Linux x64 worker sent and retrieved identical original
+bytes against private Immich 3.4.2. A restart did not repeat the upload.
+A realtime update arrived in 1.019 seconds. The restricted key fetched
+the change 10.796 seconds after initial inventory with a 120-second scan
+interval. Album removal kept the other mirror and the active server
+asset. Recoverable trash affected only its local copy. The inbox retained
+the original until membership confirmation and on denied original reads.
+All five interrupted acknowledgement comparisons passed.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `real-worker-01/immich.json` | `949fa1fe892ea045365c58f79c9bf892044e6cbd858aa39d7e9b18e35ba63e71` |
+| `real-worker-01/accepted_upload.json` | `79f742f3785893ea1322d888f6d4a6b0ea782bf6d2baf68fff0114d26cee3b56` |
+
+### Source credits after e1b3b728
+
+The [seven-record comparison](rust/cargo-notice-review-e1b3b728.md)
+identified three XKB notice blocks missing from the Linux archives.
+Keep the [original blocks and parser citations](rust/rw02-combined-notices.md#xkb-and-parser-credits)
+with the adapting crates. Six new files affect four Cargo records.
+All 476 cached original crates matched. The ordinary and combined
+offline profiles each passed for four targets. The inventory under
+`artifacts/rust/combined-profile/runs/upstream-1213-04/` has file
+SHA-256 `ca336cc45348d70b6dec8298716b4ef0850add0ae40159e69b7076b48a4a0e7e`
+and canonical JSON SHA-256 `a254a18ba386200175401cdefa5d7b2802aeb6c9d1f3f1fe8cdf01b1ce2419b8`.
+The original inventory is reproduced by removing the new paths and
+their owner references. The 23 notice tests passed. Rechecking the
+four original `e1b3b728` archives produced the same file report.
+Repeat the [archive comparison](../tools/rust-qa/prototype/offline/notice-inventory.md)
+on the successor. Expect thirteen supplemental port and adaptation
+files on Linux and ten on Windows. The 271 SPDX decisions remain open.
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`
