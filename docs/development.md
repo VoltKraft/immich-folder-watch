@@ -872,9 +872,12 @@ The app reads its config from `%LOCALAPPDATA%\Immich Folder Watch\config.yaml`. 
 - `ci.yaml`: cross-platform build + test coverage for the codebase, plus native
   x86_64/aarch64 candidate builds through `flatpak-validation.yaml`. Candidate
   packages use the `test` Flatpak branch and do not create a release. The reusable
-  workflow takes its source commit directly from the caller's `github.sha`
-  event context; it does not accept a separate source-ref input. Checkout,
-  manifest preparation and artifact names all use that same commit.
+  workflow checks out the caller's `github.sha` and accepts no source-ref
+  input. For a same-repository PR, GitHub can replace its temporary merge
+  commit while the builders fetch sources. If the merge's second parent is
+  the event's PR head and both Git trees are identical, the workflow uses
+  that head for both architectures. Otherwise it keeps the event commit.
+  The selected checkout, manifest and artifact names use the same SHA.
 - `pages-artifact-validation.yaml`: called by CI with read-only repository
   permissions; uploads synthetic Pages fixtures through the production action pin,
   downloads them by artifact ID and verifies tar contents, hidden-file selection
