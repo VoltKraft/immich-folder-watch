@@ -5,10 +5,14 @@ for the [unsealed snapshot](../../tools/rust-qa/prototype/shipping-handover/impo
 and [backward clock](../../tools/rust-qa/prototype/shipping-handover/imported_clock.md)
 controls. Confirm the two refused scans and both occupied generations.
 Use `9334ec76` with `--links-control` for the two interrupted hard links.
-With the next pair, verify all nine cases, including both names of
+With `473eca1e`, verify all nine cases, including both names of
 each retained file, the new seal, refusal after a database substitution
-and all seven generations after four restarts. On Windows use the isolated NTFS guest and keep the
-host clock unchanged. Repeat the [native transfer suite](../../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md#transfer-checks-in-the-same-standard-account)
+and all seven generations after four restarts. Repeat the four link
+cases with [committed WAL pages](../../tools/rust-qa/prototype/shipping-handover/imported_interruption.md#import-committed-wal-pages-before-the-two-hard-link-stops).
+Compare the [packaged Linux results](../status.md#packaged-linux-restart-at-473eca1e)
+with the separate [NTFS restart fixture](../../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md)
+and its synthetic reservation. Leave the host and guest clocks unchanged.
+Repeat the [native transfer suite](../../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md#transfer-checks-in-the-same-standard-account)
 including the separate single scan on both systems.
 
 Use [8eb2be54](candidate-artifacts.md#first-scan-and-graphics-recovery-at-8eb2be54)

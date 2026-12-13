@@ -30,6 +30,12 @@ remain available for follow-up.
 
 ## Candidate build evidence
 
+The [Linux x64 release worker at 473eca1e](../status.md#packaged-linux-restart-at-473eca1e)
+passed nine first-backup interruption cases, four more with a WAL
+donor, six tombstone cases, two clock reversals and the receipt limit.
+The WAL cases stop the worker after a successful import checkpoint.
+They leave checkpoint interruption, power loss and NTFS open.
+
 The [Windows x64 NVDA trial](../status.md#nvda-on-both-connection-pages-at-de3531ce)
 passed at `de3531ce` with six speech cues each in English and German
 on the portable Connection page. This is partial RI-AC06 evidence.

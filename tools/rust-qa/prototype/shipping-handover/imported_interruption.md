@@ -69,6 +69,31 @@ independently verified generation. With a replacement database inode,
 the worker must leave the reservation as found, either absent or
 containing the unfinished copy. Both starts must preserve the original
 mapping and clock with two refusals and zero uploads.
-This covers process loss on tmpfs with a standalone
-SQLite donor. Power loss and other journal layouts need
-separate trials.
+These nine cases use a standalone SQLite donor.
+
+## Import committed WAL pages before the two hard-link stops
+
+Run the same private command separately with `--wal` in place of
+`--control` and save the output to `"$checks/interruption-wal.json"`.
+This runs the four hard-link cases with the original and replaced
+database inodes. The fixture commits the tombstone and account clock in
+one SQLite transaction with automatic checkpoints disabled. It copies
+the database, WAL and SHM while the sole connection is idle, before
+closing it. The import receives a stopped synthetic donor. All SQLite
+inspections use disposable copies so they cannot create or change
+sidecars in the donor, active profile or recovery generations.
+
+Check `walImport` in each result. The donor main file alone must still
+show status 0 and the initial transfer time. With the WAL, the same
+mapping must show status 1 and the fixed 2021 clock. The
+[importer](../../../../rust/crates/ifw-persistence/src/legacy_import.rs)
+copies the database and WAL, rebuilds a private index, compares its
+committed end with the donor SHM and checkpoints the copy before
+recording the staged database. Both `staged` and `afterLoss` must contain
+only `sync-state.db`, with the same digest and the committed mapping
+and clock. The donor family must survive both restarts unchanged.
+
+This tests process loss on Linux tmpfs during the first backup after a
+completed import. It does not interrupt the WAL checkpoint, exercise a
+live donor or leave a pending WAL at the destination. Power loss and
+other journal layouts need separate trials.

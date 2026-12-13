@@ -15,7 +15,7 @@ import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from first_claim import locked, snapshot
-from imported_tombstone import album_peer, mapping, trial
+from imported_tombstone import album_peer, database_family, mapping, trial
 
 
 MARKER = 'import-mapping-checkpoint-v1.json'
@@ -81,14 +81,15 @@ def verify_seal(directory, profile_id, old):
     return sequence
 
 
-def run_case(home, worker, observer, cut, control, *, replace=False, partial_control=False):
+def run_case(home, worker, observer, cut, control, *, replace=False, partial_control=False, wal=False):
     partial = cut == 'snapshot' or cut in LINKS
     assert not replace or ((cut == 'reserved' or partial) and not control)
     retained_copy = None
+    after_loss = None
     restarts = 0
 
     def interrupt(worker, env, profile, profile_id, receipt, peer, old):
-        nonlocal verify_restart, retained_copy
+        nonlocal verify_restart, retained_copy, after_loss
         marker, backup_root = profile/MARKER, profile/'backups'
         assert not marker.exists() and not any(backup_root.iterdir())
         database = profile/'active/sync-state.db'
@@ -130,6 +131,9 @@ def run_case(home, worker, observer, cut, control, *, replace=False, partial_con
         current = database.stat()
         assert identity == (current.st_dev, current.st_ino)
         assert digest(database) == receipt['stagedDatabase']['sync-state.db']['sha256']
+        if wal:
+            after_loss = database_family(database.parent)
+            assert mapping(database, main_only=True) == old
         assert mapping(database) == old
         sealed_before = None
         if cut == 'sealed':
@@ -182,7 +186,10 @@ def run_case(home, worker, observer, cut, control, *, replace=False, partial_con
     with album_peer() as peer:
         result = trial(home, worker, peer, save=False, extra_tick=False, control=control,
                        intervention='after-reservation' if replace or partial_control else None,
-                       interrupt=interrupt, after_scan=lambda: verify_restart())
+                       interrupt=interrupt, after_scan=lambda: verify_restart(), wal=wal)
+    if wal:
+        assert after_loss == result['walImport']['staged'], after_loss
+        result['walImport']['afterLoss'] = after_loss
     assert restarts == 2
     return dict(result, interruptedAfter=cut, stoppedWithWriter=True, killedBeforeExpiry=True,
                 firstBackupPresentAtLoss=cut == 'sealed', reservationMatchedAfterRestart=not control,
@@ -196,6 +203,8 @@ if __name__ == '__main__':
     parser.add_argument('worker', type=Path)
     parser.add_argument('observer', type=Path)
     mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--wal', action='store_true',
+                      help='run both link stops with a committed WAL donor and both database identities')
     mode.add_argument('--links-control', action='store_true', help='require refusal with both backup names present')
     mode.add_argument('--snapshot-control', action='store_true', help='require refusal after an unsealed copy')
     mode.add_argument('--control', action='store_true', help='require missing provenance after the old first seal')
@@ -211,6 +220,8 @@ if __name__ == '__main__':
         cases = ('snapshot',)
     elif args.links_control:
         cases = tuple(LINKS)
+    elif args.wal:
+        cases = (*LINKS, *(cut + '-replaced' for cut in LINKS))
     else:
         cases = ('reserved', 'sealed', 'replaced', 'snapshot', 'snapshot-replaced',
                  *LINKS, *(cut + '-replaced' for cut in LINKS))
@@ -219,5 +230,5 @@ if __name__ == '__main__':
             cut = 'reserved' if label == 'replaced' else label.removesuffix('-replaced')
             result[label] = run_case(Path(tmp), worker, observer, cut, args.control,
                                      replace=label.endswith('replaced'),
-                                     partial_control=args.snapshot_control or args.links_control)
+                                     partial_control=args.snapshot_control or args.links_control, wal=args.wal)
     print(json.dumps(result, indent=2))

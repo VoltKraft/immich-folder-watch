@@ -3421,6 +3421,45 @@ other pages, the installed MSI and the replacement revision open.
 | `native-com1-result.json` | `59710fa1d8f8a9141787437ebae53f3c4a8566b51cc607d02d0894446ccc5831` |
 | `result.json` | `c929fdd1b81e42e2c4d6b5183820e102ee18fc6f94dc44616b8d157156507881` |
 
+### Packaged Linux restart at 473eca1e
+
+The extracted Linux x64 package matched `REVISION.txt` and every
+`SHA256SUMS` entry. Worker SHA-256
+`389f9981089c6202c7ba26b6ff85910f9573817da7db9ec4dcaec45a678b2c7e`
+passed the six tombstone cases and nine first-backup
+[interruptions](../tools/rust-qa/prototype/shipping-handover/imported_interruption.md).
+Five unchanged imports each uploaded once, then reported an unchanged
+file. Four database substitutions were refused twice. Both backward-clock
+profiles preserved their donor, history and seven sealed generations
+across four restarts each. A private Linux control of the new NTFS
+fixture verified its staged reservation, retained links and two
+explicit checkpoints. This does not establish Windows behavior.
+
+The new [WAL trial](../tools/rust-qa/prototype/shipping-handover/imported_interruption.md#import-committed-wal-pages-before-the-two-hard-link-stops)
+passed four cases with this package. The 45,056-byte donor database
+alone showed the earlier status 0. Its 8,272-byte WAL and 32,768-byte
+SHM exposed status 1 and the fixed 2021 account clock. The import
+checkpointed that transaction into a private main file. Its digest
+matched after process loss at either publication. Unchanged profiles
+uploaded once each. Replaced database identities were refused twice.
+These are process stops after the import finished. Checkpoint
+interruption and power loss need separate evidence.
+
+The [receipt test](../tools/rust-qa/prototype/shipping-handover/receipt_limit.md)
+completed 28 imports. The next 65,571 bytes of path fields exceeded
+65,536 bytes. No staging directory remained. A shorter path allowed a
+64,254-byte receipt with both data homes selecting the new import.
+The earlier profiles and their files survived.
+
+| Under `473eca1e…/local-1213/checks/` | SHA-256 |
+| --- | --- |
+| `clock-package-01/result.json` | `e2635d2d6ab9d5b0ec72fab9bba308652df298570c3081b6497cba016dc62eda` |
+| `imported-interruption-package-01.json` | `e74533ef0d06973f859c64a9096045acb7e2029f328893b35519ba5d89cd973c` |
+| `imported-tombstone-package-01.json` | `7e791a22aedde33db24cccce659271d2e6da4f7066d87b73f00826727daa6f16` |
+| `wal-package-01.json` | `19e30fa0927436471cb744056a683ff53906a3ae896efb7381b1bee59d0aa539` |
+| `ntfs-linux-control-01.json` | `bd790eb41e7a3232e4e9343390790bfaff55eb3b855ebc0e3549b239601cb5b6` |
+| `receipt-limit-01.json` | `ec928a3ce65753dc3c9a5f3bd6230318fa901524fbf567e11bf0564f6af1d7d4` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

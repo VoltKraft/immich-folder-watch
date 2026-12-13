@@ -41,16 +41,31 @@ def album_peer():
             assert not thread.is_alive()
 
 
-def mapping(path):
-    with closing(sqlite3.connect(path.as_uri() + '?mode=ro', uri=True)) as db:
-        assert db.execute('PRAGMA integrity_check').fetchall() == [('ok',)]
-        row, = db.execute('SELECT relative_path, asset_id, album_name, status, tombstone_expires_at_utc, '
-                          'last_synchronized_at_utc FROM sync_entries')
-        clock, = db.execute('SELECT last_successful_sync_utc FROM sync_account_status')
-        return row, clock[0]
+def copy_database(path, destination, *, main_only=False):
+    for suffix in ('',) if main_only else ('', '-wal', '-shm'):
+        source = path.with_name(path.name + suffix)
+        if not suffix or source.exists():
+            shutil.copyfile(source, destination/source.name)
 
 
-def trial(home, worker, peer, *, save, extra_tick, control, intervention, interrupt=None, after_scan=None):
+def mapping(path, *, main_only=False):
+    # Even read-only SQLite can create sidecars. Keep the next worker's input untouched.
+    with tempfile.TemporaryDirectory(dir='/tmp') as tmp:
+        copy_database(path, Path(tmp), main_only=main_only)
+        with closing(sqlite3.connect((Path(tmp)/path.name).as_uri() + '?mode=ro', uri=True)) as db:
+            assert db.execute('PRAGMA integrity_check').fetchall() == [('ok',)]
+            row, = db.execute('SELECT relative_path, asset_id, album_name, status, tombstone_expires_at_utc, '
+                              'last_synchronized_at_utc FROM sync_entries')
+            clock, = db.execute('SELECT last_successful_sync_utc FROM sync_account_status')
+            return row, clock[0]
+
+
+def database_family(directory):
+    return {p.name: dict(size=p.stat().st_size, sha256=hashlib.sha256(p.read_bytes()).hexdigest())
+            for p in sorted(directory.glob('sync-state.db*'))}
+
+
+def trial(home, worker, peer, *, save, extra_tick, control, intervention, interrupt=None, after_scan=None, wal=False):
     env = private_environment(home)
     seed, media = home/'seed', home/'media'
     media.mkdir(mode=0o700)
@@ -80,18 +95,35 @@ def trial(home, worker, peer, *, save, extra_tick, control, intervention, interr
     # Model the two UtcNow samples in the shipping worker without waiting for wall time.
     expires = f'2021-01-01T00:02:00.000000{int(extra_tick)}+00:00'
     shutil.copyfile(seed/'active/config.yaml', donor/'config.yaml')
+    source = (home if wal else donor)/'sync-state.db'
     with closing(sqlite3.connect((seed/'active/sync-state.db').as_uri() + '?mode=ro', uri=True)) as db:
-        with closing(sqlite3.connect(donor/'sync-state.db')) as copy:
+        with closing(sqlite3.connect(source)) as copy:
             db.backup(copy)
             assert copy.execute('PRAGMA journal_mode=DELETE').fetchone() == ('delete',)
+            if wal:
+                assert copy.execute('PRAGMA journal_mode=WAL').fetchone() == ('wal',)
+                assert copy.execute('PRAGMA wal_autocheckpoint=0').fetchone() == (0,)
+                copy.execute('PRAGMA synchronous=FULL')
             with copy:
                 updated = copy.execute('UPDATE sync_entries SET status=1, last_synchronized_at_utc=?, '
                                        'tombstone_expires_at_utc=? WHERE relative_path=? AND asset_id=?',
                                        (MARKED, expires, NAME, 'remote-id'))
                 assert updated.rowcount == 1
                 assert copy.execute('UPDATE sync_account_status SET last_successful_sync_utc=?', (MARKED,)).rowcount == 1
+            if wal:
+                # Freeze a committed family while the only connection is idle, before close checkpoints it.
+                copy_database(source, donor)
     old = mapping(donor/'sync-state.db')
     assert old == ((NAME, 'remote-id', 'Summer', 1, expires, MARKED), MARKED)
+    evidence = {}
+    if wal:
+        main, clock = mapping(donor/'sync-state.db', main_only=True)
+        assert main[:5] == (NAME, 'remote-id', 'Summer', 0, None) and clock > MARKED
+        family = database_family(donor)
+        assert set(family) == {'sync-state.db', 'sync-state.db-wal', 'sync-state.db-shm'}
+        assert family['sync-state.db-wal']['size'] > 32 and family['sync-state.db-shm']['size'] >= 96
+        evidence['walImport'] = dict(donor=family, mainStatus=main[3], mainClock=clock,
+                                     committedStatus=old[0][3], committedClock=old[1])
     original.rename(home/'former.jpg')
     original.write_bytes(flow.NEW)
     peer.assets['remote-id']['trashed'] = True
@@ -103,6 +135,12 @@ def trial(home, worker, peer, *, save, extra_tick, control, intervention, interr
     active = profile/'active'
     database = active/'sync-state.db'
     staged = result['importedProfile']['stagedDatabase']
+    if wal:
+        copied = database_family(active)
+        assert set(copied) == set(staged) == {'sync-state.db'}, copied
+        assert copied['sync-state.db'] != family['sync-state.db']
+        assert mapping(database, main_only=True) == old
+        evidence['walImport']['staged'] = copied
     draft = call('describe')
     assert draft['localization']['language'] == 'en' and not any((profile/'backups').iterdir())
     if save:
@@ -156,7 +194,7 @@ def trial(home, worker, peer, *, save, extra_tick, control, intervention, interr
     return dict(preScanSave=save, lifetimeTicks=1200000000 + int(extra_tick), scans=summaries,
                 heldAsInterruptedRemoval=blocked, uploadedBodies=len(peer.uploads),
                 initialMappingCheckpoint=checkpoint, intervention=intervention,
-                donorPreserved=True, replacementPreserved=True, databaseBytesMatchedBeforeScan=True)
+                donorPreserved=True, replacementPreserved=True, databaseBytesMatchedBeforeScan=True, **evidence)
 
 
 if __name__ == '__main__':
