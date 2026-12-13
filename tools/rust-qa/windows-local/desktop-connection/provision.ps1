@@ -90,7 +90,7 @@ try {
         }
         [IO.File]::WriteAllText((Join-Path $capture 'standard.sid'), $user.SID.Value)
         $recorder = New-ScheduledTaskAction -Execute 'C:\ifw-runtime\python.exe' -WorkingDirectory $capture -Argument '-X utf8 -IB C:\ifw-runtime\budget-etw\etw_controller.py'
-        $deadline = New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Minutes 25)
+        $deadline = New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Minutes 210)
         Register-ScheduledTask -TaskName IFWProductBudgetETW -Action $recorder -Trigger $logon -Principal $system -Settings $deadline | Out-Null
     }
     if (Test-Path -LiteralPath (Join-Path $PSScriptRoot 'install_vc_runtime.ps1')) {

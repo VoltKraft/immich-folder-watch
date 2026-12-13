@@ -1,4 +1,5 @@
 """Replay native streaming ledgers without a Windows installation or a real file corpus."""
+from contextlib import nullcontext
 from hashlib import sha256
 import json
 import os
@@ -10,7 +11,7 @@ import sys
 import tempfile
 from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 
 HERE = Path(__file__).resolve().parent
@@ -19,7 +20,8 @@ S = O.SCANS
 POLICY = O.rules()
 NATIVE = SimpleNamespace(**runpy.run_path(str(O.QA / 'windows-performance/native.py')))
 with patch.dict(sys.modules, {'native': NATIVE}):
-    coverage = runpy.run_path(str(O.QA / 'windows-inventory/scan.py'))['coverage']
+    SCAN = SimpleNamespace(**runpy.run_path(str(O.QA / 'windows-inventory/scan.py')))
+    coverage = SCAN.coverage
 
 
 def fixture(text):
@@ -50,6 +52,77 @@ def replay(data):
 
 
 class ActiveInventory(unittest.TestCase):
+    def test_wpf_progress_counts_only_the_exact_complete_product_records(self):
+        logs = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        media = Path(r'C:\ifw-ui\ifw-rw02-1234\files')
+        marker = f'worker: Persistent reconciliation for uploadNew queued 0 changed file(s) from {media}.'
+        log = logs/'worker.log'
+        log.write_bytes(('Folder watcher started with 1 source(s).\r\n' + marker + '\r\n'
+                         + marker.replace('queued 0', 'queued 1') + '\r\n'
+                         + marker.replace('1234', '5678') + '\r\n' + marker).encode())
+        first = S.log_diagnostics(SCAN, logs, media)
+        self.assertTrue(first['watcherStarted'] and first['unterminated'])
+        self.assertEqual((first['reconciliationMentions'], first['matchingReconciliations']), (4, 1))
+        with log.open('ab') as stream:
+            stream.write(b'\r\n')
+        self.assertEqual(S.log_diagnostics(SCAN, logs, media)['matchingReconciliations'], 2)
+        log.write_text('Initial scan failed for source private-folder.\n')
+        failed = S.log_diagnostics(SCAN, logs, media)
+        self.assertTrue(failed['scanFailed'])
+        self.assertNotIn('private-folder', str(failed))
+        with self.assertRaisesRegex(ValueError, 'unsuccessful reconciliation'):
+            SCAN.completion_count(S.wpf_log(logs), 'wpf', media)
+
+    def test_observation_deadline_drains_and_records_partial_progress(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        logs = root/'engine-logs'
+        logs.mkdir()
+        (logs/'worker.log').write_text('Folder watcher started with 1 source(s).\n')
+        area = root/'scan'
+        etl = root/'trace'
+        etl.write_bytes(b'ETL')
+        recorder = SimpleNamespace(**runpy.run_path(str(HERE/'etw_client.py')))
+        order = []
+
+        def finish():
+            order.append('finish')
+            (area/'files.log').write_text('READY 12 wpf\nCOUNTS 1013 3040 0 0 0 0 0 0\n'
+                                          'D 0 0 50 1000\nD 0 1 124 13\nCOMPLETE\n')
+            return etl
+
+        self.enterContext(patch.dict(recorder.recording.__wrapped__.__globals__,
+                                    start=lambda *args: finish, release=lambda: order.append('release')))
+        window, api, rec, native = Mock(), Mock(), Mock(), Mock()
+        window.visible.side_effect = [43, None]
+        window.close.side_effect = lambda: order.append('window')
+        api.machine.return_value = (0x8664, 0x8664)
+        api.process_identity.return_value = 10
+        api.job_pids.return_value = [12]
+        api.clock.return_value = 100
+        native.owned_wpf_profile.return_value = nullcontext(root)
+        rec.await_value.side_effect = lambda callback, message: callback()
+        fixture = SimpleNamespace(Windows=lambda pid: window)
+        observer = Mock()
+        observer.known_folders.return_value = ()
+        observer.launch.return_value = (SimpleNamespace(pid=12, _handle=99), 7, 1)
+        clock = Mock()
+        # A first response after 120 seconds must still be recorded. Fail at the
+        # original 480-second bound while the inventory has no completion line.
+        clock.monotonic.side_effect = [0, 121, 480]
+        report = {}
+        with patch.dict(S.capture.__globals__, time=clock, other_operations=lambda *args: 3200):
+            with self.assertRaisesRegex(ValueError, 'observation deadline'):
+                S.capture(observer, (rec, native, fixture, SCAN), api, recorder, None, 'wpf',
+                          root/'wpf', area, 'fixture', 'fixture', report)
+        clock.sleep.assert_called_once_with(.025)
+        self.assertEqual(order, ['finish', 'release', 'window'])
+        self.assertEqual(report['phase'], 'first inventory')
+        self.assertEqual(report['observationFailure']['requestCount'], 1)
+        self.assertEqual(report['observationFailure']['wpf']['matchingReconciliations'], 0)
+        self.assertEqual(report['diagnosticTrace']['files'], [1013, 0])
+        self.assertEqual(report['diagnosticTrace']['completeDirectories'], [1, 0])
+        self.assertNotIn('ledger', report)
+
     def test_exact_streaming_coverage(self):
         text = ledger()
         self.assertEqual(sha256(text.encode()).hexdigest(), S.SELFTEST_SHA)
@@ -122,7 +195,7 @@ class ActiveInventory(unittest.TestCase):
         result['budgetSha256'] = sha256(O.encoded(result['budget'])).hexdigest()
         result.update(O.comparison(result, POLICY))
         self.assertEqual(result['status'], 'within-limits')
-        self.assertLess(len(O.encoded(result)), 655360)
+        self.assertLess(len(O.encoded(result)), O.REPORT_LIMIT)
         O.verify(inputs, desktop, result)
         result['controller']['session'] = 1
         with self.assertRaisesRegex(ValueError, 'controller identity'):

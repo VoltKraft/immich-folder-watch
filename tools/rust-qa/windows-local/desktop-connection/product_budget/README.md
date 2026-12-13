@@ -58,6 +58,12 @@ the standard test account.
 A partial comparison or measured excess makes the supervisor fail after
 normal shutdown.
 
+Allow up to 240 minutes for setup and the complete guest run. An outer
+supervisor can use `RuntimeMaxSec=250min` to leave shutdown margin. The
+200-minute observer limit covers six idle runs, six two-pass recordings,
+three Rust baselines, decoding and removal of the shared corpus. These
+ceilings apply only to `product-budget`. They do not set sample duration.
+
 ## Active scan coverage
 
 The [historical file observer](../../../windows-inventory/file-observer.cpp)
@@ -73,6 +79,27 @@ reconciliation log entries bound its two inventories. For Rust, the
 observer waits for a quiet interval after the initial uploadNew baseline
 and records the next two periodic passes by the original worker. Process
 I/O counters select recording boundaries. The ETL proves coverage.
+
+The [WPF worker](../../../../../src/ImmichFolderWatch.Core/Services/FolderWatchWorker.cs)
+calls `ReconcileExistingFilesAsync` twice on startup, with a remote pull
+between the calls. The [original reader](../../../windows-inventory/scan.py)
+counts complete lines ending in
+`: Persistent reconciliation for uploadNew queued 0 changed file(s) from <media>.`
+for the exact synthetic directory. A failed initial scan invalidates the run.
+Use the original independent 480-second allowance for each inventory, also
+for the preliminary Rust baseline. Keep the 16,000-response ceiling and
+the 25 ms delay after each response. These limits do not alter the WPF
+medians or the Rust budget.
+
+The earlier `win-budget-04` report on `77569b9f` ended in
+`wpf-0-scan` during the first inventory. It retained the first idle
+sample and no scan metric. Its 120-second observation loop did not save
+the log counts or distinguish a deadline from the response cap. For a
+failed observation, inspect `observationFailure` under the affected
+trial's `scan` for the request count, QPC tick, process operations and
+WPF marker counts. When the original recorder can finish, `diagnosticTrace`
+also shows partial file counts per sweep. These diagnostics cannot qualify
+a scan. The report excludes raw application logs.
 
 The [streaming decoder](../../../windows-inventory/StreamDecoder.cs)
 compiles with the guest's x64 .NET Framework compiler and first checks its

@@ -993,14 +993,21 @@ def require_combined_checks(inputs, stats):
         raise RuntimeError('Missing or failed NTFS uploadNew replacement comparison.')
 
 
-def serial_records(root):
+def serial_records(root, trial=None):
     log = root/'serial.log'
     if not log.exists():
         return
+    limit = 3*MIB if trial == 'product-budget' else MIB
     with log.open('rb') as port:
-        raw = port.read(1024*1024+1)
-    if len(raw) > 1024*1024:
+        raw = port.read(limit+1)
+    if len(raw) > limit:
         raise RuntimeError('Unexpected serial output length.')
+    if len(raw) > MIB:
+        # Only the single, possibly still arriving, budget result gets more room.
+        before, marker, tail = (b'\n' + raw).partition(b'\nIFW-DESKTOP RESULT ')
+        after = tail.partition(b'\n')[2]
+        if not marker or len(before) + len(after) > MIB or b'IFW-DESKTOP RESULT ' in after:
+            raise RuntimeError('Unexpected non-budget serial output length.')
     for line in raw.split(b'\n')[:-1]:
         marker, _, value = line.strip(b'\r').partition(b' ')
         if marker == b'IFW-DESKTOP':
@@ -1049,6 +1056,8 @@ def check_budget_install(inputs, stats):
 
 def save_result(output, inputs, stats, details):
     payload = base64.b64decode(details, validate=True)
+    if inputs['trial'] == 'product-budget' and len(payload) > 2*MIB:
+        raise ValueError('Unexpected product budget result length.')
     result = json.loads(payload)
     if inputs['trial'] == 'smb-loopback':
         native = output/'native-com1-result.json'
@@ -1391,7 +1400,7 @@ def observe(root, output, iso, inputs, stats, requested, backend, console_login=
                     stats['reserveWatcherExit'] = guard.returncode
                     if guard.returncode or not exited(pid):
                         raise RuntimeError('The independent resource monitor stopped or reached its reserve.')
-                for phase, details in serial_records(root):
+                for phase, details in serial_records(root, inputs['trial']):
                     if phase == b'RELOGIN' and console_login and not stats.get('reloginRequested'):
                         stats['reloginRequested'] = json.loads(details)
                         write_json(output/'relogin-requested.json', stats['reloginRequested'])
@@ -1597,7 +1606,10 @@ def observe(root, output, iso, inputs, stats, requested, backend, console_login=
                         raise RuntimeError(stats.get('productBudgetError') or stats.get('rdpError', 'The guest exited before producing the UI result.'))
                     return
                 limit = 50*60 if inputs['trial'] in DEFERRED_OBSERVERS else 35*60
-                if 'syncInventoryControl' in inputs:
+                if inputs['trial'] == 'product-budget':
+                    # The 200-minute desktop observer starts only after Windows setup.
+                    limit = 240*60
+                elif 'syncInventoryControl' in inputs:
                     limit = 75*60
                 if elapsed >= limit or (stop and time.monotonic()-stop>105):
                     raise TimeoutError('The bounded setup or shutdown time expired.')
@@ -1688,7 +1700,7 @@ def observe(root, output, iso, inputs, stats, requested, backend, console_login=
         stats['elapsedSeconds'] = round(time.monotonic()-started,1)
         if not stats.get('uiResultAccepted') and 'productBudgetAccepted' not in stats:
             try:
-                for phase, details in serial_records(root):
+                for phase, details in serial_records(root, inputs['trial']):
                     if phase == b'READY':
                         stats['desktop'] = json.loads(details)
                     if phase == b'RESULT':

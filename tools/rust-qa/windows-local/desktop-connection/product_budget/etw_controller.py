@@ -134,7 +134,8 @@ def drain(helper, command, folder, etl, name):
     """Match the pinned observer's own --stop-owned GUID and absolute path rules."""
     try:
         helper.stdin.close()
-        helper.wait(timeout=120)
+        # Match the original inventory recorder's native stop and decode allowance.
+        helper.wait(timeout=240)
     finally:
         if helper.poll() is None:
             helper.kill()
@@ -167,9 +168,14 @@ def recording(kind, pid, corpus, check):
                 check()
             finally:
                 drain(helper, command, folder, etl, name)
-        require(helper.returncode == 0 and 0 < log.stat().st_size <= 16 * 1024**2
-                and 0 < etl.stat().st_size <= (32 if kind == 'present' else 3072) * 1024**2,
-                'ETW capture failed or outside limits')
+        size = etl.stat().st_size if etl.exists() else 0
+        if helper.returncode or not 0 < log.stat().st_size <= 16 * 1024**2 or not 0 < size <= (
+                32 if kind == 'present' else 3072) * 1024**2:
+            with log.open('rb') as src:
+                status = re.search(rb'(?m)^(?:TRACE_ERROR|DECODE_ERROR|ENABLE_ERROR)(?: [0-9]+){1,4}\r?$',
+                                   src.read(512))
+            code = status[0].decode('ascii').strip() if status else 'no recorder code'
+            raise RuntimeError(f'ETW capture failed or outside limits: exit={helper.returncode} bytes={size} {code}')
         lines = log.read_bytes().decode('ascii').splitlines()
         require(lines[0] == ready and lines[-1] == 'COMPLETE', 'Incomplete ETW log')
     except BaseException:
@@ -242,9 +248,9 @@ def main():
         finally:
             marker.unlink()
         with wire:
-            # The observer also prepares the 100,000-file tree and validates
-            # its decoder. The complete task has a separate 25-minute limit.
-            wire.settimeout(480)
+            # READY to FINISH includes the suspended GUI's first window and two
+            # independent 480-second inventories. The task has a separate limit.
+            wire.settimeout(1080)
             with wire.makefile('rwb') as stream:
                 try:
                     serve(stream, nonce, standard)

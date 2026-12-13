@@ -155,6 +155,38 @@ class ProductBudget(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, status):
                     install.require_combined_checks(self.inputs, stats)
 
+    def test_only_the_budget_result_can_exceed_the_ordinary_serial_limit(self):
+        serial = self.root/'serial.log'
+        serial.write_bytes(b' ' * install.MIB)
+        self.assertEqual(list(install.serial_records(self.root)), [])
+        serial.write_bytes(b' ' * (install.MIB + 1))
+        for mode in ('product-budget', 'guided-repeat'):
+            with self.assertRaisesRegex(RuntimeError, 'serial output length'):
+                list(install.serial_records(self.root, mode))
+        prefix = b'IFW-DESKTOP RESULT '
+        serial.write_bytes(prefix + b'A' * (3 * install.MIB - len(prefix)))
+        # A partial line remains unread until the terminating newline arrives.
+        self.assertEqual(list(install.serial_records(self.root, 'product-budget')), [])
+        with self.assertRaisesRegex(RuntimeError, 'serial output length'):
+            list(install.serial_records(self.root, 'guided-repeat'))
+        with serial.open('ab') as stream:
+            stream.write(b'\n')
+        with self.assertRaisesRegex(RuntimeError, 'serial output length'):
+            list(install.serial_records(self.root, 'product-budget'))
+
+    def test_native_report_boundary_still_runs_host_verification(self):
+        raw = json.dumps(self.result).encode().ljust(2 * install.MIB)
+        serial = self.root/'serial.log'
+        serial.write_bytes(b'IFW-DESKTOP RESULT ' + base64.b64encode(raw) + b'\r\n')
+        (phase, details), = install.serial_records(self.root, 'product-budget')
+        self.assertEqual(phase, b'RESULT')
+        install.save_result(self.root, self.inputs, self.stats, details)
+        self.verify.assert_called_once_with(self.inputs, self.desktop, self.result)
+        self.assertEqual((self.root/'native-com1-result.json').read_bytes(), raw)
+        with self.assertRaisesRegex(ValueError, 'result length'):
+            install.save_result(self.root, self.inputs, self.stats, base64.b64encode(raw + b' '))
+        self.verify.assert_called_once()
+
 
 if __name__ == '__main__':
     unittest.main()

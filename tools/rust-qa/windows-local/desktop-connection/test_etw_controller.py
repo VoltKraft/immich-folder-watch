@@ -129,9 +129,43 @@ class EtwController(unittest.TestCase):
         self.assertEqual(replies[:2]+replies[3:], [b'OPEN', b'READY', b'RELEASED', b'CLOSED'])
         self.assertRegex(replies[2], rb'^[0-9a-f]{32}$')
         proc.stdin.close.assert_called_once()
+        proc.wait.assert_called_once_with(timeout=240)
         folder = self.home/replies[2].decode()
         self.assertEqual(confirm.call_args.args[0],
                          [self.home/'present.exe', '--stop-owned', folder/'subject.etl', 'IFW-RW02-'+folder.name])
+        self.assertEqual(list(self.home.iterdir()), [])
+
+    def test_failed_inventory_stops_and_releases_before_close(self):
+        folder = self.home/TAG
+        folder.mkdir()
+        (folder/'output.log').write_bytes(b'READY 42 wpf\r\nCOMPLETE\r\n')
+        (folder/'files.etl').write_bytes(b'ETL')
+        stream = io.BytesIO(f'READY\n{TAG}\nRELEASED\nCLOSED\n'.encode())
+        wire, diagnostic = Mock(), Mock()
+        with patch.object(client, 'SESSION', (wire, stream)):
+            with self.assertRaisesRegex(TimeoutError, 'inventory'):
+                with client.recording('wpf', 42, self.home, MEDIA, diagnostics=diagnostic):
+                    raise TimeoutError('inventory')
+            diagnostic.assert_called_once_with(folder/'files.etl')
+            client.close()
+        self.assertEqual([call.args[0] for call in wire.sendall.call_args_list],
+                         [f'wpf 42 {TAG}\n'.encode(), b'FINISH\n', b'RELEASE\n', b'CLOSE\n'])
+
+    def test_failed_decoder_releases_the_completed_trace_without_a_second_stop(self):
+        stop, release, diagnostic = Mock(return_value=self.home/'trace'), Mock(), Mock()
+        with patch.object(client, 'start', return_value=stop), patch.object(client, 'release', release):
+            with self.assertRaisesRegex(ValueError, 'decoder'):
+                with client.recording('rust', 42, self.home, MEDIA, diagnostics=diagnostic) as finish:
+                    finish()
+                    raise ValueError('decoder')
+        stop.assert_called_once_with()
+        release.assert_called_once_with()
+        diagnostic.assert_not_called()
+
+    def test_trace_loss_preserves_native_numeric_diagnosis_without_publication(self):
+        self.fake_recorder(b'READY\r\nTRACE_ERROR 0 0 1 4\r\n', 4)
+        with self.assertRaisesRegex(RuntimeError, 'exit=4 bytes=3 TRACE_ERROR 0 0 1 4'):
+            self.serve(f'OPEN {NONCE}\npresent 112\nFINISH\n')
         self.assertEqual(list(self.home.iterdir()), [])
 
     def test_disconnect_and_invalid_requests_drain_without_publication(self):

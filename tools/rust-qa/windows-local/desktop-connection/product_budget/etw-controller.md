@@ -39,15 +39,28 @@ COMPLETE. The client closes its ETL readers before requesting removal.
 The controller removes its own named files and confirms cleanup before
 the next sample. On disconnect it drains the recorder and checks its own
 session by GUID and ETL path. A refused StartTrace owns no session.
-The one-shot task times out after 25 minutes. The desktop observer retains
-its 20-minute limit.
+If an observation times out, the client requests FINISH and RELEASE while
+the observed job is still held. Only then does it close the connection.
+This keeps a failed inventory from turning into a missing trace stop.
+Native trace failures include the recorder exit status, ETL byte count
+and numeric error codes when available.
+
+The controller allows 1,080 seconds between requests. The interval from
+READY to FINISH includes the suspended WPF startup and two independently
+bounded 480-second inventories. As in the original file capture, allow
+240 seconds to drain and decode the native trace. The client waits up to
+300 seconds for a reply, including the owned-session stop check. The
+separate Rust streaming decoder also has a 240-second limit. The one-shot
+task expires after 210 minutes, ten minutes beyond the desktop observer's
+limit. The recorder still limits a file trace to 3,072 MiB.
 
 Three WPF trials precede three Rust trials. An unavailable decoder or
 insufficient space can leave all six file measurements open. Switching to
-Rust with a partial WPF scan series is refused. The existing serial log
-limit stays at 1 MiB. Only this trial allows a decoded report up to
-640 KiB for the six inventory ledgers. ETL files stay on the disposable
-guest disk.
+Rust with a partial WPF scan series is refused. Only this trial allows a
+decoded report up to 2 MiB to preserve all six inventory ledgers and
+response timelines. Its serial log is bounded to 3 MiB including base64.
+The host still enforces the 1 MiB limit outside that single result and
+on all other trials. ETL files stay on the disposable guest disk.
 
 ## Portable checks
 

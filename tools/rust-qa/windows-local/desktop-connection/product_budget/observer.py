@@ -24,6 +24,7 @@ HERE = Path(__file__).resolve().parent
 QA = HERE / 'qa' if (HERE / 'qa').is_dir() else HERE.parents[2]
 GUI, WORKER = 'immich-folder-watch.exe', 'immich-folder-watch-worker.exe'
 WPF = 'ImmichFolderWatch.exe'
+REPORT_LIMIT = 2 * 1024**2
 SCANS = SimpleNamespace(**runpy.run_path(str(HERE / 'scan_product.py')))
 METRICS_SHA = '2948799951833951e4b4def079c31854df09a48ce9d568f9ae553e3ce94f4093'
 HELPERS = ('windows-local/performance_guest.py', 'windows-desktop/win32.py', 'observe-windows-gui.py',
@@ -388,7 +389,7 @@ def trial(modules, api, subject, image, area, endpoint, sid, client, waits):
                 api.activate_wpf(sid, proc.pid)
         check(all(api.machine(handle) == (0x8664, 0x8664) for handle in required.values()), 'Emulated subject')
         tree = rec.SubjectTree(api, stack, job, required)
-        finish = client.start('present', proc.pid, area)
+        finish = stack.enter_context(client.recording('present', proc.pid, area))
         trace = area / 'present.log'
 
         def transition(action):
@@ -429,7 +430,6 @@ def trial(modules, api, subject, image, area, endpoint, sid, client, waits):
                 transition(action)
                 time.sleep(.1)
         finish()
-        client.release()
         row['calibration'] = controls
         row['members'] = {str(pid): record for pid, record in tree.records.items()}
         _, row['presentation'] = rec.present_counts(trace.read_text(errors='replace'), spans, controls, api.frequency)
@@ -604,13 +604,14 @@ def main():
             earlier = error.__context__
             report['priorError'] = f'{type(earlier).__name__}: {earlier}'[:500]
     payload = encoded(report)
-    if len(payload) > 655360:
+    if len(payload) > REPORT_LIMIT:
         report.update(status='error', error=f'{len(payload)} bytes exceed the COM1 evidence limit')
         for rows in report.get('trials', {}).values():
             for row in rows:
-                row.get('scan', {}).pop('ledger', None)
+                for field in ('ledger', 'requests'):
+                    row.get('scan', {}).pop(field, None)
         payload = encoded(report)
-    check(len(payload) <= 655360, 'Diagnostic result exceeds the COM1 evidence limit')
+    check(len(payload) <= REPORT_LIMIT, 'Diagnostic result exceeds the COM1 evidence limit')
     with args.output.open('xb') as output:
         output.write(payload)
 

@@ -257,7 +257,8 @@ try {
         $stdout = $process.StandardOutput.ReadToEndAsync()
         $stderr = $process.StandardError.ReadToEndAsync()
         $timeout = if ($job.mode -in 'prototype-msi','installed-cutover','ntfs-unlink') { 1500000 }
-                   elseif ($job.mode -in 'product-budget','smb-loopback') { 1200000 }
+                   elseif ($job.mode -ceq 'product-budget') { 200 * 60 * 1000 }
+                   elseif ($job.mode -eq 'smb-loopback') { 1200000 }
                    elseif ($job.syncInventoryControl) { 3300000 }
                    elseif ($job.mode -in 'real-immich','real-immich-https','real-immich-video','guided-handover','guided-return','guided-repeat','three-folders','album-selection','cleanup-permissions','offline-membership','membership-interruption','offline-connection','upload-new-in-place') { 900000 }
                    else { 360000 }
@@ -374,8 +375,8 @@ try {
             $port.WriteLine('IFW-DESKTOP MSI '+$receipt)
         }
     }
-    # Six complete inventory timing ledgers travel inside the existing 1 MiB serial cap.
-    $resultLimit = if ($job.mode -ceq 'product-budget') { 655360 } else { 131072 }
+    # Keep every recorded response and all six inventory ledgers in the budget trial.
+    $resultLimit = if ($job.mode -ceq 'product-budget') { 2MB } else { 131072 }
     if ($bytes.Length -gt $resultLimit) { throw 'Unexpected UI result size.' }
     if ($job.albumControl) {
         $albumBytes = [IO.File]::ReadAllBytes([IO.Path]::ChangeExtension($output, 'albums.json'))

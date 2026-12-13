@@ -14,6 +14,9 @@ import zlib
 
 SOURCE = 'windows-inventory/StreamDecoder.cs'
 SELFTEST_SHA = '01809ef44b782c5f8c863d725e0d0e223d0715b8f4ef5ec5f7ace34c4afb1e44'
+# The original windows-inventory/scan.py gives each reconciliation its own deadline.
+PASS_SECONDS = 480
+MAX_REQUESTS = 16000
 
 
 def require(ok, message):
@@ -158,6 +161,36 @@ def other_operations(api, native, handle):
     return counters[2]
 
 
+def wpf_log(logs):
+    return ''.join(path.read_text(encoding='utf-8', errors='replace') for path in sorted(logs.glob('*.log')))
+
+
+def log_diagnostics(scan, logs, media):
+    """Classify failed observations without returning settings or application log contents."""
+    rows = wpf_log(logs)
+    evidence = dict(logFiles=len(list(logs.glob('*.log'))), characters=len(rows),
+                    watcherStarted='Folder watcher started with 1 source(s).' in rows,
+                    scanFailed='Initial scan failed for source' in rows,
+                    reconciliationMentions=rows.count('Persistent reconciliation for '),
+                    unterminated=bool(rows and not rows.endswith('\n')))
+    if not evidence['scanFailed']:
+        evidence['matchingReconciliations'] = scan.completion_count(rows, 'wpf', media)
+    return evidence
+
+
+def trace_diagnostics(etl, log):
+    """Partial recorder counts are diagnostic only. Never hand these to coverage()."""
+    files = [0, 0]
+    complete = [0, 0]
+    rows = log.read_text(encoding='ascii').splitlines()
+    for row in rows:
+        if row.startswith('D '):
+            _, sweep, directory, tick, count = row.split()
+            files[int(sweep)] += int(count)
+            complete[int(sweep)] += int(count) == 1000
+    return dict(etlBytes=etl.stat().st_size, summary=rows[:2], files=files, completeDirectories=complete)
+
+
 def wait_quiet(api, native, handle, baseline, until, check_alive, respond=None):
     """Choose capture boundaries only. The ETL must separately prove every file in both passes."""
     def cpu():
@@ -241,22 +274,40 @@ def capture(o, modules, api, client, reader, subject, image, area, endpoint, sid
             result['phase'] = 'baseline'
             visible(True)
             reopen = o.rust_open(native, api, windows, proc.pid, sid, stack)
-            baseline = wait_quiet(api, native, handle, 0, time.monotonic() + 120, alive)
+            baseline = wait_quiet(api, native, handle, 0, time.monotonic() + PASS_SECONDS, alive)
             result['baselineOperations'] = baseline
         else:
             def reopen():
                 api.activate_wpf(sid, proc.pid)
         result['phase'] = 'attach'
-        finish = client.start(subject, target, area, media)
+        requests = []
+
+        def partial(etl):
+            result['diagnosticTrace'] = trace_diagnostics(etl, area / 'files.log')
+
+        trace_scope = stack.enter_context(ExitStack())
+        finish = trace_scope.enter_context(client.recording(subject, target, area, media, diagnostics=partial))
+
+        def on_error(error_type, error, tb):
+            if error_type is not None and 'completedQpc' not in result:
+                details = result['observationFailure'] = dict(requestCount=len(requests), passLimitSeconds=PASS_SECONDS)
+                try:
+                    details.update(qpc=api.clock(), otherOperations=other_operations(api, native, handle))
+                    if not rust:
+                        details['wpf'] = log_diagnostics(scan, logs, media)
+                except Exception as diagnostic:
+                    error.add_note('Inventory diagnostic: ' + str(diagnostic)[:200])
+
+        stack.push(on_error)
         if not rust:
             api.resume_owned_process(proc.pid)
         window = visible(True)
-        requests = []
-        deadline = time.monotonic() + 120
+        deadline = time.monotonic() + PASS_SECONDS
 
         def respond():
             nonlocal window
-            require(time.monotonic() < deadline and len(requests) < 16000, 'Exceeded inventory observation budget')
+            require(time.monotonic() < deadline, 'First inventory exceeded its observation deadline')
+            require(len(requests) < MAX_REQUESTS, 'First inventory reached the response limit')
             issued = api.clock()
             if len(requests) % 2:
                 reopen()
@@ -269,8 +320,7 @@ def capture(o, modules, api, client, reader, subject, image, area, endpoint, sid
 
         def reconciliations():
             alive()
-            rows = ''.join(path.read_text(encoding='utf-8', errors='replace') for path in sorted(logs.glob('*.log')))
-            return scan.completion_count(rows, 'wpf', media)
+            return scan.completion_count(wpf_log(logs), 'wpf', media)
 
         result['phase'] = 'first inventory'
         if rust:
@@ -279,12 +329,13 @@ def capture(o, modules, api, client, reader, subject, image, area, endpoint, sid
             while not reconciliations():
                 respond()
         first = api.clock()
+        result['firstCompletedQpc'] = first
         result['phase'] = 'second inventory'
         if rust:
-            wait_quiet(api, native, handle, baseline, deadline, alive)
+            wait_quiet(api, native, handle, baseline, time.monotonic() + PASS_SECONDS, alive)
         else:
             result['reconciliations'] = rec.await_value(lambda: (n if (n := reconciliations()) >= 2 else None),
-                                                        'Missing WPF second reconciliation', timeout=120, delay=.025)
+                                                        'Missing WPF second reconciliation', timeout=PASS_SECONDS, delay=.025)
         result['completedQpc'] = [first, api.clock()]
         result['phase'] = 'trace finalization'
         etl = finish()
@@ -307,12 +358,12 @@ def capture(o, modules, api, client, reader, subject, image, area, endpoint, sid
             if rust:
                 result['phase'] = 'streaming decode'
                 decoded = subprocess.run([reader, str(target), etl, media], cwd=area, capture_output=True,
-                                         timeout=120, creationflags=subprocess.CREATE_NO_WINDOW)
+                                         timeout=240, creationflags=subprocess.CREATE_NO_WINDOW)
                 require(decoded.returncode == 0, decoded.stderr.decode(errors='replace')[:500])
                 trace = decoded.stdout.decode('ascii').replace('\r\n', '\n')
             result.update(ledger=pack(trace), ledgerSha256=hashlib.sha256(trace.encode('ascii')).hexdigest())
         finally:
-            client.release()
+            trace_scope.close()
         result['phase'] = 'qualification'
         metrics, result['coverage'] = validate(result, subject, api.frequency, scan.coverage, rec.p95)
         result['phase'] = 'qualified'
