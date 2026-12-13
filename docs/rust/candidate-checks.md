@@ -247,6 +247,15 @@ database contents and raw desktop recordings out of issue reports.
 
 ## Windows x64
 
+For [e1b3b728](candidate-artifacts.md#seven-upstream-files-at-e1b3b728)
+use the [0.2.2099 predecessor](candidate-artifacts.md#localized-diagnostics-at-982ec3a9)
+for 0.2.2105. Repeat with standalone 0.1.4 in a separate guest. The
+host verifier matched both pairs to the new portable ZIP. Check both
+repairs, refusal while either process is running, the normal upgrade
+after Quit and the retained history after removal. Keep the
+[offline MSI comparison](../../tools/rust-qa/prototype/msi/offline-msi.md#preparation-at-e1b3b728)
+separate from these two trials.
+
 For [fea47882](candidate-artifacts.md#direct-folder-history-at-fea47882),
 use 0.2.2079 from [6d89e7d4](candidate-artifacts.md#tray-restart-and-quit-at-6d89e7d4)
 as the predecessor for 0.2.2091. Repeat with standalone 0.1.4 on a

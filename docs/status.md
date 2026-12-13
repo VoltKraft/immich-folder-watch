@@ -5145,6 +5145,44 @@ and a binary comparison are separate checks.
 | `compiler-kit-01.json` | `61ab892c941ea05ac96885064f0856f721c307cef0f6a08ae30a9403d77df1d9` |
 | `ntfs-inputs-01.json` | `e54059aa29bdd955dfb92d3086796091d96b7b1bb8a5bf259ee9da602cb078eb` |
 
+### Package inputs and large folders at e1b3b728
+
+The [20 archives](rust/candidate-e1b3b728.sha256) matched Actions.
+The x64 embedded fonts, four notice inventories and eight compiler
+lists passed comparison. All eight license lists and duplicate reports
+matched the [reviewed parent requirements](../tools/rust-qa/prototype/offline/duplicate-versions.md)
+at `473eca1e`. All 39 warnings across 14 names remain visible.
+The sole metadata difference in each worker was the `source_rebind`
+test target. There are still 271 open Cargo records with 1,188 distinct
+excerpts from 1,982 files. Matching files does not conclude an SPDX review.
+
+Both x64 MSI input pairs passed host verification against the new
+0.2.2105 ZIP. The independently linked guard matched the archived
+package's Binary stream. Two preparations of the
+[offline DVD](../tools/rust-qa/prototype/msi/offline-msi.md#preparation-at-e1b3b728)
+matched. The preparation step did not start a guest. Windows guest
+checks for both upgrade paths and the offline build remain open.
+
+Six Linux x64 large-folder trials passed under a separate UID. They
+included a filtered source and a fully eligible source with 100,001
+entries each, reopening existing history, the bidirectional inventory
+and two upload-new cases with a 100,000-entry baseline. Nine native
+watcher tests passed including open writers, cleanup retry, remote
+polling, final inventory and replacement of a pending file.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `package-fonts-01.json` | `80ccac7ab977a5d7f2d98af58bfb8554c22175f0b7d38228e0a69692add81487` |
+| `notice-files-01.json` | `e46da8169f445fa3ea9a3645a891a7c121def44d1a858a0e9c54679c105bc201` |
+| `notice-reference-01/index.json` | `48e5e0c6bb2515b588ff29e801c0fa3681f7ddf990df8036c84d622e6931b540` |
+| `notice-reference-01/matches.json` | `c3ac990e835b3cdcd2f85823a2bb90761bdfcf3ec7fbc93b15d7addd4032daaf` |
+| `deny-repeat/evidence.sha256` | `3c1b7188f29ab74ad2463e788153941327fedc1c3fca7ace7da521553312dee5` |
+| `msi-pair-01.json` | `efebe2c962deb189f34f2be48475290968bbeff963d9a794ad7b2df081919e7d` |
+| `guard-relink-01/process-guard.dll` | `4eae4154cf01481a9766a5321586518693f133ecf2b3701dc359f282aa3200fe` |
+| `msi-control-prep/media-verification.json` | `0717ad6579fb035b43c85bf7e074e429347314fa2b1232c61b7a864a325dcf0e` |
+| `large-uid-01/evidence.sha256` | `7111d7e464b34e21af2b5e0369f33a3299846092ceed1075259878b8220c91f3` |
+| `watch-uid-01/evidence.sha256` | `2e47a81b29e4495b8e0bfbfcca9b318a2d0d434e83b7684852737bd6d950be6d` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`
