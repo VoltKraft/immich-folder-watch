@@ -74,11 +74,14 @@ def donor(root, archive, prefix, snapshot, incomplete):
     assert set(expected) == set(TABLES)
     assert len(expected['sync_entries']) == (2 if snapshot == 'restarted-shipping' else 1)
     assert len(expected['sync_account_status']) == 1
-    return source, expected
+    with closing(sqlite3.connect(reference.as_uri()+'?immutable=1', uri=True)) as db:
+        (clock,), = db.execute('SELECT last_successful_sync_utc FROM sync_account_status')
+    assert clock
+    return source, expected, clock
 
 
 def trial(root, archive, prefix, mode, snapshot, incomplete=False):
-    source, expected = donor(root, archive, prefix, snapshot, incomplete)
+    source, expected, clock = donor(root, archive, prefix, snapshot, incomplete)
     env = dict(HOME=str(root), XDG_RUNTIME_DIR=str(root), FLATPAK_SYSTEM_DIR='/flatpak-system',
                PATH='/usr/bin:/bin', LANG='C.UTF-8')
     for key in ('XDG_CONFIG_HOME', 'XDG_CACHE_HOME', 'XDG_DATA_HOME', 'FLATPAK_USER_DIR'):
@@ -88,7 +91,7 @@ def trial(root, archive, prefix, mode, snapshot, incomplete=False):
         env[key] = str(root/key)
 
     def identity():
-        return {p.name: (p.stat().st_ino, digest(p)) for p in source.iterdir()}
+        return {p.name: (p.stat().st_ino, digest(p), p.stat().st_mtime_ns) for p in source.iterdir()}
 
     before = identity()
 
@@ -120,21 +123,38 @@ def trial(root, archive, prefix, mode, snapshot, incomplete=False):
     run('inspect-legacy', source)
     first = run(*profile, 'import-legacy', source, *options)
     assert not first['alreadyImported']
-    for _ in range(2):
-        again = run(*profile, 'import-legacy', source)
-        assert again['alreadyImported'] and first['importedProfile'] == again['importedProfile']
-        active = dest/'active'
+    receipt = first['importedProfile']
+    active = dest/'active'
+    database = active/'sync-state.db'
+    assert receipt['configSha256'] == before['config.yaml'][1]
+    assert set(receipt['stagedDatabase']) == {database.name}
+
+    def check_active():
+        # An immutable SQLite read must not silently bypass a journal or WAL.
+        assert set(active.glob('sync-state.db*')) == {database}
+        assert digest(database) == receipt['stagedDatabase'][database.name]['sha256']
         assert (active/'config.yaml').read_bytes() == (source/'config.yaml').read_bytes()
-        assert rows(active/'sync-state.db') == expected
+        assert rows(database) == expected
         for path in source.iterdir():
             assert not (active/path.name).exists() or not (active/path.name).samefile(path)
-        info = run(*profile, 'describe')
-        assert info['revision'] == before['config.yaml'][1] and info['hasApiKey'] and info['lastSuccessfulSync']
+
+    def check_description(info):
+        assert info['revision'] == before['config.yaml'][1] and info['hasApiKey']
+        assert info['lastSuccessfulSync'] == clock
+
+    check_active()
+    check_description(run(*profile, 'describe'))
+    for _ in range(2):
+        again = run(*profile, 'import-legacy', source)
+        assert again['alreadyImported'] and receipt == again['importedProfile']
+        check_active()
+        check_description(run(*profile, 'describe'))
     for flags in ((), ('--background',), ('--offer-import',)):
         assert run('select-profile', *flags)['path'] == str(dest)
-    assert run('describe')['revision'] == before['config.yaml'][1]
+    check_description(run('describe'))
     run('--profile', root/'second', 'import-legacy', source, refuse=True)
     assert not (root/'second').exists()
+    check_active()
 
 
 def main():

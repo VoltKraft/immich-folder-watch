@@ -5962,6 +5962,34 @@ test, and 63 respectively). This change affects only the test harness.
 | `gnome-first-01.sha256` | `13e5ad182d8b9f361dac5a7b0ea83ac0c55cea5f460d5971c8749db846cf18c7` |
 | `scan-pwsh-03/repeat.log` | `c8845896d29a96a34de6aca7722e49590ae723925a62a77c78d78a5389abd0f6` |
 
+### Archived profiles and registration at 78c47669
+
+The [archived signed-worker comparison](../tools/rust-qa/prototype/shipping-handover/README.md#import-the-archived-signed-worker-profiles)
+passed at `182d21a4` and `78c47669`. Each run covered 15 imports and
+three refusals with a missing WAL index. The first successful command
+already left a standalone database matching its receipt. Both reopens
+and profile selection preserved the exact YAML, row IDs, four tables
+and account time. The donor files retained their hashes, inodes and
+modification times. An independent copy confirmed that only the WAL
+held the live mapping. The archived inputs came from the signed desktop.
+This trial ran the packaged Linux worker.
+
+Nine candidate runs covered late profile claims, eight album cases,
+five registration cases and two previous-name upgrades. Both older
+duplicate-upload controls submitted two bodies. Each current trial
+submitted one. The crowded case preserved 4,097 unrelated files.
+The stopped successor import with committed WAL edits refused six
+operations while paths were unavailable and preserved the original
+and successor rows after two reopens.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `archived-import-control-02.json` | `3a45e7624dc8d9207b73316e77db3ec254f835222a115ae89f1534c0a58533a0` |
+| `archived-import-02.json` | `c09d0e2b807f1d9b12593897465dfbb3688cf47670eb68fe095bf0eda5c088a2` |
+| `signed-archive-01/evidence.sha256` | `0dac7f1918335ca8d8e40b60d005812a9b801019324cfc7d48f70457e8b643ab` |
+| `registration-01/evidence.sha256` | `ec7cd9836de74daf54e1c43c042ea5faaf17588c019649d897c695e41e34d94a` |
+| `registration-offline-01/evidence.sha256` | `8659bb490a33f94cff0c5909fa62bf4da545c219be99fced2a4e3541f32fb37b` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

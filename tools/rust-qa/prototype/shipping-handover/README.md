@@ -56,7 +56,8 @@ The default command keeps the original single-namespace trial.
 
 ### Import the archived signed-worker profiles
 
-Use the Linux x64 package from `a98ebe9e` for the return-copy checks,
+Use the Linux x64 package from `78c47669` for the current comparison,
+`a98ebe9e` for the return-copy checks,
 `08551812` for the active directory
 recovery checks or `182d21a4` and `a531bdfd` as controls. The worker
 digest must match its own `REVISION.txt`. Set `package` to its extracted
@@ -80,8 +81,13 @@ bwrap --unshare-all --die-with-parent --new-session --clearenv \
 For the optional [ARM64 donor](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49001733243/artifacts/16634319616),
 set `subject=arm64` and use that ZIP. The worker remains x64.
 The script checks both input hashes and replays five database states in
-three fresh homes per state. It compares all four tables including row IDs,
-checks two reopens, confirms profile selection and refuses another destination.
+three fresh homes per state. Before the first reopen, check the exact YAML,
+the standalone database hash from the import receipt and all four tables
+including row IDs. Reject a leftover journal, WAL or SHM before reading an
+immutable database. Compare the displayed account timestamp to the signed
+worker's stored value. Repeat after two reopens, confirm the normal profile
+selection and refuse a second destination. Check donor inodes, modification
+times and hashes after every command.
 
 The archived live database has an upload only in its write-ahead log (WAL).
 Its shared-memory index (SHM) is absent. Require refusal with that incomplete
