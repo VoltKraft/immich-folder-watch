@@ -5044,6 +5044,53 @@ On the Linux host, the Windows drivers passed 151 tests and 63 tests.
 The remaining disk reserve case passed separately on a private 8 MiB
 tmpfs. Native pending scan evidence is still required.
 
+### Chooser, grants and logs at 982ec3a9
+
+The private GNOME trials passed startup settings, the native folder
+chooser and login startup, connection history, connection details, the
+live viewer and the native log destination. The history trial reopened
+five entries without transferring a photo or setting the account clock.
+
+The stock Documents portal reported error 38 on the file lock. The user
+selected the direct test directory explicitly. The comparison portal
+with flock support used the grant. Both displayed the original host
+path after reopening and uploaded the same synthetic original with
+SHA-256 `c165fcc694f6df4f53124cc83c1ef4c9c0f9e79d4043b8e22de5e9bcd901661d`.
+The comparison used a private portal. The host portal was unchanged.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `gnome-settings-01.sha256` | `4f93e9e34dd563f8b7bb35ab319bc9b19746d243489a1662bc83837c084fee32` |
+
+### Windows sign-in and a failed permission observation at 982ec3a9
+
+The private Windows x64 guest used the moved portable installation and
+a separate Immich instance. Across initial, stopped, paused, resumed,
+live and reopened checks the cumulative upload/download/asset counts
+were 1/1/2, 1/1/2, 1/1/3, 2/2/4, 3/2/5 and 3/2/5. After a new Windows
+sign-in the counts stayed at 3/2/5. A new arrival brought them to 4/2/6.
+The host also accepted Job Notebook, the language check and tray restart.
+
+The combined run failed. The first optional permission phase exhausted
+its foreground retries. It does not show whether the application handled
+the denial. The guest shut down normally, the encrypted disk and key
+were removed and the private server left no volumes, containers or networks.
+Repeat with the [updated observer](../tools/rust-qa/windows-local/desktop-connection/README.md)
+which can request activation by the original process ID. The host mock
+rejects a successful activation response without actual foreground ownership.
+The driver suites passed 151 and 63 cases plus the disk reserve test on
+a separate private tmpfs.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-three-01/portable-signin.json` | `14e205a6f6236478216a5494496cec383009e3f04306c8a571e7ddb8634c77ee` |
+| `win-three-01/immich/attempt-1/server.json` | `a77aae8a7dbb5bae79b6daa6969e9def1f2bb15cbb59aaf5655ee3065cdd0bac` |
+| `win-three-01/immich/attempt-1/login-server.json` | `93c2a98c19fd2099447e336798cd3470995118f534dbe39e24efd68f1bfe4905` |
+| `win-three-01/cleanup-permissions-failure.json` | `6ca7400dc625d4761215344d943b1afd80931e516ef96c42a20fcd773eb2d255` |
+| `win-three-01/build-language.json` | `7e7f7463fc855f6cd5dc0fe27a77380d0e749bed88fa162284a704b54caa2a1b` |
+| `win-three-01/tray-restart.json` | `067f137c614a57a42820645d9203583c27c8ebb632220183b3c9d112b1c5842e` |
+| `win-three-01/installation.json` | `ca8f4dced6b5288ce5b250d48159f4f0753e292ffed2d22c6315bcd7f50e85de` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

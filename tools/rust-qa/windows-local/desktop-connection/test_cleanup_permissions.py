@@ -119,6 +119,14 @@ public static class NativeEditor {
 """ + driver + r"""
 $editorWindow=[IntPtr]11
 $identity=[pscustomobject]@{Id=7;HasExited=$false}
+$activation=[pscustomobject]@{Requests=0;Allow=$false}
+$activation | Add-Member ScriptMethod AppActivate {
+    param([int]$processId)
+    if($processId -ne 7){throw 'Wrong activation target'}
+    $this.Requests++
+    if($this.Allow){[NativeEditor]::Focus=$editorWindow}
+    return $true # Even a successful request is not proof of foreground ownership.
+}
 $proc=[pscustomobject]@{Id=7;HasExited=$false;MainWindowHandle=$editorWindow}
 $proc | Add-Member ScriptMethod Refresh {}
 $node=[pscustomobject]@{Current=@{ProcessId=7;Name='Apply';IsOffscreen=$false;IsEnabled=$true
@@ -150,6 +158,7 @@ if($aims -ne 3){throw 'Did not re-read bounds, focus and pointer ownership'}
 [NativeEditor]::Focus=[IntPtr]12
 [PermissionWindow]::Blocked=$true
 Expect-Refusal 'foreground'
+if($activation.Requests -ne 1){throw 'Expected one request for activation'}
 [PermissionWindow]::Blocked=$false
 $node.Current.ProcessId=8
 Expect-Refusal 'control'
@@ -162,7 +171,11 @@ catch {if(-not $_.Exception.Message.Contains('No safe Button target')){throw}}
 $node.Current.Name='Apply'
 Expect-Refusal 'window changed'
 $identity.HasExited=$false
+[NativeEditor]::Focus=[IntPtr]12
+[PermissionWindow]::Blocked=$true
+$activation.Allow=$true
 Click-Control Apply Button -Exact
+if($activation.Requests -ne 2){throw 'Did not reactivate the original editor'}
 Wheel -240
 if([NativeEditor]::Scroll -ne -240){throw 'Wrong scroll'}
 if([NativeEditor]::Clicks -ne 1 -or [NativeEditor]::LastX -ne 60){throw 'Wrong target'}

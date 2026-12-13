@@ -300,7 +300,10 @@ the second check leaves the login result available for inspection.
 Repeat this check for each candidate in a fresh interactive session. Leave
 the mouse and keyboard idle. Before clicking or scrolling, the observer
 rechecks the original process, foreground window, pointer and UI Automation
-bounds. A missing target after 120 attempts or 18 seconds of retries fails
+bounds. If the editor stays in the background after sign-in, the observer
+can ask the shell once per action to activate the original process by ID.
+It then repeats all checks, even if the shell reported success.
+A missing target after 120 attempts or 18 seconds of retries fails
 the phase. Keep the error, phase and login receipt. Do not retry with a
 blind click or use an earlier session's permission report.
 

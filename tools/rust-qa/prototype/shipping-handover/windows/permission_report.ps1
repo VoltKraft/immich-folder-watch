@@ -47,6 +47,8 @@ function Read-Target([string]$name,[string]$kind,[bool]$exact){
 # Override the host helper for this observer so Type-Key uses the same guarded click.
 function Click-Control([string]$name,[string]$kind='any',[switch]$Exact,[int]$delta=0){
     $timer=[Diagnostics.Stopwatch]::StartNew()
+    $activated=$false
+    $background=0
     $scroll=$kind -eq 'Wheel'
     if($scroll -ne ($delta -ne 0)){throw 'Invalid scroll request'}
     for($attempt=0;$attempt -lt 120 -and $timer.ElapsedMilliseconds -lt 18000;$attempt++){
@@ -54,9 +56,17 @@ function Click-Control([string]$name,[string]$kind='any',[switch]$Exact,[int]$de
         Assert-Editor
         if(-not [NativeEditor]::Foreground($proc.Id,$editorWindow)){
             $reason='foreground'
-            $null=[PermissionWindow]::SetForegroundWindow($editorWindow)
+            $background++
+            if($background -ge 4 -and -not $activated){
+                # After sign-in, request activation by the original process ID once.
+                $activated=$true
+                $null=$activation.AppActivate($identity.Id)
+            }else{
+                $null=[PermissionWindow]::SetForegroundWindow($editorWindow)
+            }
             continue
         }
+        $background=0
         try {
             $reason='control'
             $target=Read-Target $name $kind $Exact
@@ -225,6 +235,7 @@ function Check-Late([switch]$KeyEdit) {
 }
 try {
     $null=Find-Control 'Stop watching' 'Button'
+    $activation=New-Object -ComObject WScript.Shell
     $editorWindow=$proc.MainWindowHandle
     Assert-Editor
     $null=[PermissionWindow]::ShowWindow($editorWindow,3)
