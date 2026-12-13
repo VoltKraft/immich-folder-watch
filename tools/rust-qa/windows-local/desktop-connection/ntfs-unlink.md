@@ -171,3 +171,20 @@ and all four cases under `keep`.
 The host sets `singleScan` in the workspace receipt. Only the archived
 observer digests from `c6c1130a`, `f63545e8` and `0ef64328` allow
 reports without this scan. Those runs provide no single-scan evidence.
+
+## Repeat the transfers on a separate Linux inotify quota
+
+Use the Linux x64 package from the same commit, with `REVISION.txt`
+beside the worker. The [Linux runner](../../prototype/transfer_container.py)
+uses the local Python image pinned in `native_watch_container.py` and a
+fresh output directory. From the repository root run
+
+```sh
+python3 -IB tools/rust-qa/prototype/transfer_container.py "$linux_worker" \
+  --output "$checks/transfer-uid-02"
+```
+
+Docker runs as UID 65532 with loopback only, no capabilities, a 512 MiB
+memory limit and a private 2 GiB tmpfs for the download reserve. Check
+the image, worker and fixture hashes in `inputs.json`. Compare the eight
+verified cases in `result.json` with `transfers` in the Windows report.

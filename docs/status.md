@@ -3911,6 +3911,36 @@ passed host verification. Guest installation remains separate.
 | `deny-01/comparison.json` | `1d3e3a94908cfbda6a5861f4da456b34d046b7250f6254ca0cd0be42b6d9f2b8` |
 | `msi-pair-01.json` | `d75d21164216159c2578e6a09f156300beecbb178fc6c357a3885bb0db9552ca` |
 
+### Installer, portal and transfer comparisons at 659dcc94
+
+The [Windows reference build](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49120121126)
+reproduced both x64 images and the exact compiler receipt bytes. The local
+host also prepared both offline guest seeds without starting a guest.
+Each of the [two MSI upgrade paths](rust/candidate-checks.md#windows-x64)
+still requires a separate installation. The compiler comparison on
+Actions does not cover offline compilation in the VM.
+
+The [Linux transfer runner](../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md#repeat-the-transfers-on-a-separate-linux-inotify-quota)
+repeated the eight tests successfully. Its 14 Python inputs matched
+the staged NTFS trial. The suite includes all fifteen album changes,
+the single scan, the live watcher and four runs after disabling deletion.
+
+With GNOME Shell 51.2 and isolated Immich 3.4.2, the installed Flatpak
+retained the private profile through six sessions and through a separate
+ten-session trial including trash. Both retained four server IDs.
+The stock and shared-lock Documents portals missed the backing writer
+in the lease probe. The packaged worker retained the original and the
+edit with restored modification time. Both trials ended with a quiet
+restart. The patched provider remains a test control.
+
+| Under `659dcc94…/local-1213/checks/` | SHA-256 |
+| --- | --- |
+| `hosted-49120121126/desktop.zip` | `475adde0efda9cad17b1a124744aa91b2b8104214bdfbef58c8ff51baa93c7e5` |
+| `hosted-49120121126/worker.zip` | `cee8d022f6212258256826b948e532e7fe15649b6453486583ece6c6782c6fa9` |
+| `transfer-uid-02/result.json` | `6bc181182b0daa7e0185d837910ab6f7ee6bc95cbd8756622cf87e33df517819` |
+| `flatpak-update-01/result.json` | `70b2f913f12f7279a9223072ad0855184a2b38cc2f0325fdf35d61cf216d28dc` |
+| `flatpak-trash-01/result.json` | `9071f226b02247c71b4fc2d6a80eab38ff7601e72dbb0cfc960fbb230fcd0529` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`
