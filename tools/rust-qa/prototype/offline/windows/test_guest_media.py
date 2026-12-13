@@ -16,7 +16,7 @@ from guest_media import CURRENT, REVISION, UPDATE, add, checked, package_from_bu
 class LocalCompilerMediaTests(unittest.TestCase):
     def test_both_measured_candidate_discs_use_the_archived_driver_set(self):
         revisions = {'182d21a443d1ee9abe0ae5043bfc22d1c87e9c1d', 'a531bdfd6b57fc6ccd0288ec58f2847142db4e78'}
-        self.assertEqual(guest_media.FROZEN_CANDIDATES, revisions)
+        self.assertLessEqual(revisions, guest_media.FROZEN_CANDIDATES.keys())
         for revision in revisions:
             with (self.subTest(revision=revision), tempfile.TemporaryDirectory() as name,
                   patch.object(guest_media, 'archived_driver', wraps=guest_media.archived_driver) as archived):
@@ -33,20 +33,26 @@ class LocalCompilerMediaTests(unittest.TestCase):
         def altered(commit, name):
             return b'changed' if name == 'guest_checkout.py' else original(commit, name)
 
-        with tempfile.TemporaryDirectory() as name, patch.object(guest_media, 'archived_driver', altered):
-            root = Path(name)
-            with self.assertRaisesRegex(ValueError, 'Archived DVD driver differs: guest_checkout.py'):
-                stage_drivers(root, next(iter(guest_media.FROZEN_CANDIDATES)))
-            self.assertEqual(list(root.iterdir()), [])
+        for revision in guest_media.FROZEN_CANDIDATES:
+            with (self.subTest(revision=revision), tempfile.TemporaryDirectory() as name,
+                  patch.object(guest_media, 'archived_driver', altered)):
+                root = Path(name)
+                with self.assertRaisesRegex(ValueError, 'Archived DVD driver differs: guest_checkout.py'):
+                    stage_drivers(root, revision)
+                self.assertEqual(list(root.iterdir()), [])
 
     def test_08551812_can_reproduce_its_own_dvd_driver_hashes(self):
         revision = '08551812640401294e09668d7d0e70f6f52bc3ea'
         expected = {**guest_media.FROZEN_DRIVER_HASHES,
                     'guest_checkout.py': '7a60372f94b59a4f6d9225a52aad60cd32bc6efca004036c7e86373bad6478e4'}
-        with tempfile.TemporaryDirectory() as name:
+        with (tempfile.TemporaryDirectory() as name,
+              patch.object(guest_media, 'archived_driver', wraps=guest_media.archived_driver) as archived):
             root = Path(name)
             stage_drivers(root, revision)
             self.assertEqual({p.name: sha(p) for p in root.iterdir()}, expected)
+            self.assertEqual(archived.call_count, 4)
+            for driver in expected:
+                archived.assert_any_call('918c0ecd5d35ea0f994f9953f4b104f8320ae4e1', driver)
 
     def test_later_candidate_uses_the_matching_checkout_driver(self):
         revision = 'a'*40
@@ -75,6 +81,14 @@ class LocalCompilerMediaTests(unittest.TestCase):
                 checkout.symlink_to(stage/'guest_checkout.py')
                 with self.assertRaisesRegex(ValueError, 'regular DVD driver'):
                     stage_drivers(stale, revision)
+
+    def test_0bbaf0d7_stages_the_measured_checkout_driver(self):
+        revision = '0bbaf0d7ec7cb127a6aab2251c7729a70b2f4d4b'
+        with tempfile.TemporaryDirectory() as name:
+            root = Path(name)
+            stage_drivers(root, revision)
+            self.assertEqual(sha(root / 'guest_checkout.py'),
+                             '78255eb4be1d6f09c0df19740de4e6fa7c7c50ee9fb0d4e6264fbbd419261e21')
 
     def test_driver_selection_preserves_the_original_control(self):
         with tempfile.TemporaryDirectory() as name:

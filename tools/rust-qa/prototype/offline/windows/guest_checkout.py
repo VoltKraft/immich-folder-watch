@@ -19,6 +19,7 @@ CANDIDATES = (
     '182d21a443d1ee9abe0ae5043bfc22d1c87e9c1d',
     'a531bdfd6b57fc6ccd0288ec58f2847142db4e78',
     '08551812640401294e09668d7d0e70f6f52bc3ea',
+    '0bbaf0d7ec7cb127a6aab2251c7729a70b2f4d4b',
 )
 HOSTED = PureWindowsPath('D:/a/immich-folder-watch/immich-folder-watch')
 TARGET = 'x86_64-pc-windows-msvc'

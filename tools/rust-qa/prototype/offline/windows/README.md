@@ -129,12 +129,14 @@ For the original `182d21a4` and `a531bdfd` DVDs, the assembler reads
 the original media records before validating the portable package receipt.
 The host uses the same archived driver to repack the returned executables.
 
-The `08551812` DVD uses the extended checkout driver. Before editing
-these drivers for another candidate, preserve the measured set from Git
-and check its hashes with [the driver tests](test_guest_media.py).
+The `08551812` DVD uses the extended checkout driver from
+`918c0ecd5d35ea0f994f9953f4b104f8320ae4e1`. Before editing the drivers
+for another candidate, add the latest measured set to `FROZEN_CANDIDATES`
+with its Git commit and hashes from `inputs.json`. Check the selection
+with [the driver tests](test_guest_media.py).
 For a new candidate, add its measured source TAR, package receipt and
 portable ZIP hashes to `guest_media.CANDIDATES` and its full revision to
-`guest_checkout.CANDIDATES`. Leave `FROZEN_CANDIDATES` unchanged. The new
+`guest_checkout.CANDIDATES`. Retain all earlier driver sets. The new
 stage uses the four current driver files and checks that its checkout
 driver accepts the selected revision. After assembling the DVD, record
 the ISO and `inputs.json` hashes in `guest_vm.CANDIDATE_MEDIA`. Check the
@@ -157,7 +159,7 @@ before adding a candidate. Use a fresh destination.
 set -euo pipefail
 umask 077
 qa=tools/rust-qa/prototype/offline/windows
-revision=08551812640401294e09668d7d0e70f6f52bc3ea
+revision=0bbaf0d7ec7cb127a6aab2251c7729a70b2f4d4b
 download=artifacts/rust/prototype/$revision/local-1213
 base=artifacts/rust/prototype/${revision:0:7}/offline/windows-current
 export PATH="$PWD/artifacts/rust/toolchain/bin:$PATH" CARGO_NET_OFFLINE=true
@@ -217,6 +219,16 @@ python3 -B "$qa/guest_media.py" --revision "$revision" --tools-from "$tools" \
   --review "$review" --output "$repeat/files" --iso "$repeat/compiler.iso"
 cmp "$media/files/inputs.json" "$repeat/files/inputs.json"
 cmp "$media/compiler.iso" "$repeat/compiler.iso"
+```
+
+Once both digests are in `guest_vm.CANDIDATE_MEDIA`, use the
+[media comparison](compare_media.py) for candidates restored through
+`candidate_inputs.py`. It checks both stages against the pins, rejects
+shared files and compares the original archive count and worker receipt
+with the source kit. Keep `media-comparison.json` with the input records.
+
+```bash
+python3 -B "$qa/compare_media.py" --revision "$revision" --base "$base"
 python_zip=$media/files/python.zip
 guest=(python3 -B "$qa/guest_vm.py" --revision "$revision" --ram 3072
        --compiler-iso "$media/compiler.iso" --windows-iso "$windows_iso" --python "$python_zip")
@@ -245,6 +257,30 @@ and encrypted disk disposal. A ZIP assembled on the host from the returned
 programs has a separate result. Different DEFLATE implementations such as
 zlib and zlib-ng can encode identical members differently. Preserve both
 archive hashes and report the native result independently.
+
+### Offline inputs for `0bbaf0d7`
+
+Windows run `49053375310` produced both inputs. The package receipt in
+the source kit matched the full payload receipt, including all ten
+portable members. The Linux replay checked out
+`0bbaf0d7ec7cb127a6aab2251c7729a70b2f4d4b`, restored 475 registry
+archives and reproduced the worker source receipt. The kit separately
+includes the three text renderer crates and `hyper-util`.
+
+The two DVD assemblies passed readback and matched byte for byte at
+1,224,458,240 bytes each. The [comparison](compare_media.py) also checked
+all nine input files in each stage. The native compiler result belongs
+to the subsequent Windows guest run.
+
+| Input | SHA-256 |
+|---|---|
+| Actions source ZIP `16650503957` | `24a2f854ddb3b00c5ac54b2b0cb821b6012a4f49737d6023497d0b359b3a460e` |
+| Actions payload ZIP `16650684224` | `54c0a98633bb116b3d2392c4df5c0544af8cf69eec7b98e3442e3e48a11c9e45` |
+| `windows-x64-sources.tar` | `6baf9f01b09a765b58c6add7b119fb4dc7403c282e131523b61bd27c95bee0e8` |
+| `windows-package.json` | `d51cfc1e5cae08929a016eba0ec86c89f927adb749dd71ccb111e1e299ba3cb3` |
+| Portable ZIP | `f5630df13bd79f35d68e70aca6289d7bef6695c6a0b941538d096d37c859083c` |
+| `inputs.json` | `e3df61feda1b40577ed1703f292c3fe4ab5872aaf3d18b720737729af81df5c7` |
+| `compiler.iso` | `2d9e7f4a803bc7c3e38329535c8d586a1c17c4cae15bfa98e02d3cf88c708240` |
 
 ### Offline inputs for `08551812`
 

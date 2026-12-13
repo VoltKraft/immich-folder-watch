@@ -70,6 +70,9 @@ CANDIDATE_MEDIA = {
     '08551812640401294e09668d7d0e70f6f52bc3ea': (
         'e8a989ae4476726157304ea3104b6865ad3811fa34888d058b0e528ce462eaba',
         '20792c020c12fdeb45599cabc41a74c9a0411c9b6777d5ff66292a6d94678e3b'),
+    '0bbaf0d7ec7cb127a6aab2251c7729a70b2f4d4b': (
+        '2d9e7f4a803bc7c3e38329535c8d586a1c17c4cae15bfa98e02d3cf88c708240',
+        'e3df61feda1b40577ed1703f292c3fe4ab5872aaf3d18b720737729af81df5c7'),
 }
 BUILDS = {
     **{revision: Build(revision, dvd, manifest, CANDIDATES[revision]['portable'],

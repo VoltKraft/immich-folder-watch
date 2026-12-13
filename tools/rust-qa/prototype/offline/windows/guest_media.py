@@ -22,18 +22,22 @@ CURRENT = '589014bd62d2fed1c67958b826e7429aeced0bf1'
 UPDATE = '170eb55a178f121aa570d42730b572cfc4bf9093'
 UPDATE_DRIVER = 'b95fb13b6157ba0d0b7d4c0d98b9eb1d81fe1ff9'
 UPDATE_INPUTS = '8ce4af4a8700f168766d2fa8aa7cfb21bce8d9db971a7ad0078d5119c649714a'
-# Both measured DVD manifests bind these four files. Later candidates can
-# extend the checkout allowlist without changing either earlier disc.
-FROZEN_CANDIDATES = {
-    '182d21a443d1ee9abe0ae5043bfc22d1c87e9c1d',
-    'a531bdfd6b57fc6ccd0288ec58f2847142db4e78',
-}
+# Each measured DVD binds four driver files. Keep the Git revision and
+# digests together when extending the checkout allowlist for a later disc.
 FROZEN_DRIVER = 'ae5efbbf233f70ed539ae781629fb275ebc37941'
 FROZEN_DRIVER_HASHES = {
     'cold_build.ps1': '8f6e4b3d6f3a3c96e1a63e70ea5ad77178b0ed7f5e2c1b51c431e07a62421d96',
     'cold_build.py': '337a517dfbcb908abd93b04b0bec80c937aa9c8b6589396c79758ecac5555c18',
     'coff_inputs.py': '3976b137a1b03a8b3aeaf7adee09513e189fb56f3092b2cd62da30ce643ff318',
     'guest_checkout.py': '6c4a622b534f44d0b9cf6b786e6228d76f94c3e733e3fb1edda25aeda63cf2a6',
+}
+FROZEN_CANDIDATES = {
+    '182d21a443d1ee9abe0ae5043bfc22d1c87e9c1d': (FROZEN_DRIVER, FROZEN_DRIVER_HASHES),
+    'a531bdfd6b57fc6ccd0288ec58f2847142db4e78': (FROZEN_DRIVER, FROZEN_DRIVER_HASHES),
+    '08551812640401294e09668d7d0e70f6f52bc3ea': (
+        '918c0ecd5d35ea0f994f9953f4b104f8320ae4e1',
+        {**FROZEN_DRIVER_HASHES,
+         'guest_checkout.py': '7a60372f94b59a4f6d9225a52aad60cd32bc6efca004036c7e86373bad6478e4'}),
 }
 CANDIDATES = {
     '182d21a443d1ee9abe0ae5043bfc22d1c87e9c1d': dict(
@@ -48,6 +52,10 @@ CANDIDATES = {
         sources='333a566409aa77d1c4ec4fb68f8650de5505aeffee97fa28bcb6a9a9fe86d436',
         reference='d34a0eaee1fc25a96aa4e9593d99d8a4acc917fa5f9a711a5dc17c245c25d24b',
         portable='e5be00b4d0da88a2b51ef99ba4456fa9aca962db87c4a157e986626ab91f8078'),
+    '0bbaf0d7ec7cb127a6aab2251c7729a70b2f4d4b': dict(
+        sources='6baf9f01b09a765b58c6add7b119fb4dc7403c282e131523b61bd27c95bee0e8',
+        reference='d51cfc1e5cae08929a016eba0ec86c89f927adb749dd71ccb111e1e299ba3cb3',
+        portable='f5630df13bd79f35d68e70aca6289d7bef6695c6a0b941538d096d37c859083c'),
 }
 REVIEW = {
     'inventory.json': 'd1d2398653c898048638c27a07c62658037d59b2cdacf1c477daa371a2b8e32a',
@@ -188,10 +196,12 @@ def stage_drivers(media, revision):
         raise ValueError('Unknown Windows compiler DVD revision')
     if revision in CANDIDATES:
         drivers = {}
-        for name, digest in FROZEN_DRIVER_HASHES.items():
-            if revision in FROZEN_CANDIDATES:
-                data = archived_driver(FROZEN_DRIVER, name)
-                if hashlib.sha256(data).hexdigest() != digest:
+        frozen = FROZEN_CANDIDATES.get(revision)
+        for name in FROZEN_DRIVER_HASHES:
+            if frozen:
+                commit, hashes = frozen
+                data = archived_driver(commit, name)
+                if hashlib.sha256(data).hexdigest() != hashes[name]:
                     raise ValueError('Archived DVD driver differs: '+name)
             else:
                 path = HERE / name
