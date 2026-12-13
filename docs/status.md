@@ -5296,6 +5296,31 @@ directory and destroyed the key. Total elapsed time was 1,533.4 s.
 | `win-ntfs-01/native-ntfs-unlink.json` | `4609a2e07b577fdb86d6ce8a50c7e583475f22a6ac6f3c9fd8c17a0a86322b9c` |
 | `win-ntfs-01/installation.json` | `9b4ce0d0d782caa51f55aa18204ca163fd7b578821f6eab5327be42b362ffb53` |
 
+### Linux import and notice comparison at e9d077f7
+
+The [Linux x64 build](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49148598408)
+produced Flatpak SHA-256
+`94004dc5fcca16d4629347639dec6c088315f11245f1edd22791fa6ed2bc4b32`.
+The original portable notice ZIP matches the Flatpak build receipt.
+All thirteen additional upstream files belong to the expected nine
+Cargo records and match the original Git blobs. Check installed copies
+and the other three targets separately.
+
+The packaged worker has SHA-256
+`a80be862a487c06f287aab28ba7ee30d481fec797920acdcd87da90588bbd26e`.
+The archived shipping import and all ten import controls passed.
+The 134,397,952-byte database cases with and without a settings save
+and with the one-tick offset each uploaded once, then zero times.
+The substituted database blocked both scans. The donor and replacement
+survived all four trials. Use the [matching Windows workspace](rust/candidate-checks.md)
+to repeat the NTFS comparison.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `imported-tombstone-large-01.json` | `5580ce3308e5ae8be09cdab7a17f9ad477d40f3110f9e41f70125a13088258ac` |
+| `imported-tombstone-ordinary-01.json` | `7cdc3fdbb99061bea4258c00159d145bded941d951c26f0b003b9880bb080197` |
+| `archived-import-01.json` | `e67b34dc6918b39d8543f86f22245ed899b5b3462be97df276992ed2e7911bd6` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

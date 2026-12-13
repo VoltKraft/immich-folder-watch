@@ -46,6 +46,11 @@ For `e1b3b728` use the [Windows workspace from the same commit](https://github.c
 with SHA-256 `5f93d12ac17b73692076e80e4c55f82ede3b54a541cad26b678f876d8e580efb`.
 Compare the 14 shared Python inputs with the [Linux transfer run](../status.md#large-imports-and-linux-recovery-at-e1b3b728)
 before accepting the Windows results.
+For `e9d077f7` use the [corresponding Windows workspace](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49148573430/artifacts/16691101562)
+with SHA-256 `4abaf90b7753668deb3c9fdc23353895a9e937ab494d3abc5c0a58ed0a8f2285`.
+Verify the [XKB and parser credits](rw02-combined-notices.md#xkb-and-parser-credits)
+on both Linux targets. Both Windows inventories should have the shared
+permissions and credits without the Linux-only owners.
 
 Use [a98ebe9e](candidate-artifacts.md#return-scope-and-cleanup-history-at-a98ebe9e)
 for the [unsealed snapshot](../../tools/rust-qa/prototype/shipping-handover/imported_interruption.md)
