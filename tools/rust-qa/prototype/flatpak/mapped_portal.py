@@ -21,6 +21,75 @@ def mappings(database):
         """)]
 
 
+def interrupted_save(active, db, baseline, media):
+    """Make Save stop after exchanging the YAML, then retry with a different directory first."""
+    config = active/'config.yaml'
+    receipt = active/'settings-save.receipt'
+    assert not receipt.exists()
+    draft = installed_worker('describe')
+    assert draft['sources'] == [baseline]
+    draft['sources'] = [dict(baseline, path=str(media))]
+    before = sha(config)
+
+    def history():
+        with closing(sqlite3.connect(db.as_uri()+'?mode=ro', uri=True)) as sql:
+            sql.row_factory = sqlite3.Row
+            entries = [dict(row) for row in sql.execute('SELECT rowid, * FROM sync_entries ORDER BY rowid')]
+            clocks = [dict(row) for row in sql.execute('SELECT rowid, * FROM sync_account_status ORDER BY rowid')]
+            return entries, clocks
+
+    original, clock = history()
+    assert original and clock and all(row['source_key'] == row['source_path'] == baseline['path'] for row in original)
+    declined = []
+    for label, proposal in (
+        ('extra-separator', dict(baseline, path=str(media)+'/')),
+        ('changed-mode', dict(baseline, path=str(media), mode='uploadNew')),
+    ):
+        try:
+            installed_worker('save', dict(draft, sources=[proposal]))
+        except RuntimeError:
+            declined.append(label)
+        else:
+            raise AssertionError(f'Unexpected path change for {label}')
+        assert sha(config) == before and not receipt.exists()
+        assert history() == (original, clock) and installed_worker('describe')['sources'] == [baseline]
+    with closing(sqlite3.connect(db.as_uri()+'?mode=rw', uri=True)) as lock:
+        lock.execute('BEGIN IMMEDIATE')
+        try:
+            installed_worker('save', draft)
+        except RuntimeError:
+            pass
+        else:
+            raise AssertionError('The path change was accepted under a competing SQLite writer')
+        assert sha(config) != before and history() == (original, clock)
+        marker = sha(receipt)
+        assert json.loads(receipt.read_bytes())['format'] == 'ifw-prototype-settings-v3'
+        lock.rollback()
+
+    held = media.with_name(media.name + '-held')
+    assert not held.exists()
+    media.rename(held)
+    try:
+        media.mkdir()
+        try:
+            installed_worker('describe')
+        except RuntimeError:
+            pass
+        else:
+            raise AssertionError('A replacement directory was accepted on restart')
+        assert sha(receipt) == marker and history() == (original, clock)
+    finally:
+        media.rmdir()
+        held.rename(media)
+    assert installed_worker('describe')['sources'] == draft['sources']
+    assert not receipt.exists()
+    expected = [dict(row, source_key=str(media), source_path=str(media)) for row in original]
+    assert history() == (expected, clock)
+    assert installed_worker('describe')['sources'] == draft['sources'] and history() == (expected, clock)
+    return dict(rows=len(original), markerSha256=marker, declined=declined, heldWriter=True, replacementRefused=True,
+                accountUnchanged=True, reopens=2)
+
+
 def trial(report, ip, grant, media):
     pins = json.loads((OUT/'inputs.json').read_text())
     mode = pins['checkPortalHistory']
@@ -102,7 +171,12 @@ def trial(report, ip, grant, media):
             edit_existing(report, media, grant, baseline, active/'config.yaml', False, None)
             assert installed_worker('describe')['sources'] == [dict(baseline, path=str(media))]
             after_edit.write_bytes(png())
-        changed = session('changed-to-direct', lambda: has_rows([after_edit.name], media), change)
+        if pins['interruptPortalSave']:
+            report['interruption'] = interrupted_save(active, db, baseline, media)
+            after_edit.write_bytes(png())
+            changed = session('changed-to-direct', lambda: has_rows([after_edit.name], media))
+        else:
+            changed = session('changed-to-direct', lambda: has_rows([after_edit.name], media), change)
         reopened_probe = media/'after-reopen.png'
         reopened_probe.write_bytes(png())
         reopened = session('direct-reopened', lambda: has_rows([reopened_probe.name], media))

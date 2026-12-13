@@ -1,5 +1,7 @@
 //! Initialize a known existing shipping database after sealing its original SQLite view.
 mod hot_journal;
+#[cfg(target_os = "linux")]
+pub(crate) use hot_journal::admit_rebind;
 pub(crate) mod stopped_wal;
 pub(crate) mod unfinished_journal;
 use crate::{
@@ -612,7 +614,10 @@ fn require_finalized_journal(source: &Path) -> Result<(), BackupError> {
     Ok(())
 }
 
-fn open_writer(source: &Path, journal: SourceJournal) -> Result<Connection, InitializationFailure> {
+pub(crate) fn open_writer(
+    source: &Path,
+    journal: SourceJournal,
+) -> Result<Connection, InitializationFailure> {
     let flags = OpenFlags::SQLITE_OPEN_READ_WRITE
         | OpenFlags::SQLITE_OPEN_NOFOLLOW
         | OpenFlags::SQLITE_OPEN_PRIVATE_CACHE;

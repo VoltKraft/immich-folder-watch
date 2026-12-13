@@ -333,6 +333,49 @@ fn sync_directory(dir: &Directory, _path: &Path) -> Result<(), RecoveryError> {
     Ok(())
 }
 
+/// Admit a stopped rollback transaction only during replay of a previously
+/// authorized source change. Before opening the original writer, require the
+/// previously witnessed database identity and the exact pre-change page image.
+/// The caller repeats this comparison under the native write reservation.
+#[cfg(target_os = "linux")]
+pub(crate) fn admit_rebind(
+    owner: &PrivateProfileWriter,
+    verify: impl FnOnce(&Connection) -> Result<(), Box<dyn std::error::Error>>,
+) -> Result<(), Box<dyn std::error::Error>> {
+    owner.check_current()?;
+    let original = owner.directory();
+    let root = owner.profile().logical_path();
+    let source = root.join(MAIN);
+    let files = Interrupted::inspect(original)?;
+    if files.published {
+        require_hot_reader(&source).map_err(|e| e.to_string())?;
+        // Never reuse another invocation's directory, even if a process died
+        // during rehearsal. Delete only the copies created here.
+        let stamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)?
+            .as_nanos();
+        let name = format!(".ifw-rebind-{}-{stamp}", std::process::id());
+        let mut work = Workspace::new(original, root, &name).map_err(|e| e.to_string())?;
+        let checked = (|| {
+            rehearse(&mut work, original, &files).map_err(|e| e.to_string())?;
+            let (recovered, _) = PinnedBackup::read_view(&work.path.join(STAGED_MAIN), false)?;
+            verify(&recovered)
+        })();
+        work.remove_members()?;
+        work.remove_directory()?;
+        checked?;
+        require_hot_reader(&source).map_err(|e| e.to_string())?;
+    } else {
+        // SQLite has not published a journal header yet. The verified preimages
+        // still match the main database and a read-only view must succeed.
+        let (reader, _) = PinnedBackup::read_view(&source, false)?;
+        verify(&reader)?;
+    }
+    files.check(original)?;
+    owner.check_current()?;
+    Ok(())
+}
+
 pub(super) fn initialize(
     ownership: &PrivateProfileWriter,
     files: Interrupted,

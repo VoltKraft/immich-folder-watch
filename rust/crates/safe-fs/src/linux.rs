@@ -24,6 +24,7 @@ const O_NOFOLLOW: c_int = 0x8000;
 const O_CLOEXEC: c_int = 0x80000;
 const O_NONBLOCK: c_int = 0x800;
 const O_PATH: c_int = 0x200000;
+const FUSE_SUPER_MAGIC: i64 = 0x6573_5546;
 
 // x86_64 and aarch64 Linux statfs, including the reserved libc fields.
 #[repr(C)]
@@ -655,6 +656,11 @@ impl Directory {
         Ok(info(&self.0.file)?.identity)
     }
 
+    /// Identify a FUSE view through the held directory, independently of its path.
+    pub fn is_fuse(&self) -> io::Result<bool> {
+        Ok(filesystem_type(&self.0.file)? == FUSE_SUPER_MAGIC)
+    }
+
     /// Inspect one ordinary file through an O_PATH descriptor. This does not open
     /// a separate readable SQLite descriptor or disturb process-associated locks.
     pub fn single_link_identity(&self, name: &OsStr) -> io::Result<FileIdentity> {
@@ -710,7 +716,6 @@ impl UploadLease {
         // A FUSE lease protects the proxy inode. The Documents portal can
         // grant both flock and a read lease while a host writer holds the
         // backing file. Neither operation then authorizes its removal.
-        const FUSE_SUPER_MAGIC: i64 = 0x6573_5546;
         if filesystem_type(&selected.file)? == FUSE_SUPER_MAGIC {
             return Err(denied(
                 "Cannot verify writers through FUSE. Local file retained. Use a directly accessible folder or turn off deletion after upload.",

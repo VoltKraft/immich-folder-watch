@@ -612,6 +612,28 @@ for mode in uploadAll sync; do
 done
 ```
 
+Repeat both runs with `--interrupt-portal-save` and fresh output paths.
+This variant uses the installed worker's Save command between desktop
+sessions. Reserve the SQLite writer with `BEGIN IMMEDIATE` so the change
+cannot finish after the YAML exchange. Require the v3 receipt and the
+original rows and account clock. Release the writer, keep the old folder
+aside and create an empty one at its name. Reopening must refuse that
+replacement and keep the receipt. Restore the original and reopen twice.
+Compare every database field including row IDs, except the two source
+columns that now have the direct path. Check for one new transfer in
+each subsequent desktop session. In the ordinary runs, use **Save and
+apply** in the running editor throughout.
+
+The worker compares the raw `user.document-portal.host-path` value on
+the opened grant to the selected absolute path. It keeps both directory
+handles through the exchange. A backup copy of the receipt binds the
+old and new configurations, target identity, database and mapping digest.
+On a rollback database the plan also includes the pre-change page digest.
+Run `cargo test --frozen -p ifw-persistence --test source_rebind` from
+`rust/` for real process stops on either side of the first page write.
+The installed writer contention trial and the SQLite subprocess test
+exercise different interruption points.
+
 In the installed `a9cc62d9` bundle with Immich 3.4.2, granting access while
 keeping the saved path transferred only the newly added photo. After the path
 edit, upload-all resent both existing photos and the named mirror fetched all

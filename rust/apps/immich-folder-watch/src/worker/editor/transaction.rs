@@ -257,6 +257,8 @@ pub(super) fn publish(
     let approved = pending_upload_edit(profile, old_bytes, new_bytes, PendingApproval::Prepare)?
         .map(|edit| edit.transitions().to_vec())
         .unwrap_or_default();
+    #[cfg(target_os = "linux")]
+    let portal = super::portal_history::prepare(profile, writer, old_bytes, new_bytes)?;
     let dir = writer.directory();
     #[cfg(target_os = "linux")]
     original.sync_contents()?;
@@ -274,6 +276,14 @@ pub(super) fn publish(
     let mut marker = dir.begin_download(OsStr::new(RECEIPT))?;
     let receipt_id = marker.identity()?.to_bytes();
     let (receipt, _) = record(profile, dir, receipt_id, old, new, Some(&approved))?;
+    #[cfg(target_os = "linux")]
+    let receipt = {
+        let mut receipt = receipt;
+        if let Some(change) = &portal {
+            change.record(&mut receipt)?;
+        }
+        receipt
+    };
     let data = serde_json::to_vec(&receipt)?;
     marker.write_all(&data)?;
     keep_exact(&profile.backup_directory, &archive(&data), &data)?;
@@ -292,6 +302,9 @@ pub(super) fn publish(
     #[cfg(target_os = "linux")]
     {
         staged.sync_contents()?;
+        if let Some(change) = &portal {
+            change.verify(old_bytes, new_bytes)?;
+        }
         original.exchange_private_entry(&staged)?;
     }
     #[cfg(windows)]
@@ -332,6 +345,8 @@ pub(crate) fn recover(profile: &Profile, writer: &PrivateProfileWriter) -> Resul
     let approved = match data["format"].as_str() {
         Some(LEGACY) => None,
         Some(CURRENT) => Some(transitions(&data["uploadJournals"])?),
+        #[cfg(target_os = "linux")]
+        _ if super::portal_history::recorded(&data) => Some(transitions(&data["uploadJournals"])?),
         _ => return Err(UNCERTAIN.into()),
     };
     let (expected, original_bytes) = record(
@@ -342,6 +357,12 @@ pub(crate) fn recover(profile: &Profile, writer: &PrivateProfileWriter) -> Resul
         new,
         approved.as_deref(),
     )?;
+    #[cfg(target_os = "linux")]
+    let expected = {
+        let mut expected = expected;
+        super::portal_history::restore(&data, &mut expected)?;
+        expected
+    };
     if data != expected || read_bytes(&profile.backup_directory, &archive(&bytes))? != bytes {
         return Err(UNCERTAIN.into());
     }
@@ -423,6 +444,15 @@ pub(crate) fn recover(profile: &Profile, writer: &PrivateProfileWriter) -> Resul
             edit.commit()?;
             profile.check_writer(writer)?;
             check(&mut active, new)?;
+        }
+        #[cfg(target_os = "linux")]
+        if super::portal_history::recorded(&data) {
+            super::portal_history::apply(profile, writer, &original_bytes, &active_bytes, &data)?;
+            profile.check_writer(writer)?;
+            check(&mut active, new)?;
+            if reserved(dir)? != [true, false, false] || read_held(&mut marker)? != bytes {
+                return Err(UNCERTAIN.into());
+            }
         }
     }
     marker.delete_current()?;

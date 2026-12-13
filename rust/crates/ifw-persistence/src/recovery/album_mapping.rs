@@ -90,6 +90,17 @@ impl ImportedView {
 }
 
 fn verify_pages(db: &Connection, expected: &super::RecoveryFile) -> Result<(), RecoveryError> {
+    if page_digest(db, Some(expected.bytes))? != expected.sha256 {
+        return Err(RecoveryError::ContentMismatch);
+    }
+    Ok(())
+}
+
+/// Stream the exact main database image under the caller's SQLite transaction.
+pub(crate) fn page_digest(
+    db: &Connection,
+    expected_bytes: Option<u64>,
+) -> Result<[u8; 32], RecoveryError> {
     let invalid = |_| RecoveryError::InvalidSnapshot;
     let size: u32 = db
         .query_one("PRAGMA main.page_size", [], |r| r.get(0))
@@ -101,7 +112,7 @@ fn verify_pages(db: &Connection, expected: &super::RecoveryFile) -> Result<(), R
         || count == 0
         || !size.is_power_of_two()
         || !(512..=65536).contains(&size)
-        || u64::from(count) * u64::from(size) != expected.bytes
+        || expected_bytes.is_some_and(|bytes| u64::from(count) * u64::from(size) != bytes)
     {
         return Err(RecoveryError::ContentMismatch);
     }
@@ -124,10 +135,10 @@ fn verify_pages(db: &Connection, expected: &super::RecoveryFile) -> Result<(), R
         }
         digest.update(page);
     }
-    if seen != count || <[u8; 32]>::from(digest.finalize()) != expected.sha256 {
+    if seen != count {
         return Err(RecoveryError::ContentMismatch);
     }
-    Ok(())
+    Ok(digest.finalize().into())
 }
 
 fn checkpoint_row(db: &Connection, rowid: i64) -> Result<Option<SyncEntry>, RecoveryError> {

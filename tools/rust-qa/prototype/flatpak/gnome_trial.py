@@ -120,6 +120,7 @@ def run(args):
                                    developmentWorker=development, expectStaleEdit=args.expect_stale_edit,
                                    observer=sha(observer), helpers=sources, checkPortalUndo=args.check_portal_undo,
                                    checkPortalHistory=args.check_portal_history, checkRollback=args.check_rollback,
+                                   interruptPortalSave=args.interrupt_portal_save,
                                    checkTrashRollback=args.check_trash_rollback))
     cmd += ['--unsetenv', 'DISPLAY', '--unsetenv', 'DBUS_SESSION_BUS_ADDRESS', '--dir', str(RUNTIME_DIR),
             '--setenv', 'XDG_RUNTIME_DIR', str(RUNTIME_DIR), '--setenv', 'FLATPAK_SYSTEM_DIR', str(SYSTEM),
@@ -751,6 +752,8 @@ if __name__ == '__main__':
         parser.add_argument('--check-portal-undo', action='store_true', help='require native Mutter keyboard Undo during portal path correction')
         parser.add_argument('--check-portal-history', choices=('uploadAll', 'sync'),
                             help='compare existing transfers through a supported chooser grant and its direct folder')
+        parser.add_argument('--interrupt-portal-save', action='store_true',
+                            help='hold the database writer across the installed worker path change')
         parser.add_argument('--patched-documents', type=Path, help='bind the qualified flock-capable portal only inside the private desktop')
         parser.add_argument('--output', type=Path, required=True)
         parser.add_argument('bundles', nargs='*', type=Path)
@@ -763,6 +766,8 @@ if __name__ == '__main__':
             parser.error('--check-portal-undo requires --mode repair-portal')
         if args.check_portal_history and (args.mode != 'repair-portal' or not args.patched_documents or args.check_portal_undo):
             parser.error('--check-portal-history requires --mode repair-portal and the qualified --patched-documents')
+        if args.interrupt_portal_save and not args.check_portal_history:
+            parser.error('--interrupt-portal-save requires --check-portal-history')
         if args.mode in REPAIR_MODES and args.patched_documents and not args.check_portal_history:
             parser.error('This trial requires the stock Documents portal')
         if args.development_worker and args.mode != 'writer-cleanup':

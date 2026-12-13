@@ -115,6 +115,10 @@ activation, transfer history through an update and ordinary uninstall.
 For changes to an existing chooser-selected source, run the stock portal's
 [folder repair comparison](tools/rust-qa/prototype/flatpak/README.md#use-an-external-test-folder).
 Check the user's explicit folder grant, both originals and a normal restart.
+For a path edit with [existing transfer history](tools/rust-qa/prototype/flatpak/README.md#existing-transfer-history-after-a-path-change),
+use the qualified Documents provider and test upload-all and a named mirror.
+Repeat both with `--interrupt-portal-save`. Compare the previous row IDs,
+the exact originals, the account clock and refusal of a replacement directory.
 Use the
 [isolated Immich server fixture](tools/rust-qa/prototype/immich_server.py)
 to verify real transfer bytes and recoverable trash. Repeat the

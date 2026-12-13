@@ -24,6 +24,8 @@ mod tombstones;
 pub mod worker;
 
 pub use album_and_repair::{AlbumAndRepairTables, OwnedAlbum, TimestampRepair};
+#[cfg(target_os = "linux")]
+pub use mapping_read::rebind::SourceRebind;
 
 use ifw_legacy::{EntryStatus, TransferDirection, timestamp::UtcTicks};
 use rusqlite::{Connection, OpenFlags, Row};

@@ -4358,6 +4358,38 @@ identical bytes. All 17 tests passed. The separate comparison at
 `4872d5573e4d2989e076e2fd851924fb45cf0a12e139c313b8bbac8c3401e567`.
 All 271 Cargo conclusions remain open.
 
+### Preserving existing portal transfers after `6d89e7d4`
+
+The [installed GNOME comparison](../tools/rust-qa/prototype/flatpak/README.md#existing-transfer-history-after-a-path-change)
+now covers a competing SQLite writer and a replacement directory.
+The worker checks the opened grant's host-path bytes against the user's
+direct selection. For a single supported folder it records a v3 Save
+receipt and a separate backup. On restart it checks the directory,
+the database and every affected row before finishing. Only the two
+source columns may change. The pre-change rollback page digest also
+covers other accounts. A process loss during the private journal
+rehearsal can leave an unused copy. New attempts use a different name.
+The [profile limits](rust/prototype.md#keep-existing-transfers-after-a-folder-grant)
+include imported profiles, recovery records, upload-new and automatic
+cleanup. Existing duplicate histories require separate review.
+
+Development Flatpak `dev-bundle-03` used the packaged editor and a local
+worker. Both ordinary saves and both interrupted saves passed with
+two existing upload-all rows or three mirror rows. Stock portal repair
+passed too. The next development worker also checks the directory
+generation, reopens the destination after the SQLite commit and refuses
+extra path separators. The first `dev-bundle-04` upload-all interruption
+retained both rows through the competing writer, replacement directory
+and two reopens. It refused both the trailing slash and the simultaneous
+mode change before publishing settings. Repeat the comparisons on the
+new four-target package revision.
+
+Formatting, workspace Clippy and 495 Rust tests outside safe-fs passed.
+Four private TLS cases passed separately. All 46 safe-fs unit and 29
+handle tests passed with the separate networkless UID. The storage tests
+include five real SQLite process stops and refusal of altered evidence.
+Of 24 Flatpak host tests, 20 passed and four were skipped.
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

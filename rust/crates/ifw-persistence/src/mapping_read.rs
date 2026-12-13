@@ -1,4 +1,6 @@
 //! Complete, bounded mapping reads on the worker's initialized SQLite connection.
+#[cfg(target_os = "linux")]
+pub(super) mod rebind;
 pub(super) mod repairs;
 
 use crate::{

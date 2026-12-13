@@ -30,6 +30,12 @@ remain available for follow-up.
 
 ## Candidate build evidence
 
+The [folder history comparison](../status.md#preserving-existing-portal-transfers-after-6d89e7d4)
+failed on the packaged `6d89e7d4` worker. The development Flatpak
+kept existing row IDs in upload-all and a named mirror, including
+after a competing SQLite writer. Repeat both modes on a shared
+package revision before accepting the change.
+
 All [four private packages](candidate-artifacts.md#tray-restart-and-quit-at-6d89e7d4)
 built at `6d89e7d4`. Both experimental targets passed their build gate.
 The 20 archive hashes matched. The first Linux run stopped after

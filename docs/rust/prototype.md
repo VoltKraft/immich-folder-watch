@@ -31,8 +31,9 @@ for installation, updates and removal.
 If the activity log reports missing shared file locks, quit the app and
 grant the Flatpak access to [only the test folder](../../tools/rust-qa/prototype/flatpak/README.md#use-an-external-test-folder).
 Reopen **Folders**, enable **Edit folder path manually** and enter the
-absolute path to that folder. Choose **Save and apply**. Keep a working
-portal path if photos have already synced. Changing it can repeat transfers.
+absolute path to that folder. Choose **Save and apply**. If the folder
+already has a transfer history, keep the portal grant available and
+change only this path. See [how to keep existing transfers](#keep-existing-transfers-after-a-folder-grant).
 
 On a private Windows x64 test system you can also install the local Rust
 MSI and open **Immich Folder Watch Rust Prototype** from the Start menu.
@@ -1186,6 +1187,28 @@ select the original folder directly. In the installed Flatpak,
 and reopen the editor. Select the existing source, check **Edit folder path
 manually** and replace the stored grant with the original absolute path.
 **Save and apply** keeps the other settings on the same row.
+
+### Keep existing transfers after a folder grant
+
+In the Rust Flatpak, edit one existing **Upload all** or **Sync** folder
+at a time. Leave the account, mode, filters and album unchanged. Enter
+the exact absolute path to the same folder, without an extra slash. The
+worker compares the portal's original path with your choice. It can
+then keep the existing row IDs, album assignments, upload and download
+history, deletion marks and account time. Selecting a different folder
+starts a separate history. A display label alone cannot identify a folder.
+
+Keep the working grant for imported profiles, **Upload new**, automatic
+deletion after upload, and folders with owned albums, unfinished date
+repairs or a separate history at the destination. Stored album recovery
+and cleanup records elsewhere in the account can also prevent the change.
+Do not delete those records. The direct folder needs stable local file
+identities. If the app stops during this save, restore access to the
+same directory and reopen the same profile. A replacement folder with
+the same name cannot complete the pending operation.
+
+### Windows contrast and profile import
+
 On Windows the portable editor and profile
 import dialogs follow the active Windows contrast theme. Changing themes
 updates the open window. Start at login is available under

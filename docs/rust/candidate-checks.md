@@ -1,5 +1,11 @@
 # Private x64 candidate checks
 
+Use the [installed Flatpak history comparison](../../tools/rust-qa/prototype/flatpak/README.md#existing-transfer-history-after-a-path-change)
+with `6d89e7d4` as the failing control. Require two preserved rows in
+upload-all and three in the named mirror. Check each standard path edit
+and repeat both with a competing SQLite writer. A replacement directory
+must leave the receipt in place until the original is restored.
+
 Use `659dcc94` as the [queued Restart and Quit control](../../tools/rust-qa/prototype/gnome_quit_check.md#quit-and-a-queued-tray-restart).
 Repeat the normal and busy schedules. Both must retain the saved album
 and all three mappings with no fourth watcher. On local Windows x64,

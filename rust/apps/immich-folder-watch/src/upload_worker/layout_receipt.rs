@@ -4,7 +4,7 @@ use super::*;
 use sha2::{Digest, Sha256};
 use std::io::{Read, Write};
 
-const NAME: &str = "linux-album-move-v1.pending";
+pub(super) const NAME: &str = "linux-album-move-v1.pending";
 const LIMIT: usize = 32768;
 type Hash = [u8; 32];
 

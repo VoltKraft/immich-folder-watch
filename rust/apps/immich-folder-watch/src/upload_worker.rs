@@ -38,6 +38,29 @@ mod overlapping_uploads;
 mod pending;
 mod removal;
 pub use pending::{JournalTransition, PendingApproval, PendingUploadEdit, prepare_saved_uploads};
+
+/// A change of source label invalidates path-derived removal and cleanup
+/// evidence. Retained recovery records can outlive a completed operation.
+#[cfg(target_os = "linux")]
+pub fn check_rebind_journals(
+    root: &Directory,
+    path: &Path,
+    profile: &[u8; 32],
+    account: &str,
+) -> io::Result<()> {
+    if root.entry_present(OsStr::new(layout_receipt::NAME))?
+        || !pending::Journal::open_removals(root.clone(), path, profile, account)?
+            .entries
+            .is_empty()
+        || !cleanup::History::open(root.clone(), path, profile, account)?.is_empty()
+    {
+        return Err(io::Error::other(
+            "This account has album recovery or upload cleanup records. Keep the original folder path.",
+        ));
+    }
+    Ok(())
+}
+
 pub use removal::AlbumRemovalHistory;
 mod reconcile;
 mod rename_moves;

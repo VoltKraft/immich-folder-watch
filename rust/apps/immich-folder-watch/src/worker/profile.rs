@@ -320,6 +320,11 @@ impl Profile {
         Ok(())
     }
 
+    #[cfg(target_os = "linux")]
+    pub(super) fn imported(&self) -> bool {
+        self.admission.is_some()
+    }
+
     pub fn guard_transfers(&self) -> Result<Option<safe_fs::FileLock>> {
         let lock = self
             .admission

@@ -76,6 +76,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The Rust Flatpak keeps existing uploads and downloads when you switch a supported Documents portal folder to its exact, directly accessible path. Saving this change no longer creates a second history for each photo.
+
 - Quitting the Rust desktop while a tray restart is waiting for an upload to finish no longer starts another watcher before exit.
 - After importing a large .NET profile, the Rust worker can upload a replacement photo at a previously deleted name when the original 120-second deletion record has expired.
 

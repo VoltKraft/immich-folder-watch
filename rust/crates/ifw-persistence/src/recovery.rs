@@ -37,6 +37,8 @@ pub use settings_publish_windows::{
 
 mod album_mapping;
 pub use album_mapping::AlbumCheckpointHistory;
+#[cfg(target_os = "linux")]
+pub(crate) use album_mapping::page_digest;
 mod restore;
 pub use restore::{ProfileRestore, restore_profile_copy};
 mod settings_stage;

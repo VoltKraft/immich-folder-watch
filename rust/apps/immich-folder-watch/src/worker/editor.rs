@@ -1,4 +1,6 @@
 //! Local editor protocol. The key is accepted on stdin and never echoed.
+#[cfg(target_os = "linux")]
+mod portal_history;
 pub(super) mod transaction;
 
 use super::{
