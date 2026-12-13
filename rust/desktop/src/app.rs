@@ -12,7 +12,42 @@ use eframe::egui::{self, Ui};
 use serde_json::{Map, Value};
 use std::collections::VecDeque;
 use std::path::PathBuf;
+use std::sync::mpsc::Receiver;
 use std::time::{Duration, Instant};
+
+// Receiver has no peek operation. Keep the oldest command for the ordinary
+// frame when an X11 close arrives before that command has been processed.
+#[derive(Default)]
+struct PendingCommand(Option<Command>);
+
+impl PendingCommand {
+    fn pending(&mut self, commands: &Receiver<Command>) -> bool {
+        self.0 = self.0.or_else(|| commands.try_recv().ok());
+        self.0.is_some()
+    }
+
+    fn next(&mut self, commands: &Receiver<Command>) -> Option<Command> {
+        self.0.take().or_else(|| commands.try_recv().ok())
+    }
+}
+
+#[test]
+fn an_early_close_cannot_overtake_a_queued_open_or_quit() {
+    let (send, commands) = std::sync::mpsc::sync_channel(2);
+    let mut pending = PendingCommand::default();
+    for first in [Command::Open, Command::Quit, Command::TrayStatusChanged] {
+        send.send(first).unwrap();
+        assert!(pending.pending(&commands));
+        send.send(Command::Close).unwrap();
+        assert!(pending.pending(&commands));
+        assert_eq!(pending.next(&commands), Some(first));
+        assert_eq!(pending.next(&commands), Some(Command::Close));
+        assert!(!pending.pending(&commands));
+        send.send(Command::Open).unwrap();
+        assert_eq!(pending.next(&commands), Some(Command::Open));
+        assert_eq!(pending.next(&commands), None);
+    }
+}
 
 fn can_hide_on_close(lifecycle: &DesktopLifecycle, recreate: bool, allow_close: bool) -> bool {
     !recreate
@@ -124,6 +159,7 @@ enum DotnetReturn {
 
 pub struct App {
     desktop: Desktop,
+    pending_command: PendingCommand,
     lifecycle: DesktopLifecycle,
     recreate_on_hide: bool,
     pub(crate) suspended: bool,
@@ -349,6 +385,7 @@ impl App {
             running: None,
             inspection: None,
             desktop,
+            pending_command: PendingCommand::default(),
             lifecycle,
             recreate_on_hide: false,
             suspended: false,
@@ -1174,6 +1211,7 @@ impl App {
     pub(crate) fn hide_on_x11_close(&mut self, ctx: &egui::Context) -> bool {
         if !can_hide_on_close(&self.lifecycle, self.recreate_on_hide, self.allow_close)
             || !self.desktop.primary.tray_available()
+            || self.pending_command.pending(&self.desktop.commands)
         {
             return false;
         }
@@ -1207,7 +1245,7 @@ impl App {
     pub(crate) fn wait_hidden(&mut self, ctx: &egui::Context) -> bool {
         while self.suspended && self.lifecycle.shutdown() != desktop_lifecycle::Shutdown::Finished {
             self.receive(ctx);
-            while let Ok(command) = self.desktop.commands.try_recv() {
+            while let Some(command) = self.pending_command.next(&self.desktop.commands) {
                 self.command(ctx, command);
             }
             if self.suspended && self.lifecycle.shutdown() != desktop_lifecycle::Shutdown::Finished
@@ -2245,7 +2283,7 @@ impl eframe::App for App {
                 ctx,
             );
         }
-        while let Ok(command) = self.desktop.commands.try_recv() {
+        while let Some(command) = self.pending_command.next(&self.desktop.commands) {
             self.command(ctx, command);
         }
     }

@@ -75,6 +75,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Process queued Open and Quit requests in order when closing the editor on X11.
 - Refuse a new import when an earlier registration is missing or conflicts with a pending switch. Keep unrelated explicit profiles available.
 - Hide the Rust editor on an X11 close request as soon as the tray can reopen it, without waiting for another rendered frame.
 - Keep the previous profile name and both pending import paths reserved when the previous profile and staged copy are disconnected together.
