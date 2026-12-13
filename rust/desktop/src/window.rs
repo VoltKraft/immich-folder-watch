@@ -110,7 +110,7 @@ mod tests {
         let original = eframe::SurfaceConfig::LOW_LATENCY;
         for handle in [
             RawWindowHandle::Xlib(XlibWindowHandle::new(1)),
-            RawWindowHandle::Xcb(XcbWindowHandle::new(std::num::NonZeroU32::MIN)),
+            RawWindowHandle::Xcb(XcbWindowHandle::new(std::num::NonZeroU32::new(1).unwrap())),
         ] {
             let fallback = editor_surface(Some(handle), false, original);
             assert!(!fallback.recreate_on_hide);
@@ -125,7 +125,9 @@ mod tests {
 
     #[test]
     fn windows_and_unknown_surfaces_keep_the_native_settings() {
-        let win32 = RawWindowHandle::Win32(Win32WindowHandle::new(std::num::NonZeroIsize::MIN));
+        let win32 = RawWindowHandle::Win32(Win32WindowHandle::new(
+            std::num::NonZeroIsize::new(1).unwrap(),
+        ));
         for handle in [None, Some(win32)] {
             let surface = editor_surface(handle, true, eframe::SurfaceConfig::LOW_LATENCY);
             assert!(!surface.recreate_on_hide);
