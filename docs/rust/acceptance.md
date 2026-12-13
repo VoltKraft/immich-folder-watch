@@ -30,6 +30,15 @@ remain available for follow-up.
 
 ## Candidate build evidence
 
+The [NTFS comparison](../status.md#ntfs-restart-and-transfers-at-473eca1e)
+passed all 12 native tests, seven album cases, eight transfer fixtures
+and the synthetic reservation at `473eca1e`. The [GNOME HTTPS trials](../status.md#gnome-over-https-at-473eca1e)
+passed with both media types. The [Windows reference link](../status.md#independent-windows-link-at-473eca1e)
+reproduced both x64 images and compiler receipts. The [Cargo comparison](../status.md#cargo-comparison-at-473eca1e)
+matched all eight compiled package lists. The 271 unresolved Cargo
+records still require separate review. Neither the synthetic NTFS state
+nor a hosted link qualifies as a power-loss or offline guest result.
+
 The [Linux x64 offline reconstruction](../status.md#independent-linux-rebuild-at-473eca1e)
 and [private Flatpak updates](../status.md#gnome-sessions-and-flatpak-rollback-at-473eca1e)
 passed at `473eca1e`. RI-AC08 still requires the Windows guest results.

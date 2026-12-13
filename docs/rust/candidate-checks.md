@@ -60,6 +60,9 @@ Repeat the signed Linux startup check, second import, Settings return,
 installed update and resource comparison on the same replacement revision.
 Verify both independent x64 reference links and [native Linux source notices](../../tools/rust-qa/prototype/offline/native-provenance.md)
 against that revision's original archives.
+Compare the [eight Cargo lists](../../tools/rust-qa/prototype/offline/cargo-inventory.md)
+with the portable notices and the compiler receipts. Review all duplicate
+versions with their active parent requirements.
 
 Use the [0.2.2017 packages](candidate-artifacts.md#desktop-shutdown-checks-at-df8cb56f)
 as the desktop shutdown control. Repeat the [signed Linux startup check](../../tools/rust-qa/prototype/shipping-handover/legacy_reentry.md)

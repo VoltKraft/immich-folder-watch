@@ -56,6 +56,9 @@ the portable archives, Flatpak and MSI.
 For packages with the Fiat authors list, [compare the four notice inventories](tools/rust-qa/prototype/offline/notice-inventory.md)
 with their original archives, installed payloads and shared source evidence.
 Keep outstanding SPDX conclusions separate from these byte comparisons.
+For the [Cargo review](tools/rust-qa/prototype/offline/cargo-inventory.md),
+match all eight program and target lists to their compiler receipts.
+Retain the duplicate warnings and check their parent requirements.
 For a [Linux x64 object comparison](tools/rust-qa/prototype/offline/native-provenance.md),
 match the hosted link record to the original package revision and check
 the SQLite and ring sources against their packaged notices.

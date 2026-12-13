@@ -3662,6 +3662,98 @@ test names. The 22 host tests passed before guest execution.
 | `reentry-worker-01/result.json` | `fee22c4e82a9a577d6cb22d93b16a75bbd8b70689e24161760ed4fb7b25ab5c0` |
 | `claims-01/cases.sha256` | `9f62aec34c501be2f0ee927e3e4002c9cd93fa4c8d44fa7d42c1d5490ef6cd66` |
 
+### NTFS restart and transfers at 473eca1e
+
+The [fresh guest](../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md)
+ran on a new encrypted local disk with 3,072 MiB RAM, no NIC and
+a standard Windows x64 account. All 12 native tests, seven album
+cases and eight transfer fixtures passed, including the independent
+single scan and open writer. The first and 257th delete cancellations,
+surviving link, changed offline original and replacement all passed.
+The host verified the unmodified COM1 report and the decoded result.
+
+The synthetic reservation put the first sequence ahead of the actual
+completion time without changing either clock. The two NTFS names
+of the 45,056-byte snapshot retained one file ID, two links and the
+same SHA-256. Five scans uploaded one original, then counted one
+unchanged file four times. Seven seals, the donor and transfer history
+survived. Compare the [Linux interruption tests](#packaged-linux-restart-at-473eca1e).
+The synthetic NTFS state does not establish a physical power-loss
+result. Shutdown, profile and scratch removal, encrypted disk removal
+and key destruction passed after 1,243.5 seconds.
+
+| Under `473eca1e…/local-1213/checks/win-ntfs-01/` | SHA-256 |
+| --- | --- |
+| `inputs.json` | `16ce7d815338cc63dd0011e14b5b992ad0ed2c308efdafcb0fb3b5d2f0f04634` |
+| `native-ntfs-unlink.json` | `f1368ce13f6e9e0115b6427f37a4d9c79e83e2e71a1ad49650d7a4eaed4f94d7` |
+| `result.json` | `676c3e0ff5ad5eba55831f1e225a0f4bd172a1d0aa77cc385cbbd3f1fe8bceeb` |
+| `installation.json` | `51d21287295e696f26ca167c97e163f43b74a87c5e5d66a53ad6256541df8f77` |
+
+### Independent Windows link at 473eca1e
+
+[Both hosted reruns](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49110443754)
+at `3b07b593` used the pinned Windows x64 sources for `473eca1e`.
+The Actions ZIP digests matched. Each link index matched its comparison,
+including the selected linker and the original executable hash. Both
+original compiler receipts matched byte for byte and after normalization.
+The [offline guest rebuild](../tools/rust-qa/prototype/offline/windows/README.md#rebuild-a-pinned-candidate-in-the-local-x64-guest)
+is separate.
+
+| Program | Actions artifact | Reproduced image SHA-256 |
+| --- | ---: | --- |
+| Worker | 16675280067 | `767094bcc1f2e2db33c65eb1db7b2251d06c7ac80e9cc58a7f99dcf4eb80dbf7` |
+| Editor | 16675032382 | `7c212e6a908effa83c22e43ac990dc36982c12eb0125ae310669cdbcfa945d7e` |
+
+The [MSI process guard](../tools/rust-qa/prototype/msi/process-guard.md)
+matched the original companion inputs and embedded Binary stream on
+both targets. The x64 rebuild from the compiler disc on Linux matched
+`4eae4154cf01481a9766a5321586518693f133ecf2b3701dc359f282aa3200fe`.
+Five host and three Rust tests passed. The two installed upgrade trials
+are still required.
+
+### GNOME over HTTPS at 473eca1e
+
+Two private Wayland profiles used isolated Immich 3.4.2 with the
+[photo and video fixtures](../tools/rust-qa/prototype/README.md#first-upload-over-https-with-system-trust).
+An unknown issuer produced three alerts per trial, no accepted
+handshake, no mapping and no authenticated transfer. With the test CA
+each original matched before and after restart. The HTTP exception
+stayed off, the host trust bundle was unchanged, all four application
+exits were normal and neither profile repeated a transfer.
+
+Overview showed the filename during transfer of the synthetic 6,078,464-byte
+MP4. All 150 frames decoded. Its original SHA-256 was
+`dd62d79a4caacd040f98ff4d4c28ebc79d0ee66fa305f6d72765b33e2d8e59d4`.
+
+| Under `473eca1e…/local-1213/checks/` | SHA-256 |
+| --- | --- |
+| `gnome-https-first-01/result.json` | `cabf47186e4ee1c8641d07032b8eda8245ea0aae9fe83a2facf061ebe0d3d7c5` |
+| `gnome-https-video-01/result.json` | `3f8e7163770ca78abdca6851b652557259baa8248c79d66bea93794c7b7b60b0` |
+
+### Cargo comparison at 473eca1e
+
+The [offline cargo-deny comparison](../tools/rust-qa/prototype/offline/cargo-inventory.md)
+matched the original worker and editor compiler receipts and portable
+license selections. Six negative and scope tests passed. The first
+trial found 14 unversioned paths across the two Linux programs.
+All joined unpublished project crates at their expected source paths.
+The Windows editor also required two BSL-1.0 declarations. Both
+packaged texts matched the Boost original on both targets.
+
+| Target | Worker packages | Editor packages | Distinct across both | Duplicate warnings |
+| --- | ---: | ---: | ---: | ---: |
+| Linux x64 | 149 | 240 | 346 | 13 |
+| Windows x64 | 148 | 142 | 258 | 6 |
+| Linux ARM64 experimental | 148 | 240 | 345 | 13 |
+| Windows ARM64 experimental | 150 | 142 | 257 | 7 |
+
+All [39 warnings](../tools/rust-qa/prototype/offline/duplicate-versions.md)
+remain visible. Each of the 14 crate names has incompatible parent
+requirements for the observed versions. No license or source check
+failed on the final run. The separate 271 unresolved Cargo records
+and RI-AC09 remain open. Local `checks/deny-05/comparison.json`
+has SHA-256 `867b7f6feae4cc6aac88a0b39ac869992d761d9cabfb26587e5e6d8c4a7e5669`.
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`
