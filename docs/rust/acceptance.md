@@ -19,8 +19,8 @@ establish that the Rust release package built successfully.
 
 | Experimental target | Required build | Rust release evidence |
 | --- | --- | --- |
-| Windows ARM64 | ARM64 MSI | [Private build and inventory](candidate-artifacts.md#import-controls-at-448d53b9) passed at `448d53b9` |
-| Linux ARM64 | aarch64 Flatpak | [Private build and reimport](candidate-artifacts.md#import-controls-at-448d53b9) passed at `448d53b9` |
+| Windows ARM64 | ARM64 MSI | [Private build and inventory](candidate-artifacts.md#legacy-receipt-control-at-08551812) passed at `08551812` |
+| Linux ARM64 | aarch64 Flatpak | [Private build and reimport](candidate-artifacts.md#legacy-receipt-control-at-08551812) passed at `08551812` |
 
 Keep ARM64 test failures, unavailable environments and untested behavior
 visible as diagnostics. They do not block release on their own. Never
@@ -57,6 +57,22 @@ before selecting a release candidate. At `448d53b9` the
 failed five idle limits and had insufficient scan samples. An empty
 replacement of the previous active directory also blocked recovery.
 Both require new x64 evidence under RI-AC03, RI-AC04 and RI-AC06.
+
+At `448d53b9` the [two installed Flatpak migrations](../status.md#installed-flatpak-migration-at-448d53b9)
+and the [Windows NTFS tests](../status.md#windows-x64-import-guards-at-448d53b9)
+passed. The latter include standard-user WPF admission and preservation
+of a newly reserved log directory. The [Linux x64 package at 08551812](../status.md#packaged-import-and-graphics-checks-at-08551812)
+passed both graphics recoveries, the signed snapshot imports and the
+original interrupted publication trial. The [additional legacy receipt
+case](../status.md#a-competing-import-with-an-older-receipt) showed a
+second publication through an old confirmation. Keep RI-AC03 and RI-AC04
+open pending a corrected package and native retests.
+The [local correction](../status.md#successor-reservation-across-data-homes)
+also covers a change of data home. The [installed comparison](../status.md#installed-gnome-comparison-at-08551812)
+at `08551812` passed nine limits and exceeded two. Retest close latency
+and hidden rendering as part of the full RI-AC06 comparison. The
+[Linux CodeQL gate](../status.md#offline-inputs-and-ci-at-08551812) failed
+extraction on one test file.
 
 Use the [MSI recipe](../../tools/rust-qa/prototype/msi/README.md#compile-a-current-x64-and-experimental-arm64-pair)
 and [Flatpak recipe](../../tools/rust-qa/prototype/flatpak/README.md#native-package-builds)
@@ -118,8 +134,9 @@ leaves full application handover unqualified.
 The [two-generation Windows trial](candidate-checks.md#repeat-the-private-msi-upgrade)
 now accepts the original 0.2.1870 and 0.2.1877 x64 MSIs. The host
 [media and cabinet checks](../status.md#private-windows-upgrade-media)
-passed. Native repair, live refusal, upgrade, restart and removal on the
-local VM remain open.
+passed. The [fresh local VM](../status.md#windows-x64-on-a-new-encrypted-disk)
+confirmed repair, live refusal, upgrade, restart and removal for this pair.
+Repeat with the successor selected for acceptance.
 
 For RI-AC09, the [WiX code comparison](../../tools/rust-qa/prototype/msi/linked-inputs.md#matching-the-library-code)
 matched all DUtil and WcaUtil text contributions in the two candidate

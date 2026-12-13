@@ -515,6 +515,187 @@ results predate the change to active directory reservations.
 | `signed-second-01/result.json` | `3a8389fe90023d1e0235e8f5cdb27fef810b816e3e0f2d557f3ae0d3684bcd49` |
 | `signed-second-01/run/installed-gui.json` | `ccfef85b4dcd4d7bc8beebf0116c44b1c9da22f4eedd17639e3ce9656192dbe2` |
 
+### Packaged import and graphics checks at 08551812
+
+The [Linux x64 workflow](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49049565816)
+built the portable pair and reimported the Flatpak. The installed worker
+and the local executable matched the one tested against isolated Immich
+3.4.2. That run completed ten permission checks, confirmed that the
+trashed original remained recoverable and saw no duplicate after restart.
+On the hosted GNOME 46 desktop, the portable build retained one
+378-byte original after restart. The installed Flatpak performed one
+transfer in two sessions and kept its profile after removal.
+The two local media and
+album protection reports were byte-identical to their CI counterparts.
+The [independent reconstruction of the preceding package](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49049565799)
+passed at `448d53b9`.
+
+The packaged worker recovered from interrupted imports with both its
+own receipts and those of `448d53b9`. An empty or copied active
+directory could not release the reserved names. The WAL, external log
+and independent profile checks passed. The archived signed .NET fixture
+passed five states in each of three import modes and refused all three
+cases missing the live database index.
+
+On GNOME the release editor automatically recovered twice with 370
+healthy frames and 6.204 seconds between incidents. The same watcher
+finished one upload and the draft survived. All five additional
+graphics runs passed, including Quit during import without an upload.
+Separate local debug launches passed the tray, Job Notebook, log and
+startup settings checks. Keep release package observations separate.
+
+The host helper at `ab0b7922` accepts this precise Flatpak commit
+after a fresh reimport and verification of both image digests, the
+complete file tree and unchanged permissions. All 21 helper tests
+passed. The Ubuntu x64 compiler built the helper offline.
+
+| File under `artifacts/rust/prototype/08551812640401294e09668d7d0e70f6f52bc3ea/local-1213/checks/` | SHA-256 |
+| --- | --- |
+| `successor/successor_worker.json` | `61c60af02224dd01fe8b965eadbfe3c8ac72eb9717036733193084ef5a5b0aea` |
+| `successor/successor_wal.json` | `e11a031d7d675446180ba1096f720db470ff34ebcd1f8bb90caca9ab0894bdd6` |
+| `signed-snapshots.json` | `79647f3d21d48386bcf6cc149016b7f054c20728e07e52ec2059a13bea448e0a` |
+| `graphics-paired-release/result.json` | `f3c07a5578bfe4cb41cdcdd1f5efa89590781c4afa6ba4cd2c8a67c0eb2b93b5` |
+| `host-ab0b7922/flatpak-upgrade-compiler.json` | `3a9b6778115cb0d88218f89df583274df5fe025ba8cc5d86f51d97c3e06b13cb` |
+| `host-ab0b7922/immich-folder-watch-flatpak-upgrade` | `bbec811e392720fe7c148e6099302f41d19970748ee9a40b65f06b5a4a838b92` |
+
+### Windows x64 import guards at 448d53b9
+
+The fresh Server 2025 x64 guest ran the six exact
+[NTFS and admission tests](../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md)
+as a standard user. All six passed, including mixed-case stage
+matching, the unrelated junction, held-parent filtering and WPF
+exclusion through the last reader. All seven album cases passed.
+The offset-four control still returned Win32 error 998 while the
+aligned query succeeded.
+
+All ten private sources were refused without connecting. The sibling
+uploaded once and the restart uploaded nothing. Claiming the external
+log directory stopped the watcher with exit 1. Its log file identities
+and hashes stayed unchanged, both diagnostics were written privately,
+and no additional upload occurred. The supervisor accepted the guest
+report, observed normal shutdown and removed the encrypted scratch disk
+after 1,256.9 seconds. Btrfs counters stayed unchanged. This guest
+predates the active directory identity change.
+
+| File in `448d53b9` under `local-1213/checks/win-ntfs-guards-01/` | SHA-256 |
+| --- | --- |
+| `native-ntfs-unlink.json` | `4168471cb9d1e2d800af6bdb7652edb56c02272e57e993fddc2887d02bc3c462` |
+| `installation.json` | `8a73267651a87466c3c072ef96931cef467b031282ec1d123a86785f32183813` |
+
+### A competing import with an older receipt
+
+The earlier interruption trial checked the resume token and independent
+profile creation. Review identified two other routes. With the original
+`448d53b9` receipt and a copy of `active` missing the retirement record,
+`08551812` offered the same fresh confirmation as before the interruption.
+Replaying that confirmation published a second copy and left the first
+stage behind. The isolated reproduction in `checks/conflicting-stage/`
+produced `result.log` with SHA-256
+`9fd5b3ed614c4796eb0204ec4c00ff126f75957a22df87ee030be22edbdc3361`.
+Keep this package as a comparison input. Test discovery and both
+confirmation points with the [expanded trial](../tools/rust-qa/prototype/shipping-handover/README.md)
+before accepting its replacement.
+
+The worker at `632352f6` checks the existing offer before and after
+taking the former writer's place. A fresh proposal, the original
+confirmation and an occupied suggestion all fail closed when another
+import is pending. Login retirement uses the directory held for the
+verified generation. The private Linux worker passed the expanded
+trial from `448d53b9` plus the WAL, log settings, media and album
+checks. The SHA-256 of `checks/competing-fix/successor_worker.json` is
+`855e31230441dc43fa0a34a717751396d82b9b8b2dd8cf836f45dcbc68ccef95`.
+Repeat with both packaged x64 workers.
+
+### Installed GNOME comparison at 08551812
+
+With [two independently observed 100,000-file scans per trial](../tools/rust-qa/performance/product/README.md)
+the three-trial GNOME 51.2 Xwayland comparison produced all eleven
+metrics. The signed 3.0.4 reference ran first. Both products used
+software rendering and 25 ms sampling. Private fanotify observation
+worked despite the host user's exhausted inotify allocation.
+Nine limits passed. Hidden and visible CPU used 0.333% and 0.067%
+of one core. Reopening took 15.072 ms at p95. Closing took 40.570 ms
+against 27.805 ms allowed. Two hidden renders in 15 seconds exceeded
+the limit of 0.067 per second. The sessions completed despite a peer
+disconnect and display shutdown messages.
+
+At `86170192` the editor coalesces consecutive healthy time updates
+while hidden. Failures and recovery still wake it. Closing to a working
+tray unmaps the X11 window early. The local debug editor passed the
+tray, Job Notebook, log and startup settings checks. The worker's 39
+tests, editor's 74 tests, 13 helper tests and Clippy passed. Measure
+the replacement package again with no concurrent VM or compiler.
+
+The original package passed a guided second import from the updated
+signed donor, cancellation and another review. The eight worker trials
+covered download order and retries, timestamps, overlapping folders,
+Stop, new arrivals and album removal. The timestamp upgrade comparison
+also passed. These checks used private profiles and synthetic media.
+
+| Evidence under the same `08551812` local checks | SHA-256 |
+| --- | --- |
+| `gnome-budget/probe-pair-01/reference-budget.json` | `3f3c68187d801dd4b662d19d34f8c5e7bb998b0201d79190c906c080daa28f8c` |
+| `gnome-budget/probe-pair-01/result.json` | `dcd402b554642622eb87c5b969212dd5078e3142e06afa25a2b8cc54996aa0b5` |
+| `guided-second/result.json` | `3948054ad3094d5f6fd6bd645a1119057745692ddc586607800db0afb1831fdf` |
+| `worker/timestamp-upgrade.json` | `e4c35e7f54fa5ddf679babbd61abc7c2f827fe7375e2879fd976771b1ed2e8b7` |
+
+### Offline inputs and CI at 08551812
+
+Two [Windows compiler media](../tools/rust-qa/prototype/offline/windows/README.md)
+matched byte for byte. Each included 475 original inputs and the verified
+portable receipt. The ISO SHA-256 was
+`e8a989ae4476726157304ea3104b6865ad3811fa34888d058b0e528ce462eaba`.
+The 51 preparation tests passed. A disconnected guest build is pending.
+The separate [Windows performance trial](../tools/rust-qa/windows-local/desktop-connection/product_budget/README.md)
+now controls ETW outside the standard account and counts both inventories.
+Native observation remains open.
+
+The [Windows CodeQL report](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49049570200/artifacts/16649173027)
+verified 241 source hashes and 40 queries with zero alerts. The Linux
+[extraction](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49049570200/artifacts/16649409367)
+counted one file with errors. Its sole macro expansion warning pointed
+to the Windows-only test assertion at `successor.rs:465`. The unverified
+report also contained the two Digest findings and the loopback HTTP
+fixture. The assertion at `e2110f2e` now runs on both platforms. Repeat
+the full gate without any exclusions.
+
+Separately from both successful experimental package builds, the
+[Windows ARM64 desktop](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49049565829)
+and [Linux ARM64 portal](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49049565784)
+passed. [Plasma](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49049565811)
+passed on x64 and timed out before the initial editor on ARM64. The
+[ARM64 SMB trial](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49049565843)
+expected local NTFS proof of a detached file on a remote share.
+At `8ac3e8c6` only the explicit SMB case requires the exact refusal
+and preservation of the replacement file. Linux passed 46 unit and
+26 handle tests under an isolated UID. Check native UNC and local NTFS
+independently with the new workspace binaries.
+
+### Successor reservation across data homes
+
+An independent follow-up reproduced another offer on the local worker
+at `e2110f2e` with `448d53b9` receipts. The copied active folder lacked
+the retirement record. Changing `XDG_DATA_HOME` hid the old staging
+directory from discovery. Restoring only the files in place could also
+leave the active directory ID unchanged.
+
+At `695d3589` the [interruption test](../tools/rust-qa/prototype/shipping-handover/README.md#import-an-updated-net-profile-on-gnome)
+failed the previous profile root flush twice. The original stage and
+its reservation kept their identities. The same resume offer appeared
+in both data homes. Neither earlier confirmation could start another
+import. The original retirement, registry and rename interruptions
+passed with both receipt generations. A simulated older stage with both
+reservation files missing blocked new offers from the two tested paths.
+An older interruption with no surviving reservation in a third, unknown
+parent cannot be discovered by searching the previous and proposed
+parents alone. New reservations name the successor in the previous root.
+
+All 39 worker tests, Clippy, the WAL, log, media and album fixtures
+passed. The local debug report in
+`checks/root-reservation-01/successor_worker.json` has SHA-256
+`8824f6c06778862618b7b42a4ec2f6ce41fbe04631084fd48e85eba3bfd867ca`.
+Repeat with the private packages. The x64 acceptance gates remain open.
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

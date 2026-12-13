@@ -1,5 +1,13 @@
 # Private x64 candidate checks
 
+Use `08551812640401294e09668d7d0e70f6f52bc3ea` as a control for the
+[active directory recovery and desktop performance checks](../status.md#packaged-import-and-graphics-checks-at-08551812).
+Use its own verified x64 package receipts on each system. The separate
+Linux host helper at `ab0b7922` accepts this precise Flatpak. Keep
+the [installed comparison](../../tools/rust-qa/performance/product/README.md)
+free of concurrent builds and VMs. Both products have the same two
+scan launches per trial, with the original 25 ms cadence and thresholds.
+
 Use the [recovery control](candidate-artifacts.md#recovery-control-at-bfeb00c3)
 for the NTFS comparison with the [first replacement](candidate-artifacts.md#replacement-build-at-a531bdfd).
 The [next control](candidate-artifacts.md#import-controls-at-448d53b9)

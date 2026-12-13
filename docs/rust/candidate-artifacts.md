@@ -1,5 +1,34 @@
 # Private Rust candidate artifacts
 
+## Legacy receipt control at 08551812
+
+The [Windows](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49049565872)
+and [Linux](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49049565816)
+workflows passed at `08551812640401294e09668d7d0e70f6f52bc3ea`.
+All [20 archives](candidate-08551812.sha256) matched the Actions
+digests. Both Linux packages reimported and both Windows MSI
+inventories passed. Use this revision to reproduce the
+[competing import](../status.md#a-competing-import-with-an-older-receipt).
+
+| Private package | SHA-256 |
+| --- | --- |
+| Windows x64 MSI 0.2.1917 | `8d979ee491a11f464838afee7688b6302653cd77ba782b4cb561a587d6bb0f74` |
+| Windows ARM64 MSI 0.2.1917 (experimental) | `625661fc43b8f6357c2f7cda8a14227fd2864915f25e43b89aa37f032efc4f3d` |
+| Linux x64 Flatpak | `a38ab60588e35587c0dfe4d51827aee614fbe18bcfcf9a94f8831d326e441b53` |
+| Linux ARM64 Flatpak (experimental) | `82a375a785646558b248e06a08aa6082382036ebe35147def1b9646795b57e4c` |
+
+The [x64 Windows workspace](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49049565781/artifacts/16649541111)
+has SHA-256 `a0af4eaec5e935588815f56903e2fa53386725cb7ff683de539370c4df52fc4f`.
+The three harnesses contain the six exact NTFS test names. The portable
+ZIP has SHA-256 `e5be00b4d0da88a2b51ef99ba4456fa9aca962db87c4a157e986626ab91f8078`.
+
+The [Linux x64 input archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49049565816/artifacts/16649356631)
+contains the reference digests for the tarball
+`28ba831822c189ba623b7efcd2bb7bd9c7a44dc31061336f35537eb4789c336d`,
+the receipt `0ba0ee5b9ff3c6eb9aa379eabe1ecf0349c7eac292cb8578609f41c69863125d`
+and the x64 Flatpak. The host helper at `ab0b7922` uses OSTree commit
+`72519c169a841384c8cd8baa1720f700b31a55ca866463c5c92e0bdda4cfb363`.
+
 ## Import controls at 448d53b9
 
 The [Linux workflow](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49047051265)
