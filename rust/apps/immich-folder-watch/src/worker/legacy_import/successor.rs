@@ -297,7 +297,7 @@ impl Previous {
                 "Restore the original registered import and receipt before switching again.".into(),
             );
         }
-        let active = dir.open_directory(OsStr::new("active"))?;
+        let active = imported_active(dir, record)?;
         Ok(Self {
             record: record.clone(),
             root,

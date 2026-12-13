@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import select
+import shutil
 import subprocess
 import tempfile
 
@@ -25,7 +26,7 @@ def flush_error(probe, directory, witness):
             "IFW_TEST_FLUSH_DIRECTORY": str(directory), "IFW_TEST_FLUSH_WITNESS": str(witness)}
 
 
-def case(worker, flush_probe, parent_link=None, *, manual=False):
+def case(worker, flush_probe, parent_link=None, *, manual=False, upgrade_to=None):
     with tempfile.TemporaryDirectory() as temporary:
         home = Path(temporary)
         env = dict(os.environ, HOME=temporary)
@@ -94,6 +95,29 @@ def case(worker, flush_probe, parent_link=None, *, manual=False):
                             run("--profile", directory / "independent", "describe")
                 finally:
                     parked.rename(previous / name)
+
+            # A remounted path may already contain an empty directory or a
+            # stale copy made before the retirement marker was published.
+            active = previous / "active"
+            parked = home / "original-active"
+            active.rename(parked)
+            try:
+                for copied in (False, True):
+                    if copied:
+                        shutil.copytree(parked, active, ignore=shutil.ignore_patterns("settings-transactions"))
+                    else:
+                        active.mkdir(mode=0o700)
+                    before = contents(home)
+                    for reserved in (pending, stage):
+                        run("--profile", reserved / "child", "describe", expected=False)
+                        assert contents(home) == before, (copied, reserved)
+                    confirm(step, expected=False)
+                    assert contents(home) == before
+                    shutil.rmtree(active)
+            finally:
+                if active.exists():
+                    shutil.rmtree(active)
+                parked.rename(active)
 
         def check_reserved_settings(previous, pending, stage):
             parked = home / "temporarily-offline"
@@ -246,6 +270,10 @@ def case(worker, flush_probe, parent_link=None, *, manual=False):
         failed_flushes = []
         for edit in ("in-place", "replaced-directory"):
             if edit == "replaced-directory":
+                if upgrade_to:
+                    assert "activeId" not in current["importedProfile"]
+                    worker = upgrade_to
+                    assert run("select-profile")["selection"] == current["selection"]
                 shipping.rename(home / "retained-dotnet")
                 shipping.mkdir(mode=0o700)
             language = "de" if edit == "in-place" else "en"
@@ -419,12 +447,15 @@ def case(worker, flush_probe, parent_link=None, *, manual=False):
                     disconnectedRootAndIntermediateRefused=True, missingPublishedLinkRefused=True)
 
 
-def trial(worker, flush_probe=None):
+def trial(worker, flush_probe=None, upgrade_from=None):
     result = case(worker, flush_probe)
     result["manualImport"] = case(worker, flush_probe, manual=True)
     if flush_probe:
+        if upgrade_from:
+            result["olderReceipt"] = case(upgrade_from, flush_probe, upgrade_to=worker)
         result["reservedBothPathsWithoutPreviousBackups"] = True
         result["reservedBothPathsWithoutPreviousActive"] = True
+        result["reservedBothPathsWithEmptyAndCopiedActive"] = True
         result["independentSuggestedNameBesideLink"] = True
         result["ordinaryBootstrap"] = dict(refusals=2, markerFlushRefusals=2, reopenedExisting=True)
         result["parentFlushes"] = {name: case(worker, flush_probe, name) for name in PARENT_LINKS}
@@ -436,5 +467,9 @@ if __name__ == "__main__":
     parser.add_argument("worker", type=Path)
     parser.add_argument("--flush-probe", type=Path,
                         help="shared library built from the adjacent import_flush.c")
+    parser.add_argument("--upgrade-from", type=Path, help="repeat with a worker predating active directory IDs")
     args = parser.parse_args()
-    print(json.dumps(trial(args.worker.resolve(), args.flush_probe and args.flush_probe.resolve(strict=True)), indent=2))
+    if args.upgrade_from and not args.flush_probe:
+        parser.error("--upgrade-from requires --flush-probe")
+    print(json.dumps(trial(args.worker.resolve(), args.flush_probe and args.flush_probe.resolve(strict=True),
+                           args.upgrade_from and args.upgrade_from.resolve(strict=True)), indent=2))

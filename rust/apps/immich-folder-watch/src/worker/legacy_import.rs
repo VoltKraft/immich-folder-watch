@@ -173,7 +173,7 @@ pub(super) fn open_registered(path: &Path, record: &Value) -> Result<profile::Pr
 pub(super) fn check_imported(
     root: &ConfigDirectory,
     expected: Option<&Value>,
-) -> Result<(PathBuf, Vec<PathBuf>, Admission)> {
+) -> Result<(PathBuf, Vec<PathBuf>, Admission, ConfigDirectory)> {
     let registry_path = registry()?;
     #[cfg(target_os = "linux")]
     linux::trusted_directory(&registry_path)?;
@@ -183,21 +183,33 @@ pub(super) fn check_imported(
     if expected.is_some_and(|record| record != &registration.current) {
         return Err("The selected directory does not own this installed-profile handover.".into());
     }
-    let (record, source, parent, admission) = verify_registered(root, &registration.current)?;
+    let (active, source, parent, admission) = verify_registered(root, &registration.current)?;
     // A previous importer may have exited after the rename and before flushing
     // its parent. The ordinary editor can be the first process to see that name.
     profile::sync_directory(parent.logical_path(), parent.directory())?;
-    let mut protected = successor::retained(&record)?;
+    let mut protected = successor::retained(&registration.current)?;
     if registration.from_service {
         protected.push(service_default_path(&source));
     }
-    Ok((source, protected, admission))
+    Ok((source, protected, admission, active))
+}
+
+/// A replacement at the original name may lack the retirement reservation.
+/// Older receipts bind only the root and remain readable.
+fn imported_active(root: &Directory, record: &Value) -> Result<Directory> {
+    let active = root.open_directory(OsStr::new("active"))?;
+    if let Some(expected) = record.get("activeId")
+        && *expected != json!(active.directory_identity()?.to_bytes())
+    {
+        return Err("Restore the original active directory of the imported profile.".into());
+    }
+    Ok(active)
 }
 
 fn verify_registered(
     root: &ConfigDirectory,
     claimed: &Value,
-) -> Result<(Value, PathBuf, ConfigDirectory, Admission)> {
+) -> Result<(ConfigDirectory, PathBuf, ConfigDirectory, Admission)> {
     #[cfg(target_os = "linux")]
     for path in [root.logical_path(), &shipping::installed_package_profile()?] {
         linux::trusted_directory(path)?;
@@ -222,10 +234,10 @@ fn verify_registered(
     {
         return Err("The selected directory does not own this installed-profile handover.".into());
     }
-    if root
-        .directory()
-        .open_directory(OsStr::new("active"))?
-        .entry_present(OsStr::new(
+    let held = imported_active(root.directory(), &record)?;
+    let active = ConfigDirectory::open(&root.logical_path().join("active"))?;
+    if !held.same_directory(active.directory())?
+        || held.entry_present(OsStr::new(
             ifw_persistence::config_file::SETTINGS_TRANSACTION_RESERVATION,
         ))?
     {
@@ -235,7 +247,7 @@ fn verify_registered(
     let admission = Admission::acquire(&selected)?;
     let donor = admission.donor(&selected)?;
     check_generation(&record, &donor)?;
-    Ok((record, source, parent, admission))
+    Ok((active, source, parent, admission))
 }
 
 fn check_generation(record: &Value, donor: &LegacyImport<'_>) -> Result<()> {
@@ -278,8 +290,11 @@ pub(super) fn reserved_media_paths(usage: ImportUse<'_>) -> Result<Vec<PathBuf>>
 pub(super) fn current_import_paths(record: &Value, usage: ImportUse<'_>) -> Result<Vec<PathBuf>> {
     let mut paths = Vec::new();
     let pending = match successor::Previous::reserved_successor(record) {
-        Ok(pending) => pending,
-        Err(_) => {
+        Ok(Some(pending)) => Some(pending),
+        Ok(None) if record.get("activeId").is_some() => None,
+        // A pre-identity receipt cannot tell a restored copy without a
+        // reservation from the original directory. Check the stage too.
+        Ok(None) | Err(_) => {
             successor::check_unavailable_fence(record, usage)?;
             None
         }
@@ -452,7 +467,7 @@ fn matches_stage(held: &Directory, record: &Value, donor: &mut LegacyImport<'_>)
     {
         return Ok(false);
     }
-    let active = held.open_directory(OsStr::new("active"))?;
+    let active = imported_active(held, record)?;
     held.open_directory(OsStr::new("backups"))?;
     let (_, config) = ActiveConfigFile::open(&active, profile::TEXT)?;
     let mut db = active.open_single_link_file(OsStr::new("sync-state.db"))?;
@@ -794,6 +809,7 @@ fn import_checked(
     let mut record = json!({
         "version":1, "source":shipping, "sourceId":source.directory().directory_identity()?.to_bytes(),
         "destination":destination, "destinationId":stage.directory_identity()?.to_bytes(),
+        "activeId":active.directory_identity()?.to_bytes(),
         "stagedDatabase": staged_database(&active)?,
         "configSha256":editor::hex(donor.settings().original_sha256()),
         "sourceGeneration":editor::hex(donor.source_generation()?), "stagingName":stage_name.to_str().ok_or("invalid staging name")?,
@@ -854,6 +870,38 @@ mod tests {
         fs,
         io::{Seek, SeekFrom, Write},
     };
+
+    #[test]
+    fn imported_active_rejects_replacement_but_reopens_the_original_and_legacy_receipts() {
+        let home = std::env::temp_dir().join(format!("ifw-active-import-{}", std::process::id()));
+        profile::private_dir(&home).unwrap();
+        let root = Directory::open_root(&home).unwrap();
+        let create = || {
+            root.create_private_directory_new(OsStr::new("active"))
+                .unwrap()
+        };
+        let active = create();
+        let record = json!({"activeId":active.directory_identity().unwrap().to_bytes()});
+        assert!(
+            imported_active(&root, &record)
+                .unwrap()
+                .same_directory(&active)
+                .unwrap()
+        );
+        assert!(imported_active(&root, &json!({"activeId":null})).is_err());
+        drop(active);
+        let live = home.join("active");
+        let parked = home.join("parked");
+        fs::rename(&live, &parked).unwrap();
+        drop(create());
+        assert!(imported_active(&root, &record).is_err());
+        fs::remove_dir(&live).unwrap();
+        fs::rename(&parked, &live).unwrap();
+        assert!(imported_active(&root, &record).is_ok());
+        assert!(imported_active(&root, &json!({"version":1})).is_ok());
+        drop(root);
+        fs::remove_dir_all(home).unwrap();
+    }
 
     #[test]
     fn preflight_resolves_relative_sources_against_the_donor_before_registration() {

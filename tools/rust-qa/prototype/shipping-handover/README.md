@@ -208,6 +208,15 @@ must stay unchanged and the registry must have no claim. A new offer must
 succeed after the fault is removed. Check all six entries in `parentFlushes`
 for two refusals and a successful retry.
 
+At the retirement barrier, also check an empty replacement for `active`
+and a copy without the retirement record. Neither may free the staging
+or destination name. Restore the original and resume in the same profile.
+New import receipts bind the active directory identity as well as the
+root. To include an earlier receipt, mount the original `448d53b9` worker
+read-only as `/previous` and add `--upgrade-from /previous` to the
+`--flush-probe` command below. Verify the retained selection and both
+generations in `olderReceipt`.
+
 Before any import, the `ordinaryBootstrap` case creates an independent
 profile at `$HOME/first/data/profile`. Flushing `first` fails twice after
 `data` appears. The worker must leave the profile marker unpublished

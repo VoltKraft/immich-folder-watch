@@ -191,7 +191,7 @@ impl Profile {
         let live = path.join("active");
         let backups = path.join("backups");
         let signature = Self::signature(dir)?;
-        let (config_base, retired_profiles, admission) =
+        let (config_base, retired_profiles, admission, active) =
             if signature == SIGNATURE && expected_import.is_none() {
                 // A previous process may have published the marker and then
                 // stopped before its directory flush. Make that rename durable
@@ -200,15 +200,19 @@ impl Profile {
                 // admission. Passive inspection must still work without it.
                 #[cfg(target_os = "linux")]
                 Self::confirm_marker(path, dir)?;
-                (live.clone(), Vec::new(), None)
+                (
+                    live.clone(),
+                    Vec::new(),
+                    None,
+                    ConfigDirectory::open(&live)?,
+                )
             } else if signature == super::legacy_import::SIGNATURE {
-                let (source, retired, admission) =
+                let (source, retired, admission, active) =
                     super::legacy_import::check_imported(root, expected_import)?;
-                (source, retired, Some(admission))
+                (source, retired, Some(admission), active)
             } else {
                 return Err("unrecognized prototype profile".into());
             };
-        let active = ConfigDirectory::open(&live)?;
         let backup_directory = ConfigDirectory::open(&backups)?.directory().clone();
         if !dir
             .open_directory(OsStr::new("active"))?
