@@ -59,9 +59,17 @@ UPDATE_1978 = {
     'new-build.json': '55570328afd8ea52082939ebc3d140da6943c655f84154e66d72b81078bd3f08',
 }
 
+# 63f54660 to 9c2f5565, 0.2.1978 to 0.2.1986.
+UPDATE_1986 = {
+    'old.msi': UPDATE_1978['new.msi'],
+    'old-build.json': UPDATE_1978['new-build.json'],
+    'new.msi': 'fb3fc08be429a0ef9c63f6f9376fc8164523c01d2fe39ffc920620bdf3ae9c97',
+    'new-build.json': 'ca173ae18f9544a4f3572d922b609c43eef2169e61c66848f599b92f4fdd26e2',
+}
+
 # Each normal predecessor has exactly one successor. The standalone
 # installer is also exercised separately against each candidate.
-UPGRADES = (PINS, REPLACEMENT, UPDATE_1932, UPDATE_1948, UPDATE_1965, UPDATE_1978)
+UPGRADES = (PINS, REPLACEMENT, UPDATE_1932, UPDATE_1948, UPDATE_1965, UPDATE_1978, UPDATE_1986)
 
 
 def verify_pair(directory, *, exported=False, inputs=None):
