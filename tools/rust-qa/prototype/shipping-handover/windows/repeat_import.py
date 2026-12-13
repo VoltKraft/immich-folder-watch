@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import runpy
+import secrets
 import stat
 import subprocess
 import sys
@@ -19,6 +20,7 @@ DISC, LOCAL, SOURCE, PREVIOUS, AREA, MEDIA = (trial[k] for k in ('DISC', 'LOCAL'
 REGISTRY = LOCAL / 'immich-folder-watch-imports'
 CLAIM = REGISTRY / 'installed-profile-v1.json'
 FIRST_IMPORT = REGISTRY / 'first-import-v1.json'
+TRANSFERS = REGISTRY / 'import-transfers.lock'
 WPF_ARRIVAL = b'third original uploaded only by the reinstalled .NET worker\n'
 RUST_ARRIVAL = b'fourth original after the second transfer to Rust\n'
 PHOTO = MEDIA / 'after-second-switch.jpg'
@@ -140,6 +142,21 @@ def temporary_registration(live, isolated):
         assert directory_id(live) == expected
 
 
+@contextmanager
+def locked_transfer_file(path, expected_id):
+    """Block the Windows worker's exclusive lock with one byte beyond EOF."""
+    import msvcrt
+    with path.open('r+b', buffering=0) as stream:
+        info = os.fstat(stream.fileno())
+        assert info.st_size == 0 and info.st_ino == expected_id and info.st_nlink == 1
+        msvcrt.locking(stream.fileno(), msvcrt.LK_NBLCK, 1)
+        try:
+            yield
+        finally:
+            stream.seek(0)
+            msvcrt.locking(stream.fileno(), msvcrt.LK_UNLCK, 1)
+
+
 def first_registration_trial(worker, previous, token):
     """Temporarily disconnect the real first registration on the disposable NTFS guest."""
     assert previous == LOCAL/'immich-folder-watch-imported' and not trial['APP'].exists()
@@ -157,10 +174,10 @@ def first_registration_trial(worker, previous, token):
         assert not getattr(info, 'st_file_attributes', 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
         return [info.st_ino, trial['digest'](path)]
 
-    def fingerprint(held=None):
+    def fingerprint(held=None, published=previous):
         # Compare only the synthetic fixtures, including empty directories and
         # any extra staging names. Never serialize donor files or settings.
-        roots = (REGISTRY, previous, SOURCE, AREA/'original-shipping-profile', MEDIA)
+        roots = (REGISTRY, published, SOURCE, AREA/'original-shipping-profile', MEDIA)
         snapshot = []
         for root in roots:
             if root == AREA/'original-shipping-profile' and not os.path.lexists(root):
@@ -169,7 +186,7 @@ def first_registration_trial(worker, previous, token):
             snapshot.append((root.name, directory_id(root)[1], dirs, inventory(root)))
         snapshot.append(sorted(p.name for p in LOCAL.iterdir() if p.name.lower().startswith(
             ('ifw-import-', 'immich-folder-watch-imported', 'immich-folder-watch-prototype'))))
-        assert not os.path.lexists(successor) and not os.path.lexists(child)
+        assert not os.path.lexists(successor) and not os.path.lexists(published/'child')
         if held:
             snapshot.append(inventory(held))
         return hashlib.sha256(json.dumps(snapshot, sort_keys=True).encode()).hexdigest()
@@ -199,8 +216,7 @@ def first_registration_trial(worker, previous, token):
                 assert not os.path.lexists(target)
                 path.rename(target)
                 moved.append((path, target))
-            stable = fingerprint(held)
-            yield lambda: fingerprint(held) == stable
+            yield held
         finally:
             # Do not replace a competing registration or delete any surviving evidence.
             for path, target in reversed(moved):
@@ -209,14 +225,16 @@ def first_registration_trial(worker, previous, token):
             held.rmdir()
         assert state() == before
 
-    with parked(FIRST_IMPORT) as unchanged:
+    with parked(FIRST_IMPORT) as held:
+        stable = fingerprint(held)
         older = selected(worker, 'select-profile')
-        assert older == original and unchanged()
-        assert selected(worker, 'select-profile', '--offer-import') == offer and unchanged()
+        assert older == original and fingerprint(held) == stable
+        assert selected(worker, 'select-profile', '--offer-import') == offer and fingerprint(held) == stable
 
     def refuse(message, *paths):
         checks = {}
-        with parked(*paths) as unchanged:
+        with parked(*paths) as held:
+            stable = fingerprint(held)
             commands = dict(ordinary=('select-profile',), background=('select-profile', '--background'),
                             boundLogin=('--profile', previous, '--expect-profile', token, 'select-profile', '--background'),
                             offer=('select-profile', '--offer-import'),
@@ -226,19 +244,82 @@ def first_registration_trial(worker, previous, token):
             for name, args in commands.items():
                 error = selected(worker, *args, refused=True)
                 expected = 'Restore the previous import before choosing this directory.' if name.startswith('child') else message
-                assert error == expected and unchanged(), (name, error)
+                assert error == expected and fingerprint(held) == stable, (name, error)
                 checks[name] = error
         assert selected(worker, 'select-profile') == original and state() == before
         return checks
 
     missing = refuse('Restore the original installed-profile registration before starting the desktop.', CLAIM)
-    both = refuse('Restore the missing registration for the existing imported profile.', CLAIM, FIRST_IMPORT)
+    missing_profile = 'Restore the missing registration for the existing imported profile.'
+    both = refuse(missing_profile, CLAIM, FIRST_IMPORT)
+
+    def blocked(message):
+        checks = {}
+        for name, args in dict(ordinary=('select-profile',), offer=('select-profile', '--offer-import'),
+                               successor=('--profile', successor, 'import-legacy', SOURCE)).items():
+            error = selected(worker, *args, refused=True)
+            assert error == message and not os.path.lexists(successor), (name, error)
+            checks[name] = error
+        return checks
+
+    def published_identity(path):
+        return dict(firstId=directory_id(path)[1], activeId=directory_id(path/'active')[1],
+                    marker=metadata(path/'prototype-v1'), receipt=metadata(path/'legacy-import.json'),
+                    filesSha256=hashlib.sha256(json.dumps(inventory(path), sort_keys=True).encode()).hexdigest())
+
+    # Keep the original marker and receipt byte for byte, including the old
+    # destination. The moved directory can veto a second import but cannot
+    # authorize a launch or a repair of its own registration.
+    custom = LOCAL/('QA Archive ' + secrets.token_hex(8))
+    assert not os.path.lexists(custom)
+    assert (previous/'prototype-v1').read_bytes() == b'Immich Folder Watch imported profile v1\n'
+    with parked(CLAIM, FIRST_IMPORT) as held:
+        prior = published_identity(previous)
+        previous.rename(custom)
+        try:
+            moved = published_identity(custom)
+            assert moved == prior and not os.path.lexists(previous)
+            stable = fingerprint(held, custom)
+            checks = blocked(missing_profile)
+            assert fingerprint(held, custom) == stable and published_identity(custom) == prior
+        finally:
+            assert directory_id(custom)[1] == before['firstId'] and not os.path.lexists(previous)
+            custom.rename(previous)
+        restored_files = published_identity(previous)
+        assert restored_files == prior and not os.path.lexists(custom)
+    sibling = dict(path=str(custom), before=prior, moved=moved, restored=restored_files, checks=checks)
+
+    # Park both records with their real persistent lock as one unit. Only
+    # this new synthetic empty file is ever locked by the observer.
+    area = Path(tempfile.mkdtemp(prefix='transfer-lease-', dir=AREA))
+    isolated = area/'registry'
+    isolated.mkdir(mode=0o700)
+    test_lock = isolated/TRANSFERS.name
+    test_lock.touch(exist_ok=False)
+    temporary_id = directory_id(isolated)[1]
+    lock_file = metadata(test_lock)
+    actual = metadata(TRANSFERS)
+    assert actual[1] == lock_file[1] and actual[0] != lock_file[0]
+    with temporary_registration(REGISTRY, isolated):
+        assert set(REGISTRY.iterdir()) == {TRANSFERS} and metadata(TRANSFERS) == lock_file
+        stable = fingerprint()
+        unlocked = selected(worker, 'select-profile', refused=True)
+        assert unlocked == missing_profile
+        with locked_transfer_file(TRANSFERS, lock_file[0]):
+            checks = blocked('Quit the imported watcher and restore its missing registration before continuing.')
+            assert set(REGISTRY.iterdir()) == {TRANSFERS} and TRANSFERS.stat().st_ino == lock_file[0]
+        released = selected(worker, 'select-profile', refused=True)
+        assert released == unlocked and fingerprint() == stable and metadata(TRANSFERS) == lock_file
+    assert state() == before and metadata(TRANSFERS) == actual and metadata(test_lock) == lock_file
+    lease = dict(synthetic=True, registryId=temporary_id, file=lock_file, original=actual,
+                 unlocked=unlocked, checks=checks, released=released)
     restored = selected(worker, 'select-profile')
     assert restored == original and selected(worker, 'select-profile', '--offer-import') == offer
     after = state()
     assert after == before
     return dict(workerSha256=trial['digest'](worker), before=before, after=after, original=original,
-                older=older, restored=restored, missingClaim=missing, missingBoth=both)
+                older=older, restored=restored, missingClaim=missing, missingBoth=both,
+                customSibling=sibling, transferLock=lease)
 
 
 def local_reservation_trial(worker, link, claim, choice):

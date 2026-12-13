@@ -239,6 +239,26 @@ def verify_first_registration(probe, worker, claim_file, old):
         children = 'Restore the previous import before choosing this directory.'
         assert probe[case] == dict(ordinary=refusal, background=refusal, boundLogin=refusal, offer=refusal,
                                    successor=refusal, childSelection=children, childDescribe=children)
+    sibling = probe['customSibling']
+    path = PureWindowsPath(sibling['path'])
+    assert path.parent == PureWindowsPath(old['destination']).parent and re.fullmatch('QA Archive [0-9a-f]{16}', path.name)
+    original = sibling['before']
+    assert original == sibling['moved'] == sibling['restored']
+    assert original['firstId'] == before['firstId'] and original['activeId'] == before['activeId']
+    assert re.fullmatch('[0-9a-f]{64}', original['filesSha256'])
+    assert original['marker'][1] == hashlib.sha256(b'Immich Folder Watch imported profile v1\n').hexdigest()
+    assert original['receipt'][1] == claim_file[1]
+    missing = 'Restore the missing registration for the existing imported profile.'
+    operations = ('ordinary', 'offer', 'successor')
+    assert sibling['checks'] == dict.fromkeys(operations, missing)
+    lease = probe['transferLock']
+    assert lease['synthetic'] is True and lease['unlocked'] == lease['released'] == missing
+    assert lease['checks'] == dict.fromkeys(
+        operations, 'Quit the imported watcher and restore its missing registration before continuing.')
+    assert lease['file'][1] == lease['original'][1] == hashlib.sha256(b'').hexdigest()
+    ids.extend([original['marker'][0], original['receipt'][0], lease['registryId'],
+                lease['file'][0], lease['original'][0]])
+    assert all(type(i) is int and i > 0 for i in ids) and len(set(ids)) == len(ids)
 
 
 def verify_retained_profiles(report, repeat):
@@ -269,6 +289,9 @@ def verify_retained_profiles(report, repeat):
     reservation['verify_index'](worker, report['claimSha256'], digest, repeat.get('indexBefore'), repeat.get('indexAfter'))
     if repeat.get('indexBefore'):
         verify_first_registration(repeat['firstRegistration'], worker, repeat['claimFileBefore'], old)
+        published = repeat['firstRegistration']['customSibling']['before']
+        assert published['marker'] == old_files['prototype-v1'] and published['receipt'] == old_files['legacy-import.json']
+        assert published['filesSha256'] == hashlib.sha256(json.dumps(old_files, sort_keys=True).encode()).hexdigest()
         reservation['verify_offline'](repeat['offlineReservations'])
         verify_unregistered_copy(repeat['unregisteredCopy'], offer['destination'])
         verify_local_reservation(repeat['localReservation'], worker, repeat)

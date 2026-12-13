@@ -3,7 +3,9 @@ import json
 import os
 from pathlib import Path
 import runpy
+import sys
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -17,6 +19,7 @@ class FirstRegistration(unittest.TestCase):
         self.worker = root/'worker'
         self.worker.write_bytes(b'not executable')
         self.claim, self.witness = m['CLAIM'], m['FIRST_IMPORT']
+        self.lock = m['TRANSFERS']
         self.media, self.donor = m['MEDIA'], m['SOURCE']
         self.first = root/'immich-folder-watch-imported'
         self.next = root/'immich-folder-watch-imported-2'
@@ -24,6 +27,11 @@ class FirstRegistration(unittest.TestCase):
             folder.mkdir(parents=True)
         (self.donor/'config.yaml').write_bytes(b'test configuration')
         (self.media/'photo.jpg').write_bytes(b'synthetic media')
+        (self.first/'prototype-v1').write_bytes(b'Immich Folder Watch imported profile v1\n')
+        self.lock.touch()
+        self.lock_id = self.lock.stat().st_ino
+        self.held = False
+        self.custom, self.lease = [], []
         identity = lambda p: [1]*8 + list(p.stat().st_ino.to_bytes(16, 'big'))
         record = dict(destination=str(self.first), source=str(self.donor),
                       destinationId=identity(self.first), activeId=identity(self.first/'active'))
@@ -34,11 +42,34 @@ class FirstRegistration(unittest.TestCase):
         self.files = m['inventory'](self.claim.parent)
         self.calls = []
         self.enterContext(patch.dict(self.trial.__globals__, selected=self.observe))
+        crt = SimpleNamespace(locking=self.locking, LK_NBLCK=2, LK_UNLCK=0)
+        self.enterContext(patch.dict(sys.modules, msvcrt=crt))
+
+    def locking(self, fd, operation, length):
+        info = os.fstat(fd)
+        self.assertEqual(info.st_ino, self.lock.stat().st_ino)
+        self.assertNotEqual(info.st_ino, self.lock_id)
+        self.assertEqual((info.st_size, length, os.lseek(fd, 0, os.SEEK_CUR)), (0, 1, 0))
+        self.assertEqual(operation, 0 if self.held else 2)
+        self.held = not self.held
 
     def observe(self, worker, *args, refused=False):
         self.assertEqual(worker, self.worker)
         self.assertEqual(refused, not self.claim.exists())
         present = self.witness.exists()
+        if not self.first.exists():
+            moved, = self.first.parent.glob('QA Archive *')
+            self.assertFalse(present or self.claim.exists())
+            self.assertEqual(json.loads((moved/'legacy-import.json').read_bytes())['destination'], str(self.first))
+            self.assertEqual(self.lock.stat().st_ino, self.lock_id)
+            self.custom.append(args)
+            return 'Restore the missing registration for the existing imported profile.'
+        if self.lock.stat().st_ino != self.lock_id:
+            self.assertEqual(list(self.claim.parent.iterdir()), [self.lock])
+            self.lease.append((self.held, args))
+            if self.held:
+                return 'Quit the imported watcher and restore its missing registration before continuing.'
+            return 'Restore the missing registration for the existing imported profile.'
         self.calls.append((refused, present, args))
         if not refused:
             if args == ('select-profile', '--offer-import'):
@@ -54,6 +85,9 @@ class FirstRegistration(unittest.TestCase):
     def check_restored(self):
         self.assertEqual(self.trial.__globals__['inventory'](self.claim.parent), self.files)
         self.assertEqual(list(self.media.parent.glob('first-registration-*')), [])
+        self.assertTrue(self.first.is_dir())
+        self.assertFalse(self.held)
+        self.assertEqual(list(self.first.parent.glob('QA Archive *')), [])
 
     def exercise(self):
         return self.trial(self.worker, self.first, self.token)
@@ -67,12 +101,27 @@ class FirstRegistration(unittest.TestCase):
             changed = dict(report['missingBoth'], **{field: 'unexpected error'})
             with self.assertRaises(AssertionError):
                 verify(dict(report, missingBoth=changed), *args)
+        for section, field, value in [
+                ('customSibling', 'path', str(self.next)),
+                ('customSibling', 'moved', dict(report['customSibling']['before'], firstId=17)),
+                ('customSibling', 'checks', report['transferLock']['checks']),
+                ('transferLock', 'file', report['transferLock']['original']),
+                ('transferLock', 'checks', report['customSibling']['checks']),
+                ('transferLock', 'released', 'access denied')]:
+            changed = dict(report[section], **{field: value})
+            with self.assertRaises(AssertionError):
+                verify(dict(report, **{section: changed}), *args)
         self.check_restored()
         self.assertEqual(report['before'], report['after'])
         self.assertNotEqual(report['before']['claim'][0], report['before']['witness'][0])
         for key in ('older', 'original', 'restored'):
             self.assertEqual(report[key], self.expected)
         self.assertIn((False, False, ('select-profile', '--offer-import')), self.calls)
+        operations = [('select-profile',), ('select-profile', '--offer-import'),
+                      ('--profile', self.next, 'import-legacy', self.donor)]
+        self.assertEqual(self.custom, operations)
+        self.assertEqual(self.lease, [(False, operations[0]), *((True, args) for args in operations),
+                                     (False, operations[0])])
         for present, key in [(True, 'missingClaim'), (False, 'missingBoth')]:
             self.assertEqual(set(report[key]), {'ordinary', 'background', 'boundLogin', 'offer',
                                                  'childSelection', 'childDescribe', 'successor'})
@@ -102,6 +151,7 @@ class FirstRegistration(unittest.TestCase):
         with patch.dict(self.trial.__globals__, selected=altered), self.assertRaises(AssertionError):
             self.exercise()
         self.check_restored()
+
         def unrelated(*args, **kwargs):
             return 'access denied' if kwargs.get('refused') else self.observe(*args, **kwargs)
 
@@ -116,6 +166,33 @@ class FirstRegistration(unittest.TestCase):
             return self.observe(*args, **kwargs)
 
         with patch.dict(self.trial.__globals__, selected=interrupted), self.assertRaises(TimeoutError):
+            self.exercise()
+        self.check_restored()
+
+    def test_timeout_during_rename_or_lock_restores_original_identities(self):
+        first_id = self.first.stat().st_ino
+        for case in ('rename', 'lock'):
+            def interrupted(*args, **kwargs):
+                if (case == 'rename' and not self.first.exists()) or (case == 'lock' and self.held):
+                    raise TimeoutError
+                return self.observe(*args, **kwargs)
+
+            with patch.dict(self.trial.__globals__, selected=interrupted), self.assertRaises(TimeoutError):
+                self.exercise()
+            self.check_restored()
+            self.assertEqual(self.first.stat().st_ino, first_id)
+
+    def test_equal_bytes_with_replaced_file_id_fail_the_sibling_check(self):
+        def replace_marker(*args, **kwargs):
+            result = self.observe(*args, **kwargs)
+            if not self.first.exists() and len(self.custom) == 1:
+                marker, = self.first.parent.glob('QA Archive */prototype-v1')
+                retained = self.media.parent/'retained-marker'
+                marker.rename(retained)
+                marker.write_bytes(retained.read_bytes())
+            return result
+
+        with patch.dict(self.trial.__globals__, selected=replace_marker), self.assertRaises(AssertionError):
             self.exercise()
         self.check_restored()
 

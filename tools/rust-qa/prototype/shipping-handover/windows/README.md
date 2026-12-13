@@ -821,6 +821,31 @@ alone still selects the same profile. After restoring the two files
 compare their identities, the full fixture digest, the selection and
 the first profile's root and active IDs with the original evidence.
 
+Keep those fourteen refusals separate from the next two checks. Both run
+automatically after the imported writer has stopped, before reinstalling
+WPF, on the same disposable standard account.
+
+- In `repeat.firstRegistration.customSibling`, the observer parks both
+  registrations and renames the original profile within LocalAppData
+  to `QA Archive` followed by a random suffix. Its readable receipt
+  still names the former path. The default launch, import offer and
+  competing import must request restoration of the missing registration.
+  The moved profile cannot authorize a launch. Compare the root, active
+  directory, marker and receipt IDs and the digest of the complete file
+  inventory before, during and after the move. The observer restores the
+  original name before putting the two registration files back.
+- In `repeat.firstRegistration.transferLock`, the observer moves the
+  original registry as a unit, including its persistent lock. A separate
+  private registry contains just a new empty `import-transfers.lock`.
+  The observer holds a Windows byte-range lock on this synthetic file.
+  The same three commands must now report that the imported watcher
+  must quit and its registration must be restored. Ordinary selection
+  before locking and after release must instead report the missing
+  registration for the published profile. Check the distinct file IDs,
+  empty-file hashes and restored original registry. This exercises real
+  Windows lock contention with a synthetic holder. No second watcher
+  runs and no transfer takes place during these checks.
+
 The same `--trial guided-repeat` command runs a separate
 `repeat-local-reservation` phase after the second editor quits. Use a
 fresh disposable standard account. Keep both desktops stopped during
