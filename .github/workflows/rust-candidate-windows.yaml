@@ -234,6 +234,8 @@ jobs:
             '.revision == $revision and .architecture == $arch
              and .processGuard.revision == $revision and .processGuard.architecture == $arch
              and .processGuard.target == .target
+             and .processGuard.name == "process-guard.dll"
+             and .processGuard.imports == {"kernel32.dll":["CloseHandle","CreateToolhelp32Snapshot","GetLastError","Process32FirstW","Process32NextW"],"msi.dll":["#145"]}
              and .processGuard.sha256 == .processGuard.repeatedSha256
              and .processGuard.codegen.coffTimestamp == 0
              and .processGuard.codegen.debugDirectoryBytes == 0
