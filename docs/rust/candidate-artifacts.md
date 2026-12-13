@@ -1,5 +1,23 @@
 # Private Rust candidate artifacts
 
+## Direct folder history at `fea47882`
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49133086402)
+and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49133089008)
+passed at `fea47882d9e42d8743e26b331e1b099eb1ec18bf`. All [20 original archives](candidate-fea47882.sha256)
+matched Actions. The x64 MSI ProductCode is `{E3F63ABE-02A3-5D60-AA0F-5F9F2990B4A9}`.
+The Linux worker carries the existing rows to the same directly granted
+folder on a supported portal edit. Compare [the four installed tests](../../tools/rust-qa/prototype/flatpak/README.md#existing-transfer-history-after-a-path-change)
+with the earlier failing control.
+
+| Private package | SHA-256 |
+| --- | --- |
+| Windows x64 portable ZIP | `902d328d6592a60e0b93a512780bd546a996b17f8f59a634f9cd5c0131f18aee` |
+| Windows x64 MSI 0.2.2091 | `336ec78f1923bd391c70d41b97f5ca0269cd4b141536ff4868e4df1c9af398bc` |
+| Windows ARM64 MSI 0.2.2091 (experimental) | `03910a8b6a316f5e14473810ed845d9fa682e24109af57801b028434238845f2` |
+| Linux x64 Flatpak | `cfc46d6978809586860e2cc0d0103d483a7100ec197ec20d480484b8b2e8b2b1` |
+| Linux ARM64 Flatpak (experimental) | `60581eba3ddacf39fe081ab2c4a7c40b82b83dbc533c37d9130763966d22e5ea` |
+
 ## Tray restart and Quit at `6d89e7d4`
 
 The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49124042397)

@@ -15,7 +15,8 @@ Compare [large imports](../../tools/rust-qa/prototype/shipping-handover/imported
 with the `473eca1e` control. Check a replacement after an exact 120-second
 mark with and without a settings change and repeat with a one-tick offset.
 A substituted database must still prevent the upload.
-For `659dcc94`, use the original Windows workspace archive and the
+For [`fea47882`](candidate-artifacts.md#direct-folder-history-at-fea47882),
+use the [original Windows workspace archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49133086262/artifacts/16684516984) and the
 [two NTFS restart profiles](../../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md#restart-after-importing-a-large-database).
 Require the large donor, first seal and both local originals to survive
 one replacement upload and a second scan without another transfer.
@@ -219,6 +220,14 @@ build, timestamps, expected and actual outcomes. Keep credentials, settings,
 database contents and raw desktop recordings out of issue reports.
 
 ## Windows x64
+
+For [fea47882](candidate-artifacts.md#direct-folder-history-at-fea47882),
+use 0.2.2079 from [6d89e7d4](candidate-artifacts.md#tray-restart-and-quit-at-6d89e7d4)
+as the predecessor for 0.2.2091. Repeat with standalone 0.1.4 on a
+second fresh disk. Both pairs passed the [host verifier](../../tools/rust-qa/windows-local/desktop-connection/candidate_msi_pair.py)
+with the 0.2.2091 portable ZIP and receipt. Require both live refusals,
+both repairs and the saved history after removal. Keep the older
+examples below on their own package revisions.
 
 For [659dcc94](candidate-artifacts.md#large-import-recovery-at-659dcc94),
 run the [private installer comparison](#repeat-the-private-msi-upgrade)

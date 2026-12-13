@@ -19,8 +19,8 @@ establish that the Rust release package built successfully.
 
 | Experimental target | Required build | Rust release evidence |
 | --- | --- | --- |
-| Windows ARM64 | ARM64 MSI | [Private build](candidate-artifacts.md#tray-restart-and-quit-at-6d89e7d4) passed at `6d89e7d4` |
-| Linux ARM64 | aarch64 Flatpak | [Private build](candidate-artifacts.md#tray-restart-and-quit-at-6d89e7d4) passed at `6d89e7d4` |
+| Windows ARM64 | ARM64 MSI | [Private build](candidate-artifacts.md#direct-folder-history-at-fea47882) passed at `fea47882` |
+| Linux ARM64 | aarch64 Flatpak | [Private build](candidate-artifacts.md#direct-folder-history-at-fea47882) passed at `fea47882` |
 
 Keep ARM64 test failures, unavailable environments and untested behavior
 visible as diagnostics. They do not block release on their own. Never
@@ -30,11 +30,20 @@ remain available for follow-up.
 
 ## Candidate build evidence
 
-The [folder history comparison](../status.md#preserving-existing-portal-transfers-after-6d89e7d4)
-failed on the packaged `6d89e7d4` worker. The development Flatpak
-kept existing row IDs in upload-all and a named mirror, including
-after a competing SQLite writer. Repeat both modes on a shared
-package revision before accepting the change.
+[All four private packages](candidate-artifacts.md#direct-folder-history-at-fea47882)
+and 20 archived inputs and outputs passed digest verification at `fea47882`.
+Both Windows installers report 0.2.2091. The Linux x64 package passed
+[all four folder history trials](../status.md#direct-folder-history-and-large-imports-at-fea47882)
+after the [failure at 6d89e7d4](../status.md#preserving-existing-portal-transfers-after-6d89e7d4).
+It retained the same rows after a path edit, a pending write and a restart.
+The large import, archived profiles, checkpoint readbacks and stock
+portal repair passed. Native Windows acceptance remains open.
+
+The optional [ARM64 WPF primary check](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49133086242/job/151140525538)
+could not verify WPF worker shutdown. Foreground details were unavailable.
+Rust primary and private input desktop passed separately.
+The two [x64 CodeQL jobs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49133092134)
+failed. No finding disposition is inferred from job status.
 
 All [four private packages](candidate-artifacts.md#tray-restart-and-quit-at-6d89e7d4)
 built at `6d89e7d4`. Both experimental targets passed their build gate.

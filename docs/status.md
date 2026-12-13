@@ -4483,6 +4483,98 @@ row was number 1 and matched the server asset ID and size.
 | `gnome-first-01/result.json` | `f6138207df0184e89ed7815dae13f1ac3eef45856852a50c56c64d37d7768a78` |
 | `gnome-interrupted-first-01/result.json` | `3e181e110adc3e40c9d187cc948704897474448e54f0ca9917d1a614975938e8` |
 
+### Direct folder history and large imports at fea47882
+
+The [Linux x64 package](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49133089008)
+ran on private GNOME Shell 51.2 displays with isolated Immich 3.4.2.
+The [four installed Flatpak comparisons](../tools/rust-qa/prototype/flatpak/README.md#existing-transfer-history-after-a-path-change)
+used the lock-capable portal to establish an existing history.
+Each phase admitted just the new original. Transfer counts and active
+rows moved together from 1 to 4 for upload-all and 2 to 5 for sync.
+The same-folder edit kept the earlier row IDs, including on restart.
+
+Both interrupted saves refused an extra path separator, a changed mode
+and a replacement directory. The account time survived. Both reopened
+twice. The separate stock portal repair passed three sessions and
+two transfers. Ordinary uninstall retained the test profiles.
+
+The [large first backup](../tools/rust-qa/prototype/shipping-handover/imported_tombstone.md#large-first-backup)
+passed with 134,397,952 bytes. Each of the three valid imports sealed
+the original rows and uploaded once across two scans. Substitution of
+a byte-identical database blocked both scans. The six small cases,
+15 signed profile imports and three refusals without SHM also passed.
+
+The isolated worker passed eight transfer groups. The five checkpoint
+suites included eight recovery cases, both bind mount refusals and
+.NET 10.0.12 readback of deletion, date repair and mixed-mode history.
+The earlier installed rendering smoke at `6d89e7d4` used Xwayland.
+It provides no idle-host performance result.
+
+Local evidence is under
+`artifacts/rust/prototype/fea47882d9e42d8743e26b331e1b099eb1ec18bf/local-1213/`.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `flatpak-history-uploadAll-01/result.json` | `52c8cc149798f545c90ceb13f609261a2d42da03c751067777e5bebac08672e4` |
+| `flatpak-history-sync-01/result.json` | `72593eb63455e93e0b80669fe0c51a9862526133a09ee11605fee603de5b3397` |
+| `flatpak-interrupt-uploadAll-01/result.json` | `be5b6de98667e441a92b2d506795fd8e7d0b94514e4148218f56f136862ee098` |
+| `flatpak-interrupt-sync-01/result.json` | `2f6a402c462484144ebfc4143dfadb89e8efdeb97d17ce9ad20094af5adcdf06` |
+| `flatpak-repair-01/result.json` | `6c01d7a1b956ebc8ebeab6ce3c22385de7e528013ba2c79b898120c5ead0f51c` |
+| `imported-tombstone-ordinary-01.json` | `5a31fe95baaa9ea6808f4005d2ff9a2b421fc90060cdb91b755cafb9bebfecb9` |
+| `imported-tombstone-large-01.json` | `b9ab6536366c29d52bfbf0399336883f7d8ce65976ca291045431b4db6e1046f` |
+| `archived-import-01.json` | `cc664d5c3be168e79728513791824bd86f27b0dfd1e722782b381c85a073ce57` |
+| `transfer-uid-01/result.json` | `016b29d03df36e5029844fccf431e68104aabbff6a20c4d0b3b772eda2d91d8b` |
+| `ckpt-uid-01/result.json` | `63a4c038d9d573e249e1803526c7d83940484bc886fc0511784edabb2bac919b` |
+
+### Private packages and desktop checks at fea47882
+
+All [four builds](rust/candidate-artifacts.md#direct-folder-history-at-fea47882)
+and both hosted GNOME jobs passed. The linked and final 0.2.2091
+MSIs and their receipts matched. The host accepted both private
+upgrade pairs with the successor ZIP. The two compiler DVDs matched,
+as did the two [offline MSI input discs](../tools/rust-qa/prototype/msi/offline-msi.md).
+A prepared guest seed provides no native build or installer result.
+
+On GNOME Shell 51.2 the normal and seven busy tray schedules each
+finished with three starts, three stops and three saved mappings.
+Rapid activation, Quit during a check and Quit during a login change
+passed. Eight graphics scenarios passed, including one upload after
+a completed import and none on Quit. IBus, English and German Orca,
+mixed scale and Job Notebook passed. The local desktop inventory
+covers these 24 reports.
+
+The isolated worker passed 16 file and connection trials, all six
+large-folder cases, nine process interruptions, four committed WAL
+cases, two clock reversals and four full-disk cases. The latter
+group required the archived tracer in the isolated environment.
+
+All 20 archive hashes, embedded fonts and notice bytes matched.
+All eight Cargo target and program lists matched. The 39 warnings for
+14 duplicate names matched the preceding revision. The
+[reference comparison](../tools/rust-qa/prototype/offline/notice-reference-matches.md)
+matched 159 complete files from 116 Cargo packages, including 504
+packaged occurrences. These results leave all 271 SPDX decisions open.
+
+The [optional WPF primary check](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49133086242/job/151140525538)
+on Windows ARM64 could not verify worker shutdown. All three foreground
+observations were unavailable. Both other activation jobs passed.
+The [two x64 CodeQL jobs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49133092134)
+failed. No change was made to those checks.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `desktop-01.sha256` | `fc38f644e52bed2f3faeb6cd1616cc3511b3ae20d3019c659d7ad6055db139e4` |
+| `files-uid-01/evidence.sha256` | `94fd9a8c9a532aee68edb8fb29ea04f50b8b7e118db805ad1b64eeb8dab5adf6` |
+| `large-uid-01/evidence.sha256` | `78ad5769c645a96e967ae50006432761b18695184155d8c6dd58e3e5a8198d93` |
+| `recovery-01/evidence.sha256` | `b6dce8ce5d8592e47aac1d8995673bc04a03db856a31eea4f4b116ea6a9e2a6a` |
+| `msi-pair-01.json` | `bbf636ce283154aa199cdc371c7833a9fcbd632d0c199f028cf840103e62e2c9` |
+| `package-fonts-01.json` | `285f5c874c9d78fb0d7c5c779a0c255b2dca9c9112342157dd3c63d235e76555` |
+| `deny-repeat/comparison.json` | `28e2736e9ba776e08154d62b4640e400a346b78c5c411a49e179991e5deddaf4` |
+| `notice-files-01.json` | `17f41b4917dc9aef4271965edb8c85fcc50a9513a36b838b556800acf092197a` |
+| `notice-excerpt-01.json` | `25ff44ba42cbe5e32c50ab8bdefb53c20f0863cb4a0aee8cd01176a814d477d9` |
+| `notice-reference-01/matches.json` | `0729dcd351772b27975e07a7a52bcbdd2c987dfe40275b5be011dccf16bd2ddd` |
+| `notice-reference-01/package-comparison.json` | `5f74c3311eeb195fe6e46d650c9a58f88798ab993bd6efd495d19d7e91cd8263` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

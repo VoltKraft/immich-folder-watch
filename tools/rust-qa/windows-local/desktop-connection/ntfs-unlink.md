@@ -54,7 +54,8 @@ from actual process loss. Verify one upload across the first scan
 and four restarts, two checkpoints, seven sealed generations, the
 original hard links and the donor history. Neither clock is changed.
 
-For `659dcc94`, [`6d89e7d4`](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49124042354/artifacts/16680696745)
+For `659dcc94`, [`6d89e7d4`](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49124042354/artifacts/16680696745),
+[`fea47882`](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49133086262/artifacts/16684516984)
 and later packages pinned in `LARGE_IMPORT_REVISIONS`
 in [the NTFS driver](ntfs_unlink.py),
 the same command then runs a second isolated profile in the disposable
