@@ -1,5 +1,23 @@
 # Private Rust candidate artifacts
 
+## Large import recovery at `659dcc94`
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49117965633)
+and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49117968202)
+passed at `659dcc94dbef2d72ad33e375680aad1db17186ba`.
+All [20 original archives](candidate-659dcc94.sha256) matched Actions.
+The x64 MSI ProductCode is `{68810156-5293-5CE9-B239-FE673508F39D}`.
+The worker checks the first sealed snapshot in one bounded SQLite read
+transaction when a large imported mapping exceeds the history cache.
+
+| Private package | SHA-256 |
+| --- | --- |
+| Windows x64 portable ZIP | `fd94aa4933bec1badd4acfb75778dcf64e0718f1e663ebd311dfedf05aa9052e` |
+| Windows x64 MSI 0.2.2071 | `db397beb6b479c40d77eb9a27e611b535df881aeae8eb0ef160180c01560c4e3` |
+| Windows ARM64 MSI 0.2.2071 (experimental) | `3303d4c262ddd98a208842ce8c55df01b88fbfbd033a53d52a7ff6fe26e6795e` |
+| Linux x64 Flatpak | `2f0610a90d6a07f918a06a7eb0ede36508949f5bb196cbeff0b46ff539bb41e4` |
+| Linux ARM64 Flatpak (experimental) | `2101a1a66f0ef6ff86b6bffc2bbd63279f8e7940124497c8c3425b7d5ebf724a` |
+
 ## Interrupted backup publication at `473eca1e`
 
 The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49107388850)

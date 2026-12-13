@@ -19,8 +19,8 @@ establish that the Rust release package built successfully.
 
 | Experimental target | Required build | Rust release evidence |
 | --- | --- | --- |
-| Windows ARM64 | ARM64 MSI | [Private build](candidate-artifacts.md#interrupted-backup-publication-at-473eca1e) passed at `473eca1e` |
-| Linux ARM64 | aarch64 Flatpak | [Private build](candidate-artifacts.md#interrupted-backup-publication-at-473eca1e) passed at `473eca1e` |
+| Windows ARM64 | ARM64 MSI | [Private build](candidate-artifacts.md#large-import-recovery-at-659dcc94) passed at `659dcc94` |
+| Linux ARM64 | aarch64 Flatpak | [Private build](candidate-artifacts.md#large-import-recovery-at-659dcc94) passed at `659dcc94` |
 
 Keep ARM64 test failures, unavailable environments and untested behavior
 visible as diagnostics. They do not block release on their own. Never
@@ -29,6 +29,15 @@ native acceptance. The [Windows ARM64 observations](#deferred-windows-arm64-test
 remain available for follow-up.
 
 ## Candidate build evidence
+
+The [four private packages](candidate-artifacts.md#large-import-recovery-at-659dcc94)
+built at `659dcc94`. All 20 archive hashes matched. The
+[packaged Linux checks](../status.md#packaged-linux-and-private-windows-media-at-659dcc94)
+covered large imports, interruption and disk-full recovery, signed
+profiles, graphics, accessibility and the second desktop consumer.
+Both experimental targets satisfy the build requirement. The optional
+WPF ARM64 default-desktop Quit observation failed while the private one passed.
+Native Windows x64, installer, resource and independent checks remain open.
 
 The [WPF two-session handover, GNOME and .NET readback](native-473eca1e.md)
 passed on `473eca1e`. **RI-AC03 remains open.** The [large import control](../status.md#large-import-recovery-after-473eca1e)
