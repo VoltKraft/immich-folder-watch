@@ -57,6 +57,96 @@ fn check_link(old: &Value, new: &Value) -> Result<()> {
     Ok(())
 }
 
+/// If the previous active directory is offline, its fence is unreadable. The
+/// staged copy already has its own receipt. Use it only to exclude a path,
+/// never to resume the import. An unrelated sibling needs no directory scan.
+pub(super) fn check_unavailable_fence(record: &Value, usage: ImportUse<'_>) -> Result<()> {
+    let mut budget = 4096;
+    let mut receipts = 16_usize;
+    let refusal = "Restore the previous import before choosing this directory.";
+    // Only a possible generated destination needs sibling receipt checks.
+    let mut inspect = |parent: &Path, name: &str| -> Result<()> {
+        let directory = Directory::open_root(parent)?;
+        for entry in directory.entries_with_budget(&mut budget)? {
+            if !entry.name.to_str().is_some_and(stage_component) {
+                continue;
+            }
+            // Bound receipt reads to one MiB even in an untrusted parent.
+            receipts = receipts.checked_sub(1).ok_or(refusal)?;
+            let stage = directory.open_directory(&entry.name)?;
+            let receipt = read_record(&stage, RECEIPT)?;
+            if stage_name(&receipt)? != entry.name
+                || receipt["destinationId"] != json!(stage.directory_identity()?.to_bytes())
+                || profile::Profile::signature(&stage)? != SIGNATURE
+                || (check_link(record, &receipt).is_ok()
+                    && path(&receipt)?.file_name() == Some(OsStr::new(name)))
+            {
+                return Err(refusal.into());
+            }
+        }
+
+        Ok(())
+    };
+    let mut check = |selected: &Path, media: bool| -> Result<()> {
+        let (base, suffix) = profile::resolve_source(selected)?;
+        for candidate in base.join(suffix).ancestors() {
+            let Some(name) = candidate.file_name().and_then(OsStr::to_str) else {
+                continue;
+            };
+            #[cfg(windows)]
+            let normalized = name.trim_end_matches([' ', '.']).to_ascii_lowercase();
+            #[cfg(windows)]
+            let name = normalized.as_str();
+            if stage_component(name) {
+                return Err(refusal.into());
+            }
+            if !offer::suggested_name(name) {
+                continue;
+            }
+            let parent = candidate.parent().ok_or("Missing destination parent.")?;
+            if !parent.try_exists()? {
+                continue;
+            }
+
+            inspect(parent, name)?;
+        }
+        if media && suffix.as_os_str().is_empty() {
+            // A media root may itself contain a stage after XDG_DATA_HOME
+            // changed. Stream only the names, without opening photos or
+            // following any children. Ordinary media never spend the budget
+            // for inspecting possible successor receipts.
+            for entry in std::fs::read_dir(&base)? {
+                if entry?.file_name().to_str().is_some_and(stage_component) {
+                    return Err(refusal.into());
+                }
+            }
+        }
+        Ok(())
+    };
+    match usage {
+        ImportUse::Directory(path) => check(path, false),
+        ImportUse::Media(draft) => {
+            for source in &draft.settings().watch.sources {
+                if !source.path.is_empty() {
+                    check(Path::new(&source.path), true)
+                        .map_err(|_| immich_folder_watch::upload_worker::MEDIA_CONFLICT)?;
+                }
+            }
+            Ok(())
+        }
+    }
+}
+
+fn stage_component(name: &str) -> bool {
+    name.strip_prefix("ifw-import-")
+        .and_then(|s| s.split_once('-'))
+        .is_some_and(|(pid, ticks)| {
+            [pid, ticks]
+                .iter()
+                .all(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
+        })
+}
+
 pub(super) fn current(store: &Directory) -> Result<Option<Value>> {
     Ok(registration(store)?.map(|r| r.current))
 }
@@ -186,7 +276,6 @@ impl Previous {
             );
         }
         let active = dir.open_directory(OsStr::new("active"))?;
-        dir.open_directory(OsStr::new("backups"))?;
         Ok(Self {
             record: record.clone(),
             root,
@@ -203,6 +292,12 @@ impl Previous {
 
     pub fn open(record: &Value, shipping: &Path) -> Result<Self> {
         let previous = Self::identify(record, shipping)?;
+        // A missing backup directory blocks handover, but must not release
+        // the paths reserved by a readable retirement fence.
+        previous
+            .root
+            .directory()
+            .open_directory(OsStr::new("backups"))?;
         let active = &previous.active;
         let (_, settings) = ActiveConfigFile::open(active, profile::TEXT)?;
         if settings.had_decoding_errors() {

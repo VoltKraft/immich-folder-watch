@@ -86,6 +86,36 @@ def delayed_apply(worker, home, peer):
     return dict(refusedAfterCheck=True, savedSettingsPreserved=True)
 
 
+def late_log_claim(worker, home, peer):
+    command, env, draft, _ = recursive_draft(worker, home, peer)
+    current = home / "registered-import"
+    logs = current / "logs"
+    draft["logging"].update(target="file", level="Information", logDirectory=str(logs))
+    subprocess.run([*command, "save"], env=env, input=json.dumps(draft), text=True,
+                   capture_output=True, check=True, timeout=30)
+    with subprocess.Popen([*command, "watch"], env=env, text=True, stdin=subprocess.PIPE,
+                          stdout=subprocess.PIPE, stderr=subprocess.PIPE) as watcher:
+        try:
+            assert select.select([watcher.stdout], [], [], 20)[0]
+            assert json.loads(watcher.stdout.readline())["failed"] == 0
+            external = {p.name: p.read_bytes() for p in logs.glob("*.log")}
+            assert external
+            register(home, current, [], home / "ifw-import-1234-5678")
+            watcher.wait(timeout=12)
+            stdout, stderr = watcher.communicate(timeout=5)
+            assert watcher.returncode == 1 and "separate directories" in json.loads(stderr)["error"]
+            assert FLOW["KEY"] not in stdout + stderr and not peer.uploads
+            assert {p.name: p.read_bytes() for p in logs.glob("*.log")} == external, "late external log write"
+            private = b"".join(p.read_bytes() for p in (home / "independent/active/activity").glob("*.log"))
+            for event in (b"Folder monitoring stopped.", b"Worker operation failed."):
+                assert event + b" Configured log directory unavailable." in private
+        finally:
+            if watcher.poll() is None:
+                watcher.kill()
+                watcher.wait(timeout=5)
+    return dict(stoppedOnConflict=True, externalLogUnchanged=True, retainedPrivateDiagnostics=True)
+
+
 def late_import(worker, home, peer, *, registered):
     command, env, draft, media = recursive_draft(worker, home, peer)
     subprocess.run([*command, "save"], env=env, input=json.dumps(draft), text=True,
@@ -246,6 +276,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix="ifw-media-") as root:
         home = Path(root).resolve()
         result = run_case(worker, home / "ordinary", trial)
+        result["lateLogClaim"] = run_case(worker, home / "late-log", late_log_claim)
         result["lateImport"] = run_case(worker, home / "watch", late_import, registered=True)
         result["staging"] = run_case(worker, home / "staging", late_import, registered=False)
         result["delayedApply"] = run_case(worker, home / "apply", delayed_apply)

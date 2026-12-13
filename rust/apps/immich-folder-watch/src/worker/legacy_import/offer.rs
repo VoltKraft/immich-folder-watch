@@ -3,10 +3,20 @@ use super::*;
 use sha2::{Digest, Sha256};
 
 const BASE_NAME: &str = "immich-folder-watch-imported";
+const MAX_SUGGESTIONS: usize = 1024;
+
+pub(super) fn suggested_name(name: &str) -> bool {
+    name == BASE_NAME
+        || name
+            .strip_prefix(BASE_NAME)
+            .and_then(|s| s.strip_prefix('-'))
+            .and_then(|s| s.parse::<usize>().ok())
+            .is_some_and(|n| (2..=MAX_SUGGESTIONS).contains(&n))
+}
 
 fn available_destination(default: &Path) -> Result<PathBuf> {
     let parent = default.parent().ok_or("Missing user data directory.")?;
-    for number in 1..=1024 {
+    for number in 1..=MAX_SUGGESTIONS {
         let name = if number == 1 {
             BASE_NAME.to_owned()
         } else {

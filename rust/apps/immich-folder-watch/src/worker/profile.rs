@@ -5,7 +5,10 @@ pub(super) mod shipping;
 #[cfg(any(all(windows, target_arch = "x86_64"), test))]
 pub(super) mod unused;
 
-use super::Result;
+use super::{
+    Result,
+    legacy_import::{ImportUse, reserved_media_paths},
+};
 use ifw_persistence::{
     config_file::{ActiveConfigFile, ConfigDirectory, PrivateProfileWriter},
     config_yaml::{DecodedConfig, LegacyTextProfile},
@@ -38,6 +41,7 @@ pub struct Profile {
     pub backups: PathBuf,
     pub backup_directory: Directory,
     pub id: [u8; 32],
+    admitted_log: std::sync::Mutex<Option<safe_fs::FileObservation>>,
 }
 
 pub fn default_path() -> Result<PathBuf> {
@@ -228,6 +232,7 @@ impl Profile {
             backups,
             backup_directory,
             id,
+            admitted_log: std::sync::Mutex::new(None),
         })
     }
 
@@ -238,11 +243,55 @@ impl Profile {
         let settings = draft.settings();
         let directory = &settings.logging.log_directory;
         if settings.worker_log_target() == "file" && !directory.is_empty() {
-            for former in &self.retired_profiles {
-                shipping::require_disjoint(former, Path::new(directory))?;
+            self.check_log_path(Path::new(directory))?;
+        }
+        Ok(())
+    }
+
+    fn check_log_path(&self, directory: &Path) -> Result<()> {
+        for former in &self.retired_profiles {
+            shipping::require_disjoint(former, directory)?;
+        }
+        if self.admission.is_none() {
+            for reserved in reserved_media_paths(ImportUse::Directory(directory))? {
+                shipping::require_disjoint(&reserved, directory)?;
             }
         }
         Ok(())
+    }
+
+    /// Only reuse admission while the same observed file is still selected.
+    /// Creation, rotation and the end of a watcher require a fresh check.
+    pub(super) fn admit_log(
+        &self,
+        path: &Path,
+        file: Option<(&Directory, &OsStr, &safe_fs::VerifiedFile)>,
+    ) -> io::Result<()> {
+        let denied = || io::Error::other("External log destination unavailable");
+        let mut admitted = self.admitted_log.lock().map_err(|_| denied())?;
+        if let Some((_, _, held)) = file
+            && admitted
+                .as_ref()
+                .is_some_and(|pin| pin.identity() == held.identity())
+        {
+            return Ok(());
+        }
+        *admitted = None;
+        self.check_log_path(path).map_err(|_| denied())?;
+        if let Some((directory, name, held)) = file {
+            let pin = directory.observe_child_file(name)?;
+            if pin.identity() != held.identity() {
+                return Err(denied());
+            }
+            *admitted = Some(pin);
+        }
+        Ok(())
+    }
+
+    pub(super) fn forget_log(&self) {
+        if let Ok(mut admitted) = self.admitted_log.lock() {
+            *admitted = None;
+        }
     }
 
     pub fn check_sources(&self, draft: &ifw_persistence::config_yaml::RuntimeConfig) -> Result<()> {
@@ -252,7 +301,7 @@ impl Profile {
         if self.admission.is_some() {
             protected.push(self.config_base.clone());
         } else {
-            protected.extend(super::legacy_import::reserved_media_paths()?);
+            protected.extend(reserved_media_paths(ImportUse::Media(draft))?);
         }
         shipping::check_media_sources(draft, private, protected)
     }

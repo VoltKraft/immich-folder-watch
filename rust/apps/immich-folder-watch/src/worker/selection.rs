@@ -85,7 +85,10 @@ impl Selection {
             if let Some(record) = &registered {
                 profile::shipping::require_outside(
                     path,
-                    &legacy_import::current_import_paths(record),
+                    &legacy_import::current_import_paths(
+                        record,
+                        legacy_import::ImportUse::Directory(path),
+                    )?,
                 )?;
             }
             return Ok(Self::ordinary(path.clone(), None));

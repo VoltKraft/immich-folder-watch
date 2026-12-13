@@ -258,25 +258,32 @@ fn stage_name(record: &Value) -> Result<&OsStr> {
     Ok(OsStr::new(stage_name))
 }
 
+pub(super) enum ImportUse<'a> {
+    Directory(&'a Path),
+    Media(&'a ifw_persistence::config_yaml::RuntimeConfig),
+}
+
 /// Keep independent profiles away from all known imports. Explicit selection
 /// also works while a broken registry awaits repair, so only a readable claim
 /// can supply additional destinations. The registry itself is always reserved.
-pub(super) fn reserved_media_paths() -> Result<Vec<PathBuf>> {
+pub(super) fn reserved_media_paths(usage: ImportUse<'_>) -> Result<Vec<PathBuf>> {
     let Ok(Some(record)) = registered() else {
         return Ok(Vec::new());
     };
     let mut paths = retained_destinations(&record)?;
-    paths.extend(current_import_paths(&record));
+    paths.extend(current_import_paths(&record, usage)?);
     Ok(paths)
 }
 
-pub(super) fn current_import_paths(record: &Value) -> Vec<PathBuf> {
+pub(super) fn current_import_paths(record: &Value, usage: ImportUse<'_>) -> Result<Vec<PathBuf>> {
     let mut paths = Vec::new();
-    // A broken or missing registered profile must not prevent use of an
-    // independent profile. Only a verified fence adds another reservation.
-    let pending = successor::Previous::reserved_successor(record)
-        .ok()
-        .flatten();
+    let pending = match successor::Previous::reserved_successor(record) {
+        Ok(pending) => pending,
+        Err(_) => {
+            successor::check_unavailable_fence(record, usage)?;
+            None
+        }
+    };
     for claim in std::iter::once(record).chain(pending.as_ref()) {
         let Ok(destination) = successor::path(claim) else {
             continue;
@@ -286,7 +293,7 @@ pub(super) fn current_import_paths(record: &Value) -> Vec<PathBuf> {
             paths.push(parent.join(stage));
         }
     }
-    paths
+    Ok(paths)
 }
 
 /// Bind the private SQLite files after their first clean close. Only unpublished

@@ -52,6 +52,97 @@ def case(worker, flush_probe, parent_link=None, *, manual=False):
             return run("--profile", proposal["destination"], "import-legacy", shipping,
                        "--expect-offer", proposal["token"], expected=expected, inject=inject)
 
+        def check_offline_previous(step, previous, pending, stage):
+            # The fence lives in active. If that directory is unavailable,
+            # the staged receipt still names both paths.
+            for name in ("backups", "active"):
+                parked = home / ("parked-" + name)
+                (previous / name).rename(parked)
+                try:
+                    sibling = pending.with_name(pending.name + "-independent-" + name)
+                    run("--profile", sibling, "describe")
+                    # Another suggested name is not part of this receipt.
+                    run("--profile", pending.with_name("immich-folder-watch-imported-42"), "describe")
+                    alias = home / ("storage-alias-" + name)
+                    alias.symlink_to(pending.parent, target_is_directory=True)
+                    before = contents(home)
+                    confirm(step, expected=False)
+                    for reserved in (pending, stage):
+                        run("--profile", reserved / "child", "describe", expected=False)
+                        run("--profile", alias / reserved.name / "child", "describe",
+                            inject={"XDG_DATA_HOME": str(home / "other-data")}, expected=False)
+                        assert contents(home) == before, (name, reserved)
+                    if name == "active":
+                        with tempfile.TemporaryDirectory(dir=home) as busy:
+                            directory = Path(busy)
+                            target = directory / pending.name
+                            args = ("--profile", target / "child", "describe")
+                            link = directory / stage.name
+                            link.symlink_to(sibling, target_is_directory=True)
+                            linked = contents(home)
+                            run(*args, expected=False)
+                            assert not target.exists() and contents(home) == linked
+                            link.unlink()
+                            for index in range(4097):
+                                (directory / str(index)).touch()
+                            assert "enumeration limit" in run(*args, expected=False)["error"]
+                            assert not target.exists()
+                            run("--profile", directory / "independent", "describe")
+                finally:
+                    parked.rename(previous / name)
+
+        def check_reserved_settings(previous, pending, stage):
+            parked = home / "temporarily-offline"
+            alias = home / "media-alias"
+            alias.symlink_to(pending.parent, target_is_directory=True)
+            private = home / "independent-settings"
+            args = [worker, "--profile", private]
+            isolated = dict(env, XDG_DATA_HOME=str(home / "other-user-storage"))
+            media = pending.with_name(pending.name + "-photos")
+            media.mkdir()
+            admitted = []
+            (previous / "active").rename(parked)
+            try:
+                for kind, path in (("source", pending / "pictures"), ("source", alias / pending.name),
+                                   ("source", stage / "active"), ("source", pending.parent),
+                                   ("logs", pending / "logs"), ("logs", alias / stage.name / "logs"),
+                                   ("logs", previous / "logs"), ("sibling", media)):
+                    draft = json.loads(subprocess.check_output([*args, "describe"], env=isolated, timeout=30))
+                    draft["serverUrl"] = "https://127.0.0.1/api"
+                    source = path if kind == "source" else media
+                    logs = path if kind == "logs" else media.with_name("independent-logs")
+                    draft["sources"] = [dict(path=str(source), mode="uploadAll", extensions=[".yaml"],
+                                             includeSubdirectories=True, deleteAfterUpload=True)]
+                    draft["logging"].update(target="file", logDirectory=str(logs))
+                    before = contents(home)
+                    result = subprocess.run([*args, "save"], env=isolated, input=json.dumps(draft).encode(),
+                                            capture_output=True, timeout=30)
+                    if kind == "sibling":
+                        assert result.returncode == 0, result.stderr
+                    elif result.returncode == 0:
+                        admitted.append((kind, path.relative_to(home)))
+                    else:
+                        assert not result.stdout and contents(home) == before, (kind, path)
+                assert not admitted, admitted
+                refused = []
+                with tempfile.TemporaryDirectory(dir=home) as photos:
+                    for counts in ((4097,), (2000, 2000, 2000)):
+                        draft = json.loads(subprocess.check_output([*args, "describe"], env=isolated, timeout=30))
+                        draft["sources"] = []
+                        for index, count in enumerate(counts):
+                            folder = Path(photos) / f"album-{index}-{count}"
+                            folder.mkdir()
+                            for number in range(count):
+                                (folder / f"synthetic-{number}.jpg").write_bytes(b"synthetic")
+                            draft["sources"].append(dict(path=str(folder), mode="uploadAll", extensions=[".jpg"]))
+                        result = subprocess.run([*args, "save"], env=isolated, input=json.dumps(draft).encode(),
+                                                capture_output=True, timeout=30)
+                        if result.returncode:
+                            refused.append((counts, result.stderr))
+                assert not refused, refused
+            finally:
+                parked.rename(previous / "active")
+
         shipping = home / ".var/app/io.github.voltkraft.immich-folder-watch/config/immich-folder-watch"
         shipping.mkdir(parents=True, mode=0o700)
         yaml = shipping / "config.yaml"
@@ -76,10 +167,12 @@ def case(worker, flush_probe, parent_link=None, *, manual=False):
             assert json.loads((registry / "installed-profile-v1.json").read_bytes()) == first["importedProfile"]
             assert run(*args) == dict(first, alreadyImported=True)
             assert run("select-profile")["path"] == str(destination)
-            assert run(*ordinary)["revision"] == initial["revision"]
+            reopened = run(*ordinary)
+            assert reopened["profileId"] == initial["profileId"]
+            assert reopened["revision"] == initial["revision"]
             assert contents(shipping) == before
             return dict(refusedLinkedRegistry=True, createdMissingRegistry=True, reopenedChosenCopy=True,
-                        reopenedOrdinaryParent=True)
+                        reopenedOrdinaryParent=True, preservedParentIdAndSettings=True)
 
         if parent_link:
             data = home / DATA_HOME
@@ -209,6 +302,8 @@ def case(worker, flush_probe, parent_link=None, *, manual=False):
                         for reserved in (pending, stage):
                             run("--profile", reserved / "child", "describe", expected=False)
                             assert contents(home) == before, (label, reserved)
+                        if label == "retirement":
+                            check_offline_previous(step, previous, pending, stage)
                         assert offer() == step
                     failed_flushes.append(label)
                 accepted = run("--profile", pending, "import-legacy", shipping)
@@ -253,6 +348,8 @@ def case(worker, flush_probe, parent_link=None, *, manual=False):
                 link.rename(kept)
                 recovery = offer()
                 assert recovery["resume"] and recovery["previousDestination"] == str(previous)
+                check_reserved_settings(previous, pending, stage)
+                assert offer() == recovery
                 confirm(proposal, expected=False)
                 assert confirm(recovery)["importedProfile"] == record
                 assert json.loads(link.read_bytes()) == json.loads(kept.read_bytes())
@@ -308,6 +405,8 @@ def case(worker, flush_probe, parent_link=None, *, manual=False):
             run(*args, expected=False)
             releases.append(release)
         return dict(generations=generations, rejectedSuccessorFlushes=failed_flushes,
+                    refusedPendingSourcesAndLogs=True, independentSettingsSaved=True,
+                    independentMediaCounts=[[4097], [2000, 2000, 2000]],
                     confirmedLoginRemovalBlockedImportUntil=releases,
                     refusedClaimedAndStagedChildren=True, independentSiblingStarted=True,
                     previousWriterRefused=True, previousTokenRefused=True,
@@ -320,6 +419,8 @@ def trial(worker, flush_probe=None):
     result = case(worker, flush_probe)
     result["manualImport"] = case(worker, flush_probe, manual=True)
     if flush_probe:
+        result["reservedBothPathsWithoutPreviousBackups"] = True
+        result["reservedBothPathsWithoutPreviousActive"] = True
         result["ordinaryBootstrap"] = dict(refusals=2, markerFlushRefusals=2, reopenedExisting=True)
         result["parentFlushes"] = {name: case(worker, flush_probe, name) for name in PARENT_LINKS}
     return result

@@ -266,6 +266,7 @@ fn record(
                 settings.logging.level(),
                 &settings.logging.log_directory,
                 event,
+                Some(profile),
             )?)
         })
         .is_err()
@@ -566,6 +567,7 @@ async fn command(profile: &Profile, verb: &str, options: Options) -> Result<()> 
             // An independent profile may have claimed a destination while
             // this watcher was asleep or waiting for the server.
             if let Err(error) = profile.check_sources(&draft) {
+                profile.forget_log();
                 // Preserve pending arrivals in independent uploadNew folders
                 // through the normal, local-only drain before reporting failure.
                 conflict = Some(error);
@@ -729,6 +731,9 @@ async fn command(profile: &Profile, verb: &str, options: Options) -> Result<()> 
         Ok::<_, Box<dyn Error>>(one_shot_failure)
     };
     let (result, (), ()) = tokio::join!(scans, subscription, monitor);
+    // Stop can win the race with a changed import reservation before the
+    // next scan. Recheck the external destination for terminal activity.
+    profile.forget_log();
     if verb == "watch" {
         record(profile, settings, activity::Event::WatchStopped);
     }

@@ -333,8 +333,13 @@ fn check_header(file: &mut VerifiedFile) -> io::Result<()> {
     Ok(())
 }
 
-fn select_file(dir: &Directory, name: &OsStr) -> io::Result<VerifiedFile> {
+fn select_file(
+    dir: &Directory,
+    name: &OsStr,
+    before_create: impl FnOnce() -> io::Result<()>,
+) -> io::Result<VerifiedFile> {
     if !dir.entry_present(name)? {
+        before_create()?;
         let mut stage = dir.begin_download(name)?;
         stage.write_all(HEADER)?;
         if let Err(error) = stage.publish()
@@ -348,8 +353,19 @@ fn select_file(dir: &Directory, name: &OsStr) -> io::Result<VerifiedFile> {
     Ok(file)
 }
 
-fn append_line(directory: &Directory, path: &Path, name: &str, line: &[u8]) -> io::Result<()> {
-    let held = select_file(directory, OsStr::new(name))?;
+fn append_line(
+    directory: &Directory,
+    path: &Path,
+    name: &str,
+    line: &[u8],
+    external: Option<&crate::profile::Profile>,
+) -> io::Result<()> {
+    let held = select_file(directory, OsStr::new(name), || {
+        external.map_or(Ok(()), |profile| profile.admit_log(path, None))
+    })?;
+    if let Some(profile) = external {
+        profile.admit_log(path, Some((directory, OsStr::new(name), &held)))?;
+    }
     // The writable open cannot create or truncate. Its identity must equal the regular,
     // single-link entry already admitted through the held directory before any write.
     let mut file = OpenOptions::new()
@@ -363,7 +379,10 @@ fn append_line(directory: &Directory, path: &Path, name: &str, line: &[u8]) -> i
     file.flush()
 }
 
-fn open_log_directory(path: &Path) -> io::Result<Directory> {
+fn open_log_directory(
+    path: &Path,
+    external: Option<&crate::profile::Profile>,
+) -> io::Result<Directory> {
     let mut missing = Vec::new();
     let mut current = path;
     let mut dir = loop {
@@ -376,6 +395,11 @@ fn open_log_directory(path: &Path) -> io::Result<Directory> {
             Err(e) => return Err(e),
         }
     };
+    if let Some(profile) = external
+        && !missing.is_empty()
+    {
+        profile.admit_log(path, None)?;
+    }
     for name in missing.into_iter().rev() {
         dir = dir.ensure_directory(name)?;
     }
@@ -390,6 +414,7 @@ pub fn record_into(
     minimum_level: &str,
     log_path: &str,
     event: Event,
+    external: Option<&crate::profile::Profile>,
 ) -> io::Result<()> {
     let (event_id, level, mut message) = event.fields();
     if !enabled(level, minimum_level) {
@@ -412,13 +437,13 @@ pub fn record_into(
             PathBuf::from(log_path)
         };
         let write = || -> io::Result<()> {
-            let sink = open_log_directory(&path)?;
+            let sink = open_log_directory(&path, external)?;
             if !sink.same_directory(&directory)? {
                 let mut line = Vec::new();
                 record.write_file(&mut line, &time)?;
                 // The shipping .NET logger already owns the unprefixed daily name here.
                 let name = format!("immich-folder-watch-rust-{day}.log");
-                append_line(&sink, &path, &name, &line)?;
+                append_line(&sink, &path, &name, &line, external)?;
             }
             Ok(())
         };
@@ -437,7 +462,7 @@ pub fn record_into(
     }
     .write_file(&mut line, &time)?;
     let name = format!("immich-folder-watch-{day}.log");
-    append_line(&directory, &live.join(LOG_DIR), &name, &line)
+    append_line(&directory, &live.join(LOG_DIR), &name, &line, None)
 }
 
 fn date_file(name: &str) -> bool {
@@ -719,6 +744,7 @@ mod tests {
             minimum,
             path,
             event,
+            None,
         )
     }
 

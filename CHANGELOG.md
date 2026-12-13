@@ -74,6 +74,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- An interrupted second import now keeps its profile directories reserved if the previous copy loses access to its active files or backups. The worker also keeps media cleanup and external logs out of those directories.
 - The Rust editor can reopen after losing its graphics device while keeping the unsaved draft, keyboard focus and running folder watcher.
 - A second graphics failure after the editor has recovered now opens a fresh window automatically.
 - A confirmed .NET profile import now waits for the worker even if the graphics device fails. Reopening the dialog preserves the pending operation.

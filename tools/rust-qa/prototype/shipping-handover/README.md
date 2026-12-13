@@ -222,6 +222,13 @@ retirement directory, registry directory or destination directory.
 After retirement, even before the registry links to the successor, trying
 to create a child profile inside the pending destination or stage must fail
 without changing the home directory or the resume offer.
+Temporarily move the previous `backups` and `active` directories one at a
+time. Check both direct paths and an alias with another data home. The
+pending destination must remain unavailable as a profile, media source or
+log location. Reopen an unrelated profile and save sources with 4,097 files
+and three folders of 2,000 files each. Run [profile_media.py](../profile_media.py)
+to check that a later claim on the external log path leaves the original
+file unchanged and records the error and shutdown in the private log.
 To check durable recovery with the packaged worker,
 compile the adjacent observer and keep the JSON output. Both worker
 fixtures require `flatpak` and `ostree` in the isolated namespace. Initialize
