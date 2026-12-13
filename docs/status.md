@@ -2,9 +2,10 @@
 
 ## Local candidate verification on 2026-12-13 and 2026-12-14
 
-The [current package revision](#four-private-packages-at-b38fec32)
-is `b38fec32`. The [previous package](rust/candidate-artifacts.md#keep-interrupted-settings-during-handover-at-1782c07f)
-includes the [large import and settings recovery corrections](#large-imports-and-combined-recovery-at-1782c07f).
+The [new package revision](#windows-test-inputs-at-9153d990) is
+`9153d990`. The [previous package](#four-private-packages-at-b38fec32)
+passed the [large import checks](#large-wal-imports-and-writable-returns-at-b38fec32)
+but missed an [edit during album recovery](#restored-album-membership-and-an-in-place-edit-at-b38fec32).
 See the [current acceptance record](rust/acceptance.md#candidate-build-evidence)
 for outstanding work. The chronological record below keeps older results
 with the packages on which they ran.
@@ -7583,6 +7584,34 @@ runs remain open. Local receipts are under
 | `scan-pwsh-01/desktop-connection.log` | `85e6cc7303f18902f20f0b15d8f1a294743b6cb4d237971a4002713281de855a` |
 | `scan-pwsh-01/reserve.log` | `6d118751079d25553ffb8b98dd2968bc5b17a68bea7e410d8ec3d0974bf058cc` |
 | `scan-pwsh-01/windows.log` | `7f6e800f8d62bdbef0b08565ce958c315ba29e859a219816f57bad41f3753203` |
+
+### Large WAL imports and writable returns at b38fec32
+
+The six small and four large WAL inputs matched the [standalone comparisons](#large-imports-and-settings-recovery-at-b38fec32).
+The original database held a live mapping and the WAL view held its
+removal. All six 134,397,952-byte interruption trials preserved the
+donor and replacement photo. Loss after reservation and at the snapshot
+and manifest links caused no early transfer. The three valid restarts
+uploaded once each. The three substituted databases blocked the upload.
+The [hot donor](../tools/rust-qa/prototype/shipping-handover/large-hot-donor.md)
+retained the original family, recovered the committed snapshot and
+preserved all 384 unrelated account clocks.
+
+The [populated history](../tools/rust-qa/prototype/shipping-handover/large-populated.md)
+used 320,000 historical rows with 143,680,000 bytes of text in a
+282,521,600-byte database. The selected account retained row 320,001
+and uploaded once across two scans. The [two .NET returns](../tools/rust-qa/prototype/shipping-handover/large-import-return.md)
+preserved rows, original identities and clock at exactly 120 seconds
+and one tick later. The readers consumed disposable copies.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `imported-tombstone-wal-ordinary-01.json` | `2d59d2312adad950b5b6614c59e1111bd4569b695716d87e284d03c90f204a1e` |
+| `imported-tombstone-wal-large-01.json` | `12e6201085c8a66e840f3861052123e58948f670acebbfca79c20e31e41b63f6` |
+| `large-wal-interruption-01/result.json` | `a01cff88fcca6bc8a4d21922761fb32337f4906cfef32261a38969b8b26b8590` |
+| `large-hot-donor-01/result.json` | `b6bb7604a84b2d711cafee3fe39b7a1e3fe37a2906915ea77b790a6d861e6c88` |
+| `large-populated-01/report.json` | `df2e144de3149cc57652ed562db0ea5320cbee1d4de62d774987f240e1cc29db` |
+| `large-return-01/evidence.sha256` | `224ae6f886574c3ffdbaf371c4b13411c910c54b78f90b4626f2b3b6997e9f2e` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

@@ -30,14 +30,23 @@ remain available for follow-up.
 
 ## Candidate build evidence
 
+The worker at `9153d990` corrects a [missed edit during album recovery](../status.md#restored-album-membership-and-an-in-place-edit-at-b38fec32).
+The [Windows driver checks](../status.md#windows-test-inputs-at-9153d990)
+passed. Repeat the two-copy comparison on both packaged x64 workers.
+The earlier package results below apply to their original inputs only.
+
 All [four builds at b38fec32](candidate-artifacts.md#reuse-declaration-and-source-credits-at-b38fec32)
 passed. The [package comparisons and 19 initial desktop checks](../status.md#four-private-packages-at-b38fec32)
 verified the revised notices and the first GNOME sessions. Both hosted
 GNOME runs passed. The [Linux worker](../status.md#large-imports-and-settings-recovery-at-b38fec32)
 passed the large imports and all 24 recovery cases. Both [cold boot trials](../status.md#native-linux-cold-boots-at-b38fec32)
 retained the original transfer. The [Windows host tests](../status.md#windows-host-tests-and-earlier-archive-comparison-at-b38fec32)
-cover the drivers. Windows guest trials, installed upgrades, offline
-rebuilds, remaining native checks, resource budgets and review are open.
+cover the drivers. The [Windows upgrade from 0.2.2138](../status.md#windows-msi-upgrade-and-gnome-notifications-at-b38fec32),
+[hosted reconstruction](../status.md#hosted-x64-reconstruction-at-b38fec32),
+[writable successor](../status.md#writable-successor-and-additional-linux-checks-at-b38fec32)
+and [large WAL imports](../status.md#large-wal-imports-and-writable-returns-at-b38fec32)
+passed. The standalone upgrade, offline Windows guest builds, remaining
+native checks, resource budgets and review are open.
 The 271 Cargo SPDX conclusions are separate from source byte matches.
 
 All [four builds at 1782c07f](candidate-artifacts.md#keep-interrupted-settings-during-handover-at-1782c07f)
