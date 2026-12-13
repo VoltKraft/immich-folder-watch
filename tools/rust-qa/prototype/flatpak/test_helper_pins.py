@@ -1,5 +1,6 @@
 import json
 from pathlib import Path
+import re
 import subprocess
 import tempfile
 import unittest
@@ -9,6 +10,9 @@ import helper_pins as pins
 
 
 REVIEWED = "485cd2594085c51d0c252f498138a4a43b3eaf83"
+ORIGINAL = "448d53b9d669cf6046438e48acc4ed4a20e4ef50"
+NEXT = "08551812640401294e09668d7d0e70f6f52bc3ea"
+ORIGINAL_PIN = "a4e172464b204ec718d89b76f1ef4b62ba120e8c33ad540f20214f9920a55ca1"
 
 
 def receipt():
@@ -19,6 +23,16 @@ def receipt():
 
 def encode(value):
     return (json.dumps(value, indent=2) + "\n").encode()
+
+
+def apply_in_scratch(revision, diff):
+    with tempfile.TemporaryDirectory() as work:
+        for name in pins.BASE:
+            path = Path(work) / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(pins.build.git("show", f"{revision}:{name}"))
+        subprocess.run(["git", "apply", "--no-index", "-"], cwd=work, check=True, input=diff.encode())
+        return {name: (Path(work) / name).read_text() for name in pins.BASE}
 
 
 class HelperPins(unittest.TestCase):
@@ -62,12 +76,7 @@ class HelperPins(unittest.TestCase):
     def test_proposal_only_adds_one_package_and_its_controls_to_reviewed_sources(self):
         current = dict(receipt(), revision=REVIEWED)
         diff = pins.proposal(current, pins.build.sha(encode(current)))
-        with tempfile.TemporaryDirectory() as work:
-            for name in pins.BASE:
-                path = Path(work) / name
-                path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_bytes(pins.build.git("show", f"{REVIEWED}:{name}"))
-            subprocess.run(["git", "apply", "--check", "-"], cwd=work, check=True, input=diff.encode())
+        apply_in_scratch(REVIEWED, diff)
         headers = [row for row in diff.splitlines() if row.startswith("-")]
         self.assertEqual(headers, ["--- a/" + path for path in pins.BASE])
         additions = [row[1:] for row in diff.splitlines() if row.startswith("+") and not row.startswith("+++")]
@@ -79,9 +88,71 @@ class HelperPins(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "already known"):
             pins.proposal(dict(current, commit="7ea6833a31e87174c9aaea5f767366d8cdc5c42373271a0025ad1542b4d990fe"),
                           "0" * 64)
-        with patch.object(pins.build, "git", return_value=b"changed installer policy"):
-            with self.assertRaisesRegex(ValueError, "Review changed"):
-                pins.proposal(current, "0" * 64)
+
+    def test_original_bundle_reproduces_both_committed_helper_files(self):
+        candidate = dict(
+            revision=ORIGINAL, commit="6b24399dc7c7bf1cd4dd661ec3f56b8f86771d0d724732947404673a12d6dbb6",
+            bundleSha256="8e0147575a894bff273c1b1e212ef348f7c20f765167db92816b92c540ad363a",
+            bundleBytes=21_662_272, files={
+                "bin/immich-folder-watch": "09ec036de93c6ad246e98d38e8d1bf7b81bb900b0eb11fb5fdb6e966e367836b",
+                "bin/immich-folder-watch-worker": "e481c4cf268cc248d70ac3526bdba284325ba65fc652ecd1b5fe4d244653e9ff"})
+        diff = pins.proposal(candidate, ORIGINAL_PIN)
+        self.assertEqual(pins.build.sha(diff.encode()),
+                         "5c352693c7700c3b6dd18c75d39860a4a7f16844f8e603f0ac200236cd5628c3")
+        for path, text in apply_in_scratch(ORIGINAL, diff).items():
+            self.assertEqual(text.encode(), pins.build.git("show", f"{pins.APPROVED_448D53B9}:{path}"))
+        with self.assertRaisesRegex(ValueError, "already known"):
+            pins.proposal(dict(candidate, revision=NEXT), ORIGINAL_PIN)
+
+    def test_next_bundle_preserves_the_prior_writer_and_adds_distinct_tests(self):
+        current = dict(receipt(), revision=NEXT)
+        diff = pins.proposal(current, pins.build.sha(encode(current)))
+        self.assertEqual([row for row in diff.splitlines() if row.startswith("-")],
+                         ["--- a/" + path for path in pins.BASE])
+        sources = apply_in_scratch(NEXT, diff)
+        for path, text in sources.items():
+            before = pins.build.git("show", f"{pins.APPROVED_448D53B9}:{path}").decode()
+            self.assertIn("    QA_448D53B9_PROFILE_PACKAGE,\n    QA_08551812_PROFILE_PACKAGE,\n];", text)
+            tests = r"#\[test\]\s+fn (\w+)\("
+            old, new = re.findall(tests, before), re.findall(tests, text)
+            self.assertLess(set(old), set(new))
+            self.assertEqual(len(new), len(old) + 1)
+            self.assertEqual(len(new), len(set(new)))
+        self.assertIn("let expected = QA_08551812_PROFILE_PACKAGE;", sources[pins.LINUX])
+        self.assertIn("verify_installed_update(QA_448D53B9_PROFILE_PACKAGE, QA_08551812_PROFILE_PACKAGE);",
+                      sources[pins.WRITER])
+
+    def test_reject_foreign_history_and_reverted_or_partly_changed_policy(self):
+        git = pins.build.git
+
+        def altered(*args):
+            if args[0] == "show" and args[1].endswith(":" + pins.WRITER):
+                return git("show", ORIGINAL + ":" + pins.WRITER)
+            return git(*args)
+
+        with patch.object(pins.build, "git", side_effect=altered), self.assertRaisesRegex(ValueError, "Review changed"):
+            pins.reviewed_policy(NEXT)
+        with patch.object(pins.build, "git", return_value=b"unrelated"), self.assertRaisesRegex(ValueError, "divergent"):
+            pins.reviewed_policy(NEXT)
+        with self.assertRaisesRegex(ValueError, "unrelated"):
+            pins.reviewed_policy("170eb55a178f121aa570d42730b572cfc4bf9093")
+
+    def test_branch_and_helper_directory_are_checked_independently_of_the_supplied_revision(self):
+        git = pins.build.git
+
+        def absent(*args):
+            if args == ("merge-base", "--is-ancestor", NEXT, "refs/heads/rewrite/rust"):
+                raise subprocess.CalledProcessError(1, args)
+            return git(*args)
+
+        def reverted(*args):
+            if args[:2] == ("ls-tree", NEXT):
+                return git("ls-tree", ORIGINAL, "--", pins.SOURCE)
+            return git(*args)
+
+        for operation, issue in ((absent, "unrelated"), (reverted, "Review changed")):
+            with patch.object(pins.build, "git", side_effect=operation), self.assertRaisesRegex(ValueError, issue):
+                pins.reviewed_policy(NEXT)
 
     def test_compiler_from_another_source_tree_cannot_authorize_the_same_programs(self):
         compiler = dict(gitArchiveSha256="0" * 64, executables=dict.fromkeys(pins.build.PROGRAMS))

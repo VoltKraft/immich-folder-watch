@@ -437,7 +437,8 @@ and recoverable trash. Both hosted GNOME jobs passed. The local
 media and album checks produced byte-identical reports to CI. The
 private Ubuntu helper built from the exported tree with a reviewed
 two-file patch passed 19 tests. Both source files match `f83ff77e`.
-Repeat the separate host build from that commit before testing migration.
+The [separate host build and both installed updates](#installed-flatpak-migration-at-448d53b9)
+subsequently passed.
 
 The [installed comparison](../tools/rust-qa/performance/product/README.md)
 ran on a single private GNOME Shell 51.2 display. It used the original
@@ -488,6 +489,31 @@ The records below are under
 | `successor/successor_worker.json` | `a6b3c181255817b10a4f5441ee15625e20a6cf96a3d32d9d4e71734ebefc13c5` |
 | `active-fixed/successor_worker.json` | `e18740b9d8bebeeb279676ce86035e8c2bce1d90a7ce08cabc3d51101397d020` |
 | `active-fixed/successor_wal.json` | `2c517cc9b11103b283af047ca8e0aa70316e765a05cbd42e9fe1ab4f76f18c4c` |
+
+### Installed Flatpak migration at 448d53b9
+
+The Ubuntu x64 compiler built the private host helper directly from
+`f83ff77e2eedbe74f585b3bf1f449965229e25b8`. The two
+[installed-profile trials](../tools/rust-qa/prototype/shipping-handover/README.md#update-the-installed-rust-profile-a-second-time)
+used separate temporary signed origins, the original `448d53b9` bundle,
+the reviewed runtime update and synthetic media. The signed 3.0.4 desktop
+ran on Xvnc. For the direct update its original mapping and the Rust
+transfer were both present on return. One further upload made three.
+
+The second trial installed `a75c82d` first. The successor refused a
+running predecessor and retained the existing history across deployment.
+The returning signed desktop saw three mappings and added a fourth.
+The two trials counted three and four uploads respectively. These
+results predate the change to active directory reservations.
+
+| File in the same `checks/` directory | SHA-256 |
+| --- | --- |
+| `host-f83ff77e/flatpak-upgrade-compiler.json` | `28b7e71f77fdef65ff4515383e0f1347581a27ee6244ba107105773191679c80` |
+| `host-f83ff77e/immich-folder-watch-flatpak-upgrade` | `90071b971aaed23d42b9d78e8e79a60f4dea34174d904bee8b85ff6ef2c8e65e` |
+| `signed-direct-01/result.json` | `dc017549109cdaa2e0847a3e71833fb2e297b976830cab8bb4d0975522f780e4` |
+| `signed-direct-01/run/installed-gui.json` | `ced77f5922b4570c1cce8b2cacc9fb583be46be4e96a4e6ae293874553876f06` |
+| `signed-second-01/result.json` | `3a8389fe90023d1e0235e8f5cdb27fef810b816e3e0f2d557f3ae0d3684bcd49` |
+| `signed-second-01/run/installed-gui.json` | `ccfef85b4dcd4d7bc8beebf0116c44b1c9da22f4eedd17639e3ce9656192dbe2` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

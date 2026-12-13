@@ -26,7 +26,12 @@ BASE = {
     LINUX: "b67cd099d6f0fb587d3ac1f19bed1c0ddcd2b52b72af5c22458e02ae87437a31",
     WRITER: "671be5fd3bdf8368bb12e73510dbe79feeb2b21a21e52beb9928614d6465d6e1",
 }
-PREVIOUS = "170eb55a178f121aa570d42730b572cfc4bf9093"
+APPROVED_170EB55A = "2bcc140a82f05ff8e27807ee8ff88aa5bc4fcda1"
+APPROVED_448D53B9 = "f83ff77e2eedbe74f585b3bf1f449965229e25b8"
+AFTER_448D53B9 = {
+    LINUX: "bdb39bb627773e451d06c122923d1e9c2e46f56ed0b2b94b0f84185e70670d51",
+    WRITER: "ff8475ce800d8c226b77dce4216b217853f3fc72fe6080f8da588fb9bc92410d",
+}
 METADATA = "743c2647f9d9a66c3af32f8fc83a1cb3c2f3a5a4a7b01200224f52c9faf53365"
 
 
@@ -103,16 +108,43 @@ def reimport(bundle, receipt, files, work):
         raise ValueError("The imported permissions differ from the approved metadata")
 
 
-def proposal(receipt, pin):
+def reviewed_policy(revision):
+    """Select the last approved writer by Git history, then authenticate both files as a pair."""
+    if not re.fullmatch("[0-9a-f]{40}", revision):
+        raise ValueError("Expected the complete candidate commit")
+    try:
+        build.git("merge-base", "--is-ancestor", revision, "refs/heads/rewrite/rust")
+        build.git("merge-base", "--is-ancestor", APPROVED_170EB55A, revision)
+        common = build.git("merge-base", revision, APPROVED_448D53B9).decode().strip()
+    except subprocess.CalledProcessError as error:
+        raise ValueError("Missing or unrelated candidate history on rewrite/rust") from error
+    if common == APPROVED_448D53B9:
+        baseline, expected, previous = APPROVED_448D53B9, AFTER_448D53B9, "QA_448D53B9_PROFILE_PACKAGE"
+    elif common == revision:
+        baseline, expected, previous = APPROVED_170EB55A, BASE, "CURRENT_PROFILE_PACKAGE"
+    else:
+        raise ValueError("Review divergent host helper history before adding a new pin")
+    if build.git("ls-tree", revision, "--", SOURCE) != build.git("ls-tree", baseline, "--", SOURCE):
+        raise ValueError("Review changed host helper sources before adding a new pin")
     originals = {}
-    for path, digest in BASE.items():
-        raw = build.git("show", f"{receipt['revision']}:{path}")
+    for path, digest in expected.items():
+        raw = build.git("show", f"{revision}:{path}")
         if build.sha(raw) != digest:
             raise ValueError("Review changed host helper sources before adding a new pin")
         originals[path] = raw.decode()
+    return originals, previous
+
+
+def proposal(receipt, pin):
+    originals, previous = reviewed_policy(receipt["revision"])
     if any(receipt["commit"] in source for source in originals.values()):
         raise ValueError("This commit is already known to the helper")
-    name = "QA_" + receipt["revision"][:8].upper() + "_PROFILE_PACKAGE"
+    short = receipt["revision"][:8]
+    name = "QA_" + short.upper() + "_PROFILE_PACKAGE"
+    if name in originals[LINUX]:
+        raise ValueError("The candidate identifier collides with an existing package")
+    # Keep historical proposals byte-identical, including the original test name.
+    initial = "signed_trial" if previous == "CURRENT_PROFILE_PACKAGE" else f"signed_trial_{short}"
     package = f"""// Private x64 trial for {receipt['revision']}.
 // build.json SHA-256 {pin}
 const {name}: Package = Package {{
@@ -132,7 +164,7 @@ const {name}: Package = Package {{
 }};
 """
     test = f"""    #[test]
-    fn signed_trial_selects_only_the_authenticated_initial_commit() {{
+    fn {initial}_selects_only_the_authenticated_initial_commit() {{
         let expected = {name};
         let selected = initial_profile_package(expected.commit).unwrap();
         assert_eq!(selected.images, expected.images);
@@ -145,14 +177,20 @@ const {name}: Package = Package {{
 
 """
     linux = originals[LINUX].replace("const SIGNED_INITIAL_UPDATES", package + "const SIGNED_INITIAL_UPDATES")
-    end = "    CURRENT_PROFILE_PACKAGE,\n"
-    linux = linux.replace(end, end + f"    {name},\n")
+    end = f"    {previous},\n];"
+    extended = f"    {previous},\n    {name},\n];"
+    linux = linux.replace(end, extended)
     linux = linux.replace("    #[test]", test + "    #[test]", 1)
-    writer = originals[WRITER].replace("use super::super::{", f"use super::super::{name};\nuse super::super::{{")
-    writer = writer.replace(end, end + f"    {name},\n")
-    transition = "        verify_installed_update(PORTAL_PATH_PROFILE_PACKAGE, CURRENT_PROFILE_PACKAGE);\n"
-    updated = f"        verify_installed_update(CURRENT_PROFILE_PACKAGE, {name});\n"
-    writer = writer.replace(transition, transition + updated)
+    writer = originals[WRITER].replace(end, extended)
+    anchor = "use super::super::{"
+    writer = writer.replace(anchor, f"use super::super::{name};\n" + anchor)
+    updated = f"        verify_installed_update({previous}, {name});\n"
+    if previous == "CURRENT_PROFILE_PACKAGE":
+        transition = "        verify_installed_update(PORTAL_PATH_PROFILE_PACKAGE, CURRENT_PROFILE_PACKAGE);\n"
+        writer = writer.replace(transition, transition + updated)
+    else:
+        transition = f"    #[test]\n    fn installed_update_from_448d53b9_to_{short}() {{\n" + updated + "    }\n\n"
+        writer = writer.replace("    #[test]", transition + "    #[test]", 1)
     return "".join(line for path, text in [(LINUX, linux), (WRITER, writer)]
                    for line in difflib.unified_diff(originals[path].splitlines(True), text.splitlines(True),
                                                     "a/" + path, "b/" + path))
@@ -167,7 +205,7 @@ def main():
     args = parser.parse_args()
     raw = args.bundle.with_name("build.json").read_bytes()
     receipt = receipt_for(raw, args.receipt_sha256, args.revision)
-    build.git("merge-base", "--is-ancestor", PREVIOUS, args.revision)
+    diff = proposal(receipt, args.receipt_sha256)
     builder = build.git("show", args.revision + ":tools/rust-qa/prototype/flatpak/build.py")
     if builder != Path(build.__file__).read_bytes() or build.sha(builder) != receipt["builderSha256"]:
         raise ValueError("The selected Flatpak builder differs from the authenticated receipt")
@@ -177,7 +215,6 @@ def main():
                           XDG_CONFIG_HOME=work + "/config", XDG_DATA_HOME=work + "/data",
                           FLATPAK_USER_DIR=work + "/flatpak")
         reimport(args.bundle, receipt, files, Path(work))
-    diff = proposal(receipt, args.receipt_sha256)
     with args.output.open("x", encoding="utf-8") as output:
         output.write(diff)
     print(f"{args.output} SHA-256 {build.sha(diff.encode())}")
