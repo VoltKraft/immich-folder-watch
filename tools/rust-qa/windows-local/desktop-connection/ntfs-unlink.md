@@ -140,7 +140,10 @@ blocked direct move. Retain the refusal in the acceptance record even
 when the recovered transfer succeeds. Remote renames must have no local
 test moves.
 
-For `0c18cca7` also require the 15th exact test, `indexedChildren`.
+For every entry in `INDEXED_MOVE_REVISIONS` require the 15th exact
+test, `indexedChildren`. Use the `01d41985` workspace with its own
+package. The original `0c18cca7` test tried to open a child before
+acquiring the watch root. Keep that failure visible when replaying it.
 Check that releasing observations under the selected folder leaves
 its similarly named neighbor pinned. Check the [257 active originals](../../prototype/README.md#remote-rename-of-an-album-with-257-active-files)
 in `activeMove` and `heldMove`. Verify two refusals and the original

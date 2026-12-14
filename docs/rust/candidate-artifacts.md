@@ -1,5 +1,21 @@
 # Private Rust candidate artifacts
 
+## Windows album test setup at `01d41985`
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49222593780)
+and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49222596682)
+passed at `01d419856ec34dfb4d6ad291c8882dbc5d7aa67f`. All [20 original archives](candidate-01d41985.sha256)
+matched Actions. The x64 MSI ProductCode is `{EC1F1652-101E-5EF0-8519-83C0A74CF33A}`.
+Repeat the [watched and polling cases](../../tools/rust-qa/prototype/README.md#same-folder-renames-without-a-notification) on this revision.
+
+| Private package | SHA-256 |
+| --- | --- |
+| Windows x64 portable ZIP | `e72f1b1c381f801f2dc28179a777a12d2847ba70e0f5f17bfd4a36fff8aaae55` |
+| Windows x64 MSI 0.2.2190 | `ca0b2e8d84886c86623f3b89a1afea90d052b1500c26a166a339c48654404c37` |
+| Windows ARM64 MSI 0.2.2190 (experimental) | `ad6ccbb1e8f4dff1b0f02141e7616e38c50a423ac2d3acc689e4b3cd983beb0d` |
+| Linux x64 Flatpak | `e8edf6776e77ed8e5f3f9a2be20ea1d1f54e5d9d5c5da7ed09499614ee7ca65d` |
+| Linux ARM64 Flatpak (experimental) | `3af158c7d4a266c92e8d99410d87feff7d32ef3b87e30cd5a2d1c98174b7b591` |
+
 ## Album ownership after blocked moves at `0c18cca7`
 
 The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49219571881)

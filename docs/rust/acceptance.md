@@ -19,8 +19,8 @@ establish that the Rust release package built successfully.
 
 | Experimental target | Required build | Rust release evidence |
 | --- | --- | --- |
-| Windows ARM64 | ARM64 MSI | [Private build](candidate-artifacts.md#album-ownership-after-blocked-moves-at-0c18cca7) passed at `0c18cca7` |
-| Linux ARM64 | aarch64 Flatpak | [Private build](candidate-artifacts.md#album-ownership-after-blocked-moves-at-0c18cca7) passed at `0c18cca7` |
+| Windows ARM64 | ARM64 MSI | [Private build](candidate-artifacts.md#windows-album-test-setup-at-01d41985) passed at `01d41985` |
+| Linux ARM64 | aarch64 Flatpak | [Private build](candidate-artifacts.md#windows-album-test-setup-at-01d41985) passed at `01d41985` |
 
 Keep ARM64 test failures, unavailable environments and untested behavior
 visible as diagnostics. They do not block release on their own. Never
@@ -29,6 +29,11 @@ native acceptance. The [Windows ARM64 observations](#deferred-windows-arm64-test
 remain available for follow-up.
 
 ## Candidate build evidence
+
+At `01d41985`, [both MSI and both Flatpak builds](candidate-artifacts.md#windows-album-test-setup-at-01d41985)
+passed. The x64 MSI version is 0.2.2190. The [native checks](candidate-checks.md)
+distinguish the two blocked publication attempts from the unobstructed
+case and require the second immediate NTFS rename.
 
 At `0c18cca7`, [both MSI and both Flatpak builds](candidate-artifacts.md#album-ownership-after-blocked-moves-at-0c18cca7)
 passed. The x64 MSI version is 0.2.2189. The Linux package passed

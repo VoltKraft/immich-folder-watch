@@ -2,13 +2,15 @@
 
 ## Local candidate verification on 2026-12-13 and 2026-12-14
 
-The [current private packages](rust/candidate-artifacts.md#album-ownership-after-blocked-moves-at-0c18cca7)
-use `0c18cca7`. All four builds and [both Linux album trials](#album-ownership-on-linux-x64-at-0c18cca7)
-passed. The [test setup correction](#package-checks-at-0c18cca7) in
-`01d41985` requires a new Windows workspace and matching packages.
-Repeat the [native checks](rust/candidate-checks.md) on that pair.
-The [blocked album move](#blocked-album-moves-at-0b717dbc) excludes
-the previous packages at `0b717dbc`.
+The [current private packages](rust/candidate-artifacts.md#windows-album-test-setup-at-01d41985)
+use `01d41985`. All [four builds](#private-packages-at-01d41985) passed.
+Linux x64 passed the [album moves](#native-linux-album-moves-at-01d41985),
+[active imports](#large-active-imports-and-donor-changes-at-01d41985),
+[worker recovery](#native-linux-recovery-and-transfers-at-01d41985)
+and [power interruptions](#native-linux-power-interruptions-at-01d41985).
+The [native checks](rust/candidate-checks.md) still require the local
+Windows x64 results including the second immediate file rename.
+The [preceding packages](#package-checks-at-0c18cca7) exposed a test setup error on Windows.
 
 The [Linux x64 package at d1ef8a39](rust/candidate-artifacts.md#album-rename-conflicts-at-d1ef8a39)
 passed [both album rename directions](#album-rename-conflicts-on-linux-x64-at-d1ef8a39)
@@ -9645,6 +9647,251 @@ The comparison retained 232 and 224 stable hashes respectively.
 | `offline-membership-01/all-evidence.sha256` | `ce22b8efcd7b2968b16f87a94211983670c70ab4c6799927f9ae234083ca8f34` |
 | `worker-additional-01/summary.json` | `fe4355bbd32aad7d2d99ea21e6b753b13ec8a1e3b345554919870229c4f492a2` |
 | `worker-additional-01/all-evidence.sha256` | `8136be50cd7b02a8a4eadd40ba951f22fd788443899fa18d2c117dd4309e7d18` |
+
+### Large donor returns at 0c18cca7
+
+The packaged Linux x64 worker opened the separate 320,000-row
+historical account fixture with a 282,521,600-byte database and
+20,632-byte WAL. The account clock and donor survived. One upload
+on the first scan became one unchanged photo on restart. The active
+account case is recorded [separately](#large-active-imports-and-gnome-at-0c18cca7).
+
+The hot donor retained its 134,397,952-byte database, 60,936-byte
+rollback journal, 384 unrelated account clocks and the original files.
+Both 134,397,952-byte returns, at the exact boundary and one tick later,
+matched the database before the first scan and preserved the donor and
+replacement. The .NET 10.0.12 reader verified the returned rows, IDs
+and account time in both cases.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `large-populated-01/report.json` | `d9728d3a7264b5d51b99da4d3e3093b961523e3bdc75bd6a8a2d07665b4fbdb3` |
+| `large-wal-interruption-01/result.json` | `69776e2540e91f09c9b765da1ac39b7ff903c3f0578fee1a518d5a0412d28d92` |
+| `large-hot-donor-01/result.json` | `2de7b2f9782e290930d649e032bcb7e32558803fe36925633832f08f44a345e2` |
+| `large-return-01/evidence.sha256` | `7120305c5d02e9875b8d7bf2e67f6f3d5bfbad84141701ba4673b709deabc263` |
+
+### Native Linux power interruptions at 0c18cca7
+
+Both interrupted Linux guests recovered two unchanged originals,
+without uploads, downloads, errors or repeated uploads in the final
+scan. One guest had received the transfer acknowledgement and the
+other lost the response. A separate ext4 guest reopened the same
+filesystem on mounts 218 and 409. It reported no remote mutations
+and confirmed loop detachment and test image removal.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `powercut-ack-01/import-powercut-67joy3y2/result.json` | `eacc8ed9cb703ca594183a4fc1a86b21223ef804c92173eb6fcc74e1ea9c9fc0` |
+| `powercut-lost-01/import-powercut-yhwqqb19/result.json` | `cf5a5809c98501d2a8b442e39b4b66bf27ae470b03d799423343a544d87995f2` |
+| `ext4-guest-01/result.json` | `c88582d48dc41b457692fce6e55b28904e175fbd9f11869041259ae051eddb5b` |
+
+### Native Linux album moves at 01d41985
+
+The new test setup [passed the Windows ARM64 workspace step](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49222575886/job/151427373626).
+The Linux x64 package from [run 49222596682](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49222596682)
+contains worker `41f0530512cc5f9f46a069dd29230da03f9ddf61d99194d332e99f1e36621ef8`.
+Both 257-file trials matched the corrected controls, including two
+refusals and the retry with the same watcher. The restarted worker
+recognized every file. Both conflict directions preserved the mappings.
+The polling case retained row 257 and returned 258 unchanged files.
+The host observer suites ran 169 tests with one skip and a further
+73 tests. Windows x64 execution remains separate.
+
+[CI](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49222583139)
+passed. The [CodeQL gate](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49222583086)
+failed.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `indexed-album-01/evidence.sha256` | `4dfa8d7aa50d7ac24cefac3d34740d16f7e01ca3fbcf513ef48bd40baffdfd89` |
+| `scan-pwsh-01/desktop-connection.log` | `fea0afffd25b0df2375f235be954ebd2ea27a70174561b670da1b8263c6c7a61` |
+| `scan-pwsh-01/windows.log` | `51913724b9c3c7fe5e34c43065ffb6ce89eab60212a646b2ceb38f20f5560d11` |
+
+### Native Linux recovery and transfers at 01d41985
+
+The Linux x64 package passed 19 recovery cases, five checkpoint
+groups including the bind mount and soft deletion, and six readbacks
+with each of the local and signed 3.0.4 readers. Across the four
+writable returns before and after the YAML and WAL changes, the
+shipping worker uploaded one file and recognized one, then recognized
+both without a further upload. The returned tables, row IDs and times
+matched. These private worker tests kept the earlier photo separate
+from the returned folder.
+
+All eight transfer groups passed. The isolated Immich 3.4.2 server
+returned the original bytes and retained recoverable trash. Each of
+the five interrupted uploads left the local state unchanged before
+retry. The two requests in each case resolved to the same asset ID
+and exactly one remote original.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `recovery-01/all-evidence.sha256` | `b728f3d4be595d7f3bfa8f8a3ff493f4505d106b8db8d138e605dc7b82310d84` |
+| `recovery-01/readback-comparison.json` | `e9b7c80e372c75a32b107ad1ed26b463927d910a56b95e6aaaccd8c730e46b22` |
+| `divergent-return-01/evidence.sha256` | `33686799807a36f94698ba41af419c54abdf2da7043ff3a4c09569668dca94a8` |
+| `transfer-uid-01/result.json` | `aa5d76409580243586db6b9406b89dcde3a4884916270f24b1f92c06aa2ee95a` |
+| `real-worker-01/immich.json` | `f8b06ac1bb2dabbd1d871f1aec0218a485f640c6788e62a6c440c4934302576c` |
+| `real-worker-01/accepted_upload.json` | `cb3c6380f10816ae4355275cf885223ae5d893782b62fba9067f37fbcb8607a5` |
+
+### Native Linux power interruptions at 01d41985
+
+The two disposable x64 guests recovered both originals after losing
+power with and without the response to an upload. Each recovered scan
+reported two unchanged photos and zero uploads, downloads and errors.
+In a third guest, the ext4 test reopened the same filesystem under
+mount IDs 94 and 361, observed no remote mutation, detached the loop
+device and removed the private image.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `powercut-ack-01/import-powercut-us7iq5d4/result.json` | `8863c3d1de4559bc66782be6de6754dbf274a631197a6957ba160229ec303c5b` |
+| `powercut-lost-01/import-powercut-9vrm_sbx/result.json` | `b0a84eb9c6dfdc7c5403836dc62b33a1a223520544ac50141f56a5cc06d32a97` |
+| `ext4-guest-01/result.json` | `f4eb94476eaa326ce14101348a52781232066b2f2039cd30016e49a43a81b794` |
+
+### GNOME settings and notifications at 0c18cca7
+
+Sixteen additional GNOME settings, logs, permissions, appearance,
+tray and login cases passed with the packaged pair. On Wayland both
+grant tests displayed and reopened the host path. After the stock
+portal returned errno 38 the fixture explicitly selected the direct
+folder. The comparison with a working lock needed no second choice.
+All six notification trials passed, including retention beyond five
+minutes and both failure orders.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `gnome-more-01.sha256` | `d18f032383d54bb792d3e51eba736ff4cc4a7a7a908f3adcbb7b2324c04a8a99` |
+| `gnome-grant-stock-01/result.json` | `8c6fd601663d87f06e5169e6d62303f96d97ba6e43f5eb91b393418bed66a740` |
+| `gnome-grant-flock-01/result.json` | `db885e473bcb27b79bf629320ade994a0de2d3b755fe3b07915859c665ebe2c3` |
+| `notifications-01.sha256` | `befef6ae39d4fe4c2fe0e9df013e594dda08506efa30dbe1b3affb1aac722930` |
+
+### Reconstruction of 0c18cca7
+
+The [Linux x64 archive replay](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49224220253)
+and [native link replay](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49224220279)
+matched six original digests. The local object and Fiat checks used
+the hosted link archive. All twelve regenerated assembly files matched.
+The [Windows x64 reference links](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49224220385)
+matched both binaries and compiler receipts. The Windows comparison
+covered compilation and linking only.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `hosted-49224220253/archive.zip` | `22f286bf9c17e2d17a34a26d07a97f1769d093db172fb4e39a5414fcbe149966` |
+| `hosted-49224220279/archive.zip` | `ef3b4c570786db8f14a1c9dcd3c683ab7b697178f6bdcb0090c86b0209e511fe` |
+| `hosted-49224220279/native_provenance.json` | `76b59341d13e55a8b9d33982b43422c80a9f107d0097ce5fedc0e972d7c29264` |
+| `hosted-49224220279/fiat_sources.json` | `266aa7798aeef2c25c2c91db94d015c67df894cf72d43082f1b942099a801177` |
+| `hosted-49224220279/assembly_regeneration.json` | `941d322e5916e548152828622de37eca142f610d46716a3e9311cc6aa8831171` |
+| `hosted-49224220385/worker.zip` | `7ede3128a13a64682484434fd38ff61854b8d4d28b675592ab31e7ed1192a9df` |
+| `hosted-49224220385/desktop.zip` | `501dd53fa2736fafb57350727d77d389e68f5b18172a1a9f73bc9f3d74d38ac9` |
+
+### Private packages at 01d41985
+
+The [two Linux builds and GNOME jobs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49222596682)
+and [two Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49222593780)
+passed. All [20 archives](rust/candidate-01d41985.sha256) matched Actions.
+The packaged binaries differed from the preceding revision on both x64
+platforms. The corrected Windows ARM64 library run passed 75 tests,
+including the indexed child test. This is supplementary evidence.
+
+The five original fonts, four notice inventories, 159 referenced files
+for 116 packages and all eight Cargo reports matched. The Cargo reports
+retain 39 duplicate warnings across 14 crates. Both Wayland source
+comparisons matched the packaged files and OSTree commits. The 271
+open SPDX conclusions remain separate from these checks.
+
+The embedded x64 process guard matched the rebuilt DLL. The 0.1.4
+and 0.2.2189 installer pairs both matched the new 0.2.2190 inputs.
+The [local Windows workspace](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49222575881/artifacts/16721762919)
+matched its digest and all 14 shared transfer fixtures. The two
+installer upgrades require separate native guests.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `package-fonts-01.json` | `3e06f543a8fe00c7808fcae25e5d06367e805e6b9dcc1014c27cd6b7b8953ab9` |
+| `notice-files-01.json` | `89853a14a8440c7efb83141dba9134f853a15bea287c6da315a81416e87af39d` |
+| `notice-reference-01/index.json` | `1f99a710bb3b48f0c46ce903ae94b574412b286c77c9858bf87f62c266f8e673` |
+| `notice-reference-01/matches.json` | `5e4b17dd7edbb2898c35e5cd8650cc7bf72a99ae710c545383dfbd4126b800f9` |
+| `deny-repeat/evidence.sha256` | `3c1b7188f29ab74ad2463e788153941327fedc1c3fca7ace7da521553312dee5` |
+| `wayland-inputs-01/evidence.sha256` | `f05be81f7b6b9ab46d5c2758b04ca54a886507cfd5878bc4236bdd8e86fe72c2` |
+| `guard-relink-01/process-guard.dll` | `4eae4154cf01481a9766a5321586518693f133ecf2b3701dc359f282aa3200fe` |
+| `msi-pair-01.json` | `5af114137d666f1532dc5b0e74280243d62a2c77b3c531456c41f8a65e9e32fe` |
+| `ntfs-inputs-01.json` | `7390947948b2bf03a8fe7f3b277d13cdc7f69dbb46e4830f2532f608562f295a` |
+
+### Large active imports and donor changes at 01d41985
+
+The synthetic active account had 320,000 mappings, a 292,028,416-byte
+database and an 8,272-byte WAL. The Linux x64 package preserved all
+historical rows, IDs, file identities and the donor. The first run
+uploaded one photo. The second returned one unchanged photo and the
+same clock. The active mirrors passed the four sizes, filter controls
+and remote history comparison.
+
+All 26 first donor cases passed. The English and German GNOME editors
+recovered each of the four interrupted donor changes. The five
+transfer records survived each restart with no repeated uploads.
+Both the paused scan and trayless restore trials passed.
+All 32 album membership cases and twelve supplemental trials agreed
+with the preceding package across 30 reports and 132 verified files.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `active-populated-01/report.json` | `6851507ba6bc7428b9217fa98bab8627805ea13f204d4855b15dedf5f1697417` |
+| `active-mirror-01.sha256` | `3e16ed8c87c1257016ddb54ef8eecf4adf847954ae2e94742e34c49eadebb1a8` |
+| `first-donor-package-01.sha256` | `bfc6576df64df3fe2d8443063c4b0ee7b6d6785ed290c50c0a1fda717b69e96c` |
+| `editor-imports-01.sha256` | `c34fad3bcb6358a40dc310fac7c3f1c2c64d0e8ef2cf42ef8e642f6abf7f2c76` |
+| `offline-membership-01/all-evidence.sha256` | `602f2c29d61e6dbb65aae7a9fcdb554f3844805954367499570f5fc695f48e62` |
+| `worker-additional-01/all-evidence.sha256` | `68e2dff2b3ca47b647f95b9edab46e2fac34c0d2eaaa55a62f412ab05ea6df1e` |
+| `worker-comparisons-01.sha256` | `612d68673927fbecab77accc53c25fba8d9acb825efb9c2c8a98d3c73f6ace38` |
+| `worker-queue-01/evidence.sha256` | `d2a1aafa5a656f63dd88a78d1878e0865bee70ca9fe75575c36cec4f977121b8` |
+| `files-01/evidence.sha256` | `45079fc6a0388613ca04109489a3502e62e70cc994276494777a5c067443d1c7` |
+
+### Large historical accounts at 01d41985
+
+The 282,521,600-byte Linux x64 import with a 20,632-byte WAL retained
+320,000 mappings for the historical account. It kept the donor, file
+identities and original account time while the active account performed
+one upload. Restart recognized that file without another upload.
+The hot donor retained its 134,397,952-byte database, 60,936-byte journal,
+384 other account clocks and the original files.
+
+At the exact time boundary and one tick later the 134,397,952-byte
+returns matched the initial database and preserved each donor and
+replacement. The .NET reader confirmed the exported rows, IDs and
+account clocks. The filtered 100,000-entry mirror, large upload
+inventories, first and 257th local moves, live writer checks and
+receipt limits passed with their private fixtures.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `large-populated-01/report.json` | `a1ecb7d132d799cb7183ace8669f02a0edf63a44c57605888e7b76fd385b158a` |
+| `large-wal-interruption-01/result.json` | `66e864af37f09b4c78b873f4822b2a6b4476abb9bc69b8c4c18e366dafbea722` |
+| `large-hot-donor-01/result.json` | `dc1716fc1b592746bd5f35ea6c617b377614696b8f37169152b1e48f198cb2b5` |
+| `large-return-01/evidence.sha256` | `24f0d9312bda813c1ef04d2cefafffc6f09425d2d0f8ded8d1c048e4e907803b` |
+| `large-uid-01/evidence.sha256` | `6362dee3ed90d4d4ee0a99c8f32132a7f6321c38b077c3c44583304ce36b08f2` |
+| `watch-uid-01/evidence.sha256` | `e330685747578cad1bccfb2e66f40920353c32e3c6a8fde27f534bbfad74ebc6` |
+| `receipt-limit-01/evidence.sha256` | `3cc8817bf5c4908b8c96c980811fc92b31e0559bc394c4688365eed289c84bd9` |
+| `large-cold-01/evidence.sha256` | `eb8ab1b63fcc2db07915a7e10f986257e1a3fb75b6c3b3e36d052fdbfd1f027e` |
+| `large-rename-01/evidence.sha256` | `4614886ff537d926d23a38f007981448a7174ce9caf7107bc691905a170070a1` |
+| `filtered-move-01/evidence.sha256` | `56e6bc16ee69693850b27b77a100494fbcdb4089cbdbbb8447b4309b048b2a07` |
+
+### First GNOME and offline input checks at 01d41985
+
+The 19 GNOME trials passed. They cover first graphics device refusal,
+loss recovery, both import outcomes, Orca in both languages, IBus,
+mixed DPI, Job Notebook, rapid activation and Quit during pending work.
+The six host suites for archive and link replay, MSI inputs and NTFS
+observation passed 53 tests.
+
+The [compiler media](../tools/rust-qa/prototype/offline/windows/README.md)
+and [MSI media](../tools/rust-qa/prototype/msi/offline-msi.md#preparation-at-01d41985)
+matched on two host preparations each. The two preparation checks
+started no guest. Offline compilation and MSI linking on the native
+Windows x64 VM remain open.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `gnome-first-01.sha256` | `c3d7ebfa1618972f53183941956fbdac344f353ee7df4aa9df3d642a5bd90b35` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
