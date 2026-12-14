@@ -1,7 +1,12 @@
 # Private x64 candidate checks
 
-Use the [four packages at 9153d990](candidate-artifacts.md#local-edits-during-album-recovery-at-9153d990)
-for the current run. The older examples below identify their own inputs.
+For `49418a6f`, repeat the [first import after a donor change](../../tools/rust-qa/prototype/shipping-handover/changed-donor.md#first-import-before-publication)
+and [both GNOME dialogs](../../tools/rust-qa/prototype/shipping-handover/gnome-changed-donor.md)
+in English and German. Check both registry writes and confirm that
+only the separately approved new destination starts a watcher.
+
+The [four packages at 9153d990](candidate-artifacts.md#local-edits-during-album-recovery-at-9153d990)
+provide the blocked control. The older examples below identify their own inputs.
 Keep the earlier results separate and use fresh profiles with the following
 substitutions for this revision.
 

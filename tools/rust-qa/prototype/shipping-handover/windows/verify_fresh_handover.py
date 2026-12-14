@@ -396,7 +396,8 @@ def verify_retained_profiles(report, repeat):
     assert {'config.yaml', 'sync-state.db'} <= repeat['donorFilesBefore'].keys()
 
 
-CHANGED_DONOR_REVISIONS = {
+FIRST_CHANGED_REVISIONS = {'49418a6fdc5cf8088b27f03eabd72e73af66c2fe'}
+CHANGED_DONOR_REVISIONS = FIRST_CHANGED_REVISIONS | {
     'b38fec328663985b84575b55d61cb08c5c904332',
     '9153d990cc4868b043839c9288f9c14f4ef56579',
     '1782c07f84f89d880aa7639234373b7d5db6f225',
@@ -417,6 +418,49 @@ def verify_login_replacement(shortcut, cleanup, previous, destination, selection
     assert cleanup['currentArguments'] == f'--autostart --profile "{destination}" --expect-profile {selection}'
     assert cleanup['sameEditorRecheckPid'] and cleanup['watcherPid'] and all(s in cleanup['watcherCommand'] for s in (destination, selection))
     assert '0 uploaded' in cleanup['scan'] and '4 unchanged' in cleanup['scan']
+
+
+def verify_changed_first(report):
+    repeat = report['repeat']
+    expected = report['sourceRevision'] in FIRST_CHANGED_REVISIONS
+    assert ('changedFirst' in repeat) == expected
+    if not expected:
+        return None
+    changed = repeat['changedFirst']
+    first, current = changed['preserved'], changed['current']
+    assert first['path'] == report['destination'] and current['path'] == first['path'] + '-2'
+    assert first['selection'] != current['selection'] and first['directoryId'] > 0 and first['marker'][0] > 0
+    resume, keep, fresh = (changed[k] for k in ('resume', 'keep', 'fresh'))
+    assert resume['resume'] is True and not resume.get('preserveOnly') and 'preserveFirst' not in resume
+    assert keep['resume'] is keep['preserveOnly'] is keep['preserveFirst'] is True
+    assert resume['destination'] == keep['destination'] == first['path']
+    assert 'previousDestination' not in resume and 'previousDestination' not in keep
+    assert fresh['resume'] is False and not fresh.get('preserveOnly') and 'preserveFirst' not in fresh
+    assert fresh['previousDestination'] == first['path'] and fresh['destination'] == current['path']
+    offers = (resume, keep, fresh)
+    assert all(o['source'] == report['source'] for o in offers)
+    assert len({o['token'] for o in offers}) == 3
+    assert all(re.fullmatch(r'[0-9a-f]{64}', value) for value in (
+        first['selection'], current['selection'], first['marker'][1], changed['importedConfig'],
+        resume['token'], keep['token'], fresh['token']))
+    assert changed['originalConfig'] == report['donorBefore']['config.yaml'][1] != changed['importedConfig']
+    assert changed['donor']['config.yaml'][1] == changed['importedConfig']
+    assert changed['firstOfferConnections'] == changed['uploadedBodies'] == 0
+    seed = report['rows']['seed']
+    assert changed['rowsSha256'] == hashlib.sha256(json.dumps(seed, sort_keys=True).encode()).hexdigest()
+    kept, accepted, reopened = (changed[k] for k in ('kept', 'accepted', 'reopened'))
+    assert all(ui['exit'] == 0 and ui['hwnd'] and not ui['startupLinks'] for ui in (kept, accepted, reopened))
+    assert kept['beforeKeep'] == kept['beforeImport'] == accepted['watcherCount'] == 0
+    assert kept['prompt']['confirm'] in ('Keep copy and review', 'Kopie behalten und prüfen')
+    assert 'previous' not in kept['prompt'] and kept['prompt']['destination'] == first['path']
+    assert kept['prompt']['source'] == accepted['prompt']['source'] == report['source']
+    assert kept['review'] == accepted['prompt']['heading'] and accepted['prompt']['previous'] == first['path']
+    assert kept['nextDestination'] == accepted['prompt']['destination'] == current['path']
+    for ui in (accepted, reopened):
+        assert all(current[k] in ui['watcher']['command'] for k in ('path', 'selection'))
+        assert '0 uploaded' in ui['scan'] and '1 unchanged' in ui['scan']
+        assert ui['clock'].endswith(seed['sync_account_status'][0]['last_successful_sync_utc'])
+    return dict(preservedDirectory=first['directoryId'], restart=reopened['scan'], rowsSha256=changed['rowsSha256'])
 
 
 def verify_changed_donor(report, latest):
@@ -508,9 +552,11 @@ def verify_second_import(report, require_login_cleanup=False):
     if require_login_cleanup or 'sha256' in shortcut or 'retiredLogin' in repeat:
         verify_login_replacement(shortcut, repeat['retiredLogin'], report['destination'],
                                  repeat['offer']['destination'], repeat['newClaimSha256'])
+    first_changed = verify_changed_first(report)
     changed = verify_changed_donor(report, latest)
     return dict(assetIds=[row['asset_id'] for row in latest['sync_entries']], fourthOriginalSha256=sha,
                 reopenedClock=stamp, restart=repeat['reopened']['scan'], retiredFiles=len(repeat['priorFilesBefore']),
+                **({'changedFirst': first_changed} if first_changed else {}),
                 **({'changedDonor': changed} if changed else {}),
                 formerLogin=shortcut['name'], refusedOldLogin=stale['detail'], uploads=repeat['uploads'],
                 **({'retiredLogin': repeat['retiredLogin']} if 'retiredLogin' in repeat else {}))

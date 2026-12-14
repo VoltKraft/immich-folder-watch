@@ -2,10 +2,9 @@
 
 ## Local candidate verification on 2026-12-13 and 2026-12-14
 
-The [new package revision](#four-private-packages-at-9153d990) is
-`9153d990`. The [previous package](#four-private-packages-at-b38fec32)
-passed the [large import checks](#large-wal-imports-and-writable-returns-at-b38fec32)
-but missed an [edit during album recovery](#restored-album-membership-and-an-in-place-edit-at-b38fec32).
+The new package revision is `49418a6f`. The [previous package](#four-private-packages-at-9153d990)
+passed the [large import checks](#large-imports-and-return-copies-at-9153d990)
+but could block an [interrupted first import](#unpublished-first-import-at-9153d990).
 See the [current acceptance record](rust/acceptance.md#candidate-build-evidence)
 for outstanding work. The chronological record below keeps older results
 with the packages on which they ran.
@@ -7733,6 +7732,43 @@ and replacement packages require fresh checks.
 | `large-uid-01/evidence.sha256` | `e7d5180f7cc241446329b9d9a2163ea5712b07df5f3bf484a9f777c82fc82947` |
 | `first-stage-control-01/first-stage.json` | `dda4a818343b85794f94a5003b1d899daf3e78dd13780cf7ef6cba5a192ece45` |
 | `first-stage-dev-03/first-stage.json` | `3fe9d78fc73800cb2d6f483a48f9bb28659bca454c1b573f942edfc5fc4fb3aa` |
+
+### Hosted reconstruction and desktop checks at 9153d990
+
+All three comparisons at `08d58e27` used the [original package inputs](rust/candidate-9153d990.sha256).
+Both [Windows x64 links](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49183142141)
+matched the original executables and receipts. The [Linux archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49183142096)
+and [Linux native objects](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49183142154)
+matched all six original hashes in each comparison. The four downloaded
+archives matched their Actions digests. Native source and Fiat comparisons
+and all twelve assembly outputs passed.
+
+Sixteen more GNOME sessions passed, including folder selection,
+connection logs, permissions, login settings and tray actions. The
+connection history session interrupted by a host command termination
+was repeated in a fresh private session. These checks cover the
+earlier package.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `hosted-49183142154/native_provenance.json` | `1a6edaf96b45c62b2b7f9f154b101c3bde3dcb14bdeb2da6cdfa87d2ea4158d6` |
+| `hosted-49183142154/fiat_sources.json` | `caa0e745b6486af25c25ccf2e35f692e478d815afbee5b688abb57ef7e2c10cd` |
+| `hosted-49183142154/assembly_regeneration.json` | `97f076e052e6fd5a3c4ae4df31fe2603c14ad6ff2c3e8da43afa2f8c87ffd43c` |
+| `gnome-more-01.sha256` | `004d7cf885d1f846e58b8b01c917cfb889ea6e4ce7cf6ba2f6a795eb6e255042` |
+
+### Windows first import comparison at 49418a6f
+
+The [guided Windows repeat trial](../tools/rust-qa/prototype/shipping-handover/windows/repeat-import-changed-donor.md)
+now reconstructs the first import at its private staging name and
+changes a stopped synthetic donor's YAML after both registrations.
+Require two separate confirmations in the ordinary editor. Compare
+the original directory, inactive copy and current mapping on restart.
+This comparison does not inject a Windows flush failure. The Linux
+worker trial also changes committed WAL rows and tests both flushes.
+
+All 233 host tests passed, including the separate disk reserve test on
+an isolated 8 MiB tmpfs. The earlier `1782c07f` report still passes the
+historical verifier. A new guided Windows guest run is pending.
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

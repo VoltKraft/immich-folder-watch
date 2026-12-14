@@ -2,13 +2,54 @@
 
 Use the [guided repeat trial](README.md#import-again-after-returning-to-wpf)
 in a fresh, disposable local Windows x64 guest. The
-[observer](repeat_import.py) runs the additional comparison only for package
-revisions listed in `CHANGED_DONOR_REVISIONS`. Check the package revision
-against the test DVD manifest. The ordinary comparison must finish first,
-including removal of the earlier login shortcut. Older controls retain
+[observer](repeat_import.py) runs the additional comparisons only for the
+package revisions listed below. Check the package revision against the
+test DVD manifest. Older controls retain
 their original result format. The existing `guided-repeat` driver copies
 both `repeat_import` files, `retired_login.ps1` and `launch_controls.ps1`.
 No extra DVD entries or command-line arguments are needed.
+
+## First registration with changed YAML
+
+For `49418a6f` in `FIRST_CHANGED_REVISIONS`, [the guest](fresh_guided.py)
+runs this comparison after uninstalling WPF and before the ordinary
+switch. Use the same [local guided repeat command](../../../windows-local/desktop-connection/README.md#repeat-the-import-after-wpf-transfers).
+
+1. Retain the stopped WPF directory and use a private copy of its YAML
+   and one-photo database. Import it from the first offer. With both
+   registration records present, return the unopened directory to its
+   recorded staging name. This reconstructs the state before publication
+   without injecting an NTFS write failure.
+2. Verify a normal resumable offer. Append a comment to the copied YAML.
+   Require a new token, `resume`, `preserveOnly` and `preserveFirst` all
+   true and no `previousDestination`. Refuse ordinary import with either
+   token and `preserve-interrupted-import` with a stale or missing token.
+   Check the staged files and changed donor after each refusal.
+3. Use **Keep copy and review** to confirm preservation. The first
+   prompt must omit the previous profile. Verify the source, reserved
+   destination and separate updated-profile offer, then quit. Neither
+   prompt may start a watcher or contact the loopback peer.
+4. On a new launch import the updated profile into the second directory.
+   Reopen it and check one unchanged photo, no uploads, the selected
+   watcher, all four tables and the WPF account clock. Compare both YAML
+   digests, the original directory identity and the permanent marker.
+   The older copy must refuse monitoring before and after the new import.
+5. Keep the two copies and their registry under the private test area.
+   Restore the original WPF directory with its NTFS identities and
+   hashes before the ordinary switch. If this rehearsal fails, retain
+   the evidence and use a fresh disposable guest.
+
+After guest shutdown run [the host verifier](verify_fresh_handover.py)
+with `--require-login-cleanup`. Check `repeat.changedFirst` alongside
+`repeat.changedDonor`. The rehearsal covers a YAML edit with the first
+registration witness present. See the [Linux comparison](../changed-donor.md)
+for a donor WAL change and interrupted registration writes.
+
+## Changed donor after the second import
+
+For `CHANGED_DONOR_REVISIONS`, including all first-change revisions,
+complete the ordinary second import and removal of the earlier login
+shortcut before continuing.
 
 1. Treat the second, working Rust profile as **A**. It has all four
    transfers. Capture its own Startup shortcut via Settings and disable

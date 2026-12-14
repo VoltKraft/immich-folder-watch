@@ -26,7 +26,8 @@ TRANSFERS = REGISTRY / 'import-transfers.lock'
 WPF_ARRIVAL = b'third original uploaded only by the reinstalled .NET worker\n'
 RUST_ARRIVAL = b'fourth original after the second transfer to Rust\n'
 PHOTO = MEDIA / 'after-second-switch.jpg'
-CHANGED_DONOR_REVISIONS = {
+FIRST_CHANGED_REVISIONS = {'49418a6fdc5cf8088b27f03eabd72e73af66c2fe'}
+CHANGED_DONOR_REVISIONS = FIRST_CHANGED_REVISIONS | {
     'b38fec328663985b84575b55d61cb08c5c904332',
     '9153d990cc4868b043839c9288f9c14f4ef56579',
     '1782c07f84f89d880aa7639234373b7d5db6f225',
@@ -65,7 +66,7 @@ def observe(gui, mode, destination=None, clock='', *, previous=PREVIOUS, fresh_d
     if capture_selection:
         assert mode == 'capture' and fresh_desktop and not os.path.lexists(CHANGED_LOGIN)
         env.update(IFW_GUIDED_LOGIN_ARCHIVE=str(CHANGED_LOGIN), IFW_LAUNCH_SELECTION=capture_selection)
-    if mode == 'preserve':
+    if mode in ('preserve', 'preserve-first'):
         env.update(IFW_CHANGED_TITLE='Das .NET-Profil hat sich geändert', IFW_CHANGED_KEEP='Kopie behalten und prüfen',
                    IFW_CHANGED_RESERVED='Reservierter Zielordner für die Kopie')
     if mode == 'unregistered':
@@ -137,9 +138,9 @@ def directory_id(path):
 
 
 @contextmanager
-def temporary_registration(live, isolated):
-    """Keep the original registry together and restore it even after a worker refusal or timeout."""
-    original = isolated.with_name('original-registry')
+def temporary_registration(live, isolated, *, original_name='original-registry'):
+    """Keep the original directory together and restore it even after a worker refusal or timeout."""
+    original = isolated.with_name(original_name)
     expected, test = directory_id(live), directory_id(isolated)
     assert expected[0] == test[0] and expected != test and not os.path.lexists(original)
     live.rename(original)
@@ -504,7 +505,7 @@ def local_reservation_trial(worker, link, claim, choice):
 
 
 def checked_stage(destination, record, link):
-    """Reconstruct only the published, never opened successor's own staging slot."""
+    """Reconstruct only the published, never opened import's own staging slot."""
     assert destination.parent == LOCAL and record['destination'] == str(destination)
     assert re.fullmatch(r'ifw-import-[0-9]+-[0-9]+', record['stagingName'])
     stage = destination.with_name(record['stagingName'])
@@ -538,6 +539,132 @@ def stopped_copy(source, target):
             with member.open('rb') as original, (target/name).open('xb') as copy:
                 shutil.copyfileobj(original, copy)
     return trial['rows'](target, stopped=True)
+
+
+def compare_changed_first(seed, gui):
+    """Before the ordinary switch, stage a stopped WPF copy with its own first registration."""
+    assert sys.platform == 'win32' and os.environ['USERNAME'].lower() == 'ifw-ui'
+    assert os.environ['COMPUTERNAME'].lower() == 'ifw-desktop-qa' and not trial['APP'].exists()
+    worker = gui.with_name(trial['WINDOWS']['WORKER'])
+    digest = trial['digest']
+    first = LOCAL/'immich-folder-watch-imported'
+    current = LOCAL/(first.name + '-2')
+    assert not any(os.path.lexists(p) for p in (first, current, REGISTRY, LOCAL/'immich-folder-watch-prototype'))
+    assert digest(worker) == seed['workerSha256'] and trial['fingerprints']() == seed['files']
+    scratch = AREA/'first-changed'
+    scratch.mkdir()
+    copy = scratch/'donor'
+    copy.mkdir()
+    photos = inventory(MEDIA)
+    original = inventory(SOURCE)
+    expected = seed['before']
+    assert len(expected['sync_entries']) == 1 and stopped_copy(SOURCE, copy) == expected
+    clock = expected['sync_account_status'][0]['last_successful_sync_utc']
+    shutil.copyfile(SOURCE/'config.yaml', copy/'config.yaml')
+
+    def rows(path):
+        with tempfile.TemporaryDirectory(dir=scratch) as tmp:
+            return stopped_copy(path, Path(tmp))
+
+    def offer():
+        proposal = selected(worker, 'select-profile', '--offer-import')['importOffer']
+        assert proposal['source'] == str(SOURCE) and proposal['token']
+        return proposal
+
+    def visit(mode, path):
+        connections = []
+
+        class Peer(trial['FIXTURE']['Peer']):
+            def handle(self):
+                connections.append(True)
+                super().handle()
+
+        with trial['peer'](seed['port'], 'unexpected-first-upload', handler=Peer) as server:
+            ui = observe(gui, mode, path, clock, previous=first, fresh_desktop=True)
+        assert not server.uploads and not ui['startupLinks'] and ui['hwnd'] and ui['exit'] == 0
+        if mode == 'preserve-first':
+            assert not connections and ui['beforeKeep'] == ui['beforeImport'] == 0
+        else:
+            assert '0 uploaded' in ui['scan'] and '1 unchanged' in ui['scan']
+        return ui
+
+    with temporary_registration(SOURCE, copy, original_name='stopped-wpf'):
+        start = offer()
+        assert not start['resume'] and 'previousDestination' not in start and start['destination'] == str(first)
+        result = selected(worker, '--profile', first, 'import-legacy', SOURCE, '--expect-offer', start['token'])
+        record = result['importedProfile']
+        assert not result['alreadyImported'] and 'previousSelection' not in record
+        token = digest(CLAIM)
+        assert digest(FIRST_IMPORT) == token and record['configSha256'] == seed['files']['config.yaml'][1]
+        stage, staged = checked_stage(first, record, CLAIM)
+        stage_id = directory_id(stage)
+        assert rows(stage/'active') == expected
+        resume = offer()
+        assert resume['resume'] is True and not resume.get('preserveOnly') and 'preserveFirst' not in resume
+        assert resume['destination'] == str(first) and 'previousDestination' not in resume
+        with (SOURCE/'config.yaml').open('ab') as yaml:
+            yaml.write(b'\n# Updated after first registration\n')
+        donor = inventory(SOURCE)
+        keep = offer()
+        assert keep['resume'] is keep['preserveOnly'] is keep['preserveFirst'] is True
+        assert 'previousDestination' not in keep and keep['destination'] == str(first) and keep['token'] != resume['token']
+        preserve = 'preserve-interrupted-import'
+        for verb, proposal in [('import-legacy', resume), ('import-legacy', keep), (preserve, resume), (preserve, None)]:
+            args = ('--expect-offer', proposal['token']) if proposal else ()
+            assert selected(worker, '--profile', first, verb, SOURCE, *args, refused=True)
+            assert inventory(stage) == staged and inventory(SOURCE) == donor and not os.path.lexists(first)
+        assert offer() == keep
+        kept = visit('preserve-first', first)
+        assert not os.path.lexists(stage) and directory_id(first) == stage_id
+        link = REGISTRY/('successor-' + token + '.json')
+        assert not os.path.lexists(link) and not os.path.lexists(current)
+
+        def retained(successor=None):
+            assert selected(worker, '--profile', first, 'watch', refused=True)
+            assert digest(CLAIM) == digest(FIRST_IMPORT) == token and directory_id(first) == stage_id
+            assert inventory(SOURCE) == donor and rows(SOURCE) == rows(first/'active') == expected
+            marker = 'active/settings-transactions'
+            assert json.loads((first/marker).read_bytes()) == dict(format='ifw-preserved-import-v1', selection=token)
+            files = inventory(first)
+            fence = files.pop(marker)
+            if successor:
+                verify_reservation(files, digest(worker), record, successor, first)
+            assert files == staged
+            return fence
+
+        fence = retained()
+        fresh = offer()
+        assert fresh['resume'] is False and not fresh.get('preserveOnly') and 'preserveFirst' not in fresh
+        assert fresh['previousDestination'] == str(first) and fresh['destination'] == kept['nextDestination'] == str(current)
+        assert fresh['token'] != keep['token']
+        accepted = visit('confirm-first', current)
+        successor = json.loads(link.read_bytes())
+        assert successor['previousSelection'] == token and successor['previousDestination'] == str(first)
+        assert successor['destination'] == str(current) and successor['sourceId'] == record['sourceId']
+        assert successor['sourceGeneration'] != record['sourceGeneration']
+        assert successor['configSha256'] == donor['config.yaml'][1] != record['configSha256']
+        choice = dict(path=str(current), selection=digest(link))
+
+        def check_current(ui):
+            assert selected(worker, 'select-profile', '--background') == choice
+            assert all(value in ui['watcher']['command'] for value in choice.values())
+            assert digest(current/'legacy-import.json') == digest(link) == choice['selection']
+            assert digest(current/'active/config.yaml') == successor['configSha256']
+            assert rows(current/'active') == expected and retained(successor) == fence
+
+        check_current(accepted)
+        reopened = visit('reopen-first', current)
+        check_current(reopened)
+        assert inventory(MEDIA) == photos
+        for path in (REGISTRY, first, current):
+            path.rename(scratch/path.name)
+    assert inventory(SOURCE) == original and trial['fingerprints']() == seed['files']
+    assert inventory(copy) == donor
+    return dict(preserved=dict(path=str(first), selection=token, directoryId=stage_id[1], marker=fence),
+                current=choice, kept=kept, accepted=accepted, reopened=reopened,
+                resume=resume, keep=keep, fresh=fresh, donor=donor, originalConfig=record['configSha256'],
+                importedConfig=successor['configSha256'], firstOfferConnections=0, uploadedBodies=0,
+                rowsSha256=hashlib.sha256(json.dumps(expected, sort_keys=True).encode()).hexdigest())
 
 
 def compare_changed_donor(roundtrip, repeat, port, gui, saved):

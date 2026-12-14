@@ -286,6 +286,10 @@ def main():
     rejection = saved('rejection', reject)
     rdp = runpy.run_path(str(RUNTIME/'wpf_rdp.py'))['Console'](GUIDED, spec) if 'wpfRdpGuard' in spec else None
     removal = msi('remove')
+    if repeat:
+        follow = runpy.run_path(str(HERE/'repeat_import.py'))
+        if revision in follow['FIRST_CHANGED_REVISIONS']:
+            first_changed = saved('first-changed', lambda: follow['compare_changed_first'](seed, editor))
     if rdp:
         rdp.unclaimed()
         original_visit = returned_visit(seed, seed['before'], add_witness=False, rdp=rdp)
@@ -303,8 +307,7 @@ def main():
         GUIDED['verify_donor'](switched[phase])
     assert switched['imported']['donorBefore'] == switched['reopened']['donorAfter']
     if repeat:
-        check_first = runpy.run_path(str(HERE / 'repeat_import.py'))['first_registration_trial']
-        saved('repeat-first-registration', lambda: check_first(worker, DEST, switched['claimSha256']))
+        saved('repeat-first-registration', lambda: follow['first_registration_trial'](worker, DEST, switched['claimSha256']))
     reinstalled = msi('reinstall')
     retained = AREA / 'original-shipping-profile'
 
@@ -339,8 +342,9 @@ def main():
         report['wpfRdpGuard'] = rdp.evidence
     if repeat:
         report['msi']['remove-again'] = msi('remove-again')
-        follow = runpy.run_path(str(HERE / 'repeat_import.py'))
         report['repeat'] = follow['fresh'](report, seed['port'], editor, saved)
+        if revision in follow['FIRST_CHANGED_REVISIONS']:
+            report['repeat']['changedFirst'] = first_changed
     if desktop_return:
         report['desktopReturn'] = switched['desktopReturn']
         assert report['desktopReturn']['photo'] == GUIDED['photo'](desktop_return['pending_photo'](AREA))

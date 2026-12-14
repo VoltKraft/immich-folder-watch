@@ -63,14 +63,22 @@ public static class RepeatLoginArguments {
         $r.watcherCount=@(Watcher $app).Count
         if($r.watcherCount -ne 0 -or (Test-Path -LiteralPath $env:IFW_REPEAT_DEST)){throw 'Unregistered copy activated'}
     }
-    if($mode -ceq 'preserve'){
+    if($mode -in 'preserve','preserve-first'){
         $heading=Wait-LabelText $app @('The .NET profile has changed',$env:IFW_CHANGED_TITLE) -Exact
         $from=Wait-LabelText $app @($env:IFW_REPEAT_SOURCE) -Exact
-        $previous=Wait-LabelText $app @($env:IFW_REPEAT_PREVIOUS) -Exact
         $null=Wait-LabelText $app @('Reserved destination for the copy',$env:IFW_CHANGED_RESERVED) -Exact
         $to=Wait-LabelText $app @($env:IFW_REPEAT_DEST) -Exact
         $keep=Wait-LabelText $app @('Keep copy and review',$env:IFW_CHANGED_KEEP) -Exact
-        $r.prompt=@{heading=$heading;source=$from;previous=$previous;destination=$to;confirm=$keep}
+        $r.prompt=@{heading=$heading;source=$from;destination=$to;confirm=$keep}
+        if($mode -ceq 'preserve-first'){
+            $root=[Windows.Automation.AutomationElement]::FromHandle($app.MainWindowHandle)
+            foreach($label in 'Previous Rust profile','Bisheriges Rust-Profil'){
+                $match=[Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::NameProperty,$label)
+                if($root.FindFirst([Windows.Automation.TreeScope]::Descendants,$match)){throw 'Unexpected previous Rust profile'}
+            }
+        }else{
+            $r.prompt.previous=Wait-LabelText $app @($env:IFW_REPEAT_PREVIOUS) -Exact
+        }
         $r.beforeKeep=@(Watcher $app).Count
         if($r.beforeKeep -or (Test-Path -LiteralPath $to)){throw 'Reserved copy was activated before consent'}
         $button=Wait-Label $app @($keep) -Exact
@@ -79,11 +87,15 @@ public static class RepeatLoginArguments {
         $null=Wait-LabelText $app @($from) -Exact
         $null=Wait-LabelText $app @($to) -Exact
         $null=Wait-LabelText $app @('Import updated profile',$env:IFW_REPEAT_CONFIRM) -Exact
+        if($mode -ceq 'preserve-first'){
+            $r.nextDestination=Wait-LabelText $app @(($to+'-2')) -Exact
+            if(Test-Path -LiteralPath $r.nextDestination){throw 'Updated copy created before confirmation'}
+        }
         $r.beforeImport=@(Watcher $app).Count
         if($r.beforeImport -or -not (Test-Path -LiteralPath $to -PathType Container)){throw 'Unexpected activation after preservation'}
         # Quit this offer. Confirm the new destination only on the next launch.
     }
-    if($mode -in 'cancel','confirm','confirm-current'){
+    if($mode -in 'cancel','confirm','confirm-current','confirm-first'){
         $heading=Wait-LabelText $app @('Import the updated .NET profile?',$env:IFW_REPEAT_TITLE) -Exact
         $previousLabel=Wait-LabelText $app @('Previous Rust profile','Bisheriges Rust-Profil') -Exact
         $from=Wait-LabelText $app @($env:IFW_REPEAT_SOURCE) -Exact
@@ -94,15 +106,15 @@ public static class RepeatLoginArguments {
         $r.prompt=@{heading=$heading;previousLabel=$previousLabel;source=$from;
                     previous=$previous;destination=$to;confirm=$confirm}
         $r.watcherCount=@(Watcher $app).Count
-        if($mode -in 'confirm','confirm-current'){
+        if($mode -in 'confirm','confirm-current','confirm-first'){
             if($env:IFW_REPEAT_FRESH -eq '1'){
                 $button=Wait-Label $app @($confirm) -Exact
                 $button.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
             }else{Click-Label $app @($confirm)}
         }
     }
-    if($mode -in 'confirm','arrival','reopen','capture','confirm-current'){
-        $count=if($mode -in 'reopen','capture','confirm-current'){4}else{3}
+    if($mode -in 'confirm','arrival','reopen','capture','confirm-current','confirm-first','reopen-first'){
+        $count=if($mode -in 'confirm-first','reopen-first'){1}elseif($mode -in 'reopen','capture','confirm-current'){4}else{3}
         $clock=Wait-LabelText $app @($env:IFW_REPEAT_CLOCK)
         $scan=Wait-Scan $app @{uploaded=0;unchanged=$count}
         $watch=@(Watcher $app)

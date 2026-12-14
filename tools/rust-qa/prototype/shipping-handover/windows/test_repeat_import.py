@@ -1,5 +1,5 @@
 """Rehearse reconstruction of an unopened successor and the Windows observer."""
-from contextlib import closing
+from contextlib import closing, nullcontext
 import hashlib
 import json
 import os
@@ -8,6 +8,7 @@ import runpy
 import sqlite3
 import subprocess
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -125,7 +126,8 @@ class ChangedDonor(unittest.TestCase):
             self.assertEqual(phases, ['ordinary'])
             for revision in ('600e58ab6a2d083fbb72faaf840f9a3d32cbd976', '1782c07f84f89d880aa7639234373b7d5db6f225',
                              'b38fec328663985b84575b55d61cb08c5c904332',
-                             '9153d990cc4868b043839c9288f9c14f4ef56579'):
+                             '9153d990cc4868b043839c9288f9c14f4ef56579',
+                             '49418a6fdc5cf8088b27f03eabd72e73af66c2fe'):
                 with self.subTest(revision=revision):
                     seen.clear()
                     phases.clear()
@@ -178,8 +180,115 @@ class ChangedDonor(unittest.TestCase):
             with self.subTest(change=change), patch.dict(obj, change), self.assertRaises(AssertionError):
                 verify(report, latest)
 
+    def test_first_change_isolated_rehearsal_and_report(self):
+        trial = self.module['trial']
+        digest = trial['digest']
+        compare = self.module['compare_changed_first']
+        verifier = runpy.run_path(str(Path(__file__).with_name('verify_fresh_handover.py')))
+        self.assertEqual(self.module['FIRST_CHANGED_REVISIONS'], verifier['FIRST_CHANGED_REVISIONS'])
+        self.assertNotIn('9153d990cc4868b043839c9288f9c14f4ef56579', verifier['FIRST_CHANGED_REVISIONS'])
+        verify = verifier['verify_changed_first']
+        revision = '49418a6fdc5cf8088b27f03eabd72e73af66c2fe'
+        self.assertIn(revision, verifier['FIRST_CHANGED_REVISIONS'])
+        trial['MEDIA'].mkdir(parents=True)
+        worker = self.root/trial['WINDOWS']['WORKER']
+        worker.write_bytes(b'host control')
+        (self.source/'config.yaml').write_bytes(b'# original\n')
+        with closing(sqlite3.connect(self.db)) as db:
+            db.execute("ALTER TABLE sync_account_status ADD COLUMN last_successful_sync_utc TEXT DEFAULT 'clock'")
+            db.commit()
+        dbname = 'sync-state.db'
+        (self.source/dbname).write_bytes(self.db.read_bytes())
+        seed = dict(port=17, before=trial['rows'](self.source, stopped=True), files=trial['fingerprints'](),
+                    workerSha256=digest(worker))
+        first = self.root/'immich-folder-watch-imported'
+        second = self.root/'immich-folder-watch-imported-2'
+        claim = self.module['CLAIM']
+        refusals = []
+
+        def publish(path, link, **extra):
+            active = path/'active'
+            active.mkdir(parents=True)
+            (path/'backups').mkdir()
+            for name in ('config.yaml', dbname):
+                (active/name).write_bytes((self.source/name).read_bytes())
+            identity = lambda p: [1]*8 + list(p.stat().st_ino.to_bytes(16, 'big'))
+            record = dict(destination=str(path), stagingName=self.stage.name,
+                          sourceId=identity(self.source), destinationId=identity(path), activeId=identity(active),
+                          configSha256=digest(active/'config.yaml'), sourceGeneration=digest(active/'config.yaml'),
+                          stagedDatabase={dbname: dict(id=identity(active/dbname), sha256=digest(active/dbname))}, **extra)
+            link.write_text(json.dumps(record))
+            (path/'legacy-import.json').write_bytes(link.read_bytes())
+            return record
+
+        def selected(exe, *args, refused=False):
+            self.assertEqual(exe, worker)
+            if refused:
+                self.assertEqual(args[:2], ('--profile', first))
+                refusals.append((args[2], args[5] if len(args) > 5 else None))
+                return 'refused'
+            if args == ('select-profile', '--offer-import'):
+                data = dict(source=str(self.source), destination=str(first), token='1'*64, resume=False)
+                if first.exists():
+                    data.update(destination=str(second), token='4'*64, previousDestination=str(first))
+                elif self.stage.exists():
+                    data.update(token='2'*64, resume=True)
+                    if trial['fingerprints']()['config.yaml'][1] != seed['files']['config.yaml'][1]:
+                        data.update(token='3'*64, preserveOnly=True, preserveFirst=True)
+                return dict(importOffer=data)
+            if args == ('select-profile', '--background'):
+                return dict(path=str(second), selection=digest(second/'legacy-import.json'))
+            self.assertEqual(args, ('--profile', first, 'import-legacy', self.source, '--expect-offer', '1'*64))
+            claim.parent.mkdir()
+            record = publish(first, claim)
+            self.module['FIRST_IMPORT'].write_bytes(claim.read_bytes())
+            return dict(importedProfile=record, alreadyImported=False)
+
+        def observe(gui, mode, path, clock, **kwargs):
+            ui = dict(hwnd=23, exit=0, startupLinks=[])
+            token = digest(claim)
+            if mode == 'preserve-first':
+                self.assertEqual(path, first)
+                self.assertEqual(refusals, [('import-legacy', '2'*64), ('import-legacy', '3'*64),
+                                            ('preserve-interrupted-import', '2'*64), ('preserve-interrupted-import', None)])
+                self.stage.rename(first)
+                (first/'active/settings-transactions').write_text(json.dumps(
+                    dict(format='ifw-preserved-import-v1', selection=token)))
+                return dict(ui, prompt=dict(source=str(self.source), confirm='Keep copy and review', destination=str(first)),
+                            beforeKeep=0, beforeImport=0, review='updated', nextDestination=str(second))
+            self.assertEqual(path, second)
+            link = claim.parent/('successor-' + token + '.json')
+            if mode == 'confirm-first':
+                successor = publish(second, link, previousDestination=str(first), previousSelection=token)
+                pending = dict(activeId=json.loads(claim.read_bytes())['activeId'], successor=successor)
+                (first/'pending-successor-v1.json').write_text(json.dumps(pending, sort_keys=True, separators=(',', ':')))
+                ui.update(prompt=dict(source=str(self.source), previous=str(first), heading='updated', destination=str(second)),
+                          watcherCount=0)
+            return dict(ui, watcher=dict(command=str(second)+' '+digest(link)), scan='0 uploaded, 1 unchanged', clock=clock)
+
+        with patch.dict(os.environ, USERNAME='ifw-ui', COMPUTERNAME='ifw-desktop-qa'), \
+                patch.dict(compare.__globals__, selected=selected, observe=observe, sys=SimpleNamespace(platform='win32')), \
+                patch.dict(trial, APP=self.root/'absent', peer=lambda *a, **k: nullcontext(SimpleNamespace(uploads=[]))):
+            changed = compare(seed, self.root/'editor')
+        self.assertEqual(seed['files'], trial['fingerprints']())
+        self.assertFalse(any(path.exists() for path in (first, second, claim.parent)))
+        report = dict(source=str(self.source), destination=str(first), sourceRevision=revision,
+                      donorBefore=seed['files'], rows=dict(seed=seed['before']), repeat={})
+        with self.assertRaises(AssertionError):
+            verify(report)
+        report['repeat']['changedFirst'] = changed
+        self.assertEqual(verify(report)['preservedDirectory'], changed['preserved']['directoryId'])
+        for item, update in [(changed['keep'], dict(previousDestination=str(second))),
+                             (changed['keep'], dict(preserveFirst=False)), (changed['keep'], dict(preserveOnly=False)),
+                             (changed['keep'], dict(token='2'*64)), (changed['fresh'], dict(destination=str(first))),
+                             (changed['kept'], dict(beforeImport=1)), (changed, dict(importedConfig=changed['originalConfig'])),
+                             (changed['reopened']['watcher'], dict(command=str(first))), (changed, dict(rowsSha256='0'*64)),
+                             (report, dict(sourceRevision='9153d990cc4868b043839c9288f9c14f4ef56579'))]:
+            with self.subTest(update=update), patch.dict(item, update), self.assertRaises(AssertionError):
+                verify(report)
+
     def test_native_command_size_and_arguments(self):
-        for mode in ('capture', 'preserve', 'confirm-current', 'confirm'):
+        for mode in ('capture', 'preserve', 'confirm-current', 'confirm', 'preserve-first', 'confirm-first', 'reopen-first'):
             with self.subTest(mode=mode), patch.object(subprocess, 'run') as command:
                 command.return_value.returncode = 0
                 command.return_value.stdout = '{}'
@@ -191,7 +300,7 @@ class ChangedDonor(unittest.TestCase):
                 self.assertEqual(env['IFW_REPEAT_MODE'], mode)
                 if mode == 'capture':
                     self.assertEqual(env['IFW_GUIDED_LOGIN_ARCHIVE'], str(self.module['CHANGED_LOGIN']))
-                if mode == 'preserve':
+                if mode in ('preserve', 'preserve-first'):
                     self.assertEqual(env['IFW_CHANGED_KEEP'], 'Kopie behalten und prüfen')
 
 

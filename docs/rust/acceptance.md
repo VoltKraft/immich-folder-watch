@@ -30,13 +30,18 @@ remain available for follow-up.
 
 ## Candidate build evidence
 
+The [first import fix](../status.md#unpublished-first-import-at-9153d990)
+at `49418a6f` passed the six new worker cases and all twenty existing
+changed-donor cases in development. Package checks are pending. Keep the
+earlier results with their original builds.
+
 The worker at `9153d990` corrects a [missed edit during album recovery](../status.md#restored-album-membership-and-an-in-place-edit-at-b38fec32).
 All [four builds](candidate-artifacts.md#local-edits-during-album-recovery-at-9153d990),
 the [Windows driver checks](../status.md#windows-test-inputs-at-9153d990)
 and the [Linux comparison](../status.md#four-private-packages-at-9153d990)
-passed. The two-copy check on NTFS, installation, remaining desktop
-checks, resource budgets and review are open.
-The earlier package results below apply to their original inputs only.
+passed. The [large imports and return copies](../status.md#large-imports-and-return-copies-at-9153d990)
+passed. Four interruptions before publishing the first copy blocked
+recovery after a donor change. This revision is excluded from acceptance.
 
 All [four builds at b38fec32](candidate-artifacts.md#reuse-declaration-and-source-credits-at-b38fec32)
 passed. The [package comparisons and 19 initial desktop checks](../status.md#four-private-packages-at-b38fec32)
