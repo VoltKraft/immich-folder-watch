@@ -11,7 +11,7 @@ No extra DVD entries or command-line arguments are needed.
 
 ## First registration with changed YAML
 
-For `49418a6f`, `a83ecf87`, `edbe2024` and `f20c4f99` in `FIRST_CHANGED_REVISIONS`, [the guest](fresh_guided.py)
+For `49418a6f`, `a83ecf87`, `edbe2024`, `f20c4f99` and `98a2b39f` in `FIRST_CHANGED_REVISIONS`, [the guest](fresh_guided.py)
 runs this comparison after uninstalling WPF and before the ordinary
 switch. Use the same [local guided repeat command](../../../windows-local/desktop-connection/README.md#repeat-the-import-after-wpf-transfers).
 
@@ -34,7 +34,7 @@ switch. Use the same [local guided repeat command](../../../windows-local/deskto
    watcher, all four tables and the WPF account clock. Compare both YAML
    digests, the original directory identity and the permanent marker.
    The older copy must refuse monitoring before and after the new import.
-5. At `a83ecf87`, `edbe2024` and `f20c4f99` in `FIRST_LOGIN_REVISIONS`, query `retired-login-profile`
+5. At `a83ecf87`, `edbe2024`, `f20c4f99` and `98a2b39f` in `FIRST_LOGIN_REVISIONS`, query `retired-login-profile`
    after confirming the import and again after reopening. Pass the new
    path and its selection token. Each answer must name that exact current
    profile and return `previous: null`. The preserved first copy never
@@ -46,7 +46,7 @@ switch. Use the same [local guided repeat command](../../../windows-local/deskto
 
 After guest shutdown run [the host verifier](verify_fresh_handover.py)
 with `--require-login-cleanup`. Check `repeat.changedFirst` alongside
-`repeat.changedDonor`. For `a83ecf87`, `edbe2024` and `f20c4f99` check both `accepted.loginHistory`
+`repeat.changedDonor`. For `a83ecf87`, `edbe2024`, `f20c4f99` and `98a2b39f` check both `accepted.loginHistory`
 and `reopened.loginHistory` under `repeat.changedFirst` in the guest report.
 The full host summary groups both answers under `repeat.changedFirst.loginHistory`.
 The rehearsal covers a YAML edit with the first

@@ -1784,6 +1784,59 @@ inbox and the nested photo stays in place. After expiry the mirror
 should recognize matching content. With a local edit, check the conflict
 on both starts and retain both originals.
 
+## Replacement during the deletion interval
+
+Use the [same private namespace](#recent-deletions-across-two-mirrors).
+Run each command with fresh output. The signed comparisons use the
+extracted 3.0.4 assemblies. Allow the real clock to advance across the
+deadline. Do not edit the database or adjust the clock during a run.
+
+```sh
+python3 -IB /qa/live_tombstone_replacement.py /worker --sdk /sdk --signed-package /signed
+python3 -IB /qa/live_tombstone_replacement.py /worker --sdk /sdk --signed-package /signed --late
+python3 -IB /qa/selection_guard.py /worker
+python3 -IB /qa/local_trash_replacement.py /worker
+python3 -IB /qa/local_trash_replacement.py /worker --cold
+python3 -IB /qa/local_trash_replacement.py /worker --after-expiry
+python3 -IB /qa/local_trash_replacement.py /worker --cold --missing-receipt
+```
+
+In the [running watcher](live_tombstone_replacement.py), upload new
+bytes under the old name in Summer. Winter must wait for the original
+deadline before fetching the old ID. Reverse the source order. Repeat
+with the old ID first visible after the new upload. Require exactly one
+download, the replacement's row and the original bytes on both sides.
+The running watcher remembers the replaced mark in memory. A new
+process reads the committed replacement from SQLite.
+
+For the [album switch](selection_guard.py), leave an edited photo at
+the previous album's path inside a recursive upload inbox. Confirm
+that cleanup removes only the independent file. Repeat with an empty
+destination. Expect one download after expiry in the original watcher
+and no repeat on restart.
+
+For a [confirmed local deletion](local_trash_replacement.py), repeat
+the ordinary, cold and post-expiry trials with
+`--sdk /sdk --signed-package /signed` for the shipping comparison.
+Require a single recoverable trash operation and a single replacement
+upload. The private Rust receipt distinguishes the confirmed unlink
+from an interrupted recovery move. Removing this receipt from a stopped
+disposable profile must preserve the occupied file and ambiguous mark.
+
+Use `--control` for the first two observers and `--previous` for the
+local deletion observer with the original `f20c4f99` package. Keep the
+missing-receipt case exclusive to the corrected Rust package.
+
+Repeat with [an empty destination album](selection_unlisted.py).
+Bind the original `5ec834d` worker read-only as `/legacy` in the
+same namespace and use the [recovery interruption](#interrupt-the-move-to-recovery)
+on Linux x64. Run `python3 -IB /qa/selection_unlisted.py /worker --previous /legacy`.
+Add `--control` for `98a2b39f` only. In both source orders check the
+edited file, Summer mapping and the server original on two starts
+before and two after the deadline. The independent upload can advance
+the clock once. Expiry should reveal the previous selection conflict
+without assigning the original to Winter or allowing inbox cleanup.
+
 ## Large histories in an active mirror
 
 The [history trial](large_active_history.py) uses the current account

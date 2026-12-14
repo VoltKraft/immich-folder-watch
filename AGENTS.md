@@ -255,6 +255,10 @@ remote rename, a cold restart and recovery on GNOME and the local NTFS guest.
 For [local deletion with independent upload inboxes](tools/rust-qa/prototype/README.md#local-mirror-deletion-with-independent-upload-inboxes),
 verify the exact soft-trash request and all surviving mappings after restart.
 Exercise copies appearing during the global album query and local comparison.
+For [replacement during the deletion interval](tools/rust-qa/prototype/README.md#replacement-during-the-deletion-interval),
+keep the same watcher through expiry. Check a late original, cleanup
+after an album switch and the confirmed unlink with and without its
+private receipt. Compare the signed worker and both source orders.
 For [remote trash while editing](tools/rust-qa/prototype/README.md#edits-during-remote-trash),
 verify the held original, recovery copy and rolled-back mapping on both x64 workers.
 For [membership removal in a large album](tools/rust-qa/prototype/README.md#removing-a-photo-from-a-large-immich-album),

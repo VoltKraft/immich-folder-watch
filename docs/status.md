@@ -2,9 +2,11 @@
 
 ## Local candidate verification on 2026-12-13 and 2026-12-14
 
-The [replacement and cleanup correction](#keep-disputed-photos-and-respect-live-deletion-deadlines)
-passed its initial development checks. Build all four packages from
-the corrected revision, then repeat the [native checks](rust/candidate-checks.md).
+The [empty album comparison](#empty-album-failure-at-98a2b39f) rejected
+`98a2b39f` after the [initial cleanup correction](#keep-disputed-photos-and-respect-live-deletion-deadlines).
+Repeat the [native checks](rust/candidate-checks.md) on the next build.
+The [previous Windows comparison](#complete-ntfs-comparison-at-f20c4f99)
+passed both large imports and the six cross-folder deletion cases.
 
 The [rejected private packages](rust/candidate-artifacts.md#cross-folder-deletions-at-f20c4f99)
 use `f20c4f99`. All [four builds](#private-packages-at-f20c4f99) passed.
@@ -11265,6 +11267,90 @@ do not establish native Windows execution.
 | `local-trash-replacement-dev-cold-01/evidence.sha256` | `545d7f0ad214d12bda037d63edd3a1dc5a57943bb47b49030254e106d37b63f8` |
 | `live-replacement-rust-01/local-worker/tls-trusted/result.json` | `4f6f522c1fc7641bcb43edd2a4d634a169ac9896a07dadd1badd953a2c31f384` |
 | `live-replacement-rust-01/local-worker/tls-untrusted/result.json` | `2f0da371acf46a9dc2e2e74757136f2ac4706bdc98ea838391e8ce7ec88e16d8` |
+
+### GNOME controls and replacement receipts at f20c4f99
+
+The extracted Linux x64 package passed 19 editor and transfer checks,
+then 16 checks covering the tray, startup settings, permissions, logs,
+appearance and folder chooser. All six notification checks passed,
+including reopening a retained notification. On Wayland, the stock
+portal returned errno 38 for the lock and the user explicitly selected
+the host directory. The comparison portal supplied a working lock.
+Both showed and reopened the same host path in their private profiles.
+These results do not resolve the [overlapping cleanup failure](#replacement-and-selection-failures-at-f20c4f99).
+
+The [replacement observer](../tools/rust-qa/prototype/README.md#replacement-during-the-deletion-interval)
+also ran against signed 3.0.4. The running and restarted workers uploaded
+the new original about 114 and 119 seconds before the old deadline.
+With the completion receipt removed from a stopped development profile,
+the corrected worker kept both files, made no upload and retained the
+disputed row through expiry and restart. Each scan reported the occupied
+name. The latter three checks use the signed or development worker,
+independently of the extracted desktop.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `gnome-first-01.sha256` | `376c3732de15adf19bd04d76a07d7056119926f81001bf2a6b4fd65869d1621f` |
+| `gnome-more-01.sha256` | `e6674a077d3cec3805399113b9bea9b9b02d6370d05273c1da2163c59fa3ef49` |
+| `notifications-01.sha256` | `f9b8b17dc4111b62cbe5cfe310a773e8d6fe45ef1cf467d24f95c901d6122412` |
+| `gnome-grant-stock-01/result.json` | `21f6c28b0f9080aa91da49b27546e2211afb6c670a503ee15ff3402efab9b335` |
+| `gnome-grant-flock-01/result.json` | `5c2aade72e38d5aaf0be7d495e4196c2bad6dfe81601c23dca34920739e74ad9` |
+| `local-trash-replacement-signed-live-01/evidence.sha256` | `02c34fb840ce3f597853afef1aa8346a63f80b5bf34517ad9249ff40c1f3827b` |
+| `local-trash-replacement-signed-cold-01/evidence.sha256` | `30392ebe018312b26b86c1b110ecabdc1d65ec6763c9fd7aaad11ba702e6be56` |
+| `local-trash-replacement-dev-missing-01/evidence.sha256` | `67acb7c391f781a59b7bfa42b1ddcc8e109d32e49dd18e3adfc9565529ed6965` |
+
+### Complete NTFS comparison at f20c4f99
+
+A fresh Windows Server 2025 x64 guest ran with 4,096 MiB, a new encrypted
+disk, no backing image and no network adapter. The pinned Windows and
+Python input hashes matched. The unchanged historical Btrfs corruption
+count was 725. All other device error counters stayed at zero.
+
+The standard user passed 15 NTFS tests, seven album cases and eight
+transfer groups. Both 134,397,952-byte imports preserved the donor
+and uploaded once, then reported one unchanged file. The active
+320,000-row case used a 287,088,640-byte database and passed with
+the original timeout. The guest and Linux reports used the same
+14 transfer scripts.
+
+All six [recent deletion cases](../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md#recent-deletions-across-two-folders)
+passed. Both orders held the original ID and the overlapping destination
+for two starts, downloaded once after expiry and made no repeat request.
+At an independent destination the first scan downloaded once and all
+three subsequent scans made no request. The guest acknowledged shutdown
+after the tests. The supervisor verified removal of the temporary profile,
+encrypted disk, key and scratch directory. These results belong to the
+[rejected package](#replacement-and-selection-failures-at-f20c4f99).
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-ntfs-01/inputs.json` | `5f6dcf5816ad6d909719f4e1885467236a77edb4785a982fbf9d7119901aef2e` |
+| `win-ntfs-01/installation.json` | `941460c695b0daa600b7ab8f25d87b5b04a6a1810b5ccd88b58ea793a8c761be` |
+| `win-ntfs-01/native-ntfs-unlink.json` | `02e29f706397b8642ca635bd6f8023847f9223264822068f725032d019e52b36` |
+
+### Empty album failure at 98a2b39f
+
+The [Linux x64 package](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49293288940)
+passed the listed destination checks, overlap and both live replacement
+variants. The [unlisted destination](../tools/rust-qa/prototype/selection_unlisted.py)
+reproduced a separate cleanup defect in both orders. The older worker
+`5ec834d` stopped after committing the Summer deletion mark, before
+creating its recovery directory. The test switched to an empty Winter
+album, edited the photo and added an independent photo to an overlapping
+recursive upload folder with cleanup enabled.
+
+With the mirror first, the new worker uploaded the edited file twice,
+assigned it to Winter, replaced the Summer mapping and removed the file.
+With the inbox first, it uploaded the edited file once, removed it and
+reported a missing file. The Summer mapping survived in this order.
+The independent photo reached the server in both cases. Both profiles
+were disposable. The [private Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49293282650)
+use the same source revision. Neither platform is accepted.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `replacement-poll-01/evidence.sha256` | `d0499a93246644d691784a2d35e600eb7b7a97ddf14b8adee28f110ce1fc5743` |
+| `selection-guard-unlisted-control-01/result.json` | `b389e35b0db3051ace5b2a0a9de45ba71b2ee9885d8eb065b4532065feddeca0` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

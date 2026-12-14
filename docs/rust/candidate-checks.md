@@ -1,5 +1,14 @@
 # Private x64 candidate checks
 
+For `98a2b39f`, repeat the [replacement and cleanup checks](../../tools/rust-qa/prototype/README.md#replacement-during-the-deletion-interval)
+on both x64 platforms. Keep `f20c4f99` as the [failure control](../status.md#replacement-and-selection-failures-at-f20c4f99).
+Reverse the source order and publish the former original both before
+and after the replacement. Require its first download after expiry in
+the same watcher. Preserve the edited photo across the album switch,
+including cleanup by the other inbox. After a confirmed local unlink,
+compare the running and restarted workers with a private copy missing
+the completion receipt. Only the latter should report the ambiguous name.
+
 For `f20c4f99`, compare both source orders after a confirmed import
 on [Linux](../../tools/rust-qa/prototype/README.md#recent-deletions-across-two-mirrors)
 and [Windows](../../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md#recent-deletions-across-two-folders).

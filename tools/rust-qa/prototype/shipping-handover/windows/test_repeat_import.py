@@ -130,7 +130,8 @@ class ChangedDonor(unittest.TestCase):
                              '49418a6fdc5cf8088b27f03eabd72e73af66c2fe',
                              'a83ecf87cebfabf171644a777eec9df0002b400d',
                              'edbe202430b4232cd4c49c5e3728d214f0820b07',
-                             'f20c4f99ec6b2361dfea179085f974b7c0ea2eac'):
+                             'f20c4f99ec6b2361dfea179085f974b7c0ea2eac',
+                             '98a2b39f2750335d2ca5c110b3a90fb9591d0d53'):
                 with self.subTest(revision=revision):
                     seen.clear()
                     phases.clear()
@@ -194,6 +195,9 @@ class ChangedDonor(unittest.TestCase):
 
     def test_cross_folder_candidate_checks_both_login_histories(self):
         self.check_first_change('f20c4f99ec6b2361dfea179085f974b7c0ea2eac', check_login=True)
+
+    def test_replacement_candidate_checks_both_login_histories(self):
+        self.check_first_change('98a2b39f2750335d2ca5c110b3a90fb9591d0d53', check_login=True)
 
     def check_first_change(self, revision, *, check_login):
         trial = self.module['trial']
