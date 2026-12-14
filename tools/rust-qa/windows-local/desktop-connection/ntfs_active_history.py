@@ -44,6 +44,38 @@ def check_scan(scan, *, upload=0, download=0, unchanged=None, error=None):
         raise ValueError('Unexpected active history scan or diagnostic.')
 
 
+def verify_progress(progress, timings):
+    """Validate compact peer and backup observations independently of transfer receipts."""
+    if not isinstance(progress, dict) or set(progress) != set(timings):
+        raise ValueError('Missing active history scan progress.')
+    for stage, record in progress.items():
+        limit = timings[stage] // 1_000_000
+        requests, backup = record['requests'], record['backup']
+        expected = {'api', 'albums', 'search'}
+        if stage == 'firstScan':
+            expected.add('upload')
+        if (set(record) != {'requests', 'backup'} or set(requests) != expected
+                or not {'samples', 'errors'} <= set(backup) <= {'samples', 'errors', 'partial', 'snapshot', 'manifest'}
+                or type(backup['samples']) is not int or backup['samples'] <= 0
+                or type(backup['errors']) is not int or not 0 <= backup['errors'] <= backup['samples']):
+            raise ValueError('Incomplete active history observations.')
+        for event in requests.values():
+            if (set(event) != {'firstMs', 'lastMs', 'count'} or any(type(v) is not int for v in event.values())
+                    or not 0 <= event['firstMs'] <= event['lastMs'] <= limit or event['count'] < 1):
+                raise ValueError('Invalid active history request timings.')
+        api = requests['api']
+        if (sum(item['count'] for key, item in requests.items() if key != 'api') > api['count']
+                or any(item['firstMs'] < api['firstMs'] or item['lastMs'] > api['lastMs']
+                       for item in requests.values())
+                or stage == 'firstScan' and requests['upload']['count'] != 1):
+            raise ValueError('Inconsistent active history request counts or times.')
+        for key in set(backup) - {'samples', 'errors'}:
+            event = backup[key]
+            if (set(event) != {'firstMs', 'peakMs', 'bytes'} or any(type(v) is not int for v in event.values())
+                    or not 0 <= event['firstMs'] <= event['peakMs'] <= limit or event['bytes'] < 0):
+                raise ValueError('Invalid active history backup observation.')
+
+
 def verify_history(row, name, count, revision):
     if (row['sourceRevision'] != revision or row['previous'] is not False or row['historyPreserved'] is not True
             or row['historyRows'] != count or not re.fullmatch('[a-f0-9]{64}', row['historySha256'])
@@ -60,6 +92,8 @@ def verify_history(row, name, count, revision):
     if (not isinstance(timings, dict) or set(timings) != {'firstScan', 'download', 'reopened'}
             or any(type(t) is not int or t <= 0 for t in timings.values())):
         raise ValueError('Missing or inconsistent active history timings in ' + name)
+    if 'scanProgress' in row:  # Older observer DVDs reported only the elapsed times.
+        verify_progress(row['scanProgress'], timings)
     check_scan(row['firstScan'], upload=1)
     check_scan(row['download'], download=1)
     check_scan(row['reopened'], unchanged=2)

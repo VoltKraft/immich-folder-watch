@@ -64,13 +64,28 @@ one download, both original digests, the same account clock and two
 unchanged photos after restart.
 
 Compare the three `scanElapsedNs` values separately for each history.
-They cover starting the worker through decoding its response. Seeding,
-database copies, integrity checks and digest comparisons run outside
-these intervals. A worker timeout still fails the trial at the same
-180-second subprocess deadline and reports the affected scan and any
-earlier durations. Keep the 480-second limit for the full case. For
-older reports without timings use the verifier at their recorded QA
-revision. Do not infer scan times from the total guest lifetime.
+They cover worker startup, its normal backup and verification, the
+scan and decoding the response. The fixture seeds the database, copies
+it for its own integrity checks and compares row digests outside these
+intervals. A worker timeout still fails the trial at the same 180-second
+subprocess deadline. Keep the 480-second limit for the full case.
+
+For each scan, `scanProgress.requests` records the first and last
+observation in milliseconds and the count for all API requests, album
+lists, metadata searches and uploads. The `backup` observations sample
+only new generations of the private profile every two seconds and once
+at exit. For each visible partial database, published snapshot and
+manifest, compare the first observation, largest observed byte count
+and when that size first appeared. A sample can miss a short stage.
+Check the sampling error count. The presence of a manifest alone cannot
+establish that the worker verified the generation.
+
+On timeout, inspect the affected scan's compact observations and earlier
+durations at the end of the guest diagnostic. A growing partial database
+before the first request helps distinguish time spent on startup from
+later inventory work. An earlier observer may include only elapsed times.
+For reports without timings use the verifier at their recorded QA revision.
+Do not infer scan times from the total guest lifetime.
 
 In `guards`, check the unexpired tombstone twice, then the download
 after expiry. Verify an ambiguous deletion sends no trash request.

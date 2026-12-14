@@ -1,5 +1,6 @@
 """Private lifecycle checks without a running GNOME session or a Flatpak installation."""
 from copy import deepcopy
+import errno
 import hashlib
 import json
 from pathlib import Path
@@ -12,6 +13,16 @@ import menu_repair as menu
 
 
 class GridTests(unittest.TestCase):
+    def test_watch_diagnostic_releases_the_descriptor_on_success_and_failure(self):
+        for result in (1, -1):
+            with self.subTest(result=result), patch.object(menu.ctypes, 'CDLL') as dll, \
+                    patch.object(menu.ctypes, 'get_errno', return_value=errno.ENOSPC), \
+                    patch.object(menu.os, 'close') as close:
+                dll.return_value.inotify_init1.return_value = 57
+                dll.return_value.inotify_add_watch.return_value = result
+                self.assertEqual(menu.watch_errno(menu.EXPORTED.parent), errno.ENOSPC if result < 0 else 0)
+                close.assert_called_once_with(57)
+
     def test_require_the_independent_build_receipt_and_desktop_file(self):
         pin = dict(ref=menu.REF, bundleBytes=123, commit='a'*64, revision='b'*40, files={menu.ENTRY:'c'*64})
         receipt = json.dumps(pin).encode()
@@ -88,7 +99,7 @@ class RetentionTests(unittest.TestCase):
             """)
         finally:
             connection.close()
-        self.report = dict(profile=str(self.profile), photo=str(self.photo),
+        self.report = dict(profile=str(self.profile), photo=str(self.photo), shellPid=36, menuObservation='fresh-shell',
                            beforeRepair=menu.snapshot(self.profile, self.photo),
                            databaseBeforeUninstall=menu.sha(self.db))
 
@@ -102,6 +113,15 @@ class RetentionTests(unittest.TestCase):
                 verify([dict(transfer, **change)])
         with self.assertRaises(ValueError):
             verify([transfer, transfer])
+
+    def test_only_live_refresh_in_the_original_shell_gets_credit(self):
+        live = dict(self.report, menuObservation='live-refresh', beforeInstall={})
+        for report, original in ((self.report, False), (live, True)):
+            with self.subTest(mode=report['menuObservation']):
+                menu.removed(report, Mock(pid=36 if original else 37))
+                self.assertIs(report['liveMenuRefreshVerified'], original)
+                with self.assertRaises(AssertionError):
+                    menu.removed(report, Mock(pid=37 if original else 36))
 
     def test_reject_equal_bytes_at_a_new_inode(self):
         menu.removed(deepcopy(self.report), Mock())

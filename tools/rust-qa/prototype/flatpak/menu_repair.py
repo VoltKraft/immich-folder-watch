@@ -1,5 +1,6 @@
 """Activate the installed Flatpak from a private Shell before and after repair."""
 from contextlib import ExitStack
+import ctypes
 import hashlib
 import json
 import os
@@ -32,6 +33,20 @@ def verify_receipt(receipt, digest, size):
     return dict(receiptSha256=digest, entrySha256=build['files'][ENTRY])
 
 
+def watch_errno(path):
+    """Test one directory watch, releasing it before Shell starts. This never selects a mode."""
+    libc = ctypes.CDLL(None, use_errno=True)
+    fd = libc.inotify_init1(os.O_CLOEXEC)
+    if fd < 0:
+        return ctypes.get_errno()
+    try:
+        if libc.inotify_add_watch(fd, os.fsencode(path), 0x100) < 0:  # IN_CREATE
+            return ctypes.get_errno()
+        return 0
+    finally:
+        os.close(fd)
+
+
 def prepare(report, pins):
     """Install a fixed QA extension only inside the synthetic user's private tmpfs."""
     assert os.getuid() == 0 and Path.home() == Path('/tmp/home')
@@ -49,6 +64,7 @@ def prepare(report, pins):
     write(extension/'metadata.json', {'uuid':UUID, 'name':'Private app grid observer',
                                       'description':'Check one installed Flatpak', 'shell-version':[major]})
     EXPORTED.parent.mkdir(parents=True)
+    report['exportWatchErrno'] = watch_errno(EXPORTED.parent)
     command(['gsettings', 'set', 'org.gnome.shell', 'disable-user-extensions', 'false'])
     command(['gsettings', 'set', 'org.gnome.shell', 'enabled-extensions', repr([UUID])])
     report.update(visualClick=False, displayManagerLogin=False, action='GNOME Shell AppIcon.activate(1)')
@@ -247,8 +263,12 @@ def trial(report, ip, grid, pin):
 
 
 def removed(report, grid):
+    cold = report['menuObservation'] == 'fresh-shell'
+    assert (grid.pid != report['shellPid']) == cold
+    assert ('beforeInstall' in report) == (not cold)
+    report['afterUninstallShellPid'] = grid.pid
     report['afterUninstall'] = grid.absent()
     retained = snapshot(Path(report['profile']), Path(report['photo']))
     assert retained == report['beforeRepair']
     assert sha(Path(report['profile'])/'active/sync-state.db') == report['databaseBeforeUninstall']
-    report.update(retainedOnUninstall=True, finalProfile=retained)
+    report.update(retainedOnUninstall=True, finalProfile=retained, liveMenuRefreshVerified=not cold)

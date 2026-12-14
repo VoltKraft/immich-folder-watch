@@ -5,6 +5,10 @@ and the [missing original read](../status.md#second-ntfs-run-at-01d41985)
 with one full guest run. Keep the 180-second worker limit and record
 the first scan, download and restart separately. Require the offline
 edit's held file, content mismatch and exactly one original read.
+The [first attempt](../status.md#first-ntfs-run-at-edbe2024) met those
+offline edit requirements but exceeded the deadline on the large active
+history. Retain the [backup and request timings](../../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md#active-source-history-after-a-filter-change)
+in the next guest.
 
 Use `0b717dbc` as the [lost ownership control](../status.md#blocked-album-moves-at-0b717dbc).
 Repeat the [257-file remote album move](../../tools/rust-qa/prototype/README.md#remote-rename-of-an-album-with-257-active-files)
@@ -645,8 +649,10 @@ Use the separate migration trials for older application formats.
    Check the stock Documents portal's file locking limitation. Follow
    the [single-directory grant](../../tools/rust-qa/prototype/flatpak/README.md#use-an-external-test-folder)
    and verify both originals, retained mappings and restart. Leave other
-   folders inaccessible. Keep the installed signed successor and rollback
-   checks pending until those exact package identities are approved.
+   folders inaccessible. The [private installed switches](../status.md#installed-flatpak-repair-and-signed-updates-at-edbe2024)
+   passed for `edbe2024`. The app grid and removal were verified on fresh
+   Shell processes. Repeat live menu discovery with an available inotify
+   watch and check a full login cycle separately.
 3. Verify file and database identities after update, repair and removal.
    Confirm that the app disappears from the menu and the profile remains.
    Test mounts and unavailable folders with both native and portal paths.

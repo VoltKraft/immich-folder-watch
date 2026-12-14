@@ -119,7 +119,7 @@ ACTIVE_HISTORY_REVISIONS = {
 }
 ACTIVE_HISTORY_INPUTS = {
     'active_history_guards.py': 'ac2cc592c18e6c93ce7071ec14e5759a9b10784365a34cfb6f46c655e7cca610',
-    'large_active_history.py': '6f8120e5d1e8d0e72b5b4d29a96131b18960a5a96c74a7ca83777328bbfe3526',
+    'large_active_history.py': '07370521f4d1a39051aa7abc8ea29cfb46572b547c516f6d56155817049e2fd7',
     'large_sync_inventory.py': '948c0f65cd62512bc5df8575313262351d1788fa3104da5a494e68978f5c6f71',
     'sync_flow.py': '72d7a41a92a35881022b5d338589caae02d13292e4cb3a9d52f72b9fcd568bc9',
     'upload_new_stop.py': '66488c2da4d087b0cbad2968a86964607c30e104b733cb6a3c5a287099dbe84b',

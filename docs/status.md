@@ -7,8 +7,11 @@ use `edbe2024`. All [four builds](#private-packages-at-edbe2024) passed.
 Linux x64 passed the [active history and offline edits](#linux-history-and-offline-edits-at-edbe2024),
 [imports and recovery](#native-imports-and-desktop-checks-at-edbe2024)
 and [large folder tests](#linux-transfer-and-large-folder-checks-at-edbe2024).
-The [native checks](rust/candidate-checks.md) still include the three
-NTFS scan times and the offline edit with a held file.
+The [installed Flatpak and signed migrations](#installed-flatpak-repair-and-signed-updates-at-edbe2024)
+passed in private sessions. The [first NTFS run](#first-ntfs-run-at-edbe2024)
+passed both large imports and the offline edit but timed out in the
+first 320,000-row scan. The [remaining checks](rust/candidate-checks.md)
+include a repeat with separate backup and API timing.
 See the [comparison with the previous implementation](#path-comparison-cost-after-the-ntfs-timeout).
 
 The [previous private packages](rust/candidate-artifacts.md#windows-album-test-setup-at-01d41985)
@@ -10377,6 +10380,103 @@ drivers passed their host tests. Record native observations separately.
 | `gnome-grant-stock-01/result.json` | `0f57983225a9c3fb3b8900a53f56922fd8cf47f4a6e4e020652802a192da9043` |
 | `gnome-grant-flock-01/result.json` | `cbb29d431d09c111de7161cb7641eabb50ab5e3eed65362d0d0ac38538ac08e6` |
 | `notifications-01.sha256` | `de66b4788c68e18f19af37c01c7c3f3912a0a9507e722d42ad80f63afb90cab2` |
+
+### First NTFS run at edbe2024
+
+The fresh 3,072 MiB Windows x64 guest ran the package and matching
+workspace on NTFS as a standard user. The first active scan with
+320,000 mappings **timed out after 180,086 ms**. The first, download and
+restart scans took 5.907, 8.533 and 6.654 seconds for 100,001 rows and
+12.012, 16.379 and 12.958 seconds for the wide 99,999 rows. No large
+scan completed. The guest shut down normally after 2,304 seconds.
+The temporary profiles, scratch area, encrypted disk and key were removed.
+
+The host first confirmed rejection of the combined result and then
+verified individual reports. Both 134,397,952-byte imports and the
+three interrupted Save cases passed. So did 15 exact tests, eight
+transfer groups, seven album cases, 11 album history cases and four of
+the five active history cases. All four direct populated directory moves
+needed the parked comparison. Those do not establish direct rename support.
+
+The held file check before the offline unlink passed. At page one
+the worker still had a pending change. At page two it read `photo-256`,
+reported the different original and retained the remote photo. There
+was no second read through Stop. The prior missing read did not recur.
+The active timeout still excludes this run from acceptance. Measure
+the backup and first peer request separately before attributing the delay.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-ntfs-01/native-ntfs-unlink.json` | `8485508d81d5c5daac7db6b46660a951b5026f694c4309e0e1f24e9087a501f5` |
+| `win-ntfs-01/installation.json` | `28addc21ee05cea2b9686fa5d312c7b15f3018129782e0b0e5607ff2ad8da93b` |
+| `win-ntfs-01/resources.jsonl` | `80866f805c59b74e6777ba7b95213f2dd18edb61fc5c178cf34ed719791ffd2d` |
+| `win-ntfs-01/inputs.json` | `dd6c108d3fac693624dbd747f4322e8e7f469376c829f2968a853ee6556f09e7` |
+
+### Installed Flatpak repair and signed updates at edbe2024
+
+The live Shell did not see the new icon within 20 seconds. The
+[private Shell trial](../tools/rust-qa/prototype/flatpak/README.md#open-the-installed-app-from-the-gnome-grid-and-repair-it)
+measured inotify error 28 at the export directory on the next run.
+The host limits were unchanged. In a fresh Shell the mapped GNOME 51
+icon launched the installed application. A second activation kept
+the original watcher before and after a clean user repair. The same
+synthetic photo, profile and database identities survived, with only
+one upload. A second fresh Shell confirmed the absence of the icon
+after uninstall and the private profile remained intact. Live menu
+refresh, a physical click and a full login cycle remain separate.
+
+The signed private origin with helper `0ac69a2b` passed both installed
+switches on the isolated Linux x64 X server. The direct switch from
+signed 3.0.4 through `edbe2024` and back retained three mappings for
+three uploads. The ordered switch via `a75c82dc` retained four mappings
+for four uploads, including a return to the signed application.
+The first ordered run rejected a changed test source during final
+verification. The archived and current copies differed only in
+`gnome_trial.py`. A fresh run with stable inputs passed.
+The test signature was local to the private origin.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `flatpak-menu-01/result.json` | `6af93e7a5dd8581162949e2fa7d169718beeb2f5e61cf8c453fa6691e46ad2fb` |
+| `flatpak-menu-02/result.json` | `37736a0118a556706604e2083a8f2f6249c75a8c7b1e8c3a6a3012289f8dfb14` |
+| `signed-direct-01/result.json` | `bba3b6e1b1d93c955951db6c8d950b3aaffadedd00c4cff6f0232525fd2f191f` |
+| `signed-second-02/result.json` | `cd0d1fe6d7d73aacf52806028f7efcfec06492415c6e2b85973aee7d55cd27f3` |
+
+### Busy tray restart and legacy reentry at edbe2024
+
+The private GNOME application passed the queued tray restart while the
+editor's main thread was busy. The observer saw three watcher starts
+and three stops through Quit. Both [legacy reentry trials](../tools/rust-qa/prototype/shipping-handover/legacy_reentry.md)
+confirmed the import, with zero uploads. The signed application used a
+private installation. Neither test used an existing user profile.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `gnome-tray-restart-busy-01/result.json` | `3d7c03886fbb456f39bd30b3e6381cdf5e68362970f3acd8647fbcd844b51b29` |
+| `legacy-reentry-model-01/result.json` | `00b5cb0840e2702fe9ced9b58d0ecd000bccdf1949642ec0966928ca73bff2dc` |
+| `legacy-reentry-worker-01/result.json` | `449b595472c82b2a3b9ad3055428fed16e3d961c2eccc01326945b4c41850e96` |
+
+### Active scan milestones at edbe2024
+
+The [test observer](../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md#active-source-history-after-a-filter-change)
+records request counts and elapsed times without paths or headers.
+Every two seconds it samples directory metadata for new backup
+generations. A short stage may finish between samples. These observations
+include the worker's startup backup and exclude the fixture's own copy.
+The subprocess deadline remains 180 seconds.
+
+All 45 timing and NTFS observer tests passed. The Linux x64 package
+passed the 320,000-row trial again with the same observer as the next
+Windows guest. The first snapshot appeared by the two-second sample.
+The first API call arrived after 3.690 seconds and the upload after
+13.840 seconds. The host verified the three scans with the NTFS
+report reader. This was a functional comparison during guest setup,
+outside the idle desktop measurement.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `active-history-02/large.json` | `30e9d377d4c84e481c925f73500112e7a77db964169103c01d9f8cde905b8e61` |
+| `ntfs-inputs-02.json` | `7e6125cc59e9419855e923d86982351f12df1cc4211bc1e0c58f5c65fb1b44e9` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

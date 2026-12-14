@@ -576,6 +576,17 @@ grid must omit the app while the profile and photo remain. Inspect
 does not click a pointer, sign out, test a damaged deployment or
 modify the host's session or user installation.
 
+The default trial requires live menu refresh in the same Shell process.
+The `exportWatchErrno` field records whether a temporary inotify watch
+could be registered on the private export directory before startup.
+If the desktop account cannot register watches, keep the live result
+and repeat the command with `--cold-menu` and another output directory.
+This installs before starting GNOME and starts a second private Shell
+on a new Wayland socket after uninstall. Compare `shellPid` and
+`afterUninstallShellPid`. A successful `fresh-shell` result leaves
+`liveMenuRefreshVerified` false. The two launches, repair, retained
+data and absence of the removed app must pass in either mode.
+
 ## Exercise an installed update
 
 Use `--mode single-folder` for a normal candidate launch. The separate

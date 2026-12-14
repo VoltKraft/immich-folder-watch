@@ -93,6 +93,7 @@ def run(args):
         if args.mode == 'menu-repair':
             from menu_repair import verify_receipt
             bundles[-1].update(verify_receipt(receipt, args.receipt_sha256, src.stat().st_size))
+            bundles[-1]['coldMenu'] = args.cold_menu
     observer = output/'observer.py'
     observer.write_bytes(Path(__file__).read_bytes())
     # Freeze this observation even if other QA work continues in the checkout.
@@ -677,10 +678,26 @@ def single_folder(report, ip):
         report.update(sessions=[first,again],finalProfile=before,transfers=transfers,savedFolder=saved[-1]['path'])
 
 
+def start_shell(stack, *, after_removal=False):
+    """Wait for a new private compositor and its own Wayland socket."""
+    from session import checked_start, check_alive, wait_for
+    address = 'ifw-flatpak-removed' if after_removal else 'ifw-flatpak-wayland'
+    os.environ['WAYLAND_DISPLAY'] = address
+    command(['dbus-update-activation-environment', 'WAYLAND_DISPLAY', 'XDG_CURRENT_DESKTOP'])
+    log = OUT/('gnome-shell-removed.log' if after_removal else 'gnome-shell.log')
+    shell = checked_start(stack, ['gnome-shell','--wayland','--headless','--no-x11','--virtual-monitor=1024x768',
+                                  '--wayland-display='+address], log)
+    wait_for(lambda: check_alive(shell, log) or (RUNTIME_DIR/address).is_socket(),
+             20, 'GNOME did not open its Wayland socket')
+    wait_for(lambda: check_alive(shell, log) or 'GNOME Shell started at ' in log.read_text(errors='replace'),
+             20, 'GNOME Shell did not complete startup')
+    return shell
+
+
 def inside(ip):
     # Synthetic passwd entry fixes getpwuid(0) for Flatpak. Neither the host
     # installation, its user data, nor its desktop bus is mounted.
-    from session import checked_start, check_alive, wait_for
+    from session import stop
     from gi.repository import Gio
     from flatpak_fixture import LAUNCH_BUS, start_launch_bus
     pins = json.loads((OUT/'inputs.json').read_bytes())
@@ -700,25 +717,23 @@ def inside(ip):
         command(['ostree', '--repo='+str(SYSTEM/'repo'), 'init', '--mode=bare-user-only'])
         with ExitStack() as stack:
             os.environ['DBUS_SYSTEM_BUS_ADDRESS'] = os.environ['DBUS_SESSION_BUS_ADDRESS']
-            os.environ['WAYLAND_DISPLAY'] = 'ifw-flatpak-wayland'
             command(['gsettings', 'set', 'org.gnome.desktop.interface', 'toolkit-accessibility', 'true'])
-            command(['dbus-update-activation-environment', 'WAYLAND_DISPLAY', 'XDG_CURRENT_DESKTOP'])
             menu = pins['mode'] == 'menu-repair'
+            cold = menu and pins['bundles'][0]['coldMenu']
             if menu:
                 import menu_repair
                 menu_repair.prepare(report, pins)
+                report['menuObservation'] = 'fresh-shell' if cold else 'live-refresh'
+                report['liveMenuRefreshVerified'] = False
                 # Grid launches inherit the Shell's environment, including the
                 # private system bus that flatpak run normally gets below.
                 bus = Gio.bus_get_sync(Gio.BusType.SESSION)
                 report['bus'] = start_launch_bus(stack,bus)
                 os.environ['DBUS_SYSTEM_BUS_ADDRESS'] = LAUNCH_BUS
-            shell_log = OUT/'gnome-shell.log'
-            shell = checked_start(stack, ['gnome-shell','--wayland','--headless','--no-x11','--virtual-monitor=1024x768',
-                                          '--wayland-display=ifw-flatpak-wayland'], shell_log)
-            wait_for(lambda: check_alive(shell,shell_log) or (RUNTIME_DIR/os.environ['WAYLAND_DISPLAY']).is_socket(),
-                     20, 'GNOME did not open its Wayland socket')
-            wait_for(lambda: check_alive(shell, shell_log) or 'GNOME Shell started at ' in shell_log.read_text(errors='replace'),
-                     20, 'GNOME Shell did not complete startup')
+                if cold:
+                    assert not os.path.lexists(menu_repair.EXPORTED)
+                    report['first'] = install(0)
+            shell = start_shell(stack)
             bus = Gio.bus_get_sync(Gio.BusType.SESSION)
             if not menu:
                 report['bus'] = start_launch_bus(stack,bus)
@@ -733,8 +748,9 @@ def inside(ip):
             report['directoryGrant'] = str(grant)
             if menu:
                 grid = menu_repair.Grid(bus, shell.pid)
-                report['beforeInstall'] = grid.absent()
-            if pins['bundles']:
+                if not cold:
+                    report['beforeInstall'] = grid.absent()
+            if pins['bundles'] and not cold:
                 report['first'] = install(0)
             if menu:
                 menu_repair.trial(report, ip, grid, pins['bundles'][0])
@@ -765,6 +781,11 @@ def inside(ip):
                 command(['flatpak','--user','uninstall','--noninteractive',REF])
                 assert not command(['flatpak','--user','list','--app','--columns=ref'])
                 if menu:
+                    if cold:
+                        assert shell.poll() is None
+                        stop(shell)
+                        fresh = start_shell(stack, after_removal=True)
+                        grid = menu_repair.Grid(bus, fresh.pid)
                     menu_repair.removed(report, grid)
                 if pins['mode'] in ('update', 'single-folder', *REPAIR_MODES):
                     assert files_at(Path(report['profile'])) == report['finalProfile']
@@ -806,11 +827,15 @@ if __name__ == '__main__':
                             help='hold the database writer across the installed worker path change')
         parser.add_argument('--patched-documents', type=Path, help='bind the qualified flock-capable portal only inside the private desktop')
         parser.add_argument('--receipt-sha256', help='SHA-256 of the authenticated build.json for menu-repair')
+        parser.add_argument('--cold-menu', action='store_true',
+                            help='install before Shell startup and check removal in another fresh Shell')
         parser.add_argument('--output', type=Path, required=True)
         parser.add_argument('bundles', nargs='*', type=Path)
         args = parser.parse_args()
         if (args.receipt_sha256 is not None) != (args.mode == 'menu-repair'):
             parser.error('Use --receipt-sha256 with --mode menu-repair')
+        if args.cold_menu and args.mode != 'menu-repair':
+            parser.error('Use --cold-menu only with --mode menu-repair')
         if args.check_trash_rollback and (not args.check_rollback or args.patched_documents):
             parser.error('--check-trash-rollback requires --check-rollback and the stock portal')
         if args.check_rollback and args.mode != 'update':

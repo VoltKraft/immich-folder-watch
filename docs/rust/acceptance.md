@@ -35,8 +35,11 @@ passed. The x64 MSI version is 0.2.2197. Linux x64 passed the
 [active histories](../status.md#linux-history-and-offline-edits-at-edbe2024),
 [recovery](../status.md#native-imports-and-desktop-checks-at-edbe2024)
 and [large folder checks](../status.md#linux-transfer-and-large-folder-checks-at-edbe2024).
-The [component timing](../status.md#path-comparison-cost-after-the-ntfs-timeout)
-needs a native Windows comparison with the same scan deadline.
+The [installed repair and both signed transitions](../status.md#installed-flatpak-repair-and-signed-updates-at-edbe2024)
+and [hosted reconstructions](../status.md#reconstruction-of-edbe2024)
+passed. The [first NTFS run](../status.md#first-ntfs-run-at-edbe2024)
+confirmed the held file, mismatch and single read. Both large imports
+passed but the 320,000-row active scan exceeded 180 seconds.
 Keep the [remaining trials](candidate-checks.md) open.
 
 At `01d41985`, [both MSI and both Flatpak builds](candidate-artifacts.md#windows-album-test-setup-at-01d41985)

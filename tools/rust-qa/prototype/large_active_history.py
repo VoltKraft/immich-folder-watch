@@ -10,6 +10,7 @@ import sqlite3
 import subprocess
 import sys
 import tempfile
+import threading
 from time import perf_counter_ns
 from unittest.mock import patch
 
@@ -84,15 +85,83 @@ def history(database, count, scope):
             return digest.hexdigest(), selected, clock
 
 
-def timed_scan(session, timings, stage):
+class ObservedPeer(mirror.Peer):
+    """Record only elapsed times and counts, never request paths, headers or bodies."""
+    def parse_request(self):
+        parsed = super().parse_request()
+        observer = getattr(self.server, 'observer', None)
+        if parsed and observer is not None:
+            observer.request(self.command, self.path)
+        return parsed
+
+
+class ScanProgress:
+    """Observe only new backup generations of one disposable profile."""
+    ROUTES = {('GET', '/api/albums'): 'albums', ('POST', '/api/search/metadata'): 'search',
+              ('POST', '/api/assets'): 'upload'}
+    FILES = {'snapshot.partial': 'partial', 'snapshot.db': 'snapshot', 'recovery.manifest': 'manifest'}
+
+    def __init__(self, profile):
+        self.root = profile/'backups'
+        self.existing = set(self.root.glob('ifw-backup-*'))
+        self.requests = {}
+        self.backup = dict(samples=0, errors=0)
+        self.lock = threading.Lock()
+        self.done = threading.Event()
+        self.start = perf_counter_ns()
+
+    def request(self, method, path):
+        with self.lock:
+            ms = (perf_counter_ns()-self.start)//1_000_000
+            for key in ('api', self.ROUTES.get((method, path))):
+                if key:
+                    event = self.requests.setdefault(key, dict(firstMs=ms, count=0))
+                    event.update(lastMs=ms, count=event['count']+1)
+
+    def sample(self, ms):
+        self.backup['samples'] += 1
+        try:
+            for generation in set(self.root.glob('ifw-backup-*')) - self.existing:
+                # Directory metadata only. Opening a live SQLite file can affect Windows sharing.
+                with os.scandir(generation) as entries:
+                    for entry in entries:
+                        key = self.FILES.get(entry.name)
+                        if key:
+                            size = entry.stat(follow_symlinks=False).st_size
+                            event = self.backup.setdefault(key, dict(firstMs=ms, peakMs=ms, bytes=size))
+                            if size > event['bytes']:
+                                event.update(peakMs=ms, bytes=size)
+        except OSError:
+            # A directory can disappear between enumeration and sampling.
+            self.backup['errors'] += 1
+
+    def observe(self):
+        while not self.done.wait(2):
+            self.sample((perf_counter_ns()-self.start)//1_000_000)
+
+
+def timed_scan(session, peer, timings, progress, stage):
     """Include process startup and JSON readback, retaining the existing worker deadline."""
-    start = perf_counter_ns()
+    observer = ScanProgress(session.profile)
+    thread = threading.Thread(target=observer.observe, daemon=True)
+    thread.start()
+    peer.observer = observer
     try:
-        result = session.call('scan')
-    except subprocess.TimeoutExpired as error:
-        elapsed = (perf_counter_ns() - start) // 1_000_000
-        raise TimeoutError(f'{stage} scan timed out at {elapsed} ms, completed scans (ns) {timings}') from error
-    timings[stage] = perf_counter_ns() - start
+        try:
+            result = session.call('scan')
+        finally:
+            elapsed = perf_counter_ns() - observer.start
+            peer.observer = None
+            observer.done.set()
+            thread.join()
+            observer.sample(elapsed//1_000_000)
+            progress[stage] = dict(requests=observer.requests, backup=observer.backup)
+    except subprocess.TimeoutExpired:
+        # Leave room for the guest's 1,500-character diagnostic tail.
+        summary = json.dumps(progress[stage], separators=(',', ':'))
+        raise TimeoutError(f'{stage} scan timed out at {elapsed//1_000_000} ms, '
+                           f'completed scans (ns) {timings}, observed {summary}') from None
+    timings[stage] = elapsed
     return result
 
 
@@ -105,7 +174,7 @@ def trial(worker, home, count, previous):
         media = media.joinpath(*['archive-' + 'a'*165]*20)
     media.mkdir(parents=True)
     local, remote = media/'local.jpg', media/'remote.jpg'
-    with mirror.receiver() as peer:
+    with mirror.receiver(handler=ObservedPeer) as peer:
         session = mirror.Session(worker, home/'profile', media, peer)
         database = session.profile/'active/sync-state.db'
         scope, text_bytes = seed_history(worker, home, media, peer, database, count)
@@ -121,8 +190,8 @@ def trial(worker, home, count, previous):
         assert count != LARGE or size > 128*1024**2
         local.write_bytes(mirror.LOCAL)
         local_id = local.stat().st_ino
-        timings = {}
-        code, first = timed_scan(session, timings, 'firstScan')
+        timings, progress = {}, {}
+        code, first = timed_scan(session, peer, timings, progress, 'firstScan')
         result = dict(historyRows=count, historyTextBytes=text_bytes, historySha256=before[0],
                       databaseBytes=size, firstScan=first)
         if previous:
@@ -136,7 +205,7 @@ def trial(worker, home, count, previous):
             assert peer.uploads == [mirror.LOCAL] and not peer.originals
             mirror.check_peer(peer)
             mirror.published(peer)
-            code, incoming = timed_scan(session, timings, 'download')
+            code, incoming = timed_scan(session, peer, timings, progress, 'download')
             assert code == 0 and incoming['downloaded'] == 1 and not incoming['failed'], incoming
             remote_id = remote.stat().st_ino
             established = history(database, count, scope)
@@ -144,7 +213,7 @@ def trial(worker, home, count, previous):
             assert digest == before[0] and clock[2] == incoming['lastSuccessfulSync'] > before[2][2]
             assert [(r[4], r[6], r[7], r[10], r[11]) for r in selected] == [
                 ('local.jpg', 'local-id', 'Summer', 0, 0), ('remote.jpg', 'remote-id', 'Summer', 1, 0)]
-            code, reopened = timed_scan(session, timings, 'reopened')
+            code, reopened = timed_scan(session, peer, timings, progress, 'reopened')
             assert code == 0 and reopened['unchanged'] == 2, reopened
             assert not any(reopened[k] for k in ('uploaded', 'downloaded', 'failed', 'pending')), reopened
             assert history(database, count, scope) == established
@@ -157,7 +226,7 @@ def trial(worker, home, count, previous):
         assert local.stat().st_ino == local_id and local.read_bytes() == mirror.LOCAL
         assert all(peer.assets[k] == v and not v['trashed'] for k, v in existing.items())
         assert not (peer.creates or peer.renames or peer.removals or peer.trash or peer.delete_attempts)
-        return dict(result, historyPreserved=True, scanElapsedNs=timings)
+        return dict(result, historyPreserved=True, scanElapsedNs=timings, scanProgress=progress)
 
 
 if __name__ == '__main__':
