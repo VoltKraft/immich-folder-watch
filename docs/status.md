@@ -15,9 +15,13 @@ and [second](#second-ntfs-run-at-edbe2024) runs with 3,072 MiB timed
 out during the first large scan. The second showed a partial backup
 and no API traffic. The [Linux upload queue and native edits](#linux-upload-queues-and-native-edits-at-edbe2024)
 passed against the signed reference.
-The [GNOME imports and HTTPS checks](#gnome-imports-and-https-at-edbe2024)
+The [GNOME imports and HTTPS checks](#gnome-imports-and-https-at-edbe2024),
+[SQLite recovery](#gnome-membership-and-sqlite-recovery-at-edbe2024),
+[Flatpak rollback](#installed-flatpak-rollback-and-portal-repair-at-edbe2024),
+[signed Linux returns](#signed-linux-profile-returns-at-edbe2024) and
+[Windows upgrade from 0.2.2190](#windows-msi-upgrade-from-022190-at-edbe2024)
 passed. The [remaining checks](rust/candidate-checks.md) include the
-private Windows installer upgrades and the paired desktop exchange.
+standalone MSI upgrade, Windows rebuilds and paired desktop exchange.
 See the [comparison with the previous implementation](#path-comparison-cost-after-the-ntfs-timeout).
 
 The [previous private packages](rust/candidate-artifacts.md#windows-album-test-setup-at-01d41985)
@@ -10626,6 +10630,103 @@ byte count and account clock. All four editors exited normally.
 | --- | --- |
 | `gnome-first-01/result.json` | `8d1fa537a2a8b2222136957f26608750698d52f4fa0b0b4ab20454b3036b16ad` |
 | `gnome-interrupted-first-01/result.json` | `cbe372c32854263d33c5951f5a0d088e72d1c4f7f4f76f78dc802837ad13a5d7` |
+
+### GNOME membership and SQLite recovery at edbe2024
+
+Each of the four private GNOME trials ran two sessions of the
+packaged desktop against its own Immich fixture. After removal from
+the album while the watcher was stopped, the recovered photo kept its
+identity and the second album survived. The removed membership stayed
+absent. The interrupted recovery made two original reads. Each of the
+other three trials made one. All returned HTTP 200.
+
+Both interrupted commits left a 12,824-byte journal. The pre-write
+case had an empty header. The hot journal retained the SQLite magic
+and the database digest changed on rollback of the disposable copy.
+Both original profiles reopened successfully.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `gnome-removals-01.sha256` | `4d22db139afd77d7023b5d37c54d502cae8c3b7c6ccd65bc18123d2d9cc3427f` |
+
+### Installed Flatpak rollback and portal repair at edbe2024
+
+The private GNOME installations passed 11 package and portal checks
+and two login checks. The login control used the earlier bundle at
+`f0659ba`. These tests cover the saved selection and activation
+in private sessions. A full account sign-out and live app grid
+refresh remain separate checks.
+
+The six-session update from `cf96c667`, rollback and reapplication
+retained the configuration, database identity, mappings and account
+clock. The stock portal refused the required lock with error 38.
+Four originals were unchanged and the grant failure remained visible.
+In the ten-session variant, correcting the grant allowed the transfer.
+The deleted asset remained in Immich trash across the subsequent
+rollback and reapplication. The local deletion mark survived. The last
+launch reported four unchanged files and no failed or repeated transfer.
+Both uninstalls retained the profile.
+
+The two [writer comparisons](../tools/rust-qa/prototype/flatpak/README.md)
+recorded `host-writer-missed` on the proxy inode. The packaged worker
+protected the original and the edit in both cases. The stock portal
+refused the shared lock. The private portal with lock support allowed
+the upload but the worker refused cleanup through FUSE. Both restarts
+were quiet. The other cases covered an explicit single-folder grant,
+repair and undo, and ordinary and interrupted grant changes for upload
+and bidirectional folders.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `flatpak-01.sha256` | `0ef93338364db3f68b69a219c5cd03e7c17226d439a530712f0d0f7f47b95205` |
+| `flatpak-login-control-01/result.json` | `6ccd5fe47e552bf2162cbd83fb03d2fa0badc7e9dca9ebcf17bd53d5b89bdc12` |
+| `flatpak-login-01/result.json` | `88e3661053cba8509d57af14cbfff9793574722db416cf2c56f5b9142fe4acc3` |
+
+### Signed Linux profile returns at edbe2024
+
+Six private trials with the signed 3.0.4 Flatpak passed. Both returning
+desktop sessions exited normally in each trial. The portable and
+post-update Wayland receipts recorded 1, 2, 2 and 1, 2, 3 mappings
+respectively. The same-profile trial rejected a missing lock and retained
+the original writer lock. The returning application read two mappings
+with the WAL. The separate main-file comparison had only one.
+
+The guided second import reopened three unchanged photos. After the new
+arrival and restart all four were unchanged with zero pending, failed or
+repeated transfers. The return prepared in Settings reopened the
+post-transfer rows in the signed application. The writable checkpoint
+trial reported no unrelated or repeated mutations.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `shipping-returns-01.sha256` | `72ca779b123fe836c48fcbe517d30894caba79d7900e45459f751b2fdfc9929a` |
+| `portable-return-01-receipt.json` | `8e419e2311b33ad597305b4da386dc4baa8cb1ae210e747683c3b6ab84f2bde5` |
+| `updated-return-01-receipt.json` | `4f89d834a265231ac9d9c6d1e5236ff0342db2d0450b8d8a92a35c715339169c` |
+
+### Windows MSI upgrade from 0.2.2190 at edbe2024
+
+A fresh Windows Server 2025 x64 guest with 3,072 MiB and an encrypted
+disk passed the [private candidate upgrade](rust/candidate-checks.md#repeat-the-private-msi-upgrade)
+from 0.2.2190 to 0.2.2197. The host verified both installer digests
+against the original packages, the new ProductCode
+`{E7FAC3C6-B74F-58CD-AC36-4417E9F356E1}`, the cabinet contents and the
+guest receipts. With the old editor open and again with only its worker
+running, the installer returned 1603. Installation, both repairs,
+upgrade after Quit and removal each returned zero.
+
+The repairs restored the removed worker and event message library.
+Both repair reports covered eleven files. The standard user's history
+had one row after installation, two after the first repair and three
+after upgrade. All three persisted across restart. The final history,
+including the clock, originals and database identity, matched after
+uninstall. Windows shut down normally after 1,233 seconds. The scratch
+area, encrypted disk and key were removed.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-msi-update-01/verified.json` | `42669a5696c9105aa4587df1cd3b24b7cfb52c712cc13fc655a44edc218ecff2` |
+| `win-msi-update-01/native-com1-result.json` | `8ec0de539fe9293347a552193ba57ae5ee56498d880819a64ba2fceefd52b6cc` |
+| `win-msi-update-01/installation.json` | `7ebaf813bd6e17376b078e08be845d4541a9515cd927a06fce03f74c8ad1c19f` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

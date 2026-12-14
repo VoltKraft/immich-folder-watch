@@ -44,6 +44,10 @@ and [second](../status.md#second-ntfs-run-at-edbe2024) runs exceeded
 180 seconds with 3,072 MiB. Four populated directory moves required
 parking. The [GNOME imports and HTTPS checks](../status.md#gnome-imports-and-https-at-edbe2024)
 and [Linux upload comparisons](../status.md#linux-upload-queues-and-native-edits-at-edbe2024)
+passed. The [Windows upgrade from 0.2.2190](../status.md#windows-msi-upgrade-from-022190-at-edbe2024)
+retained all three mappings after removal. The [Flatpak rollback](../status.md#installed-flatpak-rollback-and-portal-repair-at-edbe2024),
+[signed Linux returns](../status.md#signed-linux-profile-returns-at-edbe2024)
+and [GNOME recovery checks](../status.md#gnome-membership-and-sqlite-recovery-at-edbe2024)
 passed.
 Keep the [remaining trials](candidate-checks.md) open.
 

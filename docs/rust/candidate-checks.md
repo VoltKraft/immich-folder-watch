@@ -73,12 +73,16 @@ substitutions for this revision.
   ProductCode `{E7FAC3C6-B74F-58CD-AC36-4417E9F356E1}`, the eleven
   inventoried files and the separate event message DLL against the
   original 0.2.2197 receipt. Use the [offline procedure](../../tools/rust-qa/prototype/msi/offline-msi.md#preparation-at-edbe2024)
-  for the independent installer build.
+  for the independent installer build. The [0.2.2190 upgrade](../status.md#windows-msi-upgrade-from-022190-at-edbe2024)
+  passed with both live refusals and both repairs.
 - On Linux x64, keep `cf96c667` as the older bundle for rollback.
   Set `newer_bundle` to the verified `edbe2024` Flatpak. Repeat the
   [combined Save and donor checks](#linux-x64-with-gnome), including
   the first transfer and the next writable start. Match the desktop,
-  worker and Job Notebook with their own build receipts.
+  worker and Job Notebook with their own build receipts. The
+  [six and ten session rollback checks](../status.md#installed-flatpak-rollback-and-portal-repair-at-edbe2024)
+  and [signed returns](../status.md#signed-linux-profile-returns-at-edbe2024)
+  passed with this package.
 
 Use `b38fec32` as the earlier album recovery control.
 On both x64 workers, [restore album membership during recovery](../../tools/rust-qa/prototype/README.md#restoring-membership-before-the-local-move).
