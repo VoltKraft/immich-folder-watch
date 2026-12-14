@@ -14,6 +14,7 @@ from unittest.mock import patch
 from zipfile import ZipFile
 
 import install
+import ntfs_active_history as active
 import ntfs_profile_media as media
 import ntfs_transfers as transfers
 import ntfs_unlink as trial
@@ -116,6 +117,37 @@ def restored_album_result(worker):
                            original=original.copy(), retained=retained, explicitRecovery=case == 'edited',
                            mappings=rows)
     return dict(workerSha256=worker, control=False, cases=cases)
+
+
+def active_history_result(worker, revision):
+    clock = '2026-12-14T01:02:03.0000000+00:00'
+
+    def scan(up=0, down=0, same=0, error=None):
+        return dict(uploaded=up, downloaded=down, unchanged=same, pending=0, failed=int(bool(error)),
+                    errors=[error] if error else [], lastSuccessfulSync=clock)
+
+    result = {}
+    for name, count in (('boundary', 100_001), ('wide', 99_999), ('large', 320_000)):
+        result[name] = dict(workerSha256=worker, sourceRevision=revision, previous=False, historyPreserved=True,
+                            historyRows=count, historyTextBytes=count*710, databaseBytes=count*1250,
+                            historySha256='3'*64, uploadSha256=active.UPLOAD, downloadSha256=active.DOWNLOAD,
+                            selectedIds=['local-id', 'remote-id'], clock=clock, firstScan=scan(up=1),
+                            download=scan(down=1), reopened=scan(same=2))
+    for name, count in (('guards', 513), ('filter', 100_001)):
+        results = dict(filter_change=dict(historyRows=count, historySha256='4'*64, membershipGenerations=[1, 2, 3],
+                                          staleReceipt=False, originalMembershipRestored=True, excluded=scan(),
+                                          restored=scan(same=1), uploads=0, deletes=[], originals=['remote-id']))
+        if name == 'guards':
+            results.update(
+                tombstone=dict(heldScans=[scan(), scan()], afterExpiry=scan(down=1), restarted=scan(same=1),
+                               uploads=0, deletes=[], originals=['remote-id']),
+                duplicate=dict(watched=scan(same=1), refused=scan(error='make local deletion ambiguous'),
+                               restarted=scan(error='make local deletion ambiguous'), uploads=1, deletes=[], originals=[]),
+                malformed=dict(refused=scan(error='invalid stored value in last_write_time_utc'),
+                               recovered=scan(up=1, down=1), restarted=scan(same=2), uploads=1, deletes=[],
+                               originals=['remote-id']))
+        result[name] = dict(workerSha256=worker, seedSha256=worker, excludedRows=count, results=results)
+    return result
 
 
 class Unlink(unittest.TestCase):
@@ -292,6 +324,20 @@ class Unlink(unittest.TestCase):
                 files = {}
                 receipt = trial.stage(root, install.QA, path, sha, revision, files)
                 self.assertEqual(receipt['backupTests'], list(plan))
+                if revision in trial.ACTIVE_HISTORY_REVISIONS:
+                    self.assertEqual(receipt['activeHistoryInputs'], trial.ACTIVE_HISTORY_INPUTS)
+                    self.assertEqual(receipt['activeHistorySha256'], files['ntfs_active_history.py'])
+                    for script, expected in trial.ACTIVE_HISTORY_INPUTS.items():
+                        self.assertEqual(files[script], expected)
+                        self.assertEqual(trial.digest(root/script), expected)
+                    for script in ('active_history_guards.py', 'large_active_history.py'):
+                        subprocess.run([sys.executable, '-X', 'utf8', '-IB', root/script, '--help'],
+                                       cwd=root, check=True, stdout=subprocess.DEVNULL)
+                else:
+                    self.assertNotIn('activeHistoryInputs', receipt)
+                    self.assertNotIn('ntfs_active_history.py', files)
+                    self.assertNotIn('active_history_guards.py', files)
+                    self.assertNotIn('large_active_history.py', files)
                 if revision in trial.RESTORED_ALBUM_REVISIONS:
                     self.assertEqual(receipt['restoredAlbumInputs'], trial.RESTORED_ALBUM_INPUTS)
                     for script, expected in trial.RESTORED_ALBUM_INPUTS.items():
@@ -310,6 +356,9 @@ class Unlink(unittest.TestCase):
                     self.assertNotIn('ntfs_restart.py', files)
 
     def test_changed_save_revisions_require_both_large_imports_and_link_recovery(self):
+        self.assertIn('49860d2b5153e6279359a7bc939666a216916aef', trial.ACTIVE_HISTORY_REVISIONS)
+        self.assertLessEqual(trial.ACTIVE_HISTORY_REVISIONS, trial.RESTORED_ALBUM_REVISIONS)
+        self.assertNotIn('a83ecf87cebfabf171644a777eec9df0002b400d', trial.ACTIVE_HISTORY_REVISIONS)
         self.assertIn('a83ecf87cebfabf171644a777eec9df0002b400d', trial.RESTORED_ALBUM_REVISIONS)
         self.assertIn('49418a6fdc5cf8088b27f03eabd72e73af66c2fe', trial.RESTORED_ALBUM_REVISIONS)
         self.assertIn('9153d990cc4868b043839c9288f9c14f4ef56579', trial.RESTORED_ALBUM_REVISIONS)
@@ -372,6 +421,22 @@ class Unlink(unittest.TestCase):
                         with self.assertRaisesRegex(ValueError, 'restored album evidence'):
                             install.validate_result(inputs, desktop, result)
                         inputs['files'][script] = expected
+                if revision in trial.ACTIVE_HISTORY_REVISIONS:
+                    files = inputs['files']
+                    files.update(trial.ACTIVE_HISTORY_INPUTS)
+                    files['ntfs_active_history.py'] = '8'*64
+                    for record in (inputs, result):
+                        record['unlinkWorkspace'].update(activeHistoryInputs=trial.ACTIVE_HISTORY_INPUTS.copy(),
+                                                         activeHistorySha256='8'*64)
+                    with self.assertRaisesRegex(ValueError, 'active history evidence'):
+                        install.validate_result(inputs, desktop, result)
+                    result['activeHistory'] = active_history_result(worker, revision)
+                    for script in (*trial.ACTIVE_HISTORY_INPUTS, 'ntfs_active_history.py'):
+                        expected = files[script]
+                        files[script] = '0'*64
+                        with self.assertRaisesRegex(ValueError, 'active history evidence'):
+                            install.validate_result(inputs, desktop, result)
+                        files[script] = expected
                 install.validate_result(inputs, desktop, result)
             else:
                 install.validate_result(inputs, desktop, result)
@@ -437,6 +502,61 @@ class Unlink(unittest.TestCase):
             change(result)
             with self.assertRaisesRegex(ValueError, 'restored album'):
                 trial.verify_restored_album(result, worker)
+
+    def test_active_history_requires_exact_variants_transfers_and_guard_results(self):
+        worker = '7'*64
+        active.verify(active_history_result(worker, REVISION), worker, REVISION)
+        for change in (
+            lambda x: x.pop('wide'),
+            lambda x: x['wide'].update(historyTextBytes=64*1024**2),
+            lambda x: x['boundary'].update(historyRows=100_000),
+            lambda x: x['large'].update(sourceRevision='1'*40),
+            lambda x: x['large'].update(databaseBytes=128*1024**2),
+            lambda x: x['large'].update(workerSha256='1'*64),
+            lambda x: x['wide'].update(historyPreserved=False),
+            lambda x: x['boundary']['reopened'].update(uploaded=1),
+            lambda x: x['large']['reopened'].update(lastSuccessfulSync=None),
+            lambda x: x['guards']['results']['tombstone']['heldScans'].pop(),
+            lambda x: x['guards']['results']['duplicate'].update(deletes=['/api/assets']),
+            lambda x: x['guards']['results']['malformed']['refused'].update(downloaded=1),
+            lambda x: x['filter'].update(seedSha256='2'*64),
+            lambda x: x['filter']['results']['filter_change'].update(membershipGenerations=[1, 1, 1]),
+        ):
+            result = active_history_result(worker, REVISION)
+            change(result)
+            with self.assertRaisesRegex(ValueError, 'active history'):
+                active.verify(result, worker, REVISION)
+        inputs, desktop, legacy = synthetic_result()
+        with self.assertRaisesRegex(ValueError, 'Unexpected active history'):
+            install.validate_result(inputs, desktop, dict(legacy, activeHistory={}))
+
+    def test_active_history_runner_isolates_each_result_and_retains_failure(self):
+        with tempfile.TemporaryDirectory() as name:
+            area = Path(name)
+            worker = area/trial.WORKER
+            reports, errors = {}, {}
+            env = dict(TEMP=name)
+
+            def invoke(command, **kwargs):
+                self.assertEqual(command[:4], [sys.executable, '-X', 'utf8', '-IB'])
+                self.assertEqual(command[5:9], [worker, '--temp-root', area, '--output'])
+                self.assertEqual(kwargs['cwd'], area)
+                self.assertEqual(kwargs['env'], env)
+                output = command[9]
+                self.assertEqual(output.parent, area)
+                if '--wide' in command:
+                    return subprocess.CompletedProcess(command, 1, stderr='wide failed')
+                with output.open('x') as stream:
+                    json.dump([command[4].name, *command[10:]], stream)
+                return subprocess.CompletedProcess(command, 0)
+
+            with patch.object(subprocess, 'run', side_effect=invoke):
+                active.exercise(area, worker, env, reports, errors)
+            self.assertEqual(errors, {'activeHistory.wide': dict(exit=1, log='wide failed')})
+            self.assertEqual(reports, dict(boundary=['large_active_history.py'],
+                                           large=['large_active_history.py', '--large'],
+                                           guards=['active_history_guards.py'],
+                                           filter=['active_history_guards.py', '--large-filter']))
 
     def test_existing_donor_is_never_reused_or_removed(self):
         with tempfile.TemporaryDirectory() as name:

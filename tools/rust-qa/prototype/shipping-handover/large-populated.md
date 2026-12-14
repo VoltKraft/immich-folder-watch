@@ -68,3 +68,24 @@ file in the next process and the same mapping ID and account time on both
 starts. The original, replacement and frozen donor family must survive.
 The [separate .NET return trial](large-import-return.md) exercises the
 shipping readers with the freelist fixture.
+
+## Keep the entire history on the active source
+
+Run the same private command twice with fresh directories. For the
+`a83ecf87` control append `--active --previous` after `/sensitive.sql`
+on the Python command line. For the replacement use `--active` alone.
+Both trials use the shipping schema. All 320,000 PNGs now have the
+same account, folder and named album as the one selected JPEG. The
+PNG names are excluded by the current extension list. Their recorded
+text must still exceed 128 MiB. Compare ordered hashes within each
+trial because the account and source include private, temporary inputs.
+
+Inspect the immutable main database and committed WAL separately.
+Require the original live JPEG in the former and its 120-second removal
+mark in the latter. The first backup must include the mark even when
+the old worker expires it and then refuses the scan. Verify the old
+worker reports the mapping read limit, makes no transfer and preserves
+the 320,000 PNG rows and account clock. The replacement must upload the
+new JPEG once, reuse row 320,001 and reopen with one unchanged original
+and the same completed transfer time. Check the original donor family,
+the first backup and all historical fields again.

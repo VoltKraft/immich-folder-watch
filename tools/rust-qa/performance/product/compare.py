@@ -17,8 +17,8 @@ from linux import system_identity
 from run import sha, save, require
 import paint
 
-REVISION = 'a83ecf87cebfabf171644a777eec9df0002b400d'
-RECEIPT = 'a35544c84b78a26707eadc7d242c8788e0b435399bf79d37974524ccf14a2876'
+REVISION = '49860d2b5153e6279359a7bc939666a216916aef'
+RECEIPT = '32c1255e7168d54d6b605f53bb0f89b6fac5d2ad22146cbf253fd5f817d9804d'
 DEFAULT = ART / 'prototype' / REVISION / 'local-1214/rust-flatpak-x86_64/immich-folder-watch.flatpak'
 SYSTEM = Path('/tmp/private-flatpak-system')
 

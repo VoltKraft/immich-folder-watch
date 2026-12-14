@@ -45,6 +45,34 @@ and [clock](../../prototype/shipping-handover/imported_clock.md) trials.
 They do not reproduce a Windows process interruption. Bind future
 revisions to their original harness in `BACKUP_PLANS`.
 
+## Active source history after a filter change
+
+For `49860d2b` and later packages pinned in `ACTIVE_HISTORY_REVISIONS`,
+the same command runs the [active mirror comparisons](../../prototype/README.md#large-histories-in-an-active-mirror)
+on the standard account's local NTFS volume, before registering an import.
+The [observer](ntfs_active_history.py) uses the current package for both
+the initial transfer and the later scans. Keep the older worker and the
+long Linux source path in separate comparisons. The host checks the
+six fixture hashes, the staged observer digest and the packaged worker
+identity. The guest runs each case in a fresh temporary profile.
+
+Require all five reports under `activeHistory` in the COM1 result.
+For `boundary`, `wide` and `large`, check 100,001 rows, 99,999 rows
+with over 64 MiB of text and 320,000 rows with a database over 128 MiB,
+respectively. Require unchanged excluded rows and row IDs, one upload,
+one download, both original digests, the same account clock and two
+unchanged photos after restart.
+
+In `guards`, check the unexpired tombstone twice, then the download
+after expiry. Verify an ambiguous deletion sends no trash request.
+The malformed timestamp on row 513 must block both transfers until
+corrected. In `guards` and `filter`, verify the membership journal
+progresses through generations 1, 2 and 3 when excluding the JPEG
+and selecting it again. The original membership proof and local file
+identity must survive with 513 and 100,001 excluded rows respectively.
+Keep the active history evidence separate from the following donor
+imports. Earlier package receipts omit these five cases.
+
 ## Restart after importing a large database
 
 From `473eca1e` onwards, run the [packaged restart trial](ntfs_restart.py) last.

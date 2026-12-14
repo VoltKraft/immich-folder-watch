@@ -1,7 +1,8 @@
 # Private x64 candidate checks
 
 Use `a83ecf87` as the control for the [active mirror histories](../../tools/rust-qa/prototype/README.md#large-histories-in-an-active-mirror).
-In addition to the retired account import, verify transfers on the
+Repeat the [populated WAL import](../../tools/rust-qa/prototype/shipping-handover/large-populated.md#keep-the-entire-history-on-the-active-source)
+with both the retired and active account. Verify transfers on the
 same active source after excluding its older files. Run the 513-row
 conflict and malformed-record tests and both filter changes with the
 saved membership. On Linux keep 10,000 excluded remote IDs in the
@@ -10,7 +11,7 @@ and [Job Notebook](../../tools/rust-qa/desktop-consumer/README.md) with
 the replacement pair. Keep the Xwayland observations distinct from
 Windows taskbar and Wayland results.
 
-For `a83ecf87`, repeat the [first import after a donor change](../../tools/rust-qa/prototype/shipping-handover/changed-donor.md#first-import-before-publication)
+For `49860d2b`, repeat the [first import after a donor change](../../tools/rust-qa/prototype/shipping-handover/changed-donor.md#first-import-before-publication)
 and [both GNOME dialogs](../../tools/rust-qa/prototype/shipping-handover/gnome-changed-donor.md)
 in English and German. Check both registry writes and confirm that
 only the separately approved new destination starts a watcher. On both x64 platforms check the login history
@@ -18,25 +19,26 @@ after the new confirmation. Require the exact new selection and no
 previous login profile. Repeat after reopening on Windows. The
 `49418a6f` Linux control must reproduce the missing destination error.
 
-Use the [four packages at a83ecf87](candidate-artifacts.md#first-login-history-at-a83ecf87)
+Use the [four packages at 49860d2b](candidate-artifacts.md#active-mirror-histories-at-49860d2b)
 for the current run. The older examples below identify their own inputs.
 Keep the earlier results separate and use fresh profiles with the following
 substitutions for this revision.
 
-- On Windows x64, use the [a83ecf87 workspace](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49188168625/artifacts/16707179636)
-  with SHA-256 `b99e8528b16e2b72accf3fb92511521590ca68b91cc5153826e23f7a43e26fc8`.
-  Run both large NTFS imports, the three interrupted Save positions
+- On Windows x64, use the [49860d2b workspace](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49199005085/artifacts/16712143049)
+  with SHA-256 `bb8e79a570ccf2fc157010cef612c16cbce0a08d3f8ba88bf47137125f090835`.
+  Run the [five active history cases](../../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md),
+  both large NTFS imports, the three interrupted Save positions
   and both [guided imports with a changed donor](../../tools/rust-qa/prototype/shipping-handover/windows/repeat-import-changed-donor.md).
 - For the [two MSI upgrades](#repeat-the-private-msi-upgrade), use 0.1.4
-  and [0.2.2167](candidate-artifacts.md#first-import-before-publication-at-49418a6f)
-  in separate guests. Use the 0.2.2171 MSI and portable pair in each.
-  Match the full revision `a83ecf87cebfabf171644a777eec9df0002b400d`,
-  ProductCode `{3243CBA5-0617-507F-99E6-15B7EA7FB3F4}`, the eleven
+  and [0.2.2171](candidate-artifacts.md#first-login-history-at-a83ecf87)
+  in separate guests. Use the 0.2.2180 MSI and portable pair in each.
+  Match the full revision `49860d2b5153e6279359a7bc939666a216916aef`,
+  ProductCode `{9442BD43-DFB5-5B5B-B4B3-153C157520DF}`, the eleven
   inventoried files and the separate event message DLL against the
-  original 0.2.2171 receipt. Use the [offline procedure](../../tools/rust-qa/prototype/msi/offline-msi.md#preparation-at-a83ecf87)
+  original 0.2.2180 receipt. Use the [offline procedure](../../tools/rust-qa/prototype/msi/offline-msi.md#preparation-at-49860d2b)
   for the independent installer build.
 - On Linux x64, keep `cf96c667` as the older bundle for rollback.
-  Set `newer_bundle` to the verified `a83ecf87` Flatpak. Repeat the
+  Set `newer_bundle` to the verified `49860d2b` Flatpak. Repeat the
   [combined Save and donor checks](#linux-x64-with-gnome), including
   the first transfer and the next writable start. Match the desktop,
   worker and Job Notebook with their own build receipts.

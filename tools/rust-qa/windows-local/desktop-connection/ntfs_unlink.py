@@ -53,7 +53,19 @@ LINK_TESTS = {
     'publicationPair': (WORKER_BIN, 'legacy_import::tests::'
                         'interrupted_publication_requires_exactly_two_names_of_the_same_object'),
 }
+ACTIVE_HISTORY_REVISIONS = {
+    '49860d2b5153e6279359a7bc939666a216916aef',
+}
+ACTIVE_HISTORY_INPUTS = {
+    'active_history_guards.py': 'ac2cc592c18e6c93ce7071ec14e5759a9b10784365a34cfb6f46c655e7cca610',
+    'large_active_history.py': '9ba3f3aec40dc29cd2ae45f04cf5dd168711c06154c901cf4c1320af11ebd395',
+    'large_sync_inventory.py': '948c0f65cd62512bc5df8575313262351d1788fa3104da5a494e68978f5c6f71',
+    'sync_flow.py': '72d7a41a92a35881022b5d338589caae02d13292e4cb3a9d52f72b9fcd568bc9',
+    'upload_new_stop.py': '66488c2da4d087b0cbad2968a86964607c30e104b733cb6a3c5a287099dbe84b',
+    'worker_flow.py': '16ab8771efa15948372b298d6d04bf6e4717ebaf4751cc0be77ec2669b80becd',
+}
 RESTORED_ALBUM_REVISIONS = {
+    *ACTIVE_HISTORY_REVISIONS,
     'a83ecf87cebfabf171644a777eec9df0002b400d',
     '49418a6fdc5cf8088b27f03eabd72e73af66c2fe',
     '9153d990cc4868b043839c9288f9c14f4ef56579',
@@ -169,6 +181,10 @@ def stage(job, qa, archive, expected, revision, files):
     if restored:
         scripts.update(RESTORED_ALBUM_INPUTS)
     observers = [HERE/'ntfs_unlink.py', HERE/'ntfs_profile_media.py', transfers]
+    active = revision in ACTIVE_HISTORY_REVISIONS
+    if active:
+        observers.append(HERE/'ntfs_active_history.py')
+        scripts.update(ACTIVE_HISTORY_INPUTS)
     restart = LINK_TESTS.keys() <= BACKUP_PLANS.get(revision, {}).keys()
     if restart:
         observers.append(HERE/'ntfs_restart.py')
@@ -177,12 +193,16 @@ def stage(job, qa, archive, expected, revision, files):
         files[source.name] = digest(job/source.name)
     if restored and any(files[name] != sha for name, sha in RESTORED_ALBUM_INPUTS.items()):
         raise ValueError('Different restored album observer or cold-start fixture.')
+    if active and any(files[name] != sha for name, sha in ACTIVE_HISTORY_INPUTS.items()):
+        raise ValueError('Different active history observer or fixture.')
     return dict(archiveSha256=sha, compilerSha256=manifest['compilerSha256'], harnesses=selected,
                 alignment54=True, lateLogClaim=True, guardTests=True, profileMediaSha256=files['ntfs_profile_media.py'],
                 transferSha256=files['ntfs_transfers.py'], indexTests=revision not in PRE_INDEX,
                 writerSha256=files['cleanup_open_writer.py'], keepAfterUpload=True, singleScan=True,
                 backupTests=list(BACKUP_PLANS.get(revision, {})),
                 **({'restoredAlbumInputs': RESTORED_ALBUM_INPUTS.copy()} if restored else {}),
+                **({'activeHistoryInputs': ACTIVE_HISTORY_INPUTS.copy(),
+                    'activeHistorySha256': files['ntfs_active_history.py']} if active else {}),
                 **({'restartSha256': files['ntfs_restart.py']} if restart else {}))
 
 
@@ -380,6 +400,19 @@ def verify(inputs, report):
     elif ('restoredAlbumInputs' in workspace or 'restoredAlbumEdit' in report
           or RESTORED_ALBUM_INPUTS.keys() & inputs['files'].keys()):
         raise ValueError('Unexpected restored album evidence.')
+    if inputs['revision'] in ACTIVE_HISTORY_REVISIONS:
+        if (workspace.get('activeHistoryInputs') != ACTIVE_HISTORY_INPUTS
+                or any(inputs['files'].get(name) != sha for name, sha in ACTIVE_HISTORY_INPUTS.items())
+                or not workspace.get('activeHistorySha256')
+                or workspace['activeHistorySha256'] != inputs['files'].get('ntfs_active_history.py')
+                or 'activeHistory' not in report):
+            raise ValueError('Missing or inconsistent active history evidence.')
+        runpy.run_path(str(HERE/'ntfs_active_history.py'))['verify'](
+            report['activeHistory'], inputs['files']['app/'+WORKER], inputs['revision'])
+    elif ('activeHistoryInputs' in workspace or 'activeHistorySha256' in workspace or 'activeHistory' in report
+          or 'ntfs_active_history.py' in inputs['files']
+          or (ACTIVE_HISTORY_INPUTS.keys() - set(SCRIPTS)) & inputs['files'].keys()):
+        raise ValueError('Unexpected active history evidence.')
 
 
 def run_restored_album(area, worker, env, workspace):
@@ -458,6 +491,18 @@ def run_cases(area, worker, report):
             report['restoredAlbumEdit'] = run_restored_album(area, worker, env, report['unlinkWorkspace'])
         except Exception:
             report['errors']['restoredAlbumEdit'] = traceback.format_exc()[-2000:]
+    if report['sourceRevision'] in ACTIVE_HISTORY_REVISIONS:
+        try:
+            probe = HERE/'ntfs_active_history.py'
+            workspace = report['unlinkWorkspace']
+            if (workspace.get('activeHistoryInputs') != ACTIVE_HISTORY_INPUTS
+                    or digest(probe) != workspace.get('activeHistorySha256')
+                    or any(digest(HERE/name) != sha for name, sha in ACTIVE_HISTORY_INPUTS.items())):
+                raise ValueError('Different active history inputs in the guest.')
+            report['activeHistory'] = {}
+            runpy.run_path(str(probe))['exercise'](area, worker, env, report['activeHistory'], report['errors'])
+        except Exception:
+            report['errors']['activeHistory'] = traceback.format_exc()[-2000:]
     # Import registers its destination in the disposable account. Keep this last.
     if 'restartSha256' in report['unlinkWorkspace']:
         try:

@@ -19,8 +19,8 @@ establish that the Rust release package built successfully.
 
 | Experimental target | Required build | Rust release evidence |
 | --- | --- | --- |
-| Windows ARM64 | ARM64 MSI | [Private build](candidate-artifacts.md#first-login-history-at-a83ecf87) passed at `a83ecf87` |
-| Linux ARM64 | aarch64 Flatpak | [Private build](candidate-artifacts.md#first-login-history-at-a83ecf87) passed at `a83ecf87` |
+| Windows ARM64 | ARM64 MSI | [Private build](candidate-artifacts.md#active-mirror-histories-at-49860d2b) passed at `49860d2b` |
+| Linux ARM64 | aarch64 Flatpak | [Private build](candidate-artifacts.md#active-mirror-histories-at-49860d2b) passed at `49860d2b` |
 
 Keep ARM64 test failures, unavailable environments and untested behavior
 visible as diagnostics. They do not block release on their own. Never
@@ -29,6 +29,17 @@ native acceptance. The [Windows ARM64 observations](#deferred-windows-arm64-test
 remain available for follow-up.
 
 ## Candidate build evidence
+
+At `49860d2b`, [both MSI and both Flatpak builds](candidate-artifacts.md#active-mirror-histories-at-49860d2b)
+passed. The [Linux x64 active history trials](../status.md#active-imports-on-linux-x64-at-49860d2b)
+included a populated 320,000-row import with a committed WAL, two
+filter changes and the preceding read failure. The original watcher
+survived each of the two editor controls. The eight changed-donor
+dialogs on Wayland, six first-stage interruptions, twenty further
+interruption and Save cases, eight registration cases and four writable
+.NET return trials passed. Complete the [remaining x64 checks](candidate-checks.md),
+including independent reconstruction and resource measurements, before
+assessing the formal gates.
 
 At `a83ecf87`, [all four packages](candidate-artifacts.md#first-login-history-at-a83ecf87)
 built after the [login history correction](../status.md#first-login-history-at-49418a6f).

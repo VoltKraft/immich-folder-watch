@@ -2,10 +2,16 @@
 
 ## Local candidate verification on 2026-12-13 and 2026-12-14
 
-The [current private packages](rust/candidate-artifacts.md#first-login-history-at-a83ecf87)
-use `a83ecf87`. The [active history failures](#large-active-mirrors-at-a83ecf87)
-and [desktop failures](#restoring-an-editor-and-scanning-during-a-check-at-a83ecf87)
-require a replacement. These packages correct the [login history query](#first-login-history-at-49418a6f)
+The [current private packages](rust/candidate-artifacts.md#active-mirror-histories-at-49860d2b)
+use `49860d2b`. [The Linux x64 package](#active-imports-on-linux-x64-at-49860d2b)
+passed the active import, filter and desktop checks that excluded
+`a83ecf87`. Continue with the [native checks](rust/candidate-checks.md).
+Keep results attached to the package revision that ran them.
+
+The previous [packages at a83ecf87](rust/candidate-artifacts.md#first-login-history-at-a83ecf87)
+reproduced the [active history failures](#large-active-mirrors-at-a83ecf87)
+and [desktop failures](#restoring-an-editor-and-scanning-during-a-check-at-a83ecf87).
+Those packages corrected the [login history query](#first-login-history-at-49418a6f)
 after an interrupted first import. The Linux x64 package passed the
 [import and recovery checks](#native-linux-imports-and-private-builds-at-a83ecf87)
 and the [large histories and power interruptions](#large-histories-and-cold-starts-at-a83ecf87).
@@ -8380,6 +8386,149 @@ together and repeat the x64 checks.
 | `remote-dev-c/candidate.json` | `18ba2796d31729be371517efead69f34e1b0bbbe85a1ecaa6aae718d32cb8270` |
 | `active-guards-dev-c/guards.json` | `4d244bc3388914010f7a115a93df940726e4887c41bfb3bf49181504a0e34d0d` |
 | `active-guards-dev-c/large-filter.json` | `3f4e084c5a11a2b74a2abe39868332b0ece18f4e99b467be8927f328de0116a3` |
+
+### Active imports on Linux x64 at 49860d2b
+
+The packaged Linux worker from [run 49199009179](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49199009179)
+has SHA-256 `5e76059171d0894d62bc11bfea94499dde3d052cec9c41749175b97b1b2caff0`.
+The [active source trial](../tools/rust-qa/prototype/shipping-handover/large-populated.md)
+used a 292,028,416-byte database with 320,000 excluded mappings and
+151,040,000 bytes of historical text. The donor had a deletion recorded
+in its WAL. At `a83ecf87` the initial backup included that deletion.
+The first scan expired the mark and failed at the mapping read limit
+without uploading. At `49860d2b` all historical fields and row IDs
+matched their original values within the trial. The replacement uploaded
+once with row ID 320001. A new process saw one unchanged file, the
+same clock and no upload. Both donor copies remained intact. The
+absolute synthetic paths and account scope differ between trials.
+
+[Four histories](../tools/rust-qa/prototype/README.md#large-histories-in-an-active-mirror)
+with 16, 99,999, 100,001 and 320,000 excluded mappings each retained
+two selected originals on restart. The 10,000 excluded remote IDs
+reproduced the read refusal with the old worker. The new one transferred
+the selected files. The 513-row duplicate, malformed and tombstone
+cases passed. Restoring a filter preserved membership with 513 and
+100,001 excluded rows.
+
+On GNOME Wayland, a paused scan remained disabled until the saved
+check finished. On Xwayland, the language menu worked after restoring
+the minimized trayless editor. Each trial had one watcher start and
+one stop. All eight English and German donor change trials on Wayland
+kept the donor, opened the confirmed copy with the expected row IDs
+and reported no repeat upload. The first English retirement run timed
+out in AT-SPI enumeration. A new isolated run passed. The first worker
+wrapper passed an empty argument, so the import series was repeated
+directly. The table uses the completed runs under
+`artifacts/rust/prototype/49860d2b5153e6279359a7bc939666a216916aef/local-1214/`.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `active-mirror-01.sha256` | `c3a6e702f51282b690396aea68896d552d8bc3475881c9266a69224e4b822202` |
+| `active-populated-01/report.json` | `42c00e63bb833f34faf660991dd839341a503ecb434d93f0426cec0ebcc6d008` |
+| `editor-imports-01.sha256` | `3a1650c44e3c594836944ecf63269ab7524d693446c36ccb3d2a6f5570891afe` |
+| `first-donor-package-02.sha256` | `61880a884e1b0999ab6a14b9c2dd51283fa4e2ab56eb1d11132272836eaf50df` |
+| `successor-01/evidence.sha256` | `a84a31189a02adc2ae3989b5477e47e2fafbf16aade3dbb16da74739edbc43d7` |
+| `recovery-01/all-evidence.sha256` | `cdbb1dc40b653a04a622b816cfeaad01ad111408dbeb6a88448f143dfe275a44` |
+| `divergent-return-01/evidence.sha256` | `a7263d18d8e9482e6f95034ce8467bf40802dbe386952050216422a9da8258ba` |
+
+### GNOME and cold starts at 49860d2b
+
+The Linux x64 package passed 19 GNOME checks on isolated displays.
+Orca traversed the English and German editors, IBus composition
+survived restart without repeating an upload, and the same Wayland
+surface kept focus moving from 100% to 200% and back. Refusing the
+first graphics device still allowed an edit and upload. Refusing both
+produced exit code 1. The six graphics trials included a second loss
+and both decisions during an import. Job Notebook finished its hidden
+job and quitting it left the product running. These trials used a
+private tray host and virtual monitors.
+
+The Ubuntu image signature and SHA-256 matched and the image checks
+reported no errors. After a power cut following import and another
+after the transfer, each final start found two unchanged originals
+and sent none. One trial had the acknowledgement. In the other, the
+server had accepted the original before the reply was lost. The
+private ext4 loop device was detached and reattached with different
+mount IDs. The guest reported no remote mutations and removed the
+image after the test.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `gnome-first-01.sha256` | `d52245456daa32607840c60ee5bb3d2d68ba1f1eb41cea19273e2e6f6068efbd` |
+| `powercut-ack-01/import-powercut-ukc3m4i8/result.json` | `20f535f3c07746bfa78a43f6494779f37109b59436e9aa5a93f6e65f8585a165` |
+| `powercut-lost-01/import-powercut-klqmvh2p/result.json` | `9c6870267cb88541b5fcb2dbd51b07176e0eb2dbb2e553e0496691c298a80c74` |
+| `ext4-guest-01/result.json` | `8716799507502561a97a809395b63f86ecfe397aa24989450f6c8cb199f0778f` |
+
+### Recovery, transfer and archive checks at 49860d2b
+
+The packaged Linux worker passed 19 recovery cases, five checkpoint
+groups, twelve .NET reads and four writable returns on private copies.
+The 32 album recovery cases and twelve further worker comparisons
+matched the earlier behavior. Across both groups 456 digest values
+were identical. The differing values identify the worker, private
+accounts and a run-specific album receipt. The 16 file and queue
+checks, eight transfer groups, nine watcher checks under another UID
+and six large folder cases passed. The file wrapper had an extra closing
+parenthesis after writing its manifest. Its 17 entries were rechecked
+and the following tests ran separately.
+
+The second populated import used 320,000 mappings on the retired
+account. Their ordered hash remained
+`1ad2c3b6b64321da9172faa2ec22b06ac5203bb5eff0f97384a4050240e77110`.
+The original clock survived and one replacement uploaded. Both
+[large return cases](../tools/rust-qa/prototype/shipping-handover/large-import-return.md)
+preserved the rows and IDs on .NET 10.0.12 at 120 seconds and one
+tick later. The 134,397,952-byte hot journal case kept the original
+database family and repeated no upload after recovery. All six
+interrupted large WAL imports passed.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `recovery-01/readback-comparison.json` | `bc7c16ae41a3ba95e310048d6517926db09755adf1558f5df6f66dc074ff876f` |
+| `offline-membership-01/proof.json` | `af470ed721608c11cb4391be3583187cfaaccb322ae33fd93bd0b9c6f2428644` |
+| `worker-additional-01/proof.json` | `8a035f4183bc406e1689e1e88c4725cf6b6239a087ebb3b7482f687705b0add7` |
+| `files-01/evidence.sha256` | `afd53aa5cd52881407978e1cebd97cfb8be3b34a21401b448c7e105d675f0772` |
+| `transfer-uid-01/result.json` | `52dad66ab08f2141a986cd91421eee1c8ec603d420a448278f8e240502889321` |
+| `watch-uid-01/evidence.sha256` | `7a455bb33b783cfff426d5b9baab05c0e3f0b714afa164f5abe4f4fa2e22606e` |
+| `large-uid-01/evidence.sha256` | `50cb3f69f3b623d8df59daa0fb50864bcf92905f3f564ea052c36ac3a6b5f3e3` |
+| `large-populated-01/report.json` | `50ffb34872c3484e8fe26ba1008fa28db36de40ef2425be2dd8e6fc8ae3d1073` |
+| `large-wal-interruption-01/result.json` | `05b52ef5a4d080141aadab47f90c3c227da88a986e55e1c322f9688dccd0e13f` |
+| `large-hot-donor-01/result.json` | `39633e1b2830cb59f5c1530e316ccc283914e0af0b36e408844aca0e79db9dff` |
+| `large-return-01/evidence.sha256` | `d1fabfdc83641693105d834dd3100dad9f8d2f19367aef8a50c0391a0b1fadee` |
+
+### Private MSI and Flatpak inputs at 49860d2b
+
+The [four private packages](rust/candidate-artifacts.md#active-mirror-histories-at-49860d2b)
+passed both build workflows. This meets the experimental ARM64 build
+requirement. The Windows x64 VM workspace from [run 49199005085](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49199005085)
+matched its digest and all 14 shared transfer scripts matched the Linux
+inputs. Both installer pairs passed staging against the x64 ZIP. A
+local rebuild of the process guard matched the x64 MSI Binary stream.
+
+All five editor fonts, notices and SPDX references matched the package
+inputs. The eight Cargo inventories matched their compiler receipts.
+They retained 39 duplicate warnings across 14 crate names. The four
+notice inventories matched their original files. The [Wayland comparison](rust/cargo-wayland-inputs-49418a6f.md)
+matched 100 scanner paths, 101 protocol files and 121 notice files on
+both Linux architectures. Byte equality leaves the six Wayland Cargo
+conclusions open, within 271 distinct open Cargo packages overall.
+
+[CI](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49199012145)
+passed. The [CodeQL run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49199012144)
+failed. No finding was dismissed. Installer use, independent offline
+builds, native measurements and formal acceptance are separate.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `archives.sha256` | `7309649091abc3df561d13ebec405eabc3b3f5902d9b58c68c6cdfe7f2b0d978` |
+| `ntfs-inputs-01.json` | `4c9bc22594c5c68f07128302724687f6ad9c4ac5682643cd47c7cb2d888b9941` |
+| `msi-pair-01.json` | `77ccc06f91aa2f085ea166d6daada4ae95aa9db1242eb2827e1ff609731153d4` |
+| `guard-relink-01/process-guard.dll` | `4eae4154cf01481a9766a5321586518693f133ecf2b3701dc359f282aa3200fe` |
+| `package-fonts-01.json` | `df480f4180d7cd47c4f4a2a83243920d69d4491f27e2a5b3e5bcb0d163abb6e6` |
+| `notice-files-01.json` | `703109d21a6870996f8afcbb0565b26a380551dfae89ddb401dde54131411be9` |
+| `notice-reference-01/matches.json` | `931939b86d74225348679496e4e80fedf63a8cb1810b7055d9cc0aee188cbfd3` |
+| `deny-repeat/evidence.sha256` | `3c1b7188f29ab74ad2463e788153941327fedc1c3fca7ace7da521553312dee5` |
+| `wayland-inputs-01/evidence.sha256` | `0388a117cdd2621d9b1f970b0eecd90907ec1319a90097ec1313f52f552905b9` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

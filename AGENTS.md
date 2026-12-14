@@ -752,6 +752,9 @@ upload and the saved log from that session.
   Compare the [populated large history](tools/rust-qa/prototype/shipping-handover/large-populated.md)
   with the freelist case. Check all 320,000 historical rows, their row IDs
   and account time, and the replacement on the active account after restart.
+  Repeat with [all 320,000 mappings on the active source](tools/rust-qa/prototype/shipping-handover/large-populated.md#keep-the-entire-history-on-the-active-source).
+  Check the excluded rows, expired mark in the first backup and exact
+  account time after the replacement uploads.
   Repeat with the removal mark and account time committed only in the
   donor WAL. Compare the standalone imported database against the
   committed view and check that all original donor files survive.

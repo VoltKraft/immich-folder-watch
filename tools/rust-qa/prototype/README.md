@@ -1755,7 +1755,9 @@ the initial .NET handover.
 
 Use the verified worker from `a83ecf87` as `old` and the replacement
 worker as `worker`. Use a private directory on the test filesystem.
-Run with assertions enabled on both x64 platforms. The long source
+Run the following comparison on Linux x64 with assertions enabled.
+On the [local NTFS guest](../windows-local/desktop-connection/ntfs-unlink.md#active-source-history-after-a-filter-change),
+the single candidate package also creates its own seed. The long source
 path used by `--remote` requires Linux.
 
 ```sh

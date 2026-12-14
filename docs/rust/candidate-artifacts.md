@@ -1,5 +1,22 @@
 # Private Rust candidate artifacts
 
+## Active mirror histories at `49860d2b`
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49199006134)
+and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49199009179)
+passed at `49860d2b5153e6279359a7bc939666a216916aef`. All [20 original archives](candidate-49860d2b.sha256)
+matched Actions. The x64 MSI ProductCode is `{9442BD43-DFB5-5B5B-B4B3-153C157520DF}`.
+Use `a83ecf87` for the [active mirror comparison](../../tools/rust-qa/prototype/README.md#large-histories-in-an-active-mirror)
+and [desktop controls](../../tools/rust-qa/prototype/gnome_quit_check.md#pause-during-a-check-and-restore-without-a-tray).
+
+| Private package | SHA-256 |
+| --- | --- |
+| Windows x64 portable ZIP | `072445924a5af4b466e2637effef9c566df056f3ceb35f93ad7e77d8f735f987` |
+| Windows x64 MSI 0.2.2180 | `4d685d6ab6b5b2dfd0a3f9bfdc964d8520450a5bfccfafcf8c43376dfc74d0e0` |
+| Windows ARM64 MSI 0.2.2180 (experimental) | `68330dcfc3eb9acfbce42563e97550767b54e47504818c863321e41cf9cedb8b` |
+| Linux x64 Flatpak | `8e6786e586422f347fdec17cefbb6ed5485a81a453e6aa08629252df76f93b1c` |
+| Linux ARM64 Flatpak (experimental) | `b68bb7c45c734f527123b1705c7b883a1803f19205120173206e2527d9a46051` |
+
 ## First login history at `a83ecf87`
 
 The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49188169317)

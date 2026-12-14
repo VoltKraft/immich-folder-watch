@@ -23,12 +23,13 @@ EXPIRY = '2021-01-01T00:02:00.0000000+00:00'
 DATABASE = 'sync-state.db'
 
 
-def populate(db, schema, entry, account):
-    """Keep the original C# catalog and replace its example records with two synthetic accounts."""
+def populate(db, schema, entry, account, same_source):
+    """Keep the original C# catalog and replace its example records with synthetic transfers."""
     assert fixture.digest(schema) == SCHEMA
     db.executescript(schema.read_text(encoding='utf-8'))
     assert db.execute('PRAGMA user_version').fetchone() == (1,)
-    source = '/tmp/retired/Photos/Archive of uploaded originals/Family camera library'
+    source = entry[1] if same_source else '/tmp/retired/Photos/Archive of uploaded originals/Family camera library'
+    owner = account[0] if same_source else HISTORY
     with db:
         for table in ('owned_albums', 'sync_timestamp_repairs', 'sync_entries', 'sync_account_status'):
             db.execute('DELETE FROM ' + table)
@@ -39,19 +40,24 @@ def populate(db, schema, entry, account):
                        strftime('Camera roll %Y-%m', 1420070400 + 420*n, 'unixepoch') AS album
                 FROM sequence
             ), names AS (
-                SELECT *, album || strftime('/%Y-%m-%d/IMG_%Y%m%d_%H%M%S',captured,'unixepoch')
-                                || printf('_%06d.jpg', n) AS relative
+                SELECT *, CASE WHEN ? THEN
+                    'Previously synchronized camera original from the summer album before selecting only JPEG images - '
+                    || strftime('IMG_%Y%m%d_%H%M%S',captured,'unixepoch') || printf('_%06d.png',n)
+                    ELSE album || strftime('/%Y-%m-%d/IMG_%Y%m%d_%H%M%S',captured,'unixepoch')
+                                || printf('_%06d.jpg', n) END AS relative
                 FROM photos
             )
             INSERT INTO sync_entries
-            SELECT ?, ?, ?, relative, relative, printf('6ad66723-f5af-4f34-963c-%012x',n), album,
+            SELECT ?, ?, ?, relative, relative, printf('6ad66723-f5af-4f34-963c-%012x',n),
+                   CASE WHEN ? THEN 'Summer' ELSE album END,
                    1048576 + (n*7919 % 8388608),
                    strftime('%Y-%m-%dT%H:%M:%S.0000000+00:00',captured,'unixepoch'), n%2, 0,
                    strftime('%Y-%m-%dT%H:%M:%S.0000000+00:00',captured+60,'unixepoch'), NULL
             FROM names
-        """, (COUNT, HISTORY, source, source))
-        db.execute('INSERT INTO sync_account_status SELECT ?, max(last_synchronized_at_utc) FROM sync_entries',
-                   (HISTORY,))
+        """, (COUNT, same_source, owner, source, source, same_source))
+        if not same_source:
+            db.execute('INSERT INTO sync_account_status SELECT ?, max(last_synchronized_at_utc) FROM sync_entries',
+                       (HISTORY,))
         db.execute('INSERT INTO sync_entries VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)', entry)
         db.execute('INSERT INTO sync_account_status VALUES (?,?)', account)
     # Exclude indexes, free space, SQLite headers, even the numeric columns from the lower bound.
@@ -59,12 +65,13 @@ def populate(db, schema, entry, account):
         SELECT sum(length(CAST(account_scope || source_path || source_key || relative_path ||
                    relative_path_key || asset_id || album_name || last_write_time_utc ||
                    last_synchronized_at_utc AS BLOB))) FROM sync_entries WHERE account_scope=?
-    """, (HISTORY,)).fetchone()
+                   AND rowid<=?
+    """, (owner, COUNT)).fetchone()
     assert size > 128 * 1024**2 and db.execute('PRAGMA freelist_count').fetchone() == (0,)
     return size
 
 
-def read_history(database, scope):
+def read_history(database, scope, same_source, *, expired_removed=False):
     """Read only a disposable copy. Hash all historical fields and row IDs in row order."""
     with tempfile.TemporaryDirectory(dir='/tmp') as tmp:
         fixture.copy_database(database, Path(tmp))
@@ -75,13 +82,28 @@ def read_history(database, scope):
             rows = db.execute('SELECT rowid,* FROM sync_entries ORDER BY rowid')
             for number in range(1, COUNT+1):
                 row = next(rows)
-                assert row[:2] == (number, HISTORY)
+                assert row[:2] == (number, scope if same_source else HISTORY)
+                if same_source:
+                    assert row[4].endswith('.png') and row[7] == 'Summer'
+                    if number == 1:
+                        folder = row[2:4]
+                    assert row[2:4] == folder
                 digest.update((repr(row) + '\n').encode('utf-8'))
-            current, = rows
-            assert current[1] == scope
-            retired, active = db.execute('SELECT rowid,* FROM sync_account_status ORDER BY rowid')
-            assert retired[1] == HISTORY and active[1] == scope
-            digest.update(repr(retired).encode('utf-8'))
+            if expired_removed:
+                assert next(rows, None) is None
+                current = None
+            else:
+                current, = rows
+                assert current[1] == scope
+            clocks = db.execute('SELECT rowid,* FROM sync_account_status ORDER BY rowid')
+            if same_source:
+                assert expired_removed or current[2:4] == folder
+                active, = clocks
+            else:
+                retired, active = clocks
+                assert retired[1] == HISTORY
+                digest.update(repr(retired).encode('utf-8'))
+            assert active[1] == scope
             for table in ('owned_albums', 'sync_timestamp_repairs'):
                 assert db.execute('SELECT count(*) FROM ' + table).fetchone() == (0,)
             return digest.hexdigest(), current, active
@@ -111,7 +133,7 @@ def seal(profile, profile_id, record, revision, size):
     return snapshot, ids, dict(sequence=seq, snapshotSha256=ids[2][-1], manifestSha256=ids[3][-1])
 
 
-def trial(home, worker, schema, peer):
+def trial(home, worker, schema, peer, same_source, previous):
     env = fixture.private_environment(home)
 
     def call(*args, draft=None):
@@ -143,13 +165,13 @@ def trial(home, worker, schema, peer):
     shutil.copyfile(seed/'active/config.yaml', donor/'config.yaml')
     source = home/DATABASE
     with closing(sqlite3.connect(source)) as db:
-        payload = populate(db, schema, entry, account)
+        payload = populate(db, schema, entry, account, same_source)
         assert db.execute('PRAGMA journal_mode=WAL').fetchone() == ('wal',)
         db.execute('PRAGMA wal_autocheckpoint=0')
         db.execute('PRAGMA synchronous=FULL')
         with db:
             assert db.execute('UPDATE sync_entries SET status=1, last_synchronized_at_utc=?, '
-                              'tombstone_expires_at_utc=? WHERE account_scope=?',
+                              'tombstone_expires_at_utc=? WHERE account_scope=? AND asset_id=\'remote-id\'',
                               (fixture.MARKED, EXPIRY, scope)).rowcount == 1
             assert db.execute('UPDATE sync_account_status SET last_successful_sync_utc=? WHERE account_scope=?',
                               (fixture.MARKED, scope)).rowcount == 1
@@ -157,9 +179,13 @@ def trial(home, worker, schema, peer):
     files = {path: identity(path) for path in donor.iterdir()}
     assert set(p.name for p in files) == {'config.yaml', DATABASE, DATABASE+'-wal', DATABASE+'-shm'}
     with closing(sqlite3.connect((donor/DATABASE).as_uri()+'?immutable=1', uri=True)) as main:
-        assert main.execute('SELECT * FROM sync_entries WHERE account_scope=?', (scope,)).fetchall() == [entry]
+        assert main.execute('SELECT * FROM sync_entries WHERE account_scope=? AND asset_id=?',
+                            (scope,'remote-id')).fetchall() == [entry]
         assert main.execute('SELECT * FROM sync_account_status WHERE account_scope=?', (scope,)).fetchall() == [account]
-    original = read_history(donor/DATABASE, scope)
+    def history(path):
+        return read_history(path, scope, same_source)
+
+    original = history(donor/DATABASE)
     assert original[1] == (COUNT+1, *entry[:10], 1, fixture.MARKED, EXPIRY)
     assert original[2][-1] == fixture.MARKED
     former = home/'former.jpg'
@@ -189,7 +215,24 @@ def trial(home, worker, schema, peer):
     draft['localization']['language'] = 'de'
     revision = call('save', draft=draft)['revision']
     assert revision != draft['revision'] and fixture.digest(database) == staged[DATABASE]['sha256']
-    assert read_history(database, scope) == original
+    assert history(database) == original
+
+    if previous:
+        run = subprocess.run([worker, 'scan'], env=env, capture_output=True, timeout=150)
+        report = json.loads(run.stdout)
+        assert run.returncode == report['failed'] == 1 and not (report['uploaded'] or report['downloaded'])
+        assert 'mapping read exceeds its resource limit' in str(report['errors']), report
+        assert not (peer.uploads or peer.trash or peer.creates or peer.renames or peer.removals)
+        assert all(identity(p) == evidence for p, evidence in files.items())
+        # The old worker seals the donor and expires the 120-second mark
+        # before failing on the large active history. The replacement has
+        # not uploaded. Require the exact mark in the first backup.
+        backup = seal(profile, draft['profileId'], record, revision, size)
+        assert history(backup[0]) == original
+        assert read_history(database, scope, same_source, expired_removed=True) == (original[0], None, original[2])
+        return dict(activeSource=True, historicalRows=COUNT, historicalTextBytes=payload,
+                    databaseBytes=size, donorPreserved=True, initialSeal=backup[2],
+                    expiredMarkRemoved=True, historicalRowsAndIdsSha256=original[0], refused=report)
 
     scans = []
     for attempt in range(2):
@@ -202,9 +245,9 @@ def trial(home, worker, schema, peer):
         assert set(donor.iterdir()) == {p for p in files if p.parent == donor}
         assert all(identity(p) == evidence for p, evidence in files.items())
         assert fixture.digest(active/'config.yaml') == revision
-        current = read_history(database, scope)
-        history, row, clock = current
-        assert history == original[0] and row[:6] == original[1][:6] and clock[:2] == original[2][:2]
+        current = history(database)
+        historical_digest, row, clock = current
+        assert historical_digest == original[0] and row[:6] == original[1][:6] and clock[:2] == original[2][:2]
         assert row[6:9] == ('local-id', 'Summer', len(fixture.flow.NEW))
         assert row[10:12] == (0, 0) and row[13] is None and row[12] > fixture.MARKED
         assert clock[-1] == report['lastSuccessfulSync'] == row[12]
@@ -212,11 +255,12 @@ def trial(home, worker, schema, peer):
         if attempt:
             assert backup == first_backup and current == first
         else:
-            assert read_history(backup[0], scope) == original
+            assert history(backup[0]) == original
             first_backup, first = backup, current
         scans.append({key: report[key] for key in ('uploaded', 'unchanged', 'failed', 'lastSuccessfulSync')})
     return dict(historicalRows=COUNT, historicalTextBytes=payload, databaseBytes=size,
-                historicalRowsAndIdsSha256=history, historyAccountClockPreserved=True,
+                historicalRowsAndIdsSha256=historical_digest,
+                **(dict(activeSource=True) if same_source else dict(historyAccountClockPreserved=True)),
                 donorWalBytes=(donor/(DATABASE+'-wal')).stat().st_size, donorPreserved=True,
                 receiptSha256=files[claim][-1], stagedSha256=staged[DATABASE]['sha256'], configSha256=revision,
                 initialSeal=backup[2], initialRowsAndIdsMatched=True, identitiesPreserved=True,
@@ -228,12 +272,16 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('worker', type=Path)
     parser.add_argument('schema', type=Path, help='Pinned legacy/linux/sqlite/sensitive.sql fixture')
+    parser.add_argument('--active', action='store_true', help='use excluded PNGs on the active source and account')
+    parser.add_argument('--previous', action='store_true', help='require the previous active-history failure')
     args = parser.parse_args()
+    if args.previous and not args.active:
+        parser.error('--previous requires --active')
     if not __debug__ or {name for _, name in socket.if_nameindex()} != {'lo'}:
         parser.error('Require a private loopback-only namespace and enabled assertions.')
     worker = args.worker.resolve(strict=True)
     with tempfile.TemporaryDirectory(dir='/tmp') as tmp, fixture.album_peer() as peer:
-        evidence = trial(Path(tmp), worker, args.schema.resolve(strict=True), peer)
+        evidence = trial(Path(tmp), worker, args.schema.resolve(strict=True), peer, args.active, args.previous)
     print(json.dumps(dict(workerSha256=fixture.digest(worker), schemaSha256=SCHEMA, **evidence), indent=2))
 
 
