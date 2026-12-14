@@ -366,8 +366,12 @@ rechecks the original process, foreground window, pointer and UI Automation
 bounds. If the editor stays in the background after sign-in, the observer
 can ask the shell once per action to activate the original process by ID.
 After eight foreground refusals it can also request one switch to
-the original window on the active console. Neither request proves
-focus. The observer repeats the ownership and foreground checks before
+the original window on the active console. Before the first action only,
+after 12, 24 and 48 consecutive refusals, it can ask UI Automation for
+focus on the unique visible **Folders** or **Connection** button in that
+window. It checks the button's name, role, owner and keyboard availability.
+None of these requests proves focus. The observer discards the old control
+and repeats the ownership, foreground and control checks before
 input, including keyboard events. Keep the action number, foreground
 category and activation results if the original editor remains unavailable.
 A missing target after 120 attempts or 18 seconds of retries fails

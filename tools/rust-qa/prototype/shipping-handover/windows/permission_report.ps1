@@ -76,12 +76,41 @@ function Read-Target([string]$name,[string]$kind,[bool]$exact){
     }
     if($match.Enabled){return $match}
 }
+function Request-EditorFocus([string]$name){
+    if($name -cnotin @('Folders','Connection')){return 'unavailable'}
+    Assert-Editor
+    try {
+        $root=[Windows.Automation.AutomationElement]::FromHandle($editorWindow)
+        $state=$root.Current
+        if($state.ProcessId -ne $identity.Id -or $state.NativeWindowHandle -ne $editorWindow.ToInt64() -or
+           $state.IsOffscreen -or -not $state.IsEnabled){return 'unavailable'}
+        $match=$null
+        foreach($node in $root.FindAll([Windows.Automation.TreeScope]::Descendants,[Windows.Automation.Condition]::TrueCondition)){
+            $s=$node.Current
+            if($s.ProcessId -ne $identity.Id -or $s.IsOffscreen -or $s.Name -cne $name -or
+               $s.ControlType.ProgrammaticName -cne 'ControlType.Button'){continue}
+            if($match){return 'ambiguous'}
+            $match=$node
+        }
+        if(-not $match){return 'missing'}
+        $state=$match.Current
+        if($state.ProcessId -ne $identity.Id -or $state.IsOffscreen -or -not $state.IsEnabled -or
+           $state.Name -cne $name -or $state.ControlType.ProgrammaticName -cne 'ControlType.Button' -or
+           -not $state.IsKeyboardFocusable){return 'changed'}
+        Assert-Editor
+        $null=$match.SetFocus()
+        return 'requested'
+    }catch [Windows.Automation.ElementNotAvailableException]{return 'stale'}
+    catch [InvalidOperationException]{return 'refused'}
+}
 # Override the host helper for this observer so Type-Key uses the same guarded click.
 function Click-Control([string]$name,[string]$kind='any',[switch]$Exact,[int]$delta=0){
     $timer=[Diagnostics.Stopwatch]::StartNew()
     $script:actionNumber++
     $activate='untried'
     $switchRequest='untried'
+    $focusRequest='untried'
+    $nextFocus=12
     $accepted=0
     $background=0
     $scroll=$kind -eq 'Wheel'
@@ -97,6 +126,11 @@ function Click-Control([string]$name,[string]$kind='any',[switch]$Exact,[int]$de
                 $activate=[string]$activation.AppActivate($identity.Id)
             }elseif($background -ge 8 -and $switchRequest -eq 'untried'){
                 $switchRequest=[PermissionWindow]::RequestSwitch($editorWindow,$identity.Id,$editorSession)
+            }elseif($script:actionNumber -eq 1 -and $background -ge $nextFocus -and $nextFocus -le 48){
+                # Ask UI Automation to focus the intended control. Only the next
+                # foreground check can admit an action, with a newly read target.
+                $focusRequest=Request-EditorFocus $name
+                $nextFocus*=2
             }else{
                 if([PermissionWindow]::SetForegroundWindow($editorWindow)){$accepted++}
             }
@@ -129,7 +163,7 @@ function Click-Control([string]$name,[string]$kind='any',[switch]$Exact,[int]$de
         }catch [Windows.Automation.ElementNotAvailableException]{}
     }
     $owner=[PermissionWindow]::FocusOwner($editorWindow,$identity.Id,$PID)
-    throw "No safe $kind target in $phase ($reason) action=$script:actionNumber owner=$owner background=$background accepted=$accepted activate=$activate switch=$switchRequest"
+    throw "No safe $kind target in $phase ($reason) action=$script:actionNumber owner=$owner background=$background accepted=$accepted activate=$activate switch=$switchRequest focus=$focusRequest"
 }
 function Wheel([int]$delta){
     Click-Control '' 'Wheel' -delta $delta

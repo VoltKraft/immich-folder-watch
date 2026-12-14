@@ -174,7 +174,16 @@ $proc | Add-Member ScriptMethod Refresh {}
 $node=[pscustomobject]@{Current=@{ProcessId=7;Name='Apply';IsOffscreen=$false;IsEnabled=$true
     ControlType=@{ProgrammaticName='ControlType.Button'}
     BoundingRectangle=@{Left=0;Top=10;Width=20;Height=10}}}
-$root=[pscustomobject]@{Current=@{ProcessId=7;BoundingRectangle=$node.Current.BoundingRectangle}}
+$node.Current.IsKeyboardFocusable=$true
+$node | Add-Member NoteProperty Requests 0
+$node | Add-Member NoteProperty Allow $false
+$node | Add-Member ScriptMethod SetFocus {
+    $this.Requests++
+    if($this.Allow){[NativeEditor]::Focus=$editorWindow}
+    return $true
+}
+$root=[pscustomobject]@{Current=@{ProcessId=7;NativeWindowHandle=11;IsEnabled=$true;IsOffscreen=$false
+    BoundingRectangle=$node.Current.BoundingRectangle}}
 $root | Add-Member ScriptMethod FindAll {return $node}
 [Windows.Automation.AutomationElement]::Root=$root
 [NativeEditor]::UnderCursor=$editorWindow
@@ -238,6 +247,34 @@ Wheel -240
 if([PermissionWindow]::Switches -ne 3 -or -not [NativeEditor]::Active(7)){throw 'Did not switch to the exact editor'}
 if([NativeEditor]::Scroll -ne -240){throw 'Wrong scroll'}
 if([NativeEditor]::Clicks -ne 1 -or [NativeEditor]::LastX -ne 60){throw 'Wrong target'}
+[NativeEditor]::Focus=[IntPtr]12
+[PermissionWindow]::SwitchAllowed=$false
+$node.Current.Name='Folders'
+$root.Current.NativeWindowHandle=12
+if((Request-EditorFocus Folders) -ne 'unavailable'){throw 'Focused another root'}
+$root.Current.NativeWindowHandle=11
+$node.Current.IsOffscreen=$true
+if((Request-EditorFocus Folders) -ne 'missing'){throw 'Focused an invisible control'}
+$node.Current.IsOffscreen=$false
+$node.Current.ProcessId=8
+if((Request-EditorFocus Folders) -ne 'missing'){throw 'Focused a foreign control'}
+$node.Current.ProcessId=7
+$node.Current.IsKeyboardFocusable=$false
+if((Request-EditorFocus Folders) -ne 'changed'){throw 'Focused a non-focusable control'}
+$node.Current.IsKeyboardFocusable=$true
+$root | Add-Member -Force ScriptMethod FindAll {return @($node,$node)}
+if((Request-EditorFocus Folders) -ne 'ambiguous'){throw 'Focused an ambiguous control'}
+$root | Add-Member -Force ScriptMethod FindAll {return $node}
+if($node.Requests){throw 'Unexpected focus request'}
+$script:actionNumber=0
+try {Click-Control Folders;throw 'Accepted focus response without foreground'}
+catch {if(-not $_.Exception.Message.Contains('focus=requested')){throw}}
+if($node.Requests -ne 3 -or [NativeEditor]::Clicks -ne 1){throw 'Unsafe focus fallback'}
+$script:actionNumber=0
+$node.Allow=$true
+Click-Control Folders
+if($node.Requests -ne 4 -or [NativeEditor]::Clicks -ne 2 -or
+   -not [NativeEditor]::Foreground(7,$editorWindow)){throw 'Did not verify the editor after requesting focus'}
 """
         with tempfile.TemporaryDirectory() as name:
             mock = Path(name) / 'mock.ps1'

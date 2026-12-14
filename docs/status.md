@@ -12850,6 +12850,63 @@ the separately compiled migration helper handled the candidate update.
 | `signed-second-01/inputs.json` | `238099743d4155b67cb15c89a18c793e08381797d2190126fcf7f58fcdcef9c2` |
 | `signed-second-01/result.json` | `bfa81285c701dc50a889b5ff69a9d32ccaccc4b44a7fe270040601dd5417d072` |
 
+### Local Flatpak installation at 00ef48f4
+
+The x64 Flatpak passed both writer cases, a single-folder installation,
+portal repair, update, trash, undo, both history modes and both interrupted
+repairs. The transfer trials used private Immich 3.4.2 with synthetic files.
+The update and trash trials covered six and ten sessions respectively.
+Both retained the rollback files. The trash trial kept its deletion record.
+Every installation trial that uninstalled the package retained profile data.
+
+An interrupted launch of the first repair fixture ended before the editor
+session. Its private containers, network and volumes were removed and
+verified absent. Only the fresh `flatpak-repair-02` counted. All eleven
+candidate input and result pairs matched their checksums. The separate
+login control used `f0659bae`. Its update to `00ef48f4` passed the
+two-profile login check.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `flatpak-01.sha256` | `5fbdc51b2f2b840b45312c5f5320334e775038ded2988f02036f48a89b7bb2bd` |
+| `flatpak-login-control-01/result.json` | `9f803ed8d5a4e69edec7e2fd87343ab479cc2e014983cb0c621f3021b006988a` |
+| `flatpak-login-01/inputs.json` | `ff5362dc769645c702773e9c7c3fb445a4d6f457b3e25e3cd1694c494b8571f6` |
+| `flatpak-login-01/result.json` | `20ab8bdfbb83993720cfe478450feece0bb84cefc6ef8b194217d839be96d85a` |
+
+### Windows permission focus at 00ef48f4
+
+The `win-three-01` standard account exercised all three folder modes
+against private Immich 3.4.2. The server recorded three uploads and two
+downloads and checked the initial, paused, resumed, live, stopped and
+restart phases. The relocated portable editor reopened five mappings
+after a new Windows sign-in. Job Notebook, the log target, connection
+details, build language and tray restart passed. The host confirmed
+normal shutdown and removal of the encrypted disk, key and scratch area.
+The test containers, volumes and network were removed.
+
+The combined result failed. Before the first **Folders** click of the
+optional permission check, a different window still had focus after
+114 background observations. Neither process activation nor the request
+to switch windows established foreground ownership. No input was sent.
+The [observer](../tools/rust-qa/windows-local/desktop-connection/README.md#updating-the-portable-directory-with-login-startup-enabled)
+now asks UI Automation for focus on the original editor's unique, visible,
+enabled and focusable navigation button. It still requires a separate
+foreground check and a fresh control lookup before input. Repeat the
+combined trial on a new guest with the same package. The updated host
+suite ran 186 cases with one skip and the Windows handover suite
+passed all 76. The focus substitute checks the exact target and rejects
+ambiguous, foreign, invisible and non-focusable controls. A focus
+request without ownership still produces no click.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-three-01/installation.json` | `7d54e0a342a1d5c8772d36f8110d1b5ecabbcda58b9a8ed4843f5fb80a3cb72b` |
+| `win-three-01/portable-signin.json` | `3a9c6d77c53ef5b04ca04e84d30df14fca90f6325e2f82500c9fe9dd2b77f70c` |
+| `win-three-01/immich/attempt-1/server.json` | `511440b5af625c341fd1af771d38d4ee5fc144897985e3b2c270374c26583720` |
+| `win-three-01/immich/attempt-1/cleanup.json` | `09b8f74da99cdab6ec6a7dd6cf63691e093d81671465c885d19ff3ff20f0c357` |
+| `win-three-01/cleanup-permissions-failure.json` | `d7ea581f2cda10a569e701e754c0f7b5b9fc0771efd4b8947a7d23708bae5b06` |
+| `win-three-01/tray-restart.json` | `87fa8bf7c5c2ca2d16a5c38359df1353f53e182ed5e88bb339eca2420c249532` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`
