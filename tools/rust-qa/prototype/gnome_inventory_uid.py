@@ -22,9 +22,12 @@ SCRIPTS = ("gnome_inventory_uid.py", "gnome_desktop.py", "gnome_scan.py", "gnome
            "worker_flow.py", "native_watch.py", "upload_new_final_inventory.py", "upload_new_stop.py")
 SCOPE = ("--new-folder-scope", "root")
 DELETION = ("--large-deletion", "trash")
+BATCH = ("--upload-batch-interval",)
 EXTRA_SCRIPTS = {
     (): (),
     SCOPE: ("gnome_folder_scope.py", "gnome_logs.py", "accepted_clock.py"),
+    BATCH: ("gnome_upload_queue_order.py", "upload_batch_interval.py",
+            "upload_queue_order.py", "overlapping_uploads.py"),
     DELETION: ("gnome_large_deletion.py", "large_folder_deletion.py", "large_folder_moves.py",
                "gnome_logs.py", "accepted_clock.py"),
 }
@@ -131,6 +134,9 @@ def inside(preflight, case=()):
         import gnome_folder_scope
     elif case == DELETION:
         import gnome_large_deletion
+    elif case == BATCH:
+        import gnome_upload_queue_order
+        import upload_batch_interval
     if not preflight:
         output = Path("/tmp/observation")
         flags = case or ("--check-final-inventory",)
@@ -156,6 +162,24 @@ def verify(result, inputs):
             or result["uploadsBeforeRestart"] != 0 or result["matchingUploadsAfterTwoStarts"] != 1
             or result["soleMapping"] != [["arrival.jpg", "synthetic-photo-id", 0, 0]]):
         raise ValueError("Unexpected final inventory result")
+
+
+def verify_batch(result, inputs):
+    """Keep admission, HTTP dispatch and the five restarted mappings distinct."""
+    expected = {name: inputs[name] for name in (EDITOR, WORKER)}
+    batch = result["trials"]["batch-interval"]
+    sessions = result["sessions"]
+    automatic = [item["name"] for item in batch["uploads"][:-1]]
+    if (result["executableSha256"] != expected or result["session"] != "wayland"
+            or len(sessions) != 2 or any(len({s[k] for s in sessions}) != 2 for k in ("editorPid", "watcherPid"))
+            or batch["previous"] or not batch["firstFromLaunch"] >= 15.5
+            or not 0 <= batch["fullAfterFirst"] < 15 or not batch["nextPartialFromFull"] >= 15.5
+            or any(batch[k]["pending"] != 1 for k in ("firstQueue", "nextQueue"))
+            or not 0 <= batch["manualScanSeconds"] < 8
+            or len(batch["restartRows"]) != 5 or len(batch["uploads"]) != 6 or len(set(automatic)) != 5
+            or {row[1] for row in batch["restartRows"]} != set(automatic) or "manual-scan.jpg" in automatic
+            or batch["uploads"][-1]["name"] != "manual-scan.jpg"):
+        raise ValueError("Unexpected upload batch result")
 
 
 def verify_scope(result, inputs):
@@ -207,7 +231,7 @@ def run(exe, output, preflight, case=()):
             save("failure.json", report["failure"])
             raise RuntimeError(f"GNOME inventory failed at {report['failure']['frames']}")
         if not preflight:
-            check = {(): verify, SCOPE: verify_scope, DELETION: verify_deletion}[case]
+            check = {(): verify, SCOPE: verify_scope, DELETION: verify_deletion, BATCH: verify_batch}[case]
             check(report["result"], receipt["inputs"])
             save("result.json", report["result"])
 
@@ -223,6 +247,13 @@ if __name__ == "__main__":
         cases = parser.add_mutually_exclusive_group()
         cases.add_argument("--large-deletion", choices=["trash"], help="Check unlink of the 257th photo")
         cases.add_argument("--new-folder-scope", choices=["root"], help="Check the default folder and explicit opt-in")
+        cases.add_argument("--upload-batch-interval", action="store_true", help="Check partial and full upload batches")
         options = parser.parse_args()
-        case = DELETION if options.large_deletion else SCOPE if options.new_folder_scope else ()
+        case = ()
+        if options.large_deletion:
+            case = DELETION
+        elif options.new_folder_scope:
+            case = SCOPE
+        elif options.upload_batch_interval:
+            case = BATCH
         run(options.exe, options.output, options.preflight, case)

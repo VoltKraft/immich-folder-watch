@@ -10839,6 +10839,41 @@ ran on a separate disk.
 | `win-msi-standalone-01/native-com1-result.json` | `6e2724b29f911eb62ae12f075db14a75cc198759c54967c32d7e2af4fda67f4a` |
 | `win-msi-standalone-01/installation.json` | `3325a94c6f3fb6dd1363f127d052cd12d433636c16156e3d1db7b8f5f8039a20` |
 
+### GNOME editor and upload interval at edbe2024
+
+Seventeen private GNOME trials passed. They covered separated filter
+entry, a saved key, seven Berlin timestamps across both clock changes,
+a pending upload after reordering filters, two missing album cases,
+duplicate names and titles, overlapping uploads, three folder removal
+outcomes, membership removal, two space reserve cases, queued uploads
+in both directions and deletion beside an independent inbox.
+The date check made no repeat original requests. The reserve checks
+covered English and German and a second volume.
+
+Two additional import trials matched the same desktop and worker.
+The retired synthetic profile kept its three mappings and account
+clock during key display and replacement. The exclusion trial retained
+all local file identities, uploaded two originals, excluded four and
+reopened three rows including the original .NET entry.
+
+The [separate UID batch trial](../tools/rust-qa/prototype/gnome-inventory-uid.md#observe-the-upload-batch-interval)
+passed twice. The second run checked both pending counts and the
+five automatic upload names against the reopened mappings. Overview
+showed one pending photo with zero and then four unchanged. With
+a 16-second interval, the first upload arrived 16.710 seconds after
+launch. The full batch finished 4.004 seconds later. The next partial
+batch waited 16.016 seconds. The sixth original belonged to a separate
+manual scan after restart, which took 0.782 seconds. Eleven launcher
+tests passed. These private desktop checks do not measure idle costs.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `gnome-local-01.sha256` | `0d4a7b18409463250eb9f506e3403be38a3c8117eef98d8dee15a5344e7ba474` |
+| `gnome-key-import-01/result.json` | `91ca4916092727cce2e9ef6b1f9f9ae4e05393276302a6482ddc77984ffaf416` |
+| `gnome-exclusions-01/result.json` | `b0c5bd9a6ab9ef06d87d97ba903901d0851f23b3de52986fa9aace1ee96b1cad` |
+| `gnome-uid-batch-run-02/inputs.json` | `596b291059955c1edb4ca961484f4ca6ae68f6b68905595f3a1a9ca00034f7e6` |
+| `gnome-uid-batch-run-02/result.json` | `c4b158e3ff0ce1db6b1867c5b7e2fd8bf6326a7fd309f107a9f1eb4f24ac65a1` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

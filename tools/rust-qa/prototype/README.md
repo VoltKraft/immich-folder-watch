@@ -236,8 +236,8 @@ the same inputs as [the overlapping upload trial](overlapping_uploads.py).
 On GNOME, run `gnome_desktop.py --exe DESKTOP --upload-batch-interval
 --output DIRECTORY` to observe the pending counts in Overview. The
 test needs a native file watch for its early full-batch measurement.
-If the host account has reached its inotify quota, run the private GNOME
-session under another unprivileged user with a free watch.
+If the host account has reached its inotify quota, run the
+[private batch trial under a separate UID](gnome-inventory-uid.md#observe-the-upload-batch-interval).
 The separate native watch trial uses a batch size of one so it can measure
 how quickly a file event wakes the worker.
 

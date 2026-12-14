@@ -57,6 +57,26 @@ when present. Repeat with a new output directory after addressing the cause.
 Keep this software-rendered result separate from measurements on an idle
 desktop and from physical display or login checks.
 
+## Observe the upload batch interval
+
+The [batch observer](gnome_upload_queue_order.py) needs a native watch
+to measure the full batch before the next periodic scan. Run the
+ordinary packaged editor against the loopback peer under UID 65532.
+
+```sh
+python3 -IB "$qa/gnome_inventory_uid.py" --exe "$bin/immich-folder-watch" \
+  --upload-batch-interval --preflight --output "$checks/batch-preflight"
+python3 -IB "$qa/gnome_inventory_uid.py" --exe "$bin/immich-folder-watch" \
+  --upload-batch-interval --output "$checks/batch-uid"
+```
+
+In `result.json`, check the two Overview readings with one pending
+photo. The first photo waits for the configured 16-second interval.
+The next three fill a batch and transfer early. The next partial batch
+waits for the interval again. Require the same five mappings in the
+second session with no repeated upload. The sixth upload is a separate
+manual scan after the editor exits.
+
 ## Remove the 257th photo
 
 The [ordinary GNOME deletion observer](gnome_large_deletion.py)

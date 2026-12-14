@@ -129,6 +129,24 @@ class GnomeInventoryUidTests(unittest.TestCase):
                 trial.verify_scope(result | change, self.hashes)
 
 
+    def test_batch_requires_two_watchers_and_separates_manual_scan(self):
+        sessions = [dict(editorPid=10, watcherPid=11), dict(editorPid=20, watcherPid=21)]
+        batch = dict(previous=False, firstFromLaunch=16, fullAfterFirst=4, nextPartialFromFull=16,
+                     firstQueue=dict(pending=1), nextQueue=dict(pending=1),
+                     manualScanSeconds=1, restartRows=[[n, f"{n}.jpg"] for n in range(5)],
+                     uploads=[dict(name=f"{n}.jpg") for n in range(5)] + [dict(name="manual-scan.jpg")])
+        report = dict(executableSha256={n: self.hashes[n] for n in (trial.EDITOR, trial.WORKER)},
+                      session="wayland", sessions=sessions, trials={"batch-interval": batch})
+        trial.verify_batch(report, self.hashes)
+        for field, value in (("firstFromLaunch", 2), ("nextPartialFromFull", 3), ("fullAfterFirst", 16),
+                             ("manualScanSeconds", 16), ("uploads", batch["uploads"][:-1]),
+                             ("nextQueue", dict(pending=0)),
+                             ("restartRows", [[n, "manual-scan.jpg"] for n in range(5)])):
+            with self.subTest(field=field), patch.dict(batch, {field: value}), self.assertRaises(ValueError):
+                trial.verify_batch(report, self.hashes)
+        with patch.dict(sessions[1], watcherPid=11), self.assertRaises(ValueError):
+            trial.verify_batch(report, self.hashes)
+
     def test_deletion_stages_and_runs_the_unmodified_desktop_observer(self):
         area = self.root / "private"
         area.mkdir()
