@@ -207,11 +207,14 @@ def replacement_result(worker):
         published = kind in replacements.MIRRORS
         albums = ['summer', 'winter'] if published else ['winter']
         seed = dict(clock=stamp(0), rows=[row('remote-id', 'Summer', 0, 160, status=int(kind != 'retained'))])
-        if kind == 'unlisted-tick':
+        if kind in replacements.TICK:
             seed['rows'][0]['expires'] = '2026-01-02T00:02:00.0000001+00:00'
         case = dict(kind=kind, order=order, initial=seed, listed=albums, donorRetained=True, fixturesRemoved=True)
         case['winterInitially'] = [] if kind.startswith('unlisted') or kind == 'published' else [
             'remote-id' if published else 'winter-id']
+        if kind in replacements.LIBRARY:
+            case.update(listed=[None, 'summer', 'winter'], winterInitially=[], albumName='',
+                        excluded=['y.jpg'], previousInTrash=True)
         if kind != 'vacant':
             case['edited'] = case['preserved'] = [2, 45, 1, 200, 160, replacements.LOCAL]
         if kind in replacements.OCCUPIED:
@@ -689,6 +692,21 @@ class Unlink(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError, 'replacement evidence'):
                         install.validate_result(inputs, desktop, result)
                     result['replacements'] = replacement_result(worker)
+                    original = result['replacements']['cases']
+                    result['replacements']['cases'] = original[:16]
+                    with self.assertRaisesRegex(ValueError, 'Incomplete replacement evidence'):
+                        install.validate_result(inputs, desktop, result)
+                    previous_revision, previous_hash = trial.PREVIOUS_REPLACEMENT
+                    for observer in (previous_hash, '8'*64):
+                        files['ntfs_replacements.py'] = observer
+                        for record in (inputs, result):
+                            record['unlinkWorkspace']['replacementSha256'] = observer
+                        if observer == previous_hash and revision == previous_revision:
+                            install.validate_result(inputs, desktop, result)
+                        else:
+                            with self.assertRaisesRegex(ValueError, 'Incomplete replacement evidence'):
+                                install.validate_result(inputs, desktop, result)
+                    result['replacements']['cases'] = original
                     for script in (*trial.REPLACEMENT_INPUTS, 'ntfs_replacements.py'):
                         expected = files[script]
                         files[script] = '0'*64
@@ -869,6 +887,34 @@ class Unlink(unittest.TestCase):
             change(damaged)
             with self.assertRaises(ValueError):
                 replacements.verify(damaged, worker)
+
+    def test_whole_library_switch_protects_the_edit_and_requires_one_conflict_on_each_start(self):
+        worker = '3'*64
+        result = replacement_result(worker)
+        cases = result['cases'][16:]
+        self.assertEqual([(c['kind'], c['order']) for c in cases], [
+            (kind, order) for kind in ('library-expired', 'library-tick')
+            for order in (['Library', 'Inbox'], ['Inbox', 'Library'])])
+        for case in cases:
+            for change in (
+                lambda c: c.update(albumName='Winter'),
+                lambda c: c.update(excluded=[]),
+                lambda c: c.update(previousInTrash=False),
+                lambda c: c.update(listed=['summer', 'winter']),
+                lambda c: c.update(started=c['initial']['clock']),
+                lambda c: c['initial']['rows'][0].update(expires='2026-01-02T00:02:00.0000002+00:00'),
+                lambda c: c['after'].update(rows=[]),
+                lambda c: c['reopened']['rows'][0].update(rowId=2),
+                lambda c: c['mutations'].append(['POST', 'x.jpg', replacements.LOCAL]),
+                lambda c: c['scan'].update(failed=0, errors=[], syncError=None),
+                lambda c: c['restart'].update(failed=2),
+                lambda c: c.update(cleanup=[replacements.LOCAL]),
+                lambda c: c['preserved'].__setitem__(1, 182),
+            ):
+                damaged = json.loads(json.dumps(case))
+                change(damaged)
+                with self.assertRaises(ValueError):
+                    replacements.verify_case(damaged, case['kind'], case['order'])
 
     def test_only_the_replacement_observer_gets_a_larger_ntfs_result(self):
         self.assertIn('11ed12c49f9b434a25fca8cc064bcd7b6e5c44b5', trial.REPLACEMENT_REVISIONS)

@@ -503,7 +503,9 @@ impl UploadWorker {
         let mut sources: HashMap<String, HashSet<String>> = HashMap::new();
         for source in &runtime.settings().watch.sources {
             let albums = sources.entry(source.path.clone()).or_default();
-            if source.sync_mode() == "sync" && !source.album_name().is_empty() {
+            // An empty album selects the library root. It is still a sync
+            // destination and can contain a previous named album's original.
+            if source.sync_mode() == "sync" {
                 albums.insert(source.album_name().to_owned());
             }
         }
@@ -525,7 +527,7 @@ impl UploadWorker {
             // that other album need not span exactly 120 seconds.
             let previous_album = !albums.contains(&row.album_name);
             !albums.is_empty()
-                && (previous_album || legacy)
+                && (previous_album || (legacy && !row.album_name.is_empty()))
                 && media_root(Path::new(root))
                     .and_then(|dir| dir.entry_present(name))
                     .unwrap_or(true)

@@ -21,13 +21,17 @@ REMOTE = '6451bd60a1becd1a464ec76f3e404718e7c452c794cb28c095d7703c39cb01c8'
 LOCAL = '8a4623aa0478850c56548be91ddb96e4f6ccb1789064ff3a5777940792c0b014'
 WINTER = '9e33fe6dae1083fc5ad55c358ea40e464b9593e0434f2bc4c3bfedf7330c6862'
 INDEPENDENT = '0f25f58ea504b41fb91d10b3df98d12bccea391c72a9c52acf5ec36ac85e7efa'
-EXPIRED = ('unlisted-expired', 'unlisted-tick')
+LIBRARY = ('library-expired', 'library-tick')
+EXPIRED = ('unlisted-expired', 'unlisted-tick', *LIBRARY)
+TICK = ('unlisted-tick', 'library-tick')
 CONFLICTS = ('retained', *EXPIRED)
-OCCUPIED = ('retained', 'marked', 'unlisted-live', *EXPIRED)
+NAMED = ('retained', 'marked', 'unlisted-live', 'unlisted-expired', 'unlisted-tick')
+OCCUPIED = (*NAMED, *LIBRARY)
 MIRRORS = ('published', 'listed')
-CASES = [(kind, order) for kind in (*OCCUPIED, 'vacant')
-         for order in (['Winter', 'Inbox'], ['Inbox', 'Winter'])]
-CASES.extend((kind, order) for kind in MIRRORS for order in (['Summer', 'Winter'], ['Winter', 'Summer']))
+PREVIOUS_CASES = [(kind, order) for kind in (*NAMED, 'vacant')
+                  for order in (['Winter', 'Inbox'], ['Inbox', 'Winter'])]
+PREVIOUS_CASES.extend((kind, order) for kind in MIRRORS for order in (['Summer', 'Winter'], ['Winter', 'Summer']))
+CASES = PREVIOUS_CASES + [(kind, order) for kind in LIBRARY for order in (['Library', 'Inbox'], ['Inbox', 'Library'])]
 
 
 def require(condition, message):
@@ -109,9 +113,12 @@ def watch_expiry(worker, env, watch, peer, state, target, expiry, kind):
 
 def trial(root, worker, env, restart, donor, destination, created, peer, albums, media, watch, kind, order):
     mirrors = kind in MIRRORS
+    library = kind in LIBRARY
     seed, config = root/'seed', root/'config'
     roots = {'Summer': root/'Summer' if mirrors else root/'inbox/Winter',
              'Winter': root/'Winter' if mirrors else root/'inbox/Winter', 'Inbox': root/'inbox'}
+    if library:
+        roots['Library'] = roots['Summer']
     for key in order:
         roots[key].mkdir(parents=True, exist_ok=True)
     source, target, former = roots['Summer']/'x.jpg', roots['Winter']/'x.jpg', root/'former.jpg'
@@ -131,6 +138,9 @@ def trial(root, worker, env, restart, donor, destination, created, peer, albums,
     options = {name: dict(path=str(path), mode='uploadAll' if name == 'Inbox' else 'sync',
                           albumName='' if name == 'Inbox' else name, includeSubdirectories=True,
                           deleteAfterUpload=name == 'Inbox', extensions=['.jpg']) for name, path in roots.items()}
+    if library:
+        # The independent upload becomes an unassigned asset. Do not mirror it back into the nested folder.
+        options['Library'].update(albumName='', excludeFileNames=[y.name])
     call(seed, 'save', draft=dict(draft, sources=[options[s] for s in (order if mirrors else ['Summer'])]))
     first, = call(seed, 'scan')
     require(first['downloaded'] == 1 and not first['failed'] and not peer.mutations
@@ -145,7 +155,7 @@ def trial(root, worker, env, restart, donor, destination, created, peer, albums,
     expiry = now() + timedelta(seconds=remaining)
     if kind != 'retained':
         mark, expires = (t.strftime('%Y-%m-%dT%H:%M:%S.%f0+00:00') for t in (expiry - timedelta(seconds=120), expiry))
-        if kind == 'unlisted-tick':
+        if kind in TICK:
             # The shipping worker samples UTC twice. Preserve the seventh fractional digit.
             expires = expiry.strftime('%Y-%m-%dT%H:%M:%S.%f1+00:00')
         with closing(sqlite3.connect(donor/'sync-state.db')) as db, db:
@@ -170,7 +180,7 @@ def trial(root, worker, env, restart, donor, destination, created, peer, albums,
     created[destination] = info
     database = destination/'active/sync-state.db'
     current, = call(None, 'describe')
-    actual = [{k: s.get(k) for k in options['Summer']} for s in current['sources']]
+    actual = [{k: s.get(k) for k in expected} for s, expected in zip(current['sources'], sources, strict=True)]
     require(actual == sources and restart['rows'](database, complete=True) == original,
             'The selected import changed the sources or initial rows.')
 
@@ -186,9 +196,11 @@ def trial(root, worker, env, restart, donor, destination, created, peer, albums,
         peer.assets[OLD]['album'] = 'winter' if kind == 'listed' else None
         peer.allowed_uploads = {'x.jpg': (local, 'summer')}
     else:
-        if not kind.startswith('unlisted-'):
+        if library:
+            peer.assets[OLD].update(album=None, trashed=True)
+        elif not kind.startswith('unlisted-'):
             peer.assets[OTHER] = dict(albums['photo']('winter', target.name, OTHER), bytes=winter)
-        peer.allowed_uploads = {'x.jpg': (local, 'winter'), 'y.jpg': (independent, None)}
+        peer.allowed_uploads = {'x.jpg': (local, None if library else 'winter'), 'y.jpg': (independent, None)}
     result['winterInitially'] = [key for key, row in peer.assets.items() if row['album'] == 'winter']
     if kind != 'vacant':
         source.write_bytes(local)
@@ -199,6 +211,10 @@ def trial(root, worker, env, restart, donor, destination, created, peer, albums,
         # One deliberate conflict has a scan report on stdout and exits with status 1.
         def scan():
             run = subprocess.run([worker, 'scan'], cwd=root, env=env, input=b'', capture_output=True, timeout=40)
+            if library:
+                require(source.is_file() and identity(source) == result['edited']
+                        and peer.mutations == [['POST', y.name, INDEPENDENT]],
+                        'Whole-library switch changed the disputed file or uploaded more than the inbox photo.')
             require(key.encode() not in run.stdout + run.stderr
                     and run.returncode == int(kind in CONFLICTS),
                     'Unexpected disputed scan outcome.')
@@ -209,6 +225,10 @@ def trial(root, worker, env, restart, donor, destination, created, peer, albums,
                 'Missing independent upload or cleanup.')
         require(identity(source) == result['edited'], 'The first scan changed the disputed file.')
         result.update(restart=scan(), reopened=state(), finished=now().isoformat(), cleanup=peer.cleanup)
+        if library:
+            child, = [s for s in actual if s['mode'] == 'sync']
+            result.update(albumName=child['albumName'], excluded=child['excludeFileNames'],
+                          previousInTrash=peer.assets[OLD]['trashed'])
     else:
         result.update(watch_expiry(worker, env, watch, peer, state, target, expiry, kind))
         result['file'] = identity(target)
@@ -224,7 +244,8 @@ def trial(root, worker, env, restart, donor, destination, created, peer, albums,
             and restart['inventory'](donor, saved['files'], modified=True) == saved,
             'Old media or donor changed.')
     result.update(mutations=peer.mutations, originals=peer.originals, requests=peer.requests,
-                  listed=sorted({key for event, key in peer.events if event == 'list'}), donorRetained=True)
+                  listed=sorted({key for event, key in peer.events if event == 'list'}, key=lambda key: key or ''),
+                  donorRetained=True)
     return result
 
 
@@ -315,6 +336,10 @@ def verify_case(case, kind, order):
     mirrors = kind in MIRRORS
     albums = ['summer', 'winter'] if mirrors else ['winter']
     advertised = [] if kind.startswith('unlisted-') or kind == 'published' else [OLD if mirrors else OTHER]
+    if kind in LIBRARY:
+        albums, advertised = [None, 'summer', 'winter'], []
+        require(case['albumName'] == '' and case['excluded'] == ['y.jpg'] and case['previousInTrash'] is True,
+                'Expected a whole-library mirror, excluded inbox photo and trashed former ID.')
     initial, after = case['initial'], case['after']
     old, = initial['rows']
     marked, clock = timestamp(initial['clock']), timestamp(after['clock'])
@@ -326,7 +351,7 @@ def verify_case(case, kind, order):
     expiry = timestamp(old['expires']) if kind != 'retained' else None
     if expiry:
         # datetime truncates the seventh fractional digit. Compare both exact .NET strings.
-        fraction = '1' if kind == 'unlisted-tick' else '0'
+        fraction = '1' if kind in TICK else '0'
         require(initial['clock'] == marked.strftime('%Y-%m-%dT%H:%M:%S.%f0+00:00')
                 and old['expires'] == (marked + timedelta(seconds=120)).strftime(
                     '%Y-%m-%dT%H:%M:%S.%f'+fraction+'+00:00'), 'Wrong tombstone lifetime.')
@@ -418,10 +443,11 @@ def verify_trash(case, sha, options):
             'Wrong local replacement mapping after restart.')
 
 
-def verify(result, worker_sha256):
-    require(result['workerSha256'] == worker_sha256 and len(result['cases']) == len(CASES)
+def verify(result, worker_sha256, *, previous=False):
+    cases = PREVIOUS_CASES if previous else CASES
+    require(result['workerSha256'] == worker_sha256 and len(result['cases']) == len(cases)
             and len(result['localTrash']) == len(TRASH_CASES), 'Incomplete replacement evidence or wrong worker.')
-    for case, (kind, order) in zip(result['cases'], CASES):
+    for case, (kind, order) in zip(result['cases'], cases):
         verify_case(case, kind, order)
     for case, options in zip(result['localTrash'], TRASH_CASES):
         verify_trash(case, worker_sha256, options)

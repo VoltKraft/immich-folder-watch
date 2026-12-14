@@ -1,4 +1,4 @@
-"""Reopen an interrupted Summer removal after switching to an empty Winter album.
+"""Reopen an interrupted Summer removal in an empty album or library root.
 
 Run on Linux x64 in a private loopback-only namespace with GDB. The previous
 worker (5ec834d) leaves a genuine two-minute tombstone before the local move.
@@ -27,7 +27,7 @@ from overlap_tombstone import CleanupPeer, Y, Y_DIGEST, Y_ID
 from selection_guard import CONFLICT, now
 
 
-def prepare(home, peer, worker, previous, inbox_first, control):
+def prepare(home, peer, worker, previous, inbox_first, control, library):
     profile, inbox = home/'profile', home/'inbox'
     active, mirror = profile/'active', inbox/'Winter'
     x, y = mirror/'x.jpg', inbox/'y.jpg'
@@ -64,7 +64,14 @@ def prepare(home, peer, worker, previous, inbox_first, control):
     x.write_bytes(LOCAL)
     identity = x.stat()
     y.write_bytes(Y)
-    sources = [source(mirror, 'sync', 'Winter'), source(inbox, 'uploadAll', remove=True)]
+    destination = '' if library else 'Winter'
+    child_source = source(mirror, 'sync', destination)
+    if library:
+        # Leave the root unlisted and keep the independent upload out of the
+        # mirror on the next scan. Neither file should be downloaded.
+        peer.assets[ASSET]['trashed'] = True
+        child_source['excludeFileNames'] = [y.name]
+    sources = [child_source, source(inbox, 'uploadAll', remove=True)]
     if inbox_first:
         sources.reverse()
     call(worker, 'save', dict(call(worker, 'describe'), sources=sources))
@@ -72,10 +79,12 @@ def prepare(home, peer, worker, previous, inbox_first, control):
     assert [s['path'] for s in saved] == [s['path'] for s in sources]
     parent, child = saved if inbox_first else reversed(saved)
     assert parent['mode'] == 'uploadAll' and parent['includeSubdirectories'] and parent['deleteAfterUpload']
-    assert child['mode'] == 'sync' and child['albumName'] == 'Winter'
+    assert child['mode'] == 'sync' and (child['albumName'] or '') == destination
+    if library:
+        assert child['excludeFileNames'] == [y.name]
     assert stopped(active) == ([marked], clock)
     # Accept both files so an API rejection cannot hide a local cleanup.
-    peer.allowed_uploads = {x.name: (LOCAL, 'winter'), y.name: (Y, None)}
+    peer.allowed_uploads = {x.name: (LOCAL, None if library else 'winter'), y.name: (Y, None)}
     peer.inbox_file, peer.before_cleanup = y, []
     observations = []
     result = dict(inboxFirst=inbox_first, interrupted=trace, pending=pending.name, previousClock=clock,
@@ -88,24 +97,27 @@ def prepare(home, peer, worker, previous, inbox_first, control):
         observed = now()
         assert (observed < expiry) == live, 'Scan straddled expiry. Repeat the trial.'
         rows, current = stopped(active)
-        assert {k for kind, k in peer.events if kind == 'list'} == {'winter'}
+        listed = {k for kind, k in peer.events if kind == 'list'}
+        assert listed == ({None, 'summer', 'winter'} if library else {'winter'})
         assert report['downloaded'] == report['pending'] == 0
         assert report['lastSuccessfulSync'] == current and current > clock
         assert peer.before_cleanup == [True] and not y.exists() and peer.assets[Y_ID]['bytes'] == Y
         assert peer.assets[ASSET]['bytes'] == REMOTE and peer.assets[ASSET]['album'] is None
-        assert not any(a['trashed'] for a in peer.assets.values())
+        assert {k for k, a in peer.assets.items() if a['trashed']} == ({ASSET} if library else set())
         expected = [['POST', y.name, Y_DIGEST]]
-        if control:
-            assert live and not restart and not x.exists() and peer.assets['uploaded-x.jpg']['bytes'] == LOCAL
-            expected += [['POST', x.name, hashlib.sha256(LOCAL).hexdigest()]] * (1 if inbox_first else 2)
-            assert report['uploaded'] == len(expected) and report['failed'] == int(inbox_first)
-            assert sorted(peer.originals) == ['uploaded-x.jpg', Y_ID]
+        if control and (not library or not live):
+            assert not restart and not x.exists() and peer.assets['uploaded-x.jpg']['bytes'] == LOCAL
+            count = 1 if inbox_first else 2
+            expected += [['POST', x.name, hashlib.sha256(LOCAL).hexdigest()]] * count
+            assert report['uploaded'] == count + int(not library) and report['failed'] == int(inbox_first)
+            assert sorted(peer.originals) == (['uploaded-x.jpg'] if library else ['uploaded-x.jpg', Y_ID])
             if inbox_first:
-                assert rows == [marked] and 'os error 2' in report['errors'][0]
+                assert rows == ([] if library else [marked]) and 'os error 2' in report['errors'][0]
             else:
-                expected.append(['PUT', '/api/albums/winter/assets', {'ids': ['uploaded-x.jpg']}])
+                if not library:
+                    expected.append(['PUT', '/api/albums/winter/assets', {'ids': ['uploaded-x.jpg']}])
                 row, = rows
-                assert row['asset_id'] == 'uploaded-x.jpg' and row['album_name'] == 'Winter'
+                assert row['asset_id'] == 'uploaded-x.jpg' and row['album_name'] == destination
         else:
             assert x.read_bytes() == LOCAL and x.stat().st_ino == inode
             assert x.stat().st_mtime_ns == identity.st_mtime_ns and not (mirror/RECOVERY).exists()
@@ -129,7 +141,8 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('worker', type=Path)
     parser.add_argument('--previous', type=Path, required=True, help='Linux x64 worker from 5ec834d.')
-    parser.add_argument('--control', action='store_true', help='Require the live cleanup failure in e3da1b4c.')
+    parser.add_argument('--library', action='store_true', help='Switch to the whole library with the old asset in trash.')
+    parser.add_argument('--control', action='store_true', help='Require the cleanup failure at 98a2b39f (album) or 11ed12c4 (library).')
     args = parser.parse_args()
     if not __debug__ or {name for _, name in socket.if_nameindex()} != {'lo'}:
         parser.error('Use a private loopback-only namespace with assertions enabled.')
@@ -141,16 +154,17 @@ if __name__ == '__main__':
         for first in (False, True):
             root = Path(stack.enter_context(tempfile.TemporaryDirectory()))
             peer = stack.enter_context(running_peer(CleanupPeer))
-            trials.append(prepare(root, peer, worker, previous, first, args.control))
+            trials.append(prepare(root, peer, worker, previous, first, args.control, args.library))
         for _, scan, _ in trials:
             scan(True, False)
-            if not args.control:
+            if not args.control or args.library:
                 scan(True, True)
-        if not args.control:
+        if not args.control or args.library:
             until = max(expiry for expiry, _, _ in trials)
             time.sleep(max(0, (until - now()).total_seconds()) + .1)
             for _, scan, _ in trials:
                 scan(False, False)
-                scan(False, True)
+                if not args.control:
+                    scan(False, True)
     print(json.dumps(dict(workerSha256=sha(worker), previousSha256=sha(previous), control=args.control,
-                          cases=[result for _, _, result in trials]), indent=2))
+                          library=args.library, cases=[result for _, _, result in trials]), indent=2))

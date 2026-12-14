@@ -1837,12 +1837,28 @@ before and two after the deadline. The independent upload can advance
 the clock once. Expiry should reveal the previous selection conflict
 without assigning the original to Winter or allowing inbox cleanup.
 
+Repeat with `--library` to switch to the whole library. Put the former
+asset in trash and exclude the independent photo from this mirror.
+Use `--library --control` on `11ed12c4` to reproduce cleanup after expiry.
+Also run `python3 -IB /qa/overlap_empty_album.py /worker` in the same
+namespace. Remove the last membership while the album stays readable.
+Require both an unchanged and an edited photo to survive both orders
+and a restart. Only the independent photo may be uploaded and removed.
+Add `--control` to reproduce the unintended removal on `11ed12c4`.
+
 For [a second edit](live_replacement_edit.py), use the same namespace,
 SDK and signed worker as the live replacement check. Run
 `python3 -IB /qa/live_replacement_edit.py /worker --sdk /sdk --signed-package /signed`
 and repeat with `--late`. Check the first and second asset IDs and bytes,
 the original deadline in the other folder and the second upload time.
 Use `--late --control` for the delay at `98a2b39f`.
+
+For [a duplicate replacement](live_replacement_duplicate.py), run
+`python3 -IB /qa/live_replacement_duplicate.py /worker --sdk /sdk --signed-package /signed`.
+Return the old ID for the identical bytes. Check both source orders
+against the signed worker. The second upload must have its own ID
+before expiry and the restart must preserve that mapping. Add
+`--control` to reproduce the delay at `11ed12c4`.
 
 ## Large histories in an active mirror
 

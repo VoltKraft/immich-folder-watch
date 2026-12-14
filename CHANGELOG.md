@@ -80,6 +80,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The Rust watcher keeps local photos out of overlapping upload cleanup after the last album membership is removed or a named folder switches to the whole library. When Immich recognizes a replacement as a duplicate, the next edit can sync immediately.
 - After an album change, automatic cleanup in an overlapping upload folder keeps a disputed photo in place. An empty destination can receive the new album's photo after the deletion mark expires without restarting the watcher.
 - The Rust watcher accepts a new photo at the old name after a confirmed local deletion. Uploading the replacement keeps the old photo from returning through another folder before the original deletion deadline.
 - After importing or reopening a profile, the Rust watcher respects recent deletions across all configured folders of the same account. Another folder waits for the deletion mark to expire before downloading the same Immich photo or recreating the same local path.

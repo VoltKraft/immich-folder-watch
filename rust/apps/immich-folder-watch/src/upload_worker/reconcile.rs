@@ -359,12 +359,12 @@ impl Plan {
         {
             return Ok(());
         }
-        let mut ids = HashSet::new();
+        let mut ids = HashMap::new();
         // A replaced mark still excludes other claimants. The source that
         // committed the replacement must be able to sync its next edit.
         let mut paths = HashMap::new();
         for item in &self.pulls {
-            ids.insert(item.remote.asset.id.clone());
+            ids.insert(item.remote.asset.id.clone(), None);
             paths.insert(
                 sources[item.source].destination_key(&item.remote.path),
                 None,
@@ -373,8 +373,16 @@ impl Plan {
         // MappingSource binds the active account and configured root even
         // for upload-only folders and mirrors with no remote inventory.
         for (index, source) in sources.iter().enumerate() {
-            for mark in &source.replaced_deletions {
-                if let Some(id) = &mark.asset_id {
+            for (position, mark) in source.replaced_deletions.iter().enumerate() {
+                // Immich may return the old ID for a byte-identical upload.
+                // Only its committed replacement at this exact path can
+                // compare the original again before expiry.
+                if let Some(id) = &mark.asset_id
+                    && let Some(owner) = ids.get_mut(id)
+                    && let Some((prior, slot)) = owner.replace((index, position))
+                    && (prior != index
+                        || source.replaced_deletions[slot].destination != mark.destination)
+                {
                     ids.remove(id);
                 }
                 if let Some(owner) = paths.get_mut(&mark.destination)
@@ -402,13 +410,16 @@ impl Plan {
         }
         self.pulls.retain(|item| {
             let source = &mut sources[item.source];
-            if ids.contains(&item.remote.asset.id)
-                && paths
-                    .get(&source.destination_key(&item.remote.path))
-                    .is_some_and(|owner| {
-                        owner.is_none_or(|index| index == item.source && item.mapped_original)
-                    })
-            {
+            let destination = source.destination_key(&item.remote.path);
+            if ids.get(&item.remote.asset.id).is_some_and(|owner| {
+                owner.is_none_or(|(index, slot)| {
+                    index == item.source
+                        && item.mapped_original
+                        && source.replaced_deletions[slot].destination == destination
+                })
+            }) && paths.get(&destination).is_some_and(|owner| {
+                owner.is_none_or(|index| index == item.source && item.mapped_original)
+            }) {
                 return true;
             }
             // A suppressed pull no longer claims the destination during
@@ -2101,7 +2112,9 @@ impl Source {
                         );
                     }
                 }
-                self.blocked.insert(self.path_key(relative));
+                // A missing remote can leave a retained local original.
+                // Overlapping inboxes must also respect that decision.
+                self.hold_deleted_path(relative);
             }
         }
         self.blocked.extend(excluded);
@@ -3012,6 +3025,15 @@ mod planning_tests {
 
     #[tokio::test]
     async fn replacement_upload_does_not_release_a_late_original_in_the_same_watcher() {
+        compare_replacement("old").await;
+    }
+
+    #[tokio::test]
+    async fn duplicate_replacement_only_reopens_the_committed_path_for_edits() {
+        compare_replacement("synthetic-asset").await;
+    }
+
+    async fn compare_replacement(previous_id: &str) {
         use super::super::tests::{Fixture, Server, advance};
         let fixture = Fixture::new();
         let (mut worker, storage) = fixture.start("sync", 1);
@@ -3026,7 +3048,7 @@ mod planning_tests {
                 account_scope: Some(worker.account.clone()),
                 source_path: Some(owner.path.to_str().unwrap().into()),
                 relative_path: Some("photo.jpg".into()),
-                asset_id: Some("old".into()),
+                asset_id: Some(previous_id.into()),
                 album_name: Some("Test".into()),
                 file_size: 4,
                 last_write_time_utc: utc(now).unwrap(),
@@ -3058,7 +3080,7 @@ mod planning_tests {
         // The peer first advertises the old ID after the replacement is committed.
         let mut plan = Plan::default();
         for (id, name) in [
-            ("old", "late.jpg"),
+            (previous_id, "late.jpg"),
             ("different", "photo.jpg"),
             ("synthetic-asset", "photo.jpg"),
             ("other", "other.jpg"),

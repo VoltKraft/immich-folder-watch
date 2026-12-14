@@ -126,9 +126,10 @@ private directories for each case. Earlier receipts omit this group.
 
 ## Replacement during the deletion interval
 
-For `11ed12c4` and revisions in `REPLACEMENT_REVISIONS`, the same job runs
-[sixteen confirmed imports](ntfs_replacements.py) and the three
+For revisions in `REPLACEMENT_REVISIONS`, the same job runs
+[twenty confirmed imports](ntfs_replacements.py) and the three
 [local removal trials](../../prototype/local_trash_replacement.py).
+The archived observer for `11ed12c4` covers the original sixteen imports.
 Allow about twelve extra minutes. Only this NTFS job with a pinned
 replacement observer has a 192 KiB result limit. Earlier NTFS jobs
 keep the 128 KiB limit and omit the `replacements` section.
@@ -146,6 +147,10 @@ deletion deadline naturally during the watcher trials.
   samples the clock twice. A live mark defers the file silently.
   Otherwise require one selection conflict. Check the original row,
   file identity and account time on restart.
+* Repeat the four expired cases with the mirror set to the whole library
+  and the old asset in trash. Exclude the independent photo from the mirror.
+  Keep the original Summer mapping and the local edit. Only the parent
+  inbox's separate photo may be uploaded and removed.
 * Leave that marked name vacant. Keep the same watcher through expiry
   and require exactly one Winter download after expiry.
 * In separate folders, upload a replacement in Summer. Wait for its

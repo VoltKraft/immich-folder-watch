@@ -2,6 +2,9 @@
 
 ## Replacement and cleanup at `11ed12c4`
 
+Rejected after the [library and inbox comparisons](../status.md#library-switch-and-overlapping-cleanup-failures-at-11ed12c4).
+Keep these archives as controls.
+
 The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49296623346)
 and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49296637289)
 passed at `11ed12c49f9b434a25fca8cc064bcd7b6e5c44b5`. All [20 original archives](candidate-11ed12c4.sha256)

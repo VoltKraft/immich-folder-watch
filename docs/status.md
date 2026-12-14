@@ -2,15 +2,19 @@
 
 ## Local candidate verification on 2026-12-13 and 2026-12-14
 
-The [current private packages](rust/candidate-artifacts.md#replacement-and-cleanup-at-11ed12c4)
+The [library switch and cleanup checks](#library-switch-and-overlapping-cleanup-failures-at-11ed12c4)
+rejected `11ed12c4`. Build a fresh pair for both platforms and repeat
+the [native checks](rust/candidate-checks.md) with the extended observer.
+
+The [previous private packages](rust/candidate-artifacts.md#replacement-and-cleanup-at-11ed12c4)
 use `11ed12c4`. Both MSI and both Flatpak builds passed, including
 the two experimental targets. The [Linux x64 worker](#linux-x64-replacement-and-history-checks-at-11ed12c4),
 [GNOME imports](#offline-inputs-and-gnome-imports-at-11ed12c4),
 [writable returns](#gnome-settings-and-writable-returns-at-11ed12c4),
-[NTFS and Flatpak trials](#native-windows-x64-and-flatpak-comparisons-at-11ed12c4)
+[NTFS and Flatpak trials](#native-windows-x64-and-flatpak-comparisons-at-11ed12c4),
+[Immich transfers](#native-immich-transfers-at-11ed12c4),
+[large GNOME folders](#large-gnome-folders-at-11ed12c4)
 and [hosted rebuilds](#rebuild-comparisons-at-11ed12c4) passed.
-Continue the [native trials](rust/candidate-checks.md) with isolated
-Immich, both installed desktops and independent guest rebuilds.
 
 The [empty album comparison](#empty-album-failure-at-98a2b39f) rejected
 `98a2b39f` after the [initial cleanup correction](#keep-disputed-photos-and-respect-live-deletion-deadlines).
@@ -11610,6 +11614,140 @@ All nine installation trials retained the profile after removal.
 | `transfer-uid-01/inputs.json` | `bf85a5458226bd25cd96f1c74f25f50449bf8ec73782f136cbf27ddea6bc5756` |
 | `transfer-uid-01/result.json` | `7a7b55b5c0cd60e150f14740eb47bef6bce0a7fd0e5b373d6c66972951eafe17` |
 | `flatpak-01.sha256` | `c17487ebd655964a7757dd54b299e4443569c02178811b3b618370354065aa8d` |
+
+### Native Immich transfers at 11ed12c4
+
+The packaged Linux x64 worker and the ordinary Wayland editor used
+disposable Immich 3.4.2 servers, private profiles and synthetic media.
+The received originals matched the server bytes. Reopening the sender
+did not repeat the upload. Realtime delivery took 1.01 seconds. The
+restricted key found the change 10.79 seconds after the initial inventory.
+Removing one album membership preserved the other mirror and the active
+asset. Recoverable trash retained the original. The independent inbox
+kept its copy when the server could not confirm the album or return the
+original. Five accepted-upload cases covered lost responses, including
+cleanup with a missing ID.
+
+The eight worker comparisons in `real-extra-01/evidence.sha256` covered
+duplicate album titles and names, missing albums, mixed modes, overlapping
+inboxes, a removed folder, Unicode filters and removal from a large album.
+The reserve trial downloaded the replacement after an album change while
+an independent upload succeeded. The reopened profile reported two
+unchanged files and no errors or transfers.
+
+The ordinary account could not install even one watch on an empty
+directory (`ENOSPC`). Without a watch the worker retained the server
+copy of the 257th photo because it could not confirm the local unlink.
+The [isolated comparison](../tools/rust-qa/prototype/gnome-inventory-uid.md#verify-the-originals-against-immich)
+used UID 65532 with the same package and a fresh server. Exactly 256
+files were held. The 257th photo moved to recoverable trash and its
+mapping retained the expiry. All 257 originals matched byte for byte,
+including the trashed original. After restart 256 remained active with
+no repeated transfer or failure. Host watch limits were unchanged.
+
+The thirteen GNOME reports below match the package's editor and worker
+hashes. Both ordinary and interrupted first launch retained exactly one
+original after restart. All three folder modes resumed after a pause.
+HTTPS refused the unknown issuer and then transferred the photo and
+video with the HTTP exception disabled. The host trust bundle remained
+unchanged. All five offline membership cases recovered the local copy
+without reassignment. Passive inspection deferred reading the hot journal.
+The Linux backslash case and both library mirrors repeated no transfers.
+With 513 original directories the reopened scan recorded four unchanged
+files, no pending work and no failure.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `real-worker-01/immich.json` | `57436e199b810067444ee145d02d5842e028407643487f597fe2ef4da68e4de5` |
+| `real-worker-01/accepted_upload.json` | `47d91f259b93200c39dfecae638e5cc8cf8b66b8b8a792cb40e04280a5252542` |
+| `real-extra-01/evidence.sha256` | `4de9f2c5bd3d45b4204e857452943571182c0575d89d60bb9cdbec07f22eb4ac` |
+| `real-reserve-02/result.json` | `8e9fe35b63c430bb16cdce87798ae6a0d55c15a3dd25e17a5ffd35ae77882115` |
+| `real-257-uid-01/live-unlink-uid.json` | `1a03e63bcad725670fd7eea57b9db274de583b9e5ef88bc2a86a6e775c60ff38` |
+| `real-257-uid-01/evidence.sha256` | `e074df88685c28553f645fcd7526c6a168e45b564d4af83471ffa0b48b39076c` |
+| `gnome-first-01/result.json` | `fe0aaac8798e08157aab27c3a34d53c34340674bd1b333ad45a38714ffdbecd7` |
+| `gnome-interrupted-first-01/result.json` | `079c681af2cfce2d66a8ddc4d286524f2c63ea87c5bdedbdb270dc3dd2f9da64` |
+| `gnome-three-modes-01/result.json` | `09483703ec4ea13587bb5f5e8ff6dd2b0c5986ff73842e9f616bb393403b8d9f` |
+| `gnome-https-first-01/result.json` | `82c11460d4a83d3c92bd7b77e5eab26189f42a7a4ed2b58652eac13b8ef0b8f0` |
+| `gnome-https-video-01/result.json` | `3cfaeb3bade1585b90126a8870e5e4f494dbe3fc45e12060215b0430e91dc483` |
+| `gnome-offline-removal-01/result.json` | `ec0235e0269815a2505605b37a045e9d3f02c83aec7ca595cb874d3902bfffc5` |
+| `gnome-interrupted-removal-01/result.json` | `709ae02467916b97aed3a0e6b615b1c4c753f5675de4650b1586dca4861fb445` |
+| `gnome-interrupted-journal-01/result.json` | `918ab1a6525a5b8de7b8b2890bfd16606bf3b8a0953b4ab8fbfa4bb180c650c6` |
+| `gnome-hot-journal-01/result.json` | `49fa7faac1cb621364ebbbc424000f22b735ff463431aa2082942a2ab1b9b1bb` |
+| `gnome-offline-upload-removal-01/result.json` | `2ab0cff2b38c2abc0707c23b77d77bc7cbd66978dfc6d0a171d5fff49ce352db` |
+| `gnome-linux-backslash-01/result.json` | `03d1e3322d34b09aed9a9803d50bc1605d1f612e563eaa44cee0da190e2ea0b9` |
+| `gnome-library-mirror-01/result.json` | `bb9f2da419ceeeecc0d461c0a8d87f2361c600cae352df68f10cbc1d3411be3e` |
+| `gnome-library-many-01/result.json` | `d8542fc0c9fc27fa2a034921748508c7dfaa6bad3a46baa22f4342c9c0dd742a` |
+
+### Large GNOME folders at 11ed12c4
+
+The same package passed the reserved-name, separator and activity
+checks in library mirrors, the suggested album check and the upload
+clock trial. Against isolated Immich the two upload folders contained
+100,001 and 100,002 entries after restart. Each had sent one photo.
+The bidirectional folder excluded 100,000 files and reopened with two
+unchanged originals. All three large-folder tests recorded two normal
+exits and zero transfers, pending operations or failures on restart.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `gnome-library-reserved-01/result.json` | `218c18fddf94e90d08651892a8e43fe6d18f826a4367aded68d8e5e975509f84` |
+| `gnome-library-separators-01/result.json` | `0be7211f0885cc8297b2122b6c932954040536f3208e1b541251eed32ba3c51a` |
+| `gnome-library-activity-01/result.json` | `4bc37749ec1260d7744546c54a694590ba87f3b42195d5d03c1a57c392f5b1af` |
+| `gnome-new-album-01/result.json` | `6d8a747713ad2000a8e2b9cd90f9e96cad82380c249c526d8996e4bcf9a4b341` |
+| `gnome-upload-clock-01/result.json` | `18eb4180e17cff022d61f398032cdf130540ff6f3e2047689f3975aeb636230e` |
+| `gnome-large-upload-all-01/result.json` | `55c7c5670aa45849e4c242d778f2bc08e7b91bde8a5e98c783a809eda94b7088` |
+| `gnome-large-upload-new-01/result.json` | `38c1d7b701bea996e05cdb96d43fce0fc871ab8a0af7a9d701c0719f90135892` |
+| `gnome-large-filtered-01/result.json` | `be98b8223a2dbacc5aca08848f920823853d97e6312b0eda0cd923fe4bf900e8` |
+
+### Library switch and overlapping cleanup failures at 11ed12c4
+
+Reject the private package. Independent review led to three reproductions
+with synthetic files in disposable Linux profiles. Reports below are in
+the `11ed12c4` comparison directory. The extracted worker has SHA-256
+`08910898d8bebf8d4f6380a612da0f5f8c1c8a5a5d1a4314d3ae20e6a28fe4bc`.
+The corrected development worker has SHA-256
+`24f76391566ebd80cebdcee7bd595ed9238b3f89b93bfc6c7c80c485ff33140c`.
+
+* [Switch to the whole library](../tools/rust-qa/prototype/selection_unlisted.py).
+  After an interrupted Summer removal, the package retained the edit
+  until the original 120-second deadline. On the first start after
+  expiry it dropped the Summer mark and removed the edited file through
+  the recursive inbox. Mirror first sent the edit twice. Inbox first
+  sent it once and reported a missing file. The fix treats the empty
+  album as a selected sync root during startup pruning. The corrected
+  worker preserved the edit and exact row on all eight starts. The
+  separate named-album comparison passed all eight starts as well.
+* [Last membership removed](../tools/rust-qa/prototype/overlap_empty_album.py).
+  The package reported that it retained the original but allowed the
+  overlapping inbox to upload and remove it in all four cases. Extending
+  the mirror's hold to the other sources preserved the original and the
+  edited variant in both orders. Only the independent photo was uploaded,
+  verified and removed. The restart repeated no transfer.
+* [Replacement with the same ID](../tools/rust-qa/prototype/live_replacement_duplicate.py).
+  After Immich returned a duplicate, the package delayed a second edit
+  until 1.18 or 1.24 seconds after expiry. Signed 3.0.4 uploaded before
+  expiry in both orders. The corrected worker admitted the committed
+  replacement at its own path and uploaded 54.26 or 54.31 seconds before
+  expiry. Both restarts preserved the edited ID and the account time.
+
+The four additional Windows observer cases reproduced the library
+failure on Linux and passed with the corrected worker at both the exact
+interval and one additional 100 ns tick. The local Windows x64 rerun
+is still required. The Rust suite passed 506 tests and 75 separate
+filesystem tests. The four system trust cases passed in dedicated runs.
+Linux and Windows x64 Clippy checks passed.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `selection-root-control-01/result.json` | `c8bc825b2ab8ed3f5ba4819ff76a808eab1194fbb5748d7b501809784536c31e` |
+| `selection-root-dev-01/result.json` | `5706d610ae4cdbbf324c52ab2ff2ab89ec8060d89ebcc28072c29de3e06f9280` |
+| `selection-album-dev-01/result.json` | `ce868c4d86587b19482f5c8159a63784ea4966bb63d5aa960c7b406f730d5f0b` |
+| `overlap-empty-control-01/result.json` | `abca0fc5d7b36243dd757990cf3ee6bc43d38af04acaf8b1b5f00a1792e0b239` |
+| `overlap-empty-dev-01/result.json` | `67f66487060aff84d39773b5bcc645fd428414c6cd4b59c52fb299daad525925` |
+| `replacement-duplicate-01/ctrl2.json` | `3065575954b8e06da6df60ff2365b47feee2d56e4a92096e504753bc1338e860` |
+| `replacement-duplicate-01/dev1.json` | `7d5ccd7b43ae01c89932b52e12412cdb5e224e56ace957d3ea8a3a9f5a6a77d8` |
+| `ntfs-root-switch-01/assigned-control.json` | `6456805feecb37790f826da8237c6f96a9d51812f272858a3dc428d9ae8bdea0` |
+| `ntfs-root-switch-01/fixed-result.json` | `4d589167f1fa39614dc3e0f74597817deddcc7835cfe6e18245bfba77c71aa57` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

@@ -1,9 +1,15 @@
 # Private x64 candidate checks
 
-Use `11ed12c4` for the [unlisted destination and second edit](../../tools/rust-qa/prototype/README.md#replacement-during-the-deletion-interval).
+Retain `11ed12c4` as the [library and inbox failure control](../status.md#library-switch-and-overlapping-cleanup-failures-at-11ed12c4).
+For the next pair repeat the [unlisted destination and second edit](../../tools/rust-qa/prototype/README.md#replacement-during-the-deletion-interval)
+with both a named album and the whole library. Check the last membership
+removal and the duplicate ID in both source orders. On local NTFS require
+20 imports, three local removals and six cross-folder cases.
+
+At `11ed12c4` the original checks passed.
 The [Linux worker](../status.md#linux-x64-replacement-and-history-checks-at-11ed12c4)
 passed both orders with the original deadline. On [local NTFS](../../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md#replacement-during-the-deletion-interval)
-require all 16 imports and three local removals in addition to the six
+the archived observer had 16 imports, three local removals and six
 cross-folder cases. Keep both the exact and one-tick-longer intervals.
 The [local guest](../status.md#native-windows-x64-and-flatpak-comparisons-at-11ed12c4)
 passed both intervals, both large imports and the active 320,000-row trial.
