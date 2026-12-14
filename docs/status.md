@@ -2,12 +2,16 @@
 
 ## Local candidate verification on 2026-12-13 and 2026-12-14
 
-The [current private packages](rust/candidate-artifacts.md#cross-folder-deletions-at-f20c4f99)
+The [rejected private packages](rust/candidate-artifacts.md#cross-folder-deletions-at-f20c4f99)
 use `f20c4f99`. All [four builds](#private-packages-at-f20c4f99) passed.
 Linux x64 passed the [cross-folder deletion check](#linux-deletion-expiry-and-overlapping-inbox-at-f20c4f99),
 [large imports](#linux-package-history-and-imports-at-f20c4f99)
 and [upload queues](#linux-queues-and-monitored-edits-at-f20c4f99).
-Complete the [remaining native trials](rust/candidate-checks.md) on this revision.
+The [follow-up trials](#replacement-and-selection-failures-at-f20c4f99)
+found premature downloads, refused replacements and incorrect removal
+of an edited local file by an overlapping upload folder. Fix these
+cases before repeating the [native checks](rust/candidate-checks.md)
+on a new set of packages.
 The [signed comparison](#gnome-large-folders-and-account-comparisons-at-edbe2024)
 confirmed early downloads in the previous package.
 
@@ -11103,6 +11107,124 @@ normally.
 | --- | --- |
 | `gnome-first-01.sha256` | `376c3732de15adf19bd04d76a07d7056119926f81001bf2a6b4fd65869d1621f` |
 | `editor-imports-01.sha256` | `faf7b9058e39effa7bee6750060b1ac50dd300b17598e49a903cb197e2f8d31b` |
+
+### Large Linux folders and interrupted imports at f20c4f99
+
+The packaged Linux x64 worker passed all eight transfer groups.
+A separate UID covered native events, polling, four open-writer cases,
+cleanup retry, final inventory and replacement at Stop. All six large
+inventories passed. These included a 100,001-entry filtered mirror,
+the first batch from 100,001 eligible files, 100,001 records of
+upload history and new arrivals during monitoring and just before Stop.
+
+The five first-import reports cover 26 cases with the packaged worker.
+The successor comparisons include interrupted saves, WAL changes,
+crowded reservations and a manual destination. The 65,571-byte path
+fields exceeded the 65,536-byte receipt limit after 28 publications.
+The worker retained the registry, donor and previous profiles, reopened
+the offer and selected the shorter retry from both data homes.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `transfer-uid-01/result.json` | `96d545376f3c68d00aa56dfd828355740156e17f4bd5d5ca3fb7032e3db8625c` |
+| `watch-uid-01/evidence.sha256` | `3abce756f739a478facf0abbe4d501c12941b674ae326e4b1b179cd379e3afa0` |
+| `large-uid-01/evidence.sha256` | `1714c880e901b501a349a0811860e1d6b648c2ab855905c00037bc46d0e0c345` |
+| `first-donor-package-01/evidence.sha256` | `a9aeb66ec0ccf5a7687f2edc6059ec79fa910e05089b157803116773d99b8224` |
+| `successor-01/evidence.sha256` | `ec359096840b78ff2d30d86931e8660d3db15de25053676169af0815f376803e` |
+| `receipt-limit-01/evidence.sha256` | `fcfa8f201c286a403e112bc56444c7101e8b6f24b198b572777ee4550059898f` |
+
+### Cargo and Wayland evidence at f20c4f99
+
+Two offline ledger runs produced byte-identical JSON and TSV files.
+The 916 target rows cover 274 manifest variants. All eight compiler
+lists matched their recorded open entries. There are still 271 open
+Cargo conclusions. No SPDX value changed.
+
+For each Linux target the comparison covered 100 scanner paths,
+101 XML files and 122 references to 121 distinct notices across six
+crates. The original source ranges, portable package and extracted
+Flatpak texts matched. Only the Linux desktop receipts included those
+six entries. The 128-byte zbus-lockstep 0.5.2 acknowledgement at
+offset 3471 appeared on both Linux targets and neither Windows target.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `cargo-ledger-01/ledger.json` | `2ab24b69ab5df36fec58fdf225f12c34ad2ffb7f3519948a00d3d399dbdd3874` |
+| `cargo-ledger-01/review.tsv` | `c69756ce4cc3cf4adb8fff208c2db1abc0752287c8fe5513beede51b591b5573` |
+| `ledger-details-01/evidence.sha256` | `8a1e3aa7082b23f63b7ce43723354e21295c0201d0c6be4900c958a2a8f6cbb0` |
+| `ledger-details-01/summary.json` | `0f3b70861dda4da023bdd5d85548776d53de66483dbe115a8f35f91767fc4d97` |
+| `ledger-details-01/comparison.json` | `935d5b03d7fdd29d8411b6a5aa48924fc8cab4b0ce7d09f0e71f5cf4683f5427` |
+
+### Offline comparisons and recovery at f20c4f99
+
+The [Linux reconstruction](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49289594944)
+and [native link comparison](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49289593879)
+each matched six original digests. The native source, Fiat and assembly
+comparisons passed, including all 12 regenerated outputs. The hosted
+[Windows link records](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49289593697)
+matched the original desktop and worker images and receipts. These are
+build comparisons. Windows execution remains on the local VM.
+
+Linux passed 19 recovery cases, five checkpoint groups including the bind
+mount, and 12 .NET readbacks. The first two recovery groups recorded
+42 and two socket throttle events. The third passed the unchanged
+zero-event check and peaked at 203,792,384 bytes. Each of four full-disk
+trials refused twice and uploaded once after space returned, then zero
+on restart. Four writable returns passed with the signed 3.0.4 reader.
+The two large WAL returns at exactly 120 seconds and one tick later
+matched. Both reached the 395 MiB group limit during page reclaim
+without an out-of-memory termination.
+
+All 16 additional private GNOME trials passed, covering startup settings,
+the chooser, session and native logs, permission refusals, recovery,
+appearance, login startup, the tray and late draft results.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `hosted-49289593879/native_provenance.json` | `b37ebfcc437a98b5e74cd1a90b6fe2b6609657650c9cef703702e984f7bdc524` |
+| `hosted-49289593879/fiat_sources.json` | `84d8dcf92c178b23bb6df9868ec6e5d27b25a59a89544d3357308937a8af1bf0` |
+| `hosted-49289593879/assembly_regeneration.json` | `fb100e861a0a166fdfc4ad9cfa8ad56434964038ee7fef49b9ddee0487082905` |
+| `recovery-01/all-evidence.sha256` | `e8f2362f86e84902600a3709a07fd84bb146217ccaed9195c38a72ca31706219` |
+| `recovery-01/readback-comparison.json` | `d8078505dc50f95bfa6c0e9a1b3aaede2a32beeb1b9cd7dbb11ebff73e56aa97` |
+| `recovery-01/divergent-return-01/evidence.sha256` | `d139078acaf08c0f1176be00b25b6b4f994ee24e59ca91e6fa3ad3b1c113fbe5` |
+| `large-return-01/evidence.sha256` | `2dbb7837b10ff0c8ec781c6b31a5a2b43d484cd8f7f348231b066d87025b71d0` |
+| `gnome-more-01.sha256` | `e6674a077d3cec3805399113b9bea9b9b02d6370d05273c1da2163c59fa3ef49` |
+
+### Replacement and selection failures at f20c4f99
+
+An independent integration review identified four cases outside the
+original restart checks. All four reproduced on the packaged Linux x64
+worker. These results disqualify this revision.
+
+- After an album change, the mirror reported that both originals were
+  retained. A recursive upload parent nevertheless uploaded and removed
+  the edited local `x.jpg`. Both source orders failed for a synchronized
+  mapping and a live deletion mark. The independent `y.jpg` completed
+  normally. All files and server peers were synthetic.
+- With the same prior album and an empty destination, the watcher still
+  refused the new album's original after expiry. Only a restart delivered
+  it. Both orders failed.
+- After uploading a replacement, a running watcher retrieved the old
+  asset ID through another source about 58 seconds before expiry.
+  Both source orders failed, including when the old ID first appeared
+  after the replacement was mapped. The signed 3.0.4 watcher waited
+  until expiry. The development worker `130d03fa` (SHA-256 prefix)
+  also waited in all four trials.
+- A successful soft-trash after a local unlink left a mark resembling
+  an interrupted album removal. The worker refused a new file at that
+  name before and after the full 120 seconds and on restart. The same
+  happened when the file appeared while the worker was stopped.
+
+[CI](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49289608138)
+passed on `b4d2ca51`. The [CodeQL run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49289607984)
+passed on Windows and failed on Linux.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `selection-guard-control-01/result.json` | `a43b598522ef130023d98189380e3eff192061d103d23e0efd08240977467c7f` |
+| `live-replacement-04/comparison.json` | `ab7e98488a28059495d647978896c8cae449785c425b42381d49071e2b22a17d` |
+| `local-trash-replacement-01/evidence.sha256` | `5a6ce06f4afdc05e0df4b161184457cf2161251b41724a40046d02effe023b77` |
+| `local-trash-replacement-02/evidence.sha256` | `3dd4c646783e0b0d6a97c195896e8da87856e6f4a419b5bdda01f747968965a0` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
