@@ -2,9 +2,13 @@
 
 ## Local candidate verification on 2026-12-13 and 2026-12-14
 
+The [current private packages](rust/candidate-artifacts.md#replacement-and-cleanup-at-11ed12c4)
+use `11ed12c4`. Both MSI and both Flatpak builds passed. Check the
+[occupied file and second edit](#protect-unlisted-files-and-allow-the-next-edit)
+and complete the [native trials](rust/candidate-checks.md) on this revision.
+
 The [empty album comparison](#empty-album-failure-at-98a2b39f) rejected
 `98a2b39f` after the [initial cleanup correction](#keep-disputed-photos-and-respect-live-deletion-deadlines).
-Repeat the [native checks](rust/candidate-checks.md) on the next build.
 The [previous Windows comparison](#complete-ntfs-comparison-at-f20c4f99)
 passed both large imports and the six cross-folder deletion cases.
 
@@ -11415,6 +11419,44 @@ passed with the same development worker. All files below are in the
 | `ntfs-replacements-dev-03/pinned-test.log` | `168a14121cca5892452e9541d09bf2a26db8f7eaaf0c68481b8411889ead8b42` |
 | `live-replacement-edit-proof-01/evidence.sha256` | `f868606745585101673e0e0f0804352ede0224c42c07c7eb3838cbe5611e7e9f` |
 | `dev-84c/imported-tombstone-large-01.json` | `e5aeebb32140061c80dae8ec82e3f3ed2f2901d0471899817f2cea59c00a606b` |
+
+### Linux x64 replacement and history checks at 11ed12c4
+
+The extracted Linux x64 package retained the edited file, original
+Summer mapping and donor in both source orders after interrupting
+the `5ec834d` recovery move. The [eight starts](../tools/rust-qa/prototype/selection_unlisted.py)
+covered both sides of the actual deadline. The independent upload
+advanced the clock once in each profile. The six listed cases passed.
+All six [cross-folder checks](../tools/rust-qa/prototype/README.md#recent-deletions-across-two-mirrors)
+matched signed 3.0.4. Sixteen overlap scans protected the edited file.
+
+In both publication orders the [second edit](../tools/rust-qa/prototype/live_replacement_edit.py)
+reached the server before expiry. The old ID was requested exactly
+once after expiry. All four confirmed deletion trials passed, including
+the refusal with the private receipt missing. That last trial restarted
+with a new profile after interruption of the first observation.
+
+The 259,747,840-byte active database kept all 320,000 historical rows.
+The upload, download and restart scans took 11.64, 16.46 and 11.61
+seconds respectively. The [populated import](../tools/rust-qa/prototype/shipping-handover/large-populated.md)
+used a 292,028,416-byte database and an 8,272-byte WAL. The repeated
+trial preserved the donor, identities and all 320,000 rows, uploaded
+once and reported one unchanged file after restart.
+
+The [PR CI](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49296634237)
+passed. The [separate CodeQL run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49296634265)
+passed for Windows and failed for Linux.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `replacement-poll-01/evidence.sha256` | `bf5dbbe51bf583fa10d12414adf3220c7ee5c2d77fa479eabc2f97064195d81b` |
+| `replacement-edit-01/evidence.sha256` | `20b5b2199877e0c73a47953abbca9f415e9dd3d377c59b144a308e8c7be47674` |
+| `replacement-trash-01/evidence.sha256` | `59cba1990d71a38a5b991e7e8fb0f974a467bc31f46d4f0fed8c59f97fec290c` |
+| `selection-guard-unlisted-01/result.json` | `6018e73c8db5cd068ee057ba5b986b9fb08859444063b2de9adf0f1c30303a9a` |
+| `account-tombstones-fix-01/result.json` | `937c8f6410e985248581b1e134041aacd7202612b53c09198b02b8b49bfa7e43` |
+| `account-tombstones-fix-02/result.json` | `55d81934fea16af977a2bb985df48fe02cd22860d9b29a5b3594f4c370b86d61` |
+| `active-history-01/large.json` | `3d8a4ff06ad077d22cb00ae6ea4299c5e36d39515dafd2100002520d3bb59856` |
+| `active-populated-01/report.json` | `087318392aea95d73c072ce45708b34c59e99d9ff5f1ba3d5e17d3fe61793e96` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

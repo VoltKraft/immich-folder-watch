@@ -547,13 +547,13 @@ installed files and sandbox permissions after reimporting the bundle.
 
 Use the x64 bundle, its adjacent `build.json` and the receipt digest
 from the independently verified Actions archive. For the
-[f20c4f99 package](../../../../docs/rust/candidate-artifacts.md#cross-folder-deletions-at-f20c4f99)
+[11ed12c4 package](../../../../docs/rust/candidate-artifacts.md#replacement-and-cleanup-at-11ed12c4)
 run this from the repository root with a fresh results directory.
 
 ```sh
 python3 -B tools/rust-qa/prototype/flatpak/gnome_trial.py \
   --mode menu-repair --output "$results/menu-repair" \
-  --receipt-sha256 61cda2e235b58475df1d1b3ab5c272ebc0979f1e5eccdf89d9602b5816116891 \
+  --receipt-sha256 99e379ad8f6808994fdc5f75062f0a4732e9dac4e24b8442e26bc567ca2e39e2 \
   "$bundle"
 ```
 

@@ -1,5 +1,44 @@
 # Private Rust candidate artifacts
 
+## Replacement and cleanup at `11ed12c4`
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49296623346)
+and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49296637289)
+passed at `11ed12c49f9b434a25fca8cc064bcd7b6e5c44b5`. All [20 original archives](candidate-11ed12c4.sha256)
+matched Actions. The x64 MSI ProductCode is `{66FCB18F-2FB4-5FFD-945E-74EC2089C767}`.
+Record the [three scan times](../../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md#active-source-history-after-a-filter-change)
+and the [offline edit](../../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md#observe-ntfs-names)
+with this pair. Check [recent deletions](../../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md#recent-deletions-across-two-folders)
+in both folder orders. Repeat the [live replacement checks](../../tools/rust-qa/prototype/README.md#replacement-during-the-deletion-interval)
+through expiry before accepting the new worker.
+
+| Private package | SHA-256 |
+| --- | --- |
+| Windows x64 portable ZIP | `167908236cbbc63e5aa7e275061e9bbbf9eb40c5ef9c4ff37d34d87558f9990d` |
+| Windows x64 MSI 0.2.2217 | `966b056f43d5ae828fc423b0a37228285f284992eb1b96e854357b6fc89563a3` |
+| Windows ARM64 MSI 0.2.2217 (experimental) | `0e8930c6725a146e26cf0ba05bbfc82e0bac8332bd431b9e9a653049c2e92abf` |
+| Linux x64 Flatpak | `0bb2cacca5b73a27ec01b0e3ee2e126a311e156720cbe3d466c53d69219a97c6` |
+| Linux ARM64 Flatpak (experimental) | `f3600b779dbd762b92e8eb0f383adba29ca1900b81e8a301648cc631afdb11db` |
+
+## Replacement and cleanup at `98a2b39f`
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49293282650)
+and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49293288940)
+passed at `98a2b39f2750335d2ca5c110b3a90fb9591d0d53`. All [20 original archives](candidate-98a2b39f.sha256)
+matched Actions. The x64 MSI ProductCode is `{6F25EBE7-4F2D-5A34-BB3F-1F9CE39A92EF}`.
+The [empty album comparison](../status.md#empty-album-failure-at-98a2b39f)
+rejected this build. Retain the Linux x64 portable worker for the
+[interrupted album switch and second edit](../../tools/rust-qa/prototype/README.md#replacement-during-the-deletion-interval).
+The successful experimental builds establish package creation only.
+
+| Private package | SHA-256 |
+| --- | --- |
+| Windows x64 portable ZIP | `51fde72f1d2aa917d613a4cd8655256fb5505e0d5c8d3ca6c3c4b4114d7267e5` |
+| Windows x64 MSI 0.2.2215 | `64ba2003b6e5906fa6db3faf1d92f2d0862857eb19ec6b1b42a271b25b046c70` |
+| Windows ARM64 MSI 0.2.2215 (experimental) | `f3ff6deca56eb42ef3d63630e666c692ed3e2346088d0a647d6d07822a597e1a` |
+| Linux x64 Flatpak | `da81f463dd81a89ce3560099dcc00fe21c57e6089a1e8887bfb15a430bb0a580` |
+| Linux ARM64 Flatpak (experimental) | `f974db471a9abc2742e368743ea62731219bd6dc6ff43de5d258daeb9560b86b` |
+
 ## Cross-folder deletions at `f20c4f99`
 
 The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49284650505)
