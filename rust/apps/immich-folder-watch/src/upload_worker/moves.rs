@@ -298,6 +298,7 @@ impl Source {
         }
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub(super) async fn reconcile_moves(
         &mut self,
         http: &AccessHttp<'_>,
@@ -305,6 +306,7 @@ impl Source {
         root: &Directory,
         mappings: &HashMap<PathBuf, SyncEntry>,
         remote_locations: &HashMap<String, usize>,
+        excluded_ids: &HashMap<String, usize>,
         others: super::reconcile::OtherSources<'_>,
     ) -> Result<bool, Failure> {
         let mut missing = HashMap::new();
@@ -420,7 +422,10 @@ impl Source {
                         r.status == EntryStatus::Synchronized && r.asset_id.as_ref() == Some(asset)
                     })
                     .count();
-                if count != 1 || remote_locations.get(asset) != Some(&1) {
+                if count != 1
+                    || excluded_ids.contains_key(asset)
+                    || remote_locations.get(asset) != Some(&1)
+                {
                     return Err(problem(
                         "filtered rename has ambiguous ownership; remote original retained",
                     ));

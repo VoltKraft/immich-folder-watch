@@ -114,16 +114,14 @@ impl OtherSources<'_> {
             {
                 return Err(ambiguous());
             }
-            let rows =
-                committed(storage.try_get_source_entries(peer.mapping()?.clone(), READ_SOURCE))?;
-            if rows
-                .iter()
-                .any(|row| row.asset_id.as_deref().is_none_or(|id| id == asset))
+            let mut conflict = false;
+            let selected = peer.selected_history(storage, |row, _| {
+                conflict |= row.asset_id.as_deref().is_none_or(|id| id == asset);
+                false
+            })?;
+            if conflict
+                || !peer.local_changes_settled(held, &selected.mappings, &mut HashMap::new())?
             {
-                return Err(ambiguous());
-            }
-            let rows = peer.index_mappings(rows)?;
-            if !peer.local_changes_settled(held, &rows, &mut HashMap::new())? {
                 return Err(ambiguous());
             }
         }
@@ -990,7 +988,90 @@ impl Inventory {
     }
 }
 
+struct SelectedHistory {
+    mappings: HashMap<PathBuf, SyncEntry>,
+    excluded: HashSet<PathBuf>,
+}
+
 impl Source {
+    /// Reserve every excluded name against aliases and reuse. Keep the
+    /// entire row for any path the current filter could match (even if
+    /// its album changed) and any other evidence needed by this pass.
+    fn selected_history(
+        &self,
+        storage: &StorageHandle,
+        mut evidence: impl FnMut(&SyncEntry, &Path) -> bool,
+    ) -> io::Result<SelectedHistory> {
+        let mut excluded = HashSet::new();
+        let mut space = READ_SOURCE.max_bytes;
+        let duplicate = || io::Error::other("multiple stored mappings select the same local path");
+        let rows = self.history_subset(storage, |row| {
+            // Only interrupt the read-only inventory. Folder rekeying uses
+            // history_subset after an external rename and must finish.
+            check_inventory_stop(&self.stop_requested)?;
+            let path = Path::new(&row.relative_path);
+            let key = self.path_key(path);
+            if evidence(row, &key) || self.selects_sync_file(path) {
+                return Ok(true);
+            }
+            space = space
+                .checked_sub(size_of::<PathBuf>() + key.as_os_str().len())
+                .ok_or_else(|| {
+                    io::Error::other("excluded mapping names exceed the scan byte budget")
+                })?;
+            if !excluded.insert(key) {
+                return Err(duplicate());
+            }
+            Ok(false)
+        })?;
+        let mappings = self.index_mappings(rows)?;
+        if mappings.keys().any(|key| excluded.contains(key)) {
+            return Err(duplicate());
+        }
+        Ok(SelectedHistory { mappings, excluded })
+    }
+
+    /// Accumulate private evidence only. Any failure invalidates all earlier
+    /// pages, so the caller may publish results only on successful return.
+    fn visit_history(
+        &self,
+        storage: &StorageHandle,
+        mut visit: impl FnMut(SyncEntry, usize) -> io::Result<()>,
+    ) -> io::Result<()> {
+        let source = self.mapping()?;
+        let mut cursor = None;
+        loop {
+            let page = committed(storage.try_get_source_page(source.clone(), cursor))?;
+            for (row, cost) in page.entries {
+                visit(row, cost)?;
+            }
+            let Some(next) = page.next else {
+                return Ok(());
+            };
+            cursor = Some(next);
+        }
+    }
+
+    /// Keep the existing limit for retained records.
+    pub(super) fn history_subset(
+        &self,
+        storage: &StorageHandle,
+        mut retain: impl FnMut(&SyncEntry) -> io::Result<bool>,
+    ) -> io::Result<Vec<SyncEntry>> {
+        let mut budget = READ_SOURCE;
+        let mut selected = Vec::new();
+        self.visit_history(storage, |row, cost| {
+            if retain(&row)? {
+                let limit = || io::Error::other("mapping read exceeds its resource limit");
+                budget.max_rows = budget.max_rows.checked_sub(1).ok_or_else(limit)?;
+                budget.max_bytes = budget.max_bytes.checked_sub(cost).ok_or_else(limit)?;
+                selected.push(row);
+            }
+            Ok(())
+        })?;
+        Ok(selected)
+    }
+
     pub(super) fn path_key(&self, path: &Path) -> PathBuf {
         #[cfg(windows)]
         {
@@ -1273,7 +1354,15 @@ impl Source {
         if cold.is_empty() {
             return Ok(());
         }
-        let rows = committed(storage.try_get_source_entries(self.mapping()?.clone(), READ_SOURCE))?;
+        let rows = self.history_subset(storage, |row| {
+            Ok(row.status == EntryStatus::Synchronized
+                && Path::new(&row.relative_path)
+                    .parent()
+                    .and_then(|p| p.components().next())
+                    .is_some_and(|folder| {
+                        cold.contains(&self.path_key(Path::new(folder.as_os_str())))
+                    }))
+        })?;
         let mut historical = Vec::new();
         for row in &rows {
             if row.status != EntryStatus::Synchronized {
@@ -1539,9 +1628,45 @@ impl Source {
         {
             self.recover_times(storage)?;
         }
-        let rows = committed(storage.try_get_source_entries(self.mapping()?.clone(), READ_SOURCE))?;
+        let member = match (flat_album, membership.as_deref()) {
+            (Some(album), Some(journal)) if !journal.entries.is_empty() => {
+                Some((album, journal, root.directory_identity()?))
+            }
+            _ => None,
+        };
+        // An excluded file may share a remote ID with a selected file.
+        // Count such mappings even when their full payload is unnecessary.
+        // This secondary index cannot exceed the remote inventory.
+        let mut excluded_ids = HashMap::<String, usize>::new();
+        let SelectedHistory {
+            mut mappings,
+            excluded,
+        } = self.selected_history(storage, |row, key| {
+            if self.confirmed.contains_key(key)
+                || self.rename_index.contains(key)
+                || member.is_some_and(|(album, journal, parent)| {
+                    journal.entries.contains_key(&membership::mapping_key(
+                        &self.resume_scope,
+                        parent,
+                        album,
+                        row,
+                    ))
+                })
+            {
+                return true;
+            }
+            if let Some(id) = row.asset_id.as_ref().filter(|id| ids.contains(*id)) {
+                if row.status != EntryStatus::Synchronized || row.tombstone_expires_at_utc.is_some()
+                {
+                    return true;
+                }
+                if !self.selects_sync_file(Path::new(&row.relative_path)) {
+                    *excluded_ids.entry(id.clone()).or_default() += 1;
+                }
+            }
+            false
+        })?;
         let now = utc(SystemTime::now())?;
-        let mut mappings = self.index_mappings(rows)?;
         let mut guarded_ids = HashSet::new();
         if !self.album.is_empty() || removals.as_ref().is_some_and(|j| !j.entries.is_empty()) {
             let mut check = removal::Inventory {
@@ -1603,6 +1728,8 @@ impl Source {
                 storage,
                 &root,
                 &mappings,
+                &excluded,
+                &excluded_ids,
                 &files,
                 others,
                 allow_changes,
@@ -1616,7 +1743,15 @@ impl Source {
         let deferred_renames = self.blocked.clone();
         if allow_changes
             && self
-                .reconcile_moves(http, storage, &root, &mappings, &locations, others)
+                .reconcile_moves(
+                    http,
+                    storage,
+                    &root,
+                    &mappings,
+                    &locations,
+                    &excluded_ids,
+                    others,
+                )
                 .await?
         {
             report.pending += 1;
@@ -1654,7 +1789,7 @@ impl Source {
             *count += 1;
             *occupied |= remote.present;
         }
-        let mut mapped_ids = HashMap::<String, usize>::new();
+        let mut mapped_ids = excluded_ids;
         for row in mappings
             .values()
             .filter(|r| r.status == EntryStatus::Synchronized)
@@ -1671,7 +1806,10 @@ impl Source {
             if remote.present {
                 self.observe_live_name(&canonical);
             }
-            if guarded_ids.contains(&remote.asset.id) || deferred_renames.contains(&canonical) {
+            if guarded_ids.contains(&remote.asset.id)
+                || deferred_renames.contains(&canonical)
+                || excluded.contains(&canonical)
+            {
                 continue;
             }
             let row = mappings.get(&canonical);
@@ -1778,6 +1916,7 @@ impl Source {
                 self.blocked.insert(self.path_key(relative));
             }
         }
+        self.blocked.extend(excluded);
         Ok(complete)
     }
 
@@ -2264,10 +2403,9 @@ impl Source {
         }
         // Another source's transfer or the membership checks may have taken time.
         // A newly copied/renamed local file makes trashing the original ambiguous.
-        let latest =
-            committed(storage.try_get_source_entries(self.mapping()?.clone(), READ_SOURCE))?;
+        let latest = self.selected_history(storage, |_, _| false)?;
         let mut files = HashMap::new();
-        let settled = self.local_changes_settled(root, &self.index_mappings(latest)?, &mut files);
+        let settled = self.local_changes_settled(root, &latest.mappings, &mut files);
         if files.keys().any(|path| self.path_key(path) == canonical) {
             self.observe_live_name(&canonical);
             return Err(problem("local filename changed during deletion check"));

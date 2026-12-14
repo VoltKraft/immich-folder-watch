@@ -76,6 +76,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A Rust mirror can resume transfers after a filter change leaves over 100,000 excluded files in its saved history.
 - Restoring the Rust editor after closing without a tray on Windows or X11 keeps the live log and Settings available.
 - The Rust editor waits for a pending connection check before enabling **Scan once** while paused.
 - Keep a local edit visible as a conflict if a photo rejoins its album during recovery, even when the file size and modification time stayed the same.

@@ -9,8 +9,8 @@ use crate::config_file::PrivateProfileWriter;
 use crate::config_yaml::LegacyTextProfile;
 pub use crate::mapping::{MappingPathMode, MappingWrite};
 pub use crate::mapping_read::{
-    MappingFile, MappingReadBudget, MappingSource, SynchronizedPathCursor, SynchronizedPathPage,
-    SynchronizedPathView,
+    MappingFile, MappingReadBudget, MappingSource, SourceCursor, SourcePage,
+    SynchronizedPathCursor, SynchronizedPathPage, SynchronizedPathView,
 };
 use crate::repair_model::{ValidatedEntry, ValidatedRepair};
 use ifw_legacy::timestamp::LocalClockTicks;
@@ -112,6 +112,7 @@ type LocalOffset = Box<dyn Fn(LocalClockTicks) -> Option<i16> + Send>;
 enum Job {
     Get(String, Reply<Option<UtcTicks>>),
     GetSource(MappingSource, MappingReadBudget, Reply<Vec<SyncEntry>>),
+    GetSourcePage(MappingSource, Option<SourceCursor>, Reply<SourcePage>),
     GetSynchronizedPaths(
         MappingSource,
         Option<SynchronizedPathCursor>,
@@ -340,6 +341,17 @@ impl StorageHandle {
         budget: MappingReadBudget,
     ) -> Result<Receipt<Vec<SyncEntry>>, SubmitError> {
         self.try_submit(|reply| Job::GetSource(source, budget, reply))
+    }
+
+    /// Scan all mappings and tombstones without retaining the entire history.
+    /// Discard every page on any failure. Only the final receipt establishes
+    /// a complete inventory. Do not write to the source between pages.
+    pub fn try_get_source_page(
+        &self,
+        source: MappingSource,
+        cursor: Option<SourceCursor>,
+    ) -> Result<Receipt<SourcePage>, SubmitError> {
+        self.try_submit(|reply| Job::GetSourcePage(source, cursor, reply))
     }
 
     /// Validate the complete source on the first call, then read synchronized paths
@@ -609,6 +621,17 @@ impl StorageWorker {
                                 &source,
                                 mode,
                                 budget,
+                                &mut read_proof,
+                            ));
+                            false
+                        }
+                        Job::GetSourcePage(source, cursor, reply) => {
+                            let _ = reply.try_send(crate::mapping_read::source_page(
+                                db,
+                                source,
+                                mode,
+                                cursor,
+                                &path_view,
                                 &mut read_proof,
                             ));
                             false

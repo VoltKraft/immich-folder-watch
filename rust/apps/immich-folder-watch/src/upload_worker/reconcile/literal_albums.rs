@@ -218,7 +218,12 @@ pub(super) fn former_layouts(
     source: &mut Source,
     storage: &StorageHandle,
 ) -> Result<Vec<FormerLayout>, Failure> {
-    let rows = committed(storage.try_get_source_entries(source.mapping()?.clone(), READ_SOURCE))?;
+    let rows = source.history_subset(storage, |row| {
+        Ok(former_directory(&row.album_name).is_some_and(|(flat, _)| {
+            let path = Path::new(&row.relative_path);
+            path.starts_with(&flat) && path != flat
+        }))
+    })?;
     let mut groups = BTreeMap::<PathBuf, BTreeSet<String>>::new();
     for row in rows {
         let relative = Path::new(&row.relative_path);
@@ -494,7 +499,10 @@ impl Source {
         if !dir.matches_observation(&pin)? {
             return Err(problem("the previous directory changed during admission"));
         }
-        let rows = committed(storage.try_get_source_entries(self.mapping()?.clone(), READ_SOURCE))?;
+        let rows = self.history_subset(storage, |row| {
+            let path = Path::new(&row.relative_path);
+            Ok(path.starts_with(flat) || path.starts_with(&native))
+        })?;
         let mut remotes = HashMap::new();
         for remote in &inventory.files {
             remotes

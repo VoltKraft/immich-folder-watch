@@ -301,6 +301,10 @@ compare the signed worker with the two packaged x64 workers. Check the
 100,000-entry boundary, both originals, interrupted server inventory and
 the mappings on restart. Use `--named-mirror large-filtered` for GNOME
 and `--sync-inventory-control` with the guided second import on Windows.
+For [large saved histories](tools/rust-qa/prototype/README.md#large-histories-in-an-active-mirror),
+test excluded mappings on the active account and source, including the
+row and byte limits, filter edits, duplicate IDs and a malformed last
+row. Keep the retired-account import and active mirror checks separate.
 On the [local NTFS guest](tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md),
 cancel a classic delete disposition on both the
 first and 257th files and inspect the same open handle through cancellation.

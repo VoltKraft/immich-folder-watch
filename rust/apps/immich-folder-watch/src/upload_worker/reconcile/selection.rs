@@ -38,24 +38,25 @@ pub(super) fn retain_receipts(
         let Some(settings) = &source.membership_source else {
             continue;
         };
-        let rows =
-            committed(storage.try_get_source_entries(source.mapping()?.clone(), READ_SOURCE))?;
-        let albums: HashSet<_> = rows
-            .iter()
-            .filter(|row| {
-                row.status == EntryStatus::Synchronized
-                    && row.asset_id.is_some()
-                    && !row.album_name.is_empty()
-                    && row.album_name != source.album
-            })
-            .map(|row| row.album_name.as_str())
-            .collect();
-        for old in albums {
-            let scope = membership::source_scope(&settings.with_album_name(old))?;
-            if inactive.contains(&scope) {
-                keep.insert(scope);
+        // A filter edit leaves the previous membership scope inactive.
+        // Retain at most the tokens already in the journal and cache one
+        // repeated title, even when the mirror has years of excluded rows.
+        let mut previous = None;
+        source.visit_history(storage, |row, _| {
+            if row.status == EntryStatus::Synchronized
+                && row.asset_id.is_some()
+                && !row.album_name.is_empty()
+                && row.album_name != source.album
+                && previous.as_ref() != Some(&row.album_name)
+            {
+                let scope = membership::source_scope(&settings.with_album_name(&row.album_name))?;
+                if inactive.contains(&scope) {
+                    keep.insert(scope);
+                }
+                previous = Some(row.album_name);
             }
-        }
+            Ok(())
+        })?;
     }
     // A busy SQL reader or unavailable mapped source leaves all proofs intact for retry.
     journal.retain_sources(&keep);

@@ -3,7 +3,9 @@
 ## Local candidate verification on 2026-12-13 and 2026-12-14
 
 The [current private packages](rust/candidate-artifacts.md#first-login-history-at-a83ecf87)
-use `a83ecf87`. They correct the [login history query](#first-login-history-at-49418a6f)
+use `a83ecf87`. The [active history failures](#large-active-mirrors-at-a83ecf87)
+and [desktop failures](#restoring-an-editor-and-scanning-during-a-check-at-a83ecf87)
+require a replacement. These packages correct the [login history query](#first-login-history-at-49418a6f)
 after an interrupted first import. The Linux x64 package passed the
 [import and recovery checks](#native-linux-imports-and-private-builds-at-a83ecf87)
 and the [large histories and power interruptions](#large-histories-and-cold-starts-at-a83ecf87).
@@ -8328,6 +8330,56 @@ guest before claiming native acceptance.
 | `gnome-trayless-restore-control-01/result.json` | `31f73376f0b85db85570bcc9194caaf584b421a7ec54842cfa05fa7f8e6d2e55` |
 | `gnome-trayless-restore-dev-01/result.json` | `9e896e326033133c2063885bc2727adcba912df2cd8b0a3eb38e53f47ef7a4bf` |
 | `gnome-notebook-dev-01/result.json` | `0f5201a161b65268d48391e3f569acbac2ad52b04a0ef50f116f568ba2a34cff` |
+
+### Large active mirrors at a83ecf87
+
+The [earlier large import](../tools/rust-qa/prototype/shipping-handover/large_populated.py)
+retains 320,000 mappings for a retired account. A separate [active
+history test](../tools/rust-qa/prototype/README.md#large-histories-in-an-active-mirror)
+used the same account and source as the current JPEG mirror.
+The original Linux x64 package refused to synchronize with 100,001
+excluded PNG rows, 99,999 longer rows containing 70,799,292 text
+bytes, and 320,000 rows in a 259,747,840-byte database. All three
+failed without transferring or changing the historical rows. The
+16-row control passed. These were stopped synthetic profiles, not
+fresh imports.
+
+The replacement reads at most 512 rows per receipt. Each cursor
+checks its source, worker, data version and local changes. Every row
+must decode before completing the selection. The worker keeps the full
+mapping limit for relevant records, reserves omitted names separately
+and includes duplicate remote IDs and removal marks in decisions.
+A changed filter exposed another full-source read while retaining old
+album receipts. The new reader also handles that case. Stop can
+interrupt the ordinary inventory but does not interrupt an album
+rekey after the external rename.
+
+The local development worker `fe03b449` (SHA-256 prefix) preserved
+all 320,000 ordered rows and their IDs. One upload and one download
+produced two unchanged originals on restart. The long-source
+control with 10,000 excluded remote IDs failed on the package and
+passed on the development worker. The four 513-row checks passed
+including refusal before transfer on a damaged final row. The
+100,001-row filter change kept the photo and restored the original
+membership proof across generations 1, 2 and 3. The host reported
+inotify exhaustion in the watcher trial, which used periodic scans.
+
+Formatting, Clippy, 497 workspace tests outside safe-fs, 75 isolated
+filesystem tests and both private TLS comparisons passed locally.
+The desktop changes are in `73b77c16`. Build all four packages
+together and repeat the x64 checks.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `active-control-01/small.json` | `db98f9d3594a0e1e78f1c28dae4905906437ae097c8431957ecf7cb76d33a2dc` |
+| `active-control-01/boundary.json` | `3a7d3356e415397860b8e3b985be151422e0f745f7181de6f707944cca7b88eb` |
+| `active-control-01/wide.json` | `c05e1e6a68df6c44c8af9dbec344c9379b30434a968d79e0dab07380d4d727c7` |
+| `active-control-01/large.json` | `e1950ef6a22f67e6401bd782bdb5fd613e125c05e98b105d267bd58ff7b0445b` |
+| `active-dev-c/large.json` | `addad6ef118513b7b61048ca564df495e6baf9aab5c4241a08cf8084bc69c9c4` |
+| `remote-dev-c/control.json` | `484fca14c3fe2b8c4204a6ce1eb2a3b40f37ee591d85645770a0788a8b27dc26` |
+| `remote-dev-c/candidate.json` | `18ba2796d31729be371517efead69f34e1b0bbbe85a1ecaa6aae718d32cb8270` |
+| `active-guards-dev-c/guards.json` | `4d244bc3388914010f7a115a93df940726e4887c41bfb3bf49181504a0e34d0d` |
+| `active-guards-dev-c/large-filter.json` | `3f4e084c5a11a2b74a2abe39868332b0ece18f4e99b467be8927f328de0116a3` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

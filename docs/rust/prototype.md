@@ -1211,6 +1211,17 @@ of 100,000 matching files. For example, a folder with 100,000 excluded
 text files can still send a photo to its selected album and receive another
 photo from that album. Checks that authorize deletions have separate limits.
 
+When reopening a large saved mirror, the worker reads its history in
+pages. Previously synchronized files excluded by the current filter
+can remain in the database without using a full mapping slot each.
+The worker still checks their names, asset IDs and removal marks before
+transferring files. A damaged row or a change to the database during
+the read stops that inventory. The worker keeps at most 100,000 full
+mapping records within 64 MiB of charged data per source, with a
+separate 64 MiB allowance for excluded path keys. A record needed
+to resolve conflicting ownership or a pending removal can still count
+toward the full record limit.
+
 A bidirectional source with an empty album name can synchronize more than
 512 direct subfolders. The worker keeps an open handle for each observed
 album directory so it can recognize the original after a rename. If the

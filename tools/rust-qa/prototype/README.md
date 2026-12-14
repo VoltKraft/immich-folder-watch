@@ -1744,6 +1744,50 @@ to exercise the two packaged workers in the same standard-user NTFS session.
 The ordinary GNOME editor accepts `--named-mirror large-filtered` in the
 [named album trial](#named-bidirectional-album-on-gnome).
 
+## Large histories in an active mirror
+
+The [history trial](large_active_history.py) uses the current account
+and source keys from a real transfer on the test filesystem. A stopped
+synthetic profile receives synchronized PNG rows before the JPEG-only
+mirror opens. This checks an ordinary restart. Keep the separate
+[retired account import](shipping-handover/large_populated.py) for
+the initial .NET handover.
+
+Use the verified worker from `a83ecf87` as `old` and the replacement
+worker as `worker`. Use a private directory on the test filesystem.
+Run with assertions enabled on both x64 platforms. The long source
+path used by `--remote` requires Linux.
+
+```sh
+qa=tools/rust-qa/prototype
+python3 -IB "$qa/large_active_history.py" "$worker" --small --output "$out/small.json"
+for size in boundary wide large
+do
+  flag="--$size"
+  if test "$size" = boundary; then flag=; fi
+  python3 -IB "$qa/large_active_history.py" "$old" --previous $flag --output "$out/old-$size.json"
+  python3 -IB "$qa/large_active_history.py" "$worker" $flag --output "$out/$size.json"
+done
+python3 -IB "$qa/active_history_guards.py" "$worker" --seed-worker "$old" --output "$out/guards.json"
+python3 -IB "$qa/active_history_guards.py" "$worker" --seed-worker "$old" --large-filter --output "$out/filter.json"
+```
+
+The boundary uses 100,001 short names. The wide case has only 99,999
+rows but more than 64 MiB of text. The large case has 320,000 rows.
+On Linux also compare `--previous --remote` against `--remote` with
+10,000 excluded IDs still present in the remote album. The old worker
+must report the mapping read limit before any transfer. On the new
+worker verify the two originals, matching ordered row IDs and contents,
+the exact account clock and two unchanged photos after another start.
+
+The [additional checks](active_history_guards.py) place a tombstone,
+duplicate ID or invalid timestamp beyond the first 512 rows. Check both
+starts before expiry, the refused deletion and the absence of partial
+transfers before correcting the last record. Change the extension list
+and restore it with both 513 and 100,001 excluded rows. Verify all
+three receipt generations, the original membership proof and the same
+local photo without another transfer.
+
 ## In-place changes in a large recursive upload folder
 
 Compare a recursive `uploadNew` source with the signed Linux 3.0.4 worker.

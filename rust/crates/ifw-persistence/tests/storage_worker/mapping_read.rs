@@ -48,6 +48,109 @@ fn populate_upload_source(db: &Connection, src: &str, count: i64, album_width: i
 }
 
 #[test]
+fn inventory_pages_include_tombstones_and_charge_wide_rows() {
+    let fixture = Database::new();
+    let db = fixture.open();
+    let path = base().join("mirror");
+    let path = path.to_str().unwrap();
+    populate_upload_source(&db, path, 4, 600_000);
+    db.execute(
+        "UPDATE sync_entries SET status=1, tombstone_expires_at_utc=last_write_time_utc,
+        rowid=?1 WHERE account_scope='large' AND relative_path='000004.jpg'",
+        [i64::MAX],
+    )
+    .unwrap();
+    let worker =
+        StorageWorker::start_with_path_mode(fixture.open(), MappingPathMode::Sensitive).unwrap();
+    let handle = worker.handle();
+    let src = source("large", path, OLD);
+    let mut cursor = None;
+    for i in 1..=4 {
+        let page = handle
+            .try_get_source_page(src.clone(), cursor)
+            .unwrap()
+            .wait()
+            .unwrap();
+        assert_eq!(page.entries.len(), 1);
+        let (entry, cost) = &page.entries[0];
+        assert_eq!(entry.relative_path, format!("{i:06}.jpg"));
+        assert!(*cost >= size_of::<SyncEntry>() + 600_000);
+        assert_eq!(entry.tombstone_expires_at_utc.is_some(), i == 4);
+        cursor = page.next;
+        assert_eq!(cursor.is_none(), i == 4);
+    }
+    worker.shutdown().unwrap();
+}
+
+#[test]
+fn inventory_pages_reject_changed_views_and_invalid_trailing_rows() {
+    let fixture = Database::new();
+    let db = fixture.open();
+    let path = base().join("mirror");
+    let path = path.to_str().unwrap();
+    populate_upload_source(&db, path, 513, 4);
+    let worker =
+        StorageWorker::start_with_path_mode(fixture.open(), MappingPathMode::Sensitive).unwrap();
+    let handle = worker.handle();
+    let src = source("large", path, OLD);
+    let first = || {
+        let page = handle
+            .try_get_source_page(src.clone(), None)
+            .unwrap()
+            .wait()
+            .unwrap();
+        assert_eq!(page.entries.len(), 512);
+        page.next.unwrap()
+    };
+    let resume = |cursor| {
+        handle
+            .try_get_source_page(src.clone(), Some(cursor))
+            .unwrap()
+            .wait()
+    };
+    let cursor = first();
+    db.execute(
+        "UPDATE sync_entries SET album_name='other' WHERE account_scope='large'",
+        [],
+    )
+    .unwrap();
+    assert!(matches!(
+        resume(cursor),
+        Err(ReceiptError::History(HistoryError::MappingViewChanged))
+    ));
+    let cursor = first();
+    let paths = handle
+        .try_get_synchronized_paths(src.clone(), None)
+        .unwrap()
+        .wait()
+        .unwrap();
+    let key = src.clone().file("000513.jpg").unwrap();
+    assert!(
+        handle
+            .try_delete_synchronized_path(key, &paths.view)
+            .unwrap()
+            .wait()
+            .unwrap()
+    );
+    assert!(matches!(
+        resume(cursor),
+        Err(ReceiptError::History(HistoryError::MappingViewChanged))
+    ));
+    add(&db, "large", path, path, "tail.png", "tail.png");
+    db.execute(
+        "UPDATE sync_entries SET status=1, tombstone_expires_at_utc='2024-99-02T03:04:05.1234567+00:00'
+        WHERE account_scope='large' AND relative_path='tail.png'",
+        [],
+    )
+    .unwrap();
+    assert!(matches!(
+        resume(first()),
+        Err(ReceiptError::History(HistoryError::Source(_)))
+    ));
+    worker.shutdown().unwrap();
+}
+
+#[test]
 fn synchronized_path_pages_cover_large_sources_and_survive_checked_deletions() {
     let fixture = Database::new();
     let db = fixture.open();

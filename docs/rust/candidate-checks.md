@@ -1,5 +1,15 @@
 # Private x64 candidate checks
 
+Use `a83ecf87` as the control for the [active mirror histories](../../tools/rust-qa/prototype/README.md#large-histories-in-an-active-mirror).
+In addition to the retired account import, verify transfers on the
+same active source after excluding its older files. Run the 513-row
+conflict and malformed-record tests and both filter changes with the
+saved membership. On Linux keep 10,000 excluded remote IDs in the
+same album. Repeat the [two desktop controls](../../tools/rust-qa/prototype/gnome_quit_check.md#pause-during-a-check-and-restore-without-a-tray)
+and [Job Notebook](../../tools/rust-qa/desktop-consumer/README.md) with
+the replacement pair. Keep the Xwayland observations distinct from
+Windows taskbar and Wayland results.
+
 For `a83ecf87`, repeat the [first import after a donor change](../../tools/rust-qa/prototype/shipping-handover/changed-donor.md#first-import-before-publication)
 and [both GNOME dialogs](../../tools/rust-qa/prototype/shipping-handover/gnome-changed-donor.md)
 in English and German. Check both registry writes and confirm that

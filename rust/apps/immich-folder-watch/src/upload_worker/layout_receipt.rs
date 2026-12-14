@@ -246,16 +246,10 @@ impl Journal {
         if root.directory_identity()?.to_bytes() != r.root {
             return Err(invalid());
         }
-        let rows = committed(
-            storage.try_get_source_entries(source.mapping()?.clone(), reconcile::READ_SOURCE),
-        )?;
-        let rows: Vec<_> = rows
-            .iter()
-            .filter(|row| {
-                let path = Path::new(&row.relative_path);
-                path.starts_with(&r.flat) || path.starts_with(&r.native)
-            })
-            .collect();
+        let rows = source.history_subset(storage, |row| {
+            let path = Path::new(&row.relative_path);
+            Ok(path.starts_with(&r.flat) || path.starts_with(&r.native))
+        })?;
         if rows.len() != r.count {
             return Err(invalid());
         }
@@ -298,7 +292,7 @@ impl Journal {
         let mut files = Vec::with_capacity(r.count);
         let mut budget = 1u64 << 30;
         let mut witnesses = Vec::with_capacity(r.count);
-        for row in rows {
+        for row in &rows {
             let path = Path::new(&row.relative_path);
             if path.parent() != Some(parent) || row.status != EntryStatus::Synchronized {
                 return Err(invalid());

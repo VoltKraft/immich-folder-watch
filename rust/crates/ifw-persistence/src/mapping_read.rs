@@ -637,6 +637,103 @@ pub(super) fn source(
     read(db, source, FileSelection::All, mode, budget, proof)
 }
 
+/// Continuation of a single source inventory. Unlike a synchronized-path
+/// cursor even a checked deletion between receipts invalidates this view.
+pub struct SourceCursor {
+    view: SynchronizedPathView,
+    changes: u64,
+    first_rowid: i64,
+}
+
+/// In physical row order, including tombstones. Each entry carries the same
+/// byte charge as a full source read. Never act on an incomplete inventory.
+pub struct SourcePage {
+    pub entries: Vec<(SyncEntry, usize)>,
+    pub next: Option<SourceCursor>,
+}
+
+pub(super) fn source_page(
+    db: &mut Connection,
+    source: MappingSource,
+    mode: MappingPathMode,
+    cursor: Option<SourceCursor>,
+    generation: &Arc<()>,
+    proof: &mut Option<ReadProof>,
+) -> Result<SourcePage, HistoryError> {
+    const MAX_ROW: usize = 64 << 20;
+    let tx = begin_history(db, TransactionBehavior::Deferred)?;
+    let version = tx.query_one("PRAGMA main.data_version", [], |r| r.get(0))?;
+    let changes = tx.total_changes();
+    let keys = Keys::new(&source.path, mode, source.profile);
+    let mut certify = false;
+    let first = if let Some(cursor) = cursor {
+        cursor.view.check(&source, generation, version)?;
+        if cursor.changes != changes {
+            return Err(HistoryError::MappingViewChanged);
+        }
+        cursor.first_rowid
+    } else {
+        require_read_catalog(&tx)?;
+        // Validate every key before yielding rows. Decode every value before
+        // the caller can finish its inventory, including excluded files.
+        certify = visit_matching(&tx, &source, &keys, None, |_| Ok(()))?
+            && indexes_fit(&tx, &[PRIMARY_WIDTH])?;
+        i64::MIN
+    };
+    let utf16 = tx
+        .query_one("PRAGMA main.encoding", [], |r| r.get::<_, String>(0))?
+        .starts_with("UTF-16");
+    let mut entries = Vec::new();
+    let mut bytes = 0;
+    let mut next = None;
+    {
+        let mut width = tx.prepare(ROW_WIDTH)?;
+        let mut data = tx.prepare(PAYLOAD)?;
+        let scope = source_scope();
+        let mut stmt = tx.prepare(&format!(
+            "SELECT _rowid_ {TABLE} WHERE _rowid_>=?4 AND {scope} ORDER BY _rowid_"
+        ))?;
+        let mut rows = stmt.query(params![
+            source.account,
+            SQL_IDENTITY_BYTES,
+            keys.requested[0],
+            first
+        ])?;
+        while let Some(row) = rows.next()? {
+            let id = row.get(0)?;
+            let mut budget = MappingReadBudget {
+                max_rows: 1,
+                max_bytes: MAX_ROW,
+            };
+            charge(&mut budget, &mut width, id, utf16)?;
+            let cost = MAX_ROW - budget.max_bytes;
+            if entries.len() == 512 || (!entries.is_empty() && bytes + cost > 1 << 20) {
+                next = Some(SourceCursor {
+                    view: SynchronizedPathView {
+                        source: source.clone(),
+                        generation: Arc::clone(generation),
+                        version,
+                    },
+                    changes,
+                    first_rowid: id,
+                });
+                break;
+            }
+            bytes += cost;
+            entries.push((payload(&mut data, id)?, cost));
+        }
+    }
+    tx.commit()?;
+    if certify {
+        *proof = Some(ReadProof {
+            source,
+            version,
+            asset_index_bounded: false,
+        });
+    }
+    Ok(SourcePage { entries, next })
+}
+
 /// Resume a validated upload-source scan on its original worker. Dropping this
 /// cursor releases ordinary Rust values and does not leave a transaction open.
 pub struct SynchronizedPathCursor {

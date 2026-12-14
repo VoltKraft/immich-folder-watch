@@ -493,14 +493,13 @@ impl Source {
         root.same_directory(&media_root(&self.path)?)
     }
 
-    fn album_rows(&self, storage: &StorageHandle) -> io::Result<Vec<SyncEntry>> {
-        committed(storage.try_get_source_entries(
-            self.mapping()?.clone(),
-            MappingReadBudget {
-                max_rows: SCAN_LIMIT,
-                max_bytes: 64 << 20,
-            },
-        ))
+    fn album_rows(&self, storage: &StorageHandle, folder: &Path) -> io::Result<Vec<SyncEntry>> {
+        let key = self.path_key(folder);
+        self.history_subset(storage, |row| {
+            Ok(self
+                .path_key(Path::new(&row.relative_path))
+                .starts_with(&key))
+        })
     }
 
     fn only_album_files(
@@ -509,7 +508,7 @@ impl Source {
         root: &Directory,
         prior: &Path,
     ) -> io::Result<bool> {
-        let rows = self.index_mappings(self.album_rows(storage)?)?;
+        let rows = self.index_mappings(self.album_rows(storage, prior)?)?;
         let child = root.media_child(prior.as_os_str())?;
         for entry in child.entries(SCAN_LIMIT)? {
             if entry.kind != EntryKind::File {
@@ -540,7 +539,7 @@ impl Source {
         new: &Path,
         new_album: &str,
     ) -> io::Result<()> {
-        let rows = self.album_rows(storage)?;
+        let rows = self.album_rows(storage, old)?;
         for row in rows {
             let relative = Path::new(&row.relative_path);
             let Ok(tail) = relative.strip_prefix(old) else {

@@ -36,8 +36,12 @@ The Linux x64 package passed six first import cases, twenty successor
 cases and eight registration checks. The [Windows host tests](../status.md#windows-login-history-check-at-a83ecf87)
 passed. The [native Windows login checks and eleven Flatpak cases](../status.md#windows-login-history-and-installed-flatpak-at-a83ecf87)
 and [hosted reconstructions](../status.md#reconstruction-and-wayland-checks-at-a83ecf87)
-also passed. Remaining Windows and Linux cases, independent offline
-guest builds, resource budgets and formal acceptance are open.
+also passed, as did [both large NTFS imports and four GNOME recovery cases](../status.md#windows-large-imports-and-gnome-journal-recovery-at-a83ecf87).
+The independent review led to reproductions of the [two editor failures](../status.md#restoring-an-editor-and-scanning-during-a-check-at-a83ecf87)
+and [active mirror history failures](../status.md#large-active-mirrors-at-a83ecf87).
+This excludes `a83ecf87` from acceptance. Rebuild and repeat the native
+checks. Independent offline guest builds, resource budgets and formal
+acceptance are open.
 
 The [first import fix](../status.md#unpublished-first-import-at-9153d990)
 at `49418a6f` passed [all 26 worker cases and eight GNOME dialogs](../status.md#first-import-dialogs-at-49418a6f).

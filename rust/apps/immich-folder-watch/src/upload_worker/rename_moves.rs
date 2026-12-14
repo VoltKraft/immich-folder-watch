@@ -456,6 +456,8 @@ impl Source {
         storage: &StorageHandle,
         root: &Directory,
         mappings: &HashMap<PathBuf, SyncEntry>,
+        excluded: &std::collections::HashSet<PathBuf>,
+        excluded_ids: &HashMap<String, usize>,
         files: &[RemoteFile],
         others: OtherSources<'_>,
         allow_move: bool,
@@ -542,6 +544,8 @@ impl Source {
                         .count()
                         != 1
                     || mappings.contains_key(&dest_key)
+                    || excluded.contains(&dest_key)
+                    || excluded_ids.contains_key(expected)
                     || self.album_for(&target)? != row.album_name
                 {
                     return Err(problem(
