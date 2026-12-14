@@ -10,8 +10,11 @@ and [large folder tests](#linux-transfer-and-large-folder-checks-at-edbe2024).
 The [installed Flatpak and signed migrations](#installed-flatpak-repair-and-signed-updates-at-edbe2024)
 passed in private sessions. The [first NTFS run](#first-ntfs-run-at-edbe2024)
 passed both large imports and the offline edit but timed out in the
-first 320,000-row scan. The [remaining checks](rust/candidate-checks.md)
-include a repeat with separate backup and API timing.
+first 320,000-row scan. The [second NTFS run](#second-ntfs-run-at-edbe2024)
+reached the same deadline with a partial backup and no API traffic.
+The [GNOME imports and HTTPS checks](#gnome-imports-and-https-at-edbe2024)
+passed. The [remaining checks](rust/candidate-checks.md) include the
+large active scan and the private Windows installer upgrades.
 See the [comparison with the previous implementation](#path-comparison-cost-after-the-ntfs-timeout).
 
 The [previous private packages](rust/candidate-artifacts.md#windows-album-test-setup-at-01d41985)
@@ -10477,6 +10480,64 @@ outside the idle desktop measurement.
 | --- | --- |
 | `active-history-02/large.json` | `30e9d377d4c84e481c925f73500112e7a77db964169103c01d9f8cde905b8e61` |
 | `ntfs-inputs-02.json` | `7e6125cc59e9419855e923d86982351f12df1cc4211bc1e0c58f5c65fb1b44e9` |
+
+### GNOME imports and HTTPS at edbe2024
+
+The packaged Linux worker passed 26 changed-donor cases. All eight
+private Wayland dialogs passed across English and German at the claim,
+witness, retirement and registry boundaries. They kept the donor, five
+original mapping IDs and no repeat upload. The two other desktop reports
+cover the paused scan during a check and restoration without a tray.
+The separate successor set passed all eight groups including WAL,
+first registration, crowded destination and directory flush failure.
+
+On GNOME with private Immich the three-mode profile reported seven
+unchanged files after restart. HTTPS first launch and the video trial
+both kept the insecure HTTP option off and the host trust bundle
+unchanged. Overview showed the video filename during upload. Both
+independent reads returned all 6,078,464 bytes and the original SHA-256.
+The restarted desktop reported no repeat transfer.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `first-donor-package-01.sha256` | `959a19906f6f9b6781694b6fc723b06d4d456f8beb624d55892d98bb89f350a4` |
+| `editor-imports-01.sha256` | `28bfa11cfb47745415a33f275de32e3b124f612b81d4df817d4ee951cc20dfa5` |
+| `successor-01/evidence.sha256` | `c4eb044c2f9ac4a46adaf566501954fbb314ab8d1a4e25f4645c8887dd0bbf01` |
+| `gnome-three-modes-01/result.json` | `d702c0640ee48fa1fdb566ac3b98ecc386e998e2f26e48fdcb3348463a851c66` |
+| `gnome-https-first-01/result.json` | `f07ad8bb110d6166dbd4e27b8abb1866bad3ff400803fe00a972f3910ab8949d` |
+| `gnome-https-video-01/result.json` | `53099940b3a8e1bd2e58aed7a2db117caea62a9174c3c0f531cbc830cd946548` |
+
+### Second NTFS run at edbe2024
+
+The fresh 3,072 MiB Windows x64 guest repeated the same package and
+workspace with the [timing observer](#active-scan-milestones-at-edbe2024).
+The first 320,000-row scan **timed out after 180,105 ms**. No API request
+arrived. Of 37 backup samples, the first partial file appeared at 167,926 ms
+and the largest observation was 130,605,056 bytes at timeout. There was no
+observed completed snapshot. The samples do not locate the full delay
+inside a particular SQLite operation or establish its cause.
+
+The three 100,001-row scans took 8.581, 10.997 and 10.766 seconds.
+The wide 99,999-row scans took 49.938, 69.989 and 69.247 seconds.
+The combined report failed. Separate verification passed both large
+imports, three interrupted saves, 15 exact tests, eight transfer groups,
+seven album cases, 11 album histories and four active histories. The
+offline edit again caused one original read at page two and preserved
+the remote photo. All four populated directory moves required parking.
+Shutdown after 2,642 seconds and removal of the scratch area, encrypted
+disk and key were confirmed.
+
+On Linux, 12 additional worker reports passed, including profile and
+media separation, remote filenames, the signed album comparison, literal
+backslash migration and retry, timestamp repair, the 512 and 513 folder
+cases and pending uploads after changes to filters or the legacy scope.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-ntfs-02/native-ntfs-unlink.json` | `5fb653f4f2cc82aa2cf2f70323567e2eada4cf8a2a0e800ebbda1e89e0bc5281` |
+| `win-ntfs-02/installation.json` | `5a4893f27a2d2fbfac355fa63cefb4a809667a295769e12014cb2cd0cf474e96` |
+| `win-ntfs-02/resources.jsonl` | `2e3537049d9d851f99b724ce4c1578038f5fae81b1343fdfa59f9f686e0acc26` |
+| `worker-scopes-02.sha256` | `61ad8a52867701b2cc4293f5681423065fbf50b673582aa098f0adafdce25872` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
