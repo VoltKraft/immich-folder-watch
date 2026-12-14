@@ -26,7 +26,7 @@ LIMIT = 4 * 1024 * 1024
 FILES = re.compile(
     r'media/remote\.jpg|witness/local\.jpg|profile/(?:prototype-v1|writer\.lock|'
     r'active/(?:writer\.lock|config\.yaml|sync-state\.db|activity/immich-folder-watch-[0-9]{8}\.log)|'
-    r'album-members-[0-9a-f]{64}-[01]\.pending|backups/settings-[0-9a-f]{64}\.yaml|'
+    r'album-(?:members|removals)-[0-9a-f]{64}-[01]\.pending|backups/settings-[0-9a-f]{64}\.yaml|'
     r'backups/settings-receipt-[0-9a-f]{64}\.json|'
     r'backups/ifw-backup-[0-9a-f]{16}/(?:config\.yaml|snapshot\.db|recovery\.manifest)|'
     r'ifw-restored-[0-9a-f]{16}/(?:config\.yaml|sync-state\.db))')

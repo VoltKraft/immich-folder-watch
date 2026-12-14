@@ -3,9 +3,14 @@
 ## Local candidate verification on 2026-12-13 and 2026-12-14
 
 The [current private packages](rust/candidate-artifacts.md#replacement-and-cleanup-at-11ed12c4)
-use `11ed12c4`. Both MSI and both Flatpak builds passed. Check the
-[occupied file and second edit](#protect-unlisted-files-and-allow-the-next-edit)
-and complete the [native trials](rust/candidate-checks.md) on this revision.
+use `11ed12c4`. Both MSI and both Flatpak builds passed, including
+the two experimental targets. The [Linux x64 worker](#linux-x64-replacement-and-history-checks-at-11ed12c4),
+[GNOME imports](#offline-inputs-and-gnome-imports-at-11ed12c4),
+[writable returns](#gnome-settings-and-writable-returns-at-11ed12c4),
+[NTFS and Flatpak trials](#native-windows-x64-and-flatpak-comparisons-at-11ed12c4)
+and [hosted rebuilds](#rebuild-comparisons-at-11ed12c4) passed.
+Continue the [native trials](rust/candidate-checks.md) with isolated
+Immich, both installed desktops and independent guest rebuilds.
 
 The [empty album comparison](#empty-album-failure-at-98a2b39f) rejected
 `98a2b39f` after the [initial cleanup correction](#keep-disputed-photos-and-respect-live-deletion-deadlines).
@@ -11528,6 +11533,83 @@ controls refused both starts.
 | `successor-01/evidence.sha256` | `da880b583af5e51630df183e906a6f1985a63c2c08966f34f3d7b94b21ae8175` |
 | `watch-uid-01/evidence.sha256` | `8ec1ff80283e94d0feaf9530d5028208787a443f0a1a7106328f2f1d5cc531c3` |
 | `large-uid-01/evidence.sha256` | `d27c5b1fd9705228962339b67813daf2aa4f8ca5de8a96ecef7385d5903771eb` |
+
+### GNOME settings and writable returns at 11ed12c4
+
+Sixteen settings and log trials and all six notification trials passed.
+The retained notification reopened after 300 seconds. The stock Wayland
+portal returned errno 38 on the lock and required explicit selection.
+Both that folder and the comparison using a working lock reopened at
+the chosen host path. All 17 further desktop trials passed, including
+album membership, overlapping inputs, missing albums, equal filenames,
+queue ordering, folder removal and low space. The isolated upload batch
+trial recorded 16.61 seconds to the first partial batch, 3.96 seconds
+to the full batch and 16.01 seconds to the next partial batch.
+
+The [writable return](../tools/rust-qa/prototype/shipping-handover/uid_checkpoint.py)
+fixture first rejected the extra removal journal at the stopped
+profile root. Its allowlist now includes the two numbered journal
+slots with the same 64-digit lowercase hexadecimal name as the worker.
+Five fixture tests passed. A fresh run transferred one such journal,
+checked all three generations and completed both signed desktop starts
+without a repeated mutation. All six handovers passed. The import
+preserved the three original mappings and clocks. The exclusion test
+uploaded two originals and skipped four, retaining the local identities.
+
+All 19 worker recovery trials passed, including the four disk-full
+controls. Five checkpoint groups passed. The six current and six
+signed 3.0.4 readbacks agreed. All four returns with diverging settings
+or WAL state retained the previous donor and delivered one new upload
+without repeating it on restart.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `gnome-more-01.sha256` | `8eef6ec980565688a0e18a8d1ced249194c87ab6036be7e9eaf71f8b8084fd5d` |
+| `notifications-01.sha256` | `b1ea965bec07a7488083471e193ddc4aef982f1e76eb5e095766c4d63ea99399` |
+| `gnome-local-01.sha256` | `9fec6e6ed3ecad0b63d7079638cec47388bc5bb2af487183cf3f51aea7bbf7a8` |
+| `gnome-grant-stock-01/result.json` | `97f26677c3f309288c4d356f7661a9dec4d857ed36a1ce86fe43eee569cd7370` |
+| `gnome-grant-flock-01/result.json` | `88d543f7d86d4c12a6f763226f99195a302b0d48c3aba2153f3329c48c7d025e` |
+| `gnome-uid-batch-run-02/result.json` | `d35c52992f6c14414cbbcc0f38af9b78ab30f300065c19c39e538878b25729e4` |
+| `gnome-key-import-01/result.json` | `04b967580837c69c92719f4100d7f301dfdda7a7ea0d3fd459e29b9df43e9514` |
+| `gnome-exclusions-01/result.json` | `d9fbbdc76cc38e413b53da01cb50f3c5c606f6289c5ef58e6ebda674ed54fbb2` |
+| `shipping-returns-01.sha256` | `3fcc5ed2980bf95d67e25c4fb03bac2a5bc70f59023593c56ee8939dc3460739` |
+| `writable-return-02/result.json` | `d713da98df0f808a5959143b0ba97f8a12b3552845b07a38f28c626a1c90b152` |
+| `recovery-01/all-evidence.sha256` | `809a4d012bdc6181e81520c5a6324b1953c5fc328ee92b0948742091c63ca3d0` |
+| `recovery-01/divergent-return-01/evidence.sha256` | `d1a1a3ecca683288b936dc733736ff2fc9a7f31b33cc8b74250f858496b21e54` |
+
+### Native Windows x64 and Flatpak comparisons at 11ed12c4
+
+The new encrypted local Windows Server 2025 x64 guest used 4,096 MiB
+and no backing image or network adapter. Both installation inputs
+matched the recorded SHA-256 values before use. The prior Btrfs
+corruption count stayed at 725 and the other error counters at zero.
+The standard account passed the [extended comparison](../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md#replacement-during-the-deletion-interval).
+All 16 imports, three local removals and six cross-folder cases passed.
+Both 134,397,952-byte imports preserved the donor and uploaded once,
+then saw one unchanged file. The 287,088,640-byte active database kept
+320,000 rows. The upload, download and restart scans took 28.24, 39.65
+and 29.94 seconds, within the original timeout.
+
+All 15 NTFS tests, seven album cases and eight transfer groups passed.
+The two x64 workers used the same 14 transfer scripts. The guest run
+took 3,251.8 seconds. The host verified the original inputs, duplicate
+readback, standard account, temporary profile removal, shutdown and
+removal of the scratch directory, disk and key.
+
+The [Linux x64 Flatpak](../tools/rust-qa/prototype/flatpak/README.md)
+passed eleven private trials. These included both lock comparisons,
+launch, portal repair and undo, update and rollback, retained deletion
+history, and two folder modes with and without interruption of Save.
+All nine installation trials retained the profile after removal.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-ntfs-01/inputs.json` | `3cc3050878109fb0c906cb47a314808c8cb4c199c570179e825d9af74f2f3acc` |
+| `win-ntfs-01/installation.json` | `86e0ca6558a400d6970b0305d699cb623de7b4264f2b178394038c75dabe64d8` |
+| `win-ntfs-01/native-ntfs-unlink.json` | `dbee6eefd7e08406c48d0eb2f83645f71b678990cdd4ca19a4f525108c14cec3` |
+| `transfer-uid-01/inputs.json` | `bf85a5458226bd25cd96f1c74f25f50449bf8ec73782f136cbf27ddea6bc5756` |
+| `transfer-uid-01/result.json` | `7a7b55b5c0cd60e150f14740eb47bef6bce0a7fd0e5b373d6c66972951eafe17` |
+| `flatpak-01.sha256` | `c17487ebd655964a7757dd54b299e4443569c02178811b3b618370354065aa8d` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

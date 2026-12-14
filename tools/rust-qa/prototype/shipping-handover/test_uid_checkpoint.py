@@ -20,6 +20,19 @@ class UidCheckpoint(unittest.TestCase):
         self.assertEqual(command[command.index('--volume') + 1], '/scratch/input:/trial:ro,Z')
         self.assertNotIn('--privileged', command)
 
+    def test_named_album_journals_at_the_stopped_profile_root(self):
+        data = dict(port=43001, attempts=5, peer={}, requests=[], result={}, dates={})
+        for kind in ('members', 'removals'):
+            prefix = f'profile/album-{kind}-' + 'a7' * 32
+            for slot in (0, 1):
+                name = f'{prefix}-{slot}.pending'
+                self.assertEqual(fixture.decode(json.dumps(dict(data, files={name: 'YQ=='})))['files'],
+                                 {name: b'a'})
+            for name in (prefix + '-2.pending', prefix[:-1] + '-0.pending',
+                         prefix.replace('profile/', 'profile/active/') + '-0.pending'):
+                with self.subTest(path=name), self.assertRaises(ValueError):
+                    fixture.decode(json.dumps(dict(data, files={name: 'YQ=='})))
+
     def test_rejects_noncanonical_paths_and_binary_fields(self):
         name = 'media/remote.jpg'
         data = dict(port=43001, attempts=5, peer={}, requests=[], result={}, dates={}, files={name: 'YQ=='})

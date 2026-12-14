@@ -5,6 +5,8 @@ The [Linux worker](../status.md#linux-x64-replacement-and-history-checks-at-11ed
 passed both orders with the original deadline. On [local NTFS](../../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md#replacement-during-the-deletion-interval)
 require all 16 imports and three local removals in addition to the six
 cross-folder cases. Keep both the exact and one-tick-longer intervals.
+The [local guest](../status.md#native-windows-x64-and-flatpak-comparisons-at-11ed12c4)
+passed both intervals, both large imports and the active 320,000-row trial.
 Retain `98a2b39f` for the [empty album failure](../status.md#empty-album-failure-at-98a2b39f).
 
 For `98a2b39f`, repeat the [replacement and cleanup checks](../../tools/rust-qa/prototype/README.md#replacement-during-the-deletion-interval)
