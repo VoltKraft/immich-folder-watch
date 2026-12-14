@@ -104,6 +104,19 @@ one further download and 2 or 258 unchanged mappings after restart.
 These cases select the two positions by download order. The Linux
 open-handle observation is separate from the NTFS rename evidence.
 
+For `d1ef8a39` and later packages pinned in `RENAME_CONFLICT_REVISIONS`,
+verify the twelfth input digest for the [occupied destination trial](../../prototype/album_rename_conflict.py)
+and require two additional results under `albumHistory`. In `remoteConflict`
+and `ownedConflict`, check two independent refusals when the second photo
+would replace a dormant mapping under Moved. Keep both active rows, the
+dormant row, the album lease and the clock unchanged. Revert to Holiday,
+rename to Recovered and reopen. Only the owned case sends the successful
+rename to the server. Check all three row IDs, both original photos and the
+retired lease after restart. Keep `635d0c64` on its six original cases.
+Require the 13th exact test, `albumRenameConflict`, in the application
+library harness. Verify that Windows matches the differently cased path
+and rolls back a conflict introduced after planning the move.
+
 ## Restart after importing a large database
 
 From `473eca1e` onwards, run the [packaged restart trial](ntfs_restart.py) last.

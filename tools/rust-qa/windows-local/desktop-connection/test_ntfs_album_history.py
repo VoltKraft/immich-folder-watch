@@ -15,7 +15,7 @@ WORKER = '1'*64
 REVISION = '2'*40
 
 
-def evidence(worker, revision):
+def evidence(worker, revision, *, conflicts=False):
     def scan(unchanged, downloads=0, reasons=()):
         return dict(uploaded=0, failed=len(reasons), pending=0, downloaded=downloads, unchanged=unchanged,
                     errors=list(reasons), lastSuccessfulSync='2026-12-14T01:02:03.4567890+00:00')
@@ -45,10 +45,60 @@ def evidence(worker, revision):
     for name, count in (('held', 2), ('indexed', 258)):
         reports[name] = dict(common, indexed=name == 'indexed', excluded=100000, mutations=[],
                              rowId=count-1, count=count, restart=scan(count))
+    if conflicts:
+        for case in ('owned', 'remote'):
+            owned = case == 'owned'
+            stages = {}
+            for index, name in enumerate(('before', 'stable', 'refused', 'retry', 'reverted', 'renamed', 'reopened')):
+                title = 'Recovered' if name in ('renamed', 'reopened') else 'Holiday'
+                refused = name in ('refused', 'retry')
+                error = 'mirror: renamed mapping destination is already occupied' if refused else None
+                stage = dict(folder='Moved' if owned and refused else title,
+                             title='Moved' if not owned and refused else title, leases=[],
+                             report=dict(scan(0, reasons=[error]) if refused else scan(2), syncError=error),
+                             mappings={'early-holiday': [2 if owned else 1, title+r'\early.jpg'],
+                                       'first-holiday': [3 if owned else 2, title+r'\first.jpg'],
+                                       'stale-moved': [1 if owned else 3, r'Moved\first.jpg']})
+                if name != 'reopened':
+                    stage['albumReads'] = 5 + 2*index
+                    if owned:
+                        stage['leases'] = [[1, 'f'*64, r'C:\IFW-UI\PRIVATE\MIRROR', title.upper(), 'left']]
+                stages[name] = stage
+            mutations = [['POST', '/api/albums', {'albumName': 'Holiday'}],
+                         ['PATCH', '/api/albums/left', {'albumName': 'Recovered'}]] if owned else []
+            reports[case+'Conflict'] = dict(common, case=case, clean=False, identities=[[9, 1], [9, 2], [9, 3]],
+                                            originals=['early-holiday', 'first-holiday'], mutations=mutations, stages=stages)
     return reports
 
 
 class AlbumHistory(unittest.TestCase):
+    def test_require_two_complete_conflicts_only_after_the_fix(self):
+        proof = evidence(WORKER, REVISION, conflicts=True)
+        albums.verify(proof, WORKER, REVISION, conflicts=True)
+        with self.assertRaisesRegex(ValueError, 'album history'):
+            albums.verify(proof, WORKER, REVISION)
+        for case in ('ownedConflict', 'remoteConflict'):
+            for edit in (
+                lambda r: r.update(clean=True),
+                lambda r: r.update(previous=True),
+                lambda r: r.update(workerSha256='5'*64),
+                lambda r: r['stages'].pop('reverted'),
+                lambda r: r['stages']['retry'].update(albumReads=r['stages']['refused']['albumReads']),
+                lambda r: r['stages']['retry']['report'].update(errors=['different']),
+                lambda r: r['stages']['refused']['mappings'].update({'early-holiday': [1, r'Moved\early.jpg']}),
+                lambda r: r['stages']['retry'].update(leases=[] if case == 'ownedConflict' else [['unexpected']]),
+                lambda r: r['stages']['retry'].update(title='invalid'),
+                lambda r: r['stages']['reverted']['report'].update(lastSuccessfulSync=None),
+                lambda r: r['stages']['renamed']['mappings'].pop('stale-moved'),
+                lambda r: r['stages']['reopened']['report'].update(downloaded=1),
+                lambda r: r['mutations'].append(['PATCH', '/api/albums/left', {'albumName': 'Moved'}]),
+            ):
+                with self.subTest(case=case, edit=edit):
+                    proof = evidence(WORKER, REVISION, conflicts=True)
+                    edit(proof[case])
+                    with self.assertRaisesRegex(ValueError, 'album history'):
+                        albums.verify(proof, WORKER, REVISION, conflicts=True)
+
     def test_require_all_six_worker_results_and_no_previous_control(self):
         albums.verify(evidence(WORKER, REVISION), WORKER, REVISION)
         for name in albums.CASES:
@@ -119,10 +169,12 @@ class AlbumHistory(unittest.TestCase):
                 return subprocess.CompletedProcess(command, 0, '')
 
             with patch.object(subprocess, 'run', side_effect=observe):
-                albums.exercise(area, worker, {}, reports, errors)
+                albums.exercise(area, worker, {}, reports, errors, conflicts=True)
             self.assertEqual(errors, {'albumHistory.guard': dict(exit=1, log='trial failed')})
             self.assertEqual(reports, dict(cold=['large_cold_history.py'],
                                            remote=['large_album_rename.py', '--case', 'remote'],
                                            owned=['large_album_rename.py', '--case', 'owned'],
+                                           remoteConflict=['album_rename_conflict.py', '--case', 'remote'],
+                                           ownedConflict=['album_rename_conflict.py', '--case', 'owned'],
                                            held=['large_filtered_move.py'],
                                            indexed=['large_filtered_move.py', '--indexed']))

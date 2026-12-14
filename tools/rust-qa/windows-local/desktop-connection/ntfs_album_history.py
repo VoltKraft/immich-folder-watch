@@ -21,15 +21,19 @@ OWNED = [['POST', '/api/albums', {'albumName': 'Holiday'}],
 COLD_FILES = {'Holiday/first.jpg': 'first-holiday', 'root.jpg': 'root-photo', 'Family/family.jpg': 'family-photo'}
 COLD_ERRORS = ('.ifw-internal-test', 'previous album membership cannot verify this directory')
 GUARD_ERROR = 'remote rename would move unrelated or edited files'
+CONFLICT_ERROR = 'renamed mapping destination is already occupied'
+CONFLICTS = {case+'Conflict': ('album_rename_conflict.py', ('--case', case)) for case in ('remote', 'owned')}
+STAGES = ('before', 'stable', 'refused', 'retry', 'reverted', 'renamed', 'reopened')
 
 
-def exercise(area, worker, env, reports, errors):
+def exercise(area, worker, env, reports, errors, *, conflicts=False):
     """Keep the per-case profiles, including the default tempfile root, on fixed NTFS."""
     private = dict(env, TEMP=str(area), TMP=str(area), TMPDIR=str(area))
-    for name, (script, options) in CASES.items():
+    cases = CASES | CONFLICTS if conflicts else CASES
+    for name, (script, options) in cases.items():
         command = [sys.executable, '-X', 'utf8', '-IB', HERE/script, worker, *options]
         output = None
-        if name == 'cold' or name in RENAMES:
+        if name == 'cold' or name in RENAMES or name in CONFLICTS:
             output = area/f'album-history-{name}.json'
             command.extend(['--temp-root', area, '--output', output])
         try:
@@ -105,9 +109,50 @@ def verify_rename(row, name):
     scan(row['reopened'], unchanged=2)
 
 
-def verify(reports, worker, revision):
+def verify_conflict(row, name):
+    """The second target is occupied. No first-row change or lease loss may precede recovery."""
+    owned = name == 'ownedConflict'
+    mutations = [OWNED[0], ['PATCH', '/api/albums/left', {'albumName': 'Recovered'}]] if owned else []
+    stages = row['stages']
+    if (row['case']+'Conflict' != name or row['clean'] is not False or set(stages) != set(STAGES)
+            or row['originals'] != ['early-holiday', 'first-holiday'] or row['mutations'] != mutations
+            or len(row['identities']) != 3):
+        raise ValueError('Different album history conflict trial.')
+    identities(row['identities'], 2)
+    clock = stages['before']['report']['lastSuccessfulSync']
+    if not clock or datetime.fromisoformat(clock).tzinfo is None:
+        raise ValueError('Missing album history conflict clock.')
+    initial = stages['before']['leases']
+    if owned and (len(initial) != 1 or len(initial[0]) != 5 or initial[0][0] != 1
+                  or not re.fullmatch('[a-f0-9]{64}', initial[0][1]) or not initial[0][2]):
+        raise ValueError('Different album history conflict owner.')
+    reads = 0
+    for label in STAGES:
+        stage = stages[label]
+        refused = label in ('refused', 'retry')
+        mapped = 'Recovered' if label in ('renamed', 'reopened') else 'Holiday'
+        folder = 'Moved' if refused and owned else mapped
+        title = 'Moved' if refused and not owned else mapped
+        leases = [[*initial[0][:3], mapped.upper(), 'left']] if owned and label != 'reopened' else []
+        expected = {'early-holiday': [2 if owned else 1, mapped+r'\early.jpg'],
+                    'first-holiday': [3 if owned else 2, mapped+r'\first.jpg'],
+                    'stale-moved': [1 if owned else 3, r'Moved\first.jpg']}
+        if label != 'reopened':
+            if stage['albumReads'] < reads + 2:
+                raise ValueError('Missing independent album history conflict inventory.')
+            reads = stage['albumReads']
+        report = stage['report']
+        scan(report, unchanged=0 if refused else 2, errors=(CONFLICT_ERROR,) if refused else ())
+        if (stage['folder'] != folder or stage['title'] != title or stage['leases'] != leases
+                or stage['mappings'] != expected or report['lastSuccessfulSync'] != clock
+                or report['syncError'] != (report['errors'][0] if refused else None)):
+            raise ValueError('Different album history conflict result in ' + label)
+
+
+def verify(reports, worker, revision, *, conflicts=False):
     """Require each independent trial and its packaged worker in the COM1 evidence."""
-    if set(reports) != CASES.keys():
+    cases = CASES | CONFLICTS if conflicts else CASES
+    if set(reports) != cases.keys():
         raise ValueError('Missing or unexpected album history results.')
     for name, row in reports.items():
         if row['workerSha256'] != worker or row['previous'] is not False:
@@ -116,6 +161,8 @@ def verify(reports, worker, revision):
             verify_cold(row, revision)
         elif name in RENAMES:
             verify_rename(row, name)
+        elif name in CONFLICTS:
+            verify_conflict(row, name)
         else:
             indexed = name == 'indexed'
             count = 258 if indexed else 2

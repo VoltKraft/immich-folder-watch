@@ -326,12 +326,26 @@ class Unlink(unittest.TestCase):
                 receipt = trial.stage(root, install.QA, path, sha, revision, files)
                 self.assertEqual(receipt['backupTests'], list(plan))
                 if revision in trial.ALBUM_HISTORY_REVISIONS:
-                    self.assertEqual(receipt['albumHistoryInputs'], trial.ALBUM_HISTORY_INPUTS)
+                    expected_inputs = trial.album_inputs(revision)
+                    self.assertEqual(receipt['albumHistoryInputs'], expected_inputs)
                     self.assertEqual(receipt['albumHistorySha256'], files['ntfs_album_history.py'])
-                    for script, expected in trial.ALBUM_HISTORY_INPUTS.items():
+                    for script, expected in expected_inputs.items():
                         self.assertEqual(files[script], expected)
                         self.assertEqual(trial.digest(root/script), expected)
-                    for script in ('large_cold_history.py', 'large_album_rename.py', 'large_filtered_move.py'):
+                    scripts = ['large_cold_history.py', 'large_album_rename.py', 'large_filtered_move.py']
+                    if revision in trial.RENAME_CONFLICT_REVISIONS:
+                        scripts.append('album_rename_conflict.py')
+                        report = dict(sourceRevision=revision, unlinkWorkspace=receipt, tests={})
+                        with patch.object(trial, 'HERE', root), patch.object(subprocess, 'run') as invoke:
+                            invoke.return_value = subprocess.CompletedProcess([], 0, stdout='synthetic')
+                            trial.run_exact_tests(root, {}, report)
+                            self.assertEqual(len(report['tests']), 13)
+                            self.assertIn([root/'immich_folder_watch.exe', '--exact', '--nocapture',
+                                           'upload_worker::albums::album_move_checks_every_destination_and_rolls_back_a_late_conflict'],
+                                          [call.args[0] for call in invoke.call_args_list])
+                    else:
+                        self.assertNotIn('album_rename_conflict.py', files)
+                    for script in scripts:
                         subprocess.run([sys.executable, '-X', 'utf8', '-IB', root/script, '--help'],
                                        cwd=root, check=True, stdout=subprocess.DEVNULL)
                 else:
@@ -372,6 +386,9 @@ class Unlink(unittest.TestCase):
                     self.assertNotIn('ntfs_restart.py', files)
 
     def test_changed_save_revisions_require_both_large_imports_and_link_recovery(self):
+        self.assertIn('d1ef8a39f8e51c0bc53666b2eacb09e37447d722', trial.RENAME_CONFLICT_REVISIONS)
+        self.assertNotIn('635d0c64ed1022f2ad0df6ce4316b3325ba34e7e', trial.RENAME_CONFLICT_REVISIONS)
+        self.assertLessEqual(trial.RENAME_CONFLICT_REVISIONS, trial.ALBUM_HISTORY_REVISIONS)
         self.assertIn('635d0c64ed1022f2ad0df6ce4316b3325ba34e7e', trial.ALBUM_HISTORY_REVISIONS)
         self.assertLessEqual(trial.ALBUM_HISTORY_REVISIONS, trial.ACTIVE_HISTORY_REVISIONS)
         self.assertNotIn('49860d2b5153e6279359a7bc939666a216916aef', trial.ALBUM_HISTORY_REVISIONS)
@@ -399,7 +416,8 @@ class Unlink(unittest.TestCase):
             inputs['revision'] = result['sourceRevision'] = revision
             inputs['unlinkWorkspace'].update(indexTests=True, backupTests=list(plan))
             result['unlinkWorkspace'] = inputs['unlinkWorkspace'].copy()
-            for key, (_, test) in (trial.INDEX_TESTS | plan).items():
+            additional = trial.RENAME_CONFLICT_TESTS if revision in trial.RENAME_CONFLICT_REVISIONS else {}
+            for key, (_, test) in (trial.INDEX_TESTS | plan | additional).items():
                 result['tests'][key] = dict(exit=0, log=f'test {test} ... ok\ntest result: ok. 1 passed; 0 failed; '
                                              '0 ignored; 0 measured; 8 filtered out;')
             if 'publicationPair' in plan:
@@ -458,15 +476,25 @@ class Unlink(unittest.TestCase):
                         files[script] = expected
                 if revision in trial.ALBUM_HISTORY_REVISIONS:
                     files = inputs['files']
-                    files.update(trial.ALBUM_HISTORY_INPUTS)
+                    expected_inputs = trial.album_inputs(revision)
+                    files.update(expected_inputs)
                     files['ntfs_album_history.py'] = '7'*64
                     for record in (inputs, result):
-                        record['unlinkWorkspace'].update(albumHistoryInputs=trial.ALBUM_HISTORY_INPUTS.copy(),
+                        record['unlinkWorkspace'].update(albumHistoryInputs=expected_inputs.copy(),
                                                          albumHistorySha256='7'*64)
                     with self.assertRaisesRegex(ValueError, 'album history evidence'):
                         install.validate_result(inputs, desktop, result)
                     result['albumHistory'] = album_history_result(worker, revision)
-                    for script in (*trial.ALBUM_HISTORY_INPUTS, 'ntfs_album_history.py'):
+                    if revision in trial.RENAME_CONFLICT_REVISIONS:
+                        with self.assertRaisesRegex(ValueError, 'album history results'):
+                            install.validate_result(inputs, desktop, result)
+                        result['albumHistory'] = album_history_result(worker, revision, conflicts=True)
+                    else:
+                        files['album_rename_conflict.py'] = trial.RENAME_CONFLICT_INPUTS['album_rename_conflict.py']
+                        with self.assertRaisesRegex(ValueError, 'Unexpected album history conflict fixture'):
+                            install.validate_result(inputs, desktop, result)
+                        del files['album_rename_conflict.py']
+                    for script in (*expected_inputs, 'ntfs_album_history.py'):
                         expected = files[script]
                         files[script] = '0'*64
                         with self.assertRaisesRegex(ValueError, 'history evidence'):
@@ -480,7 +508,7 @@ class Unlink(unittest.TestCase):
                 install.validate_result(inputs, desktop, result)
                 with self.assertRaisesRegex(ValueError, 'Unexpected NTFS restart'):
                     trial.verify(inputs, dict(result, restart={}))
-            for key in plan:
+            for key in plan | additional:
                 saved = result['tests'].pop(key)
                 with self.assertRaisesRegex(ValueError, 'incomplete native'):
                     install.validate_result(inputs, desktop, result)

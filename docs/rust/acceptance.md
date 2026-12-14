@@ -34,14 +34,18 @@ At `d1ef8a39`, [both MSI and both Flatpak builds](candidate-artifacts.md#album-r
 passed. The x64 MSI version is 0.2.2184. The packaged Linux x64
 worker passed [both rename directions](../status.md#album-rename-conflicts-on-linux-x64-at-d1ef8a39)
 and the [large import and recovery checks](../status.md#native-linux-imports-and-recovery-at-d1ef8a39).
-The [remaining x64 checks](candidate-checks.md) include native Windows
-verification, offline guest builds and resource measurements.
+Both [archive reconstructions](../status.md#reconstruction-of-d1ef8a39)
+matched the package inputs. The [local Windows workspace](../status.md#windows-workspace-at-d1ef8a39)
+is staged. The [remaining x64 checks](candidate-checks.md) include native
+Windows verification, offline guest builds and resource measurements.
 
 At `635d0c64`, [both MSI and both Flatpak builds](candidate-artifacts.md#whole-library-histories-at-635d0c64)
 passed. The x64 MSI version is 0.2.2182. The [Linux x64 histories](../status.md#whole-library-histories-at-635d0c64),
 [working imports](../status.md#linux-imports-and-private-immich-at-635d0c64)
 and [interrupted starts](../status.md#native-linux-restart-checks-at-635d0c64)
-passed. A [conflicting album rename](../status.md#conflicting-album-renames-at-635d0c64)
+passed. The [local Windows guest](../status.md#native-windows-checks-at-635d0c64)
+passed both large imports and failed the owned directory and indexed
+photo renames. A [conflicting album rename](../status.md#conflicting-album-renames-at-635d0c64)
 left a partial rename in both directions. This excludes the package
 from acceptance. Repeat the [native checks](candidate-checks.md).
 

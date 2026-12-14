@@ -6,8 +6,9 @@ The [current private packages](rust/candidate-artifacts.md#album-rename-conflict
 use `d1ef8a39`. All four packages built. The packaged Linux x64 worker
 passed [both album rename directions](#album-rename-conflicts-on-linux-x64-at-d1ef8a39)
 and the [large import and recovery checks](#native-linux-imports-and-recovery-at-d1ef8a39).
-Complete the [native checks](rust/candidate-checks.md) against this
-revision before evaluating acceptance.
+The [Windows guest at 635d0c64](#native-windows-checks-at-635d0c64)
+passed both large imports but failed two rename cases. Repeat the
+[native checks](rust/candidate-checks.md) with the corrected worker.
 
 The [previous packages at 635d0c64](rust/candidate-artifacts.md#whole-library-histories-at-635d0c64)
 failed the [two-photo conflict comparison](#conflicting-album-renames-at-635d0c64).
@@ -9015,6 +9016,172 @@ nine watcher cases passed.
 | `worker-additional-01/proof.json` | `01f212660eee8e9efccd93662706dee20d276a4ba82d3955f0b46463c645d760` |
 | `files-01/evidence.sha256` | `9c5a69f13c69fa7da4b889f693d046187936b91b550946961a2840e5c3c6da81` |
 | `watch-uid-01/evidence.sha256` | `7d89a9709d9ba5785067e8ae286dcab73abf2cb42be86b85f700a689fc2b66a6` |
+
+### Large history and return controls at d1ef8a39
+
+The packaged Linux worker completed the WAL interruption and hot
+journal cases. A second 320,000-row import used a retired account
+and a 282,521,600-byte database. Its ordered mapping digest remained
+`1ad2c3b6b64321da9172faa2ec22b06ac5203bb5eff0f97384a4050240e77110`.
+The original donor was preserved. The replacement kept row 320001
+with no repeat upload. Both writable .NET returns passed, at the exact
+stored time and one tick later. The six large folder trials passed,
+including the 100,001-photo batch, the active upload-new case and the
+arrival before Stop.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `large-wal-interruption-01/result.json` | `9d6d46ef2b8a657fe836dfed2a83e2ad09efae9eb49159e730e400a47d547a87` |
+| `large-hot-donor-01/result.json` | `cd0904cb0aa21554e3abb9e1acb5c361276023ee4ac01b9a080ada2fcd4ad396` |
+| `large-populated-01/report.json` | `de706c592af84afa5c2606165f4d0fa74297a7d68a104c39e78821899e542a17` |
+| `large-return-01/evidence.sha256` | `0a321eb9be267d85297d9fee8487fd285ec6c49efa574a4182e20e1b007dc281` |
+| `large-uid-01/evidence.sha256` | `05cbbc10a9b1d6092f395db5c65bcd21ee16b23cae7af23b0f51268add1b7860` |
+
+### Reconstruction of d1ef8a39
+
+The private replays at `1b0b2dc1` used the archived inputs for
+`d1ef8a39`. The [Linux source rebuild](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49210725514)
+and the [Linux link comparison](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49210725515)
+each reproduced all six hashes. The native object and Fiat source
+comparisons passed against the original archives. The isolated ring
+generators reproduced all twelve assembly files. The [Windows link
+comparison](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49210725529)
+matched both x64 images and the original receipt bytes. These build
+results leave the separate Windows guest rebuild, runtime and license
+checks open. [CI](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49210729757)
+passed and the [CodeQL check](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49210729782)
+failed at `1b0b2dc1`.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `hosted-49210725514/archive.zip` | `61c2908dd10bf1a086af2548c97d13ffb9a0ea20d79d791d0257c5dcbda75017` |
+| `hosted-49210725515/archive.zip` | `31e8afafce5aa68b8c4256a613713a5503733c697585562af8a35a44f31c8db9` |
+| `hosted-49210725515/native_provenance.json` | `88340d0c1c08874e5178c944d7446409ec53b159e739a79f98c2aef9a55a21e5` |
+| `hosted-49210725515/fiat_sources.json` | `2d17e853b59e7e9c0f1af834781d93e261ad4304316fabe7686c5f4b0bd79ce7` |
+| `hosted-49210725515/assembly_regeneration.json` | `781e1d2035ed598b5c27cb791763396eb8d7fdfeb98c44a1094b298befa9732c` |
+| `hosted-49210725529/worker.zip` | `e394f02c819da514227e26bde0bcde6cc771fc1f822dce326be957b6bd40e264` |
+| `hosted-49210725529/desktop.zip` | `ad18fcd04290e03288c795ea1a9ffbe1a016193fac68f65e4822b2f767c549e3` |
+
+### Linux profile and album comparisons at d1ef8a39
+
+The packaged worker passed the three separator upgrades from `c432f31`,
+including a blocked writer and a replaced original, and the two
+pre-existing queue comparisons from `9bada23`. All seven timestamp
+rows survived the clock-change trial without another original request
+on the second scan. It also checked the upgrade from `8d415dc`. The
+512- and 513-directory comparison with `5b4bdbe` included an additional
+64-descriptor trial on the new worker. At 513, one upload and two
+downloads completed with no failures. The late profile and log claims
+and eight profile/album cases passed.
+
+The first signed album import refused to start because a .NET Flatpak
+process was visible. No existing application was stopped. In the
+private PID and network namespaces
+the signed filename comparison and the album round trip passed. Rust
+preserved the two-row donor, added four mappings and returned a copy.
+The signed worker saw six, eight and eight rows on its three launches.
+The manifest covers the twelve completed reports, including the older
+directory control.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `worker-scopes-02.sha256` | `a9543ba0bd639f5398e62b690eb96002de0cda4ef9acaf4f1e955d7027c95384` |
+
+### Native Windows checks at 635d0c64
+
+The fresh encrypted local Windows x64 guest **failed** the combined
+NTFS trial. The 12 exact tests, seven album cases, eight transfer groups,
+restored album edit, five active histories and three Save boundaries
+passed their separate verifiers. Both 134,397,952-byte imports, including
+the WAL donor, made one upload and kept it unchanged on restart. The
+raw and formatted result objects agree. Only four of the six new
+album history cases returned successful results.
+
+- In `owned`, Windows refused the directory rename from Holiday to Moved
+  with error 5. The watcher still held the downloaded original. Windows
+  [restricts renames of directories with open descendants](https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/ntifs/ns-ntifs-_file_rename_information).
+  The remote rename and occupied-directory comparison passed.
+- In `indexed`, the watcher could not identify the locally renamed 257th
+  photo after publishing it beside 100,000 excluded files. The error
+  reported both originals retained. The next download succeeded but the
+  expected renamed mapping did not arrive. The first-photo control passed.
+
+The standard account removed its temporary profiles. Windows acknowledged
+shutdown after 3,171 seconds including setup. The scratch directory,
+encrypted disk and key were removed. The host retained the failed
+result and rejected the run. The two paths are also present at
+`d1ef8a39`, which has no native Windows pass for these cases.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-ntfs-01/result.json` | `642a71b8bb65b22228452b7d223c08bb8a68d5a4a9b6a58e3393ed85c0ce480f` |
+| `win-ntfs-01/native-ntfs-unlink.json` | `dff2a327a46568f4d2d8b1596d8a65d70bb6a5e054a1ed4130b3bc81137bdbf9` |
+| `win-ntfs-01/installation.json` | `0d0e6d746c7ddac932542044bea0dce15f6594cbb84559a2eaa16b03711aa96a` |
+| `win-ntfs-01/inputs.json` | `33498a8bf9d1d9593cd3c57502b401460d85d8d4766f0f314377cb6b87ad75e1` |
+
+### GNOME and worker follow-up at d1ef8a39
+
+The 16 further GNOME checks covered startup, folder choice, logs,
+permissions, tray behavior and five appearance states. Both program
+hashes matched in each receipt. The portal showed the original path
+after reopening. With stock error 38 the observer explicitly selected
+the direct directory. With the comparison portal the grant sufficed.
+All six notification trials passed, including retention beyond five
+minutes. The historical denied-launch mode was mistakenly attempted
+with this package. It waited for an exit while the application ran.
+Discard that timeout. Use the single-folder run for ordinary startup.
+
+On Linux, two additional connection observers and the three rechecked
+connection reports passed. A separate UID supplied native watches.
+The recursive 256- and 1,024-directory trials matched the signed worker
+with zero repeat uploads. The queue checks covered replacement, equal
+timestamps, edits inside and outside a selected batch, overlapping
+sources and Unicode filters. On the first batching run the .NET
+observer missed the individual queue message. With two CPUs and the
+same input hashes, both watchers showed the pending photo and retained
+all five mappings. Rust sent the next partial batch 16.01 seconds after
+the full batch and .NET after 16.97 seconds. These timings check the
+configured interval only.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `gnome-more-01.sha256` | `958598f77f58d91039a8f5d306a0b542497ee81dafda0cda57d1bc94671de834` |
+| `gnome-grant-stock-01/result.json` | `1d3bbd80e76c985eda01243eac53ad831ad8c4a7c23e69c90c03178befc0a5d4` |
+| `gnome-grant-flock-01/result.json` | `611cd043d13dfb30619adc68b14fb64feb4b5cf525882a75bce604582e16a1a5` |
+| `notifications-01.sha256` | `222a32ae87ee768f5913ba4bec2d5f62a19f968e925830b204740ba41b2c8867` |
+| `worker-connection-01/evidence.sha256` | `a8544b2d6c320f546c5e8a6b21908c3cc946692b9fc612867bc09a6eba8a0219` |
+| `worker-uploads-01.sha256` | `1aa4d136bc34eae1ac100a3de2fd639b87412856f4fc3abb5b5a2a85d0a756b5` |
+
+### Windows workspace at d1ef8a39
+
+The host verified the private Windows x64 workspace and all twelve
+album inputs. The pinned plan adds the exact persistence conflict test
+and both conflict directions. Fourteen shared Python inputs match
+the Linux transfer comparison. Host test discovery ran 167 desktop
+connection tests with one skip and passed 73 handover tests. This is
+staging evidence. The [predecessor guest](#native-windows-checks-at-635d0c64)
+identified two additional cases that need a new Windows run.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `ntfs-inputs-01.json` | `008f4472beaee824ec631f3f10bf7cf047f4f8f1cca440d34a38b377c1f0eabe` |
+| `scan-pwsh-01/desktop-connection.log` | `d2c9035bd202760049c83077643c2cc1a0e609671ec2c14953c12df5b84942e1` |
+| `scan-pwsh-01/windows.log` | `a95df37a8b1b0bae2d88fd66c860ec6aa3d3d2128d083cf69bf8c969ea954d4c` |
+
+### Native Linux power interruptions at d1ef8a39
+
+The host verified the Ubuntu image, signing fingerprint and disk
+structure before each disposable KVM run. Both power interruptions,
+with and without an acknowledged import, recovered two unchanged
+mappings with zero repeated uploads. The private ext4 test reopened
+the same image under mount IDs 218 and 409 with no remote mutation.
+It detached the loop device and removed the private disk.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `powercut-ack-01/import-powercut-whzx6oyf/result.json` | `e2e67677df1c6cd889c7301f272a48dffa5d92933883fa6ec56b8d2f39e53698` |
+| `powercut-lost-01/import-powercut-_f_o5fz4/result.json` | `6c3e9e99e217b049f81368431bdcf0fbb57e09a211ed966044711fbbbf05301b` |
+| `ext4-guest-01/result.json` | `982d806c3714b317d46a4dce32ce4adb9904986392f0dcd96066ab76cb4c88b3` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

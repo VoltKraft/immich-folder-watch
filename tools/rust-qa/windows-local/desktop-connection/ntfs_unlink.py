@@ -53,7 +53,15 @@ LINK_TESTS = {
     'publicationPair': (WORKER_BIN, 'legacy_import::tests::'
                         'interrupted_publication_requires_exactly_two_names_of_the_same_object'),
 }
+RENAME_CONFLICT_REVISIONS = {
+    'd1ef8a39f8e51c0bc53666b2eacb09e37447d722',
+}
+RENAME_CONFLICT_TESTS = {
+    'albumRenameConflict': ('immich_folder_watch', 'upload_worker::albums::'
+                            'album_move_checks_every_destination_and_rolls_back_a_late_conflict'),
+}
 ALBUM_HISTORY_REVISIONS = {
+    *RENAME_CONFLICT_REVISIONS,
     '635d0c64ed1022f2ad0df6ce4316b3325ba34e7e',
 }
 ALBUM_HISTORY_INPUTS = {
@@ -68,6 +76,10 @@ ALBUM_HISTORY_INPUTS = {
     'sync_flow.py': '72d7a41a92a35881022b5d338589caae02d13292e4cb3a9d52f72b9fcd568bc9',
     'upload_new_stop.py': '66488c2da4d087b0cbad2968a86964607c30e104b733cb6a3c5a287099dbe84b',
     'worker_flow.py': '16ab8771efa15948372b298d6d04bf6e4717ebaf4751cc0be77ec2669b80becd',
+}
+RENAME_CONFLICT_INPUTS = {
+    **ALBUM_HISTORY_INPUTS,
+    'album_rename_conflict.py': 'fca0f25a9e6848424142f310ce6b930c102834a607e89c6396e2c38cb98d7897',
 }
 ACTIVE_HISTORY_REVISIONS = {
     *ALBUM_HISTORY_REVISIONS,
@@ -154,6 +166,12 @@ SCRIPTS = ('windows_delete_name.py', 'large_folder_deletion.py', 'large_folder_m
            'sync_flow.py', 'upload_new_stop.py', 'worker_flow.py')
 
 
+def album_inputs(revision):
+    if revision in RENAME_CONFLICT_REVISIONS:
+        return RENAME_CONFLICT_INPUTS
+    return ALBUM_HISTORY_INPUTS if revision in ALBUM_HISTORY_REVISIONS else {}
+
+
 def digest(path):
     with path.open('rb') as stream:
         return hashlib.file_digest(stream, 'sha256').hexdigest()
@@ -202,10 +220,10 @@ def stage(job, qa, archive, expected, revision, files):
     if active:
         observers.append(HERE/'ntfs_active_history.py')
         scripts.update(ACTIVE_HISTORY_INPUTS)
-    albums = revision in ALBUM_HISTORY_REVISIONS
+    albums = album_inputs(revision)
     if albums:
         observers.append(HERE/'ntfs_album_history.py')
-        scripts.update(ALBUM_HISTORY_INPUTS)
+        scripts.update(albums)
     restart = LINK_TESTS.keys() <= BACKUP_PLANS.get(revision, {}).keys()
     if restart:
         observers.append(HERE/'ntfs_restart.py')
@@ -216,7 +234,7 @@ def stage(job, qa, archive, expected, revision, files):
         raise ValueError('Different restored album observer or cold-start fixture.')
     if active and any(files[name] != sha for name, sha in ACTIVE_HISTORY_INPUTS.items()):
         raise ValueError('Different active history observer or fixture.')
-    if albums and any(files[name] != sha for name, sha in ALBUM_HISTORY_INPUTS.items()):
+    if any(files[name] != sha for name, sha in albums.items()):
         raise ValueError('Different album history fixture.')
     return dict(archiveSha256=sha, compilerSha256=manifest['compilerSha256'], harnesses=selected,
                 alignment54=True, lateLogClaim=True, guardTests=True, profileMediaSha256=files['ntfs_profile_media.py'],
@@ -226,7 +244,7 @@ def stage(job, qa, archive, expected, revision, files):
                 **({'restoredAlbumInputs': RESTORED_ALBUM_INPUTS.copy()} if restored else {}),
                 **({'activeHistoryInputs': ACTIVE_HISTORY_INPUTS.copy(),
                     'activeHistorySha256': files['ntfs_active_history.py']} if active else {}),
-                **({'albumHistoryInputs': ALBUM_HISTORY_INPUTS.copy(),
+                **({'albumHistoryInputs': albums.copy(),
                     'albumHistorySha256': files['ntfs_album_history.py']} if albums else {}),
                 **({'restartSha256': files['ntfs_restart.py']} if restart else {}))
 
@@ -380,6 +398,8 @@ def verify(inputs, report):
     if workspace.get('backupTests', []) != list(plan) or (plan and workspace.get('indexTests') is not True):
         raise ValueError('Mismatched first backup test plan.')
     tests = tests | plan
+    if inputs['revision'] in RENAME_CONFLICT_REVISIONS:
+        tests.update(RENAME_CONFLICT_TESTS)
     if report['tests'].keys() != tests.keys():
         raise ValueError('Unexpected or incomplete native test results.')
     for key, (_, test) in tests.items():
@@ -438,15 +458,19 @@ def verify(inputs, report):
           or 'ntfs_active_history.py' in inputs['files']
           or (ACTIVE_HISTORY_INPUTS.keys() - set(SCRIPTS)) & inputs['files'].keys()):
         raise ValueError('Unexpected active history evidence.')
+    conflicts = inputs['revision'] in RENAME_CONFLICT_REVISIONS
+    if not conflicts and 'album_rename_conflict.py' in inputs['files']:
+        raise ValueError('Unexpected album history conflict fixture.')
     if inputs['revision'] in ALBUM_HISTORY_REVISIONS:
-        if (workspace.get('albumHistoryInputs') != ALBUM_HISTORY_INPUTS
-                or any(inputs['files'].get(name) != sha for name, sha in ALBUM_HISTORY_INPUTS.items())
+        expected = album_inputs(inputs['revision'])
+        if (workspace.get('albumHistoryInputs') != expected
+                or any(inputs['files'].get(name) != sha for name, sha in expected.items())
                 or not workspace.get('albumHistorySha256')
                 or workspace['albumHistorySha256'] != inputs['files'].get('ntfs_album_history.py')
                 or 'albumHistory' not in report):
             raise ValueError('Missing or inconsistent album history evidence.')
         runpy.run_path(str(HERE/'ntfs_album_history.py'))['verify'](
-            report['albumHistory'], inputs['files']['app/'+WORKER], inputs['revision'])
+            report['albumHistory'], inputs['files']['app/'+WORKER], inputs['revision'], conflicts=conflicts)
     elif ('albumHistoryInputs' in workspace or 'albumHistorySha256' in workspace or 'albumHistory' in report
           or 'ntfs_album_history.py' in inputs['files']
           or (ALBUM_HISTORY_INPUTS.keys() - set(SCRIPTS) - {'download_order.py'}) & inputs['files'].keys()):
@@ -474,6 +498,8 @@ def run_exact_tests(area, env, report):
     if report['unlinkWorkspace'].get('backupTests', []) != list(plan):
         raise ValueError('Mismatched guest backup test plan.')
     tests.update(plan)
+    if report.get('sourceRevision') in RENAME_CONFLICT_REVISIONS:
+        tests.update(RENAME_CONFLICT_TESTS)
     for key, (target, test) in tests.items():
         program = HERE/HARNESSES[target][1]
         if digest(program) != report['unlinkWorkspace']['harnesses'][target]['sha256']:
@@ -545,12 +571,15 @@ def run_cases(area, worker, report):
         try:
             probe = HERE/'ntfs_album_history.py'
             workspace = report['unlinkWorkspace']
-            if (workspace.get('albumHistoryInputs') != ALBUM_HISTORY_INPUTS
+            expected = album_inputs(report['sourceRevision'])
+            if (workspace.get('albumHistoryInputs') != expected
                     or digest(probe) != workspace.get('albumHistorySha256')
-                    or any(digest(HERE/name) != sha for name, sha in ALBUM_HISTORY_INPUTS.items())):
+                    or any(digest(HERE/name) != sha for name, sha in expected.items())):
                 raise ValueError('Different album history inputs in the guest.')
             report['albumHistory'] = {}
-            runpy.run_path(str(probe))['exercise'](area, worker, env, report['albumHistory'], report['errors'])
+            runpy.run_path(str(probe))['exercise'](
+                area, worker, env, report['albumHistory'], report['errors'],
+                conflicts=report['sourceRevision'] in RENAME_CONFLICT_REVISIONS)
         except Exception:
             report['errors']['albumHistory'] = traceback.format_exc()[-2000:]
     # Import registers its destination in the disposable account. Keep this last.
