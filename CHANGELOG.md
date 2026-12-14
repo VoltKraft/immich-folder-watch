@@ -80,6 +80,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- After an album change, automatic cleanup in an overlapping upload folder keeps a disputed photo in place. An empty destination can receive the new album's photo after the deletion mark expires without restarting the watcher.
+- The Rust watcher accepts a new photo at the old name after a confirmed local deletion. Uploading the replacement keeps the old photo from returning through another folder before the original deletion deadline.
 - After importing or reopening a profile, the Rust watcher respects recent deletions across all configured folders of the same account. Another folder waits for the deletion mark to expire before downloading the same Immich photo or recreating the same local path.
 - The Rust watcher keeps an album linked to its original folder when a rename from Immich is blocked before the folder moves. It retries the rename after the obstruction clears.
 - On Windows, the Rust watcher releases its file handles in large albums before applying a rename from Immich. It also keeps track of a downloaded photo through consecutive renames within a folder.

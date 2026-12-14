@@ -473,6 +473,7 @@ struct Source {
     blocked: HashSet<PathBuf>,
     removal_guards: HashSet<PathBuf>,
     removal_replacements: HashMap<PathBuf, removal::Replacement>,
+    replaced_deletions: Vec<reconcile::ReplacedDeletion>,
     former_album_paths: HashSet<PathBuf>,
     layout_journal: Option<layout_receipt::Journal>,
     former_album_cursor: usize,
@@ -694,6 +695,7 @@ impl UploadWorker {
                 blocked: HashSet::new(),
                 removal_guards: HashSet::new(),
                 removal_replacements: HashMap::new(),
+                replaced_deletions: Vec::new(),
                 former_album_paths: HashSet::new(),
                 layout_journal: None,
                 former_album_cursor: 0,
@@ -2385,13 +2387,16 @@ async fn process(
             }
             Ok(())
         })();
+        source.remember_replaced_deletion(target.existing.take(), completed);
         return Ok(Outcome::Uploaded(cleanup.err().map(|error| {
             format!(
                 "The upload was recorded, but local cleanup could not finish: {}",
                 error.message
             )
         })));
-    } else if source.sync
+    }
+    source.remember_replaced_deletion(target.existing.take(), completed);
+    if source.sync
         && let Some(id) = asset
     {
         source.remember_local(

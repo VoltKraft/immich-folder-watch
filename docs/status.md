@@ -2,6 +2,10 @@
 
 ## Local candidate verification on 2026-12-13 and 2026-12-14
 
+The [replacement and cleanup correction](#keep-disputed-photos-and-respect-live-deletion-deadlines)
+passed its initial development checks. Build all four packages from
+the corrected revision, then repeat the [native checks](rust/candidate-checks.md).
+
 The [rejected private packages](rust/candidate-artifacts.md#cross-folder-deletions-at-f20c4f99)
 use `f20c4f99`. All [four builds](#private-packages-at-f20c4f99) passed.
 Linux x64 passed the [cross-folder deletion check](#linux-deletion-expiry-and-overlapping-inbox-at-f20c4f99),
@@ -9,9 +13,7 @@ Linux x64 passed the [cross-folder deletion check](#linux-deletion-expiry-and-ov
 and [upload queues](#linux-queues-and-monitored-edits-at-f20c4f99).
 The [follow-up trials](#replacement-and-selection-failures-at-f20c4f99)
 found premature downloads, refused replacements and incorrect removal
-of an edited local file by an overlapping upload folder. Fix these
-cases before repeating the [native checks](rust/candidate-checks.md)
-on a new set of packages.
+of an edited local file by an overlapping upload folder.
 The [signed comparison](#gnome-large-folders-and-account-comparisons-at-edbe2024)
 confirmed early downloads in the previous package.
 
@@ -11225,6 +11227,44 @@ passed on Windows and failed on Linux.
 | `live-replacement-04/comparison.json` | `ab7e98488a28059495d647978896c8cae449785c425b42381d49071e2b22a17d` |
 | `local-trash-replacement-01/evidence.sha256` | `5a6ce06f4afdc05e0df4b161184457cf2161251b41724a40046d02effe023b77` |
 | `local-trash-replacement-02/evidence.sha256` | `3dd4c646783e0b0d6a97c195896e8da87856e6f4a419b5bdda01f747968965a0` |
+
+### Keep disputed photos and respect live deletion deadlines
+
+The follow-up to the [four failures](#replacement-and-selection-failures-at-f20c4f99)
+protects a disputed path and file identity from an overlapping upload
+inbox. An expired mark leaves an empty destination available to the
+new album. After uploading a replacement, the running watcher keeps
+the former asset ID, destination and original expiry in memory.
+The durable SQLite row identifies the newly uploaded file.
+
+After Immich confirms a local unlink's soft-trash, a named mirror saves
+a distinct completion receipt in the private album removal journal.
+The receipt matches the row, transfer identity and both timestamps.
+An ambiguous old entry without the matching receipt still requires
+the previous recovery checks. SQLite schema and the 120-second lifetime
+are unchanged.
+
+The Linux development worker with SHA-256 prefix `e3da1b4c` protected
+the edited photo in both orders for synchronized and recently deleted
+rows. In all four cases only the independent file was uploaded and
+removed. With an empty destination both orders delivered one photo
+after expiry without restarting and none on restart. The cold replacement
+after a confirmed unlink uploaded once and never repeated. This is
+development evidence. Repeat on the rebuilt x64 packages.
+
+The focused Linux test failed before the in-memory correction and passed
+afterwards. Formatting, 505 workspace tests, 75 isolated filesystem tests,
+the four separate TLS cases and Linux Clippy passed. Windows x64 Cargo
+check and Clippy passed with the local target sysroot. These cross-checks
+do not establish native Windows execution.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `selection-guard-control-03/result.json` | `41d371c7b1d591812b1cd4fdb23acfc6e64f6b4cb9c99a073bb5b411a71db256` |
+| `selection-guard-dev-03/result.json` | `596cfe0a75bb983865b88a69b4438cc5e7b0f7cc744d805359d931d0c9c3e2e8` |
+| `local-trash-replacement-dev-cold-01/evidence.sha256` | `545d7f0ad214d12bda037d63edd3a1dc5a57943bb47b49030254e106d37b63f8` |
+| `live-replacement-rust-01/local-worker/tls-trusted/result.json` | `4f6f522c1fc7641bcb43edd2a4d634a169ac9896a07dadd1badd953a2c31f384` |
+| `live-replacement-rust-01/local-worker/tls-untrusted/result.json` | `2f0da371acf46a9dc2e2e74757136f2ac4706bdc98ea838391e8ce7ec88e16d8` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

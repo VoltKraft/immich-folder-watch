@@ -484,7 +484,7 @@ fn published_download_replaced_before_observation_cannot_rebind_on_retry() {
 }
 
 #[derive(Default)]
-struct Server {
+pub(super) struct Server {
     uploads: RefCell<Vec<Vec<u8>>>,
     placements: RefCell<Vec<String>>,
     fail_once: Cell<bool>,
@@ -545,7 +545,7 @@ impl UploadRemote for Server {
 }
 
 // Advance only known debounce and retry deadlines, without racing file timestamps.
-fn advance(worker: &mut UploadWorker) {
+pub(super) fn advance(worker: &mut UploadWorker) {
     let now = Instant::now();
     worker.resume_batch_at = None;
     for source in &mut worker.sources {

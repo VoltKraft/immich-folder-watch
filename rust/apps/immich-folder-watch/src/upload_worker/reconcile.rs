@@ -306,6 +306,35 @@ impl Budget {
     }
 }
 
+/// An upload can replace the only SQLite row for a recent deletion.
+/// Like the shipping watcher, retain its original deadline in this session
+/// even if the old asset has yet to appear in any remote inventory.
+pub(super) struct ReplacedDeletion {
+    asset_id: Option<String>,
+    destination: PathBuf,
+    expires: UtcTicks,
+}
+
+impl Source {
+    pub(super) fn remember_replaced_deletion(
+        &mut self,
+        previous: Option<SyncEntry>,
+        now: UtcTicks,
+    ) {
+        if let Some(row) = previous
+            && row.status == EntryStatus::Tombstone
+            && let Some(expires) = row.tombstone_expires_at_utc
+            && expires > now
+        {
+            self.replaced_deletions.push(ReplacedDeletion {
+                asset_id: row.asset_id,
+                destination: self.destination_key(Path::new(&row.relative_path)),
+                expires,
+            });
+        }
+    }
+}
+
 #[derive(Default)]
 struct Plan {
     pulls: Vec<Pull>,
@@ -321,7 +350,12 @@ impl Plan {
         sources: &mut [Source],
         storage: &StorageHandle,
     ) -> io::Result<()> {
-        if sources.len() < 2 || self.pulls.is_empty() {
+        let now = utc(SystemTime::now())?;
+        for source in sources.iter_mut() {
+            source.replaced_deletions.retain(|mark| mark.expires > now);
+        }
+        if self.pulls.is_empty() || (sources.len() == 1 && sources[0].replaced_deletions.is_empty())
+        {
             return Ok(());
         }
         let mut ids = HashSet::new();
@@ -330,10 +364,19 @@ impl Plan {
             ids.insert(item.remote.asset.id.clone());
             paths.insert(sources[item.source].destination_key(&item.remote.path));
         }
-        let now = utc(SystemTime::now())?;
         // MappingSource binds the active account and configured root even
         // for upload-only folders and mirrors with no remote inventory.
         for source in sources.iter() {
+            for mark in &source.replaced_deletions {
+                if let Some(id) = &mark.asset_id {
+                    ids.remove(id);
+                }
+                paths.remove(&mark.destination);
+            }
+            if sources.len() == 1 {
+                // This source already applied its persisted marks locally.
+                continue;
+            }
             source.visit_history(storage, |row, _| {
                 check_inventory_stop(&source.stop_requested)?;
                 if row.status == EntryStatus::Tombstone
@@ -835,7 +878,7 @@ impl UploadWorker {
                         if !unique {
                             return Err(problem("other changes, sources or memberships make local deletion ambiguous; remote original retained"));
                         }
-                        source
+                        let Some(mark) = source
                             .confirm_local_delete(
                                 http,
                                 &self.storage,
@@ -844,7 +887,16 @@ impl UploadWorker {
                                 OtherSources { before, after },
                                 &mut upload_budget,
                             )
-                            .await
+                            .await?
+                        else {
+                            return Ok(false);
+                        };
+                        if !source.album.is_empty()
+                            && let Some(journal) = self.removals.as_mut()
+                        {
+                            removal::record_local_trash(journal, &mark)?;
+                        }
+                        Ok(true)
                     }
                     DeleteKind::MissingRemote => source
                         .confirm_remote_delete(
@@ -1907,9 +1959,18 @@ impl Source {
             if !self.selects_sync_mapping(&remote.path, &remote.album) {
                 continue;
             }
-            if let Some(row) = row
-                .filter(|r| !self.selects_sync_mapping(Path::new(&r.relative_path), &r.album_name))
+            if tombstones.contains(&remote.asset.id)
+                || row.is_some_and(|r| r.tombstone_expires_at_utc.is_some_and(|end| end > now))
             {
+                self.hold_deleted_path(&remote.path);
+                continue;
+            }
+            // An expired tombstone cannot reserve an empty name for the
+            // previous album. An occupied legacy name can still need recovery.
+            if let Some(row) = row.filter(|r| {
+                (r.status == EntryStatus::Synchronized || remote.present)
+                    && !self.selects_sync_mapping(Path::new(&r.relative_path), &r.album_name)
+            }) {
                 if allow_changes
                     && flat_album.is_some()
                     && remote.present
@@ -1917,7 +1978,6 @@ impl Source {
                     && row.status == EntryStatus::Synchronized
                     && row.tombstone_expires_at_utc.is_none()
                     && row.asset_id.as_deref() == Some(&remote.asset.id)
-                    && !tombstones.contains(&remote.asset.id)
                     && mapped_ids.get(&remote.asset.id) == Some(&1)
                     && locations.get(&remote.asset.id) == Some(&1)
                     && Path::new(&row.relative_path) == remote.path
@@ -1927,16 +1987,11 @@ impl Source {
                     plan.pull(index, &self.root_path, remote, Some(row), Some(previous))?;
                     continue;
                 }
-                self.blocked.insert(canonical);
+                self.blocked.insert(canonical.clone());
                 if !others.owns_mapping(self, row) {
+                    self.removal_guards.insert(canonical);
                     report.error(&self.path.join(&remote.path), "local mapping belongs to the previous sync selection; both originals retained");
                 }
-                continue;
-            }
-            if tombstones.contains(&remote.asset.id)
-                || row.is_some_and(|r| r.tombstone_expires_at_utc.is_some_and(|end| end > now))
-            {
-                self.hold_deleted_path(&remote.path);
                 continue;
             }
             let (count, occupied) = names[&canonical];
@@ -1951,6 +2006,7 @@ impl Source {
                     || row.is_some_and(|r| r.tombstone_expires_at_utc.is_none())
                 {
                     if self.blocked.insert(canonical) {
+                        self.removal_guards.insert(self.path_key(&remote.path));
                         report.error(
                             &self.path.join(&remote.path),
                             "multiple remote assets select this filename; kept all originals",
@@ -1991,6 +2047,9 @@ impl Source {
             }
             if !self.selects_sync_mapping(relative, &row.album_name) {
                 self.blocked.insert(self.path_key(relative));
+                if !others.owns_mapping(self, row) {
+                    self.removal_guards.insert(self.path_key(relative));
+                }
                 continue;
             }
             if row.asset_id.as_ref().is_some_and(|id| !ids.contains(id)) {
@@ -2393,7 +2452,7 @@ impl Source {
         row: &SyncEntry,
         others: OtherSources<'_>,
         budget: &mut upload_peers::Budgets,
-    ) -> Result<bool, Failure> {
+    ) -> Result<Option<SyncEntry>, Failure> {
         let relative = Path::new(&row.relative_path);
         let canonical = self.path_key(relative);
         let current = self.parent(relative)?;
@@ -2442,7 +2501,7 @@ impl Source {
             .elapsed()
             < DEBOUNCE
         {
-            return Ok(false);
+            return Ok(None);
         }
         let previous = self
             .mapping()?
@@ -2553,7 +2612,7 @@ impl Source {
         self.confirmed.remove(&canonical);
         self.rename_index.forget(&canonical);
         self.missing_since.remove(&canonical);
-        Ok(true)
+        Ok(Some(marked))
     }
 
     /// Re-read the unique album ID and every page. A new occupant of the same
@@ -2912,6 +2971,84 @@ impl Write for Compare<'_> {
 #[cfg(test)]
 mod planning_tests {
     use super::*;
+
+    #[tokio::test]
+    async fn replacement_upload_does_not_release_a_late_original_in_the_same_watcher() {
+        use super::super::tests::{Fixture, Server, advance};
+        let fixture = Fixture::new();
+        let (mut worker, storage) = fixture.start("sync", 1);
+        let owner = &mut worker.sources[0];
+        owner.sync_ready = true;
+        owner.sync_inventory_complete = true;
+        let now = SystemTime::now();
+        let entry = owner
+            .mapping()
+            .unwrap()
+            .validate_entry(RawEntry {
+                account_scope: Some(worker.account.clone()),
+                source_path: Some(owner.path.to_str().unwrap().into()),
+                relative_path: Some("photo.jpg".into()),
+                asset_id: Some("old".into()),
+                album_name: Some("Test".into()),
+                file_size: 4,
+                last_write_time_utc: utc(now).unwrap(),
+                direction: TransferDirection::Download as i32,
+                status: EntryStatus::Tombstone as i32,
+                last_synchronized_at_utc: utc(now).unwrap(),
+                tombstone_expires_at_utc: Some(utc(now + Duration::from_secs(120)).unwrap()),
+            })
+            .unwrap();
+        committed(storage.handle().try_upsert_mapping(entry)).unwrap();
+        std::fs::write(owner.path.join("photo.jpg"), b"replacement").unwrap();
+        let server = Server::default();
+        worker.scan_with(&server).await.unwrap();
+        advance(&mut worker);
+        let report = worker.scan_with(&server).await.unwrap();
+        assert_eq!((report.uploaded, report.failed), (1, 0));
+        let key = worker.sources[0]
+            .mapping()
+            .unwrap()
+            .clone()
+            .file("photo.jpg")
+            .unwrap();
+        let row = committed(storage.handle().try_get_mapping(key, READ_ONE))
+            .unwrap()
+            .unwrap();
+        assert_eq!(row.asset_id.as_deref(), Some("synthetic-asset"));
+        assert_eq!(row.status, EntryStatus::Synchronized);
+
+        // The peer first advertises the old ID after the replacement is committed.
+        let mut plan = Plan::default();
+        for (id, name) in [
+            ("old", "late.jpg"),
+            ("different", "photo.jpg"),
+            ("other", "other.jpg"),
+        ] {
+            let remote = RemoteFile {
+                path: name.into(),
+                album: "Test".into(),
+                asset: RemoteAsset {
+                    id: id.into(),
+                    filename: name.into(),
+                    created: None,
+                    modified: None,
+                },
+                present: false,
+            };
+            plan.pull(0, &worker.sources[0].root_path, remote, None, None)
+                .unwrap_or_else(|e| panic!("{}", e.message));
+        }
+        plan.suppress_recent_deletions(&mut worker.sources, &worker.storage)
+            .unwrap();
+        assert_eq!(
+            plan.pulls
+                .iter()
+                .map(|p| p.remote.asset.id.as_str())
+                .collect::<Vec<_>>(),
+            ["other"]
+        );
+        storage.shutdown().unwrap();
+    }
 
     #[test]
     fn a_peer_without_an_inventory_can_hold_only_live_matching_downloads() {

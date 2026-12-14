@@ -43,6 +43,28 @@ fn completion_key(row: &SyncEntry) -> pending::Key {
     key
 }
 
+// A successful local unlink has no recovery move. The exact same 120-second
+// interval occurs on an older worker that could stop before moving a photo.
+// Bind this acknowledgement to the complete marked row and both timestamps.
+fn local_trash_stamp(row: &SyncEntry) -> Option<pending::Token> {
+    let expires = row.tombstone_expires_at_utc?;
+    let mut stamp = [0; 32];
+    stamp[..8].copy_from_slice(&row.last_synchronized_at_utc.ticks().to_le_bytes());
+    stamp[8..16].copy_from_slice(&expires.ticks().to_le_bytes());
+    stamp[16..].copy_from_slice(b"IFW-LOCAL-DELETE");
+    Some(stamp)
+}
+
+pub(super) fn record_local_trash(
+    journal: &mut pending::Journal,
+    row: &SyncEntry,
+) -> io::Result<()> {
+    let stamp = local_trash_stamp(row)
+        .ok_or_else(|| io::Error::other("missing local deletion deadline"))?;
+    journal.remember(completion_key(row), stamp)?;
+    journal.save()
+}
+
 // Pair the exact synchronized row and the exact prospective tombstone. Retrying
 // a withheld move reuses this slot. A clock value alone cannot identify a file.
 fn note_completion(
@@ -370,6 +392,16 @@ impl Inventory<'_> {
         }
         let relative = Path::new(&row.relative_path);
         if !AlbumRemovalHistory::plausible(row) || !entry_present(self.root, relative)? {
+            return Ok(false);
+        }
+        if let Some(stamp) = local_trash_stamp(row)
+            && self
+                .removals
+                .as_deref()
+                .is_some_and(|journal| journal.entries.get(&completion_key(row)) == Some(&stamp))
+        {
+            // The ordinary pull checks still honour the mark until expiry.
+            // A new local file can be uploaded without resuming an old move.
             return Ok(false);
         }
         if let Some(journal) = self.removals.as_deref()
