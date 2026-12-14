@@ -197,24 +197,16 @@ python3 -B reserve_retry_immich.py WORKER --output immich-result.json
 ### Exchange photos between GNOME and Windows
 
 Use the extracted Linux desktop and the Windows ZIP from the same Git commit.
-Prepare the [local Windows mirror DVD](shipping-handover/windows/README.md#receive-a-newly-published-album-original-on-the-windows-desktop)
-and start its supervisor with the GNOME executable.
-
-```sh
-tests=tools/rust-qa/prototype/shipping-handover/windows
-python3 -B "$tests/real_immich.py" "$windows_zip" "$trial" --mirror --scope-hints
-python3 -B "$tests/powercut_host.py" "$trial" "$stopped_overlay_control" --paired-gnome "$linux_desktop"
-```
-
-Run `D:\run.cmd` from the guest's standard-user desktop. Both applications
+Follow the [fresh Windows guest procedure](../windows-local/desktop-connection/README.md#exchange-photos-with-a-private-gnome-desktop).
+The guest has a new encrypted system disk without a backing image. Both applications
 watch the same album on a disposable Immich 3.4.2 server. GNOME downloads
 the first Windows photo. While both watchers are running, GNOME uploads a
 second photo and Windows downloads it. Windows then uploads a third photo
 and GNOME downloads it. Each desktop reopens its saved folder and reports
 three unchanged files. The [paired desktop check](paired_desktops.py)
 compares all three Immich IDs, album memberships and original bytes with
-the local mappings. The supervisor writes both desktops' observations
-and the transfer counts after restart to `$trial/verified.json`.
+the local mappings. After normal guest shutdown, verify the guest and peer
+reports together and retain the transfer counts after both restarts.
 
 ### Restart an interrupted first launch on GNOME
 

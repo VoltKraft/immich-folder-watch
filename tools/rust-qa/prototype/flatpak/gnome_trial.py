@@ -23,7 +23,7 @@ PROGRAM = 'immich-folder-watch'
 LEGACY_WAYLAND_ID_REVISION = '27f96a54c0222b759cbec006cf3e40484fe62020'
 REPAIR_MODES = ('repair-portal-control', 'repair-portal')
 WRITER_MODES = ('writer-portal', 'writer-cleanup')
-TRANSFER_MODES = ('update', 'single-folder', 'login-control', 'login-profiles', *REPAIR_MODES)
+TRANSFER_MODES = ('update', 'single-folder', 'menu-repair', 'login-control', 'login-profiles', *REPAIR_MODES)
 OUT = Path('/qa')
 RUNTIME_DIR = Path('/run/user/0')
 SYSTEM = Path('/tmp/private-flatpak-system')
@@ -83,19 +83,27 @@ def run(args):
     for index, src in enumerate(args.bundles):
         src = src.resolve(strict=True)
         cmd += ['--ro-bind', str(src), f'/app-{index}.flatpak']
-        expected = json.loads(src.with_name('build.json').read_bytes())
+        receipt = src.with_name('build.json').read_bytes()
+        expected = json.loads(receipt)
         digest = sha(src)
         if expected['ref'] != REF or expected['bundleSha256'] != digest:
             raise ValueError(f'The package and its checked build receipt disagree at {src}')
         images = {name:expected['files']['bin/'+name] for name in (PROGRAM, PROGRAM+'-worker')}
         bundles.append(dict(sha256=digest, name=src.name, revision=expected['revision'], commit=expected['commit'], images=images))
+        if args.mode == 'menu-repair':
+            from menu_repair import verify_receipt
+            bundles[-1].update(verify_receipt(receipt, args.receipt_sha256, src.stat().st_size))
     observer = output/'observer.py'
     observer.write_bytes(Path(__file__).read_bytes())
     # Freeze this observation even if other QA work continues in the checkout.
     cmd.extend(['--ro-bind', str(observer), '/app/prototype/flatpak/gnome_trial.py'])
     sources = {}
-    if args.mode.startswith('login-') or args.mode in (*REPAIR_MODES, *WRITER_MODES):
-        names = ['login_profiles.py'] if args.mode.startswith('login-') else ['portal_writer.py']
+    if args.mode.startswith('login-') or args.mode in (*REPAIR_MODES, *WRITER_MODES, 'menu-repair'):
+        if args.mode == 'menu-repair':
+            names = ['menu_repair.py', 'menu_grid.js']
+            cmd.extend(['--setenv', 'XDG_DATA_DIRS', '/tmp/home/.local/share/flatpak/exports/share:/usr/local/share:/usr/share'])
+        else:
+            names = ['login_profiles.py'] if args.mode.startswith('login-') else ['portal_writer.py']
         if args.mode in REPAIR_MODES:
             names.append('repair_portal.py')
         if args.check_portal_history:
@@ -695,6 +703,15 @@ def inside(ip):
             os.environ['WAYLAND_DISPLAY'] = 'ifw-flatpak-wayland'
             command(['gsettings', 'set', 'org.gnome.desktop.interface', 'toolkit-accessibility', 'true'])
             command(['dbus-update-activation-environment', 'WAYLAND_DISPLAY', 'XDG_CURRENT_DESKTOP'])
+            menu = pins['mode'] == 'menu-repair'
+            if menu:
+                import menu_repair
+                menu_repair.prepare(report, pins)
+                # Grid launches inherit the Shell's environment, including the
+                # private system bus that flatpak run normally gets below.
+                bus = Gio.bus_get_sync(Gio.BusType.SESSION)
+                report['bus'] = start_launch_bus(stack,bus)
+                os.environ['DBUS_SYSTEM_BUS_ADDRESS'] = LAUNCH_BUS
             shell_log = OUT/'gnome-shell.log'
             shell = checked_start(stack, ['gnome-shell','--wayland','--headless','--no-x11','--virtual-monitor=1024x768',
                                           '--wayland-display=ifw-flatpak-wayland'], shell_log)
@@ -703,7 +720,8 @@ def inside(ip):
             wait_for(lambda: check_alive(shell, shell_log) or 'GNOME Shell started at ' in shell_log.read_text(errors='replace'),
                      20, 'GNOME Shell did not complete startup')
             bus = Gio.bus_get_sync(Gio.BusType.SESSION)
-            report['bus'] = start_launch_bus(stack,bus)
+            if not menu:
+                report['bus'] = start_launch_bus(stack,bus)
             os.environ['DBUS_SYSTEM_BUS_ADDRESS'] = LAUNCH_BUS
             if pins['mode'] in TRANSFER_MODES:
                 command(['gdbus','call','--session','--dest','org.a11y.Bus','--object-path','/org/a11y/bus',
@@ -713,8 +731,13 @@ def inside(ip):
             media.mkdir()
             grant = grant_directory(media)
             report['directoryGrant'] = str(grant)
+            if menu:
+                grid = menu_repair.Grid(bus, shell.pid)
+                report['beforeInstall'] = grid.absent()
             if pins['bundles']:
                 report['first'] = install(0)
+            if menu:
+                menu_repair.trial(report, ip, grid, pins['bundles'][0])
             if pins['mode'] in (*REPAIR_MODES, *WRITER_MODES):
                 from portal_writer import compare, exercise
                 report['writerExclusion'] = compare(grant, media, pins['patchedDocuments'])
@@ -741,6 +764,8 @@ def inside(ip):
             if pins['bundles']:
                 command(['flatpak','--user','uninstall','--noninteractive',REF])
                 assert not command(['flatpak','--user','list','--app','--columns=ref'])
+                if menu:
+                    menu_repair.removed(report, grid)
                 if pins['mode'] in ('update', 'single-folder', *REPAIR_MODES):
                     assert files_at(Path(report['profile'])) == report['finalProfile']
                     if 'retainedTombstone' in report:
@@ -765,7 +790,7 @@ if __name__ == '__main__':
         inside(sys.argv[2] if len(sys.argv)>2 else None)
     else:
         parser = argparse.ArgumentParser(description=__doc__)
-        parser.add_argument('--mode', choices=('preflight','denied','update','single-folder','login-control','login-profiles',*WRITER_MODES,*REPAIR_MODES), required=True,
+        parser.add_argument('--mode', choices=('preflight','denied','update','single-folder','menu-repair','login-control','login-profiles',*WRITER_MODES,*REPAIR_MODES), required=True,
                             help='Use single-folder for candidate startup. Only the historical bcd0876 control should exit with ServiceUnknown in denied mode.')
         parser.add_argument('--development-worker', type=Path, help='run a separate development worker in the private Flatpak for writer-cleanup only')
         parser.add_argument('--expect-stale-edit', action='store_true',
@@ -780,9 +805,12 @@ if __name__ == '__main__':
         parser.add_argument('--interrupt-portal-save', action='store_true',
                             help='hold the database writer across the installed worker path change')
         parser.add_argument('--patched-documents', type=Path, help='bind the qualified flock-capable portal only inside the private desktop')
+        parser.add_argument('--receipt-sha256', help='SHA-256 of the authenticated build.json for menu-repair')
         parser.add_argument('--output', type=Path, required=True)
         parser.add_argument('bundles', nargs='*', type=Path)
         args = parser.parse_args()
+        if (args.receipt_sha256 is not None) != (args.mode == 'menu-repair'):
+            parser.error('Use --receipt-sha256 with --mode menu-repair')
         if args.check_trash_rollback and (not args.check_rollback or args.patched_documents):
             parser.error('--check-trash-rollback requires --check-rollback and the stock portal')
         if args.check_rollback and args.mode != 'update':
@@ -799,6 +827,6 @@ if __name__ == '__main__':
             parser.error('--development-worker requires --mode writer-cleanup')
         if args.expect_stale_edit and (args.mode != 'writer-cleanup' or not args.patched_documents):
             parser.error('--expect-stale-edit requires writer-cleanup and the qualified --patched-documents')
-        if len(args.bundles) != {**dict.fromkeys((*REPAIR_MODES,*WRITER_MODES),1),'preflight':0,'denied':1,'update':2, 'single-folder':1, 'login-control':1, 'login-profiles':2}[args.mode]:
+        if len(args.bundles) != {**dict.fromkeys((*REPAIR_MODES,*WRITER_MODES,'menu-repair'),1),'preflight':0,'denied':1,'update':2, 'single-folder':1, 'login-control':1, 'login-profiles':2}[args.mode]:
             parser.error('Supply one control bundle, or the two successive bundles for an update')
         run(args)

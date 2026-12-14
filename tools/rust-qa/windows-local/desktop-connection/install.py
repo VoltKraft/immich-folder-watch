@@ -79,7 +79,8 @@ GUIDED_STAGES = {
 }
 SHIPPING_STAGES = {**GUIDED_STAGES, 'product-budget': ('install',)}
 DEFERRED_OBSERVERS = (*GUIDED_STAGES, 'build-language', 'three-folders', 'real-immich-https', 'real-immich-video', 'offline-connection', 'prototype-msi', 'installed-cutover')
-FIRST_LAUNCH = ('real-immich', 'real-immich-https')
+FIRST_LAUNCH = ('real-immich', 'real-immich-https', 'paired-desktops')
+PAIRED_PHOTOS = ('sample.png', 'local-mirror.png', 'nested-local.png')
 
 
 def write_json(path, value):
@@ -304,7 +305,9 @@ def observer_files(job, trial, output, *, compare_albums=False, compare_inventor
             shutil.copyfile(source,dest)
             files[name] = bootstrap.digest(dest)
         return files
-    sources = IMMICH_FILES if trial in ('real-immich', 'album-selection') else UI_FILES
+    sources = IMMICH_FILES if trial in ('real-immich', 'album-selection', 'paired-desktops') else UI_FILES
+    if trial == 'paired-desktops':
+        sources = (*sources, 'shipping-handover/windows/real_immich_pair.ps1')
     if trial == 'album-selection':
         sources = (*sources, 'shipping-handover/windows/album_selection.py',
                    'shipping-handover/windows/album_selection.ps1')
@@ -328,9 +331,10 @@ def observer_files(job, trial, output, *, compare_albums=False, compare_inventor
         destination.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(QA / source, destination)
         files[name] = bootstrap.digest(destination)
-    if trial in ('real-immich', 'album-selection'):
-        shutil.copyfile(output / 'sample.png', job / 'sample.png')
-        files['sample.png'] = bootstrap.digest(job / 'sample.png')
+    if trial in ('real-immich', 'album-selection', 'paired-desktops'):
+        for name in PAIRED_PHOTOS if trial == 'paired-desktops' else ('sample.png',):
+            shutil.copyfile(output / name, job / name)
+            files[name] = bootstrap.digest(job / name)
     return files
 
 
@@ -448,7 +452,7 @@ def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=N
         raise ValueError('The WPF RDP guard requires its own encrypted guided handover.')
     if bool(smb_workspace) != (trial == 'smb-loopback') or (smb_workspace and (mode != 'encrypted-local' or service_rdp_guard or connected_service)):
         raise ValueError('SMB requires the isolated encrypted-local desktop without a network adapter.')
-    if trial in PRODUCT_UI and (mode != 'encrypted-local' or service_rdp_guard or connected_service):
+    if trial in (*PRODUCT_UI, 'paired-desktops') and (mode != 'encrypted-local' or service_rdp_guard or connected_service):
         raise ValueError('Use a standalone encrypted-local product desktop trial.')
     if bootstrap.digest(iso) != bootstrap.ISO_SHA or bootstrap.digest(python) != bootstrap.PYTHON_SHA:
         raise ValueError('The ISO or Python runtime differs from the verified input.')
@@ -467,8 +471,10 @@ def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=N
         runpy.run_path(str(HERE/'runtime_disc.py'))['stage_seed'](seed, redist)
         cutover_inputs = runpy.run_path(str(HERE/'cutover_disc.py'))['stage'](
             root, seed, package, client, sdk, extension, msi, installed_profile=installed_profile, minor_update=minor_update, minor_guard_probe=minor_guard_probe, minor_guard_client=minor_guard_client, minor_shortcut_starts=minor_shortcut_starts)
-    if trial in ('real-immich', 'album-selection') or service_successor or service_portable:
-        (output / 'sample.png').write_bytes(runpy.run_path(str(QA / 'immich_server.py'))['png']())
+    if trial in ('real-immich', 'album-selection', 'paired-desktops') or service_successor or service_portable:
+        png = runpy.run_path(str(QA / 'immich_server.py'))['png']
+        for name in PAIRED_PHOTOS if trial == 'paired-desktops' else ('sample.png',):
+            (output / name).write_bytes(png())
     if service_successor:
         old, sdk, extension, redist, pin = service_successor
         runpy.run_path(str(HERE/'runtime_disc.py'))['stage_seed'](seed, redist)
@@ -978,6 +984,8 @@ def validate_result(inputs, desktop, result):
                     or any(row['snapshot']['allowInsecureHttp'] is not False or row['ui']['httpOff'] is not True
                            for row in result['observations'])):
                 raise RuntimeError('The HTTPS trial did not confirm rejected and trusted native connections.')
+        if inputs['trial'] == 'paired-desktops':
+            runpy.run_path(str(QA/'paired_desktops.py'))['verify_windows'](inputs, result)
     if inputs['trial'] == 'real-immich-video':
         first, restarted = result['observations']
         clip = first['snapshot']
@@ -1055,7 +1063,7 @@ def record_desktop_result(inputs, stats, result):
 
 
 def require_combined_checks(inputs, stats):
-    if (inputs['trial'] in PRODUCT_UI or 'wpfRdpGuard' in inputs or 'candidateImages' in inputs) and stats.get('productObserverAccepted') is not True:
+    if (inputs['trial'] in (*PRODUCT_UI, 'paired-desktops') or 'wpfRdpGuard' in inputs or 'candidateImages' in inputs) and stats.get('productObserverAccepted') is not True:
         raise RuntimeError(stats.get('productObserverError', 'Missing the native desktop observation.'))
     if inputs['trial'] == 'smb-loopback' and stats.get('smbAccepted') is not True:
         raise RuntimeError(stats.get('smbError', 'Missing the native SMB loopback result.'))
@@ -1133,7 +1141,7 @@ def save_result(output, inputs, stats, details):
     if inputs['trial'] == 'product-budget' and len(payload) > 2*MIB:
         raise ValueError('Unexpected product budget result length.')
     result = json.loads(payload)
-    if inputs['trial'] in (*PRODUCT_UI, 'smb-loopback') or 'wpfRdpGuard' in inputs or 'candidateImages' in inputs:
+    if inputs['trial'] in (*PRODUCT_UI, 'smb-loopback', 'paired-desktops') or 'wpfRdpGuard' in inputs or 'candidateImages' in inputs:
         scope = 'smb' if inputs['trial'] == 'smb-loopback' else 'productObserver'
         native = output/'native-com1-result.json'
         native.write_bytes(payload)
@@ -1193,6 +1201,7 @@ def save_result(output, inputs, stats, details):
     write_json(output/'result.json', result)
     stats['uiResultAccepted'] = (stats.get('ntfsComparisonAccepted', True) and stats.get('productBudgetAccepted', True)
                                  and stats.get('smbAccepted', True)
+                                 and (inputs['trial'] != 'paired-desktops' or stats['productObserverAccepted'])
                                  and ('wpfRdpGuard' not in inputs or stats['productObserverAccepted'])
                                  and ('candidateImages' not in inputs or stats['productObserverAccepted']))
     return result
@@ -1803,7 +1812,7 @@ def main():
     parser.add_argument('--storage', choices=('qcow2','ram-zstd','encrypted-local'), default='qcow2')
     parser.add_argument('--guest-ram-mib', type=int, choices=(2048, 3072, 4096), default=DEFAULT_GUEST_RAM_MIB,
                         help='fixed Windows guest RAM in MiB (default 2048)')
-    parser.add_argument('--trial', choices=('connection-history','connection-details','log-target','tray-restart','real-immich','desktop-consumer','offline-membership',
+    parser.add_argument('--trial', choices=('connection-history','connection-details','log-target','tray-restart','real-immich','paired-desktops','desktop-consumer','offline-membership',
                                           'membership-interruption','upload-new-in-place','ntfs-unlink','smb-loopback','album-selection','cleanup-permissions','product-budget',*PRODUCT_UI,*DEFERRED_OBSERVERS), default='connection-history')
     parser.add_argument('--log-target-control', nargs=2, type=Path, metavar=('OLD_ZIP','OLD_RECEIPT'),
                         help='Compare the archived worker before the foreign-target editor trial')
@@ -1901,7 +1910,7 @@ def main():
         parser.error('Use --wpf-rdp-guard with --trial guided-handover --storage encrypted-local.')
     if bool(args.smb_workspace) != (args.trial == 'smb-loopback') or (args.smb_workspace and args.storage != 'encrypted-local'):
         parser.error('Use --smb-workspace with --trial smb-loopback --storage encrypted-local.')
-    if args.trial in PRODUCT_UI and args.storage != 'encrypted-local':
+    if args.trial in (*PRODUCT_UI, 'paired-desktops') and args.storage != 'encrypted-local':
         parser.error('Use --trial ' + args.trial + ' with --storage encrypted-local.')
     if bool(args.unlink_workspace) != (args.trial == 'ntfs-unlink'):
         parser.error('Use --unlink-workspace with --trial ntfs-unlink.')

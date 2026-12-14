@@ -144,6 +144,9 @@ execution on the local VM. Label both ARM64 builds experimental.
 For the [local Rust Flatpak](tools/rust-qa/prototype/flatpak/README.md),
 use a fresh test installation to check the normal desktop launch, second
 activation, transfer history through an update and ordinary uninstall.
+For [GNOME menu activation and repair](tools/rust-qa/prototype/flatpak/README.md#open-the-installed-app-from-the-gnome-grid-and-repair-it),
+compare the installed icon, worker and transfer before and after repair.
+Check the absent icon and retained profile after removal.
 For changes to an existing chooser-selected source, run the stock portal's
 [folder repair comparison](tools/rust-qa/prototype/flatpak/README.md#use-an-external-test-folder).
 Check the user's explicit folder grant, both originals and a normal restart.
@@ -426,6 +429,8 @@ For [WPF and Rust in two sessions](tools/rust-qa/windows-local/desktop-connectio
 check the original owner, both transfer histories and normal guest cleanup.
 For the [photo exchange between the two x64 desktops](tools/rust-qa/prototype/README.md#exchange-photos-between-gnome-and-windows),
 start both packaged editors against the same disposable Immich album.
+Use the [fresh guest and private GNOME session](tools/rust-qa/windows-local/desktop-connection/README.md#exchange-photos-with-a-private-gnome-desktop)
+and verify removal of the encrypted guest disk and temporary profile.
 Compare original bytes, asset IDs, and repeat transfers after restart on both sides.
 For changes to portable login startup, register the previous archive, then
 open the update from a different directory on [GNOME](tools/rust-qa/prototype/README.md#moving-a-portable-update-with-login-startup-enabled)

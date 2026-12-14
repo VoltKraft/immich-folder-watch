@@ -543,6 +543,39 @@ It creates `immich-folder-watch.flatpak`, a local OSTree repository and
 `build.json`. The latter records the immutable commit, bundle checksum,
 installed files and sandbox permissions after reimporting the bundle.
 
+## Open the installed app from the GNOME grid and repair it
+
+Use the x64 bundle, its adjacent `build.json` and the receipt digest
+from the independently verified Actions archive. For the
+[edbe2024 package](../../../../docs/rust/candidate-artifacts.md#ascii-path-comparison-at-edbe2024)
+run this from the repository root with a fresh results directory.
+
+```sh
+python3 -B tools/rust-qa/prototype/flatpak/gnome_trial.py \
+  --mode menu-repair --output "$results/menu-repair" \
+  --receipt-sha256 01b7ec6b6490447794ce0973d63946740aeda8e1eccd1a098427de8b7a3d51af \
+  "$bundle"
+```
+
+The [observer](menu_repair.py) starts in the same disposable user,
+Flatpak installation and private Immich fixture as the update test.
+Its [test extension](menu_grid.js) runs only inside that GNOME Shell 51
+session. It looks up the exported desktop file in the application
+registry and calls the mapped grid icon's ordinary activation action.
+The test hides the editor, invokes the same icon again and checks the
+profile activation, reopened window and original editor and watcher PIDs.
+It then quits, runs [Flatpak repair](https://docs.flatpak.org/en/latest/flatpak-command-reference.html#flatpak-repair)
+with `--user` on the intact installation and repeats both activations.
+
+Require the original deployment and images, one uploaded synthetic PNG,
+one unchanged mapping and the same account clock. Compare the profile,
+settings, database and photo identities and check the database bytes
+across repair and uninstall. After removal, both the registry and the
+grid must omit the app while the profile and photo remain. Inspect
+`result.json` and, on a grid timeout, `last-grid.json`. This trial
+does not click a pointer, sign out, test a damaged deployment or
+modify the host's session or user installation.
+
 ## Exercise an installed update
 
 Use `--mode single-folder` for a normal candidate launch. The separate

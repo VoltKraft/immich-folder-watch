@@ -1,16 +1,18 @@
-"""Verify the disposable Windows desktop's two launches against a private Immich server."""
+"""Verify the fresh Windows desktop and optional paired GNOME editor on private Immich."""
 import argparse
-from contextlib import closing, contextmanager
+from contextlib import ExitStack, closing, contextmanager
+from functools import partial
 import hashlib
 import json
 import os
 from pathlib import Path
+import runpy
 import signal
 import socket
 import time
 from urllib.parse import urlsplit
 
-from real_immich import SERVER, forward, inventory, verify
+from real_immich import PROTO, SERVER, forward, inventory, mirror_inventory, verify
 
 
 READY = b'IFW-IMMICH READY'
@@ -38,6 +40,8 @@ def ready_server(sample, inputs, out):
     # Keep the existing desktop supervisor's reserve even at the container limits.
     caps = SERVER['WINDOWS_FIXTURE_LIMITS_MIB']
     required = int(4.8 * 1024**3) + sum(caps.values()) * 1024**2
+    if inputs['trial'] == 'paired-desktops':
+        required += 1024**3  # Separate GNOME session beside the guest and the private server.
     deadline = time.monotonic() + 90
     while True:
         available = int(next(row.split()[1] for row in Path('/proc/meminfo').read_text().splitlines()
@@ -141,16 +145,84 @@ def attempt(port, stream, sample, inputs, out, *, socket_path):
                 return True
 
 
+def paired_attempt(port, stream, sample, inputs, out, *, socket_path, desktop, photos, paired):
+    """Keep the Windows relay and GNOME editor on the same disposable library for one attempt."""
+    for name, data in photos.items():
+        (out/name).write_bytes(data)
+    with ExitStack() as stack:
+        api, key, receipt = stack.enter_context(ready_server(sample, inputs, out))
+        pair = paired['PairedDesktop'](stack, desktop, out, inputs['revision'])
+        port.sendall(b'IFW-IMMICH HOST-READY\n')
+        origin = urlsplit(api.url)
+        requests, uploads, checks = [], [], {}
+        remote_asset = None
+        phases = ('upload', 'restart', 'mirror', 'mirror-restart')
+        while True:
+            frame = line(stream)
+            if not frame:
+                continue
+            if frame == READY:
+                save(out / 'interrupted.json', dict(requests=requests, uploads=uploads, checks=checks))
+                return False
+            if not frame.startswith(PREFIX):
+                raise ValueError('Unexpected frame from the paired Windows desktop.')
+            msg = json.loads(frame[len(PREFIX):])
+            if msg == {'publishRemote': True}:
+                assert list(checks) == list(phases[:2]) and remote_asset is None
+                remote_asset = pair.publish(paired['check_host_reserve'])
+                reply = {'assetId': remote_asset}
+            elif 'check' in msg:
+                phase = phases[len(checks)]
+                assert msg['check'] == phase
+                snapshot = msg['snapshot']
+                if phase in ('upload', 'restart'):
+                    remote = verify(api, key, sample, snapshot)
+                    assert len(uploads) == 1 and uploads[0]['id'] == remote['assetId']
+                    if phase == 'upload':
+                        pair.start(api, key, remote)
+                    else:
+                        assert remote == checks['upload']['remote'] and snapshot == checks['upload']['local']
+                else:
+                    assert remote_asset
+                    remote = mirror_inventory(api, key, out, checks['restart']['remote'], remote_asset, snapshot)
+                checks[phase] = dict(remote=remote, local=snapshot, requests=len(requests), uploads=len(uploads))
+                save(out / (phase + '.json'), checks[phase])
+                if phase == 'mirror-restart':
+                    assert remote == checks['mirror']['remote'] and snapshot == checks['mirror']['local']
+                    restart = paired['verify_requests'](checks, requests, uploads)
+                    gnome = pair.finish(remote)
+                    save(out / 'server.json', dict(receipt, checks=checks, uploads=uploads, requests=requests,
+                                                   windowsMirrorRestart=restart, gnome=gnome))
+                reply = {'verified': phase}
+            else:
+                reply = forward(origin, key, msg, uploads)
+                requests.append([msg['method'], urlsplit(msg['path']).path, reply['status']])
+            port.sendall(json.dumps(reply, separators=(',', ':')).encode() + b'\n')
+            if reply == {'verified': 'mirror-restart'}:
+                return True
+
+
 def main(observer=attempt, *, trials=('real-immich', 'real-immich-https', 'prototype-msi')):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('socket', type=Path)
     parser.add_argument('sample', type=Path, help='the sealed synthetic original next to the VM inputs.json')
     parser.add_argument('output', type=Path, help='new evidence directory')
+    if observer is attempt:
+        parser.add_argument('--paired-gnome', type=Path, help='same-revision Linux x64 desktop for paired-desktops')
     args = parser.parse_args()
     os.umask(0o077)
     sample = args.sample.read_bytes()
     inputs = json.loads(args.sample.with_name('inputs.json').read_bytes())
-    assert inputs['trial'] in trials
+    if getattr(args, 'paired_gnome', None):
+        if inputs['trial'] != 'paired-desktops' or args.sample.name != 'sample.png':
+            parser.error('Use --paired-gnome only with sample.png from a paired-desktops guest.')
+        trials = ('paired-desktops',)
+        paired = runpy.run_path(str(PROTO/'paired_desktops.py'))
+        paired['linux_pair'](args.paired_gnome, inputs['revision'])
+        photos = paired['photos'](args.sample.parent, inputs)
+        observer = partial(paired_attempt, desktop=args.paired_gnome, photos=photos, paired=paired)
+    if inputs['trial'] not in trials:
+        parser.error('Select the peer for the current desktop trial. Paired desktops require --paired-gnome.')
     if inputs['trial'] == 'prototype-msi':
         modes = {'service-successor.json', 'service-portable.json'}
         assert len(modes.intersection(inputs['msiBuildInputs'])) == 1

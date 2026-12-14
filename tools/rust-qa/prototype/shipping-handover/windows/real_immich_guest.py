@@ -110,6 +110,40 @@ def first_launch(server, profile, folder, photo, sample, sample_digest, url, des
     return observations
 
 
+def mirror_observations(server, profile, folder, photo, first, disk, digests, describe, observe):
+    """Compare both stopped NTFS inventories with the private server and the original upload."""
+    mirror = []
+    for phase in ('mirror', 'mirror-restart'):
+        ui = observe(phase)
+        state = describe()
+        source, = state['sources']
+        assert source['mode'] == 'sync' and source['path'] == str(folder) and source['albumName'] == folder.name
+        with closing(sqlite3.connect((profile / 'active/sync-state.db').as_uri() + '?mode=ro', uri=True)) as db:
+            rows = db.execute('SELECT relative_path,album_name,asset_id,direction,status FROM sync_entries').fetchall()
+        assert len(rows) == 3
+        files = {}
+        for name, album, asset_id, direction, status in rows:
+            assert name in ('windows-camera.png', 'remote-camera.png', 'local-mirror.png') and name not in files
+            assert album == folder.name and direction == int(name == 'remote-camera.png') and status == 0
+            local = folder / name
+            files[name] = dict(assetId=asset_id, album=album, direction=direction, fileId=local.stat().st_ino,
+                               sha256=hashlib.sha256(local.read_bytes()).hexdigest())
+        assert {p.name for p in folder.iterdir()} == set(files) | {'Nested'}
+        ignored, = (folder / 'Nested').iterdir()
+        assert ignored.name == 'nested-local.png' and ignored.read_bytes() == (disk / 'nested-local.png').read_bytes()
+        assert len(set(f['fileId'] for f in files.values())) == 3 and all(f['fileId'] for f in files.values())
+        assert files[photo.name]['fileId'] == first['snapshot']['fileId']
+        assert files['local-mirror.png']['sha256'] == digests['local-mirror.png']
+        assert state['lastSuccessfulSync'] > first['snapshot']['clock'] and state['revision'] != first['snapshot']['configRevision']
+        snapshot = dict(files=files, configRevision=state['revision'], clock=state['lastSuccessfulSync'],
+                        ignored=dict(name=ignored.name, fileId=ignored.stat().st_ino, sha256=digests[ignored.name]))
+        assert server.exchange(dict(check=phase, snapshot=snapshot)) == {'verified': phase}
+        mirror.append(dict(ui=ui, snapshot=snapshot))
+    assert mirror[0]['snapshot'] == mirror[1]['snapshot']
+    assert all(mirror[0]['ui'][k] != mirror[1]['ui'][k] for k in ('editorPid', 'workerPid'))
+    return mirror
+
+
 def trial(work, server, spec):
     profile, folder = work / 'profile', work / 'Windows Camera'
     folder.mkdir()
@@ -197,36 +231,8 @@ def trial(work, server, spec):
         env.update(IFW_TRIAL_PUBLISH=url.removesuffix('/api') + server.publish_path,
                    IFW_TRIAL_LOCAL=str(DISC / 'local-mirror.png'), IFW_TRIAL_NESTED=str(DISC / 'nested-local.png'),
                    IFW_TRIAL_SCOPE='hints' if spec['scopeHints'] else 'checkbox')
-        mirror = []
-        for phase in ('mirror', 'mirror-restart'):
-            ui = WIN['run_ps'](script, env=dict(env, IFW_TRIAL_PHASE=phase), timeout=160)
-            state = describe()
-            source, = state['sources']
-            assert source['mode'] == 'sync' and source['path'] == str(folder) and source['albumName'] == folder.name
-            with closing(sqlite3.connect((profile / 'active/sync-state.db').as_uri() + '?mode=ro', uri=True)) as db:
-                rows = db.execute('SELECT relative_path,album_name,asset_id,direction,status FROM sync_entries').fetchall()
-            assert len(rows) == 3
-            files = {}
-            for name, album, asset_id, direction, status in rows:
-                assert name in ('windows-camera.png', 'remote-camera.png', 'local-mirror.png') and name not in files
-                assert album == folder.name and direction == int(name == 'remote-camera.png') and status == 0
-                local = folder / name
-                files[name] = dict(assetId=asset_id, album=album, direction=direction, fileId=local.stat().st_ino,
-                                   sha256=hashlib.sha256(local.read_bytes()).hexdigest())
-            assert {p.name for p in folder.iterdir()} == set(files) | {'Nested'}
-            ignored, = (folder / 'Nested').iterdir()
-            assert ignored.name == 'nested-local.png' and ignored.read_bytes() == (DISC / 'nested-local.png').read_bytes()
-            assert len(set(f['fileId'] for f in files.values())) == 3 and all(f['fileId'] for f in files.values())
-            assert files[photo.name]['fileId'] == first['snapshot']['fileId']
-            assert files['local-mirror.png']['sha256'] == spec['files']['local-mirror.png']
-            assert state['lastSuccessfulSync'] > first['snapshot']['clock'] and state['revision'] != first['snapshot']['configRevision']
-            snapshot = dict(files=files, configRevision=state['revision'], clock=state['lastSuccessfulSync'],
-                            ignored=dict(name=ignored.name, fileId=ignored.stat().st_ino, sha256=spec['files'][ignored.name]))
-            assert server.exchange(dict(check=phase, snapshot=snapshot)) == {'verified': phase}
-            mirror.append(dict(ui=ui, snapshot=snapshot))
-        assert mirror[0]['snapshot'] == mirror[1]['snapshot']
-        assert all(mirror[0]['ui'][k] != mirror[1]['ui'][k] for k in ('editorPid', 'workerPid'))
-        result['mirrorObservations'] = mirror
+        result['mirrorObservations'] = mirror_observations(
+            server, profile, folder, photo, first, DISC, spec['files'], describe, observe)
     return result
 
 
@@ -243,6 +249,13 @@ def bridge(*, fresh=False, own_peer=False, mirror=False, prepare_listener=None, 
         $frame = $line | ConvertFrom-Json
         $port.ReadTimeout = if ($null -ne $frame.PSObject.Properties['check']) {90000} else {30000}
     """ if fresh else ''
+    if fresh and mirror:
+        # The publish request waits for the other desktop. The final acknowledgement
+        # also covers GNOME's cold restart, while normal API responses stay bounded.
+        timeout += """
+        if ($frame.publishRemote) { $port.ReadTimeout=110000 }
+        if ($frame.check -eq 'mirror-restart') { $port.ReadTimeout=180000 }
+        """
     script = (PORT.replace('@SERIAL_PORT@', 'COM3' if fresh else 'COM2')
               .replace('@HOST_HANDSHAKE@', handshake).replace('@REPLY_TIMEOUT@', timeout))
     relay = nullcontext(None) if own_peer else ThreadingHTTPServer(('127.0.0.1', listen_port), Relay)
@@ -314,14 +327,18 @@ def fresh_main():
     spec = json.loads((disk / 'manifest.json').read_bytes())
     revision = editor.with_name('REVISION.txt').read_text(encoding='ascii').strip()
     digests = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in (editor, worker)}
-    assert spec['mode'] in ('real-immich', 'real-immich-https') and spec['sourceRevision'] == revision
+    assert spec['mode'] in ('real-immich', 'real-immich-https', 'paired-desktops') and spec['sourceRevision'] == revision
     assert digests == spec['packageExecutables']
     sample = disk / 'sample.png'
     sample_digest = spec['files'][sample.name]
     assert hashlib.sha256(sample.read_bytes()).hexdigest() == sample_digest
     tls = (runpy.run_path(str(DISC/'https_first.py'))['HttpsTrial'](disk, spec)
            if spec['mode'] == 'real-immich-https' else None)
-    with bridge(fresh=True, prepare_listener=tls.listener if tls else None) as server, tempfile.TemporaryDirectory(prefix='ifw-immich-ui-') as name:
+    paired = spec['mode'] == 'paired-desktops'
+    if paired:
+        for name in ('local-mirror.png', 'nested-local.png'):
+            assert hashlib.sha256((disk / name).read_bytes()).hexdigest() == spec['files'][name]
+    with bridge(fresh=True, mirror=paired, prepare_listener=tls.listener if tls else None) as server, tempfile.TemporaryDirectory(prefix='ifw-immich-ui-') as name:
         work = Path(name).resolve()
         profile, folder = work / 'profile', work / 'Windows Camera'
         folder.mkdir()
@@ -339,6 +356,8 @@ def fresh_main():
         # A first launch refuses to claim a nonempty directory. Keep the harness's
         # stderr redirection beside the profile until the desktop has initialized it.
         controls = (DISC / 'launch_controls.ps1').read_text(encoding='ascii')
+        if paired:
+            controls += (DISC / 'real_immich_pair.ps1').read_text(encoding='utf-8')
         if tls:
             host = helpers['EDITOR_INPUT'] + """
 $proc=Start-Process -PassThru -FilePath $env:IFW_EDITOR_EXE -RedirectStandardError $env:IFW_FIRST_STDERR
@@ -369,15 +388,22 @@ $heldProcess=$identity.Handle
             phase_env = dict(env, IFW_TRIAL_PHASE=phase, IFW_FIRST_STDERR=str(work / (phase + '.err')))
             if tls and phase == 'upload':
                 return tls.observe_upload(command, phase_env, server, profile, describe)
-            run = subprocess.run(command, env=phase_env, capture_output=True, encoding='utf-8', errors='replace', timeout=150)
+            run = subprocess.run(command, env=phase_env, capture_output=True, encoding='utf-8', errors='replace', timeout=230 if phase == 'mirror' else 150)
             if run.returncode:
                 raise RuntimeError(f'{phase} editor observation failed: {run.stderr[-2600:]}'.replace(MARKER,'[masked]'))
             return json.loads(run.stdout)
 
         with tls.user_trust(work, env) if tls else nullcontext():
             observations = first_launch(server, profile, folder, photo, sample, sample_digest, url, describe, observe)
+            if paired:
+                env.update(IFW_TRIAL_PUBLISH=url.removesuffix('/api') + server.publish_path,
+                           IFW_TRIAL_LOCAL=str(disk/'local-mirror.png'), IFW_TRIAL_NESTED=str(disk/'nested-local.png'))
+                mirror = mirror_observations(server, profile, folder, photo, observations[0],
+                                             disk, spec['files'], describe, observe)
     result = dict(sourceRevision=revision, packageSha256=spec['packageSha256'], sha256=digests,
                   standardUser=True, architecture=platform.machine(), observations=observations)
+    if paired:
+        result['mirrorObservations'] = mirror
     if tls:
         result['tls'] = tls.finish()
     args.output.write_text(json.dumps(result, indent=2) + '\n', encoding='utf-8')

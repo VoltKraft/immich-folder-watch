@@ -185,6 +185,7 @@ try {
         'product-ime' { 'product_ime.py' }
         'build-language' { 'build_language.py' }
         'real-immich' { 'real_immich_guest.py' }
+        'paired-desktops' { 'real_immich_guest.py' }
         'real-immich-https' { 'real_immich_guest.py' }
         'real-immich-video' { 'video_guest.py' }
         'three-folders' { 'three_folders.py' }
@@ -287,7 +288,7 @@ try {
                    elseif ($job.mode -eq 'smb-loopback') { 1200000 }
                    elseif ($job.mode -ceq 'screen-reader') { 900000 }
                    elseif ($job.syncInventoryControl) { 3300000 }
-                   elseif ($job.mode -in 'real-immich','real-immich-https','real-immich-video','guided-handover','guided-return','guided-repeat','three-folders','album-selection','cleanup-permissions','offline-membership','membership-interruption','offline-connection','upload-new-in-place') { 900000 }
+                   elseif ($job.mode -in 'real-immich','paired-desktops','real-immich-https','real-immich-video','guided-handover','guided-return','guided-repeat','three-folders','album-selection','cleanup-permissions','offline-membership','membership-interruption','offline-connection','upload-new-in-place') { 900000 }
                    else { 360000 }
         if (-not $process.WaitForExit($timeout)) { throw 'The Windows UI observer timed out.' }
         if ($job.checkUploadNewReplacement -and $attempt -eq 1) {

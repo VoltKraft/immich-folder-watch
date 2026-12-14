@@ -96,9 +96,9 @@ function Set-Field([string]$key,[string]$text){
         Start-Sleep -Milliseconds 120
     }until((Get-Date) -ge $until)
     if(-not $field.Current.HasKeyboardFocus -or -not [NativeEditor]::Active($proc.Id)){throw "No focused $key field for keyboard input"}
-    if($protected){
+    if($protected -or $text -ceq ''){
         [NativeEditor]::Replace($proc.Id,$text)
-        $null=Get-Control 'show' 'CheckBox'
+        if($protected){$null=Get-Control 'show' 'CheckBox'}
         $actions.Add(@{label=$label;method='Focused desktop input'})
         return
     }
@@ -145,6 +145,8 @@ try{
         Use-Control 'overview'
         $start=Wait-Label $proc ($labels.start+$labels.stop) -Exact
         if($labels.start -ccontains $start.Current.Name){Use-Control 'start'}
+    }elseif($phase -eq 'mirror'){
+        $scope=Select-ExchangeMirror
     }elseif($env:IFW_HTTPS_TRIAL -eq '1'){
         Use-Control 'connection'
         Confirm-HttpOff
@@ -156,6 +158,14 @@ try{
         $baseline=Wait-Scan $proc @{uploaded=0;downloaded=0;unchanged=0;pending=0;failed=0}
         [IO.File]::Copy($env:IFW_TRIAL_SAMPLE,$env:IFW_TRIAL_PHOTO,$false)
         $scan=Wait-Scan $proc @{uploaded=1;downloaded=0;unchanged=0;pending=0;failed=0}
+    }elseif($phase -eq 'mirror'){
+        $incoming=Receive-ExchangePhoto
+        [IO.File]::Copy($env:IFW_TRIAL_LOCAL,(Join-Path $folder 'local-mirror.png'),$false)
+        $scan=Wait-Scan $proc @{uploaded=1;downloaded=0;pending=0;failed=0}
+    }elseif($phase -eq 'mirror-restart'){
+        $scan=Wait-Scan $proc @{uploaded=0;downloaded=0;unchanged=3;pending=0;failed=0}
+        Open-ExchangeFolder
+        $reopenedHint=Read-ExchangeScope 'named'
     }else{
         $scan=Wait-Scan $proc @{uploaded=0;downloaded=0;unchanged=1;pending=0;failed=0}
     }
@@ -168,6 +178,8 @@ try{
     if($exit -ne 0 -or -not $watcher.WaitForExit(12000)){throw "Editor or worker did not quit normally in $mode"}
     $result=@{editorPid=$proc.Id;workerPid=$watcher.Id;exit=$exit;overview=$scan.visible;scanHeading=$scan.heading;actions=$actions.ToArray();
       uiCulture=[Globalization.CultureInfo]::CurrentUICulture.Name}
+    if($phase -eq 'mirror'){$result.scope=$scope;$result.downloadOverview=$incoming.visible}
+    if($phase -eq 'mirror-restart'){$result.reopenedHint=$reopenedHint}
     if($env:IFW_HTTPS_TRIAL -eq '1'){
         $result.httpOff=$true
         if($phase -eq 'upload'){$result.tlsRejection=$tlsRejection;$result.applied=$applied}

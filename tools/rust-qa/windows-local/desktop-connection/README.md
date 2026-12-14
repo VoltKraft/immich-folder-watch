@@ -193,6 +193,54 @@ original against the guest's NTFS file and persisted mapping. Read the
 per-attempt `probe.json`, `stream.json` and `server.json` with the guest's
 `result.json` and `installation.json`.
 
+## Exchange photos with a private GNOME desktop
+
+Use the same verified installation media and Windows x64 inputs as above.
+Set `linux_desktop` to the extracted Linux x64 `immich-folder-watch` executable
+from the same full revision. Keep both binaries, `REVISION.txt` and
+`SHA256SUMS` together. Use a new evidence directory and a separate, unused
+`peer_output` directory. Run one guest and one private GNOME session.
+
+```sh
+python3 -B tools/rust-qa/windows-local/desktop-connection/install.py \
+  "$windows_iso" "$python_zip" "$windows_package" "$windows_receipt" "$new_evidence" \
+  --trial paired-desktops --storage encrypted-local --guest-ram-mib 3072
+```
+
+In a second terminal, set `scratch` to the fresh installation's temporary
+directory. As soon as `immich.sock` and `$new_evidence/inputs.json` exist,
+connect the COM3 peer. Windows uses loopback only. COM2 remains available
+for shutdown. The peer checks the two Linux executable hashes, revision
+and three synthetic Windows inputs before starting a disposable Immich
+3.4.2 instance. It reserves another GiB for GNOME beside the host reserve
+and server limits.
+
+```sh
+python3 -B tools/rust-qa/prototype/shipping-handover/windows/first_launch_peer.py \
+  "$scratch/immich.sock" "$new_evidence/sample.png" "$peer_output" \
+  --paired-gnome "$linux_desktop"
+```
+
+The standard account starts the first upload automatically. After the
+first restart, the Windows editor selects bidirectional sync, checks the
+unnamed and named scope hints and keeps an excluded child file on NTFS.
+The [paired desktops](../../prototype/README.md#exchange-photos-between-gnome-and-windows)
+then exchange the other two originals. After both commands exit normally,
+select the completed peer attempt and check its receipts against the
+original packages, native COM1 result and Windows shutdown.
+
+```sh
+python3 -IB tools/rust-qa/prototype/paired_desktops.py \
+  "$new_evidence" "$peer_output/attempt-1" "$linux_desktop" "$windows_package" \
+  > "$new_evidence/verified.json"
+```
+
+Retain `verified.json` only after a successful check. The replay compares
+all three originals and album IDs, the two hosts' mappings and both
+post-restart inventories. It reports the invalid-ID permission probe
+separately from original downloads and requires removal of the encrypted
+disk, its key and the guest's temporary directory.
+
 ## Change the selected album of a Windows mirror
 
 Start the portable editor trial on a fresh NTFS guest. Use a new evidence directory.

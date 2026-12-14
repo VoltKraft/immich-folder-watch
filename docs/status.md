@@ -10328,6 +10328,56 @@ load needs its own observation.
 | `host-helper-01.log` | `b778cabae4b09c21f7f405256f7aca301a05cf56f576dff62cd96a24bd7c5c2c` |
 | `gnome-more-01.sha256` | `f4f23f34517b88d646c7c4873e49eac654bf91ce7a1a4b1b0f4f9fae718cf2ba` |
 
+### Reconstruction of edbe2024
+
+The [Linux x64 archive comparison](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49239826812)
+and [Linux link comparison](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49239826928)
+each matched all six original digests. The hosted link inputs passed
+the native SQLite and ring comparisons, Fiat source verification and
+independent regeneration of all 12 assembly outputs.
+The [Windows x64 reference links](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49239826805)
+matched both original images and their compiler receipts byte for byte.
+Both offline Windows guest rebuilds remain separate. The additional
+[x64](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49239826712)
+and [ARM64](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49239826799)
+Windows compiler checks passed with the corrected source lists at `c14ddb12`.
+
+The Ubuntu x64 build at `0ac69a2b` produced only the migration helper.
+It retained the upstream hyper-util warning for the unused timer argument.
+The original bundle, editor and worker remain at `edbe2024`.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `hosted-49239826812/archive.zip` | `2151d99cf4b429a7ae84200ce2ff1d8ee36be101114b523cece9e6e31d8443fe` |
+| `hosted-49239826928/archive.zip` | `3a70b83bb527f40bfe9904a6a88a4eb386bfcfb3ec2535b0db2d00d34ea308e5` |
+| `hosted-49239826928/native_provenance.json` | `0870a33e47408a52bff8178cfbca62f3b6af8885200b51156d9dfaf12a76e9a8` |
+| `hosted-49239826928/fiat_sources.json` | `ae909aa1bd028f5fea1cdedbcb0273b8195fca6ffcb4ec6ee7373b9cd0dd0524` |
+| `hosted-49239826928/assembly_regeneration.json` | `cf4e204d1e3ee8eab6fefc3e3bf9770d1973e9e5356a6d9b87e94ec920b200be` |
+| `hosted-49239826805/desktop.zip` | `7d74c00955fed1c7989644ae388c94abc0aa9721991955e9eba9af8123793e87` |
+| `hosted-49239826805/worker.zip` | `a99e9023aa7b866610e5bda26419ee48669c97c2d83273567b0f373bb3fca7d5` |
+| `host-helper-noble-01/immich-folder-watch-flatpak-upgrade` | `f9b46d5e61adc4153b492e050650be7e8d54bd4a7e8ea07c16e2008c2aa44e9e` |
+| `host-helper-noble-01/flatpak-upgrade-compiler.json` | `79c9b3267e781c50110608da86c69d608a8f4f02c165001eb233ac01c2464791` |
+
+### Desktop activation and exchange checks at edbe2024
+
+The private GNOME session passed the two Wayland chooser checks with
+the stock Documents portal and with shared file locks. Both reopened
+the displayed host path. The stock portal reported error 38 and needed
+an explicit direct choice. The six notification checks passed, including
+activation after 300 seconds and both orders of access and sync errors.
+
+The [installed grid and repair trial](../tools/rust-qa/prototype/flatpak/README.md#open-the-installed-app-from-the-gnome-grid-and-repair-it)
+uses the actual icon action in an isolated GNOME Shell. The [paired
+desktop driver](../tools/rust-qa/windows-local/desktop-connection/README.md#exchange-photos-with-a-private-gnome-desktop)
+uses a fresh Windows system disk without a backing image. Both added
+drivers passed their host tests. Record native observations separately.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `gnome-grant-stock-01/result.json` | `0f57983225a9c3fb3b8900a53f56922fd8cf47f4a6e4e020652802a192da9043` |
+| `gnome-grant-flock-01/result.json` | `cbb29d431d09c111de7161cb7641eabb50ab5e3eed65362d0d0ac38538ac08e6` |
+| `notifications-01.sha256` | `de66b4788c68e18f19af37c01c7c3f3912a0a9507e722d42ad80f63afb90cab2` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`
