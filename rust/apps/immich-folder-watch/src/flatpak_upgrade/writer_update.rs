@@ -5,6 +5,7 @@ use super::super::QA_0BBAF0D7_PROFILE_PACKAGE;
 use super::super::QA_448D53B9_PROFILE_PACKAGE;
 use super::super::QA_08551812_PROFILE_PACKAGE;
 use super::super::QA_EDBE2024_PROFILE_PACKAGE;
+use super::super::QA_F69DED14_PROFILE_PACKAGE;
 use super::super::{
     ALBUM_SELECTION_PROFILE_PACKAGE, CURRENT_PROFILE_PACKAGE, D5D06CB0_PROFILE_PACKAGE,
     PORTAL_PATH_PROFILE_PACKAGE, PROFILE_METADATA, PROFILE_PACKAGE, Package, REF, check_images,
@@ -60,6 +61,7 @@ const APPROVED: &[Package] = &[
     QA_08551812_PROFILE_PACKAGE,
     QA_0BBAF0D7_PROFILE_PACKAGE,
     QA_EDBE2024_PROFILE_PACKAGE,
+    QA_F69DED14_PROFILE_PACKAGE,
 ];
 
 fn grant(record: &Value, from: &Package, to: &Package, state: &str) -> Value {
@@ -465,6 +467,11 @@ fn update_once(origin: &Origin, policy: &str, donor: &Donor, index: usize) -> io
 mod tests {
     use super::*;
     const NEXT: Package = APPROVED[1];
+
+    #[test]
+    fn installed_update_from_edbe2024_to_f69ded14() {
+        verify_installed_update(QA_EDBE2024_PROFILE_PACKAGE, QA_F69DED14_PROFILE_PACKAGE);
+    }
 
     #[test]
     fn installed_update_from_0bbaf0d7_to_edbe2024() {

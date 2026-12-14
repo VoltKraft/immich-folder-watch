@@ -12098,6 +12098,33 @@ The archived `edbe2024` reimport reproduced the original proposal
 This establishes the source baseline. New bundle verification and
 both signed test-origin migrations remain separate.
 
+### Intervening startup checks on Linux x64 at f69ded14
+
+All 32 [intervening startup cases](../tools/rust-qa/prototype/selection_gap.py)
+passed with the extracted worker
+`8a1442beaf0aac826be19d8ceb4a2d4ac1a3f58633ff20c58ebdd8e034566f64`.
+Only the unrelated photo transferred. The original account clock after
+that transfer, the edited file, the conflict and the Summer row survived
+restart. Eight new observer cases also passed in a Linux namespace.
+The separate local Windows run is still required.
+
+The [Linux x64 run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49337979936)
+supplied three authenticated archives for the Flatpak, portable pair
+and inputs. A private reimport reproduced OSTree commit
+`0e446258a41b7b972127c1a21fe634758bc62f38724b646b500f47beed284264`.
+The original metadata digest, compiler records, installed hashes and
+21,821,352-byte bundle matched. The separately built migration helper
+can select this package and advance from `edbe2024`. Its 27 host
+tests, formatting and Clippy passed. Both signed test-origin migrations
+and the .NET returns still need installed verification.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `gap-source-01/result.json` | `bb9daf266bff67480ba0ca5f63ca705a78d0f7147d107a809ebf31b53a325c67` |
+| `ntfs-gap-01/result.json` | `072431bae50e6f13936461090917b567838d9afd4b386a19f619c322eac4d25f` |
+| `helper-proposal-01/changes.patch` | `81b757e5b944bf5d7947d491422e0468d014b3c8971f5ba49f18104e6f057454` |
+| `helper-proposal-01/host-tests.log` | `7d59e257db63e21ccb209a0c9588f570f4d0e85d1237a467b296b8b586cc4377` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`
