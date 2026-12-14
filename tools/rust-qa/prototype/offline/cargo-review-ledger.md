@@ -1,0 +1,80 @@
+# Review open Cargo records by target and program
+
+**Private QA evidence only.** All 271 Cargo conclusions at `01d41985`
+remain `NOASSERTION`. The export leaves the packages, notice generator
+and SBOMs untouched. Its separate README excerpt is absent from the
+four packaged notice archives. Keep the question of what to ship and
+the [historical grant](../../../../docs/rust/cargo-source-history-1782c07f.md#history-of-zbus-lockstep)
+open for review.
+
+## Reproduce the export
+
+Use Python 3.11 or later on Linux, Git, the candidate's Cargo lockfiles
+and the authenticated [Actions archive set](../../../../docs/rust/candidate-01d41985.sha256).
+Start with the exact [four-target file review](notice-inventory.md#trace-the-open-records-to-individual-files)
+and extracted source TAR. The expected JSON SHA-256 including its newline
+is `89853a14a8440c7efb83141dba9134f853a15bea287c6da315a81416e87af39d`.
+
+Run from the repository root in a fresh private directory.
+
+```bash
+set -euo pipefail
+umask 077
+revision=01d419856ec34dfb4d6ad291c8882dbc5d7aa67f
+area=artifacts/rust/prototype/$revision/local-1214
+qa=tools/rust-qa/prototype/offline
+out=$(mktemp -d "$area/checks/cargo-review-ledger-XXXXXXXX")
+python3 -IB -m unittest discover -s "$qa" -p test_cargo_review_ledger.py
+for run in first second; do
+  python3 -IB "$qa/cargo_review_ledger.py" "$area/verified.json" \
+    "$area/checks/notice-files-01.json" "$out/$run"
+done
+diff -rq "$out/first" "$out/second"
+(cd "$out/first" && sha256sum *)
+```
+
+Both runs produced the same bytes.
+
+| Private file | SHA-256 |
+|---|---|
+| `ledger.json` | `da0c81d714742bc3a887ab4a7fee51750accbf6d1ffd9a553c653218e90fbfa3` |
+| `review.tsv` | `43e4d35cc0c9ebd649b64694344bdbc949bf9b7c9e2df2715b9356c3ec50db96` |
+| `qa-only-zbus-lockstep-0.5.2-acknowledgement.txt` | `4d14bbd93697a0ce05dc70fe45e4e9e7a6b53ef1d7550c8c902a056648655873` |
+
+## Follow a row to its evidence
+
+1. Filter `review.tsv` by Cargo key and manifest row digest. A blank
+   target column means this variant is absent there. Each matching
+   cell identifies the programs with compiler units for the key.
+   The four target-specific selections in `ring` give 274 rows for
+   271 keys. Count the file and range totals once per key.
+2. Find the same pair in `ledger.json` under `variants`. Check
+   `units[target][program]` for the actual feature lists, unit kinds
+   and compilation destinations. Follow `targets[target]` to the notice
+   ZIP, manifest and SPDX digests. The [compiler readers](cargo_inventory.py)
+   check the two Linux portable archives and the two Windows payloads
+   and their two separate compiler archives. The [notice reader](notice_inventory.py)
+   rechecks the original crate inputs from the seventh archive, including
+   direct texts and referenced byte ranges. Installed-copy checks remain
+   in the original file review.
+3. Use the same key in the pinned worksheet's `fileReview` for the
+   compiler tree, modifications, attribution paths, observed strings
+   and protocol grants. The [excerpt index](notice-excerpt-index.md)
+   links a shared text to every referring source. Review the declared
+   expression, recorded top-level selection and file-level evidence
+   separately. Compiled units alone cannot establish what survived linking.
+
+The [target-aware digest](../../../../docs/rust/cargo-notice-review-shared-07.md#repeat-comparison-at-1782c07f)
+is `eaa22eb645d628c9cd582b40c464c08cf4aad1200b9801b105aa881ac62b3eae`.
+Of 916 key-target pairs, 457 occur only in desktop receipts, 330 only
+in worker receipts and 129 in both. For 96 pairs all units name only
+`host`. Both ARM64 builds remain experimental.
+
+The two Linux desktop receipts for `zbus-lockstep v0.5.2` include host
+and target units. In the original crate the Tait Hoyem acknowledgement
+occupies 128 bytes starting at zero-based offset 3471 in `README.md`.
+The export verifies the archive, complete README and slice digests,
+checks the slice against all members of each notice ZIP and saves it
+unchanged alongside the ledger. The existing packaged 16-byte range
+starts at 3600. The ledger records this additional evidence separately
+from the 2,744 packaged ranges in 2,020 source files.

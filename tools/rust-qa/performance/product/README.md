@@ -2,7 +2,9 @@
 
 This [RI-AC06](../../../../docs/project.md) comparison uses the signed
 3.0.4 Avalonia Flatpak and the original
-[`473eca1e` Rust Flatpak](../../../../docs/rust/candidate-artifacts.md).
+[Rust x64 Flatpak](../../../../docs/rust/candidate-artifacts.md)
+at the revision pinned in [compare.py](compare.py). Use the test
+driver that pins the candidate, which can follow the package commit.
 Both run in the same disposable GNOME Wayland session on one rootful
 Xwayland display. The common X11 path gives both clients the same mapping,
 close, tray activation and XDamage observations. Record native Wayland
@@ -35,7 +37,8 @@ the repository root with Python 3.12 or newer.
 
 ```bash
 qa=tools/rust-qa/performance/product
-out=artifacts/rust/prototype/473eca1/offline/gnome-budget
+revision=$(cd "$qa" && python3 -B -c 'import compare; print(compare.REVISION)')
+out="artifacts/rust/prototype/$revision/local-1214/checks/gnome-budget"
 python3 -B "$qa/compare.py" --check-inputs
 python3 -B -m unittest discover -s "$qa" -p 'test_*.py'
 ```

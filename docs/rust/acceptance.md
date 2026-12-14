@@ -31,9 +31,15 @@ remain available for follow-up.
 ## Candidate build evidence
 
 At `01d41985`, [both MSI and both Flatpak builds](candidate-artifacts.md#windows-album-test-setup-at-01d41985)
-passed. The x64 MSI version is 0.2.2190. The [native checks](candidate-checks.md)
-distinguish the two blocked publication attempts from the unobstructed
-case and require the second immediate NTFS rename.
+passed. The x64 MSI version is 0.2.2190. The [hosted reconstructions](../status.md#reconstruction-of-01d41985)
+matched. Linux x64 passed the [album retries](../status.md#native-linux-album-moves-at-01d41985),
+[active imports](../status.md#large-active-imports-and-donor-changes-at-01d41985),
+[historical imports](../status.md#large-historical-accounts-at-01d41985)
+and [initial desktop checks](../status.md#first-gnome-and-offline-input-checks-at-01d41985).
+The [review ledger](../../tools/rust-qa/prototype/offline/cargo-review-ledger.md)
+retains 271 open Cargo conclusions. The local Windows, installed
+package, performance and remaining [native checks](candidate-checks.md)
+are separate from the hosted comparisons.
 
 At `0c18cca7`, [both MSI and both Flatpak builds](candidate-artifacts.md#album-ownership-after-blocked-moves-at-0c18cca7)
 passed. The x64 MSI version is 0.2.2189. The Linux package passed

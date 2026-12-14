@@ -9893,6 +9893,66 @@ Windows x64 VM remain open.
 | --- | --- |
 | `gnome-first-01.sha256` | `c3d7ebfa1618972f53183941956fbdac344f353ee7df4aa9df3d642a5bd90b35` |
 
+### Reconstruction of 01d41985
+
+The [Linux x64 archive comparison](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49226663012)
+and [Linux link comparison](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49226662897)
+reproduced the six original digests. The local object provenance,
+Fiat and assembly checks passed on the hosted inputs, including all
+twelve generated files. The [Windows reference links](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49226663024)
+matched the original desktop and worker binaries and compiler receipts.
+This check leaves the offline Windows guest builds open.
+
+At `5399dd97`, [CI](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49226669649)
+passed and the [CodeQL gate](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49226669635)
+failed. All twelve performance driver tests passed and the signed
+reference, candidate and two probe libraries matched their pins.
+The Windows VM and concurrent host load precluded idle measurements.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `hosted-49226663012/archive.zip` | `639294081d3fa44e2b5953ea92d0928c7b015396ab5ca15ab76d52a1345260ef` |
+| `hosted-49226662897/archive.zip` | `e1799dc243ce1e92b45578845cde4370410d0c6b78491da089fdaa2fa6412709` |
+| `hosted-49226662897/native_provenance.json` | `60f1471b87858eea1817d92780c131c7584fa4873e100b272ffef334be3dce12` |
+| `hosted-49226662897/fiat_sources.json` | `0540fbce5dd1af7b97ffe5b10b51e5878c1a311c6136a97f61db7e2552d9696a` |
+| `hosted-49226662897/assembly_regeneration.json` | `7b86b7b3b4095ab40a18ac7077f6b0baad0a39172bdd00287083ebd712058624` |
+| `hosted-49226663024/worker.zip` | `f727178d69e0ded8faf2a99ecf38ce5e15ba506c674a3d699f27391e94e23dd9` |
+| `hosted-49226663024/desktop.zip` | `d9c55c24211ccc735660e3b3125ea6b7448e3c36521e7fb800fc4126ec18619b` |
+| `perf-input-tests-01.log` | `20b00ee89cc42206207666463d20decc63c54742e688b700fc7017d081f3603d` |
+
+### Cargo review ledger at 01d41985
+
+The [private ledger](../tools/rust-qa/prototype/offline/cargo-review-ledger.md)
+joined all four original notice inventories with their compiler receipts.
+Three independent exports were identical. The 916 target rows correspond
+to 271 Cargo keys and 274 distinct manifest variants. All five focused
+tests passed. The 128-byte Tait Hoyem acknowledgement from the pinned
+`zbus-lockstep` README is separate QA evidence. It is absent from the
+four packaged notice archives. No package or license conclusion changed.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `cargo-review-ledger-01/replay/ledger.json` | `da0c81d714742bc3a887ab4a7fee51750accbf6d1ffd9a553c653218e90fbfa3` |
+| `cargo-review-ledger-01/replay/review.tsv` | `43e4d35cc0c9ebd649b64694344bdbc949bf9b7c9e2df2715b9356c3ec50db96` |
+| `cargo-review-ledger-01/replay/qa-only-zbus-lockstep-0.5.2-acknowledgement.txt` | `4d14bbd93697a0ce05dc70fe45e4e9e7a6b53ef1d7550c8c902a056648655873` |
+
+### GNOME settings and notifications at 01d41985
+
+The 16 remaining desktop cases passed, including startup settings,
+folder selection, logs, permissions, appearance, autostart and tray.
+Both Wayland sessions displayed and reopened the host path. The stock
+portal returned errno 38 during the lock check and the fixture
+explicitly selected the direct folder. The comparison with a working
+lock required no further selection. All six notification tests
+passed, including retention for 300.45 seconds and both failure orders.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `gnome-more-01.sha256` | `f14d7960b074b144c8900999f29ef3ece611b5daaf71104798c970a68ac2ac42` |
+| `gnome-grant-stock-01/result.json` | `c8f09104261bc232fe1c91a524402c926dd2ba241c4c70e006aa905ebfa079fb` |
+| `gnome-grant-flock-01/result.json` | `c5a8c7f22915919c74adafc4243d97c5b1e16041186ed6e47e5111b13b5d37bc` |
+| `notifications-01.sha256` | `9a0fe3c3d75d4e148a199523096a40d617d071766477b1f76fb38059479a4edd` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`
