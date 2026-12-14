@@ -155,7 +155,7 @@ pub(crate) fn text(german: bool, source: &str) -> &str {
         "The prepared import still matches the original profile." => {
             "Die vorbereitete Kopie stimmt weiterhin mit dem ursprünglichen Profil überein."
         }
-        "Review the interrupted successor before keeping its copy." => {
+        "Review the interrupted import before keeping its copy." => {
             "Prüfen Sie die abgebrochene Profilübernahme, bevor Sie die Kopie behalten."
         }
         "The destination is already occupied. Review the current paths." => {

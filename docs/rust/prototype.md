@@ -835,7 +835,13 @@ watched folders.
    After an interruption, keep the original, the destination location and
    any `ifw-import-*` directory in place. If the copy was fully staged and
    registered, an ordinary foreground start offers **Finish import** at the
-   original destination. Restore missing or changed files before retrying.
+   original destination if the .NET profile still matches.
+   If the .NET profile has changed and the staged copy can be verified,
+   choose **Keep copy and review** to retain it at the reserved path.
+   Its folders stay inactive. Check the current .NET profile and the
+   separate new destination before choosing **Import updated profile**.
+   This also works when the interruption happened during the first
+   import. Restore missing or damaged files before retrying.
 
 New first imports save a second record, `first-import-v1.json`, beside
 `installed-profile-v1.json` before publishing the profile. Keep the whole

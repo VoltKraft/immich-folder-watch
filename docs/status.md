@@ -7699,6 +7699,41 @@ offline builds still require two separate guests.
 | `files-01/evidence.sha256` | `9161cd3d7d586cc776bdbe41092b321b6ca2392c3082375c7b69cd9af6596a6b` |
 | `msi-control-prep/media-verification.json` | `092659701c905dcdc3e01207f1486d1fdde028dc5f4189827daef577a1cb45b5` |
 
+### Unpublished first import at 9153d990
+
+The packaged Linux worker passed six interrupted large WAL cases,
+the hot donor trial and the 282,521,600-byte history with 320,000 rows.
+The initial identities and clock survived. The eligible file uploaded
+once. Both return copies matched the .NET reader at exactly 120 seconds
+and one tick later. The nine watcher and six large inventory cases
+also passed.
+
+The [unpublished first import](../tools/rust-qa/prototype/shipping-handover/changed-donor.md#first-import-before-publication)
+exposed a separate recovery problem. After either registry write, changing
+the donor YAML or committing a WAL transaction left the original stage
+intact but blocked both foreground starts. The preservation path required
+a predecessor even though the first copy had none. These four blocked
+controls exclude `9153d990` from acceptance.
+
+The corrected development worker required a separate confirmation to
+keep the copy and another to import the current donor. It passed all
+four cases plus two interrupted preservation writes with a temporary
+journal. Both registrations matched and the first copy stayed inactive.
+Formatting, Clippy, 495 workspace tests outside safe-fs and 106 desktop
+tests passed. The [native dialogs](../tools/rust-qa/prototype/shipping-handover/gnome-changed-donor.md)
+and replacement packages require fresh checks.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `large-wal-interruption-01/result.json` | `d4ea64ce8b00a7c0bbfbdb31d9f784849402f9321075a28ed49338b8171103dd` |
+| `large-hot-donor-01/result.json` | `c7267ff47122be2e863345800862b3de140561ac23dd06c7a2eaec81ff049023` |
+| `large-populated-01/report.json` | `d00614b6ce93bb07a8ae8d7a4f00642ed119244314930a4b10bca91ffcdbe9ce` |
+| `large-return-01/evidence.sha256` | `f862b921a6d0b5a1c28fc08266d46e30cf30cb6e2e1f384bb92257013598f8fe` |
+| `watch-uid-01/evidence.sha256` | `908f6c9e74058b7161e2ebcf32d2a98504d32953e517841194cbdce2c7a7d13c` |
+| `large-uid-01/evidence.sha256` | `e7d5180f7cc241446329b9d9a2163ea5712b07df5f3bf484a9f777c82fc82947` |
+| `first-stage-control-01/first-stage.json` | `dda4a818343b85794f94a5003b1d899daf3e78dd13780cf7ef6cba5a192ece45` |
+| `first-stage-dev-03/first-stage.json` | `3fe9d78fc73800cb2d6f483a48f9bb28659bca454c1b573f942edfc5fc4fb3aa` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

@@ -158,21 +158,31 @@ def interrupt(peer, inputs):
         assert conn.execute('PRAGMA journal_mode=WAL').fetchone() == ('wal',)
     original = stopped_rows(db)
     main = digest(db)
-    first = worker(*approve(offer(), 'import-legacy'))
-    previous = Path(first['importedProfile']['destination'])
-    assert stopped_rows(previous/'active/sync-state.db') == original
-    settings(4)
-    advance(1)
-    middle = stopped_rows(db)
-    assert all(original[t] != middle[t] for t in TABLES)
+    initial = inputs['phase'] in ('claim', 'witness')
+    if initial:
+        previous, middle = None, original
+        witness = REGISTRY/('first-import-v1.json' if inputs['phase'] == 'witness' else 'installed-profile-v1.json')
+    else:
+        first = worker(*approve(offer(), 'import-legacy'))
+        previous = Path(first['importedProfile']['destination'])
+        assert stopped_rows(previous/'active/sync-state.db') == original
+        settings(4)
+        advance(1)
+        middle = stopped_rows(db)
+        assert all(original[t] != middle[t] for t in TABLES)
+        fence = previous/'active/settings-transactions'
+        link = REGISTRY/('successor-'+first['selection']+'.json')
+        witness = fence if inputs['phase'] == 'retirement' else link
     proposal = offer()
     pending = Path(proposal['destination'])
-    fence = previous/'active/settings-transactions'
-    link = REGISTRY/('successor-'+first['selection']+'.json')
-    witness = fence if inputs['phase'] == 'retirement' else link
     worker(*approve(proposal, 'import-legacy'), inject=flush_error(ROOT/'flush.so', witness.parent, witness))
-    assert fence.is_file() and link.exists() == (inputs['phase'] == 'registry')
-    stage = pending.with_name(json.loads(fence.read_bytes())['successor']['stagingName'])
+    if initial:
+        assert (REGISTRY/'first-import-v1.json').exists() == (inputs['phase'] == 'witness')
+        record = json.loads((REGISTRY/'installed-profile-v1.json').read_bytes())
+    else:
+        assert fence.is_file() and link.exists() == (inputs['phase'] == 'registry')
+        record = json.loads(fence.read_bytes())['successor']
+    stage = pending.with_name(record['stagingName'])
     assert not pending.exists() and stopped_rows(stage/'active/sync-state.db') == middle
     saved = contents(stage)
     resume = offer()
@@ -185,7 +195,11 @@ def interrupt(peer, inputs):
     preserve = offer()
     assert preserve['resume'] and preserve['preserveOnly'] and preserve['destination'] == str(pending)
     assert preserve['token'] != resume['token']
-    assert preserve['previousDestination'] == str(previous) and contents(stage) == saved
+    if initial:
+        assert preserve['preserveFirst'] and 'previousDestination' not in preserve
+    else:
+        assert preserve['previousDestination'] == str(previous)
+    assert contents(stage) == saved
     return previous, pending, stage, preserve, latest
 
 
@@ -196,7 +210,7 @@ def exercise(stack, inputs, peer):
     from gi.repository import Gio
 
     previous, pending, stage, preserve, latest = interrupt(peer, inputs)
-    donor, retired, staged = contents(DONOR), contents(previous), contents(stage)
+    donor, retired, staged = contents(DONOR), contents(previous) if previous else None, contents(stage)
     stage_id = stage.stat().st_ino
     version = subprocess.check_output(['gnome-shell', '--version'], text=True).strip()
     Gio.Settings.new('org.gnome.shell').set_string('welcome-dialog-last-shown-version', version.split()[-1])
@@ -218,14 +232,17 @@ def exercise(stack, inputs, peer):
         return [args for parent, args in map(json.loads, TRACE.read_text().splitlines()) if parent == app.pid]
 
     def dialog(title, prior, destination, button):
-        for text in (title, str(DONOR), str(prior), str(destination), button):
+        for item in (title, DONOR, prior, destination, button):
+            if item is None:
+                continue
+            text = str(item)
             assert visible(app, log, text) == text
         forbidden = {'Continue without importing', 'Ohne Übernahme fortfahren', 'Finish import',
                      'Übernahme abschließen', keep if button == confirm else confirm}
         assert not any(item.get_name() in forbidden for item in nodes(app.pid))
         assert watcher_pid(app, BINARY) is None and not destination.exists()
         assert peer.http_log.read_bytes() == before and not any('watch' in args for args in calls())
-        assert contents(previous) == retired and contents(DONOR) == donor
+        assert (not previous or contents(previous) == retired) and contents(DONOR) == donor
 
     dialog('Das .NET-Profil hat sich geändert' if german else 'The .NET profile has changed',
            previous, pending, keep)
@@ -237,7 +254,11 @@ def exercise(stack, inputs, peer):
     assert not stage.exists() and pending.stat().st_ino == stage_id
     marker = Path('active/settings-transactions')
     preserved = check_history(pending, staged, retired=False)[marker]
-    link = REGISTRY/('successor-' + digest(REGISTRY/'installed-profile-v1.json') + '.json')
+    link = REGISTRY/'installed-profile-v1.json'
+    if previous:
+        link = REGISTRY/('successor-' + digest(link) + '.json')
+    else:
+        assert (REGISTRY/'first-import-v1.json').read_bytes() == link.read_bytes()
     assert json.loads(preserved[2]) == dict(format='ifw-preserved-import-v1', selection=digest(link))
     fresh = offer()
     assert not fresh['resume'] and not fresh.get('preserveOnly') and fresh['previousDestination'] == str(pending)
@@ -271,7 +292,7 @@ def exercise(stack, inputs, peer):
             assert watch[:5] == ['--profile', str(destination), '--expect-profile', selected['selection'], 'watch']
         assert (destination/'active/config.yaml').read_bytes() == (DONOR/'config.yaml').read_bytes()
         assert stopped_rows(destination/'active/sync-state.db') == latest
-        assert contents(previous) == retired and contents(DONOR) == donor
+        assert (not previous or contents(previous) == retired) and contents(DONOR) == donor
         assert pending.stat().st_ino == stage_id
         assert check_history(pending, staged, retired=True)[marker] == preserved
         assert peer.uploads == [PHOTO] and Path('/tmp/photos/original.jpg').read_bytes() == PHOTO
@@ -326,7 +347,7 @@ if __name__ == '__main__':
     parser.add_argument('--exe', type=Path)
     parser.add_argument('--output', type=Path)
     parser.add_argument('--language', choices=('en', 'de'), default='en')
-    parser.add_argument('--phase', choices=('retirement', 'registry'), default='retirement')
+    parser.add_argument('--phase', choices=('claim', 'witness', 'retirement', 'registry'), default='retirement')
     parser.add_argument('--local', action='store_true', help='Development pair without a release receipt')
     parser.add_argument('--session', action='store_true', help=argparse.SUPPRESS)
     args = parser.parse_args()

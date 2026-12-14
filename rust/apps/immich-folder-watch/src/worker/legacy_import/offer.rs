@@ -312,6 +312,8 @@ pub(crate) fn discover() -> Result<Option<Value>> {
     }
     if let Some(previous) = previous {
         result["importOffer"]["previousDestination"] = previous;
+    } else if preserve_only {
+        result["importOffer"]["preserveFirst"] = json!(true);
     }
     if preserve_only {
         result["importOffer"]["preserveOnly"] = json!(true);

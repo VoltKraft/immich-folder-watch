@@ -656,7 +656,7 @@ fn preserved_marker(record: &Value) -> Result<Value> {
 }
 
 pub(super) fn preserved(active: &Directory, record: &Value) -> Result<bool> {
-    Ok(record["previousSelection"].is_string()
+    Ok(super::preservable_import(record)
         && active.entry_present(OsStr::new(FENCE))?
         && read_record(active, FENCE)? == preserved_marker(record)?)
 }
@@ -797,7 +797,7 @@ impl Previous {
             return Ok(None);
         }
         let fence = read_record(active, FENCE)?;
-        if record["previousSelection"].is_string() && fence == preserved_marker(record)? {
+        if super::preservable_import(record) && fence == preserved_marker(record)? {
             return Ok(None);
         }
         if fence["format"] != KIND {

@@ -316,8 +316,29 @@ fn check_generation(record: &Value, donor: &LegacyImport<'_>) -> Result<()> {
     Ok(())
 }
 
+// A successor identifies its predecessor. An initial desktop import has no
+// such link and must bind both directories. Service conversions have their
+// own recovery path. Never reinterpret a partial link as a first import.
+fn preservable_import(record: &Value) -> bool {
+    match (
+        record.get("previousSelection"),
+        record.get("previousDestination"),
+    ) {
+        (Some(selection), Some(destination)) => selection.is_string() && destination.is_string(),
+        (None, None) => {
+            record["version"] == 1
+                && record.get("serviceMigration").is_none()
+                && record.get("retainedDestinations").is_none()
+                && record["activeId"].is_array()
+                && record["destinationId"].is_array()
+                && record["stagedDatabase"]["sync-state.db"]["sha256"].is_string()
+        }
+        _ => false,
+    }
+}
+
 // A changed donor can never authorize a writer for an old staging generation.
-// Only an intact, unpublished successor with a recorded database can be kept
+// Only an intact, unpublished copy with a recorded database can be kept
 // at its reserved path, under a new confirmation. Normal opens still require
 // check_generation, including between this action and the next offer.
 fn preserve_only(
@@ -326,7 +347,7 @@ fn preserve_only(
     donor: &LegacyImport<'_>,
 ) -> Result<bool> {
     if record["sourceGeneration"] == editor::hex(donor.source_generation()?) {
-        if !record["previousSelection"].is_string() || !record["destination"].is_string() {
+        if !preservable_import(record) || !record["destination"].is_string() {
             return Ok(false);
         }
         let destination = successor::path(record)?;
@@ -342,8 +363,7 @@ fn preserve_only(
             return Ok(false);
         }
     }
-    if record["previousSelection"].is_string()
-        && record["previousDestination"].is_string()
+    if preservable_import(record)
         && record["stagedDatabase"]["sync-state.db"]["sha256"].is_string()
         && record["sourceId"] == json!(source.directory().directory_identity()?.to_bytes())
         && record["source"] == json!(source.logical_path())
@@ -959,7 +979,7 @@ fn import_checked(
     let before = registration.as_ref().map(|entry| &entry.current);
     let preserve = matches!(origin, ImportOrigin::PreserveInterrupted);
     if preserve && (before.is_none() || expected_offer.is_none()) {
-        return Err("Review the interrupted successor before keeping its copy.".into());
+        return Err("Review the interrupted import before keeping its copy.".into());
     }
     if matches!(origin, ImportOrigin::Service { .. })
         && before.is_some_and(|r| r["serviceMigration"] != true)
@@ -1470,6 +1490,30 @@ mod tests {
         drop(donor);
         drop(source);
         fs::remove_dir_all(&home).unwrap();
+    }
+
+    #[test]
+    fn first_stage_preservation_requires_both_identities_and_no_predecessor_or_service() {
+        let record = json!({
+            "version":1, "destinationId":[1], "activeId":[2],
+            "stagedDatabase":{"sync-state.db":{"sha256":"a".repeat(64)}}
+        });
+        assert!(preservable_import(&record));
+        for field in ["version", "destinationId", "activeId", "stagedDatabase"] {
+            let mut incomplete = record.clone();
+            incomplete.as_object_mut().unwrap().remove(field);
+            assert!(!preservable_import(&incomplete), "{field}");
+        }
+        for field in [
+            "previousSelection",
+            "previousDestination",
+            "retainedDestinations",
+            "serviceMigration",
+        ] {
+            let mut other = record.clone();
+            other[field] = json!(true);
+            assert!(!preservable_import(&other), "{field}");
+        }
     }
 
     #[test]

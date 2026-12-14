@@ -13,7 +13,7 @@ set -eu
 umask 077
 for language in en de
 do
-  for phase in retirement registry
+  for phase in claim witness retirement registry
   do
     python3 -IB tools/rust-qa/prototype/shipping-handover/gnome_changed_donor.py \
       --exe "$bin/immich-folder-watch" --language "$language" --phase "$phase" \
@@ -31,7 +31,10 @@ GNOME Shell and loopback network. The worker first uploads one synthetic
 photo to a local test peer. The driver adds its mapping and account clock to
 the [synthetic .NET database](../../../../rust/tests/fixtures/legacy/linux/sqlite/sensitive.sql).
 It moves the fixture's expired tombstone deadline to 2099 so ordinary
-cleanup will retain that row for comparison. After one successful import,
+cleanup will retain that row for comparison. In the first two trials
+interrupt the first import after the registry claim or its second
+record. The first dialog has no previous profile. In the last two
+trials, after one successful import,
 the driver changes the YAML and commits changes to all four tables in the donor WAL.
 During the second import the [flush probe](import_flush.c) returns EIO
 after writing either the previous profile's retirement record or the
@@ -40,7 +43,7 @@ The driver changes the YAML and all four tables again, leaving the main
 database bytes unchanged. The probe applies only to the setup import.
 
 1. Launch the editor and read the changed-profile dialog through AT-SPI.
-   Check the source, previous and proposed directories. Choose **Keep copy
+   Check the source, proposed directory and any previous profile. Choose **Keep copy
    and review** or **Kopie behalten und prüfen**. The preserved directory
    must retain the staging inode and original files, with a permanent
    marker tied to the registry link.

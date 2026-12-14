@@ -425,7 +425,7 @@ mod tests {
     use egui::{Context, RawInput, ViewportCommand as Window, ViewportEvent, ViewportId};
 
     #[test]
-    fn interrupted_copy_shows_three_paths_and_requires_a_separate_import_in_both_languages() {
+    fn interrupted_copy_shows_relevant_paths_and_requires_separate_consent_in_both_languages() {
         use egui::accesskit::{Action, ActionRequest, Role, TreeId};
         let parent = std::env::temp_dir();
         let paths = ["Original .NET", "Bisheriges Profil", "Kopie Größe"].map(|p| parent.join(p));
@@ -481,6 +481,14 @@ mod tests {
             offer.prepared_flatpak = prepared;
             offer.requires_portable = false;
             offer.preserve_only = true;
+            let mut first = offer.clone();
+            first.previous_destination = None;
+            let (labels, buttons, _) = frame(&first, false, None, None);
+            assert!(labels.contains(paths[0].to_str().unwrap()));
+            assert!(!labels.contains(paths[1].to_str().unwrap()));
+            assert!(labels.contains(paths[2].to_str().unwrap()));
+            assert_eq!(buttons.len(), 2);
+            assert!(buttons.contains_key(confirm) && buttons.contains_key(quit));
             let (labels, buttons, action) = frame(&offer, false, None, None);
             assert!(action.is_none());
             for path in &paths {

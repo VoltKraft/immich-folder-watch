@@ -457,6 +457,9 @@ If the [retained .NET profile changes after the interruption](tools/rust-qa/prot
 repeat both flush failures with a metadata change, edited YAML and a
 committed WAL. Check separate confirmation of preservation and import,
 refusal to monitor the retained copy and the four tables after restart.
+For a [first import interrupted before publication](tools/rust-qa/prototype/shipping-handover/changed-donor.md#first-import-before-publication),
+test both registration writes and a second interruption while keeping
+the copy. Verify separate confirmations and the inactive original.
 Run both [first-generation restart trials](tools/rust-qa/prototype/shipping-handover/changed-donor.md#restart-with-the-first-donor-generation).
 Check an interrupted settings save and the disappearance of a temporary
 journal before and after the second import's registry link is written.

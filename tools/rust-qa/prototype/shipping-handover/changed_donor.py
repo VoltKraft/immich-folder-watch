@@ -1,4 +1,4 @@
-"""Reopen or preserve an interrupted second import inside a fresh Linux namespace."""
+"""Reopen or preserve an interrupted import inside a fresh Linux namespace."""
 import argparse
 from contextlib import closing, nullcontext
 import hashlib
@@ -22,6 +22,7 @@ from successor_worker import contents, flush_error
 
 CONTROL = '2d1a27d3e303b4e1e43ae4476e2a31f8ba07887fdad012c0d59c6f7dce348fa2'
 SAVE_CONTROL = '98c92d3fa4865d6693ea6a2ff445d8b128c1d135a7b635148f49b9fe964c1da9'
+FIRST_CONTROL = '0144a03b0c307300ea34da02457cb1ae51ab347db5b8bfd508da2a7e92003e58'
 PRESERVE = 'preserve-interrupted-import'
 CHANGED = 'The .NET profile changed since handover. Reconcile its newer state before resuming the imported profile.'
 ALREADY = 'An installed-profile handover already exists for this user. Open its original destination.'
@@ -351,7 +352,7 @@ def trial(home, args, phase, edit, writable=None):
                                     ('2099-01-01T00:00:00.0000000+00:00',)).rowcount == 1
         assert conn.execute('PRAGMA journal_mode=WAL').fetchone() == ('wal',)
     journal = shipping / 'sync-state.db-journal'
-    reverse = edit == 'journal-removed'
+    reverse = edit == 'journal-removed' or (args.restart == 'first-stage' and edit == 'marker')
     if reverse:
         with closing(sqlite3.connect(db)) as conn:
             assert conn.execute('PRAGMA journal_mode=DELETE').fetchone() == ('delete',)
@@ -398,6 +399,70 @@ def trial(home, args, phase, edit, writable=None):
         confirm(first, PRESERVE, refuse=True)
         assert contents(shipping) == saved and not registry.exists() and not previous.exists()
         assert not list(previous.parent.glob('ifw-import-*'))
+    if args.restart == 'first-stage':
+        claim = registry / 'installed-profile-v1.json'
+        witness = registry / 'first-import-v1.json'
+        fault = flush_error(args.flush_probe, registry, claim if phase == 'claim' else witness)
+        error = confirm(first, refuse=True, inject=fault)
+        assert 'os error 5' in error and witness.exists() == (phase == 'witness')
+        record = json.loads(claim.read_bytes())
+        stage = previous.with_name(record['stagingName'])
+        assert not previous.exists() and stopped_rows(stage / 'active/sync-state.db') == original
+        resume = offer()
+        assert resume['resume'] and 'previousDestination' not in resume and not resume.get('preserveOnly')
+        stage_id, staged = stage.stat().st_ino, contents(stage)
+        if edit == 'yaml':
+            yaml.write_text('localization: {language: de}\n', encoding='utf-8')
+        elif edit == 'marker':
+            journal.write_bytes(bytes(512))
+        else:
+            change_wal(db, 1)
+        latest = stopped_rows(db)
+        assert (all(latest[t] != original[t] for t in TABLES) if edit == 'wal' else latest == original)
+        donor = contents(shipping)
+        confirm(resume, refuse=True)
+        if args.control:
+            for _ in range(2):
+                assert run('select-profile', '--offer-import', refuse=True) == CHANGED
+            assert contents(stage) == staged and contents(shipping) == donor and not previous.exists()
+            return dict(phase=phase, edit=edit, blocked=True)
+        keep = offer()
+        assert keep['resume'] and keep['preserveOnly'] and 'previousDestination' not in keep
+        assert keep['preserveFirst'] is True
+        assert keep['destination'] == str(previous) and keep['token'] != resume['token']
+        confirm(keep, refuse=True)
+        confirm(resume, PRESERVE, refuse=True)
+        assert contents(stage) == staged and contents(shipping) == donor and not previous.exists()
+        marker = Path('active/settings-transactions')
+        if edit == 'marker':
+            injection = flush_error(args.flush_probe, stage / 'active', stage / marker)
+            assert 'os error 5' in confirm(keep, PRESERVE, refuse=True, inject=injection)
+            marked = check_history(stage, staged, retired=False)
+            assert contents(shipping) == donor and not previous.exists()
+            journal.unlink()
+            donor = contents(shipping)
+            confirm(keep, PRESERVE, refuse=True)
+            confirm(resume, refuse=True)
+            keep = offer()
+            assert keep['preserveFirst'] and keep['preserveOnly'] and keep['resume']
+            assert contents(stage) == marked
+        assert confirm(keep, PRESERVE) == {'preservedDestination': str(previous)}
+        assert previous.stat().st_ino == stage_id and not stage.exists()
+        assert json.loads(witness.read_bytes()) == json.loads(claim.read_bytes()) == record
+        assert json.loads((previous / marker).read_bytes()) == {
+            'format': 'ifw-preserved-import-v1', 'selection': sha(claim)}
+        check_history(previous, staged, retired=False)
+        run('--profile', previous, 'describe', refuse=True)
+        proposal = offer()
+        assert proposal['previousDestination'] == str(previous) and not proposal['resume']
+        destination = Path(proposal['destination'])
+        assert destination != previous
+        accepted = confirm(proposal)
+        reopen(destination, accepted, latest)
+        run('--profile', previous, 'describe', refuse=True)
+        check_history(previous, staged, retired=True)
+        assert contents(shipping) == donor
+        return dict(phase=phase, edit=edit, preserved=True, latestReopened=True)
     current = confirm(first)
     reopen(previous, current, original)
     if args.restart in ('save', 'save-changed'):
@@ -624,7 +689,7 @@ def main():
     parser.add_argument('--fixture', type=Path, default=Path('/donor.sql'))
     parser.add_argument('--flush-probe', type=Path, required=True)
     parser.add_argument('--control', action='store_true', help='require the pinned blocked worker for the selected trial')
-    parser.add_argument('--restart', choices=['save', 'save-changed', 'journal-removed'],
+    parser.add_argument('--restart', choices=['save', 'save-changed', 'journal-removed', 'first-stage'],
                         help='exercise a second start with an interrupted save or a temporary journal')
     parser.add_argument('--divergent', action='store_true',
                         help='advance independent Rust and signed .NET histories before interrupting Save')
@@ -643,7 +708,10 @@ def main():
     elif args.sdk or args.signed_package:
         parser.error('Only --divergent uses --sdk and --signed-package.')
     worker = sha(args.worker)
-    if args.restart == 'save-changed':
+    if args.restart == 'first-stage':
+        if args.control != (worker == FIRST_CONTROL):
+            parser.error('Use --restart first-stage --control only with the 9153d990 Linux x64 package.')
+    elif args.restart == 'save-changed':
         if args.control != (worker == SAVE_CONTROL):
             parser.error('Use --restart save-changed --control only with the 600e58ab Linux x64 package.')
     elif args.control != (worker == CONTROL) or (args.restart and args.control):
@@ -653,8 +721,13 @@ def main():
     if not args.control:
         edits.append('marker')
     if args.restart:
-        edits = ['yaml', 'wal'] if args.restart == 'save-changed' else [args.restart]
+        edits = ['yaml', 'wal'] if args.restart in ('save-changed', 'first-stage') else [args.restart]
     saving = args.restart in ('save', 'save-changed')
+    phases = ('before', 'after') if saving else ('retirement', 'registry')
+    if args.restart == 'first-stage':
+        phases = ('claim', 'witness')
+        if not args.control:
+            edits.append('marker')
     with tempfile.TemporaryDirectory(dir='/tmp') as build:
         if args.divergent:
             sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -662,7 +735,7 @@ def main():
             args.oracle, summary['signedAssemblies'] = shared.compile_oracle(
                 args.sdk.resolve(strict=True), args.signed_package.resolve(strict=True), Path(build) / 'reference',
                 source='IndependentUpload.cs')
-        for phase in (('before', 'after') if saving else ('retirement', 'registry')):
+        for phase in phases:
             for edit in edits:
                 with tempfile.TemporaryDirectory(dir='/tmp') as root:
                     if args.writable_return:

@@ -1,4 +1,4 @@
-# Recover a second import after the .NET profile changes
+# Recover an interrupted import after the .NET profile changes
 
 Run the [worker comparison](changed_donor.py) on Linux x64 with the
 [successor flush probe](import_flush.c) and the [SQLite fixture](../../../../rust/tests/fixtures/legacy/linux/sqlite/sensitive.sql).
@@ -46,6 +46,32 @@ changed_donor_trial "$worker" > "$checks/current.json"
 changed_donor_trial "$worker" --restart save > "$checks/save.json"
 changed_donor_trial "$worker" --restart journal-removed > "$checks/journal-removed.json"
 ```
+
+### First import before publication
+
+Use the function above with `blocked` set to the extracted Linux x64
+worker from [9153d990](../../../../docs/rust/candidate-artifacts.md#local-edits-during-album-recovery-at-9153d990).
+
+```sh
+changed_donor_trial "$blocked" --restart first-stage --control > "$checks/first-stage-control.json"
+changed_donor_trial "$worker" --restart first-stage > "$checks/first-stage.json"
+```
+
+Fail the registry flush after the first claim and again in a separate
+profile after writing the independent first-import record. Change YAML
+or commit changes to all four tables in the donor WAL. On the older
+worker both foreground starts refuse to continue. Check the original
+staging directory and unchanged donor after each refusal.
+
+On the new worker require a fresh offer with `resume`, `preserveOnly`
+and `preserveFirst` true and no previous destination. Refuse the old
+confirmation and a normal import with the preservation token. Keep
+the verified directory at its reserved path, check the two registration
+records and refuse to open the retained copy. Confirm the current donor
+separately. Check the new destination and every row on reopen.
+In two more cases interrupt the preservation marker flush and remove
+a temporary journal. The return of the original donor generation must
+leave the prepared copy inactive. Repeat the [native dialog checks](gnome-changed-donor.md).
 
 ### Restart with the first donor generation
 

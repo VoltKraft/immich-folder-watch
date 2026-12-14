@@ -194,7 +194,11 @@ impl ImportOffer {
             .map(|flag| flag.as_bool().ok_or("Invalid interrupted import offer"))
             .transpose()?
             .unwrap_or(false);
-        if preserve_only && (!resume || previous_destination.is_none()) {
+        let first = value.get("preserveFirst");
+        if (preserve_only && !resume)
+            || (first.is_some() && first.and_then(Value::as_bool) != Some(true))
+            || first.is_some() != (preserve_only && previous_destination.is_none())
+        {
             return Err("Invalid interrupted import offer".into());
         }
         Ok(Self {
@@ -1159,14 +1163,21 @@ mod tests {
     }
 
     #[test]
-    fn only_a_resumable_successor_can_offer_preservation() {
+    fn preservation_requires_a_resumable_first_copy_or_a_predecessor() {
         let parent = std::env::temp_dir();
         let mut offer = serde_json::json!({
             "source":parent.join("shipping"), "destination":parent.join("next"),
             "resume":true, "preserveOnly":true, "token":"7".repeat(64)
         });
         assert!(ImportOffer::read(&offer).is_err());
+        offer["preserveFirst"] = serde_json::json!(true);
+        assert!(ImportOffer::read(&offer).unwrap().preserve_only);
+        offer["resume"] = serde_json::json!(false);
+        assert!(ImportOffer::read(&offer).is_err());
+        offer["resume"] = serde_json::json!(true);
         offer["previousDestination"] = serde_json::json!(parent.join("old"));
+        assert!(ImportOffer::read(&offer).is_err());
+        offer.as_object_mut().unwrap().remove("preserveFirst");
         assert!(ImportOffer::read(&offer).unwrap().preserve_only);
         for flag in [serde_json::json!(null), serde_json::json!("false")] {
             offer["preserveOnly"] = flag;
