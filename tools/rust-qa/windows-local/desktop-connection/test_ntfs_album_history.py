@@ -15,7 +15,7 @@ WORKER = '1'*64
 REVISION = '2'*40
 
 
-def evidence(worker, revision, *, conflicts=False):
+def evidence(worker, revision, *, conflicts=False, ntfs_renames=False):
     def scan(unchanged, downloads=0, reasons=()):
         return dict(uploaded=0, failed=len(reasons), pending=0, downloaded=downloads, unchanged=unchanged,
                     errors=list(reasons), lastSuccessfulSync='2026-12-14T01:02:03.4567890+00:00')
@@ -68,10 +68,56 @@ def evidence(worker, revision, *, conflicts=False):
                          ['PATCH', '/api/albums/left', {'albumName': 'Recovered'}]] if owned else []
             reports[case+'Conflict'] = dict(common, case=case, clean=False, identities=[[9, 1], [9, 2], [9, 3]],
                                             originals=['early-holiday', 'first-holiday'], mutations=mutations, stages=stages)
+    if ntfs_renames:
+        reports['periodic'] = dict(reports['indexed'], excluded=0, periodic=True, nativeWatchSources=16,
+                                   periodicOnlySources=1, restart=scan(258))
+        for case in ('owned', 'remote', 'guard', 'ownedConflict', 'remoteConflict'):
+            reports[case]['localRenames'] = []
+        for case in ('owned', 'remote', 'guard'):
+            reports[case]['stable'] = scan(1) if case == 'owned' else None
+        for case in ('owned', 'ownedConflict'):
+            row = reports[case]
+            files = [row['directoryId'], row['photoId']] if case == 'owned' else row['identities']
+            moves = [('Holiday', 'Moved', 5)]
+            if case == 'ownedConflict':
+                moves.extend([('Moved', 'Holiday', None), ('Holiday', 'Recovered', 32)])
+            for old, new, code in moves:
+                row['localRenames'].append({'from': old, 'to': new, 'barrier': 'unassigned',
+                                            'method': 'parked' if code else 'direct', 'winerror': code,
+                                            'before': files, 'after': files})
     return reports
 
 
 class AlbumHistory(unittest.TestCase):
+    def test_require_the_periodic_source_and_distinguish_parked_moves_from_direct_moves(self):
+        proof = evidence(WORKER, REVISION, conflicts=True, ntfs_renames=True)
+        albums.verify(proof, WORKER, REVISION, conflicts=True, ntfs_renames=True)
+        with self.assertRaisesRegex(ValueError, 'album history'):
+            albums.verify(proof, WORKER, REVISION, conflicts=True)
+        for case, edit in (
+            ('periodic', lambda r: r.update(excluded=100000)),
+            ('periodic', lambda r: r.update(periodic=False)),
+            ('indexed', lambda r: r.update(periodic=True)),
+            ('periodic', lambda r: r.update(nativeWatchSources=15)),
+            ('periodic', lambda r: r.update(periodicOnlySources=0)),
+            ('periodic', lambda r: r.update(rowId=258)),
+            ('periodic', lambda r: r['restart'].update(pending=1)),
+            ('owned', lambda r: r['stable'].update(unchanged=0)),
+            ('owned', lambda r: r['localRenames'][0].update(method='direct')),
+            ('owned', lambda r: r['localRenames'][0].update(winerror=2)),
+            ('owned', lambda r: r['localRenames'][0].update(after=[[9, 1], [9, 8]])),
+            ('ownedConflict', lambda r: r['localRenames'][1].update(method='parked')),
+            ('ownedConflict', lambda r: r['localRenames'][1].update(barrier='none')),
+            ('ownedConflict', lambda r: r['localRenames'][2].update(to='Moved')),
+            ('ownedConflict', lambda r: r['localRenames'].pop()),
+            ('remoteConflict', lambda r: r.update(localRenames=[{}])),
+        ):
+            with self.subTest(case=case, edit=edit):
+                proof = evidence(WORKER, REVISION, conflicts=True, ntfs_renames=True)
+                edit(proof[case])
+                with self.assertRaisesRegex(ValueError, 'album history'):
+                    albums.verify(proof, WORKER, REVISION, conflicts=True, ntfs_renames=True)
+
     def test_require_two_complete_conflicts_only_after_the_fix(self):
         proof = evidence(WORKER, REVISION, conflicts=True)
         albums.verify(proof, WORKER, REVISION, conflicts=True)
@@ -169,7 +215,7 @@ class AlbumHistory(unittest.TestCase):
                 return subprocess.CompletedProcess(command, 0, '')
 
             with patch.object(subprocess, 'run', side_effect=observe):
-                albums.exercise(area, worker, {}, reports, errors, conflicts=True)
+                albums.exercise(area, worker, {}, reports, errors, conflicts=True, ntfs_renames=True)
             self.assertEqual(errors, {'albumHistory.guard': dict(exit=1, log='trial failed')})
             self.assertEqual(reports, dict(cold=['large_cold_history.py'],
                                            remote=['large_album_rename.py', '--case', 'remote'],
@@ -177,4 +223,5 @@ class AlbumHistory(unittest.TestCase):
                                            remoteConflict=['album_rename_conflict.py', '--case', 'remote'],
                                            ownedConflict=['album_rename_conflict.py', '--case', 'owned'],
                                            held=['large_filtered_move.py'],
+                                           periodic=['large_filtered_move.py', '--periodic'],
                                            indexed=['large_filtered_move.py', '--indexed']))

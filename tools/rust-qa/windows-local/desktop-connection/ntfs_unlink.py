@@ -53,7 +53,15 @@ LINK_TESTS = {
     'publicationPair': (WORKER_BIN, 'legacy_import::tests::'
                         'interrupted_publication_requires_exactly_two_names_of_the_same_object'),
 }
+NTFS_RENAME_REVISIONS = {
+    '0b717dbc23217861094403bd0d29c20d08ca4e2e',
+}
+NTFS_RENAME_TESTS = {
+    'pinnedRename': ('immich_folder_watch',
+                     'upload_worker::rename_moves::pinned_ntfs_rename_requires_the_original_file_and_parent'),
+}
 RENAME_CONFLICT_REVISIONS = {
+    *NTFS_RENAME_REVISIONS,
     'd1ef8a39f8e51c0bc53666b2eacb09e37447d722',
 }
 RENAME_CONFLICT_TESTS = {
@@ -80,6 +88,12 @@ ALBUM_HISTORY_INPUTS = {
 RENAME_CONFLICT_INPUTS = {
     **ALBUM_HISTORY_INPUTS,
     'album_rename_conflict.py': 'fca0f25a9e6848424142f310ce6b930c102834a607e89c6396e2c38cb98d7897',
+}
+NTFS_RENAME_INPUTS = {
+    **RENAME_CONFLICT_INPUTS,
+    'album_rename_conflict.py': '81df8cdbf56521ddcd66615555969ce65400c9d748411bf58fa00d0a5f1e43d7',
+    'large_album_rename.py': '0967ec9e5b8fdfe0e7072f588b2b83d07fa2395458c241d0952128af3e6769c5',
+    'large_filtered_move.py': '66300d2c7d9328c6199dd3e3135fe9fc765035dccb754d212b63e1e27e8a5bee',
 }
 ACTIVE_HISTORY_REVISIONS = {
     *ALBUM_HISTORY_REVISIONS,
@@ -167,6 +181,8 @@ SCRIPTS = ('windows_delete_name.py', 'large_folder_deletion.py', 'large_folder_m
 
 
 def album_inputs(revision):
+    if revision in NTFS_RENAME_REVISIONS:
+        return NTFS_RENAME_INPUTS
     if revision in RENAME_CONFLICT_REVISIONS:
         return RENAME_CONFLICT_INPUTS
     return ALBUM_HISTORY_INPUTS if revision in ALBUM_HISTORY_REVISIONS else {}
@@ -228,7 +244,14 @@ def stage(job, qa, archive, expected, revision, files):
     if restart:
         observers.append(HERE/'ntfs_restart.py')
     for source in [*observers, *(qa/name for name in sorted(scripts))]:
-        shutil.copyfile(source, job/source.name)
+        # A replay of an older package must use its original fixture bytes.
+        if (source.name in albums and albums[source.name] != NTFS_RENAME_INPUTS[source.name]
+                and digest(source) == NTFS_RENAME_INPUTS[source.name]):
+            original = subprocess.check_output(
+                ['git', '-C', qa, 'show', revision+':tools/rust-qa/prototype/'+source.name])
+            (job/source.name).write_bytes(original)
+        else:
+            shutil.copyfile(source, job/source.name)
         files[source.name] = digest(job/source.name)
     if restored and any(files[name] != sha for name, sha in RESTORED_ALBUM_INPUTS.items()):
         raise ValueError('Different restored album observer or cold-start fixture.')
@@ -400,6 +423,8 @@ def verify(inputs, report):
     tests = tests | plan
     if inputs['revision'] in RENAME_CONFLICT_REVISIONS:
         tests.update(RENAME_CONFLICT_TESTS)
+    if inputs['revision'] in NTFS_RENAME_REVISIONS:
+        tests.update(NTFS_RENAME_TESTS)
     if report['tests'].keys() != tests.keys():
         raise ValueError('Unexpected or incomplete native test results.')
     for key, (_, test) in tests.items():
@@ -470,7 +495,8 @@ def verify(inputs, report):
                 or 'albumHistory' not in report):
             raise ValueError('Missing or inconsistent album history evidence.')
         runpy.run_path(str(HERE/'ntfs_album_history.py'))['verify'](
-            report['albumHistory'], inputs['files']['app/'+WORKER], inputs['revision'], conflicts=conflicts)
+            report['albumHistory'], inputs['files']['app/'+WORKER], inputs['revision'], conflicts=conflicts,
+            ntfs_renames=inputs['revision'] in NTFS_RENAME_REVISIONS)
     elif ('albumHistoryInputs' in workspace or 'albumHistorySha256' in workspace or 'albumHistory' in report
           or 'ntfs_album_history.py' in inputs['files']
           or (ALBUM_HISTORY_INPUTS.keys() - set(SCRIPTS) - {'download_order.py'}) & inputs['files'].keys()):
@@ -500,6 +526,8 @@ def run_exact_tests(area, env, report):
     tests.update(plan)
     if report.get('sourceRevision') in RENAME_CONFLICT_REVISIONS:
         tests.update(RENAME_CONFLICT_TESTS)
+    if report.get('sourceRevision') in NTFS_RENAME_REVISIONS:
+        tests.update(NTFS_RENAME_TESTS)
     for key, (target, test) in tests.items():
         program = HERE/HARNESSES[target][1]
         if digest(program) != report['unlinkWorkspace']['harnesses'][target]['sha256']:
@@ -579,7 +607,8 @@ def run_cases(area, worker, report):
             report['albumHistory'] = {}
             runpy.run_path(str(probe))['exercise'](
                 area, worker, env, report['albumHistory'], report['errors'],
-                conflicts=report['sourceRevision'] in RENAME_CONFLICT_REVISIONS)
+                conflicts=report['sourceRevision'] in RENAME_CONFLICT_REVISIONS,
+                ntfs_renames=report['sourceRevision'] in NTFS_RENAME_REVISIONS)
         except Exception:
             report['errors']['albumHistory'] = traceback.format_exc()[-2000:]
     # Import registers its destination in the disposable account. Keep this last.

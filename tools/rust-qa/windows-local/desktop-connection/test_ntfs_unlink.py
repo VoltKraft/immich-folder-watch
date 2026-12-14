@@ -339,7 +339,13 @@ class Unlink(unittest.TestCase):
                         with patch.object(trial, 'HERE', root), patch.object(subprocess, 'run') as invoke:
                             invoke.return_value = subprocess.CompletedProcess([], 0, stdout='synthetic')
                             trial.run_exact_tests(root, {}, report)
-                            self.assertEqual(len(report['tests']), 13)
+                            ntfs_renames = revision in trial.NTFS_RENAME_REVISIONS
+                            self.assertEqual(len(report['tests']), 14 if ntfs_renames else 13)
+                            if ntfs_renames:
+                                self.assertIn([root/'immich_folder_watch.exe', '--exact', '--nocapture',
+                                               'upload_worker::rename_moves::'
+                                               'pinned_ntfs_rename_requires_the_original_file_and_parent'],
+                                              [call.args[0] for call in invoke.call_args_list])
                             self.assertIn([root/'immich_folder_watch.exe', '--exact', '--nocapture',
                                            'upload_worker::albums::album_move_checks_every_destination_and_rolls_back_a_late_conflict'],
                                           [call.args[0] for call in invoke.call_args_list])
@@ -386,6 +392,9 @@ class Unlink(unittest.TestCase):
                     self.assertNotIn('ntfs_restart.py', files)
 
     def test_changed_save_revisions_require_both_large_imports_and_link_recovery(self):
+        self.assertIn('0b717dbc23217861094403bd0d29c20d08ca4e2e', trial.NTFS_RENAME_REVISIONS)
+        self.assertNotIn('d1ef8a39f8e51c0bc53666b2eacb09e37447d722', trial.NTFS_RENAME_REVISIONS)
+        self.assertLessEqual(trial.NTFS_RENAME_REVISIONS, trial.RENAME_CONFLICT_REVISIONS)
         self.assertIn('d1ef8a39f8e51c0bc53666b2eacb09e37447d722', trial.RENAME_CONFLICT_REVISIONS)
         self.assertNotIn('635d0c64ed1022f2ad0df6ce4316b3325ba34e7e', trial.RENAME_CONFLICT_REVISIONS)
         self.assertLessEqual(trial.RENAME_CONFLICT_REVISIONS, trial.ALBUM_HISTORY_REVISIONS)
@@ -417,6 +426,8 @@ class Unlink(unittest.TestCase):
             inputs['unlinkWorkspace'].update(indexTests=True, backupTests=list(plan))
             result['unlinkWorkspace'] = inputs['unlinkWorkspace'].copy()
             additional = trial.RENAME_CONFLICT_TESTS if revision in trial.RENAME_CONFLICT_REVISIONS else {}
+            if revision in trial.NTFS_RENAME_REVISIONS:
+                additional = additional | trial.NTFS_RENAME_TESTS
             for key, (_, test) in (trial.INDEX_TESTS | plan | additional).items():
                 result['tests'][key] = dict(exit=0, log=f'test {test} ... ok\ntest result: ok. 1 passed; 0 failed; '
                                              '0 ignored; 0 measured; 8 filtered out;')
@@ -489,6 +500,11 @@ class Unlink(unittest.TestCase):
                         with self.assertRaisesRegex(ValueError, 'album history results'):
                             install.validate_result(inputs, desktop, result)
                         result['albumHistory'] = album_history_result(worker, revision, conflicts=True)
+                        if revision in trial.NTFS_RENAME_REVISIONS:
+                            with self.assertRaisesRegex(ValueError, 'album history results'):
+                                install.validate_result(inputs, desktop, result)
+                            result['albumHistory'] = album_history_result(
+                                worker, revision, conflicts=True, ntfs_renames=True)
                     else:
                         files['album_rename_conflict.py'] = trial.RENAME_CONFLICT_INPUTS['album_rename_conflict.py']
                         with self.assertRaisesRegex(ValueError, 'Unexpected album history conflict fixture'):

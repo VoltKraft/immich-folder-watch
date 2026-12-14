@@ -1,7 +1,7 @@
 # Private x64 candidate checks
 
 Repeat the [two failed Windows renames](../status.md#native-windows-checks-at-635d0c64)
-with the next package. Include the [periodic mirror](../../tools/rust-qa/prototype/README.md#same-folder-renames-without-a-notification)
+with `0b717dbc`. Include the [periodic mirror](../../tools/rust-qa/prototype/README.md#same-folder-renames-without-a-notification)
 and verify the original file and parent in the library test. Compare
 the 257th photo on NTFS and Linux. Report every direct folder refusal
 independently of the subsequent synthetic comparison.
@@ -12,7 +12,7 @@ Verify both rows before and after the second refusal, then retry with
 a different name in the original watcher.
 
 Use `49860d2b` to reproduce the [whole-library and rename failures](../../tools/rust-qa/prototype/README.md#large-album-histories-and-local-renames).
-Repeat on `d1ef8a39` with 100,001 excluded mappings in a single
+Repeat on `0b717dbc` with 100,001 excluded mappings in a single
 album and 100,000 excluded files beside a renamed photo. Verify each
 original, the unrelated download, row IDs, occupied folder refusal,
 the new title and the live ownership record after a local rename.
@@ -28,7 +28,7 @@ and [Job Notebook](../../tools/rust-qa/desktop-consumer/README.md) with
 the replacement pair. Keep the Xwayland observations distinct from
 Windows taskbar and Wayland results.
 
-For `d1ef8a39`, repeat the [first import after a donor change](../../tools/rust-qa/prototype/shipping-handover/changed-donor.md#first-import-before-publication)
+For `0b717dbc`, repeat the [first import after a donor change](../../tools/rust-qa/prototype/shipping-handover/changed-donor.md#first-import-before-publication)
 and [both GNOME dialogs](../../tools/rust-qa/prototype/shipping-handover/gnome-changed-donor.md)
 in English and German. Check both registry writes and confirm that
 only the separately approved new destination starts a watcher. On both x64 platforms check the login history
@@ -36,27 +36,27 @@ after the new confirmation. Require the exact new selection and no
 previous login profile. Repeat after reopening on Windows. The
 `49418a6f` Linux control must reproduce the missing destination error.
 
-Use the [four packages at d1ef8a39](candidate-artifacts.md#album-rename-conflicts-at-d1ef8a39)
+Use the [four packages at 0b717dbc](candidate-artifacts.md#indexed-ntfs-renames-at-0b717dbc)
 for the current run. The older examples below identify their own inputs.
 Keep the earlier results separate and use fresh profiles with the following
 substitutions for this revision.
 
-- On Windows x64, use the [d1ef8a39 workspace](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49207878980/artifacts/16715499273)
-  with SHA-256 `d25d6f2c5aa0f45f56a88d7fb0647f879488036abcb792e5f7139de367bfbcbd`.
+- On Windows x64, use the [0b717dbc workspace](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49214247725/artifacts/16718806842)
+  with SHA-256 `3aef43d82f101757d56a12850568dc71608c56399b5ea27df7dd9e08d1a14a09`.
   Run the [five active history cases](../../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md),
   both conflict directions, the large album and file rename cases, both
   large NTFS imports, the three interrupted Save positions
   and both [guided imports with a changed donor](../../tools/rust-qa/prototype/shipping-handover/windows/repeat-import-changed-donor.md).
 - For the [two MSI upgrades](#repeat-the-private-msi-upgrade), use 0.1.4
-  and [0.2.2182](candidate-artifacts.md#whole-library-histories-at-635d0c64)
-  in separate guests. Use the 0.2.2184 MSI and portable pair in each.
-  Match the full revision `d1ef8a39f8e51c0bc53666b2eacb09e37447d722`,
-  ProductCode `{560B3801-6DBB-5B91-97C2-A41E6D6951A3}`, the eleven
+  and [0.2.2184](candidate-artifacts.md#album-rename-conflicts-at-d1ef8a39)
+  in separate guests. Use the 0.2.2187 MSI and portable pair in each.
+  Match the full revision `0b717dbc23217861094403bd0d29c20d08ca4e2e`,
+  ProductCode `{657C1D9D-3E0B-5C81-9A06-B51A0C11D9A2}`, the eleven
   inventoried files and the separate event message DLL against the
-  original 0.2.2184 receipt. Use the [offline procedure](../../tools/rust-qa/prototype/msi/offline-msi.md#preparation-at-d1ef8a39)
+  original 0.2.2187 receipt. Use the [offline procedure](../../tools/rust-qa/prototype/msi/offline-msi.md#preparation-at-0b717dbc)
   for the independent installer build.
 - On Linux x64, keep `cf96c667` as the older bundle for rollback.
-  Set `newer_bundle` to the verified `d1ef8a39` Flatpak. Repeat the
+  Set `newer_bundle` to the verified `0b717dbc` Flatpak. Repeat the
   [combined Save and donor checks](#linux-x64-with-gnome), including
   the first transfer and the next writable start. Match the desktop,
   worker and Job Notebook with their own build receipts.

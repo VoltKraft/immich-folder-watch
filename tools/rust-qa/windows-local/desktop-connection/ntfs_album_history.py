@@ -26,10 +26,17 @@ CONFLICTS = {case+'Conflict': ('album_rename_conflict.py', ('--case', case)) for
 STAGES = ('before', 'stable', 'refused', 'retry', 'reverted', 'renamed', 'reopened')
 
 
-def exercise(area, worker, env, reports, errors, *, conflicts=False):
+def trial_cases(conflicts, ntfs_renames):
+    cases = CASES | CONFLICTS if conflicts else CASES
+    if ntfs_renames:
+        return cases | {'periodic': ('large_filtered_move.py', ('--periodic',))}
+    return cases
+
+
+def exercise(area, worker, env, reports, errors, *, conflicts=False, ntfs_renames=False):
     """Keep the per-case profiles, including the default tempfile root, on fixed NTFS."""
     private = dict(env, TEMP=str(area), TMP=str(area), TMPDIR=str(area))
-    cases = CASES | CONFLICTS if conflicts else CASES
+    cases = trial_cases(conflicts, ntfs_renames)
     for name, (script, options) in cases.items():
         command = [sys.executable, '-X', 'utf8', '-IB', HERE/script, worker, *options]
         output = None
@@ -149,9 +156,33 @@ def verify_conflict(row, name):
             raise ValueError('Different album history conflict result in ' + label)
 
 
-def verify(reports, worker, revision, *, conflicts=False):
+def verify_local_renames(row, name):
+    """Keep the Windows refusal and the fallback move distinct from a direct rename."""
+    moves = []
+    if name in RENAMES:
+        if name == 'owned':
+            scan(row.get('stable'), unchanged=1)
+            moves = [('Holiday', 'Moved')]
+        elif row['stable'] is not None:
+            raise ValueError('Unexpected album history stabilization scan.')
+        files = [row['directoryId'], row['photoId']]
+    else:
+        if name == 'ownedConflict':
+            moves = [('Holiday', 'Moved'), ('Moved', 'Holiday'), ('Holiday', 'Recovered')]
+        files = row['identities']
+    if len(row['localRenames']) != len(moves):
+        raise ValueError('Different number of local album history renames.')
+    for event, (old, new) in zip(row['localRenames'], moves):
+        error = event['winerror']
+        if (error not in (None, 5, 32, 33) or event['method'] != ('direct' if error is None else 'parked')
+                or event['from'] != old or event['to'] != new or event['barrier'] != 'unassigned'
+                or event['before'] != files or event['after'] != files):
+            raise ValueError('Different local album history rename or Windows refusal.')
+
+
+def verify(reports, worker, revision, *, conflicts=False, ntfs_renames=False):
     """Require each independent trial and its packaged worker in the COM1 evidence."""
-    cases = CASES | CONFLICTS if conflicts else CASES
+    cases = trial_cases(conflicts, ntfs_renames)
     if set(reports) != cases.keys():
         raise ValueError('Missing or unexpected album history results.')
     for name, row in reports.items():
@@ -164,9 +195,17 @@ def verify(reports, worker, revision, *, conflicts=False):
         elif name in CONFLICTS:
             verify_conflict(row, name)
         else:
-            indexed = name == 'indexed'
+            periodic = name == 'periodic'
+            indexed = name in ('indexed', 'periodic')
             count = 258 if indexed else 2
-            if (row['indexed'] is not indexed or row['excluded'] != 100_000 or row['mutations'] != []
+            if (row['indexed'] is not indexed or row['excluded'] != (0 if periodic else 100_000)
+                    or row['mutations'] != []
                     or row['rowId'] != count - 1 or row['count'] != count):
                 raise ValueError('Different filtered album history rename in ' + name)
+            if ntfs_renames and row.get('periodic', False) is not periodic:
+                raise ValueError('Different periodic album history mode.')
+            if periodic and (row['nativeWatchSources'] != 16 or row['periodicOnlySources'] != 1):
+                raise ValueError('Different periodic album history inventory.')
             scan(row['restart'], unchanged=count)
+        if ntfs_renames and (name in RENAMES or name in CONFLICTS):
+            verify_local_renames(row, name)

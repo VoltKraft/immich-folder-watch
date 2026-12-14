@@ -19,8 +19,8 @@ establish that the Rust release package built successfully.
 
 | Experimental target | Required build | Rust release evidence |
 | --- | --- | --- |
-| Windows ARM64 | ARM64 MSI | [Private build](candidate-artifacts.md#album-rename-conflicts-at-d1ef8a39) passed at `d1ef8a39` |
-| Linux ARM64 | aarch64 Flatpak | [Private build](candidate-artifacts.md#album-rename-conflicts-at-d1ef8a39) passed at `d1ef8a39` |
+| Windows ARM64 | ARM64 MSI | [Private build](candidate-artifacts.md#indexed-ntfs-renames-at-0b717dbc) passed at `0b717dbc` |
+| Linux ARM64 | aarch64 Flatpak | [Private build](candidate-artifacts.md#indexed-ntfs-renames-at-0b717dbc) passed at `0b717dbc` |
 
 Keep ARM64 test failures, unavailable environments and untested behavior
 visible as diagnostics. They do not block release on their own. Never
@@ -29,6 +29,13 @@ native acceptance. The [Windows ARM64 observations](#deferred-windows-arm64-test
 remain available for follow-up.
 
 ## Candidate build evidence
+
+At `0b717dbc`, [both MSI and both Flatpak builds](candidate-artifacts.md#indexed-ntfs-renames-at-0b717dbc)
+passed. The x64 MSI version is 0.2.2187. Verify the [updated NTFS
+worker](../status.md#ntfs-identity-after-publication) against the
+[failed guest](../status.md#native-windows-checks-at-635d0c64).
+Keep direct directory moves and moves with temporarily parked
+synthetic children separate in the [native checks](candidate-checks.md).
 
 At `d1ef8a39`, [both MSI and both Flatpak builds](candidate-artifacts.md#album-rename-conflicts-at-d1ef8a39)
 passed. The x64 MSI version is 0.2.2184. The packaged Linux x64

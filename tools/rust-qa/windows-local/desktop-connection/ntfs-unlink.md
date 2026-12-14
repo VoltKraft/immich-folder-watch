@@ -117,6 +117,34 @@ Require the 13th exact test, `albumRenameConflict`, in the application
 library harness. Verify that Windows matches the differently cased path
 and rolls back a conflict introduced after planning the move.
 
+## NTFS renames with and without native events
+
+For `0b717dbc` and later packages pinned in `NTFS_RENAME_REVISIONS`,
+require the 14th exact test, `pinnedRename`, from the application library.
+Check the original file and parent directory. Require the ninth
+`albumHistory` result, `periodic`, in addition to `held` and `indexed`.
+The [periodic trial](../../prototype/large_filtered_move.py) uses 16 empty
+named mirrors to take the native subscriptions. The 17th mirror has no
+native events and no filler files. Require the renamed 257th mapping,
+the next download, no server mutations and 258 unchanged rows on restart.
+
+For `owned`, wait for one unchanged photo. For both `owned` and
+`ownedConflict`, compare each move in `localRenames` while the unassigned
+inventory is held. Check the directory and all original file identities
+on both sides. Record each method separately. A `direct` move has no
+Windows error. A `parked` move records the direct refusal (WinError 5, 32
+or 33), moves just the originals outside the mirror, renames the
+folder and returns the originals. Check any empty internal staging
+directory retains its identity. Count this only as recovery after a
+blocked direct move. Retain the refusal in the acceptance record even
+when the recovered transfer succeeds. Remote renames must have no local
+test moves.
+
+When replaying `635d0c64` or `d1ef8a39` from the newer checkout, keep
+the original Git commits available. The host retrieves the changed
+fixtures from each package's own commit and verifies their original
+digests. Keep the 12 and 13 exact tests respectively.
+
 ## Restart after importing a large database
 
 From `473eca1e` onwards, run the [packaged restart trial](ntfs_restart.py) last.
