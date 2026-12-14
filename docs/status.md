@@ -13012,6 +13012,62 @@ remain separate from this build comparison.
 | `msi-offline-guest-01/shutdown.json` | `f5ecc31eeddf9eb0342043d3734f5581b751014056670cdbc41164f91a7e1753` |
 | `msi-offline-guest-01/encrypted-disk.json` | `be869ff7e52057d5a408e7f8c7c189930e3b510a3ad2cc6739e956cd79da4f2b` |
 
+### Remaining GNOME trials at 00ef48f4
+
+The 17 remaining ordinary editor reports matched both Linux executable
+hashes. The editor passed the hot journal and offline upload removal
+cases, the literal backslash trial, the library mirrors including many
+albums, separator and reserved titles, library activity, the suggested
+album, upload time correction, both large uploads, the filtered mirror,
+selection change, cleanup retry and both external scan changes.
+Together with the [first desktop trials against private Immich](#private-immich-transfers-at-00ef48f4)
+these cover all 20 cases in the supplementary GNOME sequence.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `gnome-remaining-01.sha256` | `ed53f74e3f198a22918e7c33edaa1a5658f9eadb54d1a18eaaabce832d5835f8` |
+| `gnome-hot-journal-01/result.json` | `321db75e65f0e95cb1cd7004f60369966bd856eacaa9ed00253970d72f82bb6e` |
+| `gnome-large-filtered-01/result.json` | `b8b4a26ae5ce53ab7477d2df50ab6a4174ec5bd177ad08dcfb6796972aa404d6` |
+
+### Busy tray restart and signed reentry at 00ef48f4
+
+The [busy Wayland trial](../tools/rust-qa/prototype/gnome_quit_check.md#quit-and-a-queued-tray-restart)
+confirmed two starts and two stops before relaunch, three of each in
+total and three distinct mappings. Stop and Quit preceded the transfer
+reply. The ordinary schedule passed separately.
+
+Both [signed 3.0.4 reentry trials](../tools/rust-qa/prototype/shipping-handover/legacy_reentry.md)
+used the packaged worker. The separate databases stayed distinct. The
+model lock and the actual watcher each refused a shared lock throughout
+the signed launch. The signed editor opened defaults with the database
+unchanged and reconciled the original configuration after release.
+There were no uploads. Both runs used desktop observations because
+inotify returned errno 28. They do not establish file access events.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `gnome-perms-tray-busy-01/result.json` | `24b912f10d83d5edd06deb880aabffc3aa4638530a6cc2b48a7bd647cb9b056c` |
+| `legacy-reentry-model-01/inputs.json` | `6402e510c425c6d51197138fb64853d27fc14fc52bbab4cc428b8d3db8631467` |
+| `legacy-reentry-model-01/result.json` | `206afbc48a9e59d53627ab56f2d3146ffcd3192db01ab6919aa86147341439f8` |
+| `legacy-reentry-worker-01/inputs.json` | `226b49062735c04d8c3da78d894e673f607a1276fd9eb8bdbb33e1ff970b8a8b` |
+| `legacy-reentry-worker-01/result.json` | `41e5a092e8dfc0c359bea23e2072206acc75f84daaa35eb0c0c211af33a5c574` |
+
+### Windows changed donor inputs at 00ef48f4
+
+The guest and host revision lists omitted the new package. Without
+the entry, both would skip the changed donor on first registration
+and after a second import. The new revision failed the replay and
+login history tests before the correction. All 14 repeat and eight
+guided donor tests passed afterward. The [native repeat](../tools/rust-qa/prototype/shipping-handover/windows/repeat-import-changed-donor.md)
+still needs both changed donors, both first-login answers and the
+ordinary WPF round trip in a fresh local guest. No package changed.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-repeat-host-01/before.log` | `70e5f45e95fda1835bea23647dcf4fea7622b5bc6d3d630c59abb62554cac643` |
+| `win-repeat-host-01/test_repeat_import.log` | `1a82200a00d1e9d1a2221c2234362a5ed9f34292f0c7336dda1039b65b762242` |
+| `win-repeat-host-01/test_guided_donor.log` | `a9c90846b6a80a2b0b3629ab88d5940a5a66d5b4181d98c24f24cf1aece3cd07` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`
