@@ -50,6 +50,9 @@ three reconstructed packages also identify their reviewed source trees.
   grants point to the XML itself, and the historical fullscreen-shell input
   points to Weston's grant. All five Plasma REUSE texts and `COPYING.LIB`
   retain their original bytes. Windows selects none of these protocol packages.
+  The [Wayland comparison at 49418a6f](cargo-wayland-inputs-49418a6f.md)
+  identifies the 100 XML paths referenced by the library modules and
+  the additional staging file included in the notices.
 - Every target includes the original SQLite `sqlite3/sqlite3.h` with its
   public-domain blessing. Each `source-notices/SHA256.txt` contains exact
   source bytes. In each package's `sourceAttributions`, the original relative

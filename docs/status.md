@@ -7977,6 +7977,22 @@ These are driver tests. Both guest runs remain open for the new package.
 | --- | --- |
 | `scan-pwsh-01/evidence.sha256` | `3f2d49316ffe961254c97cd7f0194b49c2fc2a0d694133cb06121cbe930a0b67` |
 
+### GNOME notifications and Wayland inputs at 49418a6f
+
+Six more private GNOME sessions passed, including a retained
+notification after 300 seconds. All six result hashes were rechecked
+against the extracted package.
+
+On both Linux targets the [Wayland file review](rust/cargo-wayland-inputs-49418a6f.md)
+matched the original XML files and all referenced notice members in
+the portable and installed Flatpak payloads. Of 101 XML paths, 100
+appeared in library scanner calls. The six Cargo conclusions remain
+open. No desktop was run on experimental ARM64 for this comparison.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `notifications-01.sha256` | `51d63327df898c571ccbcc4337e2f08c5e2c415f9fa9b2c5b78147aa32af582f` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`
