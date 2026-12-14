@@ -10304,6 +10304,30 @@ Linux host. The guest runs remain open.
 | `scan-pwsh-02/desktop-connection.log` | `d9fe7f259d887a5611f3632cdbcef27f5440b740fafedf1cef2744d766579207` |
 | `scan-pwsh-02/windows.log` | `688a76e49ea0e3cb42ef14f616360dff2a97894501e7ef724ccf7f9861641e01` |
 
+### Installed GNOME successor for edbe2024
+
+The separate host updater needs the [authenticated bundle](rust/candidate-artifacts.md#ascii-path-comparison-at-edbe2024)
+for the first installed migration and for the next writer. Reimporting
+the 21,820,952-byte x64 Flatpak reproduced OSTree commit
+`e738e11ae66ce73bb822a47446fee19ab7c2d423c436b36764fdbc676ffa7bf3`.
+The original metadata, portable executables, compiler receipt and
+inventory passed the [updater input comparison](../tools/rust-qa/prototype/flatpak/README.md#authorize-an-installed-x64-successor).
+The 11 generator tests and 25 Rust updater tests passed, including
+the new initial selection and ordered transition from `0bbaf0d7`.
+The helper is a separate build. Retain the original package for the
+two private signed origin tests.
+
+The second set of 16 GNOME trials passed with the original package.
+They covered the chooser, startup settings, log views, permissions,
+appearance, autostart and tray. The queued restart under deliberate
+load needs its own observation.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `helper-inputs-01/evidence.sha256` | `7147ecc86bd1977fd9d14cac1a958951733e6147c276b2b0fd1cb2669171e0ff` |
+| `host-helper-01.log` | `b778cabae4b09c21f7f405256f7aca301a05cf56f576dff62cd96a24bd7c5c2c` |
+| `gnome-more-01.sha256` | `f4f23f34517b88d646c7c4873e49eac654bf91ce7a1a4b1b0f4f9fae718cf2ba` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`
