@@ -314,6 +314,54 @@ struct Plan {
 }
 
 impl Plan {
+    /// Check the final destinations after any interrupted removal or rename
+    /// has updated its mapping. The sets cannot outgrow the bounded pull plan.
+    fn suppress_recent_deletions(
+        &mut self,
+        sources: &mut [Source],
+        storage: &StorageHandle,
+    ) -> io::Result<()> {
+        if sources.len() < 2 || self.pulls.is_empty() {
+            return Ok(());
+        }
+        let mut ids = HashSet::new();
+        let mut paths = HashSet::new();
+        for item in &self.pulls {
+            ids.insert(item.remote.asset.id.clone());
+            paths.insert(sources[item.source].destination_key(&item.remote.path));
+        }
+        let now = utc(SystemTime::now())?;
+        // MappingSource binds the active account and configured root even
+        // for upload-only folders and mirrors with no remote inventory.
+        for source in sources.iter() {
+            source.visit_history(storage, |row, _| {
+                check_inventory_stop(&source.stop_requested)?;
+                if row.status == EntryStatus::Tombstone
+                    && row.tombstone_expires_at_utc.is_some_and(|end| end > now)
+                {
+                    if let Some(id) = row.asset_id {
+                        ids.remove(&id);
+                    }
+                    paths.remove(&source.destination_key(Path::new(&row.relative_path)));
+                }
+                Ok(())
+            })?;
+        }
+        self.pulls.retain(|item| {
+            let source = &mut sources[item.source];
+            if ids.contains(&item.remote.asset.id)
+                && paths.contains(&source.destination_key(&item.remote.path))
+            {
+                return true;
+            }
+            // A suppressed pull no longer claims the destination during
+            // download ordering. Also protect it from an overlapping inbox.
+            source.hold_deleted_path(&item.remote.path);
+            false
+        });
+        Ok(())
+    }
+
     fn pull(
         &mut self,
         source: usize,
@@ -505,6 +553,17 @@ impl UploadWorker {
         let guards = GuardedAlbums::observe(&self.sources);
         plan.pulls
             .retain(|p| guards.permits(&self.sources[p.source], p.source, &p.remote.path));
+        if let Err(error) = plan.suppress_recent_deletions(&mut self.sources, &self.storage) {
+            for item in &plan.pulls {
+                self.sources[item.source].hold_deleted_path(&item.remote.path);
+            }
+            for source in &mut self.sources {
+                source.sync_ready = false;
+                source.sync_inventory_complete = false;
+            }
+            report.error(Path::new("Recent deletions"), &error.to_string());
+            return HashMap::new();
+        }
         if !self.layout_ready(report) {
             return HashMap::new();
         }
@@ -1113,6 +1172,12 @@ impl Source {
 
     pub(super) fn destination_key(&self, relative: &Path) -> PathBuf {
         self.path_key(&self.root_path.join(relative))
+    }
+
+    fn hold_deleted_path(&mut self, relative: &Path) {
+        let key = self.path_key(relative);
+        self.blocked.insert(key.clone());
+        self.removal_guards.insert(key);
     }
 
     fn planned_row(
@@ -1871,7 +1936,7 @@ impl Source {
             if tombstones.contains(&remote.asset.id)
                 || row.is_some_and(|r| r.tombstone_expires_at_utc.is_some_and(|end| end > now))
             {
-                self.blocked.insert(self.path_key(&remote.path));
+                self.hold_deleted_path(&remote.path);
                 continue;
             }
             let (count, occupied) = names[&canonical];
@@ -2847,6 +2912,88 @@ impl Write for Compare<'_> {
 #[cfg(test)]
 mod planning_tests {
     use super::*;
+
+    #[test]
+    fn a_peer_without_an_inventory_can_hold_only_live_matching_downloads() {
+        let fixture = super::super::tests::Fixture::new();
+        let (mut worker, storage) = fixture.start_config(
+            "immich: {serverApiUrl: 'https://synthetic.invalid/api', apiKey: synthetic-worker}
+watch:
+  sources:
+    - {path: ../media, syncMode: sync, albumName: Summer, extensions: [jpg]}
+    - {path: ../media/holidays, syncMode: uploadAll, albumName: Winter, extensions: [jpg]}",
+            1,
+        );
+        let peer = &worker.sources[1];
+        let past = utc(SystemTime::UNIX_EPOCH).unwrap();
+        let future = utc(SystemTime::now() + Duration::from_secs(120)).unwrap();
+        for (name, id, expiry) in [
+            ("one.png", "live", future),
+            ("two.png", "live", past),
+            ("three.png", "expired", past),
+            ("four.png", "absent", future),
+            ("replacement.jpg", "", future),
+        ] {
+            let entry = peer
+                .mapping()
+                .unwrap()
+                .validate_entry(RawEntry {
+                    account_scope: Some(worker.account.clone()),
+                    source_path: Some(peer.path.to_str().unwrap().into()),
+                    relative_path: Some(name.into()),
+                    asset_id: (!id.is_empty()).then(|| id.into()),
+                    album_name: Some("Winter".into()),
+                    file_size: 4,
+                    last_write_time_utc: past,
+                    direction: TransferDirection::Download as i32,
+                    status: EntryStatus::Tombstone as i32,
+                    last_synchronized_at_utc: past,
+                    tombstone_expires_at_utc: Some(expiry),
+                })
+                .unwrap();
+            committed(storage.handle().try_upsert_mapping(entry)).unwrap();
+        }
+        let mut plan = Plan::default();
+        for id in ["live", "expired", "other", "replacement", "unrelated"] {
+            let filename = format!("{id}.jpg");
+            let remote = RemoteFile {
+                path: match id {
+                    "replacement" => Path::new("holidays").join(&filename),
+                    "unrelated" => "replacement.jpg".into(),
+                    _ => filename.clone().into(),
+                },
+                album: "Summer".into(),
+                asset: RemoteAsset {
+                    id: id.into(),
+                    filename,
+                    created: None,
+                    modified: None,
+                },
+                present: false,
+            };
+            plan.pull(0, &worker.sources[0].root_path, remote, None, None)
+                .unwrap_or_else(|e| panic!("{}", e.message));
+        }
+        plan.suppress_recent_deletions(&mut worker.sources, &worker.storage)
+            .unwrap();
+        assert_eq!(
+            plan.pulls
+                .iter()
+                .map(|p| p.remote.asset.id.as_str())
+                .collect::<Vec<_>>(),
+            ["expired", "other", "unrelated"]
+        );
+        let target = &worker.sources[0];
+        assert_eq!(
+            target.blocked,
+            HashSet::from([
+                target.path_key(Path::new("live.jpg")),
+                target.path_key(&Path::new("holidays").join("replacement.jpg"))
+            ])
+        );
+        assert_eq!(target.removal_guards, target.blocked);
+        storage.shutdown().unwrap();
+    }
 
     #[test]
     fn incomplete_inventory_keeps_only_unresolved_reserve_failures() {

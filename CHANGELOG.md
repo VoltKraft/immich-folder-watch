@@ -80,6 +80,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- After importing or reopening a profile, the Rust watcher respects recent deletions across all configured folders of the same account. Another folder waits for the deletion mark to expire before downloading the same Immich photo or recreating the same local path.
 - The Rust watcher keeps an album linked to its original folder when a rename from Immich is blocked before the folder moves. It retries the rename after the obstruction clears.
 - On Windows, the Rust watcher releases its file handles in large albums before applying a rename from Immich. It also keeps track of a downloaded photo through consecutive renames within a folder.
 - On Windows, the Rust watcher can recognize a newly downloaded photo renamed in the same folder even when its rename notification is unavailable. It checks the original open file and folder before updating the mapping.

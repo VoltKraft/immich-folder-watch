@@ -2,7 +2,11 @@
 
 ## Local candidate verification on 2026-12-13 and 2026-12-14
 
-The [current private packages](rust/candidate-artifacts.md#ascii-path-comparison-at-edbe2024)
+The [cross-folder deletion check](#recent-deletions-across-configured-folders)
+found an early download at `edbe2024`. Rebuild all four packages
+and repeat the native comparisons with the corrected worker.
+
+The [previous private packages](rust/candidate-artifacts.md#ascii-path-comparison-at-edbe2024)
 use `edbe2024`. All [four builds](#private-packages-at-edbe2024) passed.
 Linux x64 passed the [active history and offline edits](#linux-history-and-offline-edits-at-edbe2024),
 [imports and recovery](#native-imports-and-desktop-checks-at-edbe2024)
@@ -10907,6 +10911,40 @@ Windows observer suites ran 255 tests with one skip.
 | `win-paired-01/installation.json` | `6cb1769bff4a7bc6deed7c411ca3cc4abac5e644aea9fc4397fcbc304a7efc65` |
 | `win-paired-01/peer-retry/attempt-3/server.json` | `4af7fa9f9fc74c5688c23de7baf5d7f5433f0296176123eba06d6f1d40b3b3af` |
 | `win-paired-01/peer-retry/attempt-3/paired-gnome/result.json` | `982c164c19c5cd2193088017a7fbb9ddd235462610a433854cbed9056a88c328` |
+
+### Recent deletions across configured folders
+
+Independent migration review found a mismatch with the signed worker.
+At `edbe2024` a confirmed import with a live 120-second deletion
+mark in Summer downloaded the same asset in Winter on first launch.
+Both source orders advanced the account clock too early. The signed
+3.0.4 worker left the file absent until expiry. A second case reproduced
+the early download in a nested mirror when the parent mark had only a
+path. The same basename under a separate root must remain available.
+
+The corrected worker checks the final download plan against the
+account's configured sources after removal and rename recovery. It
+streams validated pages and retains only candidate IDs and full paths.
+A held destination is protected from overlapping upload cleanup. An
+unreadable history defers the mirrors. On Windows check an offline
+short name again after reconnecting it.
+
+With private loopback and real expiry, the Linux development worker
+made zero original requests on two starts before expiry, one afterward
+and zero on restart in both orders for both marks. The separate-root
+control downloaded once on first launch. The donor, file bytes and
+mapping and account times passed. Static re-review found no further
+blocker in the change. Formatting, Clippy, 504 workspace tests and
+75 isolated filesystem tests passed. Windows x64 passed type checking
+and Clippy only for this change. Retest the packaged workers before
+acceptance. Reports below are under the `edbe2024` comparison directory.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `account-tombstones-05/result.json` | `88c9b633952eaff60554d6fc65a5f9a5421289cd30a97b705ab4a1c47255af89` |
+| `account-paths-01/result.json` | `ed3da7e57859c58bc08cb1da8561323cde34a3b7af7363f4d42fa95e6dc779ce` |
+| `account-tombstones-fix-02/result.json` | `585f8a456888ebcce1497aaaf90cb5da089236d3a5ad1393bdd481a62a05eaf8` |
+| `account-tombstones-fix-03/result.json` | `91eb7b35e1237417db32fae752c53fd24e3c48f718718e54b6d6e03b0f763b04` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
