@@ -7770,6 +7770,59 @@ All 233 host tests passed, including the separate disk reserve test on
 an isolated 8 MiB tmpfs. The earlier `1782c07f` report still passes the
 historical verifier. A new guided Windows guest run is pending.
 
+### Native Windows NTFS and GNOME at 9153d990
+
+After KVM, disk health and memory checks, the installer verified its
+installation media and created a new encrypted disk without a backing
+image. A standard account on Windows Server 2025 x64 with 3,072 MiB
+passed the native NTFS trial. Both 134,397,952-byte database imports
+(standalone and WAL) kept the donor and transfer history. Each uploaded
+once, then reported one unchanged file. All three interrupted Save
+positions (before, linked and after) refused stale consent and the
+retired watcher, preserved the donor and reopened the newer profile.
+
+The [album recovery comparison](../tools/rust-qa/prototype/README.md#restoring-membership-before-the-local-move)
+reported two unchanged photos in the control. After an in-place edit
+or replacement it reported one conflict and one unchanged photo on
+both fresh starts. The host validated all 12 file cases, seven album
+cases and eight transfer reports. All 14 shared Python inputs matched
+the Linux run. The profiles were removed, the guest acknowledged shutdown
+and the host removed the encrypted disk, its key and the scratch space.
+
+On GNOME 51.2 both folder grant cases reopened the original host path.
+All six notification trials passed, including retention beyond five
+minutes. The Linux worker passed 32 membership cases and twelve further
+checks. These results precede the change to first import recovery.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-ntfs-01/native-ntfs-unlink.json` | `1db4744cbec60562771bfc716eb1c85ff54aa991fc370a5f9b5865e97b206885` |
+| `win-ntfs-01/installation.json` | `0998cc156ab56e0b2818b5484754deece32ee2a6ce79bf7e42a622ee493e748f` |
+| `gnome-grant-stock-01/result.json` | `c3490c820f6c31b55715c4b992cfff37668d206a03cd994c347797aa8f873bd5` |
+| `gnome-grant-flock-01/result.json` | `478dc00724cbd1eb786e49e002e7606d12bdc824fde6e94e0d85df718497a18f` |
+| `notifications-01.sha256` | `a8caab2b128500e294cbf50ed39e5a3a14a323a6e1d00137561f0159a74aedfe` |
+| `offline-membership-01/summary.json` | `04a54d408674cb0c9a17779d4e7a24ed81368dd24a1edb0c7dee414c88333fe5` |
+| `worker-additional-01/summary.json` | `da05808e3add103285176410102ed1348bbb8e78683af515060b7f347c07e3f8` |
+
+### First import dialogs at 49418a6f
+
+The extracted Linux x64 package from [run 49184117082](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49184117082)
+passed all 26 changed-donor worker trials and eight reservation controls.
+On GNOME Wayland, the [native dialog comparison](../tools/rust-qa/prototype/shipping-handover/gnome-changed-donor.md)
+passed in German and English after the first claim, its independent
+witness, the prior profile's retirement and the successor registry update.
+There was no watcher before the second confirmation. The inactive copy
+retained its directory and marker. Each newly approved copy and its next
+ordinary start showed one unchanged photo and no repeated upload.
+All four database tables matched, including row IDs and account clocks.
+These observations cover the portable desktop with an isolated test peer.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `changed-donor-01.sha256` | `86305f64189aae46433cd76caae1f9ce98573626c286a9bc237fa2cd702192eb` |
+| `first-donor-package-01/first-stage.json` | `b1c316cc8eb011a51d1c91b77b4df249aec9461a6171474cc24c7c0d3e0981c7` |
+| `successor-01/evidence.sha256` | `4e39c52a5904cc2b6729e886e26fbb248d7f54aa8a2567adb1744efc19de0302` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

@@ -310,6 +310,7 @@ class Unlink(unittest.TestCase):
                     self.assertNotIn('ntfs_restart.py', files)
 
     def test_changed_save_revisions_require_both_large_imports_and_link_recovery(self):
+        self.assertIn('49418a6fdc5cf8088b27f03eabd72e73af66c2fe', trial.RESTORED_ALBUM_REVISIONS)
         self.assertIn('9153d990cc4868b043839c9288f9c14f4ef56579', trial.RESTORED_ALBUM_REVISIONS)
         self.assertNotIn('b38fec328663985b84575b55d61cb08c5c904332', trial.RESTORED_ALBUM_REVISIONS)
         for revision in ('1782c07f84f89d880aa7639234373b7d5db6f225', 'b38fec328663985b84575b55d61cb08c5c904332',

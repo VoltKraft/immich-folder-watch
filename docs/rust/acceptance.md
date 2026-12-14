@@ -19,8 +19,8 @@ establish that the Rust release package built successfully.
 
 | Experimental target | Required build | Rust release evidence |
 | --- | --- | --- |
-| Windows ARM64 | ARM64 MSI | [Private build](candidate-artifacts.md#local-edits-during-album-recovery-at-9153d990) passed at `9153d990` |
-| Linux ARM64 | aarch64 Flatpak | [Private build](candidate-artifacts.md#local-edits-during-album-recovery-at-9153d990) passed at `9153d990` |
+| Windows ARM64 | ARM64 MSI | [Private build](candidate-artifacts.md#first-import-before-publication-at-49418a6f) passed at `49418a6f` |
+| Linux ARM64 | aarch64 Flatpak | [Private build](candidate-artifacts.md#first-import-before-publication-at-49418a6f) passed at `49418a6f` |
 
 Keep ARM64 test failures, unavailable environments and untested behavior
 visible as diagnostics. They do not block release on their own. Never
@@ -31,15 +31,19 @@ remain available for follow-up.
 ## Candidate build evidence
 
 The [first import fix](../status.md#unpublished-first-import-at-9153d990)
-at `49418a6f` passed the six new worker cases and all twenty existing
-changed-donor cases in development. Package checks are pending. Keep the
-earlier results with their original builds.
+at `49418a6f` passed [all 26 worker cases and eight GNOME dialogs](../status.md#first-import-dialogs-at-49418a6f).
+All [four private packages](candidate-artifacts.md#first-import-before-publication-at-49418a6f)
+built successfully. The [Windows observer tests](../status.md#windows-first-import-comparison-at-49418a6f)
+passed. Native Windows verification, remaining Linux checks, resource
+budgets and formal review are open. Keep the earlier results with their
+original builds.
 
 The worker at `9153d990` corrects a [missed edit during album recovery](../status.md#restored-album-membership-and-an-in-place-edit-at-b38fec32).
 All [four builds](candidate-artifacts.md#local-edits-during-album-recovery-at-9153d990),
 the [Windows driver checks](../status.md#windows-test-inputs-at-9153d990)
 and the [Linux comparison](../status.md#four-private-packages-at-9153d990)
 passed. The [large imports and return copies](../status.md#large-imports-and-return-copies-at-9153d990)
+and the [Windows NTFS checks](../status.md#native-windows-ntfs-and-gnome-at-9153d990)
 passed. Four interruptions before publishing the first copy blocked
 recovery after a donor change. This revision is excluded from acceptance.
 

@@ -54,6 +54,7 @@ LINK_TESTS = {
                         'interrupted_publication_requires_exactly_two_names_of_the_same_object'),
 }
 RESTORED_ALBUM_REVISIONS = {
+    '49418a6fdc5cf8088b27f03eabd72e73af66c2fe',
     '9153d990cc4868b043839c9288f9c14f4ef56579',
 }
 RESTORED_ALBUM_INPUTS = {

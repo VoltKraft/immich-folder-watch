@@ -1,5 +1,22 @@
 # Private Rust candidate artifacts
 
+## First import before publication at `49418a6f`
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49184114237)
+and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49184117082)
+passed at `49418a6fdc5cf8088b27f03eabd72e73af66c2fe`. All [20 original archives](candidate-49418a6f.sha256)
+matched Actions. The x64 MSI ProductCode is `{1E27A4FA-D335-5AE2-96C7-B18E70265096}`.
+Use the [first import comparison](../../tools/rust-qa/prototype/shipping-handover/changed-donor.md#first-import-before-publication)
+with the earlier worker as the control.
+
+| Private package | SHA-256 |
+| --- | --- |
+| Windows x64 portable ZIP | `a8d7da6051b47d84eb95ded279e82722c877c2fa22a517d771fb77581671d5c6` |
+| Windows x64 MSI 0.2.2167 | `07e8d4aaa8f9ed35f0a6e76e587eaf07de5b32be3a7d0db1cc2ddfd9858203d9` |
+| Windows ARM64 MSI 0.2.2167 (experimental) | `627663d854af1a933faf75a193e869cc7f599d96f89866765218863b0baa32c7` |
+| Linux x64 Flatpak | `7d76fe3f4d555eb0cdbdeaaaddde38d8c95a1c57896040c429a39e16d56e0c88` |
+| Linux ARM64 Flatpak (experimental) | `14432ce98f4b9ed639544c3347fc055a394165f3f4f27bc1515863913c6b1382` |
+
 ## Local edits during album recovery at `9153d990`
 
 The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49180824338)
