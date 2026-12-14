@@ -137,6 +137,13 @@ namespace System.Windows.Automation {
            $row.visible -cne '1 hochgeladen  ·  0 unverändert  ·  0 fehlgeschlagen'){
             throw 'The scan must be the next label in the current language, with exact counts.'
         }
+        Reset-Provider 'scan'
+        $failure=$null
+        try { $null=Wait-Scan $app @{uploaded=0;failed=0} }
+        catch { $failure=$_.Exception.Message }
+        if($uia::Reads -ne 26 -or $failure -notlike '*Expected failed=0,uploaded=0. Last visible counts 1 uploaded  ·  0 unchanged  ·  0 failed.*'){
+            throw "A later scan must not satisfy the transfer check ($failure)"
+        }
         foreach($fault in 'once','stale'){
             Reset-Provider $fault
             $node=Wait-Label $app @('Import') -Exact

@@ -100,6 +100,41 @@ class PairedTests(unittest.TestCase):
                           shutdownAcknowledged=True, shutdownEvents=[dict(guest=True,reason='guest-shutdown')],
                           scratchRemoved=True, encryptedDisk=dict(format='qcow2', encryption='luks', keyDestroyed=True, removed=True))
 
+    def test_only_the_first_album_inventory_after_a_transfer_waits(self):
+        guest = runpy.run_path(str(WINDOWS/'real_immich_guest.py'))
+        main = guest['fresh_main']
+        editor = self.run_dir/guest['WIN']['GUI']
+        for name in self.guest['sha256']:
+            (self.run_dir/name).write_bytes(Path(name).stem.encode())
+        (self.run_dir/'REVISION.txt').write_text(self.inputs['revision'])
+        save(self.run_dir/'manifest.json', dict(self.inputs, mode='paired-desktops',
+             sourceRevision=self.inputs['revision'], packageExecutables=self.guest['sha256']))
+        server = SimpleNamespace(server_port=1, publish_path='/publish')
+        delay = Mock()
+        argv = ['guest', str(editor), '--output', str(self.run_dir/'result.json')]
+        admin = Mock()
+        admin.windll.shell32.IsUserAnAdmin.return_value = False
+        overrides = dict(sys=SimpleNamespace(platform='win32'), ctypes=admin, os=SimpleNamespace(environ={'USERNAME':'ifw-ui'}),
+                         platform=SimpleNamespace(machine=lambda: 'AMD64'), time=SimpleNamespace(sleep=delay),
+                         Path=lambda path: self.run_dir if path == WINDOWS.anchor else Path(path),
+                         bridge=Mock(return_value=nullcontext(server)), first_launch=Mock(return_value=[{}]),
+                         mirror_observations=Mock(return_value=[]))
+        with patch.object(sys, 'argv', argv), patch.dict(main.__globals__, overrides):
+            main()
+            hook = server.after_forward
+            hook('GET', PROBE[1], b'', {'status':400})
+            hook('POST', '/api/assets', b'', {'status':503})
+            hook('GET', '/api/albums', b'', {'status':200})
+            delay.assert_not_called()
+            for method, path, status in [('GET', '/api/assets/1/original', 200), ('POST', '/api/assets', 201)]:
+                hook(method, path, b'', {'status':status})
+                hook('POST', '/api/search/metadata', b'', {'status':200})
+                delay.assert_not_called()
+                for _ in range(2):
+                    hook('GET', '/api/albums', b'', {'status':200})
+                delay.assert_called_once_with(2)
+                delay.reset_mock()
+
     def test_isolated_mode_and_separate_job(self):
         for mode, extras in [('qcow2', {}), ('ram-zstd', {}), ('encrypted-local', dict(service_rdp_guard=True))]:
             with self.assertRaisesRegex(ValueError, 'standalone encrypted-local'):

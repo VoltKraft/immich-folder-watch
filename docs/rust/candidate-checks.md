@@ -714,6 +714,11 @@ single mapping in the copy without the WAL.
 
 ## Both x64 desktops
 
+The [paired exchange at edbe2024](../status.md#paired-desktop-exchange-at-edbe2024)
+passed on the fourth observer attempt. Repeat the
+[three-photo exchange](../../tools/rust-qa/windows-local/desktop-connection/README.md#exchange-photos-with-a-private-gnome-desktop)
+when the package changes. Preserve the original and retry input hashes.
+
 - Verify the [operator flows](prototype.md) with all three folder modes,
   an interrupted transfer, remote trash, simultaneous local edits,
   album removal and timestamp repair. Check original bytes, asset IDs,

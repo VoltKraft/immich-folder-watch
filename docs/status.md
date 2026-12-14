@@ -26,8 +26,10 @@ The [GNOME imports and HTTPS checks](#gnome-imports-and-https-at-edbe2024),
 passed. The [257th photo](#real-album-deletion-and-gnome-watches-at-edbe2024)
 was retained without a native watch and moved to trash under a
 separate UID with available watches.
+The [paired desktop exchange](#paired-desktop-exchange-at-edbe2024)
+passed with three matching originals and no repeat transfers.
 The [remaining checks](rust/candidate-checks.md) include the
-Windows rebuilds and paired desktop exchange.
+Windows rebuilds and native resource measurements.
 See the [comparison with the previous implementation](#path-comparison-cost-after-the-ntfs-timeout).
 
 The [previous private packages](rust/candidate-artifacts.md#windows-album-test-setup-at-01d41985)
@@ -10873,6 +10875,38 @@ tests passed. These private desktop checks do not measure idle costs.
 | `gnome-exclusions-01/result.json` | `b0c5bd9a6ab9ef06d87d97ba903901d0851f23b3de52986fa9aace1ee96b1cad` |
 | `gnome-uid-batch-run-02/inputs.json` | `596b291059955c1edb4ca961484f4ca6ae68f6b68905595f3a1a9ca00034f7e6` |
 | `gnome-uid-batch-run-02/result.json` | `c4b158e3ff0ce1db6b1867c5b7e2fd8bf6326a7fd309f107a9f1eb4f24ac65a1` |
+
+### Paired desktop exchange at edbe2024
+
+The [two ordinary desktops](../tools/rust-qa/windows-local/desktop-connection/README.md#exchange-photos-with-a-private-gnome-desktop)
+shared one private Immich 3.4.2 album. The Windows standard user on
+a new 3,072 MiB encrypted guest sent the first PNG. GNOME received
+it and sent a second. Windows downloaded it and sent a third, which
+GNOME received. The German Windows editor showed one download with
+one unchanged file and then one upload with two unchanged files.
+The excluded nested PNG stayed local. Both reopened with three
+unchanged files, identical IDs, bytes and membership, and zero repeat
+transfers. The independent replay matched the package binaries, COM1
+result, saved mappings, server originals and guest shutdown. The
+private disk and key were removed. All four disposable servers were
+removed.
+
+The first peer lost access to GNOME accessibility from a user service.
+A terminal scope restored access. Two further attempts missed the
+download summary. The third observer found the incoming file already
+present and two unchanged files in the latest scan. The fourth observer
+delayed the next album list response after a transfer by two seconds
+without changing the editor, deadlines or expected counts. All ten
+retry inputs matched their recorded hashes. Only the relay and label
+observer differed from the initial inputs. The desktop supervisor and
+Windows observer suites ran 255 tests with one skip.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-paired-01/verified.json` | `d8898ff3dbdfb1edc8c3b756aeb776e93519494bbbdf54f47c35fd76d938ff4e` |
+| `win-paired-01/installation.json` | `6cb1769bff4a7bc6deed7c411ca3cc4abac5e644aea9fc4397fcbc304a7efc65` |
+| `win-paired-01/peer-retry/attempt-3/server.json` | `4af7fa9f9fc74c5688c23de7baf5d7f5433f0296176123eba06d6f1d40b3b3af` |
+| `win-paired-01/peer-retry/attempt-3/paired-gnome/result.json` | `982c164c19c5cd2193088017a7fbb9ddd235462610a433854cbed9056a88c328` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

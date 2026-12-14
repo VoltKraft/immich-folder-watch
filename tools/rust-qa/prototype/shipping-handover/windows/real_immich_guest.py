@@ -17,6 +17,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 
 DISC = Path(__file__).resolve().parent
 PROTOTYPE = DISC if (DISC / "windows_guest.py").is_file() else DISC.parents[1]
@@ -390,12 +391,32 @@ $heldProcess=$identity.Handle
                 return tls.observe_upload(command, phase_env, server, profile, describe)
             run = subprocess.run(command, env=phase_env, capture_output=True, encoding='utf-8', errors='replace', timeout=230 if phase == 'mirror' else 150)
             if run.returncode:
-                raise RuntimeError(f'{phase} editor observation failed: {run.stderr[-2600:]}'.replace(MARKER,'[masked]'))
+                progress = ''
+                if phase == 'mirror':
+                    inbound = (folder / 'remote-camera.png').is_file()
+                    outbound = (folder / 'local-mirror.png').is_file()
+                    progress = f' (incoming present={inbound}, outgoing staged={outbound})'
+                raise RuntimeError(f'{phase} editor observation failed{progress}: {run.stderr[-2600:]}'.replace(MARKER,'[masked]'))
             return json.loads(run.stdout)
 
         with tls.user_trust(work, env) if tls else nullcontext():
             observations = first_launch(server, profile, folder, photo, sample, sample_digest, url, describe, observe)
             if paired:
+                # Let UI Automation read Last scan before the local change
+                # triggers a follow-up inventory and replaces the counts.
+                transfer = threading.Event()
+
+                def pace_inventory(method, path, raw, reply):
+                    if method == 'GET' and path == '/api/albums' and transfer.is_set():
+                        transfer.clear()
+                        time.sleep(2)
+                    if 200 <= reply['status'] < 300 and (
+                        (method == 'GET' and path.endswith('/original'))
+                        or (method == 'POST' and path == '/api/assets')
+                    ):
+                        transfer.set()
+
+                server.after_forward = pace_inventory
                 env.update(IFW_TRIAL_PUBLISH=url.removesuffix('/api') + server.publish_path,
                            IFW_TRIAL_LOCAL=str(disk/'local-mirror.png'), IFW_TRIAL_NESTED=str(disk/'nested-local.png'))
                 mirror = mirror_observations(server, profile, folder, photo, observations[0],

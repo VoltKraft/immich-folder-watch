@@ -207,6 +207,10 @@ three unchanged files. The [paired desktop check](paired_desktops.py)
 compares all three Immich IDs, album memberships and original bytes with
 the local mappings. After normal guest shutdown, verify the guest and peer
 reports together and retain the transfer counts after both restarts.
+The [Windows relay](shipping-handover/windows/real_immich_guest.py)
+delays the next album list response after a transfer by two seconds
+to observe Last scan before an immediate rescan. Keep this trial separate
+from performance measurements.
 
 ### Restart an interrupted first launch on GNOME
 

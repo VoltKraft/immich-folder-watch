@@ -49,7 +49,10 @@ and [standalone 0.1.4](../status.md#windows-msi-upgrade-from-standalone-014-at-e
 each retained all three mappings after removal. The [Flatpak rollback](../status.md#installed-flatpak-rollback-and-portal-repair-at-edbe2024),
 [signed Linux returns](../status.md#signed-linux-profile-returns-at-edbe2024)
 and [GNOME recovery checks](../status.md#gnome-membership-and-sqlite-recovery-at-edbe2024)
-passed.
+passed. The [paired desktop exchange](../status.md#paired-desktop-exchange-at-edbe2024)
+verified three identical originals and asset IDs on both x64 desktops
+and no repeat transfers after restart. The relay delayed the following
+album list response to read the Windows transfer counters.
 Keep the [remaining trials](candidate-checks.md) open.
 
 At `01d41985`, [both MSI and both Flatpak builds](candidate-artifacts.md#windows-album-test-setup-at-01d41985)

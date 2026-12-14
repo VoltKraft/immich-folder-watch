@@ -6,7 +6,10 @@ function Wait-Label([Diagnostics.Process]$app,[string[]]$names,[switch]$Exact,[s
     $end=(Get-Date).AddSeconds(26)
     $readFailures=0
     $lastFailure=''
-    if($Scan){$legacy=Test-LegacyScan $app.Path}
+    if($Scan){
+        $legacy=Test-LegacyScan $app.Path
+        $observed='none'
+    }
     do{
         $app.Refresh()
         if($app.HasExited){throw "Editor exited before displaying the requested control ($mode)"}
@@ -37,7 +40,10 @@ function Wait-Label([Diagnostics.Process]$app,[string[]]$names,[switch]$Exact,[s
                         if($Scan){
                             if($heading){
                                 $row=Read-OverviewScan $heading $seen $legacy
-                                if($row -and (Test-ScanCounts $row.counts $Scan)){return $row}
+                                if($row){
+                                    if(Test-ScanCounts $row.counts $Scan){return $row}
+                                    $observed=$row.canonical
+                                }
                                 break
                             }
                             if($seen -cin $names){$heading=$seen}
@@ -55,6 +61,10 @@ function Wait-Label([Diagnostics.Process]$app,[string[]]$names,[switch]$Exact,[s
         }
         Start-Sleep -Milliseconds 120
     } until((Get-Date) -ge $end)
+    if($Scan){
+        $expected=($Scan.Keys | Sort-Object | ForEach-Object {"$_=$($Scan[$_])"}) -join ','
+        throw "Scan mismatch in $mode. Expected $expected. Last visible counts $observed. $lastFailure"
+    }
     throw "Missing requested visible control in $mode ($($names -join '/')) $lastFailure"
 }
 function Wait-LabelText([Diagnostics.Process]$app,[string[]]$names,[switch]$Exact){

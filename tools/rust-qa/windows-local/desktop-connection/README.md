@@ -215,6 +215,12 @@ and three synthetic Windows inputs before starting a disposable Immich
 3.4.2 instance. It reserves another GiB for GNOME beside the host reserve
 and server limits.
 
+Start the peer in the logged-in user's terminal. With systemd, use
+`systemd-run --user --scope` from that terminal. A separate service
+can lose access to the accessibility bus needed by the private GNOME
+session. If the peer stops, confirm its disposable server was removed
+before reconnecting with a fresh output directory.
+
 ```sh
 python3 -B tools/rust-qa/prototype/shipping-handover/windows/first_launch_peer.py \
   "$scratch/immich.sock" "$new_evidence/sample.png" "$peer_output" \
@@ -228,6 +234,15 @@ The [paired desktops](../../prototype/README.md#exchange-photos-between-gnome-an
 then exchange the other two originals. After both commands exit normally,
 select the completed peer attempt and check its receipts against the
 original packages, native COM1 result and Windows shutdown.
+
+During this exchange, the Windows relay holds the first album list
+response after each successful original download or upload for two
+seconds. A local file change can immediately start another scan.
+Read the transfer counts before that scan replaces them. Require one
+download with one unchanged file, one upload with two unchanged files
+and three unchanged files after restart. A timeout reports the expected
+and last visible counts. Keep failed attempts and compare a retry's
+`retryInputs` with its actual scripts and synthetic photos.
 
 ```sh
 python3 -IB tools/rust-qa/prototype/paired_desktops.py \
