@@ -33,8 +33,11 @@ remain available for follow-up.
 At `567c8472`, [both MSI and both Flatpak builds](candidate-artifacts.md#vacant-excluded-names-at-567c8472)
 passed. The x64 MSI version is 0.2.2231. The [previous package](../status.md#vacant-excluded-name-at-f69ded14)
 kept the expired filter record after a successful download.
-The packaged Linux worker passed both history sizes and all 32 occupied cases. Keep [native package acceptance](candidate-checks.md)
-open, including all 28 imports in the extended Windows comparison.
+The packaged Linux worker passed both history sizes and all 32 occupied
+cases. The [fresh Windows guest](../status.md#native-windows-x64-at-567c8472)
+passed all 28 replacement imports and both large imports. The
+[GNOME and signed return checks](../status.md#gnome-transfers-and-signed-returns-at-567c8472)
+passed. Keep [native package acceptance](candidate-checks.md) open.
 
 At `7fb475ba`, [both MSI and both Flatpak builds](candidate-artifacts.md#library-switch-and-duplicate-edits-at-7fb475ba)
 passed. The x64 MSI version is 0.2.2222. The [previous package](../status.md#library-switch-and-overlapping-cleanup-failures-at-11ed12c4)

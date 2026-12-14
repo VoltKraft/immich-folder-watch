@@ -2,6 +2,9 @@
 
 Use the [verified packages at `567c8472`](../status.md#private-packages-at-567c8472).
 The Linux x64 package passed [both history sizes and all 32 intervening starts](../status.md#vacant-and-occupied-names-at-567c8472).
+The [local Windows run](../status.md#native-windows-x64-at-567c8472)
+passed the extended NTFS comparison. Continue with the three-folder
+desktop, paired exchange, independent builds and installation checks.
 Keep the earlier packages as controls for the failures below.
 
 Use `f69ded14` for the [vacant name regression](../status.md#vacant-excluded-name-at-f69ded14).

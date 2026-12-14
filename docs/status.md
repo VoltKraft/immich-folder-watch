@@ -15,9 +15,13 @@ passed on this revision.
 The [intervening startup comparison](#intervening-starts-at-7fb475ba)
 rejected `7fb475ba`. The development worker passed all 32 cases.
 All [four new packages](rust/candidate-artifacts.md#vacant-excluded-names-at-567c8472)
-built at `567c8472`. All 20 original archives matched. Continue the
-[native checks](rust/candidate-checks.md) on this revision and keep
-the previous Windows observation separate from the 28-import run.
+built at `567c8472`. All 20 original archives matched. The
+[local Windows x64 guest](#native-windows-x64-at-567c8472) passed all 28
+replacement imports, both large imports and the active 320,000-row scans.
+The [Linux interruption tests](#interrupted-imports-and-private-paths-at-567c8472)
+and [six desktop switches](#gnome-transfers-and-signed-returns-at-567c8472)
+passed. Continue the remaining [native checks](rust/candidate-checks.md)
+on this revision.
 
 All [four private packages](rust/candidate-artifacts.md#library-switch-and-duplicate-edits-at-7fb475ba)
 built at `7fb475ba`. All 20 original archives matched. The
@@ -12371,6 +12375,64 @@ passed on Windows and failed on Linux. Keep the existing November 29
 | `gnome-grant-stock-01/result.json` | `59cbb6f30e10c2a5bfe3d9326802c167fcc885a8e2cc8bdaf2810acec494969c` |
 | `gnome-grant-flock-01/result.json` | `3836110bc1721d535f4c797891e9a3b7a66c2189ad585ceecc0e38d09802a3ec` |
 | `notifications-01.sha256` | `2192a3f32db1ab1ccce849fcaedc1f8372c8a553420aedbc157ab49d68776902` |
+
+### Native Windows x64 at 567c8472
+
+The fresh local Windows Server 2025 x64 guest used 4,096 MiB of RAM,
+an encrypted disposable disk without a backing image and no network
+adapter. The Windows installation ISO and Python archive matched before
+launch. Btrfs stayed at 725 historical corruption errors with the other
+counters at zero. No earlier VM image was opened.
+
+The standard account passed all 15 NTFS tests, seven album cases and
+eight transfer groups. The [replacement trials](../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md#replacement-during-the-deletion-interval)
+covered 28 imports, including eight with an intervening start on an
+unrelated folder. None of those eight intervening scans uploaded a file.
+The three local removals and six cross-folder cases passed.
+
+Both the ordinary and WAL imports preserved the donor and transfer
+history. Each 134,397,952-byte database produced a snapshot of the
+same size. Each first scan uploaded once, followed by one unchanged file
+and no upload on restart. The three interrupted Save positions passed.
+The 287,088,640-byte active database kept all 320,000 rows. Its first,
+download and restart scans took 29.38, 37.72 and 30.32 seconds.
+
+The host matched both result copies and validated the original inputs,
+temporary profile removal, normal shutdown, disk and key destruction
+and removal of the scratch directory. The run took 3,047 seconds.
+Separate Windows desktop, installer and rebuild checks remain open.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-ntfs-01/inputs.json` | `0181cd11577de11a07606a29506f43ae9124024b58c52dff61eaa73b532ddcf6` |
+| `win-ntfs-01/desktop-ready.json` | `c831c7f3cd73ce8f726f025ed41650de50ffaa534c442cc34ad2482768d50ba8` |
+| `win-ntfs-01/native-ntfs-unlink.json` | `61797d5335a752cd0c90b45a1078bbf9edf83d8961dba25e2518821902c5f573` |
+| `win-ntfs-01/installation.json` | `916ab4eed491bb3b5cfafa868763f25f5e3b20b7fc8db8d90f3e8125e52d22cb` |
+
+### GNOME transfers and signed returns at 567c8472
+
+Seventeen desktop checks passed with the packaged Linux pair. They
+included seven remote timestamps with no repeated download, both missing
+folder paths, equal names and titles, overlapping folders, album removal,
+pending filters, reserve and retry, upload order and mixed deletion.
+The imported-key trial preserved all three mappings and their clocks.
+The exclusion comparison uploaded two originals, excluded four and
+preserved local identities. The separate-UID batch trial observed one
+pending file, a full batch, then one pending file again.
+
+Six private desktop switches each completed both sessions with exit
+status zero. They covered portable and installed imports, a shared profile,
+a second guided import, a return copy prepared in Settings and writable
+.NET return. The Settings copy reopened with the post-transfer rows.
+The writable return recorded no unrelated or repeated mutations.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `gnome-local-01.sha256` | `29c4f0229ae5bc803c8419bf5d7c45040ff2b8515e083e77ed2aec23ffccbcde` |
+| `gnome-key-import-01/result.json` | `447d894e14caa50c87522bd2ee9595676294542ee053e6993e5a4d709b66840f` |
+| `gnome-exclusions-01/result.json` | `17a3efb16ce2dde27513ae7782d515841874477ecd2422659b52fae50d68603d` |
+| `gnome-uid-batch-run-02/result.json` | `fc4797e486ccd010fbd1820202cabc55b02cc8577db79d0e3ae82e331faad727` |
+| `shipping-returns-01.sha256` | `3f9e5ca176c5dfe49d3ec74644dd47354652767c418369725bf9e9b1484dcdc5` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
