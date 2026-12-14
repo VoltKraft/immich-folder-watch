@@ -5,9 +5,11 @@
 Both [installed comparisons](#installed-close-latency-at-567c8472)
 rejected `567c8472` for slow Close during scans. The
 [X11 correction](#x11-visibility-after-tray-open) passed local development
-checks. Build the next private packages from the corrected source.
-Repeat the installed comparison on an idle host before scheduling
-more local Windows guests.
+checks. The [private MSI](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49368723206),
+[Flatpak](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49368716860)
+and [Windows workspace](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49368693681)
+runs target `00ef48f4`. Repeat the installed comparison on an idle host
+before scheduling more local Windows guests.
 
 The [vacant filename check](#vacant-excluded-name-at-f69ded14)
 rejected `f69ded14`. The corrected development worker passed both
@@ -12550,6 +12552,21 @@ installed comparison on the next private package set.
 | `gnome-immich-01.sha256` | `6b6573766111b94698260dfc6f51c1b06cfb7e91aae3b6fdc4b1c4e883e9f4c7` |
 | `gnome-removal-01.sha256` | `6667cde768e6289c0a87fc7b51d4f78bb96adbc4a81bda42d6b9c12ed016ddeb` |
 | `real-extra-01/evidence.sha256` | `b69d8b036540e9d9a73da2715ba7f6469c5253081f51ec61ef81e7bbe3940df8` |
+
+### Native test inputs for 00ef48f4
+
+The extended NTFS observer selects all 28 imports for `00ef48f4`.
+All 26 host tests passed. The private Flatpak proposal generator
+verified the unchanged migration helper tree at `adb0f742`. Reimporting
+the previous package reproduced its proposal byte for byte. All 40
+Flatpak host tests passed. The test-only proposal does not add the new
+package to the Rust migration helper. Check the original package and
+build the separate helper once those inputs are available.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `ntfs-host.log` | `621f561ce9022005ca17d0f4ca8b29ab02d96ad7af039f6fc30a9a8acf6214e5` |
+| `helper-baseline-01/host-suite.log` | `1f5651a89b21ef4845893ceb75e8746f87560eca4620b86df9f1396503bc584c` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
