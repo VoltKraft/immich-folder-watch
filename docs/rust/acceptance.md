@@ -34,7 +34,9 @@ At `00ef48f4`, [both MSI and both Flatpak builds](candidate-artifacts.md#x11-rem
 passed. The x64 MSI version is 0.2.2237. Both hosted GNOME runs
 passed. The [installed Xwayland comparison](../status.md#installed-close-latency-at-00ef48f4)
 passed all eleven limits. Continue the [native x64 trials](candidate-checks.md).
-The earlier NTFS result applies to `567c8472` only.
+The [fresh Windows guest](../status.md#native-windows-x64-at-00ef48f4)
+passed both large imports and the 28 replacement cases. Both x64 workers
+preserved all 320,000 rows in the active history comparison.
 
 At `567c8472`, [both MSI and both Flatpak builds](candidate-artifacts.md#vacant-excluded-names-at-567c8472)
 passed. The x64 MSI version is 0.2.2231. The [previous package](../status.md#vacant-excluded-name-at-f69ded14)

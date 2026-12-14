@@ -7,8 +7,10 @@ rejected `567c8472` for slow Close during scans. The
 [X11 correction](#x11-visibility-after-tray-open) passed local development
 checks. All [four private packages](rust/candidate-artifacts.md#x11-remap-at-00ef48f4)
 built at `00ef48f4`. All 20 original archives matched. The [installed Xwayland comparison](#installed-close-latency-at-00ef48f4)
-passed all eleven limits. Continue the [native checks](rust/candidate-checks.md)
-with the new pair on the local Windows VM and GNOME.
+passed all eleven limits. Both the [populated Linux import](#populated-linux-import-at-00ef48f4)
+and the [Windows NTFS comparison](#native-windows-x64-at-00ef48f4)
+preserved the transfer history. Continue the [native checks](rust/candidate-checks.md)
+with the three-folder desktop, paired exchange and installer trials.
 
 The [vacant filename check](#vacant-excluded-name-at-f69ded14)
 rejected `f69ded14`. The corrected development worker passed both
@@ -12799,6 +12801,54 @@ isolated preflights and runs passed, as did the eleven host tests.
 | `gnome-uid-deletion-run-01/result.json` | `7dcc8a3352c967c866b76fc2a2b71b6eb2233436a523869b27887f57a3ccc1fa` |
 | `gnome-uid-scope-run-01/result.json` | `a500487b99394ccacefdb3a8cad2cf9c4c4bf8b7bb51f535073a5e2d84db0533` |
 | `gnome-uid-final-run-01/result.json` | `a55441a33aff132b27ba8f2f41cecd3a7800bbb96291986e706e5668cc3f20fa` |
+
+### Native Windows x64 at 00ef48f4
+
+The fresh local Windows Server 2025 x64 guest used 4,096 MiB of RAM,
+an encrypted disposable disk without a backing image and no network
+adapter. The Windows installation ISO and Python archive matched before
+launch. Btrfs stayed at 725 historical corruption errors with the other
+counters at zero. No earlier VM image was opened.
+
+The standard account passed all 15 NTFS tests, seven album cases and
+eight transfer groups. The [replacement trials](../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md#replacement-during-the-deletion-interval)
+covered 28 imports, including eight with an intervening start on an
+unrelated folder. None of those eight intervening scans uploaded a file.
+The three local removals and six cross-folder cases passed.
+
+Both the ordinary and WAL imports preserved the donor and transfer
+history. Each 134,397,952-byte database produced a snapshot of the
+same size. Each first scan uploaded once, followed by one unchanged file
+and no upload on restart. The three interrupted Save positions passed.
+The 287,088,640-byte active database kept all 320,000 rows. Its first,
+download and restart scans took 34.77, 52.06 and 36.06 seconds.
+
+The host matched both result copies and validated the original inputs,
+temporary profile removal, normal shutdown, disk and key destruction
+and removal of the scratch directory. The run took 3,386.5 seconds.
+Separate Windows desktop, installer and rebuild checks remain open.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-ntfs-01/inputs.json` | `c190deccdc9b70b72622ffbd38166cd6ca32f473e1ac97e5a71f3bddf2ed002d` |
+| `win-ntfs-01/installation.json` | `0f194dc9caa0ea56d7a4502c92d94cc3a02fe2b3d0f7e6eaa53bfa8cdc6bcdac` |
+| `win-ntfs-01/native-ntfs-unlink.json` | `594ea8e1deaf9e1547d3f78f5597996ac8b9a420cebf5bafb1d6ebd99457cbd6` |
+
+### Signed profile updates at 00ef48f4
+
+Both private installed profile copies completed all six desktop sessions
+with exit code zero. The direct switch had one mapping in the donor, two
+on the first signed return and three after the next transfer. Updating
+from the older Rust profile produced counts of one, three and four at the
+same points. The Flatpak SHA-256 matched its original build receipt and
+the separately compiled migration helper handled the candidate update.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `signed-direct-01/inputs.json` | `06433329b6e1fa04d765906d9ff7f7239e7c6f3b8c0fee9a52a6ab6b520e1b04` |
+| `signed-direct-01/result.json` | `eb0508e86b56f0ce86ce754d67c98393c13af6750e71354f8e8088305c551051` |
+| `signed-second-01/inputs.json` | `238099743d4155b67cb15c89a18c793e08381797d2190126fcf7f58fcdcef9c2` |
+| `signed-second-01/result.json` | `bfa81285c701dc50a889b5ff69a9d32ccaccc4b44a7fe270040601dd5417d072` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

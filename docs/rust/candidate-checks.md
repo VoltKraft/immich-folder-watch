@@ -3,9 +3,9 @@
 Use the [verified packages at `00ef48f4`](../status.md#private-packages-at-00ef48f4).
 The [installed comparison](../status.md#installed-close-latency-at-00ef48f4)
 passed all eleven limits. The Linux package passed both history sizes and
-all 32 intervening starts. Repeat the [extended NTFS comparison](../status.md#native-windows-x64-at-567c8472),
-the three-folder desktop, paired exchange, independent builds and
-installation checks. Keep the earlier packages as controls for the failures below.
+all 32 intervening starts. The [extended NTFS comparison](../status.md#native-windows-x64-at-00ef48f4)
+passed, including all 28 imports. Continue with the three-folder desktop,
+paired exchange, independent builds and installation checks. Keep the earlier packages as controls for the failures below.
 
 Use `f69ded14` for the [vacant name regression](../status.md#vacant-excluded-name-at-f69ded14).
 In [the 513-row case](../../tools/rust-qa/prototype/active_history_guards.py),
