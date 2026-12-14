@@ -1,27 +1,34 @@
 # Private x64 candidate checks
 
-Use the [four packages at b38fec32](candidate-artifacts.md#reuse-declaration-and-source-credits-at-b38fec32)
+Use the [four packages at 9153d990](candidate-artifacts.md#local-edits-during-album-recovery-at-9153d990)
 for the current run. The older examples below identify their own inputs.
 Keep the earlier results separate and use fresh profiles with the following
 substitutions for this revision.
 
-- On Windows x64, use the [b38fec32 workspace](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49176423225/artifacts/16702931127)
-  with SHA-256 `d321d2d3cd0c5ab012f4f2b6639596e0bc998b179dea4d68c7436e677aa31b91`.
+- On Windows x64, use the [9153d990 workspace](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49180824847/artifacts/16704975345)
+  with SHA-256 `0b4298e4577858da71e0b868ff2cf3e77fe5aaf1846b3b344b15dfaf4265a489`.
   Run both large NTFS imports, the three interrupted Save positions
   and the guided second import with a changed donor.
 - For the [two MSI upgrades](#repeat-the-private-msi-upgrade), use 0.1.4
-  and [0.2.2138](candidate-artifacts.md#keep-interrupted-settings-during-handover-at-1782c07f)
-  in separate guests. Use the 0.2.2155 MSI and portable pair in each.
-  Match the full revision `b38fec328663985b84575b55d61cb08c5c904332`,
-  ProductCode `{74E7DCF7-9402-55BE-A6CF-F7845854B8A3}`, the eleven
+  and [0.2.2155](candidate-artifacts.md#reuse-declaration-and-source-credits-at-b38fec32)
+  in separate guests. Use the 0.2.2162 MSI and portable pair in each.
+  Match the full revision `9153d990cc4868b043839c9288f9c14f4ef56579`,
+  ProductCode `{23526F36-8089-52A7-93A4-5F6FDA90EC58}`, the eleven
   inventoried files and the separate event message DLL against the
-  original 0.2.2155 receipt. Use the [new offline media](../../tools/rust-qa/prototype/msi/offline-msi.md#preparation-at-b38fec32)
+  original 0.2.2162 receipt. Use the [new offline media](../../tools/rust-qa/prototype/msi/offline-msi.md)
   for the independent installer build.
 - On Linux x64, keep `cf96c667` as the older bundle for rollback.
-  Set `newer_bundle` to the verified `b38fec32` Flatpak. Repeat the
+  Set `newer_bundle` to the verified `9153d990` Flatpak. Repeat the
   [combined Save and donor checks](#linux-x64-with-gnome), including
   the first transfer and the next writable start. Match the desktop,
   worker and Job Notebook with their own build receipts.
+
+On both x64 workers, [restore album membership during recovery](../../tools/rust-qa/prototype/README.md#restoring-membership-before-the-local-move).
+Check the conflict on two fresh starts after a same-size edit with the
+original file time. Save the edit outside the mirror and restore the
+original bytes in place. Compare the next two starts with replacement
+by another file containing identical bytes. Keep both mappings and the
+second album copy throughout.
 
 Use the [original archives](candidate-artifacts.md) for each control.
 For a new package compare the program and test input hashes with its

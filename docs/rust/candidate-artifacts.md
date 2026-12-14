@@ -1,5 +1,22 @@
 # Private Rust candidate artifacts
 
+## Local edits during album recovery at `9153d990`
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49180824338)
+and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49180827152)
+passed at `9153d990cc4868b043839c9288f9c14f4ef56579`. All [20 original archives](candidate-9153d990.sha256)
+matched Actions. The x64 MSI ProductCode is `{23526F36-8089-52A7-93A4-5F6FDA90EC58}`.
+Use the [restored membership comparison](../../tools/rust-qa/prototype/README.md#restoring-membership-before-the-local-move)
+with the earlier worker as the control.
+
+| Private package | SHA-256 |
+| --- | --- |
+| Windows x64 portable ZIP | `492fd7b9d23eea8bd2c2c4907a516038f63c73ce2dcfa276499b1c1e8508ea21` |
+| Windows x64 MSI 0.2.2162 | `678141baf7478b1caef8b80355dac2f57f6ab6e4270af1cd9dccd23a426bfe13` |
+| Windows ARM64 MSI 0.2.2162 (experimental) | `32722bd5fac202231f3655c385d233ffc17a71ceb793c41d9cf596505a685bf2` |
+| Linux x64 Flatpak | `01eb578259708fe7aff3339434940bd2a6e0451817f3549c7983d29c3ac2e47e` |
+| Linux ARM64 Flatpak (experimental) | `bbffeed878050a9118d9219a6f506756f54227f8bdbb48dc435bc485dd3ecef6` |
+
 ## REUSE declaration and source credits at `b38fec32`
 
 The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49176426708)

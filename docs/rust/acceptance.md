@@ -19,8 +19,8 @@ establish that the Rust release package built successfully.
 
 | Experimental target | Required build | Rust release evidence |
 | --- | --- | --- |
-| Windows ARM64 | ARM64 MSI | [Private build](candidate-artifacts.md#reuse-declaration-and-source-credits-at-b38fec32) passed at `b38fec32` |
-| Linux ARM64 | aarch64 Flatpak | [Private build](candidate-artifacts.md#reuse-declaration-and-source-credits-at-b38fec32) passed at `b38fec32` |
+| Windows ARM64 | ARM64 MSI | [Private build](candidate-artifacts.md#local-edits-during-album-recovery-at-9153d990) passed at `9153d990` |
+| Linux ARM64 | aarch64 Flatpak | [Private build](candidate-artifacts.md#local-edits-during-album-recovery-at-9153d990) passed at `9153d990` |
 
 Keep ARM64 test failures, unavailable environments and untested behavior
 visible as diagnostics. They do not block release on their own. Never
@@ -31,8 +31,11 @@ remain available for follow-up.
 ## Candidate build evidence
 
 The worker at `9153d990` corrects a [missed edit during album recovery](../status.md#restored-album-membership-and-an-in-place-edit-at-b38fec32).
-The [Windows driver checks](../status.md#windows-test-inputs-at-9153d990)
-passed. Repeat the two-copy comparison on both packaged x64 workers.
+All [four builds](candidate-artifacts.md#local-edits-during-album-recovery-at-9153d990),
+the [Windows driver checks](../status.md#windows-test-inputs-at-9153d990)
+and the [Linux comparison](../status.md#four-private-packages-at-9153d990)
+passed. The two-copy check on NTFS, installation, remaining desktop
+checks, resource budgets and review are open.
 The earlier package results below apply to their original inputs only.
 
 All [four builds at b38fec32](candidate-artifacts.md#reuse-declaration-and-source-credits-at-b38fec32)

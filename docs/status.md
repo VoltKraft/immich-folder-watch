@@ -2,7 +2,7 @@
 
 ## Local candidate verification on 2026-12-13 and 2026-12-14
 
-The [new package revision](#windows-test-inputs-at-9153d990) is
+The [new package revision](#four-private-packages-at-9153d990) is
 `9153d990`. The [previous package](#four-private-packages-at-b38fec32)
 passed the [large import checks](#large-wal-imports-and-writable-returns-at-b38fec32)
 but missed an [edit during album recovery](#restored-album-membership-and-an-in-place-edit-at-b38fec32).
@@ -7612,6 +7612,52 @@ and one tick later. The readers consumed disposable copies.
 | `large-hot-donor-01/result.json` | `b6bb7604a84b2d711cafee3fe39b7a1e3fe37a2906915ea77b790a6d861e6c88` |
 | `large-populated-01/report.json` | `df2e144de3149cc57652ed562db0ea5320cbee1d4de62d774987f240e1cc29db` |
 | `large-return-01/evidence.sha256` | `224ae6f886574c3ffdbaf371c4b13411c910c54b78f90b4626f2b3b6997e9f2e` |
+
+### Four private packages at 9153d990
+
+All [20 archives](rust/candidate-9153d990.sha256) for the
+[four new packages](rust/candidate-artifacts.md#local-edits-during-album-recovery-at-9153d990)
+matched Actions. Both hosted GNOME runs passed. The local font, notice
+and process guard comparisons passed. The reference check matched
+159 files across 116 Cargo entries. The eight inventories reproduced
+39 warnings for 14 duplicate names. These comparisons do not close
+the SPDX review. The two MSI upgrade input pairs and 11 pair tests
+passed, along with 40 workflow and nine reference link tests. The
+first workflow check ran before the new manifest existed. The repeat
+used all 20 recorded digests.
+
+The extracted Linux x64 worker passed the [restored membership trial](../tools/rust-qa/prototype/README.md#restoring-membership-before-the-local-move).
+After an edit that retained length and timestamp, both fresh processes
+reported a conflict. The other album copy and both mappings survived.
+After saving the edit separately and restoring the original in place,
+two more starts passed. Substituting another file with identical bytes
+still raised a conflict. With native watches exhausted, the 257-file
+held-writer case also kept reporting the edit after membership returned.
+All 257 rows survived and the other 256 photos stayed unchanged.
+
+The first 19 private GNOME trials passed. In two separate Ubuntu x64
+guests the original transfer survived forced power loss after import
+and again after transfer. Each third boot saw two unchanged rows and
+no repeat upload. Losing the first response produced two requests for
+one asset. A separate ext4 guest kept the surviving album intact across
+detach and remount (mount IDs 94 and 361), with no remote mutation.
+The loop device and image were removed.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `archives.sha256` | `7e2b3717394c25e40a2460e60079227f980500672cdda858c65e82610d76c56c` |
+| `msi-pair-01.json` | `fd961fd29e3522d884441bef0bc8a4f4dced6229958b46cccefa5346f89aff81` |
+| `package-fonts-01.json` | `38c9210efeae720eb3190e84179974d37b27c4d127e366c94aeaad316cbe20b3` |
+| `notice-files-01.json` | `5052d8bff91d559ee77cc0d3b57bc3aa1fbb0e595b5f6b4828dc95355eaddfef` |
+| `notice-reference-01/matches.json` | `69cb4b69172e1c456d7e4fe9fc8da7810f3d6d80f6ffe6663d862d8580961d33` |
+| `deny-repeat/evidence.sha256` | `3c1b7188f29ab74ad2463e788153941327fedc1c3fca7ace7da521553312dee5` |
+| `guard-relink-01/process-guard.dll` | `4eae4154cf01481a9766a5321586518693f133ecf2b3701dc359f282aa3200fe` |
+| `restored-fixed-01/result.json` | `3e01c52e6ed3328e926ef633a16925290480ba5ed3d2fd7ffc1e7c03897240ed` |
+| `worker-additional-01/fallback/receipts/writer-release.json` | `6186ba2d4ad112d8ab115edea3f10419e57807009bb123022fb509a2f51d19ae` |
+| `gnome-first-01.sha256` | `533988b2c91dc989aabdfc8a4983d82d4b500b0c20c9de62cbd58554ca9da292` |
+| `powercut-ack-01/import-powercut-8komkciu/result.json` | `23baaac83a57bb6f71ae137039d2d3bac57d398aba896f9d6b680b301deec892` |
+| `powercut-lost-01/import-powercut-9mrke4n2/result.json` | `93300b7a68a33158dba2fc3e4c68055d7c9433599af7a2d119a2506fb9044b6a` |
+| `ext4-guest-01/result.json` | `9218e01c8d8f872a5a9391b04cfc2ae41fa2aa9e3036473b676b13f89c111f2b` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
