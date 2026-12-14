@@ -2,9 +2,13 @@
 
 ## Local candidate verification on 2026-12-13 and 2026-12-14
 
-The new package revision is `49418a6f`. The [previous package](#four-private-packages-at-9153d990)
-passed the [large import checks](#large-imports-and-return-copies-at-9153d990)
-but could block an [interrupted first import](#unpublished-first-import-at-9153d990).
+The [current private packages](rust/candidate-artifacts.md#first-login-history-at-a83ecf87)
+use `a83ecf87`. They correct the [login history query](#first-login-history-at-49418a6f)
+after an interrupted first import. The Linux x64 package passed the
+[import and recovery checks](#native-linux-imports-and-private-builds-at-a83ecf87)
+and the [large histories and power interruptions](#large-histories-and-cold-starts-at-a83ecf87).
+The [earlier Windows comparison](#native-windows-guided-imports-at-49418a6f)
+does not cover the new login query.
 See the [current acceptance record](rust/acceptance.md#candidate-build-evidence)
 for outstanding work. The chronological record below keeps older results
 with the packages on which they ran.
@@ -8125,6 +8129,62 @@ preparation.
 | `package-fonts-01.json` | `dbb65f376a6e19c87557227f1e3ee9afcd300a609bd1f4e6a75bf313ce7ff82a` |
 | `notice-files-01.json` | `1b0197a4fcd691fade62434be5dd0000098f00b6af20f52dddbabc049cd425d0` |
 | `msi-control-prep/media-verification.json` | `1085bf1521f6bd41c647e802a5790e1a3ae50bb5d7d11c07a797756eb4e1a87f` |
+
+### Reconstruction and Wayland checks at a83ecf87
+
+The [hosted Windows comparison](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49191110274)
+matched both original images and both compiler receipts byte for byte.
+The [Linux reconstruction retry](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49191110451)
+and [link replay](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49191110357)
+passed. After restricting APT to Ubuntu sources, the new
+[archive job](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49191517846)
+and [link job](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49191517867)
+also passed. All six Linux input and package hashes matched in each
+comparison. The two sets of native provenance, Fiat and assembly
+reports differed only in `linkArchiveSha256`. All twelve regenerated
+sources matched.
+
+Sixteen further Wayland desktop cases passed. A host interruption
+during the permissions read case required a fresh profile for that
+trial. Both folder grants reopened the original host path and uploaded
+the same bytes. With the stock portal's lock error 38, explicit direct
+selection was required. The comparison with working locks retained
+the grant.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `hosted-49191517867/native_provenance.json` | `597bb19472fbf0dbc6dd66672b86ce781c35aa2d4089d11d3d10a314c89bdc4d` |
+| `hosted-49191517867/fiat_sources.json` | `3712e590c0c22559a4349a07843e67bd72c959f5b0fa4d18ab883781e88c752c` |
+| `hosted-49191517867/assembly_regeneration.json` | `30448483f4c9b5358ef7cea7a052aa12fb6b4b053749b2f0064c08ffecd4f5b1` |
+| `gnome-more-01.sha256` | `1cf52cef5c0e9249a93867ea3ca6c00fbec4418f8b8889d9a71555f75706a1c1` |
+| `gnome-grant-stock-01/result.json` | `8c1959187638636d24cb13f4881320140501be8b133af809182d8f7dbb944476` |
+| `gnome-grant-flock-01/result.json` | `212c4a713ff5ac11b5d4ae5ada93148f7d9933da0818486298616ac834e91053` |
+
+### Offline album recovery and notifications at a83ecf87
+
+The new worker passed all 32 offline album membership cases and
+twelve additional worker cases. The stable projections agreed with
+`49418a6f`. Twelve directory flush failures were observed as required.
+In the 257-photo trial the held writer retained the in-place edit
+and original inode. Both evidence directories passed a second
+checksum verification.
+
+All six GNOME notification cases passed, including retention after
+300 seconds. Both private Flatpak writer comparisons passed. The
+stock Documents portal returned lock error 38, while the independent
+lock-capable comparison granted the lock.
+
+At `d1fdd7b9` [CI](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49191630336)
+passed. The [Linux CodeQL job](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49191630305)
+failed, while the Windows job passed. The Linux result remains open.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `offline-membership-01/all-evidence.sha256` | `8ee879e87cbd73079957e5963784e14952f56d6f2b6288324c8ee517850ea510` |
+| `worker-additional-01/all-evidence.sha256` | `72d39d7e5bdcaea1bb9d75871cc08faa4ced2f6872d859b10fd6058038229ce2` |
+| `notifications-01.sha256` | `7d2b20e0ca347606c548c5cba20496b629744570fb945dfbb32d84af5084d201` |
+| `flatpak-writer-stock-01/result.json` | `a0a45cd5ef44b4a8a368243e45eaf10807a5e55c977415bb0244f5b07d7fd0e8` |
+| `flatpak-writer-flock-01/result.json` | `14ab0ca000025af37f26589583bcffae5c591eb81d22d8475f6e503e33d9876b` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
