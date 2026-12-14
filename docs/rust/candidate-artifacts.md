@@ -1,5 +1,23 @@
 # Private Rust candidate artifacts
 
+## ASCII path comparison at `edbe2024`
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49235706885)
+and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49235711135)
+passed at `edbe202430b4232cd4c49c5e3728d214f0820b07`. All [20 original archives](candidate-edbe2024.sha256)
+matched Actions. The x64 MSI ProductCode is `{E7FAC3C6-B74F-58CD-AC36-4417E9F356E1}`.
+Record the [three scan times](../../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md#active-source-history-after-a-filter-change)
+and the [offline edit](../../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md#observe-ntfs-names)
+with this pair.
+
+| Private package | SHA-256 |
+| --- | --- |
+| Windows x64 portable ZIP | `d918586514e710590d6d83719b2814f551db923eb70b815c1dd0a0b8eb2a2075` |
+| Windows x64 MSI 0.2.2197 | `9b109526059c8dfd1eb2c5215cbd59a2e491d0886f4eb2c174f52e83f126ed4c` |
+| Windows ARM64 MSI 0.2.2197 (experimental) | `b8ee0c48f7d8cabe857bc4a8f085cba287c573f515c36bf15ebdc1c7e76d9d3b` |
+| Linux x64 Flatpak | `a36eb62c1d50bfbee1254891045033da1086006e66b06a829423cbc18c88363c` |
+| Linux ARM64 Flatpak (experimental) | `f4cbf7f557ad4fbf3731124a960d3654c168539887e724665364409f2108e535` |
+
 ## Windows album test setup at `01d41985`
 
 The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49222593780)

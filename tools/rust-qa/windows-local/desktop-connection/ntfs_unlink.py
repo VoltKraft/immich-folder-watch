@@ -53,7 +53,11 @@ LINK_TESTS = {
     'publicationPair': (WORKER_BIN, 'legacy_import::tests::'
                         'interrupted_publication_requires_exactly_two_names_of_the_same_object'),
 }
+OFFLINE_EDIT_REVISIONS = {
+    'edbe202430b4232cd4c49c5e3728d214f0820b07',
+}
 INDEXED_MOVE_REVISIONS = {
+    *OFFLINE_EDIT_REVISIONS,
     '01d419856ec34dfb4d6ad291c8882dbc5d7aa67f',
     '0c18cca72fdcdac1ca9908f3b77394f2d7177c62',
 }
@@ -115,7 +119,7 @@ ACTIVE_HISTORY_REVISIONS = {
 }
 ACTIVE_HISTORY_INPUTS = {
     'active_history_guards.py': 'ac2cc592c18e6c93ce7071ec14e5759a9b10784365a34cfb6f46c655e7cca610',
-    'large_active_history.py': '9ba3f3aec40dc29cd2ae45f04cf5dd168711c06154c901cf4c1320af11ebd395',
+    'large_active_history.py': '6f8120e5d1e8d0e72b5b4d29a96131b18960a5a96c74a7ca83777328bbfe3526',
     'large_sync_inventory.py': '948c0f65cd62512bc5df8575313262351d1788fa3104da5a494e68978f5c6f71',
     'sync_flow.py': '72d7a41a92a35881022b5d338589caae02d13292e4cb3a9d52f72b9fcd568bc9',
     'upload_new_stop.py': '66488c2da4d087b0cbad2968a86964607c30e104b733cb6a3c5a287099dbe84b',
@@ -387,6 +391,22 @@ def verify_album(case, record, worker):
         raise ValueError('Missing comparison of the edited file with its original.')
 
 
+def verify_offline_edit(record):
+    """Distinguish a confirmed content mismatch from a missing unlink observation."""
+    data = b'synthetic original photo-256'
+    edit = record['restoredLocalEdit']
+    observations = edit.get('observations')
+    if (record.get('windowsWorkerHandle', {}).get('beforeOfflineUnlink', {}).get('workerHoldsFile') is not True
+            or edit.get('reopenedUnchanged') != 257 or edit.get('reopenedPages', 0) < 1
+            or edit.get('originalSha256') != hashlib.sha256(data).hexdigest()
+            or edit.get('offlineEditSha256') != hashlib.sha256(b'X' * len(data)).hexdigest()
+            or edit.get('originalsThroughStop') != ['photo-256']
+            or not observations or observations[-1]['pages'] < 3
+            or not any(r['originals'] == 1 and r['failed'] == 1
+                       and any('restored local file differs' in e for e in r['errors']) for r in observations)):
+        raise ValueError('Incomplete offline edit comparison.')
+
+
 def verify_restored_album(result, worker):
     cases = result['cases']
     if (result['workerSha256'] != worker or result['control'] is not False
@@ -475,6 +495,8 @@ def verify(inputs, report):
     verify_names(report['names'], alignment54=inputs['unlinkWorkspace'].get('alignment54', False))
     for case in CASES:
         verify_album(case, report['albums'][case], inputs['files']['app/'+WORKER])
+    if inputs['revision'] in OFFLINE_EDIT_REVISIONS:
+        verify_offline_edit(report['albums']['offlineEdit'])
     if 'transferSha256' in workspace or 'ntfs_transfers.py' in inputs['files'] or 'transfers' in report:
         runpy.run_path(str(HERE/'ntfs_transfers.py'))['verify'](
             report['transfers'], inputs['files']['app/'+WORKER], inputs['revision'],

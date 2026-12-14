@@ -498,6 +498,32 @@ a 160 MiB result volume without starting Windows. See `compiler-kit-01.json`,
 `candidate-media/prepare-01/preparation.json` under
 `artifacts/rust/prototype/01d4198/offline/windows-current`.
 
+At `edbe2024`, all nine files in the
+[Windows compiler archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49235706885/artifacts/16727567931)
+matched the corresponding compiler ZIP and payload files. The host
+replay restored 475 crate archives. The `credit-edbe2024-01` inventory and
+x64 features matched the Git review. The source checks covered the
+half declaration, 13 upstream citations, 15 Windows notices and 53
+excerpts from 81 ranges in 69 files across 30 compiled crates.
+The separate zbus-lockstep README acknowledgement changed the combined
+inventory to `c6221a5bde3bd8dd3794a5fa9ab57f8ff1e6b3651339efb49c5276490feec04f`.
+Both Linux portable packages retained the 128-byte acknowledgement
+and the 16-byte terms. Neither Windows portable package included the
+crate or acknowledgement. The x64 Windows feature file was unchanged.
+These byte checks leave the historical grant open. The `01d41985` disc
+keeps the original drivers from `5399dd97`.
+
+Both 1,225,830,400-byte compiler discs matched SHA-256
+`1815847704f34f96e066b84196b24b4504819ca35b0c9492b91575925626e645`.
+Their `files/inputs.json` files matched
+`cbe4d7f51ff5c5b4fe9c7a0ba7588521416b6e6e0d92fdd05d308efaaa0d3bda`.
+All 78 host tests passed, including seven MSI readback tests.
+The supervisor checked the installation ISO and prepared a seed and
+a 160 MiB result volume without starting Windows. See `compiler-kit-01.json`,
+`upstream-checks.json`, `media-comparison.json`, `zbus-portable-01.json`
+and `candidate-media/prepare-01/preparation.json` under
+`artifacts/rust/prototype/edbe202/offline/windows-current`.
+
 The `c4612411` discs use the drivers at
 `a3326b356d98a70796e03bc98aa1f1704d370907`. All four files in both
 staging directories matched those Git objects. The compiler discs
@@ -541,7 +567,7 @@ before adding a candidate. Use a fresh destination.
 set -euo pipefail
 umask 077
 qa=tools/rust-qa/prototype/offline/windows
-revision=01d419856ec34dfb4d6ad291c8882dbc5d7aa67f
+revision=edbe202430b4232cd4c49c5e3728d214f0820b07
 download=artifacts/rust/prototype/$revision/local-1214
 base=artifacts/rust/prototype/${revision:0:7}/offline/windows-current
 export PATH="$PWD/artifacts/rust/toolchain/bin:$PATH" CARGO_NET_OFFLINE=true
@@ -611,6 +637,8 @@ case "$revision" in
   d1ef8a39f8e51c0bc53666b2eacb09e37447d722|0b717dbc23217861094403bd0d29c20d08ca4e2e|\
   0c18cca72fdcdac1ca9908f3b77394f2d7177c62|01d419856ec34dfb4d6ad291c8882dbc5d7aa67f)
     review=artifacts/rust/combined-profile/runs/reuse-1214-05 ;;
+  edbe202430b4232cd4c49c5e3728d214f0820b07)
+    review=artifacts/rust/combined-profile/runs/credit-edbe2024-01 ;;
 esac
 media=$base/candidate-media
 python3 -B "$qa/guest_media.py" --revision "$revision" --tools-from "$tools" \

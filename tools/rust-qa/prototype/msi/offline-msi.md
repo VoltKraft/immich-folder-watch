@@ -77,6 +77,7 @@ receipt, DLL and assembly checks. A native guest run is still required.
 | `0b717dbc23217861094403bd0d29c20d08ca4e2e` | 0.2.2187 | [49214251320](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49214251320) | `local-1214/checks/msi-control-prep` and `msi-control-prep-02` |
 | `0c18cca72fdcdac1ca9908f3b77394f2d7177c62` | 0.2.2189 | [49219571881](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49219571881) | `local-1214/checks/msi-control-prep` and `msi-control-prep-02` |
 | `01d419856ec34dfb4d6ad291c8882dbc5d7aa67f` | 0.2.2190 | [49222593780](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49222593780) | `local-1214/checks/msi-control-prep` and `msi-control-prep-02` |
+| `edbe202430b4232cd4c49c5e3728d214f0820b07` | 0.2.2197 | [49235706885](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49235706885) | `local-1214/checks/msi-control-prep` and `msi-control-prep-02` |
 
 All controls use the same verified PowerShell bootstrap. The first two predate the
 independent event message comparison and reuse the original message DLL.
@@ -686,6 +687,33 @@ a separate Windows x64 guest.
 | Expected `build.json` | `067434adee35927156f2b452d966bf744efb74ca188d462e179c67928b3e175f` |
 | Expected `prototype.msi` | `ca0b2e8d84886c86623f3b89a1afea90d052b1500c26a166a339c48654404c37` |
 
+### Preparation at edbe2024
+
+The six payload, link and private installer archives from `49235706885`
+matched `local-1214/verified.json`. Both x64 and experimental ARM64
+retained the original MSI and `build.json` from their link jobs.
+Each x64 preparation restored 2,197 first-parent commits and matched
+the original packaging recipe. Both 544,649,216-byte discs and all
+eleven files extracted from each matched byte for byte. The 0.2.2190
+control keeps the Python driver from `5399dd97`.
+
+All 16 MSI host tests and seven supervisor readback tests passed.
+The supervisor verified the installation ISO and input DVD and prepared
+the seed and 160 MiB result volume. The receipt in
+`msi-control-prep/supervisor/preparation.json` records `guestStarted: false`.
+The expected outputs below come from Actions. Native assembly requires
+a separate Windows x64 guest.
+
+| 0.2.2197 input or expected output | SHA-256 |
+| --- | --- |
+| `archive-verification.json` | `5b8f9825a2a221b54440a874544afc9746f51aa0321f2538071f252978ee85ce` |
+| `media-verification.json` | `d6da3075def82fc0b09d0430bbedf5a46b7a585b677f43e5c31cb8097eb41f7b` |
+| `msi-inputs.iso` | `3f9b7882ef08de08032e8a70014fa17a1180e69aa0137bd7a04eab788d7a5b8c` |
+| `files/inputs.json` | `f1202f6814fa14e01b6c8edad91e37b3ed90a67984338a99340380a8edb639a5` |
+| `files/offline_msi.py` | `fd7001e659f5cd5b14c6b8a62ddd760390ebde1014a15e1076bf377654dddb69` |
+| Expected `build.json` | `346854f4e55842092d9453bf3d01008829426ab96a0d7ee4be6ee64be396a655` |
+| Expected `prototype.msi` | `9b109526059c8dfd1eb2c5215cbd59a2e491d0886f4eb2c174f52e83f126ed4c` |
+
 ## Prepare on Linux
 
 Run in the complete local repository. Supply the original WiX SDK NuGet
@@ -697,7 +725,7 @@ tools, libraries and full repository history.
 ```sh
 set -eu
 umask 077
-revision=01d419856ec34dfb4d6ad291c8882dbc5d7aa67f
+revision=edbe202430b4232cd4c49c5e3728d214f0820b07
 inputs=artifacts/rust/prototype/$revision/local-1214
 compiler=artifacts/rust/prototype/170eb55/offline/windows-current/guest-media/files
 qa=tools/rust-qa/prototype/msi
@@ -746,7 +774,7 @@ its own reviewed pins.
 ```sh
 set -eu
 umask 077
-revision=01d419856ec34dfb4d6ad291c8882dbc5d7aa67f
+revision=edbe202430b4232cd4c49c5e3728d214f0820b07
 inputs=artifacts/rust/prototype/$revision/local-1214
 media="$inputs/checks/msi-control-prep"
 supervisor=tools/rust-qa/prototype/offline/windows/guest_vm.py

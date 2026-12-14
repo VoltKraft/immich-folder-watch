@@ -91,6 +91,15 @@ def synthetic_result(*, guards=False):
                             restoredLocalEdit=dict(postRemovalOriginalsRead=[asset]),
                             cancelledDisposition=dict(whilePending=dict(pageTwoRequests=3, mutations=[], row=before.copy()),
                                                       survivingOriginalSha256=original))
+    offline = albums['offlineEdit']
+    content = b'synthetic original photo-256'
+    offline['windowsWorkerHandle']['beforeOfflineUnlink'] = dict(workerHoldsFile=True)
+    offline['restoredLocalEdit'].update(
+        originalSha256=hashlib.sha256(content).hexdigest(),
+        offlineEditSha256=hashlib.sha256(b'X' * len(content)).hexdigest(),
+        reopenedUnchanged=257, reopenedPages=1, originalsThroughStop=['photo-256'],
+        observations=[dict(pages=2, originals=1, failed=1, errors=['restored local file differs']),
+                      dict(pages=3, originals=1, failed=1, errors=['local absence was not observed'])])
     albums['delayed']['settledBeforeMove'] = {'failed': 0}
     report = dict(architecture='AMD64', standardUser=True, sourceRevision=REVISION, packageSha256=inputs['packageSha256'],
                   unlinkWorkspace=inputs['unlinkWorkspace'], sha256=pair, temporaryProfilesRemoved=True,
@@ -130,6 +139,7 @@ def active_history_result(worker, revision):
     result = {}
     for name, count in (('boundary', 100_001), ('wide', 99_999), ('large', 320_000)):
         result[name] = dict(workerSha256=worker, sourceRevision=revision, previous=False, historyPreserved=True,
+                            scanElapsedNs=dict(firstScan=100, download=300, reopened=200),
                             historyRows=count, historyTextBytes=count*710, databaseBytes=count*1250,
                             historySha256='3'*64, uploadSha256=active.UPLOAD, downloadSha256=active.DOWNLOAD,
                             selectedIds=['local-id', 'remote-id'], clock=clock, firstScan=scan(up=1),
@@ -398,6 +408,23 @@ class Unlink(unittest.TestCase):
                     self.assertNotIn('restartSha256', receipt)
                     self.assertNotIn('ntfs_restart.py', files)
 
+    def test_offline_edit_needs_the_live_handle_and_first_mismatch_report(self):
+        self.assertIn('edbe202430b4232cd4c49c5e3728d214f0820b07', trial.OFFLINE_EDIT_REVISIONS)
+        self.assertLessEqual(trial.OFFLINE_EDIT_REVISIONS, trial.INDEXED_MOVE_REVISIONS)
+        for change in (
+            lambda x: x['windowsWorkerHandle'].pop('beforeOfflineUnlink'),
+            lambda x: x['restoredLocalEdit'].update(reopenedUnchanged=256),
+            lambda x: x['restoredLocalEdit'].update(offlineEditSha256='0'*64),
+            lambda x: x['restoredLocalEdit']['observations'].pop(0),
+            lambda x: x['restoredLocalEdit']['observations'].pop(),
+            lambda x: x['restoredLocalEdit']['originalsThroughStop'].append('photo-256'),
+        ):
+            record = synthetic_result()[2]['albums']['offlineEdit']
+            trial.verify_offline_edit(record)
+            change(record)
+            with self.assertRaisesRegex(ValueError, 'offline edit'):
+                trial.verify_offline_edit(record)
+
     def test_changed_save_revisions_require_both_large_imports_and_link_recovery(self):
         self.assertIn('01d419856ec34dfb4d6ad291c8882dbc5d7aa67f', trial.INDEXED_MOVE_REVISIONS)
         self.assertIn('0c18cca72fdcdac1ca9908f3b77394f2d7177c62', trial.INDEXED_MOVE_REVISIONS)
@@ -614,6 +641,10 @@ class Unlink(unittest.TestCase):
             lambda x: x['large'].update(databaseBytes=128*1024**2),
             lambda x: x['large'].update(workerSha256='1'*64),
             lambda x: x['wide'].update(historyPreserved=False),
+            lambda x: x['wide'].pop('scanElapsedNs'),
+            lambda x: x['large']['scanElapsedNs'].pop('reopened'),
+            lambda x: x['large']['scanElapsedNs'].update(download=True),
+            lambda x: x['boundary']['scanElapsedNs'].update(firstScan=0),
             lambda x: x['boundary']['reopened'].update(uploaded=1),
             lambda x: x['large']['reopened'].update(lastSuccessfulSync=None),
             lambda x: x['guards']['results']['tombstone']['heldScans'].pop(),

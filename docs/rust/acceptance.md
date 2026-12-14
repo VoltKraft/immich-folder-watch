@@ -19,8 +19,8 @@ establish that the Rust release package built successfully.
 
 | Experimental target | Required build | Rust release evidence |
 | --- | --- | --- |
-| Windows ARM64 | ARM64 MSI | [Private build](candidate-artifacts.md#windows-album-test-setup-at-01d41985) passed at `01d41985` |
-| Linux ARM64 | aarch64 Flatpak | [Private build](candidate-artifacts.md#windows-album-test-setup-at-01d41985) passed at `01d41985` |
+| Windows ARM64 | ARM64 MSI | [Private build](candidate-artifacts.md#ascii-path-comparison-at-edbe2024) passed at `edbe2024` |
+| Linux ARM64 | aarch64 Flatpak | [Private build](candidate-artifacts.md#ascii-path-comparison-at-edbe2024) passed at `edbe2024` |
 
 Keep ARM64 test failures, unavailable environments and untested behavior
 visible as diagnostics. They do not block release on their own. Never
@@ -29,6 +29,15 @@ native acceptance. The [Windows ARM64 observations](#deferred-windows-arm64-test
 remain available for follow-up.
 
 ## Candidate build evidence
+
+At `edbe2024`, [both MSI and both Flatpak builds](candidate-artifacts.md#ascii-path-comparison-at-edbe2024)
+passed. The x64 MSI version is 0.2.2197. Linux x64 passed the
+[active histories](../status.md#linux-history-and-offline-edits-at-edbe2024),
+[recovery](../status.md#native-imports-and-desktop-checks-at-edbe2024)
+and [large folder checks](../status.md#linux-transfer-and-large-folder-checks-at-edbe2024).
+The [component timing](../status.md#path-comparison-cost-after-the-ntfs-timeout)
+needs a native Windows comparison with the same scan deadline.
+Keep the [remaining trials](candidate-checks.md) open.
 
 At `01d41985`, [both MSI and both Flatpak builds](candidate-artifacts.md#windows-album-test-setup-at-01d41985)
 passed. The x64 MSI version is 0.2.2190. The [hosted reconstructions](../status.md#reconstruction-of-01d41985)
@@ -43,7 +52,8 @@ passed the update and rollback trials. All [six GNOME handovers](../status.md#si
 passed with the same worker. The [first NTFS run](../status.md#first-ntfs-run-at-01d41985)
 failed on a 180-second timeout during the 320,000-row active scan.
 Both large imports and the immediate second rename passed their
-individual checks. Keep the Windows, performance and remaining
+individual checks. The [second NTFS run](../status.md#second-ntfs-run-at-01d41985) passed
+the active scan but failed the offline edit check. Keep the Windows, performance and remaining
 [native checks](candidate-checks.md) open.
 
 At `0c18cca7`, [both MSI and both Flatpak builds](candidate-artifacts.md#album-ownership-after-blocked-moves-at-0c18cca7)

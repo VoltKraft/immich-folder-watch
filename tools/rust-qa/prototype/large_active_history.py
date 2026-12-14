@@ -7,8 +7,10 @@ import os
 from pathlib import Path
 import shutil
 import sqlite3
+import subprocess
 import sys
 import tempfile
+from time import perf_counter_ns
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -82,6 +84,18 @@ def history(database, count, scope):
             return digest.hexdigest(), selected, clock
 
 
+def timed_scan(session, timings, stage):
+    """Include process startup and JSON readback, retaining the existing worker deadline."""
+    start = perf_counter_ns()
+    try:
+        result = session.call('scan')
+    except subprocess.TimeoutExpired as error:
+        elapsed = (perf_counter_ns() - start) // 1_000_000
+        raise TimeoutError(f'{stage} scan timed out at {elapsed} ms, completed scans (ns) {timings}') from error
+    timings[stage] = perf_counter_ns() - start
+    return result
+
+
 def trial(worker, home, count, previous):
     """Use a fresh worker process for every scan, including the final quiet restart."""
     media = home/'mirror'
@@ -107,7 +121,8 @@ def trial(worker, home, count, previous):
         assert count != LARGE or size > 128*1024**2
         local.write_bytes(mirror.LOCAL)
         local_id = local.stat().st_ino
-        code, first = session.call('scan')
+        timings = {}
+        code, first = timed_scan(session, timings, 'firstScan')
         result = dict(historyRows=count, historyTextBytes=text_bytes, historySha256=before[0],
                       databaseBytes=size, firstScan=first)
         if previous:
@@ -121,7 +136,7 @@ def trial(worker, home, count, previous):
             assert peer.uploads == [mirror.LOCAL] and not peer.originals
             mirror.check_peer(peer)
             mirror.published(peer)
-            code, incoming = session.call('scan')
+            code, incoming = timed_scan(session, timings, 'download')
             assert code == 0 and incoming['downloaded'] == 1 and not incoming['failed'], incoming
             remote_id = remote.stat().st_ino
             established = history(database, count, scope)
@@ -129,7 +144,7 @@ def trial(worker, home, count, previous):
             assert digest == before[0] and clock[2] == incoming['lastSuccessfulSync'] > before[2][2]
             assert [(r[4], r[6], r[7], r[10], r[11]) for r in selected] == [
                 ('local.jpg', 'local-id', 'Summer', 0, 0), ('remote.jpg', 'remote-id', 'Summer', 1, 0)]
-            code, reopened = session.call('scan')
+            code, reopened = timed_scan(session, timings, 'reopened')
             assert code == 0 and reopened['unchanged'] == 2, reopened
             assert not any(reopened[k] for k in ('uploaded', 'downloaded', 'failed', 'pending')), reopened
             assert history(database, count, scope) == established
@@ -142,7 +157,7 @@ def trial(worker, home, count, previous):
         assert local.stat().st_ino == local_id and local.read_bytes() == mirror.LOCAL
         assert all(peer.assets[k] == v and not v['trashed'] for k, v in existing.items())
         assert not (peer.creates or peer.renames or peer.removals or peer.trash or peer.delete_attempts)
-        return dict(result, historyPreserved=True)
+        return dict(result, historyPreserved=True, scanElapsedNs=timings)
 
 
 if __name__ == '__main__':

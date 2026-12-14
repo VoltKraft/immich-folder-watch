@@ -56,6 +56,10 @@ def verify_history(row, name, count, revision):
             or row['clock'] != row['reopened']['lastSuccessfulSync']
             or datetime.fromisoformat(row['clock']).tzinfo is None):
         raise ValueError('Different active history, transfer or clock in ' + name)
+    timings = row.get('scanElapsedNs')
+    if (not isinstance(timings, dict) or set(timings) != {'firstScan', 'download', 'reopened'}
+            or any(type(t) is not int or t <= 0 for t in timings.values())):
+        raise ValueError('Missing or inconsistent active history timings in ' + name)
     check_scan(row['firstScan'], upload=1)
     check_scan(row['download'], download=1)
     check_scan(row['reopened'], unchanged=2)

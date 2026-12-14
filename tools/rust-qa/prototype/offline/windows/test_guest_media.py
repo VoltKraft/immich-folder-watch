@@ -126,6 +126,8 @@ class LocalCompilerMediaTests(unittest.TestCase):
                 '92fb5f5915e4ee9ecd7aff83c3a911b849fb2fdbe8956389ef41eca2586e2ab2',
             '0c18cca72fdcdac1ca9908f3b77394f2d7177c62':
                 '05b6e88a2b182cece57321a14c300438f3f672422dabe951ae32d18f576c45f3',
+            '01d419856ec34dfb4d6ad291c8882dbc5d7aa67f':
+                '4e46dfc2e00aea1073f80afccb583775b17ac224747205d1693de570d52227c4',
         }
         for revision, expected in controls.items():
             with self.subTest(revision=revision), tempfile.TemporaryDirectory() as name:
@@ -200,6 +202,13 @@ class LocalCompilerMediaTests(unittest.TestCase):
                 previous = current
         for revision in ('600e58ab6a2d083fbb72faaf840f9a3d32cbd976', '1782c07f84f89d880aa7639234373b7d5db6f225'):
             self.assertEqual(guest_media.review_inputs(revision), previous)
+
+    def test_zbus_acknowledgement_changes_the_combined_inventory_but_not_windows_features(self):
+        previous = guest_media.review_inputs('01d419856ec34dfb4d6ad291c8882dbc5d7aa67f')
+        current = guest_media.review_inputs('edbe202430b4232cd4c49c5e3728d214f0820b07')
+        expected = 'c6221a5bde3bd8dd3794a5fa9ab57f8ff1e6b3651339efb49c5276490feec04f'
+        self.assertEqual(current, {**previous, 'inventory.json': expected})
+        self.assertNotEqual(current['inventory.json'], previous['inventory.json'])
 
     def test_reuse_declaration_changes_only_the_new_disc_inventory(self):
         previous = guest_media.review_inputs('1782c07f84f89d880aa7639234373b7d5db6f225')

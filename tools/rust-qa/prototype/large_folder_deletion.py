@@ -86,14 +86,22 @@ def trial(worker, area, peer, expect_preserved, delete_after_move=False, replace
             return album.watch['wait_report'](reports, lambda r: not r['failed'] and not r['pending']
                                                and len(rows(profile)) == count, timeout=240)
 
-        def observe_pages(count=3):
+        def observe_pages(count=3, observations=None):
             start = len(peer.pages)
-            report = album.watch['wait_report'](reports, lambda r: peer.pages[start:].count(page_two) >= count,
-                                               timeout=120)
+
+            def observed(report):
+                pages = peer.pages[start:].count(page_two)
+                if observations is not None:
+                    observations.append(dict(pages=pages, originals=len(peer.originals)-read_from,
+                                             pending=report['pending'], failed=report['failed'],
+                                             errors=report['errors']))
+                return pages >= count
+
+            report = album.watch['wait_report'](reports, observed, timeout=120)
             return {key: report[key] for key in ('uploaded', 'downloaded', 'unchanged', 'pending', 'failed', 'errors')}
 
         def observe_worker_handle(stage):
-            if sys.platform == 'win32' and (delete_after_move or cancel_disposition):
+            if sys.platform == 'win32' and (delete_after_move or cancel_disposition or restored_content):
                 from windows_delete_name import worker_handle
                 try:
                     observation = worker_handle(path, proc.pid)
@@ -147,15 +155,20 @@ def trial(worker, area, peer, expect_preserved, delete_after_move=False, replace
             os.utime(path, ns=(before.st_atime_ns, before.st_mtime_ns))
             changed_digest = hashlib.sha256(path.read_bytes()).hexdigest()
             assert old_digest != changed_digest and path.stat().st_mtime_ns == before.st_mtime_ns
+            page_start = len(peer.pages)
             proc, reports = watch()
-            ready(album.BASE_COUNT + 1)
+            reopened = ready(album.BASE_COUNT + 1)
+            observe_worker_handle('beforeOfflineUnlink')
             assert rows(profile) == initial and not peer.mutations
             restored_held = album.media_handles(proc.pid, media)
             if restored_held is not None:
                 assert path.name not in restored_held and len(restored_held) == album.BASE_COUNT
             read_from = len(peer.originals)
             path.unlink()
-            evidence['restoredLocalEdit'] = {'originalSha256': old_digest, 'offlineEditSha256': changed_digest}
+            evidence['restoredLocalEdit'] = dict(originalSha256=old_digest, offlineEditSha256=changed_digest,
+                                                 reopenedUnchanged=reopened['unchanged'],
+                                                 reopenedPages=peer.pages[page_start:].count(page_two),
+                                                 observations=[])
         elif replace_before_move:
             # Keep Immich unavailable across a removal and local restore. Reconnection
             # must not apply that earlier removal after the independent copy is moved.
@@ -212,7 +225,7 @@ def trial(worker, area, peer, expect_preserved, delete_after_move=False, replace
             evidence['unlinkedOutside'] = True
         else:
             path.unlink()
-        report = observe_pages()
+        report = observe_pages(observations=evidence['restoredLocalEdit']['observations'] if restored_content else None)
         if restored_content:
             evidence['restoredLocalEdit']['postRemovalOriginalsRead'] = peer.originals[read_from:]
         if replace_before_move:
@@ -227,6 +240,8 @@ def trial(worker, area, peer, expect_preserved, delete_after_move=False, replace
                 assert not record['trashed'] and (media / record['name']).read_bytes() == record['bytes']
         evidence['unaffectedOriginals'] = len(after) - 1
         assert album.watch['stop'](proc) == 0
+        if restored_content:
+            evidence['restoredLocalEdit']['originalsThroughStop'] = peer.originals[read_from:]
         assert album.flow['KEY'] not in proc.stderr.read()
         assert rows(profile) == after and peer.mutations == evidence['mutations']
     status, restart = call('scan', allowed=(0, 1))
@@ -277,7 +292,13 @@ def main():
     if preserve:
         assert not result['trashed'] and not result['mutations'] and result['before'] == result['after']
         if args.restored_content_guard and not args.expect_preserved:
-            assert result['restoredLocalEdit']['postRemovalOriginalsRead'] == [result['asset']]
+            edit = result['restoredLocalEdit']
+            assert edit['postRemovalOriginalsRead'] == edit['originalsThroughStop'] == [result['asset']]
+            assert edit['reopenedUnchanged'] == album.BASE_COUNT + 1 and edit['reopenedPages'] >= 1
+            assert any(r['originals'] == 1 and any('restored local file differs' in e for e in r['errors'])
+                       for r in edit['observations'])
+            if sys.platform == 'win32':
+                assert result['windowsWorkerHandle']['beforeOfflineUnlink']['workerHoldsFile'] is True
         if args.windows_cancel_disposition_guard:
             during = result['cancelledDisposition']['whilePending']
             assert during['pageTwoRequests'] >= 3 and not during['mutations'] and during['row'] == result['before']

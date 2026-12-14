@@ -63,6 +63,15 @@ respectively. Require unchanged excluded rows and row IDs, one upload,
 one download, both original digests, the same account clock and two
 unchanged photos after restart.
 
+Compare the three `scanElapsedNs` values separately for each history.
+They cover starting the worker through decoding its response. Seeding,
+database copies, integrity checks and digest comparisons run outside
+these intervals. A worker timeout still fails the trial at the same
+180-second subprocess deadline and reports the affected scan and any
+earlier durations. Keep the 480-second limit for the full case. For
+older reports without timings use the verifier at their recorded QA
+revision. Do not infer scan times from the total guest lifetime.
+
 In `guards`, check the unexpired tombstone twice, then the download
 after expiry. Verify an ambiguous deletion sends no trash request.
 The malformed timestamp on row 513 must block both transfers until
@@ -247,6 +256,14 @@ an independent replacement, an offline edit, and cancellation of a pending
 deletion on the first and 257th photos. Check that the worker holds the
 new download immediately. Only confirmed final removal should cause one
 recoverable trash request. Check the same mappings again after restart.
+
+For `edbe2024` check the offline edit at first completion after restart.
+Require all 257 unchanged entries and a page-two request. Query the
+watcher's open handle on the edited photo before removing its last name.
+Read the reports through three further page-two requests. Identify the
+initial content mismatch and exactly one request for `photo-256` through
+Stop. The worker discards the observation after a mismatch. A later
+report of unobserved absence alone cannot establish that the comparison ran.
 
 ## Keep private profiles out of media cleanup
 

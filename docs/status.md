@@ -2,7 +2,16 @@
 
 ## Local candidate verification on 2026-12-13 and 2026-12-14
 
-The [current private packages](rust/candidate-artifacts.md#windows-album-test-setup-at-01d41985)
+The [current private packages](rust/candidate-artifacts.md#ascii-path-comparison-at-edbe2024)
+use `edbe2024`. All [four builds](#private-packages-at-edbe2024) passed.
+Linux x64 passed the [active history and offline edits](#linux-history-and-offline-edits-at-edbe2024),
+[imports and recovery](#native-imports-and-desktop-checks-at-edbe2024)
+and [large folder tests](#linux-transfer-and-large-folder-checks-at-edbe2024).
+The [native checks](rust/candidate-checks.md) still include the three
+NTFS scan times and the offline edit with a held file.
+See the [comparison with the previous implementation](#path-comparison-cost-after-the-ntfs-timeout).
+
+The [previous private packages](rust/candidate-artifacts.md#windows-album-test-setup-at-01d41985)
 use `01d41985`. All [four builds](#private-packages-at-01d41985) passed.
 Linux x64 passed the [album moves](#native-linux-album-moves-at-01d41985),
 [active imports](#large-active-imports-and-donor-changes-at-01d41985),
@@ -13,8 +22,8 @@ passed the update and rollback trials. The [six signed handovers](#signed-gnome-
 and [native GNOME transfers](#native-gnome-transfers-at-01d41985)
 also passed. The [first Windows x64 run](#first-ntfs-run-at-01d41985)
 confirmed the second immediate rename but timed out on the 320,000-row
-active scan. Repeat the [native checks](rust/candidate-checks.md)
-without extending the scan deadline.
+active scan. The [second Windows run](#second-ntfs-run-at-01d41985) passed
+that case but missed the original read after an offline edit.
 The [preceding packages](#package-checks-at-0c18cca7) exposed a test setup error on Windows.
 
 The [Linux x64 package at d1ef8a39](rust/candidate-artifacts.md#album-rename-conflicts-at-d1ef8a39)
@@ -10098,6 +10107,180 @@ ledger and the separate QA excerpt. The projected inventory file digest
 is `c6221a5bde3bd8dd3794a5fa9ab57f8ff1e6b3651339efb49c5276490feec04f`.
 Verify this against the rebuilt inventory and actual installed payloads.
 The historical grant and the outstanding Cargo conclusions remain open.
+
+### Second NTFS run at 01d41985
+
+**Failed on a different case.** The 4,096 MiB guest used the same
+worker, workspace, staged file hashes and deadlines as the first run.
+All five active histories passed separate validation, including the
+287,088,640-byte database with 320,000 mappings. The first upload,
+download, second opening and full history digest passed. The two
+134,397,952-byte imports, three interrupted saves, 15 exact tests,
+eight transfer groups, eleven album history cases, restored album
+and six other unlink cases also passed their individual checks. Four
+populated directory moves used the parked comparison after a refusal.
+The two guest runs cannot isolate the cause of the earlier timeout.
+
+Only `offlineEdit` failed. After removal of the locally edited 257th
+photo the peer recorded no original read, where one was required.
+There were no mutations, the remote original survived and the saved
+mapping stayed unchanged. The last report and the cold restart both
+reported an unobserved absence. The first guest recorded one read
+with the same final diagnostics. The previous observer did not retain
+the earlier scan reports or the identity of the process holding that
+file after reopening. Keep the failed result and require the open
+handle, first mismatch and one read through Stop on the next guest.
+
+Shutdown was acknowledged and the encrypted disk, key and guest
+scratch area were removed after 2,138 seconds. The Linux package
+passed three instrumented controls at 0, 0.25 and 2.1 seconds between
+the ready report and removal. Three further Linux runs with the new
+observer each recorded the content mismatch before the later absence
+diagnostic. These checks do not establish the Windows cause.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-ntfs-02/inputs.json` | `c633cdae3d4cafc90af288d13d33036ee8f60bffc54eadb60e33d8e33ddf5b95` |
+| `win-ntfs-02/native-ntfs-unlink.json` | `c45bdf5af9615df6ef4b3b9c2b8697052709d5373a8527c9c58c60a2fe967563` |
+| `win-ntfs-02/installation.json` | `4a00e5c81f2046325113b1deebced7ea640a1263470d54d8b517cd70a54df8dd` |
+| `offline-edit-probe-01/evidence.sha256` | `a494587a01e6e38bd206ea45bb36dc28efd14b84a7d1be8607cad3417e743dee` |
+| `offline-edit-01/evidence.sha256` | `a90e165f80d09485675532b3b3908732d4c8f86aa8993c8db9bab43456bd0878` |
+
+### Reference tables and Windows compiler inputs at edbe2024
+
+The [path comparison](#path-comparison-cost-after-the-ntfs-timeout)
+is in `edbe202430b4232cd4c49c5e3728d214f0820b07`. The two additional
+unit tests cover a complete ASCII table, partial and custom tables,
+mixed Unicode and the scalar UTF-16 reader for each included map.
+The independent identity review found no change to mapping semantics.
+The Linux workspace passed 501 tests, 75 additional filesystem cases
+under the isolated UID, trusted and untrusted TLS, formatting and Clippy.
+The Windows metadata build and Clippy passed without a runtime claim.
+
+The full combined resolver reproduced the projected inventory file
+at `c6221a5bde3bd8dd3794a5fa9ab57f8ff1e6b3651339efb49c5276490feec04f`.
+The [x64 compiler](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49235705432/job/151469936749)
+and [experimental ARM64 comparison](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49235705414/job/151469935983)
+refused `project-sources.json` in the separate ordinary editor checks.
+Two native Linux resolutions reproduced the same selection receipt,
+`5a4a3474944326b9034609225570cde4314d02dac45d8e944b8add48637c879c`.
+Compared with `58faa820`, all three project file lists differed only
+in `rust/crates/ifw-legacy/src/casing.rs`. Both versions matched Git.
+The only profile change was the inventory digest. All other selection
+files matched, including both Windows source archives, graphs and notices.
+The [index generator](../tools/rust-qa/combined-profile/ordinary/windows/source_index.py)
+reproduced both previous indexes before deriving the new ones. The
+23 host tests passed. Verify the two compiler jobs after updating the pins.
+
+### Linux history and offline edits at edbe2024
+
+The packaged Linux x64 worker passed with 16, 99,999, 100,001 and
+320,000 mapping rows. The last case used a 259,747,840-byte database.
+Its upload, download and quiet restart took 20.09, 28.01 and 20.52
+seconds including process startup and JSON readback on the shared
+host. All four cases retained the excluded history and row IDs.
+The remote inventory control at `a83ecf87` refused the 72,060,000-byte
+history. The new package succeeded with all 10,000 excluded remote IDs.
+
+The active donor retained 320,000 rows, their identities and the
+original 292,028,416-byte database with its 8,272-byte WAL. The new
+upload used row 320001. A restart kept the clock without re-uploading.
+The guard trials passed with the earlier donor and then with the current
+package as its own donor. The same-version reports passed the five
+history checks used by the NTFS observer.
+
+All three offline edit trials recorded the mismatch and a single
+original read through Stop. The server kept all originals. Both
+257-file album moves, the polling-only rename and both conflicting
+rename directions passed. The removal of a block did not erase the
+earlier failure from the process exit status. Both restarted album
+cases retained 257 unchanged files.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `history-81.sha256` | `f1804bdffc7586c0e4f49734c21189805e8476e94c0d3a8d03656d30c1316d00` |
+| `active-populated-01/report.json` | `aa4dde43da486e20ce8d9f09d44822a18550a30b7f13ffac37c42fcc47a66a1e` |
+| `active-history-01/large.json` | `f8cca85ccc0d9400b6e6cf65e9209ce763856db1d12e5a31683072d05eb0b7e3` |
+| `offline-edit-01/evidence.sha256` | `09538642fb77feb7d882f0c968775caa004d885b665cd0707462ec53e26c216f` |
+| `indexed-album-01/evidence.sha256` | `9f471e37dead77201e0ccc5fcd90f6317710acf1280e338b930740cbba715ea9` |
+
+### Native imports and desktop checks at edbe2024
+
+On Linux x64 the packaged worker imported five archived states in each
+of the default, custom and manual modes. With a 134,397,952-byte database,
+the replacement survived at exactly 120 seconds and one .NET tick later.
+The shipping reader matched the rows and IDs in both returns.
+
+All 19 recovery cases, five checkpoint groups including the bind mount,
+and 12 .NET readbacks passed. Four writable returns covered the YAML
+and WAL changes on both sides of the exchange. The signed 3.0.4 reader
+confirmed the history, with one new upload followed by none on restart.
+The recovery process group peaked at 206,585,856 bytes and the writable
+returns at 180,912,128 bytes.
+
+The first 19 private GNOME trials passed. They included device creation
+and graphics loss during editing and import, German and English Orca,
+IBus, mixed scales, pending checks, login changes, rapid activation,
+a missing album and Job Notebook with the product.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `archived-import-01.json` | `d00c38d422bc5f4ee9ccce81e1eca4d52e00d12d2d039851cb8a6776ef4a3127` |
+| `large-return-01/evidence.sha256` | `978549cd71251e2ff2166e28e056f3d6ab7fc80d156e6590b0fca5c34efe37ed` |
+| `large-populated-01/report.json` | `a691f7045312059e0b6e2a3b40d44cd770965c1345c4960862432056a9bc0d5f` |
+| `gnome-first-01.sha256` | `76faa4d112109a85e1dd308712a0ee5c65b8335993c4f4b7cde1714f0b895cff` |
+| `recovery-01/final.sha256` | `6ffbb967b84939fc77e832477179411bc07d42908a1cf9a444f67a7610ce2777` |
+
+### Private packages at edbe2024
+
+All [20 archived inputs](rust/candidate-edbe2024.sha256) matched Actions.
+The packaged font comparison and the four notice inventories passed.
+The original 128-byte README acknowledgement for zbus-lockstep 0.5.2
+matched on both Linux targets and was absent on both Windows targets,
+where the component is absent. Two independent ledger runs produced
+identical files with 916 target rows and 271 open Cargo conclusions.
+
+All eight compiler inventories matched. The program lists and reports
+still match the 473eca1e comparison, including the 39 duplicate warnings
+across 14 names. The worker metadata also lists the source_rebind test.
+The rebuilt x64 process guard matched the MSI. The host accepted both
+upgrade pairs for 0.2.2197, from 0.2.2190 and 0.1.4. The offline compiler
+and MSI media each reproduced byte for byte before guest execution.
+See the [compiler](../tools/rust-qa/prototype/offline/windows/README.md)
+and [installer preparations](../tools/rust-qa/prototype/msi/offline-msi.md#preparation-at-edbe2024).
+Guest installation, repair and upgrade remain separate checks.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `package-fonts-01.json` | `e01dd352def83343ec34c570c5221ab92143425fdd947314e549769c52cc1bcc` |
+| `notice-files-01.json` | `96442505071ffa58896ac58d6fa45a08eef3b3833b8e5c2fdbb5d092c1f47888` |
+| `notice-reference-01/matches.json` | `eee9737594de3c163a95490e96b7606a6ff0e7df4a489570bd0bf6adb3dba01b` |
+| `cargo-ledger-01/ledger.json` | `d4aff2400c095baac8490482245604d0de3aad2a10bb38f44936d8339d31a0ee` |
+| `deny-repeat/evidence.sha256` | `3c1b7188f29ab74ad2463e788153941327fedc1c3fca7ace7da521553312dee5` |
+| `guard-relink-01/process-guard.dll` | `4eae4154cf01481a9766a5321586518693f133ecf2b3701dc359f282aa3200fe` |
+| `msi-pair-01.json` | `0ca3b13004db653165e768813d19b6c11b56651c4802cb89d1d4e9d116a7c57d` |
+
+### Linux transfer and large folder checks at edbe2024
+
+The packaged Linux worker passed all eight transfer groups, including
+cross-source order, timestamp repair, download retry, overlapping sources,
+album removal and Stop during an upload. The 16 file trials covered the
+257th file, remote names, queue edits, batching and disconnected folders.
+A separate UID exercised native events, polling, open writers, retry,
+final inventory and replacement at Stop.
+
+The six large inventory cases passed, including the first batch from
+100,001 eligible files, filtered sync, reopened upload history and both
+live and final arrivals in an upload-new folder. The host rechecked the
+recorded digests after the isolated processes exited.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `transfer-uid-01/result.json` | `51ba2d125d9eda580ec41e91fa0e25747c5e3276c676ee15414bc1887e22f5c5` |
+| `files-01/evidence.sha256` | `c0f4f1b5407d8cac13b03c32c4b9d0f041f6edfb094b501239f3ba96d3c007a5` |
+| `watch-uid-01/evidence.sha256` | `60e2d7c3b84223af2b77b641909b19e896db19d6485abfb7b69a39e42c6de82f` |
+| `large-uid-01/evidence.sha256` | `c7f194653d6a3694fd40eb35229bc323487cb73b203de9e2467aee5bcf44ac98` |
+| `receipt-limit-01/evidence.sha256` | `e0333cada22bb291982a772986044c8a4a27caa44cc33cf355cf6c819a1bd499` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
