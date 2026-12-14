@@ -1776,6 +1776,14 @@ immediate delivery. Check the original bytes, unchanged donor and saved
 account time across restarts. Add `--control` for the early downloads
 with the `edbe2024` worker. The signed reference still waits for expiry.
 
+For [cleanup in an overlapping inbox](overlap_tombstone.py), use the same
+private namespace and run `python3 -IB /qa/overlap_tombstone.py /worker`.
+The parent watches new and existing files and removes each original
+after a verified upload. Check that the independent JPEG leaves the
+inbox and the nested photo stays in place. After expiry the mirror
+should recognize matching content. With a local edit, check the conflict
+on both starts and retain both originals.
+
 ## Large histories in an active mirror
 
 The [history trial](large_active_history.py) uses the current account

@@ -10977,6 +10977,35 @@ cases. Keep this failure separate from the GNOME passes.
 | `account-tombstones-07/result.json` | `245495f4c1530b2926a627c4e4388206e950ffaee0cc829e3200040964102744` |
 | `account-paths-02/result.json` | `08468431ee55141bf30bbbf18acfc9ff4bc2716aca500f982610e267c1f3e950` |
 
+### Linux deletion expiry and overlapping inbox at f20c4f99
+
+The [packaged Linux worker](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49284655681/artifacts/16749489280)
+and the signed 3.0.4 worker agreed on [all six imports](../tools/rust-qa/prototype/README.md#recent-deletions-across-two-mirrors).
+In both source orders, a shared asset ID or a shared path without an
+ID held the download through expiry. Rust made zero original requests
+on two starts before expiry, one on the first start afterward and
+zero on restart. A separate path with the same basename downloaded
+immediately once. The stopped donors stayed intact. The saved
+transfer times and content hashes matched the expected transfers.
+
+The [overlapping inbox](../tools/rust-qa/prototype/overlap_tombstone.py)
+passed 16 scans across four profiles with cleanup enabled. During the
+wait, the parent uploaded, verified and removed only the independent
+JPEG. After expiry the mirror recognized matching content without
+changing the file identity. A different local JPEG raised a conflict
+on both starts and kept both originals. Only the independent upload
+advanced the account clock.
+
+The Windows observer suites ran 257 tests with one skip. The skipped
+disk reserve check passed separately on a private 8 MiB tmpfs.
+The six native NTFS imports remain open.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `account-tombstones-fix-01/result.json` | `363c46504e597bd985af8e8a3885c8a4ce6170b13b1e6c242b4fd0d74cb3c503` |
+| `account-tombstones-fix-02/result.json` | `44bc30fb35a92f0b958dfa087c1b61d2f71425ff8a6eac06685c65db72399c15` |
+| `overlap-tombstone-package-01/result.json` | `6a44c4c3f75e188c1ffed6d32dbbb54fbe0797423218901ab90cea23ae8e41bf` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`
