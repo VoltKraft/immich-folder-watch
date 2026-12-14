@@ -8085,6 +8085,47 @@ tests passed. The two changed jobs still need hosted verification.
 | `apt-source-01/test.log` | `d0c092df360345b25726c44eb90fd6ce4d98cb0a7dba4fcea750d39b5089225c` |
 | `replay-tests-02/workflows.log` | `4ed2530f68858d15842bffa7d185a68d015186104bb82110c135c7305da64ecf` |
 
+### Large histories and cold starts at a83ecf87
+
+The packaged Linux worker completed the six WAL interruptions and
+the hot journal and 320,000-row trials. The 282,521,600-byte history
+retained the original donor, identities and account clock. The
+writable return comparison passed both at the exact clock and one
+tick later.
+
+Two isolated Linux power interruption trials used three boots each.
+With the original response lost, the private test peer accepted
+`after-import-id` and the recovered database contained this ID once
+alongside `shipping-id`. Both final scans reported two unchanged,
+no failures, no uploads and no downloads. The private ext4 remount
+changed the mount ID from 218 to 409, made no remote mutations and
+ended with the loop device detached and the test image removed.
+
+Font and notice comparisons and the extracted MSI process guard
+comparison passed. All eight Cargo inventories matched the earlier
+checks. The 271 entries in both `openCargo` and `fileReview` were
+unchanged from `49418a6f`. The [Wayland recheck](rust/cargo-wayland-inputs-49418a6f.md#recheck-at-a83ecf87)
+matched both Linux payloads.
+
+Both [offline compiler discs](../tools/rust-qa/prototype/offline/windows/README.md)
+matched. Both [installer discs](../tools/rust-qa/prototype/msi/offline-msi.md#preparation-at-a83ecf87)
+also matched. The 77 compiler and supervisor tests and sixteen
+installer host tests passed. No native build is claimed from host
+preparation.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `large-wal-interruption-01/result.json` | `83851565832049840fe7a1ba8752931756a3248ff0558172c67862a9c4979fc9` |
+| `large-hot-donor-01/result.json` | `3d748faf04bd67ab4e2069048630f377ba0acab70e9bc743bacba793e6f4aa67` |
+| `large-populated-01/report.json` | `7e6c4b050baf534e9a7017932155ec308e0f3f526e22a2251c65f338c77b706f` |
+| `large-return-01/evidence.sha256` | `f7be789a7418a1dc065d61d2ffe26a9e31d29e102088b27584d5cc3c34aa22a7` |
+| `powercut-ack-01/import-powercut-k__f75ur/result.json` | `d5591ac90e01e4e8dbf84f1ceefb5815ab3d707e938985d96688eba829e46307` |
+| `powercut-lost-01/import-powercut-nwqoboot/result.json` | `2d89d39edf486b35635993a8faaa5503065ab9be84361234802364c1be989b67` |
+| `ext4-guest-01/result.json` | `80f6740c63fdd94f811d07a340e68ad57a417450ead649ea212458984725f519` |
+| `package-fonts-01.json` | `dbb65f376a6e19c87557227f1e3ee9afcd300a609bd1f4e6a75bf313ce7ff82a` |
+| `notice-files-01.json` | `1b0197a4fcd691fade62434be5dd0000098f00b6af20f52dddbabc049cd425d0` |
+| `msi-control-prep/media-verification.json` | `1085bf1521f6bd41c647e802a5790e1a3ae50bb5d7d11c07a797756eb4e1a87f` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`
