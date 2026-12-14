@@ -2,9 +2,10 @@
 
 ## Local candidate verification on 2026-12-13 and 2026-12-14
 
-The [library switch and cleanup checks](#library-switch-and-overlapping-cleanup-failures-at-11ed12c4)
-rejected `11ed12c4`. Build a fresh pair for both platforms and repeat
-the [native checks](rust/candidate-checks.md) with the extended observer.
+The [private rebuild](#private-rebuild-at-7fb475ba) targets `7fb475ba`.
+Repeat the [native checks](rust/candidate-checks.md) with the extended
+observer. The [library switch and cleanup checks](#library-switch-and-overlapping-cleanup-failures-at-11ed12c4)
+rejected `11ed12c4`.
 
 The [previous private packages](rust/candidate-artifacts.md#replacement-and-cleanup-at-11ed12c4)
 use `11ed12c4`. Both MSI and both Flatpak builds passed, including
@@ -11748,6 +11749,50 @@ Linux and Windows x64 Clippy checks passed.
 | `replacement-duplicate-01/dev1.json` | `7d5ccd7b43ae01c89932b52e12412cdb5e224e56ace957d3ea8a3a9f5a6a77d8` |
 | `ntfs-root-switch-01/assigned-control.json` | `6456805feecb37790f826da8237c6f96a9d51812f272858a3dc428d9ae8bdea0` |
 | `ntfs-root-switch-01/fixed-result.json` | `4d589167f1fa39614dc3e0f74597817deddcc7835cfe6e18245bfba77c71aa57` |
+
+### GNOME folder and inventory repeats at 11ed12c4
+
+The album switch, cleanup retry, stale manual scan and reordered
+folders passed. The historical `--named-mirror explained` comparison
+timed out waiting for the old refusal. It belongs to `18f3d65`. The
+[current comparison](../tools/rust-qa/prototype/README.md#named-bidirectional-album-on-gnome)
+uses `linux-backslash` and passed.
+
+The ordinary account still failed a single directory watch with
+`ENOSPC`. The new folder, deletion and final inventory trials could
+not establish their expected observations. All three passed under
+the [separate UID](../tools/rust-qa/prototype/gnome-inventory-uid.md)
+after fresh preflights. The same package reopened the 256 remaining
+photos without a transfer, failure or pending operation.
+The two additional checksums cover the corrected development worker's
+listed and unlisted expiry comparisons and four local removal trials.
+These results do not qualify the rejected package for use.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `gnome-selection-change-01/result.json` | `717bd3a1e2b293479e0f8a3a79476f0b91f81a73f733e216dfc0007560e03c97` |
+| `gnome-cleanup-retry-01/result.json` | `f05385243fda8c839e3170ef3130b6bb0ccce5898b08bb88368cb8bbf275e95c` |
+| `gnome-scan-revision-01/result.json` | `366383ed1cbb13ad8b3f8b4d4f5af28611829986f0419df1e6dbaed48ddb0f10` |
+| `gnome-scan-reorder-01/result.json` | `1a63f206211256c4992edd58c10ab5b92360d5b911a3bac67b7b41f41d6a363f` |
+| `gnome-uid-scope-run-01/result.json` | `b1afe82272f7d33d1973fc4bbb7f7e4608ac4f09791c4244a8192d388ba67ee4` |
+| `gnome-uid-deletion-run-01/result.json` | `fcd5c7a3be7b4203c1f994d866685f82886d726550201effb9e1825291ee51d7` |
+| `gnome-uid-final-run-01/result.json` | `8314cad144823f97e6c403bc8c2b296aa6fbceeb4038df984dacd21cd358ab5c` |
+| `replacement-poll-dev-01/evidence.sha256` | `df5461fd7ed4689efae066229cfb36d10fd9a8d9904cefefe4e4f504b088918a` |
+| `replacement-trash-dev-01/evidence.sha256` | `36720ec418f91c7c23d3c9653e68c44990f366acc6a956931a17118bcb6d43f6` |
+
+### Private rebuild at 7fb475ba
+
+The [Windows packages](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49318156984),
+[Linux packages](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49318164350)
+and [Windows VM inputs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49318140873)
+target `7fb475ba29d8080d4d36cf66206a2e1b81611cf0`. Verify the original
+archives and repeat the three [failure comparisons](#library-switch-and-overlapping-cleanup-failures-at-11ed12c4)
+on the extracted pair. Independent review of the three corrections
+found no remaining failure in those cases. A follow-up test now checks
+the actual destination as well as the reused ID. All 13 planning tests
+and 25 NTFS host tests passed. The new Windows observer requires
+20 imports. Only the matching archived revision and observer can
+verify the original 16-case report.
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

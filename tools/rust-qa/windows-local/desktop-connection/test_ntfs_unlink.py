@@ -917,6 +917,7 @@ class Unlink(unittest.TestCase):
                     replacements.verify_case(damaged, case['kind'], case['order'])
 
     def test_only_the_replacement_observer_gets_a_larger_ntfs_result(self):
+        self.assertIn('7fb475ba29d8080d4d36cf66206a2e1b81611cf0', trial.REPLACEMENT_REVISIONS)
         self.assertIn('11ed12c49f9b434a25fca8cc064bcd7b6e5c44b5', trial.REPLACEMENT_REVISIONS)
         self.assertNotIn('98a2b39f2750335d2ca5c110b3a90fb9591d0d53', trial.REPLACEMENT_REVISIONS)
         self.assertNotIn('f20c4f99ec6b2361dfea179085f974b7c0ea2eac', trial.REPLACEMENT_REVISIONS)

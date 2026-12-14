@@ -3105,9 +3105,12 @@ mod planning_tests {
         assert_eq!(
             plan.pulls
                 .iter()
-                .map(|p| p.remote.asset.id.as_str())
+                .map(|p| (p.remote.asset.id.as_str(), p.remote.path.as_path()))
                 .collect::<Vec<_>>(),
-            ["synthetic-asset", "other"]
+            [
+                ("synthetic-asset", Path::new("photo.jpg")),
+                ("other", Path::new("other.jpg"))
+            ]
         );
         storage.shutdown().unwrap();
     }
