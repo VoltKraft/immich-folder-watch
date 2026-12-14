@@ -5,9 +5,11 @@ The [installed comparison](../status.md#installed-close-latency-at-00ef48f4)
 passed all eleven limits. The Linux package passed both history sizes and
 all 32 intervening starts. The [extended NTFS comparison](../status.md#native-windows-x64-at-00ef48f4)
 passed, including all 28 imports. The [Windows three-folder repeat](../status.md#windows-permission-and-login-repeat-at-00ef48f4)
-passed after the focus observer change. Continue with the paired exchange,
-independent builds and installation checks. Keep the earlier packages as
-controls for the failures below.
+passed after the focus observer change. The [paired exchange](../status.md#paired-desktop-exchange-at-00ef48f4),
+[Windows rebuild](../status.md#native-windows-compiler-comparison-at-00ef48f4)
+and [offline MSI comparison](../status.md#native-msi-comparison-at-00ef48f4)
+passed. Continue with the two MSI upgrades in separate guests and
+the installation checks. Keep the earlier packages as controls for the failures below.
 
 Use `f69ded14` for the [vacant name regression](../status.md#vacant-excluded-name-at-f69ded14).
 In [the 513-row case](../../tools/rust-qa/prototype/active_history_guards.py),

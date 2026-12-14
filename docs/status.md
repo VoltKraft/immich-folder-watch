@@ -1,6 +1,6 @@
 # Project Status
 
-## Local candidate verification on 2026-12-13 and 2026-12-14
+## Local candidate verification from 2026-12-13 through 2026-12-15
 
 Both [installed comparisons](#installed-close-latency-at-567c8472)
 rejected `567c8472` for slow Close during scans. The
@@ -10,9 +10,12 @@ built at `00ef48f4`. All 20 original archives matched. The [installed Xwayland c
 passed all eleven limits. Both the [populated Linux import](#populated-linux-import-at-00ef48f4)
 and the [Windows NTFS comparison](#native-windows-x64-at-00ef48f4)
 preserved the transfer history. The [Windows three-folder repeat](#windows-permission-and-login-repeat-at-00ef48f4)
-passed, including all three permission refusals after login. Continue the
-[native checks](rust/candidate-checks.md) with the paired exchange,
-independent builds and installer trials.
+passed, including all three permission refusals after login. The
+[paired desktops](#paired-desktop-exchange-at-00ef48f4) exchanged three
+originals. The [native ZIP](#native-windows-compiler-comparison-at-00ef48f4)
+and [MSI](#native-msi-comparison-at-00ef48f4) were reproduced byte for byte.
+Continue the [native checks](rust/candidate-checks.md) with both MSI
+upgrades in separate guests.
 
 The [vacant filename check](#vacant-excluded-name-at-f69ded14)
 rejected `f69ded14`. The corrected development worker passed both
@@ -12956,6 +12959,58 @@ scratch directory and private server resources.
 | `win-three-02/portable-signin.json` | `b8098201c8497d9e1c0e283425ab74730bb3359ef040c523c8025ad62a59bcc6` |
 | `win-three-02/immich/attempt-1/server.json` | `0a61f5844c6c42e1108ffd7ac8bd4dd6d8a0669fb0adcf7af2e9219475a97a8d` |
 | `win-three-02/immich/attempt-1/cleanup.json` | `d7a1cb16eee6f3aea288fb1e3aae321e9672a8096b95b7d6fe9aad5486c52d27` |
+
+### Paired desktop exchange at 00ef48f4
+
+The packaged GNOME and Windows editors exchanged three synthetic
+originals through the same private Immich album. The host verifier
+matched the asset IDs, lengths and SHA-256 digests of the local mirror,
+remote camera and Windows camera photos. GNOME reported zero transfers
+on restart. The reopened Windows mirror reported zero uploads and zero
+original downloads. The 3,072 MiB NTFS guest shut down normally. The
+encrypted disk, key and guest scratch directory were removed.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-paired-01/verified.json` | `e25e6601f52d11e4ece8f4ef7a2f0c0b939d00f4bafbbf2f85f499bd616fff97` |
+| `win-paired-01/installation.json` | `9484329b15c847e98695e5f49d55f41f5162d24d5690cc520a2340a42d8f6c26` |
+| `win-paired-01/peer-retry/attempt-1/server.json` | `4037eca6140b19dbbfa25615dfa93fc51b9daa7d9375415ba3aec487c64cf6b1` |
+
+### Native Windows compiler comparison at 00ef48f4
+
+The fresh local x64 guest rebuilt the archived revision offline with
+3,072 MiB of RAM in a standard account. Starter, desktop and worker were
+byte-identical to their original executables. No compiler fields differed.
+All returned members and the native ZIP matched. The independent host
+comparison also reproduced the original portable ZIP with SHA-256
+`887aa3965b51d39ba037f4ef0d24c23e38bfba9b879b4ee443a2c51f5827a018`.
+The guest shut down normally. The encrypted disk and key were removed.
+Use `compiler-guest-02` for the evidence. The first host invocation
+excluded the adjacent Python module from its import path and stopped
+before starting any guest.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `compiler-guest-02/verified.json` | `b3ffee29b2a623603524a7c8902f7493351eecd7150b052e2cf3b235d59b00b0` |
+| `compiler-guest-02/comparison.json` | `4b428bace090f66b042b2a9d21530a3d6271f62f26b9b7bc08908fd6ae6dccbb` |
+| `compiler-guest-02/shutdown.json` | `f5ecc31eeddf9eb0342043d3734f5581b751014056670cdbc41164f91a7e1753` |
+| `compiler-guest-02/encrypted-disk.json` | `2fd5f66de1b73ecfe1c8763dc591ed81511fc97926c4c85cad96d5589f3af5a5` |
+
+### Native MSI comparison at 00ef48f4
+
+The separate offline x64 guest rebuilt MSI 0.2.2237 under its standard
+account. The native MSI and original package both had SHA-256
+`3b4b82c61676891d4f08134b38aa8b1ed4d2916e8d33c0ad485257f6a4b02d67`.
+The event message comparison matched except for the expected tool paths.
+The hypervisor recorded normal guest shutdown with exit code zero.
+The encrypted disk and key were removed. Both in-place upgrade trials
+remain separate from this build comparison.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `msi-offline-guest-01/verified.json` | `e7076c4ea42bacf12c93955950a33696cfe5d2cbdd68fce157ad51d993695929` |
+| `msi-offline-guest-01/shutdown.json` | `f5ecc31eeddf9eb0342043d3734f5581b751014056670cdbc41164f91a7e1753` |
+| `msi-offline-guest-01/encrypted-disk.json` | `be869ff7e52057d5a408e7f8c7c189930e3b510a3ad2cc6739e956cd79da4f2b` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
