@@ -1,29 +1,32 @@
 # Private x64 candidate checks
 
-For `49418a6f`, repeat the [first import after a donor change](../../tools/rust-qa/prototype/shipping-handover/changed-donor.md#first-import-before-publication)
+For `a83ecf87`, repeat the [first import after a donor change](../../tools/rust-qa/prototype/shipping-handover/changed-donor.md#first-import-before-publication)
 and [both GNOME dialogs](../../tools/rust-qa/prototype/shipping-handover/gnome-changed-donor.md)
 in English and German. Check both registry writes and confirm that
-only the separately approved new destination starts a watcher.
+only the separately approved new destination starts a watcher. On both x64 platforms check the login history
+after the new confirmation. Require the exact new selection and no
+previous login profile. Repeat after reopening on Windows. The
+`49418a6f` Linux control must reproduce the missing destination error.
 
-Use the [four packages at 49418a6f](candidate-artifacts.md#first-import-before-publication-at-49418a6f)
+Use the [four packages at a83ecf87](candidate-artifacts.md#first-login-history-at-a83ecf87)
 for the current run. The older examples below identify their own inputs.
 Keep the earlier results separate and use fresh profiles with the following
 substitutions for this revision.
 
-- On Windows x64, use the [49418a6f workspace](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49184114043/artifacts/16705422746)
-  with SHA-256 `1b32bfd3e61a296f925a6fc964af0962eb01dc6e4db24c70363b9417ce7b34ff`.
+- On Windows x64, use the [a83ecf87 workspace](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49188168625/artifacts/16707179636)
+  with SHA-256 `b99e8528b16e2b72accf3fb92511521590ca68b91cc5153826e23f7a43e26fc8`.
   Run both large NTFS imports, the three interrupted Save positions
   and both [guided imports with a changed donor](../../tools/rust-qa/prototype/shipping-handover/windows/repeat-import-changed-donor.md).
 - For the [two MSI upgrades](#repeat-the-private-msi-upgrade), use 0.1.4
-  and [0.2.2162](candidate-artifacts.md#local-edits-during-album-recovery-at-9153d990)
-  in separate guests. Use the 0.2.2167 MSI and portable pair in each.
-  Match the full revision `49418a6fdc5cf8088b27f03eabd72e73af66c2fe`,
-  ProductCode `{1E27A4FA-D335-5AE2-96C7-B18E70265096}`, the eleven
+  and [0.2.2167](candidate-artifacts.md#first-import-before-publication-at-49418a6f)
+  in separate guests. Use the 0.2.2171 MSI and portable pair in each.
+  Match the full revision `a83ecf87cebfabf171644a777eec9df0002b400d`,
+  ProductCode `{3243CBA5-0617-507F-99E6-15B7EA7FB3F4}`, the eleven
   inventoried files and the separate event message DLL against the
-  original 0.2.2167 receipt. Use the [new offline media](../../tools/rust-qa/prototype/msi/offline-msi.md#preparation-at-49418a6f)
+  original 0.2.2171 receipt. Use the [offline procedure](../../tools/rust-qa/prototype/msi/offline-msi.md)
   for the independent installer build.
 - On Linux x64, keep `cf96c667` as the older bundle for rollback.
-  Set `newer_bundle` to the verified `49418a6f` Flatpak. Repeat the
+  Set `newer_bundle` to the verified `a83ecf87` Flatpak. Repeat the
   [combined Save and donor checks](#linux-x64-with-gnome), including
   the first transfer and the next writable start. Match the desktop,
   worker and Job Notebook with their own build receipts.

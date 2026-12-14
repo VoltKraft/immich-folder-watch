@@ -135,3 +135,21 @@ open. It does not measure which generated bindings survive linking or
 exercise the desktop. For later packages recheck the archives, compiler
 trees, feature sets, scanner paths, installed members and SPDX relationships
 before reusing the source observations.
+
+## Recheck at a83ecf87
+
+The [next Linux build](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49188172658)
+at `a83ecf87cebfabf171644a777eec9df0002b400d` passed the same comparison.
+Both original input kits, portable archives and Flatpaks matched their
+Actions digests. The six crates, compiler trees, features and scanner
+paths matched `49418a6f`. The two new portable notice archives matched
+their respective private OSTree payloads.
+
+| Target | SHA-256 of the new notice ZIP |
+| --- | --- |
+| x86_64 | `0e66a33dcfba2d0aeb3bf616df1373cb9c1b6805bd549b29f285fb7d690adbe9` |
+| Experimental aarch64 | `f044523fd3f3729f41262e63a0ca2a3e693fa8c6fcaf40e9339d6b230bb3959f` |
+
+Across both revisions and targets, the 121 Wayland notice members,
+six manifest package rows, 101 protocol SPDX records and 101
+`CONTAINS` links agreed. The six Cargo conclusions remain open.

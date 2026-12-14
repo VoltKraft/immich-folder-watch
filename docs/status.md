@@ -7993,6 +7993,77 @@ open. No desktop was run on experimental ARM64 for this comparison.
 | --- | --- |
 | `notifications-01.sha256` | `51d63327df898c571ccbcc4337e2f08c5e2c415f9fa9b2c5b78147aa32af582f` |
 
+### Native Windows guided imports at 49418a6f
+
+The local x64 guest used a new encrypted disk, 3,072 MiB of RAM
+and a standard NTFS account. The guided import, writable WPF return,
+second import and login cleanup passed. With a changed donor the
+interrupted first copy remained inactive. The approved destination
+reopened with one unchanged photo and no transfer. The later import
+showed four, three and four mappings across the three profiles.
+Its final scan reported four unchanged, no errors and no uploads or
+downloads. The separate 100,000 and 100,001 entry inventory comparison
+also passed against `87319f0b`.
+
+The guest shut down normally. The supervisor confirmed removal of the
+test disk and scratch directory and destruction of the key. The host
+reader accepted the result. The first-copy login history query added
+for `a83ecf87` still requires a new guest.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-repeat-01/installation.json` | `4acd3bc8681b40547acb7c3fb5fb0b7a3bec559b0ae7f21ead8ff8f3955ebbaa` |
+| `win-repeat-01/result.json` | `e274923ef9b9b2afef3d389e5c0438d19b4148e9298424c24c499b3e356ee3ad` |
+| `win-repeat-01/large-sync-inventory-current.json` | `363080096e227202297aa76f39cd07b4460c4992ebf00ba3573b07bf1be6116f` |
+| `win-repeat-01/large-sync-inventory-previous.json` | `e0134fa6adba424f5fdffb648f92e2a2e468402f4b82074de96733d561fceb45` |
+
+### Native Linux imports and private builds at a83ecf87
+
+The [four private packages](rust/candidate-artifacts.md#first-login-history-at-a83ecf87)
+and both hosted GNOME jobs passed. The 20 archive hashes matched
+Actions. The installer check matched 0.2.2171 with 0.2.2167 and 0.1.4.
+The Windows harness staged 25 NTFS inputs and matched all 14 shared
+files to the Linux trial. Forty workflow tests and nine Windows link
+reference tests passed.
+
+The [Linux login comparison](../tools/rust-qa/prototype/shipping-handover/changed-donor.md#first-import-before-publication)
+passed at the claim and witness writes with YAML, WAL and preservation
+marker interruptions. The six cases returned the exact current path
+and selection with no previous login profile. They refused a missing
+marker. Twenty successor cases and eight registration checks passed.
+All eight German and English Wayland sessions retained four tables,
+started no watcher before consent and had no repeated uploads. The
+first nineteen additional desktop trials also passed.
+
+The Linux worker passed eight transfer, nine watcher and sixteen file
+and connection checks. The file suite restarted with a new directory
+after a host command interruption. Six large folder cases included the
+100,001-entry bidirectional source. Both standalone and WAL imports
+passed six ordinary and four large cases each.
+
+Nineteen recovery cases, five checkpoint groups and twelve .NET reads
+matched `49418a6f`. All four separate writable returns passed after
+an interrupted Save with newer YAML or WAL. The first scan uploaded
+one photo. Both were unchanged on the next scan. This comparison used
+the signed .NET reader and separate histories. It did not start a .NET
+desktop or merge the two histories.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `archives.sha256` | `4521f21ec42531a60faaa00fae02e4f9a682234b5ffa2eadcd8d584352feedf3` |
+| `msi-pair-01.json` | `df30c22330b4bbf87df80a08bfee0cf8fef0ad3b77a920955f798170e0a0fe29` |
+| `ntfs-inputs-01.json` | `47c8e9c2f65ccf89932c88a295833590dabe9701410ee9f20bafeac82c813a75` |
+| `changed-donor-01.sha256` | `5b21c3fa50f31e7f3a08beaaaae93f8978e9ac1c7f9920112e516f44c57b87d6` |
+| `successor-01/evidence.sha256` | `fcd5b1b1a1da23bce512912abecaac8e7a410e5f6f4771b92a67537eb8530d94` |
+| `gnome-first-01.sha256` | `565e9f16b68283c3cb22bffe060847594e123f4baa7e67cbfaeaa3388977a373` |
+| `files-02/evidence.sha256` | `196c04009be5240f669427dd38a01df1b020c6725ed1aac5baafd07281dd9e68` |
+| `watch-uid-01/evidence.sha256` | `0fbe02ce72c62bb1945623234ab8a11d08acf9a254ffb8a229c0b0c2bfa398a0` |
+| `large-uid-01/evidence.sha256` | `3a12332796afce89b5f8bb738810d97fc3fae7e55f7112d71e3612b06bbf25af` |
+| `imported-tombstone-large-01.json` | `0eaa9657a4524944391838601f6dd3003e7dc34a220ec5212ab41e2f9f084f22` |
+| `imported-tombstone-wal-large-01.json` | `37269eff4341581a2393959282064f243384613b3b34d3c1899dfe56c017a132` |
+| `recovery-01/all-evidence.sha256` | `2e944ca27606cef10d959a527bbe8f8f10af66399ea0a368bd5a8c46500b2046` |
+| `divergent-return-01/evidence.sha256` | `74de79febf7d050ed43b652fb04b4b07cde59c0c7df6b037d225ca6562701b52` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

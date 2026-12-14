@@ -1,5 +1,22 @@
 # Private Rust candidate artifacts
 
+## First login history at `a83ecf87`
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49188169317)
+and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49188172658)
+passed at `a83ecf87cebfabf171644a777eec9df0002b400d`. All [20 original archives](candidate-a83ecf87.sha256)
+matched Actions. The x64 MSI ProductCode is `{3243CBA5-0617-507F-99E6-15B7EA7FB3F4}`.
+Use the [first import comparison](../../tools/rust-qa/prototype/shipping-handover/changed-donor.md#first-import-before-publication)
+with `49418a6f` as the login control and `9153d990` as the earlier import control.
+
+| Private package | SHA-256 |
+| --- | --- |
+| Windows x64 portable ZIP | `ca073e993ce3637c49e5e940bffe67e3a0013e928a47e51b70e215424cf9ed7c` |
+| Windows x64 MSI 0.2.2171 | `d57c30065bd5606d9ba42bbbcb37ee61ef6ed08e80a47b1a8906587f223f67f4` |
+| Windows ARM64 MSI 0.2.2171 (experimental) | `83da0b8110960cc5c288c14687e19cba1d03753cca576f9abae775073ded16d1` |
+| Linux x64 Flatpak | `076719e658bc11b376c6a8516dcea72f7e0b66e2f8e1eaaf2671acaa6a8d7ca7` |
+| Linux ARM64 Flatpak (experimental) | `305e1ab745909598d354eced5273059d66cb8a9b5cb7ecd3985239c65028c9bc` |
+
 ## First import before publication at `49418a6f`
 
 The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49184114237)

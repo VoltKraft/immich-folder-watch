@@ -19,8 +19,8 @@ establish that the Rust release package built successfully.
 
 | Experimental target | Required build | Rust release evidence |
 | --- | --- | --- |
-| Windows ARM64 | ARM64 MSI | [Private build](candidate-artifacts.md#first-import-before-publication-at-49418a6f) passed at `49418a6f` |
-| Linux ARM64 | aarch64 Flatpak | [Private build](candidate-artifacts.md#first-import-before-publication-at-49418a6f) passed at `49418a6f` |
+| Windows ARM64 | ARM64 MSI | [Private build](candidate-artifacts.md#first-login-history-at-a83ecf87) passed at `a83ecf87` |
+| Linux ARM64 | aarch64 Flatpak | [Private build](candidate-artifacts.md#first-login-history-at-a83ecf87) passed at `a83ecf87` |
 
 Keep ARM64 test failures, unavailable environments and untested behavior
 visible as diagnostics. They do not block release on their own. Never
@@ -29,6 +29,13 @@ native acceptance. The [Windows ARM64 observations](#deferred-windows-arm64-test
 remain available for follow-up.
 
 ## Candidate build evidence
+
+At `a83ecf87`, [all four packages](candidate-artifacts.md#first-login-history-at-a83ecf87)
+built after the [login history correction](../status.md#first-login-history-at-49418a6f).
+The Linux x64 package passed six first import cases, twenty successor
+cases and eight registration checks. The [Windows host tests](../status.md#windows-login-history-check-at-a83ecf87)
+passed. Native Windows verification, further Linux checks, resource
+budgets and independent acceptance remain open.
 
 The [first import fix](../status.md#unpublished-first-import-at-9153d990)
 at `49418a6f` passed [all 26 worker cases and eight GNOME dialogs](../status.md#first-import-dialogs-at-49418a6f).
