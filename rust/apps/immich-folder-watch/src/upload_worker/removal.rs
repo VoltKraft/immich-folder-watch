@@ -500,31 +500,36 @@ impl UploadWorker {
         account: String,
         history: AlbumRemovalHistory,
     ) -> ifw_persistence::worker::RetainTombstone {
-        let mut sources: HashMap<String, bool> = HashMap::new();
+        let mut sources: HashMap<String, HashSet<String>> = HashMap::new();
         for source in &runtime.settings().watch.sources {
-            let named = source.sync_mode() == "sync" && !source.album_name().is_empty();
-            *sources.entry(source.path.clone()).or_default() |= named;
+            let albums = sources.entry(source.path.clone()).or_default();
+            if source.sync_mode() == "sync" && !source.album_name().is_empty() {
+                albums.insert(source.album_name().to_owned());
+            }
         }
         Box::new(move |row| {
             let name = OsStr::new(&row.relative_path);
-            if !Self::candidate_legacy_name(row, name) {
+            if safe_fs::validate_child(name).is_err() {
                 return false;
             }
+            let legacy = AlbumRemovalHistory::plausible(row);
             if row.account_scope != account {
-                return true;
+                return legacy;
             }
-            let Some((root, named)) = sources.get_key_value(&row.source_path) else {
-                return true;
+            let Some((root, albums)) = sources.get_key_value(&row.source_path) else {
+                return legacy;
             };
-            *named
+            // The import checkpoint rules out an interrupted Rust move,
+            // but cannot assign the occupied file to a different album.
+            // The shipping worker samples the clock twice, so a mark for
+            // that other album need not span exactly 120 seconds.
+            let previous_album = !albums.contains(&row.album_name);
+            !albums.is_empty()
+                && (previous_album || legacy)
                 && media_root(Path::new(root))
                     .and_then(|dir| dir.entry_present(name))
                     .unwrap_or(true)
-                && !history.imported(row)
+                && (previous_album || !history.imported(row))
         })
-    }
-
-    fn candidate_legacy_name(row: &SyncEntry, name: &OsStr) -> bool {
-        safe_fs::validate_child(name).is_ok() && AlbumRemovalHistory::plausible(row)
     }
 }

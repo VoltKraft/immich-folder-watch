@@ -1837,6 +1837,13 @@ before and two after the deadline. The independent upload can advance
 the clock once. Expiry should reveal the previous selection conflict
 without assigning the original to Winter or allowing inbox cleanup.
 
+For [a second edit](live_replacement_edit.py), use the same namespace,
+SDK and signed worker as the live replacement check. Run
+`python3 -IB /qa/live_replacement_edit.py /worker --sdk /sdk --signed-package /signed`
+and repeat with `--late`. Check the first and second asset IDs and bytes,
+the original deadline in the other folder and the second upload time.
+Use `--late --control` for the delay at `98a2b39f`.
+
 ## Large histories in an active mirror
 
 The [history trial](large_active_history.py) uses the current account

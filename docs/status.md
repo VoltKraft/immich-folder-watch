@@ -11352,6 +11352,37 @@ use the same source revision. Neither platform is accepted.
 | `replacement-poll-01/evidence.sha256` | `d0499a93246644d691784a2d35e600eb7b7a97ddf14b8adee28f110ce1fc5743` |
 | `selection-guard-unlisted-control-01/result.json` | `b389e35b0db3051ace5b2a0a9de45ba71b2ee9885d8eb065b4532065feddeca0` |
 
+### Protect unlisted files and allow the next edit
+
+The follow-up to the [empty album failure](#empty-album-failure-at-98a2b39f)
+checks an occupied name in the previous selection independently of
+the new album listing. Startup retains that row even when the imported
+deletion interval is one tick longer than 120 seconds. Ordinary expiry
+still applies to an empty name. A replacement's own synchronized asset
+can accept another edit while the old ID and competing paths wait.
+
+With the [second edit](../tools/rust-qa/prototype/live_replacement_edit.py),
+`98a2b39f` posted the changed file about 1.3 seconds after expiry in
+both orders. Signed 3.0.4 sent it 28 to 30 seconds before expiry.
+The Linux development worker `6fee2b1b` passed the six listed cases.
+Across eight starts after an interrupted move it retained the edited
+photo and the Summer row, uploaded and cleaned only the independent
+file, then reported the previous selection conflict after expiry.
+The Linux simulation of the Windows observer also retained the
+occupied name with exact and one-tick-longer imported deadlines.
+Repeat with the packaged workers on both native filesystems.
+
+Formatting, 505 workspace tests, 75 isolated filesystem tests,
+the four dedicated TLS cases, Linux Clippy and the Windows x64
+cross-check and Clippy passed.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `live-replacement-edit-control-02/evidence.sha256` | `1bb1bb65d1b5e35d2656a26613e58e023e3cacaab30353e64b296cc8f2520ed0` |
+| `selection-guard-listed-dev-84c-01/result.json` | `a73f96ef4eaab46dbd77cedf8983338ca5cce335331903d363753840814112f4` |
+| `selection-guard-unlisted-dev-84c-01/result.json` | `a82919903fe06b7a72515e45ec18ec2b73f1c738764f337d3ccb6c067155ef5c` |
+| `dev-84c/imported-tombstone-ordinary-01.json` | `9917ff944a803157bf6d4493bedbbf8554418c471bdb7bd1076d3f6ef8dccbda` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

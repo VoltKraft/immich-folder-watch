@@ -217,6 +217,7 @@ struct Pull {
     remote: RemoteFile,
     rowid: Option<i64>,
     compare_existing: bool,
+    mapped_original: bool,
     previous_album: Option<String>,
     retry: Option<PullRetry>,
 }
@@ -359,19 +360,28 @@ impl Plan {
             return Ok(());
         }
         let mut ids = HashSet::new();
-        let mut paths = HashSet::new();
+        // A replaced mark still excludes other claimants. The source that
+        // committed the replacement must be able to sync its next edit.
+        let mut paths = HashMap::new();
         for item in &self.pulls {
             ids.insert(item.remote.asset.id.clone());
-            paths.insert(sources[item.source].destination_key(&item.remote.path));
+            paths.insert(
+                sources[item.source].destination_key(&item.remote.path),
+                None,
+            );
         }
         // MappingSource binds the active account and configured root even
         // for upload-only folders and mirrors with no remote inventory.
-        for source in sources.iter() {
+        for (index, source) in sources.iter().enumerate() {
             for mark in &source.replaced_deletions {
                 if let Some(id) = &mark.asset_id {
                     ids.remove(id);
                 }
-                paths.remove(&mark.destination);
+                if let Some(owner) = paths.get_mut(&mark.destination)
+                    && owner.replace(index).is_some_and(|prior| prior != index)
+                {
+                    paths.remove(&mark.destination);
+                }
             }
             if sources.len() == 1 {
                 // This source already applied its persisted marks locally.
@@ -393,7 +403,11 @@ impl Plan {
         self.pulls.retain(|item| {
             let source = &mut sources[item.source];
             if ids.contains(&item.remote.asset.id)
-                && paths.contains(&source.destination_key(&item.remote.path))
+                && paths
+                    .get(&source.destination_key(&item.remote.path))
+                    .is_some_and(|owner| {
+                        owner.is_none_or(|index| index == item.source && item.mapped_original)
+                    })
             {
                 return true;
             }
@@ -425,6 +439,12 @@ impl Plan {
                 || row.is_none_or(|r| r.status != EntryStatus::Synchronized));
         self.pulls.push(Pull {
             source,
+            mapped_original: remote.present
+                && previous_album.is_none()
+                && row.is_some_and(|r| {
+                    r.status == EntryStatus::Synchronized
+                        && r.asset_id.as_deref() == Some(&remote.asset.id)
+                }),
             remote,
             rowid: row.map(|r| r.rowid),
             compare_existing,
@@ -2037,6 +2057,24 @@ impl Source {
             self.missing_since.remove(&canonical);
             plan.pull(index, &self.root_path, remote, row, None)?;
         }
+        // An album change can leave an interrupted removal at a name the
+        // new album never lists. Protect the occupied name from every
+        // upload inbox, even when there was no pull to suppress above.
+        for (key, row) in &mappings {
+            let relative = Path::new(&row.relative_path);
+            if row.status == EntryStatus::Tombstone
+                && !self.removal_guards.contains(key)
+                && self.selects_sync_file(relative)
+                && !self.selects_sync_mapping(relative, &row.album_name)
+                && !others.owns_mapping(self, row)
+                && entry_present(&root, relative)?
+            {
+                self.hold_deleted_path(relative);
+                if row.tombstone_expires_at_utc.is_none_or(|end| end <= now) {
+                    report.error(&self.path.join(relative), "local mapping belongs to the previous sync selection; both originals retained");
+                }
+            }
+        }
         for row in mappings
             .values()
             .filter(|r| r.status == EntryStatus::Synchronized)
@@ -3022,6 +3060,7 @@ mod planning_tests {
         for (id, name) in [
             ("old", "late.jpg"),
             ("different", "photo.jpg"),
+            ("synthetic-asset", "photo.jpg"),
             ("other", "other.jpg"),
         ] {
             let remote = RemoteFile {
@@ -3033,9 +3072,10 @@ mod planning_tests {
                     created: None,
                     modified: None,
                 },
-                present: false,
+                present: name == "photo.jpg",
             };
-            plan.pull(0, &worker.sources[0].root_path, remote, None, None)
+            let mapping = (name == "photo.jpg").then_some(&row);
+            plan.pull(0, &worker.sources[0].root_path, remote, mapping, None)
                 .unwrap_or_else(|e| panic!("{}", e.message));
         }
         plan.suppress_recent_deletions(&mut worker.sources, &worker.storage)
@@ -3045,7 +3085,7 @@ mod planning_tests {
                 .iter()
                 .map(|p| p.remote.asset.id.as_str())
                 .collect::<Vec<_>>(),
-            ["other"]
+            ["synthetic-asset", "other"]
         );
         storage.shutdown().unwrap();
     }
@@ -3173,6 +3213,7 @@ watch:
             },
             rowid: None,
             compare_existing: false,
+            mapped_original: false,
             previous_album: None,
             retry: None,
         };
