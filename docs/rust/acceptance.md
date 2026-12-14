@@ -38,7 +38,9 @@ matched. Linux x64 passed the [album retries](../status.md#native-linux-album-mo
 and [initial desktop checks](../status.md#first-gnome-and-offline-input-checks-at-01d41985).
 The [review ledger](../../tools/rust-qa/prototype/offline/cargo-review-ledger.md)
 retains 271 open Cargo conclusions. The [GNOME Flatpak](../status.md#installed-gnome-flatpak-at-01d41985)
-passed the update and rollback trials. The [first NTFS run](../status.md#first-ntfs-run-at-01d41985)
+passed the update and rollback trials. All [six GNOME handovers](../status.md#signed-gnome-handovers-at-01d41985),
+[three folder modes and both HTTPS checks](../status.md#native-gnome-transfers-at-01d41985)
+passed with the same worker. The [first NTFS run](../status.md#first-ntfs-run-at-01d41985)
 failed on a 180-second timeout during the 320,000-row active scan.
 Both large imports and the immediate second rename passed their
 individual checks. Keep the Windows, performance and remaining

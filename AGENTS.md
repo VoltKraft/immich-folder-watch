@@ -961,7 +961,10 @@ upload and the saved log from that session.
   Run every feasible Windows x64 rewrite test on the [local disposable
   VM](tools/rust-qa/windows-local/README.md). Use the shared
   [QEMU launch helper](tools/rust-qa/windows-local/guest_slot.py) for one
-  guest at a time with at most 3072 MiB of RAM. The x64 Actions jobs compile inputs.
+  guest at a time. Use 2048 MiB by default and stay within 3072 MiB
+  unless the trial needs the [December 6 exception](docs/project.md#m-rust-implementation-20261114)
+  allowing up to 4096 MiB. Keep the host reserve and record the actual
+  allocation. The x64 Actions jobs compile inputs.
   For the [local SMB trial](docs/development.md#encrypted-smb-without-an-external-network),
   match the guest's encrypted connection to its server-side open file.
   On the [fresh x64 guest](tools/rust-qa/windows-local/desktop-connection/README.md#exercise-a-private-unc-share-on-the-fresh-windows-guest)

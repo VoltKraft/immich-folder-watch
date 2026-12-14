@@ -9,7 +9,9 @@ Linux x64 passed the [album moves](#native-linux-album-moves-at-01d41985),
 [worker recovery](#native-linux-recovery-and-transfers-at-01d41985)
 and [power interruptions](#native-linux-power-interruptions-at-01d41985).
 The [installed GNOME Flatpak](#installed-gnome-flatpak-at-01d41985)
-passed the update and rollback trials. The [first Windows x64 run](#first-ntfs-run-at-01d41985)
+passed the update and rollback trials. The [six signed handovers](#signed-gnome-handovers-at-01d41985)
+and [native GNOME transfers](#native-gnome-transfers-at-01d41985)
+also passed. The [first Windows x64 run](#first-ntfs-run-at-01d41985)
 confirmed the second immediate rename but timed out on the 320,000-row
 active scan. Repeat the [native checks](rust/candidate-checks.md)
 without extending the scan deadline.
@@ -10027,6 +10029,29 @@ mutations.
 | `shipping-returns-01.sha256` | `766039bb491a7c4b4959337637c65fd0684f97236697e6bcbfd17d69d7c6f747` |
 | `portable-return-01-receipt.json` | `083f1d2632c17e50548441e6c6682d6a64025de455808c004c72414f6082f3d7` |
 | `updated-return-01-receipt.json` | `4445a0cb11c3126ca3a06c156778c2926826d1140a1bd830882bc41269fc37e4` |
+
+### Native GNOME transfers at 01d41985
+
+The packaged Linux editor and worker passed three fresh Wayland trials
+with isolated Immich. All six desktop sessions exited normally. With
+all three folder modes in one profile, the two initial transfers stayed
+unchanged during Pause. Resume increased the count to four. A live
+arrival made five, with the same five after restart.
+
+Both HTTPS runs refused an unknown issuer with zero authenticated
+transfers and zero mappings. With the private test CA trusted and the
+HTTP exception disabled, both used TLS 1.3. The host trust bundle was
+unchanged. The editor displayed `prototype-camera.mp4` after the first
+65,536 bytes of the multipart request, before any completed upload or
+persisted row. Two independent reads across restart returned the same
+asset ID and all 6,078,464 bytes matching the original SHA-256. Neither
+photo nor video was transferred again.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `gnome-three-modes-01/result.json` | `00ea95d385f5fd45afce6aa2aff9e293d21427b1f66b702bb0cabb49a0f38f57` |
+| `gnome-https-first-01/result.json` | `b5f8ac064a6e413a993f4edbb154b4a2f7706261612cea67b1350d0183c0e164` |
+| `gnome-https-video-01/result.json` | `e2505e3aa711be3344dbdfeb2b921162f44cdb756a9f5b284aa07c4bc88b8003` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
