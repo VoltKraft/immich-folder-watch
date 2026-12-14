@@ -5,6 +5,9 @@ For `7fb475ba` repeat the [unlisted destination and second edit](../../tools/rus
 with both a named album and the whole library. Check the last membership
 removal and the duplicate ID in both source orders. On local NTFS require
 20 imports, three local removals and six cross-folder cases.
+The [Linux x64 comparisons](../status.md#linux-switch-and-duplicate-comparisons-at-7fb475ba)
+and the [Windows NTFS run](../status.md#native-windows-x64-at-7fb475ba)
+passed, including both large NTFS imports and the active 320,000 rows.
 
 At `11ed12c4` the original checks passed.
 The [Linux worker](../status.md#linux-x64-replacement-and-history-checks-at-11ed12c4)

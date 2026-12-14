@@ -6,8 +6,13 @@ All [four private packages](rust/candidate-artifacts.md#library-switch-and-dupli
 built at `7fb475ba`. All 20 original archives matched. The
 [Linux x64 comparisons](#linux-switch-and-duplicate-comparisons-at-7fb475ba)
 passed both switches, overlapping cleanup, the duplicate upload and
-recovery. Continue the [native checks](rust/candidate-checks.md) on
-this revision with the extended Windows observer. The [library switch and cleanup checks](#library-switch-and-overlapping-cleanup-failures-at-11ed12c4)
+recovery. The [local Windows guest](#native-windows-x64-at-7fb475ba)
+passed both large imports, the active 320,000-row scans and the 20
+replacement imports. The [GNOME checks](#gnome-and-large-folder-checks-at-7fb475ba),
+[installed Flatpak and .NET returns](#gnome-settings-and-installed-profiles-at-7fb475ba)
+and [folder scope](#gnome-folder-scope-and-last-inventory-at-7fb475ba)
+passed. Continue the [native checks](rust/candidate-checks.md) with
+the installed comparisons and the Windows desktop tests. The [library switch and cleanup checks](#library-switch-and-overlapping-cleanup-failures-at-11ed12c4)
 rejected `11ed12c4`.
 
 The [previous private packages](rust/candidate-artifacts.md#replacement-and-cleanup-at-11ed12c4)
@@ -11920,6 +11925,111 @@ These hosted results leave the disconnected guest builds open.
 | `hosted-49323526309/native_provenance.json` | `71fe91d9a81bd40ad19a651efff4be2c3032f9703110086370d4b8b31ec55d55` |
 | `hosted-49323526309/fiat_sources.json` | `57ad6b900dba083184440ed1dc307e250628ca03f978cb2f7a2aa083e20eaf16` |
 | `hosted-49323526309/assembly_regeneration.json` | `89b7858bfcdff1605b280ce70ca5a9aa5340b7d5fcf6b4e9867a22868f2a65c3` |
+
+### GNOME and large folder checks at 7fb475ba
+
+The private GNOME desktop passed 19 editor checks including both
+first-device refusals, recovery from lost submissions, two interruption
+outcomes during import, Orca in German and English, IBus, mixed scales,
+rapid activation and Job Notebook. Eight changed-donor imports and
+the two additional editor sessions matched the package. The second
+group of 16 covered startup, the folder chooser, logs, permissions,
+appearance and tray behavior. Both portal variants reopened the selected
+host folder. Six notification cases passed, including retention of an
+action for 300 seconds.
+
+The packaged worker's six large-folder cases included 100,001 eligible
+files, a filtered folder with one eligible file, 100,001 older rows,
+a bidirectional mirror with 100,000 exclusions, and two new-arrival
+cases with 100,000 initial entries. The eight shared transfer checks,
+nine separate-UID watch checks and 17 file and connection trials
+passed. Checkpoint and interrupted-update results are recorded separately.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `gnome-first-01.sha256` | `8079a80d235c5f31209810433434289552a4ee51006befceda8854042f9c542a` |
+| `editor-imports-01.sha256` | `01a719a7314f0dcb819322d5fe9bb2401bed42ce426e6af34dd425d8b2ff8820` |
+| `gnome-more-01.sha256` | `bf7930d49da26de377bbb2a51e65ec22936995eb6407ecd41d6225fc9efed810` |
+| `gnome-grant-stock-01/result.json` | `becf6c6c138145f3e24acbba04c79a991d699d8b8557519bcf7b7ea01f94a012` |
+| `gnome-grant-flock-01/result.json` | `7f338a6d45442208727940e54a94622d4bdcf0cdc7b2bf8b266f5e5608edf1dc` |
+| `notifications-01.sha256` | `9595ebb4c4380d35e1874b855d3171dec853dcaadcc219ba532ed9a1ec15fe27` |
+| `large-uid-01/evidence.sha256` | `8118464c63436361be232c39425e3e0dcff43803b455a92c64cb01d878a4db3d` |
+| `transfer-uid-01/result.json` | `ab908b5fa7b8d720419ea641a5e1eb98d1dcfbac055f2a2ef686c630684514dc` |
+| `watch-uid-01/evidence.sha256` | `d68246a17838c9c822927654b784301351381db633dcded38c193dec69b7546b` |
+| `files-01/evidence.sha256` | `ee697d6f63f138397be7df0a5d1074e4e6f8c6a1dc56c8c7620bf2a51e134824` |
+
+### GNOME settings and installed profiles at 7fb475ba
+
+All 17 additional native editor trials passed. They covered list entry,
+saved credentials, reordered filters, missing albums, equal filenames
+and album titles, overlapping cleanup, removal and undo, remote times,
+upload order and the download reserve. The retired test donor passed
+both the imported connection and exclusion checks. On a separate UID,
+the first upload arrived 16.60 seconds after launch. A full batch followed
+4.22 seconds later and the next partial batch after another 16.01 seconds.
+The desktop showed one pending item for each partial batch.
+
+The six writable .NET returns passed, including an in-place switch,
+second guided import, return from Settings and reopening the selected
+checkpoint. The [installed Flatpak](../tools/rust-qa/prototype/flatpak/README.md)
+passed the two writer checks and nine installation trials. The latter
+included portal repair, undo, update and rollback, retained deletion
+history and two folder modes with and without interruption. All nine
+retained the profile on uninstall. The login control and the current
+two-profile trial passed with isolated Immich 3.4.2.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `gnome-local-01.sha256` | `3f998c95dd1b93cdba86dad76b64e2664c14ad0379d8b66a93321897b245736d` |
+| `gnome-uid-batch-run-02/result.json` | `36f80eb3ea7cd3c02b88ac4398bec84aacf9aa76ffcf8ad65569d581d986124c` |
+| `gnome-key-import-01/result.json` | `dad35bd9f902f78a7c4299ecdea56a59dfc2a40c65c2a121d8e4cf3ed2c32ced` |
+| `gnome-exclusions-01/result.json` | `05394b4f7a3917a6388dc337879d1db1dc7041aaad5aa37ab735e3a52721e76c` |
+| `shipping-returns-01.sha256` | `47d51cdb7ee93bfe2891c43289e2092c3c565b2fe59c73dfac8ad79d0db188bc` |
+| `flatpak-01.sha256` | `8af30cecc3fc8e529559236725fdd9af8137521c09236726232944388a67082e` |
+| `flatpak-login-control-01/result.json` | `b5a2597bb378611f686368c392b78a77da8d4fe67bee6f8e8e9d59e07492cc16` |
+| `flatpak-login-01/result.json` | `94a6315157dff0cca06af1c14c3a3f6fe12166e691097221d3085d8fc33b23c7` |
+
+### Native Windows x64 at 7fb475ba
+
+Both installation inputs matched before the fresh 4,096 MiB local
+Windows Server 2025 x64 guest started. It had an encrypted disposable
+disk without a backing image and no network adapter. Btrfs stayed at
+725 historical corruption errors with the other counters at zero.
+
+The standard account passed all 15 NTFS tests, seven album cases and
+eight transfer groups. The [replacement trials](../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md#replacement-during-the-deletion-interval)
+covered 20 imports, three local removals and six cross-folder cases.
+Both 134,397,952-byte imports preserved the donor and transfer history.
+Each uploaded once and reported one unchanged file on restart. The
+287,088,640-byte active database kept all 320,000 rows. The first,
+download and restart scans took 28.61, 39.66 and 30.52 seconds.
+
+The host verified the result against the original inputs, the second
+readback, temporary profile removal, normal shutdown and removal of
+the disk, key and scratch directory. The run took 3,284.7 seconds.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-ntfs-01/inputs.json` | `7ead69d31c66fa67d89676981147f22927aee426299b5a43ef103f6b26da0e6c` |
+| `win-ntfs-01/installation.json` | `d1c58d3ec572d4dda90212f14c4e954d630be314ed5dab07826db478c7afb3c6` |
+| `win-ntfs-01/native-ntfs-unlink.json` | `77cd4d1178d8e2e3e5fb8abed62acf248268a8d231084b99a530e408666fc55b` |
+
+### GNOME folder scope and last inventory at 7fb475ba
+
+All three GNOME Shell 51.2 trials ran with UID 65532 after separate
+preflights. The deletion left the other 256 originals unchanged.
+The newly selected folder excluded subdirectories until explicit opt-in
+and kept the selection on restart. The final inventory saw no upload
+before restart and exactly one matching upload across the two starts.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `gnome-uid-deletion-run-01/inputs.json` | `15a75acb8c344b76b5827dfcb921bf809da76aab26a4ceb3d295c5e66b8a4e72` |
+| `gnome-uid-deletion-run-01/result.json` | `5cef48428907719b3efb9435549d82fad0b6ac641b834c5978a77a8b7b00a191` |
+| `gnome-uid-scope-run-01/inputs.json` | `cfb9cd45087ed9cfdc5482345547c9d945e1fbadce4286769f8d55c92a041f74` |
+| `gnome-uid-scope-run-01/result.json` | `305e83f407328f9e01ebc919f0ff106a8acbbfc2d845a85e8ae539fa82abaadd` |
+| `gnome-uid-final-run-01/inputs.json` | `4120caefe8b1d730eda7c57c986ba00906a679a23a39fb4b3703c155fd49486b` |
+| `gnome-uid-final-run-01/result.json` | `1d54028861eb431d37a36375cbedb5df576daf0e7df2044d1464e889b5ed5adc` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
