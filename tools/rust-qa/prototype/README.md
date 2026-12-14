@@ -1832,6 +1832,29 @@ limit beside 100,000 excluded files. With the replacement, verify that
 the first and 257th photos each keep their own mapping, that the next
 remote original arrives, and that no transfer repeats on restart.
 
+## Same-folder renames without a notification
+
+Run `large_filtered_move.py WORKER --periodic` in a private account with
+16 available native watches. Sixteen empty album mirrors precede a
+seventeenth mirror which receives 256 photos, then one more. Check
+that exactly one source uses polling. Rename the last photo after its
+completion report. Require the original row ID, a separate download,
+258 unchanged rows on restart and no server mutation. In the local
+NTFS guest, `--periodic --previous` checks the earlier worker's two
+refusals without the separate download. Keep the watched
+`--indexed` case with 100,000 excluded files in the same test plan.
+
+The owned directory trials wait for the unassigned inventory and try
+the ordinary local rename first. Windows [restricts directory moves
+with open children](https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/ntifs/ns-ntifs-_file_rename_information).
+Only in the disposable Windows fixture, on errors 5, 32 or 33, the
+observer can move its known photos outside the watched tree on the
+same volume, move the original directory and put the same photos
+back before the inventory continues. Verify every identity and record
+`localRenames` for each step. A `parked` result checks the watcher's
+response to the changed tree. It leaves the direct rename unverified.
+Never use this procedure on a real library.
+
 ## A saved mapping at the rename destination
 
 Run the [two-photo comparison](album_rename_conflict.py) with the

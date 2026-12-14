@@ -62,6 +62,17 @@ impl Witness {
         if self.identity != file.identity() {
             return Ok(IdentityMatch::Different);
         }
+        // A download can invalidate its own pre-scan notification window.
+        // On local NTFS the live unlink observation still holds both the
+        // original file and its parent. Neither ID can have been recycled.
+        #[cfg(windows)]
+        if matches!(self.proof, Proof::Unverified | Proof::Watch { .. })
+            && let Some(pin) = &self.unlink
+            && pin.pins_original(directory, self.identity)?
+            && file.is_current_single_link()?
+        {
+            return Ok(IdentityMatch::Proven);
+        }
         match &self.proof {
             Proof::Generation {
                 file: expected,
@@ -91,6 +102,51 @@ impl Witness {
         // Include two maximum-size kernel handles, map slots and owned text.
         1024 + 2 * path.as_os_str().len() + asset.len()
     }
+}
+
+#[cfg(all(test, windows))]
+#[test]
+fn pinned_ntfs_rename_requires_the_original_file_and_parent() {
+    use std::fs;
+
+    let fixture = super::tests::Fixture::new();
+    let (worker, _storage) = fixture.start("sync", 1);
+    let media = &worker.sources[0].path;
+    let parent = Directory::open_root(media).unwrap();
+    let other = Directory::open_root(&media.join("holidays")).unwrap();
+    let old = Path::new("download.jpg");
+    let new = Path::new("renamed.jpg");
+    fs::write(media.join(old), b"original").unwrap();
+    let held = parent.open_single_link_file(old.as_os_str()).unwrap();
+    let id = held.identity();
+    let fingerprint = Fingerprint::read(&held).unwrap();
+    let clock = utc(SystemTime::now()).unwrap();
+    let mut index = Index::new(1);
+    assert!(index.reserve_publication(old, "asset", fingerprint, clock, id));
+    index.observe(
+        old.to_owned(),
+        &parent,
+        old,
+        "asset",
+        fingerprint,
+        clock,
+        id,
+        &LocalFile::Transferred(&held),
+        true,
+        None,
+    );
+    drop(held);
+    fs::rename(media.join(old), media.join(new)).unwrap();
+    let moved = parent.open_single_link_file(new.as_os_str()).unwrap();
+    let witness = index.entries.get_mut(old).unwrap();
+    let classify = |w: &Witness, dir, file| w.identify(dir, file, None, old, new).unwrap();
+    assert!(classify(witness, &parent, &moved) == IdentityMatch::Proven);
+    assert!(classify(witness, &other, &moved) == IdentityMatch::Ambiguous);
+    fs::write(media.join(old), b"original").unwrap();
+    let copy = parent.open_single_link_file(old.as_os_str()).unwrap();
+    assert!(classify(witness, &parent, &copy) == IdentityMatch::Different);
+    witness.unlink.as_mut().unwrap().reject();
+    assert!(classify(witness, &parent, &moved) == IdentityMatch::Ambiguous);
 }
 
 pub(super) struct Index {

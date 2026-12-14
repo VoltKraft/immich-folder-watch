@@ -11,7 +11,7 @@ import sys
 import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from large_album_rename import AFTER, BEFORE, RenamePeer, identity
+from large_album_rename import AFTER, BEFORE, RenamePeer, identity, rename_owned
 from reserved_album import albums, settings
 from upload_new_stop import monitoring, stop, wait_report
 
@@ -102,6 +102,7 @@ def trial(worker, home, peer, case, previous, clean):
     assert not (media/AFTER).exists() and AFTER not in peer.albums.values()
     mutations = [['POST', '/api/albums', {'albumName': BEFORE}]] if peer.owned else []
     stages = {}
+    local_renames = []
 
     def lease(title):
         return [(key(title), albums.LEFT)] if peer.owned else []
@@ -109,7 +110,7 @@ def trial(worker, home, peer, case, previous, clean):
     def trigger(old, new):
         peer.target = new
         if peer.owned:
-            (media/old).rename(media/new)
+            local_renames.append(rename_owned(peer, media/old, media/new, [EARLY, albums.FIRST], identities))
         else:
             peer.albums = {albums.LEFT: new}
 
@@ -195,7 +196,7 @@ def trial(worker, home, peer, case, previous, clean):
         stages['reopened'] = dict(report=reopened)
         # A fresh worker retires the previous process's lease.
         verify('reopened', target, target, expected, [], mutations)
-    return dict(case=case, previous=previous, clean=clean, stages=stages, identities=identities,
+    return dict(case=case, previous=previous, clean=clean, stages=stages, identities=identities, localRenames=local_renames,
                 originals=peer.originals, mutations=peer.mutations)
 
 

@@ -1,5 +1,11 @@
 # Private x64 candidate checks
 
+Repeat the [two failed Windows renames](../status.md#native-windows-checks-at-635d0c64)
+with the next package. Include the [periodic mirror](../../tools/rust-qa/prototype/README.md#same-folder-renames-without-a-notification)
+and verify the original file and parent in the library test. Compare
+the 257th photo on NTFS and Linux. Report every direct folder refusal
+independently of the subsequent synthetic comparison.
+
 Use `635d0c64` for the [conflicting album rename](../../tools/rust-qa/prototype/README.md#a-saved-mapping-at-the-rename-destination).
 Exercise both directions with the replacement on both x64 filesystems.
 Verify both rows before and after the second refusal, then retry with

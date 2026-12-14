@@ -93,6 +93,19 @@ impl Pool {
 }
 
 impl Observation {
+    #[cfg(windows)]
+    pub(super) fn pins_original(
+        &self,
+        parent: &Directory,
+        identity: FileIdentity,
+    ) -> io::Result<bool> {
+        Ok(self
+            .token
+            .as_ref()
+            .is_some_and(|token| token.readable_observation().identity() == identity)
+            && self.watches_current_name(parent)?)
+    }
+
     pub(super) fn watches_current_name(&self, parent: &Directory) -> io::Result<bool> {
         Ok(matches!(self.state, State::Watching)
             && self.parent.matches(parent)?

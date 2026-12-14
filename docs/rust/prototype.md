@@ -1222,6 +1222,13 @@ separate 64 MiB allowance for excluded path keys. A record needed
 to resolve conflicting ownership or a pending removal can still count
 toward the full record limit.
 
+On Windows, if Explorer refuses to rename a monitored album folder
+because a photo is open, rename the album in Immich. Wait for the
+watcher to apply the new name locally. Keep the originals in place.
+The worker can release its own file handles during a verified remote
+rename. Unrelated documents or changed photos can still prevent the
+move. Check Overview before retrying.
+
 A bidirectional source with an empty album name can synchronize more than
 512 direct subfolders. The worker keeps an open handle for each observed
 album directory so it can recognize the original after a rename. If the

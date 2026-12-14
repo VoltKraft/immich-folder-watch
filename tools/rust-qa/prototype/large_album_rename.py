@@ -9,6 +9,7 @@ import sqlite3
 import subprocess
 import sys
 import tempfile
+import threading
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from large_cold_history import seed
@@ -52,6 +53,80 @@ def identity(path):
     info = path.stat()
     assert info.st_ino
     return [info.st_dev, info.st_ino]
+
+
+def rename_owned(peer, source, target, assets, expected):
+    """Make one local change while the watcher waits for the unassigned inventory."""
+    photos = {peer.assets[key]['name']: peer.assets[key]['bytes'] for key in assets}
+
+    def staging_dirs(folder):
+        # A completed download may leave an empty private staging directory.
+        dirs = {}
+        for path in folder.iterdir():
+            if path.name not in photos:
+                assert path.name.startswith('.ifw-internal-') and path.is_dir() and not list(path.iterdir())
+                dirs[path.name] = identity(path)
+        return dirs
+
+    def inspect(folder):
+        assert staging_dirs(folder) == staging
+        for name, content in photos.items():
+            assert (folder/name).read_bytes() == content
+        return [identity(folder), *(identity(folder/name) for name in photos)]
+
+    def park_and_rename():
+        # NTFS may refuse to rename a parent while the watcher holds a child.
+        # Move only our exact originals, outside the mirror on the same volume.
+        parking = Path(tempfile.mkdtemp(dir=source.parent.parent))
+        folder = source
+        try:
+            for name in photos:
+                (source/name).rename(parking/name)
+            assert {p.name for p in source.iterdir()} == set(staging) and identity(source) == expected[0]
+            source.rename(target)
+            folder = target
+        finally:
+            # Also restore the originals if parking or the directory move failed.
+            for name in photos:
+                if (parking/name).exists():
+                    assert not (folder/name).exists()
+                    (parking/name).rename(folder/name)
+            parking.rmdir()
+
+    previous = peer.after_listing
+    entered, resume, released = threading.Event(), threading.Event(), threading.Event()
+
+    def hold(album):
+        if previous is not None:
+            previous(album)
+        if album is None and not entered.is_set():
+            entered.set()
+            if resume.wait(20):
+                released.set()
+
+    peer.after_listing = hold
+    try:
+        assert entered.wait(180), 'The unassigned inventory was not requested'
+        staging = staging_dirs(source)
+        before = inspect(source)
+        assert before == expected and not target.exists()
+        winerror = None
+        try:
+            source.rename(target)
+        except OSError as error:
+            if os.name != 'nt' or getattr(error, 'winerror', None) not in (5, 32, 33):
+                raise
+            winerror = error.winerror
+            assert inspect(source) == before and not target.exists()
+            park_and_rename()
+        after = inspect(target)
+        assert after == before and not source.exists()
+    finally:
+        peer.after_listing = previous
+        resume.set()
+    assert released.wait(5), 'The inventory barrier expired during the move'
+    return {'from': source.name, 'to': target.name, 'barrier': 'unassigned',
+            'method': 'parked' if winerror else 'direct', 'winerror': winerror, 'before': before, 'after': after}
 
 
 def snapshot(database):
@@ -123,19 +198,22 @@ def trial(worker, home, peer, case, previous):
     if case == 'guard':
         guard.write_bytes(b'independent document')
         guard_id = identity(guard)
-    refusal = None
+    refusal = stable = None
+    local_renames = []
     with monitoring(argv, env) as (proc, reports):
         initial = wait_report(reports, lambda r: peer.album_reads and (peer.owned or r['unchanged'] == 1 or r['failed']),
                               timeout=180)
         assert not any(initial[k] for k in ('failed', 'pending', 'uploaded', 'downloaded')), initial
         if peer.owned:
             original.mkdir()
-            received = wait_report(reports, lambda r: r['failed'] or (original/'first.jpg').is_file(), timeout=180)
-            assert not received['failed'], (received, peer.mutations)
+            received = wait_report(reports, lambda r: r['failed'] or r['downloaded'], timeout=180)
+            assert received['downloaded'] == 1 and not received['failed'], (received, peer.mutations)
+            stable = wait_report(reports, lambda r: r['failed'] or r['unchanged'] == 1, timeout=180)
+            assert not any(stable[k] for k in ('failed', 'pending', 'uploaded', 'downloaded')), stable
             before = owned_baseline(database, before[0], uppercase)
         directory_id, photo_id = identity(original), identity(original/'first.jpg')
         if peer.owned:
-            original.rename(moved)
+            local_renames.append(rename_owned(peer, original, moved, [albums.FIRST], [directory_id, photo_id]))
         else:
             peer.albums = {albums.LEFT: AFTER}
         peer.assets = {**peer.assets, albums.ROOT: albums.photo(None, 'root.jpg', albums.ROOT)}
@@ -163,7 +241,8 @@ def trial(worker, home, peer, case, previous):
     assert (current/'first.jpg').read_bytes() == peer.assets[albums.FIRST]['bytes']
     first = after[1][albums.FIRST]
     result = dict(case=case, previous=previous, excluded=COUNT, excludedSha256=before[0], initial=initial,
-                  refusal=refusal, directoryId=directory_id, photoId=photo_id, mutations=peer.mutations,
+                  stable=stable, localRenames=local_renames, refusal=refusal,
+                  directoryId=directory_id, photoId=photo_id, mutations=peer.mutations,
                   oldRowId=before[1][albums.FIRST][0], rowId=first[0], album=first[7], leases=after[2])
     if previous:
         assert after[1] == before[1] and after[3] == before[3] and not after[2]

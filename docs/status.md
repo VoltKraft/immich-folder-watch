@@ -9183,6 +9183,35 @@ It detached the loop device and removed the private disk.
 | `powercut-lost-01/import-powercut-_f_o5fz4/result.json` | `6c3e9e99e217b049f81368431bdcf0fbb57e09a211ed966044711fbbbf05301b` |
 | `ext4-guest-01/result.json` | `982d806c3714b317d46a4dce32ce4adb9904986392f0dcd96066ab76cb4c88b3` |
 
+### NTFS identity after publication
+
+The [failed indexed move](#native-windows-checks-at-635d0c64)
+could occur after a download invalidated its own notification window.
+The Windows worker can now check the continuous local NTFS file and
+parent observations it already holds for the indexed row. It requires a
+live token and the same single-link object. An unconfirmed publication
+cannot use this proof. The unique target, absent old name, unchanged
+file, exact active server bytes and exclusive mapping checks still
+apply before the row can move.
+
+The host passed formatting, 499 tests outside safe-fs and Clippy.
+A separate x64 Windows Rust type check and Clippy pass used the
+Windows standard library, skipped native ring linking and used SQLite
+binding metadata. These checks do not exercise the native dependencies
+or the new Windows-only library test.
+
+With the `d1ef8a39` Linux package, the updated observer passed all
+seven album cases with five direct local moves. Both additional runs
+with the seventeenth source on polling retained the 257th row and
+reported 258 unchanged mappings after restart. These runs validate
+the test setup. Windows verification requires a freshly built worker
+and the [new NTFS comparisons](../tools/rust-qa/prototype/README.md#same-folder-renames-without-a-notification).
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `album-barrier-01/evidence.sha256` | `5e02ea1891a706817372441ccff2004dd412af9cacdac5304f850d8da3e7d8a6` |
+| `periodic-move-01/evidence.sha256` | `cd1b9b7a6940768387d8501fbbf1f749e01d3887a759e21780451e2ad2beb7cd` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

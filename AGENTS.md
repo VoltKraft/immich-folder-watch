@@ -309,6 +309,10 @@ On both x64 platforms check [large album histories and local renames](tools/rust
 Confirm the independent root and album downloads, the original IDs after
 renaming a folder or photo, and the refusal to move unrelated content.
 On Linux also check the former underscore and literal backslash directories.
+For [NTFS rename observations](tools/rust-qa/prototype/README.md#same-folder-renames-without-a-notification),
+compare the 257th download on a periodic-only mirror and a watched
+mirror. Record a refused direct folder rename separately from the
+comparison that temporarily moves the synthetic children.
 For [a saved mapping at the rename destination](tools/rust-qa/prototype/README.md#a-saved-mapping-at-the-rename-destination),
 verify two refusals in both directions, the original lease and both files.
 Revert the name and retry with a vacant target in the same watcher.
