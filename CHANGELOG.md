@@ -74,6 +74,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Restart the shipping worker from a Rust product backup after a synthetic download, upload, deletion or interrupted timestamp repair. Each case checks that the worker received the exact snapshot and retained its database history.
 - Verify that the shipping worker's synthetic peer retains the bytes it received before a database restart and that the worker reconciles the same asset without another upload.
 
+### Changed
+
+- The Rust watcher compares ASCII paths faster when checking large transfer histories on case-insensitive filesystems. It still uses the original .NET casing rules.
+
 ### Fixed
 
 - The Rust watcher keeps an album linked to its original folder when a rename from Immich is blocked before the folder moves. It retries the rename after the obstruction clears.

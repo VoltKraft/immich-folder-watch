@@ -68,6 +68,24 @@ pub(super) static UPPERCASE: LazyLock<[ReferenceCaseMap; 3]> = LazyLock::new(|| 
     })
 });
 
+#[test]
+fn ascii_keys_match_the_scalar_utf16_reader_in_every_shipping_table() {
+    let ascii: String = (0u8..=127).map(char::from).collect();
+    for map in UPPERCASE.iter() {
+        for path in [
+            ascii.as_str(),
+            "family_camera_original_009933.png",
+            "Straße/ıƛ𐐨.jpg",
+        ] {
+            let units = path.encode_utf16().collect::<Vec<_>>();
+            assert_eq!(
+                map.uppercase(path).encode_utf16().collect::<Vec<_>>(),
+                map.uppercase_utf16(&units)
+            );
+        }
+    }
+}
+
 pub(super) fn casing_index(profile: LegacyTextProfile) -> usize {
     match profile {
         LegacyTextProfile::IcuUnicode15_1 => 0,

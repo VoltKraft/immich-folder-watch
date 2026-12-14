@@ -10053,6 +10053,36 @@ photo nor video was transferred again.
 | `gnome-https-first-01/result.json` | `b5f8ac064a6e413a993f4edbb154b4a2f7706261612cea67b1350d0183c0e164` |
 | `gnome-https-video-01/result.json` | `e2505e3aa711be3344dbdfeb2b921162f44cdb756a9f5b284aa07c4bc88b8003` |
 
+### Path comparison cost after the NTFS timeout
+
+A Linux x64 comparison used a private copy of the `01d41985` source,
+insensitive keys, the managed .NET 10.0.12 profile and a 287,088,640-byte
+in-memory database. Reading 320,000 mappings in 625 pages took a median
+of 8.474 seconds over four runs. Checking all 128 ASCII characters once
+when loading the reference table and using the standard ASCII conversion
+only for a matching table and an entirely ASCII string reduced the median
+to 3.332 seconds. A separate prototype that also cached the last source
+pair took 3.571 seconds. The worker keeps validating every source pair.
+
+Both runs charged 220,800,000 bytes. Controls refused a mismatched key,
+a changed display path, invalid UTF-8 in either source field and an
+invalid final timestamp. A valid second source stayed excluded.
+A separate optimized comparison against the original implementation
+matched all three tables for every Unicode scalar, a sequence covering
+all UTF-16 code units, all ASCII bytes and 320,000 individual filenames.
+
+The comparisons ran serially on a shared host. The database probe
+used a single thread with a 90% CPU quota. These are component timings.
+They do not measure packaged NTFS performance or identify the cause of
+the earlier timeout.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `repeated-source-probe/evidence.sha256` | `591eb8c0f5043337beab827572f888aa950de1adb54701203481fd25d5ed8919` |
+| `repeated-source-probe/summary.json` | `da2136628d539751de0ff1b44fdb3c86fc23745223d3ee4e456ec827a2c1b81c` |
+| `repeated-source-probe/summary-ascii.json` | `c55da481ae149a489bd8ca4ca4f11c709ba5ab606120c660f1833e037fe5a961` |
+| `map-cost-03/bench.sha256` | `341f9d0b1a372df414ee43ebafd69a88a623c22eedfdbf5912134395f6ffabb1` |
+
 ### Preparing the zbus-lockstep acknowledgement
 
 The next [combined inventory](../tools/rust-qa/combined-profile/review.json)

@@ -13,6 +13,7 @@
 #[derive(Debug, Clone)]
 pub struct ReferenceCaseMap {
     pairs: Vec<(char, char)>,
+    ascii_standard: bool,
 }
 
 const MAX_PAIRS: usize = 10_000;
@@ -64,7 +65,10 @@ impl ReferenceCaseMap {
         {
             return Err(InvalidCaseMap);
         }
-        let map = Self { pairs };
+        let mut map = Self {
+            pairs,
+            ascii_standard: false,
+        };
         if map
             .pairs
             .iter()
@@ -72,6 +76,10 @@ impl ReferenceCaseMap {
         {
             return Err(InvalidCaseMap);
         }
+        // A partial reference can leave lowercase letters unchanged or map
+        // punctuation. Check the entire ASCII range once for this table.
+        map.ascii_standard = (0u8..=127)
+            .all(|ch| map.uppercase_char(char::from(ch)) == char::from(ch.to_ascii_uppercase()));
         Ok(map)
     }
 
@@ -82,6 +90,9 @@ impl ReferenceCaseMap {
     /// Apply simple mappings only, preserving characters such as sharp-S that
     /// full Unicode uppercase could expand into a different path identity.
     pub fn uppercase(&self, input: &str) -> String {
+        if self.ascii_standard && input.is_ascii() {
+            return input.to_ascii_uppercase();
+        }
         input
             .chars()
             .map(|value| self.uppercase_char(value))
@@ -130,6 +141,27 @@ mod tests {
             "61\t41\n61\t42",
         ] {
             assert!(ReferenceCaseMap::from_reference_tsv(&format!("{header}{row}")).is_err());
+        }
+    }
+
+    #[test]
+    fn ascii_paths_follow_the_supplied_table_even_when_it_is_partial() {
+        let ascii: String = (0u8..=127).map(char::from).collect();
+        let letters: Vec<_> = ('a'..='z').map(|c| (c, c.to_ascii_uppercase())).collect();
+        let mut custom = vec![('!', '¡')];
+        custom.extend_from_slice(&letters);
+        for (pairs, standard) in [
+            (vec![], false),
+            (vec![('a', 'A')], false),
+            (custom, false),
+            (letters, true),
+        ] {
+            let map = ReferenceCaseMap::from_reference_pairs(pairs).unwrap();
+            assert_eq!(map.ascii_standard, standard);
+            for path in ["", "camera_001.jpg", &ascii, "aßiı𐐨.jpg"] {
+                let expected: String = path.chars().map(|c| map.uppercase_char(c)).collect();
+                assert_eq!(map.uppercase(path), expected);
+            }
         }
     }
 
