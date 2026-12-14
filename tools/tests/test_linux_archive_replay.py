@@ -18,6 +18,17 @@ SOURCE = (ROOT/FILE).read_text()
 
 
 class ArchivedLinuxBuildTests(unittest.TestCase):
+    def test_native_tool_setup_uses_only_the_runner_ubuntu_sources(self):
+        for kind in ('archive', 'link'):
+            with self.subTest(kind=kind):
+                workflow = ROOT / f'.github/workflows/rust-linux-{kind}-replay.yaml'
+                setup = workflow.read_text().split('- name: Install native build tools\n', 1)[1]
+                setup = textwrap.dedent(setup.split('        run: |\n', 1)[1].split('          /usr/bin/python3', 1)[0])
+                self.assertIn('ubuntu_sources=/etc/apt/sources.list.d/ubuntu.sources\ntest -s "$ubuntu_sources"', setup)
+                self.assertIn('ubuntu_only=(-o "Dir::Etc::sourcelist=$ubuntu_sources" -o Dir::Etc::sourceparts=-)', setup)
+                self.assertEqual(re.findall(r'^sudo apt-get (\S+ \w+)', setup, re.M),
+                                 ['"${ubuntu_only[@]}" update', '"${ubuntu_only[@]}" install'])
+
     def test_each_archived_revision_has_its_own_input_and_outputs(self):
         for revision, pin in INPUTS.items():
             with self.subTest(revision=revision):

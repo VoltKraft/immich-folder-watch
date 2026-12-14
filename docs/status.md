@@ -8064,6 +8064,27 @@ desktop or merge the two histories.
 | `recovery-01/all-evidence.sha256` | `2e944ca27606cef10d959a527bbe8f8f10af66399ea0a368bd5a8c46500b2046` |
 | `divergent-return-01/evidence.sha256` | `74de79febf7d050ed43b652fb04b4b07cde59c0c7df6b037d225ca6562701b52` |
 
+### Ubuntu build tool sources for a83ecf87
+
+The first [archive reconstruction job](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49191110451/job/151326244369)
+at `da16099c` stopped during host setup with HTTP 403 from the
+Microsoft package repository. It had not compiled any Rust inputs.
+The same problem previously interrupted the `49418a6f` replay.
+
+Both Linux replay jobs now select the runner's
+[Ubuntu source definition](https://ubuntu.com/server/docs/how-to/software/package-management/)
+for their two [APT invocations](https://manpages.debian.org/bookworm/apt/apt.conf.5.en.html).
+They retain normal signature checks. A network-free Ubuntu 24.04
+comparison using `apt-get --print-uris update` excluded a synthetic
+extra repository and retained all four Ubuntu suites byte for byte
+in the URI list. All 41 workflow tests and nine Windows link reference
+tests passed. The two changed jobs still need hosted verification.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `apt-source-01/test.log` | `d0c092df360345b25726c44eb90fd6ce4d98cb0a7dba4fcea750d39b5089225c` |
+| `replay-tests-02/workflows.log` | `4ed2530f68858d15842bffa7d185a68d015186104bb82110c135c7305da64ecf` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

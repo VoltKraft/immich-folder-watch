@@ -73,8 +73,12 @@ jobs:
         id: setup
         run: |
           test "$RUNNER_ENVIRONMENT" = github-hosted
-          sudo apt-get update
-          sudo apt-get install --yes --no-install-recommends build-essential binutils pkg-config \
+          # Replay uses only Ubuntu packages. Unrelated runner feeds can reject index requests.
+          ubuntu_sources=/etc/apt/sources.list.d/ubuntu.sources
+          test -s "$ubuntu_sources"
+          ubuntu_only=(-o "Dir::Etc::sourcelist=$ubuntu_sources" -o Dir::Etc::sourceparts=-)
+          sudo apt-get "${ubuntu_only[@]}" update
+          sudo apt-get "${ubuntu_only[@]}" install --yes --no-install-recommends build-essential binutils pkg-config \
             bubblewrap flatpak ostree desktop-file-utils python3-gi gir1.2-glib-2.0 gir1.2-gdkpixbuf-2.0 librsvg2-common
           /usr/bin/python3 -B - <<'PYTHON'
           import gi
