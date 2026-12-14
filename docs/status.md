@@ -12678,6 +12678,128 @@ the arrival at Stop. The 360 MiB control refused both downloads.
 | `profile-uid-01/evidence.sha256` | `f7d79de52daffa619e24afafae4fad187a41758d67c96d17e1757026b930984b` |
 | `profile-limit-01/evidence.sha256` | `8fd2f113009b09d63020f149fb9657a036a817aab3c70adcc7c8ecb8225bc963` |
 
+### Native Linux recovery and editor at 00ef48f4
+
+The packaged Linux worker completed all 19 recovery cases under a
+separate UID. A first pass recorded 38 socket throttling events. The
+repeat had identical outcomes and no memory controller events. All five
+checkpoint groups passed, including eight restores and the bind mount.
+The .NET readers agreed on both sets of six readbacks. All four writable
+returns retained the original IDs, admitted one new upload and repeated
+none on restart.
+
+Nine ordinary and four WAL interruption cases were repeated alongside
+six large WAL cases with a 134,397,952-byte database. The original
+database permitted three uploads followed by unchanged scans. A different
+inode caused six refusals and three further refusals after restoring the
+original. The donor, replacement and both prior seals survived. The large
+trial reached its 1,000 MiB cgroup limit without an out-of-memory event.
+
+The first 19 desktop reports include both device creation failures, the
+graphics control and five loss scenarios, Job Notebook, login and tray
+activation. Orca completed in English and German on Wayland with settings
+unchanged. The mixed-scale editor exited normally after three steps.
+IBus composition left no repeated upload or scratch directory.
+The eight isolated transfer groups, successor imports and six queue
+comparisons also passed, including edits to a selected batch and the
+signed .NET interval comparison.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `recovery-01/all-evidence.sha256` | `df061590c5a57499af85558d175451c7b1354f31334994fcdb18c87c287137ca` |
+| `recovery-01/divergent-return-01/evidence.sha256` | `84e6ea5f6fe690d0bd99be63aa3306c5275299749a064e9a418817bca1e0f2df` |
+| `large-interruption-01/evidence.sha256` | `07bce212adaa58abc89899b89f396162d23e0ee96e0b68f9687abc7da383b8ab` |
+| `large-interruption-01/verification.json` | `f345a0aeaae4ca64ed6d275be979cc067d538d53a376d1dd9093924652dfa425` |
+| `gnome-first-01.sha256` | `e00d5fe47c7dedb7c5526d2bc60eaaba8e6ee25ab42fbdc2a3f398ad285cb73f` |
+| `transfer-uid-01/result.json` | `55dd388a0d47635f59b9150246175a1c90328a76e9a97c8e232207eb9c57c589` |
+| `successor-01/evidence.sha256` | `22a0a8cc461f1c11f190574e2e1e39133d17206c86c5199c9ca1b786f6b724b1` |
+| `worker-queue-01/evidence.sha256` | `b78da5fdc358a2b124bbd86134b49ca7bf4d54b5e4d6c9b16afa32b77957106f` |
+| `worker-scopes-02.sha256` | `0718ff5441d2af67eddac19b6977c2b74670ac7284ddb8e0eba32fef9bece76f` |
+
+### Folder and session checks at 00ef48f4
+
+The five local desktop manifests cover 68 reports. In addition to
+the [first 19](#native-linux-recovery-and-editor-at-00ef48f4) and
+[ten editor reports](#independent-comparisons-at-00ef48f4), the package
+passed 16 settings, session, permissions and lifecycle cases, six
+notification cases and 17 folder and transfer cases. These include
+queued order, low space in both languages, same-name originals, mixed
+deletion, folder removal and undo. Both separate Wayland chooser
+comparisons uploaded the same bytes and reopened the host path. The
+stock document grant returned errno 38 for the lock and required the
+explicit folder selection. The fixture with locking needed no repair.
+
+In a separate UID the worker passed the 100,001-entry bidirectional
+inventory and the upload-all cases with one and 100,001 eligible files.
+A history of 100,001 rows also passed, as did upload-new with a live
+arrival and one at Stop. All four active histories from 16 to 320,000
+rows were preserved with one first upload each. The 16 filesystem,
+queue and connection cases passed, including move and unlink guards,
+remote filenames, offline checks and deadlines. The account comparison verified the
+original bytes against the signed worker for six source pairs. All 16
+overlapping-source cleanup scans preserved the original identity and donor.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `gnome-more-01.sha256` | `49364338898aacf8c14c0f72e63943e23a26ce4c9a04d4bded5ae63fe908313a` |
+| `notifications-01.sha256` | `9bc9035d5fc9cd52c8f8771a906e003e2d96814ec713eb2d1e9f3ed9cbab95b1` |
+| `gnome-local-01.sha256` | `d10fedcc583cf5a9e5f0119a05658e5da6c8979084975275cd83a6ce4fe081a8` |
+| `gnome-grant-stock-01/result.json` | `94778c4e7d71d49714d60ffd75801431470195276ef4a357244669fb74ae0936` |
+| `gnome-grant-flock-01/result.json` | `b2a930a7e62a909349d45ce04c09d02f47efafe99d92cb095664e545ba430bf3` |
+| `files-01/evidence.sha256` | `a2fd29b47170b69a2109c005f9ab1123fae46e7123f207ac91bf059c99e5a44a` |
+| `large-uid-01/evidence.sha256` | `9a654122c1964c94ec05b7682cd601b03e898be59dff87e27f360369f5bf8cbd` |
+| `watch-uid-01/evidence.sha256` | `35e48a5e85968107b717ae263104b730482e3b5cd95415d4c8a5d3469a7bb40a` |
+| `active-history-01/large.json` | `38ced410658fb03ce7124292d5f608aba7f60b87b61eb6dd431038ec54bc49d9` |
+| `replacement-poll-01/evidence.sha256` | `a2dbd8f3d19780a441976cf4bdbe3ec30e37cab47446f094e4941fd5813c3c4d` |
+| `replacement-trash-01/evidence.sha256` | `a593c3ec332d8ab6c0fd69087642b8f816689365134e5bfafc224e07eb5597ae` |
+
+### Populated Linux import at 00ef48f4
+
+The active Linux donor had a 292,028,416-byte database, an 8,272-byte
+WAL and 320,000 historical rows containing 151,040,000 bytes of text.
+The original rows and IDs matched on import. The initial scan uploaded
+one body. The next reported one unchanged file, zero uploads and zero
+failures. The donor and identities survived. The archived signed import
+and all 26 first-import cases passed. The separate large-folder index
+rechecked 28 evidence files including both interrupted import sizes.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `active-populated-01/report.json` | `501dcba37b6bd3007de0fdc40d41d71c3eb4c56e259a53581f9a7c132120ed26` |
+| `archived-import-01.json` | `a10343400c9c6d76587b1b52d1900bacdc6ea30cf0af5090919389473b5da1ca` |
+| `first-donor-package-01/evidence.sha256` | `db33d0bce8cb96fee91545e57dac18bb87d6964b86af0caf55dd16f2033869db` |
+| `large-folder-evidence-01.sha256` | `e1095acf38c93ad09d56578aacd87c5f4ef55fd96e9fa9ff7478a99d022a702b` |
+
+### Six signed Linux returns at 00ef48f4
+
+The portable import, installed Flatpak update, shared profile, guided
+second import, Settings export and writable return all passed. In each
+trial both signed desktop sessions exited normally. The .NET reader
+reopened the rows exported after transfer. The writable return reported
+no unrelated or repeated changes. The packaged GNOME editor also passed
+the imported key, exclusion and separate-UID upload batch checks.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `shipping-returns-01.sha256` | `5d3a1ff83a3b011b063efe3e63bfc5fb34952ee4554c9b3603415301b9b257bb` |
+| `gnome-key-import-01/result.json` | `8dd2afe82c40b35938afea233c7d2dbe78ebca942fd0baefcc39eec350fa0e41` |
+| `gnome-exclusions-01/result.json` | `c81eb63e739ed696437ebec647919cb3e733229eb8f7a617584c750916d3f8cf` |
+| `gnome-uid-batch-run-02/result.json` | `11f7e91fea89e11c8833f34245bd0c68a29d193700d14901b465f30e07b8bb1e` |
+
+### Separate UID folder checks at 00ef48f4
+
+The packaged GNOME editor retained the other 256 originals after the
+large-folder removal. A new source started without subfolders and kept
+the explicit recursion choice after restart. The final upload-new
+inventory reported one matching upload across two starts. All three
+isolated preflights and runs passed, as did the eleven host tests.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `gnome-uid-deletion-run-01/result.json` | `7dcc8a3352c967c866b76fc2a2b71b6eb2233436a523869b27887f57a3ccc1fa` |
+| `gnome-uid-scope-run-01/result.json` | `a500487b99394ccacefdb3a8cad2cf9c4c4bf8b7bb51f535073a5e2d84db0533` |
+| `gnome-uid-final-run-01/result.json` | `a55441a33aff132b27ba8f2f41cecd3a7800bbb96291986e706e5668cc3f20fa` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`
