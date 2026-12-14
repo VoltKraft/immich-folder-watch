@@ -447,51 +447,29 @@ impl Source {
                 ));
             }
             let plan = self.prepare_album_move(storage, prior, &dest, new_name, rows)?;
-            let old_binding = committed(storage.try_get_owned_album(
-                &self.albums,
-                self.mapping()?.clone(),
-                name(prior)?.into(),
-            ))?;
-            if old_binding.is_some_and(|existing| existing != *id) {
-                return Err(problem("remote rename conflicts with another album lease"));
-            }
-            let owned = committed(storage.try_remove_owned_album(
-                &self.albums,
-                self.mapping()?.clone(),
-                name(prior)?.into(),
-                id.clone(),
-            ))?;
-            // NTFS may refuse to rename a directory while handles to its
-            // descendants remain open. Only the directory witness authorizes
-            // this rename. Observe its files again at their new paths.
+            let original = prior.clone();
             let prefix = self.path_key(prior);
-            self.confirmed.retain(|path, _| !path.starts_with(&prefix));
-            self.missing_since
-                .retain(|path, _| !path.starts_with(&prefix));
-            plan.apply(
+            self.apply_remote_album_move(
                 storage,
-                Some(DirectoryMove {
+                id,
+                plan,
+                DirectoryMove {
                     root: root.clone(),
                     prior: prior.clone(),
                     dest: dest.clone(),
                     pin: held.pin.clone(),
-                }),
+                    published: Arc::new(AtomicBool::new(false)),
+                },
             )?;
             changed = true;
-            if owned && matches_current(root, &dest, &held.pin)? {
-                committed(storage.try_save_owned_album(
-                    &self.albums,
-                    self.mapping()?.clone(),
-                    name(&dest)?.into(),
-                    id.clone(),
-                ))?;
-            }
             // This individual rename and its mappings have committed. If
             // another destination is occupied, retry it with this same pin
             // already at the qualified name.
-            let observation = old.remove(prior).expect("held source directory");
+            let observation = old.remove(&original).expect("held source directory");
             old.insert(dest.clone(), observation);
-            let observed = current.remove(prior).expect("verified current directory");
+            let observed = current
+                .remove(&original)
+                .expect("verified current directory");
             current.insert(dest.clone(), observed);
             self.album_names.remove(&prefix);
             self.album_names
@@ -499,6 +477,63 @@ impl Source {
             self.server_folders.insert(id.clone(), dest);
         }
         Ok(changed)
+    }
+
+    fn apply_remote_album_move(
+        &mut self,
+        storage: &StorageHandle,
+        id: &str,
+        plan: AlbumMove,
+        directory: DirectoryMove,
+    ) -> Result<(), Failure> {
+        let source = self.mapping()?.clone();
+        let prior = name(&directory.prior)?;
+        let dest = name(&directory.dest)?;
+        let binding =
+            committed(storage.try_get_owned_album(&self.albums, source.clone(), prior.into()))?;
+        if let Some(owner) = binding.as_deref()
+            && (owner != id
+                || !committed(storage.try_remove_owned_album(
+                    &self.albums,
+                    source.clone(),
+                    prior.into(),
+                    id.into(),
+                ))?)
+        {
+            return Err(problem("remote rename conflicts with another album lease"));
+        }
+
+        // Only the pinned directory authorizes publication. Open children
+        // can prevent the NTFS rename even if they allow delete sharing.
+        let prefix = self.path_key(&directory.prior);
+        self.confirmed.retain(|path, _| !path.starts_with(&prefix));
+        self.missing_since
+            .retain(|path, _| !path.starts_with(&prefix));
+        #[cfg(windows)]
+        self.rename_index.release_album_files(&prefix);
+
+        let result = plan.apply(storage, Some(directory.clone()));
+        if binding.is_some() && self.check_album_root(&directory.root)? {
+            // A storage error can arrive after the directory has moved.
+            // Never restore authority after publication, on a replacement
+            // directory, or when both names exist.
+            let (selected, vacant) = match &result {
+                Ok(()) => (dest, prior),
+                Err(_) if !directory.published.load(Ordering::Acquire) => (prior, dest),
+                Err(_) => return result.map_err(Into::into),
+            };
+            if matches_current(&directory.root, Path::new(selected), &directory.pin)?
+                && !directory.root.entry_present(OsStr::new(vacant))?
+            {
+                committed(storage.try_save_owned_album(
+                    &self.albums,
+                    source,
+                    selected.into(),
+                    id.into(),
+                ))?;
+            }
+        }
+        result.map_err(Into::into)
     }
 
     fn check_album_root(&self, root: &Directory) -> io::Result<bool> {
@@ -638,11 +673,13 @@ impl Source {
     }
 }
 
+#[derive(Clone)]
 struct DirectoryMove {
     root: Directory,
     prior: PathBuf,
     dest: PathBuf,
     pin: Arc<File>,
+    published: Arc<AtomicBool>,
 }
 
 impl DirectoryMove {
@@ -658,7 +695,9 @@ impl DirectoryMove {
                     error.kind(),
                     format!("renaming local album directory: {error}"),
                 )
-            })
+            })?;
+        self.published.store(true, Ordering::Release);
+        Ok(())
     }
 }
 
@@ -748,7 +787,44 @@ fn album_move_checks_every_destination_and_rolls_back_a_late_conflict() {
         "renamed mapping destination is already occupied"
     );
     assert_eq!(all(), before);
-    assert!(ready.apply(&db, None).is_err());
-    assert_eq!(all(), before);
+    // A conflicting row committed after the initial checks must also
+    // leave the live lease on the original directory for a later retry.
+    let root = media_root(&source.path).unwrap();
+    std::fs::create_dir(source.path.join(prior)).unwrap();
+    let directory = DirectoryMove {
+        root: root.clone(),
+        prior: prior.to_owned(),
+        dest: dest.to_owned(),
+        pin: Arc::new(root.observe_child_directory(prior.as_os_str()).unwrap()),
+        published: Arc::new(AtomicBool::new(false)),
+    };
+    let mapping = source.mapping().unwrap().clone();
+    committed(db.try_save_owned_album(
+        &source.albums,
+        mapping.clone(),
+        "Test".into(),
+        "owned".into(),
+    ))
+    .unwrap();
+    assert!(
+        source
+            .apply_remote_album_move(&db, "owned", ready, directory.clone())
+            .is_err()
+    );
+    assert!(!directory.published.load(Ordering::Acquire));
+    assert!(matches_current(&root, prior, &directory.pin).unwrap());
+    assert!(!root.entry_present(dest.as_os_str()).unwrap());
+    assert_eq!(source.history_subset(&db, |_| Ok(true)).unwrap(), before);
+    assert_eq!(
+        committed(db.try_get_owned_album(&source.albums, mapping.clone(), "Test".into()))
+            .unwrap()
+            .as_deref(),
+        Some("owned")
+    );
+    assert!(
+        committed(db.try_get_owned_album(&source.albums, mapping, "Moved".into()))
+            .unwrap()
+            .is_none()
+    );
     storage.shutdown().unwrap();
 }

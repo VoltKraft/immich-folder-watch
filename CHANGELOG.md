@@ -76,6 +76,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The Rust watcher keeps an album linked to its original folder when a rename from Immich is blocked before the folder moves. It retries the rename after the obstruction clears.
+- On Windows, the Rust watcher releases its file handles in large albums before applying a rename from Immich. It also keeps track of a downloaded photo through consecutive renames within a folder.
 - On Windows, the Rust watcher can recognize a newly downloaded photo renamed in the same folder even when its rename notification is unavailable. It checks the original open file and folder before updating the mapping.
 - The Rust watcher checks every target mapping before renaming an album. A conflict on a later photo leaves the earlier photos and the original album ownership intact.
 - In a Rust library mirror, a large excluded history in one album no longer blocks independent downloads when another album has a reserved title or an older Linux folder name needs review.

@@ -26,21 +26,29 @@ CONFLICTS = {case+'Conflict': ('album_rename_conflict.py', ('--case', case)) for
 STAGES = ('before', 'stable', 'refused', 'retry', 'reverted', 'renamed', 'reopened')
 
 
-def trial_cases(conflicts, ntfs_renames):
+ACTIVE_MOVES = {'activeMove': ('indexed_album_move.py', ()),
+                'heldMove': ('indexed_album_move.py', ('--hold',))}
+
+
+def trial_cases(conflicts, ntfs_renames, indexed_moves=False):
     cases = CASES | CONFLICTS if conflicts else CASES
+    if indexed_moves:
+        if not ntfs_renames:
+            raise ValueError('Indexed moves require the periodic album history trial.')
+        cases = cases | ACTIVE_MOVES
     if ntfs_renames:
         return cases | {'periodic': ('large_filtered_move.py', ('--periodic',))}
     return cases
 
 
-def exercise(area, worker, env, reports, errors, *, conflicts=False, ntfs_renames=False):
+def exercise(area, worker, env, reports, errors, *, conflicts=False, ntfs_renames=False, indexed_moves=False):
     """Keep the per-case profiles, including the default tempfile root, on fixed NTFS."""
     private = dict(env, TEMP=str(area), TMP=str(area), TMPDIR=str(area))
-    cases = trial_cases(conflicts, ntfs_renames)
+    cases = trial_cases(conflicts, ntfs_renames, indexed_moves)
     for name, (script, options) in cases.items():
         command = [sys.executable, '-X', 'utf8', '-IB', HERE/script, worker, *options]
         output = None
-        if name == 'cold' or name in RENAMES or name in CONFLICTS:
+        if name == 'cold' or name in RENAMES or name in CONFLICTS or name in ACTIVE_MOVES:
             output = area/f'album-history-{name}.json'
             command.extend(['--temp-root', area, '--output', output])
         try:
@@ -180,15 +188,56 @@ def verify_local_renames(row, name):
             raise ValueError('Different local album history rename or Windows refusal.')
 
 
-def verify(reports, worker, revision, *, conflicts=False, ntfs_renames=False):
+def verify_active_move(row, held):
+    """Compare the live ownership, every mapping and the retry after releasing an NTFS child."""
+    stages = row['stages']
+    labels = ['before', 'stable'] + (['refused', 'retry'] if held else []) + ['renamed', 'settled', 'reopened']
+    tail = row['tail']
+    if (row['count'] != 257 or row['originals'] != 257 or tail['rowId'] != 257
+            or tail['asset'] != 'photo-257' or row['mutations'] != OWNED[:1]
+            or row['stopExit'] != int(held)
+            or row['stopError'] != ('storage worker reported unsuccessful writes' if held else None)
+            or row['obstruction'] != ('child-reader' if held else None) or set(stages) != set(labels)):
+        raise ValueError('Different active album history move.')
+    identities([row['directoryId'], tail['identity']], 2)
+    old, new = (stages[label]['mappingSha256'] for label in ('before', 'renamed'))
+    if old == new or not all(re.fullmatch('[a-f0-9]{64}', value)
+                              for value in (old, new, row['fileIdsSha256'], row['rowIdsSha256'])):
+        raise ValueError('Different active album history digests.')
+    owner = stages['before']['leases']
+    if (len(owner) != 1 or len(owner[0]) != 5 or not re.fullmatch('[a-f0-9]{64}', owner[0][1])
+            or not owner[0][2]):
+        raise ValueError('Missing active album history owner.')
+    reads = 0
+    for label in labels:
+        stage = stages[label]
+        refused = label in ('refused', 'retry')
+        moved = label in ('renamed', 'settled', 'reopened')
+        folder = 'Moved' if moved else 'Holiday'
+        leases = stage['leases']
+        if (stage['folder'] != folder or stage['title'] != ('Moved' if refused else folder)
+                or stage['mappingSha256'] != (new if moved else old)
+                or stage['albumReads'] < reads + (1 if label == 'reopened' else 2)
+                or (leases != [] if label == 'reopened' else
+                    len(leases) != 1 or leases[0][0] < 1
+                    or leases[0][1:] != [*owner[0][1:3], folder.upper(), 'left'])):
+            raise ValueError('Different active album history at ' + label)
+        reads = stage['albumReads']
+        scan(stage['report'], unchanged=0 if refused else 257,
+             errors=('could not verify or publish the album directory move',) if refused else ())
+
+
+def verify(reports, worker, revision, *, conflicts=False, ntfs_renames=False, indexed_moves=False):
     """Require each independent trial and its packaged worker in the COM1 evidence."""
-    cases = trial_cases(conflicts, ntfs_renames)
+    cases = trial_cases(conflicts, ntfs_renames, indexed_moves)
     if set(reports) != cases.keys():
         raise ValueError('Missing or unexpected album history results.')
     for name, row in reports.items():
         if row['workerSha256'] != worker or row['previous'] is not False:
             raise ValueError('Different album history worker or pre-fix control.')
-        if name == 'cold':
+        if name in ACTIVE_MOVES:
+            verify_active_move(row, name == 'heldMove')
+        elif name == 'cold':
             verify_cold(row, revision)
         elif name in RENAMES:
             verify_rename(row, name)
@@ -206,6 +255,13 @@ def verify(reports, worker, revision, *, conflicts=False, ntfs_renames=False):
                 raise ValueError('Different periodic album history mode.')
             if periodic and (row['nativeWatchSources'] != 16 or row['periodicOnlySources'] != 1):
                 raise ValueError('Different periodic album history inventory.')
+            if periodic and indexed_moves:
+                second = row.get('secondRename') or {}
+                if (second.get('from') != 'renamed.jpg' or second.get('to') != 'renamed-again.jpg'
+                        or second.get('workerHoldsFile') is not True or second.get('rowId') != 257
+                        or second.get('unchangedAfterRestart') != count
+                        or any(type(second.get(k)) is not int or second[k] <= 0 for k in ('fileId', 'modifiedNs'))):
+                    raise ValueError('Different second album history rename.')
             scan(row['restart'], unchanged=count)
         if ntfs_renames and (name in RENAMES or name in CONFLICTS):
             verify_local_renames(row, name)

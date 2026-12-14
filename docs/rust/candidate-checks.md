@@ -1,5 +1,10 @@
 # Private x64 candidate checks
 
+Use `0b717dbc` as the [lost ownership control](../status.md#blocked-album-moves-at-0b717dbc).
+Repeat the [257-file remote album move](../../tools/rust-qa/prototype/README.md#remote-rename-of-an-album-with-257-active-files)
+on both corrected x64 packages. On NTFS, verify the live handle and
+the second immediate file rename before the next album inventory.
+
 Repeat the [two failed Windows renames](../status.md#native-windows-checks-at-635d0c64)
 with `0b717dbc`. Include the [periodic mirror](../../tools/rust-qa/prototype/README.md#same-folder-renames-without-a-notification)
 and verify the original file and parent in the library test. Compare

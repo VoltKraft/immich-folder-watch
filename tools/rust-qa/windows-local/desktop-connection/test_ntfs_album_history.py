@@ -15,7 +15,7 @@ WORKER = '1'*64
 REVISION = '2'*40
 
 
-def evidence(worker, revision, *, conflicts=False, ntfs_renames=False):
+def evidence(worker, revision, *, conflicts=False, ntfs_renames=False, indexed_moves=False):
     def scan(unchanged, downloads=0, reasons=()):
         return dict(uploaded=0, failed=len(reasons), pending=0, downloaded=downloads, unchanged=unchanged,
                     errors=list(reasons), lastSuccessfulSync='2026-12-14T01:02:03.4567890+00:00')
@@ -85,10 +85,57 @@ def evidence(worker, revision, *, conflicts=False, ntfs_renames=False):
                 row['localRenames'].append({'from': old, 'to': new, 'barrier': 'unassigned',
                                             'method': 'parked' if code else 'direct', 'winerror': code,
                                             'before': files, 'after': files})
+    if indexed_moves:
+        reports['periodic']['secondRename'] = dict(
+            workerHoldsFile=True, rowId=257, fileId=123, modifiedNs=123456,
+            unchangedAfterRestart=258, to='renamed-again.jpg', **{'from': 'renamed.jpg'})
+        for case in ('activeMove', 'heldMove'):
+            held = case == 'heldMove'
+            stages = {}
+            for index, name in enumerate(('before', 'stable', 'refused', 'retry', 'renamed', 'settled', 'reopened')):
+                refused = name in ('refused', 'retry')
+                if refused and not held:
+                    continue
+                moved = name in ('renamed', 'settled', 'reopened')
+                folder = 'Moved' if moved else 'Holiday'
+                issue = ('mirror: could not verify or publish the album directory move',)
+                stages[name] = dict(
+                    folder=folder, title='Moved' if refused else folder, mappingSha256=('5' if moved else '4')*64,
+                    albumReads=5 + 2*index, report=scan(0, reasons=issue) if refused else scan(257),
+                    leases=[] if name == 'reopened' else [[1, 'f'*64, r'C:\IFW-UI\MIRROR', folder.upper(), 'left']])
+            reports[case] = dict(common, count=257, originals=257, stages=stages, directoryId=[9, 1],
+                                 tail=dict(rowId=257, asset='photo-257', identity=[9, 2]),
+                                 obstruction='child-reader' if held else None,
+                                 stopExit=int(held), stopError='storage worker reported unsuccessful writes' if held else None,
+                                 mutations=albums.OWNED[:1], fileIdsSha256='6'*64, rowIdsSha256='7'*64)
     return reports
 
 
 class AlbumHistory(unittest.TestCase):
+    def test_require_the_second_rename_and_ownership_through_both_refusals(self):
+        opts = dict(conflicts=True, ntfs_renames=True, indexed_moves=True)
+        albums.verify(evidence(WORKER, REVISION, **opts), WORKER, REVISION, **opts)
+        for case, edit in (
+            ('periodic', lambda r: r.pop('secondRename')),
+            ('periodic', lambda r: r['secondRename'].update(workerHoldsFile=False)),
+            ('periodic', lambda r: r['secondRename'].update(fileId=0)),
+            ('periodic', lambda r: r['secondRename'].update(unchangedAfterRestart=257)),
+            ('periodic', lambda r: r['secondRename'].update(modifiedNs=None)),
+            ('activeMove', lambda r: r.update(stopExit=1)),
+            ('activeMove', lambda r: r['tail'].update(rowId=256)),
+            ('activeMove', lambda r: r['stages']['renamed'].update(leases=[])),
+            ('heldMove', lambda r: r.update(obstruction=None)),
+            ('heldMove', lambda r: r['stages']['retry'].update(leases=[])),
+            ('heldMove', lambda r: r['stages']['refused'].update(mappingSha256='0'*64)),
+            ('heldMove', lambda r: r['stages']['reopened']['report'].update(unchanged=256)),
+            ('heldMove', lambda r: r.update(stopError=None)),
+        ):
+            with self.subTest(case=case, edit=edit):
+                proof = evidence(WORKER, REVISION, **opts)
+                edit(proof[case])
+                with self.assertRaisesRegex(ValueError, 'album history'):
+                    albums.verify(proof, WORKER, REVISION, **opts)
+
     def test_require_the_periodic_source_and_distinguish_parked_moves_from_direct_moves(self):
         proof = evidence(WORKER, REVISION, conflicts=True, ntfs_renames=True)
         albums.verify(proof, WORKER, REVISION, conflicts=True, ntfs_renames=True)

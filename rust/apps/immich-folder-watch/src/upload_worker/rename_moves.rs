@@ -149,6 +149,47 @@ fn pinned_ntfs_rename_requires_the_original_file_and_parent() {
     assert!(classify(witness, &parent, &moved) == IdentityMatch::Ambiguous);
 }
 
+#[cfg(windows)]
+#[test]
+fn indexed_album_move_releases_only_selected_children() {
+    let fixture = super::tests::Fixture::new();
+    let (worker, _storage) = fixture.start("sync", 1);
+    let source = &worker.sources[0];
+    let mut index = Index::new(1);
+    let clock = utc(SystemTime::now()).unwrap();
+    for folder in ["Spring", "Springtime"] {
+        let relative = Path::new(folder).join("photo.jpg");
+        std::fs::create_dir(source.path.join(folder)).unwrap();
+        std::fs::write(source.path.join(&relative), b"original").unwrap();
+        let parent = source.parent(&relative).unwrap();
+        let held = parent
+            .open_single_link_file(OsStr::new("photo.jpg"))
+            .unwrap();
+        let key = source.path_key(&relative);
+        index.observe(
+            key.clone(),
+            &parent,
+            &relative,
+            folder,
+            Fingerprint::read(&held).unwrap(),
+            clock,
+            held.identity(),
+            &LocalFile::Transferred(&held),
+            false,
+            None,
+        );
+        assert!(index.entries[&key].unlink.is_some());
+    }
+    let bytes = index.bytes;
+    index.release_album_files(&source.path_key(Path::new("spring")));
+    assert_eq!(index.bytes, bytes);
+    for folder in ["Spring", "Springtime"] {
+        let key = source.path_key(&Path::new(folder).join("photo.jpg"));
+        assert_eq!(index.entries[&key].unlink.is_some(), folder == "Springtime");
+    }
+    std::fs::rename(source.path.join("Spring"), source.path.join("Summer")).unwrap();
+}
+
 pub(super) struct Index {
     entries: HashMap<PathBuf, Witness>,
     bytes: usize,
@@ -420,6 +461,19 @@ impl Index {
         self.remove(key);
     }
 
+    // A validated directory move also has to close handles beyond the
+    // first 256 files. Keep identity and failed publication records until
+    // the next mapping inventory, even if the directory move fails.
+    #[cfg(windows)]
+    pub(super) fn release_album_files(&mut self, prefix: &Path) {
+        for (path, witness) in &mut self.entries {
+            if path.starts_with(prefix) {
+                witness.unlink = None;
+            }
+        }
+        self.unlink_pool.prune();
+    }
+
     pub(super) fn saw_name(&mut self, key: &Path) {
         if let Some(obs) = self.entries.get_mut(key).and_then(|w| w.unlink.as_mut()) {
             obs.saw_name();
@@ -584,6 +638,8 @@ impl Source {
             comparisons += 1;
             self.rename_index.cursor = (start + i + 1) % count;
             let expected = &witness.asset;
+            #[cfg(windows)]
+            let mut keep_pin = false;
             let check = async {
                 let name = old
                     .file_name()
@@ -651,6 +707,12 @@ impl Source {
                     .mapping()?
                     .validate_entry(raw)
                     .map_err(io::Error::other)?;
+                // Decide while the verified link is still present. A delete
+                // during the database commit must reach the observation.
+                #[cfg(windows)]
+                if let Some(pin) = &witness.unlink {
+                    keep_pin = pin.pins_original(&dir, witness.identity)?;
+                }
                 committed(storage.try_move_mapping(original, replacement))?;
                 Ok::<_, Failure>(())
             }
@@ -663,7 +725,22 @@ impl Source {
                 .rename_index
                 .remove(&old_key)
                 .expect("verified original witness");
-            moved.unlink = None;
+            // Linux watches the old name. On NTFS keep the continuous
+            // file and parent observation across a second immediate move
+            // or unlink, even before a new inventory can run.
+            #[cfg(target_os = "linux")]
+            {
+                moved.unlink = None;
+            }
+            #[cfg(windows)]
+            {
+                if !keep_pin {
+                    moved.unlink = None;
+                }
+                if let Some(pin) = &mut moved.unlink {
+                    pin.observed_album = false;
+                }
+            }
             self.rename_index.insert(dest_key, moved);
             self.missing_since.remove(&old_key);
             return Ok(true);

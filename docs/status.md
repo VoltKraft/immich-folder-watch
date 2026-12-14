@@ -3,9 +3,9 @@
 ## Local candidate verification on 2026-12-13 and 2026-12-14
 
 The [current private packages](rust/candidate-artifacts.md#indexed-ntfs-renames-at-0b717dbc)
-use `0b717dbc`. All four builds passed. Check the [file and parent
-observations](#ntfs-identity-after-publication) and repeat the
-[native checks](rust/candidate-checks.md) on this revision.
+use `0b717dbc`. All four builds passed. The [blocked album
+move](#blocked-album-moves-at-0b717dbc) excludes these packages.
+Repeat the [native checks](rust/candidate-checks.md) after the correction.
 
 The [Linux x64 package at d1ef8a39](rust/candidate-artifacts.md#album-rename-conflicts-at-d1ef8a39)
 passed [both album rename directions](#album-rename-conflicts-on-linux-x64-at-d1ef8a39)
@@ -9382,6 +9382,79 @@ failed. The gate remains open.
 | `msi-pair-01.json` | `43754091a8420b74bf7135b40fddf6dc981b4ad1f66095744d12b81a872e8a7e` |
 | `ntfs-inputs-01.json` | `4da05ac4bacf87471d26e08335dffbd2bef4ee87f667529be7999bb8f9e52340` |
 | `gnome-first-01.sha256` | `ca65a341ec7dfe483a2ce7132bc8c84a1c38b800a347166ec6c48284caa4d211` |
+
+### Blocked album moves at 0b717dbc
+
+The [257-file comparison](../tools/rust-qa/prototype/README.md#remote-rename-of-an-album-with-257-active-files)
+excludes the current package. On Linux x64 the worker received 257
+different originals in a newly owned album. With the private parent
+read-only, two attempts to follow the server title failed. The worker
+kept the files, transfer IDs and clock but lost the live binding.
+Even after the directory moved on retry, the binding stayed absent.
+
+The corrected Linux debug worker
+`b527cf6790de816f25f0dccbe01df42acf723cd4036e21ab4bf9ed10ffb534d4`
+restored the original binding on both refusals. It rechecked the root,
+the held source directory and the vacant destination. Publication
+precludes restoring the old binding even on a later database failure.
+The retry associated the same album with the new folder. Both workers
+passed the unobstructed comparison. All four cold starts found the
+same 257 files and no inherited album authority. Both unobstructed
+runs exited 0. Both obstructed runs exited 1 with the expected record
+of unsuccessful writes, even after successful retry. The [storage
+test](../rust/crates/ifw-persistence/tests/storage_worker/mapping.rs)
+requires that count to include refused publications.
+
+Review also found a separate NTFS risk. The first 256 file observations
+were released before a remote folder move but later observations could
+still hold children open. Release those handles only under the verified
+directory. After a same-folder file rename retain a verified live NTFS
+file and parent across an immediate second rename. The Linux timing
+control used a simulated Windows handle query. Both native Windows
+outcomes and the corrected package still require verification.
+
+The worker passed 499 Linux workspace tests outside safe-fs, formatting
+and Clippy. Windows metadata checks and Clippy passed without linking.
+The host passed 26 NTFS observer tests. The independent migration review
+of `b95fb13b..0b717dbc` found no additional confirmed defect in the
+reviewed import, successor, mapping read and recovery paths. It checked
+both 320,000-row histories and the .NET returns. Final package review
+and installed migrations remain open.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `indexed-album-move-01/summary.json` | `2151367c5613323818823f61c6a635e2fdb33102f6ae4e5a85afaebcbf11632d` |
+| `indexed-album-move-01/evidence.sha256` | `d87b73713efe61b336ddfaf422fc9ec6fd174984ea5c87d9190eed21b2af1d1f` |
+| `second-rename-host-2RxPbRFR/evidence.sha256` | `547e9355936d9513ae3689df9019bc4df81be003574656d5260bbe64e1e75d6a` |
+
+### Reconstruction of 0b717dbc
+
+At `3c6afdaf` the [Linux archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49217548648)
+and [Linux link comparison](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49217548530)
+matched all six original digests each. The native object and Fiat
+source checks passed. All twelve isolated assembly outputs matched.
+Both [Windows x64 link comparisons](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49217548527)
+matched the original images and receipts. These hosted results are
+separate from a clean offline guest installation.
+
+Sixteen further GNOME desktop checks and the stock and alternate folder
+grants passed on Wayland. The interrupted permission draft trial was
+repeated in a fresh session. The stock grant returned errno 38 and the
+direct folder was explicitly selected. Both returns displayed and
+reopened the host path.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `hosted-49217548648/archive.zip` | `b2b97f1e6dbc8fe50cca674cebc03436b8d37ad553d5a433971a3a4127a9677d` |
+| `hosted-49217548530/archive.zip` | `76cd881bb567c81c77054a43a44565ed59440f3ba71870a291ab0e821b8d8513` |
+| `hosted-49217548530/native_provenance.json` | `e79027e569791653dc3fd1f94c9f749dd2a0f16c88041955c411a45358a97a7f` |
+| `hosted-49217548530/fiat_sources.json` | `8376ae5721f95f2fe33d496466b6cf898148ce54d61fb5f7e1eb9f4a05bc46de` |
+| `hosted-49217548530/assembly_regeneration.json` | `ee3957f7d92d4e5050405882100f90f0628d0306b14972717d5f8b17f00dcf90` |
+| `hosted-49217548527/worker.zip` | `88618cdc1c934067dd5160e26d688f487ba383f14b63bda46849988625d42620` |
+| `hosted-49217548527/desktop.zip` | `6416c123383a83228dc8ad0a5684a995b8394cc5cf74b1abcf5e36100a38da7e` |
+| `gnome-more-01.sha256` | `619146da024c962c2de99cd62eb443e4efd11eb26afe51b1b536fd858f0d37c7` |
+| `gnome-grant-stock-01/result.json` | `8acc1d3ea22adcf98a7e14eba7c70bb2735883507462a57d83475bbc2ae49011` |
+| `gnome-grant-flock-01/result.json` | `996f3816d7321330922ce9d7c4197e9ba97a34939112362df080a7d2abce51d8` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

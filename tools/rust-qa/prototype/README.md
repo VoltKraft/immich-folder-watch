@@ -1844,6 +1844,12 @@ NTFS guest, `--periodic --previous` checks the earlier worker's two
 refusals without the separate download. Keep the watched
 `--indexed` case with 100,000 excluded files in the same test plan.
 
+On Windows the new periodic trial also holds the first album page
+after the row moves to `renamed.jpg`. Verify that the worker still
+holds the original photo. Move it again to `renamed-again.jpg` before
+releasing the page. Check its ID, timestamp, bytes and mapping after
+restart. Neither a later scan nor a reopened handle proves continuity.
+
 The owned directory trials wait for the unassigned inventory and try
 the ordinary local rename first. Windows [restricts directory moves
 with open children](https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/ntifs/ns-ntifs-_file_rename_information).
@@ -1854,6 +1860,30 @@ back before the inventory continues. Verify every identity and record
 `localRenames` for each step. A `parked` result checks the watcher's
 response to the changed tree. It leaves the direct rename unverified.
 Never use this procedure on a real library.
+
+## Remote rename of an album with 257 active files
+
+Run [indexed_album_move.py](indexed_album_move.py) with the packaged
+worker in a private standard account. Run once with only the worker
+path and once with `--hold`. Use a separate `--output` file for each.
+The watcher creates the album and receives 256 photos, then photo 257.
+Rename the album at the synthetic peer. Check all 257 file identities,
+original bytes, persisted mapping IDs and the live album binding.
+
+The held case opens an external reader on the last NTFS child or
+temporarily removes write access on the synthetic Linux parent. Require
+two failed publications with the original binding and database rows.
+Release the obstruction in the same watcher. Check the new title and
+binding twice, then 257 unchanged files and no inherited binding on
+a cold start. A direct run must exit cleanly. After the two refused
+writes the [storage worker](../../../rust/crates/ifw-persistence/tests/storage_worker/mapping.rs)
+still counts both failures. Require the exact shutdown diagnostic and
+exit 1 for that case, even after the rename has succeeded.
+
+For the earlier `0b717dbc` control use `--previous --hold` on Linux
+and `--previous` on NTFS. The Linux control loses ownership before
+the retry. On NTFS test whether the original worker itself obstructs
+both moves. Only a guest result can establish this behavior.
 
 ## A saved mapping at the rename destination
 

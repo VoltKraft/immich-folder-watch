@@ -31,12 +31,52 @@ class PeriodicPeer(moves.Peer):
         try:
             query = json.loads(self.query_body)
             ids = query.get('albumIds', [])
+            if ids == [moves.ALBUM] and query['page'] == 1:
+                gate = getattr(self.server, 'before_page', None)
+                if gate:
+                    gate()
             if len(ids) == 1 and ids[0] != moves.ALBUM and ids[0] in self.server.albums:
                 assert query['page'] == 1
                 return self.reply(200, {'assets': {'items': [], 'nextPage': None}})
             return super().do_POST()
         finally:
             self.query_body = None
+
+
+def rename_twice(peer, pid, mappings, initial, before, after, identity):
+    """Move the intermediate NTFS name before another inventory can reopen it."""
+    from windows_delete_name import worker_handle
+
+    committed, resume = threading.Event(), threading.Event()
+    expected = dict(initial)
+    expected[after.name] = expected.pop(before.name)
+
+    def before_page():
+        if after.name in mappings():
+            committed.set()
+            if not resume.wait(30):
+                raise TimeoutError('Second rename did not release the album inventory')
+
+    final = after.with_name('renamed-again.jpg')
+    peer.before_page = before_page
+    try:
+        before.rename(after)
+        assert committed.wait(60), 'No album inventory after the first rename'
+        assert mappings() == expected and not before.exists() and not peer.mutations
+        middle = after.stat()
+        assert middle.st_ino and os.path.samestat(identity, middle) and identity.st_mtime_ns == middle.st_mtime_ns
+        observed = worker_handle(after, pid)
+        assert observed['workerHoldsFile'] is True, observed
+        after.rename(final)
+        assert not after.exists() and os.path.samestat(identity, final.stat())
+        assert final.stat().st_mtime_ns == identity.st_mtime_ns
+        receipt = {'from': after.name, 'to': final.name, 'rowId': expected[after.name][0],
+                   'fileId': middle.st_ino, 'modifiedNs': middle.st_mtime_ns,
+                   'workerHoldsFile': observed['workerHoldsFile']}
+        return final, receipt
+    finally:
+        peer.before_page = None
+        resume.set()
 
 
 def trial(worker, home, peer, indexed, previous, periodic=False):
@@ -107,7 +147,11 @@ def trial(worker, home, peer, indexed, previous, periodic=False):
         if held is not None:
             assert (before.name in held) == (not indexed)
         identity = before.stat()
-        before.rename(after)
+        second = None
+        if periodic and not previous and os.name == 'nt':
+            after, second = rename_twice(peer, process.pid, mappings, initial, before, after, identity)
+        else:
+            before.rename(after)
         incoming = 'next'
         if not (periodic and previous):
             peer.assets = dict(peer.assets, **{incoming: moves.original(incoming)})
@@ -146,6 +190,12 @@ def trial(worker, home, peer, indexed, previous, periodic=False):
         if periodic:
             assert scan['unchanged'] == 258 and not scan['pending']
         assert current == mappings() and peer.originals == reads
+        if second:
+            final = after.stat()
+            assert os.path.samestat(identity, final) and final.st_mtime_ns == identity.st_mtime_ns
+            assert not before.exists() and not (media/second['from']).exists()
+            assert after.read_bytes() == moves.original(asset)['bytes']
+            summary['secondRename'] = dict(second, unchangedAfterRestart=scan['unchanged'])
         summary['restart'] = scan
     assert not peer.mutations
     return dict(workerSha256=hashlib.sha256(worker.read_bytes()).hexdigest(), indexed=indexed,
@@ -157,7 +207,7 @@ if __name__ == '__main__':
     parser.add_argument('worker', type=Path)
     parser.add_argument('--indexed', action='store_true')
     parser.add_argument('--periodic', action='store_true',
-                        help='rename the 257th photo in source 17 without native events or filler files')
+                        help='rename the 257th photo in source 17 without native events, twice on Windows')
     parser.add_argument('--previous', action='store_true',
                         help='expect the old enumeration limit, or the NTFS ambiguity with --periodic')
     args = parser.parse_args()

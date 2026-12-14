@@ -95,6 +95,11 @@ NTFS_RENAME_INPUTS = {
     'large_album_rename.py': '0967ec9e5b8fdfe0e7072f588b2b83d07fa2395458c241d0952128af3e6769c5',
     'large_filtered_move.py': '66300d2c7d9328c6199dd3e3135fe9fc765035dccb754d212b63e1e27e8a5bee',
 }
+INDEXED_MOVE_INPUTS = {
+    **NTFS_RENAME_INPUTS,
+    'large_filtered_move.py': 'cd7e1ee4674fc83c7eee9da74a52f051142273386cf6db986402af02495f92d8',
+    'indexed_album_move.py': '3ebb954246f8e5ea1679892d76c31d5f425522fdcd47131ca3b2bc8d929ea2ce',
+}
 ACTIVE_HISTORY_REVISIONS = {
     *ALBUM_HISTORY_REVISIONS,
     '49860d2b5153e6279359a7bc939666a216916aef',
@@ -245,8 +250,8 @@ def stage(job, qa, archive, expected, revision, files):
         observers.append(HERE/'ntfs_restart.py')
     for source in [*observers, *(qa/name for name in sorted(scripts))]:
         # A replay of an older package must use its original fixture bytes.
-        if (source.name in albums and albums[source.name] != NTFS_RENAME_INPUTS[source.name]
-                and digest(source) == NTFS_RENAME_INPUTS[source.name]):
+        if (source.name in albums and albums[source.name] != INDEXED_MOVE_INPUTS[source.name]
+                and digest(source) == INDEXED_MOVE_INPUTS[source.name]):
             original = subprocess.check_output(
                 ['git', '-C', qa, 'show', revision+':tools/rust-qa/prototype/'+source.name])
             (job/source.name).write_bytes(original)

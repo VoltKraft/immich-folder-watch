@@ -313,6 +313,10 @@ For [NTFS rename observations](tools/rust-qa/prototype/README.md#same-folder-ren
 compare the 257th download on a periodic-only mirror and a watched
 mirror. Record a refused direct folder rename separately from the
 comparison that temporarily moves the synthetic children.
+For a [remote album rename with 257 active files](tools/rust-qa/prototype/README.md#remote-rename-of-an-album-with-257-active-files),
+check the original binding through two blocked moves and the successful
+retry. On NTFS rename the last download twice before the next inventory
+can reopen the intermediate name.
 For [a saved mapping at the rename destination](tools/rust-qa/prototype/README.md#a-saved-mapping-at-the-rename-destination),
 verify two refusals in both directions, the original lease and both files.
 Revert the name and retry with a vacant target in the same watcher.

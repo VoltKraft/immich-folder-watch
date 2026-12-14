@@ -30,6 +30,11 @@ remain available for follow-up.
 
 ## Candidate build evidence
 
+The [blocked album move](../status.md#blocked-album-moves-at-0b717dbc)
+excludes `0b717dbc`. The corrected Linux debug worker preserved ownership
+through two refusals and a retry. Verify both packaged workers, including
+the second immediate rename on NTFS.
+
 At `0b717dbc`, [both MSI and both Flatpak builds](candidate-artifacts.md#indexed-ntfs-renames-at-0b717dbc)
 passed. The x64 MSI version is 0.2.2187. Verify the [updated NTFS
 worker](../status.md#ntfs-identity-after-publication) against the
