@@ -9,8 +9,10 @@ checks. All [four private packages](rust/candidate-artifacts.md#x11-remap-at-00e
 built at `00ef48f4`. All 20 original archives matched. The [installed Xwayland comparison](#installed-close-latency-at-00ef48f4)
 passed all eleven limits. Both the [populated Linux import](#populated-linux-import-at-00ef48f4)
 and the [Windows NTFS comparison](#native-windows-x64-at-00ef48f4)
-preserved the transfer history. Continue the [native checks](rust/candidate-checks.md)
-with the three-folder desktop, paired exchange and installer trials.
+preserved the transfer history. The [Windows three-folder repeat](#windows-permission-and-login-repeat-at-00ef48f4)
+passed, including all three permission refusals after login. Continue the
+[native checks](rust/candidate-checks.md) with the paired exchange,
+independent builds and installer trials.
 
 The [vacant filename check](#vacant-excluded-name-at-f69ded14)
 rejected `f69ded14`. The corrected development worker passed both
@@ -12906,6 +12908,54 @@ request without ownership still produces no click.
 | `win-three-01/immich/attempt-1/cleanup.json` | `09b8f74da99cdab6ec6a7dd6cf63691e093d81671465c885d19ff3ff20f0c357` |
 | `win-three-01/cleanup-permissions-failure.json` | `d7ea581f2cda10a569e701e754c0f7b5b9fc0771efd4b8947a7d23708bae5b06` |
 | `win-three-01/tray-restart.json` | `87fa8bf7c5c2ca2d16a5c38359df1353f53e182ed5e88bb339eca2420c249532` |
+
+### Private Immich transfers at 00ef48f4
+
+The extracted Linux x64 package passed 19 checks against private Immich
+3.4.2. The worker matched original bytes at both ends, kept the independent
+inbox, verified that the original was recoverable from trash and repeated no upload
+after restart. The reserve retry and eight additional comparisons covered
+album removal, matching names and titles, missing albums, mixed and
+overlapping sources, folder removal and Unicode filters.
+
+On Wayland, both fresh and interrupted first starts left one asset after
+restart. The three-folder editor passed all six phases. Both the photo
+and the 6,078,464-byte video had zero authenticated transfers and zero
+mappings with the unknown issuer. With trust confined to the test setup,
+both used TLS 1.3, the HTTP exception stayed off and the host bundle was
+unchanged. Neither transfer repeated on restart. The ordinary offline
+removal, interrupted removal and interrupted journal cases passed.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `immich-first-01.sha256` | `c7c39ffea27d4a1ea828c4e2e360d74dbfb86bb07db67b3f9702dcbdb244ff55` |
+| `gnome-https-video-01/result.json` | `b171ff2059bb4ac130a2920e632b125700c257e760055294789b0464cdef80a5` |
+| `real-reserve-01/result.json` | `de8da37cc39cc2434b9d5c03c2457829aef5f562237f52d99d600e5066ec4d68` |
+
+### Windows permission and login repeat at 00ef48f4
+
+The new standard-user guest `win-three-02` passed the entire
+three-folder trial with the [revised observer](#windows-permission-focus-at-00ef48f4)
+from `0b9d3f8b`. Both runs used the same Windows ZIP, Job Notebook,
+portable controls and installation inputs. The guest reopened five
+mappings after login. Job Notebook, the log target, connection details,
+build language, tray restart and all permission checks passed together.
+
+For `album.update`, `asset.download` and `asset.read`, the optional
+edit was applied and the blocked draft was never saved. The new URL
+received zero connections and zero requests before explicit key entry.
+No incorrect credentials were submitted. The host accepted the UI result,
+confirmed normal shutdown and verified removal of the encrypted disk, key,
+scratch directory and private server resources.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-three-02/inputs.json` | `4303bd10e6d48323dbf095be51095ef95986c2d487562155b7acc39cf809cead` |
+| `win-three-02/installation.json` | `60c03acb46bdffba03498cec0050701122eca7e3563ed9570fd6dfe00dba26b5` |
+| `win-three-02/cleanup-permissions.json` | `b6bedb20d38638882f9279fb5e8b6c7336d41d93f2e2d79517f712360dbb25c1` |
+| `win-three-02/portable-signin.json` | `b8098201c8497d9e1c0e283425ab74730bb3359ef040c523c8025ad62a59bcc6` |
+| `win-three-02/immich/attempt-1/server.json` | `0a61f5844c6c42e1108ffd7ac8bd4dd6d8a0669fb0adcf7af2e9219475a97a8d` |
+| `win-three-02/immich/attempt-1/cleanup.json` | `d7a1cb16eee6f3aea288fb1e3aae321e9672a8096b95b7d6fe9aad5486c52d27` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
