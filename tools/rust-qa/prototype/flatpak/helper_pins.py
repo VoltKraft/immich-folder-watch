@@ -30,6 +30,11 @@ APPROVED_170EB55A = "2bcc140a82f05ff8e27807ee8ff88aa5bc4fcda1"
 APPROVED_448D53B9 = "f83ff77e2eedbe74f585b3bf1f449965229e25b8"
 APPROVED_08551812 = "ab0b7922541392112bdf6bc7dd024ffb4628747e"
 APPROVED_0BBAF0D7 = "856a79d0bf20ad45da4de8b3bf53cbe995ef7385"
+APPROVED_EDBE2024 = "0ac69a2ba93eae9cab52349b0b248a750305c03b"
+AFTER_EDBE2024 = {
+    LINUX: "3c0df15aa6f763354d845199c3817d175edc1bee572bba43c6935639ad465c83",
+    WRITER: "d676aafa4ef1440659d7db19f22f8124156cb0f006062af13922e9a0cb737a71",
+}
 AFTER_0BBAF0D7 = {
     LINUX: "9eae4d2a35156efd0ec72571eb2b2451ac44b3681b283f796f616f56ce8acac5",
     WRITER: "0d8db2465dadaeefb3027524c1531ed0a1b53475b6a1c94d80a5920270de4e3c",
@@ -126,6 +131,7 @@ def reviewed_policy(revision):
         build.git("merge-base", "--is-ancestor", revision, "refs/heads/rewrite/rust")
         build.git("merge-base", "--is-ancestor", APPROVED_170EB55A, revision)
         for baseline, expected, previous in (
+                (APPROVED_EDBE2024, AFTER_EDBE2024, "QA_EDBE2024_PROFILE_PACKAGE"),
                 (APPROVED_0BBAF0D7, AFTER_0BBAF0D7, "QA_0BBAF0D7_PROFILE_PACKAGE"),
                 (APPROVED_08551812, AFTER_08551812, "QA_08551812_PROFILE_PACKAGE"),
                 (APPROVED_448D53B9, AFTER_448D53B9, "QA_448D53B9_PROFILE_PACKAGE"),

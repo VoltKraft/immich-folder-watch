@@ -12081,6 +12081,23 @@ measurements separate from native Wayland and the next package.
 | `perf-pair-01/evidence.sha256` | `b48264a18149a956710540652d0b2febd687ecbf319b205a6e5dc995e69b5882` |
 | `perf-pair-01/result.json` | `937d052368491cee661e532bbb013123a3ee7917855e0320b8bf5465253814cf` |
 
+### Migration and Windows test inputs for f69ded14
+
+The new worker revision selects the extended NTFS test. All 26
+[observer tests](../tools/rust-qa/windows-local/desktop-connection/test_ntfs_unlink.py)
+passed. The two archived guest runs only qualify with their original
+revision and observer digest. Their shorter results cannot pass the
+28-import comparison.
+
+The [Flatpak proposal generator](../tools/rust-qa/prototype/flatpak/helper_pins.py)
+now checks the five helper sources against `0ac69a2b`. The Git tree
+`05003e0fb10e6af979a9da6f65c65aebf8974bcc` matched at `f69ded14`.
+All 36 Flatpak host tests passed, including 13 helper tests.
+The archived `edbe2024` reimport reproduced the original proposal
+`6bfb8c3ff30c1e6d36a32cd3e0b515a48723141419693a5827d9e71aa71014ea`.
+This establishes the source baseline. New bundle verification and
+both signed test-origin migrations remain separate.
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

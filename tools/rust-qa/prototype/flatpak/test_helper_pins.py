@@ -152,6 +152,40 @@ class HelperPins(unittest.TestCase):
             self.assertEqual(text.encode(), pins.build.git("show", f"{pins.APPROVED_0BBAF0D7}:{path}"))
         self.assertEqual(pins.reviewed_policy(pins.APPROVED_0BBAF0D7)[1], "QA_0BBAF0D7_PROFILE_PACKAGE")
 
+    def test_reproduce_the_edbe2024_helper_from_its_original_receipt(self):
+        candidate = dict(
+            revision="edbe202430b4232cd4c49c5e3728d214f0820b07",
+            commit="e738e11ae66ce73bb822a47446fee19ab7c2d423c436b36764fdbc676ffa7bf3",
+            bundleSha256="a36eb62c1d50bfbee1254891045033da1086006e66b06a829423cbc18c88363c",
+            bundleBytes=21_820_952, files={
+                "bin/immich-folder-watch": "86ad3604c901a113a4297df7d923ca7ab4548dbed01e7a5a67a4302386ca143e",
+                "bin/immich-folder-watch-worker": "d7a863fe7a16b3ecab8a55dba5cab530bb167f0ae4cd65b1bb913982a7ef80dc"})
+        pin = "01b7ec6b6490447794ce0973d63946740aeda8e1eccd1a098427de8b7a3d51af"
+        diff = pins.proposal(candidate, pin)
+        self.assertEqual(pins.build.sha(diff.encode()),
+                         "6bfb8c3ff30c1e6d36a32cd3e0b515a48723141419693a5827d9e71aa71014ea")
+        for path, text in apply_in_scratch(candidate["revision"], diff).items():
+            self.assertEqual(text.encode(), pins.build.git("show", f"{pins.APPROVED_EDBE2024}:{path}"))
+        with self.assertRaisesRegex(ValueError, "already known"):
+            pins.proposal(dict(candidate, revision=pins.APPROVED_EDBE2024), pin)
+
+    def test_f69ded14_uses_the_edbe2024_helper_for_a_review_only_proposal(self):
+        revision = "f69ded148f2eb0fb1e8be85af2441bafe0072266"
+        originals, previous = pins.reviewed_policy(revision)
+        self.assertEqual(previous, "QA_EDBE2024_PROFILE_PACKAGE")
+        self.assertEqual({path: pins.build.sha(text.encode()) for path, text in originals.items()},
+                         pins.AFTER_EDBE2024)
+        synthetic = dict(receipt(), revision=revision)
+        diff = pins.proposal(synthetic, pins.build.sha(encode(synthetic)))
+        self.assertEqual([row for row in diff.splitlines() if row.startswith("-")],
+                         ["--- a/" + path for path in pins.BASE])
+        sources = apply_in_scratch(revision, diff)
+        for text in sources.values():
+            self.assertIn("    QA_EDBE2024_PROFILE_PACKAGE,\n    QA_F69DED14_PROFILE_PACKAGE,\n];", text)
+        self.assertIn("let expected = QA_F69DED14_PROFILE_PACKAGE;", sources[pins.LINUX])
+        self.assertIn("verify_installed_update(QA_EDBE2024_PROFILE_PACKAGE, QA_F69DED14_PROFILE_PACKAGE);",
+                      sources[pins.WRITER])
+
     def test_reject_foreign_history_and_reverted_or_partly_changed_policy(self):
         git = pins.build.git
 
