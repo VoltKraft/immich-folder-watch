@@ -153,8 +153,9 @@ fn pinned_ntfs_rename_requires_the_original_file_and_parent() {
 #[test]
 fn indexed_album_move_releases_only_selected_children() {
     let fixture = super::tests::Fixture::new();
-    let (worker, _storage) = fixture.start("sync", 1);
-    let source = &worker.sources[0];
+    let (mut worker, _storage) = fixture.start("sync", 1);
+    let source = &mut worker.sources[0];
+    source.held_root().unwrap();
     let mut index = Index::new(1);
     let clock = utc(SystemTime::now()).unwrap();
     for folder in ["Spring", "Springtime"] {
