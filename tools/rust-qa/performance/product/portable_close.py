@@ -28,7 +28,8 @@ def launch(editor, worker, out):
     with (out / 'session.log').open('xb') as log:
         subprocess.run(command, check=True, stdout=log, stderr=subprocess.STDOUT, timeout=160)
     result = json.loads((out / 'result.json').read_bytes())
-    host.require(result['portable'] == pins['portable'] and result['normalQuit'] and result['cycles'] == 24,
+    host.require(result['portable'] == pins['portable'] and result['normalQuit']
+                 and result['cycles'] == 24 and result['rapidCloses'] == 12,
                  'Incomplete portable close trial')
     print(json.dumps(result))
 
@@ -80,14 +81,27 @@ def trial():
                          if s.startswith('REGISTERED io.github.voltkraft.ImmichFolderWatch.Prototype.p')), None)
         client.name = d.wait_for(registered, 12, 'Missing tray registration')
         time.sleep(1)
-        for _ in range(24):
+        def reopen(wait_for_damage):
             d.action(client, session.display, False)
             session.display.drain()
             time.sleep(.025)
             d.action(client, session.display, True)
-            d.wait_for(session.display.drain, 4, 'No new damage on reopen')
+            if wait_for_damage:
+                d.wait_for(session.display.drain, 4, 'No new damage on reopen')
             d.require(session.display.visible() == xid and watcher() == client.worker, 'Editor or watcher replaced')
+
+        for _ in range(24):
+            reopen(True)
             result['cycles'] += 1
+            time.sleep(.025)
+        # Exercise Close during remap without waiting for the first paint.
+        # On the following Open the retained window must still draw.
+        result['rapidCloses'] = 0
+        for _ in range(12):
+            reopen(False)
+            time.sleep(.025)
+            reopen(True)
+            result['rapidCloses'] += 1
             time.sleep(.025)
         client.quit()
         d.require(not client.worker.exists() and not session.peer.uploads, 'Watcher or unexpected transfer')

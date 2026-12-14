@@ -2,6 +2,13 @@
 
 ## Local candidate verification on 2026-12-13 and 2026-12-14
 
+Both [installed comparisons](#installed-close-latency-at-567c8472)
+rejected `567c8472` for slow Close during scans. The
+[X11 correction](#x11-visibility-after-tray-open) passed local development
+checks. Build the next private packages from the corrected source.
+Repeat the installed comparison on an idle host before scheduling
+more local Windows guests.
+
 The [vacant filename check](#vacant-excluded-name-at-f69ded14)
 rejected `f69ded14`. The corrected development worker passed both
 history sizes and retained all 32 edited originals. The
@@ -12433,6 +12440,116 @@ The writable return recorded no unrelated or repeated mutations.
 | `gnome-exclusions-01/result.json` | `17a3efb16ce2dde27513ae7782d515841874477ecd2422659b52fae50d68603d` |
 | `gnome-uid-batch-run-02/result.json` | `fc4797e486ccd010fbd1820202cabc55b02cc8577db79d0e3ae82e331faad727` |
 | `shipping-returns-01.sha256` | `3f9e5ca176c5dfe49d3ec74644dd47354652767c418369725bf9e9b1484dcdc5` |
+
+### Installed Flatpak and large transfers at 567c8472
+
+Eleven installed Flatpak checks passed on GNOME, followed by the
+`f0659ba` startup control and the profile update to `567c8472`.
+The six-session update and ten-session trash trial kept the recorded
+rollback files. The trash trial kept the deletion record. Ordinary
+uninstall retained the test state. The portable Xwayland check completed
+24 Close and tray Open cycles with the same window and watcher.
+
+Three additional GNOME sessions ran under a separate UID. In a folder
+of 257 originals the watcher held 256 handles. Removing the last file
+left the other 256 unchanged. A new source started with recursion off
+and retained the explicit opt-in after restart. With 16 native sources
+and one periodic source, an arrival before Stop transferred exactly
+once after restart.
+
+The packaged worker and isolated Immich 3.4.2 agreed on original bytes.
+No transfer repeated after restart. Album removal kept the other mirror,
+remote trash retained a recoverable original and refusal to read the
+original kept the inbox file. Five interrupted or incomplete upload
+responses and the reserve retry comparison passed.
+
+With the separate UID on loopback, all 257 originals remained readable
+by ID including the trashed photo. The additional upload-all and
+upload-new checks started with 100,000 excluded files and one PNG in
+each profile. Four server IDs matched the intended bytes. No transfer
+repeated. The 100,001 eligible file case used a scripted peer for its
+first batch.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `flatpak-01.sha256` | `4c02cd04269910c7dd4d2006c26a54a3c20e76499b10dccd28518a771f29a1fa` |
+| `flatpak-login-control-01/result.json` | `648e1e10f9a484b1d4314334d9974bd14a736043f0173d7fe7734b04d3f7550a` |
+| `flatpak-login-01/result.json` | `fd7dc0f965c221ef7ae08d5165ceafc880e0d236709fa03794d6fd0b782addf6` |
+| `portable-close-01/result.json` | `388ada55156d685f1c49d80f627ad670cba12256ebe7f828d4a7de300119bb54` |
+| `gnome-uid-deletion-run-01/result.json` | `2436847325f8dfcdefc3bc66d6ec3611d288cfe20a128b8dedef5cf3b144eb35` |
+| `gnome-uid-scope-run-01/result.json` | `8d35bb7ac04039efeb581720da76ddb4db545a7ac41776e02fc7382969c667ee` |
+| `gnome-uid-final-run-01/result.json` | `57a52024842300437334f9cd2817eafaffd417410357c5ae976082c163ebacb3` |
+| `real-worker-01/immich.json` | `fba6b6b7ae9614dcaa5a6d0e2647ed8b75c03bf02cf1268e7a211810f0497d1a` |
+| `real-worker-01/accepted_upload.json` | `e2060c06f10bd563c8c214db2d5253ab1cba1dab5c5dc515122dd5066b417550` |
+| `real-reserve-01/result.json` | `f85df5e78e186a94aa8e2fa59d1c1471b535c0186a3257832a111539e531e1a7` |
+| `large-immich-uid-01/evidence.sha256` | `60bf922f1874d1681ea9c5869e4f6e55a04777e94ff429224344b02065a19c42` |
+| `large-immich-uid-01/modes-01/evidence.sha256` | `43d41318fb9623b53cd82070bcbef748c3622c2384db73fbbfe32e9115fd9f41` |
+
+### Installed close latency at 567c8472
+
+With the guest shut down, signed 3.0.4 and the original Rust x64 Flatpak
+ran on GNOME Shell 51.2 in the same private Xwayland environment.
+The smoke run completed. Two full [installed comparisons](../tools/rust-qa/performance/product/README.md)
+completed with all eleven measurements and verified manifests. Ten
+limits passed in each. Both failed the p95 time to close during a scan.
+
+| Run | Close p95 | Limit | Reopen p95 | Startup | Visible and hidden RSS |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 01 | 27.393 ms | 26.247 ms | 15.150 ms | 325.179 ms | 140.113 MiB |
+| 02 | 22.880 ms | 22.069 ms | 13.587 ms | 288.581 ms | 140.180 MiB |
+
+Neither product change nor test change intervened between the two runs.
+Both measured zero idle Rust render passes in both states. All eight
+over-limit Rust close samples followed a reopen. No initial close
+exceeded the corresponding limit. With 13 to 19 samples per Rust trial,
+the nearest-rank p95 is that trial's maximum. The recorded visibility
+samples do not distinguish event delivery from rendering or compositor
+delay. Retain both failures and repeat the unchanged comparison after
+the desktop correction. Native Wayland results remain separate.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `perf-smoke-01/evidence.sha256` | `7bfb4bc68a7c9926326cf5dc447bab3097505bb4bd9aa76f7ed42b4d427807c5` |
+| `perf-pair-01/evidence.sha256` | `f851438d63a06a4d44756a27d53e9df74617e78f5066c3622b4ae87dead69d24` |
+| `perf-pair-02/evidence.sha256` | `d8ff27e466a2685eabe977c22e393cde1da7327eb1db5ee1cde41aa3a5f47e4b` |
+
+### X11 visibility after tray Open
+
+A separate portable diagnostic alternated Close and tray Open on Xwayland
+with 25 ms between observed visibility changes and the next request.
+Increasing the Mailbox depth from two to three did not reliably reduce
+latency. With the original depth, one traced run had a median 17.03 ms
+from request to Close delivery and 0.06 ms from delivery to unmap request.
+The focus and exposure callbacks ran synchronously before Close. winit
+0.30 reports X11 visibility after the exposure callback returns. During
+the callback eframe can still see an invisible window, repaint and sleep.
+
+The Linux editor now forwards the root window's X11 exposure at the next
+callback when winit still reports it hidden. It flushes that event before
+a direct Close or before waiting for more input. Wayland, Windows and
+the graphics queue depth are unchanged. In four alternating runs of
+the optimized local binaries, median Close times were 20.09 and 20.88 ms
+on the original, 7.01 and 7.59 ms on the correction. These are diagnostic
+medians. The [installed failures](#installed-close-latency-at-567c8472)
+remain the acceptance results for `567c8472`.
+
+Both local binaries passed [24 ordinary cycles and twelve rapid closes](../tools/rust-qa/performance/product/README.md#check-repeated-closes-during-development).
+The same window and watcher survived with fresh damage on the next Open
+and normal Quit. All 108 desktop tests, formatting and Clippy passed.
+The existing egui deprecation warning remains.
+
+The original `567c8472` pair also passed the five GNOME Immich trials
+covering the three folder modes, first and interrupted startup, HTTPS
+and video. Three offline or interrupted album trials and eight worker
+trials passed with isolated Immich. Repeat native validation and the
+installed comparison on the next private package set.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `close-trials-01.sha256` | `cab2e105bcec06725197199f3ad35e4ddeef67aa22ce2f3a72289b421f3f6b49` |
+| `gnome-immich-01.sha256` | `6b6573766111b94698260dfc6f51c1b06cfb7e91aae3b6fdc4b1c4e883e9f4c7` |
+| `gnome-removal-01.sha256` | `6667cde768e6289c0a87fc7b51d4f78bb96adbc4a81bda42d6b9c12ed016ddeb` |
+| `real-extra-01/evidence.sha256` | `b69d8b036540e9d9a73da2715ba7f6469c5253081f51ec61ef81e7bbe3940df8` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

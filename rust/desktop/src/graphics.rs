@@ -121,14 +121,29 @@ struct Handler<'a> {
     renderer: eframe::EframeWinitApplication<'a>,
     surface: &'a Surface,
     hide_on_close: &'a dyn Fn(&egui::Context) -> bool,
+    #[cfg(target_os = "linux")]
+    pending_exposure: Option<WindowId>,
 }
 
 impl Handler<'_> {
+    #[cfg(target_os = "linux")]
+    fn flush_exposure(&mut self, events: &ActiveEventLoop) {
+        if let Some(id) = self.pending_exposure.take()
+            && !self.surface.lost()
+        {
+            self.renderer
+                .window_event(events, id, WindowEvent::Occluded(false));
+        }
+    }
+
     fn dispatch(
         &mut self,
         events: &ActiveEventLoop,
         f: impl FnOnce(&mut eframe::EframeWinitApplication<'_>),
     ) {
+        // This includes about_to_wait when there is no further input.
+        #[cfg(target_os = "linux")]
+        self.flush_exposure(events);
         if !self.surface.lost() {
             f(&mut self.renderer);
         }
@@ -150,6 +165,30 @@ impl ApplicationHandler<UserEvent> for Handler<'_> {
         self.dispatch(events, |r| r.user_event(events, event));
     }
     fn window_event(&mut self, events: &ActiveEventLoop, id: WindowId, event: WindowEvent) {
+        #[cfg(target_os = "linux")]
+        {
+            use winit::platform::x11::ActiveEventLoopExtX11;
+
+            // Deliver the previous exposure before even a directly handled Close.
+            self.flush_exposure(events);
+            // winit 0.30 marks an X11 remap visible *after* this callback.
+            // A repaint inside it makes eframe draw and sleep synchronously for
+            // an invisible window, delaying Close. Replay on the next callback.
+            if matches!(event, WindowEvent::Occluded(false))
+                && self.surface.root.get() == Some(id)
+                && events.is_x11()
+                && !self.surface.lost()
+                && self
+                    .surface
+                    .window
+                    .borrow()
+                    .upgrade()
+                    .is_some_and(|window| window.is_visible() == Some(false))
+            {
+                self.pending_exposure = Some(id);
+                return;
+            }
+        }
         let painted =
             matches!(event, WindowEvent::RedrawRequested) && self.surface.root.get() == Some(id);
         if self.surface.root.get() == Some(id)
@@ -270,6 +309,8 @@ impl Windows {
                 renderer,
                 surface: &surface,
                 hide_on_close,
+                #[cfg(target_os = "linux")]
+                pending_exposure: None,
             })?;
             if let Some(context) = surface.context.take() {
                 return if surface.lost() {

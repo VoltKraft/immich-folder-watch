@@ -21,9 +21,11 @@ python3 -B tools/rust-qa/performance/product/portable_close.py \
   "$bin/immich-folder-watch" "$bin/immich-folder-watch-worker" "$out"
 ```
 
-Check 24 close and tray Open cycles, the same X11 window and watcher,
-new damage after every reopen, no uploads and normal Quit. Use the
-installed comparison below for acceptance timings.
+Check 24 Close and tray Open cycles with new damage after each Open.
+For 12 more pairs of cycles, close 25 ms after the window becomes
+visible without waiting for damage. Require new damage on the following
+Open, the same X11 window and watcher throughout, no uploads and normal
+Quit. Use the installed comparison below for acceptance timings.
 
 ## Run locally
 
