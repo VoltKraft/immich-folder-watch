@@ -2,6 +2,7 @@
 //! The first release stops writing as soon as returning.json is published.
 //! Later releases select their grant by its authenticated commit and worker.
 use super::super::QA_0BBAF0D7_PROFILE_PACKAGE;
+use super::super::QA_00EF48F4_PROFILE_PACKAGE;
 use super::super::QA_448D53B9_PROFILE_PACKAGE;
 use super::super::QA_567C8472_PROFILE_PACKAGE;
 use super::super::QA_08551812_PROFILE_PACKAGE;
@@ -64,6 +65,7 @@ const APPROVED: &[Package] = &[
     QA_EDBE2024_PROFILE_PACKAGE,
     QA_F69DED14_PROFILE_PACKAGE,
     QA_567C8472_PROFILE_PACKAGE,
+    QA_00EF48F4_PROFILE_PACKAGE,
 ];
 
 fn grant(record: &Value, from: &Package, to: &Package, state: &str) -> Value {
@@ -469,6 +471,11 @@ fn update_once(origin: &Origin, policy: &str, donor: &Donor, index: usize) -> io
 mod tests {
     use super::*;
     const NEXT: Package = APPROVED[1];
+
+    #[test]
+    fn installed_update_from_567c8472_to_00ef48f4() {
+        verify_installed_update(QA_567C8472_PROFILE_PACKAGE, QA_00EF48F4_PROFILE_PACKAGE);
+    }
 
     #[test]
     fn installed_update_from_f69ded14_to_567c8472() {

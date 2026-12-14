@@ -12568,6 +12568,25 @@ build the separate helper once those inputs are available.
 | `ntfs-host.log` | `621f561ce9022005ca17d0f4ca8b29ab02d96ad7af039f6fc30a9a8acf6214e5` |
 | `helper-baseline-01/host-suite.log` | `1f5651a89b21ef4845893ceb75e8746f87560eca4620b86df9f1396503bc584c` |
 
+### Linux package checks at 00ef48f4
+
+The [Linux x64 build](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49368716860)
+supplied the original source kit, portable archive and Flatpak.
+The worker passed both filtered history sizes. Reimport of the original
+bundle matched commit `c3f95fa6795d0a22031aed9885bb728f432665257bb692db48834bec5a6c8f9e`.
+The proposal selected the verified 21,823,464-byte private bundle
+and its exact editor and worker images. The separate migration helper
+passed all 31 tests, formatting and Clippy, including the transition
+from `567c8472`. Build that helper from the follow-up commit.
+The installed timing, native switches and Windows checks remain open.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `active-guards-01/guards.json` | `c4629936a7869015a3e1b4fe0d658ff78abff455c956f49ab1305124aaed36fb` |
+| `active-guards-01/large-filter.json` | `73820eeca36314f994680ba1055b66f0d0eb8dfa51fbafe32c7ad9820303cb1a` |
+| `helper-proposal-01/changes.patch` | `0fe71791c63e74103ea316a05aaaa4be1402551d05b19ab08d58876638c467c3` |
+| `helper-proposal-01/host-tests.log` | `d2bdb99e27dd8b958d1d8a6df04e4992a32a2627b981aa865b8bd0e282e8e291` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`
