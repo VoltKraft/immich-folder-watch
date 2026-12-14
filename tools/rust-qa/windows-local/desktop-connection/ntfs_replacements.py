@@ -22,16 +22,21 @@ LOCAL = '8a4623aa0478850c56548be91ddb96e4f6ccb1789064ff3a5777940792c0b014'
 WINTER = '9e33fe6dae1083fc5ad55c358ea40e464b9593e0434f2bc4c3bfedf7330c6862'
 INDEPENDENT = '0f25f58ea504b41fb91d10b3df98d12bccea391c72a9c52acf5ec36ac85e7efa'
 LIBRARY = ('library-expired', 'library-tick')
-EXPIRED = ('unlisted-expired', 'unlisted-tick', *LIBRARY)
-TICK = ('unlisted-tick', 'library-tick')
+GAP = {'gap-library-expired': 'Library', 'gap-library-tick': 'Library',
+       'gap-winter-expired': 'Winter', 'gap-winter-tick': 'Winter'}
+EXPIRED = ('unlisted-expired', 'unlisted-tick', *LIBRARY, *GAP)
+TICK = ('unlisted-tick', 'library-tick', 'gap-library-tick', 'gap-winter-tick')
 CONFLICTS = ('retained', *EXPIRED)
 NAMED = ('retained', 'marked', 'unlisted-live', 'unlisted-expired', 'unlisted-tick')
-OCCUPIED = (*NAMED, *LIBRARY)
+OCCUPIED = (*NAMED, *LIBRARY, *GAP)
 MIRRORS = ('published', 'listed')
 PREVIOUS_CASES = [(kind, order) for kind in (*NAMED, 'vacant')
                   for order in (['Winter', 'Inbox'], ['Inbox', 'Winter'])]
 PREVIOUS_CASES.extend((kind, order) for kind in MIRRORS for order in (['Summer', 'Winter'], ['Winter', 'Summer']))
-CASES = PREVIOUS_CASES + [(kind, order) for kind in LIBRARY for order in (['Library', 'Inbox'], ['Inbox', 'Library'])]
+DIRECT_CASES = PREVIOUS_CASES + [(kind, order) for kind in LIBRARY
+                                 for order in (['Library', 'Inbox'], ['Inbox', 'Library'])]
+CASES = DIRECT_CASES + [(kind, order) for kind, album in GAP.items()
+                        for order in ([album, 'Inbox'], ['Inbox', album])]
 
 
 def require(condition, message):
@@ -113,7 +118,8 @@ def watch_expiry(worker, env, watch, peer, state, target, expiry, kind):
 
 def trial(root, worker, env, restart, donor, destination, created, peer, albums, media, watch, kind, order):
     mirrors = kind in MIRRORS
-    library = kind in LIBRARY
+    library = 'Library' in order
+    gap = kind in GAP
     seed, config = root/'seed', root/'config'
     roots = {'Summer': root/'Summer' if mirrors else root/'inbox/Winter',
              'Winter': root/'Winter' if mirrors else root/'inbox/Winter', 'Inbox': root/'inbox'}
@@ -141,14 +147,28 @@ def trial(root, worker, env, restart, donor, destination, created, peer, albums,
     if library:
         # The independent upload becomes an unassigned asset. Do not mirror it back into the nested folder.
         options['Library'].update(albumName='', excludeFileNames=[y.name])
+    elif gap:
+        options['Winter'].update(excludeFileNames=[y.name])
     call(seed, 'save', draft=dict(draft, sources=[options[s] for s in (order if mirrors else ['Summer'])]))
     first, = call(seed, 'scan')
     require(first['downloaded'] == 1 and not first['failed'] and not peer.mutations
             and peer.originals == [OLD] and source.read_bytes() == remote, 'Unexpected initial download.')
-    source.rename(former)
-    retained = identity(former)
     sources = [options[s] for s in order]
-    call(config, 'save', draft=dict(draft, sources=sources))
+    imported_sources = sources
+    if gap:
+        # Edit the downloaded original in place before importing a profile that no longer selects it.
+        original_file = identity(source)
+        shutil.copyfile(source, former)
+        source.write_bytes(local)
+        edited = identity(source)
+        require(edited[:3] == original_file[:3], 'The edit replaced the downloaded file.')
+        elsewhere = root/'elsewhere'
+        elsewhere.mkdir()
+        imported_sources = [dict(options['Inbox'], path=str(elsewhere), deleteAfterUpload=False)]
+    else:
+        source.rename(former)
+    retained = identity(former)
+    call(config, 'save', draft=dict(draft, sources=imported_sources))
     shutil.copyfile(config/'active/config.yaml', donor/'config.yaml')
     restart['_copy_seed'](seed, root, donor)
     remaining = -15 if kind in EXPIRED else (42 if mirrors else 28)
@@ -179,10 +199,15 @@ def trial(root, worker, env, restart, donor, destination, created, peer, albums,
             and info.st_ino and destination.resolve(strict=True) == destination, 'Different import destination.')
     created[destination] = info
     database = destination/'active/sync-state.db'
-    current, = call(None, 'describe')
-    actual = [{k: s.get(k) for k in expected} for s, expected in zip(current['sources'], sources, strict=True)]
-    require(actual == sources and restart['rows'](database, complete=True) == original,
-            'The selected import changed the sources or initial rows.')
+
+    def selected(expected):
+        current, = call(None, 'describe')
+        actual = [{k: s.get(k) for k in spec} for s, spec in zip(current['sources'], expected, strict=True)]
+        require(actual == expected, 'Unexpected source selection or order.')
+        return actual
+
+    actual = selected(imported_sources)
+    require(restart['rows'](database, complete=True) == original, 'The selected import changed the initial rows.')
 
     def state():
         return history(database, roots, account)
@@ -196,13 +221,29 @@ def trial(root, worker, env, restart, donor, destination, created, peer, albums,
         peer.assets[OLD]['album'] = 'winter' if kind == 'listed' else None
         peer.allowed_uploads = {'x.jpg': (local, 'summer')}
     else:
-        if library:
+        if library or gap:
             peer.assets[OLD].update(album=None, trashed=True)
         elif not kind.startswith('unlisted-'):
             peer.assets[OTHER] = dict(albums['photo']('winter', target.name, OTHER), bytes=winter)
         peer.allowed_uploads = {'x.jpg': (local, None if library else 'winter'), 'y.jpg': (independent, None)}
     result['winterInitially'] = [key for key, row in peer.assets.items() if row['album'] == 'winter']
-    if kind != 'vacant':
+    if gap:
+        require(not any(elsewhere.iterdir()) and identity(source) == edited, 'Unexpected files before the empty scan.')
+        unrelated = [[Path(s['path']).name, s['mode'], s['deleteAfterUpload']] for s in actual]
+        started = now().isoformat()
+        empty, = call(None, 'scan')
+        inactive = state()
+        require(inactive == result['initial'] and not any(elsewhere.iterdir()) and identity(source) == edited
+                and not peer.mutations and not peer.originals, 'The unrelated start changed history or media.')
+        current, = call(None, 'describe')
+        call(None, 'save', draft=dict(current, sources=sources))
+        actual = selected(sources)
+        result['edited'] = edited
+        result['gap'] = dict(started=started, sources=unrelated, scan=empty, inactive=inactive,
+                             selected=state(), file=identity(source), original=original_file)
+        require(result['gap']['selected'] == inactive and result['gap']['file'] == edited,
+                'Selecting the mirror changed the previous mapping or file.')
+    elif kind != 'vacant':
         source.write_bytes(local)
         result['edited'] = identity(source)
     if kind in OCCUPIED:
@@ -211,10 +252,10 @@ def trial(root, worker, env, restart, donor, destination, created, peer, albums,
         # One deliberate conflict has a scan report on stdout and exits with status 1.
         def scan():
             run = subprocess.run([worker, 'scan'], cwd=root, env=env, input=b'', capture_output=True, timeout=40)
-            if library:
+            if library or gap:
                 require(source.is_file() and identity(source) == result['edited']
                         and peer.mutations == [['POST', y.name, INDEPENDENT]],
-                        'Whole-library switch changed the disputed file or uploaded more than the inbox photo.')
+                        'Mirror switch changed the disputed file or uploaded more than the inbox photo.')
             require(key.encode() not in run.stdout + run.stderr
                     and run.returncode == int(kind in CONFLICTS),
                     'Unexpected disputed scan outcome.')
@@ -225,7 +266,7 @@ def trial(root, worker, env, restart, donor, destination, created, peer, albums,
                 'Missing independent upload or cleanup.')
         require(identity(source) == result['edited'], 'The first scan changed the disputed file.')
         result.update(restart=scan(), reopened=state(), finished=now().isoformat(), cleanup=peer.cleanup)
-        if library:
+        if library or gap:
             child, = [s for s in actual if s['mode'] == 'sync']
             result.update(albumName=child['albumName'], excluded=child['excludeFileNames'],
                           previousInTrash=peer.assets[OLD]['trashed'])
@@ -309,8 +350,10 @@ def timestamp(text):
     return stamp
 
 
-def check_file(file, expected, digest, size):
-    require(file == expected and len(file) == 6 and all(type(n) is int and n >= 0 for n in file[:5])
+def check_file(file, expected, digest, size, *, edited=False):
+    # An intentional edit preserves the volume, file ID and link count but can change the timestamp and bytes.
+    require((file[:3] == expected[:3] if edited else file == expected)
+            and len(file) == 6 and all(type(n) is int and n >= 0 for n in file[:5])
             and file[1] and file[2] == 1 and file[3] and file[4:] == [size, digest],
             'Expected the original file identity, mtime and bytes.')
 
@@ -336,15 +379,19 @@ def verify_case(case, kind, order):
     mirrors = kind in MIRRORS
     albums = ['summer', 'winter'] if mirrors else ['winter']
     advertised = [] if kind.startswith('unlisted-') or kind == 'published' else [OLD if mirrors else OTHER]
-    if kind in LIBRARY:
-        albums, advertised = [None, 'summer', 'winter'], []
-        require(case['albumName'] == '' and case['excluded'] == ['y.jpg'] and case['previousInTrash'] is True,
-                'Expected a whole-library mirror, excluded inbox photo and trashed former ID.')
+    if 'Library' in order or kind in GAP:
+        advertised = []
+        if 'Library' in order:
+            albums = [None, 'summer', 'winter']
+        require(case['albumName'] == ('' if 'Library' in order else 'Winter')
+                and case['excluded'] == ['y.jpg'] and case['previousInTrash'] is True,
+                'Unexpected mirror selection, excluded inbox photo or former asset status.')
     initial, after = case['initial'], case['after']
     old, = initial['rows']
     marked, clock = timestamp(initial['clock']), timestamp(after['clock'])
     require(case['kind'] == kind and case['order'] == order and case['listed'] == albums
             and case['winterInitially'] == advertised
+            and ('gap' in case) == (kind in GAP)
             and case['donorRetained'] is True and case['fixturesRemoved'] is True and marked < clock,
             'Wrong replacement trial, source order, clock or cleanup.')
     check_row(old, 'Summer', OLD, 1, 160, initial['clock'], int(kind != 'retained'))
@@ -365,6 +412,15 @@ def verify_case(case, kind, order):
         check_scan(case['scan'], after['clock'], upload=1, conflict=conflict)
         check_scan(case['restart'], after['clock'], conflict=conflict)
         started, finished = timestamp(case['started']), timestamp(case['finished'])
+        if kind in GAP:
+            gap = case['gap']
+            check_scan(gap['scan'], initial['clock'])
+            check_file(gap['original'], case['edited'], REMOTE, 160, edited=True)
+            require(gap['sources'] == [['elsewhere', 'uploadAll', False]]
+                    and expiry < timestamp(gap['started']) <= started
+                    and type(gap['scan']['unchanged']) is int and gap['scan']['unchanged'] == 0
+                    and gap['inactive'] == gap['selected'] == initial and gap['file'] == case['edited'],
+                    'Unrelated start or source change lost the original row, clock or edit.')
         if expiry:
             require(expiry < started if kind in EXPIRED else finished < expiry,
                     'Disputed scan outside its intended deletion interval.')
@@ -443,8 +499,9 @@ def verify_trash(case, sha, options):
             'Wrong local replacement mapping after restart.')
 
 
-def verify(result, worker_sha256, *, previous=False):
-    cases = PREVIOUS_CASES if previous else CASES
+def verify(result, worker_sha256, *, previous=False, direct=False):
+    require(not (previous and direct), 'Conflicting replacement observer versions.')
+    cases = PREVIOUS_CASES if previous else DIRECT_CASES if direct else CASES
     require(result['workerSha256'] == worker_sha256 and len(result['cases']) == len(cases)
             and len(result['localTrash']) == len(TRASH_CASES), 'Incomplete replacement evidence or wrong worker.')
     for case, (kind, order) in zip(result['cases'], cases):

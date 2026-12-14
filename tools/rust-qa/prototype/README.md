@@ -1846,6 +1846,16 @@ Require both an unchanged and an edited photo to survive both orders
 and a restart. Only the independent photo may be uploaded and removed.
 Add `--control` to reproduce the unintended removal on `11ed12c4`.
 
+For [an intervening startup](selection_gap.py), run
+`python3 -IB /qa/selection_gap.py /worker` in the same private namespace.
+Use `--control` with `7fb475ba`. Import an expired Summer deletion with
+the edited file in place. Compare a direct change with starting once
+without the folder, with another account, in upload-only mode or with
+the filename excluded. Reopen the mirror as Winter and as a library.
+In both source orders only the independent upload may be removed.
+Check the donor, edited file identity, original row, conflict and unchanged
+clock on restart. The control loses the local edit in 24 of 32 cases.
+
 For [a second edit](live_replacement_edit.py), use the same namespace,
 SDK and signed worker as the live replacement check. Run
 `python3 -IB /qa/live_replacement_edit.py /worker --sdk /sdk --signed-package /signed`

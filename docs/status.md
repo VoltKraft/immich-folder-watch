@@ -2,6 +2,10 @@
 
 ## Local candidate verification on 2026-12-13 and 2026-12-14
 
+The [intervening startup comparison](#intervening-starts-at-7fb475ba)
+rejected `7fb475ba`. The development worker passed all 32 cases.
+Build a new private package set for the [native checks](rust/candidate-checks.md).
+
 All [four private packages](rust/candidate-artifacts.md#library-switch-and-duplicate-edits-at-7fb475ba)
 built at `7fb475ba`. All 20 original archives matched. The
 [Linux x64 comparisons](#linux-switch-and-duplicate-comparisons-at-7fb475ba)
@@ -11,8 +15,7 @@ passed both large imports, the active 320,000-row scans and the 20
 replacement imports. The [GNOME checks](#gnome-and-large-folder-checks-at-7fb475ba),
 [installed Flatpak and .NET returns](#gnome-settings-and-installed-profiles-at-7fb475ba)
 and [folder scope](#gnome-folder-scope-and-last-inventory-at-7fb475ba)
-passed. Continue the [native checks](rust/candidate-checks.md) with
-the installed comparisons and the Windows desktop tests. The [library switch and cleanup checks](#library-switch-and-overlapping-cleanup-failures-at-11ed12c4)
+passed. The [library switch and cleanup checks](#library-switch-and-overlapping-cleanup-failures-at-11ed12c4)
 rejected `11ed12c4`.
 
 The [previous private packages](rust/candidate-artifacts.md#replacement-and-cleanup-at-11ed12c4)
@@ -12030,6 +12033,53 @@ before restart and exactly one matching upload across the two starts.
 | `gnome-uid-scope-run-01/result.json` | `305e83f407328f9e01ebc919f0ff106a8acbbfc2d845a85e8ae539fa82abaadd` |
 | `gnome-uid-final-run-01/inputs.json` | `4120caefe8b1d730eda7c57c986ba00906a679a23a39fb4b3703c155fd49486b` |
 | `gnome-uid-final-run-01/result.json` | `1d54028861eb431d37a36375cbedb5df576daf0e7df2044d1464e889b5ed5adc` |
+
+### Intervening starts at 7fb475ba
+
+Independent migration review identified a gap between the confirmed
+import and the next mirror selection. An intervening startup could
+discard a named album deletion record without checking the edited
+file. [Linux x64](../tools/rust-qa/prototype/selection_gap.py) reproduced
+the local removal in 24 of 32 private cases. The overlapping inbox
+uploaded the edit and removed it locally. A second upload occurred
+when the mirror ran first. A direct switch and a missing source with
+an exact 120-second interval passed. Adding one tick to that interval
+exposed the missing-source and other-account cases. Upload-only mode
+and filename exclusion lost the edit at both intervals.
+
+The worker now keeps the record when the account or sync selection
+cannot check the name. The deadline for remote downloads is unchanged.
+Both source orders, Winter and library selection, and all intervening
+starts passed with the development worker. All 32 retained the original
+Summer row, file identity, edited bytes and donor. Only the unrelated
+inbox photo was uploaded and removed. The next start preserved the
+clock and conflict. The alternate account used the same folder and a
+filename exclusion. The unit test separately checked account scope.
+Independent review found no further regression in the correction.
+
+The Linux run passed 507 workspace tests and 75 separate safe-fs
+tests. Four ignored connection cases passed in dedicated trust runs.
+Formatting, Clippy and Windows x64 metadata checks passed. The host
+ran 186 desktop connection tests with one skip and passed 76 handover
+tests. Eight new [NTFS observer](../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md#replacement-during-the-deletion-interval)
+cases passed against the Linux worker. The new Windows run is open.
+Only this observer's extended response limit changed to 256 KiB.
+
+Before rejection, the installed [Xwayland comparison](../tools/rust-qa/performance/product/README.md)
+passed all eleven budgets. Startup was 290.81 ms. Median resident
+memory was 139.59 MiB visible and hidden. Scan close and reopen p95
+were 23.07 and 12.11 ms. Hidden rendering was zero. Keep these
+measurements separate from native Wayland and the next package.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `gap-control-03/result.json` | `6491e472bc06627f261e7112975fd2d4ebbd39e7e17bc1f3aec5d42a9c6233d7` |
+| `gap-new-04/result.json` | `865f93f14e8c75daa31c11e86d07a1cd7be8cf40c300a640189c3047edcc5c75` |
+| `ntfs-gap-dev-01/result.json` | `ebf5570d59a02f5b57a827cf684ccaf732816f8f27aa479bf2bf1ceba9853390` |
+| `dev-86c/local-worker/tests.log` | `a9c5dbc5a3b8b740555a5d797b941184b0a74dc25c030f87db7f02cdb3735e78` |
+| `perf-smoke-01/evidence.sha256` | `4ecdd50aa08866efb212d0053d009e20c5d553cecaffa4b4bfebdccf490c3d6f` |
+| `perf-pair-01/evidence.sha256` | `b48264a18149a956710540652d0b2febd687ecbf319b205a6e5dc995e69b5882` |
+| `perf-pair-01/result.json` | `937d052368491cee661e532bbb013123a3ee7917855e0320b8bf5465253814cf` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

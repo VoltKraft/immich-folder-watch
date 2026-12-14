@@ -412,7 +412,7 @@ try {
     }
     # Keep every recorded response and all six inventory ledgers in the budget trial.
     $resultLimit = if ($job.mode -ceq 'product-budget') { 2MB }
-                   elseif ($job.mode -ceq 'ntfs-unlink' -and $job.unlinkWorkspace.replacementSha256) { 192KB }
+                   elseif ($job.mode -ceq 'ntfs-unlink' -and $job.unlinkWorkspace.replacementSha256) { 256KB }
                    else { 131072 }
     if ($bytes.Length -gt $resultLimit) { throw 'Unexpected UI result size.' }
     if ($job.albumControl) {

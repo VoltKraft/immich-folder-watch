@@ -60,6 +60,9 @@ REPLACEMENT_REVISIONS = {
 # Only this archived guest observer predates the four whole-library imports.
 PREVIOUS_REPLACEMENT = ('11ed12c49f9b434a25fca8cc064bcd7b6e5c44b5',
                         'cd00fc594862b395c3c6ace93ee140abaa85a9f0999762cecb79049b9f883346')
+# This observer checked both destinations, without a start between selections.
+DIRECT_REPLACEMENT = ('7fb475ba29d8080d4d36cf66206a2e1b81611cf0',
+                      '924b1110587273aaa42af8bd89851b2693794a624ca0e161358c9f935a48c86d')
 REPLACEMENT_INPUTS = {
     'checkpoint.py': 'dd5919b2702f858222e88c923f47f9282d737db9745c283d3e871d56da290eb5',
     'checkpoint_deletion.py': '59fad0fabd19445866bed6b9c2ce27c4764364a772ecd6245a7f2bbf3d47d21a',
@@ -574,9 +577,10 @@ def verify(inputs, report):
                 or any(inputs['files'].get(name) != sha for name, sha in REPLACEMENT_INPUTS.items())
                 or 'replacements' not in report):
             raise ValueError('Missing or inconsistent replacement evidence.')
+        observer = (inputs['revision'], workspace['replacementSha256'])
         runpy.run_path(str(HERE/'ntfs_replacements.py'))['verify'](
             report['replacements'], inputs['files']['app/'+WORKER],
-            previous=(inputs['revision'], workspace['replacementSha256']) == PREVIOUS_REPLACEMENT)
+            previous=observer == PREVIOUS_REPLACEMENT, direct=observer == DIRECT_REPLACEMENT)
     elif ('replacementInputs' in workspace or 'replacementSha256' in workspace or 'replacements' in report
           or 'ntfs_replacements.py' in inputs['files'] or REPLACEMENT_INPUTS.keys() & inputs['files'].keys()):
         raise ValueError('Unexpected replacement evidence.')

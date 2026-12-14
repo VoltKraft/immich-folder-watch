@@ -465,6 +465,7 @@ async fn command(profile: &Profile, verb: &str, options: Options) -> Result<()> 
             &draft,
             removal_account?,
             removal_history.clone(),
+            profile::TEXT,
         )),
         |v| last = v,
         || utc,

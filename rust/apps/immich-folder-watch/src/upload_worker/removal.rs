@@ -499,35 +499,60 @@ impl UploadWorker {
         runtime: &RuntimeConfig,
         account: String,
         history: AlbumRemovalHistory,
+        text_profile: LegacyTextProfile,
     ) -> ifw_persistence::worker::RetainTombstone {
-        let mut sources: HashMap<String, HashSet<String>> = HashMap::new();
+        let mut sources: HashMap<String, Vec<(String, Filter)>> = HashMap::new();
         for source in &runtime.settings().watch.sources {
-            let albums = sources.entry(source.path.clone()).or_default();
-            // An empty album selects the library root. It is still a sync
-            // destination and can contain a previous named album's original.
-            if source.sync_mode() == "sync" {
-                albums.insert(source.album_name().to_owned());
+            if source.sync_mode() != "sync" {
+                continue;
             }
+            let filter = Filter::new(
+                text_profile.rules(),
+                source.extensions(),
+                source.exclude_file_names(),
+                source.exclude_directories(),
+            );
+            sources
+                .entry(source.path.clone())
+                .or_default()
+                .push((source.album_name().to_owned(), filter));
         }
         Box::new(move |row| {
             let name = OsStr::new(&row.relative_path);
             if safe_fs::validate_child(name).is_err() {
                 return false;
             }
-            let legacy = AlbumRemovalHistory::plausible(row);
+            // Expiry ends suppression of remote downloads. It does not show
+            // whether a local file still belongs to this named album. Keep
+            // its row until we can check the original account and root, even
+            // for imported marks made with two separate clock readings.
             if row.account_scope != account {
-                return legacy;
+                return true;
             }
-            let Some((root, albums)) = sources.get_key_value(&row.source_path) else {
-                return legacy;
+            let Some((root, selections)) = sources.get_key_value(&row.source_path) else {
+                return true;
             };
+            // A filtered-out name has not been reconciled. A library root
+            // selects the file but does not own its previous named album.
+            let mut selected = false;
+            let mut previous_album = true;
+            for (album, filter) in selections {
+                if filter.file(Path::new(name)) {
+                    selected = true;
+                    if album == &row.album_name {
+                        previous_album = false;
+                        break;
+                    }
+                }
+            }
+            if !selected {
+                return true;
+            }
             // The import checkpoint rules out an interrupted Rust move,
             // but cannot assign the occupied file to a different album.
             // The shipping worker samples the clock twice, so a mark for
             // that other album need not span exactly 120 seconds.
-            let previous_album = !albums.contains(&row.album_name);
-            !albums.is_empty()
-                && (previous_album || (legacy && !row.album_name.is_empty()))
+            (previous_album || (AlbumRemovalHistory::plausible(row) && !row.album_name.is_empty()))
                 && media_root(Path::new(root))
                     .and_then(|dir| dir.entry_present(name))
                     .unwrap_or(true)

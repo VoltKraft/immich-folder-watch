@@ -1,5 +1,12 @@
 # Private x64 candidate checks
 
+Retain `7fb475ba` for the [failure after an intervening start](../status.md#intervening-starts-at-7fb475ba).
+Run all 32 [intervening start cases](../../tools/rust-qa/prototype/selection_gap.py)
+with the Linux package. The [NTFS observer](../../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md#replacement-during-the-deletion-interval)
+now requires 28 imports, three local removals and six cross-folder cases.
+Check both deletion intervals with a start on an unrelated folder before
+restoring the mirror and enabling cleanup in its parent.
+
 Retain `11ed12c4` as the [library and inbox failure control](../status.md#library-switch-and-overlapping-cleanup-failures-at-11ed12c4).
 For `7fb475ba` repeat the [unlisted destination and second edit](../../tools/rust-qa/prototype/README.md#replacement-during-the-deletion-interval)
 with both a named album and the whole library. Check the last membership

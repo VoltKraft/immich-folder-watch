@@ -207,16 +207,22 @@ def replacement_result(worker):
         published = kind in replacements.MIRRORS
         albums = ['summer', 'winter'] if published else ['winter']
         seed = dict(clock=stamp(0), rows=[row('remote-id', 'Summer', 0, 160, status=int(kind != 'retained'))])
-        if kind in replacements.TICK:
+        if kind.endswith('-tick'):
             seed['rows'][0]['expires'] = '2026-01-02T00:02:00.0000001+00:00'
         case = dict(kind=kind, order=order, initial=seed, listed=albums, donorRetained=True, fixturesRemoved=True)
         case['winterInitially'] = [] if kind.startswith('unlisted') or kind == 'published' else [
             'remote-id' if published else 'winter-id']
-        if kind in replacements.LIBRARY:
-            case.update(listed=[None, 'summer', 'winter'], winterInitially=[], albumName='',
+        if 'Library' in order or kind in replacements.GAP:
+            case.update(winterInitially=[], albumName='' if 'Library' in order else 'Winter',
                         excluded=['y.jpg'], previousInTrash=True)
+            if 'Library' in order:
+                case['listed'] = [None, 'summer', 'winter']
         if kind != 'vacant':
             case['edited'] = case['preserved'] = [2, 45, 1, 200, 160, replacements.LOCAL]
+        if kind in replacements.GAP:
+            case['gap'] = dict(started=stamp(122), sources=[['elsewhere', 'uploadAll', False]],
+                               scan=dict(scan(0), unchanged=0), inactive=seed,
+                               selected=seed, file=case['edited'], original=[2, 45, 1, 100, 160, replacements.REMOTE])
         if kind in replacements.OCCUPIED:
             error = replacements.CONFLICT if kind in replacements.CONFLICTS else None
             started = 125 if kind in replacements.EXPIRED else 5
@@ -693,19 +699,22 @@ class Unlink(unittest.TestCase):
                         install.validate_result(inputs, desktop, result)
                     result['replacements'] = replacement_result(worker)
                     original = result['replacements']['cases']
-                    result['replacements']['cases'] = original[:16]
-                    with self.assertRaisesRegex(ValueError, 'Incomplete replacement evidence'):
-                        install.validate_result(inputs, desktop, result)
-                    previous_revision, previous_hash = trial.PREVIOUS_REPLACEMENT
-                    for observer in (previous_hash, '8'*64):
+                    for (archived, observer), count in ((trial.PREVIOUS_REPLACEMENT, 16),
+                                                        (trial.DIRECT_REPLACEMENT, 20)):
+                        result['replacements']['cases'] = original[:count]
+                        with self.assertRaisesRegex(ValueError, 'Incomplete replacement evidence'):
+                            install.validate_result(inputs, desktop, result)
                         files['ntfs_replacements.py'] = observer
                         for record in (inputs, result):
                             record['unlinkWorkspace']['replacementSha256'] = observer
-                        if observer == previous_hash and revision == previous_revision:
+                        if revision == archived:
                             install.validate_result(inputs, desktop, result)
                         else:
                             with self.assertRaisesRegex(ValueError, 'Incomplete replacement evidence'):
                                 install.validate_result(inputs, desktop, result)
+                        files['ntfs_replacements.py'] = '8'*64
+                        for record in (inputs, result):
+                            record['unlinkWorkspace']['replacementSha256'] = '8'*64
                     result['replacements']['cases'] = original
                     for script in (*trial.REPLACEMENT_INPUTS, 'ntfs_replacements.py'):
                         expected = files[script]
@@ -891,7 +900,7 @@ class Unlink(unittest.TestCase):
     def test_whole_library_switch_protects_the_edit_and_requires_one_conflict_on_each_start(self):
         worker = '3'*64
         result = replacement_result(worker)
-        cases = result['cases'][16:]
+        cases = result['cases'][16:20]
         self.assertEqual([(c['kind'], c['order']) for c in cases], [
             (kind, order) for kind in ('library-expired', 'library-tick')
             for order in (['Library', 'Inbox'], ['Inbox', 'Library'])])
@@ -916,6 +925,42 @@ class Unlink(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     replacements.verify_case(damaged, case['kind'], case['order'])
 
+    def test_unrelated_start_preserves_the_expired_row_and_in_place_edit_until_reselection(self):
+        worker = '3'*64
+        result = replacement_result(worker)
+        replacements.verify(result, worker)
+        with self.assertRaisesRegex(ValueError, 'Conflicting replacement observer'):
+            replacements.verify(result, worker, previous=True, direct=True)
+        cases = result['cases'][20:]
+        self.assertEqual([(c['kind'], c['order']) for c in cases], [
+            (f'gap-{album.lower()}-{duration}', order)
+            for album in ('Library', 'Winter') for duration in ('expired', 'tick')
+            for order in ([album, 'Inbox'], ['Inbox', album])])
+        for case in cases:
+            for change in (
+                lambda c: c.pop('gap'),
+                lambda c: c['gap']['sources'].append(['Winter', 'sync', False]),
+                lambda c: c['gap'].update(started=c['initial']['clock']),
+                lambda c: c['gap'].update(started=c['finished']),
+                lambda c: c['gap']['scan'].update(uploaded=1),
+                lambda c: c['gap']['scan'].update(unchanged=1),
+                lambda c: c['gap']['scan'].update(lastSuccessfulSync=c['started']),
+                lambda c: c['gap']['inactive'].update(rows=[]),
+                lambda c: c['gap']['selected'].update(clock=c['started']),
+                lambda c: c['gap']['selected']['rows'][0].update(status=0),
+                lambda c: c['gap']['file'].__setitem__(1, 99),
+                lambda c: c['gap']['original'].__setitem__(1, 99),
+                lambda c: c.update(albumName='Summer'),
+                lambda c: c.update(previousInTrash=False),
+                lambda c: c['mutations'].append(['POST', 'x.jpg', replacements.LOCAL]),
+                lambda c: c['restart'].update(failed=0),
+                lambda c: c['reopened'].update(rows=[]),
+            ):
+                damaged = json.loads(json.dumps(case))
+                change(damaged)
+                with self.assertRaises(ValueError):
+                    replacements.verify_case(damaged, case['kind'], case['order'])
+
     def test_only_the_replacement_observer_gets_a_larger_ntfs_result(self):
         self.assertIn('7fb475ba29d8080d4d36cf66206a2e1b81611cf0', trial.REPLACEMENT_REVISIONS)
         self.assertIn('11ed12c49f9b434a25fca8cc064bcd7b6e5c44b5', trial.REPLACEMENT_REVISIONS)
@@ -924,12 +969,13 @@ class Unlink(unittest.TestCase):
         self.assertLessEqual(trial.REPLACEMENT_REVISIONS, trial.ACCOUNT_TOMBSTONE_REVISIONS)
         session = ' '.join((trial.HERE/'session.ps1').read_text().split())
         self.assertIn("$resultLimit = if ($job.mode -ceq 'product-budget') { 2MB } "
-                      "elseif ($job.mode -ceq 'ntfs-unlink' -and $job.unlinkWorkspace.replacementSha256) { 192KB } "
+                      "elseif ($job.mode -ceq 'ntfs-unlink' -and $job.unlinkWorkspace.replacementSha256) { 256KB } "
                       "else { 131072 } if ($bytes.Length -gt $resultLimit) { throw", session)
-        # The preceding f20c4f99 native COM1 payload was 122,408 bytes.
-        estimate = 122_408 + len(json.dumps(replacement_result('f'*64), separators=(',', ':')).encode())
-        self.assertGreater(estimate, 128*1024)
-        self.assertLess(estimate, 192*1024)
+        # The preceding 7fb475ba native COM1 payload already included the 20 direct imports.
+        extra = replacement_result('f'*64)['cases'][20:]
+        estimate = 183_831 + len(json.dumps(extra, separators=(',', ':')).encode())
+        self.assertGreater(estimate, 192*1024)
+        self.assertLess(estimate, 256*1024)
 
     def test_active_history_runner_isolates_each_result_and_retains_failure(self):
         with tempfile.TemporaryDirectory() as name:

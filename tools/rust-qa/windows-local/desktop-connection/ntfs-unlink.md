@@ -126,17 +126,19 @@ private directories for each case. Earlier receipts omit this group.
 
 ## Replacement during the deletion interval
 
-For revisions in `REPLACEMENT_REVISIONS`, the same job runs
-[twenty confirmed imports](ntfs_replacements.py) and the three
+For revisions in `REPLACEMENT_REVISIONS`, the current observer runs
+[28 confirmed imports](ntfs_replacements.py) and the three
 [local removal trials](../../prototype/local_trash_replacement.py).
-The archived observer for `11ed12c4` covers the original sixteen imports.
-Allow about twelve extra minutes. Only this NTFS job with a pinned
-replacement observer has a 192 KiB result limit. Earlier NTFS jobs
-keep the 128 KiB limit and omit the `replacements` section.
+The [host verifier](ntfs_unlink.py) checks the revision and observer
+digest together. Only the archived pairs for `11ed12c4` and `7fb475ba`
+accept 16 and 20 imports respectively. The current NTFS job with a
+pinned replacement observer allows 256 KiB for the result. The archived
+jobs had a 192 KiB limit. Jobs without this observer keep the 128 KiB
+limit and omit the `replacements` section.
 
-Run each imported case in both source orders. Keep the donor and
-original photo unchanged. Let the guest clock cross each 120-second
-deletion deadline naturally during the watcher trials.
+Run each imported case in both source orders. Keep the donor and a copy
+of the downloaded original unchanged. Let the guest clock cross each
+120-second deletion deadline naturally during the watcher trials.
 
 * Switch the nested mirror from Summer to Winter. The parent inbox
   may remove its separate photo only after comparing the uploaded
@@ -151,6 +153,18 @@ deletion deadline naturally during the watcher trials.
   and the old asset in trash. Exclude the independent photo from the mirror.
   Keep the original Summer mapping and the local edit. Only the parent
   inbox's separate photo may be uploaded and removed.
+* In eight more imports, edit the downloaded `x.jpg` in place and place
+  the old Summer asset in remote trash. Start with only an unrelated
+  empty upload folder called `elsewhere`. Compare the expired Summer
+  row, account clock and edited file before and after the empty scan.
+  Add the mirror and its parent cleanup inbox in both orders. Select
+  either the empty Winter album or the whole library, with `y.jpg`
+  excluded from the mirror. Repeat each selection for 120 seconds
+  and for 120 seconds plus one 100 ns tick. Check that saving the
+  selection keeps the row, clock and edit. Require one conflict on
+  each of the next two starts. Only the first may transfer and remove
+  the independent `y.jpg`. Compare the original row ID, the edited
+  file's NTFS identity and bytes, and the updated account clock on restart.
 * Leave that marked name vacant. Keep the same watcher through expiry
   and require exactly one Winter download after expiry.
 * In separate folders, upload a replacement in Summer. Wait for its
