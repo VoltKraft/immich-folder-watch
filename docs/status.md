@@ -11458,6 +11458,77 @@ passed for Windows and failed for Linux.
 | `active-history-01/large.json` | `3d8a4ff06ad077d22cb00ae6ea4299c5e36d39515dafd2100002520d3bb59856` |
 | `active-populated-01/report.json` | `087318392aea95d73c072ce45708b34c59e99d9ff5f1ba3d5e17d3fe61793e96` |
 
+### Offline inputs and GNOME imports at 11ed12c4
+
+The [20 verified archives](rust/candidate-artifacts.md#replacement-and-cleanup-at-11ed12c4)
+include both experimental packages. The four notice inventories,
+font files and eight Cargo lists matched the package and compiler
+evidence. The 39 duplicate warnings cover 14 names with parent
+requirements. The comparison with `f20c4f99` found the same 274
+manifest variants. The 271 outstanding SPDX decisions cover 916
+target rows. They include all six Wayland entries. The rechecked
+source and notice matches do not establish redistribution permission.
+
+Both [offline Windows media sets](../tools/rust-qa/prototype/msi/offline-msi.md#preparation-at-11ed12c4)
+reproduced byte for byte. Preparation checks passed without starting
+a guest. PowerShell exited under the initial address limit. With a
+256 MiB .NET heap limit, 78 host tests and 16 installer tests passed.
+Keep both independent guest rebuilds and both installation upgrades open.
+
+Eight Wayland imports with a changed donor passed in English and German.
+The active and saved identities matched, with no repeat upload. The
+paused scan and trayless reopening passed. The first 19 desktop trials
+included device refusal, device loss, two import outcomes, Orca in both
+languages, IBus, display scaling, Job Notebook and tray activation.
+The second graphics loss ran in a fresh profile after an interrupted trial.
+The 16 transfer checks also repeated in a fresh directory.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `archives.sha256` | `9fee364ab55b54714c729145564e06c3566875d14e2cfc9cc85d6307463e8006` |
+| `package-fonts-01.json` | `5d3bc520f59642a4bbd2e0987314e7168a35a3f447924941dbd55427a6802f57` |
+| `notice-files-01.json` | `b6f282164904cedc1d2dfc0464aa3a9f55f2a64c8aafc11f065f5d863f7a6c41` |
+| `deny-repeat/evidence.sha256` | `3c1b7188f29ab74ad2463e788153941327fedc1c3fca7ace7da521553312dee5` |
+| `ledger-details-01/verified.sha256` | `99b646b5eb725bb754f2f690c7c675f95a98be8a95fcb1d978ecb8fc9a22d89c` |
+| `ledger-details-01/comparison.json` | `336b32b50d0ef48c75d3eba7a80e07a6d5049e644f1245a52589b134b0192128` |
+| `msi-pair-01.json` | `0705b8b9587f1ff90458346b095d60b6b8b7524738cba88eef6c7e9ec2a00256` |
+| `editor-imports-01.sha256` | `2d2739ab10cf15716f2c22c0d96a721277d3b964e9fa5afb247427152d89d84c` |
+| `gnome-first-01.sha256` | `0e86e6dbe12df1a7f584166881e74097ffd52bac843234d2b425586d3da3ff24` |
+| `files-01/evidence.sha256` | `7fd415276b8b9f070ef0772c913ba00951d9b7d369447f4e495a385b8560666b` |
+| `active-history-01.sha256` | `7426fcf1576cabb61f90dd691880972f2af5188669b670f873fb38d3d38dba19` |
+| `imported-history-01.sha256` | `60659edd01f239d604f95a946308cad248d4351ef68b558c439e7395475ab59d` |
+
+### Rebuild comparisons at 11ed12c4
+
+The [Linux x64 rebuild](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49301554296)
+and [native object comparison](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49301554362)
+each returned all six input and output hashes from the original build.
+The SQLite and ring records, Fiat source comparison and 12 regenerated
+assembly inputs matched. The hosted [Windows x64 comparison](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49301554291)
+matched both the editor and worker images and their receipt bytes.
+The three rebuild runs used the test drivers at `f365ebdc` against
+the archived application at `11ed12c4`.
+
+The Linux worker passed 26 first-import cases, the separate successor
+trials, native wakeups and the six large inventory and arrival checks.
+The ordinary and 134,397,952-byte database controls with and without
+a WAL accepted both durations in an unchanged album. The replacement
+controls refused both starts.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `hosted-49301554291/worker.zip` | `801ab8f257f1dcd3d9580c572e31caf2431f2185234446b9a2d600ef7b273373` |
+| `hosted-49301554291/desktop.zip` | `c6fb87a372a7387ad6d59821507ed26133a15063f72fa3fce0e778e85ca400ad` |
+| `hosted-49301554296/archive.zip` | `d330f286691bb09e0cb5abb58f5e0c039b65970aae085069f6212dc91f827d81` |
+| `hosted-49301554362/archive.zip` | `53cb3b7a314e4d4d3349989ccc0864857bcd8e1b1f67d78bf1031aa54e031d26` |
+| `hosted-49301554362/native_provenance.json` | `e1ccc638a60de3061a4fe8376e0494d253cc6e0c2d9d03c42896e639e24c2520` |
+| `hosted-49301554362/fiat_sources.json` | `00f6f3684c401570bff94eaeed4de660ddc5d67df025ceb7510583bbbb041c6e` |
+| `hosted-49301554362/assembly_regeneration.json` | `ee6251c8715a94f56ae71ab11128b7cf8377f8bb7a0c6a85a87b31f9695ed889` |
+| `first-donor-package-01/evidence.sha256` | `ee889e0faaabac05001d0e4d0be7970e83d89e91f865a2fee5fb330541618d2e` |
+| `successor-01/evidence.sha256` | `da880b583af5e51630df183e906a6f1985a63c2c08966f34f3d7b94b21ae8175` |
+| `watch-uid-01/evidence.sha256` | `8ec1ff80283e94d0feaf9530d5028208787a443f0a1a7106328f2f1d5cc531c3` |
+| `large-uid-01/evidence.sha256` | `d27c5b1fd9705228962339b67813daf2aa4f8ca5de8a96ecef7385d5903771eb` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`
