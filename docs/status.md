@@ -18,10 +18,16 @@ passed against the signed reference.
 The [GNOME imports and HTTPS checks](#gnome-imports-and-https-at-edbe2024),
 [SQLite recovery](#gnome-membership-and-sqlite-recovery-at-edbe2024),
 [Flatpak rollback](#installed-flatpak-rollback-and-portal-repair-at-edbe2024),
-[signed Linux returns](#signed-linux-profile-returns-at-edbe2024) and
-[Windows upgrade from 0.2.2190](#windows-msi-upgrade-from-022190-at-edbe2024)
-passed. The [remaining checks](rust/candidate-checks.md) include the
-standalone MSI upgrade, Windows rebuilds and paired desktop exchange.
+[signed Linux returns](#signed-linux-profile-returns-at-edbe2024),
+[Windows upgrade from 0.2.2190](#windows-msi-upgrade-from-022190-at-edbe2024),
+[standalone upgrade](#windows-msi-upgrade-from-standalone-014-at-edbe2024),
+[GNOME mirrors](#gnome-library-mirrors-at-edbe2024) and
+[Immich retry checks](#isolated-immich-recovery-at-edbe2024)
+passed. The [257th photo](#real-album-deletion-and-gnome-watches-at-edbe2024)
+was retained without a native watch and moved to trash under a
+separate UID with available watches.
+The [remaining checks](rust/candidate-checks.md) include the
+Windows rebuilds and paired desktop exchange.
 See the [comparison with the previous implementation](#path-comparison-cost-after-the-ntfs-timeout).
 
 The [previous private packages](rust/candidate-artifacts.md#windows-album-test-setup-at-01d41985)
@@ -10727,6 +10733,111 @@ area, encrypted disk and key were removed.
 | `win-msi-update-01/verified.json` | `42669a5696c9105aa4587df1cd3b24b7cfb52c712cc13fc655a44edc218ecff2` |
 | `win-msi-update-01/native-com1-result.json` | `8ec0de539fe9293347a552193ba57ae5ee56498d880819a64ba2fceefd52b6cc` |
 | `win-msi-update-01/installation.json` | `7ebaf813bd6e17376b078e08be845d4541a9515cd927a06fce03f74c8ad1c19f` |
+
+### GNOME library mirrors at edbe2024
+
+The private GNOME library mirror passed with a normal folder and
+with 513 directories. Each had four mappings and four originals after
+restart. Overview showed four unchanged items and no pending, failed
+or repeated transfer. The Linux basename with a literal backslash
+passed three ordinary exits without a repeated transfer. After the
+offline membership change with an independent upload, the recovered
+photo stayed out of the removed album.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `gnome-mirrors-01.sha256` | `93e1cf361a49b27f022bea9fe2ace363e009e5030c004e2b359a05e6593c332a` |
+
+### Isolated Immich recovery at edbe2024
+
+The packaged Linux worker used the private low-memory Immich 3.4.2
+fixture. The receiver and server bytes matched. Realtime delivery took
+1.022 seconds. The restricted key received the change after 10.802
+seconds. Removing membership retained the other copy. The trashed
+original remained recoverable. The inbox was retained until album
+confirmation and on denied access to the server original.
+
+Four worker interruptions after acceptance and one response with a
+missing ID left the local state unchanged before retry. In each case
+the first request returned 201 and the second 200, with one asset ID
+and one server original. Only the two cleanup cases removed the local
+photo after verification.
+
+Seven further private instances covered a missing album, identical
+basenames in both orders, duplicate album titles, a mixed profile,
+overlapping sources, Unicode filters and removal and readdition of a
+folder. Both source orders uploaded three originals and repeated none.
+After readdition the first scan uploaded and downloaded one photo
+each. The next restart reported five unchanged and no failures.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `real-worker-01/immich.json` | `21ae551dcb8b78caefd694246d01cc8aaa22891108f7ac43ac1ceba547aca50a` |
+| `real-worker-01/accepted_upload.json` | `c0485a8fea106fccd11da66c092c7a8f4f0f86c02e05902c3ca53e99b6255842` |
+| `real-extra-01/evidence.sha256` | `b1ff7e76b656222ae967937f1eb75ed209938ef2a7dd1d51c70bf93f4f2e058f` |
+
+### Real album deletion and GNOME watches at edbe2024
+
+The desktop account's 257-photo worker trial stopped at its
+60-second observation deadline. The worker reported zero native
+watch sources, error 28 and retention of the remote original because
+it had not observed the local absence. A separate inotify registration
+on an empty temporary directory also failed with error 28. No host
+setting or other process was changed.
+
+The [separate UID trial](../tools/rust-qa/prototype/gnome-inventory-uid.md#verify-the-originals-against-immich)
+used the same packaged worker and a new internal Immich 3.4.2 instance.
+The first isolated comparison and a repeat through the checked-in
+launcher both passed. The worker held 256 photos and no handle on
+the 257th. Only that asset went to recoverable trash. All 257 server
+originals matched and restart found 256 unchanged, zero failed and
+no further transfers. The host rechecked all ten input hashes.
+The comparison covered the matching fixture, a non-internal network,
+another project and another server address with synthetic records.
+
+In the separate membership trial 255 local originals stayed unchanged,
+all 257 assets survived in the second album and restart made no transfer.
+The space reserve trial selected a different asset after membership
+changed. The independent inbox survived. Restart found two unchanged
+with no transfers or failures.
+
+Three private Wayland trials under UID 65532 passed their preflights
+and full runs. Deleting the 257th photo retained 256 unchanged after
+restart. A new folder initially uploaded only `root.jpg`. Enabling
+subfolders added only the two later child photos across restart.
+With 16 native sources and one periodic source, the last inventory
+retained the new arrival. Two starts produced exactly one matching
+upload.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `real-extra-02/large_album_unassign.json` | `5445f7ee5c5036980438b07e68cd5342b4b081dce7c422575d3dfe5f3187858d` |
+| `real-extra-03/reserve.json` | `17131e3d262d2eb1fdd98d32c792294bd3a35e8f9d407608958d7029ba2bc135` |
+| `real-extra-04/large_folder.json` | `d851c089fc8b100f2c06071949c359835816d85f91ae5c47f294e61c9a6e77be` |
+| `real-extra-05/large_folder.json` | `63db2dba259e4ee0558577c44d7468c39f36ecc846660a889d63b1655e32cc41` |
+| `gnome-uid-01.sha256` | `f1eae69f18868aee89592f02bda0dde1e008b59d3db81a4bc75087ee23799547` |
+
+### Windows MSI upgrade from standalone 0.1.4 at edbe2024
+
+The separate Windows Server 2025 x64 guest used 3,072 MiB of RAM
+and a fresh encrypted disk. The host matched the 0.1.4 and 0.2.2197
+installer hashes to the original files. The upgrade returned 1603
+with the editor open and again with only the worker. After Quit the
+upgrade succeeded. Installation, both repairs and uninstall also
+returned zero. Each repair covered eleven files.
+
+The standard account recorded 1, 2, 3, 3 and 3 mappings after
+installation, repair, upgrade, restart and removal. The entire history
+after removal matched the restart. The guest shut down normally after
+1,246 seconds. The host verified removal of the temporary directory,
+encrypted disk and key. The [other MSI comparison](#windows-msi-upgrade-from-022190-at-edbe2024)
+ran on a separate disk.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-msi-standalone-01/verified.json` | `9326e98068c3380832fb956bbd1d74f261e88965c0646cb48e0e15039c1c0e05` |
+| `win-msi-standalone-01/native-com1-result.json` | `6e2724b29f911eb62ae12f075db14a75cc198759c54967c32d7e2af4fda67f4a` |
+| `win-msi-standalone-01/installation.json` | `3325a94c6f3fb6dd1363f127d052cd12d433636c16156e3d1db7b8f5f8039a20` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

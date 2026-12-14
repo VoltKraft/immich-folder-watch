@@ -461,6 +461,8 @@ and the next scan. For the native desktops use `gnome_desktop.py --large-deletio
 or include `windows_media.py --large-folder-deletion trash` in the offline
 VM procedure. If the GNOME account runs out of inotify watches, use
 the [isolated deletion trial](gnome-inventory-uid.md#remove-the-257th-photo).
+For the [worker trial against Immich](large_folder_immich.py), see
+[the separate UID comparison](gnome-inventory-uid.md#verify-the-originals-against-immich).
 The Windows test records the held file's accessible-link
 count and normalized name on its volume. The ordinary watcher checks both
 the first and the 257th photo with `--windows-cancel-disposition-guard`.

@@ -82,3 +82,37 @@ Check the package hashes, 256 open photos and no open handle on
 request for `photo-256`, the original mapping ID with its expiry, and
 the other 256 originals unchanged. The second watcher must report no
 pending or failed transfers. Keep the two quota conditions separate.
+
+## Verify the originals against Immich
+
+The [worker comparison](large_folder_immich.py) uploads 257 synthetic
+PNGs to a new album on the [disposable Immich server](immich_server.py).
+It unlinks the last file while the watcher is running. Run it on Linux
+x64 with the extracted package above and a fresh output file.
+
+```sh
+umask 077
+python3 -B "$qa/large_folder_immich.py" "$bin/immich-folder-watch-worker" \
+  --output "$checks/live-unlink.json"
+```
+
+If the worker reports an unavailable watch and retains the original,
+keep the error and the failed private watch measurement. Repeat with
+[the isolated worker launcher](large_folder_immich_uid.py). It uses
+the pinned local Python image, UID 65532, a read-only copy of the
+worker and observers, and a private tmpfs. The launcher checks the
+temporary Compose project, internal network and server address before
+joining that network. Only this test needs the network. The GNOME
+deletion observer above still uses loopback. The server uses the
+low-memory API configuration and a fresh database and library.
+
+```sh
+python3 -IB "$qa/large_folder_immich_uid.py" "$bin/immich-folder-watch-worker" \
+  --output "$checks/live-unlink-uid.json"
+```
+
+Match `workerSha256` to the package. Check the initial open files and
+whether they included the last photo. Require 257 verified original
+downloads including the trashed photo, 256 active members and 256
+unchanged files after restart. A successful retry under another UID
+does not establish that the original desktop has free watches.

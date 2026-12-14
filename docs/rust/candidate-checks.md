@@ -74,7 +74,8 @@ substitutions for this revision.
   inventoried files and the separate event message DLL against the
   original 0.2.2197 receipt. Use the [offline procedure](../../tools/rust-qa/prototype/msi/offline-msi.md#preparation-at-edbe2024)
   for the independent installer build. The [0.2.2190 upgrade](../status.md#windows-msi-upgrade-from-022190-at-edbe2024)
-  passed with both live refusals and both repairs.
+  and the [standalone upgrade](../status.md#windows-msi-upgrade-from-standalone-014-at-edbe2024)
+  passed with both live refusals and both repairs on separate guests.
 - On Linux x64, keep `cf96c667` as the older bundle for rollback.
   Set `newer_bundle` to the verified `edbe2024` Flatpak. Repeat the
   [combined Save and donor checks](#linux-x64-with-gnome), including

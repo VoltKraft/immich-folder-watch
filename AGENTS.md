@@ -301,6 +301,8 @@ and verify [local removal beyond the first 256 files](tools/rust-qa/prototype/la
 against a surviving outside link, a replacement and a restarted watcher.
 If the desktop account cannot register an inotify watch, retain its
 diagnostic and repeat the [GNOME deletion with a separate UID](tools/rust-qa/prototype/gnome-inventory-uid.md#remove-the-257th-photo).
+For the [corresponding Immich comparison](tools/rust-qa/prototype/gnome-inventory-uid.md#verify-the-originals-against-immich)
+verify all 257 original downloads, including the trashed photo.
 For [large upload folders](tools/rust-qa/prototype/README.md#upload-all-from-a-large-local-folder),
 check the filtered source, the first ordered batch of 100,001 JPEGs and the
 reopened mapping history on both packaged x64 workers. On GNOME use
