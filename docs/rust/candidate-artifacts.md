@@ -1,5 +1,24 @@
 # Private Rust candidate artifacts
 
+## Intervening starts at `f69ded14`
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49337972743)
+and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49337979936)
+passed at `f69ded148f2eb0fb1e8be85af2441bafe0072266`. All [20 original archives](candidate-f69ded14.sha256)
+matched Actions. The x64 MSI ProductCode is `{FE52E8F4-B7A3-5A74-899D-9130D461557E}`.
+The portable GNOME retry passed after the initial registry rate limit.
+The [vacant name check](../status.md#vacant-excluded-name-at-f69ded14)
+rejected the package before the local Windows trials. Keep the 0.2.2222
+MSI as the preceding Windows comparison.
+
+| Private package | SHA-256 |
+| --- | --- |
+| Windows x64 portable ZIP | `60e34d6b12b598944136f202d969be6ae6e3ef88b4f99256bc3dd92b89ae55a5` |
+| Windows x64 MSI 0.2.2228 | `3c3601393e129be8f623bcc35367a04e367969da0213c449acd2b8057474dd90` |
+| Windows ARM64 MSI 0.2.2228 (experimental) | `4b0d96f13d5c408e9b7694e13768ceb7ba64d5dc2bc3d9bd67e05c00b875d286` |
+| Linux x64 Flatpak | `c51b0bdde4ca6c472ac1ed8c025b8ef103b6b776205a15842004c13dce6a9193` |
+| Linux ARM64 Flatpak (experimental) | `7f0f69bf446120065adbafc5cb1e7b1c32da6d03036f3cb4560c7002866edf5a` |
+
 ## Library switch and duplicate edits at `7fb475ba`
 
 The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49318156984)

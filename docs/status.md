@@ -12181,7 +12181,38 @@ These tests precede verification of the new bundle.
 On the [previous hosted Linux run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49337979936),
 both builds and the installed Flatpak test passed. The portable
 GNOME job stopped before launching the program during a rate-limited
-PostgreSQL image pull. A retry of that job was requested.
+PostgreSQL image pull. The retry passed. All [20 original archives](rust/candidate-artifacts.md#intervening-starts-at-f69ded14)
+matched their digests, including the portable GNOME report. The x64
+MSI was 0.2.2228. The local guest comparison skips this rejected version.
+
+### Vacant and occupied names at 567c8472
+
+The extracted Linux x64 worker
+`548c55842a5e76de5fdc7b64365120bacffcf9e0eea9e5d2e783a7f486363c8e`
+passed the [513-row history](../tools/rust-qa/prototype/active_history_guards.py),
+including both held scans, expiry, one download and one unchanged
+file on restart. The excluded mark was gone. The 100,001-row filter
+change passed. All [32 occupied cases](../tools/rust-qa/prototype/selection_gap.py)
+kept the Summer record and local edit. Only the unrelated upload
+advanced the clock. Eight further observer cases passed on Linux.
+
+The [Linux build](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49343435874)
+provided the original Flatpak, portable archive and inventories. The
+private reimport matched OSTree commit
+`53f42b5bba6529b4ba33633078f4b9e0f31d6112a07af18e854daab16b032cc3`,
+the 21,825,608-byte bundle, both installed images, compiler receipts and
+sandbox policy. The separate migration helper passed its 29 host tests,
+formatting and Clippy. The installed switches and native Windows run
+are separate comparisons.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `active-guards-01/guards.json` | `2eda570522282b51ac030b31bdfbee1475cf2f24f2c50b39ca94059ed41320bf` |
+| `active-guards-01/large-filter.json` | `bcafd8e88f2490f1a3708464bd24902583508eba9dd4bdad90aaa41caf4156b8` |
+| `gap-source-01/result.json` | `15b29d14926ed8f9f4f4c7726a07cb8ef84837843fd66e4d31fce78285a712f4` |
+| `ntfs-gap-01/result.json` | `0d65da64ae0016b8e13f3135f90c05f21e8912d4cccea2e8c7f6437a637d18f8` |
+| `helper-proposal-01/changes.patch` | `c626190b8565b77c1abf97ac55ef8b555a6653078bfeb53ccdef3a410042700f` |
+| `helper-proposal-01/host-tests.log` | `38a15e187de5d0e6237d18aed811e9e4eb7e3528d189c5e61724a534cb5315f1` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
