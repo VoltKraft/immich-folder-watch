@@ -419,24 +419,27 @@ impl Source {
         }
 
         let mut candidates = Vec::new();
-        let mut remaining = SCAN_LIMIT;
+        let mut remaining = super::reconcile::READ_SOURCE;
         for (relative, wanted) in parents {
             // Each old name in the group belongs to this same lexical parent.
             let first = wanted.values().next().expect("nonempty missing group")[0];
             let dir = self.parent(Path::new(&first.relative_path))?;
-            for entry in dir.entries_with_budget(&mut remaining)? {
-                if entry.kind != EntryKind::File {
-                    continue;
-                }
-                let dest = relative.join(&entry.name);
-                if !self.selects_sync_file(&dest) {
-                    continue;
-                }
-                let id = dir.file_identity(&entry.name)?;
-                if let Some(rows) = wanted.get(&id.to_bytes()) {
-                    candidates.push((dest, rows[0], rows.len() == 1));
-                }
-            }
+            dir.visit_entries(
+                || check_inventory_stop(&self.stop_requested),
+                |entry| {
+                    if entry.kind == EntryKind::File {
+                        let dest = relative.join(&entry.name);
+                        if self.selects_sync_file(&dest) {
+                            let id = dir.file_identity(&entry.name)?;
+                            if let Some(rows) = wanted.get(&id.to_bytes()) {
+                                super::moves::charge_candidate(&mut remaining, &dest)?;
+                                candidates.push((dest, rows[0], rows.len() == 1));
+                            }
+                        }
+                    }
+                    Ok(())
+                },
+            )?;
         }
         let mut counts = HashMap::new();
         for (_, row, _) in &candidates {

@@ -1790,6 +1790,48 @@ and restore it with both 513 and 100,001 excluded rows. Verify all
 three receipt generations, the original membership proof and the same
 local photo without another transfer.
 
+## Large album histories and local renames
+
+Use the isolated x64 worker environment and a fresh private directory
+for every command. Keep assertions enabled. Use a separate UID with
+inotify capacity on Linux. On Windows use the local NTFS test guest.
+Set `old` to the verified worker from `49860d2b` and `worker` to its
+replacement. Keep the receipts and worker digests with each run.
+
+```sh
+qa=tools/rust-qa/prototype
+python3 -IB "$qa/large_cold_history.py" "$old" --previous --output "$out/cold-old.json"
+python3 -IB "$qa/large_cold_history.py" "$worker" --output "$out/cold.json"
+for case in remote owned guard
+do
+  python3 -IB "$qa/large_album_rename.py" "$worker" --case "$case" --output "$out/rename-$case.json"
+done
+python3 -IB "$qa/large_filtered_move.py" "$worker" > "$out/first.json"
+python3 -IB "$qa/large_filtered_move.py" "$worker" --indexed > "$out/indexed.json"
+```
+
+The [cold-start comparison](large_cold_history.py) seeds 100,001 excluded
+PNG mappings under the current account and folder. On Linux repeat both
+commands with `--former` and new output paths to check the earlier
+underscore spelling of a title containing a backslash. Compare each
+with a 16-row `--small` control. Check every historical field and row ID,
+both protected locations, one download each to the root and Family,
+and no repeat on restart. The reserved or disputed album remains
+unavailable. The older build fails before either independent download.
+
+Run the [album rename](large_album_rename.py) with the old worker and
+`--previous` for the remote and owned cases. Compare the mapping,
+directory and photo identities and the local album lease after each
+rename. With the new worker an unrelated document must prevent a remote
+rename until the document is moved outside the mirror. Verify the
+same selected row ID, the new title and a separate root download.
+
+For the [photo rename](large_filtered_move.py), repeat both cases with
+the old worker and `--previous`. The two inventories hit the enumeration
+limit beside 100,000 excluded files. With the replacement, verify that
+the first and 257th photos each keep their own mapping, that the next
+remote original arrives, and that no transfer repeats on restart.
+
 ## In-place changes in a large recursive upload folder
 
 Compare a recursive `uploadNew` source with the signed Linux 3.0.4 worker.

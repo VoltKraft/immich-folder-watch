@@ -1000,17 +1000,40 @@ impl Source {
     fn selected_history(
         &self,
         storage: &StorageHandle,
+        evidence: impl FnMut(&SyncEntry, &Path) -> bool,
+    ) -> io::Result<SelectedHistory> {
+        self.selected_history_under(storage, None, evidence)
+    }
+
+    pub(super) fn selected_album_rows(
+        &self,
+        storage: &StorageHandle,
+        folder: &Path,
+    ) -> io::Result<HashMap<PathBuf, SyncEntry>> {
+        let key = self.path_key(folder);
+        Ok(self
+            .selected_history_under(storage, Some(&key), |_, _| false)?
+            .mappings)
+    }
+
+    fn selected_history_under(
+        &self,
+        storage: &StorageHandle,
+        folder: Option<&Path>,
         mut evidence: impl FnMut(&SyncEntry, &Path) -> bool,
     ) -> io::Result<SelectedHistory> {
         let mut excluded = HashSet::new();
         let mut space = READ_SOURCE.max_bytes;
         let duplicate = || io::Error::other("multiple stored mappings select the same local path");
         let rows = self.history_subset(storage, |row| {
-            // Only interrupt the read-only inventory. Folder rekeying uses
-            // history_subset after an external rename and must finish.
+            // A rename prepares its rows before changing either directory
+            // or album. Applying those rows must finish without cancellation.
             check_inventory_stop(&self.stop_requested)?;
             let path = Path::new(&row.relative_path);
             let key = self.path_key(path);
+            if folder.is_some_and(|prefix| !key.starts_with(prefix)) {
+                return Ok(false);
+            }
             if evidence(row, &key) || self.selects_sync_file(path) {
                 return Ok(true);
             }
@@ -1354,31 +1377,6 @@ impl Source {
         if cold.is_empty() {
             return Ok(());
         }
-        let rows = self.history_subset(storage, |row| {
-            Ok(row.status == EntryStatus::Synchronized
-                && Path::new(&row.relative_path)
-                    .parent()
-                    .and_then(|p| p.components().next())
-                    .is_some_and(|folder| {
-                        cold.contains(&self.path_key(Path::new(folder.as_os_str())))
-                    }))
-        })?;
-        let mut historical = Vec::new();
-        for row in &rows {
-            if row.status != EntryStatus::Synchronized {
-                continue;
-            }
-            let relative = Path::new(&row.relative_path);
-            if let Some(folder) = relative.parent().and_then(|p| p.components().next()) {
-                let key = self.path_key(Path::new(folder.as_os_str()));
-                if cold.contains(&key) {
-                    historical.push((key, row));
-                }
-            }
-        }
-        if historical.is_empty() {
-            return Ok(());
-        }
         let mut memberships: HashMap<&str, Option<&str>> = HashMap::new();
         for remote in &inventory.files {
             memberships
@@ -1386,14 +1384,51 @@ impl Source {
                 .and_modify(|name| *name = None)
                 .or_insert(Some(&remote.album));
         }
+        // A cold directory needs evidence for every synchronized mapping,
+        // even one outside today's filter. Remember only borrowed keys from
+        // the bounded directory and remote inventories, never a row per file.
+        let mut rejected = std::collections::BTreeSet::new();
+        let mut witnesses = HashMap::new();
+        self.visit_history(storage, |row, _| {
+            check_inventory_stop(&self.stop_requested)?;
+            if row.status != EntryStatus::Synchronized {
+                return Ok(());
+            }
+            let Some(folder) = Path::new(&row.relative_path)
+                .parent()
+                .and_then(|p| p.components().next())
+                .and_then(|part| cold.get(&self.path_key(Path::new(part.as_os_str()))))
+            else {
+                return Ok(());
+            };
+            let Some(Some(name)) = directories.names.get(folder) else {
+                return Ok(());
+            };
+            let proof = row
+                .asset_id
+                .as_deref()
+                .and_then(|id| memberships.get_key_value(id));
+            match proof {
+                Some((&id, &Some(album))) if name == &row.album_name && name == album => {
+                    witnesses.insert(id, folder);
+                }
+                _ => {
+                    rejected.insert(folder);
+                }
+            }
+            Ok(())
+        })?;
         // A missing or oversized membership proof can only close previously
         // mapped folders. Keep the ordinary inventory budget for independent work.
         let mut membership_budget = Budget::default();
         'hidden: for id in &directories.unusable_ids {
+            if witnesses.is_empty() {
+                break;
+            }
             let assets = match http.album_assets(id).await {
                 Ok(assets) => assets,
                 Err(_) => {
-                    memberships.clear();
+                    rejected.extend(witnesses.values().copied());
                     break;
                 }
             };
@@ -1402,27 +1437,18 @@ impl Source {
                     .add(1, 64 + asset.id.len() + asset.filename.len())
                     .is_err()
                 {
-                    memberships.clear();
+                    rejected.extend(witnesses.values().copied());
                     break 'hidden;
                 }
-                memberships.remove(asset.id.as_str());
+                if let Some(folder) = witnesses.remove(asset.id.as_str()) {
+                    rejected.insert(folder);
+                }
             }
         }
-        for (folder, row) in historical {
-            let Some(Some(name)) = directories.names.get(&folder) else {
-                continue;
-            };
-            let evidence = row
-                .asset_id
-                .as_deref()
-                .and_then(|id| memberships.get(id))
-                .copied()
-                .flatten();
-            if name != &row.album_name || evidence != Some(name.as_str()) {
-                report.error(&self.path.join(&folder), "the previous album membership cannot verify this directory; existing files and mappings retained");
-                directories.names.insert(folder, None);
-                directories.ambiguous = true;
-            }
+        for folder in rejected {
+            report.error(&self.path.join(folder), "the previous album membership cannot verify this directory; existing files and mappings retained");
+            directories.names.insert(folder.clone(), None);
+            directories.ambiguous = true;
         }
         directories
             .by_id

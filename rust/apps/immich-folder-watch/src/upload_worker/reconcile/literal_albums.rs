@@ -218,22 +218,28 @@ pub(super) fn former_layouts(
     source: &mut Source,
     storage: &StorageHandle,
 ) -> Result<Vec<FormerLayout>, Failure> {
-    let rows = source.history_subset(storage, |row| {
-        Ok(former_directory(&row.album_name).is_some_and(|(flat, _)| {
-            let path = Path::new(&row.relative_path);
-            path.starts_with(&flat) && path != flat
-        }))
-    })?;
+    // One flattened directory may have a long history of excluded photos.
+    // Charge each distinct spelling once. The later move still needs a
+    // complete, bounded set of members and original bytes.
     let mut groups = BTreeMap::<PathBuf, BTreeSet<String>>::new();
-    for row in rows {
+    let mut budget = Budget::default();
+    source.visit_history(storage, |row, _| {
+        check_inventory_stop(&source.stop_requested)?;
         let relative = Path::new(&row.relative_path);
-        if let Some((flat, _)) = former_directory(&row.album_name)
+        if let Some((flat, native)) = former_directory(&row.album_name)
             && relative.starts_with(&flat)
             && relative != flat
         {
-            groups.entry(flat).or_default().insert(row.album_name);
+            let bytes =
+                128 + flat.as_os_str().len() + native.as_os_str().len() + row.album_name.len();
+            if groups.entry(flat).or_default().insert(row.album_name) {
+                budget
+                    .add(1, bytes)
+                    .map_err(|_| io::Error::other("previous album names exceed the scan budget"))?;
+            }
         }
-    }
+        Ok(())
+    })?;
     // Keep both spellings guarded even if the subsequent HTTP listing fails.
     source.former_album_paths.clear();
     for (flat, titles) in &groups {

@@ -5,8 +5,9 @@
 The [current private packages](rust/candidate-artifacts.md#active-mirror-histories-at-49860d2b)
 use `49860d2b`. [The Linux x64 package](#active-imports-on-linux-x64-at-49860d2b)
 passed the active import, filter and desktop checks that excluded
-`a83ecf87`. Continue with the [native checks](rust/candidate-checks.md).
-Keep results attached to the package revision that ran them.
+`a83ecf87`. The [whole-library failures](#whole-library-histories-at-49860d2b)
+exclude `49860d2b` from acceptance. Rebuild the corrected worker and
+repeat the [native checks](rust/candidate-checks.md).
 
 The previous [packages at a83ecf87](rust/candidate-artifacts.md#first-login-history-at-a83ecf87)
 reproduced the [active history failures](#large-active-mirrors-at-a83ecf87)
@@ -8529,6 +8530,87 @@ builds, native measurements and formal acceptance are separate.
 | `notice-reference-01/matches.json` | `931939b86d74225348679496e4e80fedf63a8cb1810b7055d9cc0aee188cbfd3` |
 | `deny-repeat/evidence.sha256` | `3c1b7188f29ab74ad2463e788153941327fedc1c3fca7ace7da521553312dee5` |
 | `wayland-inputs-01/evidence.sha256` | `0388a117cdd2621d9b1f970b0eecd90907ec1319a90097ec1313f52f552905b9` |
+
+### Reconstruction of 49860d2b
+
+At `63751858`, both the [Linux archive replay](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49202039218)
+and [Linux link replay](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49202039190)
+matched all six original digests. The native object and Fiat source
+comparisons passed. All twelve isolated assembly outputs matched.
+Both [Windows x64 link comparisons](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49202039160)
+matched the original executable bytes and receipts. These are compiler
+checks. The local guest runs remain separate. The additional 16 GNOME
+checks covered startup settings, the chooser, logs, permissions, appearance,
+autostart and tray controls.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `hosted-49202039218/archive.zip` | `d96ba5faa5221c43434bd59a1ad2ca9f2a1dded42f2c0459f14989650c826644` |
+| `hosted-49202039190/archive.zip` | `728af1317510d58ce8ff7afa957c2d377ea343d5e285123d98bed639a1ff4a8a` |
+| `hosted-49202039190/native_provenance.json` | `2d2e9bc9d4398fab8fa98db2486903a7367ab220e619801c49d754acb5fda138` |
+| `hosted-49202039190/fiat_sources.json` | `3ae6f610f01e19c27362ff55505542c8c57acdac726b7c0ae3633e312fe097a7` |
+| `hosted-49202039190/assembly_regeneration.json` | `ce991107bad9a2aad4146393402fc7bfd3deeaa8da202eb78cdfab1c1d57ee2a` |
+| `hosted-49202039160/desktop.zip` | `96a59986c16fd8a456d67affab46aba7de303782c2e207467609e45c2ebd0e18` |
+| `hosted-49202039160/worker.zip` | `6594c0e235d8fec03c446c30123dfa4b9b68798fb893d0021edba01a4ac95a55` |
+| `gnome-more-01.sha256` | `a55d9c5cd25d0f850eccf8ffc26ea566ccb309461c742495637881c0f64fffa1` |
+
+### Whole-library histories at 49860d2b
+
+The [new comparisons](../tools/rust-qa/prototype/README.md#large-album-histories-and-local-renames)
+exclude this package from acceptance. All used private Linux x64
+profiles. A single reserved title triggered a cold check that collected
+100,001 excluded mappings in a valid directory. The old Linux
+underscore spelling triggered a separate collection of the same size.
+Both failures stopped unrelated transfers in the root and Family on
+two starts. The 16-row controls transferred both originals.
+
+Renaming a remote album produced the same limit. On a local rename of
+an album created by this watcher, the server accepted the new title
+but the local row retained its old path and the watcher lost the lease.
+An earlier attempt to seed a lease in a stopped profile could not test
+this condition because restart revokes that lease. The recorded trial
+created the album during monitoring. Two other trials renamed the
+first and 257th photos beside 100,000 excluded files. Both failed on
+the directory enumeration limit twice and the next photo did not arrive.
+
+The fix reads every history page but tracks cold membership by remote
+ID and directory, and the Linux layouts by distinct names. Album
+renames select the rows before changing an owned album and use the
+atomic mapping move for synchronized originals with known IDs and
+vacant targets. The two file searches stream directory entries and
+bound the matching paths. The original observation still checks
+excluded names to identify a move outside the selected extensions.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `large-cold-01/evidence-02.sha256` | `fd2e7d59cc40a109755a630f416b950fc6525b60cde92cd0a8555ec66421efc7` |
+| `large-rename-01/remote-02/result.json` | `4129e9b72da9b67008796c1df65472519e4c9728c79a9f165e7878c5084f150c` |
+| `large-rename-01/owned-02/result.json` | `3b611c8768dd12a627591a8cc90841cae8a07b16ca31604416b046d4793e5361` |
+| `previous-filtered-01/evidence.sha256` | `d69b2e78c251d7fb3cacc7101455cd12ccef10594546134b1ff3dfe29f8c70a6` |
+| `dev-filtered-01/evidence.sha256` | `5d31822bd422ded3579cde4fb3ab1c01914aa89100f4ef04203c9e5181370d74` |
+
+### Whole-library corrections on Linux x64
+
+The final development worker `bdf033a7` passed the live local and
+remote album rename checks with 100,001 excluded rows. The album
+created during the local trial changed to Moved on the server, kept
+row 100002 and its live ownership, and lost only the temporary lease
+on restart. Neither trial repeated a transfer or a server change. The
+remote report was recovered from the completed container log after
+the outer shell exited early. A separate control refused the rename
+with an unrelated file present and recovered after its removal.
+
+The preceding development build `62013383` passed both cold starts
+and both file moves, including row 257. The later atomic album move
+also passed its focused Rust test. The final build passed 498 workspace
+tests outside safe-fs, 75 isolated filesystem tests and four TLS checks.
+Repeat these comparisons with the packaged worker.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `large-rename-01/bdf-remote-01/recorded.json` | `367586cf24e822b83acc08b8edd41166c5921f854232ea98d6470bd8bdd549b7` |
+| `large-rename-01/bdf-guard-02/result.json` | `22bbc60fa2958355c41dd4830236e3123ea145a70244aacb2592df3e0d551999` |
+| `large-rename-01/bdf-owned-02/result.json` | `85b1edc21397358d943ff2b2676301be319195ac95448c71eb9914a412d9d7ca` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

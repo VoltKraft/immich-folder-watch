@@ -1,5 +1,11 @@
 # Private x64 candidate checks
 
+Use `49860d2b` to reproduce the [whole-library and rename failures](../../tools/rust-qa/prototype/README.md#large-album-histories-and-local-renames).
+Repeat on the replacement with 100,001 excluded mappings in a single
+album and 100,000 excluded files beside a renamed photo. Verify each
+original, the unrelated download, row IDs, occupied folder refusal,
+the new title and the live ownership record after a local rename.
+
 Use `a83ecf87` as the control for the [active mirror histories](../../tools/rust-qa/prototype/README.md#large-histories-in-an-active-mirror).
 Repeat the [populated WAL import](../../tools/rust-qa/prototype/shipping-handover/large-populated.md#keep-the-entire-history-on-the-active-source)
 with both the retired and active account. Verify transfers on the

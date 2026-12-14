@@ -76,6 +76,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- In a Rust library mirror, a large excluded history in one album no longer blocks independent downloads when another album has a reserved title or an older Linux folder name needs review.
+- The Rust watcher can follow a renamed album with more than 100,000 excluded mappings and a renamed photo beside 100,000 excluded files.
 - A Rust mirror can resume transfers after a filter change leaves over 100,000 excluded files in its saved history.
 - Restoring the Rust editor after closing without a tray on Windows or X11 keeps the live log and Settings available.
 - The Rust editor waits for a pending connection check before enabling **Scan once** while paused.

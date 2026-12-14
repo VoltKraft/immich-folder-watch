@@ -37,9 +37,10 @@ filter changes and the preceding read failure. The original watcher
 survived each of the two editor controls. The eight changed-donor
 dialogs on Wayland, six first-stage interruptions, twenty further
 interruption and Save cases, eight registration cases and four writable
-.NET return trials passed. Complete the [remaining x64 checks](candidate-checks.md),
-including independent reconstruction and resource measurements, before
-assessing the formal gates.
+.NET return trials passed. [Both Linux reconstructions and the Windows link comparisons](../status.md#reconstruction-of-49860d2b)
+matched. The [whole-library and rename regressions](../status.md#whole-library-histories-at-49860d2b)
+exclude this package from acceptance. Repeat the [remaining x64 checks](candidate-checks.md)
+on the replacement, including offline guest builds and resource measurements.
 
 At `a83ecf87`, [all four packages](candidate-artifacts.md#first-login-history-at-a83ecf87)
 built after the [login history correction](../status.md#first-login-history-at-49418a6f).

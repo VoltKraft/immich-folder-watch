@@ -305,6 +305,10 @@ For [large saved histories](tools/rust-qa/prototype/README.md#large-histories-in
 test excluded mappings on the active account and source, including the
 row and byte limits, filter edits, duplicate IDs and a malformed last
 row. Keep the retired-account import and active mirror checks separate.
+On both x64 platforms check [large album histories and local renames](tools/rust-qa/prototype/README.md#large-album-histories-and-local-renames).
+Confirm the independent root and album downloads, the original IDs after
+renaming a folder or photo, and the refusal to move unrelated content.
+On Linux also check the former underscore and literal backslash directories.
 On the [local NTFS guest](tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md),
 cancel a classic delete disposition on both the
 first and 257th files and inspect the same open handle through cancellation.

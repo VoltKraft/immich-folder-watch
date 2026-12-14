@@ -270,9 +270,17 @@ impl Source {
                 self.mapping()?.clone(),
                 prior_text.into(),
             ))?;
+            // Finish validating the selected history (including collisions
+            // with excluded paths) before revoking a lease or renaming an album.
+            let rename = dest
+                .map(|dest| {
+                    self.selected_album_rows(storage, prior)
+                        .map(|rows| (dest, rows))
+                })
+                .transpose()?;
             let Some(album) = owned else {
-                if let Some(dest) = dest {
-                    self.rekey_folder(storage, prior, dest, name(dest)?)?;
+                if let Some((dest, rows)) = rename {
+                    self.rekey_folder(storage, prior, dest, name(dest)?, rows)?;
                 }
                 continue;
             };
@@ -300,7 +308,7 @@ impl Source {
                 );
                 continue;
             }
-            if let Some(dest) = dest {
+            if let Some((dest, rows)) = rename {
                 let target = name(dest)?;
                 if !matches_current(root, dest, &held.pin)?
                     || old.contains_key(dest)
@@ -321,7 +329,7 @@ impl Source {
                 http.rename_album(&album, target).await?;
                 changed = true;
                 renamed_ids.insert(album.clone());
-                self.rekey_folder(storage, prior, dest, target)?;
+                self.rekey_folder(storage, prior, dest, target, rows)?;
                 if matches_current(root, dest, &held.pin)?
                     && !root.entry_present(prior.as_os_str())?
                 {
@@ -431,7 +439,8 @@ impl Source {
             }
             // Remote naming can only move a tree containing the synchronized
             // media of that same album. Preserve unrelated or edited files.
-            if !self.only_album_files(storage, root, prior)? {
+            let rows = self.selected_album_rows(storage, prior)?;
+            if !self.only_album_files(&rows, root, prior)? {
                 return Err(problem(
                     "remote rename would move unrelated or edited files",
                 ));
@@ -465,7 +474,7 @@ impl Source {
                     )
                 })?;
             changed = true;
-            self.rekey_folder(storage, prior, &dest, new_name)?;
+            self.rekey_folder(storage, prior, &dest, new_name, rows)?;
             if owned && matches_current(root, &dest, &held.pin)? {
                 committed(storage.try_save_owned_album(
                     &self.albums,
@@ -493,22 +502,12 @@ impl Source {
         root.same_directory(&media_root(&self.path)?)
     }
 
-    fn album_rows(&self, storage: &StorageHandle, folder: &Path) -> io::Result<Vec<SyncEntry>> {
-        let key = self.path_key(folder);
-        self.history_subset(storage, |row| {
-            Ok(self
-                .path_key(Path::new(&row.relative_path))
-                .starts_with(&key))
-        })
-    }
-
     fn only_album_files(
         &self,
-        storage: &StorageHandle,
+        rows: &HashMap<PathBuf, SyncEntry>,
         root: &Directory,
         prior: &Path,
     ) -> io::Result<bool> {
-        let rows = self.index_mappings(self.album_rows(storage, prior)?)?;
         let child = root.media_child(prior.as_os_str())?;
         for entry in child.entries(SCAN_LIMIT)? {
             if entry.kind != EntryKind::File {
@@ -538,8 +537,10 @@ impl Source {
         old: &Path,
         new: &Path,
         new_album: &str,
+        rows: HashMap<PathBuf, SyncEntry>,
     ) -> io::Result<()> {
-        let rows = self.album_rows(storage, old)?;
+        let mut rows: Vec<_> = rows.into_values().collect();
+        rows.sort_unstable_by_key(|row| row.rowid);
         for row in rows {
             let relative = Path::new(&row.relative_path);
             let Ok(tail) = relative.strip_prefix(old) else {
@@ -569,7 +570,28 @@ impl Source {
                 .mapping()?
                 .validate_entry(replacement)
                 .map_err(io::Error::other)?;
-            if let Some(existing) = committed(storage.try_get_mapping(key, READ_ONE))? {
+            let existing = committed(storage.try_get_mapping(key, READ_ONE))?;
+            if row.status == EntryStatus::Synchronized
+                && row.asset_id.is_some()
+                && existing
+                    .as_ref()
+                    .is_none_or(|target| target.rowid == row.rowid)
+            {
+                // Preserve the exact row ID, including case-only renames. A
+                // failure must not publish a second copy of this mapping.
+                let original = self
+                    .mapping()?
+                    .validate_stored(&row)
+                    .map_err(io::Error::other)?;
+                committed(storage.try_move_mapping(original, entry))?;
+                continue;
+            }
+            if let Some(existing) = existing {
+                if existing.rowid == row.rowid {
+                    return Err(io::Error::other(
+                        "renamed mapping still selects the original row",
+                    ));
+                }
                 let present = self
                     .mapping()?
                     .validate_stored(&existing)
@@ -582,7 +604,8 @@ impl Source {
             } else {
                 committed(storage.try_upsert_mapping(entry))?;
             }
-            // A failure between these commits preserves the original mapping.
+            // Older versions could leave both equivalent rows. Non-synchronized
+            // entries still use the original copy-before-removal procedure.
             let original = self
                 .mapping()?
                 .clone()

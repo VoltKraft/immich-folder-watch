@@ -628,6 +628,63 @@ async fn cleanup_history_counts_only_changed_bytes_toward_the_upload_batch() {
 }
 
 #[test]
+fn album_rename_selection_keeps_only_matching_paths_in_the_exact_folder() {
+    let fixture = Fixture::new();
+    let (worker, storage) = fixture.start_config(
+        "immich: {serverApiUrl: 'https://synthetic.invalid/api', apiKey: synthetic-worker}\nwatch:\n  sources:\n    - path: ../media\n      syncMode: sync\n      extensions: [jpg]\n      excludeFileNames: ['temp-?.jpg']\n      excludeDirectories: ['**/cache']\n",
+        1,
+    );
+    let source = &worker.sources[0];
+    let time = utc(SystemTime::UNIX_EPOCH).unwrap();
+    let parent = Path::new("holidays");
+    let keep = parent.join("one.jpg");
+    for path in [
+        keep.clone(),
+        parent.join("old.png"),
+        parent.join("temp-1.jpg"),
+        parent.join("cache").join("ignored.jpg"),
+        Path::new("holidays2").join("other.jpg"),
+        PathBuf::from("first.jpg"),
+    ] {
+        let label = path.to_str().unwrap().to_owned();
+        let entry = source
+            .mapping()
+            .unwrap()
+            .validate_entry(RawEntry {
+                account_scope: Some(worker.account.clone()),
+                source_path: Some(fixture.media_source_label().to_str().unwrap().to_owned()),
+                relative_path: Some(label.clone()),
+                asset_id: Some(label),
+                album_name: Some("Test".to_owned()),
+                file_size: 4,
+                last_write_time_utc: time,
+                direction: TransferDirection::Download as i32,
+                status: EntryStatus::Synchronized as i32,
+                last_synchronized_at_utc: time,
+                tombstone_expires_at_utc: None,
+            })
+            .unwrap();
+        committed(storage.handle().try_upsert_mapping(entry)).unwrap();
+    }
+    let rows = source
+        .selected_album_rows(&storage.handle(), parent)
+        .unwrap();
+    assert_eq!(rows.len(), 1);
+    assert_eq!(
+        Path::new(&rows[&source.path_key(&keep)].relative_path),
+        keep
+    );
+    assert_eq!(
+        source
+            .history_subset(&storage.handle(), |_| Ok(true))
+            .unwrap()
+            .len(),
+        6
+    );
+    storage.shutdown().unwrap();
+}
+
+#[test]
 fn cleanup_history_bounds_abandoned_proposals_and_keeps_account_scope() {
     let fixture = Fixture::new();
     let profile = fixture.0.join("profile");
