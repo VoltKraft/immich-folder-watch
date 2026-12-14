@@ -4,8 +4,13 @@
 
 The [vacant filename check](#vacant-excluded-name-at-f69ded14)
 rejected `f69ded14`. The corrected development worker passed both
-history sizes and retained all 32 edited originals. Repeat these checks
-before starting the next local Windows guest.
+history sizes and retained all 32 edited originals. The
+[packaged Linux worker](#vacant-and-occupied-names-at-567c8472)
+repeated both checks before the next local Windows guest.
+The [archive comparisons](#archived-package-comparisons-at-567c8472),
+[private upgrades](#private-packages-at-567c8472) and
+[large folder and editor checks](#large-folders-and-desktop-imports-at-567c8472)
+passed on this revision.
 
 The [intervening startup comparison](#intervening-starts-at-7fb475ba)
 rejected `7fb475ba`. The development worker passed all 32 cases.
@@ -12251,6 +12256,121 @@ workspace and staged file hashes.
 | `recovery-01/divergent-return-01/evidence.sha256` | `d8d7d4c78cb5043ec1a084367bed6d9ee7b6b3517c3022fc14ddee6b05e7a460` |
 | `notice-reference-01/matches.json` | `f084f10fd90ecee68ed228dba6887b9f5c5c16db9e3ef777aedd38d392acf1e4` |
 | `deny-repeat/evidence.sha256` | `3c1b7188f29ab74ad2463e788153941327fedc1c3fca7ace7da521553312dee5` |
+
+### Large folders and desktop imports at 567c8472
+
+The packaged Linux x64 worker preserved the cold history with 100,001
+excluded rows and the active remote history with 10,000 rows in a
+130,109,440-byte database. Six separate-UID runs covered a large filtered
+mirror, filtered, eligible and previously uploaded folders, and upload-new
+arrivals during monitoring and just before Stop. The eligible case began
+with 100,001 files. The ordinary and large import comparisons passed with
+and without a WAL. All 26 changed-donor controls, including interrupted
+staging, journal removal and changed Save input, passed on the candidate.
+
+The six source pairs agreed with the signed .NET controls. Across 16
+overlapping cleanup scans, each original uploaded once. Edited originals
+reported the conflict on both later scans. The four live and cold trash
+checks, duplicate ID and late edit comparisons passed. The aggregate
+manifest includes the independent file, rename, queue, source and watcher
+receipts.
+
+Eight private Wayland imports in English and German preserved the donor,
+marker and original, matched all eleven checks and issued no repeated
+uploads. The first German retirement run timed out on the accessibility
+bus. Fresh retirement and registration runs passed. The paused scan on
+Wayland and trayless return on Xwayland each used one watcher. The next
+19 desktop checks covered graphics failures, import completion and Quit,
+both Orca languages, IBus, mixed scaling, pending requests, Job Notebook,
+activation, scan switching and login startup.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `large-folder-evidence-01.sha256` | `2575cc765b793f06437656729d1153fefadb08648e4f8f66469de4fb489d7936` |
+| `editor-imports-01.sha256` | `4609d37bb1ee53e492e5962a3a791c7b99bc545114c009c112c50ad9cbd0d30e` |
+| `gnome-first-01.sha256` | `8bfefae106fcc04b05fb002a4838dd1e0cc2f5699a9dd7efb10e2b4ada067bb9` |
+
+### Archived package comparisons at 567c8472
+
+The three push runs at `e59baeec` used the archived sources of
+`567c8472`. The [Linux archive reconstruction](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49350304196)
+and [Linux link comparison](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49350304191)
+each matched all six original hashes. The local x64 object, Fiat and
+twelve ring assembly comparisons passed. The [Windows link records](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49350304163)
+matched both original images and their receipts, including receipt bytes.
+The locally linked process guard matched the MSI Binary stream. The
+independent compiler and installer comparisons in fresh Windows guests
+remain separate.
+
+The font and notice checks passed on the original archives. The eight
+compiler inventories and 39 duplicate warnings matched the earlier
+package. Two exports of the source ledger agreed byte for byte. The
+2,020 files, 2,745 ranges, 1,252 excerpts and 159 reference matches
+did not change the 271 open Cargo SPDX conclusions. The comparison
+includes the six Wayland sources for both Linux architectures.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `package-proof-01.sha256` | `ff35883f3f9837b9d410f27b64f6eb05c0a2e8cdf74f3bf47c55bb2e89e019b0` |
+| `ledger-details-01/verified.sha256` | `6934fa827c6653ecb4016a0821f8738ba6cf5751364ab916f3a906f38fe4482e` |
+| `hosted-49350304191/native_provenance.json` | `467833f390fbd4fe7257c8d21cfa3fe8a45de3a97cf6b984f96c7687eec2b503` |
+| `hosted-49350304191/fiat_sources.json` | `803727b320744132716a82efcfa63f712b49695b351110a9fba87fd13232c9ca` |
+| `hosted-49350304191/assembly_regeneration.json` | `687ccd5947037aaf75b24aaa91537d66694bf5e05e4094e07620b9b0a81534e0` |
+
+### Interrupted imports and private paths at 567c8472
+
+The packaged Linux worker imported all five archived signed-worker
+profiles in each of the default, custom and manual modes. Each mode
+refused the missing WAL index. Nine ordinary and four WAL interruption
+cases passed. Six further WAL trials used a 134,397,952-byte database.
+At the reservation and both hard-link stop points, each original database
+produced one upload and none on the second scan. Each substituted inode
+led to two refusals and a further refusal after the original returned.
+The earlier seals, displaced WAL and shared-memory file survived.
+The large run reached its 1,000 MiB cgroup limit including cache without
+an out-of-memory kill.
+
+Under a separate Linux UID, the worker refused 15 folder selections and
+three saved actions before making a request. Late log and import claims
+stopped monitoring and preserved the original and the private log.
+All eight album checks passed. After four conflicts cleared, each pair
+of downloads completed once. None of the three marker placements
+uploaded private data. An arrival during Stop uploaded once on restart.
+A separate 360 MiB filesystem produced two reserve errors and no transfer.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `archived-import-01.json` | `d44623a8b28eb729acf62767b9e0a9c37db23f0ee0a29d6b6ad0fed437d879ff` |
+| `large-interruption-01/evidence.sha256` | `0ff5e4b70bf200917ad3c562d73cd5fb8550a314650c44d75fb6c4e7ca837b95` |
+| `large-interruption-01/large-01.json` | `c43e7be39b1662853326259f1e046967894d2f990c1971ce76b52f285ddd2451` |
+| `profile-uid-01/evidence.sha256` | `74cdff89c70c42f871ab40a62acb1291f270cdb87b8d5ed6c7ca858330599be9` |
+| `profile-limit-01/evidence.sha256` | `2b2ff18bc26871a332467f3ae2727c8aac628e4d94a99d197df55183675b8d96` |
+
+### GNOME settings and notifications at 567c8472
+
+Sixteen further desktop trials passed with the original Linux x64
+pair. They covered startup settings, folder choice, saved and live logs,
+permission explanations and delayed replies, appearance changes, startup
+registration and tray operation. Both Wayland portal trials reopened the
+displayed host path. The stock grant reported lock error 38 and required
+explicit folder selection. The lock-capable comparison did not.
+
+All six notification trials passed. They included access and sync as
+the first message, Open, delivery and retention across 300 seconds.
+An unsaved log destination survived the access check.
+
+At `e59baeec`, [PR CI](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49350323878)
+and [native feasibility](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49350304534)
+passed. The [CodeQL run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49350323651)
+passed on Windows and failed on Linux. Keep the existing November 29
+[compatibility decision](project.md) and acceptance entry open.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `gnome-more-01.sha256` | `61bb4946292670c4733f3b9f330b40b7f1d4fb1115285875cefea324658b446c` |
+| `gnome-grant-stock-01/result.json` | `59cbb6f30e10c2a5bfe3d9326802c167fcc885a8e2cc8bdaf2810acec494969c` |
+| `gnome-grant-flock-01/result.json` | `3836110bc1721d535f4c797891e9a3b7a66c2189ad585ceecc0e38d09802a3ec` |
+| `notifications-01.sha256` | `2192a3f32db1ab1ccce849fcaedc1f8372c8a553420aedbc157ab49d68776902` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
