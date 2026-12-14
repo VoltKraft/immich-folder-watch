@@ -2,11 +2,15 @@
 
 ## Local candidate verification on 2026-12-13 and 2026-12-14
 
-The [current private packages](rust/candidate-artifacts.md#whole-library-histories-at-635d0c64)
-use `635d0c64` with the [whole-library corrections](#whole-library-corrections-on-linux-x64).
-All four packages built. A [partial album rename](#conflicting-album-renames-at-635d0c64)
-excludes this revision from acceptance. Rebuild and repeat the
-[native checks](rust/candidate-checks.md).
+The [current private packages](rust/candidate-artifacts.md#album-rename-conflicts-at-d1ef8a39)
+use `d1ef8a39`. All four packages built. The packaged Linux x64 worker
+passed [both album rename directions](#album-rename-conflicts-on-linux-x64-at-d1ef8a39)
+and the [large import and recovery checks](#native-linux-imports-and-recovery-at-d1ef8a39).
+Complete the [native checks](rust/candidate-checks.md) against this
+revision before evaluating acceptance.
+
+The [previous packages at 635d0c64](rust/candidate-artifacts.md#whole-library-histories-at-635d0c64)
+failed the [two-photo conflict comparison](#conflicting-album-renames-at-635d0c64).
 
 [The Linux x64 package](#active-imports-on-linux-x64-at-49860d2b)
 passed the active import, filter and desktop checks that excluded
@@ -8850,6 +8854,167 @@ test requirement.
 | --- | --- |
 | `rename-conflict-01/devb.sha256` | `f359d3307ef648f6647fbac0d32e2b735713c14991f6b866c421dc842df991c3` |
 | `rename-dev-02/local-worker/tests.log` | `b8928e860e71a7b01f6866993cd1126f2fbd5b8ea7a7390bea5426954e27d8eb` |
+
+### Reconstruction of 635d0c64
+
+At `7f442ca0` the [Linux archive replay](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49206909006)
+and [Linux link comparison](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49206909078)
+matched all six original hashes. The native object and Fiat source
+comparisons passed and all twelve isolated assembly outputs matched.
+Both [Windows link comparisons](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49206908916)
+matched their original receipts and executable images. These are build
+comparisons. The guest procedures are separate.
+
+The large album regression tests with 100,001 excluded rows passed
+again on the local development workers. The remote and owned trials
+used `2c2b0237`, the unrelated file control used `ff78d705`.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `hosted-49206909006/archive.zip` | `5dacd473900af20db77e15b268043703f3303e17a8d188f377c4ea8e5b3ad105` |
+| `hosted-49206909078/archive.zip` | `93ae5b748dd33602bbe2b19d4414e5629e269068f7a894b44b7a0c1462a844fa` |
+| `hosted-49206909078/native_provenance.json` | `404e1d097d4ec3cedfbca2e4a25a02b04f6bbd1fba720a42f5d0915326a0519c` |
+| `hosted-49206909078/fiat_sources.json` | `2a354889002ebc4a7d85c841ee6c3652d523685a4c07e7368c1e8eb6e9525523` |
+| `hosted-49206909078/assembly_regeneration.json` | `d72ced9efcb3e99ec18d70a50eea7d145d8e79f1c0197b468ddce277bd39cd7c` |
+| `hosted-49206908916/worker.zip` | `0fbcc981dab7ea893b65bdd1da955d3126b477867e46c985fbd7ac29545d45b9` |
+| `hosted-49206908916/desktop.zip` | `0021e295d3b2884e258f30b870ba14786a5a4364bb24281e22aa10acc0906d33` |
+| `dev-rename-01/evidence.sha256` | `e25e9935de7ac9c68782a53e868a0682974d5fd669c24c9fb39d3ce48d3563ed` |
+
+### Final GNOME controls at 635d0c64
+
+Sixteen additional GNOME checks covered settings, logs, permissions,
+tray operation, appearance and startup. Both folder grants reopened
+the host path. After error 38 the stock portal required explicit
+direct selection before the upload. The original matched the one
+sent with the lock-capable portal. All six notification checks passed,
+including activation after the five-minute wait.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `gnome-more-01.sha256` | `2a05e2b0e6f39b665daddfd38810d64c3d2b58024da733a6d7c0e07acd99ffed` |
+| `gnome-grant-stock-01/result.json` | `29236462667d2071511f69fd5f2a05c2f0c7c4a950c17c5085110c59eeb49426` |
+| `gnome-grant-flock-01/result.json` | `15f1889c0d543e2e28851847c751ee6dbfd1f4c58a0519c9299f4c1d4e3f3455` |
+| `notifications-01.sha256` | `addf9032d85e0055ed4e28189d1bad063d8324cdb71b9d7c4a9b33583ee2eeef` |
+
+### Album rename conflicts on Linux x64 at d1ef8a39
+
+The packaged Linux worker from [run 49207881163](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49207881163)
+has SHA-256 `9a22ec27ae82a72f587478558dd8b6ecf629ab1b952324388c586088aff389b0`.
+Both [rename directions](../tools/rust-qa/prototype/README.md#a-saved-mapping-at-the-rename-destination)
+refused a dormant second destination twice. The original lease, photo
+identities, both rows, saved time and bytes were unchanged. The only
+server rename in the locally initiated case selected Recovered after
+reverting the original change. The new name and the unrelated mapping
+survived restart. Both clean controls accepted Moved directly.
+
+The two cold controls kept 100,001 excluded rows and downloaded two
+independent originals only on first launch. The three album trials
+with 100,001 excluded rows kept row 1 or 100002 and reported no repeat
+transfers. The two file moves kept rows 1 and 257 beside 100,000
+excluded files. Active histories up to 320,000 rows, both filter
+changes and 10,000 excluded remote IDs passed. Six first interruptions,
+twenty more interruption and Save cases and eight registration trials
+passed. The Linux tests use isolated profiles and synthetic media.
+
+Local evidence for this revision is under
+`artifacts/rust/prototype/d1ef8a39f8e51c0bc53666b2eacb09e37447d722/local-1214/`.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `rename-conflict-01/candidate.sha256` | `a3dcba5c2a762eca37f0fd7146f657b9da3bc383886b3a66e0379a979a7e49e3` |
+| `large-cold-01/evidence.sha256` | `ccc474976421d8ecbeba6edd9316fa329607b45dd7d4c6a027ae1399ce10411c` |
+| `large-rename-01/evidence.sha256` | `126ff9c7329a28e96ec0a943ba4fd727ac2892cd99561298632518e178975385` |
+| `filtered-move-01/evidence.sha256` | `af260b90bd43234815d17db1e7edc5a0af3c8447b4c0831e7d979359e2022722` |
+| `active-mirror-01.sha256` | `25d55d95420062a9592c5e4b66f7abee4b3a43267a4d21fc7dbb26c86ccc8b01` |
+| `first-donor-package-01.sha256` | `782b2794a3d05e305204dfa631d9e7e8398f41e1f3ae72d000348146cb5e9b37` |
+| `successor-01/evidence.sha256` | `b1b71992cd41c8033884678677daca59734ad0d45a0911872207a390f7533e70` |
+
+### Native Linux imports and recovery at d1ef8a39
+
+The active import used a 292,028,416-byte database with 320,000
+historical mappings and an 8,272-byte WAL. The original donor was
+preserved. The replacement uploaded exactly once and kept ID 320001.
+Restart found one unchanged photo, zero transfers and the same
+account time. Both editor controls passed. All eight English and German
+GNOME changed-donor dialogs preserved the donor, five transfer rows,
+three account rows, one repair and two owned albums. None repeated
+an upload.
+
+All 19 interruption, WAL, clock rollback and disk-full cases passed
+on the first attempt. The peak was 173,678,592 bytes with no resource
+events. The five checkpoint groups, twelve .NET readbacks and four
+writable returns passed. The two Linux Wayland archive comparisons
+matched 100 scanner paths, 101 protocol files and 121 distinct notices.
+The six Cargo license conclusions remain open.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `active-populated-01/report.json` | `e9ee86aa0d1aacc7a82f6b9edd644324c19b4ffc2a5b272fbe9e09a4a2cf0f7f` |
+| `editor-imports-01.sha256` | `9c3e53e7292a566d65a47f0c23477269d180bdf40226e3726a42013498c20eec` |
+| `recovery-01/all-evidence.sha256` | `e9056da5243d9a37638be830689e940c1cb8b05735a8b007dae6a12573f61ad6` |
+| `recovery-01/readback-comparison.json` | `b6bc4a2bf7b17a99b99100473dc7196e51700039c661012b9514dd7c7f48a91f` |
+| `divergent-return-01/evidence.sha256` | `13aec915e8051d316f1ccccdb7c614779b50061c2126d909f8e2e327b2f5ab6d` |
+| `wayland-inputs-01/evidence.sha256` | `6ae5f1ca0dd9021f455b3fb8bb5f046bf901b52fb29dd70ec35ededb02546940` |
+
+### Package checks at d1ef8a39
+
+The [four private packages](rust/candidate-artifacts.md#album-rename-conflicts-at-d1ef8a39)
+and their 20 archives matched the Actions receipts. Both experimental
+ARM64 build requirements are met. The x64 MSI 0.2.2184 and ZIP passed
+staging with the 0.1.4 and 0.2.2182 upgrade inputs. The separate
+process guard matched the MSI Binary stream. Font and notice files
+matched. All eight Cargo inventories matched the compiler receipts.
+License conclusions remain separate. [CI](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49207885539)
+passed. [CodeQL](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49207885426)
+failed and remains open.
+
+The [offline compiler input](../tools/rust-qa/prototype/offline/windows/README.md)
+restored 475 crate archives. Two compiler discs matched. Two
+[installer discs](../tools/rust-qa/prototype/msi/offline-msi.md#preparation-at-d1ef8a39)
+matched all eleven files and the original recipe with 2,184 first-parent
+commits. The 77 compiler and 16 installer host tests passed. Neither
+guest preparation executed a Windows program. Both guest builds and
+the two clean upgrade trials still require native results.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `archives.sha256` | `2f823704276abfd13bee5a14a5b3e6a0d38d4a0e019e8372eb22f9445ca181cf` |
+| `msi-pair-01.json` | `cae900736de3ce400d885545434c969dd5f1a3ee726aff51c3e5a0980f644ec4` |
+| `msi-control-prep/archive-verification.json` | `2b6bf14625eeaeafae738a53399d1740f19a170245da6431648361b44082fa67` |
+| `msi-control-prep/media-verification.json` | `36b16993ca56061c895b1571f1a082875451f0a8705d36c35de4f7515ff3f3e9` |
+| `guard-relink-01/process-guard.dll` | `4eae4154cf01481a9766a5321586518693f133ecf2b3701dc359f282aa3200fe` |
+| `package-fonts-01.json` | `185ac5da6bb9d7ca5a99baa912e22e48b63ee7949ea96e9a6aa873edb658d1ca` |
+| `notice-files-01.json` | `71eb7853012074a7f02e80602f84342bbd11bfa6aeb6fbf52593e5bc2e986a2e` |
+| `deny-repeat/evidence.sha256` | `3c1b7188f29ab74ad2463e788153941327fedc1c3fca7ace7da521553312dee5` |
+
+### Immich and native GNOME at d1ef8a39
+
+The packaged worker and local isolated Immich 3.4.2 compared identical
+server and receiver originals. Realtime delivery took 1.070 seconds.
+The restricted key polled after 10.832 seconds. Removing an album
+membership retained the other copy. The trashed original was
+recoverable. Each of five interruptions after server acceptance made
+two requests and left one asset, with no upload on the final scan.
+The eight transfer groups also passed under a private UID.
+
+Nineteen GNOME cases passed with the packaged pair, including both
+first device refusals, six graphics recovery cases, Orca in both
+languages, IBus composition, mixed DPI and Job Notebook with a private
+tray host. These displays used virtual monitors. All 32 album recovery
+cases and twelve additional worker comparisons passed. The 456 stable
+digest values matched `635d0c64`. Sixteen file and queue checks and
+nine watcher cases passed.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `real-worker-01/immich.json` | `91ac20b37fe111bb377a1852158dd99c7c5bb774d6d730b0faa2b3fe9a4d2004` |
+| `real-worker-01/accepted_upload.json` | `0348db7404565dc753884714f6034ef69aa682acc266c2d5845e3bad4cc6216c` |
+| `transfer-uid-01/result.json` | `2754a30e628643d3e347e22db6974b68fed70f2d86725f116cba16f38a638a3e` |
+| `gnome-first-01.sha256` | `90e65dbab0ef89abb0a3ef89ec78b25c559423db5d3343cb56832e76ddb84d67` |
+| `offline-membership-01/proof.json` | `380d4e11af1ded31b062688edf4aca99e718c2c9ed163ce4e5926e311fc3604b` |
+| `worker-additional-01/proof.json` | `01f212660eee8e9efccd93662706dee20d276a4ba82d3955f0b46463c645d760` |
+| `files-01/evidence.sha256` | `9c5a69f13c69fa7da4b889f693d046187936b91b550946961a2840e5c3c6da81` |
+| `watch-uid-01/evidence.sha256` | `7d89a9709d9ba5785067e8ae286dcab73abf2cb42be86b85f700a689fc2b66a6` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

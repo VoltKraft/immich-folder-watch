@@ -61,6 +61,9 @@ class Build:
 
 HISTORICAL = Build(REV, DVD_SHA, INPUT_SHA, PORTABLE_SHA, REFERENCE_SHA, Path('offline/isolated'))
 CANDIDATE_MEDIA = {
+    'd1ef8a39f8e51c0bc53666b2eacb09e37447d722': (
+        '66e81a64cda37dfe498525ac465cb02f9e2667abd1a978959529260646eee316',
+        '515a7f805ccaffbae00c3a8e6ee7248fc6d42a3032a9c42503f29fe19650ab54'),
     '635d0c64ed1022f2ad0df6ce4316b3325ba34e7e': (
         '65d72dc8863e3b2d5b340a721b3d8ccfb3632058766872f1f6ff7b3c53c81136',
         'd4ee5525dc7a842adf324b5ce7a6b1f193794fe04ab4d17c35a2f4c2c02a52b2'),
@@ -371,11 +374,20 @@ MSI_UPDATE_2182 = MsiBuild(
     reference='f0dcefc609f56b10876ddb0e7082add51b04d6286ec1a4542c87805e4ef9b0b5',
     installer='2fcec40a1244a5147896d019207a124c7e61a807267922dfd501af16394adab4',
     message_tools=MSI_UPDATE_2180.message_tools, collection='local-1214')
+MSI_UPDATE_2184 = MsiBuild(
+    revision='d1ef8a39f8e51c0bc53666b2eacb09e37447d722',
+    dvd='25beda0e79c4b1195c613a2eabd3c58904df1f55546337161023825b7cc2c73a',
+    manifest='d94ef98fd6df651152afe1c8186b14fba20ec3f82d5e26f1dd60be2d5688e9cf',
+    bootstrap='43971a97d9c27e26250ef691c3a03a81dcc29812dabcc9f645d909154b99e71b',
+    portable='011db50926959a0bb2939695e207b0a8b3409d3cb526b6153ba28687ba97dfef',
+    reference='8d3f64d3278063eaf689aa21895e21e83ffaf98628c47e18d7b87ceb0a9c9986',
+    installer='2574e1fbbfdb9e5621acbecec777c693a329e02016dd524772c832f85b3f6287',
+    message_tools=MSI_UPDATE_2182.message_tools, collection='local-1214')
 MSI_BUILDS = {build.revision: build for build in (
     MSI_BUILD, MSI_UPDATE_1965, MSI_UPDATE_2020, MSI_UPDATE_2028, MSI_UPDATE_2038, MSI_UPDATE_2061,
     MSI_UPDATE_2071, MSI_UPDATE_2079, MSI_UPDATE_2091, MSI_UPDATE_2105, MSI_UPDATE_2113, MSI_UPDATE_2126,
     MSI_UPDATE_2135, MSI_UPDATE_2138, MSI_UPDATE_2155, MSI_UPDATE_2162, MSI_UPDATE_2167, MSI_UPDATE_2171,
-    MSI_UPDATE_2180, MSI_UPDATE_2182)}
+    MSI_UPDATE_2180, MSI_UPDATE_2182, MSI_UPDATE_2184)}
 MSI_FILES = {'stdout.log', 'stderr.log', 'prototype.msi', 'build.json'}
 
 

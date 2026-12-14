@@ -19,8 +19,8 @@ establish that the Rust release package built successfully.
 
 | Experimental target | Required build | Rust release evidence |
 | --- | --- | --- |
-| Windows ARM64 | ARM64 MSI | [Private build](candidate-artifacts.md#whole-library-histories-at-635d0c64) passed at `635d0c64` |
-| Linux ARM64 | aarch64 Flatpak | [Private build](candidate-artifacts.md#whole-library-histories-at-635d0c64) passed at `635d0c64` |
+| Windows ARM64 | ARM64 MSI | [Private build](candidate-artifacts.md#album-rename-conflicts-at-d1ef8a39) passed at `d1ef8a39` |
+| Linux ARM64 | aarch64 Flatpak | [Private build](candidate-artifacts.md#album-rename-conflicts-at-d1ef8a39) passed at `d1ef8a39` |
 
 Keep ARM64 test failures, unavailable environments and untested behavior
 visible as diagnostics. They do not block release on their own. Never
@@ -29,6 +29,13 @@ native acceptance. The [Windows ARM64 observations](#deferred-windows-arm64-test
 remain available for follow-up.
 
 ## Candidate build evidence
+
+At `d1ef8a39`, [both MSI and both Flatpak builds](candidate-artifacts.md#album-rename-conflicts-at-d1ef8a39)
+passed. The x64 MSI version is 0.2.2184. The packaged Linux x64
+worker passed [both rename directions](../status.md#album-rename-conflicts-on-linux-x64-at-d1ef8a39)
+and the [large import and recovery checks](../status.md#native-linux-imports-and-recovery-at-d1ef8a39).
+The [remaining x64 checks](candidate-checks.md) include native Windows
+verification, offline guest builds and resource measurements.
 
 At `635d0c64`, [both MSI and both Flatpak builds](candidate-artifacts.md#whole-library-histories-at-635d0c64)
 passed. The x64 MSI version is 0.2.2182. The [Linux x64 histories](../status.md#whole-library-histories-at-635d0c64),
