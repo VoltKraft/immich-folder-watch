@@ -1,5 +1,21 @@
 # Private Rust candidate artifacts
 
+## Whole-library histories at `635d0c64`
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49204292318)
+and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49204295372)
+passed at `635d0c64ed1022f2ad0df6ce4316b3325ba34e7e`. All [20 original archives](candidate-635d0c64.sha256)
+matched Actions. The x64 MSI ProductCode is `{2FA56B53-1B8B-5B86-A64E-A0E565178007}`.
+Use `49860d2b` for the [large album and file rename comparisons](../../tools/rust-qa/prototype/README.md#large-album-histories-and-local-renames).
+
+| Private package | SHA-256 |
+| --- | --- |
+| Windows x64 portable ZIP | `2c0f9e5b581ac3ca3db7b8ff9624f02b51889628af9d31ec8e973b6e7a9640c5` |
+| Windows x64 MSI 0.2.2182 | `2fcec40a1244a5147896d019207a124c7e61a807267922dfd501af16394adab4` |
+| Windows ARM64 MSI 0.2.2182 (experimental) | `48d1a9981d7f30d89341f944ea83388fe1ba2facecf0da5233123a3fcbb009b0` |
+| Linux x64 Flatpak | `7264bdab80a0248cd71edbcbcff4945dc1957a87c9601cce7711d7f463d6b293` |
+| Linux ARM64 Flatpak (experimental) | `57c0c545d1a69bc5294f7290ed1249ffbed2887e53d58274e996dc7ce6a00061` |
+
 ## Active mirror histories at `49860d2b`
 
 The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49199006134)

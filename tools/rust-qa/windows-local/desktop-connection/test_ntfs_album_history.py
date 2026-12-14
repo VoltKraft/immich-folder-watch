@@ -1,0 +1,128 @@
+"""Check the large album observer and its COM1 evidence without launching Windows."""
+import json
+from pathlib import Path
+import stat
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+import ntfs_album_history as albums
+
+
+WORKER = '1'*64
+REVISION = '2'*40
+
+
+def evidence(worker, revision):
+    def scan(unchanged, downloads=0, reasons=()):
+        return dict(uploaded=0, failed=len(reasons), pending=0, downloaded=downloads, unchanged=unchanged,
+                    errors=list(reasons), lastSuccessfulSync='2026-12-14T01:02:03.4567890+00:00')
+
+    def cold_stage(restart):
+        return dict(report=scan(2 if restart else 0, 0 if restart else 2, albums.COLD_ERRORS),
+                    originals=[] if restart else ['root-photo', 'family-photo'], albumReads=1,
+                    selected={'Holiday/first.jpg': [1, 'first-holiday'], 'root.jpg': [100003, 'root-photo'],
+                              'Family/family.jpg': [100004, 'family-photo']})
+
+    common = dict(workerSha256=worker, previous=False)
+    files = {'Holiday': [9, 1, stat.S_IFDIR], 'Holiday/pending.jpg': [9, 2, stat.S_IFREG]}
+    files.update({name: [9, index, stat.S_IFREG] for index, name in enumerate(albums.COLD_FILES, 3)})
+    reports = dict(cold=dict(common, former=False, sourceRevision=revision, excludedRows=100001, historyPreserved=True,
+                             historySha256='3'*64, stages=[cold_stage(False), cold_stage(True)],
+                             mutations=[], identities=files))
+    for name in ('remote', 'guard', 'owned'):
+        owned = name == 'owned'
+        rowid = 100002 if owned else 1
+        reports[name] = dict(common, case=name, excluded=100001, excludedSha256='4'*64, initial=scan(0 if owned else 1),
+                             refusal=scan(0, reasons=(albums.GUARD_ERROR,)) if name == 'guard' else None,
+                             directoryId=[9, 1], photoId=[9, 2], rootId=[9, 3], oldRowId=rowid, rowId=rowid,
+                             album='Moved', leases=[['MOVED', 'left']] if owned else [],
+                             mutations=[['POST', '/api/albums', {'albumName': 'Holiday'}],
+                                        ['PATCH', '/api/albums/left', {'albumName': 'Moved'}]] if owned else [],
+                             changed=scan(1, 1), reopened=scan(2), originals=['first-holiday', 'root-photo'])
+    for name, count in (('held', 2), ('indexed', 258)):
+        reports[name] = dict(common, indexed=name == 'indexed', excluded=100000, mutations=[],
+                             rowId=count-1, count=count, restart=scan(count))
+    return reports
+
+
+class AlbumHistory(unittest.TestCase):
+    def test_require_all_six_worker_results_and_no_previous_control(self):
+        albums.verify(evidence(WORKER, REVISION), WORKER, REVISION)
+        for name in albums.CASES:
+            for change in (None, dict(workerSha256='0'*64), dict(previous=True)):
+                with self.subTest(case=name, change=change):
+                    result = evidence(WORKER, REVISION)
+                    if change:
+                        result[name].update(change)
+                    else:
+                        del result[name]
+                    with self.assertRaisesRegex(ValueError, 'album history'):
+                        albums.verify(result, WORKER, REVISION)
+
+    def test_reject_changed_mapping_missing_guard_or_replayed_transfer(self):
+        for case, edit in (
+            ('cold', lambda r: r.update(former=True)),
+            ('cold', lambda r: r.update(sourceRevision='a'*40)),
+            ('cold', lambda r: r.update(excludedRows=16)),
+            ('cold', lambda r: r.update(historyPreserved=False)),
+            ('cold', lambda r: r['identities'].pop('Holiday/pending.jpg')),
+            ('cold', lambda r: r['stages'][0]['report'].update(errors=['other', 'missing'])),
+            ('cold', lambda r: r['stages'][1]['selected']['root.jpg'].reverse()),
+            ('cold', lambda r: r['stages'][1].update(originals=['root-photo'])),
+            ('cold', lambda r: r['stages'][1]['report'].update(lastSuccessfulSync=None)),
+            ('remote', lambda r: r.update(case='guard')),
+            ('remote', lambda r: r.update(rowId=100003)),
+            ('remote', lambda r: r.update(mutations=[['PATCH', '/api/albums/left']])),
+            ('guard', lambda r: r.update(refusal=None)),
+            ('guard', lambda r: r['refusal'].update(errors=['mapping read exceeds its resource limit'])),
+            ('guard', lambda r: r['reopened'].update(downloaded=1)),
+            ('owned', lambda r: r['mutations'].reverse()),
+            ('owned', lambda r: r.update(leases=[])),
+            ('owned', lambda r: r.update(rootId=r['photoId'])),
+            ('owned', lambda r: r.update(originals=['first-holiday'])),
+            ('held', lambda r: r.update(excluded=99999)),
+            ('held', lambda r: r.update(mutations=[['DELETE', '/api/assets']])),
+            ('indexed', lambda r: r.update(indexed=False)),
+            ('indexed', lambda r: r.update(rowId=1)),
+            ('indexed', lambda r: r['restart'].update(unchanged=257)),
+        ):
+            with self.subTest(case=case, edit=edit):
+                result = evidence(WORKER, REVISION)
+                edit(result[case])
+                with self.assertRaisesRegex(ValueError, 'album history'):
+                    albums.verify(result, WORKER, REVISION)
+
+    def test_private_profiles_distinct_options_and_failure_isolation(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            area = Path(tmp)
+            worker = area/'worker.exe'
+            reports, errors = {}, {}
+
+            def observe(command, *, cwd, env, **kwargs):
+                self.assertEqual(command[:4], [sys.executable, '-X', 'utf8', '-IB'])
+                self.assertEqual(command[5], worker)
+                self.assertEqual(cwd, area)
+                for key in ('TEMP', 'TMP', 'TMPDIR'):
+                    self.assertEqual(env[key], str(area))
+                script = command[4].name
+                args = command[6:]
+                if script == 'large_filtered_move.py':
+                    return subprocess.CompletedProcess(command, 0, json.dumps([script, *args]))
+                self.assertEqual(args[-4:-1], ['--temp-root', area, '--output'])
+                if '--case' in args and args[1] == 'guard':
+                    return subprocess.CompletedProcess(command, 1, '', 'trial failed')
+                with args[-1].open('x') as stream:
+                    json.dump([script, *args[:-4]], stream)
+                return subprocess.CompletedProcess(command, 0, '')
+
+            with patch.object(subprocess, 'run', side_effect=observe):
+                albums.exercise(area, worker, {}, reports, errors)
+            self.assertEqual(errors, {'albumHistory.guard': dict(exit=1, log='trial failed')})
+            self.assertEqual(reports, dict(cold=['large_cold_history.py'],
+                                           remote=['large_album_rename.py', '--case', 'remote'],
+                                           owned=['large_album_rename.py', '--case', 'owned'],
+                                           held=['large_filtered_move.py'],
+                                           indexed=['large_filtered_move.py', '--indexed']))

@@ -1695,7 +1695,8 @@ def observe(root, output, iso, inputs, stats, requested, backend, console_login=
                 if inputs['trial'] == 'product-budget':
                     # The 200-minute desktop observer starts only after Windows setup.
                     limit = 240*60
-                elif 'syncInventoryControl' in inputs:
+                elif ('syncInventoryControl' in inputs or
+                      (inputs['trial'] == 'ntfs-unlink' and 'albumHistoryInputs' in inputs['unlinkWorkspace'])):
                     limit = 75*60
                 if elapsed >= limit or (stop and time.monotonic()-stop>105):
                     raise TimeoutError('The bounded setup or shutdown time expired.')

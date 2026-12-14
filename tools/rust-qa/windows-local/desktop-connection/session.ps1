@@ -281,7 +281,8 @@ try {
         $process = [Diagnostics.Process]::Start($native)
         $stdout = $process.StandardOutput.ReadToEndAsync()
         $stderr = $process.StandardError.ReadToEndAsync()
-        $timeout = if ($job.mode -in 'prototype-msi','installed-cutover','ntfs-unlink') { 1500000 }
+        $timeout = if ($job.mode -ceq 'ntfs-unlink' -and $job.unlinkWorkspace.albumHistoryInputs) { 55 * 60 * 1000 }
+                   elseif ($job.mode -in 'prototype-msi','installed-cutover','ntfs-unlink') { 1500000 }
                    elseif ($job.mode -ceq 'product-budget') { 200 * 60 * 1000 }
                    elseif ($job.mode -eq 'smb-loopback') { 1200000 }
                    elseif ($job.mode -ceq 'screen-reader') { 900000 }

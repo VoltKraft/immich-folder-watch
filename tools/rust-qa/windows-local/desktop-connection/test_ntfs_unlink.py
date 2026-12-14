@@ -18,6 +18,7 @@ import ntfs_active_history as active
 import ntfs_profile_media as media
 import ntfs_transfers as transfers
 import ntfs_unlink as trial
+from test_ntfs_album_history import evidence as album_history_result
 from test_ntfs_restart import evidence as restart_evidence
 
 
@@ -324,6 +325,21 @@ class Unlink(unittest.TestCase):
                 files = {}
                 receipt = trial.stage(root, install.QA, path, sha, revision, files)
                 self.assertEqual(receipt['backupTests'], list(plan))
+                if revision in trial.ALBUM_HISTORY_REVISIONS:
+                    self.assertEqual(receipt['albumHistoryInputs'], trial.ALBUM_HISTORY_INPUTS)
+                    self.assertEqual(receipt['albumHistorySha256'], files['ntfs_album_history.py'])
+                    for script, expected in trial.ALBUM_HISTORY_INPUTS.items():
+                        self.assertEqual(files[script], expected)
+                        self.assertEqual(trial.digest(root/script), expected)
+                    for script in ('large_cold_history.py', 'large_album_rename.py', 'large_filtered_move.py'):
+                        subprocess.run([sys.executable, '-X', 'utf8', '-IB', root/script, '--help'],
+                                       cwd=root, check=True, stdout=subprocess.DEVNULL)
+                else:
+                    self.assertNotIn('albumHistoryInputs', receipt)
+                    self.assertNotIn('ntfs_album_history.py', files)
+                    self.assertNotIn('large_cold_history.py', files)
+                    self.assertNotIn('large_album_rename.py', files)
+                    self.assertNotIn('large_filtered_move.py', files)
                 if revision in trial.ACTIVE_HISTORY_REVISIONS:
                     self.assertEqual(receipt['activeHistoryInputs'], trial.ACTIVE_HISTORY_INPUTS)
                     self.assertEqual(receipt['activeHistorySha256'], files['ntfs_active_history.py'])
@@ -356,6 +372,9 @@ class Unlink(unittest.TestCase):
                     self.assertNotIn('ntfs_restart.py', files)
 
     def test_changed_save_revisions_require_both_large_imports_and_link_recovery(self):
+        self.assertIn('635d0c64ed1022f2ad0df6ce4316b3325ba34e7e', trial.ALBUM_HISTORY_REVISIONS)
+        self.assertLessEqual(trial.ALBUM_HISTORY_REVISIONS, trial.ACTIVE_HISTORY_REVISIONS)
+        self.assertNotIn('49860d2b5153e6279359a7bc939666a216916aef', trial.ALBUM_HISTORY_REVISIONS)
         self.assertIn('49860d2b5153e6279359a7bc939666a216916aef', trial.ACTIVE_HISTORY_REVISIONS)
         self.assertLessEqual(trial.ACTIVE_HISTORY_REVISIONS, trial.RESTORED_ALBUM_REVISIONS)
         self.assertNotIn('a83ecf87cebfabf171644a777eec9df0002b400d', trial.ACTIVE_HISTORY_REVISIONS)
@@ -437,6 +456,25 @@ class Unlink(unittest.TestCase):
                         with self.assertRaisesRegex(ValueError, 'active history evidence'):
                             install.validate_result(inputs, desktop, result)
                         files[script] = expected
+                if revision in trial.ALBUM_HISTORY_REVISIONS:
+                    files = inputs['files']
+                    files.update(trial.ALBUM_HISTORY_INPUTS)
+                    files['ntfs_album_history.py'] = '7'*64
+                    for record in (inputs, result):
+                        record['unlinkWorkspace'].update(albumHistoryInputs=trial.ALBUM_HISTORY_INPUTS.copy(),
+                                                         albumHistorySha256='7'*64)
+                    with self.assertRaisesRegex(ValueError, 'album history evidence'):
+                        install.validate_result(inputs, desktop, result)
+                    result['albumHistory'] = album_history_result(worker, revision)
+                    for script in (*trial.ALBUM_HISTORY_INPUTS, 'ntfs_album_history.py'):
+                        expected = files[script]
+                        files[script] = '0'*64
+                        with self.assertRaisesRegex(ValueError, 'history evidence'):
+                            install.validate_result(inputs, desktop, result)
+                        files[script] = expected
+                else:
+                    with self.assertRaisesRegex(ValueError, 'Unexpected album history evidence'):
+                        install.validate_result(inputs, desktop, dict(result, albumHistory={}))
                 install.validate_result(inputs, desktop, result)
             else:
                 install.validate_result(inputs, desktop, result)

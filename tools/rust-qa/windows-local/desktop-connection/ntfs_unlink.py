@@ -53,7 +53,24 @@ LINK_TESTS = {
     'publicationPair': (WORKER_BIN, 'legacy_import::tests::'
                         'interrupted_publication_requires_exactly_two_names_of_the_same_object'),
 }
+ALBUM_HISTORY_REVISIONS = {
+    '635d0c64ed1022f2ad0df6ce4316b3325ba34e7e',
+}
+ALBUM_HISTORY_INPUTS = {
+    'download_order.py': '3e79da8e522521cc71922a9d09022856f68059422bd053d792496caa41ab30d9',
+    'duplicate_album_titles.py': 'ada351a87d76a6ab54deffa186353f1f27eb0e2c2acb7b18444f641a7625f4fe',
+    'duplicate_names.py': '1144eea0d69c46b1a8b783c1bd6eff63950affce2404511af6be47733265ce90',
+    'large_album_rename.py': '9ad6db27f204c3fb44ec1a2faa6a27ab67f2a9428cde613d28e08d8915840a5a',
+    'large_cold_history.py': '246a1f1e44d1993c51ea097f070340127c479dbe8a599ec0eb9832cf800d5da7',
+    'large_filtered_move.py': '169f4dc0884bc331905350d892689091a44b1208c5733d9c17e8987b6f62d04d',
+    'large_folder_moves.py': '97a20b811444cf01083ef369415f50f193995bcfaaeb728f6f4e7ff873fbbca5',
+    'reserved_album.py': 'fba9ef27ff388fd5367cace04b34ebf10309bc263c35050804bc978f48770a69',
+    'sync_flow.py': '72d7a41a92a35881022b5d338589caae02d13292e4cb3a9d52f72b9fcd568bc9',
+    'upload_new_stop.py': '66488c2da4d087b0cbad2968a86964607c30e104b733cb6a3c5a287099dbe84b',
+    'worker_flow.py': '16ab8771efa15948372b298d6d04bf6e4717ebaf4751cc0be77ec2669b80becd',
+}
 ACTIVE_HISTORY_REVISIONS = {
+    *ALBUM_HISTORY_REVISIONS,
     '49860d2b5153e6279359a7bc939666a216916aef',
 }
 ACTIVE_HISTORY_INPUTS = {
@@ -185,6 +202,10 @@ def stage(job, qa, archive, expected, revision, files):
     if active:
         observers.append(HERE/'ntfs_active_history.py')
         scripts.update(ACTIVE_HISTORY_INPUTS)
+    albums = revision in ALBUM_HISTORY_REVISIONS
+    if albums:
+        observers.append(HERE/'ntfs_album_history.py')
+        scripts.update(ALBUM_HISTORY_INPUTS)
     restart = LINK_TESTS.keys() <= BACKUP_PLANS.get(revision, {}).keys()
     if restart:
         observers.append(HERE/'ntfs_restart.py')
@@ -195,6 +216,8 @@ def stage(job, qa, archive, expected, revision, files):
         raise ValueError('Different restored album observer or cold-start fixture.')
     if active and any(files[name] != sha for name, sha in ACTIVE_HISTORY_INPUTS.items()):
         raise ValueError('Different active history observer or fixture.')
+    if albums and any(files[name] != sha for name, sha in ALBUM_HISTORY_INPUTS.items()):
+        raise ValueError('Different album history fixture.')
     return dict(archiveSha256=sha, compilerSha256=manifest['compilerSha256'], harnesses=selected,
                 alignment54=True, lateLogClaim=True, guardTests=True, profileMediaSha256=files['ntfs_profile_media.py'],
                 transferSha256=files['ntfs_transfers.py'], indexTests=revision not in PRE_INDEX,
@@ -203,6 +226,8 @@ def stage(job, qa, archive, expected, revision, files):
                 **({'restoredAlbumInputs': RESTORED_ALBUM_INPUTS.copy()} if restored else {}),
                 **({'activeHistoryInputs': ACTIVE_HISTORY_INPUTS.copy(),
                     'activeHistorySha256': files['ntfs_active_history.py']} if active else {}),
+                **({'albumHistoryInputs': ALBUM_HISTORY_INPUTS.copy(),
+                    'albumHistorySha256': files['ntfs_album_history.py']} if albums else {}),
                 **({'restartSha256': files['ntfs_restart.py']} if restart else {}))
 
 
@@ -413,6 +438,19 @@ def verify(inputs, report):
           or 'ntfs_active_history.py' in inputs['files']
           or (ACTIVE_HISTORY_INPUTS.keys() - set(SCRIPTS)) & inputs['files'].keys()):
         raise ValueError('Unexpected active history evidence.')
+    if inputs['revision'] in ALBUM_HISTORY_REVISIONS:
+        if (workspace.get('albumHistoryInputs') != ALBUM_HISTORY_INPUTS
+                or any(inputs['files'].get(name) != sha for name, sha in ALBUM_HISTORY_INPUTS.items())
+                or not workspace.get('albumHistorySha256')
+                or workspace['albumHistorySha256'] != inputs['files'].get('ntfs_album_history.py')
+                or 'albumHistory' not in report):
+            raise ValueError('Missing or inconsistent album history evidence.')
+        runpy.run_path(str(HERE/'ntfs_album_history.py'))['verify'](
+            report['albumHistory'], inputs['files']['app/'+WORKER], inputs['revision'])
+    elif ('albumHistoryInputs' in workspace or 'albumHistorySha256' in workspace or 'albumHistory' in report
+          or 'ntfs_album_history.py' in inputs['files']
+          or (ALBUM_HISTORY_INPUTS.keys() - set(SCRIPTS) - {'download_order.py'}) & inputs['files'].keys()):
+        raise ValueError('Unexpected album history evidence.')
 
 
 def run_restored_album(area, worker, env, workspace):
@@ -503,6 +541,18 @@ def run_cases(area, worker, report):
             runpy.run_path(str(probe))['exercise'](area, worker, env, report['activeHistory'], report['errors'])
         except Exception:
             report['errors']['activeHistory'] = traceback.format_exc()[-2000:]
+    if report['sourceRevision'] in ALBUM_HISTORY_REVISIONS:
+        try:
+            probe = HERE/'ntfs_album_history.py'
+            workspace = report['unlinkWorkspace']
+            if (workspace.get('albumHistoryInputs') != ALBUM_HISTORY_INPUTS
+                    or digest(probe) != workspace.get('albumHistorySha256')
+                    or any(digest(HERE/name) != sha for name, sha in ALBUM_HISTORY_INPUTS.items())):
+                raise ValueError('Different album history inputs in the guest.')
+            report['albumHistory'] = {}
+            runpy.run_path(str(probe))['exercise'](area, worker, env, report['albumHistory'], report['errors'])
+        except Exception:
+            report['errors']['albumHistory'] = traceback.format_exc()[-2000:]
     # Import registers its destination in the disposable account. Keep this last.
     if 'restartSha256' in report['unlinkWorkspace']:
         try:

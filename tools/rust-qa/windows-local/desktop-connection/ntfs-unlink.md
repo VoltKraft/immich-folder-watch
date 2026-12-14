@@ -73,6 +73,37 @@ identity must survive with 513 and 100,001 excluded rows respectively.
 Keep the active history evidence separate from the following donor
 imports. Earlier package receipts omit these five cases.
 
+## Large album histories and filtered renames
+
+For `635d0c64` and later packages pinned in `ALBUM_HISTORY_REVISIONS`,
+the same command runs [six more trials](ntfs_album_history.py) before
+registering the donor import. The observer has 55 minutes in the
+standard account and the host allows 75 minutes including Windows setup.
+Keep earlier packages on their original trial selection and time limits.
+Check the eleven input digests, the staged observer digest and the
+packaged worker against the COM1 evidence. Require all six results under
+`albumHistory`, each from a separate temporary profile on local NTFS.
+
+In `cold`, keep 100,001 excluded rows in Holiday. Require the reserved
+album and missing membership diagnostics, the protected original and
+pending photo, and one download each to the root and Family. Check
+their row IDs, identities and the account clock after restart. Keep
+the former backslash layout on Linux.
+
+Compare the [live album renames](../../prototype/README.md#large-album-histories-and-local-renames)
+in `remote`, `guard` and `owned`. Require the original directory, photo
+and mapping ID through the move from Holiday to Moved and the independent
+root download. In `guard`, require refusal while an unrelated document is
+present and recovery after moving it away. Only `owned` creates and renames
+the album on the server. Check its new ownership key before restart and
+the retired lease afterwards. The excluded mappings must remain untouched.
+
+In `held` and `indexed`, rename the first and 257th JPEG respectively
+alongside 100,000 excluded files. Check the original file and mapping ID,
+one further download and 2 or 258 unchanged mappings after restart.
+These cases select the two positions by download order. The Linux
+open-handle observation is separate from the NTFS rename evidence.
+
 ## Restart after importing a large database
 
 From `473eca1e` onwards, run the [packaged restart trial](ntfs_restart.py) last.
