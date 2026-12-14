@@ -127,7 +127,8 @@ class ChangedDonor(unittest.TestCase):
             for revision in ('600e58ab6a2d083fbb72faaf840f9a3d32cbd976', '1782c07f84f89d880aa7639234373b7d5db6f225',
                              'b38fec328663985b84575b55d61cb08c5c904332',
                              '9153d990cc4868b043839c9288f9c14f4ef56579',
-                             '49418a6fdc5cf8088b27f03eabd72e73af66c2fe'):
+                             '49418a6fdc5cf8088b27f03eabd72e73af66c2fe',
+                             'a83ecf87cebfabf171644a777eec9df0002b400d'):
                 with self.subTest(revision=revision):
                     seen.clear()
                     phases.clear()
@@ -181,6 +182,12 @@ class ChangedDonor(unittest.TestCase):
                 verify(report, latest)
 
     def test_first_change_isolated_rehearsal_and_report(self):
+        self.check_first_change('49418a6fdc5cf8088b27f03eabd72e73af66c2fe', check_login=False)
+
+    def test_first_change_checks_login_after_both_launches(self):
+        self.check_first_change('a83ecf87cebfabf171644a777eec9df0002b400d', check_login=True)
+
+    def check_first_change(self, revision, *, check_login):
         trial = self.module['trial']
         digest = trial['digest']
         compare = self.module['compare_changed_first']
@@ -188,8 +195,10 @@ class ChangedDonor(unittest.TestCase):
         self.assertEqual(self.module['FIRST_CHANGED_REVISIONS'], verifier['FIRST_CHANGED_REVISIONS'])
         self.assertNotIn('9153d990cc4868b043839c9288f9c14f4ef56579', verifier['FIRST_CHANGED_REVISIONS'])
         verify = verifier['verify_changed_first']
-        revision = '49418a6fdc5cf8088b27f03eabd72e73af66c2fe'
         self.assertIn(revision, verifier['FIRST_CHANGED_REVISIONS'])
+        self.assertEqual(self.module['FIRST_LOGIN_REVISIONS'], verifier['FIRST_LOGIN_REVISIONS'])
+        self.assertEqual(revision in verifier['FIRST_LOGIN_REVISIONS'], check_login)
+        (self.root/'REVISION.txt').write_text(revision + '\n', encoding='ascii')
         trial['MEDIA'].mkdir(parents=True)
         worker = self.root/trial['WINDOWS']['WORKER']
         worker.write_bytes(b'host control')
@@ -205,6 +214,7 @@ class ChangedDonor(unittest.TestCase):
         second = self.root/'immich-folder-watch-imported-2'
         claim = self.module['CLAIM']
         refusals = []
+        visits, queries = [], []
 
         def publish(path, link, **extra):
             active = path/'active'
@@ -238,6 +248,11 @@ class ChangedDonor(unittest.TestCase):
                 return dict(importOffer=data)
             if args == ('select-profile', '--background'):
                 return dict(path=str(second), selection=digest(second/'legacy-import.json'))
+            if args[-1] == 'retired-login-profile':
+                token = digest(second/'legacy-import.json')
+                self.assertEqual(args, ('--profile', str(second), '--expect-profile', token, 'retired-login-profile'))
+                queries.append(visits[-1])
+                return dict(current=dict(path=str(second), selection=token), previous=None)
             self.assertEqual(args, ('--profile', first, 'import-legacy', self.source, '--expect-offer', '1'*64))
             claim.parent.mkdir()
             record = publish(first, claim)
@@ -245,6 +260,7 @@ class ChangedDonor(unittest.TestCase):
             return dict(importedProfile=record, alreadyImported=False)
 
         def observe(gui, mode, path, clock, **kwargs):
+            visits.append(mode)
             ui = dict(hwnd=23, exit=0, startupLinks=[])
             token = digest(claim)
             if mode == 'preserve-first':
@@ -277,7 +293,28 @@ class ChangedDonor(unittest.TestCase):
         with self.assertRaises(AssertionError):
             verify(report)
         report['repeat']['changedFirst'] = changed
-        self.assertEqual(verify(report)['preservedDirectory'], changed['preserved']['directoryId'])
+        result = verify(report)
+        self.assertEqual(result['preservedDirectory'], changed['preserved']['directoryId'])
+        self.assertEqual(queries, ['confirm-first', 'reopen-first'] if check_login else [])
+        self.assertEqual('loginHistory' in result, check_login)
+        for visit in ('accepted', 'reopened'):
+            ui = changed[visit]
+            self.assertEqual('loginHistory' in ui, check_login)
+            current = changed['current']
+            if check_login:
+                self.assertEqual(result['loginHistory'][visit], dict(current=current, previous=None))
+                with patch.dict(ui), self.assertRaises(AssertionError):
+                    del ui['loginHistory']
+                    verify(report)
+                for bad in (dict(current=current), dict(current=current, previous=changed['preserved']),
+                            dict(current=dict(current, path=str(first)), previous=None),
+                            dict(current=dict(current, selection=changed['preserved']['selection']), previous=None)):
+                    with self.subTest(visit=visit, bad=bad), patch.dict(ui, loginHistory=bad), \
+                            self.assertRaises(AssertionError):
+                        verify(report)
+            else:
+                with patch.dict(ui, loginHistory=dict(current=current, previous=None)), self.assertRaises(AssertionError):
+                    verify(report)
         for item, update in [(changed['keep'], dict(previousDestination=str(second))),
                              (changed['keep'], dict(preserveFirst=False)), (changed['keep'], dict(preserveOnly=False)),
                              (changed['keep'], dict(token='2'*64)), (changed['fresh'], dict(destination=str(first))),

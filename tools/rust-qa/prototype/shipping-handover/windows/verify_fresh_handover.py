@@ -396,7 +396,8 @@ def verify_retained_profiles(report, repeat):
     assert {'config.yaml', 'sync-state.db'} <= repeat['donorFilesBefore'].keys()
 
 
-FIRST_CHANGED_REVISIONS = {'49418a6fdc5cf8088b27f03eabd72e73af66c2fe'}
+FIRST_LOGIN_REVISIONS = {'a83ecf87cebfabf171644a777eec9df0002b400d'}
+FIRST_CHANGED_REVISIONS = FIRST_LOGIN_REVISIONS | {'49418a6fdc5cf8088b27f03eabd72e73af66c2fe'}
 CHANGED_DONOR_REVISIONS = FIRST_CHANGED_REVISIONS | {
     'b38fec328663985b84575b55d61cb08c5c904332',
     '9153d990cc4868b043839c9288f9c14f4ef56579',
@@ -456,11 +457,18 @@ def verify_changed_first(report):
     assert kept['prompt']['source'] == accepted['prompt']['source'] == report['source']
     assert kept['review'] == accepted['prompt']['heading'] and accepted['prompt']['previous'] == first['path']
     assert kept['nextDestination'] == accepted['prompt']['destination'] == current['path']
-    for ui in (accepted, reopened):
+    check_login = report['sourceRevision'] in FIRST_LOGIN_REVISIONS
+    history = {}
+    for visit, ui in (('accepted', accepted), ('reopened', reopened)):
         assert all(current[k] in ui['watcher']['command'] for k in ('path', 'selection'))
         assert '0 uploaded' in ui['scan'] and '1 unchanged' in ui['scan']
         assert ui['clock'].endswith(seed['sync_account_status'][0]['last_successful_sync_utc'])
-    return dict(preservedDirectory=first['directoryId'], restart=reopened['scan'], rowsSha256=changed['rowsSha256'])
+        assert ('loginHistory' in ui) == check_login
+        if check_login:
+            assert ui['loginHistory'] == dict(current=current, previous=None)
+            history[visit] = ui['loginHistory']
+    return dict(preservedDirectory=first['directoryId'], restart=reopened['scan'], rowsSha256=changed['rowsSha256'],
+                **({'loginHistory': history} if check_login else {}))
 
 
 def verify_changed_donor(report, latest):

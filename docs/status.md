@@ -7933,6 +7933,50 @@ returns passed at the exact clock and one tick later.
 | `large-populated-01/report.json` | `83f5626547f6c3bf9d22496ee4d6383d68566944bf27b2d43396178a2577b8c4` |
 | `large-return-01/evidence.sha256` | `d6e0ca310707fe73fd2f46c33a21346ac1bd40fcb7ab98d280b17a143765f08a` |
 
+### Reconstruction and GNOME at 49418a6f
+
+Both [Windows x64 images and compiler receipts](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49186688552)
+matched byte for byte. The first
+[Linux reconstruction](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49186688417)
+stopped at an HTTP 403 from the Microsoft apt repository before
+compilation. The failed job passed on retry without a source change.
+All six recorded Linux digests matched, as did the
+[object comparison](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49186688468)
+and twelve regenerated assembly sources.
+
+On GNOME Shell 51.2 over Wayland, sixteen more desktop cases passed
+after the first nineteen. An interrupted autostart test was repeated
+in a fresh profile. Both portal trials reopened the host folder and
+uploaded the same original. The stock portal returned error 38 for
+the lock and required explicit direct selection. The comparison with
+working locks retained the grant. These were portable desktop checks.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `hosted-49186688468/native_provenance.json` | `b61bc2827e636da290b28d47b0625763a2ba12c22b3930c126163c93f7c5b079` |
+| `hosted-49186688468/fiat_sources.json` | `a3a5270d0ab9984a4c968abed0c01abbe227ca61d64f24dc4b480659d75276fd` |
+| `hosted-49186688468/assembly_regeneration.json` | `de1e46f25be32f76887f5054afa59af6c0ef8dd15f43660d702ce9e5469b8900` |
+| `gnome-more-01.sha256` | `aa117b4ec7463cad7a07d06e199d8ccbf88f6e3886cde2d67287d3456e119005` |
+| `gnome-grant-stock-01/result.json` | `56053ecc3ab432031173f02e4c96a39212889f020a3b17386400c60a4e7d5371` |
+| `gnome-grant-flock-01/result.json` | `ef2e916153c5cac8aa004fd4abd6574bdf0a927447138e753e16322614824a22` |
+
+### Windows login history check at a83ecf87
+
+The [guided Windows observer](../tools/rust-qa/prototype/shipping-handover/windows/repeat-import-changed-donor.md)
+now requires the selected path and token with no previous login
+profile after confirmation and on reopen. Its host reader checks each
+observation separately. The earlier `49418a6f` report cannot supply
+this evidence. The NTFS driver also accepts the new revision for both
+large imports and the linked recovery cases.
+
+The 161 desktop connection and 73 handover host tests passed,
+including the reserve test repeated on a private 8 MiB tmpfs.
+These are driver tests. Both guest runs remain open for the new package.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `scan-pwsh-01/evidence.sha256` | `3f2d49316ffe961254c97cd7f0194b49c2fc2a0d694133cb06121cbe930a0b67` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

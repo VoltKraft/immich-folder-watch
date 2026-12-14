@@ -11,7 +11,7 @@ No extra DVD entries or command-line arguments are needed.
 
 ## First registration with changed YAML
 
-For `49418a6f` in `FIRST_CHANGED_REVISIONS`, [the guest](fresh_guided.py)
+For `49418a6f` and `a83ecf87` in `FIRST_CHANGED_REVISIONS`, [the guest](fresh_guided.py)
 runs this comparison after uninstalling WPF and before the ordinary
 switch. Use the same [local guided repeat command](../../../windows-local/desktop-connection/README.md#repeat-the-import-after-wpf-transfers).
 
@@ -34,14 +34,22 @@ switch. Use the same [local guided repeat command](../../../windows-local/deskto
    watcher, all four tables and the WPF account clock. Compare both YAML
    digests, the original directory identity and the permanent marker.
    The older copy must refuse monitoring before and after the new import.
-5. Keep the two copies and their registry under the private test area.
+5. At `a83ecf87` in `FIRST_LOGIN_REVISIONS`, query `retired-login-profile`
+   after confirming the import and again after reopening. Pass the new
+   path and its selection token. Each answer must name that exact current
+   profile and return `previous: null`. The preserved first copy never
+   ran a watcher. The older `49418a6f` reports omit this query.
+6. Keep the two copies and their registry under the private test area.
    Restore the original WPF directory with its NTFS identities and
    hashes before the ordinary switch. If this rehearsal fails, retain
    the evidence and use a fresh disposable guest.
 
 After guest shutdown run [the host verifier](verify_fresh_handover.py)
 with `--require-login-cleanup`. Check `repeat.changedFirst` alongside
-`repeat.changedDonor`. The rehearsal covers a YAML edit with the first
+`repeat.changedDonor`. For `a83ecf87` check both `accepted.loginHistory`
+and `reopened.loginHistory` under `repeat.changedFirst` in the guest report.
+The full host summary groups both answers under `repeat.changedFirst.loginHistory`.
+The rehearsal covers a YAML edit with the first
 registration witness present. See the [Linux comparison](../changed-donor.md)
 for a donor WAL change and interrupted registration writes.
 

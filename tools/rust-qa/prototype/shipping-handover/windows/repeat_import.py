@@ -26,7 +26,8 @@ TRANSFERS = REGISTRY / 'import-transfers.lock'
 WPF_ARRIVAL = b'third original uploaded only by the reinstalled .NET worker\n'
 RUST_ARRIVAL = b'fourth original after the second transfer to Rust\n'
 PHOTO = MEDIA / 'after-second-switch.jpg'
-FIRST_CHANGED_REVISIONS = {'49418a6fdc5cf8088b27f03eabd72e73af66c2fe'}
+FIRST_LOGIN_REVISIONS = {'a83ecf87cebfabf171644a777eec9df0002b400d'}
+FIRST_CHANGED_REVISIONS = FIRST_LOGIN_REVISIONS | {'49418a6fdc5cf8088b27f03eabd72e73af66c2fe'}
 CHANGED_DONOR_REVISIONS = FIRST_CHANGED_REVISIONS | {
     'b38fec328663985b84575b55d61cb08c5c904332',
     '9153d990cc4868b043839c9288f9c14f4ef56579',
@@ -546,6 +547,8 @@ def compare_changed_first(seed, gui):
     assert sys.platform == 'win32' and os.environ['USERNAME'].lower() == 'ifw-ui'
     assert os.environ['COMPUTERNAME'].lower() == 'ifw-desktop-qa' and not trial['APP'].exists()
     worker = gui.with_name(trial['WINDOWS']['WORKER'])
+    revision = gui.with_name('REVISION.txt').read_text('ascii').strip()
+    assert revision in FIRST_CHANGED_REVISIONS
     digest = trial['digest']
     first = LOCAL/'immich-folder-watch-imported'
     current = LOCAL/(first.name + '-2')
@@ -647,6 +650,11 @@ def compare_changed_first(seed, gui):
 
         def check_current(ui):
             assert selected(worker, 'select-profile', '--background') == choice
+            if revision in FIRST_LOGIN_REVISIONS:
+                proof = selected(worker, '--profile', str(current), '--expect-profile', choice['selection'],
+                                 'retired-login-profile')
+                assert proof == dict(current=choice, previous=None)
+                ui['loginHistory'] = proof
             assert all(value in ui['watcher']['command'] for value in choice.values())
             assert digest(current/'legacy-import.json') == digest(link) == choice['selection']
             assert digest(current/'active/config.yaml') == successor['configSha256']
