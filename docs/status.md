@@ -8,13 +8,16 @@ Linux x64 passed the [active history and offline edits](#linux-history-and-offli
 [imports and recovery](#native-imports-and-desktop-checks-at-edbe2024)
 and [large folder tests](#linux-transfer-and-large-folder-checks-at-edbe2024).
 The [installed Flatpak and signed migrations](#installed-flatpak-repair-and-signed-updates-at-edbe2024)
-passed in private sessions. The [first NTFS run](#first-ntfs-run-at-edbe2024)
-passed both large imports and the offline edit but timed out in the
-first 320,000-row scan. The [second NTFS run](#second-ntfs-run-at-edbe2024)
-reached the same deadline with a partial backup and no API traffic.
+passed in private sessions. The [complete NTFS run](#complete-ntfs-run-at-edbe2024)
+passed both large imports, the offline edit and all three scans of
+320,000 active rows with 4,096 MiB. The [first](#first-ntfs-run-at-edbe2024)
+and [second](#second-ntfs-run-at-edbe2024) runs with 3,072 MiB timed
+out during the first large scan. The second showed a partial backup
+and no API traffic. The [Linux upload queue and native edits](#linux-upload-queues-and-native-edits-at-edbe2024)
+passed against the signed reference.
 The [GNOME imports and HTTPS checks](#gnome-imports-and-https-at-edbe2024)
 passed. The [remaining checks](rust/candidate-checks.md) include the
-large active scan and the private Windows installer upgrades.
+private Windows installer upgrades and the paired desktop exchange.
 See the [comparison with the previous implementation](#path-comparison-cost-after-the-ntfs-timeout).
 
 The [previous private packages](rust/candidate-artifacts.md#windows-album-test-setup-at-01d41985)
@@ -10538,6 +10541,91 @@ cases and pending uploads after changes to filters or the legacy scope.
 | `win-ntfs-02/installation.json` | `5a4893f27a2d2fbfac355fa63cefb4a809667a295769e12014cb2cd0cf474e96` |
 | `win-ntfs-02/resources.jsonl` | `2e3537049d9d851f99b724ce4c1578038f5fae81b1343fdfa59f9f686e0acc26` |
 | `worker-scopes-02.sha256` | `61ad8a52867701b2cc4293f5681423065fbf50b673582aa098f0adafdce25872` |
+
+### Linux upload queues and native edits at edbe2024
+
+The packaged Linux x64 worker and the signed 3.0.4 comparison passed
+both ordering directions. The normal queued edit retained 27 mappings
+and the selected batch retained three. Neither repeated an upload.
+Both source orders for overlapping folders produced three uploads
+and three rows, then zero uploads and the same three rows. Replacement
+with the same timestamp did not repeat the upload after restart.
+
+At a configured interval of 16 seconds, the first partial batch after
+the full group waited 16.022 seconds in Rust and 16.935 seconds in
+the reference. Five history rows survived restart in each. The separate
+manual scan in Rust took 0.804 seconds and uploaded one more photo.
+
+The isolated worker under UID 65532 also passed in-place changes
+in a direct folder and recursive trees with 256 and 1,024 children.
+Both recursive cases used native directory watches. The Unicode filter
+trial retained both expected mappings without missing or extra uploads.
+The checks used synthetic data. They do not establish that the main
+desktop account has an available inotify watch.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `worker-uploads-01.sha256` | `e31b821cf773c4e99243f618f37cd69eebf44503a02dee88b45d06d4b5e32a6c` |
+
+### Complete NTFS run at edbe2024
+
+The fresh Windows Server 2025 x64 VM passed the combined NTFS trial
+with 4,096 MiB of guest RAM and the original 180-second limit per scan.
+The host matched all 41 input file hashes against the [second 3,072 MiB
+run](#second-ntfs-run-at-edbe2024) and revalidated the complete guest
+result. All 14 shared transfer inputs matched Linux. The eight transfer
+groups passed on both x64 workers.
+
+| Active rows | Initial scan (s) | Download (s) | Restart (s) |
+| ---: | ---: | ---: | ---: |
+| 100,001 | 8.213 | 9.698 | 7.029 |
+| 99,999 wide | 11.140 | 16.004 | 13.062 |
+| 320,000 | 29.974 | 40.962 | 28.215 |
+
+The large case retained its history, uploaded one original, downloaded
+one and repeated neither. On the first scan the observer saw the
+287,088,640-byte snapshot at 6.045 seconds, the manifest at 8.062
+and the first API call at 9.429. The three scans had 51 backup samples
+and zero sampling errors. A comparison of the host boot and monotonic
+clocks showed a 153-second pause during installation, before the standard
+desktop was ready. No such pause occurred during the trial. This run
+does not explain or clear the two timeouts with 3,072 MiB.
+
+Both 134,397,952-byte database imports, including the WAL case, retained
+the donor. Each uploaded one original, then found it unchanged on restart.
+The three interrupted saves, 15 exact tests, seven album cases, 11 album
+histories and five active histories passed. During the offline edit the
+held original was pending on page one. The worker read the original once
+at page two, detected different content and retained the remote photo.
+All four populated directory moves required the parked comparison.
+Direct moves remain unverified.
+
+The standard account ran without the setup medium. The guest shut down
+normally after 2,284 seconds. The host verified removal of test profiles,
+scratch files, the encrypted disk and its key.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-ntfs-03/native-ntfs-unlink.json` | `718abf31e238a440e0f1ad880dc3cbe67de5d13268285f1ce274cd975cd10e4c` |
+| `win-ntfs-03/inputs.json` | `f93f3167200f4a4f68d7f270eb34f7e17549a1f762b61a2bc3ae605b0ba2353c` |
+| `win-ntfs-03/installation.json` | `7c6551404a7d15109a5200ca5ab6a40cc0c41c600054ecf1917ff6ed4848905b` |
+| `win-ntfs-03/resources.jsonl` | `6bf01889312b4d973374cd976c70edc7bec8b3f5b5e73bfadd1128b7a6a79d05` |
+| `win-ntfs-03-host-02/sample.py` | `8596230f07cb984e8d42491af5af40ed2d2e4ba9aa64a37386077c50fcb37073` |
+| `win-ntfs-03-host-02/metrics.jsonl` | `699e48076826765161904e2cfc83a6b032dfa0ae1558aa7146eac1b6c5957ffd` |
+
+### GNOME first launch and restart at edbe2024
+
+The ordinary and interrupted first launches each used an isolated
+Immich instance and a distinct synthetic 378-byte PNG. Both desktop
+and worker hashes matched the extracted Linux package. Each restart
+found one original unchanged with no upload, download, pending item
+or error. The recovered profile retained row 1, the server asset ID,
+byte count and account clock. All four editors exited normally.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `gnome-first-01/result.json` | `8d1fa537a2a8b2222136957f26608750698d52f4fa0b0b4ab20454b3036b16ad` |
+| `gnome-interrupted-first-01/result.json` | `cbe372c32854263d33c5951f5a0d088e72d1c4f7f4f76f78dc802837ad13a5d7` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

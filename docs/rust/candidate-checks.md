@@ -7,8 +7,12 @@ the first scan, download and restart separately. Require the offline
 edit's held file, content mismatch and exactly one original read.
 The [first attempt](../status.md#first-ntfs-run-at-edbe2024) met those
 offline edit requirements but exceeded the deadline on the large active
-history. Retain the [backup and request timings](../../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md#active-source-history-after-a-filter-change)
-in the next guest.
+history. The [second attempt](../status.md#second-ntfs-run-at-edbe2024)
+also timed out at 3,072 MiB. The [complete 4,096 MiB run](../status.md#complete-ntfs-run-at-edbe2024)
+passed both cases with the original deadline. Preserve the guest RAM
+allocation and the [backup and request timings](../../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md#active-source-history-after-a-filter-change)
+when comparing runs. Keep direct directory moves separate from moves
+that required parking.
 
 Use `0b717dbc` as the [lost ownership control](../status.md#blocked-album-moves-at-0b717dbc).
 Repeat the [257-file remote album move](../../tools/rust-qa/prototype/README.md#remote-rename-of-an-album-with-257-active-files)
