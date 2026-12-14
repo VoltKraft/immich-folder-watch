@@ -1742,6 +1742,40 @@ to exercise the two packaged workers in the same standard-user NTFS session.
 The ordinary GNOME editor accepts `--named-mirror large-filtered` in the
 [named album trial](#named-bidirectional-album-on-gnome).
 
+## Recent deletions across two mirrors
+
+Use the [account comparison](account_tombstones.py) in a private
+Linux x64 namespace with loopback only. Set `worker` to the extracted
+worker, `sdk` to the local .NET SDK and `signed` to the extracted
+3.0.4 Flatpak payload. Use fresh output files for both runs.
+
+```sh
+qa="$PWD/tools/rust-qa/prototype"
+for scope in asset paths
+do
+  set --
+  if test "$scope" = paths; then set -- --paths; fi
+  bwrap --unshare-all --die-with-parent --clearenv --setenv PATH /usr/bin \
+    --ro-bind /usr /usr --symlink usr/bin /bin --symlink usr/lib /lib \
+    --symlink usr/lib64 /lib64 --ro-bind /etc /etc --proc /proc --dev /dev \
+    --tmpfs /tmp --ro-bind "$worker" /worker --ro-bind "$qa" /qa --chdir /qa \
+    --ro-bind "$sdk" /sdk --ro-bind "$signed" /signed --setenv HOME /tmp \
+    --setenv DOTNET_ROOT /sdk --setenv DOTNET_CLI_HOME /tmp/dotnet-home \
+    --setenv DOTNET_CLI_TELEMETRY_OPTOUT 1 --setenv DOTNET_NOLOGO 1 \
+    --setenv DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE true \
+    python3 -IB /qa/account_tombstones.py /worker "$@" \
+    --sdk /sdk --signed-package /signed > "$out/$scope.json" || exit 1
+done
+```
+
+In each source order, import a stopped profile with a 120-second
+deletion mark close to expiry. Keep both clocks unchanged. The other
+mirror must wait for expiry when either the Immich asset ID or the full
+local path matches. With no ID and only a matching basename, expect
+immediate delivery. Check the original bytes, unchanged donor and saved
+account time across restarts. Add `--control` for the early downloads
+with the `edbe2024` worker. The signed reference still waits for expiry.
+
 ## Large histories in an active mirror
 
 The [history trial](large_active_history.py) uses the current account

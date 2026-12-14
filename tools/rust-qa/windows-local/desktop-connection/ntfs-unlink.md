@@ -56,7 +56,7 @@ long Linux source path in separate comparisons. The host checks the
 six fixture hashes, the staged observer digest and the packaged worker
 identity. The guest runs each case in a fresh temporary profile.
 
-Require all five reports under `activeHistory` in the COM1 result.
+Require all five original reports under `activeHistory` in the COM1 result.
 For `boundary`, `wide` and `large`, check 100,001 rows, 99,999 rows
 with over 64 MiB of text and 320,000 rows with a database over 128 MiB,
 respectively. Require unchanged excluded rows and row IDs, one upload,
@@ -96,6 +96,33 @@ and selecting it again. The original membership proof and local file
 identity must survive with 513 and 100,001 excluded rows respectively.
 Keep the active history evidence separate from the following donor
 imports. Earlier package receipts omit these five cases.
+
+## Recent deletions across two folders
+
+For `f20c4f99` and later packages in `ACCOUNT_TOMBSTONE_REVISIONS`, the
+same command also requires `activeHistory.accountTombstones`. Compare the
+[Linux trial](../../prototype/account_tombstones.py) with six separate
+confirmed imports on local NTFS. Each uses the checked album peer, the
+same synthetic JPEG and a fresh donor and selection directory. Reverse
+the Summer and Winter source order for each of the following three cases.
+
+| Summer deletion | Winter download while the mark is live |
+| --- | --- |
+| The same asset ID in separate folders | Wait |
+| A path without an asset ID that points into the nested Winter folder | Wait |
+| The same relative path under Summer with Winter outside Summer | Download once |
+
+Only Winter advertises the original after import. Give the stored
+120-second deletion mark 15 seconds of remaining life. Let the guest
+clock advance normally. Require two scans before expiry and two after,
+with both albums listed on each scan. Reject a scan crossing expiry.
+During either hold, verify the original row, absence of the target,
+unchanged account time and zero original requests. After the hold,
+require a single download. For the independent control, check that the
+first scan already downloaded the photo. The Winter row, account time,
+NTFS file identity and SHA-256 must stay unchanged after that download.
+Check the former original, the untouched donor and cleanup of all three
+private directories for each case. Earlier receipts omit this group.
 
 ## Large album histories and filtered renames
 

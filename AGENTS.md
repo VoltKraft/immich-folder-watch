@@ -388,6 +388,11 @@ For changes to album polling, check the [disconnected watcher and local upload d
 and use the isolated Immich fixture to compare delivery with scoped and realtime-capable keys.
 When the Linux host user has exhausted its inotify quota, run this worker trial with
 [`native_watch_container.py --remote-poll`](tools/rust-qa/prototype/native_watch_container.py) under a separate UID.
+For [recent deletions across mirrors](tools/rust-qa/prototype/README.md#recent-deletions-across-two-mirrors),
+check both source orders before and after expiry on both x64 workers.
+Compare a shared ID, a path without an ID and a separate matching basename.
+On the [local NTFS guest](tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md#recent-deletions-across-two-folders)
+verify all six imports, their clocks and the original file identities.
 For a [post-transfer recovery copy](docs/rust/prototype.md#recover-a-saved-state-after-transfers),
 compare both generations through the [shipping readers](tools/rust-qa/prototype/checkpoint.py).
 Exercise a [Linux bind mount](tools/rust-qa/prototype/checkpoint_mount.py) and the

@@ -10946,6 +10946,37 @@ acceptance. Reports below are under the `edbe2024` comparison directory.
 | `account-tombstones-fix-02/result.json` | `585f8a456888ebcce1497aaaf90cb5da089236d3a5ad1393bdd481a62a05eaf8` |
 | `account-tombstones-fix-03/result.json` | `91eb7b35e1237417db32fae752c53fd24e3c48f718718e54b6d6e03b0f763b04` |
 
+### GNOME large folders and account comparisons at edbe2024
+
+Eight isolated GNOME runs matched both executable hashes of the
+previous package. The reserved album recovered after renaming.
+The separator and activity cases reopened with five and four
+unchanged files respectively. The saved first suggestion, cleared
+name and custom album survived restart. The interrupted clock write
+showed one pending and one failed transfer before recovery.
+The upload-all and upload-new folders reopened with 100,001 and
+100,002 entries and one server asset each. The filtered mirror
+kept both mappings beside 100,000 excluded files.
+
+In the separate [two-folder comparison](../tools/rust-qa/prototype/README.md#recent-deletions-across-two-mirrors),
+the signed worker waited for the matching ID or full path in both
+source orders. Only matching the basename allowed an immediate
+download. The old Rust package downloaded immediately in all six
+cases. Keep this failure separate from the GNOME passes.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `gnome-library-reserved-01/result.json` | `6090b33701d92e8b1ba91df3f6c24d94a28ede34caff8b34679eaf76ee9e29e5` |
+| `gnome-library-separators-01/result.json` | `2a80c6f4463909070cf573464fde3d3af2229ec0398e1b83d0d96386bbf52c92` |
+| `gnome-library-activity-01/result.json` | `5863b8180a9cc171b4aa6c5a4df7b6b379d1ddbf782b7ce6476557b256b7acfb` |
+| `gnome-new-album-01/result.json` | `6b7d88f29a81608f276c0656ac1495cdfcd2e8d20e9bb2e668a65a7518abdffa` |
+| `gnome-upload-clock-01/result.json` | `7dc319229264096dc495392c9364f3103458af5421e7c4a1f5c4621dc2bb8d66` |
+| `gnome-large-upload-all-01/result.json` | `bf953c81629a63b7b4da891ade384ddb6c51cb2da0d8d2471e13d3f261229675` |
+| `gnome-large-upload-new-01/result.json` | `ce51e3102230301b8ee5a0d349b3619aaece29a0060f79dc7ca00d20cb290aad` |
+| `gnome-large-filtered-01/result.json` | `0db76c3ec14852d51dbf55f6e71b7a92c3892ebf0752e0146aebea6ad94b55d6` |
+| `account-tombstones-07/result.json` | `245495f4c1530b2926a627c4e4388206e950ffaee0cc829e3200040964102744` |
+| `account-paths-02/result.json` | `08468431ee55141bf30bbbf18acfc9ff4bc2716aca500f982610e267c1f3e950` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

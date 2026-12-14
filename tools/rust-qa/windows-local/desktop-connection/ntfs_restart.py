@@ -3,7 +3,7 @@
 This constructs an unfinished first backup. It never stops a process or changes
 a clock. Run last in the disposable standard account after the other NTFS cases.
 """
-from contextlib import closing
+from contextlib import closing, contextmanager
 import ctypes
 import hashlib
 from http.server import ThreadingHTTPServer
@@ -354,17 +354,13 @@ def _save_changed(area, call, donor, registry, profile, receipt, peer, phase, cr
                 yamlSha256=yaml, uploads=[hashlib.sha256(PHOTO).hexdigest()])
 
 
-def _exercise(area, worker, env, donor, registry, peer, key, *, large_flow=None, wal=False, save_phase=None,
-              created=None):
-    """Use only the newly created guest fixtures or their private namespace equivalents."""
-    seed, media, profile = area/'seed', area/'media', area/'imported'
-    media.mkdir(mode=0o700)
-
+def worker_calls(area, worker, env, key, *, timeout=40):
+    """Run the packaged worker in this fixture and reject disclosure of its synthetic API key."""
     def call(target, action, *options, draft=None, refuse=False):
         prefix = ['--profile', target] if target is not None else []
         proc = subprocess.run([worker, *prefix, action, *options], cwd=area, env=env,
                               input=json.dumps(draft).encode() if draft else b'', capture_output=True,
-                              timeout=120 if large_flow else 40)
+                              timeout=timeout)
         require(key.encode() not in proc.stdout + proc.stderr, 'Worker disclosed the synthetic test key.')
         if refuse:
             require(proc.returncode == 1 and not proc.stdout and json.loads(proc.stderr)['error'],
@@ -372,6 +368,15 @@ def _exercise(area, worker, env, donor, registry, peer, key, *, large_flow=None,
             return json.loads(proc.stderr)['error']
         require(proc.returncode == 0, f'Worker exited with {proc.returncode} during {action}.')
         return [json.loads(line) for line in proc.stdout.splitlines()]
+    return call
+
+
+def _exercise(area, worker, env, donor, registry, peer, key, *, large_flow=None, wal=False, save_phase=None,
+              created=None):
+    """Use only the newly created guest fixtures or their private namespace equivalents."""
+    seed, media, profile = area/'seed', area/'media', area/'imported'
+    media.mkdir(mode=0o700)
+    call = worker_calls(area, worker, env, key, timeout=120 if large_flow else 40)
 
     source_config = dict(mode='uploadAll', path=str(media), extensions=['.jpg'])
     if large_flow:
@@ -472,18 +477,28 @@ def _exercise(area, worker, env, donor, registry, peer, key, *, large_flow=None,
                 seals=[record['files']['recovery.manifest'][-1] for record in history])
 
 
-def _run(area, worker, env, donor, registry, *, large=False, wal=False, save_phase=None):
+@contextmanager
+def claim_folders(root, donor, registry):
     """Claim both empty directories exclusively and return only our own trees to the temporary area."""
-    require(not wal or large, 'The WAL comparison requires the large import.')
-    require(save_phase is None or (save_phase in SAVE_PHASES and not large), 'Unexpected Save phase.')
-    name = 'large-wal-import' if wal else 'large-import' if large else 'restart'
-    root = area/(f'save-{save_phase}' if save_phase else name)
-    root.mkdir(mode=0o700)
     created = {}
     try:
         for folder in (donor, registry):
             folder.mkdir(mode=0o700)
             created[folder] = folder.lstat()
+        yield created
+    finally:
+        for folder, info in created.items():
+            require(info.st_ino and os.path.samestat(info, folder.lstat()), 'Refusing to move an unrelated directory.')
+            folder.rename(root/folder.name)
+
+
+def _run(area, worker, env, donor, registry, *, large=False, wal=False, save_phase=None):
+    require(not wal or large, 'The WAL comparison requires the large import.')
+    require(save_phase is None or (save_phase in SAVE_PHASES and not large), 'Unexpected Save phase.')
+    name = 'large-wal-import' if wal else 'large-import' if large else 'restart'
+    root = area/(f'save-{save_phase}' if save_phase else name)
+    root.mkdir(mode=0o700)
+    with claim_folders(root, donor, registry) as created:
         flow = runpy.run_path(str(HERE/('sync_flow.py' if large else 'worker_flow.py')))
         with ThreadingHTTPServer(('127.0.0.1', 0), flow['Peer']) as peer:
             peer.uploads = []
@@ -495,16 +510,12 @@ def _run(area, worker, env, donor, registry, *, large=False, wal=False, save_pha
             finally:
                 peer.shutdown()
                 thread.join()
-    finally:
-        for folder, info in created.items():
-            require(info.st_ino and os.path.samestat(info, folder.lstat()), 'Refusing to move an unrelated directory.')
-            folder.rename(root/folder.name)
     result['fixturesRemoved'] = all(not os.path.lexists(p) for p in created)
     result['workerSha256'] = digest(worker)
     return result
 
 
-def trial(area, worker, env, *, large=False, wal=False, save_changed=False):
+def guest_environment(area, worker, env):
     """Run only for the staged NTFS job on the disposable x64 guest."""
     work = Path(r'C:\ifw-ui')
     local = Path(r'C:\Users\ifw-ui\AppData\Local')
@@ -533,6 +544,12 @@ def trial(area, worker, env, *, large=False, wal=False, save_changed=False):
     clean = {k: v for k, v in env.items() if not k.lower().endswith('_proxy')}
     clean['NO_PROXY'] = '127.0.0.1'
     donor, registry = local/'Immich Folder Watch', local/'immich-folder-watch-imports'
+    return clean, donor, registry, job
+
+
+def trial(area, worker, env, *, large=False, wal=False, save_changed=False):
+    clean, donor, registry, job = guest_environment(area, worker, env)
+    expected = job['packageExecutables'][worker.name]
     report = _run(area, worker, clean, donor, registry)
     if large:
         require(digest(HERE/'sync_flow.py') == job['files']['sync_flow.py'], 'Different large album fixture.')

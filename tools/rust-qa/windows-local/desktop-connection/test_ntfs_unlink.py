@@ -129,6 +129,33 @@ def restored_album_result(worker):
     return dict(workerSha256=worker, control=False, cases=cases)
 
 
+def account_tombstone_result(worker):
+    def stamp(minutes, seconds):
+        return f'2026-12-14T01:{minutes:02}:{seconds:02}.0000000+00:00'
+
+    cases = []
+    for scope in ('asset', 'nested', 'separate'):
+        for order in (['Summer', 'Winter'], ['Winter', 'Summer']):
+            scans = []
+            transfer = 0 if scope == 'separate' else 2
+            for index in range(4):
+                clock = stamp(0, 0) if index < transfer else stamp(1 if transfer == 0 else 2, 1)
+                scan = dict(uploaded=0, downloaded=int(index == transfer), unchanged=int(index > transfer),
+                            pending=0, failed=0, errors=[], lastSuccessfulSync=clock)
+                minute, second = 1 + index//2, (index % 2)*10
+                scans.append(dict(started=stamp(minute, second), finished=stamp(minute, second+2),
+                                  lists=['summer', 'winter'], originals=['remote-id'] if index == transfer else [],
+                                  scan=scan, clock=clock, tombstonePresent=index < 2,
+                                  mappingSha256=None if index < transfer else 'b'*64,
+                                  file=None if index < transfer else [4, 17, 1, 84, active.DOWNLOAD]))
+            cases.append(dict(scope=scope, order=order, scans=scans, marked=stamp(0, 0), expires=stamp(2, 0),
+                              markedAssetId='remote-id' if scope == 'asset' else None,
+                              markedPath='Summer/remote.jpg' if scope == 'asset' else 'Summer/Winter/remote.jpg',
+                              targetPath='Summer/Winter/remote.jpg' if scope == 'nested' else 'Winter/remote.jpg',
+                              donorRetained=True, fixturesRemoved=True))
+    return dict(workerSha256=worker, cases=cases)
+
+
 def active_history_result(worker, revision):
     clock = '2026-12-14T01:02:03.0000000+00:00'
 
@@ -519,6 +546,10 @@ class Unlink(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError, 'active history evidence'):
                         install.validate_result(inputs, desktop, result)
                     result['activeHistory'] = active_history_result(worker, revision)
+                    if revision in trial.ACCOUNT_TOMBSTONE_REVISIONS:
+                        with self.assertRaisesRegex(ValueError, 'Missing or unexpected active history'):
+                            install.validate_result(inputs, desktop, result)
+                        result['activeHistory']['accountTombstones'] = account_tombstone_result(worker)
                     for script in (*trial.ACTIVE_HISTORY_INPUTS, 'ntfs_active_history.py'):
                         expected = files[script]
                         files[script] = '0'*64
@@ -660,6 +691,43 @@ class Unlink(unittest.TestCase):
         inputs, desktop, legacy = synthetic_result()
         with self.assertRaisesRegex(ValueError, 'Unexpected active history'):
             install.validate_result(inputs, desktop, dict(legacy, activeHistory={}))
+
+    def test_account_tombstones_require_both_orders_exact_expiry_and_stable_restart(self):
+        worker = '7'*64
+        revision = 'f20c4f99ec6b2361dfea179085f974b7c0ea2eac'
+        self.assertIn(revision, trial.ACCOUNT_TOMBSTONE_REVISIONS)
+        self.assertLessEqual(trial.ACCOUNT_TOMBSTONE_REVISIONS, trial.OFFLINE_EDIT_REVISIONS)
+        self.assertNotIn('edbe202430b4232cd4c49c5e3728d214f0820b07', trial.ACCOUNT_TOMBSTONE_REVISIONS)
+        reports = active_history_result(worker, revision)
+        reports['accountTombstones'] = account_tombstone_result(worker)
+        active.verify(reports, worker, revision, account_tombstones=True)
+        with self.assertRaisesRegex(ValueError, 'unexpected active history'):
+            active.verify(reports, worker, revision)
+        for change in (
+            lambda x: x.pop(),
+            lambda x: x[1].update(order=x[0]['order']),
+            lambda x: x[2].update(targetPath='Winter/remote.jpg'),
+            lambda x: x[3].update(markedAssetId='remote-id'),
+            lambda x: x[5].update(donorRetained=False),
+            lambda x: x[4].update(fixturesRemoved=False),
+            lambda x: x[0].update(expires=x[0]['marked']),
+            lambda x: x[1]['scans'][1].update(finished=x[1]['expires']),
+            lambda x: x[2]['scans'][0].update(originals=['remote-id']),
+            lambda x: x[3]['scans'][1].update(lists=['winter']),
+            lambda x: x[3]['scans'][1].update(tombstonePresent=False),
+            lambda x: x[0]['scans'][2].update(tombstonePresent=True),
+            lambda x: x[5]['scans'][0].update(originals=[]),
+            lambda x: x[5]['scans'][1].update(clock=x[5]['marked']),
+            lambda x: x[1]['scans'][2].update(originals=['remote-id']*2),
+            lambda x: x[0]['scans'][3]['file'].__setitem__(1, 18),
+            lambda x: x[1]['scans'][3]['file'].__setitem__(-1, 'f'*64),
+            lambda x: x[3]['scans'][3].update(mappingSha256='f'*64),
+            lambda x: x[4]['scans'][3]['scan'].update(downloaded=1),
+        ):
+            reports['accountTombstones'] = account_tombstone_result(worker)
+            change(reports['accountTombstones']['cases'])
+            with self.assertRaises(ValueError):
+                active.verify(reports, worker, revision, account_tombstones=True)
 
     def test_active_history_runner_isolates_each_result_and_retains_failure(self):
         with tempfile.TemporaryDirectory() as name:

@@ -53,7 +53,11 @@ LINK_TESTS = {
     'publicationPair': (WORKER_BIN, 'legacy_import::tests::'
                         'interrupted_publication_requires_exactly_two_names_of_the_same_object'),
 }
+ACCOUNT_TOMBSTONE_REVISIONS = {
+    'f20c4f99ec6b2361dfea179085f974b7c0ea2eac',
+}
 OFFLINE_EDIT_REVISIONS = {
+    *ACCOUNT_TOMBSTONE_REVISIONS,
     'edbe202430b4232cd4c49c5e3728d214f0820b07',
 }
 INDEXED_MOVE_REVISIONS = {
@@ -518,7 +522,8 @@ def verify(inputs, report):
                 or 'activeHistory' not in report):
             raise ValueError('Missing or inconsistent active history evidence.')
         runpy.run_path(str(HERE/'ntfs_active_history.py'))['verify'](
-            report['activeHistory'], inputs['files']['app/'+WORKER], inputs['revision'])
+            report['activeHistory'], inputs['files']['app/'+WORKER], inputs['revision'],
+            account_tombstones=inputs['revision'] in ACCOUNT_TOMBSTONE_REVISIONS)
     elif ('activeHistoryInputs' in workspace or 'activeHistorySha256' in workspace or 'activeHistory' in report
           or 'ntfs_active_history.py' in inputs['files']
           or (ACTIVE_HISTORY_INPUTS.keys() - set(SCRIPTS)) & inputs['files'].keys()):
@@ -635,7 +640,18 @@ def run_cases(area, worker, report):
                     or any(digest(HERE/name) != sha for name, sha in ACTIVE_HISTORY_INPUTS.items())):
                 raise ValueError('Different active history inputs in the guest.')
             report['activeHistory'] = {}
-            runpy.run_path(str(probe))['exercise'](area, worker, env, report['activeHistory'], report['errors'])
+            active = runpy.run_path(str(probe))
+            active['exercise'](area, worker, env, report['activeHistory'], report['errors'])
+            if report['sourceRevision'] in ACCOUNT_TOMBSTONE_REVISIONS:
+                # The two-source comparison also uses the pinned album peer and import preflight.
+                albums = album_inputs(report['sourceRevision'])
+                restart = HERE/'ntfs_restart.py'
+                if (not albums or workspace.get('albumHistoryInputs') != albums
+                        or any(digest(HERE/name) != sha for name, sha in albums.items())
+                        or digest(restart) != workspace.get('restartSha256')):
+                    raise ValueError('Different account tombstone fixtures in the guest.')
+                report['activeHistory']['accountTombstones'] = active['exercise_account_tombstones'](
+                    area, worker, env, runpy.run_path(str(restart)))
         except Exception:
             report['errors']['activeHistory'] = traceback.format_exc()[-2000:]
     if report['sourceRevision'] in ALBUM_HISTORY_REVISIONS:
