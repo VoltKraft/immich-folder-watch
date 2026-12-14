@@ -80,3 +80,32 @@ Both processes exited with status zero. The first run transferred
 `after-quit.jpg` before the peer released the check. Repeat with the next
 matched package to qualify the packaged change. Windows requires its own
 desktop observation.
+
+## Pause during a check and restore without a tray
+
+Use the verified pair at `a83ecf87` for the two controls. Set `old` to
+its executable directory and use a separate output for each trial.
+
+```sh
+driver=tools/rust-qa/prototype/gnome_quit_check.py
+for trial in paused-scan trayless-restore
+do
+  python3 -B "$driver" --exe "${old:?}/immich-folder-watch" --control \
+    "--$trial" --output "${CHECKS:?}/$trial-control"
+  python3 -B "$driver" --exe "${BIN:?}/immich-folder-watch" \
+    "--$trial" --output "$CHECKS/$trial"
+done
+```
+
+On Wayland, pause monitoring while the saved check waits. **Start watching**
+stays enabled. The old editor offers **Scan once** but ignores the click.
+The new editor disables it until the check finishes. Check one transfer
+after release, no replacement watcher and normal Quit.
+
+On the private Xwayland display, the [window manager observer](gnome_trayless_restore.py)
+delays tray registration, handles the minimize request and restores
+the same window. Require an unmap and map with the same XID, a live
+log reader after restore and a working Language menu after registration.
+The old editor loses both. Keep the original watcher and quit through
+the tray. This test does not exercise a Windows taskbar or Wayland
+surface recreation.

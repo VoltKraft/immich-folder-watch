@@ -76,6 +76,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Restoring the Rust editor after closing without a tray on Windows or X11 keeps the live log and Settings available.
+- The Rust editor waits for a pending connection check before enabling **Scan once** while paused.
 - Keep a local edit visible as a conflict if a photo rejoins its album during recovery, even when the file size and modification time stayed the same.
 - Include the missing half attribution and eight additional source credits in the private Rust packages.
 - Keep the previous Rust profile and its unfinished settings save intact when importing newer .NET transfers.

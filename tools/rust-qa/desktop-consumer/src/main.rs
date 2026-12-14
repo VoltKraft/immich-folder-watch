@@ -2,18 +2,19 @@
 
 mod profile;
 mod tray;
+mod worker;
 
 use desktop_lifecycle::{DesktopLifecycle, HostCommand, Shutdown, TrayAvailability, WindowIntent};
 use eframe::egui;
 use profile::{Profile, batch_name};
-use safe_fs::VerifiedFile;
 use std::cell::RefCell;
 use std::io;
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
-use std::thread::{self, JoinHandle};
+use std::thread;
 use std::time::{Duration, Instant};
+use worker::{Command, Worker};
 
 const TITLE: &str = "Job Notebook";
 const APP_ID: &str = "org.example.JobNotebook";
@@ -24,7 +25,12 @@ struct Incoming {
     availability: Option<bool>,
     open: bool,
     quit: bool,
-    completed: bool,
+    // Only one save and one job can be outstanding. The UI needs the
+    // latest job status and the result of the exact submitted draft.
+    saved: Option<Result<bool, String>>,
+    job: Option<(bool, String)>,
+    log_error: Option<io::Error>,
+    stopped: bool,
 }
 
 struct Mailbox {
@@ -61,21 +67,52 @@ impl Mailbox {
 
 struct Notebook {
     lifecycle: DesktopLifecycle,
-    profile: Profile,
-    log: VerifiedFile,
+    worker: Worker,
     mailbox: Arc<Mailbox>,
     saved: bool,
     draft: bool,
-    job: Option<JoinHandle<(bool, u64, u64)>>,
+    saving: bool,
+    job_running: bool,
     job_status: String,
+    busy: Option<&'static str>,
+    save_error: Option<String>,
     error: Option<String>,
     close_sent: bool,
 }
 
 impl Notebook {
-    fn log(&mut self, message: &str) {
-        if let Err(e) = profile::record(&self.log, message) {
-            self.error = Some(format!("Could not write activity: {e}"));
+    fn new(mailbox: Arc<Mailbox>, worker: Worker, background: bool, saved: bool) -> Self {
+        Self {
+            lifecycle: DesktopLifecycle::new(background),
+            worker,
+            mailbox,
+            saved,
+            draft: saved,
+            saving: false,
+            job_running: false,
+            job_status: "Ready".into(),
+            busy: None,
+            save_error: None,
+            error: None,
+            close_sent: false,
+        }
+    }
+
+    fn submit(&mut self, command: Command) -> bool {
+        self.busy = self.worker.submit(command).err();
+        self.busy.is_none()
+    }
+
+    fn save(&mut self) {
+        if !self.saving && self.submit(Command::Save(self.draft)) {
+            self.saving = true;
+        }
+    }
+
+    fn start_job(&mut self) {
+        if !self.saving && !self.job_running && self.submit(Command::Run(self.saved)) {
+            self.job_running = true;
+            self.job_status = "Job queued".into();
         }
     }
 
@@ -83,26 +120,18 @@ impl Notebook {
         use egui::ViewportCommand as V;
         match command {
             Some(HostCommand::ShowAndFocus) => {
-                self.log("Window opened");
+                self.submit(Command::Log("Window opened"));
                 if let Some(ctx) = ctx {
                     ctx.send_viewport_cmd(V::Minimized(false));
                     ctx.send_viewport_cmd(V::Focus);
                 }
             }
             Some(HostCommand::Hide) => {
-                self.log("Window hidden");
+                self.submit(Command::Log("Window hidden"));
                 self.close_window(ctx);
             }
-            Some(HostCommand::StopBackground) => {
-                if self.job.is_none() {
-                    let done = self.lifecycle.background_stopped();
-                    self.apply(done, ctx);
-                }
-            }
-            Some(HostCommand::ExitEventLoop) => {
-                self.log("Application stopped");
-                self.close_window(ctx);
-            }
+            Some(HostCommand::StopBackground) => self.worker.drain(),
+            Some(HostCommand::ExitEventLoop) => self.close_window(ctx),
             None => (),
         }
     }
@@ -131,54 +160,30 @@ impl Notebook {
             let action = self.lifecycle.request_quit();
             self.apply(action, ctx);
         }
-        if input.completed
-            && let Some(work) = self.job.take()
-        {
-            self.job_status = match work.join() {
-                Ok((long, batches, sum)) => format!(
-                    "Job completed: {} ({batches} batches, sum of squares {sum})",
-                    batch_name(long)
-                ),
-                Err(_) => "Job failed: worker thread stopped unexpectedly".into(),
-            };
-            self.log(&self.job_status.clone());
-            let action = self.lifecycle.background_stopped();
-            self.apply(action, ctx);
+        if let Some(error) = input.log_error {
+            self.error = Some(format!("Could not write activity: {error}"));
         }
-    }
-
-    fn start_job(&mut self) {
-        let long = self.saved;
-        let mailbox = self.mailbox.clone();
-        let start = thread::Builder::new()
-            .name("notebook-batch".into())
-            .spawn(move || {
-                // Each batch processes the next item in a fixed synthetic series.
-                let batches = if long { 40u64 } else { 10 };
-                let mut sum = 0;
-                for batch in 1..=batches {
-                    thread::sleep(Duration::from_millis(200));
-                    sum += batch * batch;
+        if let Some(result) = input.saved {
+            self.saving = false;
+            match result {
+                Ok(long) => {
+                    self.saved = long;
+                    self.save_error = None;
                 }
-                mailbox.send(|input| input.completed = true);
-                (long, batches, sum)
-            });
-        match start {
-            Ok(worker) => {
-                self.job = Some(worker);
-                self.job_status = format!("Job started: {}", batch_name(long));
-                self.log(&self.job_status.clone());
+                Err(error) => self.save_error = Some(format!("Could not save settings: {error}")),
             }
-            Err(e) => self.error = Some(format!("Could not start the job: {e}")),
         }
-    }
-}
-
-impl Drop for Notebook {
-    fn drop(&mut self) {
-        // A failed renderer must also release the worker before its profile lock.
-        if let Some(job) = self.job.take() {
-            let _ = job.join();
+        if let Some((running, status)) = input.job {
+            self.job_running = running;
+            self.job_status = status;
+        }
+        if input.stopped {
+            // An unexpected worker exit must also leave the native loop
+            // so the owner can join it and report the failure.
+            let quit = self.lifecycle.request_quit();
+            self.apply(quit, ctx);
+            let done = self.lifecycle.background_stopped();
+            self.apply(done, ctx);
         }
     }
 }
@@ -218,22 +223,15 @@ impl Window {
         ui.checkbox(&mut app.draft, "Use long batches");
         let running = app.lifecycle.shutdown() == Shutdown::Running;
         if ui
-            .add_enabled(running, egui::Button::new("Save settings"))
+            .add_enabled(running && !app.saving, egui::Button::new("Save settings"))
             .clicked()
         {
-            match app.profile.save(app.draft) {
-                Ok(()) => {
-                    app.saved = app.draft;
-                    let message = format!("Settings saved: {}", batch_name(app.saved));
-                    app.log(&message);
-                }
-                Err(e) => app.error = Some(format!("Could not save settings: {e}")),
-            }
+            app.save();
         }
         ui.label(format!("Saved setting: {}", batch_name(app.saved)));
         if ui
             .add_enabled(
-                running && app.job.is_none(),
+                running && !app.saving && !app.job_running,
                 egui::Button::new("Run background job"),
             )
             .clicked()
@@ -257,10 +255,17 @@ impl Window {
                 app.apply(quit, Some(ui.ctx()));
             }
         });
+        if app.saving {
+            ui.label("Saving settings");
+        }
         if !running {
             ui.label("Finishing background work before exit");
         }
-        if let Some(message) = &app.error {
+        if let Some(message) = app
+            .busy
+            .or(app.save_error.as_deref())
+            .or(app.error.as_deref())
+        {
             ui.label(message);
         }
     }
@@ -324,18 +329,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             (None, Some(format!("Tray unavailable: {error}")))
         }
     };
-    let state = Rc::new(RefCell::new(Notebook {
-        lifecycle: DesktopLifecycle::new(background),
-        profile,
-        log,
-        mailbox: mailbox.clone(),
-        saved,
-        draft: saved,
-        job: None,
-        job_status: "Ready".into(),
-        error: warning,
-        close_sent: false,
-    }));
+    let worker = Worker::start(
+        mailbox.clone(),
+        move |long| profile.save(long),
+        move |message| profile::record(&log, message),
+    )?;
+    let mut notebook = Notebook::new(mailbox.clone(), worker, background, saved);
+    notebook.error = warning;
+    let state = Rc::new(RefCell::new(notebook));
     loop {
         state.borrow_mut().receive(None);
         if state.borrow().lifecycle.shutdown() == Shutdown::Finished {
@@ -402,6 +403,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         )?;
         mailbox.repaint.lock().unwrap().take();
     }
+    state.borrow_mut().worker.finish()?;
     drop(tray);
     Ok(())
 }

@@ -228,6 +228,47 @@ fn can_hide_on_close(lifecycle: &DesktopLifecycle, recreate: bool, suspended: bo
         && lifecycle.tray() == TrayAvailability::Available
 }
 
+fn close_editor_window(
+    ctx: &egui::Context,
+    lifecycle: &mut DesktopLifecycle,
+    recreate: bool,
+) -> Option<HostCommand> {
+    if lifecycle.shutdown() != Shutdown::Running {
+        return None;
+    }
+    if !recreate && lifecycle.tray() != TrayAvailability::Available {
+        // A taskbar restore has no matching Open command. Keep the retained
+        // editor logically visible so logs and Settings resume on restore.
+        ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true));
+        return None;
+    }
+    lifecycle.close_window()
+}
+
+#[test]
+fn taskbar_restore_needs_no_activation_after_a_trayless_close() {
+    use egui::{Context, RawInput, ViewportCommand as Window, ViewportId};
+
+    let ctx = Context::default();
+    let (control, _commands) = Control::channel();
+    let (mut lifecycle, _) = initial_window(false, false, &control);
+    let close = ctx.run_logic(&RawInput::default(), |ctx| {
+        assert_eq!(close_editor_window(ctx, &mut lifecycle, false), None);
+    });
+    assert_eq!(
+        close.viewport_commands[&ViewportId::ROOT],
+        [Window::Minimized(true)]
+    );
+    assert_eq!(lifecycle.window_intent(), WindowIntent::Visible);
+    assert_eq!(lifecycle.tray_result(true), None);
+    assert_eq!(lifecycle.window_intent(), WindowIntent::Visible);
+    assert_eq!(
+        close_editor_window(&ctx, &mut lifecycle, false),
+        Some(HostCommand::Hide)
+    );
+    assert_eq!(lifecycle.window_intent(), WindowIntent::HiddenByUser);
+}
+
 #[test]
 fn an_early_hide_requires_a_retained_editor_and_a_working_tray() {
     let mut lifecycle = DesktopLifecycle::new(false);
@@ -269,7 +310,10 @@ fn logic_only_close_keeps_the_editor_alive_until_hide_or_quit_is_authorized() {
         let mut lifecycle = DesktopLifecycle::new(false);
         let close = ctx.run_logic(&input, |ctx| {
             assert!(intercept_native_close(ctx, false, lifecycle.shutdown()));
-            assert_eq!(lifecycle.close_window(), Some(HostCommand::Hide));
+            assert_eq!(
+                close_editor_window(ctx, &mut lifecycle, true),
+                Some(HostCommand::Hide)
+            );
         });
         assert_eq!(close.viewport_commands[&root], [Window::CancelClose]);
         let teardown = ctx.run_logic(&input, |ctx| {
@@ -281,7 +325,7 @@ fn logic_only_close_keeps_the_editor_alive_until_hide_or_quit_is_authorized() {
         assert_eq!(lifecycle.request_quit(), Some(HostCommand::StopBackground));
         let draining = ctx.run_logic(&input, |ctx| {
             assert!(intercept_native_close(ctx, false, lifecycle.shutdown()));
-            assert_eq!(lifecycle.close_window(), None);
+            assert_eq!(close_editor_window(ctx, &mut lifecycle, false), None);
         });
         assert_eq!(draining.viewport_commands[&root], [Window::CancelClose]);
         assert_eq!(
@@ -488,6 +532,42 @@ impl PermissionCheck {
 fn permits_start(shutdown: Shutdown, request: Action, inspection: Option<Action>) -> bool {
     shutdown == Shutdown::Running
         && inspection.is_none_or(|active| request == Action::Watch && active.is_connection_check())
+}
+
+fn paused_controls(
+    ui: &mut Ui,
+    ready: bool,
+    shutdown: Shutdown,
+    inspection: Option<Action>,
+) -> [egui::Response; 2] {
+    [
+        (Action::Watch, "Start watching"),
+        (Action::Scan, "Scan once"),
+    ]
+    .map(|(action, label)| {
+        ui.available(
+            ready && permits_start(shutdown, action, inspection),
+            egui::Button::new(tr(ui, label)),
+        )
+    })
+}
+
+#[test]
+fn paused_scan_button_waits_for_the_saved_check_but_watch_can_restart() {
+    let ctx = egui::Context::default();
+    for (inspection, expected) in [
+        (Some(Action::Check), [true, false]),
+        (None, [true, true]),
+        (Some(Action::CheckBeforeApply), [false, false]),
+    ] {
+        let output = ctx.run_ui(Default::default(), |ui| {
+            egui::CentralPanel::default().show(ui, |ui| {
+                let buttons = paused_controls(ui, true, Shutdown::Running, inspection);
+                assert_eq!(buttons.map(|button| button.enabled()), expected);
+            });
+        });
+        output.drop_without_applying_deltas();
+    }
 }
 
 #[test]
@@ -1480,18 +1560,23 @@ impl App {
         self.command(ctx, Command::Close);
         self.lifecycle.window_intent() == WindowIntent::HiddenByUser
     }
+    fn leave_editor(&mut self) {
+        self.leave_login_settings();
+        self.key_display = KeyDisplay::Hidden;
+        if let Some(query) = &mut self.log_query {
+            query.stop();
+        }
+        if let Some(reader) = &mut self.log_reader {
+            reader.stop();
+        }
+    }
     pub(crate) fn graphics_lost(&mut self, repeated: bool, closed: bool) -> bool {
         if closed {
             self.lifecycle.close_window();
-            self.leave_login_settings();
-            if let Some(query) = &mut self.log_query {
-                query.stop();
-            }
-            if let Some(reader) = &mut self.log_reader {
-                reader.stop();
-            }
+            self.leave_editor();
+        } else {
+            self.key_display = KeyDisplay::Hidden;
         }
-        self.key_display = KeyDisplay::Hidden;
         // A lost surface must never undo a close or interrupt a worker shutdown.
         // On repeated failure keep the profile alive for the next explicit Open.
         self.suspended = repeated
@@ -1542,26 +1627,12 @@ impl App {
         match command {
             Some(HostCommand::ShowAndFocus) => self.show_editor(ctx, false),
             Some(HostCommand::Hide) => {
-                self.desktop.control.set_hidden(
-                    self.recreate_on_hide || self.lifecycle.tray() == TrayAvailability::Available,
-                );
-                self.leave_login_settings();
-                self.key_display = KeyDisplay::Hidden;
-                if let Some(query) = &mut self.log_query {
-                    query.stop();
-                }
-                if let Some(reader) = &mut self.log_reader {
-                    reader.stop();
-                }
+                self.desktop.control.set_hidden(true);
                 if self.recreate_on_hide {
                     self.suspended = true;
                     ctx.send_viewport_cmd(Window::Close);
-                    return;
-                }
-                if self.lifecycle.tray() == TrayAvailability::Available {
-                    ctx.send_viewport_cmd(Window::Visible(false));
                 } else {
-                    ctx.send_viewport_cmd(Window::Minimized(true));
+                    ctx.send_viewport_cmd(Window::Visible(false));
                 }
             }
             Some(HostCommand::StopBackground) => {
@@ -1616,7 +1687,12 @@ impl App {
                 &self.access,
                 self.apply_note.as_ref().is_some_and(|(_, failed)| *failed),
             )),
-            Command::Close => self.lifecycle.close_window(),
+            Command::Close => {
+                if self.lifecycle.shutdown() == Shutdown::Running {
+                    self.leave_editor();
+                }
+                close_editor_window(ctx, &mut self.lifecycle, self.recreate_on_hide)
+            }
             Command::Quit if self.dirty => {
                 self.key_display = KeyDisplay::Hidden;
                 self.close_prompt = true;
@@ -1764,17 +1840,17 @@ impl App {
                 }
             } else {
                 let ready = self.running.is_none() && !self.dirty && has_connection && count > 0;
-                if ui
-                    .available(ready, egui::Button::new(tr(ui, "Start watching")))
-                    .clicked()
-                {
+                let [watch, scan] = paused_controls(
+                    ui,
+                    ready,
+                    self.lifecycle.shutdown(),
+                    self.inspection.as_ref().map(|r| r.action),
+                );
+                if watch.clicked() {
                     self.paused = false;
                     self.start(ui.ctx(), Action::Watch);
                 }
-                if ui
-                    .available(ready, egui::Button::new(tr(ui, "Scan once")))
-                    .clicked()
-                {
+                if scan.clicked() {
                     self.start(ui.ctx(), Action::Scan);
                 }
             }

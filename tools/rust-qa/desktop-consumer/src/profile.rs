@@ -63,7 +63,19 @@ impl Profile {
         // This one checkbox has one immutable marker. Moving it between the
         // enabled and disabled names changes the setting in a single rename.
         if self.load()? == long {
-            return Ok(());
+            // A previous attempt can have renamed the marker and then
+            // failed to flush it. Retry that flush before acknowledging.
+            #[cfg(target_os = "linux")]
+            return self.0.sync_entries();
+            #[cfg(windows)]
+            return match self
+                .0
+                .open_private_file(OsStr::new(if long { ENABLED } else { DISABLED }))
+            {
+                Ok(file) => file.sync_private_ntfs(),
+                Err(e) if !long && e.kind() == io::ErrorKind::NotFound => Ok(()),
+                Err(e) => Err(e),
+            };
         }
         let (file, target) = if long {
             let file = self.open_or_create(DISABLED)?;
@@ -72,9 +84,8 @@ impl Profile {
                 return Err(io::Error::other("Unrecognized notebook settings"));
             };
             // A stopped first save may have written only a prefix at the inactive name.
-            if !missing.is_empty() {
-                file.append_private_record(missing)?;
-            }
+            // A complete prefix may be the result of a failed data flush.
+            file.append_private_record(missing)?;
             (file, ENABLED)
         } else {
             (self.0.open_private_file(OsStr::new(ENABLED))?, DISABLED)

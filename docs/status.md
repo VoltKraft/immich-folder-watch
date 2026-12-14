@@ -8216,6 +8216,119 @@ The host rechecked all 22 input and result hashes.
 | `win-repeat-01/large-sync-inventory-previous.json` | `a5690f0eb4205f95ce6465c982e7d2cd7b965f04126a6beeb66813afc605635d` |
 | `flatpak-01.sha256` | `c6fec3c5af713da8f08976739727629068b11decd299a9f1c6fc9fa377454f07` |
 
+### Immich and signed desktop returns at a83ecf87
+
+A private Immich 3.4.2 instance received synthetic media. The
+packaged worker and receiver agreed on the original bytes. Restart
+produced no duplicate. Unassigning an album entry kept the other
+mirror and active asset. Remote trash preserved the independent inbox
+and left a recoverable original. In all five retry cases after server
+acceptance, the local state remained unchanged before retry, only one
+remote asset existed and the final scan uploaded nothing.
+
+On GNOME the three modes ran in one profile through pause, resume
+and restart. The last scan had seven unchanged, no errors and no
+transfers. Both first HTTPS trials refused the unknown issuer with
+no authenticated transfers or mappings. With private trust they kept
+the insecure HTTP exception off and did not modify the host trust
+bundle. The 6,078,464-byte video's original matched and all frames
+decoded. No transfers repeated.
+
+Changing the selected mirror to the other album preserved both
+memberships and the single original. The saved row after Apply matched
+the row on restart. There were no uploads, assignments or further
+requests for the original on restart. Both sessions exited normally.
+
+The signed .NET desktop participated in the portable return, installed
+update, same-profile, second guided import, Settings export and
+writable checkpoint comparisons. The same-profile trial refused a
+missing lock and retained the original writer lock. The writable
+return ran two shipping sessions without repeated mutations.
+Two further private Flatpak trials checked the old login control
+and the two-profile update with background startup and a stale
+disable request.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `gnome-selection-change-01/result.json` | `a35acb5694adad506b3bd680c93a0fab43553de2a13adc701c57fbdff0fe6c1f` |
+| `real-worker-01/immich.json` | `e933232446af05661145be6418ba651b25c275c4cc21d52e23b12d04e25e4607` |
+| `real-worker-01/accepted_upload.json` | `991a68ad400d2cad0fec34db055945af787aa216a454e912a2e83f31fdc2cad0` |
+| `gnome-three-modes-01/result.json` | `0bc347618fa39c9896f17fb83bc320d6d00020a53c24a6d74cd2294044aafe64` |
+| `gnome-https-first-01/result.json` | `f29a7ded812333a79b46653950bfd6c95672446bda7c59b3cdc44f209f6d3518` |
+| `gnome-https-video-01/result.json` | `c83adc07118d4f651a85843235c03736f1a1375171b0ddc0495b43c12c161c4d` |
+| `portable-return-01-receipt.json` | `d3b75ebd023bcc63749bb98b56d4d028ff52a164234ce268c55ca09663c9a903` |
+| `updated-return-01-receipt.json` | `60d9fcd1e8ad2a385af1d2d8e6ed9affac6d4475290fb65d719b163e63e6e8ff` |
+| `same-profile-01/result.json` | `8978f4bd85f7ee419acaf124b35951ba3c8a05d6a012a922475c094842825e60` |
+| `guided-second-01/result.json` | `11795bf6cfc79c874b5989a71c169b688062ffbd05d09b8a8714f0cb28c2b718` |
+| `desktop-export-01/result.json` | `d8716198831e0028e96a52c353122ed755d8329d49ba91c4f791674e01e36e93` |
+| `writable-return-01/result.json` | `6c0e76997e91b9431a6c312f8c8c6684ef9c8477f45202fc959d648e11f2f563` |
+| `flatpak-login-control-01/result.json` | `cdb72db968b29281152cb7e883d6dcb7fa49148aefe649e669b8156a20cc8f22` |
+| `flatpak-login-01/result.json` | `9cd0d28b181c565a395178a7470b994f50fc7c377cdf0fb4348877e02ab92885` |
+
+### Windows large imports and GNOME journal recovery at a83ecf87
+
+The local KVM host retained the recorded disk counters. The Windows
+Server 2025 x64 guest used verified installation inputs, 3,072 MiB
+and a fresh encrypted disk without a backing chain. Its standard
+account passed 12 NTFS tests, seven album groups and eight transfer
+groups. The 14 shared Python inputs matched the Linux transfer run.
+The unchanged, edited and replaced originals passed the restored album
+comparison. Both 134,397,952-byte imports preserved donor and history.
+Standalone and WAL imports each sealed the full database, uploaded once
+and reported one unchanged file on restart. The three interrupted
+Save positions (before, linked and after) each refused stale consent
+and the retired watcher, kept the donor and reopened the new settings.
+The host revalidated the result, acknowledged normal shutdown after
+1,369.9 seconds and verified scratch, disk and key removal.
+
+The isolated GNOME Wayland pair with private Immich passed offline
+membership removal, process interruption, rollback journal and hot
+journal recovery. Each had two sessions with no assignment or
+reassignment. Passive inspection of the changed-page case deferred
+access until recovery.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-ntfs-01/native-ntfs-unlink.json` | `fa04996b876095e1592c10db1ecb1cc04ace0fd032ffc80ee39871afaacb2e8a` |
+| `win-ntfs-01/installation.json` | `df5579dca06ad487511f719349021540b8831b3aa07b7f9b4712963c43e17672` |
+| `gnome-offline-removal-01/result.json` | `49c5386304bf6bddb4931008f8ca6c9fd95eb34f666a5c5ecc2f0731521d69de` |
+| `gnome-interrupted-removal-01/result.json` | `3d526750ceaef65667124cd0a566b66643ff5e21856908724b1c9ecb4d9aaa27` |
+| `gnome-interrupted-journal-01/result.json` | `e7eb14c43839a748da5d3b45eac6446aacfaac74942eb3f9e5d68d26f975d773` |
+| `gnome-hot-journal-01/result.json` | `77e3b9446dd548591ab98d1d1362c98d00245e1f924bf5d2c369c51f58e2503e` |
+
+### Restoring an editor and scanning during a check at a83ecf87
+
+The [two desktop controls](../tools/rust-qa/prototype/gnome_quit_check.md#pause-during-a-check-and-restore-without-a-tray)
+reproduced independent regressions. On Wayland, a paused editor
+enabled **Scan once** while the saved check was still pending but
+ignored the click. On Xwayland, restoring a minimized window without
+a tray left it marked as hidden. Its session log reader never resumed
+and Settings lost its controls when the tray became available.
+
+With a local development build, **Start watching** stayed enabled
+while **Scan once** waited for the check. The next click transferred
+one photo with one saved mapping. The X11 observer restored the
+same window, saw a new log reader and opened the Language menu
+after the tray registered. Both trials had one watcher and a normal
+Quit. The X11 observer simulated window management inside the private
+display. It did not operate a Windows taskbar.
+
+[Job Notebook](../tools/rust-qa/desktop-consumer/README.md) now sends
+Save and log requests to a bounded worker and drains it before
+releasing the profile on Quit. Its local GNOME trial alongside the
+editor passed. Eight normal fixture tests and the separate private
+mount test passed. The desktop passed 108 tests. Both builds passed
+formatting and Clippy. Repeat on the packaged pair and local Windows
+guest before claiming native acceptance.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `gnome-paused-scan-control-01/result.json` | `032b1aa7a788faeb68b54a99b7cfecdc7896cf5a9ac1e4a2648e6f5def7d8c3b` |
+| `gnome-paused-scan-dev-01/result.json` | `db87b71ca431679ec6f78f119af0b8865d896c2aa79fcd235677c8ad53421771` |
+| `gnome-trayless-restore-control-01/result.json` | `31f73376f0b85db85570bcc9194caaf584b421a7ec54842cfa05fa7f8e6d2e55` |
+| `gnome-trayless-restore-dev-01/result.json` | `9e896e326033133c2063885bc2727adcba912df2cd8b0a3eb38e53f47ef7a4bf` |
+| `gnome-notebook-dev-01/result.json` | `0f5201a161b65268d48391e3f569acbac2ad52b04a0ef50f116f568ba2a34cff` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

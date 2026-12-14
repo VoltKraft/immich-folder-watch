@@ -318,7 +318,9 @@ status or network error. A successful check clears that diagnosis, even when
 logging is disabled. Offline Save is available while paused. The overview shows
 the completed scan totals. A failed download stays pending for the next scan.
 
-**Scan once** uses the saved settings shown in the editor. If another
+When you pause while a saved connection check is running, you can
+restart monitoring immediately. **Scan once** becomes available when
+that check finishes. It uses the saved settings shown in the editor. If another
 process has saved different settings, the scan stops before it contacts
 Immich or starts synchronization. Choose **Reload saved profile**, review
 the connection and folders, then choose **Scan once** again.
@@ -567,6 +569,10 @@ watching on **Overview** and choose **Scan once**.
 Choose **Restart** in the tray menu to restart the watcher with its saved folders
 and connection. You can do this while a connection check is running. Edits in
 the open window stay available until you apply or discard them.
+
+On Windows and X11, closing without an available tray minimizes the
+editor. Restore it from the taskbar or window switcher. Activity and
+Settings remain available if the tray reconnects.
 
 Hover over the Windows tray icon to see
 the saved server's connection status, the time of the last successful

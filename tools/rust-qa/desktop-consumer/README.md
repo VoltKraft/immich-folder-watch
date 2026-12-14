@@ -20,6 +20,14 @@ the sum of squares from 1 to 40 and records 22140 in `activity.log`.
 Quit, restart with the same profile and check the saved selection.
 `--background` requests a hidden start when the tray is available.
 
+The [notebook worker](src/worker.rs) processes saves, activity records
+and the batch timer outside the GUI. **Save settings** captures the
+current checkbox value. The saved label changes after the worker flushes
+that value. You can edit the next draft in the meantime. If saving fails,
+check the error and retry. A full 16-command queue shows a warning and
+refuses new work. **Quit** closes the queue, waits for accepted work and
+the last log entry, then releases the profile lock.
+
 The [lifecycle](../../../rust/crates/desktop-lifecycle), [tray](../../../rust/desktop-tray),
 [platform log](../../../rust/crates/desktop-platform-log) and
 [filesystem](../../../rust/crates/safe-fs) crates are the first-party
@@ -52,6 +60,10 @@ python3 -B tools/rust-qa/desktop-consumer/graph.py x86_64-unknown-linux-gnu
 python3 -B tools/rust-qa/desktop-consumer/gnome_trial.py \
   --exe "$notebook" --product "$product_editor" --output "$new_directory"
 ```
+
+The worker tests delay a save across Quit, change the next draft,
+retry a failed write and fill the queue while logging is blocked.
+They also check that a hidden job finishes without repainting.
 
 The GNOME trial uses a private session bus, GNOME Shell, a test
 StatusNotifierWatcher, accessibility controls and the compositor's window events.

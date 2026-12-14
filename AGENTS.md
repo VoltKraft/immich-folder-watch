@@ -117,6 +117,9 @@ During [Quit with a pending check](tools/rust-qa/prototype/gnome_quit_check.md),
 try starting another watcher after the first one exits. On the local
 [Windows desktop](tools/rust-qa/prototype/shipping-handover/windows/tray-minimized.md),
 check minimized Close and Open, then Quit before the saved check returns.
+Also compare [pausing during a check and restoring without a tray](tools/rust-qa/prototype/gnome_quit_check.md#pause-during-a-check-and-restore-without-a-tray).
+Check Scan availability on Wayland, then live logs and Settings after
+the original X11 window returns without an activation request.
 For login startup changes, [quit while an approved change is being written](tools/rust-qa/prototype/gnome-login-quit.md).
 Verify the saved file identity and checked setting on the next launch.
 The [first functional prototype](docs/project.md#first-functional-rust-prototype)
