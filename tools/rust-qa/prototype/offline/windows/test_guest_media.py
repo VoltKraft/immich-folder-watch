@@ -136,6 +136,8 @@ class LocalCompilerMediaTests(unittest.TestCase):
                 'fec621bb134943f0c42ed06c69dee4bbd49361341bf2269b19894c19691fed3f',
             '7fb475ba29d8080d4d36cf66206a2e1b81611cf0':
                 '86a9858343910679970244355ebb0183a45fedad90749a0e11a9bddbddb3fa22',
+            '567c847299727fc1e7bd24791f043bf2f77c0102':
+                'c2d1c5e4a1e04bab43b07011f931bc3ba058c2dcf36ad1ef07ae25cc083f6aba',
         }
         for revision, expected in controls.items():
             with self.subTest(revision=revision), tempfile.TemporaryDirectory() as name:
@@ -221,6 +223,7 @@ class LocalCompilerMediaTests(unittest.TestCase):
         self.assertEqual(guest_media.review_inputs('11ed12c49f9b434a25fca8cc064bcd7b6e5c44b5'), current)
         self.assertEqual(guest_media.review_inputs('7fb475ba29d8080d4d36cf66206a2e1b81611cf0'), current)
         self.assertEqual(guest_media.review_inputs('567c847299727fc1e7bd24791f043bf2f77c0102'), current)
+        self.assertEqual(guest_media.review_inputs('00ef48f4fca976135323ff8f360a69aab3244cb1'), current)
 
     def test_reuse_declaration_changes_only_the_new_disc_inventory(self):
         previous = guest_media.review_inputs('1782c07f84f89d880aa7639234373b7d5db6f225')

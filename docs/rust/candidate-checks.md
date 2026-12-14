@@ -1,9 +1,9 @@
 # Private x64 candidate checks
 
 Use the [verified packages at `00ef48f4`](../status.md#private-packages-at-00ef48f4).
-Repeat the [installed comparison](../status.md#installed-close-latency-at-567c8472)
-before starting the next local Windows guest. Repeat both history sizes,
-all 32 intervening starts, the [extended NTFS comparison](../status.md#native-windows-x64-at-567c8472),
+The [installed comparison](../status.md#installed-close-latency-at-00ef48f4)
+passed all eleven limits. The Linux package passed both history sizes and
+all 32 intervening starts. Repeat the [extended NTFS comparison](../status.md#native-windows-x64-at-567c8472),
 the three-folder desktop, paired exchange, independent builds and
 installation checks. Keep the earlier packages as controls for the failures below.
 
@@ -129,7 +129,7 @@ substitutions for this revision.
   Match the full revision `00ef48f4fca976135323ff8f360a69aab3244cb1`,
   ProductCode `{B79E051B-0BA9-51A0-A240-6FD75EC3A70F}`, the eleven
   inventoried files and the separate event message DLL against the
-  original 0.2.2237 receipt. Use the [prepared media](../../tools/rust-qa/prototype/msi/offline-msi.md)
+  original 0.2.2237 receipt. Use the [prepared media](../../tools/rust-qa/prototype/msi/offline-msi.md#preparation-at-00ef48f4)
   for the independent installer build.
 - On Linux x64, keep `cf96c667` as the older bundle for rollback.
   Set `newer_bundle` to the verified `00ef48f4` Flatpak. Repeat the

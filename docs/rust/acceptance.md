@@ -32,8 +32,8 @@ remain available for follow-up.
 
 At `00ef48f4`, [both MSI and both Flatpak builds](candidate-artifacts.md#x11-remap-at-00ef48f4)
 passed. The x64 MSI version is 0.2.2237. Both hosted GNOME runs
-passed. Repeat the [installed comparison](../status.md#installed-close-latency-at-567c8472)
-and the [native x64 trials](candidate-checks.md) on this revision.
+passed. The [installed Xwayland comparison](../status.md#installed-close-latency-at-00ef48f4)
+passed all eleven limits. Continue the [native x64 trials](candidate-checks.md).
 The earlier NTFS result applies to `567c8472` only.
 
 At `567c8472`, [both MSI and both Flatpak builds](candidate-artifacts.md#vacant-excluded-names-at-567c8472)

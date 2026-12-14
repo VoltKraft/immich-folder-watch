@@ -601,6 +601,28 @@ without starting Windows. See
 and the [MSI checks](../../msi/offline-msi.md#preparation-at-567c8472).
 Both native comparisons still require separate guests.
 
+At `00ef48f4`, all nine files in the
+[compiler archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49368723206/artifacts/16799276901)
+matched the desktop, worker and event message inputs. The offline replay
+restored 475 crate archives. The compiler receipt and restored copy of
+`rust/desktop/src/graphics.rs` matched the candidate Git file
+(`9f0faa3c29319ce6e89fafaad586938260d0ec88fda2cfca068f5c0fa5b3cccd`, SHA-256).
+Both Windows source indexes matched `credit-edbe2024-01-ordinary`.
+The inventory and x64 features matched this revision.
+The four drivers from `e59baeec` reproduced the previous
+`567c8472` staging files.
+
+Both 1,226,014,720-byte compiler discs matched SHA-256
+`8d623601bf7b8c1f06aa5c4e7a9ee738a51ad391461d4ff28a426ed9f8ec888c`.
+Both input manifests matched
+`30bde49898f9ba75b017394f8384dfd459cde26d72d749c4626d97e520d2fbef`.
+All 78 host tests passed with a 256 MiB .NET heap limit. The supervisor
+verified the installation ISO and prepared the provisioning media
+without starting Windows. See
+`artifacts/rust/prototype/00ef48f/offline/windows-current/compiler-kit-01.json`
+and the [MSI checks](../../msi/offline-msi.md#preparation-at-00ef48f4).
+Both native comparisons still require separate guests.
+
 The `c4612411` discs use the drivers at
 `a3326b356d98a70796e03bc98aa1f1704d370907`. All four files in both
 staging directories matched those Git objects. The compiler discs
@@ -644,7 +666,7 @@ before adding a candidate. Use a fresh destination.
 set -euo pipefail
 umask 077
 qa=tools/rust-qa/prototype/offline/windows
-revision=567c847299727fc1e7bd24791f043bf2f77c0102
+revision=00ef48f4fca976135323ff8f360a69aab3244cb1
 download=artifacts/rust/prototype/$revision/local-1214
 base=artifacts/rust/prototype/${revision:0:7}/offline/windows-current
 export PATH="$PWD/artifacts/rust/toolchain/bin:$PATH" CARGO_NET_OFFLINE=true
@@ -716,7 +738,7 @@ case "$revision" in
     review=artifacts/rust/combined-profile/runs/reuse-1214-05 ;;
   edbe202430b4232cd4c49c5e3728d214f0820b07|f20c4f99ec6b2361dfea179085f974b7c0ea2eac|\
   11ed12c49f9b434a25fca8cc064bcd7b6e5c44b5|7fb475ba29d8080d4d36cf66206a2e1b81611cf0|\
-  567c847299727fc1e7bd24791f043bf2f77c0102)
+  567c847299727fc1e7bd24791f043bf2f77c0102|00ef48f4fca976135323ff8f360a69aab3244cb1)
     review=artifacts/rust/combined-profile/runs/credit-edbe2024-01 ;;
 esac
 media=$base/candidate-media

@@ -6,9 +6,9 @@ Both [installed comparisons](#installed-close-latency-at-567c8472)
 rejected `567c8472` for slow Close during scans. The
 [X11 correction](#x11-visibility-after-tray-open) passed local development
 checks. All [four private packages](rust/candidate-artifacts.md#x11-remap-at-00ef48f4)
-built at `00ef48f4`. All 20 original archives matched. Repeat the
-installed comparison on an idle host before scheduling the
-[local Windows trials](rust/candidate-checks.md).
+built at `00ef48f4`. All 20 original archives matched. The [installed Xwayland comparison](#installed-close-latency-at-00ef48f4)
+passed all eleven limits. Continue the [native checks](rust/candidate-checks.md)
+with the new pair on the local Windows VM and GNOME.
 
 The [vacant filename check](#vacant-excluded-name-at-f69ded14)
 rejected `f69ded14`. The corrected development worker passed both
@@ -12620,6 +12620,63 @@ filtered mirror and both changes to the saved scan revision.
 | `notice-reference-01/matches.json` | `a39af1f7a63fe2cc96fa835a6d5874b453dbb71844e414de913e0ae6e3cd417e` |
 | `deny-repeat/evidence.sha256` | `3c1b7188f29ab74ad2463e788153941327fedc1c3fca7ace7da521553312dee5` |
 | `guard-relink-01/process-guard.dll` | `4eae4154cf01481a9766a5321586518693f133ecf2b3701dc359f282aa3200fe` |
+
+### Installed Close latency at 00ef48f4
+
+The installed x64 Flatpak and signed .NET reference passed the smoke
+check and completed all eleven comparisons on GNOME Shell 51.2 under
+Xwayland at 1280 × 900. No guest or other trial ran during the measurement.
+All evidence hashes matched. The budget SHA-256 remained
+`1eb48527ee5a7877e66489125b30f223c17ff9fb0352fd267cc619d8227cbb26`.
+
+With 100,000 synthetic entries in a recursive upload-new folder, the
+95th percentile for Close during a scan was 6.951 ms against a 22.431 ms
+limit. Show took 12.168 ms against 29.929 ms. Startup took 280.177 ms
+against 1,288.950 ms. Visible and hidden median RSS were both 140.023 MiB.
+Neither state recorded idle damage or idle render passes. These timings
+apply to Xwayland only. Keep the Wayland functional checks separate.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `perf-smoke-01/evidence.sha256` | `d754033e3eb419575b12459b4fb257a01c81cc721d69384bfe777e3474282369` |
+| `perf-pair-01/evidence.sha256` | `d95c4be6a3f3e446cc6347ca44f21e33a05c995fa7b9c0a90be9b2d3127e708b` |
+| `perf-pair-01/result.json` | `963af91650823f1898796029a5a3af99034e8e66384adf9695b2ddee246a604f` |
+
+### Independent comparisons at 00ef48f4
+
+The [Windows reference link](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49373673617),
+[Linux archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49373673525)
+and [Linux link comparison](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49373673888)
+ran at `83af39dc` against the originals from `00ef48f4`. Both Windows
+images and their receipt bytes matched. Both Linux records matched all
+six selected files. The native object, Fiat and assembly checks passed.
+The two independent Cargo inventories agreed. Their comparison with
+`567c8472` retained all 271 unresolved entries, 274 variants and 916
+assignments. The ordinary PR CI passed. The [Linux CodeQL job](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49373690810)
+failed and its Windows counterpart passed. No change to the project decision.
+
+Both pairs of private Windows [compiler](../tools/rust-qa/prototype/offline/windows/README.md)
+and [MSI media](../tools/rust-qa/prototype/msi/offline-msi.md#preparation-at-00ef48f4)
+matched across independent preparations. All 78 compiler and 16 MSI
+host tests passed. The two native guest comparisons remain open.
+
+All eight changed-donor checks with the packaged Wayland editor passed
+in English and German. Each preserved the donor, matched all eleven
+row and ID comparisons and repeated no uploads. The first German
+registration attempt stopped on an AT-SPI timeout. Only its new isolated
+run in `changed-donor-gnome-de-registry-02` counted. The paused scan
+and trayless restore each started and stopped one watcher. The independent
+profile checks under a separate UID blocked 15 folders and three saved
+actions. All eight album cases passed, including a single transfer for
+the arrival at Stop. The 360 MiB control refused both downloads.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `package-proof-01.sha256` | `b3be1f9f00b4e70a8c1cefb195bb3cdeb66e7bc07e2327a36334752a9e5b93ad` |
+| `ledger-details-01/verified.sha256` | `839922b7f85cc5ad30e7e7c18170ba3e1fc1df954c2e4bb2e76bf61f4b66b5bd` |
+| `editor-imports-01.sha256` | `8d5b098975fb437a83837d86efdba3db78b69a9b60d6e22d6a2dd9999a109333` |
+| `profile-uid-01/evidence.sha256` | `f7d79de52daffa619e24afafae4fad187a41758d67c96d17e1757026b930984b` |
+| `profile-limit-01/evidence.sha256` | `8fd2f113009b09d63020f149fb9657a036a817aab3c70adcc7c8ecb8225bc963` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
