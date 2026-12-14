@@ -340,6 +340,26 @@ See `compiler-kit-01.json`, `upstream-checks.json`,
 `media-comparison.json` and `candidate-media/prepare-01/preparation.json`
 under `artifacts/rust/prototype/9153d99/offline/windows-current`.
 
+For `49418a6f` all nine compiler files from the
+[Windows run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49184114237)
+matched the compiler ZIPs and message resource in the two input archives.
+Offline replay restored 475 originals. The target features and inventory
+matched `reuse-1214-05`. The host checked the half REUSE declaration,
+13 upstream citations, 15 Windows notices and 53 excerpts from 81 ranges
+in 69 files across 30 crates. The previous disc retains the checkout driver
+from `cc122510`.
+
+Both 1,225,644,032-byte discs matched SHA-256
+`7f9297df421a483d513057d2e25a0bc6191f0e1561e363716152e8067046a46f`.
+Both copies of `files/inputs.json` matched
+`b0b605bd8242e4cf173397454acce2eead8e62580764fe23a173a98ae1ca3749`.
+All 77 host tests passed, including the seven MSI readback tests.
+The supervisor verified the installation ISO and prepared a seed and
+160 MiB result volume without starting Windows. See `compiler-kit-01.json`,
+`upstream-checks.json`, `media-comparison.json` and
+`candidate-media/prepare-01/preparation.json` under
+`artifacts/rust/prototype/49418a6/offline/windows-current`.
+
 The `c4612411` discs use the drivers at
 `a3326b356d98a70796e03bc98aa1f1704d370907`. All four files in both
 staging directories matched those Git objects. The compiler discs
@@ -383,7 +403,7 @@ before adding a candidate. Use a fresh destination.
 set -euo pipefail
 umask 077
 qa=tools/rust-qa/prototype/offline/windows
-revision=9153d990cc4868b043839c9288f9c14f4ef56579
+revision=49418a6fdc5cf8088b27f03eabd72e73af66c2fe
 download=artifacts/rust/prototype/$revision/local-1214
 base=artifacts/rust/prototype/${revision:0:7}/offline/windows-current
 export PATH="$PWD/artifacts/rust/toolchain/bin:$PATH" CARGO_NET_OFFLINE=true
@@ -447,7 +467,8 @@ case "$revision" in
   78c476695b51adba2a429bcdaad1e8462fb63ecc|600e58ab6a2d083fbb72faaf840f9a3d32cbd976|\
   1782c07f84f89d880aa7639234373b7d5db6f225)
     review=artifacts/rust/combined-profile/runs/upstream-1213-06 ;;
-  b38fec328663985b84575b55d61cb08c5c904332|9153d990cc4868b043839c9288f9c14f4ef56579)
+  b38fec328663985b84575b55d61cb08c5c904332|9153d990cc4868b043839c9288f9c14f4ef56579|\
+  49418a6fdc5cf8088b27f03eabd72e73af66c2fe)
     review=artifacts/rust/combined-profile/runs/reuse-1214-05 ;;
 esac
 media=$base/candidate-media

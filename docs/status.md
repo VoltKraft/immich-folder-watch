@@ -7823,6 +7823,82 @@ These observations cover the portable desktop with an isolated test peer.
 | `first-donor-package-01/first-stage.json` | `b1c316cc8eb011a51d1c91b77b4df249aec9461a6171474cc24c7c0d3e0981c7` |
 | `successor-01/evidence.sha256` | `4e39c52a5904cc2b6729e886e26fbb248d7f54aa8a2567adb1744efc19de0302` |
 
+### Package checks and cold starts at 49418a6f
+
+All [20 original archives](rust/candidate-49418a6f.sha256) for
+[the four builds](rust/candidate-artifacts.md#first-import-before-publication-at-49418a6f)
+matched Actions. Both hosted GNOME jobs passed. The two Linux bundles
+and both Windows payloads contained the expected source credits.
+Font and notice checks, 159 reference file matches across 116 packages
+and the MSI process guard comparison passed. All eight Cargo inventories
+reproduced 39 warnings for 14 names. The same 271 entries are open in
+both `openCargo` and `fileReview` as at `9153d990`.
+The [CI run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49184617383)
+at `12504f91` passed. The [Linux CodeQL job](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49184617273)
+failed, while its Windows counterpart passed. No finding was dismissed.
+
+The current workspace was initially missing from the NTFS comparison
+list. After adding the package revision the host staged 25 inputs.
+All 14 shared Python files matched the Linux transfer trial. The 18
+NTFS, eleven MSI pair, 40 workflow and nine link reference tests passed.
+Both MSI input pairs now target version 0.2.2167.
+
+On Linux, all 19 initial desktop checks, eight transfer cases, sixteen
+file and connection cases and 32 offline membership checks passed.
+The two fresh power-loss trials each used three boots. Both last scans
+found two unchanged files and no errors or uploads. When the original
+response was lost, two submissions produced one server asset. The ext4
+guest recovered the original after remount with no remote mutation,
+then detached the loop device and removed the private image.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `archives.sha256` | `a36c10e0b0c2dd7806941c75d37e38f560f902420d6177a15c32f66ea69fbfeb` |
+| `package-fonts-01.json` | `f9bb056c1997824ca5ee14bb2936edea93424034bb47da080b3c54f36a6eaf95` |
+| `notice-files-01.json` | `cbfeb65a92257d83fcebe7bb2b67b965cb25b44917a6ccbc373981dd67d1af71` |
+| `notice-reference-01/matches.json` | `663a53b4d5ca1f1249fd24bbe13f06e1ee19e37115b4dccdf39c8da937dbd561` |
+| `deny-repeat/evidence.sha256` | `3c1b7188f29ab74ad2463e788153941327fedc1c3fca7ace7da521553312dee5` |
+| `guard-relink-01/process-guard.dll` | `4eae4154cf01481a9766a5321586518693f133ecf2b3701dc359f282aa3200fe` |
+| `ntfs-inputs-01.json` | `736d096e84378f5aa36d4ae9abed8f3ff8c48e2083ccfafde0cca74153ecdaa3` |
+| `msi-pair-01.json` | `20778700581157956b94851a70d44245ef122eaca5f4c9ea9e221372177a415e` |
+| `gnome-first-01.sha256` | `b0970284ccc7e4aed2d90a7302a8f5467373a14612381a0e709643935e6a2575` |
+| `files-01/evidence.sha256` | `996b962d551388d1c37e24ba8f1b4e8959b58ea8dfb2d1d4a5dadccab9beadea` |
+| `transfer-uid-01/result.json` | `511d981e2f3dd456dff95d2ce7c6b7c345aaa7af92129332eb917cbc2bff2565` |
+| `offline-membership-01/summary.json` | `ead4670c69b162210e960a81f112d3507791db7a423f6ed9278f004ad414c947` |
+| `powercut-ack-01/import-powercut-7p55czvu/result.json` | `6bd2ba08e86ce0bd57d868e84a48acdd425050415aa3c80815c13f3ca42f0974` |
+| `powercut-lost-01/import-powercut-xo_80n0h/result.json` | `fc1b45190c1a910ef4dc2093ce6ac039bd62c7b04426db18626e5d86ce7916f9` |
+| `ext4-guest-01/result.json` | `1c6da0581261239cea4ee53697f392fdedb7db49dff9df5bd7d01af41a59d3a3` |
+
+### Linux recovery and large folders at 49418a6f
+
+The extracted Linux x64 package passed 19 recovery cases, five
+checkpoint groups and twelve .NET reads. Both the local Core and
+signed 3.0.4 readers agreed with the previous package on soft
+deletion, corrected file times, transfer rows and the account clock.
+All four writable returns passed after an interrupted Save and a
+change in YAML or the WAL. Each uploaded one photo and found two
+unchanged on restart. The two histories stayed separate. These checks
+did not exercise a running .NET desktop.
+
+Nine watcher and writer cases, twelve additional worker checks and
+six large folder cases passed. The latter included 100,001 entries
+in the bidirectional source, one eligible photo among 100,001 entries,
+100,001 eligible photos, an existing history and two new arrival cases
+with an initial 100,000 files.
+
+The [compiler disc](../tools/rust-qa/prototype/offline/windows/README.md)
+and [installer disc](../tools/rust-qa/prototype/msi/offline-msi.md#preparation-at-49418a6f)
+passed host preparation. Native rebuilds require separate fresh guests.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `recovery-01/all-evidence.sha256` | `d865289dc58089e38c1191f9310df85458d86d295c8c8b7eb2b4b8f465f30234` |
+| `recovery-01/readback-comparison.json` | `c1244133f078169d2688d5f53c61cb9dcae2815152b30aa0318e18882bc98a21` |
+| `divergent-return-01/evidence.sha256` | `a47a8b188f7e0de6d350bcec4ecf59526568a2e1465c8074a486b30c3f09e3ea` |
+| `watch-uid-01/evidence.sha256` | `13455aa937000ecdb98e0088a43f6862cddbe5fe6ef95d52d4c05c4b71fc3207` |
+| `worker-additional-01/summary.json` | `a462fe0b8a4565d7be33b3b46de3ed4773606bc2d506b0a5aaa1c6048d4a9d12` |
+| `large-uid-01/evidence.sha256` | `6b7009037310efe7367426a5b797195ed863f5ccc693c0b6667b868dcc74337c` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

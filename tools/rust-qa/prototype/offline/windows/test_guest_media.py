@@ -110,6 +110,8 @@ class LocalCompilerMediaTests(unittest.TestCase):
                 '0fc9f5299ccb582761ca6b25ab8eab6bc9529dc1db885c42a4b569d152b801a2',
             'b38fec328663985b84575b55d61cb08c5c904332':
                 '188d324064ef32f265d6b9b8115b9474189bd9ddd2348ba53a4d1d928cdb3979',
+            '9153d990cc4868b043839c9288f9c14f4ef56579':
+                '2ceda09c0376a0a5309dd5c73ce615aa9dc55612e0ad3b2f36c2781bf323ad18',
         }
         for revision, expected in controls.items():
             with self.subTest(revision=revision), tempfile.TemporaryDirectory() as name:
@@ -189,6 +191,7 @@ class LocalCompilerMediaTests(unittest.TestCase):
         previous = guest_media.review_inputs('1782c07f84f89d880aa7639234373b7d5db6f225')
         current = guest_media.review_inputs('b38fec328663985b84575b55d61cb08c5c904332')
         self.assertEqual(guest_media.review_inputs('9153d990cc4868b043839c9288f9c14f4ef56579'), current)
+        self.assertEqual(guest_media.review_inputs('49418a6fdc5cf8088b27f03eabd72e73af66c2fe'), current)
         expected = '99258b9295352327f4343c1c3f54a011238d2f4e7d8655c8049220fb5b55dd81'
         self.assertEqual(current, {**previous, 'inventory.json': expected})
         self.assertNotEqual(current['inventory.json'], previous['inventory.json'])

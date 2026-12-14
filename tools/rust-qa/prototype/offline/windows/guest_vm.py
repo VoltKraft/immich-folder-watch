@@ -61,6 +61,9 @@ class Build:
 
 HISTORICAL = Build(REV, DVD_SHA, INPUT_SHA, PORTABLE_SHA, REFERENCE_SHA, Path('offline/isolated'))
 CANDIDATE_MEDIA = {
+    '49418a6fdc5cf8088b27f03eabd72e73af66c2fe': (
+        '7f9297df421a483d513057d2e25a0bc6191f0e1561e363716152e8067046a46f',
+        'b0b605bd8242e4cf173397454acce2eead8e62580764fe23a173a98ae1ca3749'),
     '9153d990cc4868b043839c9288f9c14f4ef56579': (
         'dba8d8b4225fc1e75a1aae1071f1ca3a924536ed59f5fb22d03dc9440f9fae4e',
         'c60ca2009e789b3fc0f66c497444c11528d6f0826711d0b0f0b32f6aa4ebde42'),
@@ -323,10 +326,19 @@ MSI_UPDATE_2162 = MsiBuild(
     reference='d2fb2e693622b14941cdea684618eba8353c55d54493b74bc593a548dec50b00',
     installer='678141baf7478b1caef8b80355dac2f57f6ab6e4270af1cd9dccd23a426bfe13',
     message_tools=MSI_UPDATE_2155.message_tools, collection='local-1214')
+MSI_UPDATE_2167 = MsiBuild(
+    revision='49418a6fdc5cf8088b27f03eabd72e73af66c2fe',
+    dvd='983feed5d8b8aa9f036a1ea055ca38e67790567c4f8ff4aa25d412a5037d65ce',
+    manifest='ceb0385a03a4e923a2a9a5ff0253c89a6240b227393eceaf2a8c0d8341c6ed56',
+    bootstrap='43971a97d9c27e26250ef691c3a03a81dcc29812dabcc9f645d909154b99e71b',
+    portable='a8d7da6051b47d84eb95ded279e82722c877c2fa22a517d771fb77581671d5c6',
+    reference='06dfd8b5131a328bb2507de301cf9bfe567752c67d80136012b93223d81cacdb',
+    installer='07e8d4aaa8f9ed35f0a6e76e587eaf07de5b32be3a7d0db1cc2ddfd9858203d9',
+    message_tools=MSI_UPDATE_2162.message_tools, collection='local-1214')
 MSI_BUILDS = {build.revision: build for build in (
     MSI_BUILD, MSI_UPDATE_1965, MSI_UPDATE_2020, MSI_UPDATE_2028, MSI_UPDATE_2038, MSI_UPDATE_2061,
     MSI_UPDATE_2071, MSI_UPDATE_2079, MSI_UPDATE_2091, MSI_UPDATE_2105, MSI_UPDATE_2113, MSI_UPDATE_2126,
-    MSI_UPDATE_2135, MSI_UPDATE_2138, MSI_UPDATE_2155, MSI_UPDATE_2162)}
+    MSI_UPDATE_2135, MSI_UPDATE_2138, MSI_UPDATE_2155, MSI_UPDATE_2162, MSI_UPDATE_2167)}
 MSI_FILES = {'stdout.log', 'stderr.log', 'prototype.msi', 'build.json'}
 
 
