@@ -11899,6 +11899,28 @@ passed and the rebuilt MSI process guard matched its embedded DLL.
 | `ledger-details-01/comparison.json` | `3741ed6e92a4ed5c96e1e0b5aaed82a8721d6af77157007424f39938d09aee50` |
 | `guard-relink-01/process-guard.dll` | `4eae4154cf01481a9766a5321586518693f133ecf2b3701dc359f282aa3200fe` |
 
+### Rebuild comparisons at 7fb475ba
+
+Three workflows at `ea9fe6ff` used the archived inputs from
+`7fb475ba`. The [Windows x64 rebuild](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49323526318)
+matched both executable images and the original compiler receipts
+byte for byte. The [Linux x64 archive reconstruction](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49323526221)
+and the [native object comparison](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49323526309)
+each matched all six input and output hashes. The local object and
+notice comparisons passed for SQLite, ring and the Fiat sources.
+All twelve assembly outputs regenerated in isolation matched.
+These hosted results leave the disconnected guest builds open.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `hosted-49323526318/desktop.zip` | `9203b615f1dbe4e56d52c2d3b5ac3aac49c7281b8e63e66db00acc2d31f5f1da` |
+| `hosted-49323526318/worker.zip` | `8469a57cb2c97c3df8d07e428e38aeefd340105c8bac34bf85b3fa80eb875712` |
+| `hosted-49323526221/archive.zip` | `e07885d4931308d6b55f838057216a3b49440303be7e4c65bcc99f6ac850dc79` |
+| `hosted-49323526309/archive.zip` | `3913cd9ec002a4b24585c0f0b9d5d2ead93295e270b1a5f68e0319633b95e55f` |
+| `hosted-49323526309/native_provenance.json` | `71fe91d9a81bd40ad19a651efff4be2c3032f9703110086370d4b8b31ec55d55` |
+| `hosted-49323526309/fiat_sources.json` | `57ad6b900dba083184440ed1dc307e250628ca03f978cb2f7a2aa083e20eaf16` |
+| `hosted-49323526309/assembly_regeneration.json` | `89b7858bfcdff1605b280ce70ca5a9aa5340b7d5fcf6b4e9867a22868f2a65c3` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`
