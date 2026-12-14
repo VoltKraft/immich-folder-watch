@@ -1,7 +1,7 @@
 //! A folder name alone never grants permission to rename or remove an Immich album.
 use super::reconcile::{checked_dir_name, problem};
 use super::*;
-use ifw_persistence::SyncEntry;
+use ifw_persistence::{SyncEntry, worker::MappingFile};
 use std::fs::File;
 
 #[derive(Clone)]
@@ -272,15 +272,16 @@ impl Source {
             ))?;
             // Finish validating the selected history (including collisions
             // with excluded paths) before revoking a lease or renaming an album.
-            let rename = dest
-                .map(|dest| {
-                    self.selected_album_rows(storage, prior)
-                        .map(|rows| (dest, rows))
-                })
-                .transpose()?;
+            let rename = if let Some(dest) = dest {
+                let rows = self.selected_album_rows(storage, prior)?;
+                let plan = self.prepare_album_move(storage, prior, dest, name(dest)?, rows)?;
+                Some((dest, plan))
+            } else {
+                None
+            };
             let Some(album) = owned else {
-                if let Some((dest, rows)) = rename {
-                    self.rekey_folder(storage, prior, dest, name(dest)?, rows)?;
+                if let Some((_, plan)) = rename {
+                    plan.apply(storage, None)?;
                 }
                 continue;
             };
@@ -308,7 +309,7 @@ impl Source {
                 );
                 continue;
             }
-            if let Some((dest, rows)) = rename {
+            if let Some((dest, plan)) = rename {
                 let target = name(dest)?;
                 if !matches_current(root, dest, &held.pin)?
                     || old.contains_key(dest)
@@ -329,7 +330,7 @@ impl Source {
                 http.rename_album(&album, target).await?;
                 changed = true;
                 renamed_ids.insert(album.clone());
-                self.rekey_folder(storage, prior, dest, target, rows)?;
+                plan.apply(storage, None)?;
                 if matches_current(root, dest, &held.pin)?
                     && !root.entry_present(prior.as_os_str())?
                 {
@@ -445,6 +446,7 @@ impl Source {
                     "remote rename would move unrelated or edited files",
                 ));
             }
+            let plan = self.prepare_album_move(storage, prior, &dest, new_name, rows)?;
             let old_binding = committed(storage.try_get_owned_album(
                 &self.albums,
                 self.mapping()?.clone(),
@@ -466,15 +468,16 @@ impl Source {
             self.confirmed.retain(|path, _| !path.starts_with(&prefix));
             self.missing_since
                 .retain(|path, _| !path.starts_with(&prefix));
-            root.rename_child_directory_noreplace(prior.as_os_str(), dest.as_os_str(), &held.pin)
-                .map_err(|error| {
-                    io::Error::new(
-                        error.kind(),
-                        format!("renaming local album directory: {error}"),
-                    )
-                })?;
+            plan.apply(
+                storage,
+                Some(DirectoryMove {
+                    root: root.clone(),
+                    prior: prior.clone(),
+                    dest: dest.clone(),
+                    pin: held.pin.clone(),
+                }),
+            )?;
             changed = true;
-            self.rekey_folder(storage, prior, &dest, new_name, rows)?;
             if owned && matches_current(root, &dest, &held.pin)? {
                 committed(storage.try_save_owned_album(
                     &self.albums,
@@ -531,21 +534,34 @@ impl Source {
         Ok(true)
     }
 
-    fn rekey_folder(
+    // A folder may be physically vacant but still have imported mappings.
+    // Validate every target before changing either the remote title or the
+    // local directory, even if the conflict is on the very last photo.
+    fn prepare_album_move(
         &self,
         storage: &StorageHandle,
         old: &Path,
         new: &Path,
         new_album: &str,
         rows: HashMap<PathBuf, SyncEntry>,
-    ) -> io::Result<()> {
+    ) -> io::Result<AlbumMove> {
+        let mut plan = AlbumMove::default();
+        let prior_key = self.path_key(old);
         let mut rows: Vec<_> = rows.into_values().collect();
         rows.sort_unstable_by_key(|row| row.rowid);
         for row in rows {
+            check_inventory_stop(&self.stop_requested)?;
             let relative = Path::new(&row.relative_path);
-            let Ok(tail) = relative.strip_prefix(old) else {
-                continue;
+            // Use the same component comparison as selected_album_rows.
+            // Imported Windows paths can retain an earlier case spelling.
+            let mut parts = relative.components();
+            let Some(Component::Normal(first)) = parts.next() else {
+                return Err(io::Error::other("invalid stored album path"));
             };
+            if self.path_key(Path::new(first)) != prior_key {
+                return Err(io::Error::other("stored album path changed before rename"));
+            }
+            let tail = parts.as_path();
             if tail.as_os_str().is_empty() {
                 continue;
             }
@@ -570,7 +586,17 @@ impl Source {
                 .mapping()?
                 .validate_entry(replacement)
                 .map_err(io::Error::other)?;
-            let existing = committed(storage.try_get_mapping(key, READ_ONE))?;
+            let original = self
+                .mapping()?
+                .clone()
+                .file(&row.relative_path)
+                .map_err(io::Error::other)?;
+            let source =
+                committed(storage.try_get_shared_upload_mapping(original.clone(), READ_ONE))?;
+            if !source.is_some_and(|found| found == row) {
+                return Err(io::Error::other("album mapping changed before rename"));
+            }
+            let existing = committed(storage.try_get_shared_upload_mapping(key, READ_ONE))?;
             if row.status == EntryStatus::Synchronized
                 && row.asset_id.is_some()
                 && existing
@@ -583,7 +609,7 @@ impl Source {
                     .mapping()?
                     .validate_stored(&row)
                     .map_err(io::Error::other)?;
-                committed(storage.try_move_mapping(original, entry))?;
+                plan.moves.push((original, entry));
                 continue;
             }
             if let Some(existing) = existing {
@@ -601,18 +627,128 @@ impl Source {
                         "renamed mapping destination is already occupied",
                     ));
                 }
+                // An older copy-before-removal rename left an equivalent row.
+                plan.legacy.push((original, None));
             } else {
+                // Relocation accepts only synchronized photos with an asset ID.
+                plan.legacy.push((original, Some(entry)));
+            }
+        }
+        Ok(plan)
+    }
+}
+
+struct DirectoryMove {
+    root: Directory,
+    prior: PathBuf,
+    dest: PathBuf,
+    pin: Arc<File>,
+}
+
+impl DirectoryMove {
+    fn publish(self) -> io::Result<()> {
+        self.root
+            .rename_child_directory_noreplace(
+                self.prior.as_os_str(),
+                self.dest.as_os_str(),
+                &self.pin,
+            )
+            .map_err(|error| {
+                io::Error::new(
+                    error.kind(),
+                    format!("renaming local album directory: {error}"),
+                )
+            })
+    }
+}
+
+#[derive(Default)]
+struct AlbumMove {
+    moves: Vec<(ValidatedEntry, ValidatedEntry)>,
+    legacy: Vec<(MappingFile, Option<ValidatedEntry>)>,
+}
+
+impl AlbumMove {
+    fn apply(self, storage: &StorageHandle, directory: Option<DirectoryMove>) -> io::Result<()> {
+        // Rekey the entire synchronized set in one transaction. For a remote
+        // rename reserve the writer before publishing the local directory.
+        if self.moves.is_empty() {
+            if let Some(directory) = directory {
+                directory.publish()?;
+            }
+        } else if let Some(directory) = directory {
+            committed(storage.try_move_mappings_guarded(self.moves, move || directory.publish()))?;
+        } else {
+            committed(storage.try_move_mappings(self.moves))?;
+        }
+        for (original, replacement) in self.legacy {
+            if let Some(entry) = replacement {
                 committed(storage.try_upsert_mapping(entry))?;
             }
-            // Older versions could leave both equivalent rows. Non-synchronized
-            // entries still use the original copy-before-removal procedure.
-            let original = self
-                .mapping()?
-                .clone()
-                .file(&row.relative_path)
-                .map_err(io::Error::other)?;
             committed(storage.try_delete_mapping(original))?;
         }
         Ok(())
     }
+}
+
+#[test]
+fn album_move_checks_every_destination_and_rolls_back_a_late_conflict() {
+    let fixture = super::tests::Fixture::new();
+    let (mut worker, storage) = fixture.start_config(
+        "immich: {serverApiUrl: 'https://synthetic.invalid/api', apiKey: synthetic-worker}\nwatch:\n  sources:\n    - path: ../media\n      syncMode: sync\n      extensions: [jpg]\n",
+        1,
+    );
+    let source = &mut worker.sources[0];
+    let db = storage.handle();
+    let time = utc(SystemTime::UNIX_EPOCH).unwrap();
+    let prior = Path::new("Test");
+    let dest = Path::new("Moved");
+    source
+        .album_names
+        .insert(source.path_key(prior), Some("Test".into()));
+    let add = |dir: &Path, album: &str, file: &str, asset: &str| {
+        let entry = source
+            .mapping()
+            .unwrap()
+            .validate_entry(RawEntry {
+                account_scope: Some(worker.account.clone()),
+                source_path: Some(source.path.to_str().unwrap().into()),
+                relative_path: Some(dir.join(file).to_str().unwrap().into()),
+                asset_id: Some(asset.into()),
+                album_name: Some(album.into()),
+                file_size: 4,
+                last_write_time_utc: time,
+                direction: TransferDirection::Download as i32,
+                status: EntryStatus::Synchronized as i32,
+                last_synchronized_at_utc: time,
+                tombstone_expires_at_utc: None,
+            })
+            .unwrap();
+        committed(db.try_upsert_mapping(entry)).unwrap();
+    };
+    let stored = if cfg!(windows) {
+        Path::new("test")
+    } else {
+        prior
+    };
+    add(stored, "Test", "a.jpg", "first");
+    add(prior, "Test", "b.jpg", "second");
+    let plan = || {
+        let rows = source.selected_album_rows(&db, prior)?;
+        source.prepare_album_move(&db, prior, dest, "Moved", rows)
+    };
+    let ready = plan().unwrap();
+    assert_eq!(ready.moves.len(), 2);
+    add(dest, "Moved", "b.jpg", "other");
+    let all = || source.history_subset(&db, |_| Ok(true)).unwrap();
+    let before = all();
+    assert_eq!(before.len(), 3);
+    assert_eq!(
+        plan().err().unwrap().to_string(),
+        "renamed mapping destination is already occupied"
+    );
+    assert_eq!(all(), before);
+    assert!(ready.apply(&db, None).is_err());
+    assert_eq!(all(), before);
+    storage.shutdown().unwrap();
 }

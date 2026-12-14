@@ -1,5 +1,10 @@
 # Private x64 candidate checks
 
+Use `635d0c64` for the [conflicting album rename](../../tools/rust-qa/prototype/README.md#a-saved-mapping-at-the-rename-destination).
+Exercise both directions with the replacement on both x64 filesystems.
+Verify both rows before and after the second refusal, then retry with
+a different name in the original watcher.
+
 Use `49860d2b` to reproduce the [whole-library and rename failures](../../tools/rust-qa/prototype/README.md#large-album-histories-and-local-renames).
 Repeat on `635d0c64` with 100,001 excluded mappings in a single
 album and 100,000 excluded files beside a renamed photo. Verify each

@@ -1832,6 +1832,32 @@ limit beside 100,000 excluded files. With the replacement, verify that
 the first and 257th photos each keep their own mapping, that the next
 remote original arrives, and that no transfer repeats on restart.
 
+## A saved mapping at the rename destination
+
+Run the [two-photo comparison](album_rename_conflict.py) with the
+`635d0c64` worker as `old` and the corrected worker as `worker`. Use a
+private temporary directory and a fresh output directory. Both workers
+use a loopback peer and synthetic originals.
+
+```sh
+for side in owned remote; do
+  python3 -IB "$qa/album_rename_conflict.py" "$old" --case "$side" --previous --output "$out/previous-$side.json"
+  python3 -IB "$qa/album_rename_conflict.py" "$worker" --case "$side" --output "$out/current-$side.json"
+  python3 -IB "$qa/album_rename_conflict.py" "$worker" --case "$side" --clean --output "$out/clean-$side.json"
+done
+```
+
+In the owned case, create Holiday while the watcher is running and
+rename the local folder. In the remote case, change the server title.
+The proposed directory Moved has no files on disk. A saved mapping
+at the second target belongs to another original. The earlier worker
+changed the opposite side and moved only the first mapping. Require
+two refusals before any such change. Compare both photos, the dormant
+row, clock and live album ownership. Revert the initiating rename,
+then select Recovered without restarting. Reopen the result and check
+for repeat transfers. The clean control omits the dormant row and
+must allow the original rename to Moved.
+
 ## In-place changes in a large recursive upload folder
 
 Compare a recursive `uploadNew` source with the signed Linux 3.0.4 worker.

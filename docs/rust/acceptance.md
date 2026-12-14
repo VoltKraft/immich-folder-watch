@@ -31,10 +31,12 @@ remain available for follow-up.
 ## Candidate build evidence
 
 At `635d0c64`, [both MSI and both Flatpak builds](candidate-artifacts.md#whole-library-histories-at-635d0c64)
-passed. The x64 MSI version is 0.2.2182. The
-[whole-library corrections](../status.md#whole-library-corrections-on-linux-x64)
-require [native checks on both x64 platforms](candidate-checks.md).
-Keep the development results separate from the packaged runs.
+passed. The x64 MSI version is 0.2.2182. The [Linux x64 histories](../status.md#whole-library-histories-at-635d0c64),
+[working imports](../status.md#linux-imports-and-private-immich-at-635d0c64)
+and [interrupted starts](../status.md#native-linux-restart-checks-at-635d0c64)
+passed. A [conflicting album rename](../status.md#conflicting-album-renames-at-635d0c64)
+left a partial rename in both directions. This excludes the package
+from acceptance. Repeat the [native checks](candidate-checks.md).
 
 At `49860d2b`, [both MSI and both Flatpak builds](candidate-artifacts.md#active-mirror-histories-at-49860d2b)
 passed. The [Linux x64 active history trials](../status.md#active-imports-on-linux-x64-at-49860d2b)

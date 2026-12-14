@@ -76,6 +76,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The Rust watcher checks every target mapping before renaming an album. A conflict on a later photo leaves the earlier photos and the original album ownership intact.
 - In a Rust library mirror, a large excluded history in one album no longer blocks independent downloads when another album has a reserved title or an older Linux folder name needs review.
 - The Rust watcher can follow a renamed album with more than 100,000 excluded mappings and a renamed photo beside 100,000 excluded files.
 - A Rust mirror can resume transfers after a filter change leaves over 100,000 excluded files in its saved history.

@@ -309,6 +309,9 @@ On both x64 platforms check [large album histories and local renames](tools/rust
 Confirm the independent root and album downloads, the original IDs after
 renaming a folder or photo, and the refusal to move unrelated content.
 On Linux also check the former underscore and literal backslash directories.
+For [a saved mapping at the rename destination](tools/rust-qa/prototype/README.md#a-saved-mapping-at-the-rename-destination),
+verify two refusals in both directions, the original lease and both files.
+Revert the name and retry with a vacant target in the same watcher.
 On the [local NTFS guest](tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md),
 cancel a classic delete disposition on both the
 first and 257th files and inspect the same open handle through cancellation.

@@ -331,7 +331,7 @@ impl Fixture {
         self.start_config(&yaml, sequence)
     }
 
-    fn start_config(&self, yaml: &str, sequence: u64) -> (UploadWorker, StorageSession) {
+    pub(super) fn start_config(&self, yaml: &str, sequence: u64) -> (UploadWorker, StorageSession) {
         let profile = self.0.join("profile");
         fs::write(profile.join("config.yaml"), yaml).unwrap();
         let decoded = decode_with_profile(yaml.as_bytes(), TEXT).unwrap();

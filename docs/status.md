@@ -4,8 +4,9 @@
 
 The [current private packages](rust/candidate-artifacts.md#whole-library-histories-at-635d0c64)
 use `635d0c64` with the [whole-library corrections](#whole-library-corrections-on-linux-x64).
-All four packages built. Complete the [native checks](rust/candidate-checks.md)
-against this revision before evaluating acceptance.
+All four packages built. A [partial album rename](#conflicting-album-renames-at-635d0c64)
+excludes this revision from acceptance. Rebuild and repeat the
+[native checks](rust/candidate-checks.md).
 
 [The Linux x64 package](#active-imports-on-linux-x64-at-49860d2b)
 passed the active import, filter and desktop checks that excluded
@@ -8772,6 +8773,83 @@ and 409. The test image was detached and removed.
 | `powercut-ack-01/import-powercut-uvjuwyyd/result.json` | `acbd729a839220dc301bd9dd16c915c65afd621b4ee995eb19a6a298b48af046` |
 | `powercut-lost-01/import-powercut-g9yeej2h/result.json` | `dab4c9e3110a9e535f297e46d2a07f62b21ef70a964a4189a4615d5d2d709291` |
 | `ext4-guest-01/result.json` | `24a6bc3068765b2eaccbc02f52c7c954fa1e10db70dc48534110b9fd01505618` |
+
+### Conflicting album renames at 635d0c64
+
+Independent review found a destination check after the server rename
+or local move. The [two-photo test](../tools/rust-qa/prototype/README.md#a-saved-mapping-at-the-rename-destination)
+confirmed this on Linux x64. There was no Moved folder or album, but
+a dormant mapping for its second photo belonged to another asset.
+The worker changed the title or moved the folder, changed the first
+photo's mapping and then refused the second. In the owned case it had
+also revoked the original album lease. Both directions reproduced on
+`49860d2b` as well. This excludes `635d0c64` from acceptance.
+
+The corrected worker prepares all selected target mappings before
+revoking ownership or changing either side. It checks pending repairs
+and the original rows. Synchronized photos with a known asset ID and
+vacant targets move in one transaction. For a server rename, SQLite
+reserves the writer and checks the rows before moving the directory.
+Older equivalent duplicates and tombstones keep their separate
+copy-before-removal handling. The server and SQLite do not share
+a transaction.
+
+With development worker `2c2b0237`, both attempts refused each conflict
+without changing the original lease, clock, bytes or rows. After
+undoing the initiating rename, the same watcher accepted Recovered.
+The dormant row survived restart. Both workers passed both controls
+without a dormant row. The focused Rust test also inserts a conflict
+after preparation and checks rollback. Formatting and Clippy passed,
+as did 499 workspace tests outside safe-fs, 75 isolated filesystem
+tests and the trusted and untrusted TLS comparisons.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `rename-conflict-01/checks.sha256` | `624086957cc74876b501ef1c03889a3773195033c564097cf1d67f976af22a66` |
+| `rename-dev-01/local-worker/tests.log` | `317ef9e03665e28d95e281856d0516b4d37458786a9546580efa935577b89bb6` |
+
+### Large return and recovery comparisons at 635d0c64
+
+The packaged Linux worker completed the WAL interruption and hot
+journal trials. The retired-account import preserved all 320,000
+historical mappings and the original donor. Its ordered row digest
+was `1ad2c3b6b64321da9172faa2ec22b06ac5203bb5eff0f97384a4050240e77110`.
+The two .NET returns passed at the exact recorded time and one tick
+later. The active source [ran separately](#linux-imports-and-private-immich-at-635d0c64).
+
+All 32 album recovery cases and twelve further worker comparisons
+passed. Across both groups 456 stable digest values matched
+`49860d2b`. Differences identified the new worker, temporary account
+IDs and a run-specific album receipt. The 16 file and queue checks,
+nine watcher checks and six large folder cases passed with synthetic
+media under another UID.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `large-wal-interruption-01/result.json` | `9bc3ef108d5e459fe97b93e8e6aa9c8effdcd891c06845c9e5dff09dc4cb46b6` |
+| `large-hot-donor-01/result.json` | `e9c2ddf2981629d171b75fe939ed1277e73b973c47c439400eeff4e14ab17a86` |
+| `large-populated-01/report.json` | `b8d80c5b5718db29c7d9201f30b5d67d6daa081574e2785f78e51d1abeaed098` |
+| `large-return-01/evidence.sha256` | `352d585f610db2adfbef0b986226a052d6ab995c20673b7b920567c186152829` |
+| `offline-membership-01/proof.json` | `cd2cc2a2db1402aec5d99637f30f131f9d100c021efef6670ad426d33b0c0cb0` |
+| `worker-additional-01/proof.json` | `d94be59b39d7043b08f31b006f6bd9593e5aa7ee8a8301f115b654802a451a76` |
+| `files-01/evidence.sha256` | `8ef6a8a88f21b7ea4393251dc08a4233d90a32794829be8ed5bf537342507e1d` |
+| `watch-uid-01/evidence.sha256` | `8dd1815ec15eb3d9d35811f443e9fa05b588f218819af51177f61bde501e7e7f` |
+| `large-uid-01/evidence.sha256` | `ed884035c19987b3fe8bf4f5f408bab26f778a154fa89eb3aa980ba4361fc3fe` |
+
+### Final local album preparation before rebuilding
+
+The follow-up development worker `ff78d705` compares the stored first
+path component using the same rules as the album selection. The
+Windows test uses a changed case spelling of that component. On Linux
+both conflict directions and both clean controls passed again, as did
+499 workspace tests outside safe-fs, 75 filesystem tests, both TLS
+checks, formatting and Clippy. The Windows spelling remains a native
+test requirement.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `rename-conflict-01/devb.sha256` | `f359d3307ef648f6647fbac0d32e2b735713c14991f6b866c421dc842df991c3` |
+| `rename-dev-02/local-worker/tests.log` | `b8928e860e71a7b01f6866993cd1126f2fbd5b8ea7a7390bea5426954e27d8eb` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
