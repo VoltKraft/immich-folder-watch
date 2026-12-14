@@ -16,6 +16,7 @@ from zipfile import ZipFile
 import install
 import ntfs_active_history as active
 import ntfs_profile_media as media
+import ntfs_replacements as replacements
 import ntfs_transfers as transfers
 import ntfs_unlink as trial
 from test_ntfs_album_history import evidence as album_history_result
@@ -186,6 +187,73 @@ def active_history_result(worker, revision):
                                originals=['remote-id']))
         result[name] = dict(workerSha256=worker, seedSha256=worker, excludedRows=count, results=results)
     return result
+
+
+def replacement_result(worker):
+    def stamp(second):
+        return f'2026-01-02T00:{second//60:02}:{second%60:02}.0000000+00:00'
+
+    def row(asset, album, at, size, number=1, status=0):
+        return dict(asset=asset, album=album, direction=int(asset != 'uploaded-x.jpg'), size=size,
+                    rowId=number, synchronized=stamp(at), status=status, expires=stamp(120) if status else None,
+                    sha256=str(number)*64)
+
+    def scan(at, upload=0, error=None):
+        return dict(uploaded=upload, downloaded=0, pending=0, failed=int(bool(error)), lastSuccessfulSync=stamp(at),
+                    errors=[error] if error else [], syncError=error)
+
+    result = dict(workerSha256=worker, cases=[], localTrash=[])
+    for kind, order in replacements.CASES:
+        published = kind in replacements.MIRRORS
+        albums = ['summer', 'winter'] if published else ['winter']
+        seed = dict(clock=stamp(0), rows=[row('remote-id', 'Summer', 0, 160, status=int(kind != 'retained'))])
+        if kind == 'unlisted-tick':
+            seed['rows'][0]['expires'] = '2026-01-02T00:02:00.0000001+00:00'
+        case = dict(kind=kind, order=order, initial=seed, listed=albums, donorRetained=True, fixturesRemoved=True)
+        case['winterInitially'] = [] if kind.startswith('unlisted') or kind == 'published' else [
+            'remote-id' if published else 'winter-id']
+        if kind != 'vacant':
+            case['edited'] = case['preserved'] = [2, 45, 1, 200, 160, replacements.LOCAL]
+        if kind in replacements.OCCUPIED:
+            error = replacements.CONFLICT if kind in replacements.CONFLICTS else None
+            started = 125 if kind in replacements.EXPIRED else 5
+            after = dict(seed, clock=stamp(started+7))
+            case.update(started=stamp(started), finished=stamp(started+10), cleanup=[replacements.INDEPENDENT],
+                        originals=['uploaded-y.jpg'], requests=[['uploaded-y.jpg', stamp(started+5)]],
+                        mutations=[['POST', 'y.jpg', replacements.INDEPENDENT]], scan=scan(started+7, 1, error),
+                        restart=scan(started+7, error=error), after=after, reopened=after)
+        else:
+            asset, size, digest = ('remote-id', 160, replacements.REMOTE) if published else (
+                'winter-id', 165, replacements.WINTER)
+            summer = [row('uploaded-x.jpg', 'Summer', 10, 160)] if published else []
+            after = dict(clock=stamp(123), rows=summer+[row(asset, 'Winter', 123, size, 1+int(published))])
+            file = [2, 46, 1, 305, size, digest]
+            case.update(visible=stamp(7 if kind == 'listed' else 12), committed=stamp(11) if published else None,
+                        observed=stamp(36), originals=[asset], requests=[[asset, stamp(122)]],
+                        before=dict(clock=stamp(10), rows=summer) if published else seed,
+                        after=after, reopened=after, restart=scan(123), file=file, reopenedFile=file,
+                        polls=[[name, stamp(at)] for at in (20, 30, 121, 131) for name in albums], reports=4,
+                        mutations=[['POST', 'x.jpg', replacements.LOCAL],
+                                   ['PUT', '/api/albums/summer/assets', {'ids': ['uploaded-x.jpg']}]] if published else [])
+        result['cases'].append(case)
+    for cold, missing in ((False, False), (True, False), (True, True)):
+        reports = [dict(uploaded=0, downloaded=0, failed=int(missing), pending=0,
+                        errors=[replacements.HOLD] if missing else []) for _ in range(3)]
+        common = dict(account_scope='a'*64, source_path='media', source_key='MEDIA', album_name='Summer')
+        rows = {'remote.jpg': dict(common, relative_path='remote.jpg', rowid=1, direction=1, status=0, file_size=31,
+                                   tombstone_expires_at_utc=None, asset_id='remote-id'),
+                'local.jpg': dict(common, relative_path='local.jpg', rowid=2, direction=0, status=int(missing),
+                                  file_size=29 if missing else 49, last_synchronized_at_utc=stamp(0),
+                                  tombstone_expires_at_utc=stamp(120) if missing else None,
+                                  asset_id='local-id' if missing else 'replacement-id')}
+        n = 1 if missing else 2
+        result['localTrash'].append(dict(workerSha256=worker, previous=False, cold=cold, missingReceipt=missing,
+            afterExpiry=False, lifetimeTicks=1_200_000_000, originals=['remote-id', 'local-id'],
+            trash=[dict(path='/api/assets', body=dict(force=False, ids=['local-id']))],
+            remotePreserved=True, replacementPreserved=True, uploadNsFromExpiry=[-125_000_000_000, -10_000_000_000][:n],
+            albumAssignments=['local-id', 'replacement-id'][:n], uploadSha256=replacements.UPLOADS[:n],
+            reports=reports, rowsAfterRestart=rows))
+    return json.loads(json.dumps(result))
 
 
 class Unlink(unittest.TestCase):
@@ -362,6 +430,23 @@ class Unlink(unittest.TestCase):
                 files = {}
                 receipt = trial.stage(root, install.QA, path, sha, revision, files)
                 self.assertEqual(receipt['backupTests'], list(plan))
+                if revision in trial.REPLACEMENT_REVISIONS:
+                    self.assertEqual(receipt['replacementSha256'], files['ntfs_replacements.py'])
+                    self.assertEqual(receipt['replacementInputs'], trial.REPLACEMENT_INPUTS)
+                    staged = dict(files, **{'app/'+n: 'a'*64 for n in install.PACKAGE_FILES if n.endswith('.exe')})
+                    inputs = dict(trial='ntfs-unlink', revision=revision, packageSha256='b'*64,
+                                  files=staged, unlinkWorkspace=receipt)
+                    job = json.loads(json.dumps(install.manifest(inputs, staged)))
+                    self.assertEqual(job['mode'], 'ntfs-unlink')
+                    self.assertEqual(job['unlinkWorkspace']['replacementSha256'], files['ntfs_replacements.py'])
+                    for script, expected in trial.REPLACEMENT_INPUTS.items():
+                        self.assertEqual(trial.digest(root/script), expected)
+                    subprocess.run([sys.executable, '-IB', root/'local_trash_replacement.py', '--help'],
+                                   cwd=root, check=True, stdout=subprocess.DEVNULL)
+                else:
+                    self.assertNotIn('replacementSha256', receipt)
+                    self.assertNotIn('ntfs_replacements.py', files)
+                    self.assertFalse(trial.REPLACEMENT_INPUTS.keys() & files.keys())
                 if revision in trial.ALBUM_HISTORY_REVISIONS:
                     expected_inputs = trial.album_inputs(revision)
                     self.assertEqual(receipt['albumHistoryInputs'], expected_inputs)
@@ -595,6 +680,24 @@ class Unlink(unittest.TestCase):
                 else:
                     with self.assertRaisesRegex(ValueError, 'Unexpected album history evidence'):
                         install.validate_result(inputs, desktop, dict(result, albumHistory={}))
+                if revision in trial.REPLACEMENT_REVISIONS:
+                    files.update(trial.REPLACEMENT_INPUTS)
+                    files['ntfs_replacements.py'] = '8'*64
+                    for record in (inputs, result):
+                        record['unlinkWorkspace'].update(replacementInputs=trial.REPLACEMENT_INPUTS.copy(),
+                                                         replacementSha256='8'*64)
+                    with self.assertRaisesRegex(ValueError, 'replacement evidence'):
+                        install.validate_result(inputs, desktop, result)
+                    result['replacements'] = replacement_result(worker)
+                    for script in (*trial.REPLACEMENT_INPUTS, 'ntfs_replacements.py'):
+                        expected = files[script]
+                        files[script] = '0'*64
+                        with self.assertRaisesRegex(ValueError, 'replacement evidence'):
+                            install.validate_result(inputs, desktop, result)
+                        files[script] = expected
+                elif revision in trial.ACCOUNT_TOMBSTONE_REVISIONS:
+                    with self.assertRaisesRegex(ValueError, 'Unexpected replacement evidence'):
+                        install.validate_result(inputs, desktop, dict(result, replacements={}))
                 install.validate_result(inputs, desktop, result)
             else:
                 install.validate_result(inputs, desktop, result)
@@ -728,6 +831,58 @@ class Unlink(unittest.TestCase):
             change(reports['accountTombstones']['cases'])
             with self.assertRaises(ValueError):
                 active.verify(reports, worker, revision, account_tombstones=True)
+
+    def test_replacements_reject_early_download_cleanup_unconfirmed_reuse_and_restart_changes(self):
+        worker = '3'*64
+        result = replacement_result(worker)
+        replacements.verify(result, worker)
+        for change in (
+            lambda x: x['cases'].pop(),
+            lambda x: x['cases'][0].update(order=['Inbox', 'Winter']),
+            lambda x: x['cases'][1]['scan'].update(errors=[]),
+            lambda x: x['cases'][2]['preserved'].__setitem__(1, 181),
+            lambda x: x['cases'][3].update(cleanup=[]),
+            lambda x: x['cases'][4].update(winterInitially=['winter-id']),
+            lambda x: x['cases'][5]['restart'].update(uploaded=1),
+            lambda x: x['cases'][6].update(started=x['cases'][6]['initial']['clock']),
+            lambda x: x['cases'][7]['restart'].update(failed=0),
+            lambda x: x['cases'][8]['initial']['rows'][0].update(expires='2026-01-02T00:02:00.0000000+00:00'),
+            lambda x: x['cases'][9]['restart'].update(errors=[]),
+            lambda x: x['cases'][14].update(visible=x['cases'][14]['observed']),
+            lambda x: x['cases'][15].update(winterInitially=[]),
+            lambda x: x['cases'][10]['before'].update(rows=[]),
+            lambda x: x['cases'][11].update(polls=[]),
+            lambda x: x['cases'][12]['requests'][0].__setitem__(1, x['cases'][12]['observed']),
+            lambda x: x['cases'][13]['before']['rows'][0].update(rowId=2),
+            lambda x: x['cases'][13]['mutations'].append(['POST', 'x.jpg', replacements.LOCAL]),
+            lambda x: x['cases'][13]['reopened'].update(rows=[]),
+            lambda x: x['cases'][12]['reopenedFile'].__setitem__(1, 182),
+            lambda x: x['localTrash'].pop(),
+            lambda x: x['localTrash'][0].update(workerSha256='0'*64),
+            lambda x: x['localTrash'][0]['trash'][0]['body'].update(force=True),
+            lambda x: x['localTrash'][1]['uploadNsFromExpiry'].__setitem__(1, 1),
+            lambda x: x['localTrash'][1].update(cold=False),
+            lambda x: x['localTrash'][2]['reports'][1].update(failed=0),
+            lambda x: x['localTrash'][2]['rowsAfterRestart']['local.jpg'].update(status=0),
+        ):
+            damaged = json.loads(json.dumps(result))
+            change(damaged)
+            with self.assertRaises(ValueError):
+                replacements.verify(damaged, worker)
+
+    def test_only_the_replacement_observer_gets_a_larger_ntfs_result(self):
+        self.assertIn('11ed12c49f9b434a25fca8cc064bcd7b6e5c44b5', trial.REPLACEMENT_REVISIONS)
+        self.assertNotIn('98a2b39f2750335d2ca5c110b3a90fb9591d0d53', trial.REPLACEMENT_REVISIONS)
+        self.assertNotIn('f20c4f99ec6b2361dfea179085f974b7c0ea2eac', trial.REPLACEMENT_REVISIONS)
+        self.assertLessEqual(trial.REPLACEMENT_REVISIONS, trial.ACCOUNT_TOMBSTONE_REVISIONS)
+        session = ' '.join((trial.HERE/'session.ps1').read_text().split())
+        self.assertIn("$resultLimit = if ($job.mode -ceq 'product-budget') { 2MB } "
+                      "elseif ($job.mode -ceq 'ntfs-unlink' -and $job.unlinkWorkspace.replacementSha256) { 192KB } "
+                      "else { 131072 } if ($bytes.Length -gt $resultLimit) { throw", session)
+        # The preceding f20c4f99 native COM1 payload was 122,408 bytes.
+        estimate = 122_408 + len(json.dumps(replacement_result('f'*64), separators=(',', ':')).encode())
+        self.assertGreater(estimate, 128*1024)
+        self.assertLess(estimate, 192*1024)
 
     def test_active_history_runner_isolates_each_result_and_retains_failure(self):
         with tempfile.TemporaryDirectory() as name:

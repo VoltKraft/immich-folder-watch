@@ -124,6 +124,44 @@ NTFS file identity and SHA-256 must stay unchanged after that download.
 Check the former original, the untouched donor and cleanup of all three
 private directories for each case. Earlier receipts omit this group.
 
+## Replacement during the deletion interval
+
+For `11ed12c4` and revisions in `REPLACEMENT_REVISIONS`, the same job runs
+[sixteen confirmed imports](ntfs_replacements.py) and the three
+[local removal trials](../../prototype/local_trash_replacement.py).
+Allow about twelve extra minutes. Only this NTFS job with a pinned
+replacement observer has a 192 KiB result limit. Earlier NTFS jobs
+keep the 128 KiB limit and omit the `replacements` section.
+
+Run each imported case in both source orders. Keep the donor and
+original photo unchanged. Let the guest clock cross each 120-second
+deletion deadline naturally during the watcher trials.
+
+* Switch the nested mirror from Summer to Winter. The parent inbox
+  may remove its separate photo only after comparing the uploaded
+  original. Keep the edited mirror file and mapping with and without
+  a live deletion mark. Repeat with no Winter listing and both live
+  and expired deletion marks. For expired marks test exactly 120
+  seconds and 120 seconds plus one 100 ns tick. The shipping worker
+  samples the clock twice. A live mark defers the file silently.
+  Otherwise require one selection conflict. Check the original row,
+  file identity and account time on restart.
+* Leave that marked name vacant. Keep the same watcher through expiry
+  and require exactly one Winter download after expiry.
+* In separate folders, upload a replacement in Summer. Wait for its
+  committed mapping before publishing the old ID in Winter. Repeat
+  with the ID already listed when the watcher starts. Require
+  two polls of each album while the mark is live, no early request,
+  then one original in Winter. For both download cases, compare NTFS
+  identities, timestamps, bytes, rows and account time on restart.
+
+After a real local unlink, check one recoverable trash request. Replace
+the file while monitoring and again while stopped in a fresh profile.
+Require a new upload before expiry and no repeat on restart. In the
+third run, remove the private completion receipt from the stopped
+fixture. The replacement must stay local with an explicit error
+through expiry and restart. Preserve the unrelated remote photo.
+
 ## Large album histories and filtered renames
 
 For `635d0c64` and later packages pinned in `ALBUM_HISTORY_REVISIONS`,

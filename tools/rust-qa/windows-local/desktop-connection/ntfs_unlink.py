@@ -53,7 +53,16 @@ LINK_TESTS = {
     'publicationPair': (WORKER_BIN, 'legacy_import::tests::'
                         'interrupted_publication_requires_exactly_two_names_of_the_same_object'),
 }
+REPLACEMENT_REVISIONS = {
+    '11ed12c49f9b434a25fca8cc064bcd7b6e5c44b5',
+}
+REPLACEMENT_INPUTS = {
+    'checkpoint.py': 'dd5919b2702f858222e88c923f47f9282d737db9745c283d3e871d56da290eb5',
+    'checkpoint_deletion.py': '59fad0fabd19445866bed6b9c2ce27c4764364a772ecd6245a7f2bbf3d47d21a',
+    'local_trash_replacement.py': '8274a787d59cb8508f4dd83f0be04e0e2144b6687ce18740329bacfcd8e26c26',
+}
 ACCOUNT_TOMBSTONE_REVISIONS = {
+    *REPLACEMENT_REVISIONS,
     'f20c4f99ec6b2361dfea179085f974b7c0ea2eac',
 }
 OFFLINE_EDIT_REVISIONS = {
@@ -256,6 +265,10 @@ def stage(job, qa, archive, expected, revision, files):
     if restored:
         scripts.update(RESTORED_ALBUM_INPUTS)
     observers = [HERE/'ntfs_unlink.py', HERE/'ntfs_profile_media.py', transfers]
+    replacements = revision in REPLACEMENT_REVISIONS
+    if replacements:
+        observers.append(HERE/'ntfs_replacements.py')
+        scripts.update(REPLACEMENT_INPUTS)
     active = revision in ACTIVE_HISTORY_REVISIONS
     if active:
         observers.append(HERE/'ntfs_active_history.py')
@@ -277,6 +290,8 @@ def stage(job, qa, archive, expected, revision, files):
         else:
             shutil.copyfile(source, job/source.name)
         files[source.name] = digest(job/source.name)
+    if replacements and any(files[name] != sha for name, sha in REPLACEMENT_INPUTS.items()):
+        raise ValueError('Different local replacement fixture.')
     if restored and any(files[name] != sha for name, sha in RESTORED_ALBUM_INPUTS.items()):
         raise ValueError('Different restored album observer or cold-start fixture.')
     if active and any(files[name] != sha for name, sha in ACTIVE_HISTORY_INPUTS.items()):
@@ -289,6 +304,8 @@ def stage(job, qa, archive, expected, revision, files):
                 writerSha256=files['cleanup_open_writer.py'], keepAfterUpload=True, singleScan=True,
                 backupTests=list(BACKUP_PLANS.get(revision, {})),
                 **({'restoredAlbumInputs': RESTORED_ALBUM_INPUTS.copy()} if restored else {}),
+                **({'replacementInputs': REPLACEMENT_INPUTS.copy(),
+                    'replacementSha256': files['ntfs_replacements.py']} if replacements else {}),
                 **({'activeHistoryInputs': ACTIVE_HISTORY_INPUTS.copy(),
                     'activeHistorySha256': files['ntfs_active_history.py']} if active else {}),
                 **({'albumHistoryInputs': albums.copy(),
@@ -547,6 +564,17 @@ def verify(inputs, report):
           or 'ntfs_album_history.py' in inputs['files']
           or (ALBUM_HISTORY_INPUTS.keys() - set(SCRIPTS) - {'download_order.py'}) & inputs['files'].keys()):
         raise ValueError('Unexpected album history evidence.')
+    if inputs['revision'] in REPLACEMENT_REVISIONS:
+        if (workspace.get('replacementInputs') != REPLACEMENT_INPUTS or not workspace.get('replacementSha256')
+                or workspace['replacementSha256'] != inputs['files'].get('ntfs_replacements.py')
+                or any(inputs['files'].get(name) != sha for name, sha in REPLACEMENT_INPUTS.items())
+                or 'replacements' not in report):
+            raise ValueError('Missing or inconsistent replacement evidence.')
+        runpy.run_path(str(HERE/'ntfs_replacements.py'))['verify'](
+            report['replacements'], inputs['files']['app/'+WORKER])
+    elif ('replacementInputs' in workspace or 'replacementSha256' in workspace or 'replacements' in report
+          or 'ntfs_replacements.py' in inputs['files'] or REPLACEMENT_INPUTS.keys() & inputs['files'].keys()):
+        raise ValueError('Unexpected replacement evidence.')
 
 
 def run_restored_album(area, worker, env, workspace):
@@ -671,6 +699,23 @@ def run_cases(area, worker, report):
                 indexed_moves=report['sourceRevision'] in INDEXED_MOVE_REVISIONS)
         except Exception:
             report['errors']['albumHistory'] = traceback.format_exc()[-2000:]
+    if report['sourceRevision'] in REPLACEMENT_REVISIONS:
+        try:
+            workspace = report['unlinkWorkspace']
+            probe, restart = HERE/'ntfs_replacements.py', HERE/'ntfs_restart.py'
+            albums = album_inputs(report['sourceRevision'])
+            if (not albums or workspace.get('albumHistoryInputs') != albums
+                    or workspace.get('activeHistoryInputs') != ACTIVE_HISTORY_INPUTS
+                    or workspace.get('replacementInputs') != REPLACEMENT_INPUTS
+                    or digest(probe) != workspace.get('replacementSha256')
+                    or digest(restart) != workspace.get('restartSha256')
+                    or any(digest(HERE/name) != sha for name, sha in
+                           (albums | ACTIVE_HISTORY_INPUTS | REPLACEMENT_INPUTS).items())):
+                raise ValueError('Different replacement observer or fixtures in the guest.')
+            report['replacements'] = runpy.run_path(str(probe))['exercise'](
+                area, worker, env, runpy.run_path(str(restart)))
+        except Exception:
+            report['errors']['replacements'] = traceback.format_exc()[-2000:]
     # Import registers its destination in the disposable account. Keep this last.
     if 'restartSha256' in report['unlinkWorkspace']:
         try:

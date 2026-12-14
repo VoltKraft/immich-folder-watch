@@ -11383,6 +11383,39 @@ cross-check and Clippy passed.
 | `selection-guard-unlisted-dev-84c-01/result.json` | `a82919903fe06b7a72515e45ec18ec2b73f1c738764f337d3ccb6c067155ef5c` |
 | `dev-84c/imported-tombstone-ordinary-01.json` | `9917ff944a803157bf6d4493bedbbf8554418c471bdb7bd1076d3f6ef8dccbda` |
 
+### Prepare the Windows comparison at 11ed12c4
+
+The [local NTFS trial](../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md#replacement-during-the-deletion-interval)
+now checks 16 confirmed imports and three local removals in addition
+to the six original cross-folder cases. The new group exercises both
+source orders, an unlisted original, two imported clock intervals and
+a missing completion receipt. The guest allows 192 KiB for the extended
+NTFS report. The previous native report still passed host verification.
+All 48 host tests passed, including the staged session manifest.
+
+In the private Linux simulation the 16 imports took 273 seconds and
+the local removals took 383 seconds. The input copy preceded removal
+of one trailing blank line. The final host test matched the committed
+fixture hash. One earlier development run reported an error after late
+publication. A repeat on that build and the corrected worker completed
+44 reports each with no error. The original cause remains unknown.
+
+The [second edit](../tools/rust-qa/prototype/live_replacement_edit.py)
+reached the server about 54 seconds before expiry on `6fee2b1b` and
+29 to 31 seconds before expiry on signed 3.0.4. The corrected worker
+fetched the old original only once, within one second after expiry.
+The [ordinary and large imports](../tools/rust-qa/prototype/shipping-handover/imported_tombstone.md)
+passed with the same development worker. All files below are in the
+`98a2b39f` comparison directory. Native package trials remain open.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `ntfs-replacements-dev-03/stage-imports.jsonl` | `42ec0e08fa35989cfd2e9b28683c2d45f7ab234b12191f52115424e4d00a8115` |
+| `ntfs-replacements-dev-03/stage-trash.jsonl` | `ac0ab31d26a6023429ea10cb81f2d798c3394dfb61d0e149f565ce8d7ca11ebb` |
+| `ntfs-replacements-dev-03/pinned-test.log` | `168a14121cca5892452e9541d09bf2a26db8f7eaaf0c68481b8411889ead8b42` |
+| `live-replacement-edit-proof-01/evidence.sha256` | `f868606745585101673e0e0f0804352ede0224c42c07c7eb3838cbe5611e7e9f` |
+| `dev-84c/imported-tombstone-large-01.json` | `e5aeebb32140061c80dae8ec82e3f3ed2f2901d0471899817f2cea59c00a606b` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`
