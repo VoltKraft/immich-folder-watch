@@ -165,6 +165,8 @@ The four `78c47669` drivers match
 `a31f91a4c7c9d37c870257c46f709f38a981afa6`.
 The four `600e58ab` drivers match
 `c9b51532ff70c25e945582806385e81443b721d4` in both staging directories.
+The four `b38fec32` drivers in both staging directories match
+`b8d4956e55583203c72c51ec90b082c74dd7028d`.
 For `473eca1e`, `659dcc94`, `6d89e7d4`, `fea47882` and `982ec3a9` set
 `review=artifacts/rust/combined-profile/runs/fiat-1213-02`
 in the staging example below. The earlier inventory omitted the two
@@ -321,6 +323,23 @@ See `compiler-kit-01.json`, `media-comparison.json` and
 `candidate-media/prepare-01/preparation.json`
 under `artifacts/rust/prototype/b38fec3/offline/windows-current`.
 
+For `9153d990` the [Windows run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49180824338)
+provided the source, compiler and portable archives. All nine compiler
+files matched. The replay restored 475 archives. Both this revision and
+`b38fec32` use the inventory and x64 features in `reuse-1214-05`.
+The host verified the half REUSE declaration, 13 upstream citations,
+15 Windows notices and 53 excerpts from 81 locations in 69 files
+across 30 crates. Both 1,225,633,792-byte compiler discs matched SHA-256
+`dba8d8b4225fc1e75a1aae1071f1ca3a924536ed59f5fb22d03dc9440f9fae4e`.
+Both copies of `files/inputs.json` matched
+`c60ca2009e789b3fc0f66c497444c11528d6f0826711d0b0f0b32f6aa4ebde42`.
+All 77 host tests passed, including the seven MSI readback tests.
+The supervisor verified the installation ISO and prepared a seed and
+160 MiB result volume without starting Windows.
+See `compiler-kit-01.json`, `upstream-checks.json`,
+`media-comparison.json` and `candidate-media/prepare-01/preparation.json`
+under `artifacts/rust/prototype/9153d99/offline/windows-current`.
+
 The `c4612411` discs use the drivers at
 `a3326b356d98a70796e03bc98aa1f1704d370907`. All four files in both
 staging directories matched those Git objects. The compiler discs
@@ -364,7 +383,7 @@ before adding a candidate. Use a fresh destination.
 set -euo pipefail
 umask 077
 qa=tools/rust-qa/prototype/offline/windows
-revision=b38fec328663985b84575b55d61cb08c5c904332
+revision=9153d990cc4868b043839c9288f9c14f4ef56579
 download=artifacts/rust/prototype/$revision/local-1214
 base=artifacts/rust/prototype/${revision:0:7}/offline/windows-current
 export PATH="$PWD/artifacts/rust/toolchain/bin:$PATH" CARGO_NET_OFFLINE=true
@@ -428,7 +447,7 @@ case "$revision" in
   78c476695b51adba2a429bcdaad1e8462fb63ecc|600e58ab6a2d083fbb72faaf840f9a3d32cbd976|\
   1782c07f84f89d880aa7639234373b7d5db6f225)
     review=artifacts/rust/combined-profile/runs/upstream-1213-06 ;;
-  b38fec328663985b84575b55d61cb08c5c904332)
+  b38fec328663985b84575b55d61cb08c5c904332|9153d990cc4868b043839c9288f9c14f4ef56579)
     review=artifacts/rust/combined-profile/runs/reuse-1214-05 ;;
 esac
 media=$base/candidate-media

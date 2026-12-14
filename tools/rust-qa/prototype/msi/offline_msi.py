@@ -159,10 +159,18 @@ UPDATE_2155 = Control(
     payload='d67066f281c51b2c6b9bd437f14b94b77f6f351891e439422c07b4649195782c',
     portable='e30be87ef190e3d2d872ee373419784f45848aae773f1d563d02a1c401495819',
     installer='116bdbdfbd2d81967ffa9fd83a7a0f38fdb0c66d7e18cae2469662caaee25199',
-    receipt='cd7ca2498486a7084c60c6ea93b1fce918855d79cc59ff88cec589e5814940d6')
+    receipt='cd7ca2498486a7084c60c6ea93b1fce918855d79cc59ff88cec589e5814940d6',
+    archived_driver=('b8d4956e55583203c72c51ec90b082c74dd7028d',
+                     'c7f8111caff2168cd70c01683af21bf94ed5818d58e217ed6e05cff14729ea1d'))
+UPDATE_2162 = Control(
+    '9153d990cc4868b043839c9288f9c14f4ef56579', 2162, '14.52.37025',
+    payload='b8c0956e9d8342fc9803f43dbe658148f1d92da81341e0e259c5fd7e924d1170',
+    portable='492fd7b9d23eea8bd2c2c4907a516038f63c73ce2dcfa276499b1c1e8508ea21',
+    installer='678141baf7478b1caef8b80355dac2f57f6ab6e4270af1cd9dccd23a426bfe13',
+    receipt='d2fb2e693622b14941cdea684618eba8353c55d54493b74bc593a548dec50b00')
 CONTROLS = {control.revision: control for control in (
     ORIGINAL, UPDATE_1965, UPDATE_2020, UPDATE_2028, UPDATE_2038, UPDATE_2061, UPDATE_2071, UPDATE_2079,
-    UPDATE_2091, UPDATE_2105, UPDATE_2113, UPDATE_2126, UPDATE_2135, UPDATE_2138, UPDATE_2155)}
+    UPDATE_2091, UPDATE_2105, UPDATE_2113, UPDATE_2126, UPDATE_2135, UPDATE_2138, UPDATE_2155, UPDATE_2162)}
 
 # This subprocess imports from the detached candidate tree rather than the
 # checkout containing this later verification driver.

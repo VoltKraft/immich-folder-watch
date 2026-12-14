@@ -7659,6 +7659,46 @@ The loop device and image were removed.
 | `powercut-lost-01/import-powercut-9mrke4n2/result.json` | `93300b7a68a33158dba2fc3e4c68055d7c9433599af7a2d119a2506fb9044b6a` |
 | `ext4-guest-01/result.json` | `9218e01c8d8f872a5a9391b04cfc2ae41fa2aa9e3036473b676b13f89c111f2b` |
 
+### Large imports and return copies at 9153d990
+
+The extracted Linux x64 package passed six ordinary cases and four
+134,397,952-byte database cases with and without a WAL. In each large
+suite the eligible file uploaded once without Save, at exactly 120
+seconds and one tick later. The replacement stayed local. Both sets of
+second scans, donor files and replacement bytes matched. An interrupted
+host command left an empty large WAL report. The complete repeat used
+a fresh private directory. The receipt length control passed.
+
+All 20 first-profile trials passed, including changes to YAML and WAL
+on both sides of an interrupted Save in a published profile. The eight
+successor controls and the three groups of five archived profiles
+passed. For four divergent histories the worker uploaded one new photo,
+then saw two unchanged rows. The returning signed .NET reader saw both
+IDs. The old Rust photo was set aside for this test. It does not show
+a merge of the two histories or a running .NET desktop.
+
+The 19 recovery cases, five checkpoint groups, twelve .NET readbacks,
+eight transfer cases and sixteen file and connection checks passed.
+The [compiler media](../tools/rust-qa/prototype/offline/windows/README.md)
+and [installer media](../tools/rust-qa/prototype/msi/offline-msi.md#preparation-at-9153d990)
+each matched across two builds. There were 77 Windows and 16 MSI host
+tests. Both supervisors prepared the seed and result volume. The native
+offline builds still require two separate guests.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `imported-tombstone-large-01.json` | `9cbb444429ec460786171b1c734daadbfd7d0aaac6336810efac395b722ceda3` |
+| `imported-tombstone-wal-large-01.json` | `b5cf5d5a4640783484f273a85a315e2e9f525e6b31b04cba433dc1d2f6eefcae` |
+| `receipt-limit-01/evidence.sha256` | `c12a29730be6adb8636b2657e6dc4db01e1dff203ce202ec15caa03eef059d61` |
+| `first-donor-package-01/save-changed.json` | `f9516a5a26b8778140a67f76779557cbec78bdfbe39e275e615d3fa3b37d859c` |
+| `successor-01/evidence.sha256` | `f3b0198369a24a30e95ff6e6d35775ebcc00210455b1d8613398e97bdf1eabce` |
+| `archived-import-01.json` | `f7314445a0d92c3837de117297ab5ab4ba7c9a20e5a18c3054521779478eea9d` |
+| `divergent-return-01/evidence.sha256` | `4739eccca34b4de282d771f2ecda9b373de7f987d8a5a99ba821d9e3580a13d6` |
+| `recovery-01/all-evidence.sha256` | `b076ffaaa9423ea37bf52f9cf28010bda041ab0f547b7cbc5754d3a49a47b971` |
+| `transfer-uid-01/result.json` | `0d684d8f9ff81d1b2ccc742bfbfdd71df9773123ed6d4f67375babc0c0cf83b9` |
+| `files-01/evidence.sha256` | `9161cd3d7d586cc776bdbe41092b321b6ca2392c3082375c7b69cd9af6596a6b` |
+| `msi-control-prep/media-verification.json` | `092659701c905dcdc3e01207f1486d1fdde028dc5f4189827daef577a1cb45b5` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`
