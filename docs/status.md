@@ -2,9 +2,12 @@
 
 ## Local candidate verification on 2026-12-13 and 2026-12-14
 
-The [private rebuild](#private-rebuild-at-7fb475ba) targets `7fb475ba`.
-Repeat the [native checks](rust/candidate-checks.md) with the extended
-observer. The [library switch and cleanup checks](#library-switch-and-overlapping-cleanup-failures-at-11ed12c4)
+All [four private packages](rust/candidate-artifacts.md#library-switch-and-duplicate-edits-at-7fb475ba)
+built at `7fb475ba`. All 20 original archives matched. The
+[Linux x64 comparisons](#linux-switch-and-duplicate-comparisons-at-7fb475ba)
+passed both switches, overlapping cleanup, the duplicate upload and
+recovery. Continue the [native checks](rust/candidate-checks.md) on
+this revision with the extended Windows observer. The [library switch and cleanup checks](#library-switch-and-overlapping-cleanup-failures-at-11ed12c4)
 rejected `11ed12c4`.
 
 The [previous private packages](rust/candidate-artifacts.md#replacement-and-cleanup-at-11ed12c4)
@@ -11793,6 +11796,73 @@ the actual destination as well as the reused ID. All 13 planning tests
 and 25 NTFS host tests passed. The new Windows observer requires
 20 imports. Only the matching archived revision and observer can
 verify the original 16-case report.
+
+### Linux switch and duplicate comparisons at 7fb475ba
+
+The extracted Linux x64 worker has SHA-256
+`5d6c63fae5ad44a9a7e3608c0cdf7b18754ea1a4c39db6c12563b1ea28aca9dc`.
+The [library and album switches](../tools/rust-qa/prototype/selection_unlisted.py)
+each passed eight starts with the original 120-second deadline. In
+both source orders the independent upload advanced the clock once.
+The edited photo, identity and original Summer row survived expiry.
+After the [last membership removal](../tools/rust-qa/prototype/overlap_empty_album.py)
+the recursive inbox kept both unchanged and edited originals through
+restart in all four cases.
+
+After the [duplicate upload](../tools/rust-qa/prototype/live_replacement_duplicate.py)
+the worker sent the edit 54.82 seconds before expiry in both orders.
+The signed 3.0.4 worker sent it 30.16 and 30.21 seconds before expiry.
+Both retained the replacement inode and donor. The subsequent edit
+with a new ID, listed and late originals, and overlapping inbox trials
+also passed.
+
+The 19 recovery cases covered nine interruptions, four WAL cases,
+two backward clock changes and four disk-full cases with hot journals.
+All five checkpoint groups passed. The six current and six signed
+.NET readbacks agreed. All four writable returns with intervening
+changes retained the original IDs, uploaded one arrival and repeated
+no transfer on the second scan. All 42 checksums matched.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `selection-root-01/result.json` | `e71c0704868c82c9035b61bcfc26e55b3fbea558d9f9310014b12bb349ddb7ae` |
+| `selection-guard-unlisted-01/result.json` | `d77a47af862ab327049c53a15ad485ad7774a01f19533a2191e9b53308af1257` |
+| `overlap-empty-01/result.json` | `63dc42f61965a715ebffc2211f718f6e158f55f0741135681f9bc0883764a877` |
+| `replacement-duplicate-01/live.json` | `4678dd00c5813a5d24c642eb8c3264b5eb78d3da66c88bd484a54207d7941c5b` |
+| `replacement-edit-01/evidence.sha256` | `58e64f558487a76dfc5d5d7cea003ceabfbc750bd1b35a5e2ab239641fd8f927` |
+| `replacement-poll-01/evidence.sha256` | `ce9392048f9f164b21294bfac5998ca5958579b8f9d4e223415fb89f253070c3` |
+| `recovery-01/all-evidence.sha256` | `85b313ea5ce5aaea3f42785d0e8dea6d676beff4fc3aa8a327b7eafc19ab13ea` |
+| `recovery-01/divergent-return-01/evidence.sha256` | `53ec402585d66ffe9fe90f608d180d1a35dfd5ec9f8f683fe5eee7ec72029e6d` |
+
+### Import and transfer history at 7fb475ba
+
+The extracted Linux x64 package preserved all 320,000 rows of the
+259,747,840-byte active database. The first scan took 12.36 seconds,
+the download scan 19.95 seconds and the reopened scan 11.08 seconds.
+The populated import used 292,028,416 bytes of database and 8,272
+bytes of WAL. The donor, file identities and all 320,000 historical
+rows survived. One upload was followed by one unchanged file and
+no repeat upload on restart. The signed archived import and both
+ordinary and large tombstone trials passed with and without a WAL.
+All four local replacement trials passed, including the refusal
+when the completion receipt was missing.
+
+The Windows x64 [workspace ZIP](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49318140873/artifacts/16769735755)
+matched SHA-256 `50b54c43b48b1347fed61b9a58f5d590986a30b577f8251183476f314d8a5982`.
+The guest input comparison matched 42 files including 14 shared
+observer scripts. The two MSI input pairs matched 0.1.4 and 0.2.2217
+as predecessors of 0.2.2222. Neither check establishes installation
+or upgrade on Windows.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `active-history-01.sha256` | `cbe0c7a621c323c82d8c2e4c36ad69bf07db62c8d5eb6d860e4043a5cc23cd88` |
+| `imported-history-01.sha256` | `068fb62cdb05f56bf06016c38f990bae1b514a69daf56ee6df378440514d8742` |
+| `active-populated-01/report.json` | `ece5ae3be6fc00f94588e579f6a3c10ea765be440ddfed04206f600b91ae1bce` |
+| `worker-inplace-01.sha256` | `243a77f4ce2648647f28dfd0ac7fa7d96277128c3fc19c19af31808fed1b9282` |
+| `replacement-trash-01/evidence.sha256` | `b59992be7457e9cda64563361786571c9631cec9bd8ec3f7bb0777bbc744c22c` |
+| `ntfs-inputs-01.json` | `db77ff862b721c2161ef4bb6d4721f69ae515aa69bcda653d8eac5c3a92b2202` |
+| `msi-pair-01.json` | `78cb64f2aae7bf367d7bed0b5f73c772428b2ea54b805e7770e560b276124f94` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

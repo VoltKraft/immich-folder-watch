@@ -1,7 +1,7 @@
 # Private x64 candidate checks
 
 Retain `11ed12c4` as the [library and inbox failure control](../status.md#library-switch-and-overlapping-cleanup-failures-at-11ed12c4).
-For the next pair repeat the [unlisted destination and second edit](../../tools/rust-qa/prototype/README.md#replacement-during-the-deletion-interval)
+For `7fb475ba` repeat the [unlisted destination and second edit](../../tools/rust-qa/prototype/README.md#replacement-during-the-deletion-interval)
 with both a named album and the whole library. Check the last membership
 removal and the duplicate ID in both source orders. On local NTFS require
 20 imports, three local removals and six cross-folder cases.
@@ -54,7 +54,7 @@ on both corrected x64 packages. On NTFS, verify the live handle and
 the second immediate file rename before the next album inventory.
 
 Repeat the [two failed Windows renames](../status.md#native-windows-checks-at-635d0c64)
-with `11ed12c4`. Include the [periodic mirror](../../tools/rust-qa/prototype/README.md#same-folder-renames-without-a-notification)
+with `7fb475ba`. Include the [periodic mirror](../../tools/rust-qa/prototype/README.md#same-folder-renames-without-a-notification)
 and verify the original file and parent in the library test. Compare
 the 257th photo on NTFS and Linux. Report every direct folder refusal
 independently of the subsequent synthetic comparison.
@@ -65,7 +65,7 @@ Verify both rows before and after the second refusal, then retry with
 a different name in the original watcher.
 
 Use `49860d2b` to reproduce the [whole-library and rename failures](../../tools/rust-qa/prototype/README.md#large-album-histories-and-local-renames).
-Repeat on `11ed12c4` with 100,001 excluded mappings in a single
+Repeat on `7fb475ba` with 100,001 excluded mappings in a single
 album and 100,000 excluded files beside a renamed photo. Verify each
 original, the unrelated download, row IDs, occupied folder refusal,
 the new title and the live ownership record after a local rename.
@@ -81,7 +81,7 @@ and [Job Notebook](../../tools/rust-qa/desktop-consumer/README.md) with
 the replacement pair. Keep the Xwayland observations distinct from
 Windows taskbar and Wayland results.
 
-For `11ed12c4`, repeat the [first import after a donor change](../../tools/rust-qa/prototype/shipping-handover/changed-donor.md#first-import-before-publication)
+For `7fb475ba`, repeat the [first import after a donor change](../../tools/rust-qa/prototype/shipping-handover/changed-donor.md#first-import-before-publication)
 and [both GNOME dialogs](../../tools/rust-qa/prototype/shipping-handover/gnome-changed-donor.md)
 in English and German. Check both registry writes and confirm that
 only the separately approved new destination starts a watcher. On both x64 platforms check the login history
@@ -89,27 +89,27 @@ after the new confirmation. Require the exact new selection and no
 previous login profile. Repeat after reopening on Windows. The
 `49418a6f` Linux control must reproduce the missing destination error.
 
-Use the [four packages at 11ed12c4](candidate-artifacts.md#replacement-and-cleanup-at-11ed12c4)
+Use the [four packages at 7fb475ba](candidate-artifacts.md#library-switch-and-duplicate-edits-at-7fb475ba)
 for the current run. The older examples below identify their own inputs.
 Keep the earlier results separate and use fresh profiles with the following
 substitutions for this revision.
 
-- On Windows x64, use the [11ed12c4 workspace](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49296620616/artifacts/16754634970)
-  with SHA-256 `e8626039ac524f8e628446dc9a3b7a83d0b0f8615658739d526e307764596410`.
+- On Windows x64, use the [7fb475ba workspace](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49318140873/artifacts/16769735755)
+  with SHA-256 `50b54c43b48b1347fed61b9a58f5d590986a30b577f8251183476f314d8a5982`.
   Run the [five active history cases](../../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md),
   both conflict directions, the large album and file rename cases, both
   large NTFS imports, the three interrupted Save positions
   and both [guided imports with a changed donor](../../tools/rust-qa/prototype/shipping-handover/windows/repeat-import-changed-donor.md).
 - For the [two MSI upgrades](#repeat-the-private-msi-upgrade), use 0.1.4
-  and [0.2.2209](candidate-artifacts.md#cross-folder-deletions-at-f20c4f99)
-  in separate guests. Use the 0.2.2217 MSI and portable pair in each.
-  Match the full revision `11ed12c49f9b434a25fca8cc064bcd7b6e5c44b5`,
-  ProductCode `{66FCB18F-2FB4-5FFD-945E-74EC2089C767}`, the eleven
+  and [0.2.2217](candidate-artifacts.md#replacement-and-cleanup-at-11ed12c4)
+  in separate guests. Use the 0.2.2222 MSI and portable pair in each.
+  Match the full revision `7fb475ba29d8080d4d36cf66206a2e1b81611cf0`,
+  ProductCode `{8365BB7E-CA0F-5DD6-82A7-131747CF05B1}`, the eleven
   inventoried files and the separate event message DLL against the
-  original 0.2.2217 receipt. Use the [offline procedure](../../tools/rust-qa/prototype/msi/offline-msi.md#preparation-at-11ed12c4)
+  original 0.2.2222 receipt. Use the [offline procedure](../../tools/rust-qa/prototype/msi/offline-msi.md)
   for the independent installer build.
 - On Linux x64, keep `cf96c667` as the older bundle for rollback.
-  Set `newer_bundle` to the verified `11ed12c4` Flatpak. Repeat the
+  Set `newer_bundle` to the verified `7fb475ba` Flatpak. Repeat the
   [combined Save and donor checks](#linux-x64-with-gnome), including
   the first transfer and the next writable start. Match the desktop,
   worker and Job Notebook with their own build receipts.

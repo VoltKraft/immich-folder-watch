@@ -19,8 +19,8 @@ establish that the Rust release package built successfully.
 
 | Experimental target | Required build | Rust release evidence |
 | --- | --- | --- |
-| Windows ARM64 | ARM64 MSI | [Private build](candidate-artifacts.md#replacement-and-cleanup-at-11ed12c4) passed at `11ed12c4` |
-| Linux ARM64 | aarch64 Flatpak | [Private build](candidate-artifacts.md#replacement-and-cleanup-at-11ed12c4) passed at `11ed12c4` |
+| Windows ARM64 | ARM64 MSI | [Private build](candidate-artifacts.md#library-switch-and-duplicate-edits-at-7fb475ba) passed at `7fb475ba` |
+| Linux ARM64 | aarch64 Flatpak | [Private build](candidate-artifacts.md#library-switch-and-duplicate-edits-at-7fb475ba) passed at `7fb475ba` |
 
 Keep ARM64 test failures, unavailable environments and untested behavior
 visible as diagnostics. They do not block release on their own. Never
@@ -29,6 +29,12 @@ native acceptance. The [Windows ARM64 observations](#deferred-windows-arm64-test
 remain available for follow-up.
 
 ## Candidate build evidence
+
+At `7fb475ba`, [both MSI and both Flatpak builds](candidate-artifacts.md#library-switch-and-duplicate-edits-at-7fb475ba)
+passed. The x64 MSI version is 0.2.2222. The [previous package](../status.md#library-switch-and-overlapping-cleanup-failures-at-11ed12c4)
+allowed cleanup of disputed files and delayed the edit of a duplicate.
+The [Linux x64 package](../status.md#linux-switch-and-duplicate-comparisons-at-7fb475ba)
+passed those comparisons. Keep [native acceptance](candidate-checks.md) open.
 
 At `11ed12c4`, [both MSI and both Flatpak builds](candidate-artifacts.md#replacement-and-cleanup-at-11ed12c4)
 passed. The x64 MSI version is 0.2.2217. The [previous package](../status.md#empty-album-failure-at-98a2b39f)

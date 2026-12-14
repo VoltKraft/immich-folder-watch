@@ -1,5 +1,25 @@
 # Private Rust candidate artifacts
 
+## Library switch and duplicate edits at `7fb475ba`
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49318156984)
+and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49318164350)
+passed at `7fb475ba29d8080d4d36cf66206a2e1b81611cf0`. All [20 original archives](candidate-7fb475ba.sha256)
+matched Actions. The x64 MSI ProductCode is `{8365BB7E-CA0F-5DD6-82A7-131747CF05B1}`.
+Record the [three scan times](../../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md#active-source-history-after-a-filter-change)
+and the [offline edit](../../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md#observe-ntfs-names)
+with this pair. Check [recent deletions](../../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md#recent-deletions-across-two-folders)
+in both folder orders. Repeat the [live replacement checks](../../tools/rust-qa/prototype/README.md#replacement-during-the-deletion-interval)
+through expiry before accepting the new worker.
+
+| Private package | SHA-256 |
+| --- | --- |
+| Windows x64 portable ZIP | `7c8b262ad576e854984080e6ae5db5fc8c194a1c8ef07b972e38ae5ce900c721` |
+| Windows x64 MSI 0.2.2222 | `8e6e01c6c219c343175dc9adff15225fdbe17981ace44df3ba3039cd9fca8d45` |
+| Windows ARM64 MSI 0.2.2222 (experimental) | `a8c9da9a53b5e7b8e30e9025f60574c95840fac223e0918a50d854098e1008da` |
+| Linux x64 Flatpak | `1c2d195c49c4c4564ababdd6087e44ff760a47a33e01189f9f0f28db6bd1f806` |
+| Linux ARM64 Flatpak (experimental) | `b2f899e6ca4adda7a2e6f442a23a9fa29dd5fa7a8e16f5d760da65176832fbf4` |
+
 ## Replacement and cleanup at `11ed12c4`
 
 Rejected after the [library and inbox comparisons](../status.md#library-switch-and-overlapping-cleanup-failures-at-11ed12c4).
