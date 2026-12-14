@@ -23,6 +23,7 @@ from successor_worker import contents, flush_error
 CONTROL = '2d1a27d3e303b4e1e43ae4476e2a31f8ba07887fdad012c0d59c6f7dce348fa2'
 SAVE_CONTROL = '98c92d3fa4865d6693ea6a2ff445d8b128c1d135a7b635148f49b9fe964c1da9'
 FIRST_CONTROL = '0144a03b0c307300ea34da02457cb1ae51ab347db5b8bfd508da2a7e92003e58'
+LOGIN_CONTROL = 'b5bc781ec438c14c782989f1d0fce8a50aca60de41b9cee582d9e08effa28d97'
 PRESERVE = 'preserve-interrupted-import'
 CHANGED = 'The .NET profile changed since handover. Reconcile its newer state before resuming the imported profile.'
 ALREADY = 'An installed-profile handover already exists for this user. Open its original destination.'
@@ -459,10 +460,30 @@ def trial(home, args, phase, edit, writable=None):
         assert destination != previous
         accepted = confirm(proposal)
         reopen(destination, accepted, latest)
+        command = ('--profile', destination, '--expect-profile', accepted['selection'], 'retired-login-profile')
+        expected = {'current': {'path': str(destination), 'selection': accepted['selection']},
+                    'previous': None}
+        def verify_login():
+            if args.login_control:
+                assert run(*command, refuse=True) == 'Missing previous login destination.'
+            else:
+                assert run(*command) == expected
+
+        verify_login()
+        parked = home / 'held-proof'
+        (previous / marker).rename(parked)
+        try:
+            damaged = contents(home)
+            run(*command, refuse=True)
+            assert contents(home) == damaged
+        finally:
+            parked.rename(previous / marker)
+        verify_login()
         run('--profile', previous, 'describe', refuse=True)
         check_history(previous, staged, retired=True)
         assert contents(shipping) == donor
-        return dict(phase=phase, edit=edit, preserved=True, latestReopened=True)
+        return dict(phase=phase, edit=edit, preserved=True, latestReopened=True,
+                    missingMarkerRefused=True, loginHistoryVerified=not args.login_control)
     current = confirm(first)
     reopen(previous, current, original)
     if args.restart in ('save', 'save-changed'):
@@ -689,6 +710,7 @@ def main():
     parser.add_argument('--fixture', type=Path, default=Path('/donor.sql'))
     parser.add_argument('--flush-probe', type=Path, required=True)
     parser.add_argument('--control', action='store_true', help='require the pinned blocked worker for the selected trial')
+    parser.add_argument('--login-control', action='store_true', help='require the first login query error at 49418a6f')
     parser.add_argument('--restart', choices=['save', 'save-changed', 'journal-removed', 'first-stage'],
                         help='exercise a second start with an interrupted save or a temporary journal')
     parser.add_argument('--divergent', action='store_true',
@@ -708,6 +730,8 @@ def main():
     elif args.sdk or args.signed_package:
         parser.error('Only --divergent uses --sdk and --signed-package.')
     worker = sha(args.worker)
+    if args.login_control != (args.restart == 'first-stage' and worker == LOGIN_CONTROL):
+        parser.error('Use --login-control only with --restart first-stage and the 49418a6f Linux x64 package.')
     if args.restart == 'first-stage':
         if args.control != (worker == FIRST_CONTROL):
             parser.error('Use --restart first-stage --control only with the 9153d990 Linux x64 package.')

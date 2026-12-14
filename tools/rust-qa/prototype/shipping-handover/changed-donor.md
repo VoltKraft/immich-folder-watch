@@ -50,10 +50,12 @@ changed_donor_trial "$worker" --restart journal-removed > "$checks/journal-remov
 ### First import before publication
 
 Use the function above with `blocked` set to the extracted Linux x64
-worker from [9153d990](../../../../docs/rust/candidate-artifacts.md#local-edits-during-album-recovery-at-9153d990).
+worker from [9153d990](../../../../docs/rust/candidate-artifacts.md#local-edits-during-album-recovery-at-9153d990)
+and `login_control` to the [49418a6f worker](../../../../docs/rust/candidate-artifacts.md#first-import-before-publication-at-49418a6f).
 
 ```sh
 changed_donor_trial "$blocked" --restart first-stage --control > "$checks/first-stage-control.json"
+changed_donor_trial "$login_control" --restart first-stage --login-control > "$checks/first-login-control.json"
 changed_donor_trial "$worker" --restart first-stage > "$checks/first-stage.json"
 ```
 
@@ -72,6 +74,13 @@ separately. Check the new destination and every row on reopen.
 In two more cases interrupt the preservation marker flush and remove
 a temporary journal. The return of the original donor generation must
 leave the prepared copy inactive. Repeat the [native dialog checks](gnome-changed-donor.md).
+
+On each of the six starts query `retired-login-profile` for the newly
+approved destination. Require its exact path, selection and a null
+predecessor. Set aside the preserved copy's marker, require refusal
+without changing any files, then restore it and repeat the query.
+At `49418a6f` the two queries with an intact marker must both report
+`Missing previous login destination.` on the same fixtures.
 
 ### Restart with the first donor generation
 

@@ -1039,6 +1039,9 @@ the import registry locked until the desktop finishes the removal and
 closes its input pipe. Returning to Settings reads the startup files again.
 The JSON result names the current and previous imports with
 their selection tokens. A verified first import returns `previous: null`.
+The same applies when every earlier copy was preserved before its
+first start. The worker verifies each retirement and registry link
+before skipping the corresponding inactive copy.
 An invalid receipt, missing predecessor or changed selection makes the query
 fail. It leaves the profile data and the operating system's login entry intact.
 

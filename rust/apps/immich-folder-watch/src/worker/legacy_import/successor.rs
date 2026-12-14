@@ -620,6 +620,11 @@ pub(crate) fn retired_login_profile(
                 if !former.preserved()? {
                     break json!({"path":path(&record)?, "selection":crate::selection::import_token(&record)?});
                 }
+                // A verified, inactive first copy never had a login entry.
+                // preserved() rejects partial links and incomplete first receipts.
+                if record.get("previousSelection").is_none() {
+                    break Value::Null;
+                }
                 // check_link requires a strictly shorter retained history.
                 let earlier = record["previousDestination"]
                     .as_str()

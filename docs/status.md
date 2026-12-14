@@ -7899,6 +7899,40 @@ passed host preparation. Native rebuilds require separate fresh guests.
 | `worker-additional-01/summary.json` | `a462fe0b8a4565d7be33b3b46de3ed4773606bc2d506b0a5aaa1c6048d4a9d12` |
 | `large-uid-01/evidence.sha256` | `6b7009037310efe7367426a5b797195ed863f5ccc693c0b6667b868dcc74337c` |
 
+### First login history at 49418a6f
+
+Independent review found an error in the
+[login profile query](rust/prototype.md) after the first interrupted
+import. The worker verified the retirement and registry link, skipped
+the inactive copy and required a predecessor that never existed.
+All six [first-stage controls](../tools/rust-qa/prototype/shipping-handover/changed-donor.md#first-import-before-publication)
+reproduced `Missing previous login destination.` twice with intact
+markers. The desktop ignored the error. This did not establish a
+lost login entry or a repeated upload.
+
+The development worker now ends the search after verifying the
+inactive first copy. All six cases returned the current path and
+selection with a null previous import. Both workers refused the query
+when the marker was absent. Restoring it restored each worker's
+original result. Formatting, Clippy and 495 workspace tests outside
+safe-fs passed. The twenty existing successor cases also passed.
+Repeat with the packaged workers on both x64 platforms.
+
+Separately, the original Linux x64 package passed six interrupted WAL
+imports and the hot journal comparison at 134,397,952 bytes. The
+282,521,600-byte history retained 320,000 populated rows, their
+identities, the account clock and the original donor. Both writable
+returns passed at the exact clock and one tick later.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `first-login-pinned-01/test.json` | `bf99902c1fe9875a59e1022de69f7689d6593e3adecede93cf1ef1b0b2a97011` |
+| `first-login-debug-02/test.json` | `cbb2a12832b29cd9a7dcf180ea993f67b1b1e5cff2dc84f4be1739c7c58be9c5` |
+| `large-wal-interruption-01/result.json` | `330135adcf477249831068cf6aed69e9a73613011aa92fe714a676a56df75fbe` |
+| `large-hot-donor-01/result.json` | `441f2c3aec9709426125b00204ebbd916a4618a570223bb7b6c67e831599388d` |
+| `large-populated-01/report.json` | `83f5626547f6c3bf9d22496ee4d6383d68566944bf27b2d43396178a2577b8c4` |
+| `large-return-01/evidence.sha256` | `d6e0ca310707fe73fd2f46c33a21346ac1bd40fcb7ab98d280b17a143765f08a` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`
