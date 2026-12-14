@@ -1979,7 +1979,7 @@ def main():
     if args.trial == 'product-budget' and args.guest_ram_mib != 3072:
         parser.error('Match the Windows performance reference with --guest-ram-mib 3072.')
     if args.trial in (*GUIDED_STAGES, 'installed-cutover'):
-        storage = ('ram-zstd', 'encrypted-local') if args.trial in ('guided-handover','guided-repeat','installed-cutover') else ('ram-zstd',)
+        storage = ('ram-zstd', 'encrypted-local')
         if not args.msi or not args.powershell or args.storage not in storage:
             parser.error('The guided test needs the pinned --msi and --powershell with --storage ' + ' or '.join(storage))
     if args.ram_cap_bytes is not None and (args.storage != 'ram-zstd' or not 4*GIB <= args.ram_cap_bytes <= 11.25*GIB):

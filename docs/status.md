@@ -10282,6 +10282,28 @@ recorded digests after the isolated processes exited.
 | `large-uid-01/evidence.sha256` | `c7f194653d6a3694fd40eb35229bc323487cb73b203de9e2467aee5bcf44ac98` |
 | `receipt-limit-01/evidence.sha256` | `e0333cada22bb291982a772986044c8a4a27caa44cc33cf355cf6c819a1bd499` |
 
+### Windows handover controls for edbe2024
+
+The guest and verifier both skipped the changed-donor comparisons
+for the new package. Two targeted tests reproduced the omission.
+The [repeat import](../tools/rust-qa/prototype/shipping-handover/windows/repeat-import-changed-donor.md)
+now requires both interrupted imports and the first registration's
+login history at this revision. Earlier results keep their original
+requirements.
+
+The [return from Settings](../tools/rust-qa/windows-local/desktop-connection/README.md#prepare-the-wpf-return-in-settings)
+can use the same unbacked encrypted disk as the other guided trials.
+The host checks the offline guest, acknowledged shutdown, scratch and
+disk removal and key destruction. The original memory reserve, MSI
+and PowerShell pins still apply. The desktop supervisor suite passed
+171 tests with one skip. All 74 Windows handover tests passed on the
+Linux host. The guest runs remain open.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `scan-pwsh-02/desktop-connection.log` | `d9fe7f259d887a5611f3632cdbcef27f5440b740fafedf1cef2744d766579207` |
+| `scan-pwsh-02/windows.log` | `688a76e49ea0e3cb42ef14f616360dff2a97894501e7ef724ccf7f9861641e01` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

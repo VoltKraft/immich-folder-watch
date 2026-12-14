@@ -26,7 +26,10 @@ TRANSFERS = REGISTRY / 'import-transfers.lock'
 WPF_ARRIVAL = b'third original uploaded only by the reinstalled .NET worker\n'
 RUST_ARRIVAL = b'fourth original after the second transfer to Rust\n'
 PHOTO = MEDIA / 'after-second-switch.jpg'
-FIRST_LOGIN_REVISIONS = {'a83ecf87cebfabf171644a777eec9df0002b400d'}
+FIRST_LOGIN_REVISIONS = {
+    'a83ecf87cebfabf171644a777eec9df0002b400d',
+    'edbe202430b4232cd4c49c5e3728d214f0820b07',
+}
 FIRST_CHANGED_REVISIONS = FIRST_LOGIN_REVISIONS | {'49418a6fdc5cf8088b27f03eabd72e73af66c2fe'}
 CHANGED_DONOR_REVISIONS = FIRST_CHANGED_REVISIONS | {
     'b38fec328663985b84575b55d61cb08c5c904332',

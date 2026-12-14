@@ -1,5 +1,6 @@
 """Synthetic transport and provenance checks. These do not run any guest application."""
 import base64
+from contextlib import redirect_stderr
 from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
 import hashlib
@@ -118,6 +119,38 @@ def observations():
 
 
 class WpfRdpTests(unittest.TestCase):
+    def test_return_storage_and_required_media_before_provisioning(self):
+        argv = ['install.py', 'iso', 'python', 'zip', 'receipt', 'output', '--trial', 'guided-return']
+        media = ['--msi', 'shipping.msi', '--powershell', 'powershell.zip']
+        for storage in ('ram-zstd', 'encrypted-local'):
+            with self.subTest(storage=storage), patch('sys.argv', argv + media + ['--storage', storage]), \
+                    patch.object(install.subprocess, 'check_output', return_value='no-tmpfs') as check, \
+                    redirect_stderr(io.StringIO()) as err, self.assertRaises(SystemExit):
+                install.main()
+            check.assert_called_once_with(['stat', '-f', '-c', '%T', install.TMP], text=True)
+            self.assertIn('requires /tmp on tmpfs', err.getvalue())
+        for args in (media, media[:2] + ['--storage', 'encrypted-local'],
+                     media[2:] + ['--storage', 'encrypted-local']):
+            with self.subTest(args=args), patch('sys.argv', argv + args), \
+                    patch.object(install.subprocess, 'check_output') as check, \
+                    redirect_stderr(io.StringIO()) as err, self.assertRaises(SystemExit):
+                install.main()
+            check.assert_not_called()
+            self.assertIn('needs the pinned --msi and --powershell', err.getvalue())
+
+    def test_encrypted_return_requires_retired_disk_and_no_network(self):
+        stats = dict(storage='encrypted-local', network='none', scratchRemoved=True, shutdownAcknowledged=True,
+                     encryptedDisk=dict(format='qcow2', encryption='luks', keyDestroyed=True, removed=True))
+        verify = VERIFY['verify_encrypted_guest']
+        verify(stats, 'none')
+        for field in ('scratchRemoved', 'shutdownAcknowledged', 'encryptedDisk.keyDestroyed',
+                      'encryptedDisk.removed', 'encryptedDisk.encryption', 'network', 'storage'):
+            changed = deepcopy(stats)
+            section, _, key = field.rpartition('.')
+            (changed[section] if section else changed)[key] = False
+            with self.subTest(field=field), self.assertRaises(AssertionError):
+                verify(changed, 'none')
+
     def test_only_the_opt_in_guest_gets_the_protected_observer(self):
         for mode, trial in (('ram-zstd','guided-handover'), ('encrypted-local','guided-repeat')):
             with self.assertRaisesRegex(ValueError, 'WPF RDP guard'):

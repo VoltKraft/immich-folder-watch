@@ -396,7 +396,10 @@ def verify_retained_profiles(report, repeat):
     assert {'config.yaml', 'sync-state.db'} <= repeat['donorFilesBefore'].keys()
 
 
-FIRST_LOGIN_REVISIONS = {'a83ecf87cebfabf171644a777eec9df0002b400d'}
+FIRST_LOGIN_REVISIONS = {
+    'a83ecf87cebfabf171644a777eec9df0002b400d',
+    'edbe202430b4232cd4c49c5e3728d214f0820b07',
+}
 FIRST_CHANGED_REVISIONS = FIRST_LOGIN_REVISIONS | {'49418a6fdc5cf8088b27f03eabd72e73af66c2fe'}
 CHANGED_DONOR_REVISIONS = FIRST_CHANGED_REVISIONS | {
     'b38fec328663985b84575b55d61cb08c5c904332',
@@ -579,15 +582,19 @@ def verify_memory(installation, expected):
         assert measured.get('plugged-memory', 0) == 0
 
 
-def verify_rdp_run(run, inputs, installation, result):
-    """Replay the original COM1 packet and require an intact, retired test guest."""
-    assert installation['storage'] == 'encrypted-local' and installation['network'] == 'restrict=on, loopback RDP only'
-    assert installation['productObserverAccepted'] is True and not installation.get('observerFailures')
-    assert not installation.get('retryInputs') and not installation.get('rdpError')
+def verify_encrypted_guest(installation, network):
+    assert installation['storage'] == 'encrypted-local' and installation['network'] == network
     assert installation['scratchRemoved'] is True and installation['shutdownAcknowledged'] is True
     disk = installation['encryptedDisk']
     assert disk['format'] == 'qcow2' and disk['encryption'] == 'luks'
     assert disk['keyDestroyed'] is True and disk['removed'] is True
+
+
+def verify_rdp_run(run, inputs, installation, result):
+    """Replay the original COM1 packet and require an intact, retired test guest."""
+    verify_encrypted_guest(installation, 'restrict=on, loopback RDP only')
+    assert installation['productObserverAccepted'] is True and not installation.get('observerFailures')
+    assert not installation.get('retryInputs') and not installation.get('rdpError')
     assert digest(run/'native-com1-result.json') == installation['nativeDesktopSha256']
     assert read(run/'native-com1-result.json') == result and installation['shippingReceipts'] == result['msi']
     verify_rdp(inputs, installation['desktop'], result)
@@ -603,6 +610,9 @@ def verify(run, msi, package, second_import_only=False, require_login_cleanup=Fa
     if 'wpfRdpGuard' in inputs:
         verify_rdp_run(run, inputs, installation, result)
     if inputs['trial'] == 'guided-return':
+        assert installation['storage'] in ('ram-zstd', 'encrypted-local')
+        if installation['storage'] == 'encrypted-local':
+            verify_encrypted_guest(installation, 'none')
         assert result['desktopReturn'] and digest(run/'native-com1-result.json') == installation['nativeDesktopSha256']
         assert read(run/'native-com1-result.json') == result
     repeat = inputs['trial'] == 'guided-repeat'

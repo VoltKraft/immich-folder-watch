@@ -635,12 +635,16 @@ An observer retry resumes the successful guided phases on the same NTFS
 volume. Read the native startup, import, transfer and return results together
 with the installation receipt, guest shutdown and RAM-disk cleanup.
 
-### Second import after a WPF transfer
-
 ### Prepare the WPF return in Settings
 
 Use the guided-handover command above with `--trial guided-return` and a new
-evidence directory. The private peer refuses a new photo from an upload-new
+evidence directory. If the host cannot reserve the compressed RAM disk,
+use `--storage encrypted-local` with the same pinned media. The guest
+has no network adapter. After normal shutdown the verifier checks the
+removal of the scratch directory and encrypted disk and the destruction
+of its key. Keep the host memory and disk reserves in place.
+
+The private peer refuses a new photo from an upload-new
 folder. Use the ordinary editor to prepare the return copy, verify the refusal,
 then allow that photo and repeat from the same window. Compare the two files
 in the displayed directory with the sealed generation. Reinstall WPF in the
