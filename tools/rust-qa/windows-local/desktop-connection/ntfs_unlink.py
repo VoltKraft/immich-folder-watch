@@ -53,7 +53,15 @@ LINK_TESTS = {
     'publicationPair': (WORKER_BIN, 'legacy_import::tests::'
                         'interrupted_publication_requires_exactly_two_names_of_the_same_object'),
 }
+INDEXED_MOVE_REVISIONS = {
+    '0c18cca72fdcdac1ca9908f3b77394f2d7177c62',
+}
+INDEXED_MOVE_TESTS = {
+    'indexedChildren': ('immich_folder_watch',
+                        'upload_worker::rename_moves::indexed_album_move_releases_only_selected_children'),
+}
 NTFS_RENAME_REVISIONS = {
+    *INDEXED_MOVE_REVISIONS,
     '0b717dbc23217861094403bd0d29c20d08ca4e2e',
 }
 NTFS_RENAME_TESTS = {
@@ -186,6 +194,8 @@ SCRIPTS = ('windows_delete_name.py', 'large_folder_deletion.py', 'large_folder_m
 
 
 def album_inputs(revision):
+    if revision in INDEXED_MOVE_REVISIONS:
+        return INDEXED_MOVE_INPUTS
     if revision in NTFS_RENAME_REVISIONS:
         return NTFS_RENAME_INPUTS
     if revision in RENAME_CONFLICT_REVISIONS:
@@ -430,6 +440,8 @@ def verify(inputs, report):
         tests.update(RENAME_CONFLICT_TESTS)
     if inputs['revision'] in NTFS_RENAME_REVISIONS:
         tests.update(NTFS_RENAME_TESTS)
+    if inputs['revision'] in INDEXED_MOVE_REVISIONS:
+        tests.update(INDEXED_MOVE_TESTS)
     if report['tests'].keys() != tests.keys():
         raise ValueError('Unexpected or incomplete native test results.')
     for key, (_, test) in tests.items():
@@ -501,7 +513,8 @@ def verify(inputs, report):
             raise ValueError('Missing or inconsistent album history evidence.')
         runpy.run_path(str(HERE/'ntfs_album_history.py'))['verify'](
             report['albumHistory'], inputs['files']['app/'+WORKER], inputs['revision'], conflicts=conflicts,
-            ntfs_renames=inputs['revision'] in NTFS_RENAME_REVISIONS)
+            ntfs_renames=inputs['revision'] in NTFS_RENAME_REVISIONS,
+            indexed_moves=inputs['revision'] in INDEXED_MOVE_REVISIONS)
     elif ('albumHistoryInputs' in workspace or 'albumHistorySha256' in workspace or 'albumHistory' in report
           or 'ntfs_album_history.py' in inputs['files']
           or (ALBUM_HISTORY_INPUTS.keys() - set(SCRIPTS) - {'download_order.py'}) & inputs['files'].keys()):
@@ -533,6 +546,8 @@ def run_exact_tests(area, env, report):
         tests.update(RENAME_CONFLICT_TESTS)
     if report.get('sourceRevision') in NTFS_RENAME_REVISIONS:
         tests.update(NTFS_RENAME_TESTS)
+    if report.get('sourceRevision') in INDEXED_MOVE_REVISIONS:
+        tests.update(INDEXED_MOVE_TESTS)
     for key, (target, test) in tests.items():
         program = HERE/HARNESSES[target][1]
         if digest(program) != report['unlinkWorkspace']['harnesses'][target]['sha256']:
@@ -613,7 +628,8 @@ def run_cases(area, worker, report):
             runpy.run_path(str(probe))['exercise'](
                 area, worker, env, report['albumHistory'], report['errors'],
                 conflicts=report['sourceRevision'] in RENAME_CONFLICT_REVISIONS,
-                ntfs_renames=report['sourceRevision'] in NTFS_RENAME_REVISIONS)
+                ntfs_renames=report['sourceRevision'] in NTFS_RENAME_REVISIONS,
+                indexed_moves=report['sourceRevision'] in INDEXED_MOVE_REVISIONS)
         except Exception:
             report['errors']['albumHistory'] = traceback.format_exc()[-2000:]
     # Import registers its destination in the disposable account. Keep this last.

@@ -61,6 +61,9 @@ class Build:
 
 HISTORICAL = Build(REV, DVD_SHA, INPUT_SHA, PORTABLE_SHA, REFERENCE_SHA, Path('offline/isolated'))
 CANDIDATE_MEDIA = {
+    '0c18cca72fdcdac1ca9908f3b77394f2d7177c62': (
+        'e4e67e13ec3ff6b33cbd7035bedf6317d8fa4e501ebc5231b3f61300a355afe8',
+        '2197e1a455d538f6dcc774a8f9d933c3a884edd155960860e6d6bb9f6bf4c97d'),
     '0b717dbc23217861094403bd0d29c20d08ca4e2e': (
         'd278697871e04773e823b906251754079c1c14867b7081f40b243363b8ef682e',
         'a5ba7dcaa3d2a69b4c0db478c6ec4a7f0dc73e8bfbe7eebcf5e98f75a732b68a'),
@@ -395,11 +398,20 @@ MSI_UPDATE_2187 = MsiBuild(
     reference='ac8cfb4a5a5713a81b4d7a0e97eae3ea602cd79dd1cd7b81ae2ce283543698e9',
     installer='6c63bfd236d2af043454635018578f0e340e6132ede32ea3081c8487d00e6146',
     message_tools=MSI_UPDATE_2184.message_tools, collection='local-1214')
+MSI_UPDATE_2189 = MsiBuild(
+    revision='0c18cca72fdcdac1ca9908f3b77394f2d7177c62',
+    dvd='5e6700cc4d72b0c18d65dc91c5baddbf2d02fdcc2860636096a00e8ccee6d08a',
+    manifest='95618831274573dbee6dc9fd1694f695938acaef13020a17ed85ba345352851c',
+    bootstrap='43971a97d9c27e26250ef691c3a03a81dcc29812dabcc9f645d909154b99e71b',
+    portable='980d58d860301a144d568c69fa89cdd2f5d54249384da626e61bb39301ab34c3',
+    reference='b9012aa863328bcbfd94abbe83926aaba5b212c0d0eabaecea35c6b5c8281689',
+    installer='1e4a34aed91c951778fc864ab7327bb255d412a31d2d6ce95453bfe3deaf58db',
+    message_tools=MSI_UPDATE_2187.message_tools, collection='local-1214')
 MSI_BUILDS = {build.revision: build for build in (
     MSI_BUILD, MSI_UPDATE_1965, MSI_UPDATE_2020, MSI_UPDATE_2028, MSI_UPDATE_2038, MSI_UPDATE_2061,
     MSI_UPDATE_2071, MSI_UPDATE_2079, MSI_UPDATE_2091, MSI_UPDATE_2105, MSI_UPDATE_2113, MSI_UPDATE_2126,
     MSI_UPDATE_2135, MSI_UPDATE_2138, MSI_UPDATE_2155, MSI_UPDATE_2162, MSI_UPDATE_2167, MSI_UPDATE_2171,
-    MSI_UPDATE_2180, MSI_UPDATE_2182, MSI_UPDATE_2184, MSI_UPDATE_2187)}
+    MSI_UPDATE_2180, MSI_UPDATE_2182, MSI_UPDATE_2184, MSI_UPDATE_2187, MSI_UPDATE_2189)}
 MSI_FILES = {'stdout.log', 'stderr.log', 'prototype.msi', 'build.json'}
 
 

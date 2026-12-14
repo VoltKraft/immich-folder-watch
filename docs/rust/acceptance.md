@@ -19,8 +19,8 @@ establish that the Rust release package built successfully.
 
 | Experimental target | Required build | Rust release evidence |
 | --- | --- | --- |
-| Windows ARM64 | ARM64 MSI | [Private build](candidate-artifacts.md#indexed-ntfs-renames-at-0b717dbc) passed at `0b717dbc` |
-| Linux ARM64 | aarch64 Flatpak | [Private build](candidate-artifacts.md#indexed-ntfs-renames-at-0b717dbc) passed at `0b717dbc` |
+| Windows ARM64 | ARM64 MSI | [Private build](candidate-artifacts.md#album-ownership-after-blocked-moves-at-0c18cca7) passed at `0c18cca7` |
+| Linux ARM64 | aarch64 Flatpak | [Private build](candidate-artifacts.md#album-ownership-after-blocked-moves-at-0c18cca7) passed at `0c18cca7` |
 
 Keep ARM64 test failures, unavailable environments and untested behavior
 visible as diagnostics. They do not block release on their own. Never
@@ -29,6 +29,14 @@ native acceptance. The [Windows ARM64 observations](#deferred-windows-arm64-test
 remain available for follow-up.
 
 ## Candidate build evidence
+
+At `0c18cca7`, [both MSI and both Flatpak builds](candidate-artifacts.md#album-ownership-after-blocked-moves-at-0c18cca7)
+passed. The x64 MSI version is 0.2.2189. The Linux package passed
+[both publication cases](../status.md#album-ownership-on-linux-x64-at-0c18cca7).
+The [ARM64 test failure](../status.md#package-checks-at-0c18cca7)
+requires a corrected test executable for the Windows x64 comparison.
+Keep the four direct folder refusals in the [earlier Windows guest](../status.md#native-windows-checks-at-0b717dbc)
+separate from its successful file moves.
 
 The [blocked album move](../status.md#blocked-album-moves-at-0b717dbc)
 excludes `0b717dbc`. The corrected Linux debug worker preserved ownership

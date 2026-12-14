@@ -140,7 +140,16 @@ blocked direct move. Retain the refusal in the acceptance record even
 when the recovered transfer succeeds. Remote renames must have no local
 test moves.
 
-When replaying `635d0c64` or `d1ef8a39` from the newer checkout, keep
+For `0c18cca7` also require the 15th exact test, `indexedChildren`.
+Check that releasing observations under the selected folder leaves
+its similarly named neighbor pinned. Check the [257 active originals](../../prototype/README.md#remote-rename-of-an-album-with-257-active-files)
+in `activeMove` and `heldMove`. Verify two refusals and the original
+album ID in the held trial, and both cold starts. In `periodic`,
+verify the worker still has the intermediate file open at the next
+album page, then rename it again before the response. Check row 257,
+the original identity and timestamp, and all 258 files on restart.
+
+When replaying `635d0c64`, `d1ef8a39` or `0b717dbc` from the newer checkout, keep
 the original Git commits available. The host retrieves the changed
 fixtures from each package's own commit and verifies their original
 digests. Keep the 12 and 13 exact tests respectively.

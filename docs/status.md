@@ -2,10 +2,13 @@
 
 ## Local candidate verification on 2026-12-13 and 2026-12-14
 
-The [current private packages](rust/candidate-artifacts.md#indexed-ntfs-renames-at-0b717dbc)
-use `0b717dbc`. All four builds passed. The [blocked album
-move](#blocked-album-moves-at-0b717dbc) excludes these packages.
-Repeat the [native checks](rust/candidate-checks.md) after the correction.
+The [current private packages](rust/candidate-artifacts.md#album-ownership-after-blocked-moves-at-0c18cca7)
+use `0c18cca7`. All four builds and [both Linux album trials](#album-ownership-on-linux-x64-at-0c18cca7)
+passed. The [test setup correction](#package-checks-at-0c18cca7) in
+`01d41985` requires a new Windows workspace and matching packages.
+Repeat the [native checks](rust/candidate-checks.md) on that pair.
+The [blocked album move](#blocked-album-moves-at-0b717dbc) excludes
+the previous packages at `0b717dbc`.
 
 The [Linux x64 package at d1ef8a39](rust/candidate-artifacts.md#album-rename-conflicts-at-d1ef8a39)
 passed [both album rename directions](#album-rename-conflicts-on-linux-x64-at-d1ef8a39)
@@ -9455,6 +9458,193 @@ reopened the host path.
 | `gnome-more-01.sha256` | `619146da024c962c2de99cd62eb443e4efd11eb26afe51b1b536fd858f0d37c7` |
 | `gnome-grant-stock-01/result.json` | `8acc1d3ea22adcf98a7e14eba7c70bb2735883507462a57d83475bbc2ae49011` |
 | `gnome-grant-flock-01/result.json` | `996f3816d7321330922ce9d7c4197e9ba97a34939112362df080a7d2abce51d8` |
+
+### Native GNOME notifications at 0b717dbc
+
+The desktop and worker digests matched in all six notification
+receipts. The access case retained the unsaved logging draft. The
+retained notification reopened after 300.31 seconds. The access
+and synchronization cases also passed in both orders. An interrupted
+host run and an isolated session without a working accessibility bus
+produced no passing receipt. The replacements used fresh sessions.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `notifications-01.sha256` | `bef0842398fe7fb63c88e8dd6c51b23d9a70b17d0be4b2409fbbdf3db0d61f7b` |
+
+### Album ownership on Linux x64 at 0c18cca7
+
+The packaged Linux worker
+`7a22efdb96fedae9455896c2038f2a1474441f5591b637ce84517aa177d183b0`
+passed both [257-file trials](../tools/rust-qa/prototype/README.md#remote-rename-of-an-album-with-257-active-files).
+The two refused moves retained `Holiday` and album ID `left`. A retry
+in the same watcher then bound `Moved` to `left`. Both restarts found
+257 unchanged files and retired the previous session's binding.
+The active and obstructed runs matched their corrected debug controls,
+including the successful ordinary Stop and the recorded failure count
+on the obstructed Stop.
+
+The conflict on the second photo passed in both directions. The
+polling-only source retained row 257 and reported 258 unchanged files
+on restart, with sixteen other mirrors using native events. The NTFS
+trial additionally requires an open file across two immediate renames.
+The Windows observer suites ran 169 tests with one skip and another
+73 tests on the host. This does not establish a native guest pass.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `indexed-album-01/evidence.sha256` | `7f7e56e95142bafcb7a9e45445403d17bf63f103990063f9a63c7a3e8c589db6` |
+| `scan-pwsh-01/desktop-connection.log` | `7861d5732664bdcae0ba74c7b9b02115cd1e789337f31dbdeb5500d98ba401d7` |
+| `scan-pwsh-01/windows.log` | `41dc2f32c57d830d646a5528ce1e262d2ee8619d5757b81ceb9829d076c242c9` |
+
+### Large active imports and GNOME at 0c18cca7
+
+The packaged Linux x64 worker opened a synthetic 292,028,416-byte donor
+with an 8,272-byte WAL and 320,000 mappings on the active source. All
+historical rows and IDs matched. The first start uploaded one photo.
+The second recognized it without another upload and preserved the account
+time. The donor and file identities stayed intact. The four active mirror
+sizes from 16 to 320,000 rows, the filter controls and the 10,000-row
+remote history passed. The remote control at `a83ecf87` still failed
+its first scan.
+
+The first donor suite passed 26 cases. Eight private Wayland restarts
+after a donor change preserved the donor and all five transfer records,
+with zero repeated uploads in English and German. The paired editor checks
+and 19 GNOME trials include both first-device refusals, six graphics
+controls, English and German Orca, IBus, mixed DPI, Job Notebook, rapid
+activation and Quit. An interrupted IBus harness was repeated in a fresh
+directory before recording the successful run.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `active-populated-01/report.json` | `1923f036f928632cad6e9ef8ff3b2dafb8253759117c97bdfd7f922f411907ec` |
+| `active-mirror-01.sha256` | `2e88d0f8a45779bab97beda7d5b06fa0f5161a07e1c9965ff81d2e1ea4d96cd7` |
+| `first-donor-package-01.sha256` | `5e0230ca3f7ba5b6c3fd3004a363afcb86774926505ee4e219d0fee99db62622` |
+| `editor-imports-01.sha256` | `4bece432717b65fa2ca01d70578e47cff03f26a09a6433dfbdd6eaed5f62d770` |
+| `gnome-first-01.sha256` | `8c50ecb0f687a2ff49c1941c6951d333340ed8d18593f4ccb63028a2c60e7665` |
+
+### Linux x64 transfers at 0c18cca7
+
+The packaged worker passed the eight transfer groups and the private
+Immich 3.4.2 trial, including recoverable trash and a restart after a
+denied original. In four process interruptions and one missing-ID response,
+the local state stayed unchanged before retry. In each case two requests
+resolved to one server asset. Only the two delete-after-upload cases
+removed their source after verification.
+
+The worker file, scope and queue trials covered the first and 257th files,
+filtered moves, two overlapping sources, batch intervals, admission order,
+saved edits, the two recursive folder sizes and the return to the shipping
+worker. The comparison manifest includes the nonempty reports only.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `real-worker-01/immich.json` | `34fa51da30a4037b860875bedfb4a2d937718f158099024e613c7faef3d6a689` |
+| `real-worker-01/accepted_upload.json` | `c3e2de9345d28bf81139af117ceb960bef27182aa5b811024ee262d10ffd1732` |
+| `transfer-uid-01/result.json` | `a49be22d9feb843eb41c0cbe01edbcd4b3971492af3365a1a31bfa887dbc3479` |
+| `files-01/evidence.sha256` | `51387a308ba55a1a10ecfb0d9dc76d0ad784c07920f8ba05358f5e16fec487a5` |
+| `worker-comparisons-01.sha256` | `c98676d06be37cc0aed7854fe65aca96ef3460f3fd36e55661482bb3ede470a6` |
+| `worker-queue-01/evidence.sha256` | `1f546015e0f6f5247ebac6f3354af11aa10b5a13de12f13c89a9e9a1ac02a973` |
+| `large-cold-01/evidence.sha256` | `419e41052bfef78d0a1150b68727b0f89a6e60881e6f12bab0818ee669dd3cb4` |
+| `large-rename-01/evidence.sha256` | `d9f94fd262d07cd1ec9773ce9c56f44c9aff1e0d32bf3fbd036af1708e68a5fc` |
+| `filtered-move-01/evidence.sha256` | `712ba8953a1ca7b878ea93ff63df998775a1eedb3d9cdd00056aab2210541fac` |
+
+### Native Windows checks at 0b717dbc
+
+The fresh encrypted Windows Server 2025 x64 guest completed in
+2,746.5 seconds under the standard account. All 14 exact tests, seven
+album groups, eight transfer groups, five active histories, nine album
+history cases and the restored album comparison passed their recorded
+checks. The watched and polling trials both moved the 257th photo and
+reported 258 unchanged files after restart. The two 134,397,952-byte
+imports, including the WAL case, preserved both donors. Each first
+scan uploaded once. Each restart recognized the photo and performed no
+transfer. All three interrupted Save positions passed.
+
+**Windows refused four direct directory moves with WinError 5.**
+The owned album and the three conflict attempts used the
+[parked comparison](../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md).
+The original files retained their identities. This establishes how the
+worker responds after the directory move. Direct Explorer renaming of
+these populated directories with active pins remains unverified as a
+usable operation. The guest acknowledged shutdown, removed the private
+profiles and discarded its encrypted disk and key. The later blocked
+album and second immediate rename trials were absent from this build.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-ntfs-01/inputs.json` | `711b03ea0c56243c0724d3be7553d1e2241e308923486780440c5e6f6cf3590c` |
+| `win-ntfs-01/native-ntfs-unlink.json` | `27b948d1d823a6dbcb653ff82991b1e8e96c37e76534c8854ac2f535385bb23a` |
+| `win-ntfs-01/installation.json` | `65f7066888cb3b732d7a3eda3d62df7dac4420b8ae00ca28962ea27a0e546aba` |
+
+### Package checks at 0c18cca7
+
+All [20 archives](rust/candidate-0c18cca7.sha256) matched Actions.
+The five editor fonts, four notice inventories, 159 referenced files for
+116 Cargo packages, and the Wayland files in both Linux packages matched
+their source evidence. All eight Cargo inventories matched with 39
+duplicate warnings across 14 crate names. The 271 SPDX conclusions
+remain separate. Rebuilding the process guard reproduced the x64 MSI
+stream. Both 0.1.4 and 0.2.2187 matched the input checks for upgrading
+to 0.2.2189. Neither check ran the installer.
+
+[CI](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49219577930)
+passed and the [CodeQL gate](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49219577871)
+failed. The experimental [ARM64 Windows test](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49219571430/job/151418492905)
+reported 74 passes and one failure in the library run. The new album
+test asked for a parent before its watch root was opened. It stopped
+before observing either child. The setup in `01d41985` calls the same
+root admission operation as the first scan. Formatting, Windows x64
+metadata compilation and Clippy passed locally. No product code changed.
+Rebuild the four packages and the same-revision Windows workspace to
+exercise this test on NTFS.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `package-fonts-01.json` | `50d6decc4186bee788d573f37b4707ca2b7751e6ff9e3215b6f9a4dac0c0aa7a` |
+| `notice-files-01.json` | `34c81d76c44692678111cdaffac6654c71127b3735d6971328f3b7e05cf2b906` |
+| `notice-reference-01/index.json` | `c46164af0f548044e153adb41e8d51b5e5c415e1f07f15bc4a7a909203a99cdd` |
+| `notice-reference-01/matches.json` | `a7673fcfffc2900edea63726e816f5587a8bb5fba213da34e7497aa418219f24` |
+| `deny-repeat/evidence.sha256` | `3c1b7188f29ab74ad2463e788153941327fedc1c3fca7ace7da521553312dee5` |
+| `wayland-inputs-01/evidence.sha256` | `1d7004f624c8672c38ef3507fab5fefa9abe977a746bb3fea1355bbe368db5a8` |
+| `guard-relink-01/process-guard.dll` | `4eae4154cf01481a9766a5321586518693f133ecf2b3701dc359f282aa3200fe` |
+| `msi-pair-01.json` | `62c6b4d48745dc7d481fa3e68bf01d6e334fbe266347774ff19ad1b4b5f1d1a1` |
+| `ntfs-inputs-01.json` | `d39180daaee66308fe9cf4bba743e3e5b2de2cdb5eaeeeee090deedd6b003e5d` |
+
+### Linux recovery and writable returns at 0c18cca7
+
+All 19 interruption, WAL, account clock and space recovery cases
+matched the previous package. A harness interruption while waiting for
+memory left two checkpoint attempts. The five checkpoint groups passed
+in fresh directories. The local and signed 3.0.4 readers agreed on
+six readbacks each. The four divergent YAML and WAL returns preserved
+all tables and IDs 5 and 6. The returning shipping worker uploaded one
+file and recognized one, then recognized both on restart. The earlier
+photo was set aside in the fixture. The comparison exercised the worker
+without launching the .NET editor.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `recovery-01/all-evidence.sha256` | `279c85a9537dc7471c55291b2b1dd475b32d5f108954db0a220570f3eaeb6c7d` |
+| `recovery-01/readback-comparison.json` | `755c0876a5ac9f7a5d1bb86c717fac004dd5d911b3765244fde26b56adee5be4` |
+| `divergent-return-01/evidence.sha256` | `de50f4daa4b519de6a6bee6157dee233fa59e54b6c3a74e77d12bd1aeea5d170` |
+| `large-uid-01/evidence.sha256` | `2053d4fc617c281def49367d47717ab95d476d2a9a84cef63e4463ac6fface5d` |
+| `watch-uid-01/evidence.sha256` | `d241db0b4344418a8fbbce8313ba879063b8a1829711cc424c28d0a3f51cc081` |
+
+### Membership and retry comparisons at 0c18cca7
+
+All 32 membership cases and twelve additional worker trials passed
+on Linux x64. The 30 reports reproduced the previous behavior at
+`0b717dbc`. The two inventories cover 132 files, including the reports.
+The comparison retained 232 and 224 stable hashes respectively.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `offline-membership-01/summary.json` | `3016235c9330e09a0a908cfdab7e1981ce43c4179965672b4dc86b13c331e1ba` |
+| `offline-membership-01/all-evidence.sha256` | `ce22b8efcd7b2968b16f87a94211983670c70ab4c6799927f9ae234083ca8f34` |
+| `worker-additional-01/summary.json` | `fe4355bbd32aad7d2d99ea21e6b753b13ec8a1e3b345554919870229c4f492a2` |
+| `worker-additional-01/all-evidence.sha256` | `8136be50cd7b02a8a4eadd40ba951f22fd788443899fa18d2c117dd4309e7d18` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
