@@ -8,8 +8,11 @@ Linux x64 passed the [album moves](#native-linux-album-moves-at-01d41985),
 [active imports](#large-active-imports-and-donor-changes-at-01d41985),
 [worker recovery](#native-linux-recovery-and-transfers-at-01d41985)
 and [power interruptions](#native-linux-power-interruptions-at-01d41985).
-The [native checks](rust/candidate-checks.md) still require the local
-Windows x64 results including the second immediate file rename.
+The [installed GNOME Flatpak](#installed-gnome-flatpak-at-01d41985)
+passed the update and rollback trials. The [first Windows x64 run](#first-ntfs-run-at-01d41985)
+confirmed the second immediate rename but timed out on the 320,000-row
+active scan. Repeat the [native checks](rust/candidate-checks.md)
+without extending the scan deadline.
 The [preceding packages](#package-checks-at-0c18cca7) exposed a test setup error on Windows.
 
 The [Linux x64 package at d1ef8a39](rust/candidate-artifacts.md#album-rename-conflicts-at-d1ef8a39)
@@ -9952,6 +9955,78 @@ passed, including retention for 300.45 seconds and both failure orders.
 | `gnome-grant-stock-01/result.json` | `c8f09104261bc232fe1c91a524402c926dd2ba241c4c70e006aa905ebfa079fb` |
 | `gnome-grant-flock-01/result.json` | `c5a8c7f22915919c74adafc4243d97c5b1e16041186ed6e47e5111b13b5d37bc` |
 | `notifications-01.sha256` | `9a0fe3c3d75d4e148a199523096a40d617d071766477b1f76fb38059479a4edd` |
+
+### First NTFS run at 01d41985
+
+**Failed.** The standard account on a fresh encrypted Windows Server
+2025 x64 guest with 3,072 MiB of RAM hit the 180-second subprocess
+timeout on the first scan of 320,000 active mappings. Only
+`activeHistory.large` failed. The fixture had finished seeding, copying,
+checking and hashing the database. No completed scan or preserved
+history can be inferred for this case. Repeat the same test with
+4,096 MiB and the unchanged time limit.
+
+The other four active histories, all 15 exact tests, seven album
+groups, eight transfer groups, eleven album history cases, restored
+edit and restart checks passed separate validation of the recorded
+result. This includes both 134,397,952-byte imports and the three
+interrupted saves. The second immediate rename kept row 257 and
+the open file across both moves. Restart recognized 258 files.
+Both 257-file remote album moves passed, including the blocked retry.
+The four direct populated folder moves again returned WinError 5
+before the parked comparisons. For a live mirror, use the
+[documented Immich rename](rust/prototype.md) and leave originals
+in place.
+
+The guest acknowledged shutdown and removed the encrypted disk
+and key after 2,761.9 seconds.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-ntfs-01/inputs.json` | `6fc00d815487bd2b608b9dd29fa1850b499656ac8660b80dc9655c1c669b2924` |
+| `win-ntfs-01/native-ntfs-unlink.json` | `bd4f06b5b7665c98492753bbabe3b60b6513c894afbbd5958b6f1c66f77a27dd` |
+| `win-ntfs-01/installation.json` | `4cea69a51a3ff413764c620e61bad4294abf3c898b02704517a5e0c4bf8b594c` |
+
+### Installed GNOME Flatpak at 01d41985
+
+Eleven private Flatpak scenarios and both login startup comparisons
+passed. The two update tests used the recorded `cf96c667` control.
+The six-session sequence and ten-session sequence with deletion
+both retained the YAML, database identity, rows and clocks across
+rollback. The latter also retained the deletion mark. The remaining
+cases compared the two writer trials, first folder, portal repair
+and undo, ordinary history and interrupted changes for upload and sync.
+
+A duplicate invocation of the manifest writer refused to overwrite
+the 22 recorded file hashes. An independent pass using a fresh
+filename reproduced the manifest byte for byte and verified every
+listed file.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `flatpak-01.sha256` | `3b37e16585da2e37d52f628330563369ce8d80f36d71b09642aed2eedcef0f5b` |
+| `flatpak-verify-01.sha256` | `3b37e16585da2e37d52f628330563369ce8d80f36d71b09642aed2eedcef0f5b` |
+| `flatpak-login-control-01/result.json` | `2af05d2969cb523d8c03b644f533fe76713ab9971739eadc282db41cdeb82083` |
+| `flatpak-login-01/result.json` | `f6d3c856865b311de78fd182142b15c84efe0fd01f19ea4552aa73b34fb1534d` |
+
+### Signed GNOME handovers at 01d41985
+
+The portable switch, installed update, same-profile WAL handover,
+second guided import, desktop export and writable checkpoint return
+each completed two signed .NET desktop sessions. All twelve exited
+normally. All six worker digests match the Linux x64 package. The
+repeat import refused the earlier login destination, recognized
+three photos on the first scan and four on reopening after one new
+arrival. Both scans reported zero uploads, downloads and failures.
+The shipping desktop reopened the exported post-transfer records.
+The writable checkpoint return recorded no repeated or unrelated
+mutations.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `shipping-returns-01.sha256` | `766039bb491a7c4b4959337637c65fd0684f97236697e6bcbfd17d69d7c6f747` |
+| `portable-return-01-receipt.json` | `083f1d2632c17e50548441e6c6682d6a64025de455808c004c72414f6082f3d7` |
+| `updated-return-01-receipt.json` | `4445a0cb11c3126ca3a06c156778c2926826d1140a1bd830882bc41269fc37e4` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
