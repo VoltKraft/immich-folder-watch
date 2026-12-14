@@ -11864,6 +11864,41 @@ or upgrade on Windows.
 | `ntfs-inputs-01.json` | `db77ff862b721c2161ef4bb6d4721f69ae515aa69bcda653d8eac5c3a92b2202` |
 | `msi-pair-01.json` | `78cb64f2aae7bf367d7bed0b5f73c772428b2ea54b805e7770e560b276124f94` |
 
+### Offline media and notices at 7fb475ba
+
+Both [Windows compiler discs](../tools/rust-qa/prototype/offline/windows/README.md)
+matched byte for byte with SHA-256
+`b577f23af2be767da46e44a5524c54663174c48923dc92b108eb557703f8d5f4`.
+The [MSI discs](../tools/rust-qa/prototype/msi/offline-msi.md#preparation-at-7fb475ba)
+also matched. The preparation checked 475 crates, nine compiler inputs,
+six package archives and eleven MSI files. All 78 host tests and 16 MSI
+tests passed. The two offline guest comparisons remain separate.
+The desktop observer suites passed 184 and 76 checks. The remaining
+disk reserve test needed its own 8 MiB tmpfs. Sharing that limit with
+the supervisor's scratch directory tripped its minimum free-space
+check before the trial. A dedicated volume passed the test.
+
+The test-only path assertion added after packaging correctly prevented
+a Cargo comparison against the working tree. A read-only export of
+`rust/` from `7fb475ba` passed the same source check and all eight
+compiler inventories. The two ledger exports were identical. The file,
+reference and excerpt comparisons found no change from `11ed12c4`.
+All 39 duplicate warnings remain visible. The six Wayland sources,
+101 XML files and 100 scanner paths matched on both Linux architectures.
+The 271 open SPDX conclusions remain unresolved. The font comparison
+passed and the rebuilt MSI process guard matched its embedded DLL.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `msi-control-prep/msi-inputs.iso` | `a945fc91f873a162c9c489e57c7170f19a67b921c8fad20e3bbb89b8c55c3bb7` |
+| `package-fonts-01.json` | `2a43b84edb7164c4778877084de1c69c03a7827e1df7eeebabe5d03dcde81676` |
+| `notice-files-01.json` | `e4195c40408e3b79af2b181227573e87fb8c69304cb2bb2570154c6ac02b247c` |
+| `deny-repeat/evidence.sha256` | `3c1b7188f29ab74ad2463e788153941327fedc1c3fca7ace7da521553312dee5` |
+| `notice-reference-01/matches.json` | `d615717a49cb92ce0c9d95644aa6f92cb0008022bd4088c6caf2f1c3af71176b` |
+| `ledger-details-01/verified.sha256` | `c6e78715a1352da623d62a5a52062fd863974dca50318af35cfdea8d502c4a56` |
+| `ledger-details-01/comparison.json` | `3741ed6e92a4ed5c96e1e0b5aaed82a8721d6af77157007424f39938d09aee50` |
+| `guard-relink-01/process-guard.dll` | `4eae4154cf01481a9766a5321586518693f133ecf2b3701dc359f282aa3200fe` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

@@ -106,7 +106,7 @@ substitutions for this revision.
   Match the full revision `7fb475ba29d8080d4d36cf66206a2e1b81611cf0`,
   ProductCode `{8365BB7E-CA0F-5DD6-82A7-131747CF05B1}`, the eleven
   inventoried files and the separate event message DLL against the
-  original 0.2.2222 receipt. Use the [offline procedure](../../tools/rust-qa/prototype/msi/offline-msi.md)
+  original 0.2.2222 receipt. Use the [offline procedure](../../tools/rust-qa/prototype/msi/offline-msi.md#preparation-at-7fb475ba)
   for the independent installer build.
 - On Linux x64, keep `cf96c667` as the older bundle for rollback.
   Set `newer_bundle` to the verified `7fb475ba` Flatpak. Repeat the

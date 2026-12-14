@@ -562,6 +562,25 @@ the provisioning media without starting Windows. See
 and the [MSI checks](../../msi/offline-msi.md#preparation-at-11ed12c4).
 Both native comparisons still require separate guests.
 
+At `7fb475ba`, all nine files in the
+[compiler archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49318156984/artifacts/16772930211)
+matched the desktop, worker and event message inputs. The offline replay
+restored 475 crate archives. Both Windows source indexes still matched
+`credit-edbe2024-01-ordinary`. The inventory and x64 features matched the
+candidate. The four drivers from `15daace9` reproduced the previous
+`11ed12c4` staging files.
+
+Both 1,225,984,000-byte compiler discs matched SHA-256
+`b577f23af2be767da46e44a5524c54663174c48923dc92b108eb557703f8d5f4`.
+Both input manifests matched
+`83ffa4e11bb1d3a4b18fcc4ec2cae385116d4aadb97db7fcf6294ce86889b5f6`.
+All 78 host tests passed with a 256 MiB .NET heap limit. The supervisor
+verified the installation ISO and prepared the provisioning media
+without starting Windows. See
+`artifacts/rust/prototype/7fb475b/offline/windows-current/compiler-kit-01.json`
+and the [MSI checks](../../msi/offline-msi.md#preparation-at-7fb475ba).
+Both native comparisons still require separate guests.
+
 The `c4612411` discs use the drivers at
 `a3326b356d98a70796e03bc98aa1f1704d370907`. All four files in both
 staging directories matched those Git objects. The compiler discs
@@ -605,7 +624,7 @@ before adding a candidate. Use a fresh destination.
 set -euo pipefail
 umask 077
 qa=tools/rust-qa/prototype/offline/windows
-revision=11ed12c49f9b434a25fca8cc064bcd7b6e5c44b5
+revision=7fb475ba29d8080d4d36cf66206a2e1b81611cf0
 download=artifacts/rust/prototype/$revision/local-1214
 base=artifacts/rust/prototype/${revision:0:7}/offline/windows-current
 export PATH="$PWD/artifacts/rust/toolchain/bin:$PATH" CARGO_NET_OFFLINE=true
@@ -676,7 +695,7 @@ case "$revision" in
   0c18cca72fdcdac1ca9908f3b77394f2d7177c62|01d419856ec34dfb4d6ad291c8882dbc5d7aa67f)
     review=artifacts/rust/combined-profile/runs/reuse-1214-05 ;;
   edbe202430b4232cd4c49c5e3728d214f0820b07|f20c4f99ec6b2361dfea179085f974b7c0ea2eac|\
-  11ed12c49f9b434a25fca8cc064bcd7b6e5c44b5)
+  11ed12c49f9b434a25fca8cc064bcd7b6e5c44b5|7fb475ba29d8080d4d36cf66206a2e1b81611cf0)
     review=artifacts/rust/combined-profile/runs/credit-edbe2024-01 ;;
 esac
 media=$base/candidate-media
