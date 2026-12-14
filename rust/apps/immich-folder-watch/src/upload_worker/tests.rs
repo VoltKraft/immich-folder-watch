@@ -330,6 +330,8 @@ watch:
     row.album_name = "Winter".into();
     assert!(!retain(&row), "same album can receive a new photo");
     row.relative_path = "ignored.jpg".into();
+    assert!(!retain(&row), "a vacant excluded name can expire");
+    fixture.write("ignored.jpg", b"edited");
     assert!(retain(&row), "the current filter excludes this name");
     row.relative_path = "x.jpg".into();
     row.source_path.push_str("-unconfigured");

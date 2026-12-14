@@ -532,22 +532,11 @@ impl UploadWorker {
             let Some((root, selections)) = sources.get_key_value(&row.source_path) else {
                 return true;
             };
-            // A filtered-out name has not been reconciled. A library root
-            // selects the file but does not own its previous named album.
-            let mut selected = false;
-            let mut previous_album = true;
-            for (album, filter) in selections {
-                if filter.file(Path::new(name)) {
-                    selected = true;
-                    if album == &row.album_name {
-                        previous_album = false;
-                        break;
-                    }
-                }
-            }
-            if !selected {
-                return true;
-            }
+            // An excluded file still needs protection if it exists. An
+            // empty name in this configured root can expire as usual.
+            let previous_album = !selections
+                .iter()
+                .any(|(album, filter)| album == &row.album_name && filter.file(Path::new(name)));
             // The import checkpoint rules out an interrupted Rust move,
             // but cannot assign the occupied file to a different album.
             // The shipping worker samples the clock twice, so a mark for

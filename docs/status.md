@@ -2,6 +2,11 @@
 
 ## Local candidate verification on 2026-12-13 and 2026-12-14
 
+The [vacant filename check](#vacant-excluded-name-at-f69ded14)
+rejected `f69ded14`. The corrected development worker passed both
+history sizes and retained all 32 edited originals. Repeat these checks
+before starting the next local Windows guest.
+
 The [intervening startup comparison](#intervening-starts-at-7fb475ba)
 rejected `7fb475ba`. The development worker passed all 32 cases.
 Build a new private package set for the [native checks](rust/candidate-checks.md).
@@ -12124,6 +12129,43 @@ and the .NET returns still need installed verification.
 | `ntfs-gap-01/result.json` | `072431bae50e6f13936461090917b567838d9afd4b386a19f619c322eac4d25f` |
 | `helper-proposal-01/changes.patch` | `81b757e5b944bf5d7947d491422e0468d014b3c8971f5ba49f18104e6f057454` |
 | `helper-proposal-01/host-tests.log` | `7d59e257db63e21ccb209a0c9588f570f4d0e85d1237a467b296b8b586cc4377` |
+
+### Vacant excluded name at f69ded14
+
+The packaged Linux worker downloaded the new JPEG after expiry but
+kept the excluded PNG mark in row 513. Its configured mirror was
+accessible and the old name was empty. The history check found two
+rows instead of one. This rejects the revision before a new Windows run.
+
+The correction checks the occupied name through the configured
+directory handle even when the current filter excludes it. The new
+test distinguishes the absent and occupied cases with the same filter.
+The development worker passed the four 513-row controls and the
+100,001-row filter change. It also passed the 32 intervening startup
+comparisons and eight additional Linux runs of the NTFS observer.
+Formatting, 509 workspace tests, 75 separate safe-fs tests, Clippy,
+both connection trust trials and the Windows metadata checks passed.
+
+Before rejection, the direct and ordered signed test-origin migrations
+passed with the [separate helper](#intervening-startup-checks-on-linux-x64-at-f69ded14)
+from `c5ba6439`. Both ran six installed sessions. The returning .NET
+application made no upload on the last start. The 19 Linux recovery
+cases, five checkpoint groups and four writable returns passed.
+The [Windows x64 workspace](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49337938705)
+matched its receipt and the 14 common transfer scripts.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `active-guards-01/guards.log` | `155ddec9ae9960f78c16225cab225a95f0458482870f73ab76dce682e091b0d8` |
+| `active-guards-fixed-01/guards.json` | `6744ca1fb5823921fa4163fd9edf04e75529f1576fcde77a376ebba5180dca06` |
+| `active-guards-fixed-01/large-filter.json` | `b8f898f3ec805ea904d9508b2144e5e74301b0d2f1eaded426044af1b5a4b963` |
+| `gap-source-fixed-01/result.json` | `e5fa8c32e6a2e2a8edbdaace82839ce3b2b7608ba0764c0daa61a18cbb0e96f2` |
+| `ntfs-gap-dev-01/result.json` | `a6eb552d51aa0551f6c205d35b36a24d26c576ae5e62136c1da14a24ae6efb15` |
+| `host-helper-01/flatpak-upgrade-compiler.json` | `4991e68d7a80416f6e91610af766a98d521a87ca4919dd4a1cc6fac09e0c9507` |
+| `signed-direct-01/result.json` | `989eb5fcf2258806646eb65096cce945e3a157dbb627b44d6fcb9ac17caeec83` |
+| `signed-second-01/result.json` | `2670782130f0dfc408339f2a6e9ca0bfbfa519dbe3eead11fc868cf6969a0d2e` |
+| `recovery-01/all-evidence.sha256` | `4c9d48d4108bda6b284de96c52cffc78c0cead710b2f76f548e14f6737ed61d3` |
+| `ntfs-inputs-01.json` | `c1360df66b797ae8b51895c263b1c1b4dd45e9a2c6ba57af36b638381f0efcf3` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

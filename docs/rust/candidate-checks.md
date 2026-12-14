@@ -1,5 +1,11 @@
 # Private x64 candidate checks
 
+Use `f69ded14` for the [vacant name regression](../status.md#vacant-excluded-name-at-f69ded14).
+In [the 513-row case](../../tools/rust-qa/prototype/active_history_guards.py),
+the old PNG name is filtered and vacant. Verify one JPEG download
+after expiry, removal of the old row and one unchanged file on restart.
+Repeat the 100,001-row filter change and the occupied cases below.
+
 Retain `7fb475ba` for the [failure after an intervening start](../status.md#intervening-starts-at-7fb475ba).
 Run all 32 [intervening start cases](../../tools/rust-qa/prototype/selection_gap.py)
 with the Linux package. The [NTFS observer](../../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md#replacement-during-the-deletion-interval)
