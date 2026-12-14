@@ -11084,6 +11084,26 @@ embedded MSI bytes. Host checks accepted the upgrade inputs from
 | `guard-relink-01/process-guard.dll` | `4eae4154cf01481a9766a5321586518693f133ecf2b3701dc359f282aa3200fe` |
 | `msi-pair-01.json` | `dc3eac5224a1ce7aa2d8afb6e36b34971afa735b606494b04c789c0f3e345102` |
 
+### GNOME graphics and import recovery at f20c4f99
+
+The packaged Linux x64 editor and worker passed 19 private GNOME
+trials including graphics recovery, mixed scales, Orca in both languages,
+IBus, Job Notebook, pending scans and Quit. The first runner stopped
+before reporting the album error trial's exit. A clean repeat completed
+and supplies the result in the 19-file list.
+
+In German and English, the four changed-donor phases each preserved
+the original, its marker and the donor. All 11 rows and IDs matched
+the latest import. There was no watcher before import and no repeated
+upload. In the separate paused scan on Wayland and trayless restore
+on Xwayland, each editor started and stopped one watcher and exited
+normally.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `gnome-first-01.sha256` | `376c3732de15adf19bd04d76a07d7056119926f81001bf2a6b4fd65869d1621f` |
+| `editor-imports-01.sha256` | `faf7b9058e39effa7bee6750060b1ac50dd300b17598e49a903cb197e2f8d31b` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

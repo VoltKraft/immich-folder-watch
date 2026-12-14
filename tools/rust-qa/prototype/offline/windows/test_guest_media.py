@@ -128,6 +128,8 @@ class LocalCompilerMediaTests(unittest.TestCase):
                 '05b6e88a2b182cece57321a14c300438f3f672422dabe951ae32d18f576c45f3',
             '01d419856ec34dfb4d6ad291c8882dbc5d7aa67f':
                 '4e46dfc2e00aea1073f80afccb583775b17ac224747205d1693de570d52227c4',
+            'edbe202430b4232cd4c49c5e3728d214f0820b07':
+                '6ea2186d87aa7ace5a5dc70982fe645bf8b63d1c11a36169ff032769341ea396',
         }
         for revision, expected in controls.items():
             with self.subTest(revision=revision), tempfile.TemporaryDirectory() as name:
@@ -209,6 +211,7 @@ class LocalCompilerMediaTests(unittest.TestCase):
         expected = 'c6221a5bde3bd8dd3794a5fa9ab57f8ff1e6b3651339efb49c5276490feec04f'
         self.assertEqual(current, {**previous, 'inventory.json': expected})
         self.assertNotEqual(current['inventory.json'], previous['inventory.json'])
+        self.assertEqual(guest_media.review_inputs('f20c4f99ec6b2361dfea179085f974b7c0ea2eac'), current)
 
     def test_reuse_declaration_changes_only_the_new_disc_inventory(self):
         previous = guest_media.review_inputs('1782c07f84f89d880aa7639234373b7d5db6f225')
