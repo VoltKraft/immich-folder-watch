@@ -1,5 +1,14 @@
 # Private x64 candidate checks
 
+For `f20c4f99`, compare both source orders after a confirmed import
+on [Linux](../../tools/rust-qa/prototype/README.md#recent-deletions-across-two-mirrors)
+and [Windows](../../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md#recent-deletions-across-two-folders).
+Verify two starts before expiry, the first download and another restart.
+A matching basename at an independent path must remain available.
+The [Linux imports](../status.md#linux-deletion-expiry-and-overlapping-inbox-at-f20c4f99)
+and [320,000-row trial](../status.md#linux-package-history-and-imports-at-f20c4f99)
+passed. Repeat on Windows with 4,096 MiB and the original deadline.
+
 For `edbe2024` compare the [first NTFS scan timeout](../status.md#first-ntfs-run-at-01d41985)
 and the [missing original read](../status.md#second-ntfs-run-at-01d41985)
 with one full guest run. Keep the 180-second worker limit and record
@@ -20,7 +29,7 @@ on both corrected x64 packages. On NTFS, verify the live handle and
 the second immediate file rename before the next album inventory.
 
 Repeat the [two failed Windows renames](../status.md#native-windows-checks-at-635d0c64)
-with `edbe2024`. Include the [periodic mirror](../../tools/rust-qa/prototype/README.md#same-folder-renames-without-a-notification)
+with `f20c4f99`. Include the [periodic mirror](../../tools/rust-qa/prototype/README.md#same-folder-renames-without-a-notification)
 and verify the original file and parent in the library test. Compare
 the 257th photo on NTFS and Linux. Report every direct folder refusal
 independently of the subsequent synthetic comparison.
@@ -31,7 +40,7 @@ Verify both rows before and after the second refusal, then retry with
 a different name in the original watcher.
 
 Use `49860d2b` to reproduce the [whole-library and rename failures](../../tools/rust-qa/prototype/README.md#large-album-histories-and-local-renames).
-Repeat on `edbe2024` with 100,001 excluded mappings in a single
+Repeat on `f20c4f99` with 100,001 excluded mappings in a single
 album and 100,000 excluded files beside a renamed photo. Verify each
 original, the unrelated download, row IDs, occupied folder refusal,
 the new title and the live ownership record after a local rename.
@@ -47,7 +56,7 @@ and [Job Notebook](../../tools/rust-qa/desktop-consumer/README.md) with
 the replacement pair. Keep the Xwayland observations distinct from
 Windows taskbar and Wayland results.
 
-For `edbe2024`, repeat the [first import after a donor change](../../tools/rust-qa/prototype/shipping-handover/changed-donor.md#first-import-before-publication)
+For `f20c4f99`, repeat the [first import after a donor change](../../tools/rust-qa/prototype/shipping-handover/changed-donor.md#first-import-before-publication)
 and [both GNOME dialogs](../../tools/rust-qa/prototype/shipping-handover/gnome-changed-donor.md)
 in English and German. Check both registry writes and confirm that
 only the separately approved new destination starts a watcher. On both x64 platforms check the login history
@@ -55,35 +64,30 @@ after the new confirmation. Require the exact new selection and no
 previous login profile. Repeat after reopening on Windows. The
 `49418a6f` Linux control must reproduce the missing destination error.
 
-Use the [four packages at edbe2024](candidate-artifacts.md#ascii-path-comparison-at-edbe2024)
+Use the [four packages at f20c4f99](candidate-artifacts.md#cross-folder-deletions-at-f20c4f99)
 for the current run. The older examples below identify their own inputs.
 Keep the earlier results separate and use fresh profiles with the following
 substitutions for this revision.
 
-- On Windows x64, use the [edbe2024 workspace](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49235705351/artifacts/16727297773)
-  with SHA-256 `fa1f6c8e80a40d201c5fd5abcac2fe0771d1bccc7171a5a29b84b5087e5fd92c`.
+- On Windows x64, use the [f20c4f99 workspace](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49284649060/artifacts/16751108235)
+  with SHA-256 `1e0db187e25f4923ee3d66fad7cf85879b03027d4d158d175663b7276148624d`.
   Run the [five active history cases](../../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md),
   both conflict directions, the large album and file rename cases, both
   large NTFS imports, the three interrupted Save positions
   and both [guided imports with a changed donor](../../tools/rust-qa/prototype/shipping-handover/windows/repeat-import-changed-donor.md).
 - For the [two MSI upgrades](#repeat-the-private-msi-upgrade), use 0.1.4
-  and [0.2.2190](candidate-artifacts.md#windows-album-test-setup-at-01d41985)
-  in separate guests. Use the 0.2.2197 MSI and portable pair in each.
-  Match the full revision `edbe202430b4232cd4c49c5e3728d214f0820b07`,
-  ProductCode `{E7FAC3C6-B74F-58CD-AC36-4417E9F356E1}`, the eleven
+  and [0.2.2197](candidate-artifacts.md#ascii-path-comparison-at-edbe2024)
+  in separate guests. Use the 0.2.2209 MSI and portable pair in each.
+  Match the full revision `f20c4f99ec6b2361dfea179085f974b7c0ea2eac`,
+  ProductCode `{845D70E6-0347-579B-A443-81E5CA3EA03E}`, the eleven
   inventoried files and the separate event message DLL against the
-  original 0.2.2197 receipt. Use the [offline procedure](../../tools/rust-qa/prototype/msi/offline-msi.md#preparation-at-edbe2024)
-  for the independent installer build. The [0.2.2190 upgrade](../status.md#windows-msi-upgrade-from-022190-at-edbe2024)
-  and the [standalone upgrade](../status.md#windows-msi-upgrade-from-standalone-014-at-edbe2024)
-  passed with both live refusals and both repairs on separate guests.
+  original 0.2.2209 receipt. Use the [offline procedure](../../tools/rust-qa/prototype/msi/offline-msi.md)
+  for the independent installer build.
 - On Linux x64, keep `cf96c667` as the older bundle for rollback.
-  Set `newer_bundle` to the verified `edbe2024` Flatpak. Repeat the
+  Set `newer_bundle` to the verified `f20c4f99` Flatpak. Repeat the
   [combined Save and donor checks](#linux-x64-with-gnome), including
   the first transfer and the next writable start. Match the desktop,
-  worker and Job Notebook with their own build receipts. The
-  [six and ten session rollback checks](../status.md#installed-flatpak-rollback-and-portal-repair-at-edbe2024)
-  and [signed returns](../status.md#signed-linux-profile-returns-at-edbe2024)
-  passed with this package.
+  worker and Job Notebook with their own build receipts.
 
 Use `b38fec32` as the earlier album recovery control.
 On both x64 workers, [restore album membership during recovery](../../tools/rust-qa/prototype/README.md#restoring-membership-before-the-local-move).

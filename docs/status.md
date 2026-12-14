@@ -2,9 +2,14 @@
 
 ## Local candidate verification on 2026-12-13 and 2026-12-14
 
-The [cross-folder deletion check](#recent-deletions-across-configured-folders)
-found an early download at `edbe2024`. Rebuild all four packages
-and repeat the native comparisons with the corrected worker.
+The [current private packages](rust/candidate-artifacts.md#cross-folder-deletions-at-f20c4f99)
+use `f20c4f99`. All [four builds](#private-packages-at-f20c4f99) passed.
+Linux x64 passed the [cross-folder deletion check](#linux-deletion-expiry-and-overlapping-inbox-at-f20c4f99),
+[large imports](#linux-package-history-and-imports-at-f20c4f99)
+and [upload queues](#linux-queues-and-monitored-edits-at-f20c4f99).
+Complete the [remaining native trials](rust/candidate-checks.md) on this revision.
+The [signed comparison](#gnome-large-folders-and-account-comparisons-at-edbe2024)
+confirmed early downloads in the previous package.
 
 The [previous private packages](rust/candidate-artifacts.md#ascii-path-comparison-at-edbe2024)
 use `edbe2024`. All [four builds](#private-packages-at-edbe2024) passed.
@@ -11005,6 +11010,79 @@ The six native NTFS imports remain open.
 | `account-tombstones-fix-01/result.json` | `363c46504e597bd985af8e8a3885c8a4ce6170b13b1e6c242b4fd0d74cb3c503` |
 | `account-tombstones-fix-02/result.json` | `44bc30fb35a92f0b958dfa087c1b61d2f71425ff8a6eac06685c65db72399c15` |
 | `overlap-tombstone-package-01/result.json` | `6a44c4c3f75e188c1ffed6d32dbbb54fbe0797423218901ab90cea23ae8e41bf` |
+
+### Linux package history and imports at f20c4f99
+
+The packaged x64 worker preserved the history and row IDs with 16,
+99,999, 100,001 and 320,000 mappings. For the 259,747,840-byte
+database the first scan, download and restart took 16.857, 22.028
+and 15.526 seconds including startup and result collection. The
+10,000 excluded remote IDs produced one failure in the archived
+control at `a83ecf87`. The current worker downloaded one original
+and none on restart. The five guard cases passed, including a filter
+change with 100,001 excluded rows.
+
+A second 320,000-row trial preserved the 292,028,416-byte donor and
+its 8,272-byte WAL. The import retained the original row identities
+and the next upload used row 320001. The five archived states opened
+in default, custom and manual mode. Each mode refused a missing index.
+For both the standalone database and committed WAL, the 134,397,952-byte
+import uploaded the replacement once at exactly 120 seconds and once
+in the independent trial one tick later. Neither repeated on restart.
+
+The 257-photo album moves and both rename conflicts passed. The
+periodic mirror retained row 257 and reported 258 unchanged files
+on restart. The separate file suite passed all 16 cases, including
+the remote name controls and the connection deadline.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `active-history-01.sha256` | `9f68dfb216a80f35a49cd2d424dd7ca4a44212a3ccf271d9e80d6f6a04e8d4f8` |
+| `imported-history-01.sha256` | `01c9a8fa6b9b18f08883de244bf5ef41cc8f5d57f5b061ae124bf7ac1e4bc487` |
+| `indexed-album-01/evidence.sha256` | `58f6a39f469e720a362c770744ca58261c2717e306e63cd06bcfec66b3f2715d` |
+| `large-cold-01/evidence.sha256` | `04f291fecd5fe786815a0d54c643814405570780238eefa25bcf1c6778e4693c` |
+| `large-rename-01/evidence.sha256` | `a02d4af971a0aede60e5a94f53e03ec7e2e41ceaef1b14dc6b90d53336e797be` |
+| `filtered-move-01/evidence.sha256` | `49c0a45ac8e58335a288bc318e80f0bb76d13149c7d66bc00ee65e20c3c31949` |
+| `files-01/evidence.sha256` | `0553b90eef9ffc1675099c9269e4bcff9afd1c203ce1478922bcba43d7afe14e` |
+
+### Linux queues and monitored edits at f20c4f99
+
+Both upload orders produced the same counts with the x64 package
+and signed 3.0.4. Reopening kept 27 mappings after a queued edit
+and three after editing a selected batch, with zero repeated transfers.
+Both overlapping source orders posted three originals on the first
+run and none on the second. The partial batch following a full batch
+waited 16.019 seconds in Rust and 16.950 seconds in the reference for
+a configured 16-second interval. Both reopened five mappings.
+
+The direct and recursive edit comparisons at 256 and 1,024 subfolders
+kept five rows before restart and six after the next edit in both
+workers. The Unicode exclusion check reopened both allowed files.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `worker-queue-01/evidence.sha256` | `b53d0cfe123e9bec18ca870895975de38c2ee0607f94448ea1c5e847b53990b0` |
+| `worker-inplace-01.sha256` | `57e639977950fb861adc1372a8495c1281fbccc9b177f085cc6744bbca35d26a` |
+
+### Private packages at f20c4f99
+
+The [20 input archives](rust/candidate-f20c4f99.sha256) matched Actions.
+The packaged font comparison, four notice inventories and eight Cargo
+lists passed. The reports reproduced the 39 duplicate warnings across
+14 names. The notice comparisons do not resolve redistribution or SPDX
+decisions. An independent build of the x64 process guard matched the
+embedded MSI bytes. Host checks accepted the upgrade inputs from
+0.2.2197 and 0.1.4 to 0.2.2209. The two guest upgrades remain open.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `package-fonts-01.json` | `303adf39de1bb7d783066ef20d5ecdb321b5e31f6acb8f93a5d02a7bf678c7f2` |
+| `notice-files-01.json` | `d7b58f48706bbfdae115eee901a1bc331b3de17d954ac0636fbb665bba6026a3` |
+| `notice-reference-01/index.json` | `8f31cdc12cf0fb964e8ad0edb368c784919f0f634258593d4e6d8c5ab7abaacb` |
+| `notice-reference-01/matches.json` | `45b4209c56d62736ef137dbccc99b1616b5e1c746af30ef3d66db76df1e87aa1` |
+| `deny-repeat/evidence.sha256` | `3c1b7188f29ab74ad2463e788153941327fedc1c3fca7ace7da521553312dee5` |
+| `guard-relink-01/process-guard.dll` | `4eae4154cf01481a9766a5321586518693f133ecf2b3701dc359f282aa3200fe` |
+| `msi-pair-01.json` | `dc3eac5224a1ce7aa2d8afb6e36b34971afa735b606494b04c789c0f3e345102` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

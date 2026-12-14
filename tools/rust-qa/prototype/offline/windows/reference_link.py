@@ -9,7 +9,7 @@ import sys
 import tempfile
 
 CONTROL = '589014bd62d2fed1c67958b826e7429aeced0bf1'
-CANDIDATE = 'edbe202430b4232cd4c49c5e3728d214f0820b07'
+CANDIDATE = 'f20c4f99ec6b2361dfea179085f974b7c0ea2eac'
 TARGET = 'x86_64-pc-windows-msvc'
 LINKER = '9f3aa9de13df67e33628e552f0560d72923b45d7c9f81f9f3cd2b8191f3c8e62'
 BINARIES = {'worker': 'immich-folder-watch-worker.exe', 'desktop': 'immich-folder-watch.exe'}
@@ -19,25 +19,25 @@ IMAGES = {
         'desktop': '9c31f2f63b5fc31d95afa62ac4980f6e78d397708130a1bbbfcbb7014183fff9',
     },
     CANDIDATE: {
-        'worker': '194610b46d7fa30931ff58d97fa21f199f7aa537936566e0633299a300bad01a',
-        'desktop': 'fbce774a34b037b11ef289de87879247651bc4f102c91049e33da806a7aead63',
+        'worker': 'd1df0c8c4daef735d3001b114ca6da590062e004e092ca9b1470f350ae913fca',
+        'desktop': 'da43af7a7b80ceb8358e6c587d6d428318dca9361ebf243bbea2a8941e247896',
     },
 }
 RECEIPTS = {
-    'worker': '860e9b046d8da23de08be74bffb8b43622f46fdb7f6f24574ad60e2aa66bab5d',
-    'desktop': 'afe31b2dcdc0aaa3cdb7e349cece6d8573fd9f0c142144581f2f24ab894fa866',
+    'worker': 'c3977fc7c3a28dbb3bd66d55c840a024c55999d0e9cd2ac1cd03526a30307acb',
+    'desktop': 'c60efbf25453d4e404e20dbe6b73ce8d7398ba8a4380b6c8f0a9886502d14282',
 }
 RECEIPT_CONTENTS = {
-    'worker': '5d0ede08b53b551be148f69d484e575202e0b7c37fee57f7dbe396af148ba556',
-    'desktop': '758e5dd3cff44f210b7ffaff7357f8409c44f3321feffa5e260ea8ac51759b22',
+    'worker': '68fa94c2899ded3b5195fe858887635e7bf12f120507eddb3bc8b8ed4c4ceffa',
+    'desktop': '4dd92f9a8ea9b96fc5ea4f2044193d09004935ee09e622de9e28d1619c406481',
 }
 SOURCE = {
-    'run': 49235706885,
-    'compilerArtifactId': 16727567931,
-    'compilerArchiveSha256': '2d42b197d9646523db35a1de1e7b9159bef379f4aed96eb1434ad380d8ea8466',
-    'payloadArtifactId': 16727819724,
-    'payloadArchiveSha256': '844862fd876da9c787b796d3071487927ebcbcfea620bc9d148ae8e059011ad4',
-    'packageSha256': 'd918586514e710590d6d83719b2814f551db923eb70b815c1dd0a0b8eb2a2075',
+    'run': 49284650505,
+    'compilerArtifactId': 16751810103,
+    'compilerArchiveSha256': 'c69f5849c3287737ffc8e858f3e64034635eba5b84bb6b009f1a0a8fee4720b6',
+    'payloadArtifactId': 16751835445,
+    'payloadArchiveSha256': '88741cf36f07d7097135ee1fb82188e5cd3d8c4d8917aaf02a097573db60a389',
+    'packageSha256': '37a2c7f60e429590c521406aaa6245c6ae6ad42871e11fa67760e8f2eb66de85',
 }
 
 

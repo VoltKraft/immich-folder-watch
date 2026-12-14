@@ -1,5 +1,24 @@
 # Private Rust candidate artifacts
 
+## Cross-folder deletions at `f20c4f99`
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49284650505)
+and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49284655681)
+passed at `f20c4f99ec6b2361dfea179085f974b7c0ea2eac`. All [20 original archives](candidate-f20c4f99.sha256)
+matched Actions. The x64 MSI ProductCode is `{845D70E6-0347-579B-A443-81E5CA3EA03E}`.
+Record the [three scan times](../../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md#active-source-history-after-a-filter-change)
+and the [offline edit](../../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md#observe-ntfs-names)
+with this pair. Check [recent deletions](../../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md#recent-deletions-across-two-folders)
+in both folder orders.
+
+| Private package | SHA-256 |
+| --- | --- |
+| Windows x64 portable ZIP | `37a2c7f60e429590c521406aaa6245c6ae6ad42871e11fa67760e8f2eb66de85` |
+| Windows x64 MSI 0.2.2209 | `b2d79a9e682eb2915e45551d81fb2dbf38d4089365841a51be5f52d49afa07e7` |
+| Windows ARM64 MSI 0.2.2209 (experimental) | `a12fc37ff3aa954146e81ba21a3134b1c05f52bafbaf5ead80e17701914eba82` |
+| Linux x64 Flatpak | `d03a310b3f60cae4264a4ad147beb70555cf9ad8a6d49aec0e111ad0252d489b` |
+| Linux ARM64 Flatpak (experimental) | `54b6bcad4f5f48de6b9ca805226aad613c3bc93b41c0580a2bc4689730da3443` |
+
 ## ASCII path comparison at `edbe2024`
 
 The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49235706885)

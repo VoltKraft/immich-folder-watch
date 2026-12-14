@@ -19,8 +19,8 @@ establish that the Rust release package built successfully.
 
 | Experimental target | Required build | Rust release evidence |
 | --- | --- | --- |
-| Windows ARM64 | ARM64 MSI | [Private build](candidate-artifacts.md#ascii-path-comparison-at-edbe2024) passed at `edbe2024` |
-| Linux ARM64 | aarch64 Flatpak | [Private build](candidate-artifacts.md#ascii-path-comparison-at-edbe2024) passed at `edbe2024` |
+| Windows ARM64 | ARM64 MSI | [Private build](candidate-artifacts.md#cross-folder-deletions-at-f20c4f99) passed at `f20c4f99` |
+| Linux ARM64 | aarch64 Flatpak | [Private build](candidate-artifacts.md#cross-folder-deletions-at-f20c4f99) passed at `f20c4f99` |
 
 Keep ARM64 test failures, unavailable environments and untested behavior
 visible as diagnostics. They do not block release on their own. Never
@@ -29,6 +29,13 @@ native acceptance. The [Windows ARM64 observations](#deferred-windows-arm64-test
 remain available for follow-up.
 
 ## Candidate build evidence
+
+At `f20c4f99`, [both MSI and both Flatpak builds](candidate-artifacts.md#cross-folder-deletions-at-f20c4f99)
+passed. The x64 MSI version is 0.2.2209. The [previous package](../status.md#gnome-large-folders-and-account-comparisons-at-edbe2024)
+recreated a recently deleted file from a second folder while its
+deletion mark was still live. The [Linux x64 package](../status.md#linux-deletion-expiry-and-overlapping-inbox-at-f20c4f99)
+passed six imports and 16 cleanup scans. Keep the [remaining native
+trials](candidate-checks.md) open.
 
 At `edbe2024`, [both MSI and both Flatpak builds](candidate-artifacts.md#ascii-path-comparison-at-edbe2024)
 passed. The x64 MSI version is 0.2.2197. Linux x64 passed the
