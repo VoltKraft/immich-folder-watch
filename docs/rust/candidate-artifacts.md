@@ -1,5 +1,27 @@
 # Private Rust candidate artifacts
 
+## X11 remap at `00ef48f4`
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49368723206)
+and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49368716860)
+passed at `00ef48f4fca976135323ff8f360a69aab3244cb1`. All [20 original archives](candidate-00ef48f4.sha256)
+matched Actions. The x64 MSI ProductCode is `{B79E051B-0BA9-51A0-A240-6FD75EC3A70F}`.
+Repeat the [installed Xwayland comparison](../../tools/rust-qa/performance/product/README.md)
+with the same eleven limits on the idle host. Record the [three scan times](../../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md#active-source-history-after-a-filter-change)
+and the [offline edit](../../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md#observe-ntfs-names)
+with this pair. Check [recent deletions](../../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md#recent-deletions-across-two-folders)
+in both folder orders. Repeat the [live replacement checks](../../tools/rust-qa/prototype/README.md#replacement-during-the-deletion-interval)
+through expiry. Include the [intervening startup](../../tools/rust-qa/prototype/selection_gap.py)
+after importing the edited Summer photo before accepting the worker.
+
+| Private package | SHA-256 |
+| --- | --- |
+| Windows x64 portable ZIP | `887aa3965b51d39ba037f4ef0d24c23e38bfba9b879b4ee443a2c51f5827a018` |
+| Windows x64 MSI 0.2.2237 | `3b4b82c61676891d4f08134b38aa8b1ed4d2916e8d33c0ad485257f6a4b02d67` |
+| Windows ARM64 MSI 0.2.2237 (experimental) | `c55ccbef761c348db257ae7a5e50cc01a8a28f864b75746682c4c81dd75727c1` |
+| Linux x64 Flatpak | `3ec6371048fd0080380035f2abd10755313c4f9f73458564f33622b985d8dbbc` |
+| Linux ARM64 Flatpak (experimental) | `67eb7380c58e40a7abfb6d5b1877361619486beb4827fca7329ffd05d6846772` |
+
 ## Vacant excluded names at `567c8472`
 
 The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49343428738)

@@ -5,11 +5,10 @@
 Both [installed comparisons](#installed-close-latency-at-567c8472)
 rejected `567c8472` for slow Close during scans. The
 [X11 correction](#x11-visibility-after-tray-open) passed local development
-checks. The [private MSI](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49368723206),
-[Flatpak](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49368716860)
-and [Windows workspace](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49368693681)
-runs target `00ef48f4`. Repeat the installed comparison on an idle host
-before scheduling more local Windows guests.
+checks. All [four private packages](rust/candidate-artifacts.md#x11-remap-at-00ef48f4)
+built at `00ef48f4`. All 20 original archives matched. Repeat the
+installed comparison on an idle host before scheduling the
+[local Windows trials](rust/candidate-checks.md).
 
 The [vacant filename check](#vacant-excluded-name-at-f69ded14)
 rejected `f69ded14`. The corrected development worker passed both
@@ -12586,6 +12585,41 @@ The installed timing, native switches and Windows checks remain open.
 | `active-guards-01/large-filter.json` | `73820eeca36314f994680ba1055b66f0d0eb8dfa51fbafe32c7ad9820303cb1a` |
 | `helper-proposal-01/changes.patch` | `0fe71791c63e74103ea316a05aaaa4be1402551d05b19ab08d58876638c467c3` |
 | `helper-proposal-01/host-tests.log` | `d2bdb99e27dd8b958d1d8a6df04e4992a32a2627b981aa865b8bd0e282e8e291` |
+
+### Private packages at 00ef48f4
+
+The [two MSI and two Flatpak builds](rust/candidate-artifacts.md#x11-remap-at-00ef48f4)
+and both hosted GNOME runs passed. All 20 original archives matched.
+Use MSI 0.2.2237 with separate 0.1.4 and 0.2.2231 controls on the local
+Windows x64 VM. Both experimental ARM64 build requirements passed.
+
+The embedded editor fonts, four notice inventories, eight Cargo lists and
+the rebuilt x64 MSI process check matched their inputs. Retain all 39
+duplicate warnings across 14 names and the 271 open Cargo SPDX conclusions.
+The replay, reference link, MSI pair and NTFS host suites passed 59 tests.
+The Windows desktop harness ran 186 tests with one skip and the handover
+suite passed 76. These checks cover test inputs and host behavior.
+The new Windows runtime trials remain open.
+
+On Linux x64 the packaged worker passed 32 intervening starts and eight
+whole-library cases. The portable editor closed normally on all 24 cycles
+and handled twelve rapid closes. The remaining 20 GNOME trials on the
+earlier `567c8472` package passed, including large upload folders, the
+filtered mirror and both changes to the saved scan revision.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `archives.sha256` | `b361860523edee229f3b74ec7274a9c4a2517a8e040ce55d80b004819ac45a96` |
+| `ntfs-inputs-01.json` | `50dce6f81b1965d2edebe97cc8277cf9fc375e30387c4088af12138fc1f75b52` |
+| `host-helper-01/flatpak-upgrade-compiler.json` | `7f25f7385fe9b3095ecadc87ed4b1339c5d4c004d818d88e52e1b69307e47719` |
+| `gap-source-01/result.json` | `8033b7f8ba1d32a8417c86d01e022d3d21e84517707bd26f40e72732f70de053` |
+| `ntfs-gap-01/result.json` | `a92dc5c01d14959af3eaed86237713e53ff814f327f27e2630f7f6885b82dc6c` |
+| `portable-close-01/result.json` | `1b2857a17a5c182aebd1d8643aa088f9d7f3428e2c7eb92e055852631861ebcd` |
+| `package-fonts-01.json` | `b7e8390d5b246d9c10e347e43fe17148d0d4cb093d98cc707f5243d47e4347a9` |
+| `notice-files-01.json` | `d6d1ae64799b2138c97fc557eeda6444e8136a55930bebae42b409003ae51d3c` |
+| `notice-reference-01/matches.json` | `a39af1f7a63fe2cc96fa835a6d5874b453dbb71844e414de913e0ae6e3cd417e` |
+| `deny-repeat/evidence.sha256` | `3c1b7188f29ab74ad2463e788153941327fedc1c3fca7ace7da521553312dee5` |
+| `guard-relink-01/process-guard.dll` | `4eae4154cf01481a9766a5321586518693f133ecf2b3701dc359f282aa3200fe` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

@@ -19,8 +19,8 @@ establish that the Rust release package built successfully.
 
 | Experimental target | Required build | Rust release evidence |
 | --- | --- | --- |
-| Windows ARM64 | ARM64 MSI | [Private build](candidate-artifacts.md#vacant-excluded-names-at-567c8472) passed at `567c8472` |
-| Linux ARM64 | aarch64 Flatpak | [Private build](candidate-artifacts.md#vacant-excluded-names-at-567c8472) passed at `567c8472` |
+| Windows ARM64 | ARM64 MSI | [Private build](candidate-artifacts.md#x11-remap-at-00ef48f4) passed at `00ef48f4` |
+| Linux ARM64 | aarch64 Flatpak | [Private build](candidate-artifacts.md#x11-remap-at-00ef48f4) passed at `00ef48f4` |
 
 Keep ARM64 test failures, unavailable environments and untested behavior
 visible as diagnostics. They do not block release on their own. Never
@@ -29,6 +29,12 @@ native acceptance. The [Windows ARM64 observations](#deferred-windows-arm64-test
 remain available for follow-up.
 
 ## Candidate build evidence
+
+At `00ef48f4`, [both MSI and both Flatpak builds](candidate-artifacts.md#x11-remap-at-00ef48f4)
+passed. The x64 MSI version is 0.2.2237. Both hosted GNOME runs
+passed. Repeat the [installed comparison](../status.md#installed-close-latency-at-567c8472)
+and the [native x64 trials](candidate-checks.md) on this revision.
+The earlier NTFS result applies to `567c8472` only.
 
 At `567c8472`, [both MSI and both Flatpak builds](candidate-artifacts.md#vacant-excluded-names-at-567c8472)
 passed. The x64 MSI version is 0.2.2231. The [previous package](../status.md#vacant-excluded-name-at-f69ded14)
