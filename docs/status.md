@@ -7,8 +7,8 @@ use `a83ecf87`. They correct the [login history query](#first-login-history-at-4
 after an interrupted first import. The Linux x64 package passed the
 [import and recovery checks](#native-linux-imports-and-private-builds-at-a83ecf87)
 and the [large histories and power interruptions](#large-histories-and-cold-starts-at-a83ecf87).
-The [earlier Windows comparison](#native-windows-guided-imports-at-49418a6f)
-does not cover the new login query.
+The [local Windows guest and installed GNOME Flatpak](#windows-login-history-and-installed-flatpak-at-a83ecf87)
+passed the guided login history and installed update checks respectively.
 See the [current acceptance record](rust/acceptance.md#candidate-build-evidence)
 for outstanding work. The chronological record below keeps older results
 with the packages on which they ran.
@@ -8185,6 +8185,36 @@ failed, while the Windows job passed. The Linux result remains open.
 | `notifications-01.sha256` | `7d2b20e0ca347606c548c5cba20496b629744570fb945dfbb32d84af5084d201` |
 | `flatpak-writer-stock-01/result.json` | `a0a45cd5ef44b4a8a368243e45eaf10807a5e55c977415bb0244f5b07d7fd0e8` |
 | `flatpak-writer-flock-01/result.json` | `14ab0ca000025af37f26589583bcffae5c591eb81d22d8475f6e503e33d9876b` |
+
+### Windows login history and installed Flatpak at a83ecf87
+
+A fresh encrypted local NTFS guest ran the
+[guided import with both login queries](../tools/rust-qa/prototype/shipping-handover/windows/repeat-import-changed-donor.md)
+as the standard user with 3,072 MiB of RAM. After approval and on
+reopen the worker returned the exact current path and selection and
+`previous: null`. The preserved first copy stayed inactive. The final
+scan reported one unchanged file. The later import recorded four,
+three and four mappings. All four were unchanged on reopen. Neither
+final scan uploaded, downloaded or failed. The private comparison
+also passed the 100,000 and 100,001 entry inventory boundary against
+`87319f0b`. The host verifier accepted the login cleanup, inventory,
+normal shutdown, key destruction and removal of the disk and scratch
+directory.
+
+All eleven [private Flatpak checks](../tools/rust-qa/prototype/flatpak/README.md)
+passed on GNOME. The first transfer ran against isolated Immich 3.4.2.
+The update and rollback used six sessions, and the variant with a
+deletion used ten and retained its tombstone. Both upload-all and sync
+retained the mapped path after an ordinary and interrupted Save.
+The host rechecked all 22 input and result hashes.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-repeat-01/installation.json` | `4b194ba837b50b2fdb9f62b31669b4fc60fc7974eeb4c2dca12331192360e2de` |
+| `win-repeat-01/result.json` | `f43f824135c89e6a4daeb3d77ff94358c41a6407ab063bb8081a098fbeabc160` |
+| `win-repeat-01/large-sync-inventory-current.json` | `84519d74d77d3ffab1a86597ba612f4da1022414b5529608fe0b2a2107bf3bcf` |
+| `win-repeat-01/large-sync-inventory-previous.json` | `a5690f0eb4205f95ce6465c982e7d2cd7b965f04126a6beeb66813afc605635d` |
+| `flatpak-01.sha256` | `c6fec3c5af713da8f08976739727629068b11decd299a9f1c6fc9fa377454f07` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

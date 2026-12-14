@@ -34,16 +34,18 @@ At `a83ecf87`, [all four packages](candidate-artifacts.md#first-login-history-at
 built after the [login history correction](../status.md#first-login-history-at-49418a6f).
 The Linux x64 package passed six first import cases, twenty successor
 cases and eight registration checks. The [Windows host tests](../status.md#windows-login-history-check-at-a83ecf87)
-passed. Native Windows verification, further Linux checks, resource
-budgets and independent acceptance remain open.
+passed. The [native Windows login checks and eleven Flatpak cases](../status.md#windows-login-history-and-installed-flatpak-at-a83ecf87)
+and [hosted reconstructions](../status.md#reconstruction-and-wayland-checks-at-a83ecf87)
+also passed. Remaining Windows and Linux cases, independent offline
+guest builds, resource budgets and formal acceptance are open.
 
 The [first import fix](../status.md#unpublished-first-import-at-9153d990)
 at `49418a6f` passed [all 26 worker cases and eight GNOME dialogs](../status.md#first-import-dialogs-at-49418a6f).
 All [four private packages](candidate-artifacts.md#first-import-before-publication-at-49418a6f)
 built successfully. The [Windows observer tests](../status.md#windows-first-import-comparison-at-49418a6f)
-passed. Native Windows verification, remaining Linux checks, resource
-budgets and formal review are open. Keep the earlier results with their
-original builds.
+and [Windows guided imports](../status.md#native-windows-guided-imports-at-49418a6f)
+passed. This build still returned a login history error when all prior
+copies were inactive.
 
 The worker at `9153d990` corrects a [missed edit during album recovery](../status.md#restored-album-membership-and-an-in-place-edit-at-b38fec32).
 All [four builds](candidate-artifacts.md#local-edits-during-album-recovery-at-9153d990),
