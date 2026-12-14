@@ -1,6 +1,6 @@
 {
   "allCompilerTreesSha256": "412114dcbf38c8da79cb63dfa5734d0fe7495dad95e908bda751cb954bdd1bad",
-  "inventorySha256": "d968b3a5d5408662079a9b9f7e24f1b600f17a53cce675f36d977fb7e6e15c6b",
+  "inventorySha256": "41bda19222f6e779b8d2652201bd6423debfef50db18ec93a1e20f296b16c187",
   "lockSha256": "ff44785e595316c7182d7a020b5904f632c67fa0ac0e8d5d239c684794c00793",
   "registryLockCount": 472,
   "summary": {
@@ -72,7 +72,7 @@
     "protocols": 101,
     "registryPackages": 348,
     "shaders": 16,
-    "sourceAttributionBlocks": 1251,
+    "sourceAttributionBlocks": 1252,
     "sourceAttributionFiles": 2020,
     "supplementalNoticeFiles": 40
   },

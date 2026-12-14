@@ -90,6 +90,39 @@ class Controls(unittest.TestCase):
             with self.subTest(data=data), self.assertRaises(ValueError):
                 credit(data)
 
+    def test_pinned_readme_paragraph_retains_both_ranges_and_requires_the_original(self):
+        prefix = "zbus-lockstep-0.5.2"
+        block = b"Example acknowledgement\r\n"
+        data = block + b"\n## License\nMIT\n"
+        archive = self.directory / (prefix + ".crate")
+        with tarfile.open(archive, "w:gz") as source:
+            member = tarfile.TarInfo(prefix + "/README.md")
+            member.size = len(data)
+            source.addfile(member, io.BytesIO(data))
+        digest = sbom.sha(archive.read_bytes())
+        credit, = source_notices.blocks(data, [(0, len(block))])
+        terms, = source_notices.ranges(data, ".md")
+
+        def retain(**changes):
+            row = dict(name="zbus-lockstep", version="0.5.2", notices={}, compilerTree={}, archiveSha256=digest)
+            source_notices.inspect_package(row, [self.directory])
+            row.update(changes)
+            source_notices.retain_zbus_acknowledgement(dict(packages=[row]), [self.directory])
+            return notices.crate_members(prefix, digest, {}, [self.directory], row["sourceAttributions"])
+
+        with patch.multiple(source_notices, ZBUS_CRATE=digest, ZBUS_README=sbom.sha(data),
+                            ZBUS_CREDIT=credit, ZBUS_TERMS=terms):
+            self.assertEqual(retain(), {"source-notices/" + credit["sha256"] + ".txt": block,
+                                        "source-notices/" + terms["sha256"] + ".txt": data[len(block)+1:]})
+            for change in (dict(name="other"), dict(version="1"), dict(archiveSha256="a"*64),
+                           dict(compilerTree=dict(transformations=["changed"])), dict(sourceAttributions={})):
+                with self.subTest(change=change), self.assertRaises(ValueError):
+                    retain(**change)
+            with patch.object(source_notices, "ZBUS_CREDIT", dict(credit, start=1)), self.assertRaises(ValueError):
+                retain()
+            with self.assertRaisesRegex(ValueError, "standalone comments"):
+                source_notices.add_credits(data, [], dict(sha256=sbom.sha(data), ranges=[credit]))
+
     def test_reuse_files_retain_the_original_path_and_line_endings(self):
         dep5 = b"Files: *\r\nCopyright: Example\r\nLicense: MIT\r\n"
         files = {".reuse/dep5": dep5, "nested/REUSE.toml": b"version = 1\n"}

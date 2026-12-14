@@ -271,8 +271,9 @@ def inventory(rows, vendor, staged, text):
                if Path(f["path"]).suffix not in {".ttf", ".otf"}},
             **text["noticeFiles"], FIAT_AUTHORS: FIAT_AUTHORS_SHA256,
             **{path: digest for *_, notices in UPSTREAM_NOTICES.values() for path, digest in notices.items()}}}
-    source_notices.complete_inventory(record, [vendor.parent.parent / "cache" / vendor.name],
-                                      read(Path(__file__).with_name("source-credits.json")))
+    archives = [vendor.parent.parent / "cache" / vendor.name]
+    source_notices.complete_inventory(record, archives, read(Path(__file__).with_name("source-credits.json")))
+    source_notices.retain_zbus_acknowledgement(record, archives)
     adapter = next(row for row in rows if "registryCorrection" in row)
     for change in adapter["compilerTree"]["transformations"]:
         name = change["path"]

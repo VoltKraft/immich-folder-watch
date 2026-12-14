@@ -252,6 +252,38 @@ def complete_inventory(inventory, directories, credits=None):
     return inventory
 
 
+ZBUS_CRATE = "6998de05217a084b7578728a9443d04ea4cd80f2a0839b8d78770b76ccd45863"
+ZBUS_README = "21ef5a9e6e9381577ae6308268332b9cdaf8350fa9ac1b606f23b63622f134b1"
+ZBUS_CREDIT = dict(start=3471, bytes=128, sha256="4d14bbd93697a0ce05dc70fe45e4e9e7a6b53ef1d7550c8c902a056648655873")
+ZBUS_TERMS = dict(start=3600, bytes=16, sha256="579f07a4267021af0812b4c5cd898ed6cf2cd36d826aef049341a7a09240eeaf")
+
+
+def retain_zbus_acknowledgement(inventory, directories):
+    """Include the reviewed README paragraph without treating arbitrary prose as a source comment."""
+    owners = [row for row in inventory["packages"] if row["name"] == "zbus-lockstep"]
+    if len(owners) != 1:
+        raise ValueError("Expected one zbus-lockstep package")
+    row = owners[0]
+    previous = {"README.md": dict(sha256=ZBUS_README, ranges=[ZBUS_TERMS])}
+    if (row["version"] != "0.5.2" or row["archiveSha256"] != ZBUS_CRATE or row.get("reconstructedSource")
+            or row["compilerTree"].get("transformations") or row.get("sourceAttributions") != previous):
+        raise ValueError("Changed zbus-lockstep acknowledgement inputs")
+    updated = dict(sha256=ZBUS_README, ranges=[ZBUS_CREDIT, ZBUS_TERMS])
+    prefix = "zbus-lockstep-0.5.2"
+    found = False
+    with original(prefix, ZBUS_CRATE, directories) as archive:
+        for item in archive:
+            if item.name != prefix + "/README.md":
+                continue
+            if found or not item.isfile() or item.size > 64 * 1024:
+                raise ValueError("Unexpected zbus-lockstep README")
+            excerpt_members(updated, archive.extractfile(item).read())
+            found = True
+    if not found:
+        raise ValueError("Missing zbus-lockstep README")
+    row["sourceAttributions"]["README.md"] = updated
+
+
 def qualified(inventory, supplemental=None):
     """A historical native receipt remains immutable. Authenticate its supplemental review separately."""
     if inventory.get("sourceNoticeFormat") == 2:

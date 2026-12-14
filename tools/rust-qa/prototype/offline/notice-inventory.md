@@ -97,6 +97,31 @@ to `openCargo[key].manifestRowSha256[target]`. This traces recorded
 changes to a packaged manifest. Rebuilding the compiler inputs is a
 separate check.
 
+## Check the zbus-lockstep README acknowledgement
+
+The verifier selects the expected outcome from the candidate commit's
+[combined review](../../combined-profile/review.json). It reads the
+original `zbus-lockstep 0.5.2` crate from the authenticated source TAR.
+The [source history](../../../../docs/rust/cargo-source-history-1782c07f.md#history-of-zbus-lockstep)
+identifies Tait Hoyem and the upstream project. Keep the historical
+grant open for review.
+
+* The six earlier inventory fingerprints from `de3531ce` through
+  `01d41985` require the 128-byte acknowledgement to be absent on all
+  four targets. The verifier reports this on standard error and keeps
+  the historical JSON unchanged. The two Linux targets must still
+  contain the 16 bytes at offset 3600.
+* For inventory `41bda19222f6e779b8d2652201bd6423debfef50db18ec93a1e20f296b16c187`,
+  each Linux package must retain both README ranges. Check the original
+  128 bytes at offset 3471 against the single member under
+  `source-notices/` and its Cargo owner. The Windows builds omit the
+  crate and the paragraph. Each target records the result under
+  `zbusAcknowledgement`. The two Linux targets must report
+  `packaged: true`, the two Windows targets `packaged: false`.
+
+The separate index of source comments stays unchanged. Use the
+[Cargo review ledger](cargo-review-ledger.md) for per-program evidence.
+
 The [earlier review](../../../../docs/rust/notices-review-8eb2be54.md)
 explains the open conclusions. This comparison checks the evidence
 present in the packages. Additional checks include the

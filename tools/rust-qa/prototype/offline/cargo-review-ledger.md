@@ -78,3 +78,29 @@ checks the slice against all members of each notice ZIP and saves it
 unchanged alongside the ledger. The existing packaged 16-byte range
 starts at 3600. The ledger records this additional evidence separately
 from the 2,744 packaged ranges in 2,020 source files.
+
+## Compare a later package with the acknowledgement
+
+The default control above stays pinned to its original worksheet.
+For another historical control with the same build inputs, supply
+its own revision and verified worksheet digest. The export checks
+the expected absence before writing a separate QA excerpt.
+For a candidate with the [reviewed README change](notice-inventory.md#check-the-zbus-lockstep-readme-acknowledgement),
+use its own verified archives and recorded file-review SHA-256.
+Supply the full candidate commit as `revision`, its local area as
+`area`, the completed report as `worksheet` and its expected digest
+as `digest`. Use a new private output directory.
+
+```bash
+out=$(mktemp -d "$area/checks/cargo-review-ledger-XXXXXXXX")
+python3 -IB tools/rust-qa/prototype/offline/cargo_review_ledger.py \
+  --revision "$revision" --worksheet-sha256 "$digest" \
+  "$area/verified.json" "$worksheet" "$out/candidate"
+sha256sum "$out/candidate/"*
+```
+
+Check `targets[target].zbusAcknowledgement` against the matching
+inventory. The original slice must appear once in each Linux notice
+ZIP with the exact source location. Windows must omit it. In this
+case the ledger leaves `qaOnlySupplement` null and writes only JSON
+and TSV. The source credit does not resolve a Cargo conclusion.

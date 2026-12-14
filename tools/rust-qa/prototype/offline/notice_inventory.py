@@ -164,6 +164,73 @@ def credit_digest(credits):
     return sha((json.dumps(credits, sort_keys=True, indent=2) + '\n').encode())
 
 
+ZBUS = 'zbus-lockstep v0.5.2'
+ZBUS_CRATE = '6998de05217a084b7578728a9443d04ea4cd80f2a0839b8d78770b76ccd45863'
+ZBUS_README = '21ef5a9e6e9381577ae6308268332b9cdaf8350fa9ac1b606f23b63622f134b1'
+ZBUS_CREDIT = dict(start=3471, bytes=128, sha256='4d14bbd93697a0ce05dc70fe45e4e9e7a6b53ef1d7550c8c902a056648655873')
+ZBUS_TERMS = dict(start=3600, bytes=16, sha256='579f07a4267021af0812b4c5cd898ed6cf2cd36d826aef049341a7a09240eeaf')
+ZBUS_REVIEW = '41bda19222f6e779b8d2652201bd6423debfef50db18ec93a1e20f296b16c187'
+# The six reviewed profiles from the introduction of the separate Fiat AUTHORS file through 01d41985.
+BEFORE_ZBUS = {
+    '8d35781a2bc409ae32a92d266cb343ac69d78a7a382f16a916a345f3ce986f45',
+    '5599ace77dfe7120564d6b51cd331255035f7c7d9c5147f31d656d2bd2354c5b',
+    'abb7fc580da680e74eab6c54a059f3cba9bc7659d314bb9fcedfa539c0999e7e',
+    'a254a18ba386200175401cdefa5d7b2802aeb6c9d1f3f1fe8cdf01b1ce2419b8',
+    '755a01da81e6709a6e8770d3501db13e1e217d46dca725d762723ce3edb8c727',
+    'd968b3a5d5408662079a9b9f7e24f1b600f17a53cce675f36d977fb7e6e15c6b',
+}
+
+
+def zbus_required(revision):
+    """Choose from the candidate's reviewed inventory, never from the observed notice bytes."""
+    path = 'tools/rust-qa/combined-profile/review.json'
+    profile = json.loads(fiat.provenance.git('cat-file', 'blob', revision + ':' + path))['inventorySha256']
+    require(profile == ZBUS_REVIEW or profile in BEFORE_ZBUS, 'Review changed zbus-lockstep coverage')
+    return profile == ZBUS_REVIEW
+
+
+def zbus_original(source):
+    prefix = ZBUS.replace(' v', '-')
+    with tarfile.open(source, 'r:') as kit:
+        items = [m for m in kit if Path(m.name).name == prefix + '.crate']
+        require(len(items) == 1 and items[0].isfile() and items[0].size < 16 << 20, 'Expected one original crate')
+        raw = kit.extractfile(items[0]).read()
+    require(sha(raw) == ZBUS_CRATE, 'Different acknowledgement crate')
+    data = fiat.provenance.unpack(raw, prefix)['README.md']
+    require(sha(data) == ZBUS_README, 'Different zbus-lockstep README')
+    texts = {}
+    for spec in (ZBUS_CREDIT, ZBUS_TERMS):
+        begin = spec['start']
+        block = data[begin:begin + spec['bytes']]
+        require(len(block) == spec['bytes'] and sha(block) == spec['sha256'], 'Different README excerpt')
+        texts[spec['sha256']] = block
+    return texts
+
+
+def check_zbus(packages, files, platform, required, texts):
+    """Check original bytes and ownership, including the intentional historical negative control."""
+    linux = platform.startswith('linux-')
+    credit = ZBUS_CREDIT['sha256']
+    path = 'source-notices/' + credit + '.txt'
+    expected = linux and required
+    owners = [k for k, row in packages.items() if path in row['notices']]
+    occurrences = [name for name, data in files.items() if texts[credit] in data]
+    require((ZBUS in packages) == linux and owners == ([ZBUS] if expected else [])
+            and occurrences == ([path] if expected else [])
+            and files.get(path) == (texts[credit] if expected else None), 'Different acknowledgement on ' + platform)
+    if linux:
+        row = packages[ZBUS]
+        terms = ZBUS_TERMS['sha256']
+        label = 'source-notices/' + terms + '.txt'
+        ranges = [ZBUS_CREDIT, ZBUS_TERMS] if required else [ZBUS_TERMS]
+        require(row['archiveSha256'] == ZBUS_CRATE and not row.get('verifiedReconstruction')
+                and not row['compilerTree'].get('transformations') and row['licenseConcluded'] == UNKNOWN
+                and row['sourceAttributions']['README.md'] == dict(sha256=ZBUS_README, ranges=ranges)
+                and label in row['notices'] and files.get(label) == texts[terms], 'Different zbus-lockstep evidence')
+    return dict(cargo=ZBUS, archiveSha256=ZBUS_CRATE, path='README.md', sourceSha256=ZBUS_README,
+                ownerPresent=linux, packaged=expected, **ZBUS_CREDIT)
+
+
 def check_reuse(packages, notices):
     name = 'crates/half-2.7.1/.reuse/dep5'
     row = packages.get(HALF, {})
@@ -337,10 +404,13 @@ def modified_sources(packages):
     return result
 
 
-def inspect(raw, platform, revision, target, files, credits, excerpts):
+def inspect(raw, platform, revision, target, files, credits, excerpts, zbus):
     notices = members(raw)
-    manifest_raw = notices.pop('manifest.json')
+    manifest_raw = notices['manifest.json']
     manifest = json.loads(manifest_raw)
+    required, texts = zbus
+    acknowledgement = check_zbus(manifest['packages'], notices, platform, required, texts)
+    del notices['manifest.json']
     spdx = notices.pop('portable.spdx.json')
     doc = json.loads(spdx)
     title = flatpak.DESKTOP + '-' + platform
@@ -368,6 +438,8 @@ def inspect(raw, platform, revision, target, files, credits, excerpts):
                    protocolGrants=sum('protocolGrants' in r for r in rows.values()))
     if ports:
         summary['upstreamNotices'] = ports
+    if required:
+        summary['zbusAcknowledgement'] = acknowledgement
     if credits:
         summary['sourceCredits'] = check_credits(credits, excerpts, manifest['packages'], notices, platform)
         if summary['sourceCredits']['inventorySha256'] == REUSE_REVIEW:
@@ -391,7 +463,7 @@ def compare(left, right):
                 leftOnly=sorted(a.keys() - shared), rightOnly=sorted(b.keys() - shared))
 
 
-def linux(archive, revision, arch, files, credits, excerpts):
+def linux(archive, revision, arch, files, credits, excerpts, zbus):
     machine = 'x86_64' if arch == 'x64' else 'aarch64'
     suffix = machine if arch == 'x64' else machine + '-experimental'
     platform = 'linux-' + arch
@@ -423,12 +495,12 @@ def linux(archive, revision, arch, files, credits, excerpts):
         require(run('ostree', '--repo=repo', 'rev-parse', ref).decode().strip() == facts['commit']
                 and run('ostree', '--repo=repo', 'cat', ref, '/files/' + path) == raw,
                 'Different Flatpak commit or installed notice archive')
-    summary, common = inspect(raw, platform, revision, machine + '-unknown-linux-gnu', files, credits, excerpts)
+    summary, common = inspect(raw, platform, revision, machine + '-unknown-linux-gnu', files, credits, excerpts, zbus)
     return dict(summary, portableSha256=sha(packed), bundleSha256=facts['bundleSha256'],
                 experimental=facts['experimental'], commit=facts['commit']), common
 
 
-def windows(archive, revision, arch, files, credits, excerpts):
+def windows(archive, revision, arch, files, credits, excerpts, zbus):
     suffix = arch if arch == 'x64' else arch + '-experimental'
     platform = 'windows-' + arch
     name = flatpak.DESKTOP + '-' + platform
@@ -452,7 +524,7 @@ def windows(archive, revision, arch, files, credits, excerpts):
     require(inventory['revision'] == revision and inventory['installed'] == installed
             and inventory['msiSha256'] == facts['sha256'] and inventory['portableSha256'] == sha(packed),
             'Different MSI inventory')
-    summary, common = inspect(raw, platform, revision, facts['target'], files, credits, excerpts)
+    summary, common = inspect(raw, platform, revision, facts['target'], files, credits, excerpts, zbus)
     installer = json.loads(companion['installer.spdx.json'])
     fonts.check_companion(installer, summary, installed)
     opened = {p['fileName'] for p in installer['files'] if p['licenseConcluded'] == UNKNOWN}
@@ -561,11 +633,13 @@ def verify(verified, revision, *, file_review=False):
     source = source_tar(archive('windows-x64-sources'))
     credits = reviewed_credits(revision)
     files, excerpts = original_inputs(source, credits)
+    required = zbus_required(revision)
+    zbus = required, zbus_original(source)
     results, records = {}, {}
     for platform, reader in [('linux', linux), ('windows', windows)]:
         for arch in ['x64', 'arm64']:
             key = platform + '-' + arch
-            results[key], records[key] = reader(archive, revision, arch, files, credits, excerpts)
+            results[key], records[key] = reader(archive, revision, arch, files, credits, excerpts, zbus)
     for linux_archive in (True, False):
         require(len({r['run'] for kind, r in used.items() if kind.startswith('rust-') == linux_archive}) == 1,
                 'Mixed Actions runs for one operating system')
@@ -575,6 +649,8 @@ def verify(verified, revision, *, file_review=False):
                   distinctOpenCargo=len(rows), openCargo=rows)
     if file_review:
         result['fileReview'] = review_sources(source, revision, records)
+    if not required:
+        print('Verified historical absence of zbus-lockstep acknowledgement on all four targets', file=sys.stderr)
     return result
 
 

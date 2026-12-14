@@ -87,8 +87,10 @@ has SHA-256 `6998de05217a084b7578728a9443d04ea4cd80f2a0839b8d78770b76ccd45863`.
 The [acknowledgement of Tait Hoyem and zbus-xml-match](https://github.com/luukvanderduim/zbus-lockstep/blob/9bda5264dfe1dc7eaa7738f839ff977315c31b84/zbus-lockstep/README.md#L96-L98)
 at offset 3471, length 128, has SHA-256
 `4d14bbd93697a0ce05dc70fe45e4e9e7a6b53ef1d7550c8c902a056648655873`.
-Neither Linux notice archive includes that credit. The separate
-entries for the same author concern the AT-SPI crates.
+Neither Linux notice archive through `01d41985` includes that credit.
+The separate entries for the same author concern the AT-SPI crates.
+The [updated inventory check](../../tools/rust-qa/prototype/offline/notice-inventory.md#check-the-zbus-lockstep-readme-acknowledgement)
+requires both README ranges on Linux for the next inventory.
 
 The [original tree](https://github.com/TTWNO/zbus-xml-match/tree/a9503a385078a533e74b6940fd8f2825b32b91c3)
 has no license file or explicit grant in the manifest or README.

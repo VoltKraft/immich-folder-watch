@@ -91,6 +91,11 @@ earlier counts for the archived packages up to and including `47f0cd28`.
 After `1782c07f`, compare the [REUSE file and additional comments](rw02-combined-notices.md#reuse-metadata-and-additional-author-comments)
 with the authenticated source kit. Require the exact half declaration
 on all targets and both test locations for x11rb-protocol on Linux.
+When the [combined review](../../tools/rust-qa/combined-profile/review.json)
+includes the [zbus-lockstep acknowledgement](../../tools/rust-qa/prototype/offline/notice-inventory.md#check-the-zbus-lockstep-readme-acknowledgement),
+check the original 128 bytes in both Linux archives and the installed
+payload. Verify the Windows inventories omit the crate. Compare with
+`01d41985` and keep the historical grant open.
 
 Use `fea47882` as the [manual scan control](../../tools/rust-qa/prototype/README.md#manual-scan-with-a-file-still-changing).
 Require a single warning for the incomplete scan and a single completion

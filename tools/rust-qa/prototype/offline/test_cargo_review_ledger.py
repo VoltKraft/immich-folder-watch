@@ -24,35 +24,30 @@ def tar(entries, mode):
 
 
 class LedgerTests(unittest.TestCase):
-    def test_supplement_needs_original_crate_unmodified_range_and_no_overlap(self):
+    def test_supplement_needs_original_crate_and_unmodified_ranges(self):
         prefix = ledger.OWNER.replace(' v', '-')
         block = b'Example credit\r\n'
         data = b'intro\n' + block + b'terms'
         crate = tar([(prefix + '/README.md', data)], 'w:gz')
         item = ('inputs/' + prefix + '.crate', crate)
-        span = dict(start=len(data) - 5, bytes=5)
-        original = dict(sha256=sha(data), ranges=[span])
-        review = {ledger.OWNER: dict(archiveSha256=sha(crate), files={'README.md': original},
-                                     targets={'linux-x64': None, 'linux-arm64': None})}
+        credit = dict(start=6, bytes=len(block), sha256=sha(block))
+        terms = dict(start=len(data) - 5, bytes=5, sha256=sha(b'terms'))
+        audit = ledger.notices
         with tempfile.TemporaryDirectory() as tmp, patch.multiple(
-                ledger, START=6, END=6+len(block), CREDIT=sha(block), README=sha(data), CRATE=sha(crate)):
+                audit, ZBUS_CREDIT=credit, ZBUS_TERMS=terms, ZBUS_README=sha(data), ZBUS_CRATE=sha(crate)):
             source = Path(tmp)/'sources.tar'
             source.write_bytes(tar([item], 'w'))
-            self.assertEqual(ledger.acknowledgement(source, review), block)
-            with patch.object(ledger, 'CREDIT', sha(block.replace(b'\r', b''))):
+            self.assertEqual(audit.zbus_original(source), {sha(block): block, sha(b'terms'): b'terms'})
+            with patch.object(audit, 'ZBUS_CREDIT', dict(credit, start=5)):
                 with self.assertRaisesRegex(ValueError, 'README'):
-                    ledger.acknowledgement(source, review)
+                    audit.zbus_original(source)
             for entries in ([], [item, item], [(item[0], crate + b'x')]):
                 source.write_bytes(tar(entries, 'w'))
                 with self.assertRaisesRegex(ValueError, 'crate'):
-                    ledger.acknowledgement(source, review)
-            source.write_bytes(tar([item], 'w'))
-            span['start'] -= 1
-            with self.assertRaisesRegex(ValueError, 'coverage'):
-                ledger.acknowledgement(source, review)
+                    audit.zbus_original(source)
 
     def test_notice_archive_manifest_spdx_and_supplement_are_checked_separately(self):
-        name = 'linux-x64'
+        name = 'windows-x64'
         manifest = json.dumps(dict(revision=ledger.REVISION, platform=name, packages={}, notices={})).encode()
         spdx = b'{"packages":[]}'
         buffer = io.BytesIO()
@@ -62,14 +57,41 @@ class LedgerTests(unittest.TestCase):
             archive.writestr('other.txt', b'previously omitted block\n')
         raw = buffer.getvalue()
         pins = dict(noticesSha256=sha(raw), manifestSha256=sha(manifest), spdxSha256=sha(spdx))
-        ledger.check_target(raw, name, pins, b'absent')
+        audit = ledger.notices
+        texts = {audit.ZBUS_CREDIT['sha256']: b'absent'}
+
+        def check(expected, required=False, target=name):
+            ledger.check_target(raw, target, expected, ledger.REVISION, required, texts)
+
+        check(pins)
         for field in pins:
             with self.subTest(field=field), self.assertRaises(ValueError):
-                ledger.check_target(raw, name, {**pins, field: 'a'*64}, b'absent')
-        with self.assertRaisesRegex(ValueError, 'content'):
-            ledger.check_target(raw, name, pins, b'omitted block')
+                check({**pins, field: 'a'*64})
         with self.assertRaisesRegex(ValueError, 'target'):
-            ledger.check_target(raw, 'linux-arm64', pins, b'absent')
+            check(pins, target='linux-arm64')
+        with self.assertRaisesRegex(ValueError, 'worksheet'):
+            check(pins, True)
+        receipt = audit.check_zbus({}, {}, name, True, texts)
+        check(dict(pins, zbusAcknowledgement=receipt), True)
+        texts[audit.ZBUS_CREDIT['sha256']] = b'omitted block'
+        with self.assertRaisesRegex(ValueError, 'acknowledgement'):
+            check(pins)
+        with self.assertRaisesRegex(ValueError, 'acknowledgement'):
+            check(dict(pins, zbusAcknowledgement=receipt), True)
+
+    def test_new_package_uses_shipped_evidence_without_a_second_qa_credit(self):
+        key, target = ledger.OWNER, 'linux-x64'
+        entry = dict(archiveSha256='a'*64, files=1, ranges=2, protocolGrants=0, manifestRowSha256={target: 'b'*64})
+        report = dict(openCargo={key: dict(declared='MIT', selected='MIT')},
+                      fileReview={key: dict(conclusion='NOASSERTION')})
+        inputs = report, dict(cargo={key: entry}), {target: {key: {'desktop': [{}]}}}
+        self.assertEqual(ledger.variants(*inputs)[0][0]['qaOnlySupplement'], ledger.SUPPLEMENT)
+        rows, _ = ledger.variants(*inputs, required=True)
+        self.assertIsNone(rows[0]['qaOnlySupplement'])
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)/'private'
+            ledger.export(folder, dict(variants=rows), None)
+            self.assertEqual({p.name for p in folder.iterdir()}, {'review.tsv', 'ledger.json'})
 
     def test_both_programs_and_host_units_survive_with_different_features(self):
         triple = 'x86_64-pc-windows-msvc'

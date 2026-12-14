@@ -12,6 +12,53 @@ import notice_inventory as audit
 
 
 class NoticeTests(unittest.TestCase):
+    def test_zbus_profile_is_selected_by_commit_and_unknown_inventory_is_refused(self):
+        revision = 'a' * 40
+        with patch.object(audit.fiat.provenance, 'git') as git:
+            for digest in audit.BEFORE_ZBUS | {audit.ZBUS_REVIEW}:
+                git.return_value = json.dumps(dict(inventorySha256=digest)).encode()
+                self.assertEqual(audit.zbus_required(revision), digest == audit.ZBUS_REVIEW)
+                self.assertEqual(git.call_args.args[-1], revision + ':tools/rust-qa/combined-profile/review.json')
+            git.return_value = b'{"inventorySha256":"unknown"}'
+            with self.assertRaisesRegex(ValueError, 'coverage'):
+                audit.zbus_required(revision)
+
+    def test_zbus_historical_absence_and_exact_linux_only_ownership(self):
+        credit, terms = audit.ZBUS_CREDIT['sha256'], audit.ZBUS_TERMS['sha256']
+        path, label = ('source-notices/' + value + '.txt' for value in (credit, terms))
+        texts = {credit: b'example paragraph', terms: b'example terms'}
+        source = dict(sha256=audit.ZBUS_README, ranges=[audit.ZBUS_TERMS])
+        row = dict(archiveSha256=audit.ZBUS_CRATE, compilerTree={}, licenseConcluded=audit.UNKNOWN,
+                   notices=[label], sourceAttributions={'README.md': source})
+        packages = {audit.ZBUS: row}
+        files = {label: texts[terms]}
+        check = audit.check_zbus
+        for arch in ('x64', 'arm64'):
+            self.assertFalse(check(packages, files, 'linux-' + arch, False, texts)['packaged'])
+            for required in (False, True):
+                self.assertFalse(check({}, {}, 'windows-' + arch, required, texts)['packaged'])
+                with self.assertRaises(ValueError):
+                    check(packages, files, 'windows-' + arch, required, texts)
+        with self.assertRaises(ValueError):
+            check(packages, files, 'linux-x64', True, texts)
+        row['notices'].append(path)
+        files[path] = texts[credit]
+        with self.assertRaises(ValueError):
+            check(packages, files, 'linux-x64', True, texts)
+        source['ranges'].insert(0, audit.ZBUS_CREDIT)
+        for arch in ('x64', 'arm64'):
+            self.assertTrue(check(packages, files, 'linux-' + arch, True, texts)['packaged'])
+        for owners, members, required in [
+                (packages, files, False),
+                (packages, {**files, path: texts[credit] + b'\n'}, True),
+                (packages, {**files, 'extra': texts[credit]}, True),
+                (packages, {**files, label: b'changed'}, True),
+                ({**packages, 'other v1': dict(notices=[path])}, files, True),
+                ({audit.ZBUS: dict(row, archiveSha256='0'*64)}, files, True),
+                ({audit.ZBUS: dict(row, licenseConcluded='MIT')}, files, True)]:
+            with self.assertRaises(ValueError):
+                check(owners, members, 'linux-x64', required, texts)
+
     def test_dep5_is_bound_to_original_owner_and_bytes(self):
         path = 'crates/half-2.7.1/.reuse/dep5'
         data = b'Files: *\r\n'

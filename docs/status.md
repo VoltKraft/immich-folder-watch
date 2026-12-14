@@ -10053,6 +10053,22 @@ photo nor video was transferred again.
 | `gnome-https-first-01/result.json` | `b5f8ac064a6e413a993f4edbb154b4a2f7706261612cea67b1350d0183c0e164` |
 | `gnome-https-video-01/result.json` | `e2505e3aa711be3344dbdfeb2b921162f44cdb756a9f5b284aa07c4bc88b8003` |
 
+### Preparing the zbus-lockstep acknowledgement
+
+The next [combined inventory](../tools/rust-qa/combined-profile/review.json)
+requires the [128-byte upstream acknowledgement](rust/cargo-source-history-1782c07f.md#history-of-zbus-lockstep)
+beside the original 16-byte README excerpt on both Linux targets. Windows
+does not use this crate. The generator authenticates the crate, README and
+both byte ranges. The [independent verifier](../tools/rust-qa/prototype/offline/notice-inventory.md#check-the-zbus-lockstep-readme-acknowledgement)
+takes its expectation from the candidate's reviewed inventory.
+
+All 59 focused profile, notice, SPDX and ledger tests passed. Two private
+replays of the four original `01d41985` packages reproduced the earlier
+ledger and the separate QA excerpt. The projected inventory file digest
+is `c6221a5bde3bd8dd3794a5fa9ab57f8ff1e6b3651339efb49c5276490feec04f`.
+Verify this against the rebuilt inventory and actual installed payloads.
+The historical grant and the outstanding Cargo conclusions remain open.
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

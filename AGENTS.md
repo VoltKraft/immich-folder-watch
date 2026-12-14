@@ -70,6 +70,9 @@ separate README acknowledgement outside the count of packaged excerpts.
 For the [Cargo review](tools/rust-qa/prototype/offline/cargo-inventory.md),
 match all eight program and target lists to their compiler receipts.
 Retain the duplicate warnings and check their parent requirements.
+Compare the [zbus-lockstep acknowledgement](tools/rust-qa/prototype/offline/notice-inventory.md#check-the-zbus-lockstep-readme-acknowledgement)
+with the original crate on both Linux targets. Verify its absence on
+Windows and keep the historical grant separate from the byte comparison.
 Check the [six upstream files](docs/rust/rw02-combined-notices.md#upstream-notices-for-four-rust-ports-and-adaptations)
 and the [Tectonic header](docs/rust/rw02-combined-notices.md#tectonic-credit-in-cfg_aliases)
 against the original citations and the notices for each target that includes the crate.
