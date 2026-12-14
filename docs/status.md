@@ -12167,6 +12167,22 @@ matched its receipt and the 14 common transfer scripts.
 | `recovery-01/all-evidence.sha256` | `4c9d48d4108bda6b284de96c52cffc78c0cead710b2f76f548e14f6737ed61d3` |
 | `ntfs-inputs-01.json` | `c1360df66b797ae8b51895c263b1c1b4dd45e9a2c6ba57af36b638381f0efcf3` |
 
+### Migration test baseline at 567c8472
+
+All 26 NTFS host tests passed with `567c8472` selected for the
+28-import observer. The [Flatpak helper comparison](../tools/rust-qa/prototype/flatpak/helper_pins.py)
+verified the five files of Git tree `34608343ec3948e5b795f7c8b42a600571cc8451`
+against `c5ba6439`. A second private reimport from the original three
+`f69ded14` archives reproduced both helper sources and the proposal
+digest `81b757e5b944bf5d7947d491422e0468d014b3c8971f5ba49f18104e6f057454`.
+All 38 Flatpak host tests passed, including 15 proposal tests.
+These tests precede verification of the new bundle.
+
+On the [previous hosted Linux run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49337979936),
+both builds and the installed Flatpak test passed. The portable
+GNOME job stopped before launching the program during a rate-limited
+PostgreSQL image pull. A retry of that job was requested.
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`
