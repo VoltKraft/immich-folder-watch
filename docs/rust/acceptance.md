@@ -19,8 +19,8 @@ establish that the Rust release package built successfully.
 
 | Experimental target | Required build | Rust release evidence |
 | --- | --- | --- |
-| Windows ARM64 | ARM64 MSI | [Private build](candidate-artifacts.md#library-switch-and-duplicate-edits-at-7fb475ba) passed at `7fb475ba` |
-| Linux ARM64 | aarch64 Flatpak | [Private build](candidate-artifacts.md#library-switch-and-duplicate-edits-at-7fb475ba) passed at `7fb475ba` |
+| Windows ARM64 | ARM64 MSI | [Private build](candidate-artifacts.md#vacant-excluded-names-at-567c8472) passed at `567c8472` |
+| Linux ARM64 | aarch64 Flatpak | [Private build](candidate-artifacts.md#vacant-excluded-names-at-567c8472) passed at `567c8472` |
 
 Keep ARM64 test failures, unavailable environments and untested behavior
 visible as diagnostics. They do not block release on their own. Never
@@ -29,6 +29,12 @@ native acceptance. The [Windows ARM64 observations](#deferred-windows-arm64-test
 remain available for follow-up.
 
 ## Candidate build evidence
+
+At `567c8472`, [both MSI and both Flatpak builds](candidate-artifacts.md#vacant-excluded-names-at-567c8472)
+passed. The x64 MSI version is 0.2.2231. The [previous package](../status.md#vacant-excluded-name-at-f69ded14)
+kept the expired filter record after a successful download.
+The packaged Linux worker passed both history sizes and all 32 occupied cases. Keep [native package acceptance](candidate-checks.md)
+open, including all 28 imports in the extended Windows comparison.
 
 At `7fb475ba`, [both MSI and both Flatpak builds](candidate-artifacts.md#library-switch-and-duplicate-edits-at-7fb475ba)
 passed. The x64 MSI version is 0.2.2222. The [previous package](../status.md#library-switch-and-overlapping-cleanup-failures-at-11ed12c4)

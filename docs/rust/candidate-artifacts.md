@@ -1,5 +1,26 @@
 # Private Rust candidate artifacts
 
+## Vacant excluded names at `567c8472`
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49343428738)
+and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49343435874)
+passed at `567c847299727fc1e7bd24791f043bf2f77c0102`. All [20 original archives](candidate-567c8472.sha256)
+matched Actions. The x64 MSI ProductCode is `{6BE6BEC6-7BCB-5855-953A-D8F80E392EE2}`.
+Record the [three scan times](../../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md#active-source-history-after-a-filter-change)
+and the [offline edit](../../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md#observe-ntfs-names)
+with this pair. Check [recent deletions](../../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md#recent-deletions-across-two-folders)
+in both folder orders. Repeat the [live replacement checks](../../tools/rust-qa/prototype/README.md#replacement-during-the-deletion-interval)
+through expiry. Include the [intervening startup](../../tools/rust-qa/prototype/selection_gap.py)
+after importing the edited Summer photo before accepting the worker.
+
+| Private package | SHA-256 |
+| --- | --- |
+| Windows x64 portable ZIP | `0c8cf3ddb96c8cefb6b3123eb52910dea1931131d1a5a8f65ca408c1888d269f` |
+| Windows x64 MSI 0.2.2231 | `b9d4dccaa98b19bc4453965fef6d4ad629a807cba50790b0fd12eb1393b79218` |
+| Windows ARM64 MSI 0.2.2231 (experimental) | `ba9fc7869c6f9b2a300a8cfd053a75bc7e41bf554389fdb72ec25460c607b9dd` |
+| Linux x64 Flatpak | `3bb82ef9251b88ddc7b6f0cc71df126089d50d654087c69b8324018a6ccbea62` |
+| Linux ARM64 Flatpak (experimental) | `de12f9eb14c8f62338a89ab0d90c0ff2742af54d0c1d2c30e0b26068dc9e3c3d` |
+
 ## Intervening starts at `f69ded14`
 
 The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49337972743)

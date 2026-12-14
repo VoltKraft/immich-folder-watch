@@ -548,13 +548,13 @@ installed files and sandbox permissions after reimporting the bundle.
 
 Use the x64 bundle, its adjacent `build.json` and the receipt digest
 from the independently verified Actions archive. For the
-[7fb475ba package](../../../../docs/rust/candidate-artifacts.md#library-switch-and-duplicate-edits-at-7fb475ba)
+[567c8472 package](../../../../docs/rust/candidate-artifacts.md#vacant-excluded-names-at-567c8472)
 run this from the repository root with a fresh results directory.
 
 ```sh
 python3 -B tools/rust-qa/prototype/flatpak/gnome_trial.py \
   --mode menu-repair --output "$results/menu-repair" \
-  --receipt-sha256 1370159a1c6e64346e658e1f347ec6d2200eea35bc696e2b17425db14053f063 \
+  --receipt-sha256 98e4112dc73dab72f16a0acde65c8836a9601224378e0f025fae6fd9d2ec66e0 \
   "$bundle"
 ```
 

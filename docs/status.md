@@ -9,7 +9,10 @@ before starting the next local Windows guest.
 
 The [intervening startup comparison](#intervening-starts-at-7fb475ba)
 rejected `7fb475ba`. The development worker passed all 32 cases.
-Build a new private package set for the [native checks](rust/candidate-checks.md).
+All [four new packages](rust/candidate-artifacts.md#vacant-excluded-names-at-567c8472)
+built at `567c8472`. All 20 original archives matched. Continue the
+[native checks](rust/candidate-checks.md) on this revision and keep
+the previous Windows observation separate from the 28-import run.
 
 All [four private packages](rust/candidate-artifacts.md#library-switch-and-duplicate-edits-at-7fb475ba)
 built at `7fb475ba`. All 20 original archives matched. The
@@ -12213,6 +12216,41 @@ are separate comparisons.
 | `ntfs-gap-01/result.json` | `0d65da64ae0016b8e13f3135f90c05f21e8912d4cccea2e8c7f6437a637d18f8` |
 | `helper-proposal-01/changes.patch` | `c626190b8565b77c1abf97ac55ef8b555a6653078bfeb53ccdef3a410042700f` |
 | `helper-proposal-01/host-tests.log` | `38a15e187de5d0e6237d18aed811e9e4eb7e3528d189c5e61724a534cb5315f1` |
+
+### Private packages at 567c8472
+
+The private MSI and Flatpak workflows passed for x64 and experimental
+ARM64. Both hosted GNOME runs passed. All [20 original files](rust/candidate-567c8472.sha256)
+matched the archived SHA-256 values. The selected x64 MSI is 0.2.2231.
+Use 0.2.2222 for the preceding candidate update in a fresh guest.
+The separate offline compiler and MSI input discs each reproduced
+byte for byte. The [MSI preparation](../tools/rust-qa/prototype/msi/offline-msi.md#preparation-at-567c8472)
+does not establish native installation or rebuild results.
+
+With the separate helper from `adb0f742`, both signed private-origin
+Flatpak switches passed. The direct switch from 3.0.4 and the switch
+through `a75c82dc` each completed six desktop sessions, including return
+to .NET. The final starts retained three and four rows respectively
+and made only GET requests.
+
+The Linux x64 package passed 19 recovery cases, five checkpoint groups
+and four writable returns from divergent copies. All six current and
+six signed .NET readbacks agreed. Each writable return uploaded once,
+kept the originals and uploaded nothing on the next launch.
+The Windows NTFS run is separate. Its input receipt identifies the
+workspace and staged file hashes.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `archives.sha256` | `966efded066c6d7437727de29b92883c7789c4131d58342018a368a071068d1a` |
+| `ntfs-inputs-01.json` | `9ebaa1d6cfde2e0bb47f6bd575dc662c8c99ba38d5f8e68184d11e95fbb5ae8f` |
+| `signed-direct-01/result.json` | `3a7841d0c90e297b6a2f4ac01a22a690297d0c3a20f4065d41d1645773e3b2ca` |
+| `signed-second-01/result.json` | `373a6756c57d3c69eeafefb089c82b57e9cef94dbbecb16e75d3462d9e406077` |
+| `host-helper-01/flatpak-upgrade-compiler.json` | `4db29931003d85b67789a13b9ff1fbdbcacd164fdceb3894f65eff619e653168` |
+| `recovery-01/all-evidence.sha256` | `f95ae21a6f1c1e43929d5fe0ef96cc97bd8ae7693cd447e87de7c31a1c52d526` |
+| `recovery-01/divergent-return-01/evidence.sha256` | `d8d7d4c78cb5043ec1a084367bed6d9ee7b6b3517c3022fc14ddee6b05e7a460` |
+| `notice-reference-01/matches.json` | `f084f10fd90ecee68ed228dba6887b9f5c5c16db9e3ef777aedd38d392acf1e4` |
+| `deny-repeat/evidence.sha256` | `3c1b7188f29ab74ad2463e788153941327fedc1c3fca7ace7da521553312dee5` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
