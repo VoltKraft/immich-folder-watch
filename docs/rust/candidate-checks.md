@@ -43,7 +43,10 @@ passed RI-AC02. The [migration review](../status.md#independent-large-profile-mi
 confirmed the large imports. The [second WPF import and large mirror](../status.md#second-guided-import-and-large-ntfs-mirror-at-f6ca516c)
 and [512 and 513 album directories](../status.md#album-directory-limit-on-windows-at-f6ca516c)
 passed in separate guests. The album comparison needed one observer retry.
-Check the return from Settings and recovery after power loss.
+Windows recovered after [import and checkpoint power loss](../status.md#windows-power-loss-after-import-and-transfer-at-f6ca516c)
+and [loss of the server response](../status.md#windows-power-loss-after-server-acceptance-at-f6ca516c).
+Check the return from Settings and the retired service profile.
+Use the [fresh encrypted guest](../../tools/rust-qa/windows-local/desktop-connection/powercut/README.md) for new power loss tests.
 
 Keep [`58d54666`](candidate-artifacts.md#retry-after-a-locked-checkpoint-at-58d54666)
 as the [missing disable request control](../status.md#signed-switches-and-intermittent-login-action-at-58d54666).

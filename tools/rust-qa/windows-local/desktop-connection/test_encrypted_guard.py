@@ -24,7 +24,8 @@ from pathlib import Path
 spec = sys.argv[sys.argv.index('-add-fd') + 1]
 fd = int(spec.split(',', 1)[0].split('=', 1)[1])
 pending = Path('started.tmp')
-pending.write_text(json.dumps([os.getpid(), os.fstat(fd).st_ino, sys.argv[sys.argv.index('-m')+1]]))
+firmware, = (arg for arg in sys.argv if arg.startswith('if=pflash,unit=1,'))
+pending.write_text(json.dumps([os.getpid(), os.fstat(fd).st_ino, sys.argv[sys.argv.index('-m')+1], firmware]))
 pending.replace('started')
 while True:
     signal.pause()
@@ -68,7 +69,8 @@ def supervise(directory, phase, options):
 class EncryptedGuardTests(unittest.TestCase):
     def test_loss_before_release_and_after_exec(self):
         for phase, option in [('before-release', []), ('after-exec', []),
-                              ('after-exec', ['3072']), ('after-exec', ['4096'])]:
+                              ('after-exec', ['3072']), ('after-exec', ['4096']),
+                              ('after-exec', ['3072', '--direct-firmware'])]:
             with self.subTest(phase=phase, option=option), tempfile.TemporaryDirectory() as name, ExitStack() as stack:
                 work = Path(name)
                 program = work/'qemu-system-x86_64'
@@ -87,7 +89,9 @@ class EncryptedGuardTests(unittest.TestCase):
                 if phase == 'after-exec':
                     wait(ran.exists)
                     expected_ram = option[0] + 'M' if option else '2048M'
-                    self.assertEqual(json.loads(ran.read_text()), [pid, slot.stat().st_ino, expected_ram])
+                    cache = 'cache=none,' if '--direct-firmware' in option else ''
+                    firmware = f'if=pflash,unit=1,format=qcow2,{cache}file=uefi.qcow2'
+                    self.assertEqual(json.loads(ran.read_text()), [pid, slot.stat().st_ino, expected_ram, firmware])
                     with slot.open('rb') as attempt, self.assertRaises(BlockingIOError):
                         fcntl.flock(attempt, fcntl.LOCK_EX | fcntl.LOCK_NB)
                 proc.kill()
@@ -182,6 +186,8 @@ class EncryptedGuardTests(unittest.TestCase):
 if __name__ == '__main__':
     if sys.argv[1:2] == ['--parent']:
         options = {'guest_ram_mib': int(sys.argv[4])} if len(sys.argv) > 4 else {}
+        if '--direct-firmware' in sys.argv:
+            options['direct_firmware'] = True
         supervise(Path(sys.argv[2]), sys.argv[3], options)
     else:
         unittest.main()

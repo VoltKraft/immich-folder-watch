@@ -45,7 +45,9 @@ passed RI-AC02. The [migration review](#independent-large-profile-migration-revi
 confirmed the large imports. The [second WPF import and large mirror](#second-guided-import-and-large-ntfs-mirror-at-f6ca516c)
 and [512 and 513 album directories](#album-directory-limit-on-windows-at-f6ca516c)
 passed in separate guests. The album comparison needed one observer retry.
-Check the return from Settings and recovery after power loss.
+Windows recovered after [import and checkpoint power loss](#windows-power-loss-after-import-and-transfer-at-f6ca516c)
+and [loss of the server response](#windows-power-loss-after-server-acceptance-at-f6ca516c).
+Check the return from Settings and the retired service profile.
 Continue Windows handover, offline reconstruction and resource checks.
 [Two signed repeats](#final-signed-permission-check-at-58d54666) identified
 the previously unexplained POST as an empty permission check in each repeat.
@@ -16718,6 +16720,83 @@ and key passed.
 | `win-album-01/observer-failure-1.json` | `e61ee2fbd0824626c6928f74e7a99a439419ecf67b39ac1a26d9274e984e6a05` |
 | `win-album-01/verified.json` | `1c702ccc1f1cebc101df7be474a85433cf129d83398be962941d8e57f1d68567` |
 | `qa-msi-receipt-tests-01.log` | `44a016a920ec7fea24a656560f284abef63d7db5250fb1de0d3e419f5ad72542` |
+
+### Windows power loss after import and transfer at f6ca516c
+
+The [fresh encrypted Windows procedure](../tools/rust-qa/windows-local/desktop-connection/powercut/README.md)
+passed the checkpoint comparison in a 3072 MiB Windows Server 2025 x64
+guest. The supervisor used a new anonymous encrypted disk without any
+backing image. Both writable devices reported direct I/O with flushes
+enabled. No adapter was present. The host verified the disk and firmware
+before each boot and compared the stopped images with the next inputs.
+
+The first boot produced one WPF mapping, removed the released MSI and
+shut down normally. On the second boot the supervisor stopped its own
+QEMU process 26.35 ms after observing the import acknowledgement.
+The next boot reused the original mapping without a transfer, uploaded
+one new original and saved the checkpoint. The host stopped QEMU
+29.18 ms after observing that acknowledgement. The times measure
+receipt observation to signal submission on the host.
+
+On the fourth boot the import and registration receipts, both original
+files and identities, both asset IDs, account time and the restored
+checkpoint matched. Each of two scans reported two unchanged files,
+no transfers and no failures. The editor reopened and quit with exit
+code zero. An independent replay of the saved reports matched the
+supervisor result. Normal shutdown and removal of the scratch area,
+encrypted disk and key passed. This exercises abrupt virtual guest loss.
+The host stayed powered on.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-cut-checkpoint-01/installation.json` | `80f0e92c0605fb3c0dc1c974cfc0a913d9b2d77e0408b76180c4f6f8df6e6a7c` |
+| `win-cut-checkpoint-01/prepare/seeded.json` | `54439e7ed0f62ae8a68b9e31c77234e1175e641fa92a14e6020929c886fa4cea` |
+| `win-cut-checkpoint-01/cut-import/ack.json` | `fc9346fef21f123e8de022ef6b88ba053d968e69258aa17c19e99d13a1c180e8` |
+| `win-cut-checkpoint-01/cut-import/cut.json` | `bd1fafe20a7e2c295684ae95a865188d0eeba346066edc0d4e84ab3650ccabe3` |
+| `win-cut-checkpoint-01/cut-transfer/ack.json` | `fc6573efbe92bf655644f43b819b81dc0b30d5a4ca94dfe1c69dd9f920c64f9d` |
+| `win-cut-checkpoint-01/cut-transfer/cut.json` | `b7c523bf89f05bcb81dda4f7e8574b3270346c87d7f2b6a9cf672dc5c7c50e73` |
+| `win-cut-checkpoint-01/recover-transfer/recovered.json` | `2a48b2a4e8abde9cb2a3ababd23bc58b0dda2b0943a8dc94cb7753efd261b9b2` |
+| `win-cut-checkpoint-01/verified.json` | `d0eee7338a4e66104de48408358a297a8c5759e0b1e56bba94ac7623a3791c20` |
+
+### Windows power loss after server acceptance at f6ca516c
+
+A separate 3072 MiB encrypted guest passed the [lost response trial](../tools/rust-qa/windows-local/desktop-connection/powercut/README.md#evidence).
+The offline standard desktop ran on three boots from a new installation.
+The private host peer received the first complete original and withheld
+its response. The supervisor stopped the guest 18.17 ms after observing
+the acceptance record. On restart the peer received the same original
+again and returned one duplicate reply for the original asset ID.
+
+Two complete upload bodies created one remote asset. Subsequent scans
+and the ordinary desktop produced no additional request for upload.
+The editor exited with code zero. Independent replay reproduced the
+supervisor result after normal shutdown, scratch cleanup and removal
+of the disk and key.
+
+The fresh procedure shares the import and recovery checks with the
+older fixture. The [supervisor](../tools/rust-qa/windows-local/desktop-connection/powercut/supervisor.py)
+checks disk continuity and QMP events before each subsequent boot.
+The review prompted a new receipt check on each DVD build, blank setup
+media after provisioning and separation of the first serial message
+from port probes. The private host test environment initially lacked
+PowerShell runtime inputs, packaging files and access to archived Git
+objects. With those available read-only, all 192 desktop supervisor
+checks, 85 handover checks and 16 power loss checks passed.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-cut-accepted-01/installation.json` | `ab0bf6458ea733e15d041bc4d357fa02bf1fe418cb9ac197c3e6cdded928637c` |
+| `win-cut-accepted-01/prepare/seeded.json` | `3cfe816e3f145f533351516a8cdebee8f680b615e58b50a37e286f29eb14d8f2` |
+| `win-cut-accepted-01/cut-accepted/ack.json` | `0cfed3232135359e3531149e038afb686de17d3ed5f5b2dee4df6b98597eb4bb` |
+| `win-cut-accepted-01/cut-accepted/cut.json` | `e3acdc3019806a998f9bd01b7b00cdc3a6eb1e0824a3d67353c97d873d14a95f` |
+| `win-cut-accepted-01/cut-accepted/upload-request.json` | `620e9bddf6a19d9e36436ede8b7c9a3bd2680d25acbdf21eed89919c0218aa36` |
+| `win-cut-accepted-01/recover-accepted/upload-request.json` | `4bcdaceb730abbe5459aba84ae103292d90b7a888786e9f2f4ec08a9244ead36` |
+| `win-cut-accepted-01/recover-accepted/peer-response.json` | `dd0c135929d146ea95a35fd819d9db0264d0457a7f5fb93ac36112fffa75b4e6` |
+| `win-cut-accepted-01/recover-accepted/recovered.json` | `4b47a60ed8cf30b10d5477c2d8d0ec2d34d523f5404e7c2e889b629d682d639c` |
+| `win-cut-accepted-01/verified.json` | `77bd5f262650213854e21973ddc1e88b9533cb69c59911d8d3dfae91b8c61bb3` |
+| `qa-powercut-tests-04/desktop-connection.log` | `26d65ebb068e26bbd7ffe61af5d6b629be08f3bc2db2af58e21d8e09c925f58c` |
+| `qa-powercut-tests-04/windows.log` | `6f6e60fb647c0d3657e0fcd3c3dea1017cb9d040d3791a75ea0a89e48621bee6` |
+| `qa-powercut-tests-04/powercut.log` | `357d0190cdcb197fc71a7536d70ee8f20581ec761d55e36b9b66a1023c4947de` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

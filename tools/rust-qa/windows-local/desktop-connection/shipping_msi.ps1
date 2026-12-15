@@ -1,5 +1,6 @@
 # Run from the administrator-owned runtime directory of the disposable NTFS guest.
-param([Parameter(Mandatory)][ValidateSet('install','handover')][string]$Operation, [switch]$RepeatImport, [switch]$WpfRdpGuard)
+param([Parameter(Mandatory)][ValidateSet('install','handover')][string]$Operation,
+      [switch]$RepeatImport, [switch]$WpfRdpGuard, [switch]$RetireOnly)
 $ErrorActionPreference = 'Stop'
 $runtime = 'C:\ifw-runtime'
 $image = 'C:\Program Files\Immich Folder Watch\bin\ImmichFolderWatch.exe'
@@ -84,7 +85,14 @@ function Install-Stage([string]$stage) {
 $current = 'install'
 try {
     if ($Operation -eq 'install') { Install-Stage $current; return }
-    $stages = @('remove','reinstall')
+    $stages = @('remove')
+    if ($RetireOnly) {
+        if ($RepeatImport -or $WpfRdpGuard) { throw 'The offline retirement trial requires its own guest.' }
+        # This task runs at each sign-in, including after an abrupt guest stop.
+        if ([IO.File]::Exists((Join-Path $runtime 'msi-remove.json'))) { return }
+    } else {
+        $stages += 'reinstall'
+    }
     if ($RepeatImport) { $stages += 'remove-again' }
     foreach ($current in $stages) {
         $signal = 'C:\ifw-ui\msi-' + $current + '.request'

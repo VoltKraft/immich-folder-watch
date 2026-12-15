@@ -531,9 +531,12 @@ then verify the current generation starts from its own login entry.
 On Windows, enable the original login shortcut through the editor, capture
 its target and arguments, and replay them after the second import.
 For abrupt loss during this switch, stop the [Linux guest](tools/rust-qa/prototype/shipping-handover/powercut-linux/README.md)
-and [Windows guest](tools/rust-qa/prototype/shipping-handover/windows/README.md#power-loss-after-the-acknowledged-import-and-the-first-rust-transfer)
+and [fresh encrypted Windows guest](tools/rust-qa/windows-local/desktop-connection/powercut/README.md)
 after the import acknowledgement and after a later checkpoint. Compare the
 original receipt, asset IDs and next scan across cold boots.
+Keep the [earlier Windows overlay procedure](tools/rust-qa/prototype/shipping-handover/windows/README.md#power-loss-after-the-acknowledged-import-and-the-first-rust-transfer)
+for interpreting archived receipts. Do not boot either retired chain.
+Run the Windows `accepted` comparison on another fresh installation.
 For an [upload accepted before the local mapping](tools/rust-qa/prototype/README.md#retrying-an-upload-already-accepted-by-immich),
 observe the original at the peer before stopping the worker. Compare the
 returned duplicate ID with the first remote asset, its album and the local

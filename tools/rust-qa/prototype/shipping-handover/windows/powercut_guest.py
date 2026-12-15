@@ -33,8 +33,9 @@ def checked_seed(seed):
     assert FIRST.stat().st_ino == seed['mediaIdentity'] and FIRST.read_bytes() == TRIAL['ORIGINAL']
 
 
-def run():
-    native = TRIAL['WINDOWS']['preflight']()
+def run(*, preflight=None, unpack_package=None, accepted_trial=None):
+    """Share the recovery checks with the fresh, encrypted desktop fixture."""
+    native = (preflight or TRIAL['WINDOWS']['preflight'])()
     manifest = json.loads((DISC / 'manifest.json').read_bytes())
     for name, value in manifest['files'].items():
         assert digest(DISC / name) == value, name
@@ -74,7 +75,7 @@ def run():
         return
     if stage in ('cut-import','cut-accepted'):
         assert not DEST.exists() and not SECOND.exists()
-        package = TRIAL['unpack_package']()
+        package = (unpack_package or TRIAL['unpack_package'])()
         # The installation is an input to the crash trial. Finish writing its members first.
         for name in [*package['members'], 'SHA256SUMS']:
             with (WORKER.parent / name).open('r+b') as member:
@@ -82,8 +83,8 @@ def run():
         imported = invoke(DEST, 'import-legacy', SOURCE)
         assert not imported['alreadyImported'] and imported['importedProfile']['configSha256'] == seed['files']['config.yaml'][1]
         if stage == 'cut-accepted':
-            accepted = runpy.run_path(str(Path(__file__).with_name('accepted_guest.py')))
-            accepted['trial'](context, seed, dict(imported=imported, packageSha256=package['sha256']))
+            trial = accepted_trial or runpy.run_path(str(Path(__file__).with_name('accepted_guest.py')))['trial']
+            trial(context, seed, dict(imported=imported, packageSha256=package['sha256']))
             return
         expect_cut(context, imported=imported, packageSha256=package['sha256'])
     previous = json.loads((DISC / 'previous.json').read_bytes())
@@ -99,8 +100,8 @@ def run():
     assert json.loads((DEST / 'legacy-import.json').read_bytes()) == record
     assert not (DEST.parent / record['stagingName']).exists()
     if stage == 'recover-accepted':
-        accepted = runpy.run_path(str(Path(__file__).with_name('accepted_guest.py')))
-        accepted['trial'](context, seed, previous)
+        trial = accepted_trial or runpy.run_path(str(Path(__file__).with_name('accepted_guest.py')))['trial']
+        trial(context, seed, previous)
         return
     description = invoke(DEST, 'describe')
     assert description['revision'] == seed['revision'] and description['hasApiKey']

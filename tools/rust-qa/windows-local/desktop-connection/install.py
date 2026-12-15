@@ -745,14 +745,16 @@ class Monitor(bootstrap.Monitor):
         assert self.call('query-name') == {'name': 'ifw-desktop-connection'}
 
 
-def launch(root, iso, max_file, drive, trial, disk_options=(), *, hot_space=False, service_peer=False, service_rdp_guard=False, guest_ram_mib=DEFAULT_GUEST_RAM_MIB):
+def launch(root, iso, max_file, drive, trial, disk_options=(), *, hot_space=False, service_peer=False,
+           service_rdp_guard=False, guest_ram_mib=DEFAULT_GUEST_RAM_MIB, direct_firmware=False):
     name = 'ifw-desktop-connection'
+    firmware_cache = 'cache=none,' if direct_firmware else ''
     args = ['qemu-system-x86_64', '-name', name, '-nodefaults', '-no-user-config',
             *disk_options, '-machine', 'q35,accel=kvm', '-cpu', 'host,hv-relaxed=on,hv-vapic=on,hv-time=on',
             '-smp', '2', '-m', f'{guest_ram_mib}M', '-nic', 'none', '-display', 'none',
             '-device', 'VGA,vgamem_mb=16', '-device', 'qemu-xhci', '-device', 'usb-tablet',
             '-drive', f'if=pflash,unit=0,format=qcow2,readonly=on,file={bootstrap.FIRMWARE}/OVMF_CODE_4M.qcow2',
-            '-drive', 'if=pflash,unit=1,format=qcow2,file=uefi.qcow2',
+            '-drive', f'if=pflash,unit=1,format=qcow2,{firmware_cache}file=uefi.qcow2',
             '-drive', 'if=none,id=os,discard=unmap,detect-zeroes=unmap,'+drive,
             '-device', 'ide-hd,drive=os,bus=ide.0,bootindex=1',
             '-drive', f'if=none,id=install,format=raw,media=cdrom,readonly=on,file={iso}',
@@ -1390,6 +1392,15 @@ def independent_guard(root, output, group, disk=None):
                 proc.wait(timeout=3)
 
 
+def send_standard_login(monitor, console_login):
+    """Use only after the operator confirms the disposable account's login field."""
+    for char in console_login:
+        keys = (['shift'] if char.isupper() else []) + [char.lower()]
+        monitor.call('send-key', {'keys':[{'type':'qcode','data':key} for key in keys], 'hold-time':30})
+        time.sleep(.09)
+    monitor.call('send-key', {'keys':[{'type':'qcode','data':'ret'}]})
+
+
 def observe(root, output, iso, inputs, stats, requested, backend, console_login=None):
     encrypted = stats['storage'] == 'encrypted-local'
     guest_ram_mib = stats['ramMiB']
@@ -1791,11 +1802,7 @@ def observe(root, output, iso, inputs, stats, requested, backend, console_login=
                 unlock = root/'enter-standard-login'
                 if console_login and stats.get('reloginRequested') and unlock.is_file():
                     unlock.unlink()
-                    for char in console_login:
-                        keys = (['shift'] if char.isupper() else []) + [char.lower()]
-                        monitor.call('send-key', {'keys':[{'type':'qcode','data':key} for key in keys], 'hold-time':30})
-                        time.sleep(.09)
-                    monitor.call('send-key', {'keys':[{'type':'qcode','data':'ret'}]})
+                    send_standard_login(monitor, console_login)
                 if elapsed < 9 or (root/'continue-setup').exists():
                     key = 'spc' if elapsed<9 else 'ret'
                     (root/'continue-setup').unlink(missing_ok=True)
