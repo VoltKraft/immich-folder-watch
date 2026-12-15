@@ -40,6 +40,10 @@ passed. The [language and scan](#language-switching-and-manual-scan-on-windows-a
 [NVDA](#english-and-german-nvda-traversal-at-f6ca516c)
 and [Japanese input](#japanese-text-entry-on-windows-at-f6ca516c)
 trials passed in five separate Windows x64 guests.
+The [independent runtime review](#independent-runtime-review-at-f6ca516c)
+passed RI-AC02. The [migration review](#independent-large-profile-migration-review-at-f6ca516c)
+confirmed the large imports. The Windows handover and power loss checks
+still need separate evidence.
 Continue Windows handover, offline reconstruction and resource checks.
 [Two signed repeats](#final-signed-permission-check-at-58d54666) identified
 the previously unexplained POST as an empty permission check in each repeat.
@@ -16587,6 +16591,58 @@ encrypted disk, key and scratch directory.
 | --- | --- |
 | `win-ime-01/installation.json` | `76d288448c58a651a9dec73054cf372bd8378e93e41fd9acc91906866a8ed72a` |
 | `win-ime-01/native-com1-result.json` | `d194d3943bf0e089c941cecc83edd7259f5edeca3adae7a5b6bac40eff13bc7e` |
+
+### Independent runtime review at f6ca516c
+
+RI-AC02 passed. The independent review compared ten [original archives](rust/candidate-f6ca516c.sha256)
+and the two MSI and two Flatpak hashes with the [package record](rust/candidate-artifacts.md#login-checkbox-confirmation-at-f6ca516c).
+All eight compiler lists for the desktop and worker matched the package
+names and versions in the corresponding lockfiles. The [desktop](../rust/desktop/src/main.rs)
+uses eframe, egui and wgpu. Its [controller](../rust/desktop/src/controller.rs)
+starts the adjacent Rust worker. The review found no WebView, Electron,
+JavaScript frontend or .NET runtime in the candidate.
+
+The six Windows executables had native imports and no CLR directory.
+The [portable starter](../rust/apps/windows-portable-start/main.rs)
+checks the native VCRUNTIME140.dll required by the worker and editor.
+Both MSI inventories matched their twelve payload files, including
+the message resource. The custom installer action matched the
+[Rust process guard](../tools/rust-qa/prototype/msi/process_guard.rs).
+The four Linux ELF dependency lists matched the compiler receipts.
+Both Flatpaks use org.freedesktop.Platform 26.08 with only the editor
+and worker in `bin/`. All four workers link SQLite and ring statically.
+The x64 hashes matched the installed Windows and Flatpak test records.
+
+This review used build records and native test receipts. It did not
+extract the MSI cabinets independently or trace every driver loaded
+at runtime. Offline reconstruction, installation and the separate
+licensing review remain under RI-AC08 and RI-AC09. Both ARM64 targets
+remain experimental.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-pmsi-01/native-com1-result.json` | `7582d8f43c3babe926d3fde5cc3fdfd252f3eb7e52004a14a90992e586aa8697` |
+| `flatpak-repeat-01/inputs.json` | `f00ad46ba02dbea633119c5c05c3750ee3946739cfb5bc6c863a3fdc7f3fcf8c` |
+
+### Independent large profile migration review at f6ca516c
+
+The reviewer checked 25 recorded hashes, 48 linked reports, all three
+[Linux interruption reports](#import-recovery-on-the-f6ca516c-worker)
+and both [NTFS import runs](#complete-windows-ntfs-run-at-f6ca516c).
+The [import worker](../rust/apps/immich-folder-watch/src/worker/legacy_import.rs)
+checked the receipt size before creating the destination. The 65,571-byte
+case left no staging directory and the shorter 64,266-byte retry passed.
+The [backup reader](../rust/crates/ifw-persistence/src/recovery/album_mapping.rs)
+checked the large history within one SQLite read transaction. All four
+lock cases recovered. Both NTFS guests preserved the 134,397,952-byte
+history with and without WAL.
+
+The [reservation test](../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md#restart-after-importing-a-large-database)
+simulates the initial reservation. The large WAL case does not interrupt
+a running worker. The reviewer found no new data integrity defect in the
+paths examined. Windows power loss, the full WPF return and second import,
+cross-session behavior and service profile migration need separate evidence.
+RI-AC03 and final integration remain open.
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
