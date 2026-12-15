@@ -15258,6 +15258,51 @@ intermittent missing request before accepting this case.
 | `retired-portal-01/result.json` | `21403d740b3b814dcf41290f14d857e3f649206e9a93163c0863f339bab9ebd1` |
 | `retired-portal-02/result.json` | `3d6eba326f9b59c1ac907fc5b25c4dac757a7b7fff61fa3f69f8650b33cf2b3f` |
 
+### Installed Linux and Windows preparation at `58d54666`
+
+The 19 ordinary Flatpak trials passed. They covered two login profiles,
+tray and log actions, both notification actions, writer cleanup, folder
+repair, undo, single-folder selection, both history modes with and without
+interruption, a fresh Shell, update and both rollback cases. The second
+warning replaced the first after 300.37 seconds. It used the second
+portal action, opened the issuing editor and preserved the draft.
+Live menu refresh timed out twice. The export watch probe returned zero
+and then errno 28. Only the fresh-Shell comparison passed on the host.
+
+The detached camera comparison passed on the native directory and on
+the qualified Documents provider with two uploads each. Stock Documents
+returned errno 38 and the worker refused the operation. None repeated
+a transfer. The 50 hashes cover the 21 installed attempts, four mount
+results and four isolated watch results.
+
+All 18 signed desktop sessions across six return and two lock cases
+exited normally. Only the local asset went to recoverable trash.
+Both locked readers left the database unchanged and issued no requests.
+Five of their six sessions had no file-access observation after inotify
+error 28. The desktop and database evidence remains separate.
+
+The 67-file offline inventory covered 20 archives, four targets, six
+SPDX documents and eight compiler roles. It retained 39 warnings with
+222 direct edges, all eight additional source ranges and the five
+embedded editor fonts on each x64 platform. 271 Cargo conclusions are
+still open.
+
+Both offline Windows media were prepared twice with matching hashes.
+The [compiler disc](../tools/rust-qa/prototype/offline/windows/README.md)
+had SHA-256 `f436fe2e1ba251b5a4b316ae66e35bbe4e23be6984cfc54fc7622a772db3bbed`.
+The [MSI disc](../tools/rust-qa/prototype/msi/offline-msi.md)
+had SHA-256 `befa75bea9bfe9072284ec03ef71fb1dc34e675913088a9e4c2e8289b39f5c2e`.
+The 79 offline and 16 installer host tests passed. Both supervisors
+verified the Windows ISO in preparation mode without starting a guest.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `installed-01.sha256` | `b88384bd389a46ae8c642461ca62319ff68c5d79fef39a4679ae874a8de7a449` |
+| `desktop-returns-01/shipping-returns-01.sha256` | `c0a113fbf3b12ba212de6ff23f5ee8b2cf2f9ae5f1c86beb6b47fd947765efdd` |
+| `signed-writer-01/signed-writer.sha256` | `2e62a88259f27307f6dd934ba7e332590623dbc90a2125b476205093ebca1d8c` |
+| `offline-inventory-01/evidence.sha256` | `bdd02140aa4ce4d10c3a57bb05cfe744ae5718d61cc4a27df73b9d8e6e1e116b` |
+| `msi-control-prep/media-verification.json` | `984fb04afaab7a2bd499753f7beec49c9fc83399e1bc615b9a6c1eefed182974` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`
