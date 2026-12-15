@@ -19,6 +19,9 @@ passed `repeat.changedFirst` with both login history checks,
 `repeat.changedDonor` and the filtered sync inventory. Keep the 512/513
 album comparison in a separate guest. The [cross-session WPF handover](../status.md#windows-console-and-remote-session-at-00ef48f4)
 and [mixed DPI](../status.md#windows-mixed-dpi-at-00ef48f4) passed on Windows.
+The [NVDA trial](../status.md#windows-screen-reader-at-00ef48f4)
+and [Japanese composition](../status.md#windows-japanese-input-at-00ef48f4)
+passed in separate guests.
 On Linux both [signed reentry trials and the busy tray restart](../status.md#busy-tray-restart-and-signed-reentry-at-00ef48f4)
 passed, along with the [supplementary GNOME transfers](../status.md#remaining-gnome-trials-at-00ef48f4).
 

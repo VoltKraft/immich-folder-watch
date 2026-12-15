@@ -23,8 +23,10 @@ The [Windows repeat import](#windows-repeat-import-and-filtered-sync-at-00ef48f4
 passed both changes to the WPF donor and the 100,001-entry comparison.
 The [two-session handover](#windows-console-and-remote-session-at-00ef48f4)
 and [96/192 DPI move](#windows-mixed-dpi-at-00ef48f4) passed.
-Continue the [native checks](rust/candidate-checks.md) with recovery,
-accessibility and the installed performance comparison. Exclude the
+The [NVDA checks](#windows-screen-reader-at-00ef48f4) and
+[Japanese input](#windows-japanese-input-at-00ef48f4) passed in two
+more guests. Continue the [native checks](rust/candidate-checks.md)
+with recovery and the installed performance comparison. Exclude the
 [failed GNOME guest media](#isolated-gnome-media-checks-at-00ef48f4).
 
 The [vacant filename check](#vacant-excluded-name-at-f69ded14)
@@ -13258,6 +13260,71 @@ physical displays, GPU recovery or presentation speed.
 | `win-display-01/installation.json` | `2578439c7308ace9cd20c1e10b2177f5e9666cea553ead6c9166b39e5598ccf7` |
 | `win-display-01/native-com1-result.json` | `60e6be136321060e009d5159b3e37747bed9c23d865e5939b527f523a8e93ae0` |
 | `win-display-01/result.json` | `8ae7dc067c9bc7b9b6862ce07a9d7f6bd50b69c12402ab50a00082be378b6509` |
+
+### Windows screen reader at 00ef48f4
+
+The [portable NVDA trial](../tools/rust-qa/prototype/shipping-handover/windows/screen-reader.md)
+passed with the original x64 ZIP in a fresh offline 3072 MiB guest.
+NVDA 2026.3.1 initialized eSpeak and recorded 23 utterances. The
+English editor already held focus. The German run selected the verified
+Connection button first. Both runs passed localized focus, three masked
+keystrokes and the unchecked reveal control. Discard left the original
+configuration identity and bytes unchanged. Both editors exited with
+code zero. The reader closed through its own window and its profile was
+removed. The silent audio backend records speech requests only. The
+supervisor confirmed shutdown, scratch removal and disk and key disposal.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-reader-01/installation.json` | `b9ad164e9fb504f3e453b27d7341ddb37e5b8a9933865961ff3a16e65f712fa8` |
+| `win-reader-01/native-com1-result.json` | `f9505c3343284ef139596c1c417e7876bbfdef95193b7ec216377c7a60036c2e` |
+| `win-reader-01/result.json` | `eec272743a39a9b2d2b4ad8a0784dadfd17657a29ac4a1e83dfec441bb255049` |
+
+### Uncompressed GNOME medium at 00ef48f4
+
+The new uncompressed `media-05` image matched all 45,902 entries,
+including 37,687 regular files and 4,316 symbolic links from the Fedora
+packages and two signed Flatpak runtimes. Full extraction before and
+after the fourth isolated attempt passed. The private Shell registered
+the export watch, then Flatpak failed before product activation. Its
+sandbox could not mount proc. This run cannot establish live refresh.
+
+In the retired compressed image, valid blocks for the two affected
+parts of the graphics library occurred 49,619 bytes beyond each expected
+offset. Their contents matched the original library. The cause of the
+offset discrepancy remains unknown. No retired image was reused.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `menu-guest-prepare-01/verified-07.sha256` | `618e25f2ee5418c4d45eae994ef569499ad5aface1c0f9bc404bd298d36c94ea` |
+| `menu-guest-prepare-01/run-04/prepared.json` | `d1df932609987b119e9feae101b0154e4cbcd1f9f6be212985be30d42f08877d` |
+| `menu-guest-prepare-01/run-04/media-after.json` | `8d1a36f544937005c30254ed7e442aaab9a871a881f69effbd0338581d6099ee` |
+| `menu-guest-prepare-01/run-04/result.json` | `2ff2a3f09e46639f177e5511dbfa41a01e724bddc09e867dbe89b92c3fe5ca16` |
+
+### Windows Japanese input at 00ef48f4
+
+The [Japanese composition trial](../tools/rust-qa/prototype/shipping-handover/windows/product-ime.md)
+passed on a fresh offline Server 2025 x64 desktop with 3072 MiB.
+The first Escape left `Albumあ` visible. Cancellation restored `Album`.
+The next composition committed and the editor reopened `Albumあ`.
+The loopback peer checked 16 permission probes and no unexpected
+requests. Both Quit codes were zero. The test restored the language
+list, keyboard layout and initial absence of Japanese Basic Typing.
+Neither capability change required a reboot. The standard account
+removed the profile. The supervisor verified shutdown and removal of
+the private disk and key.
+
+The separate host checks passed six display, twelve screen reader and
+fourteen Japanese input tests.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-ime-01/installation.json` | `703d9d385b5312a56353324ea9a0bed77f89b2b53bfbf634e5ed1c6831283943` |
+| `win-ime-01/native-com1-result.json` | `e7b3ba4ebf4aab232da4d5e4e556a045568c229f3ecef1003f48f7134c72b4cc` |
+| `win-ime-01/result.json` | `9533c16d97bbf4f29c22ba8d4d020b94a36a9d30545a97a0eb3f9c3f5b064475` |
+| `win-ui-host-01/test_product_display.py.log` | `f7009c2dc2e69c8f03796446d62db4cb1d276fb2844e4f5e3adae6660d458630` |
+| `win-ui-host-01/test_screen_reader.py.log` | `8a40364e34c90fd32f8db5c73d9b10d04ffc52c27df6744ae894f7066c321c2d` |
+| `win-ui-host-01/test_product_ime.py.log` | `f547882d04baf215fe19c0f141a9285a9525606ef4b92a049ebb33d80f116433` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
