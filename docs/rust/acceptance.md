@@ -37,6 +37,11 @@ The [20 interruption cases](../status.md#import-recovery-on-the-f6ca516c-worker)
 and [two installed login trials](../status.md#confirmed-login-changes-at-f6ca516c)
 passed on Linux. The [Flatpak, accessibility and offline records](../status.md#installed-linux-and-offline-inputs-for-f6ca516c-on-december-15)
 include a failed live menu refresh and a successful fresh Shell control.
+The [editor recovery checks](../status.md#manual-scans-and-editor-recovery-at-f6ca516c),
+[eight changed-source handovers](../status.md#interrupted-gnome-handover-with-a-changed-source-at-f6ca516c)
+and [Job Notebook trial](../status.md#linux-worker-and-second-desktop-application-at-f6ca516c)
+passed. The [36-key source comparison](cargo-notice-review-f6ca516c.md)
+and two controls verified 418 occurrences. All 271 Cargo conclusions remain open.
 Private MSI 0.2.2277 still needs local Windows x64 execution.
 Complete the live GNOME menu, GDM, performance and remaining x64 tests.
 Keep the Linux CodeQL findings and open license conclusions separate

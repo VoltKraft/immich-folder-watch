@@ -15760,6 +15760,106 @@ separate queue-order trials for ordering evidence.
 | `worker-watch-02/undersized-tmpfs/evidence.sha256` | `63b27e76148c4448eb656099b72a275ceb26cd4cb1752fc492868ea92ab34b49` |
 | `worker-watch-02/reference-order/evidence.sha256` | `33151ab5909f75e0eb9d573d9b755cc38e7d98f8c244a5d8c9ac9d2588db9b44` |
 
+### Manual scans and editor recovery at f6ca516c
+
+The 33 input and result records cover 19 further desktop checks. All
+matched the packaged desktop and worker. The manual scan produced one
+warning while the file was changing and one completion on retry. The
+album poll case preserved the watcher through failure and recovery with
+no repeated failure notification. That inbox ran without inotify. Other
+native registrations are covered separately. The ordinary editor and
+the two synthetic .NET import cases passed. The key display test kept
+mappings and clocks. The exclusion test transferred two originals, excluded
+four and preserved all six file identities and the prior mapping.
+
+Rapid Close and Open retained the draft. Quit, pause, trayless restore
+and Quit during login registration passed. The editor retried a refused
+first device request and stayed usable. Two refusals led to the expected
+startup failure without rendered frames. Six private graphics trials
+passed, including a healthy control, one lost submission, an outage,
+a second loss and both confirmed import outcomes. Each import ran once
+and preserved the donor. Faults were confined to the editor's software
+renderer.
+
+An extra invocation of the historical `--named-mirror explained` check
+timed out waiting for the old filename refusal. It belongs to `18f3d65`.
+The applicable `--named-mirror linux-backslash` case in the 25-case index
+passed with five album members across three launches.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `editor-extended-01.sha256` | `efed1eee6f3a18015264c377a6bcf7d320d4140dfcd84fbe60a6731f69b9bf75` |
+
+### Linux worker and second desktop application at f6ca516c
+
+All 51 short worker comparisons passed. The 1,322-file evidence list
+verified against the original inputs. The updated-profile cases included
+26 donor changes. After 28 imports the worker refused a 65,571-byte
+record at the 65,536-byte limit without leaving a staging directory.
+The earlier control left one. The 64,266-byte retry succeeded. The
+first isolated runner omitted a read-only SQL fixture and an intermediate
+comparison expected a fixed process ID across namespaces. Both original
+diagnostics and the successful reruns are retained.
+
+The separate Job Notebook compiler receipt matched its original executable
+in the x64 artifact from Linux run 49539230153. The frozen dependency
+graph has 256 packages. Job Notebook finished a hidden job beside the
+packaged editor on Wayland, retained its setting and passed tray and
+restart checks. Quitting the notebook left the original product running.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `worker-comparisons-01/evidence.sha256` | `2e527dc2a80478a5b4dd7b5f3f05198b38cb6462c8747e8f956802b1dae07e44` |
+| `consumer-01/graph.json` | `79fef33b67039f6e0b444a7cdfbbb22eaa8552b91ae62d1ef63ffc3800972f9e` |
+| `consumer-01/gnome-01/inputs.json` | `221c400dac77c61998b8efd605ba223cebd51219e7ccd273fd78f8307a20b903` |
+| `consumer-01/gnome-01/result.json` | `f2480f5a0c8901fa4a281255afacacfc429a0fb3fe57411c64f92254136f447a` |
+
+### Additional Cargo README comparisons at f6ca516c
+
+The [offline reader and reproduction steps](rust/cargo-notice-review-f6ca516c.md)
+repeat the selection from the original archives and file review.
+All 42 Cargo tests passed. The two independent JSON reports matched
+the initial file hashes, excerpts and additional line checks. The index
+`checks/cargo-readme-36-tool-01/evidence.sha256` has SHA-256
+`96a1443dc9408c7b6b0e0fd34de67c15ddb7bb17c9969af654d644f1ab4f09f9`.
+
+From the 271 open keys, exclude the earlier sets of 18, 16 and seven.
+Select unmodified trees with a single indexed README.md range, exactly
+LICENSE-MIT and LICENSE-APACHE as direct files and either order of the
+two alternatives. The 36 sorted UTF-8 keys with LF terminators have
+SHA-256 `6d16402de83c46255ce5164f7ee88108bcce8aacd21da56ab64db8e15841ae44`.
+Two runs, reproducible with `bash cargo-readme-36-01/repeat.sh`,
+agreed on 620 original files, 126 target pairs and 378 notice occurrences.
+The separate futures-channel and futures-util controls contributed 212
+files, eight pairs and 40 occurrences. The two downcast-rs template
+passages also occur in the Linux README excerpts.
+
+The additional text search identified 13 lines in seven crates, including
+the futures-util control. None matched verbatim including its line ending
+across the four notice ZIPs. Retain these references separately from
+the indexed ranges. No license determination or linkage conclusion
+follows from that search. All 271 conclusions remain open.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `cargo-readme-36-01/evidence.sha256` | `a086330b28d4aca3692f80a857b6492fec751b06d83feed0aaf0ba7ca1dd7243` |
+| `cargo-readme-36-01/summary.json` | `6b0df36f5ed3dec4119253f51f3bde5563ae8f35d7af0addee2161405869fd78` |
+
+### Interrupted GNOME handover with a changed source at f6ca516c
+
+Each of the claim, witness, retirement and registry interruption points
+passed in English and German. None of the eight dialogs started a watcher
+before confirmation. All preserved the donor and the marker, retained the
+eleven latest rows and IDs across four tables and completed two launches
+without a repeat upload. The 16-file index binds the inputs and results
+to the packaged editor and worker. These are isolated desktop and worker
+checks with a synthetic .NET schema, separate from the signed desktop
+returns.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `changed-donor-gnome-01.sha256` | `ea27bedd647adf448420260e68281316e0d69265d4704215d45b42e737bf1f03` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`
