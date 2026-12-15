@@ -4,8 +4,9 @@
 
 Use [the four private packages at `2d37d918`](#private-packages-at-2d37d918)
 and the [separate Flatpak helper](#private-flatpak-helper-for-2d37d918).
-The 19 import interruptions passed. Complete the installed, recovery,
-desktop and resource checks on both x64 platforms. Keep the earlier
+The 19 import interruptions, [active histories and inventories](#active-histories-and-offline-inventories-at-2d37d918)
+and [both signed Linux switches](#signed-profile-updates-at-2d37d918) passed.
+Complete recovery, desktop and resource checks on both x64 platforms. Keep the earlier
 runs below as controls. Both experimental ARM64 build requirements are met.
 
 [All four packages](#private-packages-at-37a79e77) built at `37a79e77`.
@@ -14833,6 +14834,134 @@ database. Upload, download and restart scans took 13.676, 17.274 and
 | `large-interruption-01/evidence.sha256` | `48d4986abf584a477e8985d1bb4c59fab984095f653c50c4b810a66d29d08396` |
 | `large-interruption-01/verification.json` | `2e6c7af5adf57934ddeb07e39b185470ff323e53372771705a2095677d2bcde8` |
 | `histories-01/large.json` | `738d12bf236a30a92eb5171f54d88c2757cf8db0b52ff1d02f9afc91273c7db0` |
+
+### Active histories and offline inventories at 2d37d918
+
+All eight Linux history runs and 32 intervening starts passed with
+the [packaged worker](#private-packages-at-2d37d918). The filter change
+kept generations 1, 2 and 3. The tombstone, duplicate ID and malformed
+last row checks passed. In the duplicate case, both initial and refused
+scans registered one native watch. At `37a79e77` both had used periodic
+scans after errno 28. The first comparison rejected that diagnostic
+difference. A second comparison required exactly those two differences.
+Both workers refused the ambiguous deletion and preserved the originals.
+
+All four notice inventories, eight compiler roles and five embedded
+fonts in each x64 desktop passed comparison. The four targets account
+for 156 occurrences of the reviewed README evidence. The eight new
+ranges add six distinct texts on Linux (890 bytes) and four on Windows
+(715 bytes). The 39 duplicate warnings trace to 222 parent requirements.
+The previous 16-package control matched byte for byte. All 112 verifier
+tests passed. The 271 open license conclusions require separate review.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `histories-01/evidence.sha256` | `248d00e7e56881b1ac84544d44b119e1c26808041f5eac1dc8b30e7ac79943c5` |
+| `histories-01/comparison.json` | `84f5b11974ea7ee0107ce5c719bb81ea7b9c1ea9792f1e2139d7df702942b0df` |
+| `histories-01/verify-native.py` | `17bae64f288d87662daae8a9a08cb9e021190f85830e2d079e94f16b7fb4580d` |
+| `offline-inventory-01/evidence.sha256` | `510dd58b047b51bef1b01343bafc554715f8ebbaad0d7bd4eff60afb3495a4fb` |
+| `offline-inventory-01/summary.json` | `98181c24cdbe4aa875fce6a1996723cf7f31f2be62c0d4fe923bff97a28e87b3` |
+
+### Signed profile updates at 2d37d918
+
+Two private installations switched from the signed Linux 3.0.4 origin
+and returned to it. Each finished six desktop sessions with local runtime
+updates. The direct switch to `2d37d918` retained one donor mapping,
+two mappings after the first return and three after the final transfer.
+The second trial used `a75c82dc` before updating to `2d37d918`. Its
+corresponding counts were one, three and four. Both trials used the
+[separately built helper](#private-flatpak-helper-for-2d37d918) for
+the current package.
+
+The installed second-import check kept the old selection after denial,
+accepted the retry and removed the startup entry on disable. The observer
+recorded all three clicks in the same private session.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `signed-direct-01/inputs.json` | `9240ada4efceb6c8ec02568bfcc850d7003994a58b37f7967afaaead9b511c03` |
+| `signed-direct-01/result.json` | `3f0852309b4887d2ead601e868cfa8759d6e6585c678cf4a1b74d4dfa5c4b18d` |
+| `signed-second-01/inputs.json` | `2660f4ce80534d72af2bc7b23136b904267ae5d6f85d80325969687a52553d1f` |
+| `signed-second-01/result.json` | `7d6cfd7a2e8a22143a41ef16ea5ec291c58a843b7877d5f609f4d4c773fd5e0c` |
+| `retired-portal-01/result.json` | `19f6287fb391c889ab540668bac8180c4a825c43e9d5e8e9ac20b7591237d4e0` |
+
+### Linux recovery and divergent returns at 2d37d918
+
+The [x64 worker](#private-packages-at-2d37d918) passed nine interruption,
+four WAL, two time and four disk-full cases. The last four used a private
+4 MiB tmpfs without capabilities. The first run recorded 102 socket
+throttling events. The retained repeat gave the same functional results
+and zero events. The five checkpoint groups covered eight variants.
+Both shipping .NET readers agreed on six generations.
+
+All four YAML and WAL returns with divergent state kept row 5 separate
+and applied row 6 once. Restart left the result unchanged. The comparison
+covers the readers and the stopped profiles. Concurrent writers and
+desktop returns need separate trials.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `recovery-01/all-evidence.sha256` | `a9e993ca7cfca49d7d647148f108fa5f5e79fd3581e5a3cbe15a72a358761c76` |
+| `recovery-01/readback-comparison.json` | `81e219b8e2de7519808cc009f5386d4684597db88163e80a053bc19d0bbbd4e5` |
+| `recovery-01/divergent-return-01/evidence.sha256` | `f954327229a9e8f93ee331c81d7fca6d5a7f5b68105030aeecc52f9e368c7065` |
+| `recovery-01/private-audit.sha256` | `c57a18b87c338d69dc6952a721cbc3d254408d4b057cf3a10ca22366700029e0` |
+
+### Native link and archive comparisons at 2d37d918
+
+The [Linux replay](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49527702556)
+at `6c4bf150` reproduced six original hashes in both runs and matched
+1,225 package versions. The [Linux object comparison](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49527702484)
+matched the SQLite and ring sources and both Fiat functions. All twelve
+regenerated assembly files were byte identical. The 30 ring object hashes
+changed from `37a79e77` with the same source assignments and section counts.
+The compact reports do not establish the cause or cover every non-code
+section and complete linker map.
+
+The [Windows reference](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49527702585)
+matched both binaries and their compiler receipts. The desktop index
+contains 166 inputs and 41,662 members. The worker index contains 173
+inputs and 13,552 members. The [compiler](../tools/rust-qa/prototype/offline/windows/README.md)
+and [MSI](../tools/rust-qa/prototype/msi/offline-msi.md#preparation-at-2d37d918)
+media each reproduced twice. All 95 host tests passed. Both preflights
+stopped before launching Windows.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `replay-01/evidence.sha256` | `dbd7997402f476429b9bc2132701f8d0417d586e90a34798a856d2b0f4eedd0d` |
+| `assembly-01/evidence.sha256` | `34014abc406926c52f2341225648dc54b65e889018f1c75482a0de77e83884c8` |
+| `native-provenance-01/evidence.sha256` | `33dbd1e9fbcb3b400eb51c37b4fe09add534c88feb819aca2f9e04dc16185453` |
+| `windows-reference-01/evidence.sha256` | `62fd44e7da21605cc01f11e1bdf9f2118a1fe46a38e10790efac1c0ca3bb01db` |
+
+### Installed Flatpak and folder checks at 2d37d918
+
+Eighteen installed candidate runs passed, together with the separate
+`f0659ba` login control. The live menu run on the host failed after
+errno 28 on the export-directory watch. A fresh Shell found the launcher
+and completed the repair. A live menu in one Shell and a GDM login
+cycle remain separate checks.
+
+The installed login, tray, log actions and notification checks passed.
+The second warning replaced the first after 300.477 seconds and reopened
+the draft. Single-folder access, repair, undo, upload-all and named sync
+history passed, including interruptions during the two portal saves.
+Both update trials used the `cf96c667` control archived with `182d21a4`.
+They passed ordinary and trash rollback checks.
+
+Both writer trials completed. Native and qualified Documents mounts
+each uploaded two originals with no repeats. The stock provider refused
+locking with errno 38 and made no uploads. All three completed the
+last detach. The private provider does not qualify the stock provider.
+Under UID 65532 the packaged worker passed native wakeup, remote polling,
+final inventory and replacement in upload-new mode. The digest list
+covers all 40 Flatpak inputs and results including the failed live
+menu, four mount reports and four worker reports.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `installed-01.sha256` | `3a45d9b30ae020a678ee5140817adfd72aa2f0eed7ec89ed6d81bc938e036aff` |
+| `flatpak-menu-cold-01/result.json` | `c9abf488159691fbfa09cbca1e2eaf7040f021cf12fadfffbc937a3a291fd81c` |
+| `flatpak-update-01/result.json` | `8be573b9880a8086ca3a9ddcd84838a35cee036e1548b58c21e5dcc67b19196a` |
+| `flatpak-trash-01/result.json` | `8151e674a95daa2070c04fc5b88cf89b3cedad00047a3c1631c92bf2056b5562` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

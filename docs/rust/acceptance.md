@@ -33,8 +33,11 @@ remain available for follow-up.
 At `2d37d918`, [all four package builds](candidate-artifacts.md#additional-source-credits-at-2d37d918)
 and both hosted GNOME runs passed. The [four portable notice archives](../status.md#private-packages-at-2d37d918)
 match the eight additional source credits. The current MSI is 0.2.2269.
-Complete x64 runtime checks and the installed comparisons. Linux CodeQL
-failed and 271 Cargo conclusions remain open.
+All 19 Linux import interruptions, [eight history runs](../status.md#active-histories-and-offline-inventories-at-2d37d918)
+and [both signed Flatpak switches](../status.md#signed-profile-updates-at-2d37d918) passed.
+Complete native x64 checks including the [Windows offline build](../../tools/rust-qa/prototype/offline/windows/README.md)
+and [MSI comparison](../../tools/rust-qa/prototype/msi/offline-msi.md).
+Linux CodeQL failed and 271 Cargo conclusions remain open.
 
 At `37a79e77`, [all four builds and both hosted GNOME runs](../status.md#private-packages-at-37a79e77)
 passed. The [installed Flatpak trials](../status.md#installed-login-and-notifications-at-37a79e77)

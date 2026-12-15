@@ -662,6 +662,32 @@ See `artifacts/rust/prototype/37a79e7/offline/windows-current/compiler-kit-01.js
 and the [MSI preparation](../../msi/offline-msi.md#preparation-at-37a79e77).
 Run the two native comparisons in separate guests.
 
+At `2d37d918`, all nine files in the
+[x64 compiler archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49523445209/artifacts/16870638652)
+matched the desktop, worker and event message inputs. The offline replay
+restored 475 crate archives. All 28 desktop sources matched Git and
+the compiler receipt. The four drivers from `075c0dfa` matched both
+earlier `37a79e77` staging directories.
+
+The [source credit review](../../../../../docs/status.md#source-credits-after-37a79e77)
+changed the combined inventory. The file on both discs matched SHA-256
+`cc1381eab8b9b057288d42aed4b1a1abbd4d4ec01b45043359b0939a9f472a7c`.
+Its canonical JSON matched the candidate's `inventorySha256`. All eight
+added comment ranges matched five files in the original crates. The
+Windows x64 feature file was unchanged. Keep `source-comments.json`
+with the compiler receipts in
+`artifacts/rust/prototype/2d37d91/offline/windows-current`.
+
+Both 1,226,254,336-byte discs matched SHA-256
+`09a526b056ba302a11c347da8e6161ff48372c8cb7652ac3e81e726f4130d768`.
+Both input manifests matched
+`43f8e2ff228efe02b8217c519ee6aac58c02ca30c412953fb6bf678da394cf8d`.
+Each extracted file matched its staging copy. All 79 host tests passed
+with a 256 MiB .NET heap limit. Both supervisors verified the installation
+ISO and prepared provisioning media without starting Windows. See
+`compiler-kit-01.json` and the [MSI preparation](../../msi/offline-msi.md#preparation-at-2d37d918).
+Run the two native comparisons in separate guests.
+
 The `c4612411` discs use the drivers at
 `a3326b356d98a70796e03bc98aa1f1704d370907`. All four files in both
 staging directories matched those Git objects. The compiler discs
@@ -705,7 +731,7 @@ before adding a candidate. Use a fresh destination.
 set -euo pipefail
 umask 077
 qa=tools/rust-qa/prototype/offline/windows
-revision=37a79e7706d19b9ec4c5e167e1f9dca2fa01c917
+revision=2d37d9187c717f32d2100b5fd269165bedfc8515
 download=artifacts/rust/prototype/$revision/local-1215
 base=artifacts/rust/prototype/${revision:0:7}/offline/windows-current
 export PATH="$PWD/artifacts/rust/toolchain/bin:$PATH" CARGO_NET_OFFLINE=true
@@ -780,6 +806,9 @@ case "$revision" in
   567c847299727fc1e7bd24791f043bf2f77c0102|00ef48f4fca976135323ff8f360a69aab3244cb1|\
   bb98cf11ca2b64e9f710f77fe8d7f1dbee013170|37a79e7706d19b9ec4c5e167e1f9dca2fa01c917)
     review=artifacts/rust/combined-profile/runs/credit-edbe2024-01 ;;
+  2d37d9187c717f32d2100b5fd269165bedfc8515)
+    credits=artifacts/rust/prototype/37a79e7706d19b9ec4c5e167e1f9dca2fa01c917/local-1215/checks/source-credits-01
+    review=$credits/profile/artifacts/rust/combined-profile/runs/confirmed-01 ;;
 esac
 media=$base/candidate-media
 python3 -B "$qa/guest_media.py" --revision "$revision" --tools-from "$tools" \

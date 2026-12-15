@@ -2,8 +2,10 @@
 
 Use [the four packages at `2d37d918`](candidate-artifacts.md#additional-source-credits-at-2d37d918).
 The [four notice comparisons](../status.md#private-packages-at-2d37d918)
-include eight new comment ranges. Check the installed copies, private MSI
-upgrades, graphical login and native transfers on the current packages.
+include eight new comment ranges. The [Linux history trials](../status.md#active-histories-and-offline-inventories-at-2d37d918)
+and [signed profile updates](../status.md#signed-profile-updates-at-2d37d918) passed.
+Check the installed copies, private MSI upgrades, graphical login and
+native transfers on the current packages.
 
 Retain [the four packages at `37a79e77`](candidate-artifacts.md#flatpak-login-and-notifications-at-37a79e77) as controls.
 The [installed login and notification repeats](../status.md#installed-login-and-notifications-at-37a79e77)
