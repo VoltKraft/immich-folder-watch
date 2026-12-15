@@ -26,6 +26,8 @@ The [live GNOME menu](#live-gnome-menu-in-the-fedora-guest-at-f6ca516c)
 and [GDM login cycle](#gdm-login-across-two-wayland-sessions-at-f6ca516c)
 passed in separate guests. The [private MSI upgrade](#private-windows-msi-upgrade-to-022277)
 from 0.2.2273 passed, including both refusals while running.
+[Job Notebook](#job-notebook-during-a-second-hidden-job-at-f6ca516c)
+completed a second hidden job beside the product in two Wayland runs.
 Continue the upgrade from 0.1.4, Windows desktop and offline builds
 and both x64 resource comparisons.
 [Two signed repeats](#final-signed-permission-check-at-58d54666) identified
@@ -15818,9 +15820,12 @@ diagnostics and the successful reruns are retained.
 
 The separate Job Notebook compiler receipt matched its original executable
 in the x64 artifact from Linux run 49539230153. The frozen dependency
-graph has 256 packages. Job Notebook finished a hidden job beside the
-packaged editor on Wayland, retained its setting and passed tray and
-restart checks. Quitting the notebook left the original product running.
+graph has 256 packages. Job Notebook finished a hidden job on Wayland,
+retained its setting and passed tray and restart checks. The product
+then opened alongside the notebook. A second launch activated the
+intended notebook. Quitting it left the original product running.
+The [later repeat](#job-notebook-during-a-second-hidden-job-at-f6ca516c)
+also ran a job while both applications were open.
 
 | File in `checks/` | SHA-256 |
 | --- | --- |
@@ -16286,6 +16291,53 @@ compatibility trial requires another guest.
 | `win-pmsi-01/installation.json` | `5f037484c2ddb6fb0612c92d694701b5d8e3273058b97c99bdcef9636d63662c` |
 | `win-pmsi-01/native-com1-result.json` | `7582d8f43c3babe926d3fde5cc3fdfd252f3eb7e52004a14a90992e586aa8697` |
 | `win-pmsi-01/verified.json` | `c17e2b18b50016c629532105004b5e322655d539498ebd60e380920e4346cf66` |
+
+### Job Notebook during a second hidden job at f6ca516c
+
+Independent review identified an ordering error in the earlier account.
+The [original GNOME trial](#linux-worker-and-second-desktop-application-at-f6ca516c)
+completed its job before starting Immich Folder Watch. Its coexistence
+checks covered targeted activation and independent Quit after restart.
+
+The [extended observer](../tools/rust-qa/desktop-consumer/README.md#native-checks)
+retained the original single-job control. It then passed twice with the
+packaged product, each time in a separate Wayland session and fresh
+profiles. Each paired run completed one long job alone and another after
+the product was open. The second job logged start, hide and completion
+in order, with no intervening open. The sum of squares was 22140 after
+40 batches. The first job used compositor events. For the second, the
+observer checked the notebook log, both tray owners and the separate
+processes. Tray Open showed the result and saved setting. The product
+continued after notebook Quit. All three reports match the new observer.
+
+The [frozen dependency graphs](../tools/rust-qa/desktop-consumer/graph.py)
+matched the original compiler receipts and executable digests for Linux
+x64 (256 packages) and Windows x64 (162). The first metadata attempt
+used an incomplete cache. Both final resolutions used the combined
+reviewed directory on Linux. Each matched 35 first-party files and
+manifests plus the notebook lockfile at the package commit. Both graphs
+use only desktop-lifecycle, desktop-platform-log, desktop-tray and safe-fs
+as first-party libraries. The platform callbacks use `EditorWake` and
+`SystemColors`. The egui-specific code remains in the UI.
+
+All eight [workspace boundary tests](../tools/rust-qa/workspace-boundaries/check.py)
+passed. The Linux check at `00e33694` and Windows target graph inspected
+on Linux covered eight roots each. The 14 tracked inputs and Cargo.lock
+matched `f6ca516c`. The fifteenth input was the locally reconstructed
+hyper-util manifest, verified separately against its archive and patch.
+The Windows desktop run remains open.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `consumer-01/single-01/result.json` | `d31c086bcc4e1acb9a042b66f455834ae1d95bcd67477e04a4b11db60cab6c60` |
+| `consumer-01/beside-01/inputs.json` | `2a1bbdcdcf0a178f2551765939c3ee57ae1df603b13a2b4ca2401bff98941026` |
+| `consumer-01/beside-01/result.json` | `e91dc3771e8568a0dea8737eb2cab55424c395db9e55295c358adc4c351148b5` |
+| `consumer-01/beside-02/inputs.json` | `2a1bbdcdcf0a178f2551765939c3ee57ae1df603b13a2b4ca2401bff98941026` |
+| `consumer-01/beside-02/result.json` | `7d3b2420fb7bf7b676d7a0f823fab8b08165d51483f1e71545fd177b3204a79d` |
+| `consumer-graphs-01/linux-frozen.json` | `79fef33b67039f6e0b444a7cdfbbb22eaa8552b91ae62d1ef63ffc3800972f9e` |
+| `consumer-graphs-01/windows-frozen.json` | `a4dd62b94b5f349beacc591992e0ff92320cc7645528beb6447f95c4d0167436` |
+| `consumer-graphs-01/workspace-linux.json` | `eb957a4bb7c0c235901c45a834a5e940d3a0d8d247f7fa14a08857f8ee7ec26c` |
+| `consumer-graphs-01/workspace-windows-on-linux.json` | `f4fdb81d4b8281a527bfdd52e4fb099fb2fa0dbf64545acf64550654a1ce1ce4` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

@@ -312,6 +312,28 @@ def trial():
                      'Secondary launch did not reopen the notebook beside the running product')
             control(reopened, 'Saved setting: long batches', 'label')
             assert daemon('GetConnectionUnixProcessID', product_owner) == control_app.pid
+            # Wayland object IDs are local to each client. With two editors
+            # running, use the notebook's own log and process-scoped controls.
+            previous = log_text()
+            click(reopened, 'Run background job')
+            wait_for(lambda: 'Job started: long batches' in log_text()[len(previous):], 5,
+                     'The restarted notebook did not start a second job')
+            click(reopened, 'Hide window')
+            wait_for(lambda: 'Window hidden' in log_text()[len(previous):], 5,
+                     'The restarted notebook did not hide')
+            assert COMPLETION not in log_text()[len(previous):]
+            control(control_app, 'Quit', 'button')
+            wait_for(lambda: COMPLETION in log_text()[len(previous):], 20,
+                     'Job did not finish beside the product')
+            assert log_text().startswith(previous)
+            job = log_text()[len(previous):]
+            assert job.count('Job started:') == job.count('Window hidden') == job.count('Job completed:') == 1
+            assert 'Window opened' not in job
+            assert control_app.poll() is None and daemon('GetNameOwner', product_service) == product_owner
+            assert reopened.poll() is None and daemon('GetNameOwner', restart_item['service']) == restart_item['owner']
+            restart_action('Open')
+            control(reopened, COMPLETION, 'label')
+            control(reopened, 'Saved setting: long batches', 'label')
         restart_action('Quit')
         assert reopened.wait(timeout=12) == 0 and not daemon('NameHasOwner', restart_item['service'])
         if product.is_file():
@@ -321,11 +343,12 @@ def trial():
             assert control_app.wait(timeout=15) == 0 and not daemon('NameHasOwner', product_service)
             coexistence = dict(productPid=control_app.pid, productService=product_service, productOwner=product_owner,
                                productSha256=digest(product), productWorkerSha256=digest(product.with_name('immich-folder-watch-worker')),
-                               notebookSecondaryPid=activate.pid, notebookPid=reopened.pid, productSurvivedNotebookQuit=True)
+                               notebookSecondaryPid=activate.pid, notebookPid=reopened.pid, productSurvivedNotebookQuit=True,
+                               hiddenJob=job.splitlines())
         assert activity.stat().st_ino == log_inode and activity.read_bytes().startswith(original_log)
         assert digest(settings) == settings_sha
         timeline = log_text().splitlines()
-        assert sum('Job completed:' in line for line in timeline) == 1
+        assert sum('Job completed:' in line for line in timeline) == (2 if coexistence else 1)
         assert sum('Application stopped' in line for line in timeline) == 2
         report = dict(architecture=platform.machine(), gnome=subprocess.check_output(['gnome-shell','--version'], text=True).strip(),
                       protocol='Wayland', trayHost='Private StatusNotifierWatcher protocol peer, no panel extension',

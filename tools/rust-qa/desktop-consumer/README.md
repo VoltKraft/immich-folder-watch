@@ -67,8 +67,18 @@ They also check that a hidden job finishes without repainting.
 
 The GNOME trial uses a private session bus, GNOME Shell, a test
 StatusNotifierWatcher, accessibility controls and the compositor's window events.
-Supply the product editor with its sibling worker to check coexistence in that
-session. The [Windows compiler](../../../.github/workflows/rust-windows-x64-gui-build.yaml)
+The first job runs before the product starts. Check its unmapped window
+through completion. Supply the product editor with its sibling worker
+to check coexistence after restarting the notebook. A second foreground
+launch activates the intended notebook. A new job then runs beside the
+product. Check `coexistence.hiddenJob` for start, hide and completion
+with sum 22140 and no intervening open. This second check uses the
+notebook log and process-specific controls. Wayland object IDs alone
+cannot identify a window across two clients. Both tray owners must
+survive the job. Reopen through the tray, check the result and saved
+setting, then quit the notebook and check the product separately.
+
+The [Windows compiler](../../../.github/workflows/rust-windows-x64-gui-build.yaml)
 builds the notebook and product GUI. Retrieve the corresponding
 `desktop-consumer-windows-x64-<commit>` artifact and verify its Actions digest.
 Use its extracted directory with the [local Windows supervisor](../windows-local/desktop-connection/README.md).
