@@ -6,6 +6,7 @@ import unittest
 from unittest.mock import Mock
 
 from gnome_album_poll import read_last_scan
+from gnome_offline_album import recovered_scan
 from gnome_scan import ScanLabels
 
 
@@ -23,6 +24,19 @@ def label(text):
 
 
 class ScanReport(unittest.TestCase):
+    def test_reopened_album_requires_a_complete_current_scan(self):
+        broken = label('old')
+        broken.get_role_name = Mock(side_effect=StaleObject)
+        report = ScanLabels().worker(unchanged=1)
+        heading = label('Last scan')
+        ui = SimpleNamespace(access_error=StaleObject, nodes=Mock(side_effect=[
+            [heading, broken], [label(report)], [heading, label(EN), label('Activity log'), label(report)],
+            [heading, label(report)], AssertionError('editor exited')]))
+        for expected in [None, None, None, report]:
+            self.assertEqual(recovered_scan(ui), expected)
+        with self.assertRaisesRegex(AssertionError, 'editor exited'):
+            recovered_scan(ui)
+
     def test_retry_uses_the_heading_and_value_from_the_new_tree(self):
         broken = label('old')
         broken.get_name = Mock(side_effect=StaleObject)

@@ -15,8 +15,10 @@ and [six signed returns](#six-signed-linux-returns-at-bb98cf11) passed.
 The [independent builds](#independent-builds-and-source-review-at-bb98cf11),
 [19 Wayland checks](#native-wayland-desktop-at-bb98cf11), [separate UID checks](#native-filesystem-events-at-bb98cf11)
 and [14 Flatpak trials](#linux-flatpak-and-archive-checks-at-bb98cf11)
-passed. Repeat the [failed Windows import prompt check](#windows-contrast-trial-at-bb98cf11)
-and finish the graphical login test.
+passed. The [Windows contrast and WPF return](#windows-contrast-and-wpf-return-at-bb98cf11)
+passed in a fresh guest. The [106 worker comparisons](#linux-worker-and-folder-comparisons-at-bb98cf11)
+and [hot journal repeat](#last-scan-after-journal-recovery-at-bb98cf11)
+passed. Continue with the graphical login test and both Windows installers.
 
 Both [installed comparisons](#installed-close-latency-at-567c8472)
 rejected `567c8472` for slow Close during scans. The
@@ -13949,6 +13951,186 @@ the pointer. Keep the pixels if the later Quit check fails.
 | `win-contrast-01/observer-failure-1.json` | `9691798e22d423380ce54b08d8987339592bfe123b2526a42beb1f9351256640` |
 | `win-contrast-01/native-com1-result.json` | `ccc82d9e674d465840b9990995a4a9c3903151e1217dbd1e19da36cedf939c49` |
 | `desktop-tests-02.log` | `783609b1f91a5f4d6d22b0f11f553004eec2b1a7d62d2eb42abc31d55285c8fb` |
+
+### Editor imports and pause at bb98cf11
+
+All eight changed-donor checks passed in the first attempt. In English
+and German the claim, witness, retirement and registry interruptions
+preserved the donor and all eleven rows with their IDs. Neither launch
+repeated an upload. The trayless restore passed under private Xwayland.
+
+The paused scan on Wayland first timed out three times looking for Stop
+watching. The previous package and the standard Quit control also timed
+out. A diagnostic run recorded an AT-SPI reply timeout followed by the
+expected button. With affinity set to CPUs 2–4 the unchanged observer
+passed twice on `bb98cf11`, once on `00ef48f4` and once on the Quit
+control. The exact timing cause remains open.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `editor-imports-01/editor-imports-01.sha256` | `739086a8cd1e4e55ada0e374126ce9fb34e8bf8eac5d9a85d235f822a6e9dd9b` |
+| `editor-imports-01/observer-controls.sha256` | `4b1fb954dc43675d25ba2621cea8d7c1217a97b33409f74c1c6d180b08fe608a` |
+
+### Linux profile boundaries at bb98cf11
+
+Two independent runs of the packaged worker checked the protected
+directories and album paths. All 15 private directories and three
+saved actions were refused before any request. Settings and the
+external log remained unchanged. All eight album cases passed.
+At 360 MiB of temporary space the download reserve blocked both
+originals. The 1,536 MiB control reproduced both earlier reports.
+
+The XDG and Flatpak location checks passed with and without case
+folding, including links, nested mounts, a bind mount and the
+independent adjacent installation.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `profile-scope-01/evidence.sha256` | `a50e856b052759e1484c803f078a62903c5a9a2465f94de45933a0323bb3ea31` |
+
+### First transfer and HTTPS on GNOME at bb98cf11
+
+Both a clean install and a profile interrupted during initial setup
+sent one 378-byte original to the isolated Immich 3.4.2 server. Each
+reopened with one asset and two clean editor exits. With HTTPS enabled
+the unknown issuer produced no authenticated transfer or mapping.
+After the private CA was trusted, the photo and 6,078,464-byte
+synthetic video matched the server originals. The video transfer was
+visible in Overview. Both profiles kept the HTTP exception disabled
+and repeated no transfers. The host CA bundle was unchanged.
+
+The three-mode comparison passed initial transfer, pause, resume,
+a live arrival, Stop and a restart with five mappings. The first
+journal interruption comparison passed.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `gnome-first-immich-01/result.json` | `a74f38e59ff19172f7563d08d3826ab2239e6f114575f2822811011b5158c32f` |
+| `gnome-interrupted-first-01/result.json` | `47d4f3cb7cf9c08c8857cfbe0fd26f0b619b65a8cfe256a1035d051fc9428455` |
+| `gnome-https-first-01/result.json` | `8710fee8ad6483378645b73eecd36f8e23f2b593dfc246e80cc628f13791b119` |
+| `gnome-https-video-01/result.json` | `be87b0f8afe570504aeff67a5baff0a555e4b2d66c2bce0c338209e552206308` |
+| `video-media/video.json` | `b71f67aac650868a6c7fa03189ae84bec89cc0738cc075c8035c768ab8c4837b` |
+| `gnome-three-modes-01/result.json` | `49aaf262a48caf9771a69a1d8a824e0278f98646473cb45d22964c1a35990269` |
+| `gnome-interrupted-journal-01/result.json` | `34065bcf8b07e1b11a8e56dd60c8de17a55dbe33519ea25e4c640bcfdc538ad8` |
+
+### Linux worker and folder comparisons at bb98cf11
+
+All 106 isolated worker and control reports passed. The index includes
+nine [native watch trials](#native-filesystem-events-at-bb98cf11) and
+the overlapping [profile checks](#linux-profile-boundaries-at-bb98cf11).
+It covers 100,001 files, photo 257, 512 and 513 album directories,
+both source orders, replacement during the deletion interval, account
+switches, clock changes, connection failures and Stop during an upload.
+The import comparisons included 26 donor changes and 20 deletion
+records with and without a WAL. After 28 imports the 64 KiB receipt
+limit refused another import, left no staging directory and displayed
+the offer again.
+
+The index retains 13 earlier attempts. The .NET controls needed the
+matching ICU libraries. The import fixture needed the host namespace
+and Flatpak tools. The historical control needed a larger descriptor
+limit to reach its expected failure at 513 directories.
+
+The editor also passed 17 settings and lifecycle checks including busy
+tray restart, 17 folder checks and six notification cases. After the
+interrupted album removal, the first AT-SPI session reported that the
+application no longer existed while reading the tree. The unchanged
+repeat in a new session and the ordinary offline comparison passed.
+Keep that observation separate from the verified journal recovery.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `large-folders-01/summary.json` | `3a53fbc00e8493a483f9ab17738c988e40cc1645eb98830985d7ab7739b9820d` |
+| `large-folders-01/report.json` | `1f69335b17b3ce94adf9cc32730dbd9a7cbba1430acba6eb1a141fbb31c189bd` |
+| `large-folders-01/evidence.sha256` | `23e0efe8ea847c39f57da24550f79ae33d71fa9407978d653ce26648732d05f7` |
+| `gnome-more-01.sha256` | `5ecd2b3bce05971e669148c58d0aa1f7bd23b48fdd2d8ae18d4d892fa7de53d2` |
+| `gnome-local-01.sha256` | `b55ab584872e7b67e5e5306a6c297cb9b45710757d282099d5b8b30c71115705` |
+| `notifications-01.sha256` | `f850bf7ceab59653c534fd0d492ec524a2f70c2e8e85bdd503f4aef3610f8bf6` |
+| `gnome-interrupted-removal-02/result.json` | `3fa5cabd96680e0ad666f3b5e7d49110cb593f1e95cbca542eda74e96f5851c3` |
+| `gnome-offline-removal-01/result.json` | `45137deec4d8e862fba6fb804da8a66a02341bc2da738143b7e9e32b0856d5d5` |
+
+### Windows contrast and WPF return at bb98cf11
+
+A fresh local Windows x64 guest repeated the [failed trial](#windows-contrast-trial-at-bb98cf11)
+with the same package and a revised [contrast observer](../tools/rust-qa/windows-local/desktop-connection/README.md#windows-contrast-before-confirming-a-wpf-import).
+The observer now checks the unique focus target and the foreground
+window again. It rereads the bounds of the enabled Quit button after
+the pointer settles. All six host tests passed, including the PowerShell
+focus controls.
+
+The offline 3,072 MiB NTFS guest passed on its first attempt without
+reloading the observer. The ordinary editor matched the selected tab,
+label and disabled button roles in both contrast themes, including
+restoration from minimized. The original theme, raster digests and
+system colors returned. The German import heading matched the dark
+palette. One verified click on the first aim ended the unconfirmed
+prompt with exit code zero. The WPF donor remained unchanged.
+
+The independent verifier matched the original COM1 bytes, package,
+three Windows Installer operations and account clocks. WPF uploaded
+one photo, Rust uploaded another and the restored WPF application
+uploaded the third. Reopening either editor repeated no upload. The
+guest acknowledged shutdown. The encrypted disk, key and scratch
+directory were removed. The first run did not establish the cause
+of the missed Quit action.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-contrast-02/inputs.json` | `274dcea7df01c5ba8781a094ebe669c5b92d159454965eb92452fd797ee8cb65` |
+| `win-contrast-02/installation.json` | `cd4b24ca3bcc80e25c8cba16d9aed09af0856b97158664dc31b01c0029ed00d9` |
+| `win-contrast-02/native-com1-result.json` | `17db1e90e7e0fcc6451e736d987029170e2e89b7c35cb1f4d37e06d08dbb2c54` |
+| `win-contrast-02/verified-01.json` | `13723bc541506b2026188169f0cd0b19cf18c8d6348601cc8c17d8831bdb425f` |
+
+### Last scan after journal recovery at bb98cf11
+
+During the first hot journal run the AT-SPI traversal lost an object
+while reading its role after relaunch. The same read had failed in
+the [interrupted membership trial](#linux-worker-and-folder-comparisons-at-bb98cf11).
+The [observer](../tools/rust-qa/prototype/gnome_offline_album.py)
+now discards an incomplete traversal and checks the exact counts
+directly below Last scan. It retains the 50-second deadline and
+the process, file, database and server assertions. All 46 GNOME
+observer tests passed. The hot journal repeat reported one unchanged
+file and zero uploads, downloads, pending items or failures on both
+starts.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `gnome-observer-tests-01.log` | `323740da747cfee097c5561f675f4cd6041e6cccc7c6f2dd32aeb459009df4b8` |
+| `gnome-hot-journal-02/result.json` | `a377c4ba792b7ba4f76cab5a8dc2d6cd892e67dd1e9b67e035d0d7c4a61fa7ae` |
+
+### Live GNOME menu at bb98cf11
+
+The ordinary desktop account failed to register the export watch
+with errno 28. No mapped icon arrived before timeout. The earlier
+fresh-Shell comparison passed. The [isolated guest](../tools/rust-qa/prototype/flatpak/menu-guest/README.md)
+then verified live changes in a single Shell with the original
+`bb98cf11` package. The 15 driver files matched `00ef48f4`. All 28
+menu tests passed. The signed Fedora image passed its structure and
+digest checks. Strict readback of all 45,903 entries on `media-06`
+matched before and after the trial.
+
+With SELinux enforcing and only loopback available, UID 1801 saw the
+icon after installation and opened the editor before and after repair.
+The peer recorded one upload and two original reads. Uninstall removed
+the icon and kept the profile. The guest recorded watch errno zero
+and confirmed live refresh. This trial did not log out of GDM.
+
+All five album comparisons with the stricter [scan observer](#last-scan-after-journal-recovery-at-bb98cf11)
+passed on both starts. The large filtered mirror with 100,000 excluded
+files reopened with the two unchanged originals and no repeat transfer.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `flatpak-menu-repair-01/result.json` | `f098f271c8cd4651600ec1b4990dd9bdf4b16ea39955a6f63b1a8f47a1b546ef` |
+| `menu-guest-prepare-01/preflight-01/prepared.json` | `253b67bcf54fda5b4f33ccca8d1c538147c582f15a8ea13c40dbf2f75770adab` |
+| `menu-guest-prepare-01/run-01/verified.json` | `fdacca1d2cf728ae679f2c35ea0c83811bf8bfd5d49dd0e905a9e69fcfe2eb48` |
+| `menu-guest-prepare-01/run-01/result.json` | `ac41a601697753dda794a59546917e470334c6fca24f72b8ccf29310bf27424e` |
+| `gnome-interrupted-removal-03/result.json` | `c78c72e14312fb355bc3aeee71f43a98d200bd9313c703f8f7335924a559c912` |
+| `gnome-offline-removal-02/result.json` | `25e60f167f3211eac2f7d18a553d5972efa62f1a9f3118ef4e71bfd3cae9149c` |
+| `gnome-interrupted-journal-02/result.json` | `556a6e70d964113894f2eab9cd7930c25bffa67bad7fc02de611275f41814593` |
+| `gnome-offline-upload-removal-01/result.json` | `dbb6472417a56b6732a03b38181d5ca81588a214883625a90c8a6d1fac150ecf` |
+| `gnome-large-filtered-01/result.json` | `ad050b025c5e2d741696ae7f041dba1f01c847d8dcc5b7d69afd0eed199a885c` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

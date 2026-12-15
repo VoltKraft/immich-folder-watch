@@ -42,7 +42,11 @@ The [Wayland desktop](../status.md#native-wayland-desktop-at-bb98cf11),
 [Flatpak and source comparisons](../status.md#linux-flatpak-and-archive-checks-at-bb98cf11)
 and [six returns](../status.md#six-signed-linux-returns-at-bb98cf11)
 passed. The first [Windows contrast trial](../status.md#windows-contrast-trial-at-bb98cf11)
-failed when the import prompt did not exit. Linux CodeQL remains red.
+failed when the import prompt did not exit. The [fresh Windows repeat](../status.md#windows-contrast-and-wpf-return-at-bb98cf11)
+passed both contrast palettes, Quit and the WPF return. The [Linux
+worker comparisons](../status.md#linux-worker-and-folder-comparisons-at-bb98cf11)
+and [hot journal repeat](../status.md#last-scan-after-journal-recovery-at-bb98cf11)
+passed. Linux CodeQL remains red.
 
 At `00ef48f4`, [both MSI and both Flatpak builds](candidate-artifacts.md#x11-remap-at-00ef48f4)
 passed. The x64 MSI version is 0.2.2237. Both hosted GNOME runs

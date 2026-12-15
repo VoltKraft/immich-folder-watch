@@ -9,12 +9,13 @@ This run does not cover a physical click, a display manager login or the host's 
 
 ## Required local inputs
 
-* Use the original private x64 package at `00ef48f4`. Keep the original
+* Use the original private x64 package at `00ef48f4` or `bb98cf11`. Keep each
   `rust-flatpak-x86_64` directory and the failed host run's unmodified
   `checks/flatpak-menu-repair-01/inputs.json`. Its checked digest binds
   both runtime commits, the observer, helper files, receipt and images.
   The guest receives the original input record and application bundle.
-  Its QA scripts come from that package's Git revision.
+  The desktop image and all 15 QA scripts stay at `00ef48f4`. Those
+  scripts also match the Git files at `bb98cf11` byte for byte.
   Keep the original `checks/flatpak-menu-cold-01/result.json` for offline
   unit tests. It supplies the observed report structure. The tests reject
   the unmodified cold run as evidence of live refresh.
@@ -26,9 +27,9 @@ This run does not cover a physical click, a display manager login or the host's 
   limits and additional host overhead. Allow about 14 GiB of temporary
   space for the 8 GiB overlay, result disk, ISO and full medium comparison.
 * For `--fedora-cloud` keep the original Fedora Cloud 45 Generic x64
-  QCOW2, signed checksum file and public release keyring in the private
-  `checks/menu-guest-prepare-01/fedora-cloud` directory. The filenames,
-  sizes, SHA-256 values and release fingerprint are pinned in
+  QCOW2, signed checksum file and public release keyring under
+  `checks/menu-guest-prepare-01/fedora-cloud` at `00ef48f4`.
+  The filenames, sizes, SHA-256 values and release fingerprint are pinned in
   [fedora.py](fedora.py). The Fedora base has 5 GiB virtual capacity.
   The host verifies the signature, exact image and standalone QCOW2
   header before using it. The launch phase checks the image structure
@@ -122,16 +123,40 @@ records these entries and `media.json` is written only after a complete
 successful comparison. A changed local source or a failed extraction
 requires investigation before another run.
 
+## Select the application and check the existing medium
+
+The [launcher](run.py) defaults to `00ef48f4`. Set `--revision` to the
+full application commit for both preflight and launch. The package,
+host record and output directories follow that commit. The guest uses
+the same `media-06` and signed Fedora base for both applications.
+The [login guest](../login-guest/README.md) keeps its own package
+selection. The standalone Shell and relay diagnostics below use the
+original control.
+
+The `bb98cf11` bundle and receipt matched the
+[x64 archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49470146352/artifacts/16845828722).
+The live host record has SHA-256
+`6673478e50ba184f5f952aa28dd0dcc449325ff178c6812be82780c7bce763c3`.
+The host returned watch error 28 before the installed icon appeared.
+Keep that failure and the separate cold report as controls.
+
 Record and compare the receipt digest before running the preflight.
 It also checks the Fedora signature and image digest, rehashes
 the original inputs, and creates a temporary NoCloud ISO. It compiles
 the US and German layouts for `pc105` and `pc105+inet` with the matching
 libxkbcommon and only the extracted keyboard data. This requires
 neither a display nor a running VM. In `prepared.json`, `mediaBefore`
-records the full comparison and `verified` remains false.
+records the full comparison and `verified` remains false. Check
+`revision`, `driverRevision`, `liveInputsSha256` and `buildSha256`
+under the selected application's `local-1214/checks/menu-guest-prepare-01/preflight-NN`.
+Use an unused attempt number.
 
 ```sh
-python3 -IB "$qa/run.py" --fedora-cloud --media-sha256 "${media_sha256:?}" --attempt 10
+qa=tools/rust-qa/prototype/flatpak/menu-guest
+revision=bb98cf11ca2b64e9f710f77fe8d7f1dbee013170
+media_sha256=57fbce29742d801b6be047678ebdfff287a5892c765c458de628763994d28812
+python3 -IB "$qa/run.py" --fedora-cloud --media-sha256 "$media_sha256" \
+  --revision "$revision" --attempt 1
 ```
 
 ## Check GNOME startup in a private namespace
@@ -195,7 +220,8 @@ Choose a new attempt number from 1 to 99 on each repeat. Preflights
 and launches use separate directories and independent numbering.
 
 ```sh
-python3 -IB "$qa/run.py" --fedora-cloud --media-sha256 "${media_sha256:?}" --attempt 10 --launch
+python3 -IB "$qa/run.py" --fedora-cloud --media-sha256 "${media_sha256:?}" \
+  --revision "${revision:?}" --attempt 1 --launch
 ```
 
 The launcher checks the base image structure and refuses a backing chain.

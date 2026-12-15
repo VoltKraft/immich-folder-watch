@@ -2,6 +2,7 @@
 import argparse
 import ctypes
 from datetime import datetime, timedelta
+import hashlib
 import re
 import threading
 from contextlib import ExitStack
@@ -28,6 +29,15 @@ FEDORA = MEDIA.parent/"fedora-cloud"
 SLOT = runpy.run_path(str(QA / "windows-local/guest_slot.py"))
 INPUTS = CHECKS / "flatpak-menu-repair-01/inputs.json"
 INPUT_SHA = "cc55d16ed83a042c0b39756ef91c714c36bf20fa0e24bd3153472e295dd440a5"
+# The signed desktop image and observer sources stay at REVISION. Each
+# application has its own live host inputs and Actions build receipt.
+PACKAGES = {
+    REVISION: (INPUT_SHA, BUILD),
+    "bb98cf11ca2b64e9f710f77fe8d7f1dbee013170": (
+        "6673478e50ba184f5f952aa28dd0dcc449325ff178c6812be82780c7bce763c3",
+        "ee892033564135b742b8831c0f374ade1af5578aa8ece319e9518a1a21213cdb",
+    ),
+}
 DRIVERS = """performance/linux.py performance/session.py performance/x11.py performance/observations.py
 portal-dialog/flatpak_fixture.py portal-dialog/runtime_pin.py prototype/flatpak/gnome_trial.py
 prototype/flatpak/menu_grid.js prototype/flatpak/menu_repair.py prototype/worker_flow.py
@@ -37,6 +47,28 @@ prototype/first_profile_start.py prototype/gnome_named_mirror.py""".split()
 
 def source(name):
     return subprocess.check_output(["git", "show", f"{REVISION}:tools/rust-qa/{name}"], cwd=ROOT)
+
+
+def checks(revision):
+    require(revision in PACKAGES, "Select a reviewed x64 menu package")
+    return CHECKS.parents[2]/revision/"local-1214/checks"
+
+
+def package_inputs(revision):
+    """Authenticate the selected live host record before using any deployment details."""
+    directory = checks(revision)
+    original = directory/INPUTS.relative_to(CHECKS)
+    bundle = directory.parent/BUNDLE.relative_to(CHECKS.parent)
+    expected, build = PACKAGES[revision]
+    data = original.read_bytes()
+    require(hashlib.sha256(data).hexdigest() == expected, "Review the original live menu inputs")
+    inputs = json.loads(data)
+    pin, = inputs["bundles"]
+    require(inputs["mode"] == "menu-repair" and pin["coldMenu"] is False
+            and pin["revision"] == revision and pin["name"] == bundle.name
+            and sha(bundle.with_name("build.json")) == pin["receiptSha256"] == build
+            and sha(bundle) == pin["sha256"], "Unexpected menu package")
+    return inputs, original, bundle
 
 
 def compile_keymaps(directory, library):
@@ -81,17 +113,14 @@ def verify_desktop(directory):
     compile_keymaps(xkb, library)
 
 
-def verify_inputs(media_hash, consume=None):
+def verify_inputs(media_hash, consume=None, *, revision=REVISION):
     require(MEDIA.resolve(strict=True) == MEDIA and not (MEDIA/"media.json").is_symlink()
             and sha(MEDIA/"media.json") == media_hash, "Select the reviewed local media receipt")
     record = json.loads((MEDIA/"media.json").read_bytes())
     require(record.get("fullCheck", {}).get("strict") is True, "Missing full image comparison")
-    require(sha(INPUTS) == INPUT_SHA and sha(BUNDLE.with_name("build.json")) == BUILD, "Review the original inputs")
-    inputs = json.loads(INPUTS.read_bytes())
-    pin, = inputs["bundles"]
-    require(pin["revision"] == REVISION == record["revision"] and pin["coldMenu"] is False
-            and pin["receiptSha256"] == BUILD and sha(BUNDLE) == pin["sha256"]
-            and record["runtime"] == inputs["runtime"], "Unexpected bundle or runtime")
+    inputs, _, _ = package_inputs(revision)
+    require(record["revision"] == REVISION and record["runtime"] == inputs["runtime"],
+            "Unexpected desktop media or runtime")
     def checked_tree(root):
         verify_desktop(root)
         if consume is not None:
@@ -101,7 +130,8 @@ def verify_inputs(media_hash, consume=None):
     return record
 
 
-def seed(directory, trial, media):
+def seed(directory, trial, media, revision=REVISION):
+    pins, original, bundle = package_inputs(revision)
     directory.mkdir()
     (directory/"trial-id").write_text(trial+"\n")
     (directory/"guest-kind").write_text("fedora-cloud\n")
@@ -121,10 +151,10 @@ power_state:
 """)
     for filename in ("boot.sh", "guest.py", "relay.py", "fedora.py"):
         shutil.copyfile(HERE/filename, directory/filename)
-    shutil.copyfile(INPUTS, directory/"inputs.json")
-    shutil.copyfile(BUNDLE, directory/BUNDLE.name)
-    pins = json.loads((directory/"inputs.json").read_bytes())
-    require(sha(directory/"inputs.json") == INPUT_SHA and sha(directory/BUNDLE.name) == pins["bundles"][0]["sha256"],
+    shutil.copyfile(original, directory/"inputs.json")
+    shutil.copyfile(bundle, directory/bundle.name)
+    require(sha(directory/"inputs.json") == PACKAGES[revision][0]
+            and sha(directory/bundle.name) == pins["bundles"][0]["sha256"],
             "The copied guest inputs changed")
     for name in DRIVERS:
         target = directory / "drivers" / name
@@ -190,14 +220,14 @@ def inspect_profile(result, counts):
             "Host transfers differ from retained original")
 
 
-def inspect_result(result, counts):
+def inspect_result(result, counts, revision=REVISION):
     try:
-        inspect_live_result(result, counts)
+        inspect_live_result(result, counts, revision)
     except (KeyError, TypeError, IndexError, AttributeError, ValueError, OverflowError) as error:
         raise ValueError(f"Invalid live menu report ({type(error).__name__})") from None
 
 
-def inspect_live_result(result, counts):
+def inspect_live_result(result, counts, revision=REVISION):
     pid = result["shellPid"]
     require(result["passed"] is True and result["mode"] == "menu-repair"
             and result["gnome"].startswith("GNOME Shell 51.") and type(result["exportWatchErrno"]) is int
@@ -206,8 +236,9 @@ def inspect_live_result(result, counts):
             and positive(result["afterUninstallShellPid"]) and pid == result["afterUninstallShellPid"]
             and result["action"] == "GNOME Shell AppIcon.activate(1)" and result["visualClick"] is False
             and result["displayManagerLogin"] is False, "Missing live GNOME 51 Shell")
-    pin, = json.loads(INPUTS.read_bytes())["bundles"]
-    deployment = dict(commit=pin["commit"], revision=REVISION, images=pin["images"],
+    inputs, _, _ = package_inputs(revision)
+    pin, = inputs["bundles"]
+    deployment = dict(commit=pin["commit"], revision=revision, images=pin["images"],
                       location=f"{INSTALL}/{REF}/"+pin["commit"])
     require(result["first"] == result["afterRepair"] == deployment and "fixture:"+REF in result["repair"],
             "Unexpected Flatpak deployment")
@@ -356,8 +387,9 @@ def launch(output, build, receipt, trial):
     session = json.loads((output/"session.json").read_bytes())
     fedora.validate_session(session, observed)
     receipt.update(fedora=observed, session=session)
-    require(sha(output/"inputs.json") == INPUT_SHA, "Guest inputs mismatch")
-    inspect_result(json.loads((output/"result.json").read_bytes()), counts)
+    revision = receipt["revision"]
+    require(sha(output/"inputs.json") == PACKAGES[revision][0], "Guest inputs mismatch")
+    inspect_result(json.loads((output/"result.json").read_bytes()), counts, revision)
     receipt.update(transfers=counts, result=sha(output/"result.json"))
 
 
@@ -365,7 +397,7 @@ def checked_launch(output, build, receipt, trial):
     try:
         launch(output, build, receipt, trial)
     finally:
-        after = verify_inputs(receipt["media"])["fullCheck"]
+        after = verify_inputs(receipt["media"], revision=receipt["revision"])["fullCheck"]
         (output/"media-after.json").write_text(json.dumps(after, indent=2)+"\n")
         require(after == receipt["mediaBefore"], "Different image contents after boot")
         require(fedora.authenticate(FEDORA) == receipt["base"], "Fedora base changed after boot")
@@ -376,23 +408,27 @@ def checked_launch(output, build, receipt, trial):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--media-sha256", required=True)
+    parser.add_argument("--revision", choices=sorted(PACKAGES), default=REVISION,
+                        help="Select the reviewed x64 application without changing the desktop image or drivers")
     parser.add_argument("--fedora-cloud", action="store_true", required=True, help="Use the signed Fedora 45 Cloud Generic image")
     parser.add_argument("--launch", action="store_true", help="Acquire the shared slot and run the installed application")
     parser.add_argument("--attempt", type=int, default=1)
     args = parser.parse_args()
     require(1 <= args.attempt <= 99 and __debug__, "Expected an attempt from 1 to 99 and enabled assertions")
     os.umask(0o077)
-    output = MEDIA.parent / (("run" if args.launch else "preflight")+f"-{args.attempt:02}")
-    media = verify_inputs(args.media_sha256)
-    output.mkdir(mode=0o700)
+    area = checks(args.revision)/MEDIA.parent.name
+    output = area / (("run" if args.launch else "preflight")+f"-{args.attempt:02}")
+    media = verify_inputs(args.media_sha256, revision=args.revision)
+    output.mkdir(mode=0o700, parents=True)
     trial = uuid.uuid4().hex
     receipt = dict(trial=trial, media=args.media_sha256, guest="fedora-cloud",
                    base=fedora.authenticate(FEDORA),
-                   baseSha256=fedora.IMAGE_SHA, revision=REVISION,
+                   baseSha256=fedora.IMAGE_SHA, revision=args.revision, driverRevision=REVISION,
+                   liveInputsSha256=PACKAGES[args.revision][0], buildSha256=PACKAGES[args.revision][1],
                    mediaBefore=media["fullCheck"], verified=False)
     with tempfile.TemporaryDirectory(dir=output) as temp:
         build = Path(temp)
-        seed(build/"seed", trial, media)
+        seed(build/"seed", trial, media, args.revision)
         shutil.copyfile(build/"seed/inputs.sha256", output/"inputs.sha256")
         subprocess.run(["xorriso", "-as", "mkisofs", "-quiet", "-V", "cidata", "-J", "-r",
                         "-o", build/"inputs.iso", build/"seed"], check=True)

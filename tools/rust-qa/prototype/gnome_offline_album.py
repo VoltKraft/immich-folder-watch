@@ -9,6 +9,14 @@ import sqlite3
 import subprocess
 import tempfile
 
+from gnome_scan import ScanLabels, read_last_scan
+
+
+def recovered_scan(ui):
+    """Require the current scan of the surviving original after the editor restarts."""
+    language = ScanLabels()
+    return read_last_scan(ui, language, language.worker(unchanged=1))
+
 
 def after_quit(ui, api, access, album, photo, sibling, before, mappings, inventory,
                transfers, reads, first_worker, *, case, assignments, interrupt_worker=None):
@@ -115,16 +123,22 @@ def after_quit(ui, api, access, album, photo, sibling, before, mappings, invento
         expected_status = '1 failed' if case == 'offline-removal-control' else '0 failed'
 
         def decided():
-            labels = [n.get_name() for n in ui.nodes() if n.get_role_name() == 'label']
+            if recover:
+                return None if photo.exists() else recovered_scan(ui)
+            # Older controls either reassign the asset or leave a failed scan.
+            try:
+                labels = [n.get_name() for n in ui.nodes() if n.get_role_name() == 'label']
+            except ui.access_error:
+                return None
             if reassigned:
                 if len(assignments) == initial_assignments:
                     return None
                 return next((label for label in labels if label.endswith('0 pending  ·  0 failed')
                              and ('1 uploaded' in label or '2 unchanged' in label)), None)
-            if photo.exists() == recover:
+            if not photo.exists():
                 return None
             return next((label for label in labels if '0 uploaded' in label and '0 downloaded' in label
-                         and label.endswith(expected_status) and (not recover or '1 unchanged  ·  0 pending' in label)), None)
+                         and label.endswith(expected_status)), None)
 
         scan = ui.wait(decided, 'completed the offline membership decision', 50)
         if case == 'hot-journal':

@@ -22,10 +22,17 @@ import run
 import shell_smoke
 
 
-def example():
+CANDIDATE = "bb98cf11ca2b64e9f710f77fe8d7f1dbee013170"
+COLD_RESULTS = {
+    media.REVISION: "645647662a29a830397de0aefaf869c4bc9cb1b9773e4c765ccbaf3e3cebf9d1",
+    CANDIDATE: "a12cbe430b79bbcf4a6aa727bfdbd56087f47d5ea24e1dc23e0c5a3e123df892",
+}
+
+
+def example(revision=media.REVISION):
     # The cold run only supplies the observed schema. It must fail live acceptance unchanged.
-    path = media.CHECKS/"flatpak-menu-cold-01/result.json"
-    assert media.sha(path) == "645647662a29a830397de0aefaf869c4bc9cb1b9773e4c765ccbaf3e3cebf9d1"
+    path = run.checks(revision)/"flatpak-menu-cold-01/result.json"
+    assert media.sha(path) == COLD_RESULTS[revision]
     cold = json.loads(path.read_bytes())
     transfer, = cold["transfers"]
     size = cold["beforeRepair"]["state"]["rowsAndClocks"][0][0][3]
@@ -37,6 +44,33 @@ def example():
 
 
 class LiveMenu(unittest.TestCase):
+    def test_candidate_seed_keeps_drivers_and_uses_its_own_host_record(self):
+        self.assertEqual(run.checks(media.REVISION), media.CHECKS)
+        with self.assertRaises(ValueError):
+            run.package_inputs("0"*40)
+        with tempfile.TemporaryDirectory() as work:
+            folder = Path(work)/"seed"
+            run.seed(folder, "abcd", dict(system="f"*64), CANDIDATE)
+            self.assertEqual(media.sha(folder/"inputs.json"), run.PACKAGES[CANDIDATE][0])
+            self.assertNotEqual(media.sha(folder/"inputs.json"), run.INPUT_SHA)
+            self.assertEqual(media.sha(folder/media.BUNDLE.name),
+                             "b23d89f96ba100ab39cc80a826bed5e9d315c71c4117974a006f0757a2c61d4b")
+            for name in run.DRIVERS:
+                self.assertEqual((folder/"drivers"/name).read_bytes(), run.source(name))
+        with patch.object(run, "checks", return_value=media.CHECKS):
+            with self.assertRaisesRegex(ValueError, "original live menu inputs"):
+                run.package_inputs(CANDIDATE)
+
+    def test_reject_cold_and_cross_revision_results_for_both_applications(self):
+        for revision, other in ((media.REVISION, CANDIDATE), (CANDIDATE, media.REVISION)):
+            with self.subTest(revision=revision):
+                cold, live, counts = example(revision)
+                run.inspect_result(live, counts, revision)
+                with self.assertRaises(ValueError):
+                    run.inspect_result(cold, counts, revision)
+                with self.assertRaises(ValueError):
+                    run.inspect_result(live, counts, other)
+
     def test_signed_fedora_base_and_private_seed(self):
         release = fedora.authenticate(run.FEDORA)
         self.assertEqual(release["sha256"], fedora.IMAGE_SHA)
@@ -432,12 +466,12 @@ class LiveMenu(unittest.TestCase):
                 patch.object(run, "verify_inputs", return_value=record) as verify, \
                 patch.object(fedora, "authenticate", return_value={"sha256": fedora.IMAGE_SHA}) as authenticate:
             output = Path(work)
-            receipt = dict(media="digest", mediaBefore=record["fullCheck"], verified=False,
+            receipt = dict(media="digest", mediaBefore=record["fullCheck"], verified=False, revision=CANDIDATE,
                            guest="fedora-cloud", base={"sha256": fedora.IMAGE_SHA})
             launch.side_effect = RuntimeError("no completion")
             with self.assertRaisesRegex(RuntimeError, "no completion"):
                 run.checked_launch(output, None, receipt, "test")
-            verify.assert_called_once_with("digest")
+            verify.assert_called_once_with("digest", revision=CANDIDATE)
             authenticate.assert_called_once_with(run.FEDORA)
             self.assertTrue((output/"media-after.json").is_file())
             self.assertFalse((output/"verified.json").exists())

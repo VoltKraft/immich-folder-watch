@@ -1030,7 +1030,7 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
                     ui = SimpleNamespace(click=click, select=select, tap=tap, choose=choose_folder, type=type_field,
                                          text=lambda name: Atspi.Text.get_text(control(name, ('entry', 'text')), 0, -1),
                                          control=control, wait=wait_for, snapshot=snapshot, restart=relaunch_album,
-                                         state=state, watcher=worker_pid, nodes=nodes,
+                                         state=state, watcher=worker_pid, nodes=nodes, access_error=GLib.Error,
                                          checked=lambda n: control(n, ('check box',)).get_state_set().contains(Atspi.StateType.CHECKED))
                     if https_first:
                         from gnome_https import verify
