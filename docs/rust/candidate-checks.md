@@ -16,8 +16,9 @@ passed on Linux. The [album recovery and signed snapshots](../status.md#album-re
 and [settings and mixed folder deletion](../status.md#settings-and-mixed-folder-deletion-at-f6ca516c)
 checks also passed. Both live host menu trials timed out.
 [Both Windows imports](../status.md#large-windows-imports-and-a-separate-timeout-at-f6ca516c)
-passed. Repeat the NTFS trial with 4096 MiB after the 320,000-row
-restart timed out at 3072 MiB. Keep the 180-second limit.
+passed. The [full NTFS repeat](../status.md#complete-windows-ntfs-run-at-f6ca516c)
+passed at 4096 MiB. The 320,000-row restart took 24.268 seconds under
+the same 180-second limit it exceeded at 3072 MiB.
 Complete the live menu, GDM, resource and Windows x64 trials.
 Compare the private MSI upgrades from 0.2.2273 and 0.1.4 to 0.2.2277.
 

@@ -19,10 +19,10 @@ checks also passed. The [large donor import](#large-donor-after-sqlite-rollback-
 passed after SQLite recovered the original database. The [profile and cleanup checks](#interrupted-profile-creation-and-cleanup-at-f6ca516c)
 and [transfer clock checks](#transfer-clocks-after-a-refused-mapping-at-f6ca516c)
 passed on Linux.
-[Both large imports](#large-windows-imports-and-a-separate-timeout-at-f6ca516c)
-passed on Windows x64. The active 320,000-row history timed out on
-reopening at 3072 MiB. Repeat at 4096 MiB and continue the MSI, desktop,
-GNOME live menu, graphical login and resource checks.
+The [complete Windows NTFS run](#complete-windows-ntfs-run-at-f6ca516c)
+passed at 4096 MiB. At 3072 MiB [both large imports](#large-windows-imports-and-a-separate-timeout-at-f6ca516c)
+passed but reopening the active 320,000-row history timed out.
+Continue the MSI, desktop, GNOME live menu, graphical login and resource checks.
 [Two signed repeats](#final-signed-permission-check-at-58d54666) identified
 the previously unexplained POST as an empty permission check in each repeat.
 
@@ -16166,6 +16166,38 @@ The independent checks on the original report passed as follows.
 | `win-ntfs-01/inputs.json` | `e256d6b715ceb7e86befede8b8f385ce3387d51d9b52b52ae37f22136c92f1a6` |
 | `win-ntfs-01/native-ntfs-unlink.json` | `0442f29eaf074d84882102d2a502a39037cb79ae6b72a03e8105b9b1772c1119` |
 | `win-ntfs-01/installation.json` | `c929483d38432f25ef0248fa3d403d555cbe22b84f4f9a352f6e853794fd540e` |
+
+### Complete Windows NTFS run at f6ca516c
+
+A second fresh Windows Server 2025 x64 guest used 4096 MiB and the
+same 180-second scan deadline. All 45 staged file hashes matched the
+[3072 MiB run](#large-windows-imports-and-a-separate-timeout-at-f6ca516c).
+The standard user ran the packaged worker on NTFS with no network
+device and no preparation medium. The host rechecked the complete
+native report with `ntfs_unlink.verify` and matched its SHA-256 to
+the installation record. All 15 NTFS cases, 28 replacements, 11 album
+histories, eight transfer groups and six active history groups passed.
+Both large imports again retained their donors and histories. Each
+uploaded one replacement and reported it unchanged on restart.
+
+The active history contained 320,000 rows and 146,560,000 bytes of text.
+The initial upload took 22.276 s, the download 31.809 s and the reopened
+scan 24.268 s. The last scan retained both IDs, counted two unchanged
+files, repeated no transfer and preserved the account clock and history.
+The backup sampler saw a partial file at 2.008 s, 287,092,736 bytes at
+4.017 s and the snapshot and manifest at 6.032 s. The first request
+arrived at 6.430 s. The successful repeat establishes the result for this
+guest size. It does not isolate the cause of the earlier timeout.
+
+QMP confirmed the memory allocation and normal guest shutdown.
+The supervisor completed in 2661.4 seconds. The disk, encryption key
+and scratch directory were removed.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-ntfs-02/inputs.json` | `e5c3e00c6306e050d5449481585c748d25a6a5b6a3b51aec2bb33575fc6b586e` |
+| `win-ntfs-02/native-ntfs-unlink.json` | `c00a0001c7e736c08d8601681bc1e8100c00de9bba4cd94c7cd646d8b4483015` |
+| `win-ntfs-02/installation.json` | `4a9a86656abf90d9184943ccf2674fa06cb2a9ccfacf46c4c433e5968a828211` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

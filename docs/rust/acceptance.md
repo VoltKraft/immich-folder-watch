@@ -53,8 +53,9 @@ and [transfer clock checks](../status.md#transfer-clocks-after-a-refused-mapping
 passed on Linux. Both live host menu trials timed out.
 [Both large imports](../status.md#large-windows-imports-and-a-separate-timeout-at-f6ca516c)
 passed on local Windows x64. The 3072 MiB run failed the separate
-320,000-row restart deadline. Repeat at 4096 MiB. Private MSI 0.2.2277
-still needs local Windows x64 execution.
+320,000-row restart deadline. The [full NTFS repeat](../status.md#complete-windows-ntfs-run-at-f6ca516c)
+passed at 4096 MiB with the original limit. Private MSI 0.2.2277 still
+needs local Windows x64 execution.
 Complete the live GNOME menu, GDM, performance and remaining x64 tests.
 Keep the Linux CodeQL findings and open license conclusions separate
 from the technical package checks.
