@@ -4,11 +4,13 @@ from contextlib import ExitStack, nullcontext
 import errno
 import fcntl
 import hashlib
+import importlib
 import json
 import os
 from pathlib import Path
 import platform
 import re
+import socket
 import subprocess
 import sys
 from urllib.parse import urlsplit
@@ -23,9 +25,18 @@ PROGRAM = 'immich-folder-watch'
 LEGACY_WAYLAND_ID_REVISION = '27f96a54c0222b759cbec006cf3e40484fe62020'
 REPAIR_MODES = ('repair-portal-control', 'repair-portal')
 WRITER_MODES = ('writer-portal', 'writer-cleanup')
+# Each trial uses the installed bundle and a private loopback-only desktop.
+# Keep these out of TRANSFER_MODES, which connects to a Docker fixture.
+INSTALLED = {
+    'notification': 'installed_notification.py',
+    'notification-repeat': 'installed_notification.py',
+    'installed-portal': 'installed_portal.py',
+    'installed-tray': 'installed_tray.py',
+    'installed-logs': 'installed-logs/installed_logs.py',
+}
 TRANSFER_MODES = ('update', 'single-folder', 'menu-repair', 'login-control', 'login-profiles', *REPAIR_MODES)
 OUT = Path('/qa')
-RUNTIME_DIR = Path('/run/user/0')
+RUNTIME_DIR = Path('/run/user') / str(os.getuid()) if '--inside' in sys.argv else Path('/run/user/0')
 SYSTEM = Path('/tmp/private-flatpak-system')
 sys.path[:0] = [str(PROTO), str(QA/'performance'), str(QA/'portal-dialog')]
 
@@ -51,6 +62,11 @@ def local_runtime(name):
     return path, dict(ref=ref, commit=path.name, metadata=sha(path/'metadata'))
 
 
+def desktop_uid(mode):
+    # Nautilus refuses to run as root. This is the mapped uid in a new user namespace.
+    return 1000 if mode in INSTALLED else 0
+
+
 def run(args):
     from flatpak_fixture import SYS_DIRS
     from linux import namespace
@@ -61,16 +77,30 @@ def run(args):
     output.mkdir(parents=True, mode=0o700, exist_ok=False)
     pins = {}
     cmd = namespace(output, QA, None)
-    cmd[cmd.index('--chdir'):] = ['--uid', '0', '--gid', '0', '--cap-add', 'CAP_SYS_ADMIN', '--cap-add', 'CAP_SETFCAP',
-                                  '--cap-add', 'CAP_NET_ADMIN',
+    uid = str(desktop_uid(args.mode))
+    runtime = '/run/user/'+uid
+    caps = ['--cap-add', 'CAP_SYS_ADMIN', '--cap-add', 'CAP_SETFCAP', '--cap-add', 'CAP_NET_ADMIN'] if uid == '0' else []
+    cmd[cmd.index('--chdir'):] = ['--uid', uid, '--gid', uid, *caps,
                                   '--dev-bind', '/dev/fuse', '/dev/fuse', '--tmpfs', '/sys', '--dir', '/var/tmp',
                                   *(part for path in SYS_DIRS for part in ('--dir', path))]
     for name in ('org.freedesktop.Platform', 'org.freedesktop.Platform.GL.default'):
         path, pin = local_runtime(name)
         pins[name] = pin
         cmd.extend(['--ro-bind', str(path), str(SYSTEM/pin['ref']/path.name)])
-    (output/'etc/passwd').write_text('root:x:0:0:Synthetic user:/tmp/home:/bin/false\n')
-    (output/'etc/group').write_text('root:x:0:\n')
+    user = 'root' if uid == '0' else 'synthetic'
+    (output/'etc/passwd').write_text(f'{user}:x:{uid}:{uid}:Synthetic user:/tmp/home:/bin/false\n')
+    (output/'etc/group').write_text(f'{user}:x:{uid}:\n')
+    if args.mode == 'installed-logs':
+        import uuid
+        (output/'etc/machine-id').write_text(uuid.uuid4().hex+'\n')
+        (output/'etc/group').write_text(f'{user}:x:{uid}:\nsystemd-journal:x:190:\n')
+        # Limit the private journal to the invoking scope's read-only cgroup.
+        for line in Path('/proc/self/cgroup').read_text().splitlines():
+            member = Path(line[3:])
+            if line.startswith('0::') and member.is_absolute() and member != Path('/') and '..' not in member.parts:
+                group = Path('/sys/fs/cgroup') / member.relative_to('/')
+                if (group/'cgroup.controllers').is_file():
+                    cmd += ['--ro-bind', str(group), '/sys/fs/cgroup']
     portal = None
     if args.patched_documents:
         from gnome_desktop import PATCHED_DOCUMENTS_SHA256
@@ -99,6 +129,21 @@ def run(args):
     # Freeze this observation even if other QA work continues in the checkout.
     cmd.extend(['--ro-bind', str(observer), '/app/prototype/flatpak/gnome_trial.py'])
     sources = {}
+    if args.mode in INSTALLED:
+        cmd += ['--setenv', 'XDG_DATA_DIRS', '/tmp/home/.local/share/flatpak/exports/share:/usr/local/share:/usr/share']
+        files = [HERE/INSTALLED[args.mode], HERE/'login_profiles.py', PROTO/'worker_flow.py']
+        if args.mode == 'installed-tray':
+            files += [QA/'gui/watcher.py', HERE/'login-guest/activation.py']
+        if args.mode == 'installed-logs':
+            files += [PROTO/'gnome_log_target.py', PROTO/'gnome_logs.py']
+        if args.mode in ('notification', 'notification-repeat'):
+            files += [PROTO/'gnome_failure_notification.py', PROTO/'gnome_notification_replacement.py',
+                      PROTO/'missing_named_album.py', PROTO/'duplicate_album_titles.py']
+        for source in files:
+            helper = output/source.name
+            helper.write_bytes(source.read_bytes())
+            sources[source.name] = sha(helper)
+            cmd += ['--ro-bind', str(helper), '/app/'+str(source.relative_to(QA))]
     if args.mode.startswith('login-') or args.mode in (*REPAIR_MODES, *WRITER_MODES, 'menu-repair'):
         if args.mode == 'menu-repair':
             names = ['menu_repair.py', 'menu_grid.js']
@@ -131,8 +176,8 @@ def run(args):
                                    checkPortalHistory=args.check_portal_history, checkRollback=args.check_rollback,
                                    interruptPortalSave=args.interrupt_portal_save,
                                    checkTrashRollback=args.check_trash_rollback))
-    cmd += ['--unsetenv', 'DISPLAY', '--unsetenv', 'DBUS_SESSION_BUS_ADDRESS', '--dir', str(RUNTIME_DIR),
-            '--setenv', 'XDG_RUNTIME_DIR', str(RUNTIME_DIR), '--setenv', 'FLATPAK_SYSTEM_DIR', str(SYSTEM),
+    cmd += ['--unsetenv', 'DISPLAY', '--unsetenv', 'DBUS_SESSION_BUS_ADDRESS', '--dir', runtime,
+            '--setenv', 'XDG_RUNTIME_DIR', runtime, '--setenv', 'FLATPAK_SYSTEM_DIR', str(SYSTEM),
             '--setenv', 'FLATPAK_USER_DIR', '/tmp/home/.local/share/flatpak',
             '--setenv', 'XDG_CURRENT_DESKTOP', 'GNOME', '--setenv', 'XDG_SESSION_TYPE', 'wayland',
             '--setenv', 'GSETTINGS_BACKEND', 'keyfile', '--setenv', 'HTTPS_PROXY', 'http://127.0.0.1:9',
@@ -146,7 +191,8 @@ def run(args):
     with server as (_, api), (output/'session.log').open('w') as log:
         if api:
             cmd.extend([urlsplit(api.url).hostname])
-        subprocess.run(cmd, check=True, timeout=450 if args.check_rollback else 260, stdout=log, stderr=subprocess.STDOUT)
+        timeout = 450 if args.check_rollback or args.mode == 'notification-repeat' else 260
+        subprocess.run(cmd, check=True, timeout=timeout, stdout=log, stderr=subprocess.STDOUT)
     print(output/'result.json')
 
 
@@ -695,7 +741,7 @@ def start_shell(stack, *, after_removal=False):
 
 
 def inside(ip):
-    # Synthetic passwd entry fixes getpwuid(0) for Flatpak. Neither the host
+    # Synthetic passwd entry fixes getpwuid() for Flatpak. Neither the host
     # installation, its user data, nor its desktop bus is mounted.
     from session import stop
     from gi.repository import Gio
@@ -703,7 +749,8 @@ def inside(ip):
     pins = json.loads((OUT/'inputs.json').read_bytes())
     report = dict(passed=False, gnome=command(['gnome-shell','--version']), mode=pins['mode'])
     try:
-        assert os.getuid() == 0 and Path.home() == Path('/tmp/home') and not Path.home().exists()
+        assert os.getuid() == desktop_uid(pins['mode']) and Path.home() == Path('/tmp/home') and not Path.home().exists()
+        assert Path(os.environ['XDG_RUNTIME_DIR']) == RUNTIME_DIR
         assert not Path('/var/lib/flatpak').exists() and os.environ['FLATPAK_SYSTEM_DIR'] == str(SYSTEM)
         os.umask(0o077)
         Path.home().mkdir()
@@ -719,6 +766,12 @@ def inside(ip):
             os.environ['DBUS_SYSTEM_BUS_ADDRESS'] = os.environ['DBUS_SESSION_BUS_ADDRESS']
             command(['gsettings', 'set', 'org.gnome.desktop.interface', 'toolkit-accessibility', 'true'])
             menu = pins['mode'] == 'menu-repair'
+            installed = pins['mode'] in INSTALLED
+            if installed:
+                assert [name for _, name in socket.if_nameindex()] == ['lo']
+                assert not pins['patchedDocuments'] and not pins['developmentWorker']
+                report['first'] = install(0)
+                command(['gsettings', 'set', 'org.gnome.desktop.notifications', 'show-banners', 'false'])
             cold = menu and pins['bundles'][0]['coldMenu']
             if menu:
                 import menu_repair
@@ -738,19 +791,25 @@ def inside(ip):
             if not menu:
                 report['bus'] = start_launch_bus(stack,bus)
             os.environ['DBUS_SYSTEM_BUS_ADDRESS'] = LAUNCH_BUS
-            if pins['mode'] in TRANSFER_MODES:
+            if installed or pins['mode'] in TRANSFER_MODES:
                 command(['gdbus','call','--session','--dest','org.a11y.Bus','--object-path','/org/a11y/bus',
                          '--method','org.freedesktop.DBus.Properties.Set','org.a11y.Status','IsEnabled','<true>'])
-            direct = pins['mode'] in REPAIR_MODES or pins['checkTrashRollback']
-            media = Path.home()/'Portal camera' if direct else Path('/tmp/isolated camera')
-            media.mkdir()
-            grant = grant_directory(media)
-            report['directoryGrant'] = str(grant)
+            if installed:
+                module = HERE/INSTALLED[pins['mode']]
+                sys.path.insert(0, str(module.parent))
+                driver = importlib.import_module(module.stem)
+                driver.trial(report, shell, bus)
+            else:
+                direct = pins['mode'] in REPAIR_MODES or pins['checkTrashRollback']
+                media = Path.home()/'Portal camera' if direct else Path('/tmp/isolated camera')
+                media.mkdir()
+                grant = grant_directory(media)
+                report['directoryGrant'] = str(grant)
             if menu:
                 grid = menu_repair.Grid(bus, shell.pid)
                 if not cold:
                     report['beforeInstall'] = grid.absent()
-            if pins['bundles'] and not cold:
+            if pins['bundles'] and not cold and not installed:
                 report['first'] = install(0)
             if menu:
                 menu_repair.trial(report, ip, grid, pins['bundles'][0])
@@ -811,7 +870,7 @@ if __name__ == '__main__':
         inside(sys.argv[2] if len(sys.argv)>2 else None)
     else:
         parser = argparse.ArgumentParser(description=__doc__)
-        parser.add_argument('--mode', choices=('preflight','denied','update','single-folder','menu-repair','login-control','login-profiles',*WRITER_MODES,*REPAIR_MODES), required=True,
+        parser.add_argument('--mode', choices=('preflight','denied','update','single-folder','menu-repair','login-control','login-profiles',*WRITER_MODES,*REPAIR_MODES,*INSTALLED), required=True,
                             help='Use single-folder for candidate startup. Only the historical bcd0876 control should exit with ServiceUnknown in denied mode.')
         parser.add_argument('--development-worker', type=Path, help='run a separate development worker in the private Flatpak for writer-cleanup only')
         parser.add_argument('--expect-stale-edit', action='store_true',
@@ -852,6 +911,8 @@ if __name__ == '__main__':
             parser.error('--development-worker requires --mode writer-cleanup')
         if args.expect_stale_edit and (args.mode != 'writer-cleanup' or not args.patched_documents):
             parser.error('--expect-stale-edit requires writer-cleanup and the qualified --patched-documents')
-        if len(args.bundles) != {**dict.fromkeys((*REPAIR_MODES,*WRITER_MODES,'menu-repair'),1),'preflight':0,'denied':1,'update':2, 'single-folder':1, 'login-control':1, 'login-profiles':2}[args.mode]:
+        if args.mode in INSTALLED and args.patched_documents:
+            parser.error('Installed desktop checks use the unmodified Documents portal')
+        if len(args.bundles) != {**dict.fromkeys((*REPAIR_MODES,*WRITER_MODES,*INSTALLED,'menu-repair'),1),'preflight':0,'denied':1,'update':2, 'single-folder':1, 'login-control':1, 'login-profiles':2}[args.mode]:
             parser.error('Supply one control bundle, or the two successive bundles for an update')
         run(args)

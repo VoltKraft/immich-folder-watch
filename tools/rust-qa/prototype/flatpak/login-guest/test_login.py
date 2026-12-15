@@ -1,0 +1,529 @@
+"""Offline-only checks. No guest, D-Bus or workload is started."""
+from copy import deepcopy
+import io
+import json
+import os
+import subprocess
+from types import SimpleNamespace
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import MagicMock, patch
+
+import activation
+import launch
+import sources
+import boot
+import bundle_install
+import editor_diagnostics
+
+
+def example():
+    test = "1" * 32
+    report = dict(trial=test, package=dict(commit="2"*64, images={"worker":"3"*64}, revision="a"*40))
+    events = [dict(trial=test, stage=s) for s in launch.STAGES]
+    markers = {e["stage"]:e for e in events}
+    markers["first-session"]["session"] = "2"
+    markers["second-session"]["session"] = "5"
+    session = {"Name":"liveuser", "User":"1000", "Class":"user", "Seat":"seat0",
+               "Remote":"no", "Type":"wayland", "State":"active", "Active":"yes", "LockedHint":"no"}
+    first = dict(session, Id="2", Service="gdm-autologin")
+    second = dict(session, Id="5", Service="gdm-password")
+    for name, sid in (("enable","2"), ("logout","2"), ("reopen","5")):
+        markers[name].update(session=sid, foreground=True, activation=False, sessionCheck="active")
+    enabled = dict(shell=900, editor=987, worker=988, empty=True, entry="4"*64, database=452)
+    photo = dict(sha256="6"*64, bytes=123)
+    asset = "11111111-2222-4333-8444-555555555555"
+    reopened = dict(**photo, shell=1000, editor=1023, worker=1024, portalLogin=True, activatedSameOwner=True,
+                    asset=asset, entry=enabled["entry"], database=enabled["database"])
+    reopened["activation"] = dict(tray=False, visibleAtLogin=True, hiddenBeforeLaunch=True, visibleAfterLaunch=True,
+                                  revision="a"*12, settingsChecked=True, sameBusOwner=True, sameHiddenPair=True)
+    events[-1].update(enforcing=True, loopback=True, gnome="GNOME Shell 51.1", first=first, second=second,
+                      installed=dict(commit="2"*64, images={"worker":"3"*64}), enabled=enabled, reopened=reopened, media=photo)
+    upload = dict(photo, status=201, id=asset)
+    counts = dict(uploads=1, originals=2, upload=upload, readbacks=[dict(upload,status=200) for _ in range(2)])
+    return events, report, counts
+
+
+class Activation(unittest.TestCase):
+    def setUp(self):
+        self.login = login = MagicMock(PROGRAM="immich-folder-watch", TABS=("button",), LABEL="Start in background at login")
+        login.GLib.Error = OSError
+        login.GLib.MainContext.default.return_value.pending.return_value = False
+        login.wait_for.side_effect = self.wait_once
+        self.root = root = login.Atspi.get_desktop.return_value
+        root.get_child_count.return_value = 2
+        self.foreign, self.app, self.frame = MagicMock(), MagicMock(), MagicMock()
+        self.foreign.get_name.return_value = "Settings"
+        root.get_child_at_index.side_effect = [self.foreign, self.app].__getitem__
+        self.app.get_name.return_value = login.PROGRAM
+        self.app.get_role.return_value = login.Atspi.Role.APPLICATION
+        self.app.app.bus_name = self.frame.app.bus_name = ":1.31"
+        self.app.get_child_count.return_value = 1
+        self.app.get_child_at_index.return_value = self.frame
+        self.frame.get_role.return_value = login.Atspi.Role.FRAME
+        self.frame.get_state_set.return_value.contains.return_value = True
+        self.bounds = SimpleNamespace(width=800, height=600)
+        login.Atspi.Component.get_extents.return_value = self.bounds
+        self.header = "Rust prototype version: 0.0.0 (aaaaaaaaaaaa)"
+        self.controls = {name:MagicMock() for name in (self.header, "Settings", login.LABEL)}
+        for name, node in self.controls.items():
+            node.app.bus_name = ":1.31"
+            node.get_name.return_value = name
+        self.controls[login.LABEL].get_state_set.return_value.contains.return_value = True
+        login.control.side_effect = lambda name, roles, *, application: self.controls[name]
+
+    @staticmethod
+    def wait_once(probe, timeout, message):
+        value = probe()
+        if not value:
+            raise TimeoutError(message)
+        return value
+
+    def test_surface_distinguishes_hidden_from_unreadable_or_wrong_app(self):
+        self.assertEqual(activation.surface(self.login), ":1.31")
+        self.root.get_child_count.return_value = 1
+        self.assertIs(activation.surface(self.login), False)
+        self.root.get_child_count.return_value = 0
+        self.assertIsNone(activation.surface(self.login))
+        self.root.get_child_count.return_value = 2
+        self.app.get_child_count.return_value = 0
+        self.assertIs(activation.surface(self.login), False)
+        self.app.get_child_count.return_value = 1
+        self.bounds.width = 0
+        self.assertIsNone(activation.surface(self.login))
+        self.bounds.width = 400
+        self.frame.get_state_set.return_value.contains.return_value = False
+        self.assertIsNone(activation.surface(self.login))
+        self.frame.get_state_set.side_effect = OSError("private")
+        self.assertIsNone(activation.surface(self.login))
+        self.foreign.get_name.return_value = self.login.PROGRAM
+        with self.assertRaises(AssertionError):
+            activation.surface(self.login)
+
+    def run_reopen(self, *, close=True, open_window=True, changed=False, changed_bus=False):
+        self.trial = trial = MagicMock(REF="app/synthetic")
+        owner = dict(name="test-profile", editor=2, worker=3)
+        if close:
+            self.login.send.side_effect = lambda *_: setattr(self.app.get_child_count, "return_value", 0)
+        if open_window:
+            trial.command.side_effect = lambda *_: setattr(self.app.get_child_count, "return_value", 1)
+        self.login.images.side_effect = [dict(owner,worker=7) if changed else owner, owner]
+        with patch.object(activation, "primary", side_effect=[":1.11", ":1.11", ":1.12" if changed_bus else ":1.11"]):
+            return activation.reopen(self.login, trial, "profile", {"revision":"a"*40}, owner)
+
+    def test_scoped_settings_checked_only_after_visible_hidden_visible_cycle(self):
+        self.assertEqual(self.run_reopen(), example()[0][-1]["reopened"]["activation"])
+        self.login.send.assert_called_once_with("test-profile", "close")
+        self.trial.command.assert_called_once_with(["flatpak", "run", "--user", self.trial.REF])
+        self.login.Atspi.Action.do_action.assert_called_once_with(self.controls["Settings"], 0)
+        self.assertEqual([call.args[0] for call in self.login.control.call_args_list],
+                         [self.header, self.header, "Settings", self.login.LABEL])
+        self.assertTrue(all(call.kwargs == {"application":":1.31"} for call in self.login.control.call_args_list))
+
+    def test_close_reopen_and_continuous_pair_are_mandatory(self):
+        for key in ("close", "open_window", "changed", "changed_bus"):
+            self.app.get_child_count.return_value = 1
+            self.login.send.side_effect = None
+            with self.subTest(key=key), self.assertRaises((TimeoutError, AssertionError)):
+                self.run_reopen(**{key:key.startswith("changed")})
+
+    def test_reject_controls_from_another_application_and_unchecked_setting(self):
+        for node in self.controls.values():
+            with patch.object(node.app, "bus_name", ":1.99"), self.assertRaises(AssertionError):
+                self.run_reopen()
+        self.controls[self.login.LABEL].get_state_set.return_value.contains.return_value = False
+        with self.assertRaises(TimeoutError):
+            self.run_reopen()
+
+    def test_fresh_results_require_all_activation_observations(self):
+        events,report,counts = example()
+        evidence = events[-1]["reopened"]["activation"]
+        for key in evidence:
+            with self.subTest(key=key), patch.dict(evidence, {key:None}), self.assertRaises(ValueError):
+                launch.validate(events, report, counts)
+        del events[-1]["reopened"]["activation"]
+        launch.validate_transfer(events, report, counts)
+        with self.assertRaises(ValueError):
+            launch.validate(events, report, counts)
+
+    def test_historical_05_is_transfer_evidence_only(self):
+        if not (sources.AREA/"run-bb98cf11-05").exists():
+            self.skipTest("Private historical observation is unavailable")
+        self.assertEqual(launch.historical_transfer(), dict(revision="bb98cf11ca2b64e9f710f77fe8d7f1dbee013170",
+                                                            transfer=True, activationVerified=False))
+
+
+class Foreground(unittest.TestCase):
+    def setUp(self):
+        events, _, _ = example()
+        self.first = events[-1]["first"]
+        self.online = dict(self.first, State="online", Active="no")
+        self.greeter = dict(Id="3", Class="greeter", Service="gdm-launch-environment", Seat="seat0",
+                            Active="yes", State="active", Type="wayland", Remote="no")
+        self.before = {"2":self.online, "3":self.greeter}
+        self.after = {"2":self.first}
+        for target in ("active", "marker"):
+            mock = patch.object(boot, target)
+            setattr(self, target, mock.start())
+            self.addCleanup(mock.stop)
+        for mock in (patch.object(boot, "UID", 1000, create=True), patch.object(boot.time, "sleep")):
+            mock.start()
+            self.addCleanup(mock.stop)
+        run = patch.object(subprocess, "run")
+        self.run_command = run.start()
+        self.addCleanup(run.stop)
+
+    def test_return_only_unlocked_original_autologin_to_foreground_once(self):
+        self.active.side_effect = [self.before, self.before, self.after]
+        boot.foreground("enable", self.first)
+        self.run_command.assert_called_once_with(["loginctl", "--no-ask-password", "activate", "2"],
+                                                 check=True, timeout=10, stdin=subprocess.DEVNULL,
+                                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        self.marker.assert_called_once_with("enable", session="2", foreground=True, activation=True,
+                                            sessionCheck="active")
+
+    def test_already_active_needs_no_command(self):
+        self.active.return_value = self.after
+        for name in ("enable", "logout", "reopen"):
+            boot.foreground(name, self.first)
+            self.marker.assert_called_with(name, session="2", foreground=True, activation=False, sessionCheck="active")
+        self.run_command.assert_not_called()
+
+    def test_never_select_a_locked_replaced_ambiguous_or_foreign_session(self):
+        missing_lock = self.online.copy()
+        del missing_lock["LockedHint"]
+        bad = [({}, "missing"), ({"2":missing_lock}, "unknown-lock"), ({"2":self.online}, "unexpected-greeter"),
+               ({"2":dict(self.online, LockedHint="yes")}, "locked"),
+               ({**self.before, "4":dict(self.online, Id="4")}, "other-session"),
+               ({"2":self.first,"3":self.greeter}, "ambiguous-seat")]
+        for key, value in (("Id","9"), ("Service","gdm-password"), ("Name","other"), ("User","1001"),
+                           ("Class","greeter"), ("Type","tty"), ("Seat","seat1"), ("Remote","yes"),
+                           ("State","closing"), ("Active","yes")):
+            bad.append(({"2":dict(self.online, **{key:value}), "3":self.greeter}, "changed"))
+        for key, value in (("Service","gdm-password"), ("Remote","yes"), ("Type","x11"), ("Active","no")):
+            bad.append(({"2":self.online, "3":dict(self.greeter, **{key:value})}, "unexpected-greeter"))
+        for records, reason in bad:
+            self.active.return_value = records
+            with self.subTest(records=records), self.assertRaises(RuntimeError):
+                boot.foreground("enable", self.first)
+            self.marker.assert_called_with("enable", session="2", foreground=False, activation=False, sessionCheck=reason)
+        self.run_command.assert_not_called()
+
+    def test_never_activate_a_later_login_or_logout(self):
+        self.active.return_value = self.before
+        for name in ("logout", "reopen"):
+            with self.assertRaises(RuntimeError):
+                boot.foreground(name, self.first)
+        self.active.return_value = {"2":dict(self.online, Service="gdm-password"), "3":self.greeter}
+        with self.assertRaises(RuntimeError):
+            boot.foreground("enable", dict(self.first, Service="gdm-password"))
+        self.run_command.assert_not_called()
+
+    def test_refuse_changed_session_after_request_or_noninteractive_failure(self):
+        for records, reason in (({"5":dict(self.first, Id="5")}, "missing"),
+                                ({"2":dict(self.first, LockedHint="yes")}, "locked"),
+                                ({"2":dict(self.first, User="1001")}, "changed")):
+            self.active.side_effect = [self.before, records]
+            with self.assertRaises(RuntimeError):
+                boot.foreground("enable", self.first)
+            self.marker.assert_called_with("enable", session="2", foreground=False, activation=True, sessionCheck=reason)
+            self.run_command.assert_called_once()
+            self.run_command.reset_mock()
+        self.active.side_effect = [self.before]
+        self.run_command.side_effect = subprocess.CalledProcessError(1, ["private"])
+        with self.assertRaises(RuntimeError):
+            boot.foreground("enable", self.first)
+        self.marker.assert_called_with("enable", session="2", foreground=False, activation=True,
+                                       sessionCheck="command-failed")
+        self.run_command.assert_called_once()
+
+    def test_inactive_session_after_switch_times_out_without_more_input(self):
+        self.active.return_value = self.before
+        with patch.object(boot.time, "monotonic", side_effect=[0, 1, 15]), self.assertRaises(RuntimeError):
+            boot.foreground("enable", self.first)
+        self.run_command.assert_called_once()
+        self.marker.assert_called_once_with("enable", session="2", foreground=False, activation=True,
+                                            sessionCheck="timeout")
+
+    def test_host_requires_foreground_and_unchanged_id_for_all_desktop_operations(self):
+        events, report, counts = example()
+        markers = {event["stage"]:event for event in events}
+        markers["enable"]["activation"] = True
+        launch.validate(events, report, counts)
+        for name in ("enable", "logout", "reopen"):
+            for change in (dict(session="7"), dict(foreground=False), dict(sessionCheck="locked"), dict(activation=None)):
+                with patch.dict(markers[name], change), self.assertRaises(ValueError):
+                    launch.validate(events, report, counts)
+            if name != "enable":
+                with patch.dict(markers[name], activation=True), self.assertRaises(ValueError):
+                    launch.validate(events, report, counts)
+        for key in ("first", "second"):
+            with patch.dict(events[-1][key], LockedHint="yes"), self.assertRaises(ValueError):
+                launch.validate(events, report, counts)
+
+
+class Login(unittest.TestCase):
+    def test_editor_failure_identifies_nested_observer_without_exporting_text(self):
+        private = "synthetic-private-data"
+
+        def editor():
+            images()
+
+        def images():
+            raise TimeoutError(private)
+
+        for helper in (editor, images):
+            helper.__code__ = helper.__code__.replace(co_filename="/mnt/drivers/prototype/flatpak/login_profiles.py")
+        with tempfile.TemporaryDirectory() as work:
+            home = Path(work)
+            (home/"initial.log").write_text(private+" WGPU AT-SPI")
+            (home/"active").mkdir()
+            (home/"active/sync-state.db").touch()
+            try:
+                editor()
+            except TimeoutError as error:
+                record = editor_diagnostics.failure(error, home, home, home/"entry")
+        self.assertEqual((record["site"], record["line"], record["error"]),
+                         ("images", images.__code__.co_firstlineno+1, "TimeoutError"))
+        self.assertTrue(record["database"] and record["graphics"] and record["accessibility"])
+        self.assertFalse(record["entry"] or record["panic"])
+        self.assertNotIn(private, json.dumps(record))
+
+    def test_editor_supervisor_rejects_noncanonical_values(self):
+        private = "synthetic-private-data"
+        record = editor_diagnostics.filtered(dict(site=private, error=private, line=76, entry=private, log=True,
+                                                  sessionBus=1, stderr=private))
+        self.assertEqual((record["site"], record["line"], record["error"]), ("other", 0, "other"))
+        self.assertFalse(record["entry"] or record["sessionBus"])
+        self.assertTrue(record["log"])
+        self.assertNotIn(private, json.dumps(record))
+        self.assertEqual(editor_diagnostics.filtered(dict(site="editor", line=10**9))["line"], 0)
+        self.assertEqual(editor_diagnostics.filtered(None), {})
+
+    def test_scratch_disk_and_reports_fit_the_preparation_budget(self):
+        # Model the checked inputs and hard-linked seed without allocating disk space.
+        extra = launch.STORE_BYTES + launch.REPORT_ALLOWANCE
+        self.assertEqual(extra, (2048+4)*1024**2)
+        self.assertEqual(launch.BUDGET, 6*1024**3)
+        existing = SimpleNamespace(st_dev=1, st_ino=42, st_size=6_016_263_162 - (1664+4)*1024**2)
+        source = SimpleNamespace(lstat=lambda: existing, is_file=lambda: True)
+        disk = SimpleNamespace(free=extra+1)
+        with patch.object(launch.media, "entries", return_value=[source,source]), \
+                patch.object(launch.shutil, "disk_usage", return_value=disk):
+            self.assertEqual(launch.capacity(extra), existing.st_size+extra)
+            disk.free = extra
+            with self.assertRaises(ValueError):
+                launch.capacity(extra)
+            disk.free += 1
+            existing.st_size = launch.BUDGET-extra
+            with self.assertRaises(ValueError):
+                launch.capacity(extra)
+
+    def test_offline_installs_keep_signature_checks_and_discard_output(self):
+        seed, home = Path("/synthetic/seed"), Path("/synthetic/home")
+        for name, role in bundle_install.BUNDLES.items():
+            with self.subTest(role=role), patch.object(subprocess, "run", return_value=SimpleNamespace(returncode=0)) as run:
+                bundle_install.install(name, seed, home)
+                args = run.call_args.args[0]
+                self.assertEqual(args[-1], str(seed/(name+".flatpak")))
+                self.assertEqual("--gpg-file=/synthetic/seed/flathub.gpg" in args, role != "app")
+                self.assertIn("--noninteractive", args)
+                self.assertIn("--user", args)
+                self.assertTrue(run.call_args.kwargs["capture_output"])
+                self.assertEqual(run.call_args.kwargs["stdin"], subprocess.DEVNULL)
+
+    def test_flatpak_failure_is_categorized_without_paths_or_output(self):
+        private = b"synthetic-private-value"
+        for text, reason in ((b"GPG verification failed", "signature"), (b"No space left on device", "space"),
+                             (b"/tmp: No such file or directory", "missing"), (b"Inappropriate ioctl", "terminal"),
+                             (b"Permission denied", "denied"), (b"Unknown option", "option"), (b"--", "other")):
+            result = SimpleNamespace(returncode=1, stdout=private, stderr=text + b" " + private)
+            with self.subTest(reason=reason), patch.object(subprocess, "run", return_value=result), \
+                    patch.object(os, "access", return_value=True), patch.object(Path, "is_mount", return_value=False), \
+                    self.assertRaises(bundle_install.InstallFailure) as failure:
+                bundle_install.install("org.freedesktop.Platform", Path("/seed"), Path("/home/synthetic"))
+            details = failure.exception.details
+            self.assertEqual(details["reason"], reason)
+            self.assertEqual(details["bundle"], "platform")
+            self.assertEqual(details["store"], "unmounted")
+            self.assertEqual(details["tmpMentioned"], "yes" if reason == "missing" else "no")
+            self.assertNotIn(private.decode(), json.dumps(details))
+
+    def test_storage_and_supervisor_preserve_only_fixed_values(self):
+        store = SimpleNamespace(is_mount=lambda: True, stat=lambda: SimpleNamespace(st_uid=os.getuid()))
+        usage = SimpleNamespace(f_bavail=40000, f_frsize=4096, f_favail=2)
+        with patch.object(os, "statvfs", return_value=usage), patch.object(os, "access", return_value=True):
+            self.assertEqual(bundle_install.storage(store), dict(store="writable", free="below-512MiB"))
+            usage.f_favail = 0
+            self.assertEqual(bundle_install.storage(store)["free"], "empty")
+            store.stat = lambda: SimpleNamespace(st_uid=os.getuid()+1)
+            self.assertEqual(bundle_install.storage(store), dict(store="wrong-owner"))
+        private = "synthetic-private-value"
+        record = dict(line=26, install=dict(bundle="gl", reason=private, store="writable", stderr=private))
+        result = SimpleNamespace(returncode=1, stdout=json.dumps(record), stderr=private)
+        with patch.object(boot, "UID", 1000, create=True), patch.object(boot, "marker") as marker, \
+                patch.object(subprocess, "run", return_value=result), self.assertRaises(RuntimeError):
+            boot.user("install")
+        payload = marker.call_args.kwargs
+        self.assertEqual(payload["install"]["reason"], "other")
+        self.assertEqual(payload["install"]["bundle"], "gl")
+        self.assertNotIn(private, json.dumps(payload))
+
+    def test_guest_diagnostics_retain_only_selected_status_fields(self):
+        private = "synthetic-private-value"
+        units = (f"Id=livesys.service\nLoadState=loaded\nActiveState=active\nExecMainStatus=0\n"
+                 f"StatusText={private}\n\nId=gdm.service\nSubState={private}\nActiveState=failed\n"
+                 f"Result=exit-code\nExecMainStatus=5\n\nId={private}\nActiveState=active")
+        session = dict(Name=private, Id=private, Service="gdm-password", Class="user", Type="wayland",
+                       State=private, Seat="seat0")
+        with patch.object(boot,"capture",return_value=units), patch.object(boot,"active",return_value={i:session for i in range(10)}):
+            details = boot.diagnostics()
+        self.assertNotIn(private, json.dumps(details))
+        self.assertEqual(len(details["sessions"]), 8)
+        self.assertEqual(details["sessions"][0]["Service"], "gdm-password")
+        self.assertEqual(details["units"]["livesys.service"]["exit"], 0)
+        self.assertEqual(details["units"]["gdm.service"]["exit"], 5)
+        self.assertEqual(details["units"]["gdm.service"]["Result"], "exit-code")
+        with patch.object(boot,"capture",side_effect=OSError(private)):
+            self.assertEqual(boot.diagnostics(), dict(units={},sessions=[]))
+
+    def test_isolated_boot_command_and_guest_slot(self):
+        args = launch.command("a"*32, 31, 32)
+        launch.menu.SLOT["validate"](args)
+        for option, value in (("-nic","none"), ("-m","4096"), ("-display","none"), ("-kernel","linux"),
+                              ("-initrd","initrd"), ("-cdrom",str(sources.AREA/sources.ISO))):
+            self.assertEqual(args[args.index(option)+1], value)
+        self.assertIn("file=seed.iso,if=virtio,format=raw,readonly=on", args)
+        self.assertIn("rd.live.check",args[args.index("-append")+1])
+        for option in ("-virtfs","-fsdev","-netdev","-snapshot","-vnc"):
+            self.assertNotIn(option,args)
+        with self.assertRaises(ValueError):
+            launch.command("guest", 31, 32)
+
+    def test_two_graphical_sessions_required(self):
+        events,report,counts = example()
+        launch.validate(events, report, counts)
+        for path, invalid in ((["first","Service"],"runuser-l"), (["second","Id"],"2"),
+                              (["second","Type"],"tty"), (["second","User"],"1001"), (["second","Remote"],"yes"),
+                              (["second","Seat"],"seat1"), (["second","Class"],"greeter"),
+                              (["installed","commit"],"f"*64), (["installed","images"],{}),
+                              (["enabled","empty"],False), (["reopened","portalLogin"],False),
+                              (["reopened","activatedSameOwner"],False), (["reopened","editor"],987),
+                              (["reopened","shell"],900), (["reopened","worker"],0), (["reopened","entry"],"b"*64),
+                              (["reopened","database"],133), (["media","bytes"],999),
+                              (["loopback"],False), (["enforcing"],False), (["gnome"],"GNOME Shell 47.1")):
+            new = deepcopy(events)
+            obj = new[-1]
+            for key in path[:-1]:
+                obj = obj[key]
+            obj[path[-1]] = invalid
+            with self.subTest(path=path), self.assertRaises(ValueError):
+                launch.validate(new,report,counts)
+
+    def test_logout_and_active_greeter_order(self):
+        events,report,counts = example()
+        greeter = dict(stage="greeter",trial=report["trial"])
+        launch.validate(events[:-3]+[greeter]+events[-3:],report,counts)
+        for bad in ([greeter]+events, events[:-3]+[greeter]*4+events[-3:], events[:-1]):
+            with self.assertRaises(ValueError):
+                launch.validate(bad,report,counts)
+        for index in range(len(events)):
+            with self.subTest(stage=index), self.assertRaises(ValueError):
+                launch.validate(events[:index]+events[index+1:],report,counts)
+
+    def test_both_originals_and_only_one_upload(self):
+        events,report,counts = example()
+        for change in (dict(uploads=2),dict(originals=0),dict(upload=None),dict(readbacks=[])):
+            with self.assertRaises(ValueError):
+                launch.validate(events,report,dict(counts,**change))
+        for index in (0,1):
+            for field in ("status","id","sha256","bytes"):
+                broken = deepcopy(counts)
+                broken["readbacks"][index][field] = None
+                with self.subTest(index=index,field=field), self.assertRaises(ValueError):
+                    launch.validate(events,report,broken)
+
+    def test_console_only_allows_return_after_logout_and_photo(self):
+        events,report,_ = example()
+        greeter = dict(stage="greeter",trial=report["trial"])
+
+        def play(sequence, keys):
+            reader, writer = os.pipe()
+            with os.fdopen(writer, "wb") as stream:
+                stream.write(b"unrelated boot output\n")
+                for event in sequence:
+                    stream.write(b"IFW-LOGIN " + json.dumps(event).encode()+b"\r\n")
+            with os.fdopen(reader, "rb") as stream:
+                process = SimpleNamespace(stdout=stream, wait=lambda timeout:0)
+                logs = io.StringIO()
+                observed = []
+                launch.consume(process, SimpleNamespace(sendall=keys.append), report["trial"], logs, observed)
+                self.assertEqual(observed,sequence)
+                self.assertNotIn("unrelated boot output", logs.getvalue())
+
+        for bad in ([greeter], [dict(greeter,trial="other")], events+[greeter]):
+            keys = []
+            with self.assertRaises(ValueError):
+                play(bad,keys)
+            self.assertEqual(keys,[])
+        keys = []
+        play(events[:-3]+[greeter]+events[-3:],keys)
+        self.assertEqual(keys,[b"sendkey ret\n"])
+
+    def test_only_reviewed_application_pairs_with_the_same_runtime(self):
+        revision = sources.media.REVISION
+        bundle, current = sources.package(revision)
+        self.assertEqual([current], json.loads(sources.menu.INPUTS.read_bytes())["bundles"])
+        receipt = json.loads(bundle.with_name("build.json").read_bytes())
+        other = "a"*40
+        with self.assertRaises(ValueError):
+            sources.package(other)
+        with patch.dict(sources.PACKAGES, {other: ("b"*64, "c"*64)}):
+            fresh = dict(receipt, revision=other, bundleSha256="c"*64)
+            for incorrect in (receipt, dict(fresh, experimental=True), dict(fresh, bundleSha256="x"*64),
+                              dict(fresh, ref="app/wrong/x86_64/master"), dict(fresh, bundleBytes=1)):
+                with self.assertRaises(ValueError):
+                    sources.package_record(other, incorrect, bundle.stat().st_size)
+            pin = sources.package_record(other, fresh, bundle.stat().st_size)
+            self.assertEqual((pin["revision"],pin["receiptSha256"],pin["sha256"]), (other,"b"*64,"c"*64))
+            fresh["metadata"]["Application"]["runtime"] = "org.freedesktop.Platform/x86_64/other"
+            with self.assertRaises(ValueError):
+                sources.package_record(other, fresh, bundle.stat().st_size)
+
+    def test_candidate_and_driver_packages_cannot_be_mixed(self):
+        driver = "00ef48f4fca976135323ff8f360a69aab3244cb1"
+        candidate = "bb98cf11ca2b64e9f710f77fe8d7f1dbee013170"
+        self.assertEqual(sources.media.REVISION, driver)
+        old_path, old = sources.package(driver)
+        new_path, new = sources.package(candidate)
+        self.assertEqual(new["revision"], candidate)
+        self.assertEqual(new["commit"], "b27967eb56d1e81555bbe18358f0ffa42506e92c06f4d9b0ba267c0e477ad0b5")
+        for key in ("sha256", "receiptSha256", "commit", "images"):
+            self.assertNotEqual(old[key], new[key])
+        for revision, original, other, other_path in ((driver,old,new,new_path), (candidate,new,old,old_path)):
+            for pair in ((original["receiptSha256"], other["sha256"]), (other["receiptSha256"], original["sha256"])):
+                with self.subTest(revision=revision,pair=pair), patch.dict(sources.PACKAGES, {revision:pair}):
+                    with self.assertRaises(ValueError):
+                        sources.package(revision)
+            receipt = json.loads(other_path.with_name("build.json").read_bytes())
+            with self.assertRaises(ValueError):
+                sources.package_record(revision, receipt, other_path.stat().st_size)
+
+    def test_fixed_signed_source_guards(self):
+        with tempfile.TemporaryDirectory() as work:
+            folder = Path(work)
+            blank = folder/"wrong.iso"
+            blank.write_bytes(b"synthetic")
+            with self.assertRaises(ValueError):
+                sources.checked(blank, sources.ISO_SHA)
+            link = folder/"link"
+            link.symlink_to(blank)
+            with self.assertRaises(ValueError):
+                sources.checked(link, sources.sha(blank))
+            with patch.object(sources,"AREA",folder), patch.object(sources,"ISO",blank.name), self.assertRaises(ValueError):
+                sources.boot_files(folder)
+
+
+if __name__ == "__main__":
+    unittest.main()

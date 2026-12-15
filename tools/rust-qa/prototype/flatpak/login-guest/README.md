@@ -1,0 +1,200 @@
+# Fedora Workstation login check
+
+Use this additional test for the x64 Flatpak at `00ef48f4` or `bb98cf11`.
+The original observers and the private output directory stay at `00ef48f4`. The
+[private menu check](../menu-guest/README.md) covers the app grid.
+The [two-profile comparison](../README.md) launches a GNOME login
+entry through GIO. This guest checks that GDM actually closes one
+graphical session and starts another, and that GNOME starts the selected
+Flatpak before any foreground launch in the second session.
+
+## Inputs and preparation
+
+Use a normal x64 Fedora account. Keep everything below the private
+`checks/login-guest-prepare-01` directory for this package. The public
+Fedora inputs are the [Workstation Live 45-1.4 x64 ISO](https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Workstation/x86_64/iso/Fedora-Workstation-Live-45-1.4.x86_64.iso)
+and the [signed checksum](https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Workstation/x86_64/iso/Fedora-Workstation-45-1.4-x86_64-CHECKSUM).
+Keep their original filenames. [sources.py](sources.py) pins both hashes,
+the ISO length and the original kernel and initrd extents. It uses
+the already checked Fedora 45 public keyring in the menu guest's
+`fedora-cloud` directory. Require the complete signing fingerprint
+`4F50A6114CD5C6976A7F1179655A4B02F577861E`.
+
+Keep the original private Flatpak, its build receipt and the menu test's
+input record. Both Flathub runtime commits, detached signatures, deployed
+metadata and installation trees must match the earlier checks. The host
+exports the two commits through disposable local OSTree archives. The
+preflight imports each bundle into a fresh archive for a filesystem check
+and compares its commit and signed metadata with the original. The guest
+also checks the runtime signatures during installation. No remote fetch
+or personal profile is needed. Use a new attempt number from 1 to 99.
+
+```sh
+umask 077
+qa=tools/rust-qa/prototype/flatpak/login-guest
+rev=00ef48f4fca976135323ff8f360a69aab3244cb1
+out="artifacts/rust/prototype/$rev/local-1214/checks/login-guest-prepare-01"
+python3 -IB -m unittest discover -s "$qa" -p test_login.py
+# Only for initial preparation when the bundles directory does not exist.
+env HOME="$PWD/$out" TMPDIR="$PWD/$out" python3 -IB "$qa/launch.py" --export
+# Preflight only. No QEMU or Docker.
+env HOME="$PWD/$out" TMPDIR="$PWD/$out" python3 -IB "$qa/launch.py" --attempt 1
+```
+
+Keep `runtime-receipt.json`, `preflight-01/prepared.json` and the input
+manifest. `verified` in the preflight is always false. Check capacity
+before launch. The runner includes the ISO, local inputs, temporary boot
+files, read-only seed, 2048 MiB scratch disk and 4 MiB for reports in its
+6 GiB limit. Compare `storeMiB` and `projectedBytes` in the preparation
+record. Leave Flatpak's free-space reserve intact. The original 1664 MiB
+volume ran short during the GL import after the Platform installation.
+
+## Another reviewed package on the same runtime
+
+For the reviewed `bb98cf11` pair, keep the same `qa` and `out` values
+and reuse the verified runtime export. Run its own preflight.
+
+```sh
+candidate=bb98cf11ca2b64e9f710f77fe8d7f1dbee013170
+env HOME="$PWD/$out" TMPDIR="$PWD/$out" python3 -IB "$qa/launch.py" --revision "$candidate" --attempt 1
+```
+
+After independently checking the new package, add one `PACKAGES` entry
+in [sources.py](sources.py). Use the full Git commit as the key. The
+pair contains the SHA-256 of `build.json` followed by the SHA-256 of
+`immich-folder-watch.flatpak`. The two files must be together under
+that commit's `local-1214/rust-flatpak-x86_64`. The launcher verifies
+the receipt, application ID, x64 ref, runtime branch, bundle size,
+editor and worker hashes and installed OSTree commit. It keeps the
+same signed runtime commits, Workstation image and observer sources.
+
+Pass `--revision FULL_COMMIT` to both preflight and launch. The output
+names include the new short commit. Keep the application revision and
+`driverRevision` separate in the evidence. There is no flag for
+unreviewed packages or a different runtime.
+
+## One disposable boot
+
+Wait until the shared VM slot is free. The same guest lock, three
+preinstalled container images and private Immich fixture used for the
+menu test are required. Run the launch with the normal host home.
+Leave the host account, system installation and desktop unchanged.
+
+```sh
+# Select just one revision once the slot is free.
+python3 -IB "$qa/launch.py" --attempt 1 --launch
+# To run bb98cf11 instead, use the candidate from its preflight.
+# python3 -IB "$qa/launch.py" --revision "$candidate" --attempt 1 --launch
+```
+
+QEMU uses 4096 MiB, a virtual graphics device, no NIC, no host shares
+and the original read-only Live ISO. Direct boot uses the ISO's original
+kernel and initrd with the Live root label and media test. The standard
+systemd command-line service mounts the read-only QA seed and runs
+[boot.py](boot.py). It starts the distribution's multi-user and graphical
+targets and powers off when the supervisor finishes. The guest must
+create its own `liveuser`. A fresh ext4 filesystem holds just that
+user's otherwise empty Flatpak directory. The private Immich relay uses
+one virtio serial port, restricted to the menu fixture's requests.
+Every application operation runs as the Live user. No password, external
+SSH connection or adjustment to GDM or SELinux is part of the test.
+
+1. Expect GNOME 51 and an active local Wayland session on seat0 from
+   GDM. Check the original runtime commits, installed app commit and
+   both image hashes. After installation, check the exact original
+   session again. On attempt 04 the GDM greeter owned the foreground
+   while the Live session was online. That report lacked a lock hint.
+   Only if the original local Wayland autologin is still online,
+   `LockedHint=no` and the only other seat0 session is the active local
+   Wayland GDM greeter, request `loginctl --no-ask-password activate`
+   once with the original ID. Allow 15 seconds for the same unlocked
+   session to become active. Never send input, unlock the session or
+   answer a prompt during this step. Stop if the session changed.
+   Enable toolkit accessibility in the disposable
+   Live account so AT-SPI is available to the next session at startup.
+   Configure an empty synthetic camera folder.
+   Open Settings and enable **Start in background at login** using the
+   existing [login observer](../login_profiles.py). Quit the editor.
+2. Request logout through GNOME SessionManager. Require the first
+   session and its Shell process to disappear. Place one synthetic PNG while signed out.
+   When logind reports the active GDM greeter, QEMU may send Return
+   up to three times to select the Live user. Stop on any other login
+   requirement. No automatic retry changes the account or policy.
+3. Require a different local graphical session ID and GNOME Shell bus
+   owner for the same UID.
+   Before any foreground activation, check the `--portal-login` process,
+   its watcher, profile identity, registered entry, saved mapping and
+   first server original. Then run the [activation check](activation.py)
+   described below. Compare the second original and quit.
+4. Keep `events.jsonl`, `relay.json`, `inputs.sha256` and `prepared.json`.
+   Inspect the last fixed stage on failure. The first `supervisor` event
+   requires the Live boot, read-only seed mount and matching trial ID.
+   The guest's `failed` event collects only selected unit states and exit
+   codes for livesys, livesys-late, logind, GDM and the two targets, plus
+   session classes, services, seats, types and states. No journal text,
+   command lines, account names or environment are part of this diagnostic.
+   On failure of a Flatpak install, `observer-failure.install` identifies the
+   bundle and classifies both output streams using [fixed values](bundle_install.py).
+   Check user access to the bundle, public key and temporary directories,
+   mount ownership, free-space range and inode exhaustion. The error category
+   is a hint from CLI text. An unknown error stays `other`. No command
+   output leaves the guest. The two runtime installations still require
+   the original Flathub key and the pinned deployed commits and metadata.
+   At enable, logout and reopen, require `foreground=true`,
+   `sessionCheck=active` and the expected session ID. `activation=true`
+   means the first session required a foreground request. Logout and
+   reopen never request activation. A failed check records a fixed
+   reason such as `locked`, `changed`, `unexpected-greeter` or `timeout`.
+   On failure,
+   [editor diagnostics](editor_diagnostics.py) report the innermost known
+   observer function and line, an error category, database and autostart
+   entry presence and fixed signal flags from the first 16 KiB of the
+   initial editor log. A flag only indicates a matching word. Neither
+   exception text nor editor log lines are copied to the report.
+   There is no guest diagnostic if it cannot start the supervisor.
+   Only count `verified.json`
+   after the guest exits and the input digests match again. Require
+   exactly one successful transfer and two matching originals.
+   Discard the temporary storage automatically after each trial.
+
+## Prove that the second launch reopens the editor
+
+The [desktop lifecycle](../../../../../rust/crates/desktop-lifecycle/src/lib.rs)
+shows the initial editor when no tray is available. Require the stock
+Workstation session to have no `org.kde.StatusNotifierWatcher` owner.
+After the login upload and first readback, find the sole
+`immich-folder-watch` AT-SPI application. Require a single visible,
+showing frame with positive bounds and the package's revision in the
+header. These observations measure the accessible window. Focus and
+compositor pixels remain outside this check.
+
+Send the running editor's public Close action once. On Wayland this
+retires the window. Require its frame to disappear while the original
+editor, worker, profile and unique session bus owner remain. Check again
+immediately before the ordinary `flatpak run --user` launch. An
+unreadable tree cannot establish absence. Require the restored frame
+and revision, open **Settings** and read the checked **Start in
+background at login** box. Restrict each lookup to that product's
+AT-SPI bus address. Check the original process pair, session bus owner,
+entry and mapping again. The host checks `reopened.activation` in the
+final serial event.
+
+The earlier `run-bb98cf11-05` proved two sessions, transfer, readbacks
+and the retained process pair. It did not establish the window state
+or scope the Settings lookup. Replay its five pinned files separately.
+The [historical check](launch.py) reports `activationVerified=False`.
+New launches always require the full window checks.
+
+```sh
+python3 -IB - "$qa" <<'PY'
+import sys
+sys.path.insert(0, sys.argv[1])
+import launch
+print(launch.historical_transfer())
+PY
+```
+
+The launch uses the existing editor observer for the initial Settings
+change. The separate menu test remains necessary for live app-grid
+discovery. This exercise cannot establish hardware display behavior
+or startup in a personal desktop profile.

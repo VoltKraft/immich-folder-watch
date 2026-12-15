@@ -168,6 +168,35 @@ outputs alone do not prove that the two host package lists match. After
 Actions retention expires, use the saved ZIP and the extraction commands
 above. Keep the checkout and temporary paths identical for comparison.
 
+### Restart the installed tray during an upload
+
+Use the [isolated GNOME desktop](gnome_trial.py) with the original
+Linux x64 bundle and its matching build receipt. Choose an unused
+output directory. No host tray, personal profile or external Immich
+server participates in this check.
+
+```sh
+umask 077
+qa=tools/rust-qa/prototype/flatpak
+python3 -B "$qa/gnome_trial.py" --mode installed-tray \
+  --output "${results:?}/installed-tray" "${newer_bundle:?}"
+```
+
+The [observer](installed_tray.py) uses a synthetic user, a private
+Wayland Shell and two successive StatusNotifierWatcher protocol peers.
+The peers record registrations. They do not draw a panel. Confirm a
+different watcher owner and the same editor connection while the
+loopback server holds the first upload response. The closed editor must
+stay hidden across the change. Use the exported DBusMenu to open it and
+restart monitoring. The original worker must remain active until the
+response is released. Check its replacement, the unchanged database
+identity, one POST and one mapping. Relaunch the installed editor,
+check one unchanged file and use the new menu's Quit action.
+
+Run the [login cycle](login-guest/README.md), [portal refusals](installed-portal.md),
+[notification action](installed-notification.md) and [journal and file
+manager comparison](installed-logs/README.md) separately.
+
 ### Authorize an installed x64 successor
 
 A new candidate initially supports a clean installation. The existing upgrade

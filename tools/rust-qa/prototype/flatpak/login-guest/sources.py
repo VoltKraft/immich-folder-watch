@@ -1,0 +1,149 @@
+"""Public Fedora and signed Flathub inputs for a disposable Workstation login check."""
+import importlib.util
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+HERE = Path(__file__).resolve().parent
+MENU = HERE.parent/"menu-guest"
+sys.path.insert(0, str(MENU))
+import fedora
+import media
+from media import require, sha
+
+spec = importlib.util.spec_from_file_location("menu", MENU/"run.py")
+menu = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(menu)
+
+AREA = media.CHECKS/"login-guest-prepare-01"
+ISO = "Fedora-Workstation-Live-45-1.4.x86_64.iso"
+ISO_BYTES = 2925092864
+ISO_SHA = "68338c6bfe4f0d64151f2e47efe9f44a8855ad05b460e56b844fb3fa2c9a3beb"
+SUMS = "Fedora-Workstation-45-1.4-x86_64-CHECKSUM"
+SUMS_SHA = "80be9292d57af1cfff6773d04f5a96c26d4505e64e186c33330b1b9123a8037c"
+KEY = menu.FEDORA/"fedora45.gpg"
+REPO = Path("/var/lib/flatpak/repo")
+TRUST = REPO/"flathub.trustedkeys.gpg"
+TRUST_SHA = "c504fa5dc891df6cfcc10021dd9addf08459007f1787f40b9c6fd3c7e58416ea"
+# ISO 9660 LBAs from xorriso -find /boot/x86_64/loader -type f -exec report_lba
+BOOT = {"linux": (137472, 19024232, "3de692df9e8d14d8dc3c0d935ec4c04fbe9231d8bdc18aeda1b6f0e20c7a1d1c"),
+        "initrd": (3312, 274759544, "4fb79f13f612e75b1ea1f5a8d9db097ff35c1b9dc1ceb5fdb2b0e58c6272cde4")}
+RUNTIME_DIR = AREA/"bundles"
+
+
+# Only reviewed x64 build.json and .flatpak hashes, indexed by full Git revision.
+# The Workstation, Flathub runtime commits and observer sources stay fixed.
+PACKAGES = {
+    media.REVISION: (media.BUILD, "3ec6371048fd0080380035f2abd10755313c4f9f73458564f33622b985d8dbbc"),
+    "bb98cf11ca2b64e9f710f77fe8d7f1dbee013170": (
+        "ee892033564135b742b8831c0f374ade1af5578aa8ece319e9518a1a21213cdb",
+        "b23d89f96ba100ab39cc80a826bed5e9d315c71c4117974a006f0757a2c61d4b",
+    ),
+}
+
+
+def checked(path, expected):
+    require(path.is_file() and path.resolve(strict=True) == path and sha(path) == expected, path.name)
+
+
+def verify_iso():
+    sums, image = AREA/SUMS, AREA/ISO
+    checked(KEY, fedora.KEY_SHA)
+    checked(sums, SUMS_SHA)
+    with tempfile.TemporaryDirectory(dir=AREA) as tmp:
+        result = subprocess.check_output(["gpgv", "--homedir", tmp, "--keyring", KEY,
+                                          "--status-fd", "1", sums], text=True)
+    require(f"[GNUPG:] VALIDSIG {fedora.FINGERPRINT} " in result, "Wrong Fedora signing key")
+    for line in (f"# {ISO}: {ISO_BYTES} bytes", f"SHA256 ({ISO}) = {ISO_SHA}"):
+        require(sums.read_text().splitlines().count(line) == 1, "Unexpected Fedora release record")
+    require(image.stat().st_size == ISO_BYTES, "Incomplete Workstation ISO")
+    checked(image, ISO_SHA)
+
+
+def boot_files(target):
+    with (AREA/ISO).open("rb") as source:
+        for name, (lba, size, expected) in BOOT.items():
+            source.seek(lba * 2048)
+            with (target/name).open("xb") as dest:
+                while size:
+                    chunk = source.read(min(size, 1024**2))
+                    require(chunk, "Truncated boot input")
+                    dest.write(chunk)
+                    size -= len(chunk)
+            checked(target/name, expected)
+
+
+def package_record(revision, receipt, size):
+    build_hash, expected = PACKAGES[revision]
+    app = receipt["metadata"]["Application"]
+    require(receipt["revision"] == revision and receipt["ref"] == menu.REF and receipt["experimental"] is False
+            and app["name"] == menu.APP and app["command"] == "immich-folder-watch"
+            and app["runtime"] == "org.freedesktop.Platform/x86_64/26.08"
+            and receipt["bundleSha256"] == expected and receipt["bundleBytes"] == size
+            and menu.digest(receipt["commit"]), "Unexpected application, runtime, commit or architecture")
+    files = receipt["files"]
+    images = {name:files["bin/"+name] for name in (app["command"], app["command"]+"-worker")}
+    desktop = files["share/applications/"+menu.APP+".desktop"]
+    require(all(map(menu.digest, (*images.values(), desktop))), "Incomplete application receipt")
+    return dict(sha256=expected, name=media.BUNDLE.name, revision=revision, commit=receipt["commit"],
+                images=images, receiptSha256=build_hash, entrySha256=desktop, coldMenu=False)
+
+
+def package(revision):
+    require(revision in PACKAGES, "Select a reviewed x64 application pair")
+    build_hash, expected = PACKAGES[revision]
+    folder = media.CHECKS.parents[2]/revision/"local-1214/rust-flatpak-x86_64"
+    receipt, bundle = folder/"build.json", folder/media.BUNDLE.name
+    checked(receipt, build_hash)
+    checked(bundle, expected)
+    return bundle, package_record(revision, json.loads(receipt.read_bytes()), bundle.stat().st_size)
+
+
+def original_inputs():
+    checked(menu.INPUTS, menu.INPUT_SHA)
+    original = json.loads(menu.INPUTS.read_bytes())
+    checked(TRUST, TRUST_SHA)
+    for name, expected in media.RUNTIMES.items():
+        _, runtime = media.runtime(name, *expected)
+        require(runtime == original["runtime"][name], "Different signed runtime")
+    return original
+
+
+def export_runtimes(destination):
+    """Export signed commits through a disposable archive, leaving the host repository unchanged."""
+    pins = original_inputs()
+    destination.mkdir(mode=0o700)
+    with tempfile.TemporaryDirectory(dir=AREA) as tmp:
+        for name, pin in pins["runtime"].items():
+            repo = Path(tmp)/name
+            cmd = ["ostree", f"--repo={repo}"]
+            subprocess.run([*cmd, "init", "--mode=archive"], check=True)
+            subprocess.run([*cmd, "pull-local", "--untrusted", REPO, pin["commit"]], check=True)
+            subprocess.run([*cmd, "refs", "--create="+pin["ref"], pin["commit"]], check=True)
+            subprocess.run(["flatpak", "build-bundle", "--arch=x86_64", "--runtime",
+                            f"--gpg-keys={TRUST}", repo, destination/(name+".flatpak"), name, "26.08"], check=True)
+
+
+def verify_bundles(directory):
+    pins = original_inputs()
+    result = {}
+    for name, pin in pins["runtime"].items():
+        bundle = directory/(name+".flatpak")
+        require(bundle.resolve(strict=True) == bundle and bundle.is_file(), name)
+        with tempfile.TemporaryDirectory(dir=AREA) as tmp:
+            repo = Path(tmp)/"verify"
+            cmd = ["ostree", f"--repo={repo}"]
+            subprocess.run([*cmd, "init", "--mode=archive"], check=True)
+            subprocess.run(["flatpak", "build-import-bundle", repo, bundle], check=True)
+            require(subprocess.check_output([*cmd, "rev-parse", pin["ref"]], text=True).strip() == pin["commit"],
+                    "Different runtime commit")
+            subprocess.run([*cmd, "fsck", "--quiet"], check=True)
+            # Compare the signed detached metadata with the original Flathub deployment.
+            digest = pin["commit"]
+            meta = Path("objects")/digest[:2]/(digest[2:]+".commitmeta")
+            checked(repo/meta, sha(REPO/meta))
+            require(sha(bundle) not in result.values(), name)
+            result[bundle.name] = sha(bundle)
+    return result

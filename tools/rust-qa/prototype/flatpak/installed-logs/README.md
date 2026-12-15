@@ -1,0 +1,32 @@
+# Journal and log directory in the installed Flatpak
+
+Use the [private GNOME harness](../README.md) with a verified x86_64 bundle
+and its adjacent `build.json`. The test needs the local Freedesktop runtime,
+GNOME Shell, Nautilus, systemd-journald, systemd-cat, journalctl and a
+dbus-monitor that prints directory descriptor metadata. From the repository
+root, choose a new output directory.
+
+```sh
+qa=tools/rust-qa/prototype/flatpak
+python3 -IB "$qa/installed-logs/test_installed_logs.py"
+/usr/bin/python3 -B "$qa/gnome_trial.py" --mode installed-logs \
+  --output "$results" "$bundle"
+```
+
+The test uses a synthetic non-root account in a private Wayland session,
+an isolated volatile journal and one loopback HTTP peer. It installs the
+original bundle and keeps the camera and profile inside the application's
+own data directory. No filesystem override or Documents grant is needed.
+
+Check `result.json` for one journal entry with the watcher's PID, priority 6
+and the private machine ID. An independent control checks journal delivery.
+The editor must show the exact saved transfer in **Session log** on both
+starts. The profile log must contain no system-log fallback for this transfer.
+
+A third start uses the installed worker's saved relative file target. The
+private Nautilus service must report no open location before **Open logs**.
+Compare the directory inode in `open-uri.log` with `fileManager.directoryInode`.
+The portal passes that directory to Nautilus, which must report exactly the
+expected URI. The photo, mapping, database inode and account clock must
+survive all three starts with one upload. This check covers the local app
+directory. Test external Documents grants and file locking separately.
