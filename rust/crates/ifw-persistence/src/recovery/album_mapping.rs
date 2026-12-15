@@ -196,6 +196,7 @@ pub struct AlbumCheckpointHistory {
     sequences: Option<Vec<u64>>,
     images: BTreeMap<u64, Result<Option<Connection>, RecoveryError>>,
     remaining: u64,
+    failed_bytes: u64,
     imported: Option<(u64, Result<ImportedView, RecoveryError>)>,
 }
 
@@ -207,13 +208,42 @@ impl AlbumCheckpointHistory {
             sequences: None,
             images: BTreeMap::new(),
             remaining: HISTORY_BYTES,
+            failed_bytes: 0,
             imported: None,
         }
     }
 
+    /// Retry failed opens once per inventory, never once per affected row.
+    /// Keep verified images and the transaction that pins a large import.
+    pub fn begin_inventory(&mut self) {
+        if self
+            .imported
+            .as_ref()
+            .is_some_and(|(_, view)| view.is_err())
+        {
+            self.imported = None;
+        }
+        let pinned = self.imported.as_ref().map(|(sequence, _)| *sequence);
+        let refund = std::mem::take(&mut self.failed_bytes);
+        self.remaining += refund;
+        self.images.retain(|sequence, image| match image {
+            Err(_) => false,
+            Ok(Some(_)) => true,
+            // A failed open may have temporarily displaced this generation.
+            // Never reopen the file underlying a live SQLite read lock.
+            Ok(None) => refund == 0 || Some(*sequence) == pinned,
+        });
+    }
+
     fn row(&mut self, sequence: u64, rowid: i64) -> Result<Option<SyncEntry>, RecoveryError> {
         let image = self.images.entry(sequence).or_insert_with(|| {
-            open_checkpoint(&self.root, self.profile_id, sequence, &mut self.remaining)
+            let before = self.remaining;
+            let opened =
+                open_checkpoint(&self.root, self.profile_id, sequence, &mut self.remaining);
+            if opened.is_err() {
+                self.failed_bytes += before - self.remaining;
+            }
+            opened
         });
         match image {
             Ok(Some(db)) => checkpoint_row(db, rowid),
@@ -307,6 +337,36 @@ mod tests {
     use crate::initialization::{SourceJournal, initialize_profile};
     use std::fs;
 
+    fn check_retry(backups: &Path, profile: [u8; 32], marked: &SyncEntry, budget: u64) {
+        let config = backups
+            .join(super::super::generation_name(1))
+            .join("config.yaml");
+        let original = fs::read(&config).unwrap();
+        let mut history = AlbumCheckpointHistory::new(backups.into(), profile);
+        history.remaining = budget;
+        fs::write(&config, b"different").unwrap();
+        for _ in 0..2 {
+            assert_eq!(
+                history.checkpoint_has_album_tombstone(1, marked),
+                Err(RecoveryError::ContentMismatch)
+            );
+            history.begin_inventory();
+            assert_eq!(history.remaining, budget);
+        }
+        assert!(history.checkpoint_has_album_tombstone(1, marked).is_err());
+        fs::write(&config, original).unwrap();
+        // A second row in the same inventory must not reopen the generation.
+        assert!(history.checkpoint_has_album_tombstone(1, marked).is_err());
+        history.begin_inventory();
+        assert!(history.checkpoint_has_album_tombstone(1, marked).unwrap());
+        let charged = history.remaining;
+        assert!(charged < budget || budget == 0);
+        history.begin_inventory();
+        assert!(history.checkpoint_has_album_tombstone(1, marked).unwrap());
+        assert_eq!(history.remaining, charged);
+        assert_eq!(history.imported.is_some(), budget == 0);
+    }
+
     #[test]
     fn registered_import_outside_cache_verifies_the_pinned_view() {
         let home = std::env::temp_dir().join(format!("ifw-paged-import-{}", std::process::id()));
@@ -353,9 +413,24 @@ mod tests {
             .join(super::super::generation_name(1))
             .join("snapshot.db");
         let before = fs::read(&path).unwrap();
+        check_retry(&backups, profile, &marked, HISTORY_BYTES);
+        check_retry(&backups, profile, &marked, 0);
         let mut history = AlbumCheckpointHistory::new(backups.clone(), profile);
         history.remaining = 0;
         assert!(history.checkpoint_has_album_tombstone(1, &marked).unwrap());
+        // Simulate another generation exhausting the budget before its
+        // verification failed. Only the pinned view must survive the refund.
+        history.failed_bytes = HISTORY_BYTES;
+        history
+            .images
+            .insert(2, Err(RecoveryError::ContentMismatch));
+        history.images.insert(3, Ok(None));
+        history.begin_inventory();
+        assert_eq!(history.remaining, HISTORY_BYTES);
+        assert_eq!(history.images.len(), 1);
+        assert!(matches!(history.images.get(&1), Some(Ok(None))));
+        assert!(history.checkpoint_has_album_tombstone(1, &marked).unwrap());
+        assert_eq!(history.remaining, HISTORY_BYTES);
         marked.relative_path.push('x');
         assert!(!history.checkpoint_has_album_tombstone(1, &marked).unwrap());
         let view = history.imported.as_ref().unwrap().1.as_ref().unwrap();

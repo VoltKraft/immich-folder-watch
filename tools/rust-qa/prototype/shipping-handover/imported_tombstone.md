@@ -134,13 +134,16 @@ rmdir "$checks/scratch"
 mv "$checks/result.partial" "$checks/result.json"
 ```
 
-In all six cases the import has already checkpointed the donor WAL into
+In all seven cases the import has already checkpointed the donor WAL into
 the standalone active database. The supervisor stops the first worker
-after reservation or while the snapshot or manifest has both hard links.
+after reservation, while the snapshot or manifest has both hard links,
+or after the complete first backup has been published.
 Check the committed rows, IDs, clock and YAML before and after each stop.
 For each unchanged database, expect one upload and none on restart.
 Check `initialSeal` for the reserved generation. At the two link stops
 the incomplete directory must survive separately with both names intact.
+In `sealed` check the manifest and its two digests before restart.
+Require the original generation, file identities and bytes after both scans.
 
 With an identical replacement inode, expect two refusals and no upload.
 Each refused start writes an ordinary sealed backup. Keep both backups and
@@ -150,7 +153,7 @@ the filename again. The [first checkpoint check](../../../../rust/apps/immich-fo
 requires the original database and no intervening ordinary backup history.
 Check `restoredOriginal` and `retainedCopy` for the observed boundary.
 
-At `78c47669` all six cases passed with 134,397,952-byte databases.
+At `78c47669` the six cases before publication passed with 134,397,952-byte databases.
 The three replacement profiles each retained a zero-byte WAL and a
 32,768-byte SHM beside the replacement before the original was returned.
 The first attempt assumed a standalone database after refusal. The

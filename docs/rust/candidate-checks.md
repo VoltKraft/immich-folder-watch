@@ -1,6 +1,10 @@
 # Private x64 candidate checks
 
-Use [the four packages at `2d37d918`](candidate-artifacts.md#additional-source-credits-at-2d37d918).
+After the [locked import fix](../status.md#retry-a-temporarily-locked-import-backup),
+run [both database sizes](../../tools/rust-qa/prototype/shipping-handover/imported_interruption.md#retry-a-sealed-import-in-the-same-watcher)
+with and without the lock. Check the original watcher and two fresh starts.
+
+Retain [the four packages at `2d37d918`](candidate-artifacts.md#additional-source-credits-at-2d37d918).
 The [four notice comparisons](../status.md#private-packages-at-2d37d918)
 include eight new comment ranges. The [Linux history trials](../status.md#active-histories-and-offline-inventories-at-2d37d918)
 and [signed profile updates](../status.md#signed-profile-updates-at-2d37d918) passed.

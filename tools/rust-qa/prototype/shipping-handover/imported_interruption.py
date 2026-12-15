@@ -148,6 +148,9 @@ def run_case(home, worker, observer, cut, control, *, replace=False, partial_con
         sealed_before = None
         if cut == 'sealed':
             actual = verify_seal(generation, profile_id, old)
+            if large:
+                assert stopped_history(generation/'snapshot.db') == history
+                assert digest(generation/'config.yaml') == receipt['configSha256']
             if control:
                 sequence = actual
             assert sequence == actual
@@ -261,7 +264,7 @@ if __name__ == '__main__':
     mode.add_argument('--snapshot-control', action='store_true', help='require refusal after an unsealed copy')
     mode.add_argument('--control', action='store_true', help='require missing provenance after the old first seal')
     parser.add_argument('--large', action='store_true',
-                        help='with --wal, test a large donor at reservation and both hard-link stops')
+                        help='with --wal, test a large donor at reservation, both hard-link stops and publication')
     args = parser.parse_args()
     if args.large and not args.wal:
         parser.error('--large requires --wal')
@@ -278,7 +281,7 @@ if __name__ == '__main__':
         cases = tuple(LINKS)
     elif args.large:
         result['largeWal'] = True
-        cases = ('reserved', 'replaced', *LINKS, *(cut + '-replaced' for cut in LINKS))
+        cases = ('reserved', 'sealed', 'replaced', *LINKS, *(cut + '-replaced' for cut in LINKS))
     elif args.wal:
         cases = (*LINKS, *(cut + '-replaced' for cut in LINKS))
     else:

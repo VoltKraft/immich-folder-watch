@@ -30,6 +30,11 @@ remain available for follow-up.
 
 ## Candidate build evidence
 
+The [Linux power-loss and extended import checks](../status.md#linux-import-and-power-loss-at-2d37d918)
+passed at `2d37d918`. A [temporary lock on a sealed backup](../status.md#retry-a-temporarily-locked-import-backup)
+blocked automatic retry in that package. Both sizes passed on the local
+fix build. Confirm recovery with the packaged worker.
+
 At `2d37d918`, [all four package builds](candidate-artifacts.md#additional-source-credits-at-2d37d918)
 and both hosted GNOME runs passed. The [four portable notice archives](../status.md#private-packages-at-2d37d918)
 match the eight additional source credits. The current MSI is 0.2.2269.

@@ -2,7 +2,10 @@
 
 ## Local candidate verification from 2026-12-13 through 2026-12-15
 
-Use [the four private packages at `2d37d918`](#private-packages-at-2d37d918)
+Build both private package pairs after the [locked import correction](#retry-a-temporarily-locked-import-backup).
+Repeat the same-watcher tests before continuing native x64 acceptance.
+
+Retain [the four private packages at `2d37d918`](#private-packages-at-2d37d918)
 and the [separate Flatpak helper](#private-flatpak-helper-for-2d37d918).
 The 19 import interruptions, [active histories and inventories](#active-histories-and-offline-inventories-at-2d37d918)
 and [both signed Linux switches](#signed-profile-updates-at-2d37d918) passed.
@@ -14962,6 +14965,90 @@ menu, four mount reports and four worker reports.
 | `flatpak-menu-cold-01/result.json` | `c9abf488159691fbfa09cbca1e2eaf7040f021cf12fadfffbc937a3a291fd81c` |
 | `flatpak-update-01/result.json` | `8be573b9880a8086ca3a9ddcd84838a35cee036e1548b58c21e5dcc67b19196a` |
 | `flatpak-trash-01/result.json` | `8151e674a95daa2070c04fc5b88cf89b3cedad00047a3c1631c92bf2056b5562` |
+
+### Linux import and power loss at 2d37d918
+
+The [direct import observer](../tools/rust-qa/prototype/shipping-handover/imported_tombstone.md)
+passed six ordinary, six committed WAL, four large and four large WAL
+cases. With both database sizes, the exact expiry with and without a
+settings save and the one-tick offset each produced one upload and none
+on restart. A substituted database stayed blocked on both scans.
+
+The [extended interruption trial](../tools/rust-qa/prototype/shipping-handover/imported_tombstone.md#interrupt-a-large-wal-import-before-the-first-seal)
+repeated the six large WAL stops and added a seventh after publication of
+the first complete backup. The 134,397,952-byte snapshot retained its
+manifest, settings, original rows and file identities across two starts.
+The original uploaded once. These seven overlap the earlier 19 cases by
+six. The complete interruption matrix now has 20 distinct cases.
+
+Both [power-loss trials](../tools/rust-qa/prototype/shipping-handover/powercut-linux/README.md)
+used separate disposable overlays on the signed Noble image, SHA-256
+`04e8f2461a16a44e78a370284471f29616cdd9baf1893df25807b71f985b6c94`.
+Direct reads, QCOW2 checks and KVM preflights passed. Each 1,536 MiB
+guest was stopped after import. A second stop followed the acknowledged
+checkpoint in one trial and server acceptance before the response in
+the other. Each third boot preserved both mappings, rejected a second
+destination and counted two unchanged originals with zero repeated uploads.
+
+The separate UID trials passed the initial folder scope, final inventory,
+257th removal and batch comparison on Wayland. The independent Immich
+comparison retrieved all 257 originals and confirmed 256 active members.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `imported-marks-01/ordinary.json` | `3a0d74d258aace699011294172226a28b3a7992b7d2705c93f2c108742d8576c` |
+| `imported-marks-01/wal.json` | `5744293da5fc42b75006088b0ed8357cad857e9d603e7f4f46947dcbb1908c07` |
+| `imported-marks-01/large.json` | `50eb8f5bd738e3527bfab3fc5954e25d4a60bfb8027d98d8f7765dc1a36291aa` |
+| `imported-marks-01/large-wal.json` | `3835bef42203beec82100902b97865ebb904be0776cbccee0dd46096d4b55985` |
+| `large-sealed-01/result.json` | `ba8deb912b0a8b976ed98588feccaa3b4098d9e7e1bc2c8c7210e236075f0c47` |
+| `powercut-ack-01/import-powercut-mak500tt/result.json` | `a362e62bac3c7c0a5e80d774dc1a819e6ffe847f6b8b68094bf076f739074b6b` |
+| `powercut-lost-01/import-powercut-vxpp3blf/result.json` | `9f53f11d47a44aea420537dc8afccdc1a5c334e8ac1c9b6067492bb1d8ec2d83` |
+| `gnome-scope-uid-01/result.json` | `8309e77b1c739e9312751404cd13a0cf8f5fe7baea18939603f00beb7e2df25a` |
+| `gnome-final-uid-01/result.json` | `e031d0de54307c55df28bdbc631e2e12e02fe23c6d406cfc6678899a5dc8d839` |
+| `gnome-deletion-uid-01/result.json` | `288d6ed0cfb164adb19dc1d9378093d91c201c66fb0472952127650377d52e91` |
+| `gnome-batch-uid-01/result.json` | `f1a88518d480b25baf4b28a2a793c71b4e208be9582f2dcf5330970643d027e9` |
+| `live-unlink-uid-01.json` | `4d396faebde2bdc5d03d14da4258d71e6d03c82aaa13f90706f2f389c949da54` |
+
+### Retry a temporarily locked import backup
+
+The [same-watcher comparison](../tools/rust-qa/prototype/shipping-handover/imported_interruption.md#retry-a-sealed-import-in-the-same-watcher)
+reproduced a stalled upload at `2d37d918`. A separate SQLite connection
+briefly held the completed 45,056-byte or 134,397,952-byte first
+snapshot exclusively. A fresh reader saw the expected row immediately
+after rollback. The original watcher refused four more scans until Quit.
+Restart uploaded once and the next start uploaded nothing. Both unlocked
+controls passed. Original data, the seal and the account clock stayed
+intact through the refusals.
+
+The checkpoint reader had cached opening errors for the worker lifetime.
+It now retries them at the start of the next inventory, including an
+album poll. Each inventory charges a failed read once. The next one
+recovers those bytes without disturbing cached images or the SQLite
+read transaction for a large import. The independent migration review
+covered this boundary and the earlier large-import correction. It does
+not close the full RI-AC10 review.
+
+The local development worker passed both locked and unlocked sizes.
+The first inventory after unlock queued the file and the same watcher
+uploaded it once. Two subsequent starts made no uploads. Both Rust
+packages passed 432 tests and Clippy. All four private TLS tests passed
+separately. The first single-threaded recovery run joined the observer
+marker to the test name. After printing the marker on its own line all
+40 recovery tests passed with one and two test threads. Repeat the
+runtime checks with newly built private packages.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `retry-seal-01/evidence.sha256` | `2c082e98ae267dea41201acc4925ee2a8273b799df370d67ba3adc2efcc32e2d` |
+| `retry-dev-01/immich-folder-watch-worker` | `9b3024a1df59a306c38e2ac1e47eb6cfce22365827184c5048cd15f49941a5e2` |
+| `retry-dev-01/run-01/small-retry.json` | `563fd38322c3b6d2618aa09d7c1e36475e4a2895b547c06cfb586ad6bfe0349c` |
+| `retry-dev-01/run-01/large-retry.json` | `e951e54eccdc39a1bbecc9d02019f4faac6ab08e88603b17c0572ade9af99e40` |
+| `retry-dev-01/run-01/small-open.json` | `9d22789b9f1ae7b6dfed461f6b7fa46631ee8672d7571327a5112422eecb3eb3` |
+| `retry-dev-01/run-01/large-open.json` | `17a49f42d87177a8d4b2711d4aa39cea85fd177d8a09fe7a1408e3462332a6a6` |
+| `retry-dev-01/all-02.log` | `a27c7e5de7abd6076b0c48ce506748cf2674b2b5801c617e68d02399ec90615d` |
+| `retry-dev-01/lint-02.log` | `7277e6e15e6850223e90e43061fa48a3251ea0cc0b21ee3b06e900c8f28c6f41` |
+| `retry-dev-01/tls-trusted-01/result.json` | `4e9494362cd2c4eca2b2897548d7dc17d98a6ba87acdaffa19a8bd05c7bc9804` |
+| `retry-dev-01/tls-untrusted-01/result.json` | `5099841811075492f7d41b3444f77a1ab0f7a0f8a4c30d30247191d89d9f972e` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

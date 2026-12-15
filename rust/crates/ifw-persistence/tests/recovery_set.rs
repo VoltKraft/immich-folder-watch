@@ -1169,7 +1169,8 @@ fn refusal_of_a_linked_config_preserves_the_existing_sqlite_writer_reservation()
             }
             _ => panic!("invalid reservation expectation"),
         }
-        println!("{OBSERVED}");
+        // Single-threaded libtest prints the test name without a newline.
+        println!("\n{OBSERVED}");
         return;
     }
     let p = Profile::new();

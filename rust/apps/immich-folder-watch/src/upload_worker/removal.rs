@@ -323,6 +323,12 @@ impl AlbumRemovalHistory {
         }
     }
 
+    pub(super) fn begin_inventory(&self) {
+        if let Ok(mut reader) = self.reader.lock() {
+            reader.begin_inventory();
+        }
+    }
+
     fn imported(&self, row: &SyncEntry) -> bool {
         self.import.is_some_and(|seq| {
             self.reader

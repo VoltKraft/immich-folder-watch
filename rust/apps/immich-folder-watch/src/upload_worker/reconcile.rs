@@ -501,6 +501,9 @@ impl UploadWorker {
         report: &mut ScanReport,
         observer: TransferObserver<'_>,
     ) -> HashMap<PathBuf, usize> {
+        if let Some(history) = &self.removal_history {
+            history.begin_inventory();
+        }
         for source in &mut self.sources {
             source.sync_ready = false;
             source.sync_inventory_complete = false;
