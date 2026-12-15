@@ -12,7 +12,10 @@ passed. The [40 Wayland trials](#native-wayland-and-filesystem-checks-at-f6ca516
 and [Linux power-loss cases](#import-recovery-across-linux-boots-at-f6ca516c)
 also passed. The [106 worker comparisons](#all-106-linux-worker-comparisons-at-f6ca516c),
 [ext4 remount and eleven private Immich checks](#linux-remount-installed-launch-and-private-immich-at-f6ca516c)
-passed. Repeat the large hot donor test when memory permits.
+passed. The [album recovery and signed snapshots](#album-recovery-and-signed-snapshots-at-f6ca516c),
+[download reserve and ordering](#download-reserve-and-ordering-at-f6ca516c)
+and [settings and mixed folder deletion](#settings-and-mixed-folder-deletion-at-f6ca516c)
+checks also passed. Repeat the large hot donor test when memory permits.
 Continue native x64 checks, including Windows on a fresh
 guest, GNOME live menu refresh, graphical login and resource comparisons.
 [Two signed repeats](#final-signed-permission-check-at-58d54666) identified
@@ -15926,6 +15929,127 @@ was attempted with insufficient headroom.
 | `ext4-guest-01/result.json` | `1a11a42b0e9de92c13e3e9c190acebec7f05f62f707218bedec257db6197be45` |
 | `real-worker-all-01.sha256` | `9edacd3da780caf4fddf88e76bd05240eb71afd96edbdfb7b63c416be15070af` |
 | `gnome-budget/probe-smoke-01/evidence.sha256` | `6d2a3769c64bf8d5f4f67acc4e2c15ab77b91f70b2f5270155f8f032599af3ff` |
+
+### Album recovery and signed snapshots at f6ca516c
+
+On Linux x64 the [signed x64 archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49001733243/artifacts/16635103648)
+matched the original SHA-256. All five synthetic database states imported in
+each of the default, custom and manual modes. All three incomplete live
+copies without the WAL index were refused. This separate replay used fresh
+homes and a private Flatpak installation.
+
+The [interruption trial](../tools/rust-qa/prototype/README.md#interrupt-the-move-to-recovery)
+reproduced one upload and one album assignment on `5ec834d`. Ten candidate
+cases passed. Four covered failures at each of the three directory flushes,
+with both unchanged and edited files on the current worker and after an
+upgrade from `182d21a4`. Two further starts kept the original mapping ID
+without sending the recovered file. After 120 seconds the interrupted
+`182d21a4` profile also reopened without a remote write. In separate expiry
+cases the returned membership caused one download and a new local file at
+the old path caused one upload. Neither transfer repeated. All seven
+cold-start scenarios preserved the other album without remote changes.
+The first flush probe could not link inside the test namespace. Exposing
+the system linker there let the unmodified probe run.
+
+The [recorded NTFS family](../tools/rust-qa/prototype/README.md#a-rollback-journal-left-before-sqlite-writes-the-database)
+remained byte-identical. Linux replayed the interrupted and committed
+states on separate copies. The signed .NET reader returned the original
+account time after recovery. Four captured mapping writes and one live
+SQLite spill involving 386 account rows also passed. The active writer's
+files were preserved. In each of these seven sequences the first two
+scans transferred nothing, the third uploaded one independent original
+and the fourth transferred nothing. The logical rows matched across the
+first two and last two starts in each sequence. Native Windows execution
+remains open.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `signed-archive-01/result.json` | `3c5b6b77b98dcc36c47426a568ccd2cbfba5273a08d808676800cadf23947aff` |
+| `offline-album-interruption-01/evidence.sha256` | `86c2496166cb9b7d5d868038b0f09764f2c97257101a0cdc098c6ae414df1ec8` |
+
+### Download reserve and ordering at f6ca516c
+
+The Linux x64 package processed both cross-source sort orders, including
+the two undated originals last. The one-file retry watcher saved the three
+available originals in order and the repaired original once. The incomplete
+inventory, concurrent edit and unavailable root preserved local data.
+
+The [private volume checks](../tools/rust-qa/prototype/README.md#limit-retries-on-a-full-drive-while-a-second-album-downloads)
+used the extracted worker and the signed .NET 3.0.4 assemblies. Both
+retained the same 27-byte original and mapping after growing the test
+volume and restarting. In all seven streaming cases each worker created
+a mapping only for the empty original exactly at the 1 GiB limit and
+the single byte with one additional page free. The first attempts needed
+the adjacent Python modules and an empty private fstab for unmount.
+The rerun completed with both observers and the same binaries.
+
+With two destinations, the healthy volume received its photo before the
+other volume grew from 128 MiB to 1536 MiB. Rust made one unsuccessful
+original request while space was low and .NET made two. Neither repeated
+a download on restart. After a partial transfer, all four Rust recovery
+cases passed. The original was requested again after space returned,
+a replacement ID was selected, a shorter original was accepted and
+another eligible photo acquired the one transfer slot before the retry.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `download-reserve-01/evidence.sha256` | `c0cff3ac0ca6d3782299a7fe8770ee99ade8ff653a7395528b24ca18a0f22f5f` |
+
+### Settings and mixed folder deletion at f6ca516c
+
+Thirteen more Linux x64 worker groups passed in private namespaces using
+synthetic profiles and loopback peers. An API address change without a new
+key opened zero connections. Stale scan and saved check requests also
+opened none. The settings exchange recovered after process loss on each
+side of the rename. Both the optional permission warning and the required
+permission refusal preserved the expected settings. Progress counted a
+failed attempt, retained the preceding counts on an empty scan and reset
+for the next operation. The three file log levels agreed with the saved
+activity and both Unicode-filtered originals were unchanged on restart.
+
+The reserved-title trials preserved the remote album through replacement
+of its local directory. With a purged asset the worker received HTTP 404,
+retained the original file, row and clock and sent no remote change.
+The duplicate-name membership comparison passed. In a named album, at
+the mirror root and in a subfolder, late edits survived remote trash.
+All three cases reconciled the rollback without another transfer.
+
+In twelve [mixed folder cases](../tools/rust-qa/prototype/mixed_mode_delete.py)
+exactly seven allowed one recoverable trash request for `mirror-target`.
+The other five sent no mutation after unlink. Three additional overlapping
+source cases preserved the nested original, concurrent copy or replacement.
+A private bind mount and a copy made during hashing each prevented remote
+changes until the conflict was removed. Only the mapped ID then went to
+trash with `force` set to false.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `operator-cases-01/evidence.sha256` | `0d569248a34e68a576177eb1af35429c228f912e86a46d0f8af29b1a8acb98d1` |
+
+### Local prerequisites after the Linux checks at f6ca516c
+
+The second large hot donor attempt stopped at the first 7.5 GiB
+memory check after 180 seconds, before constructing the donor.
+KVM was available. Both a normal and a direct read of the Windows x64
+installation ISO matched the pinned SHA-256. The Python archive matched
+and passed its internal ZIP checks. The filesystem error counters did
+not increase. No prior Windows disk was reused. With 7,193 MiB available
+and no running test VM, even the 2,048 MiB guest plus staging, overhead
+and the host reserve required more than the available memory. Recheck
+the inputs and available memory before each launch. Keep the two host
+menu timeouts open for the live guest comparison. The resource trial
+requires an otherwise idle host.
+
+At `c4d7b348`, [PR CI](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49573347584)
+and [native feasibility](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49573325591)
+passed. [CodeQL](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49573347606)
+passed on Windows and failed on Linux. The [desktop assessment](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49573325782)
+was still queued. These checks cover the test and documentation revision.
+The candidate packages are still from `f6ca516c`.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `large-hot-donor-02/result.err` | `3bc49d7189945a82d5079c1e140ca4c55dd6a9ff7ce57da37f334300b40bc7ec` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

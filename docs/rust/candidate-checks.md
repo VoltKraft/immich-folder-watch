@@ -8,7 +8,10 @@ and [both Linux power-loss cases](../status.md#import-recovery-across-linux-boot
 passed. The large hot donor import still needs a run with sufficient memory.
 The [106 worker comparisons](../status.md#all-106-linux-worker-comparisons-at-f6ca516c),
 [ext4 remount and eleven private Immich checks](../status.md#linux-remount-installed-launch-and-private-immich-at-f6ca516c)
-passed on Linux. Both live host menu trials timed out.
+passed on Linux. The [album recovery and signed snapshots](../status.md#album-recovery-and-signed-snapshots-at-f6ca516c),
+[download reserve and ordering](../status.md#download-reserve-and-ordering-at-f6ca516c)
+and [settings and mixed folder deletion](../status.md#settings-and-mixed-folder-deletion-at-f6ca516c)
+checks also passed. Both live host menu trials timed out.
 Complete the live menu, GDM, resource and Windows x64 trials.
 Compare the private MSI upgrades from 0.2.2273 and 0.1.4 to 0.2.2277.
 
