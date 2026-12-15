@@ -34,7 +34,12 @@ INPUT_SHA = "cc55d16ed83a042c0b39756ef91c714c36bf20fa0e24bd3153472e295dd440a5"
 PORTAL_REVISION = "37a79e7706d19b9ec4c5e167e1f9dca2fa01c917"
 CREDITS_REVISION = "2d37d9187c717f32d2100b5fd269165bedfc8515"
 RETRY_REVISION = "58d546665ad7dd1b74c445563b025ea3dc1974db"
+CONFIRM_REVISION = "f6ca516cc64acf0c6591f03946548c9c3cc12851"
 PACKAGES = {
+    CONFIRM_REVISION: (
+        "64b972dc27566d31a062bb48de714d2e8dd0de9ea9c45c150c6a27f9ba3e97a4",
+        "f8f4189f1a2ff18108021f8ec43ff3c882bda5335933bb2c4a75dec5b70432be",
+    ),
     RETRY_REVISION: (
         "0a175819189bd61180213a3d06e48a42d0605ee731a833aa2cbef74eeee3bdb9",
         "70ef3344104743a5e5e8087f913aebbfcc97b3326fcbe356bf20866d66773096",
@@ -62,7 +67,7 @@ prototype/first_profile_start.py prototype/gnome_named_mirror.py""".split()
 
 def driver_revision(revision):
     require(revision in PACKAGES, "Select a reviewed x64 menu package")
-    return revision if revision in (PORTAL_REVISION, CREDITS_REVISION, RETRY_REVISION) else REVISION
+    return revision if revision in (PORTAL_REVISION, CREDITS_REVISION, RETRY_REVISION, CONFIRM_REVISION) else REVISION
 
 
 def source(name, revision=REVISION):
@@ -71,7 +76,7 @@ def source(name, revision=REVISION):
 
 def checks(revision):
     require(revision in PACKAGES, "Select a reviewed x64 menu package")
-    collection = "local-1215" if revision in (PORTAL_REVISION, CREDITS_REVISION, RETRY_REVISION) else "local-1214"
+    collection = "local-1215" if revision in (PORTAL_REVISION, CREDITS_REVISION, RETRY_REVISION, CONFIRM_REVISION) else "local-1214"
     return CHECKS.parents[2]/revision/collection/"checks"
 
 

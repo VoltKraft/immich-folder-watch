@@ -15365,6 +15365,102 @@ Neither scope reported an out-of-memory event.
 | `signed-direct-02/result.json` | `aca9f7761b35e129215c029d212f3041fcaf15d7634430dde3bc811599d922b7` |
 | `signed-second-02/result.json` | `9049733c5fc4fbe82cd9eebfe19f276f5aa969c43d3f1764b3c73c4ccf8bd4d2` |
 
+### Archive and native object checks at `58d54666`
+
+The [Linux archive replay](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49537458596),
+[native link comparison](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49537458031)
+and [Windows reference](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49537458695)
+used the pins at `5608da6b`. Both Linux manifests matched, along with
+six inputs and outputs and 1,225 native rows. The SQLite object
+contributed 1,891 text sections. The ring core counts were 29, 27 and 26
+with 90 sections. All 30 ring object hashes differed from `2d37d918`.
+The source hashes, credits and measured totals agreed. The compact
+records cannot explain the object differences. Eleven generators
+reproduced twelve sources totaling 593,773 bytes. The text comparison
+covered 116,206 bytes.
+
+The Windows x64 desktop and worker matched the original executable and
+compiler hashes without normalization. The COFF indexes covered 166
+and 173 inputs, 202 and 206 response lines, 41,662 and 13,552 archive
+members, and 162 and 168 compiler units. The hosted comparison retained
+indexes and results. The raw maps, relocation targets and other
+non-code data are outside this comparison. Windows execution and
+licensing conclusions remain separate.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `replay-01/evidence.sha256` | `e3a08052a9164b8c563263151a0a89133d9436df06d7c71ebc64f4bbce494c80` |
+| `native-provenance-01/evidence.sha256` | `6722f87fa26034de178e5bce801c8b8f6f8f54b023f1eb53ec8ff16f4d4d8e70` |
+| `assembly-01/evidence.sha256` | `33c4ffebc66913fcfc1f1226284bcf6de024da4886dbf81b4e9511ca57a58ff0` |
+| `windows-reference-01/evidence.sha256` | `5f612751d04e1dcfbec7ff83f6a277f3e6a60dc107ed34150453e6cf502bbdda` |
+
+### Native events and imported deletion history at `58d54666`
+
+Four ordinary GNOME sessions used UID 65532 in isolated test profiles.
+The new folder started with subdirectories off and one upload. After
+explicit opt-in and restart it had three. The final inventory ran with
+16 native sources and one periodic source, with one matching upload
+across two starts. The batch comparison retained five rows after restart.
+The large-folder removal check preserved the other originals. A separate
+worker run against isolated Immich 3.4.2 uploaded and retrieved all 257
+originals. The selected asset remained recoverable in trash and 256 album
+members remained active.
+
+The four deletion-history comparisons covered ordinary and large donors
+with and without WAL. The exact-threshold cases kept the donor.
+In both large runs the first sealed snapshot matched the original rows
+and retained the file identities. The large WAL case used a 134,397,952-byte
+database. The manifest contains the four desktop pairs, four worker reports
+and the server observation.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `native-uid-01.sha256` | `e07fe02084d9ec621fcbc0b6cdfe5ef8538d1029b32c89c35ec1e305154d29fc` |
+| `live-unlink-uid-01.json` | `0fd0cb09dc3a40d64ae9f2a832eff09b7185f69ebef98d4d8fb8dde286cbc0a1` |
+| `imported-marks-01/large-wal.json` | `b9f0b3a3a5a50a235723d30f4c7f091e900cfe60a210c98b367ab0e8c203e9a1` |
+
+### Forty GNOME cases at `58d54666`
+
+The 34 ordinary desktop cases and six notification cases passed on the
+portable pair. The set covered appearance, login, folder choice, logs,
+permissions, settings, tray operation, filtering, album scope, upload
+order, free space and notification actions. The Berlin clock trial
+requested all seven originals and none on reopening. Its result binds
+the package revision. The access warning records the editor hash and
+revision. The other 38 results contain both executable digests.
+The separate installed login failure still required the successor.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `gnome-first-01.sha256` | `f1fd5c5271277ba79a7696f2ed13db0add4dd419bddbc1fc3f8ffa2a2ae09b9c` |
+
+### Private Linux inputs at `f6ca516c`
+
+The [x64 bundle](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49539230153/artifacts/16880363021)
+and [portable pair](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49539230153/artifacts/16880435581)
+matched the original archives and the receipt SHA-256
+`f8f4189f1a2ff18108021f8ec43ff3c882bda5335933bb2c4a75dec5b70432be`.
+Reimport verified the OSTree commit and the package images before
+adding the successor to the private host helper. The 27 generator
+tests and 41 helper tests passed, including upgrade from `58d54666`.
+Formatting and Clippy passed.
+
+The first live host menu observation timed out without a mapped icon.
+Its temporary export watch returned zero. Keep that result separate
+from the isolated guest. The 28 login and 29 menu driver tests passed.
+Both guests passed preflight. The login preparation in the original
+runtime area has SHA-256 `c3235b86d96c3eefbf27d647fbe9da554540b1431c86d332ddbe0cf5d0dabc5f`.
+No guest execution is implied. The following receipts are under
+`artifacts/rust/prototype/f6ca516cc64acf0c6591f03946548c9c3cc12851/local-1215`.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `host-helper-inputs-01/helper.patch` | `df17e3a4bc576411a6d10185186f2796d7f068be004f16def09263690ade19e2` |
+| `host-helper-inputs-01/test.log` | `11361747c42067af1466ef5b4c4c07ca4d196ebc29e93c25cef30f39330a1424` |
+| `flatpak-menu-repair-01/inputs.json` | `64b972dc27566d31a062bb48de714d2e8dd0de9ea9c45c150c6a27f9ba3e97a4` |
+| `flatpak-menu-repair-01/result.json` | `f0d5c6c25b4b403494dabf4c5a725d27fb56b338e0b5469cdaf8ea5523d6f2cd` |
+| `menu-guest-prepare-01/preflight-01/prepared.json` | `fb3661e1d308d74a8907c57fd93c1910770ce57b2f1052b511e8071205d26293` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

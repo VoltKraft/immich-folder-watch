@@ -508,11 +508,17 @@ class Login(unittest.TestCase):
         retry_path, retry = sources.package(sources.RETRY_REVISION)
         self.assertEqual(retry["commit"], "89e35889cb00c371960a01f3e4e541886c471265ebfdd49aa0787a8c24278529")
         self.assertEqual(retry_path.parent.parent.name, "local-1215")
+        confirm_path, confirm = sources.package(sources.CONFIRM_REVISION)
+        self.assertEqual(confirm["commit"], "43d6b0da989ea24f9e725f4345cb417d30ef1ed4047321ff111b2b4cc8583788")
+        self.assertEqual(confirm_path.parent.parent.name, "local-1215")
         for key in ("sha256", "receiptSha256", "commit", "images"):
+            self.assertNotEqual(confirm[key], retry[key])
             self.assertNotEqual(retry[key], credits[key])
             self.assertNotEqual(credits[key], portal[key])
             self.assertNotEqual(old[key], new[key])
         for revision, original, other, other_path in (
+                (sources.CONFIRM_REVISION,confirm,retry,retry_path),
+                (sources.RETRY_REVISION,retry,confirm,confirm_path),
                 (sources.RETRY_REVISION,retry,credits,credits_path),
                 (sources.CREDITS_REVISION,credits,retry,retry_path),
                 (sources.CREDITS_REVISION,credits,portal,portal_path),
