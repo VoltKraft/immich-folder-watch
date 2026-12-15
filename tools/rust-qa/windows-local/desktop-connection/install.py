@@ -116,7 +116,7 @@ def answer(seed, compact, standard=None):
     (seed / 'logon.txt').write_text(standard, encoding='ascii')
 
 
-def observer_files(job, trial, output, *, compare_albums=False, compare_inventory=False, compare_membership=False,
+def observer_files(job, trial, output, *, contrast=False, compare_albums=False, compare_inventory=False, compare_membership=False,
                    compare_rollback=False, compare_hot=False, compare_batch=False, first_start=False, runtime_control=False, portable_update=False,
                    check_login_connection=False, check_tray_restart=False, check_build_language=False, check_realtime_history=False, log_target=False, service_inputs=(), service_profile_guards=False, check_login_peer=False, check_upload_new_replacement=False, check_encoded_inventory=False,
                    check_cleanup_permissions=False):
@@ -249,6 +249,10 @@ def observer_files(job, trial, output, *, compare_albums=False, compare_inventor
         return files
     if trial in GUIDED_STAGES:
         names = json.loads((HERE / 'guided-observer.json').read_bytes())
+        if contrast:
+            if trial != 'guided-handover':
+                raise ValueError('Contrast requires the first guided handover.')
+            files.update(runpy.run_path(str(HERE/'guided_contrast.py'))['stage'](job, QA))
         if compare_membership:
             if trial != 'guided-handover':
                 raise ValueError('The interrupted membership comparison requires the first guided handover.')
@@ -370,7 +374,7 @@ def manifest(inputs, files):
                 packageSha256=inputs['packageSha256'],
                 packageExecutables={n: inputs['files']['app/' + n] for n in PACKAGE_FILES if n.endswith('.exe')},
                 files=files, **{key: inputs[key] for key in
-                                ('portableUpdate','runtimeControl','firstStartControl','batchControl','albumControl','syncInventoryControl','membershipControl','rollbackControl','connectionControl','hotJournalControl','logTargetControl',
+                                ('contrast','portableUpdate','runtimeControl','firstStartControl','batchControl','albumControl','syncInventoryControl','membershipControl','rollbackControl','connectionControl','hotJournalControl','logTargetControl',
                                  'photoSha256','consumerSha256','installedProfile','serviceProfileGuards','serviceRdpGuard','wpfRdpGuard','checkUploadNewReplacement','ntfsInputs','unlinkWorkspace','smbWorkspace','etwControllerSha256') if key in inputs})
 
 
@@ -447,7 +451,9 @@ def add_hot_control(job, control, files):
 def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=None, powershell=None, album_control=None,
             consumer_build=None, inventory_control=None, membership_control=None, rollback_control=None, connection_control=None,
             hot_control=None, space_control=None, batch_control=None, first_start_control=None, runtime_control=None, portable_update=None, console_login=None, prototype_msi=None, cutover=None, installed_profile=False, check_launch_aliases=False, minor_update=None, minor_guard_probe=False, minor_guard_client=None, check_login_connection=False, minor_shortcut_starts=False, check_tray_restart=False, check_build_language=False, check_realtime_history=False, log_target_control=None, prototype_events=None, service_reference=None, service_successor=None, service_portable=None, connected_service=False, service_profile_guards=False, service_rdp_guard=False, check_login_peer=False, check_upload_new_replacement=False, ntfs_inputs=None, check_encoded_inventory=False, prototype_event_update=None, prototype_candidate=None,
-            check_cleanup_permissions=False, unlink_workspace=None, smb_workspace=None, wpf_rdp_guard=False):
+            check_cleanup_permissions=False, unlink_workspace=None, smb_workspace=None, wpf_rdp_guard=False, contrast=False):
+    if contrast and (trial != 'guided-handover' or mode != 'encrypted-local' or wpf_rdp_guard or service_rdp_guard or connected_service):
+        raise ValueError('Contrast requires an encrypted guided handover on the offline console.')
     if wpf_rdp_guard and (trial != 'guided-handover' or mode != 'encrypted-local' or service_rdp_guard or connected_service):
         raise ValueError('The WPF RDP guard requires its own encrypted guided handover.')
     if bool(smb_workspace) != (trial == 'smb-loopback') or (smb_workspace and (mode != 'encrypted-local' or service_rdp_guard or connected_service)):
@@ -582,6 +588,8 @@ def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=N
     inputs = dict(revision=receipt['revision'], packageSha256=receipt['packageSha256'], trial=trial,
                   files=files, isoSha256=bootstrap.ISO_SHA, pythonSha256=bootstrap.PYTHON_SHA,
                   nativeImports=imports)
+    if contrast:
+        inputs['contrast'] = 'fixed'
     if trial == 'product-budget':
         inputs['etwControllerSha256'] = controller_sha
     if smb_workspace:
@@ -869,6 +877,10 @@ def paired_notebook(inputs):
     return inputs['trial'] == 'three-folders' and 'portableUpdate' in inputs and 'consumerSha256' in inputs
 
 
+def guided_observer(inputs):
+    return 'wpfRdpGuard' in inputs or 'contrast' in inputs
+
+
 def validate_result(inputs, desktop, result):
     pair = {name: inputs['files']['app/' + name] for name in PACKAGE_FILES if name.endswith('.exe')}
     if (result['sourceRevision'] != inputs['revision'] or result['sha256'] != pair
@@ -1031,11 +1043,16 @@ def validate_result(inputs, desktop, result):
             except (AssertionError, AttributeError, IndexError, KeyError, RuntimeError, TypeError, ValueError) as error:
                 raise NotebookFailure(f'Job Notebook validation failed: {type(error).__name__}: {error}') from error
     if inputs['trial'] in GUIDED_STAGES:
+        if ('contrast' in inputs) != ('contrast' in result):
+            raise RuntimeError('Unexpected or missing Windows contrast evidence.')
+        if 'contrast' in inputs:
+            runpy.run_path(str(HERE/'guided_contrast.py'))['verify'](inputs, desktop, result)
         if ('wpfRdpGuard' in inputs) != ('wpfRdpGuard' in result):
             raise RuntimeError('Unexpected or missing WPF cross-session evidence.')
-        if 'wpfRdpGuard' in inputs:
+        if guided_observer(inputs):
             verify = runpy.run_path(str(QA/'shipping-handover/windows/verify_fresh_handover.py'))
-            verify['verify_rdp'](inputs, desktop, result)
+            if 'wpfRdpGuard' in inputs:
+                verify['verify_rdp'](inputs, desktop, result)
             verify['verify_msi'](result['msi'], {'sha256': MSI_SHA}, False)
             verify['verify_desktops'](result, verify['verify_transfers'](result))
             verify['verify_files'](result)
@@ -1063,7 +1080,7 @@ def record_desktop_result(inputs, stats, result):
 
 
 def require_combined_checks(inputs, stats):
-    if (inputs['trial'] in (*PRODUCT_UI, 'paired-desktops') or 'wpfRdpGuard' in inputs or 'candidateImages' in inputs) and stats.get('productObserverAccepted') is not True:
+    if (inputs['trial'] in (*PRODUCT_UI, 'paired-desktops') or guided_observer(inputs) or 'candidateImages' in inputs) and stats.get('productObserverAccepted') is not True:
         raise RuntimeError(stats.get('productObserverError', 'Missing the native desktop observation.'))
     if inputs['trial'] == 'smb-loopback' and stats.get('smbAccepted') is not True:
         raise RuntimeError(stats.get('smbError', 'Missing the native SMB loopback result.'))
@@ -1141,14 +1158,14 @@ def save_result(output, inputs, stats, details):
     if inputs['trial'] == 'product-budget' and len(payload) > 2*MIB:
         raise ValueError('Unexpected product budget result length.')
     result = json.loads(payload)
-    if inputs['trial'] in (*PRODUCT_UI, 'smb-loopback', 'paired-desktops') or 'wpfRdpGuard' in inputs or 'candidateImages' in inputs:
+    if inputs['trial'] in (*PRODUCT_UI, 'smb-loopback', 'paired-desktops') or guided_observer(inputs) or 'candidateImages' in inputs:
         scope = 'smb' if inputs['trial'] == 'smb-loopback' else 'productObserver'
         native = output/'native-com1-result.json'
         native.write_bytes(payload)
         stats['nativeDesktopSha256'] = bootstrap.digest(native)
         try:
             validate_result(inputs, stats['desktop'], result)
-            if 'wpfRdpGuard' in inputs and result['msi'] != stats.get('shippingReceipts'):
+            if guided_observer(inputs) and result['msi'] != stats.get('shippingReceipts'):
                 raise RuntimeError('The desktop report differs from the native MSI operation receipts.')
         except (AssertionError, AttributeError, KeyError, TypeError, IndexError, ValueError, RuntimeError) as error:
             stats[scope+'Error'] = f'{type(error).__name__}: {error}'
@@ -1177,7 +1194,7 @@ def save_result(output, inputs, stats, details):
         stats['ntfsComparisonAccepted'] = 'ntfsComparisonError' not in stats
     else:
         record_desktop_result(inputs, stats, result)
-    if inputs['trial'] in GUIDED_STAGES and 'wpfRdpGuard' not in inputs and result['msi'] != stats.get('shippingReceipts'):
+    if inputs['trial'] in GUIDED_STAGES and not guided_observer(inputs) and result['msi'] != stats.get('shippingReceipts'):
         raise RuntimeError('The desktop report differs from the native MSI operation receipts.')
     combined_membership = inputs['trial']=='guided-handover' and 'membershipControl' in inputs
     if ('firstStartControl' in inputs or 'batchControl' in inputs or 'albumControl' in inputs or 'syncInventoryControl' in inputs or 'hotJournalControl' in inputs or combined_membership or inputs['trial'] in
@@ -1202,7 +1219,7 @@ def save_result(output, inputs, stats, details):
     stats['uiResultAccepted'] = (stats.get('ntfsComparisonAccepted', True) and stats.get('productBudgetAccepted', True)
                                  and stats.get('smbAccepted', True)
                                  and (inputs['trial'] != 'paired-desktops' or stats['productObserverAccepted'])
-                                 and ('wpfRdpGuard' not in inputs or stats['productObserverAccepted'])
+                                 and (not guided_observer(inputs) or stats['productObserverAccepted'])
                                  and ('candidateImages' not in inputs or stats['productObserverAccepted']))
     return result
 
@@ -1566,7 +1583,7 @@ def observe(root, output, iso, inputs, stats, requested, backend, console_login=
                     if phase in (b'ERROR', b'ERROR64'):
                         diag = base64.b64decode(details, validate=True) if phase == b'ERROR64' else details
                         message = diag.decode('utf-8', errors='replace')
-                        if (inputs['trial'] in PRODUCT_UI or 'wpfRdpGuard' in inputs) and 'desktop' in stats:
+                        if (inputs['trial'] in PRODUCT_UI or guided_observer(inputs)) and 'desktop' in stats:
                             stats['productObserverError'] = message
                             if stop is None:
                                 stop = shutdown_guest()
@@ -1717,6 +1734,7 @@ def observe(root, output, iso, inputs, stats, requested, backend, console_login=
                 if inputs['trial'] in DEFERRED_OBSERVERS and load_observer.exists() and 'observerDiscSha256' not in inputs:
                     load_observer.unlink()
                     inputs['files'].update(observer_files(root/'job', inputs['trial'], output,
+                                                          contrast='contrast' in inputs,
                                                           compare_albums='albumControl' in inputs,
                                                           compare_inventory='syncInventoryControl' in inputs,
                                                           compare_membership='membershipControl' in inputs and inputs['trial']=='guided-handover',
@@ -1746,6 +1764,7 @@ def observe(root, output, iso, inputs, stats, requested, backend, console_login=
                     retry.unlink()
                     directory = root / ('retry-inputs-'+next_attempt)
                     supplied[next_attempt] = observer_files(directory, inputs['trial'], output,
+                                                            contrast='contrast' in inputs,
                                                             compare_albums='albumControl' in inputs,
                                                             compare_inventory='syncInventoryControl' in inputs,
                                                             compare_membership='membershipControl' in inputs and inputs['trial']=='guided-handover',
@@ -1821,6 +1840,8 @@ def main():
     parser.add_argument('--consumer-build', type=Path, help='Independent desktop x64 compiler output directory')
     parser.add_argument('--msi',type=Path,help='Archived shipping WPF 3.0.4 x64 MSI')
     parser.add_argument('--powershell',type=Path,help='Archived PowerShell 7.7.0 x64 ZIP for the WPF tray observer')
+    parser.add_argument('--contrast', action='store_true',
+                        help='Check Windows contrast pixels in the ordinary editor and WPF prompt before confirming import.')
     parser.add_argument('--installed-profile', action='store_true',
                         help='Import the retired WPF profile using the registered successor and return its export to WPF.')
     parser.add_argument('--check-upload-new-replacement', action='store_true',
@@ -1906,6 +1927,8 @@ def main():
     parser.add_argument('--ram-min-bytes', type=int, help='require a measured minimum backend budget before starting QEMU')
     parser.add_argument('--video', type=Path, help='Synthetic prototype-camera.mp4 next to its video.json receipt')
     args = parser.parse_args()
+    if args.contrast and (args.trial != 'guided-handover' or args.storage != 'encrypted-local' or args.wpf_rdp_guard):
+        parser.error('Use --contrast with --trial guided-handover --storage encrypted-local on the offline console.')
     if args.wpf_rdp_guard and (args.trial != 'guided-handover' or args.storage != 'encrypted-local'):
         parser.error('Use --wpf-rdp-guard with --trial guided-handover --storage encrypted-local.')
     if bool(args.smb_workspace) != (args.trial == 'smb-loopback') or (args.smb_workspace and args.storage != 'encrypted-local'):
@@ -2073,7 +2096,7 @@ def main():
                              args.hot_space_control,args.batch_control,args.first_start_control,args.runtime_control,args.portable_update_from,console_login,args.prototype_msi_inputs,args.cutover_inputs,args.installed_profile,args.check_launch_aliases,args.minor_update,args.minor_guard_probe,args.minor_guard_client,args.check_login_connection,args.minor_shortcut_starts,check_tray_restart=args.check_tray_restart,check_build_language=args.check_build_language,check_realtime_history=args.check_realtime_history,log_target_control=args.log_target_control,prototype_events=args.prototype_event_log_inputs,service_reference=args.service_reference,service_successor=args.service_successor_inputs,service_portable=args.service_portable_inputs,connected_service=args.connected_service,service_profile_guards=args.service_profile_guards,service_rdp_guard=args.service_rdp_guard,check_login_peer=args.check_portable_login_peer,check_upload_new_replacement=args.check_upload_new_replacement,ntfs_inputs=args.upload_new_ntfs_inputs,check_encoded_inventory=args.check_encoded_inventory,prototype_event_update=args.prototype_event_update_inputs,
                              prototype_candidate=args.prototype_candidate_inputs,
                              check_cleanup_permissions=args.check_cleanup_permissions, unlink_workspace=args.unlink_workspace,
-                             smb_workspace=args.smb_workspace, wpf_rdp_guard=args.wpf_rdp_guard)
+                             smb_workspace=args.smb_workspace, wpf_rdp_guard=args.wpf_rdp_guard, contrast=args.contrast)
             write_json(output/'inputs.json',inputs)
             if requested:
                 raise InterruptedError(f'Supervisor received {requested[0]}.')

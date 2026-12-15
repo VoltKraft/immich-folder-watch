@@ -286,6 +286,10 @@ def main():
     rejection = saved('rejection', reject)
     rdp = runpy.run_path(str(RUNTIME/'wpf_rdp.py'))['Console'](GUIDED, spec) if 'wpfRdpGuard' in spec else None
     removal = msi('remove')
+    if 'contrast' in spec:
+        # The real donor is stopped and still unclaimed. Quit the offer before confirming it in seal().
+        contrast = runpy.run_path(str(disk/'contrast/guided_contrast.py'))
+        pixels = saved('contrast', lambda: contrast['observe'](GUIDED, spec, seed, editor))
     if repeat:
         follow = runpy.run_path(str(HERE/'repeat_import.py'))
         if revision in follow['FIRST_CHANGED_REVISIONS']:
@@ -337,6 +341,8 @@ def main():
                   photos={'seed':original, 'rust':switched['photo'], 'return':GUIDED['photo'](WITNESS_PATH)},
                   uploads={'seed':seed['uploads'], 'reject':rejection['uploads'], **switched['uploads'],
                            'return':returned['uploads'], 'wpfReopen':reopened['uploads']})
+    if 'contrast' in spec:
+        report['contrast'] = pixels
     if rdp:
         assert rdp.evidence['photo'] == GUIDED['photo'](rdp.photo)
         report['wpfRdpGuard'] = rdp.evidence
@@ -365,7 +371,7 @@ def main():
             report['boundedRecoverySpace'] = limited['compare'](disk, spec['hotJournalControl'], worker)
             limited['verify'](dict(revision=revision, hotJournalControl=spec['hotJournalControl']), report['boundedRecoverySpace'])
     # Keep the five paired recovery reports within the serial packet's bound.
-    compact = rdp or hot or repeat or 'batchControl' in spec or 'firstStartControl' in spec
+    compact = rdp or hot or repeat or 'batchControl' in spec or 'firstStartControl' in spec or 'contrast' in spec
     payload = json.dumps(report, separators=(',', ':')) if compact else json.dumps(report, indent=2)
     args.output.write_text(payload + '\n', encoding='utf-8')
 

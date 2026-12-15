@@ -611,6 +611,23 @@ followed by the original UTF-8 bytes from the desktop observer. The host
 checks the MSI records against the observer's copies. This preserves the
 seven fractional digits of the account clock in each transfer record.
 
+### Windows contrast before confirming a WPF import
+
+Use a fresh offline console with the same guided handover inputs.
+Pass `--trial guided-handover --contrast --storage encrypted-local --guest-ram-mib 3072`
+instead of the RAM storage options above. Load the observer after
+`desktop-ready.json` confirms the standard account and absent preparation
+disc. Keep the two-session test separate.
+
+The [contrast observer](guided_contrast.py) checks the Connection tab,
+URL label and disabled Save button in the ordinary editor. Compare
+the rendered colors with Windows in both contrast themes and check
+the original pixels after restoring the previous theme. Open the
+guided import prompt with the dark palette, then quit without accepting.
+Require unchanged WPF files and an unclaimed profile before starting
+the ordinary import and return. The host checks both the pixel evidence
+and the Windows Installer receipts.
+
 ### WPF and Rust in two sessions of the same Windows account
 
 Use one fresh encrypted guest, the archived 3.0.4 MSI and the matching

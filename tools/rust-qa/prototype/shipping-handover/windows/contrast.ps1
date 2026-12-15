@@ -22,7 +22,7 @@ try{
         }
         Activate-Product
         Start-Sleep -Milliseconds 1050
-        if($proc.MainWindowHandle.ToInt64() -ne $hwnd -or -not [NativeEditor]::Active($proc.Id)){throw 'Editor ownership changed'}
+        if($proc.MainWindowHandle.ToInt64() -ne $hwnd -or -not [NativeEditor]::Foreground($proc.Id,$proc.MainWindowHandle)){throw 'Editor ownership changed'}
         $items=@{}
         $items.label=Measure-Element 'Immich API URL' label $phase
         $items.tab=Measure-Element 'Connection' tab $phase

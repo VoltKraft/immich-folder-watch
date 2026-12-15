@@ -4,7 +4,12 @@ Use the [four packages at `bb98cf11`](candidate-artifacts.md#desktop-platform-se
 after the [platform interface correction](../status.md#desktop-platform-callbacks-and-system-colors).
 The [installed Xwayland comparison and mount trials](../status.md#installed-comparison-and-disconnected-folders-at-bb98cf11)
 and [interrupted Linux imports](../status.md#recovery-and-large-imports-at-bb98cf11)
-passed. Repeat the signed desktop switches and the graphical login cycle.
+passed. Both [installed profile switches](../status.md#signed-profile-updates-at-bb98cf11),
+[six signed returns](../status.md#six-signed-linux-returns-at-bb98cf11)
+and [14 Flatpak trials](../status.md#linux-flatpak-and-archive-checks-at-bb98cf11)
+passed. Complete the graphical login cycle and live menu refresh.
+Repeat the [Windows contrast check](../../tools/rust-qa/windows-local/desktop-connection/README.md#windows-contrast-before-confirming-a-wpf-import)
+after the import prompt failed to exit.
 Check Windows x64 on a fresh encrypted disk.
 Use the [verified packages at `00ef48f4`](../status.md#private-packages-at-00ef48f4) as controls.
 The [installed comparison](../status.md#installed-close-latency-at-00ef48f4)

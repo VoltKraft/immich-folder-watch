@@ -16,14 +16,45 @@ public static class ContrastCrop {
 '@
 $dir=$env:IFW_CONTRAST_AREA
 $focus=New-Object -ComObject WScript.Shell
-function Activate-Product {
+function Request-ContrastFocus([IntPtr]$window,[string[]]$names) {
+    try {
+        $root=[Windows.Automation.AutomationElement]::FromHandle($window)
+        $state=$root.Current
+        if($state.ProcessId -ne $proc.Id -or $state.NativeWindowHandle -ne $window.ToInt64() -or
+           $state.IsOffscreen -or -not $state.IsEnabled){return 'unavailable'}
+        $target=$null
+        foreach($node in $root.FindAll([Windows.Automation.TreeScope]::Descendants,[Windows.Automation.Condition]::TrueCondition)){
+            $s=$node.Current
+            if($s.ProcessId -ne $proc.Id -or $s.IsOffscreen -or $s.Name -cnotin $names -or
+               $s.ControlType.ProgrammaticName -cne 'ControlType.Button'){continue}
+            if($target){return 'ambiguous'}
+            $target=$node
+        }
+        if(-not $target){return 'missing'}
+        $s=$target.Current
+        if($s.ProcessId -ne $proc.Id -or $s.IsOffscreen -or -not $s.IsEnabled -or
+           $s.Name -cnotin $names -or $s.ControlType.ProgrammaticName -cne 'ControlType.Button' -or
+           -not $s.IsKeyboardFocusable -or $proc.HasExited -or $proc.MainWindowHandle -ne $window){return 'changed'}
+        $null=$target.SetFocus()
+        return 'requested'
+    }catch [Windows.Automation.ElementNotAvailableException]{return 'stale'}
+    catch [InvalidOperationException]{return 'refused'}
+}
+function Activate-Product([string[]]$names=@('Connection')) {
     $limit=(Get-Date).AddSeconds(12)
+    $window=$proc.MainWindowHandle
+    $attempt=0
+    $request='untried'
     do {
-        if([NativeEditor]::Active($proc.Id)){return}
-        $null=$focus.AppActivate($proc.Id)
+        $proc.Refresh()
+        if($proc.HasExited -or $proc.MainWindowHandle -ne $window){throw 'Contrast editor changed during activation'}
+        if([NativeEditor]::Foreground($proc.Id,$window)){return}
+        if($attempt -eq 0){$null=$focus.AppActivate($proc.Id)}
+        if($attempt -in @(4,12,24,48)){$request=Request-ContrastFocus $window $names}
+        $attempt++
         Start-Sleep -Milliseconds 150
     } until((Get-Date) -ge $limit)
-    throw 'The ordinary test editor did not return to the foreground'
+    throw "The ordinary test editor did not return to the foreground (focus $request)"
 }
 function Write-Result([string]$name,$item) {
     $base=Join-Path $dir $name

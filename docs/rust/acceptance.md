@@ -37,6 +37,12 @@ and [Linux recovery and large interrupted imports](../status.md#recovery-and-lar
 passed. The [inventory comparison](../status.md#private-packages-at-bb98cf11)
 retains 271 open Cargo conclusions. Complete the native x64 checks on
 this revision. Keep the earlier results below as controls.
+The [Wayland desktop](../status.md#native-wayland-desktop-at-bb98cf11),
+[separate UID checks](../status.md#native-filesystem-events-at-bb98cf11),
+[Flatpak and source comparisons](../status.md#linux-flatpak-and-archive-checks-at-bb98cf11)
+and [six returns](../status.md#six-signed-linux-returns-at-bb98cf11)
+passed. The first [Windows contrast trial](../status.md#windows-contrast-trial-at-bb98cf11)
+failed when the import prompt did not exit. Linux CodeQL remains red.
 
 At `00ef48f4`, [both MSI and both Flatpak builds](candidate-artifacts.md#x11-remap-at-00ef48f4)
 passed. The x64 MSI version is 0.2.2237. Both hosted GNOME runs

@@ -93,13 +93,13 @@ def frame(folder, phase, state):
     return dict(system=vars(state), **captures)
 
 
-def trial(work, profile, mode, windows):
+def trial(work, profile, mode, windows, *, capture_root=None):
     system = COLORS['SystemColors'](bind, checked)
     wait = COLORS['await_state']
     initial = system.read()
     initial_theme = theme_path()
     stock = Path(os.environ['WINDIR']) / 'Resources/Ease of Access Themes'
-    area = work / 'contrast-captures'
+    area = (capture_root or work) / 'contrast-captures'
     area.mkdir()
     report = dict(mode=mode, initial=vars(initial), initialTheme=initial_theme.name)
     editor = runpy.run_path(str(HERE/'windows_editor.py'))
@@ -156,9 +156,11 @@ def trial(work, profile, mode, windows):
                       + (HERE/'contrast_startup.ps1').read_text('ascii'))
             try:
                 report['startup'] = windows['run_ps'](prompt, env=prompt_env, timeout=90)
-                report['startupFrame'] = frame(area, 'startup', prompt_theme)
             except (OSError, RuntimeError, TimeoutError) as error:
                 report['startupError'] = str(error)
+            # A later Quit failure must not discard an already captured label.
+            if (area / 'startup.json').is_file():
+                report['startupFrame'] = frame(area, 'startup', prompt_theme)
     finally:
         select_theme(system, initial_theme, lambda s: s.enabled == initial.enabled and s.colors == initial.colors)
         restored = system.read()
@@ -173,6 +175,9 @@ def trial(work, profile, mode, windows):
             report['mismatches'].extend(name + '/' + key for key, observed in controls.items() if not observed['roleMatched'])
         elif controls['label']['roleMatched']:
             report['mismatches'].append(name + '/unexpected-control-match')
-    if mode == 'fixed' and ('startupError' in report or not report['startupFrame']['controls']['label']['roleMatched']):
-        report['mismatches'].append('startup/label')
+    if mode == 'fixed':
+        if 'startupError' in report:
+            report['mismatches'].append('startup/observer')
+        if 'startupFrame' not in report or not report['startupFrame']['controls']['label']['roleMatched']:
+            report['mismatches'].append('startup/label')
     return report

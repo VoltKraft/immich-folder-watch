@@ -9,7 +9,14 @@ The [installed Xwayland comparison and folder checks](#installed-comparison-and-
 and [Linux recovery and interrupted imports](#recovery-and-large-imports-at-bb98cf11)
 passed. Continue native x64 checks with `00ef48f4` as a control.
 The [private Flatpak helper](#private-flatpak-helper-for-bb98cf11)
-passed local checks. Repeat the signed desktop switches.
+passed local checks. Both [installed profile updates](#signed-profile-updates-at-bb98cf11),
+the [active history and intervening starts](#active-linux-history-at-bb98cf11)
+and [six signed returns](#six-signed-linux-returns-at-bb98cf11) passed.
+The [independent builds](#independent-builds-and-source-review-at-bb98cf11),
+[19 Wayland checks](#native-wayland-desktop-at-bb98cf11), [separate UID checks](#native-filesystem-events-at-bb98cf11)
+and [14 Flatpak trials](#linux-flatpak-and-archive-checks-at-bb98cf11)
+passed. Repeat the [failed Windows import prompt check](#windows-contrast-trial-at-bb98cf11)
+and finish the graphical login test.
 
 Both [installed comparisons](#installed-close-latency-at-567c8472)
 rejected `567c8472` for slow Close during scans. The
@@ -13762,6 +13769,186 @@ original Flatpak under test.
 | --- | --- |
 | `host-helper-01/flatpak-upgrade-compiler.json` | `dae134e365c8bdac5ed35d1ffaef1be4a926012b2da6d3f35f6c4278ab0037fb` |
 | `host-helper-01/immich-folder-watch-flatpak-upgrade` | `df2bf64e0e1a71472e3e92da70c54bd775b29c828d2fbf31968839c6bec68888` |
+
+### Signed profile updates at bb98cf11
+
+Two isolated installations used the signed 3.0.4 origin and the
+[separate helper](#offline-preparation-at-bb98cf11) for the private
+candidate. All six desktop sessions in each trial exited normally.
+With a direct switch the donor, first signed return and final transfer
+had one, two and three mappings respectively. Going through the older
+Rust package at `a75c82dc` produced one, three and four mappings. Both
+trials restored the signed desktop.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `signed-direct-01/inputs.json` | `4a76091a0064fefde3a1d639f381a8543f01542f491526f804f5d1ee062aed44` |
+| `signed-direct-01/result.json` | `d28fbe157f7cfc3dfb0e85cf0b1ea8e356aa3db76ef2d7183fb0ad162fa57094` |
+| `signed-second-01/inputs.json` | `ca5ef051d04c90f2822799690c9e992f0e32c3e4f8ea28a234e526c570475f37` |
+| `signed-second-01/result.json` | `cda664e4abf0df90a154c1a53c276e63b503a4d3a032cd8f8645ce13b09c5835` |
+
+### Active Linux history at bb98cf11
+
+The packaged x64 worker preserved 320,000 historical rows with
+133,120,000 text bytes. The SQLite file was 259,747,840 bytes.
+One upload took 16.335 s and one download took 24.578 s. A restart
+with both originals present took 19.978 s and retained the account
+clock. The first 1.5 GiB temporary volume reached the configured
+1 GiB reserve. The 4 GiB volume passed under the same 2 GiB RAM limit.
+
+The smaller trials covered 16, 100,001 and 99,999 wide rows plus
+10,000 excluded remote IDs. Filter changes, the deletion record,
+duplicate ID and malformed last row all passed. All 32 [intervening
+starts](../tools/rust-qa/prototype/selection_gap.py) matched `00ef48f4`,
+including the edit, donor, conflict and account clock.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `histories-01/evidence.sha256` | `bd25ff54f4d942e1929ac2ed134f972a771b7bb1a0dd1081e0dbb12bff0c5894` |
+| `histories-01/comparison.json` | `d3c2ea8386503bcd7f8604b6ffc03ee6090d9f5f25edda4e14730946e7ca7804` |
+| `histories-01/selection-gap.json` | `3e9c99553e302ea341e59ff6e5228568e5979c342b6bcbcecb074224105bda7a` |
+| `histories-01/large.json` | `3c295882d794a63dbeb326ccddb666ffd8771c196fa7a7c84472be6b565e6fdf` |
+
+### Six signed Linux returns at bb98cf11
+
+All six comparisons passed with the signed 3.0.4 application. These
+covered portable import, installed Flatpak update, a shared profile,
+guided second import, export from Settings and writable return.
+Both signed desktop sessions in each trial exited normally. The
+writable return checked both recovery generations and the originals
+`remote-id` and `local-id`. Only `local-id` went to recoverable trash.
+The exports left the active generation, media and peer unchanged.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `shipping-returns-01.sha256` | `1d71f29082f37cb6bab9e9c91514dc22fbe8c3700bb8e52368c5fbdf75342265` |
+| `writable-return-01/checkpoint.json` | `68c5650905eaa51838a484473be47ba978e607c37ba5a646f6d0b961e72152ee` |
+
+### Independent builds and source review at bb98cf11
+
+The [Linux archive reconstruction](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49497074585),
+[Linux link comparison](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49497074620)
+and [Windows reference link](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49497074607)
+ran at `99d7f5d1` against the originals from `bb98cf11`. All four replay
+ZIPs matched Actions. Both Linux manifests matched the six originals,
+including the portable archive, Flatpak and build receipt. Both Windows
+binaries matched the originals in the x64 ZIP. The compiler receipt bytes
+and the two link index digests matched as well.
+
+The [source comparison](../tools/rust-qa/prototype/offline/cargo-history.md)
+passed seven tests. Two runs produced the same report. Compared with
+`982ec3a9`, 220 Cargo entries were unchanged. This included all 18
+documented source identifications across 211 files, 58 target rows and
+136 notices. The other 51 entries retained the earlier evidence. Of
+those, 37 added source ranges, ten added direct notices and four added
+both. All 271 aggregate SPDX conclusions remain open.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `replay-01/linux-archives.json` | `2c832f505543f3eca457a41881bd97cb25ad39f21b5f52359c736229845c5e0f` |
+| `replay-01/windows-images.json` | `022d34a91cf5a8d571492d9e84a89b3f4665b5b92e73ad2b8186442f98f6a836` |
+| `cargo-history-01/first.json` | `27a879896e93f9913cd05fc08020ab0ea8e65f645716c176921359579a425720` |
+| `cargo-history-01/evidence.sha256` | `456914c0a7601f507e027426899a006488e588a3ccfc3e7dd34f6e943b8ed9de` |
+
+### Native Wayland desktop at bb98cf11
+
+All 19 checks passed on GNOME Shell 51.2 in private sessions with
+the original x64 pair. The two device creation cases and six graphics
+comparisons covered recovery, a second loss and both confirmed import
+outcomes. Job Notebook ran beside the product. Rapid activation, Quit
+during a pending check and the login write during Quit passed.
+
+Orca read both languages. IBus Anthy produced one upload and no repeat.
+The same editor moved from 100% to 200% and back. The last scan showed
+one upload, one download, four unchanged and no pending or failed items
+in both languages. The delayed scan produced one warning and one final
+completion. The watcher logged the album failure once and recovered in
+the same process. Its inbox lacked an inotify watch. Check native
+filesystem events under the separate UID.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `gnome-first-01.sha256` | `5f508e2a28c70eb31a49d7a7bace83fd042837e3c85d34a05b56807613a9d6ae` |
+| `gnome-first-01/verified.json` | `d4d3c82c879bd9430c7773c0bf87017f12cfa913c325ba0ce5b51ce365260d61` |
+
+### Linux Flatpak and archive checks at bb98cf11
+
+All 14 local Flatpak trials passed. The single-folder trial reopened
+the profile. The two upgrades from `cf96c667` covered six and ten
+sessions. The longer trial kept the deletion record across rollback
+and reapplication. Each uninstall preserved the profile. Both login
+registration checks and both writer cleanup cases passed.
+
+The ordinary portal returned errno 38. Both repair and undo passed.
+The qualified Documents provider preserved transfer history for a named
+mirror and an upload folder, including both interrupted saves. The grid
+test used a fresh GNOME Shell for each observation because registration
+of the export watch failed with errno 28. Repeat live grid refresh
+and the graphical logout separately.
+
+The Linux link record matched the SQLite object with 1,891 text sections.
+Of 29 ring objects, 27 were extracted and 26 contributed code with 90
+sections. The test object remained unused. The Fiat comparison and
+the isolated regeneration of twelve assembly files from eleven generators
+passed. The generated inputs matched all 593,773 original bytes.
+[CI](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49497083832)
+passed at `99d7f5d1`. The [CodeQL run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49497083869)
+passed on Windows and failed on Linux.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `flatpak-01.sha256` | `5d94d9da40fd72ece1292f7966ccace095494e6231b77d917d5cd6b9d2c93998` |
+| `native-provenance-01/evidence.sha256` | `25ca91ec3b8fd58f7e32c5c7ea7b481b88898285ce58581ead5a313ba560551a` |
+| `native-provenance-01/native_provenance.json` | `4b2016d959a4b194ddbb11ae0b3b42ec3dabf3173b8eb92b8226aaa0cdca6303` |
+| `native-provenance-01/fiat_sources.json` | `09cd45ba111645955a81c095cb1b24542b993430d950fb7d3715b722ac01c77d` |
+| `native-provenance-01/assembly_regeneration.json` | `89975471e556f807176d044808d3df5d44ee8db6a3e89f1f1088b915aeae81d2` |
+
+### Native filesystem events at bb98cf11
+
+A native watch on an empty test directory returned ENOSPC for the
+ordinary account. No host limits changed. Under a separate UID the
+packaged GNOME editor passed folder scope, final inventory, the upload
+batch interval and deletion of photo 257. The first deletion trial
+timed out starting the Shell before the editor launched. A new session
+completed it. All nine separate worker checks passed, including a new
+upload after 1.058 s with a 90 s scan interval and the return to native
+monitoring below the directory limit.
+
+The first startup settings run timed out waiting for the stopped state
+after reopening the configured editor. The saved control tree still
+showed Stop watching. The same test in a fresh session passed without
+a product or observer change.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `uid-folder-01/evidence.sha256` | `a4144f5d847ab3cdbd5c6944e8bb109fb4163548a278861fa0c59992ba6fb97b` |
+| `uid-folder-01/watch-uid-01/evidence.sha256` | `c9cb610dbf045aaa8641c45157b5cc5870d28a97b69abf4276055fbf1a0b1ff8` |
+| `gnome-startup-settings-01/failed-tree.json` | `499a86db6438e81ef7b419b65ae1165321d693ac0795ee244bcfd4d0a936a859` |
+| `gnome-startup-settings-02/result.json` | `87422c27cc7098cf87dd0821f8a6cd964470c4fe9494088fbed84e66ec5abf49` |
+
+### Windows contrast trial at bb98cf11
+
+The first offline Windows x64 guest used 3,072 MiB of RAM, a new
+encrypted disk and a standard NTFS account. The observer could not
+establish foreground ownership before the first measurement. With a
+targeted UI Automation focus request the same guest completed all four
+editor measurements. Both contrast palettes matched and the original
+system colors and three ordinary raster digests returned.
+
+The combined check **failed**. The import prompt was still running
+twelve seconds after the observer requested Quit. The observer treated
+259 as an exit code and discarded the heading capture. The donor
+remained unchanged. The guest acknowledged shutdown and removed the
+key, disk and scratch directory. Repeat in a fresh guest with the
+foreground HWND and button bounds checked again after positioning
+the pointer. Keep the pixels if the later Quit check fails.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-contrast-01/installation.json` | `10c29554f196ec49c94b19b01ea75fd6621aabf085e4f8276d50d6b2adbb9c25` |
+| `win-contrast-01/observer-failure-1.json` | `9691798e22d423380ce54b08d8987339592bfe123b2526a42beb1f9351256640` |
+| `win-contrast-01/native-com1-result.json` | `ccc82d9e674d465840b9990995a4a9c3903151e1217dbd1e19da36cedf939c49` |
+| `desktop-tests-02.log` | `783609b1f91a5f4d6d22b0f11f553004eec2b1a7d62d2eb42abc31d55285c8fb` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
