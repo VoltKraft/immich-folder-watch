@@ -84,6 +84,7 @@ receipt, DLL and assembly checks. A native guest run is still required.
 | `567c847299727fc1e7bd24791f043bf2f77c0102` | 0.2.2231 | [49343428738](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49343428738) | `local-1214/checks/msi-control-prep` and `msi-control-prep-02` |
 | `00ef48f4fca976135323ff8f360a69aab3244cb1` | 0.2.2237 | [49368723206](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49368723206) | `local-1214/checks/msi-control-prep` and `msi-control-prep-02` |
 | `bb98cf11ca2b64e9f710f77fe8d7f1dbee013170` | 0.2.2255 | [49470142472](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49470142472) | `local-1214/checks/msi-control-prep` and its `repeat` subdirectory |
+| `37a79e7706d19b9ec4c5e167e1f9dca2fa01c917` | 0.2.2264 | [49513191776](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49513191776) | `local-1215/checks/msi-control-prep` and its `repeat` subdirectory |
 
 All controls use the same verified PowerShell bootstrap. The first two predate the
 independent event message comparison and reuse the original message DLL.
@@ -882,6 +883,33 @@ Compare the native guest outputs with the expected Actions files below.
 | Expected `build.json` | `ff5914b775f664ece324918cfb250f3bdeeccba3619fb590d916f0e5a2e89c30` |
 | Expected `prototype.msi` | `7d4d31521d3fd16096375a078cbeaef441d21a8ac9979389f2637ea8bce5f33a` |
 
+### Preparation at 37a79e77
+
+The six payload, link and installer archives matched the hashes from
+[Windows run 49513191776](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49513191776).
+The x64 and experimental ARM64 installers and build receipts matched
+their respective link jobs. Both x64 preparations restored all 2,264
+first-parent commits and reproduced the packaging recipe. The two
+545,282,048-byte discs were identical. All eleven files extracted from
+each disc matched their staging copies. The archived driver from
+`99d7f5d1` matched both earlier 0.2.2255 preparations.
+
+All 16 MSI host tests and all seven MSI readback tests passed.
+The supervisor verified the installation ISO and input disc and
+prepared a seed and a 160 MiB result volume.
+`msi-control-prep/supervisor/preparation.json` records `guestStarted: false`.
+Compare the native guest outputs with the expected Actions files below.
+
+| 0.2.2264 input or expected output | SHA-256 |
+| --- | --- |
+| `archive-verification.json` | `a23412f0106fad2b7b6dd89832bcdf5401bf5d0385d93acdb8a20b67789259d5` |
+| `media-verification.json` | `5be0f20397d72d8b91fc0e5c4f6e41685698dfe50bf9054f4a57b8ce061129cd` |
+| `msi-inputs.iso` | `585242057a29232f98d9ced1490bcc06b852baef9e71e747657444e80e415ef9` |
+| `files/inputs.json` | `9f55ee651c9abcb250937b9c524770cf5eb369b51143da6ed87d1ffea3568d49` |
+| `files/offline_msi.py` | `04701576aad4ce160bcbdbb1bdb9b2d97fc7977b06a26006a820fc95522f4354` |
+| Expected `build.json` | `e688829608b5c2b351426c7fa2033a9da2ed2132450bca4f77fe765196ad5dbe` |
+| Expected `prototype.msi` | `879d690ed2c0710078cb351c9482eace40188b7b8902b9236aa5798ddbd67d27` |
+
 ## Prepare on Linux
 
 Run in the complete local repository. Supply the original WiX SDK NuGet
@@ -893,8 +921,8 @@ tools, libraries and full repository history.
 ```sh
 set -eu
 umask 077
-revision=bb98cf11ca2b64e9f710f77fe8d7f1dbee013170
-inputs=artifacts/rust/prototype/$revision/local-1214
+revision=37a79e7706d19b9ec4c5e167e1f9dca2fa01c917
+inputs=artifacts/rust/prototype/$revision/local-1215
 compiler=artifacts/rust/prototype/170eb55/offline/windows-current/guest-media/files
 qa=tools/rust-qa/prototype/msi
 python3 -B "$qa/test_offline_msi.py"
@@ -942,8 +970,8 @@ its own reviewed pins.
 ```sh
 set -eu
 umask 077
-revision=bb98cf11ca2b64e9f710f77fe8d7f1dbee013170
-inputs=artifacts/rust/prototype/$revision/local-1214
+revision=37a79e7706d19b9ec4c5e167e1f9dca2fa01c917
+inputs=artifacts/rust/prototype/$revision/local-1215
 media="$inputs/checks/msi-control-prep"
 supervisor=tools/rust-qa/prototype/offline/windows/guest_vm.py
 python3 -B "$supervisor" --prepare-only --msi-only "$revision" --windows-iso "$windows_iso" \

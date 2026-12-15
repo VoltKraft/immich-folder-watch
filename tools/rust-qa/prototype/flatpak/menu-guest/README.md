@@ -9,13 +9,14 @@ This run does not cover a physical click, a display manager login or the host's 
 
 ## Required local inputs
 
-* Use the original private x64 package at `00ef48f4` or `bb98cf11`. Keep each
+* Use the original x64 package at `00ef48f4`, `bb98cf11` or `37a79e77`. Keep each
   `rust-flatpak-x86_64` directory and the failed host run's unmodified
   `checks/flatpak-menu-repair-01/inputs.json`. Its checked digest binds
   both runtime commits, the observer, helper files, receipt and images.
   The guest receives the original input record and application bundle.
-  The desktop image and all 15 QA scripts stay at `00ef48f4`. Those
-  scripts also match the Git files at `bb98cf11` byte for byte.
+  The desktop image stays at `00ef48f4`. The two earlier runs use its 15
+  QA scripts. For `37a79e77` use that revision's scripts, including its
+  updated GNOME runner and AT-SPI error handling.
   Keep the original `checks/flatpak-menu-cold-01/result.json` for offline
   unit tests. It supplies the observed report structure. The tests reject
   the unmodified cold run as evidence of live refresh.
@@ -140,6 +141,12 @@ The live host record has SHA-256
 The host returned watch error 28 before the installed icon appeared.
 Keep that failure and the separate cold report as controls.
 
+The [next x64 archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49513187018/artifacts/16866351838)
+at `37a79e77` has the same sandbox metadata. Its original live host record
+has SHA-256 `dc16809abfe2344be8dba563477bff70ec3c55d60d1e05242f1ef1bc6719dc46`.
+The icon did not appear before timeout on the host with exhausted
+inotify watches. The fresh Shell trial passed separately.
+
 Record and compare the receipt digest before running the preflight.
 It also checks the Fedora signature and image digest, rehashes
 the original inputs, and creates a temporary NoCloud ISO. It compiles
@@ -148,12 +155,13 @@ libxkbcommon and only the extracted keyboard data. This requires
 neither a display nor a running VM. In `prepared.json`, `mediaBefore`
 records the full comparison and `verified` remains false. Check
 `revision`, `driverRevision`, `liveInputsSha256` and `buildSha256`
-under the selected application's `local-1214/checks/menu-guest-prepare-01/preflight-NN`.
+under `local-1215/checks/menu-guest-prepare-01/preflight-NN` for `37a79e77`.
+Earlier applications use their own `local-1214` directories.
 Use an unused attempt number.
 
 ```sh
 qa=tools/rust-qa/prototype/flatpak/menu-guest
-revision=bb98cf11ca2b64e9f710f77fe8d7f1dbee013170
+revision=37a79e7706d19b9ec4c5e167e1f9dca2fa01c917
 media_sha256=57fbce29742d801b6be047678ebdfff287a5892c765c458de628763994d28812
 python3 -IB "$qa/run.py" --fedora-cloud --media-sha256 "$media_sha256" \
   --revision "$revision" --attempt 1

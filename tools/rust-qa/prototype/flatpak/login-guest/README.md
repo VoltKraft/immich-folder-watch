@@ -1,6 +1,6 @@
 # Fedora Workstation login check
 
-Use this additional test for the x64 Flatpak at `00ef48f4` or `bb98cf11`.
+Use this test for the x64 Flatpak at `00ef48f4`, `bb98cf11` or `37a79e77`.
 The original observers and the private output directory stay at `00ef48f4`. The
 [private menu check](../menu-guest/README.md) covers the app grid.
 The [two-profile comparison](../README.md) launches a GNOME login
@@ -51,11 +51,11 @@ volume ran short during the GL import after the Platform installation.
 
 ## Another reviewed package on the same runtime
 
-For the reviewed `bb98cf11` pair, keep the same `qa` and `out` values
+For either later pair, keep the same `qa` and `out` values
 and reuse the verified runtime export. Run its own preflight.
 
 ```sh
-candidate=bb98cf11ca2b64e9f710f77fe8d7f1dbee013170
+candidate=37a79e7706d19b9ec4c5e167e1f9dca2fa01c917
 env HOME="$PWD/$out" TMPDIR="$PWD/$out" python3 -IB "$qa/launch.py" --revision "$candidate" --attempt 1
 ```
 
@@ -63,7 +63,8 @@ After independently checking the new package, add one `PACKAGES` entry
 in [sources.py](sources.py). Use the full Git commit as the key. The
 pair contains the SHA-256 of `build.json` followed by the SHA-256 of
 `immich-folder-watch.flatpak`. The two files must be together under
-that commit's `local-1214/rust-flatpak-x86_64`. The launcher verifies
+that commit's `local-1215/rust-flatpak-x86_64` for `37a79e77`, or
+`local-1214/rust-flatpak-x86_64` for earlier inputs. The launcher verifies
 the receipt, application ID, x64 ref, runtime branch, bundle size,
 editor and worker hashes and installed OSTree commit. It keeps the
 same signed runtime commits, Workstation image and observer sources.
@@ -83,7 +84,7 @@ Leave the host account, system installation and desktop unchanged.
 ```sh
 # Select just one revision once the slot is free.
 python3 -IB "$qa/launch.py" --attempt 1 --launch
-# To run bb98cf11 instead, use the candidate from its preflight.
+# For a later pair, use the candidate from its preflight.
 # python3 -IB "$qa/launch.py" --revision "$candidate" --attempt 1 --launch
 ```
 

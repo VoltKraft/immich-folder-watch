@@ -643,6 +643,25 @@ provisioning media without starting Windows. The record in
 includes the [MSI preparation hashes](../../msi/offline-msi.md#preparation-at-bb98cf11).
 Run the two native comparisons in separate guests.
 
+At `37a79e77`, all nine files in the
+[x64 compiler archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49513191776/artifacts/16865243301)
+matched the desktop, worker and event message inputs. The offline replay
+restored 475 crate archives. All 28 desktop sources in the compiler
+receipt matched the restored checkout and Git, including the new
+`src/platform_linux/notices/portal.rs`. The four drivers at `99d7f5d1`
+matched both earlier `bb98cf11` staging directories.
+
+Both 1,226,211,328-byte compiler discs matched SHA-256
+`981d9560c80e5f10e002d8255b085619bdac158a559051a925869e2f47a4be70`.
+Their input manifests matched
+`7b4044f26d03b0696e68bf6f04d21edbdcede8eb70a5f5ac67e40eb1fa975421`.
+Every extracted file matched its staging copy. All 78 host tests passed
+with a 256 MiB .NET heap limit. Both supervisors checked the installation
+ISO and prepared their provisioning media without starting Windows.
+See `artifacts/rust/prototype/37a79e7/offline/windows-current/compiler-kit-01.json`
+and the [MSI preparation](../../msi/offline-msi.md#preparation-at-37a79e77).
+Run the two native comparisons in separate guests.
+
 The `c4612411` discs use the drivers at
 `a3326b356d98a70796e03bc98aa1f1704d370907`. All four files in both
 staging directories matched those Git objects. The compiler discs
@@ -686,8 +705,8 @@ before adding a candidate. Use a fresh destination.
 set -euo pipefail
 umask 077
 qa=tools/rust-qa/prototype/offline/windows
-revision=bb98cf11ca2b64e9f710f77fe8d7f1dbee013170
-download=artifacts/rust/prototype/$revision/local-1214
+revision=37a79e7706d19b9ec4c5e167e1f9dca2fa01c917
+download=artifacts/rust/prototype/$revision/local-1215
 base=artifacts/rust/prototype/${revision:0:7}/offline/windows-current
 export PATH="$PWD/artifacts/rust/toolchain/bin:$PATH" CARGO_NET_OFFLINE=true
 python3 -B "$qa/candidate_inputs.py" --revision "$revision" \
@@ -759,7 +778,7 @@ case "$revision" in
   edbe202430b4232cd4c49c5e3728d214f0820b07|f20c4f99ec6b2361dfea179085f974b7c0ea2eac|\
   11ed12c49f9b434a25fca8cc064bcd7b6e5c44b5|7fb475ba29d8080d4d36cf66206a2e1b81611cf0|\
   567c847299727fc1e7bd24791f043bf2f77c0102|00ef48f4fca976135323ff8f360a69aab3244cb1|\
-  bb98cf11ca2b64e9f710f77fe8d7f1dbee013170)
+  bb98cf11ca2b64e9f710f77fe8d7f1dbee013170|37a79e7706d19b9ec4c5e167e1f9dca2fa01c917)
     review=artifacts/rust/combined-profile/runs/credit-edbe2024-01 ;;
 esac
 media=$base/candidate-media

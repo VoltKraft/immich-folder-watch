@@ -44,6 +44,21 @@ def example(revision=media.REVISION):
 
 
 class LiveMenu(unittest.TestCase):
+    def test_portal_bundle_uses_the_matching_installed_observer(self):
+        revision = run.PORTAL_REVISION
+        self.assertEqual(run.checks(revision).parent.name, "local-1215")
+        self.assertEqual(run.driver_revision(revision), revision)
+        self.assertEqual(run.driver_revision(CANDIDATE), media.REVISION)
+        with tempfile.TemporaryDirectory() as work:
+            folder = Path(work)/"seed"
+            run.seed(folder, "abcd", dict(system="f"*64), revision)
+            self.assertEqual(media.sha(folder/"inputs.json"), run.PACKAGES[revision][0])
+            self.assertEqual(media.sha(folder/media.BUNDLE.name),
+                             "a4375f1f4d18ccc78aab7f8e096b4e567c50a1e1622884e1b216dd05fd230eaa")
+            observer = folder/"drivers/prototype/flatpak/gnome_trial.py"
+            self.assertEqual(media.sha(observer), "6a2cb9f03bc57744b8d53fdccfff8b604cbe8e5dbf7477eaf5aeb2d3b9ea2c46")
+            self.assertNotEqual(observer.read_bytes(), run.source("prototype/flatpak/gnome_trial.py"))
+
     def test_candidate_seed_keeps_drivers_and_uses_its_own_host_record(self):
         self.assertEqual(run.checks(media.REVISION), media.CHECKS)
         with self.assertRaises(ValueError):

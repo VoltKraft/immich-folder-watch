@@ -17,9 +17,9 @@ from linux import system_identity
 from run import sha, save, require
 import paint
 
-REVISION = 'bb98cf11ca2b64e9f710f77fe8d7f1dbee013170'
-RECEIPT = 'ee892033564135b742b8831c0f374ade1af5578aa8ece319e9518a1a21213cdb'
-DEFAULT = ART / 'prototype' / REVISION / 'local-1214/rust-flatpak-x86_64/immich-folder-watch.flatpak'
+REVISION = '37a79e7706d19b9ec4c5e167e1f9dca2fa01c917'
+RECEIPT = '88dfca748d62c38f08cf8f831767fcfb07e56fb8f4aeae07e77291db49a01774'
+DEFAULT = ART / 'prototype' / REVISION / 'local-1215/rust-flatpak-x86_64/immich-folder-watch.flatpak'
 SYSTEM = Path('/tmp/private-flatpak-system')
 
 

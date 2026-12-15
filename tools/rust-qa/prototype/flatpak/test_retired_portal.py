@@ -2,10 +2,33 @@
 from copy import deepcopy
 from pathlib import Path
 import sys
+from types import SimpleNamespace
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from retired_portal import validate
+from retired_portal import option, validate
+
+
+class LoginOption(unittest.TestCase):
+    def test_wait_for_enabled_expected_state(self):
+        state = SimpleNamespace(ENABLED='enabled', CHECKED='checked')
+        app = SimpleNamespace(bus_name='B')
+        checks = iter([{'checked'}, {'enabled'}, {'enabled', 'checked'}])
+        node = SimpleNamespace(app=app, clear_cache=lambda: None,
+                               get_state_set=lambda: SimpleNamespace(contains=next(checks).__contains__))
+        login = SimpleNamespace(Atspi=SimpleNamespace(StateType=state), LABEL='Login',
+                                control=lambda *args, **kwargs: node)
+        report = {}
+
+        def wait_for(probe, *_):
+            self.assertIsNone(probe())  # Already checked but still busy.
+            self.assertIsNone(probe())  # Enabled with the wrong state.
+            return probe()
+
+        self.assertIs(option(login, 'B', True, wait_for, report), node)
+        self.assertEqual(report['lastOption'], dict(enabled=True, checked=True, expected=True))
+        with self.assertRaises(AssertionError):
+            option(login, 'A', True, wait_for, report)
 
 
 class Evidence(unittest.TestCase):
@@ -25,6 +48,8 @@ class Evidence(unittest.TestCase):
                 'org.freedesktop.impl.portal.desktop.gnome': dict(image='/usr/libexec/xdg-desktop-portal-gnome'),
             },
             responses=[['background', 1], ['background', 0], ['background', 0]],
+            requests=3, clicks=['deny-B', 'enable-B', 'disable-B'],
+            lastOption=dict(enabled=True, checked=False, expected=False),
             errorVisible=True, errorAfterPoll=True, previousStillShown=True,
             unchangedAfterDenial=True, originalWatcher=True, explicitRecheck=True, replacedByB=True, disabled=True,
         )
@@ -73,6 +98,12 @@ class Evidence(unittest.TestCase):
                          [['folder', 1], *replies[1:]], [['background', 0], *replies[1:]]):
             with self.subTest(observed=observed), self.assertRaises(AssertionError):
                 validate(dict(self.report, responses=observed), self.pins)
+
+    def test_missed_action_or_unavailable_option(self):
+        for change in (dict(requests=2), dict(clicks=['deny-B', 'enable-B']),
+                       dict(lastOption=dict(enabled=False, checked=False, expected=False))):
+            with self.subTest(change=change), self.assertRaises(AssertionError):
+                validate(dict(self.report, **change), self.pins)
 
 
 if __name__ == '__main__':

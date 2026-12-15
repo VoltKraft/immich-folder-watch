@@ -499,9 +499,14 @@ class Login(unittest.TestCase):
         new_path, new = sources.package(candidate)
         self.assertEqual(new["revision"], candidate)
         self.assertEqual(new["commit"], "b27967eb56d1e81555bbe18358f0ffa42506e92c06f4d9b0ba267c0e477ad0b5")
+        portal_path, portal = sources.package(sources.PORTAL_REVISION)
+        self.assertEqual(portal["commit"], "66efc1773e58c47e8100a0b5fea55fd471b7de0412a8cf35192e6438382e8d21")
+        self.assertEqual(portal_path.parent.parent.name, "local-1215")
         for key in ("sha256", "receiptSha256", "commit", "images"):
             self.assertNotEqual(old[key], new[key])
-        for revision, original, other, other_path in ((driver,old,new,new_path), (candidate,new,old,old_path)):
+        for revision, original, other, other_path in (
+                (driver,old,new,new_path), (candidate,new,old,old_path),
+                (sources.PORTAL_REVISION,portal,new,new_path), (candidate,new,portal,portal_path)):
             for pair in ((original["receiptSha256"], other["sha256"]), (other["receiptSha256"], original["sha256"])):
                 with self.subTest(revision=revision,pair=pair), patch.dict(sources.PACKAGES, {revision:pair}):
                     with self.assertRaises(ValueError):

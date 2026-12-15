@@ -55,13 +55,20 @@ generation. The signed .NET predecessor is installed twice, never launched.
    and the login registration are unchanged, and B has the same editor and
    watcher. Use **Check login startup again** and confirm B is unchecked.
 4. Permit Background, enable B, verify the stored selection, then disable
-   login and check that GNOME removed the entry. Require responses 1, 0, 0
-   in order, normal Quit and a successful process exit.
+   login and check that GNOME removed the entry. Before each checkbox action
+   on B, require the expected checked state and an enabled control in that
+   editor. A checked box can still be busy while the editor refreshes its
+   record. Require three requests and responses 1, 0, 0 in order, normal
+   Quit and a successful process exit.
 
 Keep `inputs.json`, `result.json` and the session logs private. A passing run
-requires `stage=complete` and `passed=true`. The observer retains only the
-response kinds and codes from the private D-Bus trace. The profile tokens
-appear in the structured report only as digests.
+requires `stage=complete` and `passed=true`. For a timeout on B, compare
+`clicks`, `lastOption`, `requests` and `responses`. An accepted AT-SPI action
+alone does not confirm that the editor submitted a portal request. Before
+closing B the observer records the selected profile, presence of the login
+entry and staging file, and whether the monitor is alive. Only the request
+count and response kinds and codes leave the private D-Bus trace. The
+structured report records profile tokens only as digests.
 
 ## Negative controls
 

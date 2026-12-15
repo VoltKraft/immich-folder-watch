@@ -29,9 +29,14 @@ FEDORA = MEDIA.parent/"fedora-cloud"
 SLOT = runpy.run_path(str(QA / "windows-local/guest_slot.py"))
 INPUTS = CHECKS / "flatpak-menu-repair-01/inputs.json"
 INPUT_SHA = "cc55d16ed83a042c0b39756ef91c714c36bf20fa0e24bd3153472e295dd440a5"
-# The signed desktop image and observer sources stay at REVISION. Each
-# application has its own live host inputs and Actions build receipt.
+# The desktop image stays at REVISION. The new portal trial needs the
+# matching host observer because the installed GNOME runner changed.
+PORTAL_REVISION = "37a79e7706d19b9ec4c5e167e1f9dca2fa01c917"
 PACKAGES = {
+    PORTAL_REVISION: (
+        "dc16809abfe2344be8dba563477bff70ec3c55d60d1e05242f1ef1bc6719dc46",
+        "88dfca748d62c38f08cf8f831767fcfb07e56fb8f4aeae07e77291db49a01774",
+    ),
     REVISION: (INPUT_SHA, BUILD),
     "bb98cf11ca2b64e9f710f77fe8d7f1dbee013170": (
         "6673478e50ba184f5f952aa28dd0dcc449325ff178c6812be82780c7bce763c3",
@@ -45,13 +50,19 @@ prototype/gnome_desktop.py prototype/sync_flow.py prototype/immich_server.py
 prototype/first_profile_start.py prototype/gnome_named_mirror.py""".split()
 
 
-def source(name):
-    return subprocess.check_output(["git", "show", f"{REVISION}:tools/rust-qa/{name}"], cwd=ROOT)
+def driver_revision(revision):
+    require(revision in PACKAGES, "Select a reviewed x64 menu package")
+    return PORTAL_REVISION if revision == PORTAL_REVISION else REVISION
+
+
+def source(name, revision=REVISION):
+    return subprocess.check_output(["git", "show", f"{driver_revision(revision)}:tools/rust-qa/{name}"], cwd=ROOT)
 
 
 def checks(revision):
     require(revision in PACKAGES, "Select a reviewed x64 menu package")
-    return CHECKS.parents[2]/revision/"local-1214/checks"
+    collection = "local-1215" if revision == PORTAL_REVISION else "local-1214"
+    return CHECKS.parents[2]/revision/collection/"checks"
 
 
 def package_inputs(revision):
@@ -159,7 +170,7 @@ power_state:
     for name in DRIVERS:
         target = directory / "drivers" / name
         target.parent.mkdir(exist_ok=True, parents=True)
-        target.write_bytes(source(name))
+        target.write_bytes(source(name, revision))
     for name, value in {**pins["helpers"], "gnome_trial.py": pins["observer"]}.items():
         require(sha(directory/"drivers/prototype/flatpak"/name) == value, name)
     (directory/"system.sha256").write_text(media["system"] + "  /dev/vdc\n")
@@ -423,7 +434,7 @@ def main():
     trial = uuid.uuid4().hex
     receipt = dict(trial=trial, media=args.media_sha256, guest="fedora-cloud",
                    base=fedora.authenticate(FEDORA),
-                   baseSha256=fedora.IMAGE_SHA, revision=args.revision, driverRevision=REVISION,
+                   baseSha256=fedora.IMAGE_SHA, revision=args.revision, driverRevision=driver_revision(args.revision),
                    liveInputsSha256=PACKAGES[args.revision][0], buildSha256=PACKAGES[args.revision][1],
                    mediaBefore=media["fullCheck"], verified=False)
     with tempfile.TemporaryDirectory(dir=output) as temp:

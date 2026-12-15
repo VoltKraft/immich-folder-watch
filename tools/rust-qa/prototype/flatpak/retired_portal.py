@@ -32,6 +32,22 @@ def write(path, obj):
     path.write_text(json.dumps(obj, indent=2)+'\n')
 
 
+def option(login, app, checked, wait_for, report):
+    """Wait for a fresh enabled checkbox in this editor before using the action."""
+    def ready():
+        node = login.control(login.LABEL, ('check box',), application=app)
+        assert node.app.bus_name == app
+        node.clear_cache()
+        flags = node.get_state_set()
+        state = login.Atspi.StateType
+        enabled = flags.contains(state.ENABLED)
+        current = flags.contains(state.CHECKED)
+        report['lastOption'] = dict(enabled=enabled, checked=current, expected=checked)
+        if enabled and current == checked:
+            return node
+    return wait_for(ready, 10, 'The login setting did not become available in the requested state')
+
+
 def validate(report, pins):
     """Only a complete cycle in the pinned candidate counts as acceptance."""
     assert pins['update'] is None and 'updated' not in report
@@ -51,6 +67,8 @@ def validate(report, pins):
                   *(report[name][key] for name in ('A', 'B') for key in ('yaml', 'tokenHash'))):
         assert re.fullmatch('[0-9a-f]{64}', value)
     assert report['responses'] == [['background', 1], ['background', 0], ['background', 0]]
+    assert report['requests'] == 3 and report['clicks'] == ['deny-B', 'enable-B', 'disable-B']
+    assert report['lastOption'] == dict(enabled=True, checked=False, expected=False)
     assert all(report[k] is True for k in (
         'retired', 'errorVisible', 'errorAfterPoll', 'previousStillShown', 'unchangedAfterDenial',
         'originalWatcher', 'explicitRecheck', 'replacedByB', 'disabled'))
@@ -287,19 +305,47 @@ def exercise(report, pins, bus):
                                  None, Gio.DBusCallFlags.NONE, 4000, None).unpack()
         trace = Path('/tmp/portal.log')
         monitor = checked_start(stack, ['stdbuf','-oL','dbus-monitor','--session',
+                                "type='method_call',interface='org.freedesktop.portal.Background',member='RequestBackground'",
                                 "type='signal',interface='org.freedesktop.portal.Request',member='Response'"], trace)
         wait_for(lambda: check_alive(monitor, trace) or 'NameAcquired' in trace.read_text(), 5, 'Missing observer')
+        report['clicks'] = []
+
+        def capture():
+            text = trace.read_text()
+            report['requests'] = text.count('member=RequestBackground\n')
+            report['responses'] = responses(text, service)
+
+        def final_state():
+            # Run before stopping the observer or closing the editor, including on timeout.
+            capture()
+            report['entryPresent'] = login.ENTRY.exists()
+            report['pendingFile'] = selection.with_name('selection.next').exists()
+            report['monitorAlive'] = monitor.poll() is None
+            try:
+                record = read(selection)
+            except (OSError, ValueError):
+                report['selected'] = 'unavailable'
+            else:
+                report['selected'] = ('A' if record == [str(a), first] else 'B' if record == [str(b), second]
+                                      else 'off' if record is None else 'pending' if record == 'pending' else 'unknown')
+        stack.callback(final_state)
+
+        def click(label, checked):
+            stage(label)
+            node = option(login, app, checked, wait_for, report)
+            assert login.Atspi.Action.do_action(node, 0)
+            report['clicks'].append(label)
+
         def check_response(codes):
             def observed():
-                check_alive(monitor, trace)
-                report['responses'] = responses(trace.read_text(), service)
+                assert monitor.poll() is None
+                capture()
                 return len(report['responses']) >= len(codes)
             wait_for(observed, 8, 'No background reply')
             assert report['responses'] == [['background', code] for code in codes]
         permission('no')
-        login.click(login.LABEL, ('check box',), app)
+        click('deny-B', False)
         check_response([1])
-        stage('deny-B')
         report.update(errorVisible=False, errorAfterPoll=False)
         try:
             assert login.control(DENIED, ('label',), application=app).app.bus_name == app
@@ -313,16 +359,20 @@ def exercise(report, pins, bus):
                           originalWatcher=login.images(b,build,set(),second) == owner)
         assert report['unchangedAfterDenial'] and report['originalWatcher']
         login.click(RETRY, ('button',), app)
-        assert not login.checked(app) and unchanged()
+        option(login, app, False, wait_for, report)
+        assert unchanged()
         previous()
         report['explicitRecheck'] = True
         permission('yes')
-        login.set_current(app, True)
+        click('enable-B', False)
         check_response([1,0])
+        option(login, app, True, wait_for, report)
+        assert login.entry()['arguments'][4:] == ['--portal-login']
         assert read(selection) == [str(b),second] and login.images(b,build,set(),second) == owner
         report['replacedByB'] = True
-        login.set_current(app, False)
+        click('disable-B', True)
         check_response([1,0,0])
+        option(login, app, False, wait_for, report)
         assert read(selection) is None and not login.ENTRY.exists()
         report['disabled'] = True
     stage('complete')
