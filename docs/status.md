@@ -4,7 +4,9 @@
 
 The [platform interface correction](#desktop-platform-callbacks-and-system-colors)
 passed local tests after the [notebook review](#job-notebook-dependencies-and-profiles-at-00ef48f4).
-Build and verify a new package set. Retain `00ef48f4` as a control.
+Verify the packages from `bb98cf11`. Retain `00ef48f4` as a control.
+The [private Flatpak helper](#private-flatpak-helper-for-bb98cf11)
+passed local checks. Repeat the signed desktop switches.
 
 Both [installed comparisons](#installed-close-latency-at-567c8472)
 rejected `567c8472` for slow Close during scans. The
@@ -13613,6 +13615,32 @@ logs live alongside the original `00ef48f4` results.
 | `desktop-platform-clippy-02.log` | `c4bc9386e8f742a262bc2b1fb0ac2fa4b64c806ece9b0725c668771013f011a1` |
 | `desktop-platform-win-clippy-01.log` | `7307f8df11f4c1df440cb641e3fb40f06313fab6e5ff60b750f39963d054b041` |
 | `desktop-platform-win-clippy-02.log` | `69f9045c41b58f20f5dcff47c3018cee783df02d5614da8f84cd31c483cb7237` |
+
+### Private Flatpak helper for bb98cf11
+
+The [Linux x64 build](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49470146352)
+supplied the portable pair, consumer, original inputs and Flatpak from
+`bb98cf11ca2b64e9f710f77fe8d7f1dbee013170`. All four ZIPs matched the
+Actions digests and revision. Both executable digests matched between
+the portable and installed payloads. The worker digest changed, so
+repeat the worker comparisons.
+
+The [proposal check](../tools/rust-qa/prototype/flatpak/helper_pins.py)
+reproduced the exact `33d4d657` helper from `00ef48f4`. After correcting
+the expected import order in the new test, all 19 helper tests passed.
+Review of the 37 added lines confirmed the original digest, 21,809,640
+bytes, two executable hashes and initial commit
+`b27967eb56d1e81555bbe18358f0ffa42506e92c06f4d9b0ba267c0e477ad0b5`.
+Formatting, all 33 Rust helper tests and Clippy passed. Build the
+separate helper and run both signed desktop transitions before counting
+the installed switch. The package under test stays at `bb98cf11`.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `helper-units-02.log` | `8737668d25ad9ff13787baac76c8fa27a7294891d7124ffd1e2029a1c173e802` |
+| `helper-proposal-01/changes.patch` | `d779842729dc1f0670ebb15198c98a9615f9867915715d33d502fd4378786cf9` |
+| `helper-proposal-01/host-tests.log` | `3a6ce310899d0e5f97a141ecc3c3cb4bb508d843c66f47e58a8f1d1d98cb027e` |
+| `helper-proposal-01/clippy.log` | `609280b5e6c17e2b0c38f5b89b50d2fc64f844c5910427c7ae3cf89de82f233d` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
