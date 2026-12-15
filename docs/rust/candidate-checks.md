@@ -30,7 +30,8 @@ Private MSI upgrades to 0.2.2277 from [0.2.2273](../status.md#private-windows-ms
 and [0.1.4](../status.md#windows-msi-upgrade-from-014-at-f6ca516c) passed.
 Use [the x64 coverage table](acceptance.md#x64-coverage-at-f6ca516c)
 to distinguish worker results from desktop tests. [Job Notebook](../status.md#job-notebook-during-a-second-hidden-job-at-f6ca516c)
-passed twice alongside the GNOME editor. Repeat on Windows.
+passed twice alongside the GNOME editor. The [Windows consumer](../status.md#job-notebook-on-windows-x64-at-f6ca516c)
+also passed with unchanged product settings and history.
 
 Keep [`58d54666`](candidate-artifacts.md#retry-after-a-locked-checkpoint-at-58d54666)
 as the [missing disable request control](../status.md#signed-switches-and-intermittent-login-action-at-58d54666).

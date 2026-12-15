@@ -30,6 +30,8 @@ passed in separate guests. The [private MSI upgrade](#private-windows-msi-upgrad
 from 0.2.2273 passed, including both refusals while running.
 [Job Notebook](#job-notebook-during-a-second-hidden-job-at-f6ca516c)
 completed a second hidden job beside the product in two Wayland runs.
+The [Windows consumer trial](#job-notebook-on-windows-x64-at-f6ca516c)
+also passed, completing RI-AC07 at this revision.
 The [upgrade from 0.1.4](#windows-msi-upgrade-from-014-at-f6ca516c)
 and [eleven Linux resource checks](#installed-linux-resource-comparison-at-f6ca516c)
 passed. Continue Windows desktop, offline reconstruction and resource checks.
@@ -16440,6 +16442,41 @@ The installed WPF handover requires its own observations.
 | `win-standalone-01/installation.json` | `f560b7924e6ebb498f87c2c74e43d4566cde648085036149aa5cee9e2b4b468d` |
 | `win-standalone-01/native-com1-result.json` | `bd83e977bb5def964a51fa8d81f2f6ae77abb6b339af82f145b12f09a2b4bc1a` |
 | `win-standalone-01/verified.json` | `58522f5c48efdc66cbea578fdb4e231a65d6632c99d629e928fe2d5be9e86627` |
+
+### Job Notebook on Windows x64 at f6ca516c
+
+A fresh local Windows Server 2025 x64 guest (3072 MiB, NTFS, no network)
+ran the [desktop consumer](../tools/rust-qa/desktop-consumer/README.md#native-checks)
+beside the ordinary product in one standard-user console session.
+The notebook remained hidden during the job and at completion with sum
+22140. Explorer's Open and Quit menus belonged to the first notebook.
+After a hidden restart, another launch activated that instance with
+long batches still selected. Both notebook lifetimes and the product
+exited normally. Product YAML and SQLite hashes were unchanged. The
+notebook refused broadened access to both its log and profile directory.
+The log test retained the original files and the directory test left
+no entries.
+
+The host matched both product image hashes, the notebook executable
+and compiler receipt, then repeated the native report verification.
+The guest shut down after 738.6 s. The encrypted disk, key and scratch
+directory were removed.
+
+RI-AC07 passes at this package revision. The [paired GNOME trials and
+independent dependency review](#job-notebook-during-a-second-hidden-job-at-f6ca516c)
+cover both x64 graphs, isolated profile and activation names and the
+[platform interface correction](#desktop-platform-callbacks-and-system-colors).
+The Linux style conversion in `platform_linux/appearance_style.rs` is a
+UI module declared by `main.rs` and applied by `window.rs`. The
+platform interface exchanges the appearance preference, wake callback
+and native color values. This passes the second consumer criterion.
+The overall desktop and final integration reviews remain open.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-consumer-01/installation.json` | `9a3569db3e23d01e9231af86ca1da38c22519e718845251e07c250d443197426` |
+| `win-consumer-01/native-com1-result.json` | `ce1390732a21b5f36d9b89f3c97bfbc468084ce5134f7245d15d5f7556495271` |
+| `win-consumer-01/consumer-compiler.json` | `fe6cee64e2af303b186499f3c0466341d691fa5316dda399324b6d598640b39d` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
