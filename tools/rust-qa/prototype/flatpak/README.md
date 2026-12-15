@@ -182,7 +182,8 @@ Extend the transition tests before building a separate helper from that
 follow-up commit with the qualified Ubuntu x64 compiler.
 
 For candidates with the reviewed helper sources at `2bcc140a`,
-`f83ff77e`, `ab0b7922`, `856a79d0`, `0ac69a2b`, `c5ba6439` or `adb0f742`,
+`f83ff77e`, `ab0b7922`, `856a79d0`, `0ac69a2b`, `c5ba6439`, `adb0f742`
+or `33d4d657`,
 [helper_pins.py](helper_pins.py) repeats these checks and
 writes a proposed diff for review. It checks ancestry, the entire
 helper directory and both source digests as a pair. Obtain the
@@ -548,13 +549,13 @@ installed files and sandbox permissions after reimporting the bundle.
 
 Use the x64 bundle, its adjacent `build.json` and the receipt digest
 from the independently verified Actions archive. For the
-[00ef48f4 package](../../../../docs/rust/candidate-artifacts.md#x11-remap-at-00ef48f4)
+[bb98cf11 package](../../../../docs/rust/candidate-artifacts.md#desktop-platform-services-at-bb98cf11)
 run this from the repository root with a fresh results directory.
 
 ```sh
 python3 -B tools/rust-qa/prototype/flatpak/gnome_trial.py \
   --mode menu-repair --output "$results/menu-repair" \
-  --receipt-sha256 31736c9361c8d7b0bc877e9f0d0023a45759701b94017b69ca6b0bd6e1e2afe7 \
+  --receipt-sha256 ee892033564135b742b8831c0f374ade1af5578aa8ece319e9518a1a21213cdb \
   "$bundle"
 ```
 

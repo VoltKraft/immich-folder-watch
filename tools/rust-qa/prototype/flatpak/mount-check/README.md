@@ -1,6 +1,6 @@
 # Remove and reconnect a private Linux camera folder
 
-Use the extracted Linux x64 package at `00ef48f4`. The trial drives the
+Use the extracted Linux x64 package at `bb98cf11`. The trial drives the
 [ordinary editor on a private GNOME desktop](../../gnome_desktop.py).
 The Documents cases use a real [directory grant](../gnome_trial.py) and
 the same editor and worker as the native case. Record installed Flatpak,
@@ -22,7 +22,7 @@ two commands after the assignments need neither a desktop nor a network.
 
 ```sh
 tests=tools/rust-qa/prototype/flatpak/mount-check
-base=artifacts/rust/prototype/00ef48f4fca976135323ff8f360a69aab3244cb1/local-1214
+base=artifacts/rust/prototype/bb98cf11ca2b64e9f710f77fe8d7f1dbee013170/local-1214
 exe="$base/linux/immich-folder-watch-linux-x64/immich-folder-watch"
 provider=artifacts/rust/portal-reference-build/sdk-flock-03/build/document-portal/xdg-document-portal
 results="$base/checks"

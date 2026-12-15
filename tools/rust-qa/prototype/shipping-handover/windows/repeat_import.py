@@ -27,6 +27,7 @@ WPF_ARRIVAL = b'third original uploaded only by the reinstalled .NET worker\n'
 RUST_ARRIVAL = b'fourth original after the second transfer to Rust\n'
 PHOTO = MEDIA / 'after-second-switch.jpg'
 FIRST_LOGIN_REVISIONS = {
+    'bb98cf11ca2b64e9f710f77fe8d7f1dbee013170',
     '00ef48f4fca976135323ff8f360a69aab3244cb1',
     'a83ecf87cebfabf171644a777eec9df0002b400d',
     'edbe202430b4232cd4c49c5e3728d214f0820b07',

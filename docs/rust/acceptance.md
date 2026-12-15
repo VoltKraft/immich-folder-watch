@@ -19,8 +19,8 @@ establish that the Rust release package built successfully.
 
 | Experimental target | Required build | Rust release evidence |
 | --- | --- | --- |
-| Windows ARM64 | ARM64 MSI | [Private build](candidate-artifacts.md#x11-remap-at-00ef48f4) passed at `00ef48f4` |
-| Linux ARM64 | aarch64 Flatpak | [Private build](candidate-artifacts.md#x11-remap-at-00ef48f4) passed at `00ef48f4` |
+| Windows ARM64 | ARM64 MSI | [Private build](candidate-artifacts.md#desktop-platform-services-at-bb98cf11) passed at `bb98cf11` |
+| Linux ARM64 | aarch64 Flatpak | [Private build](candidate-artifacts.md#desktop-platform-services-at-bb98cf11) passed at `bb98cf11` |
 
 Keep ARM64 test failures, unavailable environments and untested behavior
 visible as diagnostics. They do not block release on their own. Never
@@ -29,6 +29,14 @@ native acceptance. The [Windows ARM64 observations](#deferred-windows-arm64-test
 remain available for follow-up.
 
 ## Candidate build evidence
+
+At `bb98cf11`, [all four packages](candidate-artifacts.md#desktop-platform-services-at-bb98cf11)
+built successfully. Both hosted GNOME runs, [all eleven installed Xwayland
+limits](../status.md#installed-comparison-and-disconnected-folders-at-bb98cf11)
+and [Linux recovery and large interrupted imports](../status.md#recovery-and-large-imports-at-bb98cf11)
+passed. The [inventory comparison](../status.md#private-packages-at-bb98cf11)
+retains 271 open Cargo conclusions. Complete the native x64 checks on
+this revision. Keep the earlier results below as controls.
 
 At `00ef48f4`, [both MSI and both Flatpak builds](candidate-artifacts.md#x11-remap-at-00ef48f4)
 passed. The x64 MSI version is 0.2.2237. Both hosted GNOME runs

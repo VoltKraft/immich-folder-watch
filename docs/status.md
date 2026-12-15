@@ -4,7 +4,10 @@
 
 The [platform interface correction](#desktop-platform-callbacks-and-system-colors)
 passed local tests after the [notebook review](#job-notebook-dependencies-and-profiles-at-00ef48f4).
-Verify the packages from `bb98cf11`. Retain `00ef48f4` as a control.
+All [four packages](#private-packages-at-bb98cf11) built at `bb98cf11`.
+The [installed Xwayland comparison and folder checks](#installed-comparison-and-disconnected-folders-at-bb98cf11)
+and [Linux recovery and interrupted imports](#recovery-and-large-imports-at-bb98cf11)
+passed. Continue native x64 checks with `00ef48f4` as a control.
 The [private Flatpak helper](#private-flatpak-helper-for-bb98cf11)
 passed local checks. Repeat the signed desktop switches.
 
@@ -13641,6 +13644,124 @@ the installed switch. The package under test stays at `bb98cf11`.
 | `helper-proposal-01/changes.patch` | `d779842729dc1f0670ebb15198c98a9615f9867915715d33d502fd4378786cf9` |
 | `helper-proposal-01/host-tests.log` | `3a6ce310899d0e5f97a141ecc3c3cb4bb508d843c66f47e58a8f1d1d98cb027e` |
 | `helper-proposal-01/clippy.log` | `609280b5e6c17e2b0c38f5b89b50d2fc64f844c5910427c7ae3cf89de82f233d` |
+
+### Windows upload batches at 00ef48f4
+
+The [fresh guided comparison](../tools/rust-qa/windows-local/desktop-connection/README.md#upload-interval-and-batch-size-on-windows-x64)
+used a batch size of three and an interval of 16 seconds. After a full
+batch, the next partial batch waited 16.053 seconds in the packaged
+worker, 16.039 seconds in the editor and 16.933 seconds in WPF. The
+archived `0b2bb7c` worker waited only 0.942 seconds. All four reopened
+with five mappings. The Rust sessions also tested a stopped manual
+scan. The guided handover verifier passed. The 3072 MiB NTFS guest
+ran without a network adapter and shut down normally. The encrypted
+disk, key and scratch directory were removed. Keep this control separate
+from the new desktop revision.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-batch-01/installation.json` | `158b3f8691e2fb7fb383e7cfb4808a3fc62da73a15cf0a50886c482f2b419077` |
+| `win-batch-01/verified-01.json` | `50d6d334e5a10f18add486799aee690bfd5c6b478eecfe22804c7cf42d91b159` |
+| `win-batch-01/result.json` | `29b4dc449e222e9702726bc17f627a6897e3af018a54092e02446b8b60e483d2` |
+
+### Private packages at bb98cf11
+
+The [four packages](rust/candidate-artifacts.md#desktop-platform-services-at-bb98cf11)
+built from the same commit. Both hosted GNOME runs passed. All 20
+original Actions archives passed ZIP and digest checks. The Windows
+x64 worker matched `00ef48f4` byte for byte. Its editor and both Linux
+x64 executables changed. The [Job Notebook graphs](../tools/rust-qa/desktop-consumer/README.md)
+matched the original compiler receipts and the previous graphs, with
+162 packages on Windows and 256 on Linux. Repeat the runtime checks.
+
+All 42 inventory tests passed. Each x64 editor contained one copy of
+each of the five original fonts. All eight Cargo lists matched the
+compiler records. The 39 duplicate warnings covered 14 names with
+incompatible parent requirements. The two ledger runs agreed on 2,745
+ranges in 2,020 files. All six SPDX documents retained the same license
+decisions. Six comments per MSI referenced the new revision. The 271
+open Cargo conclusions still need review.
+
+At `7f742c47`, [PR CI](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49471651175)
+passed and [CodeQL](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49471651244)
+failed. Keep the two open Linux proxy findings visible.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `archives.sha256` | `b512f801141ade2767fbfc3c88bcd1b750e4e9f04e3b58d1c433105a25922c35` |
+| `consumer-graph-01/linux.json` | `79fef33b67039f6e0b444a7cdfbbb22eaa8552b91ae62d1ef63ffc3800972f9e` |
+| `consumer-graph-01/windows.json` | `a4dd62b94b5f349beacc591992e0ff92320cc7645528beb6447f95c4d0167436` |
+| `offline-inventory-01/evidence.sha256` | `e80ea6879acf8469738461b05bc11c8261b6c257941393586b8d781e97c8294e` |
+| `offline-inventory-01/spdx-comparison.json` | `5ce4b182254d4a34fef6ba091464064e2a778018262ac1b2577875d4bcbc6b72` |
+
+### Installed comparison and disconnected folders at bb98cf11
+
+On the idle x64 host with GNOME Shell 51.2 the installed Xwayland
+comparison against 3.0.4 passed all eleven limits. During a scan the
+95th percentile for Close was 12.185 ms against a limit of 21.584 ms.
+The portable test completed 24 ordinary cycles, 12 rapid closes and
+normal Quit. Keep Wayland timing separate.
+
+The native and Documents trials each uploaded one original, observed
+the disconnected camera directory and uploaded one new photo after
+the mount changed from 1072 to 1097. Both kept the original directory,
+saved mapping and account clock through restart without a repeat
+transfer. The stock provider refused locking with errno 38 and made
+no transfers. The first two isolated Fedora login trials ended during
+installation of the graphics runtime. The second reported less than
+512 MiB free. Repeat with the larger disposable volume before counting
+a logout and login.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `perf-pair-01/evidence.sha256` | `bd65ee924d16f0a062c533b438e8a5e906b3f4dac62fd166f9a8fe8f4c51fb22` |
+| `portable-close-01/result.json` | `a8966fb5d1b10f7f557745f936dfde82138c0338f81d7497094dca5ee4f0716b` |
+| `mount-native-01/result.json` | `511c3283b4ea922f05c7bd119d62712e83d636678600bc740faef9865eeee574` |
+| `mount-documents-01/result.json` | `9802683161afc751c108051fe2ebf23e28e9fff8a5c4337900f267ac6e9e5b0a` |
+| `mount-stock-01/result.json` | `8b49f1ee80a0331dd19ec95d77f549f2a009575372ad8843c79b13a2f2a552ea` |
+
+### Recovery and large imports at bb98cf11
+
+The packaged Linux worker passed 19 recovery cases and five checkpoint
+groups under UID 65532 with external networking disabled. Both readers
+agreed on all six generations. All four writable returns passed,
+including the YAML and WAL comparisons. The repair comparison covered
+eight variants.
+
+The interrupted import comparison used a 134,397,952-byte database.
+At reservation and after either partial link step, the original donor
+produced one upload and no repeat. Each of the three replacements
+remained blocked on both starts. All three names remained protected
+after the original inode returned. The run reached the 1,000 MiB
+memory limit without an out-of-memory kill. Nine ordinary and four
+WAL regression cases also passed.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `recovery-01/all-evidence.sha256` | `ffe058a901da9020554d1abf587c2af727e9098eeba185496e9224f2fdd992bf` |
+| `recovery-01/divergent-return-01/evidence.sha256` | `edf639397b1280a6f8944c16376ee585731693f7da7423d72a5f297e05a3ce13` |
+| `large-interruption-01/evidence.sha256` | `7940d5ed4b0efaf961b81a9f17eb8b9b95b9eaf0701375a51bf68c9ddcc2b35c` |
+
+### Offline preparation at bb98cf11
+
+Two independent preparations produced identical [Windows compiler
+media](../tools/rust-qa/prototype/offline/windows/README.md) and identical
+[MSI media](../tools/rust-qa/prototype/msi/offline-msi.md). Both supervisors
+verified their input media without starting a guest. All 78 compiler
+and 16 MSI host tests passed. The compiler kit record
+`bb98cf1/offline/windows-current/compiler-kit-01.json` under the
+prototype artifacts has SHA-256
+`a5c2c203bcf6b94256f8d7dd3edc7a304dd7e2072c732881cfa64d7d3d36a308`.
+Both Windows guest comparisons remain open.
+
+The separate Linux x64 profile helper built from `7f742c47` with
+the offline Ubuntu compiler. Keep this helper separate from the
+original Flatpak under test.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `host-helper-01/flatpak-upgrade-compiler.json` | `dae134e365c8bdac5ed35d1ffaef1be4a926012b2da6d3f35f6c4278ab0037fb` |
+| `host-helper-01/immich-folder-watch-flatpak-upgrade` | `df2bf64e0e1a71472e3e92da70c54bd775b29c828d2fbf31968839c6bec68888` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

@@ -54,6 +54,7 @@ LINK_TESTS = {
                         'interrupted_publication_requires_exactly_two_names_of_the_same_object'),
 }
 REPLACEMENT_REVISIONS = {
+    'bb98cf11ca2b64e9f710f77fe8d7f1dbee013170',
     '00ef48f4fca976135323ff8f360a69aab3244cb1',
     '567c847299727fc1e7bd24791f043bf2f77c0102',
     'f69ded148f2eb0fb1e8be85af2441bafe0072266',
