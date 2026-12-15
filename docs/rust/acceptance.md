@@ -47,7 +47,10 @@ The [106 worker comparisons](../status.md#all-106-linux-worker-comparisons-at-f6
 passed on Linux. The [album recovery and signed snapshots](../status.md#album-recovery-and-signed-snapshots-at-f6ca516c),
 [download reserve and ordering](../status.md#download-reserve-and-ordering-at-f6ca516c)
 and [settings and mixed folder deletion](../status.md#settings-and-mixed-folder-deletion-at-f6ca516c)
-checks also passed. Both live host menu trials timed out.
+checks also passed. The [large donor import](../status.md#large-donor-after-sqlite-rollback-at-f6ca516c)
+preserved the interrupted donor and recovered history. The [profile and cleanup checks](../status.md#interrupted-profile-creation-and-cleanup-at-f6ca516c)
+and [transfer clock checks](../status.md#transfer-clocks-after-a-refused-mapping-at-f6ca516c)
+passed on Linux. Both live host menu trials timed out.
 Private MSI 0.2.2277 still needs local Windows x64 execution.
 Complete the live GNOME menu, GDM, performance and remaining x64 tests.
 Keep the Linux CodeQL findings and open license conclusions separate

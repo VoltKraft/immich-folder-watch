@@ -15,7 +15,10 @@ also passed. The [106 worker comparisons](#all-106-linux-worker-comparisons-at-f
 passed. The [album recovery and signed snapshots](#album-recovery-and-signed-snapshots-at-f6ca516c),
 [download reserve and ordering](#download-reserve-and-ordering-at-f6ca516c)
 and [settings and mixed folder deletion](#settings-and-mixed-folder-deletion-at-f6ca516c)
-checks also passed. Repeat the large hot donor test when memory permits.
+checks also passed. The [large donor import](#large-donor-after-sqlite-rollback-at-f6ca516c)
+passed after SQLite recovered the original database. The [profile and cleanup checks](#interrupted-profile-creation-and-cleanup-at-f6ca516c)
+and [transfer clock checks](#transfer-clocks-after-a-refused-mapping-at-f6ca516c)
+passed on Linux.
 Continue native x64 checks, including Windows on a fresh
 guest, GNOME live menu refresh, graphical login and resource comparisons.
 [Two signed repeats](#final-signed-permission-check-at-58d54666) identified
@@ -16050,6 +16053,78 @@ The candidate packages are still from `f6ca516c`.
 | File in `checks/` | SHA-256 |
 | --- | --- |
 | `large-hot-donor-02/result.err` | `3bc49d7189945a82d5079c1e140ca4c55dd6a9ff7ce57da37f334300b40bc7ec` |
+
+### Large donor after SQLite rollback at f6ca516c
+
+The [third attempt](../tools/rust-qa/prototype/shipping-handover/large-hot-donor.md)
+passed on Linux x64 after the host memory check cleared. The 134,397,952-byte
+synthetic donor had a 60,936-byte rollback journal and changed main pages.
+Discovery warned without offering an import. Confirming the earlier offer
+left the donor and journal intact and registered no destination.
+
+SQLite recovered the original committed bytes and all 385 account clocks.
+The newly confirmed import used a separate file with the same digest and
+history. The first backup retained the original rows. One new photo was
+uploaded on the first scan. The second scan reported one unchanged file,
+no upload, download, pending item or failure. Both local originals, the
+backup, the saved history and the other 384 account clocks were preserved.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `large-hot-donor-03/result.json` | `a6d3caae8acbaddfacbac2628a43d3e70061bf0369430d0aacde0879c09173c8` |
+
+### Interrupted profile creation and cleanup at f6ca516c
+
+The Linux x64 package inspected a live WAL profile and reported invalid
+YAML and lossy text without creating a default profile. It refused a
+hard-linked configuration. [Interrupted setup](../tools/rust-qa/prototype/first_profile_start.py)
+passed both when started by this worker and when started by `182d21a4`.
+The original 8,192-byte partial database completed at 45,056 bytes.
+Changing the prefix led to a refusal. The older `86e5544` fixture
+and unrecognized profiles stayed protected.
+
+After a temporary HTTP 503 the upload-new watcher kept its saved clock.
+It recovered in 5.049 seconds with one attempt configured and a 120-second
+batch interval. The [overlapping folder comparison](../tools/rust-qa/prototype/overlap_cleanup_albums.py)
+replaced a photo while preserving its filename, size and timestamp.
+The `aba0d93` control assigned the original to the child album.
+The current worker assigned the replacement after an initial refusal.
+Both assets belonged to the parent album. The old file was preserved
+and no upload repeated on restart. A separate disposable Immich 3.4.2
+run returned both distinct originals with the expected memberships.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `profile-and-cleanup-01/evidence.sha256` | `5f0cff24dd1b988cf2a636cfc399215861dbdf39e3abed581d4ad6134f9dd292` |
+
+### Transfer clocks after a refused mapping at f6ca516c
+
+The Linux x64 [transfer history checks](../tools/rust-qa/prototype/README.md#transfer-history-after-immich-returns-the-asset-id)
+kept the original mapping and account clock in all four upload cases on
+the current worker. On recovery three cases received HTTP 200 after 201
+for the same asset. The mirror adopted the asset without a second POST.
+The published download kept its file identity and account time through
+the refusal. The worker verified the original again, adopted the row
+and reported two unchanged files on the next start. With the signed
+.NET 3.0.4 assemblies, the refused insert also left the original rows
+and time intact. The next upload restored the second row.
+
+On `8fb49b5` the clock advanced before the row in all four cases.
+The deterministic refusal comparisons passed. The combined live upgrade
+to `f6ca516c` caught all four intervals on attempt four. Fifteen combined
+old-worker runs missed at least one interval. The same observer run one
+mode at a time captured all four old-worker cases, with thirteen further
+missed intervals retained. A subsequent combined old-worker run with
+the unmodified observer on a private tmpfs and CPU affinity 4–7 caught
+all four live intervals. Each showed the later account time alongside
+the original rows. All four final restarts reported no uploads or failures.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `clock-atomic-01/evidence.sha256` | `945619b3c283e3114d5ba32814af8249c5e2a94532fcf565c8ea5c2041ec9801` |
+| `clock-atomic-01/summary.json` | `46306c5624ce2fcaefaeb338957ca7c831c3dccea7d8325c746d9f8df0d1a9f8` |
+| `clock-live-combined-01/result.json` | `601448b70bb8b4646d74cb11cf28598b8e3e463a6e0723b720fdbdc47bb5e527` |
+| `signed-upload-clock-01/clock.json` | `d7b0d01b4159899b9968c23ff4f0bbe125a366de23b72c2b451e9babeb1a71da` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
