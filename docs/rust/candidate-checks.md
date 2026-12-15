@@ -14,8 +14,10 @@ passed. Keep the earlier packages as controls for the failures below.
 
 For the [Windows repeat import](../../tools/rust-qa/prototype/shipping-handover/windows/repeat-import-changed-donor.md)
 use the [updated guest and verifier](../status.md#windows-changed-donor-inputs-at-00ef48f4).
-Require `repeat.changedFirst` with both login history checks and
-`repeat.changedDonor`. On Linux both [signed reentry trials and the busy tray restart](../status.md#busy-tray-restart-and-signed-reentry-at-00ef48f4)
+The [full Windows verification](../status.md#windows-repeat-import-and-filtered-sync-at-00ef48f4)
+passed `repeat.changedFirst` with both login history checks,
+`repeat.changedDonor` and the filtered sync inventory. Keep the 512/513
+album comparison in a separate guest. On Linux both [signed reentry trials and the busy tray restart](../status.md#busy-tray-restart-and-signed-reentry-at-00ef48f4)
 passed, along with the [supplementary GNOME transfers](../status.md#remaining-gnome-trials-at-00ef48f4).
 
 Use `f69ded14` for the [vacant name regression](../status.md#vacant-excluded-name-at-f69ded14).

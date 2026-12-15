@@ -41,7 +41,9 @@ The [Windows ZIP](../status.md#native-windows-compiler-comparison-at-00ef48f4)
 and [MSI](../status.md#native-msi-comparison-at-00ef48f4) matched the offline
 builds. Both [Windows Rust upgrades](../status.md#windows-installer-upgrades-at-00ef48f4)
 and the [Linux power loss and remount trials](../status.md#power-loss-and-ext4-remount-at-00ef48f4)
-passed. Continue with the installed WPF handover and the native UI checks.
+passed. The [guided WPF return and repeat import](../status.md#windows-repeat-import-and-filtered-sync-at-00ef48f4)
+passed both changed donors and the large filtered directory comparison.
+Keep the separate cross-session, recovery and native UI checks open.
 
 At `567c8472`, [both MSI and both Flatpak builds](candidate-artifacts.md#vacant-excluded-names-at-567c8472)
 passed. The x64 MSI version is 0.2.2231. The [previous package](../status.md#vacant-excluded-name-at-f69ded14)

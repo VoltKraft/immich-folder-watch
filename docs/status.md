@@ -19,8 +19,10 @@ passed, including repair and retention after removal. The [Linux power
 cuts and ext4 remount](#power-loss-and-ext4-remount-at-00ef48f4)
 passed. The [GNOME grid](#installed-gnome-grid-and-repair-at-00ef48f4)
 worked across fresh Shells. Repeat live discovery with available watches.
+The [Windows repeat import](#windows-repeat-import-and-filtered-sync-at-00ef48f4)
+passed both changes to the WPF donor and the 100,001-entry comparison.
 Continue the [native checks](rust/candidate-checks.md) with the Windows
-profile switches, accessibility and installed performance comparison.
+session and recovery cases, accessibility and installed performance comparison.
 
 The [vacant filename check](#vacant-excluded-name-at-f69ded14)
 rejected `f69ded14`. The corrected development worker passed both
@@ -13132,7 +13134,11 @@ Each guest returned 1603 with the editor running and again with the
 original worker alone. Both repairs, installation, upgrade after Quit
 and removal returned zero. The [host verifier](../tools/rust-qa/windows-local/desktop-connection/prototype_msi_disc.py)
 checked both cabinets and all seven stages per guest. The process,
-shortcut and event message checks passed. Each profile retained its
+shortcut and event message checks passed. The two upgrade and two
+post-upgrade repair records each matched all eleven installed files
+and the event message DLL in the original build receipt. Windows
+Installer reported 0.2.2237 and the expected ProductCode each time.
+Each profile retained its
 settings, three uploaded photos and transfer records after uninstall.
 Both guests shut down normally. Their scratch directories, disk images
 and encryption keys were removed. The host storage error counters did
@@ -13145,6 +13151,40 @@ switch and return have separate checks.
 | `win-msi-update-01/verified.json` | `d1b6ff38f0212fd0ce54563ad87f586d2599b1fe89a1c2e9457208604dce3944` |
 | `win-msi-standalone-01/installation.json` | `58ed7eff16e810bbbc34b93acbb720f2b07708800eb62d5ffbcf8d9d5cbdb80b` |
 | `win-msi-standalone-01/verified.json` | `ef516511f37ff77e214d7e576c780627ecf69d6d4a20aeb64f35f82881af3a0d` |
+
+### Windows repeat import and filtered sync at 00ef48f4
+
+The [fresh guided repeat](../tools/rust-qa/windows-local/desktop-connection/README.md#repeat-the-import-after-wpf-transfers)
+used the installed WPF 3.0.4 client and the original portable ZIP in
+an offline 3072 MiB Windows Server 2025 x64 guest. The standard account
+completed both switches on the first attempt. Full host verification
+with `--require-login-cleanup` passed. Both [changed donor checks](../tools/rust-qa/prototype/shipping-handover/windows/repeat-import-changed-donor.md)
+ran. The first preserved copy had no previous login selection after
+confirmation or restart. The second comparison retained the earlier
+files and the three histories had four, three and four mappings. An
+obsolete login was refused. The reopened editor reported four unchanged
+files with no uploads, downloads, pending items or failures.
+
+The [NTFS comparison](../tools/rust-qa/windows-local/desktop-connection/README.md#compare-a-large-filtered-sync-folder-on-ntfs)
+used the same guest and separate profiles. Both workers scanned the
+100,000-entry control. At 100,001 entries `87319f0` refused the transfer.
+The new worker uploaded one original, downloaded one, retained both
+mappings across an incomplete inventory and reopened with two unchanged
+files. The deletion check deferred cleanup at 100,001 entries. Only
+`local-id` went to trash after recovery. The guest removed the temporary
+directories and shut down normally. The disk and key were removed.
+
+The independent host control review also matched the earlier workers
+for album, batch, interrupted creation, membership and journal checks.
+Those input checks leave the corresponding guest observations open.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-host-controls-01/verified.json` | `acd4d4f969225f2abfbb640a9815d4ad7a7b312a03cc32251de185afdefe405d` |
+| `win-sync-01/installation.json` | `e71dbf85d11c1f5544004eb1d80661ee5130d5c9d9d0d34e06c54f702536fa2d` |
+| `win-sync-01/verified-01.json` | `d5dc50137df8c78109d69d3f5ef14780c1008de04f7e924cc29c9322c9f2b281` |
+| `win-sync-01/large-sync-inventory-previous.json` | `97cdbf2c9e26fda19174eb3b59bd9a1b4e87d4e9bb59e32ad547d75e1d8e0335` |
+| `win-sync-01/large-sync-inventory-current.json` | `178bc8ffa6ba8c02182b598c7cf8d87e50fcce4992ea1a7bd8f8c69dc3a787bc` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
