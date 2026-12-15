@@ -37,7 +37,12 @@ RUNTIME_DIR = AREA/"bundles"
 # The Workstation, Flathub runtime commits and observer sources stay fixed.
 PORTAL_REVISION = "37a79e7706d19b9ec4c5e167e1f9dca2fa01c917"
 CREDITS_REVISION = "2d37d9187c717f32d2100b5fd269165bedfc8515"
+RETRY_REVISION = "58d546665ad7dd1b74c445563b025ea3dc1974db"
 PACKAGES = {
+    RETRY_REVISION: (
+        "70ef3344104743a5e5e8087f913aebbfcc97b3326fcbe356bf20866d66773096",
+        "45301a04a5630fbee400aea4c730b23e0c6f226813e3bab0370fb9d2bb7c7b41",
+    ),
     CREDITS_REVISION: (
         "e705f5ed44373066984a2ce57a2a9ef064f02e45ae51cd75d50e7df975b4c128",
         "b99551aa7f256652439177cce97d0bfbb7717364c05ecca941d6133fb527f2d8",
@@ -104,7 +109,7 @@ def package_record(revision, receipt, size):
 def package(revision):
     require(revision in PACKAGES, "Select a reviewed x64 application pair")
     build_hash, expected = PACKAGES[revision]
-    collection = "local-1215" if revision in (PORTAL_REVISION, CREDITS_REVISION) else "local-1214"
+    collection = "local-1215" if revision in (PORTAL_REVISION, CREDITS_REVISION, RETRY_REVISION) else "local-1214"
     folder = media.CHECKS.parents[2]/revision/collection/"rust-flatpak-x86_64"
     receipt, bundle = folder/"build.json", folder/media.BUNDLE.name
     checked(receipt, build_hash)

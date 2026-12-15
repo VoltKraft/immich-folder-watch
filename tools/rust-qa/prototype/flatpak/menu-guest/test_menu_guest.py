@@ -47,6 +47,7 @@ class LiveMenu(unittest.TestCase):
     def test_portal_bundle_uses_the_matching_installed_observer(self):
         for revision, expected in (
                 (run.PORTAL_REVISION, "a4375f1f4d18ccc78aab7f8e096b4e567c50a1e1622884e1b216dd05fd230eaa"),
+                (run.RETRY_REVISION, "45301a04a5630fbee400aea4c730b23e0c6f226813e3bab0370fb9d2bb7c7b41"),
                 (run.CREDITS_REVISION, "b99551aa7f256652439177cce97d0bfbb7717364c05ecca941d6133fb527f2d8")):
             with self.subTest(revision=revision):
                 self.check_installed_observer(revision, expected)

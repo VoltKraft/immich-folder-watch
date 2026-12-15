@@ -2,8 +2,10 @@
 
 ## Local candidate verification from 2026-12-13 through 2026-12-15
 
-Build both private package pairs after the [locked import correction](#retry-a-temporarily-locked-import-backup).
-Repeat the same-watcher tests before continuing native x64 acceptance.
+The [packaged Linux retry](#packaged-retry-after-a-locked-checkpoint-at-58d54666)
+and [20 interruption cases](#import-interruptions-and-guest-preparation-at-58d54666)
+passed at `58d54666`. Complete private package verification and native
+x64 acceptance, including live menu refresh and the Windows trials.
 
 Retain [the four private packages at `2d37d918`](#private-packages-at-2d37d918)
 and the [separate Flatpak helper](#private-flatpak-helper-for-2d37d918).
@@ -15049,6 +15051,107 @@ runtime checks with newly built private packages.
 | `retry-dev-01/lint-02.log` | `7277e6e15e6850223e90e43061fa48a3251ea0cc0b21ee3b06e900c8f28c6f41` |
 | `retry-dev-01/tls-trusted-01/result.json` | `4e9494362cd2c4eca2b2897548d7dc17d98a6ba87acdaffa19a8bd05c7bc9804` |
 | `retry-dev-01/tls-untrusted-01/result.json` | `5099841811075492f7d41b3444f77a1ab0f7a0f8a4c30d30247191d89d9f972e` |
+
+### Large donor and signed desktop returns at 2d37d918
+
+The [retired-account import](../tools/rust-qa/prototype/shipping-handover/large-populated.md)
+used a 282,521,600-byte database. All 320,000 historical mappings,
+143,680,000 text bytes and the old account clock survived. The live
+mapping kept row 320,001. One upload was followed by an unchanged scan.
+Both [large WAL exports](../tools/rust-qa/prototype/shipping-handover/large-import-return.md)
+preserved rows and IDs in the .NET readers. The [hot donor](../tools/rust-qa/prototype/shipping-handover/large-hot-donor.md)
+kept its original journal and database when an old offer was refused.
+After recovery one upload completed and the next scan repeated nothing.
+
+All six signed desktop returns passed in isolated profiles, with 12
+normal signed 3.0.4 exits. One guided import setup timed out on the
+initial Shift event before Rust started. The same driver passed on
+repeat. The writable return retained both generations and moved only
+the intended asset to recoverable trash. The model and real watcher
+reentry cases recorded no HTTP requests during exclusion. They do
+not exercise a divergent simultaneous writer.
+
+The [seven additional source comparisons](rust/cargo-notice-review-2d37d918.md)
+matched 119 files and 68 packaged occurrences across 24 target rows.
+The 35 verifier tests passed. Both reports matched byte for byte.
+Keep the additional source references separate from license conclusions.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `large-populated-01/report.json` | `af93a3170235dec9ba88f045086991e8ccc02213ec6fc689120313be8829d5d0` |
+| `large-return-01/exact.json` | `d623293f2aea8612ce459c59e94c31470ab58557e8a03625a10417a1f52393f4` |
+| `large-return-01/oneTickLater.json` | `c34fe385eb377ac6f50c4e14a9ab8ed7b4f9c43b716ddef28729632ca3272159` |
+| `large-hot-donor-01/result.json` | `f48d1653c9674a7b1fb8deb29d25d729f7b7ed3c5d9f865e2e862dc0f3c55267` |
+| `desktop-returns-01/shipping-returns-01.sha256` | `c3a0ddb7c0c9da03b27205c3de2fc6d475d97f2fec9dfd3b881f16ae7f7086e5` |
+| `signed-writer-01/signed-writer.sha256` | `07ca1c6d04e7656618f59599237f08e5031583bfad57bdb1bbd9f860332817bc` |
+| `credits-special-01/evidence.sha256` | `9929f6a79be94794fd9d199a817f157844765ae918fdb41eda43d853eae64ec2` |
+
+### Packaged retry after a locked checkpoint at 58d54666
+
+The [x64 Flatpak run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49532564435)
+produced the [portable package](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49532564435/artifacts/16877196917).
+The archive digest matched Actions and all seven inner checksums passed.
+The worker SHA-256 `7248d49acfbdd170648ec9f1dc13688e9416cc41dda9a3fa5a40cec875147954`
+matched the [Flatpak receipt](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49532564435/artifacts/16876576488).
+These checks use `58d546665ad7dd1b74c445563b025ea3dc1974db/local-1215/`.
+
+Both database sizes reproduced the initial refusal under SQLite exclusion.
+The same watcher queued the occupied name on the first scan after unlock,
+uploaded once and reported one unchanged file. Two cold starts repeated
+nothing. Both controls without exclusion passed. This resolves the
+[automatic retry failure](#retry-a-temporarily-locked-import-backup)
+on the packaged Linux x64 worker.
+
+The x64 [successor check](../tools/rust-qa/prototype/flatpak/README.md#authorize-an-installed-x64-successor)
+verified the reimported bundle, receipt, sandbox metadata and compiler
+inputs. All 25 proposal tests, 39 Rust helper tests and Clippy passed.
+The private helper must be built separately for the original bundle.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `retry-seal-01/small-retry.json` | `5658e9ee18a688d989a506ffb18f82bbc24d700ba30f7a6884050b946fecd363` |
+| `retry-seal-01/large-retry.json` | `1ea2d9939ca615379b3b392f16a8c6db525574ffaf828c2b95124c331991371e` |
+| `retry-seal-01/small-open.json` | `3764be0b77b7a210724b8eb93cec88a6994ee4f9d421380a429a0372ad51fdc6` |
+| `retry-seal-01/large-open.json` | `fa8e65d6bc35e0de28c673fb858bbe0c0d7e6e5654ec411ef49a8c90096dbb7e` |
+| `host-helper-inputs-01/helper.patch` | `5172efa981947d7ddaeb28a20143139ec9a3a6c5475c7b7aec888027544f1265` |
+| `host-helper-inputs-01/test.log` | `9f30e911240f37448df5513786405f1c4c5d782ecb4661570846d5021379a52f` |
+
+### Import interruptions and guest preparation at 58d54666
+
+All 20 import interruptions passed on the Linux x64 package. They covered
+nine ordinary, four committed WAL and seven large WAL cases. All 40
+restarts passed. The newly added stop after publication kept the reserved
+generation, 134,397,952-byte database, original rows and file identities.
+The file uploaded once and remained unchanged on the next start. The
+large trial recorded four socket throttles and no OOM kills.
+
+The installed menu timed out twice on the host. A temporary watch on
+the exports directory succeeded before the first Shell started. The
+second trial recorded errno 28. Neither showed the icon before timeout.
+The cause of the first timeout remains undetermined. Both hosted GNOME
+runs passed. [CI](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49532576175)
+passed. [CodeQL](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49532576295)
+passed on Windows and failed on Linux.
+The [Fedora menu preflight](../tools/rust-qa/prototype/flatpak/menu-guest/README.md)
+and [GDM preflight](../tools/rust-qa/prototype/flatpak/login-guest/README.md)
+passed with 57 observer tests. The GDM preparation record under the
+original `00ef48f4` runtime directory has SHA-256
+`2e64b2d01f9d5300f8b708dce1f9ef9690baee411c974a8f2ebd94a459527637`.
+Neither preflight booted a guest.
+
+The separate Windows host check matched the original installation ISO
+by direct read and ordinary hashing, SHA-256
+`64bd88c4cc99068ffc9727cc08f2e56ddc5707d175323f5aa0a8ab1d63d0815f`.
+The original Python ZIP passed decompression. No new Btrfs errors appeared.
+The recorded 725 corruption errors still exclude unverified backing
+images. A native Windows result requires a fresh installation.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `large-interruption-01/evidence.sha256` | `2ab1a7fd0a07699a5bb0d1c2cbf990aee16581a52a17f2737edf06b8be444f65` |
+| `large-interruption-01/verification.json` | `f6e17a8de8914bfe72b9682274c439a88d15c44472793625d208d5f38f27b824` |
+| `flatpak-menu-repair-01/result.json` | `a819800fee2d70fca93b4f8c11c9bae442425dced360b1d16cc708277eb2c36f` |
+| `menu-guest-prepare-01/preflight-01/prepared.json` | `c052c024ad39334c7870ecccc5384ff08cb955fb798876bd52e06c693ffab6bf` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
