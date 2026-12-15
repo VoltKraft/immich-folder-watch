@@ -21,8 +21,11 @@ passed. The [GNOME grid](#installed-gnome-grid-and-repair-at-00ef48f4)
 worked across fresh Shells. Repeat live discovery with available watches.
 The [Windows repeat import](#windows-repeat-import-and-filtered-sync-at-00ef48f4)
 passed both changes to the WPF donor and the 100,001-entry comparison.
-Continue the [native checks](rust/candidate-checks.md) with the Windows
-session and recovery cases, accessibility and installed performance comparison.
+The [two-session handover](#windows-console-and-remote-session-at-00ef48f4)
+and [96/192 DPI move](#windows-mixed-dpi-at-00ef48f4) passed.
+Continue the [native checks](rust/candidate-checks.md) with recovery,
+accessibility and the installed performance comparison. Exclude the
+[failed GNOME guest media](#isolated-gnome-media-checks-at-00ef48f4).
 
 The [vacant filename check](#vacant-excluded-name-at-f69ded14)
 rejected `f69ded14`. The corrected development worker passed both
@@ -13185,6 +13188,76 @@ Those input checks leave the corresponding guest observations open.
 | `win-sync-01/verified-01.json` | `d5dc50137df8c78109d69d3f5ef14780c1008de04f7e924cc29c9322c9f2b281` |
 | `win-sync-01/large-sync-inventory-previous.json` | `97cdbf2c9e26fda19174eb3b59bd9a1b4e87d4e9bb59e32ad547d75e1d8e0335` |
 | `win-sync-01/large-sync-inventory-current.json` | `178bc8ffa6ba8c02182b598c7cf8d87e50fcce4992ea1a7bd8f8c69dc3a787bc` |
+
+### Windows console and remote session at 00ef48f4
+
+The [two-session handover](../tools/rust-qa/windows-local/desktop-connection/README.md#wpf-and-rust-in-two-sessions-of-the-same-windows-account)
+passed in a fresh encrypted Server 2025 x64 guest with 3072 MiB.
+The same standard account used console session 1 and remote session 2.
+Only the restricted loopback RDP connection was available. Full host
+verification with `--require-wpf-rdp` passed without an observer retry.
+
+With the retained WPF 3.0.4 copy running after MSI removal, the remote
+Rust import refused the active donor. The database and WAL were unchanged
+during the attempt. After the guided switch the remote watcher held both
+NTFS locks while the console WPF copy reported a configuration failure.
+It uploaded nothing. The original watcher uploaded one new photo, stopped
+and released both locks. After checkpoint restoration and reinstallation
+WPF displayed the third transfer time and uploaded a fourth original.
+The history was unchanged on reopen. Shutdown, scratch removal and
+disposal of the encrypted disk and key passed.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-rdp-01/installation.json` | `4f3ace8065cf12f7fa9d9dd01089e02f210e85d53ce7d1baecec277c94798931` |
+| `win-rdp-01/verified-01.json` | `f3974352cfdd6947c64541d619873314e6091be57ffeb6c47fe9aa613dfce063` |
+| `win-rdp-01/native-com1-result.json` | `03c9882b0f3e79b7e4061817f88ead41b42f267b89f895af55ea9396ebea8ad8` |
+
+### Isolated GNOME media checks at 00ef48f4
+
+The private GNOME 51.2 guest could register a watch. The first two
+attempts stopped in Shell startup. The first lacked the keyboard layout
+data and the second lacked the GjsPrivate typelib. On the third attempt
+the Shell started, then Flatpak failed to run ldconfig. The guest
+reported zlib failures at SquashFS offsets `0x54adccf4` and `0x54aebf5d`.
+Strict extraction on the host also failed. All three attempts are excluded
+from product evidence.
+
+Retire `media-04/system.sqfs` (SHA-256
+`ea7983c4158deb6fa335d7706ce1a128cc7b830fb43dabe0ddab305f3301efb4`)
+and keep the earlier incomplete images out of subsequent boots. Direct
+and buffered reads matched that digest even after the failed run.
+Btrfs stayed at 725 historical corruption errors and zero other errors.
+The digest identified that image but could not establish that each
+compressed block was readable. Require full extraction and content
+verification of a new medium from the original inputs before use.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `menu-guest-prepare-01/run-01/result.json` | `1c034dc67fc2e77b09388de2e1e5b3eb4204d10c61b49fcdf4c3f13b421b56db` |
+| `menu-guest-prepare-01/run-02/result.json` | `43a108ed7dd64915001e52a6cc1d31371a5c464266040266ab8f9b182a50eb39` |
+| `menu-guest-prepare-01/run-03/result.json` | `896c1266ab1cf5e38c28110d97efc91939c80b3902833144c55f2dc86bd2ac72` |
+| `menu-guest-prepare-01/run-03/host-extract.log` | `4559f7b7f64e208e0696816f513f6950185fe31e3ce7c48a4dcd29a3b337a900` |
+
+### Windows mixed DPI at 00ef48f4
+
+The [two-monitor comparison](../tools/rust-qa/windows-local/desktop-connection/product-display.md)
+used one portable editor window in a private RDP session on a fresh
+3072 MiB Windows x64 guest. The standard account retained the URL draft
+and keyboard focus on arrival at 192 DPI. The same process and window
+had an 820 × 630 client at 96 DPI and a 1640 × 1260 client at 192 DPI.
+Typing changed 475 pixels across 90 columns and 18 rows, then 1,730
+pixels across 174 columns and 39 rows. Discard left the configuration
+unchanged. Quit returned zero and the guest removed the test profile.
+The supervisor confirmed shutdown and removal of the disk and key.
+The two monitors were virtual. This trial does not measure local
+physical displays, GPU recovery or presentation speed.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-display-01/installation.json` | `2578439c7308ace9cd20c1e10b2177f5e9666cea553ead6c9166b39e5598ccf7` |
+| `win-display-01/native-com1-result.json` | `60e6be136321060e009d5159b3e37747bed9c23d865e5939b527f523a8e93ae0` |
+| `win-display-01/result.json` | `8ae7dc067c9bc7b9b6862ce07a9d7f6bd50b69c12402ab50a00082be378b6509` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

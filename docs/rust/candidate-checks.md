@@ -17,7 +17,9 @@ use the [updated guest and verifier](../status.md#windows-changed-donor-inputs-a
 The [full Windows verification](../status.md#windows-repeat-import-and-filtered-sync-at-00ef48f4)
 passed `repeat.changedFirst` with both login history checks,
 `repeat.changedDonor` and the filtered sync inventory. Keep the 512/513
-album comparison in a separate guest. On Linux both [signed reentry trials and the busy tray restart](../status.md#busy-tray-restart-and-signed-reentry-at-00ef48f4)
+album comparison in a separate guest. The [cross-session WPF handover](../status.md#windows-console-and-remote-session-at-00ef48f4)
+and [mixed DPI](../status.md#windows-mixed-dpi-at-00ef48f4) passed on Windows.
+On Linux both [signed reentry trials and the busy tray restart](../status.md#busy-tray-restart-and-signed-reentry-at-00ef48f4)
 passed, along with the [supplementary GNOME transfers](../status.md#remaining-gnome-trials-at-00ef48f4).
 
 Use `f69ded14` for the [vacant name regression](../status.md#vacant-excluded-name-at-f69ded14).
