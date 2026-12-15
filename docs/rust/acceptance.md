@@ -30,13 +30,23 @@ remain available for follow-up.
 
 ## Candidate build evidence
 
+[All four builds](candidate-artifacts.md#login-checkbox-confirmation-at-f6ca516c)
+passed at `f6ca516c`, including both experimental ARM64 packages.
+The [20 interruption cases](../status.md#import-recovery-on-the-f6ca516c-worker),
+[history and recovery checks](../status.md#large-histories-and-package-checks-at-f6ca516c)
+and [two installed login trials](../status.md#confirmed-login-changes-at-f6ca516c)
+passed on Linux. Private MSI 0.2.2277 still needs local Windows x64 execution.
+Complete the live GNOME menu, GDM, performance and remaining x64 tests.
+Keep the Linux CodeQL findings and open license conclusions separate
+from the technical package checks.
+
 [All four packages](candidate-artifacts.md#retry-after-a-locked-checkpoint-at-58d54666)
 passed at `58d54666` including both experimental ARM64 builds.
 The [packaged retry](../status.md#packaged-retry-after-a-locked-checkpoint-at-58d54666)
 passed both sizes with and without a lock, as did [all 20 interruptions](../status.md#import-interruptions-and-guest-preparation-at-58d54666).
 [Linux recovery](../status.md#active-histories-and-recovery-on-linux-at-58d54666)
-and both signed switches passed. The [intermittent disable](../status.md#signed-switches-and-intermittent-login-action-at-58d54666),
-live menu, Windows x64 VM and resource checks remain open.
+and both signed switches passed. The [intermittent disable](../status.md#signed-switches-and-intermittent-login-action-at-58d54666)
+was reproduced on this build. The correction is recorded above.
 The Linux CodeQL failure and outstanding license decisions still apply.
 
 The [Linux power-loss and extended import checks](../status.md#linux-import-and-power-loss-at-2d37d918)

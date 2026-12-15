@@ -578,13 +578,13 @@ installed files and sandbox permissions after reimporting the bundle.
 
 Use the x64 bundle, its adjacent `build.json` and the receipt digest
 from the independently verified Actions archive. For the
-[58d54666 package](../../../../docs/rust/candidate-artifacts.md#retry-after-a-locked-checkpoint-at-58d54666)
+[f6ca516c package](../../../../docs/rust/candidate-artifacts.md#login-checkbox-confirmation-at-f6ca516c)
 run this from the repository root with a fresh results directory.
 
 ```sh
 python3 -B tools/rust-qa/prototype/flatpak/gnome_trial.py \
   --mode menu-repair --output "$results/menu-repair" \
-  --receipt-sha256 70ef3344104743a5e5e8087f913aebbfcc97b3326fcbe356bf20866d66773096 \
+  --receipt-sha256 f8f4189f1a2ff18108021f8ec43ff3c882bda5335933bb2c4a75dec5b70432be \
   "$bundle"
 ```
 

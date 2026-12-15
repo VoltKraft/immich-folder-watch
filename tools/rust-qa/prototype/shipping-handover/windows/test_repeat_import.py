@@ -136,7 +136,8 @@ class ChangedDonor(unittest.TestCase):
                              'bb98cf11ca2b64e9f710f77fe8d7f1dbee013170',
                              '37a79e7706d19b9ec4c5e167e1f9dca2fa01c917',
                              '2d37d9187c717f32d2100b5fd269165bedfc8515',
-                             '58d546665ad7dd1b74c445563b025ea3dc1974db'):
+                             '58d546665ad7dd1b74c445563b025ea3dc1974db',
+                             'f6ca516cc64acf0c6591f03946548c9c3cc12851'):
                 with self.subTest(revision=revision):
                     seen.clear()
                     phases.clear()
@@ -218,6 +219,9 @@ class ChangedDonor(unittest.TestCase):
 
     def test_import_retry_candidate_checks_both_login_histories(self):
         self.check_first_change('58d546665ad7dd1b74c445563b025ea3dc1974db', check_login=True)
+
+    def test_login_confirmation_candidate_checks_both_login_histories(self):
+        self.check_first_change('f6ca516cc64acf0c6591f03946548c9c3cc12851', check_login=True)
 
     def check_first_change(self, revision, *, check_login):
         trial = self.module['trial']

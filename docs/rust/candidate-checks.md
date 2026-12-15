@@ -1,12 +1,15 @@
 # Private x64 candidate checks
 
-Use [the four packages at `58d54666`](candidate-artifacts.md#retry-after-a-locked-checkpoint-at-58d54666).
-The [packaged retry](../status.md#packaged-retry-after-a-locked-checkpoint-at-58d54666)
-and [Linux recovery](../status.md#active-histories-and-recovery-on-linux-at-58d54666)
-passed. Trace the [missing disable request](../status.md#signed-switches-and-intermittent-login-action-at-58d54666)
-after a second import. Repeat live GNOME menu refresh, login and resource
-checks. Run the Windows x64 installer, transfer and restart trials on
-a fresh local guest, including MSI 0.2.2269 to 0.2.2273.
+Use [the four packages at `f6ca516c`](candidate-artifacts.md#login-checkbox-confirmation-at-f6ca516c).
+Both [installed login trials](../status.md#confirmed-login-changes-at-f6ca516c)
+and the [import retry checks](../status.md#import-recovery-on-the-f6ca516c-worker)
+passed. Complete the live menu, GDM, resource and Windows x64 trials.
+Compare the private MSI upgrades from 0.2.2273 and 0.1.4 to 0.2.2277.
+
+Keep [`58d54666`](candidate-artifacts.md#retry-after-a-locked-checkpoint-at-58d54666)
+as the [missing disable request control](../status.md#signed-switches-and-intermittent-login-action-at-58d54666).
+Its [packaged retry](../status.md#packaged-retry-after-a-locked-checkpoint-at-58d54666)
+and [Linux recovery](../status.md#active-histories-and-recovery-on-linux-at-58d54666) passed.
 
 After the [locked import fix](../status.md#retry-a-temporarily-locked-import-backup),
 run [both database sizes](../../tools/rust-qa/prototype/shipping-handover/imported_interruption.md#retry-a-sealed-import-in-the-same-watcher)

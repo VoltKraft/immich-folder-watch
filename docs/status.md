@@ -2,11 +2,12 @@
 
 ## Local candidate verification from 2026-12-13 through 2026-12-15
 
-The [login checkbox correction](#login-checkbox-during-a-pending-change)
-is on `rewrite/rust` at `f6ca516c`. Review the new private
-[Flatpak](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49539230153)
-and [MSI](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49539238070)
-builds. Verify the installed sequence twice and complete x64 acceptance.
+[All four packages](rust/candidate-artifacts.md#login-checkbox-confirmation-at-f6ca516c)
+built at `f6ca516c`. Both [installed login checks](#confirmed-login-changes-at-f6ca516c),
+the [20 import interruptions and automatic retry](#import-recovery-on-the-f6ca516c-worker)
+and [large Linux histories](#large-histories-and-package-checks-at-f6ca516c)
+passed. Continue native x64 checks, including Windows on a fresh
+guest, GNOME live menu refresh, graphical login and resource comparisons.
 [Two signed repeats](#final-signed-permission-check-at-58d54666) identified
 the previously unexplained POST as an empty permission check in each repeat.
 
@@ -15,8 +16,7 @@ and [20 interruption cases](#import-interruptions-and-guest-preparation-at-58d54
 passed at `58d54666`. [All four packages](#private-packages-at-58d54666),
 [active histories and recovery](#active-histories-and-recovery-on-linux-at-58d54666)
 and [both signed switches](#signed-switches-and-intermittent-login-action-at-58d54666)
-passed. Investigate the intermittent login action and live menu refresh.
-Complete native x64 acceptance including the Windows trials.
+passed. Retain the intermittent login result as a control for the successor.
 
 Retain [the four private packages at `2d37d918`](#private-packages-at-2d37d918)
 and the [separate Flatpak helper](#private-flatpak-helper-for-2d37d918).
@@ -15460,6 +15460,100 @@ No guest execution is implied. The following receipts are under
 | `flatpak-menu-repair-01/inputs.json` | `64b972dc27566d31a062bb48de714d2e8dd0de9ea9c45c150c6a27f9ba3e97a4` |
 | `flatpak-menu-repair-01/result.json` | `f0d5c6c25b4b403494dabf4c5a725d27fb56b338e0b5469cdaf8ea5523d6f2cd` |
 | `menu-guest-prepare-01/preflight-01/prepared.json` | `fb3661e1d308d74a8907c57fd93c1910770ce57b2f1052b511e8071205d26293` |
+
+### Import recovery on the `f6ca516c` worker
+
+The packaged worker had SHA-256
+`202e99fac320a618bbbc70530626e98ff6d4b89f256c11dc11baf8f8677b69b7`.
+It passed all 20 interruption cases across ordinary, WAL and large WAL
+profiles with 40 subsequent starts. All seven large WAL cases matched
+the `58d54666` controls. The 134,397,952-byte first backup retained the
+rows, configuration and file identities. The memory scope reported
+four socket throttling events and no out-of-memory event.
+
+The independent lock comparisons passed both database sizes, each with
+and without a blocked first read. Each blocked watcher waited, retried
+after unlock and transferred the photo once. The two later scans after
+restart did not increase the count. The controls also transferred once.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `large-interruption-01/evidence.sha256` | `6ad0f85c2b8553d478471db4957798bc0a797dd986b36765d9b2363054101b7c` |
+| `large-interruption-01/verification.json` | `81922c020cb81f6ca8b91ab4d3a96c7871736188ab66c594697691f52ea461e3` |
+| `large-interruption-01/large-01.json` | `6338375513071dbee9f8794048bacb9a8486239a4cf564066beb9e34fb8ce83f` |
+| `large-interruption-01/verified-package.json` | `a582849492aec71133a74623ffe16997875f42702ef958a1f6c1597484dec1d5` |
+| `retry-seal-01/large-retry.json` | `caf3756dc23f8d4337827c92d12fd0f7dffcffb6ff12e8b3b03297913afee8e4` |
+| `retry-seal-01/large-open.json` | `7f42f6f0c12146ec17bb2e8251dc165e8c00c04e6a0aae4c4f9226e9e3d9dbdd` |
+| `retry-seal-01/small-retry.json` | `894b1e9b01ede9513acddb10ac8b59dbbcd28cc9220ba46feb6c79a65e49c5d2` |
+| `retry-seal-01/small-open.json` | `2d898a3ed17c6d23c2fbe62c42e3b7ce11c0ee2502234451b466e2116b1747de` |
+
+### Confirmed login changes at `f6ca516c`
+
+The [desktop correction](#login-checkbox-during-a-pending-change) passed
+two independent installed Flatpak trials. Each had exactly three clicks
+and three Background requests. A denial left A selected and the error
+visible through the poll. The recheck and approved change selected B.
+The next click disabled startup. Both reports show responses 1, 0, 0,
+no selected profile, no remaining entry or staging file and the same
+watcher. Neither used a delayed or retried final click. The portable
+GNOME Shell 51.2 Wayland editor also enabled and disabled XDG startup.
+
+The external host helper built from `1112ae212d68ee542dd05b602e97b551b8d152ca`.
+The first direct return attempt timed out in the test driver's initial
+Mutter keyboard call. Repeating with identical inputs and the usual
+two-core allowance passed. The direct switch and the separate update
+through `a75c82dc` each completed six signed desktop sessions. They
+kept three and four accepted uploads respectively. Each final signed
+start sent exactly one empty 84-byte permission check and received 400.
+Both installed notification trials kept the draft. The replacement
+after 300.41 seconds used the second action.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `host-helper-01/flatpak-upgrade-compiler.json` | `ebe4425d2e3d09681e85d0366ce95187567425e56aebceb2abf536841d9b6e01` |
+| `host-helper-01/immich-folder-watch-flatpak-upgrade` | `f54a7c78ac48acd9f4239f3e230c53ad33ee18161162f9984c959489f16228d1` |
+| `signed-direct-01/run/installed-handover.log` | `9fa60451275c9672c09e4b3057d07a4583b04eb2cde7e7254ad148ad7ba5022b` |
+| `signed-direct-02/inputs.json` | `1198a640a1ec5c15fec84d4355e4abbce68564ce638808bb35753350b0fcc09e` |
+| `signed-direct-02/result.json` | `d9172779166eeb564cc82402b6e33de95f451a503e1b4949c9a3afcd07495ed4` |
+| `signed-second-01/inputs.json` | `5044f9a3e4de7cbe009794cae326f5ad24bb28c3defd27c179d1c9e5e89cad0e` |
+| `signed-second-01/result.json` | `71ba200a683108c1705d82e2d3e3ba3309f6e58db7768dcaa747cbaab4ec88b8` |
+| `retired-portal-01/result.json` | `362059f94ffe25957af7cdf837264efc647ec4336964f722707bfa0032a05747` |
+| `retired-portal-02/result.json` | `265508e7445e2b634a99ae2e9b114c8a6a652b441d59eaba2314327f4ffb8638` |
+| `gnome-autostart-01/result.json` | `4bd700d6a65c5254f227380ba438c8d41945b13f5de1afd8d91525a1dad9a789` |
+| `flatpak-notification-01/result.json` | `043cc79cb958097405c58042f3dcd7803b735778155c0f191421a76b9a30dc5f` |
+| `flatpak-repeat-01/result.json` | `f6e6dedba983c2b11ad15d609a2cf2653f5d410e1770e8233dde827626b154d8` |
+
+### Large histories and package checks at `f6ca516c`
+
+Both [private workflows](rust/candidate-artifacts.md#login-checkbox-confirmation-at-f6ca516c)
+passed including both hosted GNOME runs, Windows MSI 0.2.2277 and
+both experimental ARM64 packages. The 20 original archives matched
+their Actions digests. Both x64 portable packages matched their receipts.
+All three Windows source checksums and the separate workspace passed.
+The 101 host tests included the two supported incoming installer pairs
+from 0.2.2273 and 0.1.4 and rejected eleven unsupported combinations.
+Local execution on Windows remains open.
+
+All eight Linux history runs matched the previous controls, including
+32 intermediate starts, filter generations 1, 2 and 3 and the 320,000-row
+database with 133,120,000 text bytes. The 100,001-row comparison reported
+eight socket throttling events. The duplicate guard used periodic checks
+after host inotify errno 28. UID 65532 verified one native registration
+and no warnings in both stages.
+
+The 19 overlapping recovery cases included four disk-full interruptions
+and two clock cases. Both .NET readers passed six reads apiece. All four
+divergent returns passed before and after the YAML and WAL changes.
+The recovery scopes reported no memory events.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `windows-desktop-preflight-01/evidence.sha256` | `c06e84ca9cbd20939b49996531b24b986c69e88ff73717754cbd37fcd41a9e5b` |
+| `histories-01/evidence.sha256` | `2f46c84a0524177a90f01161319bb992db466e2a3f172bf36829dcd74d5ec0d5` |
+| `histories-01/guards-uid-01/guards.json` | `51e5740a7b9620598ef51ff8ee8483f50d2cfd204a3034b22a31c460f86e037a` |
+| `recovery-01/all-evidence.sha256` | `a31d3fc18c7e221a77976f5df1841ab4a899e5bbc68a85a9dd2c0de848c91bfd` |
+| `recovery-01/readback-comparison.json` | `ed057367073097f5d2b79ba9f1978735264c1e491de6cd480481e41587ead3f5` |
+| `recovery-01/divergent-return-01/evidence.sha256` | `9d33d34183fa4a41057f4eaba3d7b355b2611d1e74bc9afcd66c1648571e26c7` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
