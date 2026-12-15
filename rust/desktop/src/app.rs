@@ -1064,6 +1064,12 @@ impl App {
         if let Some(request) = &self.autostart_request {
             match request.receive.try_recv() {
                 Ok(value) => {
+                    #[cfg(target_os = "linux")]
+                    if request.settings_still_open
+                        && let Some(monitor) = value.failed_change
+                    {
+                        self.portal_login_monitor = monitor;
+                    }
                     self.autostart = request.settings_still_open.then_some(value);
                     self.autostart_request = None;
                 }
@@ -2375,8 +2381,10 @@ impl App {
             {
                 self.query_autostart(LoginAction::Set(checked));
             }
-        } else if let Some(Err(error)) = self.autostart.as_ref().map(|s| &s.current)
-            && (cfg!(windows) || previous.is_none())
+        } else if let Some(error) = self
+            .autostart
+            .as_ref()
+            .and_then(LoginSettings::visible_error)
         {
             ui.colored_label(
                 ui.visuals().error_fg_color,

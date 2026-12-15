@@ -81,6 +81,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The Rust Flatpak keeps a refused login startup change visible in Settings after a quick toggle or a cancelled request to turn startup off.
 - Closing the Rust editor immediately after reopening it from the tray on X11 no longer waits for a redundant hidden-window repaint.
 - The Rust watcher clears expired deletion records for vacant names in configured mirrors even when a filter excludes the name.
 - After a temporary account, folder, mode or filter change, the Rust watcher keeps an edited album photo out of automatic cleanup when the folder returns as a different mirror.

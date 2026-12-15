@@ -40,18 +40,38 @@ fn directory() -> Result<Directory> {
 
 // Refresh an open Settings page if another editor changes the installation's
 // receipt. The metadata is just a wakeup; the worker reads the verified record.
-#[derive(Default)]
+#[derive(Default, Clone, Copy)]
 pub(crate) struct Monitor {
     last_check: Option<std::time::Instant>,
     stamp: Option<(u64, u64, i64, i64)>,
 }
 
 impl Monitor {
+    // Disabling temporarily replaces the receipt even when the portal refuses
+    // and we restore the previous owner. A fast enable can also be denied
+    // before the monitor has seen the preceding successful disable. Observe
+    // the receipt on the worker before returning either failure to Settings.
+    pub(crate) fn after_failed_change() -> Option<Self> {
+        installed().then(|| Self::snapshot(directory_path().ok()))
+    }
+
+    fn snapshot(directory: Option<PathBuf>) -> Self {
+        use std::os::unix::fs::MetadataExt;
+        let file = directory.and_then(|p| fs::symlink_metadata(p.join(RECORD)).ok());
+        Self {
+            last_check: None,
+            stamp: file.map(|m| (m.dev(), m.ino(), m.ctime(), m.ctime_nsec())),
+        }
+    }
+
+    fn observe(&mut self, current: Self) -> bool {
+        let changed = self.stamp != current.stamp;
+        self.stamp = current.stamp;
+        changed
+    }
+
     pub(crate) fn changed(&mut self, schedule: impl FnOnce(std::time::Duration)) -> bool {
-        use std::{
-            os::unix::fs::MetadataExt,
-            time::{Duration, Instant},
-        };
+        use std::time::{Duration, Instant};
         if !installed() {
             return false;
         }
@@ -63,14 +83,8 @@ impl Monitor {
         {
             return false;
         }
-        let file = directory_path()
-            .ok()
-            .and_then(|p| fs::symlink_metadata(p.join(RECORD)).ok());
-        let stamp = file.map(|m| (m.dev(), m.ino(), m.ctime(), m.ctime_nsec()));
         self.last_check = Some(Instant::now());
-        let changed = self.stamp != stamp;
-        self.stamp = stamp;
-        changed
+        self.observe(Self::snapshot(directory_path().ok()))
     }
 }
 
@@ -294,6 +308,69 @@ mod tests {
     impl Drop for Fixture {
         fn drop(&mut self) {
             fs::remove_dir_all(&self.0).unwrap();
+        }
+    }
+
+    #[test]
+    fn rejecting_a_new_profile_keeps_the_old_owner_and_shows_the_error() {
+        use crate::login_settings::{LoginSettings, PreviousLogin};
+        let home = Fixture::new();
+        let dir = Directory::open_root(&home.0)
+            .unwrap()
+            .ensure_private_directory(FOLDER.as_ref())
+            .unwrap();
+        let old = home.profile("old", 'a');
+        let new = home.profile("new", 'b');
+        change(&dir, &old, true, |_| Ok(Some(true))).unwrap();
+        let receipt = home.0.join(FOLDER).join(RECORD);
+        let before = fs::read(&receipt).unwrap();
+        let error = change(&dir, &new, true, |_| Ok(None))
+            .unwrap_err()
+            .to_string();
+        let entry = RetiredEntry::observe(receipt.clone()).unwrap().unwrap();
+        let mut settings = LoginSettings {
+            current: Err(error.clone()),
+            previous: Some(PreviousLogin::new(old.clone(), entry)),
+            failed_change: Some(Monitor::snapshot(Some(home.0.join(FOLDER)))),
+        };
+        assert_eq!(settings.visible_error(), Some(error.as_str()));
+        assert_eq!(before, fs::read(&receipt).unwrap());
+        let retained = Record::read(&dir).unwrap();
+        assert_eq!(retained.status(&old).unwrap(), Status::Known(true));
+        assert_eq!(retained.status(&new).unwrap(), Status::Known(false));
+        // A passive portable check for a shared entry keeps the original UI.
+        settings.failed_change = None;
+        assert_eq!(settings.visible_error(), None);
+    }
+
+    #[test]
+    fn refused_change_survives_its_own_receipt_but_detects_a_new_owner() {
+        let home = Fixture::new();
+        let dir = Directory::open_root(&home.0)
+            .unwrap()
+            .ensure_private_directory(FOLDER.as_ref())
+            .unwrap();
+        let snapshot = || Monitor::snapshot(Some(home.0.join(FOLDER)));
+        let a = home.profile("A", 'a');
+        let b = home.profile("B", 'b');
+        change(&dir, &a, true, |_| Ok(Some(true))).unwrap();
+        for enable in [false, true] {
+            let mut previous = snapshot();
+            if enable {
+                change(&dir, &a, false, |_| Ok(Some(false))).unwrap();
+            }
+            assert!(change(&dir, &a, enable, |_| Ok(None)).is_err());
+            assert_eq!(
+                Record::read(&dir).unwrap().status(&a).unwrap(),
+                Status::Known(!enable)
+            );
+            let mut failure = snapshot();
+            assert!(previous.observe(failure));
+            assert!(!failure.observe(snapshot()));
+            change(&dir, &b, true, |_| Ok(Some(true))).unwrap();
+            assert!(failure.observe(snapshot()));
+            assert!(!failure.observe(snapshot()));
+            change(&dir, &a, true, |_| Ok(Some(true))).unwrap();
         }
     }
 

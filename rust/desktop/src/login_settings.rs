@@ -12,6 +12,12 @@ pub(crate) struct PreviousLogin {
     entry: autostart::RetiredEntry,
 }
 
+impl PreviousLogin {
+    pub(crate) fn new(profile: SelectedProfile, entry: autostart::RetiredEntry) -> Self {
+        Self { profile, entry }
+    }
+}
+
 pub(crate) enum LoginAction {
     Check,
     Set(bool),
@@ -61,13 +67,28 @@ fn only_the_login_mutation_holds_quit_until_it_finishes() {
 pub(crate) struct LoginSettings {
     pub current: Result<autostart::Status, String>,
     pub previous: Option<PreviousLogin>,
+    #[cfg(target_os = "linux")]
+    pub failed_change: Option<autostart::portal::Monitor>,
 }
 
 impl LoginSettings {
+    pub fn visible_error(&self) -> Option<&str> {
+        let error = self.current.as_ref().err()?;
+        // A retired portable entry explains why the shared Linux login path
+        // is occupied. It never explains a refused portal change.
+        #[cfg(target_os = "linux")]
+        if self.previous.is_some() && self.failed_change.is_none() {
+            return None;
+        }
+        Some(error)
+    }
+
     pub fn failed(reason: String) -> Self {
         Self {
             current: Err(reason),
             previous: None,
+            #[cfg(target_os = "linux")]
+            failed_change: autostart::portal::Monitor::after_failed_change(),
         }
     }
 
@@ -77,6 +98,8 @@ impl LoginSettings {
         action: LoginAction,
         change: Option<LoginChange>,
     ) -> Self {
+        #[cfg(target_os = "linux")]
+        let changing = !matches!(action, LoginAction::Check);
         let current = match action {
             LoginAction::Check => autostart::status(profile),
             LoginAction::Set(enabled) => {
@@ -94,6 +117,12 @@ impl LoginSettings {
                 autostart::status(profile)
             }
         };
+        #[cfg(target_os = "linux")]
+        let failed_change = if changing && current.is_err() {
+            autostart::portal::Monitor::after_failed_change()
+        } else {
+            None
+        };
         // A missing former directory or an unrelated shortcut must not prevent
         // the user from managing an independently owned current login entry.
         let previous = profile
@@ -102,11 +131,13 @@ impl LoginSettings {
             .flatten()
             .and_then(|old| {
                 let entry = autostart::inspect_retired(&old.path, old.import_token()?).ok()??;
-                Some(PreviousLogin {
-                    profile: old,
-                    entry,
-                })
+                Some(PreviousLogin::new(old, entry))
             });
-        Self { current, previous }
+        Self {
+            current,
+            previous,
+            #[cfg(target_os = "linux")]
+            failed_change,
+        }
     }
 }
