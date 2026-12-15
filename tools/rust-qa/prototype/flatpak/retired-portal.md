@@ -72,6 +72,14 @@ structured report records profile tokens only as digests.
 
 ## Negative controls
 
+- At `58d54666` AT-SPI accepted the last click while the monitor saw only
+  two requests. B stayed selected. A separate attempt completed all three
+  actions. For the successor, run at least two fresh installations without
+  adding a delay or a retry to the final click. Compare both reports with
+  the desktop test
+  `login_checkbox_waits_for_confirmation_before_offering_another_click`.
+  The test checks the accessibility tree in the click frame, during the
+  pending write and after confirmation in each direction.
 - On the original `bb98cf11` candidate, the portal returned 1 and A remained
   selected. B showed A but omitted the refusal label. The observer failed at
   `deny-B` with `errorVisible=false` and `unchangedAfterDenial=true`.

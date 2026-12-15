@@ -68,7 +68,7 @@ pub(crate) struct LoginSettings {
     pub current: Result<autostart::Status, String>,
     pub previous: Option<PreviousLogin>,
     #[cfg(target_os = "linux")]
-    pub failed_change: Option<autostart::portal::Monitor>,
+    pub portal_monitor: Option<autostart::portal::Monitor>,
 }
 
 impl LoginSettings {
@@ -77,7 +77,7 @@ impl LoginSettings {
         // A retired portable entry explains why the shared Linux login path
         // is occupied. It never explains a refused portal change.
         #[cfg(target_os = "linux")]
-        if self.previous.is_some() && self.failed_change.is_none() {
+        if self.previous.is_some() && self.portal_monitor.is_none() {
             return None;
         }
         Some(error)
@@ -88,7 +88,7 @@ impl LoginSettings {
             current: Err(reason),
             previous: None,
             #[cfg(target_os = "linux")]
-            failed_change: autostart::portal::Monitor::after_failed_change(),
+            portal_monitor: autostart::portal::Monitor::capture(),
         }
     }
 
@@ -100,29 +100,44 @@ impl LoginSettings {
     ) -> Self {
         #[cfg(target_os = "linux")]
         let changing = !matches!(action, LoginAction::Check);
+        #[cfg(target_os = "linux")]
+        let mut portal_monitor = None;
         let current = match action {
-            LoginAction::Check => autostart::status(profile),
             LoginAction::Set(enabled) => {
-                let result = autostart::set(profile, enabled);
+                let result = autostart::set(
+                    profile,
+                    enabled,
+                    #[cfg(target_os = "linux")]
+                    &mut portal_monitor,
+                );
                 drop(change);
                 result
             }
-            LoginAction::Remove(previous) => {
-                if let Err(error) = profile.with_retired_login(worker, &previous.profile, || {
-                    autostart::remove_retired(&previous.entry)
-                }) {
-                    return Self::failed(error);
+            LoginAction::Check | LoginAction::Remove(_) => {
+                if let LoginAction::Remove(previous) = action {
+                    if let Err(error) =
+                        profile.with_retired_login(worker, &previous.profile, || {
+                            autostart::remove_retired(&previous.entry)
+                        })
+                    {
+                        return Self::failed(error);
+                    }
+                    drop(change);
                 }
-                drop(change);
+                // A page may reopen before a previous change has finished.
+                // Baseline the receipt *before* reading it, including after a
+                // removal. Later writers remain visible to the next poll.
+                #[cfg(target_os = "linux")]
+                {
+                    portal_monitor = autostart::portal::Monitor::capture();
+                }
                 autostart::status(profile)
             }
         };
         #[cfg(target_os = "linux")]
-        let failed_change = if changing && current.is_err() {
-            autostart::portal::Monitor::after_failed_change()
-        } else {
-            None
-        };
+        if changing && current.is_err() && portal_monitor.is_none() {
+            portal_monitor = autostart::portal::Monitor::capture();
+        }
         // A missing former directory or an unrelated shortcut must not prevent
         // the user from managing an independently owned current login entry.
         let previous = profile
@@ -137,7 +152,7 @@ impl LoginSettings {
             current,
             previous,
             #[cfg(target_os = "linux")]
-            failed_change,
+            portal_monitor,
         }
     }
 }

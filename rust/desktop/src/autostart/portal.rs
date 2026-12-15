@@ -51,7 +51,7 @@ impl Monitor {
     // and we restore the previous owner. A fast enable can also be denied
     // before the monitor has seen the preceding successful disable. Observe
     // the receipt on the worker before returning either failure to Settings.
-    pub(crate) fn after_failed_change() -> Option<Self> {
+    pub(crate) fn capture() -> Option<Self> {
         installed().then(|| Self::snapshot(directory_path().ok()))
     }
 
@@ -213,10 +213,37 @@ pub(crate) fn launch_profile() -> Result<Option<SelectedProfile>> {
     })
 }
 
-pub(super) fn set(profile: &SelectedProfile, enabled: bool) -> Result<Status> {
+pub(super) fn set(
+    profile: &SelectedProfile,
+    enabled: bool,
+    monitor: &mut Option<Monitor>,
+) -> Result<Status> {
     let dir = directory()?;
+    set_and_observe(
+        &dir,
+        directory_path()?,
+        profile,
+        enabled,
+        monitor,
+        platform::submit,
+    )
+}
+
+fn set_and_observe(
+    dir: &Directory,
+    path: PathBuf,
+    profile: &SelectedProfile,
+    enabled: bool,
+    monitor: &mut Option<Monitor>,
+    submit: impl FnOnce(bool) -> Result<Option<bool>>,
+) -> Result<Status> {
     let _lock = dir.try_lock_private_file("writer.lock".as_ref())?;
-    change(&dir, profile, enabled, platform::submit)
+    let result = change(dir, profile, enabled, submit);
+    // Sample our own receipt before releasing the writer. Otherwise the next
+    // poll can remove a freshly enabled checkbox while its click is in flight.
+    // A later writer must still trigger a fresh check.
+    *monitor = Some(Monitor::snapshot(Some(path)));
+    result
 }
 
 fn change(
@@ -331,7 +358,7 @@ mod tests {
         let mut settings = LoginSettings {
             current: Err(error.clone()),
             previous: Some(PreviousLogin::new(old.clone(), entry)),
-            failed_change: Some(Monitor::snapshot(Some(home.0.join(FOLDER)))),
+            portal_monitor: Some(Monitor::snapshot(Some(home.0.join(FOLDER)))),
         };
         assert_eq!(settings.visible_error(), Some(error.as_str()));
         assert_eq!(before, fs::read(&receipt).unwrap());
@@ -339,8 +366,33 @@ mod tests {
         assert_eq!(retained.status(&old).unwrap(), Status::Known(true));
         assert_eq!(retained.status(&new).unwrap(), Status::Known(false));
         // A passive portable check for a shared entry keeps the original UI.
-        settings.failed_change = None;
+        settings.portal_monitor = None;
         assert_eq!(settings.visible_error(), None);
+    }
+
+    #[test]
+    fn confirmed_change_ignores_its_own_receipt_but_detects_a_later_writer() {
+        let home = Fixture::new();
+        let path = home.0.join(FOLDER);
+        let dir = Directory::open_root(&home.0)
+            .unwrap()
+            .ensure_private_directory(FOLDER.as_ref())
+            .unwrap();
+        let a = home.profile("A", 'a');
+        let b = home.profile("B", 'b');
+        for enabled in [true, false] {
+            let mut monitor = None;
+            let actual = set_and_observe(&dir, path.clone(), &a, enabled, &mut monitor, |v| {
+                Ok(Some(v))
+            })
+            .unwrap();
+            assert_eq!(actual, Status::Known(enabled));
+            let mut monitor = monitor.unwrap();
+            assert!(!monitor.observe(Monitor::snapshot(Some(path.clone()))));
+            change(&dir, &b, true, |_| Ok(Some(true))).unwrap();
+            assert!(monitor.observe(Monitor::snapshot(Some(path.clone()))));
+            change(&dir, &a, true, |_| Ok(Some(true))).unwrap();
+        }
     }
 
     #[test]

@@ -30,10 +30,14 @@ pub(crate) fn status(profile: &SelectedProfile) -> Result<Status, String> {
         .map_err(|e| e.to_string())
 }
 
-pub(crate) fn set(profile: &SelectedProfile, enabled: bool) -> Result<Status, String> {
+pub(crate) fn set(
+    profile: &SelectedProfile,
+    enabled: bool,
+    #[cfg(target_os = "linux")] monitor: &mut Option<portal::Monitor>,
+) -> Result<Status, String> {
     #[cfg(target_os = "linux")]
     if portal::installed() {
-        return portal::set(profile, enabled).map_err(|e| e.to_string());
+        return portal::set(profile, enabled, monitor).map_err(|e| e.to_string());
     }
     platform::set(&profile.path, profile.import_token(), enabled)
         .map(Status::Known)

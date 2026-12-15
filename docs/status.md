@@ -15303,6 +15303,36 @@ verified the Windows ISO in preparation mode without starting a guest.
 | `offline-inventory-01/evidence.sha256` | `bdd02140aa4ce4d10c3a57bb05cfe744ae5718d61cc4a27df73b9d8e6e1e116b` |
 | `msi-control-prep/media-verification.json` | `984fb04afaab7a2bd499753f7beec49c9fc83399e1bc615b9a6c1eefed182974` |
 
+### Login checkbox during a pending change
+
+A desktop regression test reproduced an actionable login checkbox in the
+same accessibility frame that accepted the enable request. A second
+activation could arrive while the editor was waiting for the worker.
+The [two installed attempts](#signed-switches-and-intermittent-login-action-at-58d54666)
+establish the missing request and its effect. They cannot identify
+the exact frame in which that click arrived.
+
+The editor disables the accessibility node and removes its click action
+in the accepting frame and during the pending request. It offers the
+action again after confirmation. The Flatpak worker samples the portal
+receipt while holding the writer lock so a poll does not clear the control
+when it sees the editor's own change. A later owner still triggers a
+refresh. After reopening Settings or removing a previous entry, the
+worker takes the snapshot before reading the current selection.
+
+All 117 desktop tests, formatting and Clippy passed locally. The two
+new tests check both click directions, pending input, successful changes
+and replacement by a second owner. Repeat the [installed denial, enable
+and disable sequence](../tools/rust-qa/prototype/flatpak/retired-portal.md#negative-controls)
+on fresh copies of the successor.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `login-action-01/login-red.log` | `8f0beb98a171281c0536ff80958d5a0404dbb5efd0f9ce4656fc4f1124918b05` |
+| `login-action-01/login-green.log` | `286b6a31016c743f6af0ebb65c492f2eb07f34a69c756d09d06f00c5b683c113` |
+| `login-action-01/login-all3.log` | `f0bf50d28c32f3d0bbfa70b96b33f82885bdc9ca765abe2850774f9f885a3cc6` |
+| `login-action-01/login-lint3.log` | `9050f0271cbb51c1395705940cca9280a75af6eb6e2a2bbfb71a4b5e430f0656` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

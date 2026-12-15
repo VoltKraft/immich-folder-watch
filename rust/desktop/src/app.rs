@@ -1066,7 +1066,7 @@ impl App {
                 Ok(value) => {
                     #[cfg(target_os = "linux")]
                     if request.settings_still_open
-                        && let Some(monitor) = value.failed_change
+                        && let Some(monitor) = value.portal_monitor
                     {
                         self.portal_login_monitor = monitor;
                     }
@@ -2370,15 +2370,7 @@ impl App {
         }
         let previous = self.autostart.as_ref().and_then(|s| s.previous.clone());
         if let Some(Ok(LoginStatus::Known(value))) = self.autostart.as_ref().map(|s| &s.current) {
-            let mut checked = *value;
-            if ui
-                .check(
-                    self.autostart_request.is_none(),
-                    &mut checked,
-                    tr(ui, "Start in background at login"),
-                )
-                .changed()
-            {
+            if let Some(checked) = login_checkbox(ui, *value, self.autostart_request.is_none()) {
                 self.query_autostart(LoginAction::Set(checked));
             }
         } else if let Some(error) = self
@@ -3090,6 +3082,77 @@ fn select_choice<'a>(
         .response;
     expose_choice_popup(&response);
     changed
+}
+
+fn login_checkbox(ui: &mut Ui, mut checked: bool, enabled: bool) -> Option<bool> {
+    let response = ui.check(
+        enabled,
+        &mut checked,
+        tr(ui, "Start in background at login"),
+    );
+    // The checkbox reports its new value in the click frame, before the
+    // asynchronous change starts. Don't offer a second action in that frame
+    // or while the worker is still checking the previous profile.
+    if response.changed() || !response.enabled() {
+        response.ctx.accesskit_node_builder(response.id, |node| {
+            node.set_disabled();
+            node.remove_action(egui::accesskit::Action::Click);
+        });
+    }
+    if response.changed() {
+        response.ctx.request_repaint();
+    }
+    response.changed().then_some(checked)
+}
+
+#[test]
+fn login_checkbox_waits_for_confirmation_before_offering_another_click() {
+    use egui::accesskit::{Action, ActionRequest, Role, TreeId};
+
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    let frame = |value, enabled, click| {
+        let mut input = egui::RawInput::default();
+        if let Some(target_node) = click {
+            input
+                .events
+                .push(egui::Event::AccessKitActionRequest(ActionRequest {
+                    action: Action::Click,
+                    target_node,
+                    target_tree: TreeId::ROOT,
+                    data: None,
+                }));
+        }
+        let mut request = None;
+        let mut output = ctx.run_ui(input, |ui| {
+            egui::CentralPanel::default().show(ui, |ui| {
+                request = login_checkbox(ui, value, enabled);
+            });
+        });
+        let tree = output.platform_output.accesskit_update.take().unwrap();
+        output.drop_without_applying_deltas();
+        let (id, node) = tree
+            .nodes
+            .iter()
+            .find(|(_, n)| n.role() == Role::CheckBox)
+            .unwrap();
+        (
+            *id,
+            request,
+            node.is_disabled(),
+            node.supports_action(Action::Click),
+        )
+    };
+    let (id, request, disabled, clickable) = frame(false, true, None);
+    assert_eq!((request, disabled, clickable), (None, false, true));
+    for value in [false, true] {
+        assert_eq!(
+            frame(value, true, Some(id)),
+            (id, Some(!value), true, false)
+        );
+        assert_eq!(frame(value, false, Some(id)), (id, None, true, false));
+        assert_eq!(frame(!value, true, None), (id, None, false, true));
+    }
 }
 
 fn expose_choice_popup(response: &egui::Response) {
