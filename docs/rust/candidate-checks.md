@@ -16,14 +16,16 @@ For the [Windows repeat import](../../tools/rust-qa/prototype/shipping-handover/
 use the [updated guest and verifier](../status.md#windows-changed-donor-inputs-at-00ef48f4).
 The [full Windows verification](../status.md#windows-repeat-import-and-filtered-sync-at-00ef48f4)
 passed `repeat.changedFirst` with both login history checks,
-`repeat.changedDonor` and the filtered sync inventory. Keep the 512/513
-album comparison in a separate guest. The [cross-session WPF handover](../status.md#windows-console-and-remote-session-at-00ef48f4)
+`repeat.changedDonor` and the filtered sync inventory. The [512/513
+album comparison](../status.md#windows-512-and-513-album-directories-at-00ef48f4)
+passed in a separate guest. The [cross-session WPF handover](../status.md#windows-console-and-remote-session-at-00ef48f4)
 and [mixed DPI](../status.md#windows-mixed-dpi-at-00ef48f4) passed on Windows.
 The [NVDA trial](../status.md#windows-screen-reader-at-00ef48f4)
 and [Japanese composition](../status.md#windows-japanese-input-at-00ef48f4)
 passed in separate guests. The [desktop export](../status.md#windows-return-from-settings-at-00ef48f4),
-[NTFS recovery with little free space](../status.md#windows-interrupted-import-database-at-00ef48f4)
-and [interrupted membership removal](../status.md#windows-interrupted-album-recovery-at-00ef48f4)
+[NTFS recovery with little free space](../status.md#windows-interrupted-import-database-at-00ef48f4),
+[interrupted membership removal](../status.md#windows-interrupted-album-recovery-at-00ef48f4)
+and [first profile with 24 KiB free](../status.md#windows-first-profile-with-little-free-space-at-00ef48f4)
 passed with the same package.
 On Linux both [signed reentry trials and the busy tray restart](../status.md#busy-tray-restart-and-signed-reentry-at-00ef48f4)
 passed, along with the [supplementary GNOME transfers](../status.md#remaining-gnome-trials-at-00ef48f4).

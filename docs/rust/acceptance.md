@@ -50,7 +50,9 @@ and [Japanese input](../status.md#windows-japanese-input-at-00ef48f4)
 passed. The [Windows export and return](../status.md#windows-return-from-settings-at-00ef48f4),
 [hot journal and low space](../status.md#windows-interrupted-import-database-at-00ef48f4)
 and [two native interruption boundaries](../status.md#windows-interrupted-album-recovery-at-00ef48f4)
-passed. Keep the Windows performance comparison open.
+passed. The [512 and 513 folder comparison](../status.md#windows-512-and-513-album-directories-at-00ef48f4)
+and [interrupted first start](../status.md#windows-first-profile-with-little-free-space-at-00ef48f4)
+passed in two further NTFS guests. Keep the Windows performance comparison open.
 
 At `567c8472`, [both MSI and both Flatpak builds](candidate-artifacts.md#vacant-excluded-names-at-567c8472)
 passed. The x64 MSI version is 0.2.2231. The [previous package](../status.md#vacant-excluded-name-at-f69ded14)

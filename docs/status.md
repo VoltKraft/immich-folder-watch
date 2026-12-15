@@ -28,8 +28,10 @@ The [NVDA checks](#windows-screen-reader-at-00ef48f4) and
 more guests. The [Settings return](#windows-return-from-settings-at-00ef48f4),
 [interrupted database](#windows-interrupted-import-database-at-00ef48f4)
 and [album recovery](#windows-interrupted-album-recovery-at-00ef48f4)
-passed. Continue the [native checks](rust/candidate-checks.md)
-with large albums and the installed performance comparison. Exclude the
+passed. The [large album comparison](#windows-512-and-513-album-directories-at-00ef48f4)
+passed in its own Windows guest. The [first profile with 24 KiB free](#windows-first-profile-with-little-free-space-at-00ef48f4)
+recovered after freeing space. Continue the [native checks](rust/candidate-checks.md)
+including the installed Windows performance comparison. Exclude the
 [failed GNOME guest media](#isolated-gnome-media-checks-at-00ef48f4).
 
 The [vacant filename check](#vacant-excluded-name-at-f69ded14)
@@ -13439,6 +13441,46 @@ There is no editor, repair or removal pass from this attempt.
 | `menu-guest-prepare-01/run-08/session.json` | `cbec6216e6cced31f9f1629583b5c7bfe6e51c22d969af1f0e25966eb6ed987b` |
 | `menu-guest-prepare-01/run-08/last-grid.json` | `cfb781f88c5603349a62afb35e06934022594793911ba08c09ad70419fb865c6` |
 | `menu-guest-prepare-01/run-08/result.json` | `f0a68ac92f9fb2813f1a2ad259680174b3144725b5a965500ecd393e2377da2c` |
+
+### Windows 512 and 513 album directories at 00ef48f4
+
+The [separate guided repeat](../tools/rust-qa/windows-local/desktop-connection/README.md#repeat-the-import-after-wpf-transfers)
+used an offline 3072 MiB NTFS guest. Each worker uploaded one synthetic
+file and downloaded two at 512 direct folders. At 513 folders `5b4bdbe`
+reported one failure with no transfers. The new package repeated the
+three transfers, preserved album ownership and reopened with three files
+unchanged and no uploads or downloads. Both workers removed their
+temporary directories. The full guided verifier again accepted both
+changed donors, both login history checks and the four unchanged files
+after the second import. No observer retry was needed. Guest shutdown
+and removal of the encrypted disk, key and scratch directory passed.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-album-01/installation.json` | `c9fdc38cdc4652f6a3a6d556a24281dbf202c4136d24d5e03eb07d9fac898c79` |
+| `win-album-01/verified-01.json` | `8b46844cd8f0abfe91a1af28e55b8fbdced4869177313c568996979be26df4c7` |
+| `win-album-01/large-album-directories-current.json` | `0f0137487eab70d5c84f0cab99bfe5911cc0864c6287a758c771bae086bb4599` |
+| `win-album-01/large-album-directories-previous.json` | `8063d004f9b2c44505d1b70ef6fb9f4b7d013d1189b920280bb75832a785ce40` |
+
+### Windows first profile with little free space at 00ef48f4
+
+The [fresh NTFS profile trial](../tools/rust-qa/windows-local/desktop-connection/README.md#interrupted-creation-of-a-fresh-ntfs-profile)
+started both workers with 24 KiB free on the separate 32 MiB test volume.
+The control at `86e5544` stopped during SQLite initialization. Neither
+worker adopted that incomplete profile after the space was released.
+The current worker reported Windows error 112 on its own first start.
+After space was restored, the editor reopened the same profile, uploaded
+one synthetic photo and preserved the mapping across restart with zero
+repeat uploads. The ordinary default profile also passed two launches
+before the installed WPF handover. The full verifier passed on the first
+attempt. The 3072 MiB guest had no network adapter. Shutdown and removal
+of the scratch directory, encrypted disk and key passed.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-first-01/installation.json` | `c2f60e11100c52c6c6ca5ec8d55f69cf23f0c403be5fe887aaf307bb721ecedb` |
+| `win-first-01/verified-01.json` | `27da73e1e1f928839cf82b131aa26936348e3689b40078e6e5bab54d139dc40b` |
+| `win-first-01/result.json` | `50c23a5becc0153ce04de8269394670e1ff2f0d543b2a7f3665302f5cf0fe7d4` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
