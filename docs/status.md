@@ -2,6 +2,12 @@
 
 ## Local candidate verification from 2026-12-13 through 2026-12-15
 
+Use [the four private packages at `2d37d918`](#private-packages-at-2d37d918)
+and the [separate Flatpak helper](#private-flatpak-helper-for-2d37d918).
+The 19 import interruptions passed. Complete the installed, recovery,
+desktop and resource checks on both x64 platforms. Keep the earlier
+runs below as controls. Both experimental ARM64 build requirements are met.
+
 [All four packages](#private-packages-at-37a79e77) built at `37a79e77`.
 The [installed login and notification checks](#installed-login-and-notifications-at-37a79e77)
 passed, including a refused login after a second import and two real GNOME
@@ -14789,6 +14795,44 @@ then recheck login and the replacement warning.
 | File in `checks/` | SHA-256 |
 | --- | --- |
 | `host-helper-inputs-01/helper.patch` | `22e2eeee48a26578e97928d6d0444497ee1afc58c544ce96f307e6f9c1183b1d` |
+
+### Private packages at 2d37d918
+
+The [x64 and experimental ARM64 packages](rust/candidate-artifacts.md#additional-source-credits-at-2d37d918)
+passed the private builds. The [Linux run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49523439254)
+also passed the hosted Immich and both GNOME checks. All 20 archived
+ZIPs under `2d37d9187c717f32d2100b5fd269165bedfc8515/local-1215/` matched
+their original Actions hashes and passed decompression. Each MSI receipt
+matched its original portable input and repeated installer hash. The two
+Flatpak receipts matched their portable packages and both programs.
+The [PR CI](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49523408030)
+passed. [CodeQL](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49523408128)
+passed on Windows and failed on Linux.
+
+The actual portable manifests and notice bytes match the [sixteen-key
+projection](#source-credits-after-37a79e77) on all four targets. Each
+Linux archive has 56 occurrences and each Windows archive has 22.
+The separate helper built at `6c1e01bf`. The updated login and live
+menu observers passed 57 tests and both preflights. The host menu
+watch again failed with errno 28. Keep the two guest runs separate.
+
+On Linux all 19 import interruptions passed. The large WAL trial
+recovered each of three originals once. Three replacements remained
+blocked through restart and restoration of the originals. The 320,000-row
+active history retained 133,120,000 text bytes and the 259,747,840-byte
+database. Upload, download and restart scans took 13.676, 17.274 and
+11.914 seconds. Restart produced no repeated transfer.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `archives.sha256` | `9b5660cba1c03808f0dd598e503b8f9e94865890debaf77d55a6761e23e88674` |
+| `credit-comments-01/actual.json` | `f814d72ac97eb8583bd73dee36050de194f8a0ba394e9a6e5d2ba24a3b12d253` |
+| `host-helper-01/flatpak-upgrade-compiler.json` | `009616d007b6dbfa4c812767fb6e83776b0ee7f63b1afe6955a74b16d8ec4feb` |
+| `host-helper-01/immich-folder-watch-flatpak-upgrade` | `1ba53077a656ebc454f62e31e313af5dcd508bfbeebff9cf3d16ea3d7477293b` |
+| `flatpak-menu-repair-01/inputs.json` | `dba173105b91727cd51cce5dbf31b2037e9c5e5afc424178aef29235ba06e651` |
+| `large-interruption-01/evidence.sha256` | `48d4986abf584a477e8985d1bb4c59fab984095f653c50c4b810a66d29d08396` |
+| `large-interruption-01/verification.json` | `2e6c7af5adf57934ddeb07e39b185470ff323e53372771705a2095677d2bcde8` |
+| `histories-01/large.json` | `738d12bf236a30a92eb5171f54d88c2757cf8db0b52ff1d02f9afc91273c7db0` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

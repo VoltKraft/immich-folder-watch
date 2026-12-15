@@ -12,9 +12,10 @@ No extra DVD entries or command-line arguments are needed.
 ## First registration with changed YAML
 
 For `49418a6f`, `a83ecf87`, `edbe2024`, `f20c4f99`, `98a2b39f`,
-`00ef48f4`, `bb98cf11` and `37a79e77` in `FIRST_CHANGED_REVISIONS`, [the guest](fresh_guided.py)
-runs this comparison after uninstalling WPF and before the ordinary
-switch. Use the same [local guided repeat command](../../../windows-local/desktop-connection/README.md#repeat-the-import-after-wpf-transfers).
+`00ef48f4`, `bb98cf11`, `37a79e77` and `2d37d918` in `FIRST_CHANGED_REVISIONS`,
+[the guest](fresh_guided.py) runs this comparison after uninstalling WPF
+and before the ordinary switch. Use the same
+[local guided repeat command](../../../windows-local/desktop-connection/README.md#repeat-the-import-after-wpf-transfers).
 
 1. Retain the stopped WPF directory and use a private copy of its YAML
    and one-photo database. Import it from the first offer. With both

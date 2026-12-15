@@ -1,5 +1,24 @@
 # Private Rust candidate artifacts
 
+## Additional source credits at `2d37d918`
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49523445209)
+and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49523439254)
+passed at `2d37d9187c717f32d2100b5fd269165bedfc8515`. All [20 original archives](candidate-2d37d918.sha256)
+matched Actions. The x64 MSI ProductCode is `{EB6D4143-8137-52F6-89CD-08456A580CFF}`.
+Use the [original workspace](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49523451053)
+for the NTFS comparison. Its x64 archive has SHA-256
+`46413c79fc846829f42f25911de9752e47e5a7b8d2c2d5987a6d1d6e088bd508`.
+Retain [the previous pair](#flatpak-login-and-notifications-at-37a79e77) for upgrades.
+
+| Private package | SHA-256 |
+| --- | --- |
+| Windows x64 portable ZIP | `5bfeb40760cece0b20525effe3e867d336ec296eeb41624cab036bd49444df53` |
+| Windows x64 MSI 0.2.2269 | `87f3a0430a3b2a203011f21a6881c0fb4a68c696c7b21497780a5005502f8135` |
+| Windows ARM64 MSI 0.2.2269 (experimental) | `1aa78c4f3c3b395b74a066850b54eb95a3ba3cd6ab9187c6a3bc683dc52072c7` |
+| Linux x64 Flatpak | `b99551aa7f256652439177cce97d0bfbb7717364c05ecca941d6133fb527f2d8` |
+| Linux ARM64 Flatpak (experimental) | `b158de8ef0f06a312de9fbc810ffde9619721c63e7959085f68abf3021ec4983` |
+
 ## Flatpak login and notifications at `37a79e77`
 
 The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49513191776)

@@ -1,6 +1,11 @@
 # Private x64 candidate checks
 
-Use [the four packages at `37a79e77`](candidate-artifacts.md#flatpak-login-and-notifications-at-37a79e77).
+Use [the four packages at `2d37d918`](candidate-artifacts.md#additional-source-credits-at-2d37d918).
+The [four notice comparisons](../status.md#private-packages-at-2d37d918)
+include eight new comment ranges. Check the installed copies, private MSI
+upgrades, graphical login and native transfers on the current packages.
+
+Retain [the four packages at `37a79e77`](candidate-artifacts.md#flatpak-login-and-notifications-at-37a79e77) as controls.
 The [installed login and notification repeats](../status.md#installed-login-and-notifications-at-37a79e77)
 passed. The [live menu and repair](../status.md#live-gnome-menu-and-installed-folder-history-at-37a79e77)
 and [GDM login cycle](../status.md#gnome-login-across-two-gdm-sessions-at-37a79e77)
@@ -611,10 +616,10 @@ Keep MSI administration in the disposable VM.
 ### Repeat the private MSI upgrade
 
 Run this additional check on a fresh VM. Keep the 0.1.4 compatibility
-trial above separate. Extract the [0.2.2255 control](candidate-artifacts.md#desktop-platform-services-at-bb98cf11)
-and [0.2.2264 candidate](candidate-artifacts.md#flatpak-login-and-notifications-at-37a79e77)
+trial above separate. Extract the [0.2.2264 control](candidate-artifacts.md#flatpak-login-and-notifications-at-37a79e77)
+and [0.2.2269 candidate](candidate-artifacts.md#additional-source-credits-at-2d37d918)
 into separate directories. Verify both archive and package digests.
-Set `old` and `new` to those directories. Use the 0.2.2264 portable
+Set `old` and `new` to those directories. Use the 0.2.2269 portable
 ZIP and `windows-package.json` as in step 2. The earlier 0.2.1870 to
 0.2.1877 comparison belongs to the [cloud controls](candidate-artifacts.md#private-cloud-test-copies).
 

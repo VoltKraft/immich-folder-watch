@@ -19,8 +19,8 @@ establish that the Rust release package built successfully.
 
 | Experimental target | Required build | Rust release evidence |
 | --- | --- | --- |
-| Windows ARM64 | ARM64 MSI | [Private build](candidate-artifacts.md#flatpak-login-and-notifications-at-37a79e77) passed at `37a79e77` |
-| Linux ARM64 | aarch64 Flatpak | [Private build](candidate-artifacts.md#flatpak-login-and-notifications-at-37a79e77) passed at `37a79e77` |
+| Windows ARM64 | ARM64 MSI | [Private build](candidate-artifacts.md#additional-source-credits-at-2d37d918) passed at `2d37d918` |
+| Linux ARM64 | aarch64 Flatpak | [Private build](candidate-artifacts.md#additional-source-credits-at-2d37d918) passed at `2d37d918` |
 
 Keep ARM64 test failures, unavailable environments and untested behavior
 visible as diagnostics. They do not block release on their own. Never
@@ -29,6 +29,12 @@ native acceptance. The [Windows ARM64 observations](#deferred-windows-arm64-test
 remain available for follow-up.
 
 ## Candidate build evidence
+
+At `2d37d918`, [all four package builds](candidate-artifacts.md#additional-source-credits-at-2d37d918)
+and both hosted GNOME runs passed. The [four portable notice archives](../status.md#private-packages-at-2d37d918)
+match the eight additional source credits. The current MSI is 0.2.2269.
+Complete x64 runtime checks and the installed comparisons. Linux CodeQL
+failed and 271 Cargo conclusions remain open.
 
 At `37a79e77`, [all four builds and both hosted GNOME runs](../status.md#private-packages-at-37a79e77)
 passed. The [installed Flatpak trials](../status.md#installed-login-and-notifications-at-37a79e77)

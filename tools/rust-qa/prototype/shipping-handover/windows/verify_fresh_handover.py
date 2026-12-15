@@ -397,6 +397,7 @@ def verify_retained_profiles(report, repeat):
 
 
 FIRST_LOGIN_REVISIONS = {
+    '2d37d9187c717f32d2100b5fd269165bedfc8515',
     '37a79e7706d19b9ec4c5e167e1f9dca2fa01c917',
     'bb98cf11ca2b64e9f710f77fe8d7f1dbee013170',
     '00ef48f4fca976135323ff8f360a69aab3244cb1',
