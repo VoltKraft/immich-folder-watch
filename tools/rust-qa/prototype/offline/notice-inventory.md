@@ -111,7 +111,8 @@ grant open for review.
   four targets. The verifier reports this on standard error and keeps
   the historical JSON unchanged. The two Linux targets must still
   contain the 16 bytes at offset 3600.
-* For inventory `41bda19222f6e779b8d2652201bd6423debfef50db18ec93a1e20f296b16c187`,
+* For inventories `41bda19222f6e779b8d2652201bd6423debfef50db18ec93a1e20f296b16c187`
+  and `1fa82a8a66869ec52d0fe7e22b4ee4dec18452fcfd5673754fa7911562626489`,
   each Linux package must retain both README ranges. Check the original
   128 bytes at offset 3471 against the single member under
   `source-notices/` and its Cargo owner. The Windows builds omit the
@@ -119,7 +120,9 @@ grant open for review.
   `zbusAcknowledgement`. The two Linux targets must report
   `packaged: true`, the two Windows targets `packaged: false`.
 
-The separate index of source comments stays unchanged. Use the
+The second inventory adds [eight source comments](../../../../docs/rust/rw02-combined-notices.md#references-outside-readme-license-sections).
+Recheck the original crate and file digests, offsets, owners and installed
+bytes. Both inventories require the original half REUSE file. Use the
 [Cargo review ledger](cargo-review-ledger.md) for per-program evidence.
 
 The [earlier review](../../../../docs/rust/notices-review-8eb2be54.md)

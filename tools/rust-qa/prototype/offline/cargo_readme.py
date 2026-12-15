@@ -1,4 +1,4 @@
-"""Recheck the 16 dual-declared crates with a single README range. No SPDX decisions."""
+"""Recheck 16 dual-declared crates, their README licenses and reviewed comments."""
 import argparse
 from collections import Counter
 import json
@@ -20,6 +20,7 @@ finally:
 
 BASE = cargo_history.CANDIDATE
 ROWS = '16aeecb0bf227d3318e866444263ae9df2fa19d6309eacf90b4d2e4dee464123'
+COMMENT_ROWS = 'c6ee835e60326793d0ee3af1001dc26dba952e2eb9ad64de773370b8a9dd57a4'
 ROLES = 'e11242c98dd3e3f20031a5374516d8618028ac80d01d577b5cb4e6df80478cc4'
 CITATIONS = 'cdc491c0bd804417f8dac35e801c3e0183128afa6a03f37e892582137d767735'
 SEPARATE = {'atomic-waker v1.1.2', 'parking v2.2.1', 'itoa v1.0.19', 'zmij v1.0.23'}
@@ -42,14 +43,16 @@ def canonical(value):
     return json.dumps(value, sort_keys=True, separators=(',', ':')).encode()
 
 
-def selection(variants, review):
+def selection(variants, review, credits=None):
     """Match only the supplying crate's MIT file. A supplement can have identical bytes."""
     previous = cargo_history.source_decisions(cargo_history.REVIEW.read_text(encoding='utf-8'))
     selected = {}
     for row in variants:
         key = row['cargo']
         direct = 'crates/' + key.replace(' v', '-') + '/LICENSE-MIT'
-        if (key not in previous and row['selected'] == 'MIT' and row['ranges'] == 1
+        comments = (credits or {}).get(key, {}).get('files', {})
+        expected = 1 + sum(len(spec['ranges']) for spec in comments.values())
+        if (key not in previous and row['selected'] == 'MIT' and row['ranges'] == expected
                 and review[key]['notices'].get(direct) == SHARED_MIT):
             require(key not in selected, 'Unexpected additional manifest variant for ' + key)
             selected[key] = row
@@ -57,9 +60,10 @@ def selection(variants, review):
     return {key: selected[key] for key in sorted(selected.keys() - SEPARATE)}
 
 
-def verify_scope(rows):
+def verify_scope(rows, credits=None):
     pins = ''.join(key + '  ' + row['manifestRowSha256'] + '\n' for key, row in sorted(rows.items()))
-    require(len(rows) == 16 and sha(pins.encode()) == ROWS, 'Changed source group or manifest rows')
+    expected = COMMENT_ROWS if credits else ROWS
+    require(len(rows) == 16 and sha(pins.encode()) == expected, 'Changed source group or manifest rows')
     require(sha(canonical({key: row['units'] for key, row in rows.items()})) == ROLES,
             'Changed compiler programs, target scope, features or unit kinds')
 
@@ -99,13 +103,17 @@ def references(key, files):
     return result
 
 
-def inspect(key, files, row, review, catalog):
+def inspect(key, files, row, review, catalog, credit=None):
     """Compare every original file to the unmodified compiler tree and rerun attribution matching."""
     hashes = file_hashes(files, review['compilerTree'], row['archiveSha256'])
     manifests = declarations(key, files, row['declared'])
     require(row['conclusion'] == review['conclusion'] == UNKNOWN and row['selected'] == review['selected'] == 'MIT'
             and not review['grants'], 'Changed package evidence for ' + key)
     checks, texts, paths = {}, {}, {}
+    pending = {}
+    if credit:
+        require(credit['archiveSha256'] == row['archiveSha256'], 'Different credited archive for ' + key)
+        pending = dict(credit['files'])
     for path, data in files.items():
         data.decode('utf-8')
         require(b'\0' not in data, 'Unexpected binary member in ' + key)
@@ -119,19 +127,22 @@ def inspect(key, files, row, review, catalog):
             paths[path] = reference
             texts['crates/' + key.replace(' v', '-') + '/' + path] = data
         else:
-            native.source_notices.note_source(checks, path, data)
-    require(len(paths) == 2 and list(checks) == ['README.md']
-            and review['files'] == {'README.md': dict(checks['README.md'], observedSpdxLines=[])},
+            native.source_notices.note_source(checks, path, data, pending.pop(path, None))
+    require(not pending and len(paths) == 2 and 'README.md' in checks
+            and len(checks['README.md']['ranges']) == 1
+            and sum(len(spec['ranges']) for spec in checks.values()) == row['ranges']
+            and review['files'] == {p: dict(spec, observedSpdxLines=[]) for p, spec in checks.items()},
             'Review changed source attribution for ' + key)
-    texts.update(native.source_notices.excerpt_members(checks['README.md'], files['README.md']))
-    require(len(texts) == 3 and review['notices'] == {p: sha(b) for p, b in texts.items()},
+    for path, spec in checks.items():
+        texts.update(native.source_notices.excerpt_members(spec, files[path]))
+    require(len(texts) == 2 + row['ranges'] and review['notices'] == {p: sha(b) for p, b in texts.items()},
             'Different direct notices or README excerpt for ' + key)
     return dict(manifests=manifests, sourceFiles=hashes, references=paths, notices=review['notices'],
                 compilerTree=review['compilerTree'], readme=checks['README.md']['ranges'][0],
                 otherSources=references(key, files), **row), texts
 
 
-def originals(source, rows, review, catalog):
+def originals(source, rows, review, catalog, credits=None):
     wanted = {k.replace(' v', '-')+'.crate': k for k in rows}
     records, notices, blocks = {}, {}, {}
     with tarfile.open(source, 'r:') as kit:
@@ -144,7 +155,7 @@ def originals(source, rows, review, catalog):
             data = kit.extractfile(member).read()
             require(sha(data) == rows[key]['archiveSha256'], 'Different original crate ' + key)
             files = native.unpack(data, name.removesuffix('.crate'))
-            record, notices[key] = inspect(key, files, rows[key], review[key], catalog)
+            record, notices[key] = inspect(key, files, rows[key], review[key], catalog, (credits or {}).get(key))
             record['archiveMember'] = member.name
             records[key] = record
             for item in record['otherSources']:
@@ -157,7 +168,7 @@ def originals(source, rows, review, catalog):
 
 
 def compare(target, payload, rows, texts, blocks):
-    """Check all three members per applicable key, then search the whole ZIP for other source citations."""
+    """Check every applicable member, then search the whole ZIP for other source citations."""
     count = 0
     for key, row in rows.items():
         if target in row['units']:
@@ -175,8 +186,11 @@ def verify(verified, worksheet, revision, digest):
     require(sha(raw) == digest, 'Different worksheet SHA-256')
     review = json.loads(raw, object_pairs_hook=ledger.excerpts.unique)['fileReview']
     evidence, _ = ledger.collect(verified, worksheet, revision, digest)
-    rows = selection(evidence['variants'], review)
-    verify_scope(rows)
+    index = ledger.notices.reviewed_credits(revision)
+    credits = {key: index[key] for key in EXTRA if key in index}
+    require(not credits or credits.keys() == EXTRA.keys(), 'Incomplete set of reviewed comments')
+    rows = selection(evidence['variants'], review, credits)
+    verify_scope(rows, credits)
     locks = {}
     for role, path in LOCKS.items():
         data = native.git('cat-file', 'blob', revision + ':' + path)
@@ -187,7 +201,7 @@ def verify(verified, worksheet, revision, digest):
         locks[path] = sha(data)
     archive, used = ledger.notices.originals(verified, revision)
     source = ledger.notices.source_tar(archive('windows-x64-sources'))
-    records, texts, blocks = originals(source, rows, review, refs.references(revision))
+    records, texts, blocks = originals(source, rows, review, refs.references(revision), credits)
     comparisons = {}
     for arch, machine in (('x64', 'x86_64'), ('arm64', 'aarch64')):
         for platform, reader in (('linux', ledger.cargo.linux), ('windows', ledger.cargo.windows)):
@@ -203,7 +217,7 @@ def verify(verified, worksheet, revision, digest):
                   distinctOtherSources=len(blocks), byProgram=Counter(
                       '+'.join(sorted(roles)) for r in records.values() for roles in r['units'].values()))
     return dict(revision=revision, worksheetSha256=digest, archives=used, targets=evidence['targets'],
-                lockfiles=locks, manifestRowsSha256=ROWS, compilerRolesSha256=ROLES,
+                lockfiles=locks, manifestRowsSha256=COMMENT_ROWS if credits else ROWS, compilerRolesSha256=ROLES,
                 counts=counts, sources=records, comparisons=comparisons)
 
 

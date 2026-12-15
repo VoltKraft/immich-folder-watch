@@ -140,9 +140,9 @@ CREDITS = 'tools/rust-qa/combined-profile/source-credits.json'
 HALF = 'half v2.7.1'
 HALF_ARCHIVE = '6ea2d84b969582b4b1864a92dc5d27cd2b77b622a8d79306834f1be5ba20d84b'
 HALF_DEP5 = 'd3824f88d34cd8a6eb4b015e7cd209eb0a06e159501bc5760c7b0e465cbb7ec4'
-REUSE_REVIEW = 'ef213dc2147ed2ebce253d1d361405eab7300276ca927eea082a01a6dcef0685'
-LINUX_CREDITS = {'async-process v2.5.0', 'calloop v0.14.5', 'event-listener-strategy v0.5.4',
-                 'petgraph v0.8.3', 'polling v3.11.0', 'rustix v0.38.44', 'rustix v1.1.6',
+LINUX_CREDITS = {'async-process v2.5.0', 'calloop v0.14.5', 'event-listener v5.4.2',
+                 'event-listener-strategy v0.5.4', 'petgraph v0.8.3', 'polling v3.11.0',
+                 'rustix v0.38.44', 'rustix v1.1.6', 'thiserror v1.0.69',
                  'wl-clipboard-rs v0.9.5', 'x11rb v0.13.2', 'x11rb-protocol v0.13.2'}
 
 
@@ -169,7 +169,10 @@ ZBUS_CRATE = '6998de05217a084b7578728a9443d04ea4cd80f2a0839b8d78770b76ccd45863'
 ZBUS_README = '21ef5a9e6e9381577ae6308268332b9cdaf8350fa9ac1b606f23b63622f134b1'
 ZBUS_CREDIT = dict(start=3471, bytes=128, sha256='4d14bbd93697a0ce05dc70fe45e4e9e7a6b53ef1d7550c8c902a056648655873')
 ZBUS_TERMS = dict(start=3600, bytes=16, sha256='579f07a4267021af0812b4c5cd898ed6cf2cd36d826aef049341a7a09240eeaf')
-ZBUS_REVIEW = '41bda19222f6e779b8d2652201bd6423debfef50db18ec93a1e20f296b16c187'
+ZBUS_REVIEWS = {
+    '41bda19222f6e779b8d2652201bd6423debfef50db18ec93a1e20f296b16c187',
+    '1fa82a8a66869ec52d0fe7e22b4ee4dec18452fcfd5673754fa7911562626489',
+}
 # The six reviewed profiles from the introduction of the separate Fiat AUTHORS file through 01d41985.
 BEFORE_ZBUS = {
     '8d35781a2bc409ae32a92d266cb343ac69d78a7a382f16a916a345f3ce986f45',
@@ -185,8 +188,8 @@ def zbus_required(revision):
     """Choose from the candidate's reviewed inventory, never from the observed notice bytes."""
     path = 'tools/rust-qa/combined-profile/review.json'
     profile = json.loads(fiat.provenance.git('cat-file', 'blob', revision + ':' + path))['inventorySha256']
-    require(profile == ZBUS_REVIEW or profile in BEFORE_ZBUS, 'Review changed zbus-lockstep coverage')
-    return profile == ZBUS_REVIEW
+    require(profile in ZBUS_REVIEWS or profile in BEFORE_ZBUS, 'Review changed zbus-lockstep coverage')
+    return profile in ZBUS_REVIEWS
 
 
 def zbus_original(source):
@@ -242,7 +245,7 @@ def check_reuse(packages, notices):
 def original_inputs(source, credits):
     """Read ring and the credited comments directly from the authenticated source kit."""
     keys = credits.keys() | {RING}
-    if credit_digest(credits) == REUSE_REVIEW:
+    if credit_digest(credits) in fiat.provenance.REUSE_CREDIT_REVIEWS:
         keys.add(HALF)
     wanted = {key.replace(' v', '-') + '.crate': key for key in keys}
     found, excerpts = set(), {}
@@ -442,7 +445,7 @@ def inspect(raw, platform, revision, target, files, credits, excerpts, zbus):
         summary['zbusAcknowledgement'] = acknowledgement
     if credits:
         summary['sourceCredits'] = check_credits(credits, excerpts, manifest['packages'], notices, platform)
-        if summary['sourceCredits']['inventorySha256'] == REUSE_REVIEW:
+        if summary['sourceCredits']['inventorySha256'] in fiat.provenance.REUSE_CREDIT_REVIEWS:
             summary['halfDep5Sha256'] = check_reuse(manifest['packages'], notices)
     return summary, (rows, manifest['notices'])
 

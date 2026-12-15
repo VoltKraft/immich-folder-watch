@@ -14674,6 +14674,68 @@ guest must still reproduce the programs, including the starter.
 | `windows-reference-01/windows-images.json` | `b684bfd40b437907305975ea3cb619a9168122444976b8b7da85f9ada01143e0` |
 | `windows-reference-01/evidence.sha256` | `3cf91c69d6477972dceeff044d20c311764518854b75cae9ab8817bcdced35fb` |
 
+### Linux power loss at 37a79e77
+
+Two disposable 1,536 MiB guests used fresh overlays on the verified
+Noble image. Before each launch a direct read matched the original
+image SHA-256, the image had no backing file and its structural check
+reported no errors. Separate ext4 volumes held registration and profile
+data. The first run interrupted an acknowledged import and an acknowledged
+transfer. The second stopped the guest after the receiver accepted the
+original and before the worker received its reply. Both recovered two
+transfer entries and one account clock. The next scan found two unchanged
+files, no errors and no repeated upload. Both refused a second handover.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `powercut-ack-01/import-powercut-zy0z7gi1/result.json` | `dcce174c46d79fc415fa2754e194e85e06d1136d0cb4cfb0bf25af5d78639273` |
+| `powercut-lost-01/import-powercut-jau4h7t_/result.json` | `cf08f02869b2f02903235022dc226e061fbc1545a1b1f39a6114003642e6eb98` |
+
+### Linux folders and transfer comparisons at 37a79e77
+
+The extracted worker passed all 106 comparisons in 19 groups. The
+original Actions archive, portable tarball and installed files matched.
+All 874 evidence files were checked again. The comparisons included
+100,001 local photos, removal of photo 257, 512 and 513 album folders,
+five indexed moves and conflicts, both upload orders, nine watch tests,
+26 donor changes and 20 deletion marks. Both ordinary and WAL imports
+passed in both startup orders.
+
+After 28 imports the next paths required 65,571 bytes against a
+65,536-byte limit. Refusal left no staging directory. The shorter
+replacement succeeded. The prior receipt length varied with the IDs
+(64,202 bytes here and 64,205 in the control). The old negative control
+again left an oversized stage.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `large-folders-01/summary.json` | `b9ab6781d50af584f2ae51627ca6b4d5f4f66bcbc15f524243125a2f5c64cc6b` |
+| `large-folders-01/report.json` | `22c85a7b8588a6c7c02c09b3f184305fef272aacd4c14d725cfe63af01db87fe` |
+| `large-folders-01/evidence.sha256` | `d9f6c30182f922c4078e2bf25ca372b9cf1a92cbe22deb7604dc00e5e557248e` |
+
+### Source credits after 37a79e77
+
+The [eight reviewed comments](rust/rw02-combined-notices.md#references-outside-readme-license-sections)
+cover five source files. The combined and ordinary inventories reproduced
+offline from the original archives. The new combined fingerprint is
+`1fa82a8a66869ec52d0fe7e22b4ee4dec18452fcfd5673754fa7911562626489`.
+The original four-target file reports at `37a79e77`, `01d41985`,
+`1782c07f` and `982ec3a9` reproduced byte for byte. The original
+sixteen-package README comparison at `37a79e77` also matched. The
+projected rows add six distinct texts across the four targets. The
+technical review passed 137 tests. Compare the next actual packages
+and installed copies before accepting those changes. The twelve original
+locations include a format citation and three repeated README references.
+The 271 open Cargo conclusions have not changed.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `source-credits-01/evidence.sha256` | `a923248c58ce50e24a2e5cfc0e9ec7fab3a0189fe46c796d69f5c9ef00ad7902` |
+| `source-credits-01/locations.json` | `b02840a5189c59a82769d081245124c7d7da3d1b25113cb29bc595d1b5b47919` |
+| `source-credits-01/summary.json` | `a5f1c66f0b29011fdabd21f3668d8bd8fcd356e7afed974000ef158c03ff19cf` |
+| `comments-01/control.json` | `e8bef380be547b068f3e2d85f549591cdf795f20263502093f15e5e3b6b1505e` |
+| `comments-01/projection.json` | `16d96bb97958c90a306bc1cb4681cae577a56cd7bc38ce655cebaa061d240436` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

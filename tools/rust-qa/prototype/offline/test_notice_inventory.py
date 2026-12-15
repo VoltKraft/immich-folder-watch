@@ -14,10 +14,17 @@ import notice_inventory as audit
 class NoticeTests(unittest.TestCase):
     def test_zbus_profile_is_selected_by_commit_and_unknown_inventory_is_refused(self):
         revision = 'a' * 40
+        folder = (audit.fonts.ROOT/audit.CREDITS).parent
+        current = json.loads((folder/'review.json').read_bytes())['inventorySha256']
+        self.assertEqual(json.loads((folder/'ordinary/profile.json').read_bytes())['priorInventorySha256'], current)
+        prior = '41bda19222f6e779b8d2652201bd6423debfef50db18ec93a1e20f296b16c187'
+        self.assertNotEqual(prior, current)
+        self.assertEqual(audit.ZBUS_REVIEWS, {prior, current})
+        self.assertTrue(audit.ZBUS_REVIEWS.isdisjoint(audit.BEFORE_ZBUS))
         with patch.object(audit.fiat.provenance, 'git') as git:
-            for digest in audit.BEFORE_ZBUS | {audit.ZBUS_REVIEW}:
+            for digest in audit.BEFORE_ZBUS | audit.ZBUS_REVIEWS:
                 git.return_value = json.dumps(dict(inventorySha256=digest)).encode()
-                self.assertEqual(audit.zbus_required(revision), digest == audit.ZBUS_REVIEW)
+                self.assertEqual(audit.zbus_required(revision), digest in audit.ZBUS_REVIEWS)
                 self.assertEqual(git.call_args.args[-1], revision + ':tools/rust-qa/combined-profile/review.json')
             git.return_value = b'{"inventorySha256":"unknown"}'
             with self.assertRaisesRegex(ValueError, 'coverage'):
@@ -360,10 +367,37 @@ class SourceCreditTests(unittest.TestCase):
             git.side_effect = [entry, data]
             credits = audit.reviewed_credits(revision)
             self.assertEqual(git.call_args.args[0][-1], revision + ':' + audit.CREDITS)
-        self.assertEqual((len(credits), len(credits.keys() & audit.LINUX_CREDITS)), (40, 10))
-        files = [source for owner in credits.values() for source in owner['files'].values()]
-        spans = [span for source in files for span in source['ranges']]
-        self.assertEqual((len(files), len(spans), len({s['sha256'] for s in spans})), (81, 96, 63))
+
+        def counts(keys):
+            files = [source for key in keys for source in credits[key]['files'].values()]
+            spans = [span for source in files for span in source['ranges']]
+            return len(keys), len(files), len(spans), len({s['sha256'] for s in spans})
+
+        self.assertEqual(counts(credits.keys()), (45, 86, 104, 69))
+        self.assertEqual(counts(credits.keys() - audit.LINUX_CREDITS), (33, 72, 85, 57))
+
+    def test_eight_additional_comments_preserve_prior_credits_and_reuse_checks(self):
+        credits = json.loads((audit.fonts.ROOT/audit.CREDITS).read_bytes())
+        expected = {
+            'displaydoc v0.2.7': ('src/lib.rs', [(3918, 431)]),
+            'event-listener v5.4.2': ('src/lib.rs', [(39, 92), (355, 83)]),
+            'proc-macro2 v1.0.107': ('src/rustc_literal_escaper.rs', [(0, 106)]),
+            'thiserror v1.0.69': ('tests/test_expr.rs', [(142, 147), (1139, 31)]),
+            'thiserror v2.0.21': ('tests/test_expr.rs', [(166, 147), (1163, 31)]),
+        }
+        self.assertEqual(expected.keys() & audit.LINUX_CREDITS, {'event-listener v5.4.2', 'thiserror v1.0.69'})
+        self.assertIn(audit.credit_digest(credits), audit.fiat.provenance.REUSE_CREDIT_REVIEWS)
+        texts = {}
+        for key, (path, offsets) in expected.items():
+            files = credits.pop(key)['files']
+            self.assertEqual(set(files), {path})
+            ranges = files[path]['ranges']
+            self.assertEqual([(r['start'], r['bytes']) for r in ranges], offsets)
+            texts[key] = [r['sha256'] for r in ranges]
+        self.assertEqual(texts['thiserror v1.0.69'], texts['thiserror v2.0.21'])
+        prior = 'ef213dc2147ed2ebce253d1d361405eab7300276ca927eea082a01a6dcef0685'
+        self.assertEqual(audit.credit_digest(credits), prior)
+        self.assertIn(prior, audit.fiat.provenance.REUSE_CREDIT_REVIEWS)
 
     def test_ranges_are_recovered_from_each_original_crate_even_without_file_review(self):
         ring = FileReviewTests.archive([('ring-0.17.14/build.rs', b'build recipe')])

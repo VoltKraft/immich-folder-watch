@@ -130,6 +130,38 @@ are identical. Separate paths preserve each manifest owner's attribution.
 The [comparison](cargo-notice-review-e1b3b728.md#three-adaptations-with-a-shared-permission-text)
 explains the limits on identifying a particular donor version.
 
+## References outside README license sections
+
+The [sixteen-package review](cargo-notice-review-bb98cf11.md#references-outside-the-license-sections)
+identified twelve references at ten distinct byte sequences. The four
+notice archives at `37a79e77` still lacked all ten. The next
+[source credit index](../../tools/rust-qa/combined-profile/source-credits.json)
+adds eight comment ranges to five files. Offsets start at zero and
+lengths include the final LF. The archive, file and excerpt digests
+must all match.
+
+| Crate | Original file | Offset + length | Scope |
+| --- | --- | --- | --- |
+| proc-macro2 1.0.107 | src/rustc_literal_escaper.rs | 0 + 106 | Vendored module attribution. Its custom compilation condition needs separate review. |
+| thiserror 1.0.69 | tests/test_expr.rs | 142 + 147, 1139 + 31 | rcc and Rustup test examples, Linux only |
+| thiserror 2.0.21 | tests/test_expr.rs | 166 + 147, 1163 + 31 | Same two texts, different offsets, all targets |
+| displaydoc 0.2.7 | src/lib.rs | 3918 + 431 | Autoref specialization reference, all targets |
+| event-listener 5.4.2 | src/lib.rs | 39 + 92, 355 + 83 | Two eventcount comparisons, Linux only |
+
+The last three documentation comments contain the corresponding README
+lines after the `//! ` prefix. Keep one copy of each text and retain
+the original README locations in the comparison. The twelfth reference
+is a changelog format citation in displaydoc's `CHANGELOG.md` at 82 + 81.
+It remains outside the source comment index. None of these comparisons
+establishes which code was linked or resolves an SPDX conclusion.
+
+With the new inventory, [the reader](../../tools/rust-qa/prototype/offline/cargo_readme.py)
+expects 56 notice occurrences for these sixteen keys on each Linux target
+and 22 on each Windows target. The two thiserror versions on Linux share
+two physical members. Check every owner, the six new Linux members
+(890 bytes) and the four new Windows members (715 bytes) in the actual
+archives. The original profiles retain their 48 and 18 occurrences.
+
 ## REUSE metadata and additional author comments
 
 The four packages at `1782c07f` contained both license files for

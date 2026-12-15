@@ -35,6 +35,40 @@ def sample():
 
 
 class SourceReview(unittest.TestCase):
+    def test_require_both_indexed_comments_and_the_original_readme(self):
+        files, row, review, catalog = sample()
+        comments = [b'// First reference\n', b'// Second reference\n']
+        path = 'src/lib.rs'
+        files[path] = b''.join(comments) + files[path]
+        tree = review['compilerTree']
+        tree['compilerTreeSha256'] = reader.sha(reader.canonical(
+            {name: reader.sha(data) for name, data in files.items()}) + b'\n')
+        spans = []
+        for text in comments:
+            digest = reader.sha(text)
+            spans.append(dict(start=files[path].index(text), bytes=len(text), sha256=digest))
+            review['notices']['source-notices/' + digest + '.txt'] = digest
+        spec = dict(sha256=reader.sha(files[path]), ranges=spans)
+        review['files'][path] = dict(spec, observedSpdxLines=[])
+        credit = dict(archiveSha256=ARCHIVE, files={path: spec})
+        row['ranges'] = 3
+        with patch.object(reader, 'SEPARATE', set()), patch.object(reader, 'SHARED_MIT', reader.sha(b'mit')):
+            self.assertEqual(reader.selection([row], {KEY: review}), {})
+            selected = reader.selection([row], {KEY: review}, {KEY: credit})
+            self.assertEqual(list(selected), [KEY])
+        record, texts = reader.inspect(KEY, files, row, review, catalog, credit)
+        self.assertEqual(record['readme'], review['files']['README.md']['ranges'][0])
+        self.assertEqual(len(texts), 5)
+        for text in comments:
+            self.assertIn(text, texts.values())
+        for changed in (None, dict(credit, archiveSha256='b'*64), dict(credit, files={'absent.rs': spec}),
+                        dict(credit, files={path: dict(spec, ranges=spans[:1])})):
+            with self.assertRaises(ValueError):
+                reader.inspect(KEY, files, row, review, catalog, changed)
+        with self.assertRaisesRegex(ValueError, 'packaged bytes'):
+            reader.compare(TARGET, {k: v for k, v in texts.items() if v != comments[-1]},
+                           {KEY: row}, {KEY: texts}, {})
+
     def test_require_the_crates_own_mit_file(self):
         files, row, review, catalog = sample()
         with patch.object(reader, 'SEPARATE', set()), patch.object(reader, 'SHARED_MIT', reader.sha(b'mit')):
@@ -81,6 +115,8 @@ class SourceReview(unittest.TestCase):
         roles = reader.canonical({key: r['units'] for key, r in rows.items()})
         with patch.object(reader, 'ROWS', reader.sha(pins.encode())), patch.object(reader, 'ROLES', reader.sha(roles)):
             reader.verify_scope(rows)
+            with self.assertRaisesRegex(ValueError, 'manifest rows'):
+                reader.verify_scope(rows, {KEY: {}})
             rows['1']['units'][TARGET]['worker'].append(17)
             with self.assertRaisesRegex(ValueError, 'compiler programs'):
                 reader.verify_scope(rows)

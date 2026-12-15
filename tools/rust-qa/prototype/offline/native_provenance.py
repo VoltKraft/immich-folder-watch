@@ -253,9 +253,13 @@ def git(*args):
                                             GIT_CONFIG_GLOBAL='/dev/null', GIT_CONFIG_NOSYSTEM='1'))
 
 
-CREDIT_REVIEWS = {
-    'e443138a7b7483f9846fc7e5245df0bebc0407ef9806e1cf289f88e83da47644',
+# These comment inventories also require the original half REUSE declaration.
+REUSE_CREDIT_REVIEWS = {
     'ef213dc2147ed2ebce253d1d361405eab7300276ca927eea082a01a6dcef0685',
+    '61631f581c9685c51dbfb3d26d8b6dad30ebde33fdc8ea6ea04e7d26d5ee7bb5',
+}
+CREDIT_REVIEWS = REUSE_CREDIT_REVIEWS | {
+    'e443138a7b7483f9846fc7e5245df0bebc0407ef9806e1cf289f88e83da47644',
 }
 
 
