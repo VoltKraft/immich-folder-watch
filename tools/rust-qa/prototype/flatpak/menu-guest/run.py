@@ -1,0 +1,407 @@
+"""Reproduce the live GNOME grid check inside a fresh, NIC-less x64 cloud guest."""
+import argparse
+import ctypes
+from datetime import datetime, timedelta
+import re
+import threading
+from contextlib import ExitStack
+import importlib.util
+import json
+import os
+from pathlib import Path
+import platform
+import pwd
+import runpy
+import shutil
+import socket
+import subprocess
+import sys
+import tempfile
+import uuid
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import fedora
+import relay
+from media import HERE, QA, ROOT, CHECKS, REVISION, BUNDLE, BUILD, MEDIA, XKB, check_launchers, desktop_inputs, require, sha, verify_medium, entries
+
+FEDORA = MEDIA.parent/"fedora-cloud"
+SLOT = runpy.run_path(str(QA / "windows-local/guest_slot.py"))
+INPUTS = CHECKS / "flatpak-menu-repair-01/inputs.json"
+INPUT_SHA = "cc55d16ed83a042c0b39756ef91c714c36bf20fa0e24bd3153472e295dd440a5"
+DRIVERS = """performance/linux.py performance/session.py performance/x11.py performance/observations.py
+portal-dialog/flatpak_fixture.py portal-dialog/runtime_pin.py prototype/flatpak/gnome_trial.py
+prototype/flatpak/menu_grid.js prototype/flatpak/menu_repair.py prototype/worker_flow.py
+prototype/gnome_desktop.py prototype/sync_flow.py prototype/immich_server.py
+prototype/first_profile_start.py prototype/gnome_named_mirror.py""".split()
+
+
+def source(name):
+    return subprocess.check_output(["git", "show", f"{REVISION}:tools/rust-qa/{name}"], cwd=ROOT)
+
+
+def compile_keymaps(directory, library):
+    class Names(ctypes.Structure):
+        _fields_ = [(name, ctypes.c_char_p) for name in ("rules", "model", "layout", "variant", "options")]
+
+    lib = ctypes.CDLL(str(library))
+    ptr = ctypes.c_void_p
+    lib.xkb_context_new.argtypes = [ctypes.c_int]
+    lib.xkb_context_new.restype = ptr
+    lib.xkb_context_include_path_append.argtypes = [ptr, ctypes.c_char_p]
+    lib.xkb_keymap_new_from_names.argtypes = [ptr, ctypes.POINTER(Names), ctypes.c_int]
+    lib.xkb_keymap_new_from_names.restype = ptr
+    for unref in (lib.xkb_context_unref, lib.xkb_keymap_unref):
+        unref.argtypes = [ptr]
+        unref.restype = None
+    # XKB_CONTEXT_NO_DEFAULT_INCLUDES | XKB_CONTEXT_NO_ENVIRONMENT_NAMES
+    context = lib.xkb_context_new(1 | 2)
+    require(context, "Cannot create isolated XKB context")
+    try:
+        require(lib.xkb_context_include_path_append(context, os.fsencode(directory)), "Missing XKB root")
+        for model in (b"pc105", b"pc105+inet"):
+            for layout in (b"us", b"de"):
+                names = Names(b"evdev", model, layout, b"", b"")
+                keymap = lib.xkb_keymap_new_from_names(context, ctypes.byref(names), 0)
+                require(keymap, f"Cannot compile guest evdev keymap for {model} {layout}")
+                lib.xkb_keymap_unref(keymap)
+    finally:
+        lib.xkb_context_unref(context)
+
+
+def verify_desktop(directory):
+    files = json.loads((MEDIA/"rpm.json").read_bytes())["files"]
+    desktop_inputs(files)
+    check_launchers(directory)
+    library = Path("/usr/lib64/libxkbcommon.so.0").resolve(strict=True)
+    require(sha(library) == files[str(library)][1], "Different local XKB implementation")
+    xkb = directory/XKB[1:]
+    require((directory/"usr/share/X11/xkb").resolve(strict=True) == xkb, "Unresolved XKB link")
+    for path in entries(xkb):
+        require(path.resolve(strict=True).is_relative_to(xkb), "External XKB input")
+    compile_keymaps(xkb, library)
+
+
+def verify_inputs(media_hash, consume=None):
+    require(MEDIA.resolve(strict=True) == MEDIA and not (MEDIA/"media.json").is_symlink()
+            and sha(MEDIA/"media.json") == media_hash, "Select the reviewed local media receipt")
+    record = json.loads((MEDIA/"media.json").read_bytes())
+    require(record.get("fullCheck", {}).get("strict") is True, "Missing full image comparison")
+    require(sha(INPUTS) == INPUT_SHA and sha(BUNDLE.with_name("build.json")) == BUILD, "Review the original inputs")
+    inputs = json.loads(INPUTS.read_bytes())
+    pin, = inputs["bundles"]
+    require(pin["revision"] == REVISION == record["revision"] and pin["coldMenu"] is False
+            and pin["receiptSha256"] == BUILD and sha(BUNDLE) == pin["sha256"]
+            and record["runtime"] == inputs["runtime"], "Unexpected bundle or runtime")
+    def checked_tree(root):
+        verify_desktop(root)
+        if consume is not None:
+            consume(root)
+
+    verify_medium(MEDIA, record, checked_tree)
+    return record
+
+
+def seed(directory, trial, media):
+    directory.mkdir()
+    (directory/"trial-id").write_text(trial+"\n")
+    (directory/"guest-kind").write_text("fedora-cloud\n")
+    (directory/"meta-data").write_text(f"instance-id: iid-{trial}\nlocal-hostname: ifw-menu\n")
+    (directory/"network-config").write_text("version: 2\nethernets: {}\n")
+    (directory/"user-data").write_text(f"""#cloud-config
+{fedora.USERS}
+ssh_pwauth: false
+runcmd:
+  - [ mkdir, -p, /mnt/ifw ]
+  - [ mount, -o, ro, LABEL=cidata, /mnt/ifw ]
+  - [ bash, /mnt/ifw/boot.sh ]
+power_state:
+  mode: poweroff
+  delay: now
+  timeout: 60
+""")
+    for filename in ("boot.sh", "guest.py", "relay.py", "fedora.py"):
+        shutil.copyfile(HERE/filename, directory/filename)
+    shutil.copyfile(INPUTS, directory/"inputs.json")
+    shutil.copyfile(BUNDLE, directory/BUNDLE.name)
+    pins = json.loads((directory/"inputs.json").read_bytes())
+    require(sha(directory/"inputs.json") == INPUT_SHA and sha(directory/BUNDLE.name) == pins["bundles"][0]["sha256"],
+            "The copied guest inputs changed")
+    for name in DRIVERS:
+        target = directory / "drivers" / name
+        target.parent.mkdir(exist_ok=True, parents=True)
+        target.write_bytes(source(name))
+    for name, value in {**pins["helpers"], "gnome_trial.py": pins["observer"]}.items():
+        require(sha(directory/"drivers/prototype/flatpak"/name) == value, name)
+    (directory/"system.sha256").write_text(media["system"] + "  /dev/vdc\n")
+    lines = [sha(f)+"  "+str(f.relative_to(directory))+"\n" for f in sorted(entries(directory)) if f.is_file()]
+    (directory/"inputs.sha256").write_text("".join(lines))
+
+
+APP = "io.github.voltkraft.immich-folder-watch"
+INSTALL = "/tmp/home/.local/share/flatpak"
+REF = f"app/{APP}/x86_64/master"
+EXPORT = f"{INSTALL}/exports/share/applications/{APP}.desktop"
+DATA = f"/tmp/home/.var/app/{APP}/data"
+
+
+def digest(value):
+    return isinstance(value, str) and re.fullmatch("[0-9a-f]{64}", value) is not None
+
+
+def positive(value):
+    return type(value) is int and value > 0
+
+
+def grid(state, present):
+    require(state["overview"] is True and state["gridMapped"] is True and state["stopped"] is True
+            and state["windows"] == [] and state["icon"] is present and state["mapped"] is present
+            and state["entries"] == ([EXPORT] if present else [])
+            and state["desktop"] == (EXPORT if present else None), "Inconsistent exported menu state")
+
+
+def inspect_profile(result, counts):
+    require(result["retainedOnUninstall"] is True and result["beforeRepair"] == result["finalProfile"]
+            and result["profile"] == DATA+"/immich-folder-watch-prototype"
+            and result["photo"] == DATA+"/Synthetic camera/menu.png"
+            and digest(result["databaseBeforeRepair"]) and digest(result["databaseBeforeUninstall"]),
+            "Wrong retained profile")
+    snapshot = result["finalProfile"]
+    identities = snapshot["identity"]
+    require(set(identities) == {"immich-folder-watch-prototype", "active", "config.yaml", "sync-state.db", "menu.png"}
+            and all(len(pair) == 2 and all(positive(v) for v in pair) for pair in identities.values())
+            and len({tuple(pair) for pair in identities.values()}) == 5, "Invalid profile identities")
+    state = snapshot["state"]
+    require(digest(state["yaml"]) and state["databaseInode"] == identities["sync-state.db"][1],
+            "Unexpected database identity")
+    rows, clocks = state["rowsAndClocks"]
+    (row_id, name, asset, size), = rows
+    (account, timestamp), = clocks
+    when = datetime.fromisoformat(timestamp)
+    require(positive(row_id) and row_id == 1 and name == "menu.png" and positive(size)
+            and digest(account) and when.utcoffset() == timedelta(0) and when.year >= 2026,
+            "Missing upload row or account clock")
+    original, = result["transfers"]
+    checksum = snapshot["photoSha256"]
+    require(uuid.UUID(asset).int and str(uuid.UUID(asset)) == asset and digest(checksum)
+            and original == dict(method="POST", name=name, id=asset, sha256=checksum, status=201, result="created"),
+            "Unexpected uploaded photo")
+    upload = dict(id=asset, sha256=checksum, bytes=size, status=201)
+    require(counts == dict(uploads=1, originals=2, upload=upload, readbacks=[dict(upload, status=200)]*2),
+            "Host transfers differ from retained original")
+
+
+def inspect_result(result, counts):
+    try:
+        inspect_live_result(result, counts)
+    except (KeyError, TypeError, IndexError, AttributeError, ValueError, OverflowError) as error:
+        raise ValueError(f"Invalid live menu report ({type(error).__name__})") from None
+
+
+def inspect_live_result(result, counts):
+    pid = result["shellPid"]
+    require(result["passed"] is True and result["mode"] == "menu-repair"
+            and result["gnome"].startswith("GNOME Shell 51.") and type(result["exportWatchErrno"]) is int
+            and result["exportWatchErrno"] == 0 and result["menuObservation"] == "live-refresh"
+            and result["liveMenuRefreshVerified"] is True and positive(pid)
+            and positive(result["afterUninstallShellPid"]) and pid == result["afterUninstallShellPid"]
+            and result["action"] == "GNOME Shell AppIcon.activate(1)" and result["visualClick"] is False
+            and result["displayManagerLogin"] is False, "Missing live GNOME 51 Shell")
+    pin, = json.loads(INPUTS.read_bytes())["bundles"]
+    deployment = dict(commit=pin["commit"], revision=REVISION, images=pin["images"],
+                      location=f"{INSTALL}/{REF}/"+pin["commit"])
+    require(result["first"] == result["afterRepair"] == deployment and "fixture:"+REF in result["repair"],
+            "Unexpected Flatpak deployment")
+    bus = result["bus"]
+    require(bus["address"] == "unix:path=/tmp/flatpak-launch-bus" and bus["activatable"] == ["org.freedesktop.DBus"]
+            and re.fullmatch("[a-f0-9]{32}", bus["bus_id"])
+            and re.fullmatch(r"/run/user/0/doc/[^/]+/isolated camera", result["directoryGrant"]), "Private launch bus")
+    grid(result["beforeInstall"], False)
+    grid(result["afterUninstall"], False)
+    first, repaired = result["sessions"]
+    exported = first["exported"]
+    require(exported == repaired["exported"] and exported["path"] == EXPORT
+            and exported["originalSha256"] == pin["entrySha256"] and digest(exported["sha256"]),
+            "Different desktop export")
+    owners = {pid}
+    for session in (first, repaired):
+        grid(session["initial"], True)
+        grid(session["second"], True)
+        owner = session["owner"]
+        require(owner["images"] == pin["images"] and owner["commit"] == pin["commit"]
+                and re.fullmatch(re.escape(APP)+r"\.Prototype\.p[0-9a-f]{16}", owner["busName"])
+                and owner["busName"] == first["owner"]["busName"]
+                and session["resumed"] == {k: v for k, v in owner.items() if k != "summary"},
+                "Wrong editor or worker")
+        for role in ("editor", "worker"):
+            require(re.fullmatch(r"[1-9][0-9]*", owner[role]) and int(owner[role]) not in owners,
+                    "Expected distinct positive editor and worker PIDs")
+            owners.add(int(owner[role]))
+    require(re.fullmatch(r"0 uploaded\s+·\s+0 downloaded\s+·\s+1 unchanged\s+·\s+0 pending\s+·\s+0 failed",
+                         repaired["owner"]["summary"]), "Unexpected repaired transfer summary")
+    inspect_profile(result, counts)
+
+
+def fixture(driver):
+    spec = importlib.util.spec_from_file_location("immich_server", driver)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    docker_config = driver.parents[3]/"docker-config"
+    docker_config.mkdir(mode=0o700)
+    os.environ.update(DOCKER_CONTEXT="default", DOCKER_CONFIG=str(docker_config))
+    endpoint = subprocess.check_output(["docker", "context", "inspect", "default", "--format",
+                                        "{{.Endpoints.docker.Host}}"], text=True).strip()
+    require(endpoint == "unix:///var/run/docker.sock", "Local disposable server required")
+    for image in (module.SERVER, module.REDIS, module.DATABASE):
+        subprocess.run(["docker", "image", "inspect", image], check=True, stdout=subprocess.DEVNULL)
+    return module.disposable_server(low_memory=True)
+
+
+def check_completion(output, trial):
+    console = output/"console.log"
+    if console.is_file():
+        require(b"SQUASHFS error" not in console.read_bytes(), "Guest reported a SquashFS read error")
+    marker = output/"complete"
+    require(marker.is_file() and marker.read_text().strip() == trial,
+            f"Missing or invalid guest completion marker in {output.name}. "
+            "Inspect guest.log, gnome-shell.log and console.log before retrying.")
+    require(f"IFW-MENU-UNMOUNTED-{trial}".encode() in (output/"console.log").read_bytes(),
+            "Guest did not confirm unmount of the result disk")
+    for name in ("inputs.json", "result.json"):
+        require((output/name).is_file(), f"Missing guest report {output.name}/{name}")
+
+
+def recover_reports(output, evidence):
+    for name in ("guest.log", "inputs.json", "result.json", "last-grid.json", "gnome-shell.log",
+                 "fedora.json", "session.json", "complete"):
+        subprocess.run(["debugfs", "-R", f"dump /{name} {name}", evidence], cwd=output, check=False,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def run_guest(boot, host, port, api, counts, output, evidence):
+    failure = []
+    trace = []
+
+    def pump():
+        try:
+            relay.forward(host, api, counts, trace)
+        except Exception as error:
+            failure.append(type(error).__name__)
+        finally:
+            relay.disconnect(host)
+
+    worker = threading.Thread(target=pump, daemon=True)
+    worker.start()
+    try:
+        # The synchronous boot callback waits for the guest to stop, even on timeout.
+        boot()
+    finally:
+        port.close()
+        worker.join(timeout=1)
+        if worker.is_alive():
+            relay.disconnect(host)
+            worker.join(timeout=17)
+        recover_reports(output, evidence)
+        if output is not None:
+            (output/"relay.json").write_text(json.dumps(trace, indent=2)+"\n")
+        if worker.is_alive() or failure:
+            raise RuntimeError("Immich relay failed. Inspect the recovered guest reports.") from None
+
+
+def launch(output, build, receipt, trial):
+    require(platform.machine() == "x86_64" and Path("/dev/kvm").is_char_device(), "Local x64 KVM required")
+    require(Path.home() == Path(pwd.getpwuid(os.getuid()).pw_dir) and SLOT["SLOT"].parent.is_dir(),
+            "Use the normal account and existing shared guest slot")
+    require(receipt["guest"] == "fedora-cloud", "Expected a Fedora Cloud guest")
+    base = FEDORA/fedora.IMAGE
+    require(base.resolve(strict=True) == base and sha(base) == receipt["baseSha256"], "Guest base changed")
+    subprocess.run(["qemu-img", "check", "-f", "qcow2", base], check=True)
+    metadata = json.loads(subprocess.check_output(["qemu-img", "info", "--output=json", "-f", "qcow2", base]))
+    require("backing-filename" not in metadata and metadata["format"] == "qcow2", "No backing image permitted")
+    require(metadata["virtual-size"] == fedora.VIRTUAL, "Different Fedora base capacity")
+    disk, evidence = build/"root.qcow2", build/"results.ext4"
+    subprocess.run(["qemu-img", "create", "-q", "-f", "qcow2", "-F", "qcow2", "-b", base, disk, "8G"], check=True)
+    with evidence.open("xb") as stream:
+        stream.truncate(128*1024**2)
+    subprocess.run(["mkfs.ext4", "-q", "-L", "IFWMENU", evidence], check=True)
+    counts = relay.observations()
+    with ExitStack() as stack:
+        host, port = socket.socketpair()
+        stack.enter_context(host)
+        stack.enter_context(port)
+        cmd = ["qemu-system-x86_64", "-machine", "q35,accel=kvm", "-cpu", "host", "-smp", "3", "-m", "4096",
+               "-smbios", "type=1,product=IFW-Menu-QA,serial="+trial,
+               "-nic", "none", "-display", "none", "-monitor", "none", "-serial", "stdio", "-no-reboot",
+               "-cdrom", "inputs.iso", "-drive", "file=root.qcow2,format=qcow2,if=virtio",
+               "-drive", "file=results.ext4,format=raw,if=virtio",
+               "-drive", f"file={MEDIA/'system.sqfs'},if=virtio,format=raw,readonly=on",
+               "-chardev", f"socket,id=menu,fd={port.fileno()}", "-device", "virtio-serial-pci",
+               "-device", "virtserialport,chardev=menu,name=org.ifw.menu"]
+        args, slot = stack.enter_context(SLOT["_locked_args"](cmd, SLOT["SLOT"]))
+        _, api = stack.enter_context(fixture(build/"seed/drivers/prototype/immich_server.py"))
+        log = stack.enter_context((output/"console.log").open("xb"))
+
+        def boot():
+            subprocess.run(args, cwd=build, pass_fds=(slot, port.fileno()), stdin=subprocess.DEVNULL,
+                           stdout=log, stderr=subprocess.STDOUT, timeout=600, check=True)
+
+        run_guest(boot, host, port, api, counts, output, evidence)
+    check_completion(output, trial)
+    require((output/"fedora.json").is_file(), "Missing Fedora guest boot record")
+    observed = json.loads((output/"fedora.json").read_bytes())
+    fedora.validate_guest(observed, trial)
+    if observed["launcher"].startswith("/mnt/desktop/"):
+        require(observed["launcherSha256"] == json.loads((MEDIA/"rpm.json").read_bytes())["files"]["/usr/bin/bwrap"][1],
+                "Different Fedora Bubblewrap executable")
+    require((output/"session.json").is_file(), "Missing Fedora login session")
+    session = json.loads((output/"session.json").read_bytes())
+    fedora.validate_session(session, observed)
+    receipt.update(fedora=observed, session=session)
+    require(sha(output/"inputs.json") == INPUT_SHA, "Guest inputs mismatch")
+    inspect_result(json.loads((output/"result.json").read_bytes()), counts)
+    receipt.update(transfers=counts, result=sha(output/"result.json"))
+
+
+def checked_launch(output, build, receipt, trial):
+    try:
+        launch(output, build, receipt, trial)
+    finally:
+        after = verify_inputs(receipt["media"])["fullCheck"]
+        (output/"media-after.json").write_text(json.dumps(after, indent=2)+"\n")
+        require(after == receipt["mediaBefore"], "Different image contents after boot")
+        require(fedora.authenticate(FEDORA) == receipt["base"], "Fedora base changed after boot")
+    receipt.update(verified=True, mediaAfter=after)
+    (output/"verified.json").write_text(json.dumps(receipt, indent=2)+"\n")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--media-sha256", required=True)
+    parser.add_argument("--fedora-cloud", action="store_true", required=True, help="Use the signed Fedora 45 Cloud Generic image")
+    parser.add_argument("--launch", action="store_true", help="Acquire the shared slot and run the installed application")
+    parser.add_argument("--attempt", type=int, default=1)
+    args = parser.parse_args()
+    require(1 <= args.attempt <= 99 and __debug__, "Expected an attempt from 1 to 99 and enabled assertions")
+    os.umask(0o077)
+    output = MEDIA.parent / (("run" if args.launch else "preflight")+f"-{args.attempt:02}")
+    media = verify_inputs(args.media_sha256)
+    output.mkdir(mode=0o700)
+    trial = uuid.uuid4().hex
+    receipt = dict(trial=trial, media=args.media_sha256, guest="fedora-cloud",
+                   base=fedora.authenticate(FEDORA),
+                   baseSha256=fedora.IMAGE_SHA, revision=REVISION,
+                   mediaBefore=media["fullCheck"], verified=False)
+    with tempfile.TemporaryDirectory(dir=output) as temp:
+        build = Path(temp)
+        seed(build/"seed", trial, media)
+        shutil.copyfile(build/"seed/inputs.sha256", output/"inputs.sha256")
+        subprocess.run(["xorriso", "-as", "mkisofs", "-quiet", "-V", "cidata", "-J", "-r",
+                        "-o", build/"inputs.iso", build/"seed"], check=True)
+        receipt.update(seed=sha(build/"inputs.iso"), inputs=sha(output/"inputs.sha256"))
+        (output/"prepared.json").write_text(json.dumps(receipt, indent=2)+"\n")
+        if args.launch:
+            checked_launch(output, build, receipt, trial)
+    print(output)
+
+
+if __name__ == "__main__":
+    main()

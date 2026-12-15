@@ -147,6 +147,10 @@ activation, transfer history through an update and ordinary uninstall.
 For [GNOME menu activation and repair](tools/rust-qa/prototype/flatpak/README.md#open-the-installed-app-from-the-gnome-grid-and-repair-it),
 compare the installed icon, worker and transfer before and after repair.
 Check the absent icon and retained profile after removal.
+If the desktop account cannot register watches, keep the fresh-Shell
+control and [check live refresh in the isolated guest](tools/rust-qa/prototype/flatpak/menu-guest/README.md).
+For [unavailable camera folders](tools/rust-qa/prototype/flatpak/mount-check/README.md)
+compare the native mount, granted directory and stock lock refusal.
 For changes to an existing chooser-selected source, run the stock portal's
 [folder repair comparison](tools/rust-qa/prototype/flatpak/README.md#use-an-external-test-folder).
 Check the user's explicit folder grant, both originals and a normal restart.

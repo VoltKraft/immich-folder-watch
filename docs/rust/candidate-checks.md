@@ -735,11 +735,14 @@ Use the separate migration trials for older application formats.
    and verify both originals, retained mappings and restart. Leave other
    folders inaccessible. The [private installed switches](../status.md#installed-flatpak-repair-and-signed-updates-at-edbe2024)
    passed for `edbe2024`. The app grid and removal were verified on fresh
-   Shell processes. Repeat live menu discovery with an available inotify
-   watch and check a full login cycle separately.
+   Shell processes. At `00ef48f4` the [live grid](../status.md#live-gnome-grid-at-00ef48f4)
+   also passed in a single Shell. Check a full login cycle separately.
 3. Verify file and database identities after update, repair and removal.
    Confirm that the app disappears from the menu and the profile remains.
    Test mounts and unavailable folders with both native and portal paths.
+   The [private mount trials](../status.md#gnome-folder-disconnection-at-00ef48f4)
+   used the extracted application. Keep the positive grant and the stock
+   lock refusal separate from installed sandbox results.
 4. Repeat `gnome_desktop.py --exe DESKTOP --output NEW_DIRECTORY --check-appearance`.
    Confirm all five appearance states, especially a fast switch from
    high-contrast dark to high-contrast light. Keep the same watcher and

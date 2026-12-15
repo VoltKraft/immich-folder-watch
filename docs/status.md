@@ -18,7 +18,10 @@ Both [Windows MSI upgrades](#windows-installer-upgrades-at-00ef48f4)
 passed, including repair and retention after removal. The [Linux power
 cuts and ext4 remount](#power-loss-and-ext4-remount-at-00ef48f4)
 passed. The [GNOME grid](#installed-gnome-grid-and-repair-at-00ef48f4)
-worked across fresh Shells. Repeat live discovery with available watches.
+worked across fresh Shells. The [live grid](#live-gnome-grid-at-00ef48f4)
+passed in a single Shell. The [mount trials](#gnome-folder-disconnection-at-00ef48f4)
+passed on the native and granted paths, with the expected stock refusal.
+Check a complete graphical logout and login separately.
 The [Windows repeat import](#windows-repeat-import-and-filtered-sync-at-00ef48f4)
 passed both changes to the WPF donor and the 100,001-entry comparison.
 The [two-session handover](#windows-console-and-remote-session-at-00ef48f4)
@@ -13481,6 +13484,64 @@ of the scratch directory, encrypted disk and key passed.
 | `win-first-01/installation.json` | `c2f60e11100c52c6c6ca5ec8d55f69cf23f0c403be5fe887aaf307bb721ecedb` |
 | `win-first-01/verified-01.json` | `27da73e1e1f928839cf82b131aa26936348e3689b40078e6e5bab54d139dc40b` |
 | `win-first-01/result.json` | `50c23a5becc0153ce04de8269394670e1ff2f0d543b2a7f3665302f5cf0fe7d4` |
+
+### Live GNOME grid at 00ef48f4
+
+The [isolated Fedora guest](../tools/rust-qa/prototype/flatpak/menu-guest/README.md)
+used the signed Fedora 45 Cloud base and checked uncompressed `media-06`.
+In run 09 the icon launched the editor, but the observer timed out before
+the first upload. The guest relay rejected the worker's empty permission
+probe and closed the channel. The [separate comparison](../tools/rust-qa/prototype/flatpak/menu-guest/README.md#diagnose-the-transfer-separately)
+with private Immich returned 400 for that probe, 201 for the PNG and
+200 for both original reads after the relay change. The final Fedora-only
+harness passed 26 tests. The package and menu observer were unchanged.
+
+Run 10 passed with 4096 MiB, no guest network adapter and the same
+GNOME Shell 51.2 process (PID 45) before installation and after removal.
+The private export watch returned zero. Before and after Flatpak repair,
+the grid opened the editor and reopened it with its original watcher.
+The deployment and both images matched. The one upload and both reads
+agreed on ID, all 378 bytes and digest. The mapping, clock and profile
+survived repair. Removal left the profile intact and cleared the icon.
+Both image checks agreed after shutdown. This covers the live grid
+action on Wayland. A physical click and a full graphical login cycle
+were outside this run.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `menu-guest-prepare-01/run-09/result.json` | `6c6551d12fe8bd9f4f3a2059e071e2f3c9c7ebe311b50c1a54150e131b410d93` |
+| `menu-guest-prepare-01/relay-peer-01/relay.json` | `62255dfa0212c4a9e9c55bf521c8de3e8abc6c53d9559dfca898133a47084c90` |
+| `menu-guest-prepare-01/final-units-01.log` | `0bdb3bf2ffefdbf9318d1ba3e7ea88006aed71fc7cc2f39c79210314c3be1106` |
+| `menu-guest-prepare-01/run-10/inputs.sha256` | `d030d3a2cee330426db6c131f6dc95903e7e8037a2ea38fb6bc002c141033021` |
+| `menu-guest-prepare-01/run-10/prepared.json` | `6faa5fefa7feb37a6aadce8a2b6cd9b982e61fd0d793e34b93f2b90976c47388` |
+| `menu-guest-prepare-01/run-10/result.json` | `9f77850e0ed21321b594b66145293e80321167b93fe524d9c10bebb2f440af08` |
+| `menu-guest-prepare-01/run-10/media-after.json` | `2137fbac677f78c338aabe8b766bfdb3ec1fd452be202b4c2c884ac15eb4a021` |
+| `menu-guest-prepare-01/run-10/verified.json` | `3aa5b911c8f1bbe12d0c9b9c56aa32530f5bf939a2d182b9abf3ea954f18dc36` |
+
+### GNOME folder disconnection at 00ef48f4
+
+Three [private bind mount trials](../tools/rust-qa/prototype/flatpak/mount-check/README.md)
+used the extracted editor and worker with an isolated HTTP peer. Both
+the native path and the explicit grant through the file-locking Documents
+provider uploaded one photo. With the watcher running, detaching the
+mount left an empty slot and a missing camera directory. Overview
+reported the outage. No asset was removed. The configuration, original
+bytes, file identities, mapping and clock remained intact. Reattaching
+the same medium gave a new mount ID. One new arrival caused one more
+upload and album assignment. Both histories survived Quit and restart
+with no repeated transfers or original reads.
+
+The separate stock provider returned error 38 on the shared lock before
+and after reconnection. The editor reported the missing directory while
+disconnected. No transfers or mappings appeared, including after restart.
+This is the expected refusal. These trials did not exercise the installed
+Flatpak sandbox or physical removal of a device.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `mount-native-01/result.json` | `baf73e7fc0c72e50f0148afc99daade0aa20e9e4a5e4721194d3cb28cf737b36` |
+| `mount-documents-01/result.json` | `8912acb91732c4cbe6e2b5d1f29a1f14a19074168fe8f63c6dc8d0076431813f` |
+| `mount-stock-01/result.json` | `4d961f4646ffe7c863ba03c1e77346512c270ac61856f267d7a4901fcb085624` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

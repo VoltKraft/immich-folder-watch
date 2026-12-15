@@ -53,6 +53,10 @@ and [two native interruption boundaries](../status.md#windows-interrupted-album-
 passed. The [512 and 513 folder comparison](../status.md#windows-512-and-513-album-directories-at-00ef48f4)
 and [interrupted first start](../status.md#windows-first-profile-with-little-free-space-at-00ef48f4)
 passed in two further NTFS guests. Keep the Windows performance comparison open.
+The [live GNOME grid](../status.md#live-gnome-grid-at-00ef48f4) passed
+through Flatpak installation, repair and removal. The [mount trials](../status.md#gnome-folder-disconnection-at-00ef48f4)
+passed on native and granted paths with the extracted pair. The stock
+portal still refused the shared lock. Keep graphical login separate.
 
 At `567c8472`, [both MSI and both Flatpak builds](candidate-artifacts.md#vacant-excluded-names-at-567c8472)
 passed. The x64 MSI version is 0.2.2231. The [previous package](../status.md#vacant-excluded-name-at-f69ded14)

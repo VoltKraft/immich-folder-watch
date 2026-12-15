@@ -588,6 +588,15 @@ on a new Wayland socket after uninstall. Compare `shellPid` and
 `liveMenuRefreshVerified` false. The two launches, repair, retained
 data and absence of the removed app must pass in either mode.
 
+For live refresh when the host has no watches left, use the
+[isolated Fedora guest](menu-guest/README.md). Check the same Shell
+before installation and after removal. Keep the two original readbacks
+and both media checks with the result.
+
+For an unavailable source, follow the [private mount comparison](mount-check/README.md).
+It exercises native paths and explicit Documents grants with the
+extracted application. Keep the installed sandbox results separate.
+
 ## Exercise an installed update
 
 Use `--mode single-folder` for a normal candidate launch. The separate

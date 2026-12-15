@@ -1,0 +1,261 @@
+# Live GNOME grid on an isolated Linux x64 boot
+
+Use this check when the [ordinary menu test](../README.md#open-the-installed-app-from-the-gnome-grid-and-repair-it)
+reports inotify error 28. The guest has its own kernel and inotify accounting.
+The test uses the GNOME 51 headless Wayland compositor with software rendering.
+It exercises the exported AppIcon in the **same running Shell** before installation,
+across repair and after uninstall. Keep any host failure and fresh-Shell result.
+This run does not cover a physical click, a display manager login or the host's watch quota.
+
+## Required local inputs
+
+* Use the original private x64 package at `00ef48f4`. Keep the original
+  `rust-flatpak-x86_64` directory and the failed host run's unmodified
+  `checks/flatpak-menu-repair-01/inputs.json`. Its checked digest binds
+  both runtime commits, the observer, helper files, receipt and images.
+  The guest receives the original input record and application bundle.
+  Its QA scripts come from that package's Git revision.
+  Keep the original `checks/flatpak-menu-cold-01/result.json` for offline
+  unit tests. It supplies the observed report structure. The tests reject
+  the unmodified cold run as evidence of live refresh.
+* The host needs x64 KVM, QEMU, e2fsprogs, xorriso and the
+  [shared guest slot](../../../windows-local/README.md). Only the launch
+  phase uses KVM, QEMU and Docker. It requires the three local images
+  pinned in `prototype/immich_server.py` and the local default daemon.
+  Reserve 4 GiB of RAM for the guest, 1,264 MiB for the three fixture
+  limits and additional host overhead. Allow about 14 GiB of temporary
+  space for the 8 GiB overlay, result disk, ISO and full medium comparison.
+* For `--fedora-cloud` keep the original Fedora Cloud 45 Generic x64
+  QCOW2, signed checksum file and public release keyring in the private
+  `checks/menu-guest-prepare-01/fedora-cloud` directory. The filenames,
+  sizes, SHA-256 values and release fingerprint are pinned in
+  [fedora.py](fedora.py). The Fedora base has 5 GiB virtual capacity.
+  The host verifies the signature, exact image and standalone QCOW2
+  header before using it. The launch phase checks the image structure
+  with `qemu-img` and uses only a disposable overlay. The original signed
+  image is rechecked after the boot.
+* Prepare on the Fedora 45 test system with GNOME Shell and Mutter 51,
+  the Python RPM bindings, squashfs-tools and the two reviewed system
+  Flatpak deployments of Freedesktop Platform and GL.default 26.08.
+  The test uses the installed RPM database as its local source of
+  package records. It filters on the Fedora signing key ID and compares
+  each selected regular file with its recorded SHA-256 and each symbolic
+  link with its package target. It does not reauthenticate downloaded RPMs.
+  OSTree verifies the two signed commits. The only extra deployment files
+  permitted are the pinned deploy records, empty placeholders and the
+  standard resolver link. The guest builds desktop caches from its own copies.
+
+## Preparation without booting
+
+Run from the repository root with assertions enabled. Keep the results
+directory private. Retain the original `media` and `run-01` for diagnosis.
+The first Shell exited before the editor appeared. Its image had a dangling
+XKB link and lacked the AT-SPI bus configuration. The replacement uses
+`media-02` and includes the Fedora keyboard data, the accessibility bus
+configuration, GVFS daemon, Wacom database and Flatpak export triggers.
+Retain `media-02` and `run-02` as well. This Shell reached the virtual
+monitor but failed to load the private GJS typelib. The offline startup
+check of `media-03` loaded the private GJS repository, then failed while
+initializing the date menu. With the GWeather location database and
+time zone data in `media-04`, `run-03` reached the installed worker's
+`describe` command. The guest then reported zlib errors at blocks
+`0x54adccf4` and `0x54aebf5d`. Strict host extraction also failed even
+though the image digest matched. **Keep all four former images for
+diagnosis only. Never boot them or run the Shell from them.**
+
+Use only a freshly verified `media-06`. The builder stages regular files,
+directories and symbolic links directly from the checked originals.
+It uses the zstd SquashFS format with compression of data, metadata and
+IDs disabled. It also disables fragments, hard link merging and duplicate
+removal. Allow about 9 GiB for initial preparation and about 5 GiB
+of temporary space for subsequent comparisons. The builder refuses
+to overwrite an existing directory.
+
+The Noble trials `run-04` and `run-05` failed when Bubblewrap tried
+to mount `/proc`, including after installing the distribution's Flatpak
+and Bubblewrap packages. Keep both runs for diagnosis. The launcher
+now requires `--fedora-cloud` for preflight and boot.
+
+In `run-06` Fedora Cloud booted kernel `7.2.11-300.fc45.x86_64` with
+SELinux enforcing. The same nested mount failed. The guest log placed
+the desktop in the cloud-init provisioning context. To compare with the
+unprivileged host launch, the next Fedora boot starts the outer
+Bubblewrap from a dedicated user session. Keep the failed results.
+The earlier failures do not establish the cause of the refused mount.
+In `run-07`, systemd rejected the transient service start with a
+connection reset before the guest could record a login. Retain the
+guest log and boot receipt. Use the distribution's local login path
+below for the next trial.
+
+In `run-08` logind confirmed the `runuser-l` session for UID 1801.
+The inner Flatpak ran and the live grid displayed the installed icon.
+The SELinux context was unchanged. Shell activation failed because
+`media-05` omitted Fedora GLib's `/usr/libexec/gio-launch-desktop`.
+Retain that image and the logs. Prepare `media-06` from the originals
+with the missing launcher and require the complete list of checked
+launchers to be regular files executable by the test user. Confirm
+these modes again in the extracted image before the guest starts.
+
+```sh
+umask 077
+qa=tools/rust-qa/prototype/flatpak/menu-guest
+rev=00ef48f4fca976135323ff8f360a69aab3244cb1
+out="artifacts/rust/prototype/$rev/local-1214/checks/menu-guest-prepare-01"
+mkdir -p "$out"
+python3 -IB -m unittest discover -s "$qa" -p test_menu_guest.py
+systemd-run --user --scope -p MemoryMax=760M -p MemorySwapMax=0 -p CPUQuota=75% \
+  ionice -c 3 nice -n 15 python3 -IB "$qa/media.py"
+sha256sum "$out"/media-06/{media.json,rpm.json,contents.json,system.sqfs}
+```
+
+At preparation, preflight, before every boot and again after the guest
+stops, the host rechecks the RPM inventory and both signed runtime trees.
+It extracts the **entire** image with `unsquashfs -strict-errors` into
+a new private directory on the project filesystem. It compares all paths,
+types, normalized modes, regular file lengths and SHA-256 values with
+the originals. Directories use mode `0755`. Regular files retain the
+original read, write and execute permissions with setuid, setgid and
+sticky bits removed. A directory read or stat error stops the comparison.
+For links the hash covers the target text without following it. The
+signed RPM link target text must also match exactly. `contents.json`
+records these entries and `media.json` is written only after a complete
+successful comparison. A changed local source or a failed extraction
+requires investigation before another run.
+
+Record and compare the receipt digest before running the preflight.
+It also checks the Fedora signature and image digest, rehashes
+the original inputs, and creates a temporary NoCloud ISO. It compiles
+the US and German layouts for `pc105` and `pc105+inet` with the matching
+libxkbcommon and only the extracted keyboard data. This requires
+neither a display nor a running VM. In `prepared.json`, `mediaBefore`
+records the full comparison and `verified` remains false.
+
+```sh
+python3 -IB "$qa/run.py" --fedora-cloud --media-sha256 "${media_sha256:?}" --attempt 10
+```
+
+## Check GNOME startup in a private namespace
+
+Use the unprivileged Fedora host with Bubblewrap. The startup check
+uses the same private extraction immediately after the full comparison.
+Keep the receipt and full command output. Only the
+extracted system files, synthetic account and fixed QA code enter the
+namespace. It has its own loopback interface, session bus, private system
+bus, Wayland compositor and temporary runtime directory. The check calls
+the same GNOME startup function as the guest and verifies the GJS Gio
+overrides, the compositor's socket, its bus owner and AT-SPI. No product
+or server runs during this step. A successful startup cannot establish
+whether live grid refresh works or whether a watch can be registered.
+The host probe has no FUSE device and still shares the host's watch
+quota. The reduced system tree omits the Evolution calendar service
+and IBus daemon. Record their startup warnings separately from the
+Shell startup marker. Keep shutdown diagnostics with the same run.
+
+```sh
+systemd-run --user --scope -p MemoryMax=880M -p MemorySwapMax=0 -p CPUQuota=75% \
+  ionice -c 3 nice -n 15 python3 -IB "$qa/shell_smoke.py" --media-sha256 "${media_sha256:?}"
+```
+
+## Diagnose the transfer separately
+
+In `run-09` the live icon opened the editor. Its first transfer timed
+out. The editor starts the saved connection check and watcher together.
+The previous relay rejected the check's empty multipart upload as a
+failed photo, closing the channel before the actual PNG could arrive.
+The same worker reproduced this with the private loopback peer.
+
+To exercise just the relay with a fresh disposable Immich instance,
+first stop the guest and reserve the fixture resources. Use a new
+attempt number. This command uses Docker on the host. The original
+worker runs in a separate Bubblewrap namespace with loopback only.
+Its digest must match the Flatpak input record. It uses a temporary
+profile, the checked runtime's public trust bundle and the original
+transfer observer. No desktop or VM runs in this comparison.
+
+```sh
+python3 -IB "$qa/relay_trial.py" --attempt 1
+```
+
+Check `relay-peer-01/relay.json` for one empty permission request
+(400), one created upload (201) and two matching originals (200).
+The relay accepts only the worker's exact empty multipart frame as
+that permission request. The additional permission probes use fixed
+empty or invalid inputs from `ifw-immich/src/access/request.rs`.
+They must be refused by the server. They count as neither an upload
+nor an original download. Only a nonempty `menu.png` part in a valid
+form can be the upload. The diagnostic records only fixed stages and
+HTTP statuses for the last 64 exchanges. The guest trial stores its
+own `relay.json` even after a failure. Neither a worker-only run nor
+a successful relay exchange proves that GNOME refreshed its live grid.
+
+## Run only with the guest slot free
+
+Use the normal host user and home directory for the shared guest lock.
+Choose a new attempt number from 1 to 99 on each repeat. Preflights
+and launches use separate directories and independent numbering.
+
+```sh
+python3 -IB "$qa/run.py" --fedora-cloud --media-sha256 "${media_sha256:?}" --attempt 10 --launch
+```
+
+The launcher checks the base image structure and refuses a backing chain.
+It uses a disposable qcow2 overlay, read-only ISO and desktop SquashFS,
+and a separate 128 MiB ext4 result disk. No host paths are exported to
+the guest. A single virtio serial port carries the bounded HTTP requests
+for the test to the internal private Immich 3.4.2 instance. The guest has
+no NIC. The application uses the existing transfer observer and a loopback
+endpoint. Docker stays on the host. The desktop has a synthetic account,
+an isolated bus and a private installation inside the guest.
+
+For Fedora Cloud, keep `fedora.json` with the boot evidence. Require the
+assigned trial ID, Fedora 45 x64 kernel and enforcing SELinux before and
+after the desktop session. If the base lacks Bubblewrap, the outer
+launcher comes from the checked Fedora medium. Its hash is compared
+with the RPM inventory. A failed launch does not switch the launcher
+or change the guest's security settings.
+
+Cloud-init creates the locked test account `ifwmenu` (UID 1801) with
+no added groups. Provisioning uses `runuser --login` with the stock
+Fedora `runuser-l` PAM stack. A successful account switch alone is
+insufficient. Require `loginctl show-session self` to identify a local
+session for that user and service. On failure check `guest.log` for the
+login diagnostics and the last guest runuser and logind messages.
+Retain `session.json` with
+`fedora.json`. Check the local logind session, UID, private runtime,
+SELinux context and mode, launcher path and digest, loopback-only
+interfaces, read-only media and ordinary access to `/dev/fuse`.
+The session must have no access to the result disk or serial port.
+Only provisioning opens the serial peer, stores the checked input
+record, collects bounded regular files from fixed paths on the overlay
+and writes the completion marker.
+
+The outer Bubblewrap process runs under the login UID without guest
+capabilities. Its private namespace follows the original host observer.
+It uses synthetic UID 0 inside that namespace, a fresh `/run/user/0`,
+empty device directories in a private `/sys` and only the FUSE device
+from the guest. The synthetic user owns the separate test output and
+cache copies. The signed desktop files, pinned runtimes, bundle and
+observer sources stay read-only. This PAM session does not exercise
+graphical login or the application's login startup preference.
+
+The guest limits a serial request and response to 30 seconds. On failure
+the relay closes the channel. The host retrieves the fixed diagnostic
+files after the guest stops, including after a timeout. It compares the
+single successful upload and both original downloads with the saved
+asset ID, file length and SHA-256. The receipt contains only the synthetic
+transfer metadata. Keep HTTP headers, API keys and bodies out of logs.
+The host also checks the pinned deployment, both images, desktop path,
+grid state, editor and watcher PIDs, file identities, mapping and
+account clock against the guest report.
+
+The host runs the post-boot comparison even if the guest fails.
+Keep `media-after.json` alongside the initial receipt. A guest SquashFS
+error, missing completion marker or failed post-boot comparison prevents
+acceptance. Only count `run-NN/verified.json` after the launcher exits successfully.
+Require zero watch errors, one Shell PID, two editor lifetimes with the
+original watcher retained across second activation, a single synthetic
+PNG upload, both original readbacks, and retained profile data with
+no icon after removal. Keep `result.json`, `inputs.json`, `inputs.sha256`
+and `prepared.json`. On failure inspect `console.log`, `guest.log`,
+`gnome-shell.log` and `last-grid.json` when available. Do not count
+a guest lacking FUSE, a failed extension load or a cold Shell as a pass.
