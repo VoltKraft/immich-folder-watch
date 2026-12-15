@@ -2,7 +2,12 @@
 
 Use [the four packages at `37a79e77`](candidate-artifacts.md#flatpak-login-and-notifications-at-37a79e77).
 The [installed login and notification repeats](../status.md#installed-login-and-notifications-at-37a79e77)
-passed. Continue with the live menu, graphical login and native x64 checks.
+passed. The [live menu and repair](../status.md#live-gnome-menu-and-installed-folder-history-at-37a79e77)
+and [GDM login cycle](../status.md#gnome-login-across-two-gdm-sessions-at-37a79e77)
+passed in separate guests. The [Linux interrupted imports](../status.md#interrupted-imports-and-active-histories-at-37a79e77)
+and [native watches](../status.md#native-filesystem-events-at-37a79e77)
+passed. Repeat the [prior NTFS comparison](../status.md#native-windows-ntfs-control-at-bb98cf11)
+with the new package. Continue x64 desktop, performance and installer checks.
 
 Keep the [four packages at `bb98cf11`](candidate-artifacts.md#desktop-platform-services-at-bb98cf11)
 as controls for the [login refusal](../status.md#flatpak-login-refusal-after-a-fast-change)
@@ -14,7 +19,7 @@ passed. Both [installed profile switches](../status.md#signed-profile-updates-at
 [six signed returns](../status.md#six-signed-linux-returns-at-bb98cf11)
 and [14 Flatpak trials](../status.md#linux-flatpak-and-archive-checks-at-bb98cf11)
 passed. The [live menu trial](../status.md#live-gnome-menu-at-bb98cf11)
-passed in the isolated guest. Complete the graphical login cycle.
+passed in the isolated guest.
 The [Windows contrast repeat](../status.md#windows-contrast-and-wpf-return-at-bb98cf11)
 passed with one verified Quit click and a full WPF return.
 Check Windows x64 on a fresh encrypted disk.
@@ -606,12 +611,12 @@ Keep MSI administration in the disposable VM.
 ### Repeat the private MSI upgrade
 
 Run this additional check on a fresh VM. Keep the 0.1.4 compatibility
-trial above separate. Extract the [0.2.1870 control archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/48994759253/artifacts/16626400546)
-from `cf96c667` and the 0.2.1877 MSI archive from `182d21a4` into separate
-directories. Verify the [archive digests](candidate-artifacts.md#private-cloud-test-copies).
-Use the control only for this upgrade test. It predates the import
-recovery fixes. Set `old` and `new` to the two directories and use
-the 0.2.1877 portable ZIP and `windows-package.json` as in step 2.
+trial above separate. Extract the [0.2.2255 control](candidate-artifacts.md#desktop-platform-services-at-bb98cf11)
+and [0.2.2264 candidate](candidate-artifacts.md#flatpak-login-and-notifications-at-37a79e77)
+into separate directories. Verify both archive and package digests.
+Set `old` and `new` to those directories. Use the 0.2.2264 portable
+ZIP and `windows-package.json` as in step 2. The earlier 0.2.1870 to
+0.2.1877 comparison belongs to the [cloud controls](candidate-artifacts.md#private-cloud-test-copies).
 
 Follow the [VM observer procedure](../../tools/rust-qa/windows-local/desktop-connection/README.md#test-the-two-private-x64-candidate-installers)
 during the first command. Run the second after shutdown.
@@ -759,7 +764,7 @@ Use the separate migration trials for older application formats.
    folders inaccessible. The [private installed switches](../status.md#installed-flatpak-repair-and-signed-updates-at-edbe2024)
    passed for `edbe2024`. The app grid and removal were verified on fresh
    Shell processes. At `00ef48f4` the [live grid](../status.md#live-gnome-grid-at-00ef48f4)
-   also passed in a single Shell. Check a full login cycle separately.
+   also passed in a single Shell. Keep login and menu evidence separate.
 3. Verify file and database identities after update, repair and removal.
    Confirm that the app disappears from the menu and the profile remains.
    Test mounts and unavailable folders with both native and portal paths.

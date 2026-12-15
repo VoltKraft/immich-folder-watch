@@ -5,8 +5,14 @@
 [All four packages](#private-packages-at-37a79e77) built at `37a79e77`.
 The [installed login and notification checks](#installed-login-and-notifications-at-37a79e77)
 passed, including a refused login after a second import and two real GNOME
-warning actions. Continue the x64 desktop, recovery, performance and
-package comparisons. Keep `bb98cf11` as a control.
+warning actions. The [live menu](#live-gnome-menu-and-installed-folder-history-at-37a79e77),
+[GDM sign-out and second login](#gnome-login-across-two-gdm-sessions-at-37a79e77),
+[interrupted imports](#interrupted-imports-and-active-histories-at-37a79e77),
+[recovery](#linux-recovery-and-divergent-returns-at-37a79e77) and
+[Linux archive comparisons](#native-link-and-linux-archive-comparisons-at-37a79e77)
+passed. Continue x64 desktop, performance and installer checks.
+Keep the [previous NTFS results](#native-windows-ntfs-control-at-bb98cf11)
+as a control.
 
 The [platform interface correction](#desktop-platform-callbacks-and-system-colors)
 passed local tests after the [notebook review](#job-notebook-dependencies-and-profiles-at-00ef48f4).
@@ -14419,6 +14425,254 @@ separate live menu and GDM checks open.
 | `flatpak-repeat-01/result.json` | `2636d88ecb8ea24f01c66e8fdcb6fc0a82f2c82fc0bde1cba576841db9d657d5` |
 | `flatpak-menu-cold-01/result.json` | `8b0ad870b234fcbe0b4795aabaa33395620215164ef5853b51921c5d062eb47e` |
 | `flatpak-menu-repair-01/inputs.json` | `dc16809abfe2344be8dba563477bff70ec3c55d60d1e05242f1ef1bc6719dc46` |
+
+### Linux transfers against Immich at 37a79e77
+
+The packaged worker and isolated Immich 3.4.2 returned identical originals.
+Realtime delivery took 1.387 seconds and the restricted key polled after
+11.096 seconds with a 120-second scan interval. The second mirror and
+independent inbox survived album removal. Remote trash removed the mapped
+local copy and left the original recoverable. Restart produced no duplicate.
+All five accepted-upload cases passed, including cleanup with a missing ID.
+The reserve trial reopened two unchanged files without another transfer.
+
+Eight additional comparisons covered duplicate titles and filenames, large
+album membership, a missing album, mixed modes, overlapping uploads, a
+removed folder and Unicode filters.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `real-worker-01/immich.json` | `b3e922decd140070148bf58bd79c2154feb51d3d84db4c49c1f00489ec2c68a9` |
+| `real-worker-01/accepted_upload.json` | `22fc9372dbf9c0692307c08bfaab3313e342d61911164dad84e35e50ac5662c5` |
+| `real-reserve-01/result.json` | `6ae7aed75dfb27a0e12c4e1be60240f95f718a6ae46deac5b3cf85b0856bbe59` |
+| `real-extra-01/evidence.sha256` | `b8619cb73bfa3432836e11788515aebc09cf0bbef7b99361228be466379c5134` |
+
+### Native Windows NTFS control at bb98cf11
+
+The archived x64 control used a fresh encrypted disk, no backing image
+and no network. The original Windows ISO and Python archive passed the
+preflight. The 725 historical Btrfs corruption errors did not increase.
+The other counters stayed at zero. The standard account passed all 15
+tests, seven album cases, eight transfer groups and 28 replacement cases.
+
+Both large imports, ordinary and WAL, kept the donor and its history.
+Each 134,397,952-byte database produced a snapshot of the same size.
+One upload became one unchanged file with zero uploads on restart.
+All three interrupted saves passed. The 287,088,640-byte active database
+preserved all 320,000 rows. The first, download and restart scans took
+95.93, 78.37 and 77.25 seconds under concurrent host work.
+
+The two parsed result objects matched. The guest shut down normally.
+The supervisor removed the disk and scratch directory and destroyed the
+key. This trial applies only to the earlier package.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-ntfs-01/inputs.json` | `0b90223c223147a6180730a4ef47e97bdcbb75cb3c4ad5bd4b616a125a669ac2` |
+| `win-ntfs-01/native-ntfs-unlink.json` | `b61ffa7e8ab3e203839c0cdc84d05a13ea0f3104839b83c21490d2f7148e94b3` |
+| `win-ntfs-01/result.json` | `062ebdad54ee3003acc0b8484789dd97090f5563ada57091f52cab4cf3b07e6b` |
+| `win-ntfs-01/installation.json` | `41a9e42a45041de7b7f990433dd95dac84dbf8b487dd156a1f924b073c99339a` |
+
+### GNOME login across two GDM sessions at 37a79e77
+
+The [Workstation login trial](../tools/rust-qa/prototype/flatpak/login-guest/README.md)
+passed on a disposable Fedora 45 guest using the signed installation
+medium and pinned runtimes. The original ISO matched on a direct read.
+The guest had loopback only and SELinux enforcing. GNOME Shell 51.0
+on Wayland changed from session 1 to 5 on seat0. Both sessions were
+local, active and unlocked. The second used GDM password login.
+
+The first editor enabled startup on an empty folder and logged out.
+A synthetic 378-byte photo arrived between sessions. The installed
+Flatpak's portal login uploaded it before manual activation. Two
+readbacks from isolated Immich matched the original ID and SHA-256.
+The new Shell, editor and worker retained the original database inode
+and startup file digest. With no tray the accessible frame was visible.
+Close removed it. A second ordinary launch restored a visible frame
+for `37a79e7706d1` with the same editor, worker and bus owner. Settings
+still showed startup enabled. This measures the accessible window.
+Compositor pixels and focus need separate desktop checks.
+
+The original preparation directory under `00ef48f4…/local-1214/checks/login-guest-prepare-01/`
+holds `run-37a79e77-01/verified.json` with SHA-256
+`eb4c785afc3d630c0e567f99fcb43d611789b09b3d8e5f2a21823cf050f2f246`.
+The corresponding `events.jsonl` has SHA-256
+`6181639c663575bd3ad7bc5f78e83ca8923344a28f15d04588af2b8e110ee249`.
+The earlier `run-bb98cf11-05` established the transfer but lacked the
+window disappearance and restoration assertions.
+
+### Camera folder and writer checks at 37a79e77
+
+The private [mount trial](../tools/rust-qa/prototype/flatpak/mount-check/README.md)
+passed its probe, native run and qualified Documents run. The two positive
+cases each uploaded two originals with no repeat transfers. The stock
+provider refused locking with errno 38 and uploaded nothing. All three
+finished the last detach. A direct lease detected the open writer. Both
+portal paths still allowed a lease while the host writer was active.
+The [installed cleanup tests](../tools/rust-qa/prototype/flatpak/README.md)
+kept the concurrent edit. The private provider comparison does not establish
+stock support or approve distributing a patched portal.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `mount-probe-01/result.json` | `1dd85b56206759b22e12bc525a056ab065b9c91e5ab5bb0743626cd0837fda91` |
+| `mount-native-01/result.json` | `243819a4127f388960bd3267ad437208c4df1cb07b82c09bd91457e7b404fc7c` |
+| `mount-documents-01/result.json` | `b35593a02b6993ef8a6aef5de4084ae6ef718e2476ab01fd963bfb13423b76cf` |
+| `mount-stock-01/result.json` | `3192f39a16e7654c2f1b2d1cd2137dc9c0203ed7d8591852762f25713de42820` |
+| `flatpak-writer-stock-01/result.json` | `6b3a6aaa19b0c6481b7f0cb9f0dca94de994f4113fd4fb538d8e0b89a83ff3bb` |
+| `flatpak-writer-flock-01/result.json` | `cb19a160b6089dd4f7ecb5a99734ce9081a75748eb965574b2022f07853d1649` |
+
+### Interrupted imports and active histories at 37a79e77
+
+The Linux package with the [large import correction](https://github.com/VoltKraft/immich-folder-watch/commit/659dcc94)
+passed nine ordinary, four WAL and six large WAL interruption cases.
+The large databases held 134,397,952 bytes and their WAL files 8,272 bytes.
+The three originals each uploaded once. All three replacements remained
+blocked through two starts and restoration of the original file identity.
+The single-CPU trial had no OOM kills. Four observer tests passed.
+
+The active history retained all 320,000 rows, 133,120,000 bytes of text
+and a 259,747,840-byte database. The first, download and restart scans
+took 17.542, 29.616 and 20.005 seconds on one CPU. All 32 selection
+changes matched the earlier package. The 100,001-row filter change kept
+generations 1, 2 and 3. The tombstone, duplicate ID, malformed final row
+and subsequent repair controls passed. The duplicate-ID case used periodic
+scans because the account had exhausted its inotify quota. Two incomplete
+observer preparations stopped before launching the worker. The complete
+runs verified 39 interruption and 91 history records.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `large-interruption-01/evidence.sha256` | `1e8c60796f6ec015f891f5728cfe305e65d2653b5f391bc0309b85647114011d` |
+| `large-interruption-01/verification.json` | `34b90004a4bcd7f246c67ff1bd3684b6a1afbfceac2c33b66b0f26f7e8098d90` |
+| `large-interruption-01/large-01.json` | `60c04f6d9b7f4a71c07f894dbb29a46ac73886be35d6b8156dbe7d636d0b7413` |
+| `histories-01/evidence.sha256` | `1f95b94a2106b956292a75b0c92a60e3fc281c6c25562968d9be843e3c348373` |
+| `histories-01/comparison.json` | `6133c600789ccee06d36f4080f8981c70a60437f643a13aedb1838be3365c576` |
+| `histories-01/large.json` | `4f93be0e925b3b876b8e4f1ca9cf89c97f0af774e639a4f56515f4a52336604b` |
+| `histories-01/selection-gap.json` | `3ac53d78c378cd7936863b728a25558fb2403db2809c643a9de9c961d7a6b6bf` |
+| `histories-01/guards.json` | `16158153ed831ae4e5f40792986162c808a37929b21c989dcb63a225567c5718` |
+| `histories-01/filter.json` | `d3f283884a9e95834234ee66555401c79532c7e9520890c36030bb9dde687712` |
+
+### Linux recovery and divergent returns at 37a79e77
+
+The isolated worker passed nine interruption, four WAL, two clock and
+four disk-full cases. The hot journal space trial ran under UID 1000
+with no effective capabilities. Separate containers used UID 65532.
+Five checkpoint groups covered eight profile variants. Both .NET readers
+verified six generations. A running Rust watcher prevented creation of
+a restore copy.
+
+Four returns exercised YAML and WAL changes on either side of YAML
+replacement. Stale consent, replaced receipts or settings and startup
+of the retired watcher were refused. Divergent transfers at row 5
+remained separate. The newer history added row 6 without reuploading
+on restart. These runs used the signed .NET adapter after Rust stopped.
+A concurrent installed .NET writer needs a separate trial.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `recovery-01/all-evidence.sha256` | `e32e8908b9667d164b2f025091e84f70e03f74668cdee44eb96a19b52aac00d8` |
+| `recovery-01/divergent-return-01/evidence.sha256` | `644ebb6b2f7c798a4446fc971a42b1158b695c847d2d8f0a17451f52457f0f57` |
+| `recovery-01/readback-comparison.json` | `a5108c145b8cd7100988fd106a12fcf5575bf6db0ae234539ac5bcd3b7a98105` |
+
+### Native link and Linux archive comparisons at 37a79e77
+
+The [Linux link](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49518086762)
+and [archive replay](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49518086746)
+ran from `d3736913` against the original `37a79e77` package. Both matched
+all six manifest entries. The replay matched 1,229 native package versions.
+Artifact 16868656356 has SHA-256
+`42f9da1d708fba463b24154f1969ae59cfe98f05bb81b85cebb8445e4b05bfd2`.
+Artifact 16867687456 has SHA-256
+`ea32a62b4227ae6656d927a21a17a5bcab8a75cf711d4d6da8b022f5880a5d38`.
+
+The local comparison passed 63 controls. SQLite contributed 1,891 text
+sections with 169 source ranges and 161 notices. Of 29 ring objects,
+27 were extracted and 26 contributed 90 sections with 45 ranges and
+31 notices. No test object was extracted. Eleven generators reproduced
+all 593,773 bytes of twelve assembly sources twice. The 30 ring object
+hashes changed from `bb98cf11` despite matching source digests and section
+sizes. The compact reports do not establish the cause or compare raw
+link maps, relocation targets or non-text contents.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `replay-01/evidence.sha256` | `3405627b101388a4d7404cac3b54022f6c5ecd5ae9592fa18861252c1bcd6fd8` |
+| `assembly-01/evidence.sha256` | `46c033ce88a530cf88c34fdfe23da79c83b6a38ec6e993e3dcfd84775b724a40` |
+| `native-provenance-01/evidence.sha256` | `8170f529b7c25ca05db08cddf24b66c158516c174a52caaece72910c1bce24a3` |
+| `native-provenance-01/summary.json` | `0f5cb89c39ce975e4e335356b47e3529e0ad7bc57ab974a16e28fe275ca0bc02` |
+
+### Live GNOME menu and installed folder history at 37a79e77
+
+The isolated [live GNOME menu](../tools/rust-qa/prototype/flatpak/menu-guest/README.md)
+passed on the verified Fedora guest. The export directory watch succeeded.
+One Shell observed installation, icon activation, repair and removal.
+The database SHA-256 stayed
+`deb895ed28b071e7e6b7649c0d92dac14962a2f7e33564a3a1270da827bbe58f`
+through repair. Uninstall removed the launcher and retained the profile.
+The separate [GDM login](#gnome-login-across-two-gdm-sessions-at-37a79e77)
+covers an actual session change.
+
+Both startup comparisons, a single-folder grant, repair and undo passed.
+Upload-all and named sync retained their mappings after folder edits
+and when interrupted during portal save. Both installed updates from
+`182d21a4`, including the trash rollback trial, retained the profile.
+The stock and private provider results have
+[separate limits](#camera-folder-and-writer-checks-at-37a79e77).
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `menu-guest-prepare-01/run-01/verified.json` | `ff40dee51ed6620e10d39e2c7972839e765d758e096d48f912a914da6e360d4c` |
+| `menu-guest-prepare-01/run-01/result.json` | `b86bef93a85142a050f2a08a0ad71c663ec9d165ba0dcee74414cd73a04a2778` |
+| `flatpak-login-01/result.json` | `f912d08d8b0c003e37229efc97c410a4d6c92a9c9a004ebb9d1552a8b4394137` |
+| `flatpak-login-control-01/result.json` | `e15c2541827ffb5adfb46e0a5d6d4dd9a36407473669dc17ded6e1d9df587abf` |
+| `flatpak-single-01/result.json` | `ed3474cdfc133039237bfc63f89b0f2c126ade4be9af8368f0d4009fa017ced5` |
+| `flatpak-repair-01/result.json` | `26352121006d35bbd79cecb6808871e6b48ae068bfc2c17c3e5047d934dd36e3` |
+| `flatpak-undo-01/result.json` | `36f3239563490d96e69b3d3c6509b355ef6779131b52f4e33baec2722d3c50c3` |
+| `flatpak-history-uploadAll-01/result.json` | `6e58c5d8f71d9e99717b32d62903d6f31ce48d6f6f105eb9f1e035ebf8aa9ce7` |
+| `flatpak-history-sync-01/result.json` | `21a1dd9bcf48e139e6b10bc5b2f53dae5d9d8dce7b468a1d743e4f2ba307b8d2` |
+| `flatpak-interrupt-uploadAll-01/result.json` | `cc7ffcbe708eda6828c392f04635acb46527748c229126e58daf379e239b58bb` |
+| `flatpak-interrupt-sync-01/result.json` | `55358abbf2ce00b3bac232bfa7041ec41d16214d816aaddd9a44b97fe7508490` |
+| `flatpak-update-01/result.json` | `9edd5df04c471904f62d6780a2d8a59e773290225f8d0852c639c79a26887be9` |
+| `flatpak-trash-01/result.json` | `02d0fd146449948df577002e30594241be97a4c649ae714ec56fb32e31bfdb45` |
+
+### Native filesystem events at 37a79e77
+
+With the ordinary packaged Linux worker, UID 65532 and only loopback,
+a nested arrival uploaded after 1.013 seconds on a 90-second scan
+interval. The two registrations grew to three after a directory change.
+Stop released the tree. At 257 directories all media were observed and
+native monitoring returned after the tree shrank. Activity at a detached
+root stayed silent. The original registration recovered without touching
+the replacement. The remote poll, final inventory and upload-new
+replacement comparisons also passed.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `watch-uid-01/native.json` | `5d5427d0e3e1fdfd19c00e0641acc1049e74b0d8a1610c029f3fdad3e3835fb3` |
+| `watch-uid-01/remote-poll.json` | `ca701377d28d63c7da3e6e00ac48e54c155b13806c6ade01b91239f329d6d150` |
+| `watch-uid-01/final-inventory.json` | `3e34de7671009656bda8e002b45b3009a885c8ad243a17de248619601548ae15` |
+| `watch-uid-01/upload-new-replacement.json` | `9ccdad323642fca6cf4af203f4af2affaa4935ffbc8f552234f3052b5357b878` |
+
+### Windows reference link at 37a79e77
+
+The [reference link](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49518086677)
+on `d3736913` matched both original x64 executables and compiler receipts
+by raw and complete JSON digests where applicable. All ten portable entries
+and 16 controls passed. The worker and editor had 173 and 166 COFF inputs,
+206 and 202 response lines and one and three data contributions respectively.
+
+Worker artifact 16869405524 has SHA-256
+`29d9e3b07096b4c10dfc2bd885e6034f3afeaa88d1d1dfac9d48baad37ebe5bb`.
+Editor artifact 16866739476 has SHA-256
+`7a87f2f91f06d134219a2f82c676ce98ea7cd41d3a63e84e631c0dccd78f228d`.
+These two archives contain indexes and comparisons only. The offline
+guest must still reproduce the programs, including the starter.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `windows-reference-01/windows-images.json` | `b684bfd40b437907305975ea3cb619a9168122444976b8b7da85f9ada01143e0` |
+| `windows-reference-01/evidence.sha256` | `3cf91c69d6477972dceeff044d20c311764518854b75cae9ab8817bcdced35fb` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

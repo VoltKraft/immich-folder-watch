@@ -33,7 +33,14 @@ remain available for follow-up.
 At `37a79e77`, [all four builds and both hosted GNOME runs](../status.md#private-packages-at-37a79e77)
 passed. The [installed Flatpak trials](../status.md#installed-login-and-notifications-at-37a79e77)
 verified denial, retry, disabling startup and replacement warning actions.
-Native x64 acceptance, two proxy findings and 271 Cargo conclusions remain open.
+The [live menu](../status.md#live-gnome-menu-and-installed-folder-history-at-37a79e77)
+and [GDM login](../status.md#gnome-login-across-two-gdm-sessions-at-37a79e77)
+passed, including a second activation after Close. Linux passed
+[large interrupted imports](../status.md#interrupted-imports-and-active-histories-at-37a79e77)
+and [divergent returns](../status.md#linux-recovery-and-divergent-returns-at-37a79e77).
+The [stock portal](../status.md#camera-folder-and-writer-checks-at-37a79e77)
+still refused file locking. Native x64 acceptance, two proxy findings
+and 271 Cargo conclusions remain open.
 
 At `bb98cf11`, [all four packages](candidate-artifacts.md#desktop-platform-services-at-bb98cf11)
 built successfully. Both hosted GNOME runs, [all eleven installed Xwayland
