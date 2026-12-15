@@ -117,7 +117,8 @@ def run(args):
         test_sources += [HERE / name for name in ('legacy_reentry.py', 'retired_yaml.py', 'same_profile.py')]
     if args.installed_profile_copy:
         reader_pins['installedProfileCopy'] = True
-        test_sources += [HERE / name for name in ('retired_yaml.py', 'installed_handover.py', 'installed_handover_ui.py')]
+        test_sources += [HERE / name for name in ('retired_yaml.py', 'installed_handover.py',
+                                                 'installed_handover_ui.py', 'signed_restart.py')]
     if args.check_registered_login:
         reader_pins['checkRegisteredLogin'] = True
         test_sources.extend([HERE / 'installed_login.py', HERE.parent / 'flatpak/login_profiles.py'])

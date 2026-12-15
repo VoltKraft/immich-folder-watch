@@ -580,6 +580,19 @@ time, upload C and retain all three mappings on its next ordinary start.
 The isolated user's Flatpak overrides grant access only to the fixture's
 media directory for this test.
 
+On the last signed start of both installed-copy trials, wait for the
+upload permission check and collect the request list through Quit.
+`lastSignedUploadProbe` must identify exactly one empty 84-byte .NET
+multipart envelope and HTTP 400. The observer compares the quoted UUID
+boundary with both delimiters and checks the length and line endings.
+It records only the classification, byte count and status. Missing,
+extra or malformed requests fail the check. The ordinary peer still
+receives every request and counts all original bytes. Compare the
+unchanged upload list and database after Quit. Earlier reports recorded
+method, path and status only and cannot establish the exact request body.
+Run `python3 -B test_signed_restart.py` from this directory for the
+in-memory controls, including a real file part and an unrelated peer.
+
 For the December 7 native run, the app came from `a75c82dc` and the
 Ubuntu host executable from `418e5113`. Both installed GNOME starts read
 the public certificate store in the Flatpak runtime. The signed .NET

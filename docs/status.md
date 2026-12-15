@@ -2,6 +2,14 @@
 
 ## Local candidate verification from 2026-12-13 through 2026-12-15
 
+The [login checkbox correction](#login-checkbox-during-a-pending-change)
+is on `rewrite/rust` at `f6ca516c`. Review the new private
+[Flatpak](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49539230153)
+and [MSI](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49539238070)
+builds. Verify the installed sequence twice and complete x64 acceptance.
+[Two signed repeats](#final-signed-permission-check-at-58d54666) identified
+the previously unexplained POST as an empty permission check in each repeat.
+
 The [packaged Linux retry](#packaged-retry-after-a-locked-checkpoint-at-58d54666)
 and [20 interruption cases](#import-interruptions-and-guest-preparation-at-58d54666)
 passed at `58d54666`. [All four packages](#private-packages-at-58d54666),
@@ -15332,6 +15340,30 @@ on fresh copies of the successor.
 | `login-action-01/login-green.log` | `286b6a31016c743f6af0ebb65c492f2eb07f34a69c756d09d06f00c5b683c113` |
 | `login-action-01/login-all3.log` | `f0bf50d28c32f3d0bbfa70b96b33f82885bdc9ca765abe2850774f9f885a3cc6` |
 | `login-action-01/login-lint3.log` | `9050f0271cbb51c1395705940cca9280a75af6eb6e2a2bbfb71a4b5e430f0656` |
+
+### Final signed permission check at `58d54666`
+
+The [initial signed returns](#signed-switches-and-intermittent-login-action-at-58d54666)
+only recorded path, method and status on reopening. Both fresh repeats
+now waited for the signed worker's request and observed it through Quit.
+The observer compared the exact 84-byte multipart message with the two
+delimiters from the request header. Each last start sent exactly one
+empty permission check and received HTTP 400. Neither sent another
+original. The accepted totals remained three for the direct switch
+and four for the second package, with unchanged final rows. All twelve
+desktop sessions closed normally. These body observations apply only
+to the repeats. The earlier capture contains no message body.
+
+Six new observer tests and eleven adjacent tests passed. The second
+repeat recorded 26 socket throttling events under the one-core limit.
+Neither scope reported an out-of-memory event.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `signed-direct-02/probe-evidence.sha256` | `6a361162a5bc52afb71e21e2f673f1a0893c11c30648f4168637c539c50a0952` |
+| `signed-second-02/probe-evidence.sha256` | `ad15d4c0281a1f63cb8b788fcf4230bbe4e1e1bb59aa58cc9f5f4b205d71ac2b` |
+| `signed-direct-02/result.json` | `aca9f7761b35e129215c029d212f3041fcaf15d7634430dde3bc811599d922b7` |
+| `signed-second-02/result.json` | `9049733c5fc4fbe82cd9eebfe19f276f5aa969c43d3f1764b3c73c4ccf8bd4d2` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

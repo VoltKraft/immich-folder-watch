@@ -18,6 +18,7 @@ from run import sha
 from same_profile import rows, worker
 from session import wait_for
 from signed_origin import PUBLIC, prepare_update
+from signed_restart import verify_probe, watch_uploads
 
 # First installed-copy prototype, prior to the route-specific GNOME wording.
 FIRST_COPY_COMMIT = 'b41a8a540357a7b5760fff0218ec51de5496f9a685cf9442f9d04ba3e25e4d52'
@@ -295,12 +296,17 @@ def trial(root, profile, launch, predecessor, pins, result):
                      40, 'Missing the next original from the returned .NET watcher')
         final_rows = rows(database, immutable=True)
         requests_before_reopen = len(peer.requests)
-        with launch(profile, media, image=returned_image) as handle:
-            from import_desktop import holds_file
-            wait_for(lambda: holds_file(handle[2]['gui']['pid'], database), 15,
-                     'The restarted signed worker did not open the returned database')
-            assert mapped(database, [*expected, 'signed-return-id']) == final_rows
-            result['lastSignedStartRequests'] = peer.requests[requests_before_reopen:]
+        with watch_uploads(peer) as posts:
+            with launch(profile, media, image=returned_image) as handle:
+                from import_desktop import holds_file
+                wait_for(lambda: holds_file(handle[2]['gui']['pid'], database), 15,
+                         'The restarted signed worker did not open the returned database')
+                wait_for(lambda: any((method, path) == ('POST', '/api/assets')
+                                     for method, path, _ in peer.requests[requests_before_reopen:]),
+                         15, 'Missing the signed upload permission check')
+                assert mapped(database, [*expected, 'signed-return-id']) == final_rows
+        result['lastSignedStartRequests'] = peer.requests[requests_before_reopen:]
+        result['lastSignedUploadProbe'] = verify_probe(posts, result['lastSignedStartRequests'])
         assert peer.uploads == bodies and rows(database, immutable=True) == final_rows and files(original) == before_parking
         assert stopped_rows(destination / 'active/sync-state.db') == rust_rows
         assert final_rows['sync_entries'][:-1] == rust_rows['sync_entries']
