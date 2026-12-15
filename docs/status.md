@@ -24,8 +24,10 @@ passed at 4096 MiB. At 3072 MiB [both large imports](#large-windows-imports-and-
 passed but reopening the active 320,000-row history timed out.
 The [live GNOME menu](#live-gnome-menu-in-the-fedora-guest-at-f6ca516c)
 and [GDM login cycle](#gdm-login-across-two-wayland-sessions-at-f6ca516c)
-passed in separate guests. Continue the Windows MSI, desktop, offline
-rebuild and resource checks and the installed Linux resource comparison.
+passed in separate guests. The [private MSI upgrade](#private-windows-msi-upgrade-to-022277)
+from 0.2.2273 passed, including both refusals while running.
+Continue the upgrade from 0.1.4, Windows desktop and offline builds
+and both x64 resource comparisons.
 [Two signed repeats](#final-signed-permission-check-at-58d54666) identified
 the previously unexplained POST as an empty permission check in each repeat.
 
@@ -16251,6 +16253,39 @@ completion after guest exit. The records under the original observer's
 for `verified.json` and
 `1dc966f2f2c995f529bb03337ed92c017f79d8fd5e98ccee21698e2d93216d70`
 for `events.jsonl`.
+
+### Private Windows MSI upgrade to 0.2.2277
+
+The [two candidate installers](../tools/rust-qa/windows-local/desktop-connection/README.md#test-the-two-private-x64-candidate-installers)
+passed in a fresh Windows Server 2025 x64 guest with 3072 MiB.
+The standard NTFS account received the observer medium only after
+the preparation medium was absent. The host independently verified
+both cabinets, the 11 installed files in each build and all seven
+Installer results after shutdown.
+
+| Operation | Return code | Observed result |
+| --- | ---: | --- |
+| Install 0.2.2273 at `58d54666` | 0 | One synthetic original and mapping |
+| Repair 0.2.2273 | 0 | Worker and event DLL restored, second mapping added |
+| Upgrade while the editor was open | 1603 | Quit request, older installation retained |
+| Upgrade with the watcher alone | 1603 | Same refusal, running worker retained |
+| Upgrade to 0.2.2277 at `f6ca516c` | 0 | Three originals and mappings |
+| Repair 0.2.2277 | 0 | Worker and event DLL restored |
+| Uninstall 0.2.2277 | 0 | Event registration removed, profile retained |
+
+The database identity and settings digest remained unchanged across
+all five history observations. The upgraded, restarted and uninstalled
+reports matched, including all three originals, rows and clocks.
+The host matched the event provider to the active build after each
+operation. The guest shut down normally after 1051.8 seconds and the
+encrypted disk, key and scratch area were removed. The older 0.1.4
+compatibility trial requires another guest.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-pmsi-01/installation.json` | `5f037484c2ddb6fb0612c92d694701b5d8e3273058b97c99bdcef9636d63662c` |
+| `win-pmsi-01/native-com1-result.json` | `7582d8f43c3babe926d3fde5cc3fdfd252f3eb7e52004a14a90992e586aa8697` |
+| `win-pmsi-01/verified.json` | `c17e2b18b50016c629532105004b5e322655d539498ebd60e380920e4346cf66` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

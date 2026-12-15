@@ -24,7 +24,8 @@ and [GDM login](../status.md#gdm-login-across-two-wayland-sessions-at-f6ca516c)
 passed in separate Fedora guests. Use the reviewed `media-07` for the
 menu after the December 15 RPM updates. Complete the resource and
 remaining Windows x64 trials.
-Compare the private MSI upgrades from 0.2.2273 and 0.1.4 to 0.2.2277.
+The [private MSI upgrade](../status.md#private-windows-msi-upgrade-to-022277)
+from 0.2.2273 to 0.2.2277 passed. Run the separate upgrade from 0.1.4.
 
 Keep [`58d54666`](candidate-artifacts.md#retry-after-a-locked-checkpoint-at-58d54666)
 as the [missing disable request control](../status.md#signed-switches-and-intermittent-login-action-at-58d54666).

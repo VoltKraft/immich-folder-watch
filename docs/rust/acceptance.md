@@ -54,8 +54,8 @@ passed on Linux. Both live host menu trials timed out.
 [Both large imports](../status.md#large-windows-imports-and-a-separate-timeout-at-f6ca516c)
 passed on local Windows x64. The 3072 MiB run failed the separate
 320,000-row restart deadline. The [full NTFS repeat](../status.md#complete-windows-ntfs-run-at-f6ca516c)
-passed at 4096 MiB with the original limit. Private MSI 0.2.2277 still
-needs local Windows x64 execution.
+passed at 4096 MiB with the original limit. The [0.2.2273 to 0.2.2277 upgrade](../status.md#private-windows-msi-upgrade-to-022277)
+passed all seven operations. The 0.1.4 upgrade remains open.
 The [live menu](../status.md#live-gnome-menu-in-the-fedora-guest-at-f6ca516c)
 and [GDM login](../status.md#gdm-login-across-two-wayland-sessions-at-f6ca516c)
 passed in separate Fedora guests. Complete performance and remaining x64 tests.
