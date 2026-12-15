@@ -1,6 +1,6 @@
 # Project Status
 
-## Local candidate verification from 2026-12-13 through 2026-12-15
+## Local candidate verification from 2026-12-13 through 2026-12-16
 
 [All four packages](rust/candidate-artifacts.md#login-checkbox-confirmation-at-f6ca516c)
 built at `f6ca516c`. The [offline Linux suites](#offline-linux-test-suites-at-f6ca516c)
@@ -47,7 +47,10 @@ and [512 and 513 album directories](#album-directory-limit-on-windows-at-f6ca516
 passed in separate guests. The album comparison needed one observer retry.
 Windows recovered after [import and checkpoint power loss](#windows-power-loss-after-import-and-transfer-at-f6ca516c)
 and [loss of the server response](#windows-power-loss-after-server-acceptance-at-f6ca516c).
-Check the return from Settings and the retired service profile.
+The [return from Settings](#preparing-a-wpf-return-from-settings-at-f6ca516c),
+[contrast and cancellation](#windows-contrast-and-cancellation-at-f6ca516c)
+and [WPF and Rust in separate sessions](#wpf-and-rust-in-separate-windows-sessions-at-f6ca516c)
+passed. Check the retired service profile and interrupted SQLite writes.
 Continue Windows handover, offline reconstruction and resource checks.
 [Two signed repeats](#final-signed-permission-check-at-58d54666) identified
 the previously unexplained POST as an empty permission check in each repeat.
@@ -16797,6 +16800,76 @@ checks, 85 handover checks and 16 power loss checks passed.
 | `qa-powercut-tests-04/desktop-connection.log` | `26d65ebb068e26bbd7ffe61af5d6b629be08f3bc2db2af58e21d8e09c925f58c` |
 | `qa-powercut-tests-04/windows.log` | `6f6e60fb647c0d3657e0fcd3c3dea1017cb9d040d3791a75ea0a89e48621bee6` |
 | `qa-powercut-tests-04/powercut.log` | `357d0190cdcb197fc71a7536d70ee8f20581ec761d55e36b9b66a1023c4947de` |
+
+### Preparing a WPF return from Settings at f6ca516c
+
+A fresh encrypted 3072 MiB Windows Server 2025 x64 guest passed the
+[return from Settings](../tools/rust-qa/windows-local/desktop-connection/README.md#prepare-the-wpf-return-in-settings)
+and the independent handover verifier without an observer retry.
+The same original produced two HTTP 503 replies followed by one HTTP
+201. No export existed after refusal. The successful retry exported
+the sealed configuration and database with the protected Windows
+permissions and without the parent directory's guest access.
+
+The reinstalled WPF desktop opened the returned profile, added a fourth
+original and retained the history after restart. The four IDs covered
+the WPF donor, Rust upload, final scan and subsequent WPF upload.
+The host matched the native report to the installer and portable
+package, verified normal shutdown after 904.6 s and confirmed scratch
+removal and disposal of the encrypted disk and key.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-return-01/installation.json` | `ca5b620e5e2b3568b7720cb4af56fa64a8ab0a2d633a065587db5e2b5e567532` |
+| `win-return-01/native-com1-result.json` | `61e5b75e91ae19c450798385e39dd3841b97dcaec64dd81763693afaac57df03` |
+| `win-return-01/verified.json` | `165d174fe97d7919631661e1d556d12ddc7417d3b978b88ec4c4a5fbfaeb685b` |
+
+### Windows contrast and cancellation at f6ca516c
+
+A fresh encrypted 3072 MiB Windows Server 2025 x64 guest passed the
+[contrast trial](../tools/rust-qa/windows-local/desktop-connection/README.md#windows-contrast-before-confirming-a-wpf-import).
+The fixed observer compared the connection tab, URL label and disabled
+Save button with both system contrast palettes. It confirmed the original
+pixels after restoration, the import offer with the dark palette and exit
+without confirmation. The mismatch list was empty. Quit returned zero and
+the WPF donor was unchanged. The ordinary guided import and return then
+passed in the same guest.
+
+The host repeated the pixel and handover checks against the native report.
+It verified ordinary shutdown after 913.5 s, scratch removal and disposal
+of the encrypted disk and key.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-contrast-01/installation.json` | `7d03d8ca4c9bfab018780d37e607cb9c499be5843488bc19eca9c5ed2b1e9c19` |
+| `win-contrast-01/native-com1-result.json` | `195c02e897c32a1cc0e2e37f25d0557b8d909665fb25a2c766825de92203c072` |
+| `win-contrast-01/verified.json` | `15c9c702d9f6c76181049b74ee4a964dcde34eb4488174624642ade1f22f0d25` |
+
+### WPF and Rust in separate Windows sessions at f6ca516c
+
+On December 16 the [same-account comparison](../tools/rust-qa/windows-local/desktop-connection/README.md#wpf-and-rust-in-two-sessions-of-the-same-windows-account)
+passed on a new encrypted Windows Server 2025 x64 guest with 3072 MiB.
+The native verifier required `--require-wpf-rdp` and accepted the
+complete handover with no observer retries. Console session 1 and
+private RDP session 2 used the same standard account.
+
+After removing the released MSI, the retained WPF copy opened the
+original donor. The RDP worker refused the import with the instruction
+to quit .NET in all sessions. The comparison checked the original
+database identity, four tables and configuration before switching.
+With the Rust watcher holding both NTFS locks, WPF displayed its
+configuration error and made zero uploads. The watcher then uploaded
+one photo, stopped with exit code zero and released both locks.
+The checkpoint return and reinstalled WPF application retained the
+donor, initial Rust transfer, RDP transfer and fourth WPF upload.
+The guest shut down normally after 938.4 s. The supervisor removed
+the scratch area and encrypted disk and destroyed the key.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-rdp-01/installation.json` | `a4f8eeef2474079ec2d83a0e051ba3c24b2e398d4c9ae149fe90117250c7de98` |
+| `win-rdp-01/native-com1-result.json` | `5dfa6b26ceaff29468a0bb166dd96e9410f97943ef09a67076a202c11029a7ee` |
+| `win-rdp-01/verified.json` | `be5c10d370718ce830f9ca200a30d48491537e95117d3476ef795bcf2349bada` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

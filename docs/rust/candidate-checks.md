@@ -45,7 +45,10 @@ and [512 and 513 album directories](../status.md#album-directory-limit-on-window
 passed in separate guests. The album comparison needed one observer retry.
 Windows recovered after [import and checkpoint power loss](../status.md#windows-power-loss-after-import-and-transfer-at-f6ca516c)
 and [loss of the server response](../status.md#windows-power-loss-after-server-acceptance-at-f6ca516c).
-Check the return from Settings and the retired service profile.
+The [return from Settings](../status.md#preparing-a-wpf-return-from-settings-at-f6ca516c),
+[contrast and cancellation](../status.md#windows-contrast-and-cancellation-at-f6ca516c)
+and [WPF and Rust in separate sessions](../status.md#wpf-and-rust-in-separate-windows-sessions-at-f6ca516c)
+passed. Check the retired service profile and interrupted SQLite writes.
 Use the [fresh encrypted guest](../../tools/rust-qa/windows-local/desktop-connection/powercut/README.md) for new power loss tests.
 
 Keep [`58d54666`](candidate-artifacts.md#retry-after-a-locked-checkpoint-at-58d54666)
