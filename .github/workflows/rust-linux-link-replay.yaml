@@ -17,7 +17,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     env:
-      REVISION: 2d37d9187c717f32d2100b5fd269165bedfc8515
+      REVISION: 58d546665ad7dd1b74c445563b025ea3dc1974db
       NATIVE_TARGET: x86_64-unknown-linux-gnu
       CARGO_HOME: ${{ github.workspace }}/artifacts/rust/cargo-home
       REVIEW: artifacts/rust/combined-profile/runs/candidate
@@ -26,13 +26,13 @@ jobs:
       run:
         shell: bash
     steps:
-      - name: Fetch only the original x64 input archive from run 49523439254
+      - name: Fetch only the original x64 input archive from run 49532564435
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           cd "$RUNNER_TEMP"
-          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16869299678/zip" > inputs.zip
-          echo '8b87c14823697d8c7d617d84294939123693ab3271bdea1815aaab84fe5ddb49  inputs.zip' | sha256sum --strict --check
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16877521876/zip" > inputs.zip
+          echo '08c8e8876d3ae78cf3cbc95996bbe35279fbdf9e1793a9bab66d899f1746f08d  inputs.zip' | sha256sum --strict --check
 
       - name: Fetch three pinned observers separately from the original build inputs
         env:
@@ -138,9 +138,9 @@ jobs:
           kit="$RUNNER_TEMP/inputs/candidate"
           cd "$output"
           sha256sum --strict --check - <<'SUMS'
-          89014ce8aff6330bcd52f0e84fa73eac201e61e14152232ffed3c4757c75b029  portable/immich-folder-watch-linux-x64.tar.gz
-          e705f5ed44373066984a2ce57a2a9ef064f02e45ae51cd75d50e7df975b4c128  flatpak/build.json
-          b99551aa7f256652439177cce97d0bfbb7717364c05ecca941d6133fb527f2d8  flatpak/immich-folder-watch.flatpak
+          ebe45f85c7fd40ac55beb42994c56fcece42edf5b98414a3eb5c7ba0aeea8dbb  portable/immich-folder-watch-linux-x64.tar.gz
+          70ef3344104743a5e5e8087f913aebbfcc97b3326fcbe356bf20866d66773096  flatpak/build.json
+          45301a04a5630fbee400aea4c730b23e0c6f226813e3bab0370fb9d2bb7c7b41  flatpak/immich-folder-watch.flatpak
           SUMS
 
           cp "$kit"/{project.pack,originals.tar,native-packages.txt,SHA256SUMS} .

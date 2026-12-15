@@ -1,5 +1,24 @@
 # Private Rust candidate artifacts
 
+## Retry after a locked checkpoint at `58d54666`
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49532569373)
+and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49532564435)
+passed at `58d546665ad7dd1b74c445563b025ea3dc1974db`. The [20 original archives](candidate-58d54666.sha256)
+matched the Actions digests and passed decompression. Both Flatpak receipts
+match their portable binaries. The MSI receipts match the original portable
+packages, installer hashes and repeated builds. The [Windows x64 VM inputs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49532563970)
+are separate. Retain the [prior packages](#additional-source-credits-at-2d37d918)
+for upgrade and retry comparisons.
+
+| Private artifact | SHA-256 |
+| --- | --- |
+| Windows x64 portable ZIP | `5c435c93755ec04e463139aa3cdd3384d4c37a92dcf583a8f45065861b5b04e0` |
+| Windows x64 MSI 0.2.2273 | `ba9d23857294016c1ca555169c94cfc87d2253d8dac1fa5858b416f6ea816c59` |
+| Windows ARM64 MSI 0.2.2273 (experimental) | `0d3b403311b84ca218702b74b4d70182cac50b3c27c229f8e56afbf6e286112b` |
+| Linux x64 Flatpak | `45301a04a5630fbee400aea4c730b23e0c6f226813e3bab0370fb9d2bb7c7b41` |
+| Linux ARM64 Flatpak (experimental) | `853e5923f45daff5cf287f6941da620194bbaf1fa79e0d7f4846ae4187157532` |
+
 ## Additional source credits at `2d37d918`
 
 The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49523445209)

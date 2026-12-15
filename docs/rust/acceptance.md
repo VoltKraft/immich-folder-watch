@@ -30,14 +30,23 @@ remain available for follow-up.
 
 ## Candidate build evidence
 
+[All four packages](candidate-artifacts.md#retry-after-a-locked-checkpoint-at-58d54666)
+passed at `58d54666` including both experimental ARM64 builds.
+The [packaged retry](../status.md#packaged-retry-after-a-locked-checkpoint-at-58d54666)
+passed both sizes with and without a lock, as did [all 20 interruptions](../status.md#import-interruptions-and-guest-preparation-at-58d54666).
+[Linux recovery](../status.md#active-histories-and-recovery-on-linux-at-58d54666)
+and both signed switches passed. The [intermittent disable](../status.md#signed-switches-and-intermittent-login-action-at-58d54666),
+live menu, Windows x64 VM and resource checks remain open.
+The Linux CodeQL failure and outstanding license decisions still apply.
+
 The [Linux power-loss and extended import checks](../status.md#linux-import-and-power-loss-at-2d37d918)
 passed at `2d37d918`. A [temporary lock on a sealed backup](../status.md#retry-a-temporarily-locked-import-backup)
 blocked automatic retry in that package. Both sizes passed on the local
-fix build. Confirm recovery with the packaged worker.
+fix build and subsequently in the package above.
 
 At `2d37d918`, [all four package builds](candidate-artifacts.md#additional-source-credits-at-2d37d918)
 and both hosted GNOME runs passed. The [four portable notice archives](../status.md#private-packages-at-2d37d918)
-match the eight additional source credits. The current MSI is 0.2.2269.
+match the eight additional source credits. That MSI was 0.2.2269.
 All 19 Linux import interruptions, [eight history runs](../status.md#active-histories-and-offline-inventories-at-2d37d918)
 and [both signed Flatpak switches](../status.md#signed-profile-updates-at-2d37d918) passed.
 Complete native x64 checks including the [Windows offline build](../../tools/rust-qa/prototype/offline/windows/README.md)

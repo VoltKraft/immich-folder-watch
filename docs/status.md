@@ -4,8 +4,11 @@
 
 The [packaged Linux retry](#packaged-retry-after-a-locked-checkpoint-at-58d54666)
 and [20 interruption cases](#import-interruptions-and-guest-preparation-at-58d54666)
-passed at `58d54666`. Complete private package verification and native
-x64 acceptance, including live menu refresh and the Windows trials.
+passed at `58d54666`. [All four packages](#private-packages-at-58d54666),
+[active histories and recovery](#active-histories-and-recovery-on-linux-at-58d54666)
+and [both signed switches](#signed-switches-and-intermittent-login-action-at-58d54666)
+passed. Investigate the intermittent login action and live menu refresh.
+Complete native x64 acceptance including the Windows trials.
 
 Retain [the four private packages at `2d37d918`](#private-packages-at-2d37d918)
 and the [separate Flatpak helper](#private-flatpak-helper-for-2d37d918).
@@ -15152,6 +15155,108 @@ images. A native Windows result requires a fresh installation.
 | `large-interruption-01/verification.json` | `f6e17a8de8914bfe72b9682274c439a88d15c44472793625d208d5f38f27b824` |
 | `flatpak-menu-repair-01/result.json` | `a819800fee2d70fca93b4f8c11c9bae442425dced360b1d16cc708277eb2c36f` |
 | `menu-guest-prepare-01/preflight-01/prepared.json` | `c052c024ad39334c7870ecccc5384ff08cb955fb798876bd52e06c693ffab6bf` |
+
+### Active histories and recovery on Linux at `58d54666`
+
+The packaged x64 worker preserved all five histories with 16, 100,001,
+99,999, 320,000 and 10,000 rows. The wide case contained 70,799,292
+bytes of history text. All 32 selection comparisons matched and the
+filter changes produced generations 1, 2 and 3. During both phases of
+the duplicate guard the desktop account fell back to periodic scans
+after inotify error 28. With UID 65532 on the same input both phases
+kept one native registration, no periodic source and no warning.
+The normalized observations then matched `2d37d918`.
+
+The recovery comparisons passed nine interruption cases, four WAL cases,
+two clock cases and four disk-full cases with a hot journal. These groups
+overlap. The two shipping readers each read six checkpoint samples.
+For each of four divergent returns the previous consent and retired watcher
+were refused. The current return preserved the original rows and witnesses,
+accepted one upload and kept the result across restart. Retain the first
+run with 13 socket throttling events as a control. The repeat under the
+same limits had none. The receipt paths below are relative to the private
+`58d54666` directory under `local-1215`.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `histories-01/evidence.sha256` | `a6ba67a137fed5c04b6d5620f78819633b01c62ac315f905d67913a6f08b15e9` |
+| `histories-01/comparison.json` | `da3fe290a674b55cd5c0a90eeefb486cdaf5c09cd1d8d14ca97a42f74424180b` |
+| `histories-01/guards-uid-01/guards.json` | `1c2543c0ff9c863cf051a482d57ab8225cc0254492d6442adf9b13c44c45f672` |
+| `recovery-01/all-evidence.sha256` | `2dd887934a0c69b07c97b3582ca041b1944c31a34c2cf17cece7367549c77acd` |
+| `recovery-01/readback-comparison.json` | `304fb18a39b610e587b39a0d9f06718068b08ebaf77b768114fc9f87382e1a08` |
+| `recovery-01/divergent-return-01/evidence.sha256` | `fca9a17568ac7c96eb5b370f541f0de1d6100dabb43f6132812401c8c42fdbd6` |
+
+### Private Flatpak helper and native watches at `58d54666`
+
+Built the separate x64 host updater from the Git archive of
+`e307996e0857dcdcc9813ab129971c46346c670e` in the Ubuntu fixture.
+It accepts the pinned `58d54666` successor. The helper is external
+to the candidate bundle. The performance driver verified its inputs
+and all 12 driver tests passed. Resource measurements are separate.
+
+Four isolated runs used UID 65532 and the package worker with SHA-256
+`7248d49acfbdd170648ec9f1dc13688e9416cc41dda9a3fa5a40cec875147954`.
+Native monitoring, remote polling alongside local wakeups, final
+inventory and replacement of a newly queued upload passed.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `host-helper-01/flatpak-upgrade-compiler.json` | `8512ac89db4160391f884995be0eb50461dbdbcb10aa923100b73fa29ad30ef7` |
+| `host-helper-01/immich-folder-watch-flatpak-upgrade` | `196ce6dd61fe6d8cec6a148b5fa8c3301cfecdb62637229139a8a1a043a6ffa9` |
+| `watch-uid-01/native.json` | `2461cabc78276bfc90a71cda8ffce5623933e67213db0ce0f056994fac1aede8` |
+| `watch-uid-01/remote-poll.json` | `6658d9351f69f69092e13ceeb4fc12bb5ee397c0d92089f6d7f36693c92c94c9` |
+| `watch-uid-01/final-inventory.json` | `572c7b48860af785f4cffc153d63625af1b32f6fdaba9d63f6ab9b9db2ef347e` |
+| `watch-uid-01/upload-new-replacement.json` | `dda1878b911b4467f92e6edd6108922c36d84179d28cd894b797eec68f609277` |
+
+### Private packages at `58d54666`
+
+Both [candidate workflows and all 20 original archives](rust/candidate-artifacts.md#retry-after-a-locked-checkpoint-at-58d54666)
+passed verification, including both hosted GNOME jobs, MSI 0.2.2273
+and the experimental Windows and Linux ARM64 builds. The separate
+Windows x64 workspace and the three source checksums matched.
+The native input preflight passed 100 host tests. It checked the
+11 payload files and 16 installer combinations, including upgrades
+from 0.2.2269 and 0.1.4. The workspace contains three test binaries
+with 15 guest tests. The installer and NTFS trials still need the VM.
+
+The fresh Windows ISO matched its direct-read checksum. No Windows VM
+was started for this revision during the preflight. The available memory
+was below the required guest and host reserve. Keep the intact ISO and
+use a new disposable disk when sufficient memory is available.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `windows-desktop-preflight-01/evidence.sha256` | `bc6499000fb661f732632618c82fff3bca8c588683ee9978a25b461da99c3140` |
+| `windows-desktop-preflight-01/summary.json` | `1f0dbf6154c502a60cf15990663dccee47581ea75707c841bfc37b2e6024b1c4` |
+| `windows-desktop-preflight-01/workspace.json` | `dcb4a0ad9540df88ab013bdac2f5f16a79d4e087e19a3962d96fbe2fca5f43d5` |
+
+### Signed switches and intermittent login action at `58d54666`
+
+Each switch used a private copy of the signed 3.0.4 origin with local
+runtime updates and six desktop sessions. The direct switch retained
+one donor mapping, two on return and three after the final transfer.
+With `a75c82dc` as the intermediate installation the corresponding counts
+were one, three and four. On the direct path the signed app issued an
+additional POST answered with 400 on the final restart. The accepted
+upload count, mapping rows and originals stayed unchanged. Retain the
+request separately from the transfer count.
+
+On the first installed login trial, the previous selection survived a
+denial and explicit recheck. The retry selected B. AT-SPI then reported
+an enabled, checked box and accepted the disable action. The live monitor
+counted only two requests and replies 1 and 0. B remained selected with
+the entry present and no pending write. An independent repetition received
+1, 0 and 0, cleared the selection and removed the entry. Investigate the
+intermittent missing request before accepting this case.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `signed-direct-01/inputs.json` | `17c05bb411f1251c1c11721a07104b370e547e45b2096db46ecb05e86622c5df` |
+| `signed-direct-01/result.json` | `0219fec6b28867526e98a97b1fba2b56c374e1b38e7e82ebea3f389a07f406d4` |
+| `signed-second-01/inputs.json` | `e9c22c6a17f1e8e6481b195c6f35600caa2e1694051481eab506bf0b98010b30` |
+| `signed-second-01/result.json` | `86c452dfd654effc628d4f2b47ed240d817232a23299d0704233da8e0dd5272f` |
+| `retired-portal-01/result.json` | `21403d740b3b814dcf41290f14d857e3f649206e9a93163c0863f339bab9ebd1` |
+| `retired-portal-02/result.json` | `3d6eba326f9b59c1ac907fc5b25c4dac757a7b7fff61fa3f69f8650b33cf2b3f` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
