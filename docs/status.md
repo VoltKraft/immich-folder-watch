@@ -19,8 +19,10 @@ checks also passed. The [large donor import](#large-donor-after-sqlite-rollback-
 passed after SQLite recovered the original database. The [profile and cleanup checks](#interrupted-profile-creation-and-cleanup-at-f6ca516c)
 and [transfer clock checks](#transfer-clocks-after-a-refused-mapping-at-f6ca516c)
 passed on Linux.
-Continue native x64 checks, including Windows on a fresh
-guest, GNOME live menu refresh, graphical login and resource comparisons.
+[Both large imports](#large-windows-imports-and-a-separate-timeout-at-f6ca516c)
+passed on Windows x64. The active 320,000-row history timed out on
+reopening at 3072 MiB. Repeat at 4096 MiB and continue the MSI, desktop,
+GNOME live menu, graphical login and resource checks.
 [Two signed repeats](#final-signed-permission-check-at-58d54666) identified
 the previously unexplained POST as an empty permission check in each repeat.
 
@@ -16125,6 +16127,45 @@ the original rows. All four final restarts reported no uploads or failures.
 | `clock-atomic-01/summary.json` | `46306c5624ce2fcaefaeb338957ca7c831c3dccea7d8325c746d9f8df0d1a9f8` |
 | `clock-live-combined-01/result.json` | `601448b70bb8b4646d74cb11cf28598b8e3e463a6e0723b720fdbdc47bb5e527` |
 | `signed-upload-clock-01/clock.json` | `d7b0d01b4159899b9968c23ff4f0bbe125a366de23b72c2b451e9babeb1a71da` |
+
+### Large Windows imports and a separate timeout at f6ca516c
+
+The [local NTFS trial](../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md)
+ran on a fresh Windows Server 2025 x64 guest (build 26100, 3072 MiB)
+without a network device. The standard account used synthetic profiles
+after the preparation medium was removed. The guest shut down normally
+after 2950 seconds. The encrypted disk, key and scratch area were removed.
+
+The overall trial failed. The only reported error was
+`activeHistory.large`. The new scan of an existing 320,000-row history
+hit its 180-second deadline. The first two scans took 49.946 and 61.734 s.
+On reopening, samples first showed the partial backup at 48.121 s,
+287,092,736 bytes at 68.187 s, the snapshot at 106.298 s and its
+manifest at 114.315 s. The first API request arrived at 179.920 s
+and the search at 179.926 s. These observations cannot distinguish
+time spent on I/O, memory pressure or SQLite checks. The fixture
+populates an active database directly. Reopening it does not exercise
+the large legacy import. Repeat with 4096 MiB and the same deadline.
+
+The independent checks on the original report passed as follows.
+
+- The restart verifier checked both large imports. The staged database
+  and first snapshot measured 134,397,952 bytes each in both cases.
+  The WAL case used the committed status and clock despite different
+  values in the main file. Both preserved the donor and transfer history,
+  uploaded the replacement once and reported one unchanged file on restart.
+  The three changed-settings cases covered `before`, `linked` and `after`.
+- The 15 NTFS cases, 28 replacement cases, 11 album histories, eight
+  transfer groups, offline edit, restored membership and filename checks
+  passed. The five other active history results passed, including 100,001
+  rows and 74,999,250 bytes of text. The failed case supplied no final
+  report on preserved mappings. Keep the aggregate result failed.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-ntfs-01/inputs.json` | `e256d6b715ceb7e86befede8b8f385ce3387d51d9b52b52ae37f22136c92f1a6` |
+| `win-ntfs-01/native-ntfs-unlink.json` | `0442f29eaf074d84882102d2a502a39037cb79ae6b72a03e8105b9b1772c1119` |
+| `win-ntfs-01/installation.json` | `c929483d38432f25ef0248fa3d403d555cbe22b84f4f9a352f6e853794fd540e` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
