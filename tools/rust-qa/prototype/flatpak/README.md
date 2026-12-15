@@ -212,7 +212,7 @@ follow-up commit with the qualified Ubuntu x64 compiler.
 
 For candidates with the reviewed helper sources at `2bcc140a`,
 `f83ff77e`, `ab0b7922`, `856a79d0`, `0ac69a2b`, `c5ba6439`, `adb0f742`,
-`33d4d657` or `7f742c47`,
+`33d4d657`, `7f742c47` or `4e023c35`,
 [helper_pins.py](helper_pins.py) repeats these checks and
 writes a proposed diff for review. It checks ancestry, the entire
 helper directory and both source digests as a pair. Obtain the

@@ -14736,6 +14736,60 @@ The 271 open Cargo conclusions have not changed.
 | `comments-01/control.json` | `e8bef380be547b068f3e2d85f549591cdf795f20263502093f15e5e3b6b1505e` |
 | `comments-01/projection.json` | `16d96bb97958c90a306bc1cb4681cae577a56cd7bc38ce655cebaa061d240436` |
 
+### Native GNOME editor at 37a79e77
+
+The first 34 private desktop comparisons passed. GNOME Shell 51.2 on
+Wayland covered both queue orders, startup settings, permissions, tray,
+logs, folder changes, reserve handling and duplicate names. The startup
+trial retained cleanup through a mode round trip and restart. Showing the
+sync source left the revision unchanged. The settings trial confirmed
+both enabling and disabling XDG startup.
+
+The filter trial initially uploaded two JPEGs. The edited list admitted
+JPEG, PNG and WebP on restart. Both three-element exclusion lists persisted.
+The peer held five originals including the new nested WebP. The session
+log reopened five connection entries. These are native desktop observations,
+separate from the installed Xwayland resource comparison.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `gnome-desktop-01.sha256` | `375d29129fb5fd394d04c3622995bc4e9ed9713fd8e4985e0defc3b8505d2785` |
+
+### Native GNOME notification checks at 37a79e77
+
+The six additional warning comparisons passed with the extracted
+desktop. The retained warning was present in the same GNOME Shell
+after 300.170 seconds. Activating notification 1 produced one original
+request. The separate access and sync failures were checked in both
+orders. These six and the earlier 34 editor trials complete this
+40-case desktop series.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `gnome-notifications-01.sha256` | `d01053dda75ae32a0914692239efbbbd03d1b5552288b7b1ef34e0ea979fefd1` |
+
+### Private Flatpak helper for 2d37d918
+
+The [private Linux build](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49523439254)
+produced the portable and Flatpak archives on
+`2d37d9187c717f32d2100b5fd269165bedfc8515`. The inputs under
+`artifacts/rust/prototype/<revision>/local-1215/` matched Actions.
+The separate helper checks confirmed the two compiler outputs, original
+source and locks, the 21,844,664-byte bundle and commit
+`6281757fd79e4b4840e8e755d35c215830c0ce6b7b8851a7d84881e682a9cfce`.
+The original receipt has SHA-256
+`e705f5ed44373066984a2ce57a2a9ef064f02e45ae51cd75d50e7df975b4c128`.
+
+All 23 proposal tests passed, including regeneration of the previous
+helper. The new helper pins the initial install and the ordered update
+from `37a79e77`. Its 37 tests, formatting and Clippy passed. Build this
+helper separately for the original bundle. Run the signed handovers,
+then recheck login and the replacement warning.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `host-helper-inputs-01/helper.patch` | `22e2eeee48a26578e97928d6d0444497ee1afc58c544ce96f307e6f9c1183b1d` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`
