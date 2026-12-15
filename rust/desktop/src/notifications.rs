@@ -32,7 +32,7 @@ pub(crate) enum Notice {
 
 #[derive(Clone, Copy)]
 pub(crate) struct Post {
-    serial: u64,
+    pub(crate) serial: u64,
     pub(crate) notice: Notice,
     pub(crate) german: bool,
 }

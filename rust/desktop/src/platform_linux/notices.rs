@@ -11,6 +11,7 @@ use zbus::{Connection, Message, Proxy, Task, fdo, zvariant::Value};
 
 const SERVICE: &str = "org.freedesktop.Notifications";
 const PATH: &str = "/org/freedesktop/Notifications";
+mod portal;
 
 #[derive(Default)]
 struct Pending {
@@ -87,11 +88,21 @@ async fn observe(
     control: &Control,
     first: Post,
 ) -> zbus::Result<()> {
+    let portal = if super::desktop_app_id() == super::FLATPAK_ID {
+        Some(portal::Session::new(bus)?)
+    } else {
+        None
+    };
+    let (destination, path, interface) = if portal.is_some() {
+        (portal::SERVICE, portal::PATH, portal::INTERFACE)
+    } else {
+        (SERVICE, PATH, SERVICE)
+    };
     let daemon = fdo::DBusProxy::new(bus).await?;
     let mut owners = daemon
-        .receive_name_owner_changed_with_args(&[(0, SERVICE)])
+        .receive_name_owner_changed_with_args(&[(0, destination)])
         .await?;
-    let service = Proxy::new(bus, SERVICE, PATH, SERVICE).await?;
+    let service = Proxy::new(bus, destination, path, interface).await?;
     let mut signals = service.receive_all_signals().await?;
     let mut issued = Issued::default();
     let mut first = Some(first);
@@ -116,9 +127,11 @@ async fn observe(
             Event::End => return Ok(()),
             Event::OwnerLost(owner) => issued.forget(&owner),
             Event::Post(post) => {
-                let accepted = post_notice(bus, &daemon, &mut issued, post.notice, post.german)
-                    .await
-                    .is_ok();
+                let accepted = match &portal {
+                    Some(session) => session.post(bus, &daemon, &mut issued, post).await,
+                    None => post_notice(bus, &daemon, &mut issued, post.notice, post.german).await,
+                }
+                .is_ok();
                 control.finish_notification(post, accepted);
                 if !accepted {
                     eprintln!("The desktop notification service did not accept a notification.");
@@ -133,16 +146,24 @@ async fn observe(
                     continue;
                 };
                 match member.as_str() {
-                    "NotificationClosed" => {
+                    "NotificationClosed" if portal.is_none() => {
                         if let Ok((id, _)) = signal.body().deserialize::<(u32, u32)>() {
                             issued.take(sender.as_str(), id);
                         }
                     }
                     "ActionInvoked" => {
-                        if let Ok((id, "default")) = signal.body().deserialize::<(u32, &str)>()
+                        let action = match &portal {
+                            Some(session) => session.action(&signal, &issued),
+                            None => signal
+                                .body()
+                                .deserialize::<(u32, &str)>()
+                                .ok()
+                                .and_then(|(id, action)| (action == "default").then_some(id)),
+                        };
+                        if let Some(id) = action
                             && let Some(command) = issued.take(sender.as_str(), id)
                             && daemon
-                                .get_name_owner(SERVICE.try_into()?)
+                                .get_name_owner(destination.try_into()?)
                                 .await
                                 .is_ok_and(|owner| owner == *sender)
                         {
