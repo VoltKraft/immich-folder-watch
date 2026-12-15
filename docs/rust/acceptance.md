@@ -19,8 +19,8 @@ establish that the Rust release package built successfully.
 
 | Experimental target | Required build | Rust release evidence |
 | --- | --- | --- |
-| Windows ARM64 | ARM64 MSI | [Private build](candidate-artifacts.md#additional-source-credits-at-2d37d918) passed at `2d37d918` |
-| Linux ARM64 | aarch64 Flatpak | [Private build](candidate-artifacts.md#additional-source-credits-at-2d37d918) passed at `2d37d918` |
+| Windows ARM64 | ARM64 MSI | [Private build](candidate-artifacts.md#login-checkbox-confirmation-at-f6ca516c) passed at `f6ca516c` |
+| Linux ARM64 | aarch64 Flatpak | [Private build](candidate-artifacts.md#login-checkbox-confirmation-at-f6ca516c) passed at `f6ca516c` |
 
 Keep ARM64 test failures, unavailable environments and untested behavior
 visible as diagnostics. They do not block release on their own. Never
@@ -35,7 +35,9 @@ passed at `f6ca516c`, including both experimental ARM64 packages.
 The [20 interruption cases](../status.md#import-recovery-on-the-f6ca516c-worker),
 [history and recovery checks](../status.md#large-histories-and-package-checks-at-f6ca516c)
 and [two installed login trials](../status.md#confirmed-login-changes-at-f6ca516c)
-passed on Linux. Private MSI 0.2.2277 still needs local Windows x64 execution.
+passed on Linux. The [Flatpak, accessibility and offline records](../status.md#installed-linux-and-offline-inputs-for-f6ca516c-on-december-15)
+include a failed live menu refresh and a successful fresh Shell control.
+Private MSI 0.2.2277 still needs local Windows x64 execution.
 Complete the live GNOME menu, GDM, performance and remaining x64 tests.
 Keep the Linux CodeQL findings and open license conclusions separate
 from the technical package checks.

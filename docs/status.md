@@ -15555,6 +15555,101 @@ The recovery scopes reported no memory events.
 | `recovery-01/readback-comparison.json` | `ed057367073097f5d2b79ba9f1978735264c1e491de6cd480481e41587ead3f5` |
 | `recovery-01/divergent-return-01/evidence.sha256` | `9d33d34183fa4a41057f4eaba3d7b355b2611d1e74bc9afcd66c1648571e26c7` |
 
+### Installed Linux and offline inputs for f6ca516c on December 15
+
+In `local-1215/checks`, the installed index covers 20 Flatpak input and
+result pairs, four camera-mount records and four worker checks under UID
+65532. Nineteen Flatpak runs passed, including update and retained history,
+a portal save interrupted in each folder mode, timed notification replacement
+and menu activation in a fresh Shell. In the running host Shell the grid did
+not acquire a mapped icon before timeout (`exportWatchErrno=0`). Keep that
+failed run and require the isolated live-menu comparison. The native camera
+mount and qualified grant each produced two uploads with no repeats. The
+stock provider refused locking with errno 38 and produced no uploads. All
+three finished and detached.
+
+The portable Wayland editor crossed two scales on one toplevel. IBus
+composed and committed あ with no duplicate upload. Both Orca traversals
+exited normally with unchanged settings. The first IME invocation excluded
+the sibling Python helper from the module path. The ordinary driver invocation
+completed the IME and both reader tests on the same pair.
+
+The offline inventory matches 20 archives, four target inventories, six SPDX
+documents, eight compiler roles and five fonts on each x64 desktop. It keeps
+39 duplicate warnings and 222 parent edges. The seven special comparisons
+and eight additional ranges leave 271 Cargo conclusions open. These are byte
+and provenance checks only.
+
+Rebuilt the isolated Windows compiler and MSI input discs twice each with
+matching bytes and read back 10 and 11 files respectively. The compiler kit
+report in `prototype/f6ca516/offline/windows-current/compiler-kit-01.json`
+has SHA-256 `009755b355d423424a7875621f1967267014be5023ce43e205784779c1358a3b`.
+The corresponding compiler disc is
+`2118d662f0e956b083ba64aef49ba22bb7594ece4f6e0596b97b28794d14d127`.
+All 79 offline host tests, 16 MSI tests and seven MSI readbacks passed.
+Both preparations stopped before boot. Guest execution remains open.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `installed-01.sha256` | `c9bacc92731ae5f488f18d8c9de21772f659cd05694e64ee6a22ae57b9814505` |
+| `gnome-mixed-dpi-01/result.json` | `514ceec2289457671dcd44348c31b5eed654f79a45e040b3251c62e0e056b8f5` |
+| `gnome-ime-02/result.json` | `a2f9d38553c4641466eeed9b0c2f470587fa034ee53e7cd4342a4cce25d772ef` |
+| `gnome-orca-de-02/result.json` | `eac0e24cd27e8be74db79249462558602b68715b92531bfe066bbfe47d2358a2` |
+| `gnome-orca-en-02/result.json` | `195de3dc9d8c99690a9c1cad56538eac17995f9f2b79995b7e17537f075a7e7e` |
+| `offline-inventory-01/evidence.sha256` | `9d2eb124587fe7faa2a30b1428398fa48c3c8dc67add6954b33d49d0c3a0c345` |
+| `msi-control-prep/msi-inputs.iso` | `97c2e04c93c7ebcc87a85f5459a48cc11ec48c294b78aefa0a9c990061895c53` |
+| `msi-control-prep/media-verification.json` | `3314e18b20596a13c6a23caca30af4b8a96dd34a7b30be47c2cab74b8525cebd` |
+
+### Independent x64 package comparisons at f6ca516c
+
+The [archived Linux rebuild](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49544175830)
+matched all six original checksum entries. The runners had 1,225 and 1,229
+system packages respectively. All 1,197 common names had the same versions.
+The [Linux link comparison](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49544175648)
+traced SQLite and ring in both binaries. Twelve sources regenerated from
+eleven assembly generators matched 593,773 original bytes. Compared with
+`58d54666`, all 30 ring object hashes changed. The source digests, attribution
+and measured totals matched. The compact reports do not establish why the
+object hashes changed.
+
+Both [Windows reference links](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49544175744)
+matched the original executable and compiler record hashes. The desktop
+and worker indices contain 166 and 173 inputs respectively. The hosted
+comparison contains indices and results. The raw maps and local offline
+relinks remain separate, as do the Windows desktop tests and licensing
+decisions. All four local evidence lists passed strict checksum validation.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `replay-01/evidence.sha256` | `77461c7e0546cb496775b04291e2c45fdbe4ac483f7ede3f3dec0028a7ecfc06` |
+| `native-provenance-01/evidence.sha256` | `92a3a521c2ab6ed05efd2dffd06e8826ec35893b0badb1ba69f75dd7777fde78` |
+| `assembly-01/evidence.sha256` | `1035af899d1ba263ac3c143ef82934adc597fc906c4a7d32f259dba638c283ce` |
+| `windows-reference-01/evidence.sha256` | `41e3462317a1c2c641b8cdaf38e61c52634a31dc0b7d09fc4cfb49a90e5e4b97` |
+
+### Native Wayland and filesystem checks at f6ca516c
+
+All 40 portable GNOME trials passed on Linux x64. These included folder
+selection and edits, log views, pending permission checks, tray activation,
+upload order, remote times, space reserves and six notification cases. The
+retained notification still activated after 300.22 seconds, with a single
+original request. The index records one result per trial.
+
+Four additional private GNOME trials under UID 65532 checked root and child
+watch scope, final inventory, the 257th deletion and upload batching. The
+isolated Immich comparison retrieved all 257 originals, including the one
+in recoverable trash, and found 256 active album members. Four imports of
+deletion records preserved the donors at both sizes with and without WAL.
+The second index includes these results and the four desktop input records.
+
+At `762efad3`, [PR CI](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49544184404)
+passed. [CodeQL](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49544184343)
+passed on Windows and failed in the Linux analysis. The Linux gate remains open.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `gnome-first-01.sha256` | `25abf4df0309baf50d7fa730ca73b4e28708ba831ff00d30789dff862c2f2d64` |
+| `native-uid-01.sha256` | `1e57a079db1fb3883931843c24e7c7582ee320d709617c35690e883eecde4cef` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

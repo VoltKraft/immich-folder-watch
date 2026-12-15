@@ -113,13 +113,13 @@ For `170eb55a`, the retained Windows compiler artifacts are `16475405426`
 
 The [private reference link workflow](../../../../../.github/workflows/rust-windows-x64-reference-link.yaml)
 compiles the editor and worker separately on Windows Server 2025.
-Changing that workflow on `rewrite/rust` selects `58d54666`. The two
-choices for manual dispatch are `58d54666` and the historical control
+Changing that workflow on `rewrite/rust` selects `f6ca516c`. The two
+choices for manual dispatch are `f6ca516c` and the historical control
 `589014bd`. The observer verifies its own inputs before switching to
 the selected compiler checkout. It never launches the product.
 
-For `58d54666`, compare each `comparison.json` with its `index.json`
-and the original [compiler and payload archives](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49532569373).
+For `f6ca516c`, compare each `comparison.json` with its `index.json`
+and the original [compiler and payload archives](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49539238070).
 The executable bytes must match. Compare complete compiler JSON content
 including array order. The observer separately reports differences in
 receipt bytes such as changes in object key order. Preserve a mismatch
@@ -707,6 +707,25 @@ and the [MSI preparation](../../msi/offline-msi.md#preparation-at-58d54666).
 Both supervisors verified the installation ISO and prepared seed and result
 media without starting Windows. Run each native comparison in a fresh guest.
 
+At `f6ca516c`, all nine files in the
+[x64 compiler archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49539238070/artifacts/16880726467)
+matched the editor, worker and event message inputs. The offline replay
+restored 475 crate archives. All 28 desktop source files matched Git and
+the compiler receipt. The eight source comment ranges and the Windows x64
+features matched the previous review. Both earlier `58d54666` stages
+matched the four archived drivers at `1b5656b6`.
+
+The two 1,226,295,296-byte compiler discs were identical. Their SHA-256 was
+`2118d662f0e956b083ba64aef49ba22bb7594ece4f6e0596b97b28794d14d127`.
+Both input manifests matched
+`19ccbd9c04859e6e930bb328920e8a3745407bd7d8608b806bf0d3479a0787bc`.
+All ten files extracted from each disc matched their staging copies.
+All 79 host tests passed with a 256 MiB .NET heap limit. See
+`artifacts/rust/prototype/f6ca516/offline/windows-current/compiler-kit-01.json`
+and the [MSI preparation](../../msi/offline-msi.md#preparation-at-f6ca516c).
+Both supervisors verified the installation ISO and prepared seed and result
+media without starting Windows. Run each native comparison in a fresh guest.
+
 The `c4612411` discs use the drivers at
 `a3326b356d98a70796e03bc98aa1f1704d370907`. All four files in both
 staging directories matched those Git objects. The compiler discs
@@ -750,7 +769,7 @@ before adding a candidate. Use a fresh destination.
 set -euo pipefail
 umask 077
 qa=tools/rust-qa/prototype/offline/windows
-revision=58d546665ad7dd1b74c445563b025ea3dc1974db
+revision=f6ca516cc64acf0c6591f03946548c9c3cc12851
 download=artifacts/rust/prototype/$revision/local-1215
 base=artifacts/rust/prototype/${revision:0:7}/offline/windows-current
 export PATH="$PWD/artifacts/rust/toolchain/bin:$PATH" CARGO_NET_OFFLINE=true
@@ -825,7 +844,8 @@ case "$revision" in
   567c847299727fc1e7bd24791f043bf2f77c0102|00ef48f4fca976135323ff8f360a69aab3244cb1|\
   bb98cf11ca2b64e9f710f77fe8d7f1dbee013170|37a79e7706d19b9ec4c5e167e1f9dca2fa01c917)
     review=artifacts/rust/combined-profile/runs/credit-edbe2024-01 ;;
-  2d37d9187c717f32d2100b5fd269165bedfc8515|58d546665ad7dd1b74c445563b025ea3dc1974db)
+  2d37d9187c717f32d2100b5fd269165bedfc8515|58d546665ad7dd1b74c445563b025ea3dc1974db|\
+  f6ca516cc64acf0c6591f03946548c9c3cc12851)
     credits=artifacts/rust/prototype/37a79e7706d19b9ec4c5e167e1f9dca2fa01c917/local-1215/checks/source-credits-01
     review=$credits/profile/artifacts/rust/combined-profile/runs/confirmed-01 ;;
 esac
