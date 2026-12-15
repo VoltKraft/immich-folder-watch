@@ -19,7 +19,11 @@ checks also passed. Both live host menu trials timed out.
 passed. The [full NTFS repeat](../status.md#complete-windows-ntfs-run-at-f6ca516c)
 passed at 4096 MiB. The 320,000-row restart took 24.268 seconds under
 the same 180-second limit it exceeded at 3072 MiB.
-Complete the live menu, GDM, resource and Windows x64 trials.
+The [live menu](../status.md#live-gnome-menu-in-the-fedora-guest-at-f6ca516c)
+and [GDM login](../status.md#gdm-login-across-two-wayland-sessions-at-f6ca516c)
+passed in separate Fedora guests. Use the reviewed `media-07` for the
+menu after the December 15 RPM updates. Complete the resource and
+remaining Windows x64 trials.
 Compare the private MSI upgrades from 0.2.2273 and 0.1.4 to 0.2.2277.
 
 Keep [`58d54666`](candidate-artifacts.md#retry-after-a-locked-checkpoint-at-58d54666)

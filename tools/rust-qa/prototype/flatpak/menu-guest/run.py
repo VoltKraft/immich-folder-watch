@@ -23,6 +23,7 @@ import uuid
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import fedora
 import relay
+from media import MEDIA_NAMES, medium_directory
 from media import HERE, QA, ROOT, CHECKS, REVISION, BUNDLE, BUILD, MEDIA, XKB, check_launchers, desktop_inputs, require, sha, verify_medium, entries
 
 FEDORA = MEDIA.parent/"fedora-cloud"
@@ -126,8 +127,8 @@ def compile_keymaps(directory, library):
         lib.xkb_context_unref(context)
 
 
-def verify_desktop(directory):
-    files = json.loads((MEDIA/"rpm.json").read_bytes())["files"]
+def verify_desktop(directory, medium):
+    files = json.loads((medium/"rpm.json").read_bytes())["files"]
     desktop_inputs(files)
     check_launchers(directory)
     library = Path("/usr/lib64/libxkbcommon.so.0").resolve(strict=True)
@@ -139,20 +140,21 @@ def verify_desktop(directory):
     compile_keymaps(xkb, library)
 
 
-def verify_inputs(media_hash, consume=None, *, revision=REVISION):
-    require(MEDIA.resolve(strict=True) == MEDIA and not (MEDIA/"media.json").is_symlink()
-            and sha(MEDIA/"media.json") == media_hash, "Select the reviewed local media receipt")
-    record = json.loads((MEDIA/"media.json").read_bytes())
+def verify_inputs(media_hash, consume=None, *, revision=REVISION, medium_name=MEDIA.name):
+    medium = medium_directory(medium_name)
+    require(medium.resolve(strict=True) == medium and not (medium/"media.json").is_symlink()
+            and sha(medium/"media.json") == media_hash, "Select the reviewed local media receipt")
+    record = json.loads((medium/"media.json").read_bytes())
     require(record.get("fullCheck", {}).get("strict") is True, "Missing full image comparison")
     inputs, _, _ = package_inputs(revision)
     require(record["revision"] == REVISION and record["runtime"] == inputs["runtime"],
             "Unexpected desktop media or runtime")
     def checked_tree(root):
-        verify_desktop(root)
+        verify_desktop(root, medium)
         if consume is not None:
             consume(root)
 
-    verify_medium(MEDIA, record, checked_tree)
+    verify_medium(medium, record, checked_tree)
     return record
 
 
@@ -365,6 +367,7 @@ def run_guest(boot, host, port, api, counts, output, evidence):
 
 
 def launch(output, build, receipt, trial):
+    medium = medium_directory(receipt["medium"])
     require(platform.machine() == "x86_64" and Path("/dev/kvm").is_char_device(), "Local x64 KVM required")
     require(Path.home() == Path(pwd.getpwuid(os.getuid()).pw_dir) and SLOT["SLOT"].parent.is_dir(),
             "Use the normal account and existing shared guest slot")
@@ -390,7 +393,7 @@ def launch(output, build, receipt, trial):
                "-nic", "none", "-display", "none", "-monitor", "none", "-serial", "stdio", "-no-reboot",
                "-cdrom", "inputs.iso", "-drive", "file=root.qcow2,format=qcow2,if=virtio",
                "-drive", "file=results.ext4,format=raw,if=virtio",
-               "-drive", f"file={MEDIA/'system.sqfs'},if=virtio,format=raw,readonly=on",
+               "-drive", f"file={medium/'system.sqfs'},if=virtio,format=raw,readonly=on",
                "-chardev", f"socket,id=menu,fd={port.fileno()}", "-device", "virtio-serial-pci",
                "-device", "virtserialport,chardev=menu,name=org.ifw.menu"]
         args, slot = stack.enter_context(SLOT["_locked_args"](cmd, SLOT["SLOT"]))
@@ -407,7 +410,7 @@ def launch(output, build, receipt, trial):
     observed = json.loads((output/"fedora.json").read_bytes())
     fedora.validate_guest(observed, trial)
     if observed["launcher"].startswith("/mnt/desktop/"):
-        require(observed["launcherSha256"] == json.loads((MEDIA/"rpm.json").read_bytes())["files"]["/usr/bin/bwrap"][1],
+        require(observed["launcherSha256"] == json.loads((medium/"rpm.json").read_bytes())["files"]["/usr/bin/bwrap"][1],
                 "Different Fedora Bubblewrap executable")
     require((output/"session.json").is_file(), "Missing Fedora login session")
     session = json.loads((output/"session.json").read_bytes())
@@ -423,7 +426,7 @@ def checked_launch(output, build, receipt, trial):
     try:
         launch(output, build, receipt, trial)
     finally:
-        after = verify_inputs(receipt["media"], revision=receipt["revision"])["fullCheck"]
+        after = verify_inputs(receipt["media"], revision=receipt["revision"], medium_name=receipt["medium"])["fullCheck"]
         (output/"media-after.json").write_text(json.dumps(after, indent=2)+"\n")
         require(after == receipt["mediaBefore"], "Different image contents after boot")
         require(fedora.authenticate(FEDORA) == receipt["base"], "Fedora base changed after boot")
@@ -434,6 +437,7 @@ def checked_launch(output, build, receipt, trial):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--media-sha256", required=True)
+    parser.add_argument("--medium", choices=MEDIA_NAMES, default=MEDIA.name)
     parser.add_argument("--revision", choices=sorted(PACKAGES), default=REVISION,
                         help="Select the reviewed x64 application without changing the desktop image or drivers")
     parser.add_argument("--fedora-cloud", action="store_true", required=True, help="Use the signed Fedora 45 Cloud Generic image")
@@ -444,10 +448,10 @@ def main():
     os.umask(0o077)
     area = checks(args.revision)/MEDIA.parent.name
     output = area / (("run" if args.launch else "preflight")+f"-{args.attempt:02}")
-    media = verify_inputs(args.media_sha256, revision=args.revision)
+    media = verify_inputs(args.media_sha256, revision=args.revision, medium_name=args.medium)
     output.mkdir(mode=0o700, parents=True)
     trial = uuid.uuid4().hex
-    receipt = dict(trial=trial, media=args.media_sha256, guest="fedora-cloud",
+    receipt = dict(trial=trial, media=args.media_sha256, medium=args.medium, guest="fedora-cloud",
                    base=fedora.authenticate(FEDORA),
                    baseSha256=fedora.IMAGE_SHA, revision=args.revision, driverRevision=driver_revision(args.revision),
                    liveInputsSha256=PACKAGES[args.revision][0], buildSha256=PACKAGES[args.revision][1],

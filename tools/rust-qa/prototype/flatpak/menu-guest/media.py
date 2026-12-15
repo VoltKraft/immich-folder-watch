@@ -15,6 +15,7 @@ ROOT = QA.parents[1]
 REVISION = "00ef48f4fca976135323ff8f360a69aab3244cb1"
 CHECKS = ROOT / "artifacts/rust/prototype" / REVISION / "local-1214/checks"
 MEDIA = CHECKS / "menu-guest-prepare-01/media-06"
+MEDIA_NAMES = (MEDIA.name, "media-07")
 BUNDLE = CHECKS.parent / "rust-flatpak-x86_64/immich-folder-watch.flatpak"
 BUILD = "31736c9361c8d7b0bc877e9f0d0023a45759701b94017b69ca6b0bd6e1e2afe7"
 PLATFORM = "org.freedesktop.Platform"
@@ -81,6 +82,11 @@ def sha(path):
 def require(value, message):
     if not value:
         raise ValueError(message)
+
+
+def medium_directory(name):
+    require(name in MEDIA_NAMES, "Unknown desktop medium")
+    return MEDIA.with_name(name)
 
 
 def accepted(path):
@@ -325,5 +331,8 @@ def finish(destination, runtimes):
 
 
 if __name__ == "__main__":
+    import argparse
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--medium", choices=MEDIA_NAMES, default=MEDIA.name)
     os.umask(0o077)
-    prepare(MEDIA)
+    prepare(medium_directory(parser.parse_args().medium))

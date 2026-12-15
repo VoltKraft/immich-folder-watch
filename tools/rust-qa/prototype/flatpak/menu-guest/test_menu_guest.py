@@ -482,18 +482,44 @@ class LiveMenu(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "SquashFS read error"):
                 run.check_completion(output, "abcd")
 
+    def test_select_desktop_medium_without_falling_back(self):
+        record = dict(fullCheck=dict(strict=True), revision=media.REVISION, runtime={})
+        with tempfile.TemporaryDirectory() as work, patch.object(media, "MEDIA", Path(work)/"media-06"), \
+                patch.object(run, "package_inputs", return_value=({"runtime": {}}, None, None)), \
+                patch.object(run, "verify_medium") as verify, patch.object(run, "verify_desktop") as desktop:
+            old = media.MEDIA
+            new = old.with_name("media-07")
+            for path in (old, new):
+                path.mkdir()
+                (path/"media.json").write_text(json.dumps(dict(record, marker=path.name)))
+            digest = media.sha(new/"media.json")
+            with self.assertRaisesRegex(ValueError, "reviewed local media"):
+                run.verify_inputs(digest)
+            with self.assertRaisesRegex(ValueError, "Unknown desktop medium"):
+                run.verify_inputs(digest, medium_name="../media-07")
+            verify.assert_not_called()
+            verify.side_effect = lambda path, data, check: check(path/"unpacked")
+            selected = run.verify_inputs(digest, medium_name=new.name)
+            self.assertEqual(selected["marker"], new.name)
+            self.assertEqual(verify.call_args.args[:2], (new, selected))
+            desktop.assert_called_once_with(new/"unpacked", new)
+            (new/"media.json").unlink()
+            (new/"media.json").symlink_to(old/"media.json")
+            with self.assertRaisesRegex(ValueError, "reviewed local media"):
+                run.verify_inputs(media.sha(old/"media.json"), medium_name=new.name)
+
     def test_post_boot_check_also_runs_after_failure(self):
         record = {"fullCheck": {"strict": True}}
         with tempfile.TemporaryDirectory() as work, patch.object(run, "launch") as launch, \
                 patch.object(run, "verify_inputs", return_value=record) as verify, \
                 patch.object(fedora, "authenticate", return_value={"sha256": fedora.IMAGE_SHA}) as authenticate:
             output = Path(work)
-            receipt = dict(media="digest", mediaBefore=record["fullCheck"], verified=False, revision=CANDIDATE,
+            receipt = dict(media="digest", medium="media-07", mediaBefore=record["fullCheck"], verified=False, revision=CANDIDATE,
                            guest="fedora-cloud", base={"sha256": fedora.IMAGE_SHA})
             launch.side_effect = RuntimeError("no completion")
             with self.assertRaisesRegex(RuntimeError, "no completion"):
                 run.checked_launch(output, None, receipt, "test")
-            verify.assert_called_once_with("digest", revision=CANDIDATE)
+            verify.assert_called_once_with("digest", revision=CANDIDATE, medium_name="media-07")
             authenticate.assert_called_once_with(run.FEDORA)
             self.assertTrue((output/"media-after.json").is_file())
             self.assertFalse((output/"verified.json").exists())

@@ -65,7 +65,7 @@ time zone data in `media-04`, `run-03` reached the installed worker's
 though the image digest matched. **Keep all four former images for
 diagnosis only. Never boot them or run the Shell from them.**
 
-Use only a freshly verified `media-06`. The builder stages regular files,
+Use only a freshly verified `media-06` or `media-07`. The builder stages regular files,
 directories and symbolic links directly from the checked originals.
 It uses the zstd SquashFS format with compression of data, metadata and
 IDs disabled. It also disables fragments, hard link merging and duplicate
@@ -124,12 +124,29 @@ records these entries and `media.json` is written only after a complete
 successful comparison. A changed local source or a failed extraction
 requires investigation before another run.
 
+### Desktop packages updated on December 15
+
+The original `media-06` preflight passed at `f6ca516c`. Before boot,
+the installed inventory differed in 15 of 1,319 package headers, including
+gettext, Samba libraries and SDL. Of the 24,987 RPM paths, 36 entries
+changed in place and the versioned SDL library changed names.
+Keep the earlier image and receipt together. The original receipt SHA-256
+is `57fbce29742d801b6be047678ebdfff287a5892c765c458de628763994d28812`.
+
+To prepare the separate image in an unused directory, use the same
+resource limits as above with `media.py --medium media-07`. Check the
+four hashes in the new directory. The reviewed December 15 SquashFS
+SHA-256 is `896ec1ea8686d0212a26275715f2620f69802cc4eb04dcc15e76acd236ac5046`.
+The receipt below covers the new RPM inventory, both signed runtime
+trees and all 45,903 extracted entries. Use the same medium and receipt
+for preflight and launch. The launcher never falls back to another image.
+
 ## Select the application and check the existing medium
 
 The [launcher](run.py) defaults to `00ef48f4`. Set `--revision` to the
 full application commit for both preflight and launch. The package,
-host record and output directories follow that commit. The guest uses
-the same `media-06` and signed Fedora base for both applications.
+host record and output directories follow that commit. Both media
+use the same signed Fedora base. The default remains `media-06`.
 The [login guest](../login-guest/README.md) keeps its own package
 selection. The standalone Shell and relay diagnostics below use the
 original control.
@@ -173,9 +190,10 @@ Use an unused attempt number.
 ```sh
 qa=tools/rust-qa/prototype/flatpak/menu-guest
 revision=f6ca516cc64acf0c6591f03946548c9c3cc12851
-media_sha256=57fbce29742d801b6be047678ebdfff287a5892c765c458de628763994d28812
-python3 -IB "$qa/run.py" --fedora-cloud --media-sha256 "$media_sha256" \
-  --revision "$revision" --attempt 1
+medium=media-07
+media_sha256=28bc0572c957cad0243b13517e571b2cb541cf298cf1f033f4f59a474f5097c7
+python3 -IB "$qa/run.py" --fedora-cloud --medium "$medium" --media-sha256 "$media_sha256" \
+  --revision "$revision" --attempt 2
 ```
 
 ## Check GNOME startup in a private namespace
@@ -197,7 +215,8 @@ Shell startup marker. Keep shutdown diagnostics with the same run.
 
 ```sh
 systemd-run --user --scope -p MemoryMax=880M -p MemorySwapMax=0 -p CPUQuota=75% \
-  ionice -c 3 nice -n 15 python3 -IB "$qa/shell_smoke.py" --media-sha256 "${media_sha256:?}"
+  ionice -c 3 nice -n 15 python3 -IB "$qa/shell_smoke.py" \
+    --media-sha256 57fbce29742d801b6be047678ebdfff287a5892c765c458de628763994d28812
 ```
 
 ## Diagnose the transfer separately
@@ -239,8 +258,8 @@ Choose a new attempt number from 1 to 99 on each repeat. Preflights
 and launches use separate directories and independent numbering.
 
 ```sh
-python3 -IB "$qa/run.py" --fedora-cloud --media-sha256 "${media_sha256:?}" \
-  --revision "${revision:?}" --attempt 1 --launch
+python3 -IB "$qa/run.py" --fedora-cloud --medium "${medium:?}" --media-sha256 "${media_sha256:?}" \
+  --revision "${revision:?}" --attempt 2 --launch
 ```
 
 The launcher checks the base image structure and refuses a backing chain.

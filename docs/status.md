@@ -22,7 +22,10 @@ passed on Linux.
 The [complete Windows NTFS run](#complete-windows-ntfs-run-at-f6ca516c)
 passed at 4096 MiB. At 3072 MiB [both large imports](#large-windows-imports-and-a-separate-timeout-at-f6ca516c)
 passed but reopening the active 320,000-row history timed out.
-Continue the MSI, desktop, GNOME live menu, graphical login and resource checks.
+The [live GNOME menu](#live-gnome-menu-in-the-fedora-guest-at-f6ca516c)
+and [GDM login cycle](#gdm-login-across-two-wayland-sessions-at-f6ca516c)
+passed in separate guests. Continue the Windows MSI, desktop, offline
+rebuild and resource checks and the installed Linux resource comparison.
 [Two signed repeats](#final-signed-permission-check-at-58d54666) identified
 the previously unexplained POST as an empty permission check in each repeat.
 
@@ -16198,6 +16201,56 @@ and scratch directory were removed.
 | `win-ntfs-02/inputs.json` | `e5c3e00c6306e050d5449481585c748d25a6a5b6a3b51aec2bb33575fc6b586e` |
 | `win-ntfs-02/native-ntfs-unlink.json` | `c00a0001c7e736c08d8601681bc1e8100c00de9bba4cd94c7cd646d8b4483015` |
 | `win-ntfs-02/installation.json` | `4a9a86656abf90d9184943ccf2674fa06cb2a9ccfacf46c4c433e5968a828211` |
+
+### Live GNOME menu in the Fedora guest at f6ca516c
+
+The first [menu guest](../tools/rust-qa/prototype/flatpak/menu-guest/README.md)
+launch stopped before boot. Since the earlier preflight, 15 installed RPMs
+had changed, including the versioned SDL library. The old medium and
+its receipt remain separate. The new `--medium media-07` selection
+uses a new directory, the same signed Fedora 45 base and the same two
+signed runtime trees. The launcher checks the selected image, RPM
+inventory and receipt before and after the guest. All 30 offline tests
+passed, including refusal of a mismatched receipt and a symlink.
+The strict comparison covered all 45,903 extracted entries.
+
+The second preflight and launch used the original Flatpak and matching
+drivers at `f6ca516c`. The 4096 MiB guest ran without a network adapter.
+One GNOME Shell process observed the empty grid, installation, launch,
+second activation, repair, relaunch and removal with zero watch errors.
+The second activation kept the editor and watcher in each session.
+The repaired deployment matched the original. The private Immich relay
+recorded one 378-byte PNG upload and two matching originals.
+Removal cleared the icon and retained the entire pre-repair profile.
+The post-boot image and Fedora base checks passed. This covers live
+refresh inside the guest. Both host timeouts remain recorded separately.
+The `runuser-l` session provides no GDM login evidence.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `menu-guest-prepare-01/preflight-02/prepared.json` | `42d0ce923a667c3b0a8480dd585688496c117437d5ad54d6a2facedba26f28b8` |
+| `menu-guest-prepare-01/run-02/result.json` | `dcfd9cf5d8061e1d0f36d8967b154128cca1061117fe765521b266ba595ad371` |
+| `menu-guest-prepare-01/run-02/verified.json` | `4e801a20c8214e48ffdee2ba41a0652d7188dc883bb97958dca1900da9552aef` |
+
+### GDM login across two Wayland sessions at f6ca516c
+
+A separate 4096 MiB [Fedora Workstation Live guest](../tools/rust-qa/prototype/flatpak/login-guest/README.md)
+ran the `f6ca516c` Flatpak with the `00ef48f4` login observer.
+GNOME Shell 51.0 used `gdm-autologin` for session 1 and
+`gdm-password` for session 4. Both used Wayland with SELinux enforcing.
+The synthetic photo arrived while signed out. The new Shell, editor and
+watcher used the same saved startup entry and database. Portal login
+uploaded one 378-byte original and both readbacks matched.
+
+The editor was visible at login without a tray. After hiding it, the
+second launch restored the same pair and bus owner. Settings showed
+startup enabled. The supervisor rechecked the inputs and verified
+completion after guest exit. The records under the original observer's
+`local-1214/checks/login-guest-prepare-01/run-f6ca516c-01/` have SHA-256
+`cf8ac027cfd7779c56d836650e1d4aa1c3fbc6fcdf56f72843f68e8b0fc7144d`
+for `verified.json` and
+`1dc966f2f2c995f529bb03337ed92c017f79d8fd5e98ccee21698e2d93216d70`
+for `events.jsonl`.
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
