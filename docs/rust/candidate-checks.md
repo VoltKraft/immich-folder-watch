@@ -3,7 +3,10 @@
 Use [the four packages at `f6ca516c`](candidate-artifacts.md#login-checkbox-confirmation-at-f6ca516c).
 Both [installed login trials](../status.md#confirmed-login-changes-at-f6ca516c)
 and the [import retry checks](../status.md#import-recovery-on-the-f6ca516c-worker)
-passed. Complete the live menu, GDM, resource and Windows x64 trials.
+passed. The [GNOME transfer tests](../status.md#gnome-transfers-and-desktop-recovery-at-f6ca516c)
+and [both Linux power-loss cases](../status.md#import-recovery-across-linux-boots-at-f6ca516c)
+passed. The large hot donor import still needs a run with sufficient memory.
+Complete the live menu, GDM, resource and Windows x64 trials.
 Compare the private MSI upgrades from 0.2.2273 and 0.1.4 to 0.2.2277.
 
 Keep [`58d54666`](candidate-artifacts.md#retry-after-a-locked-checkpoint-at-58d54666)

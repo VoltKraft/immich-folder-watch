@@ -6,7 +6,12 @@
 built at `f6ca516c`. Both [installed login checks](#confirmed-login-changes-at-f6ca516c),
 the [20 import interruptions and automatic retry](#import-recovery-on-the-f6ca516c-worker)
 and [large Linux histories](#large-histories-and-package-checks-at-f6ca516c)
-passed. Continue native x64 checks, including Windows on a fresh
+passed. The [40 Wayland trials](#native-wayland-and-filesystem-checks-at-f6ca516c),
+[25 further desktop cases](#gnome-transfers-and-desktop-recovery-at-f6ca516c),
+[signed returns](#signed-linux-returns-and-writer-checks-at-f6ca516c)
+and [Linux power-loss cases](#import-recovery-across-linux-boots-at-f6ca516c)
+also passed. Repeat the large hot donor test when memory permits.
+Continue native x64 checks, including Windows on a fresh
 guest, GNOME live menu refresh, graphical login and resource comparisons.
 [Two signed repeats](#final-signed-permission-check-at-58d54666) identified
 the previously unexplained POST as an empty permission check in each repeat.
@@ -15649,6 +15654,111 @@ passed on Windows and failed in the Linux analysis. The Linux gate remains open.
 | --- | --- |
 | `gnome-first-01.sha256` | `25abf4df0309baf50d7fa730ca73b4e28708ba831ff00d30789dff862c2f2d64` |
 | `native-uid-01.sha256` | `1e57a079db1fb3883931843c24e7c7582ee320d709617c35690e883eecde4cef` |
+
+### Signed Linux returns and writer checks at f6ca516c
+
+All 18 signed 3.0.4 desktop sessions exited normally. The six cases covered
+the portable application, installed update, shared profile, guided second
+import, export through Settings and a writable return. Both recovery
+generations retained the two original identities. Only the local asset was
+in recoverable trash. Export left the active generation, media and peer
+unchanged.
+
+Both writer comparisons used inotify in all six lock sessions. The signed
+application read the configuration before and after the lock. Neither lock
+produced a configuration read or write, a peer request or a database change
+while held. The databases stayed separate. The running worker refused a
+repeat import and exited normally. These comparisons did not force
+simultaneous divergent writes. Both evidence lists passed strict verification.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `desktop-returns-01/shipping-returns-01.sha256` | `3b7981fc66607f7f0b8629ef8d33b0712c2c922b3e90a5e626084af324fdb9fd` |
+| `signed-writer-01/signed-writer.sha256` | `643d6920b7673ba5576c40198b0e3db77ba4e78b23021d2240a15bddbf163cd3` |
+
+### Import recovery across Linux boots at f6ca516c
+
+Each power-loss case used three separate boots of a 1,536 MiB x64 KVM
+guest. Before each case the Noble base passed its direct SHA-256 read,
+signature check and offline image check. Each run used a new overlay and
+separate private ext4 volumes. Both recovered the import and refused a
+second handover. When the origin accepted the synthetic photo and its
+reply was lost, two 919-byte uploads returned the same asset ID, first
+created and then duplicate. The origin held one original. Neither
+subsequent scan repeated a transfer.
+
+In a separate populated import the worker preserved the donor, 320,000
+historical rows, identities and account clock in a 282,521,600-byte
+database with a 20,632-byte WAL. The signed-format readback matched the
+rows and IDs both at the deletion deadline and one 100 ns tick later.
+The hot donor test stopped at the 7.5 GiB memory check before exercising
+recovery. Retain attempt 01 as an environment failure.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `powercut-ack-01/import-powercut-ja7_odg5/result.json` | `ce6ee6eeb383dc7a282037e0e185177264e20fe2a240f0122e38dbd1c3a30bd7` |
+| `powercut-lost-01/import-powercut-thrkox08/result.json` | `5c7f26941dc4ed0af8a7bbc1804996df1c3b9c61c8c420c80c0dc7dccae1d6d2` |
+| `large-populated-01/report.json` | `57c1e33a5cd0960bd4061e398aac074fa512eee4907d9a9466b5dabcfca82eea` |
+| `large-return-01/exact.json` | `ca17e548b671d1f87eefa2ce348e20e0768100105d5e3fabf207039bcc909d1c` |
+| `large-return-01/oneTickLater.json` | `bacb0cae250ccf7d14709963c926ba7d5ad56f7c524b4f6806455ce4a8f557e5` |
+
+### GNOME transfers and desktop recovery at f6ca516c
+
+All 25 follow-up GNOME cases passed on the same portable pair. The index
+includes private Immich and controlled peer tests. Both the ordinary and
+interrupted first launch left one original and no second upload after
+restart. The HTTPS trial rejected the untrusted issuer and preserved the
+host trust bundle. The first video fixture lacked `video.json`. Regenerating
+the synthetic MP4 produced identical bytes. After checking both the receipt
+and all 150 frames, the second run transferred 6,078,464 bytes and read
+the same original after restart, with no repeat transfers. The three
+folder modes reopened together with seven unchanged files and no pending
+or failed transfers.
+
+Recovery covered interrupted removal, offline removal, cleanup retry and
+journals from before and after the first database page write. With the
+hot journal, passive inspection deferred the read and restart recovered
+the original without reassigning it. The active mirror with 100,000
+excluded files passed. Upload all and upload new reopened with 100,001 and
+100,002 directory entries respectively. The 513-directory library test
+also reopened with no repeat transfers. The remaining cases covered
+the ordinary mirror, album names, separators, reserved names, selection
+changes, stale scans, folder order and the saved clock.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `gnome-immich-01.sha256` | `2de7f38514f72d9a8814303f9917411c486052f8fcd0e92da49278c8f7d14c77` |
+| `video-media/video.json` | `b71f67aac650868a6c7fa03189ae84bec89cc0738cc075c8035c768ab8c4837b` |
+
+### Large folders and native watch comparisons at f6ca516c
+
+All 14 large Linux worker comparisons passed, including filtered moves,
+cold histories, renaming a populated album, both upload modes and the
+signed sync inventory. Eleven additional comparisons passed in the
+private UID environment. Seven reports expose watch counts, one live
+observer asserted the watch, and three scan or export cases do not
+measure it. The two 257-file trials retained their bindings. Five
+cleanup branches each uploaded once after recovery and zero times after
+restart. Single, full and subsequent single batches took 15.991, 0.768
+and 16.006 seconds on Rust and 16.045, 0.973 and 16.944 seconds on .NET.
+
+Retain three setup and comparison diagnostics. The first container
+omitted a Python dependency loaded through `runpy`. The next provided
+900 MiB of temporary filesystem space and the worker refused to spend
+its 1 GiB reserve. With 1,890 MiB of logical space and the same 950 MiB
+memory limit, the native watch and downloads passed. The .NET replacement
+trial uploaded original.jpg before new.jpg twice, unlike its historical
+sequence. Rust sent new.jpg first. In these runs both transferred each
+file once, preserved the expected mappings and sent nothing on restart.
+The replacement observer checks multiplicity and identities. Keep the
+separate queue-order trials for ordering evidence.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `worker-large-01/summary.json` | `1b9f19b1e578e651a8aa08332aeab30b0e8ec2c239d7a330b240c6fd8978310b` |
+| `worker-watch-02/evidence.sha256` | `7981216b7cf3faf91e0539cddd7e9d2f56cd334abc1e3b517f67f4eccec4adbe` |
+| `worker-watch-02/undersized-tmpfs/evidence.sha256` | `63b27e76148c4448eb656099b72a275ceb26cd4cb1752fc492868ea92ab34b49` |
+| `worker-watch-02/reference-order/evidence.sha256` | `33151ab5909f75e0eb9d573d9b755cc38e7d98f8c244a5d8c9ac9d2588db9b44` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
