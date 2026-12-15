@@ -3,6 +3,7 @@
 //! Later releases select their grant by its authenticated commit and worker.
 use super::super::QA_0BBAF0D7_PROFILE_PACKAGE;
 use super::super::QA_00EF48F4_PROFILE_PACKAGE;
+use super::super::QA_37A79E77_PROFILE_PACKAGE;
 use super::super::QA_448D53B9_PROFILE_PACKAGE;
 use super::super::QA_567C8472_PROFILE_PACKAGE;
 use super::super::QA_08551812_PROFILE_PACKAGE;
@@ -68,6 +69,7 @@ const APPROVED: &[Package] = &[
     QA_567C8472_PROFILE_PACKAGE,
     QA_00EF48F4_PROFILE_PACKAGE,
     QA_BB98CF11_PROFILE_PACKAGE,
+    QA_37A79E77_PROFILE_PACKAGE,
 ];
 
 fn grant(record: &Value, from: &Package, to: &Package, state: &str) -> Value {
@@ -473,6 +475,11 @@ fn update_once(origin: &Origin, policy: &str, donor: &Donor, index: usize) -> io
 mod tests {
     use super::*;
     const NEXT: Package = APPROVED[1];
+
+    #[test]
+    fn installed_update_from_bb98cf11_to_37a79e77() {
+        verify_installed_update(QA_BB98CF11_PROFILE_PACKAGE, QA_37A79E77_PROFILE_PACKAGE);
+    }
 
     #[test]
     fn installed_update_from_00ef48f4_to_bb98cf11() {

@@ -2,6 +2,13 @@
 
 ## Local candidate verification from 2026-12-13 through 2026-12-15
 
+The x64 Flatpak and portable package at `37a79e77` passed the
+[helper input comparison](#private-flatpak-helper-for-37a79e77).
+The installed Flatpak retained three login refusals and opened the
+editor from a real GNOME warning. The tray and log checks passed too.
+Repeat the [two imported profiles](#replacement-notification-and-a-retired-login-at-bb98cf11)
+with the separate helper and finish the package and x64 tests.
+
 The [platform interface correction](#desktop-platform-callbacks-and-system-colors)
 passed local tests after the [notebook review](#job-notebook-dependencies-and-profiles-at-00ef48f4).
 All [four packages](#private-packages-at-bb98cf11) built at `bb98cf11`.
@@ -14295,6 +14302,65 @@ Repeat both changes on a complete set of private packages.
 | `installed-notifications-01/attempt-02/result.json` | `cfa55f410915b84514a2d027161e0bef35c37755a8bacb7e25391cfdc590980f` |
 | `installed-notifications-01/notification-final-01/build.json` | `c7b9940e773a0443d16aa24a9816dd98a40ae7d7393e74873a0c822b96970faf` |
 | `installed-notifications-01/final-action-01/result.json` | `2c70e84dcf37131dc2b2e34844a21a3a8a6d63bcf5d2ab92c6ff2d644dde7ff6` |
+
+### Replacement notification and a retired login at bb98cf11
+
+The final observer repeated the original notification failure as UID
+1000. In the corresponding local build a single click reached the
+existing editor. The five-minute trial replaced one warning with the
+same ID after 300.414 seconds. The first action was `ifw-open-1` and
+the real Shell click on its replacement returned `ifw-open-2`. The
+unsaved edit and watcher survived. Recovery transferred one original.
+The final local build also passed the ordinary portal, tray, journal
+and two-profile update checks.
+
+The [separate retired login comparison](../tools/rust-qa/prototype/flatpak/retired-portal.md)
+reproduced the second Settings problem after two actual imports from
+the signed .NET fixture. The Background portal refused the second
+profile with response 1. Its editor still showed the former profile
+and omitted the refusal. Both profiles and the first login selection
+remained intact. A normal update to either local editor was refused at
+profile selection because its Flatpak commit was not an approved
+successor. Keep this admission check. The positive comparison needs
+the new packaged editor and the matching verified host helper.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `installed-notifications-01/installed-final.sha256` | `749ad0d4b2adea6fa40bdc98f5b80ddd374297c5d876d60e4f481ff5233b2b74` |
+| `installed-notifications-01/final-original-01/result.json` | `89a63a4a41c462a33b03292293997399994d5fca1f04ed4e3b0956b8697276c3` |
+| `installed-notifications-01/final-repeat-01/result.json` | `0db2f6135445e4f0b1d1a45a7062c092ebb6f7563b76089fc33fbdd8d66949b3` |
+| `flatpak-final-portal-01/result.json` | `4aa07ea205925950266b4c93c3abe1ce22581efeac7877f46fcad7ab1f272909` |
+| `flatpak-final-tray-01/result.json` | `f105ab3464d6157eb3c1930403a2d36caff3fcbaadf5e61a14e27c4e11ba6d95` |
+| `flatpak-final-logs-01/result.json` | `809e94c638589ca8c370c574f058d8efe4172470c235beeeb433d1afdea5a0ce` |
+| `flatpak-final-profiles-01/result.json` | `b4d5be3438198f909cdcc782bdd4287e335df25a69619b6fe62a2df30982df9d` |
+| `retired-portal-01/run-05/result.json` | `d93385a70913e91b0cf008bc5b4380ea67badcbf124d3f0d35be185fb2c29853` |
+| `retired-portal-01/run-06/result.json` | `17fe39b07ab7fd7beaeb738b300c0585c11707b96ba3da6576e2876fce910fa2` |
+
+### Private Flatpak helper for 37a79e77
+
+The [Linux workflow](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49513187018)
+provided four authenticated x64 ZIPs for the Flatpak, portable package,
+consumer and build inputs at `37a79e7706d19b9ec4c5e167e1f9dca2fa01c917`.
+All new evidence below uses the matching `artifacts/rust/prototype/<revision>/local-1215`
+directory unless noted. Both executable hashes agree across the two
+packages. The new worker hash requires fresh comparisons.
+
+The [proposal checker](../tools/rust-qa/prototype/flatpak/helper_pins.py)
+recreated both `7f742c47` helper files from the original `bb98cf11` receipt.
+All 21 proposal tests passed. Reimport of the 21,828,176-byte new bundle
+confirmed commit `66efc1773e58c47e8100a0b5fea55fd471b7de0412a8cf35192e6438382e8d21`
+and unchanged permissions. The 37 added Rust lines pin the initial
+package and the ordered update from `bb98cf11`. All 35 helper tests,
+formatting and Clippy passed. Build this helper separately for the signed
+profile switch and the [retired login comparison](../tools/rust-qa/prototype/flatpak/retired-portal.md).
+The original package stays at `37a79e77`. Its PR CI passed and CodeQL
+failed.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `host-helper-inputs-01/helper.patch` | `87908f74af43a8c5ed6ff7fa2f4a0edf464a826e7131e8c44f1a627dac1d2063` |
+| `host-helper-inputs-01/test.log` | `4288374ecf1d7af273d0578e7d558e465cabc3f8f3f2d2f3e3e0698ef02d62cd` |
+| `host-helper-inputs-01/clippy.log` | `72250033922edb63dc717802673ff2454bc928ba19849634bceb81f7a9da432d` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
