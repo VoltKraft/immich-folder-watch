@@ -30,8 +30,9 @@ passed in separate guests. The [private MSI upgrade](#private-windows-msi-upgrad
 from 0.2.2273 passed, including both refusals while running.
 [Job Notebook](#job-notebook-during-a-second-hidden-job-at-f6ca516c)
 completed a second hidden job beside the product in two Wayland runs.
-Continue the upgrade from 0.1.4, Windows desktop and offline builds
-and both x64 resource comparisons.
+The [upgrade from 0.1.4](#windows-msi-upgrade-from-014-at-f6ca516c)
+and [eleven Linux resource checks](#installed-linux-resource-comparison-at-f6ca516c)
+passed. Continue Windows desktop, offline reconstruction and resource checks.
 [Two signed repeats](#final-signed-permission-check-at-58d54666) identified
 the previously unexplained POST as an empty permission check in each repeat.
 
@@ -16379,6 +16380,66 @@ list covers 28 files, including the first failed log and watch probe.
 | `workspace-retest-01/desktop.log` | `75230adbc655e917d070f3ad6e60414e1a20eea7dd059ff9c6ca100387c1e64f` |
 | `workspace-retest-01/notebook.log` | `db0803c264e32cd8228143f97dc99769c0ad20c6e1f19deae629cc916f564fd7` |
 | `workspace-retest-01/bind.log` | `bf8a51e2bfedb57e209c1407b1f6cba2f7e378029b1dad81612e2de6b003f187` |
+
+### Installed Linux resource comparison at f6ca516c
+
+The [installed comparison](../tools/rust-qa/performance/product/README.md)
+completed on GNOME Shell 51.2 without another VM, test or build running.
+Both Flatpaks used a private 1280 × 900 Xwayland display. Three trials
+per product each included an idle launch, two scans of 100,000 synthetic
+entries in recursive upload-new mode and a separate instrumented render
+launch. The reference report and the budget derived from it matched
+their recorded hashes. All 79 checksums passed.
+
+| Measurement | Signed 3.0.4 | Rust | Limit |
+| --- | ---: | ---: | ---: |
+| Startup in ms | 1069.183 | 321.590 | 1283.020 |
+| Visible median RSS in MiB | 229.828 | 140.520 | 252.811 |
+| Hidden median RSS in MiB | 231.379 | 140.520 | 254.517 |
+| Visible CPU as % of one core | 1.466 | 0.133 | 2.466 |
+| Hidden CPU as % of one core | 1.466 | 0.200 | 2.466 |
+| Close during scan, p95 in ms | 8.570 | 10.744 | 18.570 |
+| Show during scan, p95 in ms | 12.098 | 7.070 | 22.099 |
+| Visible damage rectangles per second | 0 | 0 | 0.067 |
+| Hidden damage rectangles per second | 0 | 0 | 0.067 |
+| Visible render passes per second | 0 | 0 | 0.067 |
+| Hidden render passes per second | 0 | 0 | 0.067 |
+
+Rust took longer to close during a scan than the reference and stayed
+within the selected limit. All eleven measurements passed with no
+missing observations. The zero rates describe the settled intervals.
+Keep these timings separate from native Wayland behavior and the
+Windows comparison.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `gnome-budget/probe-pair-01/reference-budget.json` | `2969a1f88c895e388c81acb52cac39b9ee03199fd467f157023a5d7227bee342` |
+| `gnome-budget/probe-pair-01/result.json` | `d33e09abe9aff514cf476c1d1808c608b9f4028c81a358c39d6818ea29d86816` |
+| `gnome-budget/probe-pair-01/evidence.sha256` | `f88f55c7dd42b0b1097294575c31dc4f6bec9e5306e624bbabcd737d9f4bd8b1` |
+
+### Windows MSI upgrade from 0.1.4 at f6ca516c
+
+A separate fresh Windows Server 2025 x64 guest with 3072 MiB passed
+the compatibility upgrade from `170eb55a` (0.1.4) to `f6ca516c`
+(0.2.2277). The standard account had no preparation medium when the
+test disc was inserted. The independent host verifier checked both
+cabinets and all seven stages after normal guest shutdown in 852.2 s.
+The encrypted disk, key and scratch directory were removed.
+
+The editor and watcher-only refusals returned 1603. Installation,
+repair of each build, upgrade after Quit and removal returned zero.
+There was one original after installation, two after the first repair
+and three after upgrade. The database identity and settings digest
+were unchanged throughout. The final three history observations
+matched across upgrade, relaunch and uninstall, including originals,
+rows and account clocks. This is a private Rust-to-Rust upgrade.
+The installed WPF handover requires its own observations.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-standalone-01/installation.json` | `f560b7924e6ebb498f87c2c74e43d4566cde648085036149aa5cee9e2b4b468d` |
+| `win-standalone-01/native-com1-result.json` | `bd83e977bb5def964a51fa8d81f2f6ae77abb6b339af82f145b12f09a2b4bc1a` |
+| `win-standalone-01/verified.json` | `58522f5c48efdc66cbea578fdb4e231a65d6632c99d629e928fe2d5be9e86627` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

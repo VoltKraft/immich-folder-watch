@@ -57,10 +57,13 @@ passed on Linux. Both live host menu trials timed out.
 passed on local Windows x64. The 3072 MiB run failed the separate
 320,000-row restart deadline. The [full NTFS repeat](../status.md#complete-windows-ntfs-run-at-f6ca516c)
 passed at 4096 MiB with the original limit. The [0.2.2273 to 0.2.2277 upgrade](../status.md#private-windows-msi-upgrade-to-022277)
-passed all seven operations. The 0.1.4 upgrade remains open.
+passed all seven operations. The [upgrade from 0.1.4](../status.md#windows-msi-upgrade-from-014-at-f6ca516c)
+also passed in a separate guest.
 The [live menu](../status.md#live-gnome-menu-in-the-fedora-guest-at-f6ca516c)
 and [GDM login](../status.md#gdm-login-across-two-wayland-sessions-at-f6ca516c)
-passed in separate Fedora guests. Complete performance and remaining x64 tests.
+passed in separate Fedora guests. The [installed Linux comparison](../status.md#installed-linux-resource-comparison-at-f6ca516c)
+passed all eleven limits under Xwayland. Complete Windows performance
+and remaining x64 tests.
 Keep the Linux CodeQL findings and open license conclusions separate
 from the technical package checks.
 
@@ -80,7 +83,7 @@ do not establish desktop behavior. Earlier revisions remain controls.
 | PAR-06 · Editor | [Manual scans and recovery](../status.md#manual-scans-and-editor-recovery-at-f6ca516c) passed | Repeat scan warnings, settings, logs and guided profile changes |
 | PAR-07 · Localization and access | [Orca, IBus and two scales](../status.md#installed-linux-and-offline-inputs-for-f6ca516c-on-december-15) passed | Check language switching, NVDA, IME, scaling and contrast |
 | PAR-08 · Lifecycle | [GDM login](../status.md#gdm-login-across-two-wayland-sessions-at-f6ca516c) and [second application](../status.md#job-notebook-during-a-second-hidden-job-at-f6ca516c) passed | Check Job Notebook, login, writer exclusion across sessions and return to WPF |
-| PAR-09 · Packages | [Update and retention](../status.md#installed-linux-and-offline-inputs-for-f6ca516c-on-december-15) and [live menu repair](../status.md#live-gnome-menu-in-the-fedora-guest-at-f6ca516c) passed | [Upgrade from 0.2.2273](../status.md#private-windows-msi-upgrade-to-022277) passed. Check 0.1.4 and offline reconstruction |
+| PAR-09 · Packages | [Update and retention](../status.md#installed-linux-and-offline-inputs-for-f6ca516c-on-december-15) and [live menu repair](../status.md#live-gnome-menu-in-the-fedora-guest-at-f6ca516c) passed | Upgrades from [0.2.2273](../status.md#private-windows-msi-upgrade-to-022277) and [0.1.4](../status.md#windows-msi-upgrade-from-014-at-f6ca516c) passed. Check offline reconstruction and WPF handover |
 | PAR-10 · Notifications | [Six portable cases](../status.md#native-wayland-and-filesystem-checks-at-f6ca516c) and installed replacement passed | Check actual Explorer warnings and completion in both languages |
 
 ### Earlier package evidence

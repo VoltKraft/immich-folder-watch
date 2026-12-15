@@ -24,10 +24,10 @@ the same 180-second limit it exceeded at 3072 MiB.
 The [live menu](../status.md#live-gnome-menu-in-the-fedora-guest-at-f6ca516c)
 and [GDM login](../status.md#gdm-login-across-two-wayland-sessions-at-f6ca516c)
 passed in separate Fedora guests. Use the reviewed `media-07` for the
-menu after the December 15 RPM updates. Complete the resource and
-remaining Windows x64 trials.
-The [private MSI upgrade](../status.md#private-windows-msi-upgrade-to-022277)
-from 0.2.2273 to 0.2.2277 passed. Run the separate upgrade from 0.1.4.
+menu after the December 15 RPM updates. The [installed Linux comparison](../status.md#installed-linux-resource-comparison-at-f6ca516c)
+passed all eleven limits. Complete the Windows comparison.
+Private MSI upgrades to 0.2.2277 from [0.2.2273](../status.md#private-windows-msi-upgrade-to-022277)
+and [0.1.4](../status.md#windows-msi-upgrade-from-014-at-f6ca516c) passed.
 Use [the x64 coverage table](acceptance.md#x64-coverage-at-f6ca516c)
 to distinguish worker results from desktop tests. [Job Notebook](../status.md#job-notebook-during-a-second-hidden-job-at-f6ca516c)
 passed twice alongside the GNOME editor. Repeat on Windows.
