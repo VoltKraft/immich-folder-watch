@@ -2,12 +2,11 @@
 
 ## Local candidate verification from 2026-12-13 through 2026-12-15
 
-The x64 Flatpak and portable package at `37a79e77` passed the
-[helper input comparison](#private-flatpak-helper-for-37a79e77).
-The installed Flatpak retained three login refusals and opened the
-editor from a real GNOME warning. The tray and log checks passed too.
-Repeat the [two imported profiles](#replacement-notification-and-a-retired-login-at-bb98cf11)
-with the separate helper and finish the package and x64 tests.
+[All four packages](#private-packages-at-37a79e77) built at `37a79e77`.
+The [installed login and notification checks](#installed-login-and-notifications-at-37a79e77)
+passed, including a refused login after a second import and two real GNOME
+warning actions. Continue the x64 desktop, recovery, performance and
+package comparisons. Keep `bb98cf11` as a control.
 
 The [platform interface correction](#desktop-platform-callbacks-and-system-colors)
 passed local tests after the [notebook review](#job-notebook-dependencies-and-profiles-at-00ef48f4).
@@ -14361,6 +14360,65 @@ failed.
 | `host-helper-inputs-01/helper.patch` | `87908f74af43a8c5ed6ff7fa2f4a0edf464a826e7131e8c44f1a627dac1d2063` |
 | `host-helper-inputs-01/test.log` | `4288374ecf1d7af273d0578e7d558e465cabc3f8f3f2d2f3e3e0698ef02d62cd` |
 | `host-helper-inputs-01/clippy.log` | `72250033922edb63dc717802673ff2454bc928ba19849634bceb81f7a9da432d` |
+
+### Private packages at 37a79e77
+
+The [four package builds](rust/candidate-artifacts.md#flatpak-login-and-notifications-at-37a79e77)
+and both hosted GNOME checks passed. The private directory under
+`artifacts/rust/prototype/37a79e7706d19b9ec4c5e167e1f9dca2fa01c917/local-1215/`
+holds all 20 original archives. The manifest agrees with the Actions digests.
+Both experimental ARM64 build requirements are met. The x64 trials continue.
+
+The offline review ran 110 controls. It checked the four inventories, eight
+compiler roles and six SPDX documents against the package tree, including
+the two original helper files that changed after packaging. All five fonts
+matched twice per x64 desktop. The two Fiat functions matched their sources
+at 691 and 504 bytes, with 137 and 105 instructions. The 39 duplicate
+warnings cover 14 names and 222 parent relationships. Six version comments
+per MSI differ from the source records. The 18 historical entries and 16
+README acknowledgements are unchanged. Twelve further source credits remain
+absent as literal text from all four archives. The 271 open Cargo conclusions
+cover 274 variants and 916 target assignments. The two Linux proxy findings
+remain open. Check the hosted links, archives and regenerated assembly separately.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `archives.sha256` | `2b29a9b94d363e617b4274c9f9d15951debb074e1f3e86aa87953477a484ccf7` |
+| `offline-inventory-01/summary.json` | `01c70f179b6ed16692889f246ea5bdc93703872cad55ba68858c4836c28e3eea` |
+| `offline-inventory-01/evidence.sha256` | `5e712e5e2635953dd19afa0fbaca56580c70742761d8fca9fbed4b80fe446103` |
+
+### Installed login and notifications at 37a79e77
+
+The separate helper built for this exact Flatpak. Both signed Linux profile
+updates passed with the local runtime update and the historical first pair
+in the two-import trial. The first retired-profile trial timed out at the
+last disable. Its trace does not establish a cause. The repeat checked the
+enabled state and check mark before each click. Portal replies 1, 0 and 0
+left A selected with the denial still visible after 2.5 seconds, then
+selected B and finally removed the registration. The watcher stayed the same.
+
+The rapid-change trial kept all three denials. The tray survived host
+replacement during the held upload and a worker restart with one POST.
+The installed log actions opened the journal and the directory. A real
+GNOME notification click reopened the correct draft. After 300.507 seconds a
+second warning used `ifw-open-2` after `ifw-open-1`. The host watch limit
+prevented a live menu refresh. The fresh Shell control passed. Keep the
+separate live menu and GDM checks open.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `host-helper-01/flatpak-upgrade-compiler.json` | `7b0bc4ddc979f1ab0752bcb22da77ad0208d4e4897b4fb06d075727bd196bc0d` |
+| `host-helper-01/immich-folder-watch-flatpak-upgrade` | `827a23f23339c479846bff6f95f79556c6e891cbfae322bd42806146acfcdd0c` |
+| `signed-direct-01/result.json` | `ebf129fe52488b5aa7a4ede5d33cd578dc57e558b94ff971a3b320ff9fbdb7f6` |
+| `signed-second-02/result.json` | `66a08f403bfe907b11690cac34b432f6c6757f6813ac7bd13646840133b776e3` |
+| `retired-portal-02/result.json` | `27eb3c0811380cdb9484935b344bebd7713f437b80c52740df40486d4c81eb8d` |
+| `flatpak-portal-01/result.json` | `525b32426b4bb56d15ec01b50c28a2b51215143461485bd957f154a1f8a341db` |
+| `flatpak-tray-01/result.json` | `3071533e890778779c2b4e6c39f413bca57338496f3b17ecafe7a5feed2fec90` |
+| `flatpak-logs-01/result.json` | `b378ee24955763de7949056c81ac318264da7bcfb99ee7fd5c8bba3739e30118` |
+| `flatpak-notification-01/result.json` | `1f535d975573e7f43c29be1ec41d01e7955e3be3f7765a9ff73c8f4f28825b2e` |
+| `flatpak-repeat-01/result.json` | `2636d88ecb8ea24f01c66e8fdcb6fc0a82f2c82fc0bde1cba576841db9d657d5` |
+| `flatpak-menu-cold-01/result.json` | `8b0ad870b234fcbe0b4795aabaa33395620215164ef5853b51921c5d062eb47e` |
+| `flatpak-menu-repair-01/inputs.json` | `dc16809abfe2344be8dba563477bff70ec3c55d60d1e05242f1ef1bc6719dc46` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

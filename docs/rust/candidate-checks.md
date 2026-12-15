@@ -1,9 +1,13 @@
 # Private x64 candidate checks
 
+Use [the four packages at `37a79e77`](candidate-artifacts.md#flatpak-login-and-notifications-at-37a79e77).
+The [installed login and notification repeats](../status.md#installed-login-and-notifications-at-37a79e77)
+passed. Continue with the live menu, graphical login and native x64 checks.
+
 Keep the [four packages at `bb98cf11`](candidate-artifacts.md#desktop-platform-services-at-bb98cf11)
 as controls for the [login refusal](../status.md#flatpak-login-refusal-after-a-fast-change)
 and [notification](../status.md#flatpak-notifications-and-the-issuing-profile)
-failures in the installed Flatpak. Repeat both on the next package.
+failures in the installed Flatpak.
 The [installed Xwayland comparison and mount trials](../status.md#installed-comparison-and-disconnected-folders-at-bb98cf11)
 and [interrupted Linux imports](../status.md#recovery-and-large-imports-at-bb98cf11)
 passed. Both [installed profile switches](../status.md#signed-profile-updates-at-bb98cf11),
