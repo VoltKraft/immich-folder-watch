@@ -40,8 +40,10 @@ and [Japanese input](../status.md#japanese-text-entry-on-windows-at-f6ca516c)
 trials passed in five separate Windows x64 guests.
 The [independent runtime review](../status.md#independent-runtime-review-at-f6ca516c)
 passed RI-AC02. The [migration review](../status.md#independent-large-profile-migration-review-at-f6ca516c)
-confirmed the large imports. The Windows handover and power loss checks
-still need separate evidence.
+confirmed the large imports. The [second WPF import and large mirror](../status.md#second-guided-import-and-large-ntfs-mirror-at-f6ca516c)
+and [512 and 513 album directories](../status.md#album-directory-limit-on-windows-at-f6ca516c)
+passed in separate guests. The album comparison needed one observer retry.
+Check the return from Settings and recovery after power loss.
 
 Keep [`58d54666`](candidate-artifacts.md#retry-after-a-locked-checkpoint-at-58d54666)
 as the [missing disable request control](../status.md#signed-switches-and-intermittent-login-action-at-58d54666).

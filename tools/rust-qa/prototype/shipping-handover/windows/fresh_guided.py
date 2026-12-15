@@ -58,7 +58,18 @@ def msi(stage):
         if time.monotonic() >= end:
             raise TimeoutError(f'Missing {stage} MSI receipt')
         time.sleep(.25)
-    data = json.loads(result.read_bytes())
+    # A newly published receipt can be visible on NTFS before the
+    # standard account can open it. Never repeat an installer operation.
+    read_until = min(end, time.monotonic() + 5)
+    while True:
+        try:
+            payload = result.read_bytes()
+            break
+        except PermissionError:
+            if time.monotonic() >= read_until:
+                raise
+            time.sleep(.1)
+    data = json.loads(payload)
     assert data['stage'] == stage and data['exitCode'] == 0 and data['msiSha256'] == MSI
     removed = stage in ('remove', 'remove-again')
     assert data['imagePresent'] is (not removed)

@@ -42,8 +42,10 @@ and [Japanese input](#japanese-text-entry-on-windows-at-f6ca516c)
 trials passed in five separate Windows x64 guests.
 The [independent runtime review](#independent-runtime-review-at-f6ca516c)
 passed RI-AC02. The [migration review](#independent-large-profile-migration-review-at-f6ca516c)
-confirmed the large imports. The Windows handover and power loss checks
-still need separate evidence.
+confirmed the large imports. The [second WPF import and large mirror](#second-guided-import-and-large-ntfs-mirror-at-f6ca516c)
+and [512 and 513 album directories](#album-directory-limit-on-windows-at-f6ca516c)
+passed in separate guests. The album comparison needed one observer retry.
+Check the return from Settings and recovery after power loss.
 Continue Windows handover, offline reconstruction and resource checks.
 [Two signed repeats](#final-signed-permission-check-at-58d54666) identified
 the previously unexplained POST as an empty permission check in each repeat.
@@ -16643,6 +16645,79 @@ a running worker. The reviewer found no new data integrity defect in the
 paths examined. Windows power loss, the full WPF return and second import,
 cross-session behavior and service profile migration need separate evidence.
 RI-AC03 and final integration remain open.
+
+### Second guided import and large NTFS mirror at f6ca516c
+
+A fresh encrypted Windows Server 2025 x64 guest with 3072 MiB passed
+the [second import](../tools/rust-qa/windows-local/desktop-connection/README.md#repeat-the-import-after-wpf-transfers)
+and the [large filtered mirror](../tools/rust-qa/windows-local/desktop-connection/README.md#compare-a-large-filtered-sync-folder-on-ntfs)
+in the same standard account. This run used 3072 MiB instead of the
+example's default 2048 MiB. The [standalone verifier](../tools/rust-qa/prototype/shipping-handover/windows/verify_fresh_handover.py)
+passed the complete sequence with `--require-login-cleanup` and no
+observer retries. The four MSI receipts covered install, removal,
+reinstall and final removal of the released WPF application.
+
+The original WPF upload and first Rust transfer survived the return to
+WPF. The reinstalled application added the third photo and the second
+Rust import added the fourth. Reopening reported four unchanged files,
+zero pending or failed items and no further transfers. Both
+[changed donor checks](../tools/rust-qa/prototype/shipping-handover/windows/repeat-import-changed-donor.md)
+passed. The login comparison covered cancellation, a replacement, an
+identical copy and confirmation of the selected successor.
+
+At 100,000 entries both workers accepted the control. At 100,001
+the archived `87319f0` worker refused enumeration. The current worker
+uploaded and downloaded one original each, kept both mappings through
+an incomplete server inventory and reopened with both files unchanged.
+After local removal, incomplete enumeration at 100,001 entries kept
+the remote photo. With 99,999 entries only `local-id` went to trash.
+The native comparison matched the original desktop report. Both worker
+temporary directories were removed. The host confirmed ordinary shutdown
+after 1139.7 s, scratch removal and disposal of the encrypted disk and key.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-sync-01/installation.json` | `6bb10e5710233c962cdbdffd47f92de3097ae9e6b327391d12fbda23114bcb59` |
+| `win-sync-01/native-com1-result.json` | `3b6966faf94d42685554e8bd3fddfdd886f49011a5a276d85bb933622314948a` |
+| `win-sync-01/native-com1-inventory.json` | `273bb0723f4fa38129a1202e3448d74a524a6c3a9c222eebed72d885725fa432` |
+| `win-sync-01/large-sync-inventory-current.json` | `c85a5f1d07a2aee30316eee401352e2c278b7f49dbeb70a1e79c6700d406b2f2` |
+| `win-sync-01/large-sync-inventory-previous.json` | `de45ed9d617a5dbc278278dbb6bb2611fdf07f5358994965bf5ccc34d01b870b` |
+| `win-sync-01/verified.json` | `5d2c22196af27e7f56cdc13c6358ae534d51bbc2dc16c3916e9364c5730746fc` |
+
+### Album directory limit on Windows at f6ca516c
+
+A second 3072 MiB Windows Server 2025 x64 guest ran the
+[paired album trial](../tools/rust-qa/windows-local/desktop-connection/README.md#repeat-the-import-after-wpf-transfers).
+The first observer received `PermissionError` on opening the removal
+receipt. The [observer](../tools/rust-qa/prototype/shipping-handover/windows/fresh_guided.py)
+now retries just this read for at most five seconds within the original
+stage deadline. Failed access still raises an error and malformed JSON
+fails immediately. All eleven [host checks](../tools/rust-qa/prototype/shipping-handover/windows/test_guided_donor.py)
+passed, including a delayed read, persistent refusal and invalid JSON.
+
+A replacement observer DVD resumed the saved stages in the same guest.
+The native retry input matched the amended observer. Independent
+verification with `--require-login-cleanup` passed all four MSI operations,
+login checks and the second import. Restart showed four unchanged files.
+The original cause of the refused read was not established.
+
+The `5b4bdbe` and current workers both passed at 512 direct folders.
+Only the older worker failed at 513. The candidate uploaded one original,
+downloaded two, verified album ownership and reopened with all three
+unchanged. Both temporary directories were removed. Normal shutdown
+after 1035.8 s, scratch removal and destruction of the encrypted disk
+and key passed.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-album-01/installation.json` | `7a49bf4c0b02af4f09d1da3ad7c539f4c4fffd8283ff72239ab535ef78405cec` |
+| `win-album-01/native-com1-result.json` | `de30bd28daaf706cead33dad4958f8f3b3974af28ed5e49a9803c90148ac9d48` |
+| `win-album-01/native-com1-albums.json` | `d8b8c52c2936fc5c5d7c4d67154ec34ec7a1d7b79320c52fc93b7647152b3b8f` |
+| `win-album-01/large-album-directories-current.json` | `067ef5f95a5093e947b58a85e5855a46cc8514604fd7d07cd4ee8583ff12de6f` |
+| `win-album-01/large-album-directories-previous.json` | `351308a376e38360065bed52e1b834aaf6b4a775a97a8521a39533c4a20fcf28` |
+| `win-album-01/observer-failure-1.json` | `e61ee2fbd0824626c6928f74e7a99a439419ecf67b39ac1a26d9274e984e6a05` |
+| `win-album-01/verified.json` | `1c702ccc1f1cebc101df7be474a85433cf129d83398be962941d8e57f1d68567` |
+| `qa-msi-receipt-tests-01.log` | `44a016a920ec7fea24a656560f284abef63d7db5250fb1de0d3e419f5ad72542` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

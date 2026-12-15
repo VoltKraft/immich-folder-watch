@@ -11,6 +11,39 @@ import unittest
 from unittest.mock import patch
 
 
+class InstallerReceipt(unittest.TestCase):
+    def setUp(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        with patch.dict(os.environ, LOCALAPPDATA=str(root)):
+            guided = runpy.run_path(str(Path(__file__).with_name('fresh_guided.py')))
+        self.msi = guided['msi']
+        self.enterContext(patch.dict(self.msi.__globals__, RUNTIME=root, WORK=root))
+        (root/'msi-remove.json').touch()
+        self.receipt = dict(stage='remove', exitCode=0, msiSha256=guided['MSI'],
+                            imagePresent=False, productState=-1, wpfSha256=None)
+        self.sleep = self.enterContext(patch('time.sleep'))
+        self.request = self.enterContext(patch.object(Path, 'touch'))
+
+    def test_receipt_becomes_readable_without_another_request(self):
+        with patch.object(Path, 'read_bytes', side_effect=[PermissionError(), json.dumps(self.receipt).encode()]):
+            self.assertEqual(self.msi('remove'), self.receipt)
+        self.sleep.assert_called_once_with(.1)
+        self.request.assert_not_called()
+
+    def test_persistent_denial_fails_at_the_deadline(self):
+        with patch.object(Path, 'read_bytes', side_effect=PermissionError()), \
+                patch('time.monotonic', side_effect=[10, 10, 10, 15]), self.assertRaises(PermissionError):
+            self.msi('remove')
+        self.sleep.assert_called_once_with(.1)
+        self.request.assert_not_called()
+
+    def test_invalid_receipt_is_not_retried(self):
+        with patch.object(Path, 'read_bytes', return_value=b'{'), self.assertRaises(json.JSONDecodeError):
+            self.msi('remove')
+        self.sleep.assert_not_called()
+        self.request.assert_not_called()
+
+
 class LocalReservation(unittest.TestCase):
     """Only simulate the worker protocol and real file moves, without launching a binary."""
     def setUp(self):
