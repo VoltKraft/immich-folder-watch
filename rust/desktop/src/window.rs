@@ -8,6 +8,41 @@ use std::sync::{
 };
 use std::{cell::RefCell, rc::Rc};
 
+struct SurfaceWake {
+    context: egui::Context,
+    window: std::sync::Weak<winit::window::Window>,
+}
+
+impl crate::platform::EditorWake for SurfaceWake {
+    fn repaint(&self, activation: bool) {
+        // Hidden windows defer ordinary repaints. Wake the native loop on
+        // activation, leaving visibility decisions to the lifecycle.
+        if activation && let Some(window) = self.window.upgrade() {
+            window.request_redraw();
+        }
+        self.context.request_repaint();
+    }
+
+    #[cfg(windows)]
+    fn restore_from_menu(&self, receiver: usize) {
+        if let Some(window) = self.window.upgrade() {
+            crate::platform_windows::restore_from_menu(receiver, window.as_ref(), || {
+                window.set_visible(true);
+                window.set_minimized(false);
+            });
+        }
+    }
+}
+
+pub(crate) fn attach(desktop: &mut crate::platform::Desktop, cc: &eframe::CreationContext<'_>) {
+    desktop.control.attach(Arc::new(SurfaceWake {
+        context: cc.egui_ctx.clone(),
+        window: cc.winit_window().map(Arc::downgrade).unwrap_or_default(),
+    }));
+    #[cfg(target_os = "linux")]
+    crate::appearance_style::apply(&cc.egui_ctx, desktop.primary.initial_appearance());
+}
+
 pub(crate) fn viewport() -> egui::ViewportBuilder {
     #[cfg(target_os = "linux")]
     let app_id = crate::platform_linux::desktop_app_id();

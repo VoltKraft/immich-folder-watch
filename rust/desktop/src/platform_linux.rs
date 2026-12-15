@@ -15,8 +15,7 @@ use zbus::{
     zvariant::{ObjectPath, OwnedValue},
 };
 
-mod appearance;
-mod appearance_style;
+pub(crate) mod appearance;
 mod menu;
 mod notices;
 const APP_PATH: &str = "/io/github/voltkraft/ImmichFolderWatch/Prototype";
@@ -192,16 +191,14 @@ impl Primary {
     pub(crate) fn notify(&self, notice: crate::notifications::Notice, german: bool) {
         self.notices.send(notice, german);
     }
-    pub(crate) fn attach(&mut self, cc: &eframe::CreationContext<'_>) {
-        self.last_appearance = None;
-        self.apply_appearance(&cc.egui_ctx);
-    }
-    pub(crate) fn apply_appearance(&mut self, ctx: &eframe::egui::Context) {
+    pub(crate) fn initial_appearance(&mut self) -> appearance::Appearance {
         let state = *self.appearance.lock().expect("desktop appearance");
-        if self.last_appearance != Some(state) {
-            appearance_style::apply(ctx, state);
-            self.last_appearance = Some(state);
-        }
+        self.last_appearance = Some(state);
+        state
+    }
+    pub(crate) fn changed_appearance(&mut self) -> Option<appearance::Appearance> {
+        let state = *self.appearance.lock().expect("desktop appearance");
+        (self.last_appearance.replace(state) != Some(state)).then_some(state)
     }
     pub(crate) fn set_german(&self, german: bool) {
         let mut state = self.language.lock().expect("tray menu labels");

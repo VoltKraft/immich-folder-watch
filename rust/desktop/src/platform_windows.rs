@@ -4,13 +4,7 @@ pub(crate) mod appearance;
 mod instance;
 mod tray;
 
-pub(crate) fn install_appearance(cc: &eframe::CreationContext<'_>) {
-    if let Err(error) = appearance::attach(cc) {
-        eprintln!("Windows contrast observation unavailable: {error}");
-    }
-    cc.egui_ctx
-        .add_plugin(crate::appearance::Contrast::default());
-}
+pub(crate) use tray::restore_from_menu;
 
 pub(crate) fn system_german() -> bool {
     instance::german()
@@ -51,9 +45,9 @@ impl Primary {
     pub(crate) fn restore_from_menu(&self) {
         let receiver = self.window.load(Ordering::Acquire);
         if receiver != 0
-            && let Some(window) = self.control.editor_window()
+            && let Some(editor) = self.control.editor()
         {
-            tray::restore_from_menu(receiver, &window);
+            editor.restore_from_menu(receiver);
         }
     }
 
@@ -78,7 +72,6 @@ impl Primary {
         drop(queue);
         tray::wake(window);
     }
-    pub(crate) fn attach(&mut self, _cc: &eframe::CreationContext<'_>) {}
     pub(crate) fn tray_available(&self) -> bool {
         self.available.load(Ordering::Acquire)
     }

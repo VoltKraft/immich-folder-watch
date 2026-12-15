@@ -390,7 +390,7 @@ pub(super) fn import(
             dialog_options([660., 350.]),
             Box::new(move |cc| {
                 crate::configure_window(cc);
-                state.borrow_mut().desktop.attach(cc);
+                crate::window::attach(&mut state.borrow_mut().desktop, cc);
                 Ok(Box::new(ImportWindow(state)))
             }),
         )?;

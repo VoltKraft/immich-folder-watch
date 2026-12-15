@@ -11,7 +11,7 @@ const GNOME_ACCESSIBILITY: &str = "org.gnome.desktop.a11y.interface";
 type Settings = HashMap<String, HashMap<String, OwnedValue>>;
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-pub(super) enum Scheme {
+pub(crate) enum Scheme {
     #[default]
     System,
     Dark,
@@ -19,7 +19,7 @@ pub(super) enum Scheme {
 }
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-pub(super) struct Appearance {
+pub(crate) struct Appearance {
     pub scheme: Scheme,
     pub high_contrast: bool,
 }

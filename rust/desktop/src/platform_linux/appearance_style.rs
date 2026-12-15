@@ -1,5 +1,5 @@
 //! Project the platform preference into egui on the window's owning thread.
-use super::appearance::{Appearance, Scheme};
+use crate::platform_linux::appearance::{Appearance, Scheme};
 use eframe::egui::{Color32, Context, Stroke, Theme, ThemePreference, Visuals};
 
 pub(super) fn apply(context: &Context, state: Appearance) {

@@ -1,11 +1,24 @@
 //! User-scoped desktop commands wake the retained editor independently of the media worker.
 use crate::notifications::{Delivery, Notice, Post};
-use eframe::egui;
 use std::sync::{
     Arc, Mutex,
     atomic::{AtomicBool, Ordering},
     mpsc::{self, Receiver, SyncSender, TrySendError},
 };
+
+/// Windows system colors in the native COLORREF layout.
+#[cfg(any(windows, test))]
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) struct SystemColors {
+    pub(crate) window: u32,
+    pub(crate) text: u32,
+    pub(crate) highlight: u32,
+    pub(crate) highlight_text: u32,
+    pub(crate) button: u32,
+    pub(crate) button_text: u32,
+    pub(crate) disabled_text: u32,
+    pub(crate) link: u32,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Command {
@@ -37,14 +50,14 @@ impl Command {
 pub(crate) struct Control {
     send: SyncSender<Command>,
     main_thread: std::thread::Thread,
-    wake: Arc<Mutex<Option<Wake>>>,
+    wake: Arc<Mutex<Option<Arc<dyn EditorWake>>>>,
     delivery: Arc<Mutex<Delivery>>,
     hidden: Arc<AtomicBool>,
 }
-#[derive(Clone)]
-struct Wake {
-    context: egui::Context,
-    window: std::sync::Weak<winit::window::Window>,
+pub(crate) trait EditorWake: Send + Sync {
+    fn repaint(&self, activation: bool);
+    #[cfg(windows)]
+    fn restore_from_menu(&self, receiver: usize);
 }
 
 impl Control {
@@ -73,28 +86,18 @@ impl Control {
         self.hidden.load(Ordering::Acquire)
     }
 
-    #[cfg(windows)]
-    pub(crate) fn editor_window(&self) -> Option<Arc<winit::window::Window>> {
-        self.wake
-            .lock()
-            .expect("desktop repaint state")
-            .as_ref()?
-            .window
-            .upgrade()
+    pub(crate) fn attach(&self, editor: Arc<dyn EditorWake>) {
+        *self.wake.lock().expect("desktop repaint state") = Some(editor);
+    }
+
+    pub(crate) fn editor(&self) -> Option<Arc<dyn EditorWake>> {
+        self.wake.lock().expect("desktop repaint state").clone()
     }
 
     fn wake_editor(&self, activation: bool) {
         self.main_thread.unpark();
-        let current = self.wake.lock().expect("desktop repaint state").clone();
-        if let Some(wake) = current {
-            // eframe defers ordinary repaints of hidden windows by 100 ms.
-            // Ask the native loop to process a user activation promptly.
-            // Only the lifecycle can authorize showing the window. Keep
-            // the normal wake for platforms without hidden redraw events.
-            if activation && let Some(window) = wake.window.upgrade() {
-                window.request_redraw();
-            }
-            wake.context.request_repaint();
+        if let Some(editor) = self.editor() {
+            editor.repaint(activation);
         }
     }
     pub(crate) fn request_notification(&self, notice: Notice, german: bool) -> Post {
@@ -146,11 +149,42 @@ impl Desktop {
             }),
         )
     }
-    pub(crate) fn attach(&mut self, cc: &eframe::CreationContext<'_>) {
-        *self.control.wake.lock().expect("desktop repaint state") = Some(Wake {
-            context: cc.egui_ctx.clone(),
-            window: cc.winit_window().map(Arc::downgrade).unwrap_or_default(),
-        });
-        self.primary.attach(cc);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[derive(Default)]
+    struct Surface(Mutex<Vec<bool>>);
+    impl EditorWake for Surface {
+        fn repaint(&self, activation: bool) {
+            self.0.lock().unwrap().push(activation);
+        }
+
+        #[cfg(windows)]
+        fn restore_from_menu(&self, _: usize) {
+            panic!("An ordinary notification must not restore the window");
+        }
+    }
+
+    #[test]
+    fn pending_callbacks_wake_only_the_latest_surface() {
+        let (control, commands) = Control::channel();
+        let callback = control.clone();
+        let first = Arc::new(Surface::default());
+        control.attach(first.clone());
+        callback.notify();
+        let next = Arc::new(Surface::default());
+        control.attach(next.clone());
+        callback.notify();
+        callback.send(Command::Open).unwrap();
+        callback.send(Command::Quit).unwrap();
+        assert_eq!(*first.0.lock().unwrap(), [false]);
+        assert_eq!(*next.0.lock().unwrap(), [false, true, false]);
+        assert_eq!(
+            commands.try_iter().collect::<Vec<_>>(),
+            [Command::Open, Command::Quit]
+        );
     }
 }

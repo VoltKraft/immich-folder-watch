@@ -7,7 +7,10 @@ pub(crate) mod document_labels;
 
 pub type Selection = Result<Option<String>, String>;
 
-pub fn start(frame: &eframe::Frame, ctx: eframe::egui::Context) -> Receiver<Selection> {
+pub fn start(
+    frame: &impl HasWindowHandle,
+    repaint: impl FnOnce() + Send + 'static,
+) -> Receiver<Selection> {
     let (send, receive) = mpsc::channel();
     let handle = frame.window_handle().ok().map(|h| h.as_raw());
     #[cfg(windows)]
@@ -23,7 +26,7 @@ pub fn start(frame: &eframe::Frame, ctx: eframe::egui::Context) -> Receiver<Sele
     };
     std::thread::spawn(move || {
         let _ = send.send(platform::select(parent));
-        ctx.request_repaint();
+        repaint();
     });
     receive
 }

@@ -1,6 +1,7 @@
 # Private x64 candidate checks
 
-Use the [verified packages at `00ef48f4`](../status.md#private-packages-at-00ef48f4).
+Build a new set after the [platform interface correction](../status.md#desktop-platform-callbacks-and-system-colors).
+Use the [verified packages at `00ef48f4`](../status.md#private-packages-at-00ef48f4) as controls.
 The [installed comparison](../status.md#installed-close-latency-at-00ef48f4)
 passed all eleven limits. The Linux package passed both history sizes and
 all 32 intervening starts. The [extended NTFS comparison](../status.md#native-windows-x64-at-00ef48f4)

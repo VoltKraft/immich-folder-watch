@@ -1,6 +1,5 @@
 //! Root-window observation from the reviewed tools/rust-qa/gui/src/windows_appearance.rs adapter.
-use crate::appearance::Palette;
-use eframe::egui::Color32;
+use crate::platform::SystemColors;
 use std::cell::Cell;
 
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
@@ -18,15 +17,10 @@ use windows::Win32::UI::WindowsAndMessaging::{
     WM_SYSCOLORCHANGE, WM_THEMECHANGED,
 };
 
-fn rgb(colorref: u32) -> Color32 {
-    let [r, g, b, _] = colorref.to_le_bytes();
-    Color32::from_rgb(r, g, b)
-}
-
 // The editor creates one root at a time on this thread. No callback borrows the App.
-thread_local! { static PALETTE: Cell<Option<Palette>> = const { Cell::new(None) }; }
+thread_local! { static PALETTE: Cell<Option<SystemColors>> = const { Cell::new(None) }; }
 
-fn read() -> windows::core::Result<Option<Palette>> {
+fn read() -> windows::core::Result<Option<SystemColors>> {
     let mut contrast = HIGHCONTRASTW {
         cbSize: size_of::<HIGHCONTRASTW>() as u32,
         ..Default::default()
@@ -42,15 +36,15 @@ fn read() -> windows::core::Result<Option<Palette>> {
         Ok(contrast
             .dwFlags
             .contains(HCF_HIGHCONTRASTON)
-            .then(|| Palette {
-                window: rgb(GetSysColor(COLOR_WINDOW)),
-                text: rgb(GetSysColor(COLOR_WINDOWTEXT)),
-                highlight: rgb(GetSysColor(COLOR_HIGHLIGHT)),
-                highlight_text: rgb(GetSysColor(COLOR_HIGHLIGHTTEXT)),
-                button: rgb(GetSysColor(COLOR_BTNFACE)),
-                button_text: rgb(GetSysColor(COLOR_BTNTEXT)),
-                disabled_text: rgb(GetSysColor(COLOR_GRAYTEXT)),
-                link: rgb(GetSysColor(COLOR_HOTLIGHT)),
+            .then(|| SystemColors {
+                window: GetSysColor(COLOR_WINDOW),
+                text: GetSysColor(COLOR_WINDOWTEXT),
+                highlight: GetSysColor(COLOR_HIGHLIGHT),
+                highlight_text: GetSysColor(COLOR_HIGHLIGHTTEXT),
+                button: GetSysColor(COLOR_BTNFACE),
+                button_text: GetSysColor(COLOR_BTNTEXT),
+                disabled_text: GetSysColor(COLOR_GRAYTEXT),
+                link: GetSysColor(COLOR_HOTLIGHT),
             }))
     }
 }
@@ -87,7 +81,7 @@ unsafe extern "system" fn on_message(
     unsafe { DefSubclassProc(hwnd, message, wparam, lparam) }
 }
 
-pub(super) fn attach(root: &impl HasWindowHandle) -> Result<(), Box<dyn std::error::Error>> {
+pub(crate) fn attach(root: &impl HasWindowHandle) -> Result<(), Box<dyn std::error::Error>> {
     PALETTE.set(None);
     let handle = root.window_handle()?;
     let RawWindowHandle::Win32(raw) = handle.as_raw() else {
@@ -111,6 +105,6 @@ pub(super) fn attach(root: &impl HasWindowHandle) -> Result<(), Box<dyn std::err
     Ok(())
 }
 
-pub(crate) fn current() -> Option<Palette> {
+pub(crate) fn current() -> Option<SystemColors> {
     PALETTE.get()
 }

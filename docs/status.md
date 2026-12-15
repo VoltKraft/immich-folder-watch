@@ -2,6 +2,10 @@
 
 ## Local candidate verification from 2026-12-13 through 2026-12-15
 
+The [platform interface correction](#desktop-platform-callbacks-and-system-colors)
+passed local tests after the [notebook review](#job-notebook-dependencies-and-profiles-at-00ef48f4).
+Build and verify a new package set. Retain `00ef48f4` as a control.
+
 Both [installed comparisons](#installed-close-latency-at-567c8472)
 rejected `567c8472` for slow Close during scans. The
 [X11 correction](#x11-visibility-after-tray-open) passed local development
@@ -13542,6 +13546,73 @@ Flatpak sandbox or physical removal of a device.
 | `mount-native-01/result.json` | `baf73e7fc0c72e50f0148afc99daade0aa20e9e4a5e4721194d3cb28cf737b36` |
 | `mount-documents-01/result.json` | `8912acb91732c4cbe6e2b5d1f29a1f14a19074168fe8f63c6dc8d0076431813f` |
 | `mount-stock-01/result.json` | `4d961f4646ffe7c863ba03c1e77346512c270ac61856f267d7a4901fcb085624` |
+
+### Job Notebook dependencies and profiles at 00ef48f4
+
+The [offline graph comparison](../tools/rust-qa/desktop-consumer/graph.py)
+matched both original compiler receipts, both executable digests and the
+separate notebook lockfile. Windows reached 162 packages and Linux 256.
+Both lists contained the same four local libraries (`desktop-lifecycle`,
+`desktop-platform-log`, `desktop-tray`, `safe-fs`) and no Immich crate.
+All third-party features were present in the product resolution.
+The [workspace check](../tools/rust-qa/workspace-boundaries/check.py)
+passed on Linux at `9bb547fd` with unchanged manifests, lockfile,
+consumer and check sources. The Windows target graph also passed on
+Linux. All eight workspace roots were checked. Eight boundary tests
+passed. This second graph check did not run in Windows.
+
+Independent review confirmed the separate directory, settings, log,
+lock and activation addresses in [Job Notebook](../tools/rust-qa/desktop-consumer/README.md).
+Its profile only uses directory and file operations from `safe-fs`.
+The adapter's reserved staging and album recovery names do not select
+either application's profile. Both [GNOME](#native-linux-recovery-and-editor-at-00ef48f4)
+and [Windows](#windows-permission-and-login-repeat-at-00ef48f4)
+completed the hidden job (22140), saved and reopened the setting,
+reactivated the intended editor and quit independently.
+
+RI-AC07 remains open for this package. The product's Linux appearance
+interface accepted the UI context and its Windows adapter returned
+renderer colors. The separate Cargo graphs do not detect such coupling
+within the desktop binary.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `consumer-graph-01/linux.json` | `79fef33b67039f6e0b444a7cdfbbb22eaa8552b91ae62d1ef63ffc3800972f9e` |
+| `consumer-graph-01/windows.json` | `a4dd62b94b5f349beacc591992e0ff92320cc7645528beb6447f95c4d0167436` |
+| `consumer-graph-01/rds-linux.json` | `2b5d73c92890e60b06eb56b4f1b506224ac1c1da3028cdf2e007659340ba4ccc` |
+| `consumer-graph-01/rds-windows-target.json` | `ae2fb52f7ba95aa6a0ca0740b449dd12d0a7fdc311a300b6d5d149a0b73efa21` |
+
+### Desktop platform callbacks and system colors
+
+The [independent review](#job-notebook-dependencies-and-profiles-at-00ef48f4)
+found GUI types in native interfaces. The editor now installs an
+`EditorWake` callback for each surface. Pending folder choices and
+Documents labels notify the current surface. The UI schedules the
+Flatpak login check and projects Linux appearance preferences and
+the eight native Windows COLORREF values. Tray restore keeps the
+foreground and window ownership checks around the UI callback.
+
+Independent review of the revised interfaces passed. Formatting and
+all 110 desktop tests passed, including surface replacement and all
+eight color roles. The first Windows-target Clippy run flagged a nested
+condition on the existing notification diagnostic. Moving the condition
+to the match guard preserved the three observed events. Clippy then
+passed for Linux and the Windows x64 target on Linux. Both reported
+the existing deprecated constant in the reviewed egui source. Keep
+the native compiler and package results separate.
+
+Build all four packages again. Repeat desktop recovery, window and tray
+activation, picker and grant operations, login, appearance, both notebook
+trials and both installed comparisons with the new editor. Check worker
+hashes before comparing transfer-only evidence. The following development
+logs live alongside the original `00ef48f4` results.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `desktop-platform-test-02.log` | `e9bbce6ee78dcf8b8ce1450d815105b02d306abc3c0f7ba109e8f947b695b053` |
+| `desktop-platform-clippy-02.log` | `c4bc9386e8f742a262bc2b1fb0ac2fa4b64c806ece9b0725c668771013f011a1` |
+| `desktop-platform-win-clippy-01.log` | `7307f8df11f4c1df440cb641e3fb40f06313fab6e5ff60b750f39963d054b041` |
+| `desktop-platform-win-clippy-02.log` | `69f9045c41b58f20f5dcff47c3018cee783df02d5614da8f84cd31c483cb7237` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

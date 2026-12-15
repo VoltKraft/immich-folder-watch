@@ -47,7 +47,7 @@ pub(crate) struct Monitor {
 }
 
 impl Monitor {
-    pub(crate) fn changed(&mut self, ctx: &eframe::egui::Context) -> bool {
+    pub(crate) fn changed(&mut self, schedule: impl FnOnce(std::time::Duration)) -> bool {
         use std::{
             os::unix::fs::MetadataExt,
             time::{Duration, Instant},
@@ -56,7 +56,7 @@ impl Monitor {
             return false;
         }
         let interval = Duration::from_secs(2);
-        ctx.request_repaint_after(interval);
+        schedule(interval);
         if self
             .last_check
             .is_some_and(|when| when.elapsed() < interval)

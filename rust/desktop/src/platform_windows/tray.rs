@@ -59,18 +59,17 @@ unsafe extern "system" fn procedure(window: HWND, msg: u32, w: WPARAM, l: LPARAM
             NIN_BALLOONUSERCLICK => BALLOON_CLICK.set(true),
             v if v == NIN_SELECT || v == NIN_SELECT + 1 || v == WM_LBUTTONDBLCLK => OPEN.set(true),
             WM_CONTEXTMENU => MENU.set(true),
-            event @ (NIN_BALLOONSHOW | NIN_BALLOONHIDE | NIN_BALLOONTIMEOUT) => {
+            event @ (NIN_BALLOONSHOW | NIN_BALLOONHIDE | NIN_BALLOONTIMEOUT)
                 if std::env::var_os("IFW_OBSERVE_NOTIFICATION").as_deref()
-                    == Some(std::ffi::OsStr::new("1"))
-                {
-                    use std::io::Write;
-                    let state = match event {
-                        NIN_BALLOONSHOW => "shown",
-                        NIN_BALLOONHIDE => "hidden",
-                        _ => "timed out",
-                    };
-                    let _ = writeln!(std::io::stderr().lock(), "Explorer notification: {state}");
-                }
+                    == Some(std::ffi::OsStr::new("1")) =>
+            {
+                use std::io::Write;
+                let state = match event {
+                    NIN_BALLOONSHOW => "shown",
+                    NIN_BALLOONHIDE => "hidden",
+                    _ => "timed out",
+                };
+                let _ = writeln!(std::io::stderr().lock(), "Explorer notification: {state}");
             }
             _ => (),
         }
@@ -124,7 +123,11 @@ fn notify(window: HWND, body: &str, problem: bool) -> bool {
 /// The popup runs on a separate thread. After restoring an iconic editor,
 /// winit's cached focus may still disagree with the actual foreground HWND.
 /// Handle that handoff synchronously on the editor thread, once per Open.
-pub(super) fn restore_from_menu(receiver: usize, window: &winit::window::Window) {
+pub(crate) fn restore_from_menu(
+    receiver: usize,
+    window: &impl HasWindowHandle,
+    restore: impl FnOnce(),
+) {
     let Ok(handle) = window.window_handle() else {
         return;
     };
@@ -147,8 +150,7 @@ pub(super) fn restore_from_menu(receiver: usize, window: &winit::window::Window)
             return;
         }
     }
-    window.set_visible(true);
-    window.set_minimized(false);
+    restore();
     // Showing the window can itself change activation. Respect the new
     // foreground owner and Windows' right to decline the request.
     unsafe {

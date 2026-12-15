@@ -3,6 +3,9 @@
 
 mod app;
 mod appearance;
+#[cfg(target_os = "linux")]
+#[path = "platform_linux/appearance_style.rs"]
+mod appearance_style;
 mod autostart;
 mod controller;
 mod graphics;
@@ -257,7 +260,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 fn configure_window(cc: &eframe::CreationContext<'_>) {
     #[cfg(windows)]
-    platform_windows::install_appearance(cc);
+    {
+        if let Err(error) = platform_windows::appearance::attach(cc) {
+            eprintln!("Windows contrast observation unavailable: {error}");
+        }
+        cc.egui_ctx.add_plugin(appearance::Contrast::default());
+    }
     let ctx = &cc.egui_ctx;
     use egui::FontFamily::{Monospace, Proportional};
     let mut fonts = egui::FontDefinitions::empty();

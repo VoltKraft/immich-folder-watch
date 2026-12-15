@@ -1546,7 +1546,7 @@ impl App {
     }
     pub(crate) fn mapped(&mut self, cc: &eframe::CreationContext<'_>, wayland: bool) {
         self.recreate_on_hide = wayland;
-        self.desktop.attach(cc);
+        crate::window::attach(&mut self.desktop, cc);
     }
     pub(crate) fn hide_on_x11_close(&mut self, ctx: &egui::Context) -> bool {
         if !can_hide_on_close(&self.lifecycle, self.recreate_on_hide, self.suspended)
@@ -1993,7 +1993,9 @@ impl App {
                 }
             }
             if ui.button(tr(ui, "Choose folder…")).clicked() {
-                self.picker = Some((Some(index), crate::picker::start(frame, ui.ctx().clone())));
+                let control = self.desktop.control.clone();
+                let selection = crate::picker::start(frame, move || control.notify());
+                self.picker = Some((Some(index), selection));
             }
             if text_field(ui, source, "albumName", "Immich album", "Album name") {
                 *suggestion = AlbumSuggestion::Fixed;
@@ -2350,7 +2352,11 @@ impl App {
             return;
         }
         #[cfg(target_os = "linux")]
-        if self.autostart_request.is_none() && self.portal_login_monitor.changed(ui.ctx()) {
+        if self.autostart_request.is_none()
+            && self
+                .portal_login_monitor
+                .changed(|delay| ui.ctx().request_repaint_after(delay))
+        {
             self.autostart = None;
         }
         if self.autostart.is_none() && self.autostart_request.is_none() {
@@ -2652,7 +2658,7 @@ impl eframe::App for App {
                     .sources()
                     .iter()
                     .filter_map(|source| source["path"].as_str()),
-                ctx,
+                &self.desktop.control,
             );
         }
         while let Some(command) = self
@@ -2688,7 +2694,9 @@ impl eframe::App for App {
         ui.ctx()
             .data_mut(|d| d.insert_temp(egui::Id::unique("editor-german"), german));
         #[cfg(target_os = "linux")]
-        self.desktop.primary.apply_appearance(ui.ctx());
+        if let Some(state) = self.desktop.primary.changed_appearance() {
+            crate::appearance_style::apply(ui.ctx(), state);
+        }
         if self.quit_after_work {
             ui.disable();
         }

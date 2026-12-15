@@ -1,5 +1,5 @@
 //! Resolve presentation text for Documents grants. The draft keeps the original path.
-use eframe::egui;
+use crate::platform::Control;
 use futures_lite::future;
 use safe_fs::Directory;
 use std::{
@@ -25,7 +25,7 @@ pub(crate) struct FolderLabels {
 }
 
 impl FolderLabels {
-    pub(crate) fn update<'a>(&mut self, paths: impl Iterator<Item = &'a str>, ctx: &egui::Context) {
+    pub(crate) fn update<'a>(&mut self, paths: impl Iterator<Item = &'a str>, control: &Control) {
         if !self.started {
             self.started = true;
             if let Some(runtime) = std::env::var_os("XDG_RUNTIME_DIR") {
@@ -37,7 +37,7 @@ impl FolderLabels {
                     let paths = self.labels.keys().cloned().collect::<Vec<_>>();
                     let (send, receive) = mpsc::channel();
                     self.updates = Some(receive);
-                    let ctx = ctx.clone();
+                    let control = control.clone();
                     std::thread::spawn(move || {
                         future::block_on(async {
                             let Some((bus, owner)) = deadline(documents(&mount)).await else {
@@ -50,7 +50,7 @@ impl FolderLabels {
                                 if send.send((path, text)).is_err() {
                                     break;
                                 }
-                                ctx.request_repaint();
+                                control.notify();
                             }
                         });
                     });

@@ -18,6 +18,26 @@ pub(crate) struct Palette {
 }
 
 #[cfg(any(windows, test))]
+impl From<crate::platform::SystemColors> for Palette {
+    fn from(colors: crate::platform::SystemColors) -> Self {
+        let rgb = |value: u32| {
+            let [r, g, b, _] = value.to_le_bytes();
+            Color32::from_rgb(r, g, b)
+        };
+        Self {
+            window: rgb(colors.window),
+            text: rgb(colors.text),
+            highlight: rgb(colors.highlight),
+            highlight_text: rgb(colors.highlight_text),
+            button: rgb(colors.button),
+            button_text: rgb(colors.button_text),
+            disabled_text: rgb(colors.disabled_text),
+            link: rgb(colors.link),
+        }
+    }
+}
+
+#[cfg(any(windows, test))]
 impl Palette {
     // Based on the audited Windows projection in tools/rust-qa/gui/src/windows_style.rs.
     fn project(self, v: &mut Visuals) {
@@ -119,7 +139,10 @@ impl egui::Plugin for Contrast {
         "Windows contrast colors"
     }
     fn on_begin_pass(&mut self, ui: &mut Ui) {
-        self.update(ui, crate::platform_windows::appearance::current());
+        self.update(
+            ui,
+            crate::platform_windows::appearance::current().map(Palette::from),
+        );
     }
 }
 
@@ -275,6 +298,21 @@ mod tests {
         disabled_text: Color32::from_rgb(150, 178, 179),
         link: Color32::from_rgb(105, 212, 240),
     };
+
+    #[test]
+    fn windows_colorrefs_preserve_roles_and_ignore_reserved_byte() {
+        let native = crate::platform::SystemColors {
+            window: 0xff11_1c23,
+            text: 0x00d7_efe9,
+            button: 0x0023_3217,
+            button_text: 0x00c7_dcf5,
+            highlight: 0x008b_4327,
+            highlight_text: 0x00ea_f7dd,
+            disabled_text: 0x00b3_b296,
+            link: 0x00f0_d469,
+        };
+        assert!(Palette::from(native) == COLORS);
+    }
 
     fn context() -> Context {
         let ctx = Context::default();
