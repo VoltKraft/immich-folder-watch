@@ -34,7 +34,13 @@ The [Windows consumer trial](#job-notebook-on-windows-x64-at-f6ca516c)
 also passed, completing RI-AC07 at this revision.
 The [upgrade from 0.1.4](#windows-msi-upgrade-from-014-at-f6ca516c)
 and [eleven Linux resource checks](#installed-linux-resource-comparison-at-f6ca516c)
-passed. Continue Windows desktop, offline reconstruction and resource checks.
+passed. The [language and scan](#language-switching-and-manual-scan-on-windows-at-f6ca516c),
+[connection history](#connection-history-on-windows-at-f6ca516c),
+[mixed DPI](#windows-mixed-dpi-at-f6ca516c),
+[NVDA](#english-and-german-nvda-traversal-at-f6ca516c)
+and [Japanese input](#japanese-text-entry-on-windows-at-f6ca516c)
+trials passed in five separate Windows x64 guests.
+Continue Windows handover, offline reconstruction and resource checks.
 [Two signed repeats](#final-signed-permission-check-at-58d54666) identified
 the previously unexplained POST as an empty permission check in each repeat.
 
@@ -16477,6 +16483,110 @@ The overall desktop and final integration reviews remain open.
 | `win-consumer-01/installation.json` | `9a3569db3e23d01e9231af86ca1da38c22519e718845251e07c250d443197426` |
 | `win-consumer-01/native-com1-result.json` | `ce1390732a21b5f36d9b89f3c97bfbc468084ce5134f7245d15d5f7556495271` |
 | `win-consumer-01/consumer-compiler.json` | `fe6cee64e2af303b186499f3c0466341d691fa5316dda399324b6d598640b39d` |
+
+### Language switching and manual scan on Windows at f6ca516c
+
+A fresh 3072 MiB Windows Server 2025 x64 guest passed the
+[manual scan and language trial](../tools/rust-qa/windows-local/desktop-connection/README.md#manual-scan-in-two-languages-on-windows).
+The host repeated the report checks after normal shutdown at 766.5 s.
+The imported and explicit profiles retained their settings, the imported
+profile remained registered and keyboard navigation reached the expected
+tabs, URL and protected key controls.
+
+While a photo kept changing the paused editor showed one pending item
+and zero failures. The same window displayed the error and last scan
+in English, German and English again. Each Language combo box transition
+reported collapsed, expanded, collapsed and expanded in UI Automation.
+Reload discarded the draft while still paused. The original configuration
+and history were intact and no upload had occurred. Retrying the stable
+file uploaded it once. The original NTFS identity, upload digest, mapping
+and clock passed verification.
+
+Explorer showed zero banners initially, one warning after the first scan
+and still one after both language changes. The retry added one completion.
+The count stayed at two through Quit. These are visible notifications
+under the observed Windows settings. The encrypted disk, key and
+scratch directory were removed.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-language-01/installation.json` | `344bd34847f0f4009ff956ac8de99601e2a7fa7813618fd6b6b3c7c8f66e1026` |
+| `win-language-01/native-com1-result.json` | `63262b19543e5b03e85a5217fc63b47e5ab082f63cbae568fb4ea0114b7da441` |
+
+### Connection history on Windows at f6ca516c
+
+A separate 3072 MiB Windows Server 2025 x64 guest passed the
+[connection history trial](../tools/rust-qa/prototype/shipping-handover/windows/connection_history_ui.py)
+on the standard desktop. The private peer accepted two initial pings.
+Three requests during the outage returned HTTP 503, including the
+fallback. One successful request followed recovery and two more
+followed relaunch. Both editor lifetimes showed the same five entries
+and exited with code zero. No upload, mapping, account clock or last
+successful sync was recorded. The host rechecked the packaged file
+digests and the original UI report. Shutdown after 768.3 s and removal
+of the scratch directory, encrypted disk and key passed.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-history-01/installation.json` | `6f0d2455784d15de500f71412cebc093428c344a0b3ff03f20053053b1fb0f10` |
+| `win-history-01/result.json` | `1fc4f7e6d4e7296a5daa6c4c6546bfc139485f88e8cfdf9d114928603204bd4b` |
+
+### Windows mixed DPI at f6ca516c
+
+The [mixed DPI trial](../tools/rust-qa/windows-local/desktop-connection/product-display.md)
+passed on a fresh Windows Server 2025 x64 guest with 3072 MiB.
+In the private two-monitor RDP session, Windows and the product agreed
+on 96 and 192 DPI. The same window's client area changed from
+820 × 630 to 1640 × 1260 physical pixels. The focused edit control
+changed from 804 × 22 to 1608 × 43. The same control had focus before
+and after input at both scales. Both rendered changes passed the pixel
+comparison. Discard and Quit preserved the settings bytes. The guest
+removed the profile. The host rechecked the report, normal shutdown
+after 755.8 seconds and removal of the encrypted disk, key and scratch
+directory.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-display-01/installation.json` | `2f413edd40e7ff8715ae1a6e6fd6b223e8de89878710dfce2c78d8a00a9529a5` |
+| `win-display-01/native-com1-result.json` | `8d602a35b54b494f0a88bc2e335d5e6192c5fcf060d0c4a6b0897c1d70f3d69b` |
+
+### English and German NVDA traversal at f6ca516c
+
+The [portable reader trial](../tools/rust-qa/prototype/shipping-handover/windows/screen-reader.md)
+passed on a fresh Windows Server 2025 x64 guest with 3072 MiB.
+NVDA 2026.3.1 initialized eSpeak and recorded 23 utterances in the
+private session. The English editor was initially active. The German
+editor required the observed page click. Both cases checked localized
+focus, keyboard traversal to the protected field, three masked responses
+and the unchecked reveal control. Both discarded the draft and quit
+with exit code zero and unchanged configuration. The observer removed
+the test profiles and stopped its reader. The silent audio backend
+permits no assessment of audible speech quality. Independent report
+verification, shutdown after 832.3 s and removal of the encrypted disk,
+key and scratch area passed.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-reader-01/installation.json` | `f61edd05c29a110179996642ae71b2989d3892c958eac6a75635f3d4c409a5c6` |
+| `win-reader-01/native-com1-result.json` | `4e86d409cb8196da2b40fa3b4dc13ca1dafc0b040d533cb677c4d4930dbcaad5` |
+
+### Japanese text entry on Windows at f6ca516c
+
+The [IME trial](../tools/rust-qa/prototype/shipping-handover/windows/product-ime.md)
+passed on a fresh Windows Server 2025 x64 guest with 3072 MiB.
+After the first Escape the editor still showed `Albumあ` with the kana
+selected. The second Escape restored `Album`. Typing again and pressing
+Enter committed `Albumあ`, which survived Save and relaunch. Both exits
+returned zero. The peer recorded 16 permission probes and no unexpected
+requests. The observer removed the profile and restored the keyboard
+layout, language list and Windows capability. Host verification confirmed
+the result, normal shutdown after 795.5 seconds and removal of the
+encrypted disk, key and scratch directory.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-ime-01/installation.json` | `76d288448c58a651a9dec73054cf372bd8378e93e41fd9acc91906866a8ed72a` |
+| `win-ime-01/native-com1-result.json` | `d194d3943bf0e089c941cecc83edd7259f5edeca3adae7a5b6bac40eff13bc7e` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

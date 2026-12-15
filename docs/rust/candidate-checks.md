@@ -32,6 +32,12 @@ Use [the x64 coverage table](acceptance.md#x64-coverage-at-f6ca516c)
 to distinguish worker results from desktop tests. [Job Notebook](../status.md#job-notebook-during-a-second-hidden-job-at-f6ca516c)
 passed twice alongside the GNOME editor. The [Windows consumer](../status.md#job-notebook-on-windows-x64-at-f6ca516c)
 also passed with unchanged product settings and history.
+The [language and scan](../status.md#language-switching-and-manual-scan-on-windows-at-f6ca516c),
+[connection history](../status.md#connection-history-on-windows-at-f6ca516c),
+[mixed DPI](../status.md#windows-mixed-dpi-at-f6ca516c),
+[NVDA](../status.md#english-and-german-nvda-traversal-at-f6ca516c)
+and [Japanese input](../status.md#japanese-text-entry-on-windows-at-f6ca516c)
+trials passed in five separate Windows x64 guests.
 
 Keep [`58d54666`](candidate-artifacts.md#retry-after-a-locked-checkpoint-at-58d54666)
 as the [missing disable request control](../status.md#signed-switches-and-intermittent-login-action-at-58d54666).
