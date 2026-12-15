@@ -18,7 +18,13 @@ and [14 Flatpak trials](#linux-flatpak-and-archive-checks-at-bb98cf11)
 passed. The [Windows contrast and WPF return](#windows-contrast-and-wpf-return-at-bb98cf11)
 passed in a fresh guest. The [106 worker comparisons](#linux-worker-and-folder-comparisons-at-bb98cf11)
 and [hot journal repeat](#last-scan-after-journal-recovery-at-bb98cf11)
-passed. Continue with the graphical login test and both Windows installers.
+passed. The [large GNOME folders](#large-gnome-folders-and-interrupted-transfers-at-bb98cf11),
+[tray and log directory](#installed-tray-and-log-directory-at-bb98cf11)
+and [private Immich worker checks](#private-immich-worker-checks-and-source-references-at-bb98cf11)
+passed. The installed Flatpak lost [login refusals](#flatpak-login-refusal-after-a-fast-change)
+and [desktop notifications](#flatpak-notifications-and-the-issuing-profile).
+Keep `bb98cf11` as a control. Repeat both corrections on new private
+packages and continue the native x64 checks.
 
 Both [installed comparisons](#installed-close-latency-at-567c8472)
 rejected `567c8472` for slow Close during scans. The
@@ -14131,6 +14137,164 @@ files reopened with the two unchanged originals and no repeat transfer.
 | `gnome-interrupted-journal-02/result.json` | `556a6e70d964113894f2eab9cd7930c25bffa67bad7fc02de611275f41814593` |
 | `gnome-offline-upload-removal-01/result.json` | `dbb6472417a56b6732a03b38181d5ca81588a214883625a90c8a6d1fac150ecf` |
 | `gnome-large-filtered-01/result.json` | `ad050b025c5e2d741696ae7f041dba1f01c847d8dcc5b7d69afd0eed199a885c` |
+
+### Large GNOME folders and interrupted transfers at bb98cf11
+
+The 25 final reports in the manifest cover the packaged Linux x64
+editor. The first launch, three folder modes, HTTPS, video and journal
+comparisons above are included once. The upload-all directory contained
+100,001 entries and the upload-new directory contained 100,002 on
+restart. Each had one asset in private Immich. The editor reported one
+and two unchanged files respectively, no pending transfer and no failure.
+These counts include excluded entries in the directory totals. The
+first batch of 100,001 eligible files is a separate worker check.
+
+The library with 513 direct folders reopened with four unchanged
+mappings and zero repeated transfers. The named and unnamed comparisons
+also covered a changed selection, a reserved title, a literal Linux
+backslash, directory separators and offline album membership changes.
+The separate settings trials used controlled responses. After a stale
+scan and reordering the two folders, the watcher sent the two intended
+originals and repeated neither. The final atomic clock comparison used
+the first successful retry and the next start of the same profile.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `immich-desktop-01.sha256` | `9cd7997cc97ba38cef07671f7feb46f41d1b3ca240fdffbcda0bc40921010db5` |
+
+### Installed tray and log directory at bb98cf11
+
+Both checks used GNOME Wayland and the original x64 Flatpak under a
+synthetic UID 1000. The tray peer implements the StatusNotifierWatcher
+protocol on the isolated session bus. It does not render a GNOME Shell
+extension. With the upload response held, the replacement host registered
+the same editor and Close remained in effect. Open GUI returned its frame.
+Restart left worker 948 alive through the pending upload. Worker 1036
+then used the same database and editor. On relaunch one file was unchanged.
+Quit through DBusMenu exited normally. The peer received one 29-byte JPEG
+payload and the single row survived both worker changes.
+
+The [journal and file manager check](../tools/rust-qa/prototype/flatpak/installed-logs/README.md)
+first needed the observer import path, the correct page and an unprivileged
+Nautilus session. The last two trials passed. In trial 06 worker 610
+wrote one upload with priority 6 to the private journal. Two further
+starts kept the mapping and account clock. OpenURI passed directory
+inode 608 to the portal and Nautilus opened exactly the requested URI.
+The app's own directory was available. This test did not mount the
+Documents filesystem for external grants.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `flatpak-installed-tray-04/result.json` | `f6219036bea0772f1452e8fa92345e9ad3ab0fb8d339de184b80f70e771b85ae` |
+| `flatpak-installed-tray-04/inputs.json` | `cdb12a5ce67b8fce7cff91fb4c55a666ca5ad1fba626c17858a1355800cbb23c` |
+| `installed-logs-01/evidence.sha256` | `8f0b2b0ce9beaf0fe91b56f0e885f8b983e434d752821b094385b99606fe15e6` |
+| `installed-logs-01/run-06/result.json` | `7e339b2547955eb68779a9c02698be5f53b9c7ea38d822cc9bc72e36bcb1c121` |
+| `installed-logs-01/run-06/open-uri.log` | `09ba775bdd554700b6f57bad22cc7ff11dde298b8182bf26fc212a778e7a4b74` |
+
+### Flatpak login refusal after a fast change
+
+The [installed portal trial](../tools/rust-qa/prototype/flatpak/installed-portal.md)
+reproduced a Settings error at `bb98cf11`. Run 10 received Background
+responses 1, 0, 1, 0, 1. The first refusal remained visible. A refusal
+to turn login off disappeared at the next two-second refresh. A refused
+enable 93 ms after a successful disable lost its error too. The portal
+entry, profile selection, settings and mappings retained the right
+values. A three-second delay before enabling avoided the second failure.
+
+Disabling writes a pending selection and restores the former selection
+on refusal. A preceding successful change may also precede the next
+poll. Settings mistook the resulting file identity for another editor's
+change and replaced the failure with an automatic check. The login
+worker now samples the selection after a failed change. The next poll
+still sees any later change, including one made before Settings receives
+the result. The sample never authorizes a profile or changes the entry.
+
+The local editor with the original worker and Flatpak permissions
+passed the same observer. All three messages remained visible after
+2.5 seconds and required an explicit retry. The fast click took 88 ms.
+Both runs also cancelled Nautilus selection, kept zero document grants
+in the permission store and reopened the same database. The private
+UID had no Documents FUSE mount. The two-profile update still protected
+the other editor's selection and transferred exactly one photo to the
+private server. Portable Quit waited for the approved login change.
+
+Formatting, Clippy and all 113 desktop tests passed with the two
+local portal corrections. The existing egui deprecation warning remains.
+Repeat on the next packaged revision.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `installed-portal-01/comparison.sha256` | `dd0c8e92feab63c2242c2a5643fe00d65b6fb3274b675fe7a583901f1e265726` |
+| `installed-portal-01/run-10/result.json` | `745b7c874df13645da99f3df81073745fea5b37b59aaf65c52c615638be5f2dd` |
+| `installed-portal-01/run-dev-01/result.json` | `2d0451bebbccefd260ebf28b1a7b524f58160119d0eeec4642a0c5ec8215af02` |
+| `installed-notifications-01/login-dev-01/build.json` | `427fc07d606a818da77e3a241ad842e59f19222de5d56ad23d5d8d449d66f5c7` |
+| `gnome-dev-login-quit-01/result.json` | `a504f68767bdbada683cbf3a03d40f428d7280bd81fa8a62e9194a4181cde50f` |
+| `flatpak-dev-login-profiles-01/result.json` | `8b0d1f63231559676d87e6eea20825aba83868169dba11a0475d00669f2a1f59` |
+
+### Private Immich worker checks and source references at bb98cf11
+
+All eleven Immich reports identified the original Linux x64 worker.
+The core transfer did not repeat after restart. Album unassignment
+preserved the other mirror, trash retained a recoverable original and
+refusing an original read kept the inbox file. The five upload response
+cases and the space reserve comparison passed, including a separate
+upload and the replacement original under the old name.
+
+Eight further comparisons covered duplicate album titles, duplicate
+names, removing memberships in a 257-photo album, a missing album,
+mixed folder modes, overlapping uploads, removing and restoring a
+folder, and Unicode filters. All ran against private fixtures.
+
+The [additional source comparison](rust/cargo-notice-review-bb98cf11.md)
+matched 551 files, 44 target records and 132 notices for 16 Cargo
+packages. The 12 source references in five packages require further
+review. All 271 package conclusions remain open.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `real-worker-01/immich.json` | `fd4d9d44e1beeb5974d1c0a32f175bb22db41e2333d41a602a8dc80279f48d0b` |
+| `real-worker-01/accepted_upload.json` | `8f64c9b0765292f7a68791eda7df63598f9e076b860942ee7718590e117e355f` |
+| `real-reserve-01/result.json` | `8f83ef229e59ff66099d14c0cf453baf645807189c433596dd0ec3d6f338f827` |
+| `real-extra-01/evidence.sha256` | `5fc3ec29fac3a94da17152a5095cf1fb966182857c312bc8a1bec5288fde32f5` |
+| `cargo-readme-01/evidence.sha256` | `382feafd4b0cd3d6728ced7b7350cce6cfcdacf01daf2cd13c0f5b9a9f7de04e` |
+
+### Flatpak notifications and the issuing profile
+
+The original `bb98cf11` Flatpak failed twice. When a named album
+disappeared, the installed editor tried the desktop notification service
+directly. Flatpak refused the call. Neither a notification nor an action
+reached the session. Reopening the window exposed the delivery error.
+The original file still transferred once when the album returned.
+
+The [installed trial](../tools/rust-qa/prototype/flatpak/installed-notification.md)
+now checks the Notification portal. The portable editor retains the direct
+service. Each installed editor uses its connection and warning kind to
+identify replacements. Each accepted warning has a distinct action name.
+A queued click on the earlier warning must leave the new action available.
+The observer dismissed the initial Shell overview and positioned the
+virtual pointer before opening the notification list. The earlier attempts
+that did not reach a click are controls for those steps.
+
+In the private development Flatpak GNOME Shell delivered `ifw-open-1` for
+`sync-1.62` through the same portal owner. The click opened Overview on
+the existing editor with its unsaved change and original watcher. Restoring
+the album transferred the intended original once. The package permissions
+and worker matched the control. No extra bus permissions were added.
+
+Review also found a separate display issue when a previous import still
+owned the login entry. A failed portal change now offers a retry beside
+that entry. The unit test preserved the former selection and observed
+the new profile as disabled. The two corrections passed 115 desktop
+tests, formatting and Clippy. The 49 Flatpak, 28 login guest and four
+journal observer tests passed with the archived controls enabled.
+Repeat both changes on a complete set of private packages.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `installed-notifications-01/attempt-01/result.json` | `6b8c6cd75a705bb1c98967c7f705a46508a4dfd92176d6ece1d05771cca11062` |
+| `installed-notifications-01/attempt-02/result.json` | `cfa55f410915b84514a2d027161e0bef35c37755a8bacb7e25391cfdc590980f` |
+| `installed-notifications-01/notification-final-01/build.json` | `c7b9940e773a0443d16aa24a9816dd98a40ae7d7393e74873a0c822b96970faf` |
+| `installed-notifications-01/final-action-01/result.json` | `2c70e84dcf37131dc2b2e34844a21a3a8a6d63bcf5d2ab92c6ff2d644dde7ff6` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

@@ -1,7 +1,9 @@
 # Private x64 candidate checks
 
-Use the [four packages at `bb98cf11`](candidate-artifacts.md#desktop-platform-services-at-bb98cf11)
-after the [platform interface correction](../status.md#desktop-platform-callbacks-and-system-colors).
+Keep the [four packages at `bb98cf11`](candidate-artifacts.md#desktop-platform-services-at-bb98cf11)
+as controls for the [login refusal](../status.md#flatpak-login-refusal-after-a-fast-change)
+and [notification](../status.md#flatpak-notifications-and-the-issuing-profile)
+failures in the installed Flatpak. Repeat both on the next package.
 The [installed Xwayland comparison and mount trials](../status.md#installed-comparison-and-disconnected-folders-at-bb98cf11)
 and [interrupted Linux imports](../status.md#recovery-and-large-imports-at-bb98cf11)
 passed. Both [installed profile switches](../status.md#signed-profile-updates-at-bb98cf11),
@@ -741,7 +743,12 @@ Use the separate migration trials for older application formats.
 2. Follow the [installation and update guide](../../tools/rust-qa/prototype/flatpak/README.md#install-in-the-test-account).
    Start from the application menu, sign out and back in with startup
    enabled, activate a second time and restart the tray during a transfer.
-   Check the portal denial, journal, notification action and file manager.
+   Repeat the [tray replacement during upload](../../tools/rust-qa/prototype/flatpak/README.md#restart-the-installed-tray-during-an-upload),
+   [portal refusals](../../tools/rust-qa/prototype/flatpak/installed-portal.md),
+   [journal and file manager](../../tools/rust-qa/prototype/flatpak/installed-logs/README.md)
+   and [notification action](../../tools/rust-qa/prototype/flatpak/installed-notification.md).
+   In the [graphical login cycle](../../tools/rust-qa/prototype/flatpak/login-guest/README.md),
+   require the second activation to restore the original editor window.
    Check the stock Documents portal's file locking limitation. Follow
    the [single-directory grant](../../tools/rust-qa/prototype/flatpak/README.md#use-an-external-test-folder)
    and verify both originals, retained mappings and restart. Leave other

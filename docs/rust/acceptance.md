@@ -35,8 +35,12 @@ built successfully. Both hosted GNOME runs, [all eleven installed Xwayland
 limits](../status.md#installed-comparison-and-disconnected-folders-at-bb98cf11)
 and [Linux recovery and large interrupted imports](../status.md#recovery-and-large-imports-at-bb98cf11)
 passed. The [inventory comparison](../status.md#private-packages-at-bb98cf11)
-retains 271 open Cargo conclusions. Complete the native x64 checks on
-this revision. Keep the earlier results below as controls.
+retains 271 open Cargo conclusions. The [16-package review](cargo-notice-review-bb98cf11.md)
+separates the matching licenses from twelve additional source references.
+The [installed tray and logs](../status.md#installed-tray-and-log-directory-at-bb98cf11)
+passed. [Login refusal](../status.md#flatpak-login-refusal-after-a-fast-change)
+and [notification delivery](../status.md#flatpak-notifications-and-the-issuing-profile)
+failed on this Flatpak. Require a packaged repeat of the local corrections.
 The [Wayland desktop](../status.md#native-wayland-desktop-at-bb98cf11),
 [separate UID checks](../status.md#native-filesystem-events-at-bb98cf11),
 [Flatpak and source comparisons](../status.md#linux-flatpak-and-archive-checks-at-bb98cf11)
