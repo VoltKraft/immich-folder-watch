@@ -32,6 +32,8 @@ remain available for follow-up.
 
 [All four builds](candidate-artifacts.md#login-checkbox-confirmation-at-f6ca516c)
 passed at `f6ca516c`, including both experimental ARM64 packages.
+The [Linux test suites](../status.md#offline-linux-test-suites-at-f6ca516c)
+passed 728 cases. Two safe-fs binaries used a separate watch quota.
 The [20 interruption cases](../status.md#import-recovery-on-the-f6ca516c-worker),
 [history and recovery checks](../status.md#large-histories-and-package-checks-at-f6ca516c)
 and [two installed login trials](../status.md#confirmed-login-changes-at-f6ca516c)

@@ -1,6 +1,8 @@
 # Private x64 candidate checks
 
 Use [the four packages at `f6ca516c`](candidate-artifacts.md#login-checkbox-confirmation-at-f6ca516c).
+The [Linux test suites](../status.md#offline-linux-test-suites-at-f6ca516c)
+passed 728 cases, including all four TLS cases and the notebook bind mount.
 Both [installed login trials](../status.md#confirmed-login-changes-at-f6ca516c)
 and the [import retry checks](../status.md#import-recovery-on-the-f6ca516c-worker)
 passed. The [GNOME transfer tests](../status.md#gnome-transfers-and-desktop-recovery-at-f6ca516c)

@@ -3,7 +3,9 @@
 ## Local candidate verification from 2026-12-13 through 2026-12-15
 
 [All four packages](rust/candidate-artifacts.md#login-checkbox-confirmation-at-f6ca516c)
-built at `f6ca516c`. Both [installed login checks](#confirmed-login-changes-at-f6ca516c),
+built at `f6ca516c`. The [offline Linux suites](#offline-linux-test-suites-at-f6ca516c)
+passed 728 tests, including the separately executed TLS and bind mount
+cases. Both [installed login checks](#confirmed-login-changes-at-f6ca516c),
 the [20 import interruptions and automatic retry](#import-recovery-on-the-f6ca516c-worker)
 and [large Linux histories](#large-histories-and-package-checks-at-f6ca516c)
 passed. The [40 Wayland trials](#native-wayland-and-filesystem-checks-at-f6ca516c),
@@ -16338,6 +16340,45 @@ The Windows desktop run remains open.
 | `consumer-graphs-01/windows-frozen.json` | `a4dd62b94b5f349beacc591992e0ff92320cc7645528beb6447f95c4d0167436` |
 | `consumer-graphs-01/workspace-linux.json` | `eb957a4bb7c0c235901c45a834a5e940d3a0d8d247f7fa14a08857f8ee7ec26c` |
 | `consumer-graphs-01/workspace-windows-on-linux.json` | `f4fdb81d4b8281a527bfdd52e4fb099fb2fa0dbf64545acf64550654a1ce1ce4` |
+
+### Offline Linux test suites at f6ca516c
+
+A fresh Git archive of the package commit supplied the workspace,
+desktop and notebook sources. The runs used the pinned Cargo and rustc,
+frozen locks, a single build job, one test thread, private home directories
+and synthetic fixtures. Workspace formatting and Clippy with warnings
+denied passed. The [separate TLS tests](../tools/rust-qa/config-validation/apply-connection/README.md)
+used only process-local trust and the unmodified system verifier.
+
+| Final check | Passed | Scope |
+| --- | ---: | --- |
+| Workspace libraries | 402 | Includes 46 safe-fs unit and 29 handle tests under UID 65532 |
+| Application | 196 | Four TLS cases run separately below |
+| Native HTTP with private peers | 4 | Drafts, required and optional permissions, untrusted issuer |
+| Desktop | 117 | Includes both login checkbox directions |
+| Job Notebook | 8 | Private bind mount run separately below |
+| Job Notebook mount | 1 | Admission and later operations inside a new user and mount namespace |
+| Total | 728 | No duplicate counts from repeat runs or the mount helper |
+
+The first workspace library run stopped with five errors in
+`unlink_linux`. Adding one inotify watch on an empty directory failed
+with errno 28 while 15,601,487,872 bytes were available on the fixture
+filesystem. In the complete repeat the Cargo runner matched the two
+safe-fs test executable digests to their staged copies and ran just those
+binaries in the existing offline container image under UID 65532 with
+no network. All other tests ran locally. The four names deferred in
+the application log matched the four successful TLS test names.
+The nested mount test printed two results for one case. The evidence
+list covers 28 files, including the first failed log and watch probe.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `workspace-retest-01/evidence.sha256` | `3ccd52343c7a08b001d423a2b9edbdecbc807f6c3e223c82d5753d04e4784abd` |
+| `workspace-retest-01/libs-uid.log` | `d5cb20f736bc995f746563e9a761912528cbfe1539f5f7170a8d8fb4fdbde267` |
+| `workspace-retest-01/worker.log` | `9f5084b94a0b61dcec2742a32b9a9893e016f37f899a6238b13c874e80b30d3e` |
+| `workspace-retest-01/desktop.log` | `75230adbc655e917d070f3ad6e60414e1a20eea7dd059ff9c6ca100387c1e64f` |
+| `workspace-retest-01/notebook.log` | `db0803c264e32cd8228143f97dc99769c0ad20c6e1f19deae629cc916f564fd7` |
+| `workspace-retest-01/bind.log` | `bf8a51e2bfedb57e209c1407b1f6cba2f7e378029b1dad81612e2de6b003f187` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
