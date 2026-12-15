@@ -6,6 +6,9 @@ and the [import retry checks](../status.md#import-recovery-on-the-f6ca516c-worke
 passed. The [GNOME transfer tests](../status.md#gnome-transfers-and-desktop-recovery-at-f6ca516c)
 and [both Linux power-loss cases](../status.md#import-recovery-across-linux-boots-at-f6ca516c)
 passed. The large hot donor import still needs a run with sufficient memory.
+The [106 worker comparisons](../status.md#all-106-linux-worker-comparisons-at-f6ca516c),
+[ext4 remount and eleven private Immich checks](../status.md#linux-remount-installed-launch-and-private-immich-at-f6ca516c)
+passed on Linux. Both live host menu trials timed out.
 Complete the live menu, GDM, resource and Windows x64 trials.
 Compare the private MSI upgrades from 0.2.2273 and 0.1.4 to 0.2.2277.
 

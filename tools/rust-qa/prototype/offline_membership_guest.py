@@ -60,7 +60,9 @@ echo IFW-RESULT-UNMOUNTED-""" + trial + " > /dev/ttyS0\n")
         f"{VM['sha'](f)}  {f.name}\n" for f in sorted(seed.iterdir())))
 
 
-def run(worker, output):
+def run(worker, output, memory_mib=2048):
+    if memory_mib not in (1536, 2048):
+        raise ValueError("Choose 1536 or 2048 MiB for the offline Linux guest")
     if platform.machine() != "x86_64" or not Path("/dev/kvm").is_char_device():
         raise RuntimeError("The native x64 KVM host is required")
     if worker.name != "immich-folder-watch-worker" or not worker.is_file():
@@ -83,7 +85,7 @@ def run(worker, output):
             stream.truncate(256 * 1024**2)
         subprocess.run(["mkfs.ext4", "-q", "-L", "IFWRESULT", evidence], check=True)
         qemu = ["qemu-system-x86_64", "-machine", "q35,accel=kvm", "-cpu", "host",
-                "-m", "2048", "-smp", "2", "-display", "none", "-monitor", "none",
+                "-m", str(memory_mib), "-smp", "2", "-display", "none", "-monitor", "none",
                 "-serial", "stdio", "-nic", "none", "-no-reboot", "-cdrom", iso,
                 "-drive", f"file={disk},format=qcow2,if=virtio",
                 "-drive", f"file={evidence},format=raw,if=virtio"]
@@ -103,7 +105,8 @@ def run(worker, output):
                 or result["remoteMutations"]):
             raise RuntimeError("Check worker identity, mounts and server requests")
         record = dict(trial=trial, image=VM["IMAGE_SHA"], signature=signed, seed=VM["sha"](iso),
-                      result=VM["sha"](output / "result.json"), worker=identity, guestUid=0)
+                      result=VM["sha"](output / "result.json"), worker=identity, guestUid=0,
+                      memoryMiB=memory_mib)
     (output / "receipt.json").write_text(json.dumps(record, indent=2) + "\n")
 
 
@@ -111,5 +114,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("worker", type=Path)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--memory-mib", type=int, choices=(1536, 2048), default=2048,
+                        help="Fixed Linux guest memory in MiB (default 2048)")
     args = parser.parse_args()
-    run(args.worker.resolve(strict=True), args.output)
+    run(args.worker.resolve(strict=True), args.output, args.memory_mib)

@@ -10,7 +10,9 @@ passed. The [40 Wayland trials](#native-wayland-and-filesystem-checks-at-f6ca516
 [25 further desktop cases](#gnome-transfers-and-desktop-recovery-at-f6ca516c),
 [signed returns](#signed-linux-returns-and-writer-checks-at-f6ca516c)
 and [Linux power-loss cases](#import-recovery-across-linux-boots-at-f6ca516c)
-also passed. Repeat the large hot donor test when memory permits.
+also passed. The [106 worker comparisons](#all-106-linux-worker-comparisons-at-f6ca516c),
+[ext4 remount and eleven private Immich checks](#linux-remount-installed-launch-and-private-immich-at-f6ca516c)
+passed. Repeat the large hot donor test when memory permits.
 Continue native x64 checks, including Windows on a fresh
 guest, GNOME live menu refresh, graphical login and resource comparisons.
 [Two signed repeats](#final-signed-permission-check-at-58d54666) identified
@@ -15859,6 +15861,71 @@ returns.
 | File in `checks/` | SHA-256 |
 | --- | --- |
 | `changed-donor-gnome-01.sha256` | `ea27bedd647adf448420260e68281316e0d69265d4704215d45b42e737bf1f03` |
+
+### All 106 Linux worker comparisons at f6ca516c
+
+The aggregate SHA-256 list contains 106 distinct result paths, one for
+every planned case. It combines four import and four separate-UID results
+already checked on this worker with 51 short cases, 14 large cases, eleven
+watch and related controls, five timing cases and 17 longer comparisons.
+The last 22 passed without retries. Both upload sort directions retained
+27 mappings on Rust and the signed worker with no repeat transfers. The
+five log levels preserved 11, 8, 4, 1 and 0 entries respectively. Ping
+and fallback timed out at 120 seconds. The extra due ping permitted by
+the observer did not duplicate the log entry. The signed worker waited on
+a different queued item in one comparison. Relative priority and the
+transferred contents agreed.
+
+Both source orders and the nested and disjoint path comparisons passed.
+Four Rust trash cases requested recoverable removal for only the mapped
+local asset once per case. Both the replacement and the unrelated file
+survived. The second installed live-menu trial on the host again timed out
+with an empty application lookup while the grid was mapped. The export
+watch probe returned zero both times. Keep the successful fresh-Shell
+control separate and repeat the live check in the isolated guest.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `all-worker-106.sha256` | `ebc66271040b61774a8581ea0226fbbc116d9a1aeee091c06e1cc472c50249ec` |
+| `worker-long-01/evidence.sha256` | `76a45f163d11506372af833392d3fe0f0c92b85297c576f62bf9e382914ff4c3` |
+| `worker-long-01/observations.json` | `1a83a8a995fba21a47f7a1232c25e1cd05084ae5baa9724ab86327424e3e08f9` |
+| `flatpak-menu-repair-02/result.json` | `ced0c0270480705df28a8b74fb3ee5fcfa752bc7e85199f404d7704590022abf` |
+
+### Linux remount, installed launch and private Immich at f6ca516c
+
+The offline Noble guest passed with 1,536 MiB of RAM after verifying
+the base signature, SHA-256 by direct read and qcow2 structure. The
+[remount driver](../tools/rust-qa/prototype/offline_membership_guest.py)
+now records the selected allocation and still defaults to 2,048 MiB.
+The smaller setting uses the same worker, fixture and locked guest slot.
+The private ext4 volume was mounted first as 218 and then 409. File 36
+retained its identity, timestamp and digest in recovery. File 38 in the
+surviving album was unchanged. No remote mutation occurred. The loop
+device was detached, the private image removed, the result volume unmounted
+and the guest powered down normally. This is guest filesystem evidence.
+
+Eleven additional worker checks used isolated Immich 3.4.2 servers.
+All five interrupted upload cases preserved local state until retry and
+ended with one server asset. Both cleanup cases removed the inbox file
+only after verification. A denied original read preserved it. The album
+removal comparison kept all 257 assets active, with 255 remaining members.
+The remaining runs covered duplicate names and album titles, a missing
+album, space recovery, mixed and overlapping sources, removing a folder
+and Unicode exclusions.
+
+The installed probe smoke check completed. It verifies launch, watcher
+and tray for the comparison harness. Resource qualification still needs
+an otherwise idle host. A 2,048 MiB Windows desktop run needs at least
+7,964.21 MiB available for this package, including the host and staging
+reserves. The idle test slot had 7,404 MiB at 16:13 CET. No Windows boot
+was attempted with insufficient headroom.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `ext4-guest-01/receipt.json` | `519d868d6de16bcea5fb23c9ed4cfca8f5238ee3829e16a0c57b26afad80041c` |
+| `ext4-guest-01/result.json` | `1a11a42b0e9de92c13e3e9c190acebec7f05f62f707218bedec257db6197be45` |
+| `real-worker-all-01.sha256` | `9edacd3da780caf4fddf88e76bd05240eb71afd96edbdfb7b63c416be15070af` |
+| `gnome-budget/probe-smoke-01/evidence.sha256` | `6d2a3769c64bf8d5f4f67acc4e2c15ab77b91f70b2f5270155f8f032599af3ff` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

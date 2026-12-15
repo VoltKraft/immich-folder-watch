@@ -1247,7 +1247,10 @@ When the host session cannot attach a loop device, run the same Python
 trial on the native x64 KVM host. Use the extracted Linux worker with
 its adjacent revision file. The [guest runner](offline_membership_guest.py)
 uses the [Noble image verifier](../portal-noble/installed/vm.py), a
-fresh overlay, 2 GiB of RAM and the shared guest slot. It checks the
+fresh overlay, 2 GiB of RAM by default and the shared guest slot.
+For the smaller Linux guest used by the power-loss trials, pass
+`--memory-mib 1536`. Check the selected allocation in `receipt.json`
+under `memoryMiB`. The runner checks the
 signed image and its qcow2 structure before boot. Leave the slot free
 until the guest powers off. No external network or host mounts are used.
 
