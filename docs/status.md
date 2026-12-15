@@ -25,8 +25,11 @@ The [two-session handover](#windows-console-and-remote-session-at-00ef48f4)
 and [96/192 DPI move](#windows-mixed-dpi-at-00ef48f4) passed.
 The [NVDA checks](#windows-screen-reader-at-00ef48f4) and
 [Japanese input](#windows-japanese-input-at-00ef48f4) passed in two
-more guests. Continue the [native checks](rust/candidate-checks.md)
-with recovery and the installed performance comparison. Exclude the
+more guests. The [Settings return](#windows-return-from-settings-at-00ef48f4),
+[interrupted database](#windows-interrupted-import-database-at-00ef48f4)
+and [album recovery](#windows-interrupted-album-recovery-at-00ef48f4)
+passed. Continue the [native checks](rust/candidate-checks.md)
+with large albums and the installed performance comparison. Exclude the
 [failed GNOME guest media](#isolated-gnome-media-checks-at-00ef48f4).
 
 The [vacant filename check](#vacant-excluded-name-at-f69ded14)
@@ -13325,6 +13328,117 @@ fourteen Japanese input tests.
 | `win-ui-host-01/test_product_display.py.log` | `f7009c2dc2e69c8f03796446d62db4cb1d276fb2844e4f5e3adae6660d458630` |
 | `win-ui-host-01/test_screen_reader.py.log` | `8a40364e34c90fd32f8db5c73d9b10d04ffc52c27df6744ae894f7066c321c2d` |
 | `win-ui-host-01/test_product_ime.py.log` | `f547882d04baf215fe19c0f141a9285a9525606ef4b92a049ebb33d80f116433` |
+
+### Windows return from Settings at 00ef48f4
+
+The [Settings return](../tools/rust-qa/windows-local/desktop-connection/README.md#prepare-the-wpf-return-in-settings)
+passed on a fresh encrypted Windows Server 2025 x64 guest with 3072 MiB
+and no network adapter. A refused upload from the new-arrivals folder
+left zero exported copies. The same editor retried after the private
+peer accepted the photo. The two exported files matched generation
+`639329013983874704`. The host verified their Windows access list.
+After reinstallation WPF reopened the pair, transferred one more photo
+and retained all four asset IDs across restart. The full host verifier
+passed without an observer retry. Shutdown and disposal of the scratch
+directory, disk and key passed.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-return-01/installation.json` | `b4f7280cf0521fc926ee38bca21facd580c9fcae2fef4f4c40ae72478c6df003` |
+| `win-return-01/verified-01.json` | `9643b2bb315c38cb67ed4e9481c5aa24a9b1c8a27812123a80628409358a3710` |
+| `win-return-01/native-com1-result.json` | `0fd58a361f19e29202a75c1a36d480e23dc3a7c0cce618b369d90dc7847e524a` |
+
+### Flatpak startup on two private systems
+
+Adding the 23 offline Ubuntu packages to the fresh Noble guest
+succeeded. The fifth menu trial still stopped during Flatpak startup
+when Bubblewrap could not mount proc. A separate Fedora Cloud Base
+Generic 45 guest reproduced the failure on kernel 7.2.11-300.fc45.x86_64
+with SELinux enforcing. Both guests could register the directory watch.
+Neither reached the product editor. Both full post-run comparisons
+of the 45,902 entries passed.
+
+The Fedora 45 release signature matched fingerprint
+`4F50A6114CD5C6976A7F1179655A4B02F577861E`. The 606,732,288-byte
+base image matched the signed SHA-256 on direct and buffered reads.
+The qcow2 check found no errors or backing file. Only a fresh
+private overlay received writes.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `menu-guest-prepare-01/run-05/noble.json` | `b41b435b67ba2b1f5942a315c2bc865e295c7d3d81160c239dbd0482b34be9c7` |
+| `menu-guest-prepare-01/run-05/result.json` | `cba364a5126321603cd3e854ca00758743b16645974e86a0dd53da33b9db6466` |
+| `menu-guest-prepare-01/run-05/media-after.json` | `8d1a36f544937005c30254ed7e442aaab9a871a881f69effbd0338581d6099ee` |
+| `menu-guest-prepare-01/run-06/fedora.json` | `54d0499156150c2c71940c7f49107462dcd2847b17e732e6388be957bc6959bf` |
+| `menu-guest-prepare-01/run-06/result.json` | `2aa5cfe9196a7660949c94cf6904fa3eb7ec46d76fc7768dc3f79d13665c6281` |
+| `menu-guest-prepare-01/run-06/media-after.json` | `8d1a36f544937005c30254ed7e442aaab9a871a881f69effbd0338581d6099ee` |
+
+### Windows interrupted import database at 00ef48f4
+
+The [interrupted-write comparison](../tools/rust-qa/windows-local/desktop-connection/README.md#recover-the-imported-database-after-a-write-is-interrupted)
+ran in a separate offline 3072 MiB Windows Server 2025 x64 guest.
+The old worker from `05fbacc` refused the changed main database
+and hot journal twice. The packaged editor recovered the private
+import. The full WPF handover passed without a retry. The native
+report also covers all four archived insert and replace cases from
+`ea8b464` and the fresh NTFS interruption with multiple journal headers.
+
+On the separate 32 MiB NTFS volume both workers had 131,072 bytes
+available. Two attempts with `1b217e4` left one unfinished generation
+each. At `00ef48f4` neither refusal left an incomplete generation.
+After space was released each profile uploaded once and retained its
+account clock without another upload on restart. The guest shut down
+normally. Scratch files, encrypted disk and key were removed.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-hot-01/installation.json` | `5af211ecdc6c4ca195237f417df4eb151e64cc216d457c77a7f9e0b25591f9bb` |
+| `win-hot-01/native-com1-result.json` | `8db9126c8d64a83acd85ec5ca448d69642bc5d8bf3652e87e36c76d45b9201ce` |
+| `win-hot-01/verified-01.json` | `9f9aca22c4df2f1ef232f09d62771bbd21d348ac1d55dbddb46cea7c2f422c0a` |
+
+### Windows interrupted album recovery at 00ef48f4
+
+The [NTFS interruption](../tools/rust-qa/windows-local/desktop-connection/README.md#interrupt-a-local-album-recovery)
+and full WPF handover passed in one fresh offline 3072 MiB Windows x64
+guest. Both native process stops retained the pending intent and two
+mappings. At the first boundary the local file was still in place.
+At the second it had reached recovery. The retained database family
+included the rollback journal, WAL and shared memory. The separate
+upgrade without a witness was reconstructed from a native tombstone.
+
+The [recorded NTFS pair](../tools/rust-qa/windows-local/desktop-connection/README.md#replay-the-interrupted-windows-sqlite-commit)
+from `7de7cdf` remained unchanged. The earlier worker refused it twice.
+The four candidate scans uploaded zero, zero, one and zero photos with
+no downloads or failures. After the occupied recovery directory was
+cleared, the remote original and the other local copy remained intact.
+There were no server mutations or repeat transfers. Both COM1 reports
+matched the supervisor hashes. The temporary profiles, encrypted disk
+and key were removed after use.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-membership-01/installation.json` | `58a0ba8c9da7c3f3a621ad640e2aadf87938d7bd4af4e85624833a41ced5727b` |
+| `win-membership-01/native-com1-membership.json` | `427439f8e69a1dbc5767b7bebabac5f58bd6a19b3cfbb5d24fff151f01d14f73` |
+| `win-membership-01/native-com1-result.json` | `02caf6dd9ae06b980ae869d2b946357afaabaefbe019ed76552e4b3acb4267a3` |
+| `win-membership-01/verified-01.json` | `a703da38f5386865b391561a70e685a4e9856fa8c88758bc8d610c87d04f8dc5` |
+
+### Live GNOME discovery on the test account
+
+The first transient login attempt ended before a desktop session
+started. A subsequent local PAM login (`runuser-l`, UID 1801, session
+`c1`) allowed the standard test account to start the private Shell
+and Flatpak. The guest retained its enforcing SELinux configuration.
+GNOME registered the exported desktop file and displayed the icon in
+the original Shell with an available inotify watch. The first activation
+failed because the reduced test system lacked `gio-launch-desktop`.
+There is no editor, repair or removal pass from this attempt.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `menu-guest-prepare-01/run-07/media-after.json` | `8d1a36f544937005c30254ed7e442aaab9a871a881f69effbd0338581d6099ee` |
+| `menu-guest-prepare-01/run-08/session.json` | `cbec6216e6cced31f9f1629583b5c7bfe6e51c22d969af1f0e25966eb6ed987b` |
+| `menu-guest-prepare-01/run-08/last-grid.json` | `cfb781f88c5603349a62afb35e06934022594793911ba08c09ad70419fb865c6` |
+| `menu-guest-prepare-01/run-08/result.json` | `f0a68ac92f9fb2813f1a2ad259680174b3144725b5a965500ecd393e2377da2c` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

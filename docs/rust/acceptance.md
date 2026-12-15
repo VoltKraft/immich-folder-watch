@@ -47,7 +47,10 @@ The [two-session handover](../status.md#windows-console-and-remote-session-at-00
 and [two-display editor](../status.md#windows-mixed-dpi-at-00ef48f4)
 passed in separate guests. [NVDA in both languages](../status.md#windows-screen-reader-at-00ef48f4)
 and [Japanese input](../status.md#windows-japanese-input-at-00ef48f4)
-passed. Continue recovery and Windows performance checks.
+passed. The [Windows export and return](../status.md#windows-return-from-settings-at-00ef48f4),
+[hot journal and low space](../status.md#windows-interrupted-import-database-at-00ef48f4)
+and [two native interruption boundaries](../status.md#windows-interrupted-album-recovery-at-00ef48f4)
+passed. Keep the Windows performance comparison open.
 
 At `567c8472`, [both MSI and both Flatpak builds](candidate-artifacts.md#vacant-excluded-names-at-567c8472)
 passed. The x64 MSI version is 0.2.2231. The [previous package](../status.md#vacant-excluded-name-at-f69ded14)

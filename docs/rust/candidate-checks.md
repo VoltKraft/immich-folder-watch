@@ -21,7 +21,10 @@ album comparison in a separate guest. The [cross-session WPF handover](../status
 and [mixed DPI](../status.md#windows-mixed-dpi-at-00ef48f4) passed on Windows.
 The [NVDA trial](../status.md#windows-screen-reader-at-00ef48f4)
 and [Japanese composition](../status.md#windows-japanese-input-at-00ef48f4)
-passed in separate guests.
+passed in separate guests. The [desktop export](../status.md#windows-return-from-settings-at-00ef48f4),
+[NTFS recovery with little free space](../status.md#windows-interrupted-import-database-at-00ef48f4)
+and [interrupted membership removal](../status.md#windows-interrupted-album-recovery-at-00ef48f4)
+passed with the same package.
 On Linux both [signed reentry trials and the busy tray restart](../status.md#busy-tray-restart-and-signed-reentry-at-00ef48f4)
 passed, along with the [supplementary GNOME transfers](../status.md#remaining-gnome-trials-at-00ef48f4).
 
