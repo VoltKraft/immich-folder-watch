@@ -14,8 +14,13 @@ passed, including all three permission refusals after login. The
 [paired desktops](#paired-desktop-exchange-at-00ef48f4) exchanged three
 originals. The [native ZIP](#native-windows-compiler-comparison-at-00ef48f4)
 and [MSI](#native-msi-comparison-at-00ef48f4) were reproduced byte for byte.
-Continue the [native checks](rust/candidate-checks.md) with both MSI
-upgrades in separate guests.
+Both [Windows MSI upgrades](#windows-installer-upgrades-at-00ef48f4)
+passed, including repair and retention after removal. The [Linux power
+cuts and ext4 remount](#power-loss-and-ext4-remount-at-00ef48f4)
+passed. The [GNOME grid](#installed-gnome-grid-and-repair-at-00ef48f4)
+worked across fresh Shells. Repeat live discovery with available watches.
+Continue the [native checks](rust/candidate-checks.md) with the Windows
+profile switches, accessibility and installed performance comparison.
 
 The [vacant filename check](#vacant-excluded-name-at-f69ded14)
 rejected `f69ded14`. The corrected development worker passed both
@@ -13067,6 +13072,79 @@ ordinary WPF round trip in a fresh local guest. No package changed.
 | `win-repeat-host-01/before.log` | `70e5f45e95fda1835bea23647dcf4fea7622b5bc6d3d630c59abb62554cac643` |
 | `win-repeat-host-01/test_repeat_import.log` | `1a82200a00d1e9d1a2221c2234362a5ed9f34292f0c7336dda1039b65b762242` |
 | `win-repeat-host-01/test_guided_donor.log` | `a9c90846b6a80a2b0b3629ab88d5940a5a66d5b4181d98c24f24cf1aece3cd07` |
+
+### Installed GNOME grid and repair at 00ef48f4
+
+The [live menu trial](../tools/rust-qa/prototype/flatpak/README.md#open-the-installed-app-from-the-gnome-grid-and-repair-it)
+timed out. GNOME Shell 51.2 mapped the grid but had neither the desktop
+entry nor its icon. Registering a watch on the private export directory
+returned errno 28. No host limits changed.
+
+The separate `--cold-menu` installation passed. The exported application
+opened and reactivated the same editor before and after repair. One
+synthetic photo reached private Immich. The original profile, photo and
+database survived removal, and a second Shell no longer listed the app.
+The Shell PIDs were 78 and 2311 in the private namespace. Keep live menu
+refresh with available watches and an actual login cycle open.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `flatpak-menu-repair-01/result.json` | `10d0dbb6433daf643f29152f625aa2bb0d779bb6c77b8708431c69db6fff9917` |
+| `flatpak-menu-repair-01/last-grid.json` | `8b8d0f3e143c992a29d826456d58aae63486c49d9671ea7d569edecaa8080507` |
+| `flatpak-menu-cold-01/inputs.json` | `e6cc448c3ae7193ad0874bc234eab04291570d9cedd2272a2ed6e709508d143b` |
+| `flatpak-menu-cold-01/result.json` | `645647662a29a830397de0aefaf869c4bc9cb1b9773e4c765ccbaf3e3cebf9d1` |
+
+### Power loss and ext4 remount at 00ef48f4
+
+The three local x64 trials used the packaged worker and separate fresh
+overlays. Before each trial the Noble image matched its SHA-256 on a
+direct read and passed the qcow2 check. The runners verified the signed
+image. No retired Windows image was used.
+
+Both [interrupted imports](../tools/rust-qa/prototype/shipping-handover/powercut-linux/README.md)
+passed with 1536 MiB over three boots each. A confirmed checkpoint
+retained the acknowledged account time. After a lost upload response,
+the private peer accepted the original and recognized the same bytes
+on retry. Two requests produced one asset. The next scan preserved
+both photos without another upload.
+
+In the separate [ext4 guest](../tools/rust-qa/prototype/README.md#remount-in-a-disposable-linux-guest)
+the mount ID changed from 94 to 361. The recovered file and surviving
+album passed the identity checks. There were no remote mutations. The
+loop device was detached and the test image removed before shutdown.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `powercut-ack-01/import-powercut-d18yt8ab/result.json` | `a5ea0585d9cac5f864d4aa14c7600a13a36e16398744c17dbf7d2e8ed62a1636` |
+| `powercut-lost-01/import-powercut-ich3gp90/result.json` | `3b348be859ad6a9b4f5a6ba45185c1cdf26d198153aa897cf3f4808f9714871c` |
+| `ext4-guest-01/result.json` | `7e7701f60d3097617e1ae47e959a543b21a13643f845e718c83ea2188aae0e25` |
+| `ext4-guest-01/receipt.json` | `6e707b35e5b5dfb21cab9f492f8d9e1f7326ca8e54cabfd426889b08bd15d827` |
+
+### Windows installer upgrades at 00ef48f4
+
+The [two candidate comparisons](../tools/rust-qa/windows-local/desktop-connection/README.md#test-the-two-private-x64-candidate-installers)
+used separate fresh Windows Server 2025 x64 guests. Each had 3072 MiB,
+an encrypted disposable disk and a standard NTFS desktop account. The
+first predecessor was 0.2.2231 from `567c8472`. The second was standalone
+0.1.4. Both upgraded to the exact 0.2.2237 MSI from `00ef48f4`.
+
+Each guest returned 1603 with the editor running and again with the
+original worker alone. Both repairs, installation, upgrade after Quit
+and removal returned zero. The [host verifier](../tools/rust-qa/windows-local/desktop-connection/prototype_msi_disc.py)
+checked both cabinets and all seven stages per guest. The process,
+shortcut and event message checks passed. Each profile retained its
+settings, three uploaded photos and transfer records after uninstall.
+Both guests shut down normally. Their scratch directories, disk images
+and encryption keys were removed. The host storage error counters did
+not increase. These are private Rust updates. The installed WPF profile
+switch and return have separate checks.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-msi-update-01/installation.json` | `5097945bcd52d2398e5060de26d3e67aa4ecd5a5bf0958c78cdd82aaa30f21f5` |
+| `win-msi-update-01/verified.json` | `d1b6ff38f0212fd0ce54563ad87f586d2599b1fe89a1c2e9457208604dce3944` |
+| `win-msi-standalone-01/installation.json` | `58ed7eff16e810bbbc34b93acbb720f2b07708800eb62d5ffbcf8d9d5cbdb80b` |
+| `win-msi-standalone-01/verified.json` | `ef516511f37ff77e214d7e576c780627ecf69d6d4a20aeb64f35f82881af3a0d` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

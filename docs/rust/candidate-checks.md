@@ -8,8 +8,9 @@ passed, including all 28 imports. The [Windows three-folder repeat](../status.md
 passed after the focus observer change. The [paired exchange](../status.md#paired-desktop-exchange-at-00ef48f4),
 [Windows rebuild](../status.md#native-windows-compiler-comparison-at-00ef48f4)
 and [offline MSI comparison](../status.md#native-msi-comparison-at-00ef48f4)
-passed. Continue with the two MSI upgrades in separate guests and
-the installation checks. Keep the earlier packages as controls for the failures below.
+passed. The [MSI upgrades from 0.2.2231 and standalone 0.1.4](../status.md#windows-installer-upgrades-at-00ef48f4)
+passed in separate guests. The [power loss and ext4 checks](../status.md#power-loss-and-ext4-remount-at-00ef48f4)
+passed. Keep the earlier packages as controls for the failures below.
 
 For the [Windows repeat import](../../tools/rust-qa/prototype/shipping-handover/windows/repeat-import-changed-donor.md)
 use the [updated guest and verifier](../status.md#windows-changed-donor-inputs-at-00ef48f4).
