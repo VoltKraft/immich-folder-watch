@@ -1,0 +1,45 @@
+"""Check the signed 89770be3 to 586c6c36 trial without launching a desktop."""
+import hashlib
+from pathlib import Path
+import runpy
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+
+with patch.object(sys, 'path', sys.path.copy()), patch.dict(sys.modules):
+    check = runpy.run_path(str(Path(__file__).with_name('linux.py')))['check_profile_successor']
+
+
+class ProfileSuccessor(unittest.TestCase):
+    def setUp(self):
+        area = tempfile.TemporaryDirectory()
+        self.addCleanup(area.cleanup)
+        self.bundle = Path(area.name) / 'candidate.flatpak'
+        self.bundle.write_bytes(b'synthetic bundle')
+        self.first = dict(ref='app/io.github.voltkraft.immich-folder-watch/x86_64/master',
+                          commit='ac8ccf2a752e779aa55ffe673819f4ec432fbf973376ae5d8670d8eae2e6bbc3')
+        self.next = dict(ref=self.first['ref'], bundleSha256=hashlib.sha256(self.bundle.read_bytes()).hexdigest(),
+                         commit='ee46eaa196816c2f83b6e885f4fa977eb2f5fb8724f0e976ce4f07edb227da8f')
+
+    def test_exact_package_pair(self):
+        check(self.first, self.next, self.bundle)
+
+    def test_reject_other_commits_and_ref(self):
+        for first, later in (
+                (self.next, dict(self.first, bundleSha256=self.next['bundleSha256'])),
+                (dict(self.first, commit=self.first['commit'][:-1] + '0'), self.next),
+                (self.first, dict(self.next, commit=self.next['commit'][:-1] + '0')),
+                (self.first, dict(self.next, ref=self.next['ref'] + '-other'))):
+            with self.subTest(first=first, later=later), self.assertRaises(ValueError):
+                check(first, later, self.bundle)
+
+    def test_reject_changed_bundle(self):
+        self.bundle.write_bytes(b'changed bundle')
+        with self.assertRaises(ValueError):
+            check(self.first, self.next, self.bundle)
+
+
+if __name__ == '__main__':
+    unittest.main()

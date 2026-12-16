@@ -23,6 +23,8 @@ PROFILE_D5D06CB0 = '33e9016ba963a9f051306e394189cd14f980b66ac496ca4002e7e05ba4da
 PROFILE_6DB0F777 = '3f228449cc03d221cfffeff60abf395dc57fa42923d0810fc8cc57002ddc4e89'
 PROFILE_A9CC62D9 = 'fa95e8cb5a8493af45bf3292d0f5ff61a7d4f5b44a1432f97ff431f1c001d420'
 PROFILE_170EB55A = '7ea6833a31e87174c9aaea5f767366d8cdc5c42373271a0025ad1542b4d990fe'
+PROFILE_89770BE3 = 'ac8ccf2a752e779aa55ffe673819f4ec432fbf973376ae5d8670d8eae2e6bbc3'
+PROFILE_586C6C36 = 'ee46eaa196816c2f83b6e885f4fa977eb2f5fb8724f0e976ce4f07edb227da8f'
 DIRECT_CONTROLS = {
     PROFILE_D5D06CB0: (
         '8b4edb1fa64a102c242179bb588828c5a735bcda164cef86bff701b8d88274eb',
@@ -41,6 +43,19 @@ DIRECT_CONTROLS = {
         PROFILE_A9CC62D9,
         '6aeaaad66d2c909b8486b4532a2d5bde965db84338307863d32f41a966f4b55d'),
 }
+
+
+def check_profile_successor(receipt, later, successor):
+    known_pair = receipt['commit'] == PROFILE_A75C82DC or (receipt['commit'], later['commit']) in {
+        (PROFILE_D5D06CB0, PROFILE_6DB0F777),
+        (PROFILE_6DB0F777, PROFILE_A9CC62D9),
+        (PROFILE_A9CC62D9, PROFILE_170EB55A),
+        (PROFILE_89770BE3, PROFILE_586C6C36),
+    }
+    if (not known_pair
+            or later['ref'] != receipt['ref'] or later['commit'] == receipt['commit']
+            or later['bundleSha256'] != HOST['sha'](successor)):
+        raise ValueError('The second update requires a known installed-copy package and a distinct same-ID successor')
 
 
 def run(args):
@@ -136,15 +151,7 @@ def run(args):
         successor = args.installed_profile_successor.resolve(strict=True)
         helper = args.profile_successor_updater.resolve(strict=True)
         later = json.loads(successor.with_name('build.json').read_bytes())
-        known_pair = receipt['commit'] == PROFILE_A75C82DC or (receipt['commit'], later['commit']) in {
-            (PROFILE_D5D06CB0, PROFILE_6DB0F777),
-            (PROFILE_6DB0F777, PROFILE_A9CC62D9),
-            (PROFILE_A9CC62D9, PROFILE_170EB55A),
-        }
-        if (not known_pair
-                or later['ref'] != receipt['ref'] or later['commit'] == receipt['commit']
-                or later['bundleSha256'] != sha(successor)):
-            raise ValueError('The second update requires a known installed-copy package and a distinct same-ID successor')
+        check_profile_successor(receipt, later, successor)
         reader_pins.update(profileSuccessor=later, profileSuccessorUpdater=sha(helper))
         reader_mounts += [(successor, '/profile-successor.flatpak'), (helper, '/profile-successor-upgrade')]
         test_sources.append(HERE / 'installed_profile_successor.py')

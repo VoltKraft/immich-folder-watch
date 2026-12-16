@@ -24,6 +24,9 @@ passed on their first attempt. The [large Linux import and readback](#linux-impo
 [signed returns and 11 Xwayland limits](#linux-signed-desktop-and-installed-performance-at-586c6c36),
 [513 Windows album folders](#windows-large-album-directories-at-586c6c36)
 and [disconnected Windows source](#windows-disconnected-source-at-586c6c36) passed.
+Both [MSI upgrades to 0.2.2326](#two-msi-upgrades-to-022326),
+the [installed Flatpak comparisons](#installed-flatpak-comparisons-at-586c6c36)
+and the [signed desktop return](#signed-flatpak-return-at-586c6c36) passed.
 The [separate Visual diagnostic](#dx12-visual-diagnostic-at-586c6c36)
 still missed the scan reopen limit and cannot qualify the package.
 Both native x64 reviews, [CodeQL on both targets](#codeql-job-status-at-586c6c36-and-9bf06624)
@@ -19419,6 +19422,88 @@ local x64 guest. Do not carry forward the earlier timing results.
 | `graphics-103/windows-clippy.log` | `4db11f185b0da26fd9bbf05bba46d6404fd659444548f9f4dd2170315572a0e8` |
 | `graphics-103/linux-clippy.log` | `2c3fb25a8b0a3bcfe1f2f21626cbc24f82e3dad2748fe033530af1c52e2c1ecb` |
 | `graphics-103/linux-tests.log` | `e4579686bbcdd332bd154c986b79906b784da97bf468f2b3cd209fe6852d6124` |
+
+### Installed Flatpak comparisons at 586c6c36
+
+The two previously recorded menu cases and 17 further cases completed
+the 19-case matrix. Two additional update controls passed. All twelve
+private Immich environments were removed. All 21 result digests and 459
+supporting evidence entries matched.
+
+The ordinary update trials covered `eb9e9adb` to `89770be3`,
+`89770be3` to `586c6c36` and the older `cf96c667` to `586c6c36`.
+Each ran six sessions including rollback and reapplication. The
+separate trash comparison from `cf96c667` covered ten sessions.
+The earlier login package `f0659bae` supplied two control profiles.
+Upload-all and named mirror edits retained the initial two and three
+rows respectively, including interruption of the portal save.
+
+Both [portal writer comparisons](../tools/rust-qa/prototype/flatpak/README.md#a-writer-outside-the-documents-portal)
+confirmed the known limitation. A lease through the grant missed a
+writer on the host file, while the direct lease was refused. Local
+cleanup remained guarded. Both edited originals survived and both
+restarts were quiet. Keep cleanup disabled for these grants.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `flatpak-19-01/flatpak-19.sha256` | `c6a5efa7324428ec617e9d4e5d5ab1a11635ade3645c5fa3464d6fdc13afbb02` |
+| `flatpak-19-01/flatpak-extra-2.sha256` | `ed1d77efa3dc278271b8b036f9117224f54dbede4d1d46c05ec8a19ee47ce470` |
+| `flatpak-19-01/summary.json` | `cd6b60b3c73b619b8693c5a1be00265c165ba9ed444343e55c52585d928b4bda` |
+| `flatpak-19-01/cleanup.json` | `6d3da7ca38080d52b22517ec5211c4e40536afc14eeb6362ba18e28bdf8a0435` |
+| `flatpak-19-01/evidence.sha256` | `3a3db825445386976925b5aeb0c6bd7fd3eb628d757fc53f9b6ac6212a9ac870` |
+
+### Signed Flatpak return at 586c6c36
+
+The [handover observer](../tools/rust-qa/prototype/shipping-handover/linux.py)
+now admits the exact `89770be3` to `586c6c36` pair while checking the
+bundle digest and matching ref. The three
+[pair tests](../tools/rust-qa/prototype/shipping-handover/test_linux_profile_successor.py)
+passed. The Ubuntu 24.04.5 helper was built from `c8a646ed` with
+108 verified compiler packages. The original 3.0.4 signature was checked
+separately. Rust test signatures stayed inside the private repository.
+
+The direct switch from 3.0.4 to `586c6c36` and back passed with six
+signed sessions and two Rust sessions. The signed client read both
+earlier mappings and added the third photo once. The second trial went
+through `89770be3` and interrupted the next update. It resumed, retained
+the confirmation record, refused the old version and returned all three
+mappings. The signed client uploaded the fourth photo once. This took six
+signed and four Rust sessions. Both trials verified all seven expected
+origin refusals.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `host-helper-01/evidence.sha256` | `7f1f25b325507a67687cdc078a4ca807c8dea569fa48e0ba4c3d3fd61b973f06` |
+| `signed-direct-01/result.json` | `27321392f0e7257e74c88e93affe8327ec8c54ab45c00cb11a8f212c43a44e29` |
+| `signed-second-01/result.json` | `7e0e6961b77a7333cedc5f38ef65456a8b24170d69433fb4e1b74c18024eb3a7` |
+| `signed-worker-checks-01/summary.json` | `39aefa0e4d5df5cb65be73a343ccddbc5b03a985c69c4e5b7ef01ceb61a4d0d3` |
+| `signed-worker-checks-01/evidence.sha256` | `97dc4f0dc93b21f446ae58eb0f4c16ca766f3ba3313d212e5b40d5b858879976` |
+
+### Two MSI upgrades to 0.2.2326
+
+The [independent installer readback](../tools/rust-qa/windows-local/desktop-connection/prototype_msi_disc.py)
+passed on fresh 3,072 MiB Windows x64 guests for both predecessors,
+`89770be3` (0.2.2324) and `170eb55a` (0.1.4). Each used the same
+verified 0.2.2326 successor at `586c6c36`.
+
+Both seven-stage comparisons returned 1603 only for the open editor
+and the worker alone. Installation, old repair, upgrade after Quit,
+new repair and removal returned zero. The host verified cabinet hashes,
+event source ownership, shortcut, process identity and three distinct
+uploads. The three originals, database identity, settings, mappings and
+clock matched the final restart after removal. Both guests shut down
+normally and released their encrypted disks, keys and scratch directories.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-pmsi-01/inputs.json` | `5928078c830337a11b2900aeca071ce7425e9073a85aaee80975b7a277481009` |
+| `win-pmsi-01/installation.json` | `d841b25402b7cc90a7b648a2a5dca1421f275e20e8ebf7ae4522a0ab9bf378fd` |
+| `win-pmsi-01/native-com1-result.json` | `7943d7924ee2bb51732a192aed2c574bf4655dcbd8ce2c60af8865dab02ec21f` |
+| `win-pmsi-01/verified.json` | `18fd5e8fba897253f899aeb3bed37eac2b0870e40cd11d2273f2eb3af0e4d606` |
+| `win-standalone-01/inputs.json` | `be47b2c376c260086212325a408f409196e8bf87148a307dee9293af5dc5c885` |
+| `win-standalone-01/installation.json` | `d693e64427d2d4e9620f452463d47dda50df0ffb9e5190c2dbede3c3e49863e4` |
+| `win-standalone-01/native-com1-result.json` | `2d29173bc7bd867121e3b8389ef5f7aa46cc8d84d0c598b36b6198eb02541c41` |
+| `win-standalone-01/verified.json` | `d620f021dd30e0fd749ea6a305f3f17695dcaaf6f561237ad13dfd3177e7c322` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
