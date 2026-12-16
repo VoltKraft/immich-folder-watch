@@ -39,7 +39,12 @@ PORTAL_REVISION = "37a79e7706d19b9ec4c5e167e1f9dca2fa01c917"
 CREDITS_REVISION = "2d37d9187c717f32d2100b5fd269165bedfc8515"
 RETRY_REVISION = "58d546665ad7dd1b74c445563b025ea3dc1974db"
 CONFIRM_REVISION = "f6ca516cc64acf0c6591f03946548c9c3cc12851"
+DRIVE_REVISION = "83b43f00850439d494ff33454609e686cacbaa27"
 PACKAGES = {
+    DRIVE_REVISION: (
+        "5c3983b6cfd3ef3c54283f111354ffbf949dfd05be4f5f3752de1e6a979c2902",
+        "7c6a3fbcf9594b926e5409f640856aa26b6953dceb7920827c025afac6a976ae",
+    ),
     CONFIRM_REVISION: (
         "f8f4189f1a2ff18108021f8ec43ff3c882bda5335933bb2c4a75dec5b70432be",
         "311210d53929074909723cbfc22b044264540abdd57a291784618078dd3bd3a7",
@@ -114,7 +119,12 @@ def package_record(revision, receipt, size):
 def package(revision):
     require(revision in PACKAGES, "Select a reviewed x64 application pair")
     build_hash, expected = PACKAGES[revision]
-    collection = "local-1215" if revision in (PORTAL_REVISION, CREDITS_REVISION, RETRY_REVISION, CONFIRM_REVISION) else "local-1214"
+    if revision == DRIVE_REVISION:
+        collection = "local-1216"
+    elif revision in (PORTAL_REVISION, CREDITS_REVISION, RETRY_REVISION, CONFIRM_REVISION):
+        collection = "local-1215"
+    else:
+        collection = "local-1214"
     folder = media.CHECKS.parents[2]/revision/collection/"rust-flatpak-x86_64"
     receipt, bundle = folder/"build.json", folder/media.BUNDLE.name
     checked(receipt, build_hash)

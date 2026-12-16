@@ -9,13 +9,13 @@ This run does not cover a physical click, a display manager login or the host's 
 
 ## Required local inputs
 
-* Use the original x64 package at `00ef48f4`, `bb98cf11`, `37a79e77`, `2d37d918`, `58d54666` or `f6ca516c`. Keep each
+* Use the original x64 package at `00ef48f4`, `bb98cf11`, `37a79e77`, `2d37d918`, `58d54666`, `f6ca516c` or `83b43f00`. Keep each
   `rust-flatpak-x86_64` directory and the failed host run's unmodified
   `checks/flatpak-menu-repair-01/inputs.json`. Its checked digest binds
   both runtime commits, the observer, helper files, receipt and images.
   The guest receives the original input record and application bundle.
   The desktop image stays at `00ef48f4`. The two earlier runs use its 15
-  QA scripts. For `37a79e77`, `2d37d918`, `58d54666` and `f6ca516c` use that revision's scripts, including its
+  QA scripts. For `37a79e77`, `2d37d918`, `58d54666`, `f6ca516c` and `83b43f00` use that revision's scripts, including its
   updated GNOME runner and AT-SPI error handling.
   Keep the original `checks/flatpak-menu-cold-01/result.json` for offline
   unit tests. It supplies the observed report structure. The tests reject
@@ -170,6 +170,9 @@ at `2d37d918` has live host input digest
 The [retry build](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49532564435/artifacts/16876576488)
 at `58d54666` has live host input digest
 `0a175819189bd61180213a3d06e48a42d0605ee731a833aa2cbef74eeee3bdb9`.
+The [drive recovery build](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49690454714/artifacts/16951186654)
+at `83b43f00` has live host input digest
+`b3ce3368b7c9ee54e671ac7334424a13ea739cb1d6deaf81bae7a6d14f74674c`.
 The [login checkbox build](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49539230153/artifacts/16880363021)
 at `f6ca516c` has live host input digest
 `64b972dc27566d31a062bb48de714d2e8dd0de9ea9c45c150c6a27f9ba3e97a4`.
@@ -184,12 +187,13 @@ neither a display nor a running VM. In `prepared.json`, `mediaBefore`
 records the full comparison and `verified` remains false. Check
 `revision`, `driverRevision`, `liveInputsSha256` and `buildSha256`
 under `local-1215/checks/menu-guest-prepare-01/preflight-NN` for `37a79e77`, `2d37d918`, `58d54666` and `f6ca516c`.
+Use `local-1216/checks/menu-guest-prepare-01/preflight-NN` for `83b43f00`.
 Earlier applications use their own `local-1214` directories.
 Use an unused attempt number.
 
 ```sh
 qa=tools/rust-qa/prototype/flatpak/menu-guest
-revision=f6ca516cc64acf0c6591f03946548c9c3cc12851
+revision=83b43f00850439d494ff33454609e686cacbaa27
 medium=media-07
 media_sha256=28bc0572c957cad0243b13517e571b2cb541cf298cf1f033f4f59a474f5097c7
 python3 -IB "$qa/run.py" --fedora-cloud --medium "$medium" --media-sha256 "$media_sha256" \

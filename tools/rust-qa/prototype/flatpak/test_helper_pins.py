@@ -297,6 +297,40 @@ class HelperPins(unittest.TestCase):
                       "use super::super::QA_BB98CF11_PROFILE_PACKAGE;\n"
                       "use super::super::QA_EDBE2024_PROFILE_PACKAGE;", sources[pins.WRITER])
 
+    def test_reproduce_the_f6ca516c_helper_from_its_original_receipt(self):
+        candidate = dict(
+            revision="f6ca516cc64acf0c6591f03946548c9c3cc12851",
+            commit="43d6b0da989ea24f9e725f4345cb417d30ef1ed4047321ff111b2b4cc8583788",
+            bundleSha256="311210d53929074909723cbfc22b044264540abdd57a291784618078dd3bd3a7",
+            bundleBytes=21_841_800, files={
+                "bin/immich-folder-watch": "0b372f3d5d703f346b99144d4d19469b142d1319f591fb08e671b643795246c7",
+                "bin/immich-folder-watch-worker": "202e99fac320a618bbbc70530626e98ff6d4b89f256c11dc11baf8f8677b69b7"})
+        pin = "f8f4189f1a2ff18108021f8ec43ff3c882bda5335933bb2c4a75dec5b70432be"
+        diff = pins.proposal(candidate, pin)
+        self.assertEqual(pins.build.sha(diff.encode()),
+                         "df17e3a4bc576411a6d10185186f2796d7f068be004f16def09263690ade19e2")
+        for path, text in apply_in_scratch(candidate["revision"], diff).items():
+            self.assertEqual(text.encode(), pins.build.git("show", f"{pins.APPROVED_F6CA516C}:{path}"))
+        with self.assertRaisesRegex(ValueError, "already known"):
+            pins.proposal(dict(candidate, revision=pins.APPROVED_F6CA516C), pin)
+
+    def test_83b43f00_update_preserves_all_earlier_transitions(self):
+        revision = "83b43f00850439d494ff33454609e686cacbaa27"
+        originals, previous = pins.reviewed_policy(revision)
+        self.assertEqual(previous, "QA_F6CA516C_PROFILE_PACKAGE")
+        self.assertEqual({path: pins.build.sha(text.encode()) for path, text in originals.items()},
+                         pins.AFTER_F6CA516C)
+        synthetic = dict(receipt(), revision=revision)
+        diff = pins.proposal(synthetic, pins.build.sha(encode(synthetic)))
+        self.assertEqual([row for row in diff.splitlines() if row.startswith("-")],
+                         ["--- a/" + path for path in pins.BASE])
+        sources = apply_in_scratch(revision, diff)
+        for text in sources.values():
+            self.assertIn("    QA_F6CA516C_PROFILE_PACKAGE,\n    QA_83B43F00_PROFILE_PACKAGE,\n];", text)
+        self.assertIn("let expected = QA_83B43F00_PROFILE_PACKAGE;", sources[pins.LINUX])
+        self.assertIn("verify_installed_update(QA_F6CA516C_PROFILE_PACKAGE, QA_83B43F00_PROFILE_PACKAGE);",
+                      sources[pins.WRITER])
+
     def test_reproduce_the_58d54666_helper_from_its_original_receipt(self):
         candidate = dict(
             revision="58d546665ad7dd1b74c445563b025ea3dc1974db",

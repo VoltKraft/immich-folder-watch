@@ -2,6 +2,11 @@
 
 ## Local candidate verification from 2026-12-13 through 2026-12-16
 
+At `83b43f00`, [734 Linux tests](#linux-test-suites-at-83b43f00),
+[import recovery and the disconnected folder](#initial-linux-imports-and-desktop-checks-at-83b43f00)
+and [Flatpak update and rollback](#flatpak-update-and-menu-at-83b43f00)
+passed. Live menu refresh and native Windows drive recovery remain open.
+
 A follow-up review of `003986ba` identified a gap before the first
 scan. A different directory at the same drive letter could be accepted
 after a long initial backup. The Windows watcher now keeps each directory
@@ -17043,6 +17048,94 @@ the original transfer after recovery.
 | `win-offline-01/observer-failure-1.json` | `a2435528a8e1e5f023b439f30824d962b9fd4b5c1d96c16cbdfe4e99a7362a76` |
 | `win-offline-01/observer-failure-2.json` | `1470de0320c02fbcd654daf1b95a6cb280c11ec1bb9812bac1d8cc1c873da9bb` |
 | `win-offline-01/observer-failure-3.json` | `d0443cb3aead9b0c39ee4ac6d366062367346d2643472a367f7c24e61e78db12` |
+
+### Linux test suites at 83b43f00
+
+A private Git archive of `83b43f00850439d494ff33454609e686cacbaa27`
+passed 734 tests. The workspace passed formatting and Clippy with
+warnings denied. The application was recompiled in a private copy of
+the build cache. Each Cargo invocation used one job and one test thread.
+The desktop user's inotify registration again returned error 28. Both
+filesystem suites passed under UID 65532 in an offline container.
+
+| Scope | Passed |
+| --- | ---: |
+| Workspace libraries excluding safe-fs | 327 |
+| safe-fs and handle tests | 46 + 29 |
+| Application including the two new first-inventory cases | 202 |
+| Process-local TLS checks | 4 |
+| Desktop | 117 |
+| Job Notebook and isolated bind mount | 8 + 1 |
+
+All 42 evidence hashes matched. Compared with the 732 passing tests at
+`003986ba`, the additional tests reject a substitute before the first
+upload and refuse to defer an unbound folder. These Linux fixtures
+exercise the admission logic. The actual Windows drive and NTFS checks
+are separate.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `rust-suites/evidence.sha256` | `b682ff9b9b18a87d2e0a36ccc9363024bae9a7a243d2b827fc9deaae75f0a90c` |
+| `rust-suites/summary.json` | `85baf67318ea4a253ab9b1bf4825587f0387c4a784ff43dc4e38b24ee1d1a300` |
+
+### Initial Linux imports and desktop checks at 83b43f00
+
+The [x64 portable archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49690454714/artifacts/16951516337)
+matched the original Actions digest. The extracted worker was
+`80d401601d37c20f28a1d6d1835f9627800ae844c9ba8a8c91f8413213806e07`.
+All 20 interruption points passed across 9 ordinary, 4 WAL and 7
+large WAL trials. The 40 subsequent starts included checks on a
+134,397,952-byte first backup. All 46 evidence files matched.
+
+The four separate SQLite comparisons passed with and without a locked
+first read on both sizes. The first large locked run passed its transfer
+checks but exceeded the 560 MiB peak comparison by 4,096 bytes. An
+intermediate command omitted the large case flag and failed the size
+check. The large repeat passed at exactly 560 MiB, with the original
+limit. There were no out-of-memory events. Both earlier attempts remain
+in the 49-file evidence list. In the 292,028,416-byte active mirror
+the 320,000 filtered rows survived. The upload reused row 320,001 and
+the next process found one unchanged file with the same account time.
+
+The [GNOME saved connection trial](../tools/rust-qa/prototype/README.md#optional-and-required-immich-permissions-on-gnome)
+ran on GNOME Shell 51.2 over Wayland. Two permission probes completed
+with the directory absent. The watcher and settings revision stayed
+the same, one original uploaded after reconnection and the editor
+reopened. The settings trial observed one update check per primary
+process and none for the second activation.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `large-interruption-01/evidence.sha256` | `f6fbfe951ea16b43867347141a1daf0a107f35374082122f9896ab45328a1b4b` |
+| `large-interruption-01/verification.json` | `3ff3a92d9b77fd277d903a37b24d745201a5e2d0a3d4d917b6977e744691737a` |
+| `retry-seal-01/evidence.sha256` | `35c24b02a3322b6183a18b6b1c8614d34deb4691af81fc86b6139678b531fd2e` |
+| `retry-seal-01/verification.json` | `cf1680f51ab46ecf4bf491a17a31af69eac45eb38911429871faebfb8545b187` |
+| `large-active-01/report.json` | `f0e94beb932b85f22b5ccf079f027faa662e932ea8539257329499e007577fbc` |
+| `gnome-perms-offline-01/result.json` | `77d77ec79ea858730a6fa39280b50e263c86bd52fd15d1a8ffa6f2d68f9bd4a6` |
+| `gnome-startup-settings-01/result.json` | `7e7da72d5123ed2f51f218d5bd0437ad2c3febf65501dd9acc17057f3e1c6599` |
+
+### Flatpak update and menu at 83b43f00
+
+The [x64 Flatpak archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49690454714/artifacts/16951186654)
+matched the Actions digest. Reimport verified the deployment, sandbox
+permissions and both packaged executables. The separate update helper
+adds that exact pair after `f6ca516c`. All 29 proposal, 43 Rust helper,
+30 menu guest and 28 login guest tests passed.
+
+The private update from `f6ca516c` passed including rollback and
+uninstall with the profile retained. The live menu run recorded
+inotify error 28 and timed out waiting for the icon. The fresh-Shell
+control passed installation, activation, repair and removal with one
+upload. It used two Shell processes. Verify live refresh in the
+[separate Fedora guest](../tools/rust-qa/prototype/flatpak/menu-guest/README.md).
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `host-helper-inputs-01/helper.patch` | `1b1dd6d5bdd41e48fbe3f1aeb58c6cc3921b5b87fbde6b95208b1e07c8cef14b` |
+| `flatpak-update-01/result.json` | `0c49da66abcaf3ffed97ed07ef2a0ed627f73c252dab706a88f07b3e98973766` |
+| `flatpak-menu-repair-01/inputs.json` | `b3ce3368b7c9ee54e671ac7334424a13ea739cb1d6deaf81bae7a6d14f74674c` |
+| `flatpak-menu-repair-01/result.json` | `15a81bf345a526fd59de4be4cd68723d3310ad03d2438c22af8f85221e8a1ed2` |
+| `flatpak-menu-cold-01/result.json` | `8b2c8b709eca4faa28a4e8636b3ba9406a1c2b540891aca087240bf5791f1721` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

@@ -511,12 +511,18 @@ class Login(unittest.TestCase):
         confirm_path, confirm = sources.package(sources.CONFIRM_REVISION)
         self.assertEqual(confirm["commit"], "43d6b0da989ea24f9e725f4345cb417d30ef1ed4047321ff111b2b4cc8583788")
         self.assertEqual(confirm_path.parent.parent.name, "local-1215")
+        drive_path, drive = sources.package(sources.DRIVE_REVISION)
+        self.assertEqual(drive["commit"], "219902b207d75979b0627a027b9a1f183cedc25c8b12d7454909a5ce5184eea4")
+        self.assertEqual(drive_path.parent.parent.name, "local-1216")
         for key in ("sha256", "receiptSha256", "commit", "images"):
+            self.assertNotEqual(drive[key], confirm[key])
             self.assertNotEqual(confirm[key], retry[key])
             self.assertNotEqual(retry[key], credits[key])
             self.assertNotEqual(credits[key], portal[key])
             self.assertNotEqual(old[key], new[key])
         for revision, original, other, other_path in (
+                (sources.DRIVE_REVISION,drive,confirm,confirm_path),
+                (sources.CONFIRM_REVISION,confirm,drive,drive_path),
                 (sources.CONFIRM_REVISION,confirm,retry,retry_path),
                 (sources.RETRY_REVISION,retry,confirm,confirm_path),
                 (sources.RETRY_REVISION,retry,credits,credits_path),
