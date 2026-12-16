@@ -40,7 +40,12 @@ CREDITS_REVISION = "2d37d9187c717f32d2100b5fd269165bedfc8515"
 RETRY_REVISION = "58d546665ad7dd1b74c445563b025ea3dc1974db"
 CONFIRM_REVISION = "f6ca516cc64acf0c6591f03946548c9c3cc12851"
 DRIVE_REVISION = "83b43f00850439d494ff33454609e686cacbaa27"
+REMOVAL_REVISION = "ebfbe9f5d7c3e378711365d47216f0a448ed8cdc"
 PACKAGES = {
+    REMOVAL_REVISION: (
+        "4b8ba518b789b3592da2c7de0bed3cd8d10baff822da46dc4ac85824afdd8d99",
+        "e90cba96724be58cd90186e1a5889c81e3027bb66f15bfefb11320c2185ad353",
+    ),
     DRIVE_REVISION: (
         "5c3983b6cfd3ef3c54283f111354ffbf949dfd05be4f5f3752de1e6a979c2902",
         "7c6a3fbcf9594b926e5409f640856aa26b6953dceb7920827c025afac6a976ae",
@@ -119,7 +124,7 @@ def package_record(revision, receipt, size):
 def package(revision):
     require(revision in PACKAGES, "Select a reviewed x64 application pair")
     build_hash, expected = PACKAGES[revision]
-    if revision == DRIVE_REVISION:
+    if revision in (DRIVE_REVISION, REMOVAL_REVISION):
         collection = "local-1216"
     elif revision in (PORTAL_REVISION, CREDITS_REVISION, RETRY_REVISION, CONFIRM_REVISION):
         collection = "local-1215"

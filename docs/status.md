@@ -20,7 +20,10 @@ passed. The [runtime review](#independent-runtime-review-at-83b43f00)
 and [GNOME transfer and portal checks](#native-gnome-and-portal-checks-at-83b43f00)
 passed. The [Windows drive recovery trial](#windows-drive-recovery-at-83b43f00)
 and [hosted reconstructions](#hosted-reconstructions-at-83b43f00) passed.
-Continue with the Windows service migration and the guest menu test.
+The [large imports and Flatpak controls](#large-imports-and-flatpak-controls-at-ebfbe9f5)
+and [HTTPS video transfer](#https-video-on-gnome-at-ebfbe9f5) passed on
+Linux at `ebfbe9f5`. Check live menu refresh in the isolated guest
+and repeat both large imports on Windows x64.
 
 A follow-up review of `003986ba` identified a gap before the first
 scan. A different directory at the same drive letter could be accepted
@@ -17479,6 +17482,61 @@ The local Windows observer selection now includes this revision for
 the NTFS and guided import checks. In `checks/qa-drive-tests-01` the
 197 desktop connection, 87 handover and 16 power interruption host
 tests passed. Windows x64 execution remains a separate requirement.
+
+### Large imports and Flatpak controls at ebfbe9f5
+
+The Linux x64 package imported 320,000 rows from a retired account with
+143,680,000 bytes of text and a 20,632-byte WAL. The 282,521,600-byte
+database retained all historical IDs, file identities and the account
+clock. The donor remained unchanged. Row 320001 uploaded once and the
+next start classified the file as unchanged. A separate active mirror
+with 320,000 rows and 133,120,000 bytes of text retained its history.
+The first scan took 15.649 seconds, the download scan 23.735 seconds
+and the scan after restart 12.412 seconds. These are functional timings.
+
+The signed .NET reader matched the rows and IDs after a return at the
+deletion deadline and one tick later. Both tests retained the donor
+and the replacement, with one upload each. The interrupted donor
+trial preserved the 134,397,952-byte database, 60,936-byte journal
+and originals on refusal. The recovered staged rows matched and the
+seal and history survived restart.
+
+The [Linux x64 Flatpak](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49699942423/artifacts/16954848265)
+passed update from `83b43f00`, rollback and uninstall with the profile
+retained. A live Shell could not register an export watch (error 28)
+and timed out waiting for the icon. With separate Shell processes
+the grid test passed activation, one transfer, repair and removal.
+Keep live refresh separate from that result. The reviewed package
+pins passed 45 Rust helper tests, 31 Python proposal tests and 58
+guest preparation tests.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `large-populated-01/report.json` | `31aa41a9ff4e76b4c0e532b182dad43fab6bd3e4d66862e2c317f525f3b3319b` |
+| `large-active-01/report.json` | `ba5a637934f4cbc33db0dd08cfefe96e2bd398647fdf02ad589d27ec072157e0` |
+| `large-return-01/exact.json` | `b99f75805345640c04cc53ffe2f506391bb497fb90e55fd241da9645b7d19d54` |
+| `large-return-01/oneTickLater.json` | `d112d9182c08bd39017cbdcbe068b23332b927599b9e1dd68e9ffe5f8fa5c600` |
+| `large-hot-donor-01/result.json` | `ab8bfa4743b5fc20fbef9406b58cb603b4b9dd0e1a64ec2b2da3509f03a5a50d` |
+| `flatpak-update-01/result.json` | `1e695c86d6ca3b222d1f62981c941c009c03d75f39290a47db268ec9b5324d9c` |
+| `flatpak-menu-repair-01/inputs.json` | `d0727a07d506483719e52c58b9136f4f9cee516208000e7de3016bdb46433075` |
+| `flatpak-menu-repair-01/result.json` | `debbd6662cf927e54057009aa6eff62e9fab11154a9e843dd22fe455102547b6` |
+| `flatpak-menu-cold-01/result.json` | `849693e3ad50f9d87aeb02a21b19f07c71a1f35d4d5aa3f5e508196cf5263f38` |
+
+### HTTPS video on GNOME at ebfbe9f5
+
+The packaged Wayland editor on GNOME Shell 51.2 kept insecure HTTP off.
+The unknown issuer produced three TLS alerts, zero authenticated transfers
+and no mapping. The trial added trust inside its private environment.
+Overview showed `prototype-camera.mp4` after 65,536 bytes of the request
+while there was no saved row. All 150 frames in the 6,078,464-byte
+synthetic video decoded. The original from Immich 3.4.2 matched before
+and after restart. Both launches exited normally, no transfer repeated
+and the host trust bundle remained unchanged.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `video-media/prototype-camera.mp4` | `dd62d79a4caacd040f98ff4d4c28ebc79d0ee66fa305f6d72765b33e2d8e59d4` |
+| `gnome-https-video-01/result.json` | `821cfb86514870d546243b269d92dc4714ef38ea794b1e213101dc9e48ac3f27` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

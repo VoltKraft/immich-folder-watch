@@ -44,7 +44,10 @@ also passed.
 
 The [Linux suites and Windows observer tests](../status.md#offline-linux-suites-and-windows-observers-at-ebfbe9f5)
 passed for the [startup recovery fix](../status.md#album-marker-expiry-after-the-83b43f00-review).
-Continue native x64 checks with the new packages at `ebfbe9f5`.
+At `ebfbe9f5` the [large imports and Flatpak controls](../status.md#large-imports-and-flatpak-controls-at-ebfbe9f5)
+and [GNOME HTTPS video transfer](../status.md#https-video-on-gnome-at-ebfbe9f5)
+passed. The host could not register an export watch. Verify live icon
+changes in the Fedora guest and repeat the imports on Windows x64.
 
 ### Previous candidate at f6ca516c
 
