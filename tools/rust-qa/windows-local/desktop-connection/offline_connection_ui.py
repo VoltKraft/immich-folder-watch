@@ -6,7 +6,7 @@ import hashlib
 from http.server import ThreadingHTTPServer
 import json
 import os
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 import runpy
 import sqlite3
 import subprocess
@@ -114,9 +114,14 @@ def desktop(editor, area, disc, volume):
 
             config=profile/'active/config.yaml'; original=digest(config)
             for phase in ('check','restart'):
-                sessions.append(observe({'detach':detach,'attach':reattach},area,
-                                        [ps,'-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',observer],
-                                        dict(env,IFW_OFFLINE_PHASE=phase)))
+                try:
+                    sessions.append(observe({'detach':detach,'attach':reattach},area,
+                                            [ps,'-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',observer],
+                                            dict(env,IFW_OFFLINE_PHASE=phase)))
+                except RuntimeError as error:
+                    events = [entry[:4] for entry in peer.probes if entry[2] in ('/api/albums','/api/server/ping')]
+                    raise RuntimeError(f'{error} media={volume.mode} attempts={volume.evidence["attempts"]} '
+                                       f'probes={events[-8:]}') from error
                 photo=source/'returned.jpg'
                 with closing(sqlite3.connect((profile/'active/sync-state.db').as_uri()+'?mode=ro',uri=True)) as db:
                     db.row_factory=sqlite3.Row
@@ -133,6 +138,46 @@ def desktop(editor, area, disc, volume):
             peer.shutdown(); thread.join()
 
 
+def verify_detached_scans(current, first):
+    unavailable = 'configured drive is unavailable'
+    replaced = 'configured watch root changed identity'
+    forced = {'method': 'remove-private-subst'}
+
+    def scan(owner, report, reason, uploaded, unchanged):
+        assert report['watcherPid'] == owner['watcherPid'] and owner['watcherPid'] > 0 and owner['watcherExit'] == 0
+        assert report['reason'] == reason and report['failed'] == int(reason is not None)
+        assert report['uploaded'] == uploaded and report['unchanged'] == unchanged
+        assert report['downloaded'] == report['pending'] == 0
+        if reason:
+            assert report['periodicOnlySources'] >= 1
+
+    assert len(current['mediaDetach']['attempts']) == 2 and current['mediaDetach']['attempts'][-1] == forced
+    scan(current, current['steps']['detachedScan'], unavailable, 0, 0)
+    observed = first['detachedScan']
+    assert observed['failed'] == 1 and observed['uploaded'] == observed['downloaded'] == observed['pending'] == 0
+    trial = current['independentInbox']
+    drive, other = trial['mediaDetach'], trial['replacement']
+    assert drive['attempts'] == [forced] and other['letter'] == drive['letter']
+    assert other['privateLetterReleased'] and other['before'] != drive['before'] and other['before']['fileId'] != '0'
+    assert trial['fileBefore'] == trial['fileAfter'] and trial['fileBefore']['fileId'] != '0'
+    scan(trial, trial['missing'], unavailable, 1, 0)
+    assert len(trial['refusals']) == 2
+    for report in trial['refusals']:
+        scan(trial, report, replaced, 0, 1)
+    scan(trial, trial['recovery'], None, 1, 1)
+    assert trial['yamlSha256Before'] == trial['yamlSha256After'] and len(trial['yamlSha256Before']) == 64
+    neighbor, returned = trial['mappings']
+    media = PureWindowsPath(drive['letter'] + '\\media')
+    inbox = PureWindowsPath(neighbor[0])
+    assert inbox.is_absolute() and inbox.drive.casefold() != media.drive.casefold() and inbox.name == 'inbox'
+    assert neighbor[1:] == ['neighbor.jpg', 'independent-photo-id']
+    assert PureWindowsPath(returned[0]) == media and returned[1:] == ['returned.jpg', 'synthetic-photo-id']
+    assert trial['uploadsSha256'] == trial['originalsSha256']
+    a, b = trial['uploadsSha256']
+    assert b == current['uploadSha256'] and len({a, b, trial['replacementSha256']}) == 3
+    assert all(len(value) == 64 for value in (a, b, trial['replacementSha256']))
+
+
 def verify(inputs, result):
     native=result['ui']; first,second=native['sessions']
     previous,current=(result['workers'][k] for k in ('previous','current'))
@@ -141,14 +186,21 @@ def verify(inputs, result):
     assert current['sourceRevision']==inputs['revision'] and current['workerSha256']==result['sha256'][WORKER]
     for key in ('savedValidKey','savedRejectedKey'):
         assert previous['steps'][key]['exit']==1 and previous['steps'][key]['routes']==[]
-    assert current['steps']['savedValidKey']['report']['ok'] and current['steps']['savedRejectedKey']['report']['apiKeyState']=='Failed'
+    for key, status in (('savedValidKey',200), ('savedRejectedKey',401)):
+        step = current['steps'][key]
+        assert step['exit'] == int(status == 401) and step['report']['ok'] == (status == 200)
+        assert step['report']['apiKeyState'] == ('Passed' if status == 200 else 'Failed')
+        assert len(step['routes']) == (12 if status == 200 else 2) and all(route[3] for route in step['routes'])
+        assert ['GET','/api/albums',status,True] in step['routes']
+    verify_detached_scans(current, first)
     assert native['uploads']==current['uploads']==1 and current['watcherExit']==0
     assert current['yamlSha256Before']==current['yamlSha256After'] and len(native['configSha256'])==64
     assert first['success']=='Connection check passed' and first['denied']=='Connection check failed' and first['detachedDuringChecks']
     assert first['exit']==second['exit']==0 and first['editorPid']!=second['editorPid'] and first['watcherPid']!=second['watcherPid']
     assert first['hwnd'] and second['hwnd'] and native['sourceFileId'] and native['snapshot']['fileId']
-    assert '0 uploaded' in second['overview'] and '1 unchanged' in second['overview']
-    assert native['snapshot']==native['restartSnapshot'] and len(native['snapshot']['originalSha256'])==64
+    for session in (first, second):
+        assert '0 uploaded' in session['overview'] and '1 unchanged' in session['overview'] and '0 failed' in session['overview']
+    assert native['snapshot']==native['restartSnapshot'] and native['snapshot']['originalSha256']==current['uploadSha256']
     access=native['configuredSource']
     assert access['savedPath'].casefold()==access['selectedPath'].casefold()
     assert access['before'] is True and access['whileDetached'] is False and access['after'] is True
@@ -158,10 +210,15 @@ def verify(inputs, result):
         assert any(p[1:4]==['GET','/api/albums',status] for p in probes)
         assert all(p[4] and not p[5] for p in probes)
     assert result['temporaryProfilesRemoved']
-    for observation in (previous, current, native):
+    for observation in (previous, current, native, current['independentInbox']):
         state=observation['mediaDetach']
         assert state['privateLetterReleased'] and state['before']==state['after'] and state['before']['fileId']!='0'
-        for attempt in state['attempts']:
+        if observation is current or observation is current['independentInbox']:
+            # Candidate worker trials remove the complete test drive deliberately.
+            attempts=state['attempts'][:-1]
+        else:
+            attempts=state['attempts']
+        for attempt in attempts:
             assert (attempt=={'method':'rename'} or
                     attempt['method']=='remove-private-subst' and attempt['renameWinError'] in (5,32))
 

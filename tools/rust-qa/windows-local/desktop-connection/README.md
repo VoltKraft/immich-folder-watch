@@ -914,6 +914,18 @@ key at the same loopback server, restores the directory, uploads
 one photo and reopens the editor to verify its asset ID and transfer time.
 The paired [worker comparison](../../prototype/offline_connection_check.py)
 runs the previous and current workers on separate private profiles.
+Wait for Overview to report one failed source before checking the two
+keys. The original watcher must remain alive through the first upload.
+For the current worker, remove the private drive letter for a complete
+inventory even if NTFS would permit a rename. Check the failed scan in
+`workers.current.steps.detachedScan` and the editor counts in
+`ui.sessions[0].detachedScan`.
+
+In `workers.current.independentInbox`, verify the upload from another
+drive during the outage. Map the test letter to a different directory
+containing a different photo under the same name for two scans. Require
+both refusals, then check the original file ID, both uploaded bodies
+and the two saved rows after reconnecting the original directory.
 The complete native report is in `native-com1-result.json`.
 
 ### Upload interval and batch size on Windows x64

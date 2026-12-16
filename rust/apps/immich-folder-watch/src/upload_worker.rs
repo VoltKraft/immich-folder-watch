@@ -457,6 +457,8 @@ struct Source {
     membership_source: Option<ifw_persistence::config_yaml::WatchSource>,
     membership_error: Option<String>,
     path: PathBuf,
+    #[cfg(any(windows, test))]
+    drive_missing: bool,
     mapping: Option<MappingSource>,
     #[cfg(windows)]
     text_profile: LegacyTextProfile,
@@ -678,6 +680,8 @@ impl UploadWorker {
                 .then(|| source.clone()),
                 root_path: path.clone(),
                 path,
+                #[cfg(any(windows, test))]
+                drive_missing: false,
                 mapping,
                 #[cfg(windows)]
                 text_profile,
@@ -770,7 +774,7 @@ impl UploadWorker {
         let updated = self.spellings.including(
             self.sources
                 .iter()
-                .filter(|s| s.mapping.is_none())
+                .filter(|s| s.mapping.is_none() && !s.drive_missing)
                 .filter_map(|s| s.path.to_str()),
         );
         if self.spellings != updated {
@@ -1737,6 +1741,19 @@ impl Source {
         Ok(pending::stamp(root, file.identity(), file.change_stamp()?))
     }
 
+    fn require_available(&self) -> io::Result<()> {
+        #[cfg(any(windows, test))]
+        if self.drive_missing {
+            return Err(io::Error::new(
+                io::ErrorKind::NotFound,
+                "configured drive is unavailable",
+            ));
+        }
+        Ok(())
+    }
+
+    // Cross-source deletion checks still need the saved history while a
+    // drive is disconnected. Only filesystem access requires admission.
     fn mapping(&self) -> io::Result<&MappingSource> {
         self.mapping.as_ref().ok_or_else(|| {
             io::Error::other("could not confirm the configured folder's Windows long name")
@@ -1744,6 +1761,7 @@ impl Source {
     }
 
     fn held_root(&mut self) -> io::Result<Directory> {
+        self.require_available()?;
         self.mapping()?;
         let current = media_root(&self.path)?;
         if let Some(held) = &self.root {
@@ -1916,6 +1934,7 @@ impl Source {
     }
 
     fn parent(&self, relative: &Path) -> io::Result<Directory> {
+        self.require_available()?;
         let root = self
             .root
             .as_ref()

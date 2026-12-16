@@ -242,6 +242,7 @@ impl Journal {
         if matching.next().is_some() {
             return Err(invalid());
         }
+        source.require_available()?;
         let root = media_root(&source.path)?;
         if root.directory_identity()?.to_bytes() != r.root {
             return Err(invalid());

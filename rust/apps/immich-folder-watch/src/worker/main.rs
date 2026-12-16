@@ -580,7 +580,15 @@ async fn command(profile: &Profile, verb: &str, options: Options) -> Result<()> 
             let started = tokio::time::Instant::now();
             // An independent profile may have claimed a destination while
             // this watcher was asleep or waiting for the server.
-            if let Err(error) = profile.check_sources(&draft) {
+            #[cfg(windows)]
+            let checked = if verb == "watch" {
+                worker.check_watch_sources(|paths| profile.check_selected_sources(&draft, paths))
+            } else {
+                profile.check_sources(&draft)
+            };
+            #[cfg(not(windows))]
+            let checked = profile.check_sources(&draft);
+            if let Err(error) = checked {
                 profile.forget_log();
                 // Preserve pending arrivals in independent uploadNew folders
                 // through the normal, local-only drain before reporting failure.

@@ -2901,6 +2901,7 @@ impl Source {
     }
 
     pub(super) fn check_root(&self, held: &Directory) -> io::Result<bool> {
+        self.require_available()?;
         held.same_directory(&media_root(&self.path)?)
     }
 }
@@ -3120,6 +3121,15 @@ mod planning_tests {
 
     #[test]
     fn a_peer_without_an_inventory_can_hold_only_live_matching_downloads() {
+        compare_peer_history(false);
+    }
+
+    #[test]
+    fn disconnected_upload_drive_still_blocks_only_matching_downloads() {
+        compare_peer_history(true);
+    }
+
+    fn compare_peer_history(disconnected: bool) {
         let fixture = super::super::tests::Fixture::new();
         let (mut worker, storage) = fixture.start_config(
             "immich: {serverApiUrl: 'https://synthetic.invalid/api', apiKey: synthetic-worker}
@@ -3157,6 +3167,23 @@ watch:
                 })
                 .unwrap();
             committed(storage.handle().try_upsert_mapping(entry)).unwrap();
+        }
+        if disconnected {
+            let path = peer.path.clone();
+            let target = worker.sources[0].path.clone();
+            worker
+                .check_attached(
+                    |candidate| candidate == path,
+                    |paths| {
+                        if paths.len() == 2 {
+                            return Err(());
+                        }
+                        assert_eq!(paths, &[target.as_path()]);
+                        Ok(())
+                    },
+                )
+                .unwrap();
+            assert!(worker.sources[1].held_root().is_err());
         }
         let mut plan = Plan::default();
         for id in ["live", "expired", "other", "replacement", "unrelated"] {

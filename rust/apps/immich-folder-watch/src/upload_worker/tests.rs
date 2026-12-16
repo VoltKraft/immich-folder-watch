@@ -839,6 +839,69 @@ async fn moving_a_retained_upload_out_of_the_inbox_releases_its_digest() {
 }
 
 #[tokio::test]
+async fn disconnected_drive_waits_for_readmission_while_other_inbox_uploads() {
+    let fixture = Fixture::new();
+    let other = fixture.0.join("other");
+    fs::create_dir(&other).unwrap();
+    let yaml = SHARED_YAML.replace("../media/holidays", "../other");
+    let (mut worker, storage) = fixture.start_config(&yaml, 1);
+    let server = Server::default();
+    assert_eq!(worker.scan_with(&server).await.unwrap().failed, 0);
+    let first = worker.sources[0].path.clone();
+    let second = worker.sources[1].path.clone();
+
+    // Simulate the drive returning between admission and the inventory.
+    // Even a readable file must wait until the entire source is checked.
+    fixture.write("held.jpg", b"held");
+    fs::write(other.join("ready.jpg"), b"ready").unwrap();
+    for uploaded in [0, 1] {
+        worker
+            .check_attached(
+                |path| path == first,
+                |paths| {
+                    if paths == [first.as_path(), second.as_path()] {
+                        return Err(());
+                    }
+                    assert_eq!(paths, &[second.as_path()]);
+                    Ok::<_, ()>(())
+                },
+            )
+            .unwrap();
+        advance(&mut worker);
+        let report = worker.scan_with(&server).await.unwrap();
+        assert_eq!((report.failed, report.uploaded), (1, uploaded));
+    }
+    assert_eq!(&*server.placements.borrow(), &["Child"]);
+    assert_eq!(
+        worker.check_attached(
+            |_| false,
+            |paths| {
+                assert_eq!(paths, &[first.as_path(), second.as_path()]);
+                Err("profile conflict")
+            }
+        ),
+        Err("profile conflict")
+    );
+    assert!(worker.sources[0].held_root().is_err());
+    worker
+        .check_attached(
+            |_| false,
+            |paths| {
+                assert_eq!(paths, &[first.as_path(), second.as_path()]);
+                Ok::<_, ()>(())
+            },
+        )
+        .unwrap();
+    for uploaded in [0, 1, 0] {
+        advance(&mut worker);
+        let report = worker.scan_with(&server).await.unwrap();
+        assert_eq!((report.failed, report.uploaded), (0, uploaded));
+    }
+    assert_eq!(&*server.placements.borrow(), &["Child", "Parent"]);
+    storage.shutdown().unwrap();
+}
+
+#[tokio::test]
 async fn watch_waits_for_real_uploads_and_keeps_the_deadline_for_a_partial_tail() {
     let fixture = Fixture::new();
     fixture.write("mapped.jpg", b"mapped");

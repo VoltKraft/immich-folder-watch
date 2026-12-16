@@ -304,6 +304,14 @@ impl Profile {
     }
 
     pub fn check_sources(&self, draft: &ifw_persistence::config_yaml::RuntimeConfig) -> Result<()> {
+        self.check_selected_sources(draft, &shipping::media_paths(draft))
+    }
+
+    pub(super) fn check_selected_sources(
+        &self,
+        draft: &ifw_persistence::config_yaml::RuntimeConfig,
+        sources: &[&Path],
+    ) -> Result<()> {
         self.check_log_destination(draft)?;
         let private = self.live.parent().ok_or("private profile has no parent")?;
         let mut protected = self.retired_profiles.clone();
@@ -312,9 +320,9 @@ impl Profile {
             _admission.check_writer()?;
             protected.push(self.config_base.clone());
         } else {
-            protected.extend(reserved_media_paths(ImportUse::Media(draft))?);
+            protected.extend(reserved_media_paths(ImportUse::Media(sources))?);
         }
-        shipping::check_media_sources(draft, private, protected)
+        shipping::check_media_sources(sources, private, protected)
     }
 
     fn confirm_marker(path: &Path, dir: &Directory) -> Result<()> {

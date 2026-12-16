@@ -2,6 +2,17 @@
 
 ## Local candidate verification from 2026-12-13 through 2026-12-16
 
+The [Windows drive failure](#watcher-exited-with-a-disconnected-windows-drive-at-f6ca516c)
+has a proposed fix. A running watcher retries the profile check only
+when a drive root is missing. It keeps the original directory handles
+and checks the complete configuration again before resuming. The Linux
+tests cover a second upload, a refused return and the effect of stored
+deletions on downloads. The 86 application library tests, 54 worker tests,
+workspace formatting and Clippy passed. The [expanded Windows trial](../tools/rust-qa/windows-local/desktop-connection/README.md#check-a-saved-connection-with-a-detached-folder)
+passed its host checks along with the other Windows tools (197 desktop,
+85 handover and 16 power-loss tests). Build all four packages and verify
+the new behavior in a fresh local Windows guest.
+
 [All four packages](rust/candidate-artifacts.md#login-checkbox-confirmation-at-f6ca516c)
 built at `f6ca516c`. The [offline Linux suites](#offline-linux-test-suites-at-f6ca516c)
 passed 728 tests, including the separately executed TLS and bind mount

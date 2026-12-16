@@ -33,19 +33,23 @@ pub(crate) fn same_spelling(left: &Path, right: &Path) -> std::io::Result<bool> 
 
 /// Check the ordinary editor, watcher, single scan and recovery paths alike.
 /// A saved extension list may include YAML files and request local cleanup.
-pub(crate) fn check_media_sources(
-    config: &ifw_persistence::config_yaml::RuntimeConfig,
-    private: &Path,
-    mut protected: Vec<PathBuf>,
-) -> Result<()> {
-    let settings = config.settings();
-    let sources = settings
+pub(crate) fn media_paths(config: &ifw_persistence::config_yaml::RuntimeConfig) -> Vec<&Path> {
+    config
+        .settings()
         .watch
         .sources
         .iter()
         .filter(|s| !s.path.is_empty())
-        .map(|s| Path::new(&s.path));
-    if sources.clone().next().is_none() {
+        .map(|s| Path::new(&s.path))
+        .collect()
+}
+
+pub(crate) fn check_media_sources(
+    sources: &[&Path],
+    private: &Path,
+    mut protected: Vec<PathBuf>,
+) -> Result<()> {
+    if sources.is_empty() {
         return Ok(());
     }
     protected.extend(platform::shipping_roots()?);
@@ -63,7 +67,7 @@ pub(crate) fn check_media_sources(
     }
     protected.sort_unstable();
     protected.dedup();
-    require_separate_media(&protected, sources)
+    require_separate_media(&protected, sources.iter().copied())
 }
 
 fn require_separate_media<'a>(

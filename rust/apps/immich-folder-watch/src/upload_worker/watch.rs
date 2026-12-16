@@ -6,7 +6,6 @@ use safe_fs::{
     Directory,
     watch::{Inventory, Scope, Watch},
 };
-#[cfg(target_os = "linux")]
 use std::path::Path;
 use std::{
     io,
@@ -17,6 +16,65 @@ use tokio::sync::mpsc::Sender;
 const MAX_SUBSCRIPTIONS: usize = 16;
 const MAX_REGISTERED_DIRECTORIES: usize = 256;
 const RETRY_AFTER_FAILURE: Duration = Duration::from_secs(5);
+
+#[cfg(windows)]
+fn missing_drive(path: &Path) -> bool {
+    use std::path::{Component, Prefix};
+    let Some(Component::Prefix(prefix)) = path.components().next() else {
+        return false;
+    };
+    matches!(prefix.kind(), Prefix::Disk(_) | Prefix::VerbatimDisk(_))
+        && path.is_absolute()
+        && path.ancestors().last().is_some_and(|root| {
+            root.symlink_metadata()
+                .is_err_and(|e| e.kind() == io::ErrorKind::NotFound)
+        })
+}
+
+impl UploadWorker {
+    /// Only a live watcher can defer a disconnected drive. Startup, import
+    /// and one-shot operations still require the complete configuration.
+    #[cfg(windows)]
+    pub fn check_watch_sources<E>(
+        &mut self,
+        check: impl FnMut(&[&Path]) -> Result<(), E>,
+    ) -> Result<(), E> {
+        self.check_attached(missing_drive, check)
+    }
+
+    #[cfg(any(windows, test))]
+    pub(super) fn check_attached<E>(
+        &mut self,
+        missing: impl Fn(&Path) -> bool,
+        mut check: impl FnMut(&[&Path]) -> Result<(), E>,
+    ) -> Result<(), E> {
+        // Check the whole profile first. A drive can disappear during that
+        // check. Only retry if a drive root is now demonstrably absent.
+        let mut paths: Vec<_> = self.sources.iter().map(|s| s.path.as_path()).collect();
+        if let Err(error) = check(&paths) {
+            let mut absent = Vec::with_capacity(paths.len());
+            paths.retain(|path| {
+                let detached = missing(path);
+                absent.push(detached);
+                !detached
+            });
+            if paths.len() == self.sources.len() {
+                return Err(error);
+            }
+            // Keep the original indices, handles and pending work. If the
+            // remaining checks fail, Stop must still skip disconnected roots.
+            let result = check(&paths);
+            for (source, detached) in self.sources.iter_mut().zip(absent) {
+                source.drive_missing = detached || (result.is_err() && source.drive_missing);
+            }
+            return result;
+        }
+        for source in &mut self.sources {
+            source.drive_missing = false;
+        }
+        Ok(())
+    }
+}
 
 #[derive(Default)]
 struct Slot {

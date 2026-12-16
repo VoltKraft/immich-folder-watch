@@ -374,12 +374,10 @@ pub(super) fn check_stages(record: Option<&Value>, usage: ImportUse<'_>) -> Resu
         ImportUse::Directory(path) | ImportUse::Default(path) | ImportUse::Successor(path) => {
             check(path, false)
         }
-        ImportUse::Media(draft) => {
-            for source in &draft.settings().watch.sources {
-                if !source.path.is_empty() {
-                    check(Path::new(&source.path), true)
-                        .map_err(|_| immich_folder_watch::upload_worker::MEDIA_CONFLICT)?;
-                }
+        ImportUse::Media(sources) => {
+            for source in sources {
+                check(source, true)
+                    .map_err(|_| immich_folder_watch::upload_worker::MEDIA_CONFLICT)?;
             }
             Ok(())
         }

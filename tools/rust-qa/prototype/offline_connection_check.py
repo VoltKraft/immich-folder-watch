@@ -8,15 +8,21 @@ from http.server import ThreadingHTTPServer
 import json
 import os
 from pathlib import Path
+import queue
 import runpy
 import sqlite3
 import subprocess
 import tempfile
 import threading
+import time
 
 
 WATCH = runpy.run_path(str(Path(__file__).with_name('upload_new_stop.py')))
 FLOW = WATCH['flow']
+MISSING = 'configured drive is unavailable'
+REPLACED = 'configured watch root changed identity'
+NEIGHBOR = FLOW['PHOTO'] + b' independent inbox'
+SUBSTITUTE = FLOW['PHOTO'] + b' replacement directory'
 SIGNED = {'ImmichFolderWatch.Core.dll': '22fd3d96b18f11a6bd018a3d378cbf7903140e1aed5bee2eb5a39c9a730a8e03',
           'ImmichFolderWatch.Immich.dll': '86230005a8a22b6c344fb596f4e98713635678cb1b584610ae371a03afe77c08',
           'ImmichFolderWatch.App.Shared.dll': '4787464c2b9619b7b09b1d61740c76b9862edfb1153a64e85c8779eab303ada8'}
@@ -28,6 +34,12 @@ def digest(path):
 
 
 class Peer(FLOW['Peer']):
+    def accept_original(self, original):
+        if original == NEIGHBOR:
+            self.server.uploads.append(original)
+            return self.respond(201, {'id': 'independent-photo-id'})
+        return super().accept_original(original)
+
     def do_GET(self):
         if self.server.revoked and self.path == '/api/albums':
             return self.respond(401, {})
@@ -110,15 +122,18 @@ class Source:
         if not self.api.DefineDosDeviceW(1|2|4|8,self.letter,current):raise ctypes.WinError(ctypes.get_last_error())
         if self.device(self.letter) is not None:raise RuntimeError('The private test drive remained mounted.')
 
-    def detach(self):
+    def detach(self, *, entire_drive=False):
         if self.mode is not None:raise RuntimeError('The source has already been detached.')
         attempt={}
-        try:
-            self.physical_media.rename(self.parked)
-            self.mode='rename'
-        except PermissionError as error:
-            if error.winerror not in (5,32):raise
-            attempt['renameWinError']=error.winerror
+        if not entire_drive:
+            try:
+                self.physical_media.rename(self.parked)
+                self.mode='rename'
+            except PermissionError as error:
+                if error.winerror not in (5,32):raise
+                attempt['renameWinError']=error.winerror
+        if self.mode is None:
+            if self.device(self.letter) is None:raise RuntimeError('The private drive disappeared before detachment.')
             self.unmount()
             self.mode='remove-private-subst'
             assert drive_identity(self.base/'media')==self.evidence['before']
@@ -136,9 +151,12 @@ class Source:
 
 
 @contextmanager
-def private_source(base):
+def private_source(base, *, with_substitute=False):
     if os.name!='nt':raise RuntimeError('The drive trial requires Windows.')
     base.mkdir(parents=True); (base/'media').mkdir()
+    if with_substitute:
+        # A scan can begin immediately when SUBST exposes the replacement.
+        (base/'media'/'returned.jpg').write_bytes(SUBSTITUTE)
     source=Source(base)
     try:
         source.mount()
@@ -147,6 +165,38 @@ def private_source(base):
         if source.mode=='rename':source.reattach()
         source.unmount()
         source.evidence['privateLetterReleased']=source.device(source.letter) is None
+
+
+def environment(root):
+    env = {k: v for k, v in os.environ.items() if not k.lower().endswith('_proxy')}
+    env.update(HOME=str(root), LOCALAPPDATA=str(root / 'local'), NO_PROXY='127.0.0.1',
+               XDG_CONFIG_HOME=str(root / 'config'), XDG_DATA_HOME=str(root / 'data'), XDG_STATE_HOME=str(root / 'state'))
+    return env
+
+
+def wait_scan(watcher, reports, media, *, reason=None, uploaded=0, unchanged=None, timeout=45):
+    """Wait for a complete inventory, without copying private worker output into diagnostics."""
+    deadline = time.monotonic() + timeout
+    expected = [f'{media}: {reason}'] if reason else []
+    counts = None
+    while True:
+        try:
+            report = reports.get(timeout=max(0, deadline - time.monotonic()))
+        except queue.Empty:
+            raise TimeoutError(f'Missing scan for {reason or "available source"}, last counts={counts}') from None
+        if report is None or watcher.poll() is not None:
+            raise RuntimeError(f'Watcher {watcher.pid} exited before the expected scan, exit={watcher.poll()}')
+        counts = {key: int(report[key]) for key in ('uploaded','downloaded','unchanged','pending','failed','periodicOnlySources')}
+        if counts['uploaded'] > uploaded or counts['downloaded']:
+            raise AssertionError(f'Unexpected transfer while waiting for {reason or "available source"}, counts={counts}')
+        if report['errors'] != expected or counts['uploaded'] != uploaded:
+            continue
+        if unchanged is not None and counts['unchanged'] != unchanged:
+            continue
+        assert counts['failed'] == len(expected) and not counts['pending']
+        if reason:
+            assert counts['periodicOnlySources'] >= 1
+        return dict(counts, reason=reason, watcherPid=watcher.pid)
 
 
 def scenario(worker, root, server, *, old, reader, volume=None):
@@ -160,9 +210,7 @@ def scenario(worker, root, server, *, old, reader, volume=None):
     profile = root / 'profile'
     config = profile / 'active/config.yaml'
     argv = [worker, '--profile', profile]
-    env = {k: v for k, v in os.environ.items() if not k.lower().endswith('_proxy')}
-    env.update(HOME=str(root), LOCALAPPDATA=str(root / 'local'), NO_PROXY='127.0.0.1',
-               XDG_CONFIG_HOME=str(root / 'config'), XDG_DATA_HOME=str(root / 'data'), XDG_STATE_HOME=str(root / 'state'))
+    env = environment(root)
     steps = {}
 
     def run(name, args, draft=None):
@@ -226,7 +274,12 @@ def scenario(worker, root, server, *, old, reader, volume=None):
     with WATCH['monitoring'](argv, env) as (watcher, reports):
         WATCH['wait_report'](reports, lambda r: r.get('failed') == 0)
         connected = checked('savedWithFolder', current_check)
-        detach()
+        if volume is not None and not old:
+            volume.detach(entire_drive=True)
+            steps['detachedScan'] = wait_scan(watcher, reports, media, reason=MISSING)
+            assert volume.device(volume.letter) is None and not media.exists()
+        else:
+            detach()
         refused('staleRevision', [*argv,'check','--expect-revision',initial['revision']], 'Reload')
         for denied in (False, True):
             server.revoked = denied
@@ -243,6 +296,8 @@ def scenario(worker, root, server, *, old, reader, volume=None):
             signed('shipping' + label, inspected)
         server.revoked = False
         assert watcher.poll() is None
+        if volume is not None and not old:
+            assert volume.device(volume.letter) is None and not media.exists()
         reattach()
         assert checked('savedAfterReattach', current_check) == connected
         (media / 'new.jpg').write_bytes(FLOW['PHOTO'])
@@ -258,12 +313,80 @@ def scenario(worker, root, server, *, old, reader, volume=None):
                 uploads=len(server.uploads)-uploads_before, mappedAsset='synthetic-photo-id')
 
 
+def independent_inbox(worker, root, server, volume):
+    """Keep the original drive lease while the same name points to another private directory."""
+    inbox, profile = root / 'inbox', root / 'profile'
+    inbox.mkdir()
+    argv = [worker, '--profile', profile]
+    env = environment(root)
+
+    def command(verb, draft=None):
+        run = subprocess.run([*argv, verb], env=env, input=json.dumps(draft) if draft else '',
+                             text=True, encoding='utf-8', capture_output=True, timeout=30, check=True)
+        return json.loads(run.stdout)
+
+    sources = [dict(mode='uploadAll', albumName='', path=str(path), extensions=['.jpg'])
+               for path in (volume.media, inbox)]
+    saved = command('save', dict(command('describe'), serverUrl=f'http://127.0.0.1:{server.server_port}/api',
+                                 apiKey=FLOW['KEY'], allowInsecureHttp=True, batchIntervalSeconds=1, sources=sources))
+    assert [Path(s['path']) for s in saved['sources']] == [volume.media, inbox]
+    config = profile / 'active/config.yaml'
+    original = digest(config)
+    start = len(server.uploads)
+    neighbor = inbox / 'neighbor.jpg'
+    returned = volume.physical_media / 'returned.jpg'
+    with WATCH['monitoring'](argv, env) as (watcher, reports):
+        wait_scan(watcher, reports, volume.media)
+        volume.detach(entire_drive=True)
+        wait_scan(watcher, reports, volume.media, reason=MISSING)
+        neighbor.write_bytes(NEIGHBOR)
+        missing = wait_scan(watcher, reports, volume.media, reason=MISSING, uploaded=1)
+        assert volume.device(volume.letter) is None and not volume.media.exists()
+        assert server.uploads[start:] == [NEIGHBOR]
+
+        # Stage a different original with the same basename in each directory.
+        # Neither the pinned handle nor a new lookup may supply a transfer yet.
+        returned.write_bytes(FLOW['PHOTO'])
+        file_id = drive_identity(returned)
+        with private_source(root / 'replacement', with_substitute=True) as replacement:
+            assert replacement.letter == volume.letter
+            assert replacement.evidence['before'] != volume.evidence['before']
+            substitute = replacement.physical_media / returned.name
+            assert (volume.media / returned.name).samefile(substitute)
+            refusals = [wait_scan(watcher, reports, volume.media, reason=REPLACED, unchanged=1)
+                        for _ in range(2)]
+            assert server.uploads[start:] == [NEIGHBOR] and substitute.read_bytes() == SUBSTITUTE
+        volume.reattach()
+        assert drive_identity(volume.media / returned.name) == file_id
+        recovery = wait_scan(watcher, reports, volume.media, uploaded=1, unchanged=1)
+        wait_scan(watcher, reports, volume.media, unchanged=2)
+        assert WATCH['stop'](watcher) == 0
+    assert server.uploads[start:] == [NEIGHBOR, FLOW['PHOTO']] and digest(config) == original
+    assert neighbor.read_bytes() == NEIGHBOR and returned.read_bytes() == FLOW['PHOTO']
+    assert substitute.read_bytes() == SUBSTITUTE and drive_identity(returned) == file_id
+    with closing(sqlite3.connect((profile / 'active/sync-state.db').as_uri()+'?mode=ro', uri=True)) as db:
+        rows = db.execute('SELECT source_path,relative_path,asset_id FROM sync_entries ORDER BY relative_path').fetchall()
+    assert rows == [(str(inbox), neighbor.name, 'independent-photo-id'),
+                    (str(volume.media), returned.name, 'synthetic-photo-id')]
+    return dict(watcherPid=watcher.pid, watcherExit=watcher.returncode, missing=missing, refusals=refusals,
+                recovery=recovery, replacement=replacement.evidence, mappings=rows,
+                fileBefore=file_id, fileAfter=drive_identity(volume.media / returned.name),
+                yamlSha256Before=original, yamlSha256After=digest(config), replacementSha256=digest(substitute),
+                originalsSha256=[digest(neighbor), digest(returned)],
+                uploadsSha256=[hashlib.sha256(data).hexdigest() for data in server.uploads[start:]])
+
+
 def run_scenario(worker, root, server, *, old, reader):
     if os.name != 'nt':
         return scenario(worker, root, server, old=old, reader=reader)
     with private_source(root/'private-volume') as volume:
         result = scenario(worker, root, server, old=old, reader=reader, volume=volume)
     result['mediaDetach'] = volume.evidence
+    if not old:
+        separate = root / 'independent'
+        with private_source(separate/'private-volume') as other:
+            result['independentInbox'] = independent_inbox(worker, separate, server, other)
+        result['independentInbox']['mediaDetach'] = other.evidence
     return result
 
 

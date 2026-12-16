@@ -384,6 +384,10 @@ Check the reason, the original watcher and the saved folder after restart.
 For a [saved connection check with a disconnected folder](tools/rust-qa/prototype/offline_connection_check.py),
 compare a valid and a revoked key, the saved revision and the next upload
 after reconnecting the folder on both x64 platforms.
+On [Windows x64](tools/rust-qa/windows-local/desktop-connection/README.md#check-a-saved-connection-with-a-detached-folder),
+wait for a failed scan with the test drive absent. Check the original
+watcher, an independent inbox, two refusals of a replacement directory
+and the first transfer from the original directory after reattachment.
 For changes to saved API key display, reopen both a fresh profile and a
 retired .NET test profile on [GNOME](tools/rust-qa/prototype/README.md#show-the-saved-api-key-on-gnome)
 and [Windows x64](tools/rust-qa/prototype/shipping-handover/windows/README.md#show-the-saved-api-key-on-windows).

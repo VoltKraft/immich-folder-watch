@@ -405,7 +405,7 @@ pub(super) enum ImportUse<'a> {
     Directory(&'a Path),
     Default(&'a Path),
     Successor(&'a Path),
-    Media(&'a ifw_persistence::config_yaml::RuntimeConfig),
+    Media(&'a [&'a Path]),
 }
 
 /// The first import takes the registry lock before it creates a private
@@ -972,7 +972,7 @@ fn import_checked(
     // Reject a source that would prevent the ordinary watcher from opening
     // this selection before staging data or reserving its registry entry.
     shipping::check_media_sources(
-        &runtime,
+        &shipping::media_paths(&runtime),
         &destination,
         vec![shipping.clone(), store_path.clone()],
     )?;
@@ -1408,7 +1408,11 @@ mod tests {
             .unwrap();
             let donor = LegacyImport::open(&source, profile::TEXT).unwrap();
             let runtime = donor.runtime_at(&shipping).unwrap();
-            shipping::check_media_sources(&runtime, &destination, vec![shipping.clone()])
+            shipping::check_media_sources(
+                &shipping::media_paths(&runtime),
+                &destination,
+                vec![shipping.clone()],
+            )
         };
         assert!(check(".").is_err());
         assert!(check("../next/backups").is_err());
