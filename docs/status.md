@@ -10,6 +10,10 @@ checks](#cargo-and-flatpak-verification-at-586c6c36) passed.
 The [paired GNOME and Windows exchange](#paired-windows-and-gnome-exchange-at-586c6c36),
 [HTTPS photo](#first-windows-https-upload-at-586c6c36) and
 [HTTPS video](#windows-https-video-at-586c6c36) passed.
+Both [large NTFS imports](#windows-large-imports-and-ntfs-checks-at-586c6c36),
+[68 Linux worker comparisons](#linux-worker-comparisons-at-586c6c36)
+and the [portable update and login test](#windows-portable-update-and-three-folders-at-586c6c36)
+passed.
 Both native x64 reviews, Linux CodeQL and license conclusions remain open.
 
 The [four packages at `89770be3`](#windows-software-redraw-packages-at-89770be3)
@@ -19020,6 +19024,72 @@ The disk, key and scratch area were removed.
 | `win-video-01/immich/attempt-1/stream.json` | `339744d4f2840bfe67fb1d1b2513fd1c55a784b2e9e854136eace029becad781` |
 | `win-video-01/immich/attempt-1/server.json` | `66239bbb5b1f4f7f61bbe641963a98a1d22c0c430fe7e98765993839ba56e91b` |
 | `win-video-01/installation.json` | `f0ad631cb0fcafa518f2d62c5ad58c465c89f179c0fb2b21ea594a61c9902cbb` |
+
+### Windows large imports and NTFS checks at 586c6c36
+
+The [native NTFS comparison](../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md)
+passed on a new encrypted 4096 MiB Windows guest. Independent replay
+accepted 19 tests, 28 replacement cases, 11 album history groups, eight
+transfer groups and six active history groups. The observer reported
+no errors. The standalone and WAL import cases each produced a
+134,397,952-byte database and an equally sized snapshot. Both retained
+the donor and original history. Each uploaded one new original and
+reported one unchanged file with no transfer on reopening.
+
+The active 320,000-row history retained 146,560,000 bytes of text in a
+287,088,640-byte database. The first, download and reopened scans took
+29.434, 37.170 and 27.668 seconds. Reopening reported two unchanged files
+without a pending or failed transfer. The guest removed its synthetic
+profiles. The 2,873-second run ended with normal shutdown and removal
+of the disk, key and scratch area.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-ntfs-01/inputs.json` | `768e6b52ff40888140f08dc00c08aedd9ad744477dc8b9f9386eb9f71e1b71aa` |
+| `win-ntfs-01/native-ntfs-unlink.json` | `fd404186c390d88d587ba4f268964377d4d523528c8b2bbb7efd91c934531c9c` |
+| `win-ntfs-01/installation.json` | `6355c32cdf0c2d56568fd963bf6d84c98c34348b2d60d7cdd4120ead19095e55` |
+
+### Linux worker comparisons at 586c6c36
+
+The shorter group passed 46 cases including two historical controls.
+All 22 longer cases also passed. A host SIGTERM interrupted the first
+connection history attempt before a report. A fresh profile then passed.
+The raw comparison with `9bd98eb0` matched 21 of 22 longer cases.
+The fallback trial omitted an optional [subsequent ping](../tools/rust-qa/prototype/connection_deadline.py).
+The required request sequence and both 120-second deadlines passed.
+Both groups also passed their independent `bb98cf11` comparisons.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `worker-comparisons-01/evidence.sha256` | `923412e1ef7d48bdb07ebab61b1d628b608442824f4efc8c62548d449d195d85` |
+| `worker-comparisons-01/review.json` | `11f542d29c2226175383578bc7af0f7fb2595413033759b60c50f261d9db8beb` |
+| `worker-long-01/evidence.sha256` | `4c326efa6e3075c945b47ae52b97b65965a2c02886a2ebde19391e3c5530e3ee` |
+| `worker-long-01/comparison.json` | `c6b90f8cb2d9009d7b94b4c0564c9bb5c56c29d031e27cd9341f2222a340aee8` |
+
+### Windows portable update and three folders at 586c6c36
+
+The 3072 MiB Windows guest completed all three folder modes against
+private Immich. Each of the six phase records matched the independent
+server result. Upload and download counts were 1/1 at initial sync,
+while stopped and during the pause. They reached 2/2 on resume and
+3/2 after a new arrival. Restart kept 3/2. The separate login replay
+verified the next upload at 4/2. Two distinct logons used the selected
+portable installation and profile. The root and album photos matched.
+
+The supervisor also accepted the independent Job Notebook, log target,
+connection details, cleanup permissions, language and tray restart
+checks. The server cleanup receipt listed no remaining container,
+network or volume. The guest shut down normally in a total run of
+1,353.7 seconds. The disk, key and scratch area were removed.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-three-01/inputs.json` | `298f5e999e37a725f0e0390622d83e3604887d6ffd4eeae4cbb2ead28f1e0646` |
+| `win-three-01/native-com1-result.json` | `69c94bb142f1d00dad25fe652d469db9aaab83b9b168dcfc02c5a20835d65127` |
+| `win-three-01/immich/attempt-1/server.json` | `aacb0e5fdb28468a0de7ac391f990a1ea7482199f3f7322192b7a808f5ad5e18` |
+| `win-three-01/immich/attempt-1/login-server.json` | `cd2e09acdd7d0bf76c5dc09a539259ceb86102528a97377d8ea5238a405c0674` |
+| `win-three-01/immich/attempt-1/cleanup.json` | `ef869839b2347bf892cacc2af34d8b95e64dec89b26600f111bbc32a92ef8e03` |
+| `win-three-01/installation.json` | `217a26b60297acb1c6c7c56feb5d596af57271b2a03406a84c67500811c159db` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
