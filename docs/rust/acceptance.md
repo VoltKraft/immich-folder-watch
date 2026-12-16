@@ -49,6 +49,8 @@ passed on their first attempt. The [large Linux import and readback](../status.m
 [signed returns and 11 Xwayland limits](../status.md#linux-signed-desktop-and-installed-performance-at-586c6c36),
 [513 Windows album folders](../status.md#windows-large-album-directories-at-586c6c36)
 and [disconnected Windows source](../status.md#windows-disconnected-source-at-586c6c36) passed.
+The [separate Visual diagnostic](../status.md#dx12-visual-diagnostic-at-586c6c36)
+still missed the scan reopen limit and cannot qualify the package.
 Both native x64 reviews, [CodeQL on both targets](../status.md#codeql-job-status-at-586c6c36-and-9bf06624)
 and license conclusions remain open.
 

@@ -86,6 +86,28 @@ class ObservationTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'Different DX12'):
                 O.launch_environment(O.GUI, env, marker)
 
+    def test_latency_override_needs_its_own_receipt(self):
+        override = {O.PRESENTATION: 'Visual', O.LATENCY: 'DontWait'}
+        marker = 'product_budget/' + O.VISUAL_MARKER
+        with tempfile.TemporaryDirectory() as name:
+            path = Path(name) / O.VISUAL_MARKER
+            path.write_bytes(O.encoded(override))
+            self.assertEqual(O.launch_environment(O.GUI, {}, path), override)
+            self.assertEqual(O.launch_environment(O.WPF, {}, path), {})
+            with self.assertRaisesRegex(ValueError, 'inherited'):
+                O.launch_environment(O.GUI, {O.LATENCY: 'Wait'}, path)
+            path.write_bytes(O.encoded({O.LATENCY: 'DontWait'}))
+            with self.assertRaisesRegex(ValueError, 'Different DX12'):
+                O.launch_environment(O.GUI, {}, path)
+        inputs = dict(INPUTS, files=INPUTS['files'] | {marker: sha256(O.encoded(override)).hexdigest()})
+        data = report()
+        data['diagnostic'] = O.VISUAL_OVERRIDE
+        with self.assertRaisesRegex(ValueError, 'Different DX12'):
+            O.verify(inputs, DESKTOP, data)
+        data['diagnostic'] = override
+        with self.assertRaisesRegex(RuntimeError, 'Cannot qualify'):
+            O.verify(inputs, DESKTOP, data)
+
     def test_host_replays_but_never_accepts_visual_diagnostics(self):
         data = report()
         marker = 'product_budget/' + O.VISUAL_MARKER

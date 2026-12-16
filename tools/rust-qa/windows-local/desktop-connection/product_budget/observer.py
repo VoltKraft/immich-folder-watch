@@ -26,7 +26,9 @@ GUI, WORKER = 'immich-folder-watch.exe', 'immich-folder-watch-worker.exe'
 WPF = 'ImmichFolderWatch.exe'
 PRESENTATION = 'WGPU_DX12_PRESENTATION_SYSTEM'
 VISUAL_MARKER = 'dx12-visual.diagnostic'
+LATENCY = 'WGPU_DX12_USE_FRAME_LATENCY_WAITABLE_OBJECT'
 VISUAL_OVERRIDE = {PRESENTATION: 'Visual'}
+VISUAL_MODES = {'1': VISUAL_OVERRIDE, 'dont-wait': VISUAL_OVERRIDE | {LATENCY: 'DontWait'}}
 REPORT_LIMIT = 2 * 1024**2
 SCANS = SimpleNamespace(**runpy.run_path(str(HERE / 'scan_product.py')))
 METRICS_SHA = '2948799951833951e4b4def079c31854df09a48ce9d568f9ae553e3ce94f4093'
@@ -74,8 +76,9 @@ def stage(job):
     for name in ('observer.py', 'scan_product.py', 'etw_client.py'):
         shutil.copyfile(HERE / name, root / name)
     if 'IFW_QA_DX12_VISUAL' in os.environ:
-        check(os.environ['IFW_QA_DX12_VISUAL'] == '1', 'Unexpected DX12 diagnostic option')
-        (root / VISUAL_MARKER).write_bytes(encoded(VISUAL_OVERRIDE))
+        mode = os.environ['IFW_QA_DX12_VISUAL']
+        check(mode in VISUAL_MODES, 'Unexpected DX12 diagnostic option')
+        (root / VISUAL_MARKER).write_bytes(encoded(VISUAL_MODES[mode]))
     for name in HELPERS:
         target = root / 'qa' / name
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -175,8 +178,9 @@ def verify(inputs, desktop, result):
     marker = 'product_budget/' + VISUAL_MARKER
     diagnostic = marker in inputs['files']
     if diagnostic:
-        check(inputs['files'][marker] == sha256(encoded(VISUAL_OVERRIDE)).hexdigest()
-              and result.get('diagnostic') == VISUAL_OVERRIDE, 'Different DX12 diagnostic')
+        override = result.get('diagnostic')
+        check(override in VISUAL_MODES.values()
+              and inputs['files'][marker] == sha256(encoded(override)).hexdigest(), 'Different DX12 diagnostic')
     else:
         check('diagnostic' not in result, 'Unexpected DX12 diagnostic')
     policy = rules()
@@ -326,11 +330,18 @@ def rust_open(native, api, windows, pid, sid, stack):
     return lambda: native.checked(signal(event))
 
 
+def visual_override(marker):
+    payload = marker.read_bytes()
+    for override in VISUAL_MODES.values():
+        if payload == encoded(override):
+            return override
+    raise ValueError('Different DX12 diagnostic')
+
+
 def launch_environment(image, env, marker):
-    check(PRESENTATION not in env, 'Unexpected inherited DX12 presentation setting')
+    check(PRESENTATION not in env and LATENCY not in env, 'Unexpected inherited DX12 presentation setting')
     if Path(image).name == GUI and marker.is_file():
-        check(marker.read_bytes() == encoded(VISUAL_OVERRIDE), 'Different DX12 diagnostic')
-        return env | VISUAL_OVERRIDE
+        return env | visual_override(marker)
     return env
 
 
@@ -635,7 +646,7 @@ def main():
     report = dict(sourceRevision=job['sourceRevision'], packageSha256=job['packageSha256'], sha256=pair,
                   standardUser=True, architecture=platform.machine(), cleanupConfirmed=False)
     if (HERE / VISUAL_MARKER).is_file():
-        report['diagnostic'] = VISUAL_OVERRIDE
+        report['diagnostic'] = visual_override(HERE / VISUAL_MARKER)
     try:
         measure(args.editor, work, report)
     except Exception as error:

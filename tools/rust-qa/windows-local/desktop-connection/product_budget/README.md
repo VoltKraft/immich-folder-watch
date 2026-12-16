@@ -88,6 +88,13 @@ commands unchanged. The result carries the requested override in
 `diagnostic`. The PE hashes and measured limits still come from the normal
 comparison. Keep the unmodified run alongside it.
 
+To isolate the wait before acquiring another swapchain image, use a second
+fresh guest with `IFW_QA_DX12_VISUAL=dont-wait`. This retains the Visual
+setting and adds `WGPU_DX12_USE_FRAME_LATENCY_WAITABLE_OBJECT=DontWait`.
+The two variants have distinct marker hashes. Compare their first successful
+Present after Open as well as all eleven measurements. The second setting
+does not guarantee a nonblocking Present.
+
 The host checks the marker, replays the clocks and samples and rejects a
 diagnostic run for qualification even if every metric passes. Check the
 diagnostic message after normal shutdown. The idle trace records successful

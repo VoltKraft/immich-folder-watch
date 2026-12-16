@@ -21,6 +21,8 @@ passed on their first attempt. The [large Linux import and readback](#linux-impo
 [signed returns and 11 Xwayland limits](#linux-signed-desktop-and-installed-performance-at-586c6c36),
 [513 Windows album folders](#windows-large-album-directories-at-586c6c36)
 and [disconnected Windows source](#windows-disconnected-source-at-586c6c36) passed.
+The [separate Visual diagnostic](#dx12-visual-diagnostic-at-586c6c36)
+still missed the scan reopen limit and cannot qualify the package.
 Both native x64 reviews, [CodeQL on both targets](#codeql-job-status-at-586c6c36-and-9bf06624)
 and license conclusions remain open.
 
@@ -19355,6 +19357,36 @@ No Windows guest ran during this comparison.
 | `gnome-budget/probe-smoke-01/evidence.sha256` | `ec86b23241ee8b615616a3b260078089ca04858f294ddc45f3660cb7ad10da5e` |
 | `gnome-budget/probe-pair-01/evidence.sha256` | `bbfacee2d26f40736785664a902b27af3974b33dd568f9d08ebeba39ec2f89f9` |
 | `gnome-budget/probe-pair-01/result.json` | `61876d7f29a9ef934f12a6eb09e3ffac020c402e3d4160a9db0aa4e7cc9c65e9` |
+
+### DX12 Visual diagnostic at 586c6c36
+
+The [separate Windows diagnostic](../tools/rust-qa/windows-local/desktop-connection/product_budget/README.md#diagnose-dx12-presentation-latency)
+requested `Visual` for the packaged Rust editor on a fresh 3,072 MiB
+guest. The host matched the diagnostic marker and the application hashes,
+replayed all 12 launches and rejected the run for qualification as intended.
+Shutdown, seed ejection and removal of the encrypted scratch disk and
+key succeeded. The [ordinary result](#windows-performance-at-586c6c36)
+remains eight of eleven.
+
+Ten measurements fit this guest's WPF limits. Idle close and reopen took
+22.023 and 32.348 ms at p95. Scan close took 35.711 ms against 36.436 ms,
+and scan reopen still took 32.604 ms against 29.821 ms. The two guests'
+WPF limits differ. The median time from Open to the first recorded DXGI
+Present across 24 timed idle reopens was 32.7 ms compared with 33.4 ms
+in the ordinary run. These events cannot establish which swapchain the
+driver used. The file traces do not measure presentation during scans.
+
+The follow-up observer also accepts a second, separately hashed diagnostic
+request to omit the wait before acquiring another swapchain image.
+Both variants remain ineligible for qualification. All 21 budget tests
+passed, and the original Visual result still replayed as a diagnostic.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-budget-02/inputs.json` | `bceabc3467ba4bdc6f74e53304e4d8922872055c1a9dd113041575193258dc51` |
+| `win-budget-02/native-com1-result.json` | `8948c2c60033321a9cb0cacf18a1cc724ca2fea327e4b6488c4e136b4c71b130` |
+| `win-budget-02/installation.json` | `8e09c90df1ccef6e221b2191ec74077782ebbd84e32c180b96ffca7597e640df` |
+| `qa-dx12-dotnet-02/product_budget.log` | `04f6ebc1e89952914470a4c2968d0bf809c3d57efc0b52fe58048abcfd23f0eb` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
