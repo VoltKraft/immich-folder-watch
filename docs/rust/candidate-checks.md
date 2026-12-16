@@ -48,7 +48,14 @@ and [loss of the server response](../status.md#windows-power-loss-after-server-a
 The [return from Settings](../status.md#preparing-a-wpf-return-from-settings-at-f6ca516c),
 [contrast and cancellation](../status.md#windows-contrast-and-cancellation-at-f6ca516c)
 and [WPF and Rust in separate sessions](../status.md#wpf-and-rust-in-separate-windows-sessions-at-f6ca516c)
-passed. Check the retired service profile and interrupted SQLite writes.
+passed. The [interrupted SQLite writes](../status.md#interrupted-sqlite-writes-and-low-space-on-windows-at-f6ca516c),
+[first profile](../status.md#interrupted-first-windows-profile-at-f6ca516c),
+[batch timing](../status.md#windows-upload-batch-timing-at-f6ca516c),
+[interrupted album recovery](../status.md#interrupted-album-recovery-and-sqlite-replay-on-windows-at-f6ca516c)
+and [membership change while closed](../status.md#windows-album-membership-while-closed-at-f6ca516c)
+passed. The [disconnected drive](../status.md#watcher-exited-with-a-disconnected-windows-drive-at-f6ca516c)
+stopped the watcher in all four attempts. Repeat that test first on
+the corrected packages. Check the retired service profile.
 Use the [fresh encrypted guest](../../tools/rust-qa/windows-local/desktop-connection/powercut/README.md) for new power loss tests.
 
 Keep [`58d54666`](candidate-artifacts.md#retry-after-a-locked-checkpoint-at-58d54666)

@@ -50,7 +50,14 @@ and [loss of the server response](#windows-power-loss-after-server-acceptance-at
 The [return from Settings](#preparing-a-wpf-return-from-settings-at-f6ca516c),
 [contrast and cancellation](#windows-contrast-and-cancellation-at-f6ca516c)
 and [WPF and Rust in separate sessions](#wpf-and-rust-in-separate-windows-sessions-at-f6ca516c)
-passed. Check the retired service profile and interrupted SQLite writes.
+passed. The [interrupted SQLite writes](#interrupted-sqlite-writes-and-low-space-on-windows-at-f6ca516c),
+[first profile](#interrupted-first-windows-profile-at-f6ca516c),
+[batch timing](#windows-upload-batch-timing-at-f6ca516c),
+[interrupted album recovery](#interrupted-album-recovery-and-sqlite-replay-on-windows-at-f6ca516c)
+and [membership change while closed](#windows-album-membership-while-closed-at-f6ca516c)
+passed. The [disconnected drive](#watcher-exited-with-a-disconnected-windows-drive-at-f6ca516c)
+stopped the watcher in all four attempts. Repeat that test first on
+the corrected packages. Check the retired service profile.
 Continue Windows handover, offline reconstruction and resource checks.
 [Two signed repeats](#final-signed-permission-check-at-58d54666) identified
 the previously unexplained POST as an empty permission check in each repeat.
@@ -16870,6 +16877,150 @@ the scratch area and encrypted disk and destroyed the key.
 | `win-rdp-01/installation.json` | `a4f8eeef2474079ec2d83a0e051ba3c24b2e398d4c9ae149fe90117250c7de98` |
 | `win-rdp-01/native-com1-result.json` | `5dfa6b26ceaff29468a0bb166dd96e9410f97943ef09a67076a202c11029a7ee` |
 | `win-rdp-01/verified.json` | `be5c10d370718ce830f9ca200a30d48491537e95117d3476ef795bcf2349bada` |
+
+### Interrupted SQLite writes and low space on Windows at f6ca516c
+
+A fresh encrypted 3072 MiB Windows Server 2025 x64 guest passed the
+[interrupted write and space comparison](../tools/rust-qa/windows-local/desktop-connection/README.md#recover-the-imported-database-after-a-write-is-interrupted).
+The host rechecked the handover and the original guest report.
+Four archived insert and replace cases across both case modes and a
+fresh interrupted NTFS database with modified main pages were compared
+with the SQLite reference. The archived worker was `05fbacc`.
+
+For the separate low-space test the `1b217e4` control and the candidate
+each had 131,072 bytes available on the private NTFS volume. Both
+attempts at recovery with insufficient space failed. After freeing
+space in the candidate profile the worker uploaded one original.
+The next restart preserved the transfer time without another upload.
+Normal shutdown after 940.3 s, scratch removal and disposal of the
+encrypted disk and key passed.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-hot-01/installation.json` | `8385f7d118d2e15049bc2de5b87fd022dea962276eadba072be75114fdea27ea` |
+| `win-hot-01/native-com1-result.json` | `3ed9e7a4af2b6ae5fb4d4e69cbfbef0cc5d2fb8d12df41f4f918ca1c2fad451c` |
+| `win-hot-01/verified.json` | `486eb9e7de3b86583d65cf8958881ee273558a045595224d0572c7c2c78e22b7` |
+
+### Interrupted first Windows profile at f6ca516c
+
+The [first profile comparison](../tools/rust-qa/windows-local/desktop-connection/README.md#interrupted-creation-of-a-fresh-ntfs-profile)
+passed in another encrypted 3072 MiB Windows Server 2025 x64 guest.
+Two ordinary starts opened the same unused default profile. The
+separate NTFS volume had 24,576 bytes free for each first start.
+The unfinished profile from `86e5544` was preserved through both
+refusals. After freeing space the candidate's interrupted profile opened
+in two editor sessions. The resumed worker uploaded one original.
+The next scan reported one unchanged file and zero further uploads.
+
+The host verified the complete WPF handover, first-start evidence and
+native package digests. Normal shutdown after 847.8 s, scratch removal
+and disposal of the encrypted disk and key passed.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-first-01/installation.json` | `e81e9a2765fdc1ca79ee9a3dcc27877b06a6f420a4295e3b0c8b8e79a9322596` |
+| `win-first-01/native-com1-result.json` | `3545b76af0286ef1112e281cd6551a0f3fda67404e424148603d35846e369cc1` |
+| `win-first-01/verified.json` | `b6c20e655c8673c3e0e220f6b437ef062289d8ec4c61f7a10193b8ad6a83b5fb` |
+
+### Windows upload batch timing at f6ca516c
+
+The [batch comparison](../tools/rust-qa/windows-local/desktop-connection/README.md#upload-interval-and-batch-size-on-windows-x64)
+passed in another encrypted Windows Server 2025 x64 guest with 3072 MiB.
+The interval was 16 seconds and the full batch held three photos.
+The first two columns below measure from arrival. The third measures
+from the full batch. All four observers retained five rows after restart.
+
+| Program | First single photo (s) | Full batch (s) | Next single photo (s) |
+| --- | ---: | ---: | ---: |
+| Archived `0b2bb7c` worker | 0.995 | 1.178 | 0.970 |
+| Candidate worker | 16.050 | 1.094 | 16.033 |
+| Candidate editor | 14.963 | 1.125 | 16.052 |
+| Installed WPF | 16.011 | 0.952 | 16.943 |
+
+The manual scans took 0.910 s in the candidate worker and 0.883 s in
+the editor. Host verification of the full guided handover and the
+native batch report passed. The guest shut down normally after
+1018.8 s. The supervisor removed the scratch area and encrypted disk
+and destroyed the key.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-batch-01/installation.json` | `de835146fe3c46bf162db57b3159f6e951ed9e39783759affeeb3243a0dbd38b` |
+| `win-batch-01/native-com1-result.json` | `56d62db23a6888e49623536916b26a54f0956063edbbbc88d9eabd1f5bbef10c` |
+| `win-batch-01/verified.json` | `e3e0b6156fac1c982a78bd9d1622ba91dba8d1f51bffc51267ffd73ecb0a4162` |
+
+### Interrupted album recovery and SQLite replay on Windows at f6ca516c
+
+A separate 3072 MiB Windows Server 2025 x64 guest passed the
+[interruption comparison](../tools/rust-qa/windows-local/desktop-connection/README.md#interrupt-a-local-album-recovery)
+with the WPF handover. The host rechecked the original COM1 bytes
+and the exact paired desktop digest. The five cases included stops
+before and after the move, the `5ec834d` control and both upgrade
+paths. At the stop after the move the intent was still present and
+the database and rollback journal were retained. Two starts had zero
+uploads, downloads or failures. The completed commit control checked
+two starts each on the original and a copy. The occupied recovery
+directory comparison also passed in the same watcher.
+
+The [archived journal comparison](../tools/rust-qa/windows-local/desktop-connection/README.md#replay-the-interrupted-windows-sqlite-commit)
+preserved the recorded database and journal. The `7de7cdf` worker
+refused both starts. With the candidate, the recovered and completed
+profiles each recorded upload counts of 0, 0, 1 and 0 across four starts.
+The temporary profiles were removed. Normal shutdown after 956.6 s
+and removal of the scratch directory, encrypted guest disk and key passed.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-membership-01/installation.json` | `7431376aa326cdd1ca2fbc9d4371c2249a1b377429f18d4cf5ffa463cf2ff5fb` |
+| `win-membership-01/native-com1-result.json` | `0865a17cb4374faa96381d1f28070caf5817f467ec84f5fe3fd8e8e99efbce17` |
+| `win-membership-01/verified.json` | `8da9141f7d6eae50933cf06e2a250085eac3a7a4863864a84ca40e49546f2046` |
+| `win-membership-01/native-com1-membership.json` | `b6283b4f28e99f7cced268a2037df8afbe832e0592edaada533282dad95bb53c` |
+| `win-membership-01/membership-trace-1.json` | `52e37cbbc7c7cd4159151edf1ec287a301fff7da439537cae9b24aaecbae5998` |
+
+### Windows album membership while closed at f6ca516c
+
+The [offline membership comparison](../tools/rust-qa/windows-local/desktop-connection/README.md#album-membership-changed-while-windows-was-offline)
+passed in another encrypted 3072 MiB Windows Server 2025 x64 guest.
+The desktop closed before the album changed. Reopening confirmed
+the recovery file, surviving mapping and Overview without a remote
+mutation. In the 257-file cold start the recovered file kept its
+NTFS identity and the other 256 originals remained unchanged. The
+remote asset remained active. Both desktop and worker results matched
+the original COM1 report. Temporary profiles were removed. Normal
+shutdown after 839.8 s, scratch removal and disposal of the encrypted
+disk and key passed.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-cold-01/installation.json` | `65d8e8aed8b2580c939d2941b53aae6bdd3bf46a30757f7544d8e0f330df0ace` |
+| `win-cold-01/native-com1-result.json` | `0fd190f4187840dd2e08b9b692c21f72d60af572a2a1cf1d3cc74b5f88ad7595` |
+| `win-cold-01/result.json` | `84a4b5a734e490874f3cab2db9393d22d78935116eb78445d08580a0b6aa6856` |
+
+### Watcher exited with a disconnected Windows drive at f6ca516c
+
+Four attempts on the same fresh, encrypted 3072 MiB Windows x64 guest
+failed the saved connection trial. NTFS refused the live source rename
+with error 32. Removing only its private SUBST drive made the source
+unreachable. The saved API checks still distinguished HTTP 200 from 401.
+The original watch process exited with status 1 and no successor.
+The editor reported that it could not resolve the configured directory.
+The later observer discs added diagnostics without changing the product.
+The supervisor recorded failure and removal of the scratch directory,
+encrypted disk and key. It did not confirm a normal guest shutdown.
+
+The repeated profile check requires an existing ancestor for each
+configured directory. With the drive letter absent, that check terminates
+the watcher before a retry. Keep startup and import checks strict. Test
+the next build with a second inbox on another drive and a replacement
+root before restoring the original. Require the same watcher and verify
+the original transfer after recovery.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-offline-01/installation.json` | `4ea7ea65be780c94c3d0c5cb84cd0304831e857d9fa787e68af900ddcaf586aa` |
+| `win-offline-01/observer-failure-1.json` | `a2435528a8e1e5f023b439f30824d962b9fd4b5c1d96c16cbdfe4e99a7362a76` |
+| `win-offline-01/observer-failure-2.json` | `1470de0320c02fbcd654daf1b95a6cb280c11ec1bb9812bac1d8cc1c873da9bb` |
+| `win-offline-01/observer-failure-3.json` | `d0443cb3aead9b0c39ee4ac6d366062367346d2643472a367f7c24e61e78db12` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
