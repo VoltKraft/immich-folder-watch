@@ -13,7 +13,10 @@ Both [large NTFS imports and active history](../status.md#windows-large-imports-
 and [45 GNOME cases](../status.md#gnome-desktop-and-menu-at-bc7b7918) passed.
 The [second WPF import and filtered NTFS mirror](../status.md#second-wpf-import-and-large-filtered-ntfs-mirror-at-bc7b7918),
 [106 Linux worker comparisons and 18 of 19 installed Flatpak cases](../status.md#linux-worker-and-installed-flatpak-checks-at-bc7b7918)
-passed. Live menu refresh, both x64 reviews, both CodeQL jobs and license conclusions remain open.
+passed. The [live GNOME menu repeat](../status.md#live-gnome-menu-and-desktop-returns-at-bc7b7918)
+completed case 19. All [11 Immich worker cases and both signed returns](../status.md#linux-worker-transfers-and-signed-returns-at-bc7b7918)
+and the [reconstruction readback](../status.md#independent-reconstruction-readback-at-bc7b7918)
+passed. Both x64 reviews, both CodeQL jobs and license conclusions remain open.
 
 The [four packages at `586c6c36`](../status.md#windows-retained-activation-packages-at-586c6c36)
 and [752 Linux tests](../status.md#isolated-rust-tests-at-586c6c36) passed.

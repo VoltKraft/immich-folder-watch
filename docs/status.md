@@ -15,7 +15,10 @@ Both [large NTFS imports and active history](#windows-large-imports-and-active-n
 and [45 GNOME cases](#gnome-desktop-and-menu-at-bc7b7918) passed.
 The [second WPF import and filtered NTFS mirror](#second-wpf-import-and-large-filtered-ntfs-mirror-at-bc7b7918),
 [106 Linux worker comparisons and 18 of 19 installed Flatpak cases](#linux-worker-and-installed-flatpak-checks-at-bc7b7918)
-passed. Live menu refresh, both x64 reviews, both CodeQL jobs and license conclusions remain open.
+passed. The [live GNOME menu repeat](#live-gnome-menu-and-desktop-returns-at-bc7b7918)
+completed case 19. All [11 Immich worker cases and both signed returns](#linux-worker-transfers-and-signed-returns-at-bc7b7918)
+and the [reconstruction readback](#independent-reconstruction-readback-at-bc7b7918)
+passed. Both x64 reviews, both CodeQL jobs and license conclusions remain open.
 
 The [four packages at `586c6c36`](#windows-retained-activation-packages-at-586c6c36)
 and [752 Linux tests](#isolated-rust-tests-at-586c6c36) passed.
@@ -19857,6 +19860,86 @@ their manifests.
 | `flatpak-19-01/cleanup.json` | `0dffa311e560773ade5521a0049d27740f3670e9102422491e1426675f15d892` |
 | `flatpak-19-01/summary.json` | `7bf22e633afa9258b5995112607dc4be7ded70f01504b52a6f15020cee42f142` |
 | `flatpak-menu-repair-02/result.json` | `b6963fa3013de8101c3af90fa7fe25b423c186248dfbb2fc86bedf3c279214a1` |
+
+### Linux worker transfers and signed returns at bc7b7918
+
+All 11 isolated Immich 3.4.2 worker cases passed without retries in
+641.522 seconds of test time. They covered duplicate names and album
+titles, removal from a large album, a missing album, mixed modes,
+overlapping uploads, removal of a source, Unicode filters, the download
+reserve, accepted uploads and the transfer suite. All 11 private
+projects were removed, including their containers, networks and volumes.
+
+The signed 3.0.4 client and the private Rust updates ran in isolated
+X11 sessions. Both trials separately verified the shipping signature.
+Only the private test origin signed the Rust builds. The host helper at
+`dacaa2b7` used 108 verified compiler packages. The direct transition to
+`bc7b7918` and return passed with six signed and two Rust starts and
+three uploads. The second trial went through `586c6c36` and interrupted
+the update after installation of the new OSTree commit. It recovered
+all four mappings with six signed and four Rust starts and four uploads.
+Each trial refused seven invalid inputs. A running owner blocked handover.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `real-worker-all-01.sha256` | `129994aa527563b7a3f77fef6deaeadbf49066c33a97742e03da8e97f5ec568f` |
+| `real-worker-01/verification.json` | `52a430bed43073616a7ca6bc7152d9eec437693ff544f0eb3cb2f3065c265dcf` |
+| `signed-worker-checks-01/summary.json` | `eaa74ca1cb969aaadd135ac2f18a2e9e52ff92714e2f0c0a6a698fb98136f7da` |
+| `signed-worker-checks-01/evidence.sha256` | `c47b3931717792b535a674f77bc493a67d8120faa236638b19dea7ed9b0882c7` |
+| `signed-direct-01/result.json` | `d934fdc7694ead5801f6769cf95c15e1534109caadee23882d5e40382804f0d8` |
+| `signed-second-01/result.json` | `f911856321b1f95fabed14bfa5ded746564ce61577684dbc4249337ca4878f1a` |
+| `host-helper-01/immich-folder-watch-flatpak-upgrade` | `3279f45e70adee9ea84797f2edcb76b3e1204f8606c481bab53fbd63cdf451cd` |
+
+### Live GNOME menu and desktop returns at bc7b7918
+
+After the host could register 32 separate test watches, the same private
+menu trial passed on GNOME Shell 51.2. The third live input was identical
+to the first input. The observer recorded error 0 and verified live grid
+refresh on installation, repair and removal. This completes the 19th
+installed case. Both earlier host timeouts and the fresh Shell comparison
+remain recorded. The [isolated guest](../tools/rust-qa/prototype/flatpak/menu-guest/README.md)
+and GDM preflights are separate from this host result.
+
+Six desktop return cases and two writer reentry trials passed across 18
+signed 3.0.4 sessions, including the portable and installed switches,
+same-profile return, guided second import, export and writable return.
+Both reentry tests confirmed watches before, during and after the writer
+lock. This series preceded the separate signed snapshot check.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `flatpak-menu-repair-03/inputs.json` | `cc5c8eee059b59d09da2bab17a72aa97dcecde3e2adbf35a49a3d356832742e4` |
+| `flatpak-menu-repair-03/result.json` | `8d6ffd616500c48c3ccdc8aa9674ae0ccfbfabfd2524efa1006c834bfd4f718c` |
+| `desktop-returns-01/shipping-returns-01.sha256` | `344bcaaefc3b076a1b0886368eb76d7f84f2df9093b1e2ad2a7e859eafe51fad` |
+| `desktop-returns-01/evidence.sha256` | `408c52426f0368f7c89a0af10ca9bc39dd28923f2112822505fab1034547408b` |
+| `signed-writer-01/signed-writer.sha256` | `33163382750db3664c3de8b29601b49edb4d85d69c574cfd6eb10842d2d192cb` |
+| `signed-writer-01/evidence.sha256` | `e892dd8de510c0c13c7fa902f32b9567663bff8631f21b7cc7c144dcd111ca1b` |
+
+### Independent reconstruction readback at bc7b7918
+
+All four reports from the [three hosted comparisons](#desktop-performance-at-bc7b7918)
+matched their Actions archive hashes. The local comparison checked all
+six Linux manifest entries against the original inputs and package files.
+The reconstructed portable archive, Flatpak receipt and bundle matched
+SHA-256 `0655df460bd463d30a4426487d81af2cb21d6233bc97a309bc27d785fd6c2b4c`,
+`4995a48b062c7880dadcc7ece278826844e58f95347ef6420580d6874bd2de76`
+and `2f89b3109654f71ab628b5cb7e1a855cc714b404fd38d339410fd1f39a6f7095`
+respectively. Both linked Linux programs matched the portable images.
+The [SQLite and ring comparison](../tools/rust-qa/prototype/offline/native-provenance.md)
+and [regeneration of 12 assembly outputs](../tools/rust-qa/prototype/offline/assembly-regeneration.md)
+passed with 11 and seven observer tests respectively. The two Windows
+hosted link archives matched their original executable and compiler
+receipt bytes. Local disconnected Windows builds are assessed separately.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `hosted-comparisons-01/replay.zip` | `c535625c5e81f02022b2a578437c107c53a24348c4a8b0091d29866caebaa6c4` |
+| `hosted-comparisons-01/objects.zip` | `d7c467724af77b3f84b39551c40c0396a0cbbdaca951d6c2b72748b37f614785` |
+| `hosted-comparisons-01/desktop.zip` | `94d4cb36abbf8298b5771fa9050b7dbc3d47d81d045a770058b785f5cb3ac2f2` |
+| `hosted-comparisons-01/worker.zip` | `57c80883feaa8dc5ea8befd4160b24370ed1ec88ba096fc49bb8a4463c2f73e3` |
+| `hosted-comparisons-01/readback.json` | `9c8f6b89036722d59e68d87f56436f664d6a1996fd0d197f67886fa3942825e1` |
+| `hosted-comparisons-01/native_provenance.json` | `515b8a70e39135cb49fb264576d1152d342df1afcf05d036c6987cce235c1f41` |
+| `hosted-comparisons-01/assembly_regeneration.json` | `065885d37143fac0f06c86446b90648a50aa01a337f5e05b574cfeba7875cb9a` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
