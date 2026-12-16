@@ -36,7 +36,10 @@ Both experimental ARM64 builds and the [independent runtime review](../status.md
 passed. The [Linux interruption tests](../status.md#linux-interruption-and-retry-controls-at-ebfbe9f5),
 [first desktop and Flatpak checks](../status.md#first-13-gnome-and-18-flatpak-checks-at-ebfbe9f5)
 and [inventory and offline media checks](../status.md#source-inventories-and-offline-media-at-ebfbe9f5)
-passed. Continue native x64 checks and the Windows offline builds.
+passed. The [populated .NET return](../status.md#returning-320000-historical-mappings-to-net-at-ebfbe9f5)
+and [Job Notebook on GNOME](../status.md#job-notebook-on-gnome-at-ebfbe9f5)
+passed. Repeat the [interrupted Windows NTFS run](../status.md#first-windows-ntfs-run-at-ebfbe9f5)
+with the same inputs and a fresh guest.
 
 The [four packages at `83b43f00`](candidate-artifacts.md#disconnected-windows-drives-at-83b43f00)
 passed the [build and archive checks](../status.md#four-private-packages-at-83b43f00).

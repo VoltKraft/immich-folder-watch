@@ -9,7 +9,10 @@ passed for `ebfbe9f5`. The [Linux interruption comparisons](#linux-interruption-
 [first 13 GNOME and 18 Flatpak results](#first-13-gnome-and-18-flatpak-checks-at-ebfbe9f5),
 [independent runtime review](#independent-runtime-review-at-ebfbe9f5)
 and [source and media checks](#source-inventories-and-offline-media-at-ebfbe9f5)
-passed. Continue the native Windows tests and offline builds.
+passed. The [populated return](#returning-320000-historical-mappings-to-net-at-ebfbe9f5)
+and [GNOME consumer trials](#job-notebook-on-gnome-at-ebfbe9f5) passed.
+The [first NTFS run](#first-windows-ntfs-run-at-ebfbe9f5) stopped at
+the host memory reserve. Repeat it with the same package and limits.
 The [service migration and 106 worker comparisons](#service-migration-and-106-worker-comparisons-at-83b43f00)
 and [additional
 GNOME and changed donor cases](#further-gnome-and-import-checks-at-83b43f00)
@@ -17710,7 +17713,8 @@ the hot journal and both exports. The first seal and standalone query
 of the older hot journal helper matched the required behavior.
 
 The two .NET returns used a large database with a single mapping.
-Verify the return with all 320,000 historical mappings separately.
+The [populated return](#returning-320000-historical-mappings-to-net-at-ebfbe9f5)
+subsequently covered all 320,000 historical mappings.
 The interruption tests used synthetic reservations. The large WAL
 cases do not establish native power-loss recovery. RI-AC03 still
 requires the Windows checks.
@@ -17744,6 +17748,67 @@ passed. The offline Windows compiler and MSI trials remain separate.
 | `replay-01/native-provenance-01/summary.json` | `f1e4b82c53ef3877ac65c1e2d803c2b9c69e7ee4dcd7682232cdbf8375dfa369` |
 | `replay-01/assembly-01/assembly_regeneration.json` | `095809c1fe8cd9e29c86bc86b6b7e75c5a251cb18d6bb2158381d0743efebd90` |
 | `replay-01/windows-reference-01/windows-images.json` | `058f0220812a83c722b6a1991d9615f3c5e156d0bbeef55a884f0d13d41af487` |
+
+### First Windows NTFS run at ebfbe9f5
+
+The first 4,096 MiB local x64 guest used an encrypted disposable disk
+and no network. The buffered and direct reads of the pinned Windows
+Server 2025 ISO matched. The standard NTFS account reached the desktop
+after 960.4 seconds with the preparation disc removed. The independent
+host reserve monitor stopped the guest during the trial with 5,131,681,792
+bytes available, below 4.8 GiB. The supervisor recorded 2,007.7 seconds,
+removed the disk and scratch directory and destroyed the key. There was
+no normal shutdown or completed NTFS result. Retain the failed attempt
+and start a new guest with the same package and limits.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-ntfs-01/inputs.json` | `afc5909f1be7a0cf314af5e884eca3b87c8624d6cd97d6889406e1331281a431` |
+| `win-ntfs-01/desktop-ready.json` | `f25d1019331b9cff5aa3c0aff04059c5efcb808f33d921131feb33e04ed7cc83` |
+| `win-ntfs-01/resource-watcher-stop.json` | `d5d63f5a3f37803fcbd3f49ccd60290ccdfe7dce1f5d0f9f3fa0d505d4687214` |
+| `win-ntfs-01/installation.json` | `32274b7fd3a5f83ed7510716a6d690270a7bddb956304ed3b339be991c966c88` |
+
+### Returning 320000 historical mappings to .NET at ebfbe9f5
+
+The [populated return](../tools/rust-qa/prototype/shipping-handover/large_populated_return.md)
+extends the earlier single-mapping comparison. The Linux x64 package
+imported 320,000 retired account mappings and a committed WAL. It
+uploaded one replacement on row 320001. A restart reported one unchanged
+file and zero uploads. The worker exported a 282,521,600-byte database
+with the saved settings. The live state, exported state and both
+disposable readback copies matched the independent historical digest,
+including every row ID. Both sealed generations, original donor files
+and file identities survived.
+
+The shipping .NET 10.0.12 reader checked 40 batches of 8,000 individual
+historical lookups. The active source list, repairs, point lookup
+and both account clocks matched. All four observer tests and the 236
+input hashes passed. The run reached the 1,490 MiB memory limit with
+no swap or out-of-memory event. This covers readback of a retired account.
+The active list had one mapping. A writable desktop return and native
+Windows migration are separate trials.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `large-populated-return-02/report.json` | `961119b719c340b3ae459312bf9035c70eb63882093f14529f14e0949c2fa563` |
+| `large-populated-return-02/evidence.sha256` | `ffca4213cbdb4993974fd06152dd2c368fd7f11b6d9bfbed627cdc7d6832cb33` |
+| `large-populated-return-02/inputs.json` | `0c3a9e3961de902974fd1b9874c77eca17418358e3ad6dc09486fc5ed576b053` |
+| `large-populated-return-02/memory.log` | `836d6bf1845858f9adaa89fd3ff98a2cce4d929f218953b15a1f65e7a1d498b1` |
+
+### Job Notebook on GNOME at ebfbe9f5
+
+The [separate consumer](../tools/rust-qa/desktop-consumer/README.md)
+passed one standalone trial and two trials alongside the packaged
+editor on GNOME Shell 51.2 Wayland. Both paired runs completed a second
+hidden job. The consumers retained separate owners and the original
+Immich process continued. All twelve screenshots and 89 evidence hashes
+were checked. The corresponding Windows x64 runtime comparison remains
+open for this revision.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `consumer-97-01/summary.json` | `65c970ccc7668f03e952b04a9b29676414bd7433534c9ac47447ccef227a24de` |
+| `consumer-97-01/evidence.sha256` | `b5cbd7f778fe858c1e2c14748b590d13b4d7bf4c729031bc84afc6f47a147423` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
