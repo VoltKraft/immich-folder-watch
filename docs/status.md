@@ -5,7 +5,8 @@
 The [four packages at `eb9e9adb`](#windows-scan-rendering-packages-at-eb9e9adb),
 [748 Rust tests](#isolated-rust-and-windows-observer-tests-at-eb9e9adb)
 and [GNOME menu checks](#flatpak-menu-refresh-at-eb9e9adb) passed.
-Repeat the Windows performance comparison in the local x64 guest.
+The [Windows comparison](#windows-performance-at-eb9e9adb) passed nine
+limits and exceeded both scan limits. Rebuild and check software rendering.
 Both native x64 reviews, Linux CodeQL and license conclusions remain open.
 
 The [four builds at `3c272064`](#windows-tray-activation-packages-at-3c272064)
@@ -18655,6 +18656,53 @@ and 95 Python cases. The external hyper-util warning remains.
 | `flatpak-menu-cold-01/inputs.json` | `b229f51442823e2c6d3731e9bb2276bec2e4615a52915a89748eee611485d28a` |
 | `flatpak-menu-cold-01/result.json` | `b00466b69f044ebaf81b1aa8eab7d5c5dcb3e8053f16a557ea3de6de298358cf` |
 | `helper-pins-01/evidence.sha256` | `440e84af7d989b12d75f4d6f6b46c1e7cdd9e87f38fd976977e9a282569a4caa` |
+
+### Windows performance at eb9e9adb
+
+The local Windows x64 comparison completed three WPF and three Rust
+trials for each workload. The 3072 MiB offline guest used a new
+encrypted NTFS disk and a standard account. Host replay confirmed all
+eleven measurements. Nine passed. The two failures concern closing and
+reopening the editor during a scan. The supervisor correctly rejected
+the result. The guest acknowledged shutdown and removed its provisioning
+medium. The supervisor removed the disk, key and scratch area. The full
+run took 1,873.5 seconds.
+
+| Windows x64 metric | Rust | Limit | Result |
+| --- | ---: | ---: | --- |
+| Startup in ms | 338.117 | 1903.948 | Pass |
+| Visible CPU as a percentage of one core | 0.103 | 5.551 | Pass |
+| Hidden CPU as a percentage of one core | 0.310 | 5.550 | Pass |
+| Visible working set in MiB | 77.340 | 141.656 | Pass |
+| Hidden working set in MiB | 75.121 | 138.721 | Pass |
+| Visible presentations per second | 0 | 0.133 | Pass |
+| Hidden presentations per second | 0 | 0.067 | Pass |
+| Idle close, p95 in ms | 29.267 | 36.395 | Pass |
+| Idle reopen, p95 in ms | 33.937 | 38.299 | Pass |
+| Scan close, p95 in ms | 43.910 | 39.709 | Fail |
+| Scan reopen, p95 in ms | 62.286 | 33.386 | Fail |
+
+The [Linux reconstruction](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49765996168),
+[Linux native objects](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49765996336)
+and [Windows reference link](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49765995994)
+passed for these packages. The independent Windows guest rebuild remains open.
+
+The next editor returns to the original DX12 surface configuration.
+On software adapters it combines consecutive repaint requests within a
+30 Hz frame interval. It draws immediately after an exposure, brings
+a pending frame forward for input and cancels it on Close. Tests cover
+earlier event deadlines, cancellation and repeated requests. Windows
+and Linux x64 desktop Clippy and 121 Linux desktop tests passed. Repeat
+the unchanged comparison with the packaged editor.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-budget-01/inputs.json` | `be2eadef40c333edd0293909703417326f853ce41b5163e3edfba8aec6835692` |
+| `win-budget-01/installation.json` | `8e7277528fbdbab893121e153c0dd5c4439f47e3b284cb326cc5e8e96f3b0930` |
+| `win-budget-01/native-com1-result.json` | `57ea96a28c4cddca0e862f6751854e2c8b1dc047244b48d5297bc3c6c7e1fd0d` |
+| `graphics-101/linux-clippy.log` | `a5d2ff2402a3aa951a06d447fbd6f199198a1633c738f7a2c937f406b6dd8596` |
+| `graphics-101/windows-clippy.log` | `8bf48d3aa61b9bb1dc4b32d72330e637b26020c289629b4285b998a0d8f89fc0` |
+| `graphics-101/linux-tests.log` | `8db307faa3c26f8e66cb81ef43d1dbeb2d53ea09c85bed81e4a0f7dc28df74a4` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

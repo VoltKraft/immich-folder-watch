@@ -75,6 +75,8 @@ impl Progress {
 #[derive(Default)]
 struct Surface {
     root: Cell<Option<WindowId>>,
+    #[cfg(windows)]
+    software: Cell<bool>,
     #[cfg(any(windows, test))]
     preedit: Cell<bool>,
     window: RefCell<std::sync::Weak<winit::window::Window>>,
@@ -112,6 +114,9 @@ impl Surface {
         let Some(render) = &cc.wgpu_render_state else {
             return;
         };
+        #[cfg(windows)]
+        self.software
+            .set(render.adapter.get_info().device_type == wgpu::DeviceType::Cpu);
         let lost = Arc::clone(&self.lost);
         // A minimized or hidden HWND may not receive a paint request. Wake the
         // event loop directly. Only the failed generation observes this flag.
@@ -163,6 +168,61 @@ impl TrayExposure {
     }
 }
 
+// A software adapter competes with the event loop for CPU time. Allow
+// the first frame immediately and combine follow-up paints until the
+// next 30 Hz tick. Never sleep on the thread receiving Close and Open.
+#[cfg(any(windows, test))]
+#[derive(Default)]
+struct SoftwarePaint {
+    next: Option<Instant>,
+    pending: bool,
+}
+
+#[cfg(any(windows, test))]
+impl SoftwarePaint {
+    fn interrupt(&mut self, event: &WindowEvent) -> bool {
+        if matches!(event, WindowEvent::CloseRequested) {
+            *self = Self::default();
+        } else if matches!(
+            event,
+            WindowEvent::KeyboardInput { .. }
+                | WindowEvent::MouseInput { .. }
+                | WindowEvent::Touch(_)
+                | WindowEvent::Ime(_)
+                | WindowEvent::MouseWheel { .. }
+                | WindowEvent::ScaleFactorChanged { .. }
+                | WindowEvent::Resized(_)
+        ) {
+            return std::mem::take(self).pending;
+        }
+        false
+    }
+
+    fn defer(&mut self, now: Instant) -> bool {
+        self.pending = self.next.is_some_and(|next| now < next);
+        if !self.pending {
+            self.next = Some(now + Duration::from_secs(1) / 30);
+        }
+        self.pending
+    }
+
+    fn schedule(&mut self, now: Instant, flow: ControlFlow) -> (ControlFlow, bool) {
+        let Some(next) = self.next.filter(|_| self.pending) else {
+            return (flow, false);
+        };
+        if now >= next {
+            self.pending = false;
+            return (flow, true);
+        }
+        let flow = match flow {
+            ControlFlow::Poll => ControlFlow::Poll,
+            ControlFlow::WaitUntil(earlier) if earlier < next => flow,
+            _ => ControlFlow::WaitUntil(next),
+        };
+        (flow, false)
+    }
+}
+
 struct Handler<'a> {
     renderer: eframe::EframeWinitApplication<'a>,
     surface: &'a Surface,
@@ -171,6 +231,8 @@ struct Handler<'a> {
     activation: Option<&'a Activation>,
     #[cfg(windows)]
     exposure: TrayExposure,
+    #[cfg(windows)]
+    paint: SoftwarePaint,
     #[cfg(target_os = "linux")]
     pending_exposure: Option<WindowId>,
 }
@@ -186,7 +248,17 @@ impl Handler<'_> {
             && let Some(window) = self.surface.window.borrow().upgrade()
             && let Some(event) = self.exposure.observe(window.is_visible())
         {
+            self.paint = SoftwarePaint::default();
             self.renderer.window_event(events, window.id(), event);
+        }
+    }
+
+    #[cfg(windows)]
+    fn schedule_paint(&mut self, events: &ActiveEventLoop) {
+        let (flow, due) = self.paint.schedule(Instant::now(), events.control_flow());
+        events.set_control_flow(flow);
+        if due && let Some(window) = self.surface.window.borrow().upgrade() {
+            window.request_redraw();
         }
     }
 
@@ -279,6 +351,23 @@ impl ApplicationHandler<UserEvent> for Handler<'_> {
         }
         let painted =
             matches!(event, WindowEvent::RedrawRequested) && self.surface.root.get() == Some(id);
+        #[cfg(windows)]
+        if self.activation.is_some()
+            && self.surface.software.get()
+            && !self.surface.lost()
+            && self.surface.root.get() == Some(id)
+            && self.exposure.visible == Some(true)
+        {
+            if painted && self.paint.defer(Instant::now()) {
+                self.schedule_paint(events);
+                return;
+            }
+            if self.paint.interrupt(&event)
+                && let Some(window) = self.surface.window.borrow().upgrade()
+            {
+                window.request_redraw();
+            }
+        }
         if self.surface.root.get() == Some(id)
             && matches!(
                 event,
@@ -323,6 +412,8 @@ impl ApplicationHandler<UserEvent> for Handler<'_> {
     }
     fn about_to_wait(&mut self, events: &ActiveEventLoop) {
         self.dispatch(events, |r| r.about_to_wait(events));
+        #[cfg(windows)]
+        self.schedule_paint(events);
     }
     fn suspended(&mut self, events: &ActiveEventLoop) {
         self.dispatch(events, |r| r.suspended(events));
@@ -422,6 +513,8 @@ impl Windows {
                 activation,
                 #[cfg(windows)]
                 exposure: TrayExposure::default(),
+                #[cfg(windows)]
+                paint: SoftwarePaint::default(),
                 #[cfg(target_os = "linux")]
                 pending_exposure: None,
             })?;
@@ -449,6 +542,57 @@ impl Windows {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn close_cancels_the_follow_up_and_input_brings_it_forward() {
+        let now = Instant::now();
+        let mut paint = SoftwarePaint::default();
+        assert!(!paint.defer(now));
+        assert!(paint.defer(now));
+        assert!(!paint.interrupt(&WindowEvent::CloseRequested));
+        assert_eq!(
+            paint.schedule(now, ControlFlow::Wait),
+            (ControlFlow::Wait, false)
+        );
+        assert!(!paint.defer(now));
+        assert!(paint.defer(now));
+        let ime = WindowEvent::Ime(winit::event::Ime::Enabled);
+        assert!(paint.interrupt(&ime));
+        assert!(!paint.interrupt(&ime));
+        assert!(!paint.defer(now));
+    }
+
+    #[test]
+    fn software_repaints_share_one_deadline_without_delaying_other_events() {
+        let mut paint = SoftwarePaint::default();
+        let now = Instant::now();
+        let tick = now + Duration::from_secs(1) / 30;
+        assert!(!paint.defer(now));
+        assert_eq!(
+            paint.schedule(now, ControlFlow::Wait),
+            (ControlFlow::Wait, false)
+        );
+        for ms in [1, 9, 28] {
+            let t = now + Duration::from_millis(ms);
+            assert!(paint.defer(t));
+            assert_eq!(
+                paint.schedule(t, ControlFlow::Wait),
+                (ControlFlow::WaitUntil(tick), false)
+            );
+            for flow in [ControlFlow::Poll, ControlFlow::WaitUntil(t)] {
+                assert_eq!(paint.schedule(t, flow), (flow, false));
+            }
+        }
+        assert_eq!(
+            paint.schedule(tick, ControlFlow::Wait),
+            (ControlFlow::Wait, true)
+        );
+        assert_eq!(
+            paint.schedule(tick, ControlFlow::Wait),
+            (ControlFlow::Wait, false)
+        );
+        assert!(!paint.defer(tick));
+    }
 
     #[test]
     fn only_a_previously_visible_editor_stops_painting_until_a_real_restore() {
