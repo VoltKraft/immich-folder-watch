@@ -578,13 +578,13 @@ installed files and sandbox permissions after reimporting the bundle.
 
 Use the x64 bundle, its adjacent `build.json` and the receipt digest
 from the independently verified Actions archive. For the
-[f6ca516c package](../../../../docs/rust/candidate-artifacts.md#login-checkbox-confirmation-at-f6ca516c)
+[83b43f00 package](../../../../docs/rust/candidate-artifacts.md#disconnected-windows-drives-at-83b43f00)
 run this from the repository root with a fresh results directory.
 
 ```sh
 python3 -B tools/rust-qa/prototype/flatpak/gnome_trial.py \
   --mode menu-repair --output "$results/menu-repair" \
-  --receipt-sha256 f8f4189f1a2ff18108021f8ec43ff3c882bda5335933bb2c4a75dec5b70432be \
+  --receipt-sha256 5c3983b6cfd3ef3c54283f111354ffbf949dfd05be4f5f3752de1e6a979c2902 \
   "$bundle"
 ```
 

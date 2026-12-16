@@ -2,6 +2,8 @@
 
 ## Local candidate verification from 2026-12-13 through 2026-12-16
 
+The [four new packages](#four-private-packages-at-83b43f00) and
+[Linux history and worker checks](#linux-history-and-worker-checks-at-83b43f00) passed.
 At `83b43f00`, [734 Linux tests](#linux-test-suites-at-83b43f00),
 [import recovery and the disconnected folder](#initial-linux-imports-and-desktop-checks-at-83b43f00)
 and [Flatpak update and rollback](#flatpak-update-and-menu-at-83b43f00)
@@ -17136,6 +17138,83 @@ upload. It used two Shell processes. Verify live refresh in the
 | `flatpak-menu-repair-01/inputs.json` | `b3ce3368b7c9ee54e671ac7334424a13ea739cb1d6deaf81bae7a6d14f74674c` |
 | `flatpak-menu-repair-01/result.json` | `15a81bf345a526fd59de4be4cd68723d3310ad03d2438c22af8f85221e8a1ed2` |
 | `flatpak-menu-cold-01/result.json` | `8b2c8b709eca4faa28a4e8636b3ba9406a1c2b540891aca087240bf5791f1721` |
+
+### Four private packages at 83b43f00
+
+The [four packages](rust/candidate-artifacts.md#disconnected-windows-drives-at-83b43f00)
+passed both hosted workflows. Both Windows MSI versions are 0.2.2302.
+The two ARM64 builds meet the experimental build requirement. All 20
+downloaded archives matched the Actions digests and decompressed. The
+x64 workspace input came from its own compile job. The compiler and
+[MSI discs](../tools/rust-qa/prototype/msi/offline-msi.md#preparation-at-83b43f00)
+each matched a second build and the extracted files. This preparatory
+work leaves both native offline rebuilds open.
+
+All 299 Windows observer tests passed in isolation, including the guided
+second import and NTFS selection checks. The workflow and Linux replay
+suites ran 33 tests with four skips. All nine Windows reference link tests
+passed. The [offline inventory](../tools/rust-qa/prototype/offline/notice-inventory.md)
+had 129 passing tool tests. The 69-file evidence list covers four target
+inventories, eight compiler roles, six SPDX documents and five fonts
+in each x64 product. The 39 duplicate warnings retain 222 parent edges.
+Compared with `f6ca516c`, all 916 target entries, 274 variants, 2,025
+files, 2,753 ranges and 1,258 excerpts agreed. The 271 Cargo conclusions
+remain open. The link and assembly checks require separate evidence.
+
+Use `artifacts/rust/prototype/83b43f00850439d494ff33454609e686cacbaa27/local-1216/checks`
+for the records below.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `archives.sha256` | `8ebabbcc5668158afa39171fb8bdd4306a12e8a1e493d463a96d1730db0ceffc` |
+| `package-sha256.json` | `de27cb55f159319c323aec92bf1af6558c99ac37e6bd09cd62430a497959df4b` |
+| `offline-inventory-01/summary.json` | `772477d2996efa725055d7f27feb2fb4bc8e5b0e4b6d6de3a7f32e42a0a5d976` |
+| `offline-inventory-01/evidence.sha256` | `843c8f9af8b21dd141846389725ef72a27b2d046bd45f60fe6c6efc592f6c657` |
+| `msi-control-prep/archive-verification.json` | `4f2cc03d52cc942ed0089939c1052b3cc8b26b2c07865db88a396a3f99d5b439` |
+| `msi-control-prep/media-verification.json` | `6f3134acc70987db61dd987cf10f788cda781b208762e1fa1f1a83cabf0e70cf` |
+| `qa-drive-tests-01/desktop-connection.log` | `e3ab3ffad16875e663973f5c65a91acece4656b041738fe2be89431571a52262` |
+| `qa-drive-tests-01/windows.log` | `3240274146029038c0e8732f6058d001b62d03c0747a899c4067966c95236507` |
+| `qa-drive-tests-01/powercut.log` | `e734db200ef6b2c42d1f15e9b3a6fe71e85b194b4f250a4a82223751fda9d95f` |
+
+### Linux history and worker checks at 83b43f00
+
+The retired account had 320,000 mappings, 143,680,000 text bytes and a
+282,521,600-byte database. All historical IDs, the account clock and the
+donor survived. Row 320001 uploaded once and stayed unchanged on restart.
+This run is separate from the active filtered mirror. In two further
+imports the shipping .NET reader read the saved ID, row and clock from
+the 134,397,952-byte database at the exact deletion deadline and one
+tick later. Both retained the replacement and original donor.
+
+Twenty imported deletion profiles completed 40 scans with 12 individual
+uploads and 16 expected refusals. Six large first backups retained the
+rows and file identities. Four watcher checks under UID 65532 verified
+registration after reconnection, polling, final inventories and replacement
+without a duplicate after restart.
+
+Of 51 short comparisons, 46 have individual hashes in the main report.
+The restored edit of photo 257 initially produced no reread. The worker
+kept all 257 mappings and sent no removal. Even an empty directory failed
+watch registration on the host with error 28. The rename guards and all
+four removal cases passed under UID 65532 with the same worker. The restored
+edit then produced one reread and no trash request.
+
+Seven isolated GNOME Wayland checks used the exact desktop and worker.
+They include the previously recorded offline folder and startup settings,
+connection history, external settings during a paused scan, failure and
+recovery of album polling, a late permission result and tray operation.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `large-populated-01/report.json` | `5d46ac2f6b1957f70c1f62897b833ab3f1cbd65036c5257a2c931ba6cda7d3f1` |
+| `large-return-01/exact.json` | `6629543f8f14e2547e49456664383bd407f3afa8245c6a79b9471851655ef7e4` |
+| `large-return-01/oneTickLater.json` | `5731f4d7e203eefb1692be7427ca4a757a38e81af76f5f9e4e3a6c9fdbc9b2a9` |
+| `imported-marks-01/evidence.sha256` | `018acce0a7df023146fbf0245d8e32382eb7b4b4cd470bbbe868544c310b0839` |
+| `watch-uid-01/evidence.sha256` | `7e6d67b014fee3be944dd9de04539985437dc318250c9c158a0b15904b00adb1` |
+| `worker-comparisons-01/summary.json` | `7981ab7da2ef7260dfcfb80c8bd8fdb476f2bf102c137a739dcd30845162a2cc` |
+| `worker-257-uid-01/host-watch.json` | `b723358d9c0abbed071512cf6eafd67717320e06b22e086f908f35261b8647e8` |
+| `worker-257-uid-01/evidence.sha256` | `7abe704d289944eb0cd5eb3e73c084d5bee2eccbd0dfbb767bc9be308de8bcc4` |
+| `wayland-initial.sha256` | `2b3b1550a2e3b556b9056695ddb05663884bd25c6244617d4ca318e299cffe96` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

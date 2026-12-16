@@ -1,6 +1,14 @@
 # Private x64 candidate checks
 
-Use [the four packages at `f6ca516c`](candidate-artifacts.md#login-checkbox-confirmation-at-f6ca516c).
+The [four packages at `83b43f00`](candidate-artifacts.md#disconnected-windows-drives-at-83b43f00)
+passed the [build and archive checks](../status.md#four-private-packages-at-83b43f00).
+The [734 Linux tests](../status.md#linux-test-suites-at-83b43f00),
+[import recovery](../status.md#initial-linux-imports-and-desktop-checks-at-83b43f00)
+and [large histories](../status.md#linux-history-and-worker-checks-at-83b43f00)
+passed. Verify the disconnected drive in the local Windows x64 guest
+before continuing with service migration and the private server tests.
+
+Keep [the four packages at `f6ca516c`](candidate-artifacts.md#login-checkbox-confirmation-at-f6ca516c) as controls.
 The [Linux test suites](../status.md#offline-linux-test-suites-at-f6ca516c)
 passed 728 cases, including all four TLS cases and the notebook bind mount.
 Both [installed login trials](../status.md#confirmed-login-changes-at-f6ca516c)

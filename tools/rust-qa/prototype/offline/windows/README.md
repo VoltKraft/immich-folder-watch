@@ -726,6 +726,24 @@ and the [MSI preparation](../../msi/offline-msi.md#preparation-at-f6ca516c).
 Both supervisors verified the installation ISO and prepared seed and result
 media without starting Windows. Run each native comparison in a fresh guest.
 
+At `83b43f00`, all nine files in the
+[x64 compiler archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49690458492/artifacts/16949459729)
+matched the editor, worker and event message inputs. The host replay
+restored 475 crate archives. The 28 desktop source files matched Git
+and the compiler receipt. The eight source comment ranges and the
+Windows x64 feature set matched the earlier review. Both `f6ca516c`
+stages matched the four drivers at `07ae5ed2`.
+
+Both 1,226,387,456-byte compiler discs had SHA-256
+`60787c5c99e7b59c91a7a2847c4d200f9f1508559ab8f32f4bd29311de68f78f`.
+Both input manifests had SHA-256
+`9470eb0870ddd1e54ef1db75746c5cb1a039098b664f15e044b8a524089b5622`.
+The ten files extracted from each disc matched their staging copies.
+All 79 host tests passed with a 256 MiB .NET heap limit.
+See `artifacts/rust/prototype/83b43f0/offline/windows-current/compiler-kit-01.json`
+and the [MSI preparation](../../msi/offline-msi.md#preparation-at-83b43f00).
+Run the native compiler and MSI comparisons in separate disconnected guests.
+
 The `c4612411` discs use the drivers at
 `a3326b356d98a70796e03bc98aa1f1704d370907`. All four files in both
 staging directories matched those Git objects. The compiler discs
@@ -769,8 +787,8 @@ before adding a candidate. Use a fresh destination.
 set -euo pipefail
 umask 077
 qa=tools/rust-qa/prototype/offline/windows
-revision=f6ca516cc64acf0c6591f03946548c9c3cc12851
-download=artifacts/rust/prototype/$revision/local-1215
+revision=83b43f00850439d494ff33454609e686cacbaa27
+download=artifacts/rust/prototype/$revision/local-1216
 base=artifacts/rust/prototype/${revision:0:7}/offline/windows-current
 export PATH="$PWD/artifacts/rust/toolchain/bin:$PATH" CARGO_NET_OFFLINE=true
 python3 -B "$qa/candidate_inputs.py" --revision "$revision" \
@@ -845,7 +863,7 @@ case "$revision" in
   bb98cf11ca2b64e9f710f77fe8d7f1dbee013170|37a79e7706d19b9ec4c5e167e1f9dca2fa01c917)
     review=artifacts/rust/combined-profile/runs/credit-edbe2024-01 ;;
   2d37d9187c717f32d2100b5fd269165bedfc8515|58d546665ad7dd1b74c445563b025ea3dc1974db|\
-  f6ca516cc64acf0c6591f03946548c9c3cc12851)
+  f6ca516cc64acf0c6591f03946548c9c3cc12851|83b43f00850439d494ff33454609e686cacbaa27)
     credits=artifacts/rust/prototype/37a79e7706d19b9ec4c5e167e1f9dca2fa01c917/local-1215/checks/source-credits-01
     review=$credits/profile/artifacts/rust/combined-profile/runs/confirmed-01 ;;
 esac
