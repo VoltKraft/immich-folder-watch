@@ -49,6 +49,9 @@ and the [reconstruction readback](../status.md#independent-reconstruction-readba
 passed. The [offline Windows compiler](../status.md#native-windows-offline-compiler-at-bc7b7918)
 reproduced the exact ZIP. [GNOME and remount tests](../status.md#gnome-notifications-and-linux-recovery-at-bc7b7918)
 and [snapshot and recovery checks](../status.md#snapshot-handover-and-database-recovery-at-bc7b7918) passed.
+[Changed donors and interrupted settings](../status.md#changed-donor-and-interrupted-settings-at-bc7b7918),
+[both Ubuntu power cuts](../status.md#ubuntu-guest-power-loss-at-bc7b7918)
+and [Fedora menu and login](../status.md#fedora-menu-and-login-at-bc7b7918) passed.
 Both x64 reviews, both CodeQL jobs and license conclusions remain open.
 
 The [four packages at `586c6c36`](../status.md#windows-retained-activation-packages-at-586c6c36)

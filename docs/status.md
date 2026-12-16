@@ -21,6 +21,9 @@ and the [reconstruction readback](#independent-reconstruction-readback-at-bc7b79
 passed. The [offline Windows compiler](#native-windows-offline-compiler-at-bc7b7918)
 reproduced the exact ZIP. [GNOME and remount tests](#gnome-notifications-and-linux-recovery-at-bc7b7918)
 and [snapshot and recovery checks](#snapshot-handover-and-database-recovery-at-bc7b7918) passed.
+[Changed donors and interrupted settings](#changed-donor-and-interrupted-settings-at-bc7b7918),
+[both Ubuntu power cuts](#ubuntu-guest-power-loss-at-bc7b7918)
+and [Fedora menu and login](#fedora-menu-and-login-at-bc7b7918) passed.
 Both x64 reviews, both CodeQL jobs and license conclusions remain open.
 
 The [four packages at `586c6c36`](#windows-retained-activation-packages-at-586c6c36)
@@ -20028,6 +20031,69 @@ uploaded 0, 0, 1 and 0 originals with no downloads or errors.
 | `offline-album-interruption-01/evidence.sha256` | `53245f0cf654589a4bfc8c0a676be6e5191928f5a671c13dea9ce9931dd098dd` |
 | `save-changed-01/evidence.sha256` | `c07cc1abaa5eb9e0511f12739f3799013e113e0f7f9d72cbdf09cf321732a7a6` |
 | `journal-replay-01/evidence.sha256` | `9fdc74e9cd67e3d3b05c93a5a141b48e8e99384c1c18e948348385a30a9c9953` |
+
+### Changed donor and interrupted settings at bc7b7918
+
+On GNOME Wayland the unchanged portable pair completed the claim,
+witness, retirement and registry interruptions in both languages.
+Preserving the first copy and accepting the newer donor required
+separate confirmations. Neither prompt started monitoring. All eleven
+rows and their IDs across four tables matched after both ordinary starts.
+
+Two supplementary local observers used the same package and private
+synthetic profiles. Four claim and registry cases quit at the second
+prompt. Restart offered the same choice. The preserved directory kept
+its inode, files and marker. Four further cases stopped Save immediately
+before or after the settings exchange, changed the donor twice and
+declined the first offer. No requests reached the peer during either
+prompt. After confirmation the retained settings, backups and rows
+survived. The new destination matched the latest donor. One new photo
+uploaded once and the next start reported two unchanged photos.
+Each evidence manifest includes its own verification script.
+
+### Ubuntu guest power loss at bc7b7918
+
+Both three-boot trials used the verified Noble image, two vCPUs and
+1536 MiB per guest. Each lost power after acknowledged import. The
+second cut followed either the acknowledged transfer or server acceptance
+before the response arrived. In the latter case the retry returned
+`duplicate` with the original asset ID. The peer retained one asset.
+Both recoveries restored two mappings and the account clock, refused a
+second handover and repeated no uploads on the final scan. These are
+Linux filesystem results. Windows needs its own NTFS evidence.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `changed-donor-gnome-control-01/evidence.sha256` | `af2ba6b0964bd81e2629a4b253431a5f69582782bab8af375a9f4404339b9748` |
+| `changed-donor-gnome-save-01/evidence.sha256` | `571583cba8cf1d2917a2a4e14a53c24b1e6082c87366acdab1bb03f0db60492c` |
+| `changed-donor-gnome-decline-01/evidence.sha256` | `c60ec9d1c8c99bd3de73001cdc9d00e1858cad39a5c75d9dc1bfb3bd1400c656` |
+| `powercut-ack-01.sha256` | `1dee0221e8cb2c343ec6976f69481a63336ad293522284616efba31aa30e019e` |
+| `powercut-lost-01.sha256` | `748d63f488bc89e4333d1b041735706d9348f3e10a8df4b1561ef1e0fd4c0cf5` |
+
+### Fedora menu and login at bc7b7918
+
+Two separate Fedora 45 x64 guests with SELinux enforcing used three
+vCPUs and 4096 MiB each. Both images matched their pinned digests
+on direct and buffered reads. The Cloud guest verified the live Shell
+menu through installation, icon activation, repair and removal. Its
+read-only test medium matched before and after the trial.
+
+In the Workstation Live guest the first GNOME Shell 51.0 session
+enabled background login and signed out. A synthetic photo arrived
+while the user was signed out. The new GDM session started the watcher
+through the portal before foreground activation. Reopening kept the
+same owner. Each guest sent one original to its own private Immich
+instance. Both readbacks matched its ID, length and SHA-256.
+The login manifest is relative to the original `00ef48f4` guest
+preparation directory `local-1214/checks/login-guest-prepare-01/`.
+Its receipt identifies the new package and the `run-bc7b7918-01`
+session independently of earlier runs.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `menu-guest-prepare-01/run-01/verified.json` | `2eeb8dde427c303761ba8319f3b7582f2921291fdae7c79a8819a85d4611760b` |
+| `menu-guest-prepare-01/run-01/result.json` | `8b7228e47a53522d54bd9a29ed6c5bd060e8b237b38479dcc095e0d947436f4a` |
+| `gnome-guests-qa-01/login-bc7b7918-01.sha256` | `d5c0250b3044b8fdb69f428cf20893c53fbc26554bea14245f9a76a64ba9b88e` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
