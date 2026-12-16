@@ -10,7 +10,8 @@ import installed_portal as qa
 
 def example():
     base = dict(config='0'*64, database=5, grants=0, mappings=0, neighborAccess='hidden')
-    return dict(portal=dict(uid=1000, chooserBackend='nautilus', chooserTitle=True, rapidDelayMs=80, message=qa.DENIED,
+    return dict(portal=dict(uid=1000, chooserBackend='nautilus', chooserTitle=True, chooserActive=True,
+                            rapidDelayMs=80, message=qa.DENIED,
                             responses=[['background', 1], ['background', 0], ['background', 1], ['background', 0],
                                        ['background', 1], ['folder', 1]],
                             permissions=['no', 'yes', 'no', 'yes', 'no'], initial=base,

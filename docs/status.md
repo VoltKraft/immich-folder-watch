@@ -7,6 +7,8 @@ The [four new packages](#four-private-packages-at-83b43f00) and
 At `83b43f00`, [734 Linux tests](#linux-test-suites-at-83b43f00),
 [import recovery and the disconnected folder](#initial-linux-imports-and-desktop-checks-at-83b43f00)
 and [Flatpak update and rollback](#flatpak-update-and-menu-at-83b43f00)
+passed. The [runtime review](#independent-runtime-review-at-83b43f00)
+and [GNOME transfer and portal checks](#native-gnome-and-portal-checks-at-83b43f00)
 passed. Live menu refresh and native Windows drive recovery remain open.
 
 A follow-up review of `003986ba` identified a gap before the first
@@ -17215,6 +17217,75 @@ recovery of album polling, a late permission result and tray operation.
 | `worker-257-uid-01/host-watch.json` | `b723358d9c0abbed071512cf6eafd67717320e06b22e086f908f35261b8647e8` |
 | `worker-257-uid-01/evidence.sha256` | `7abe704d289944eb0cd5eb3e73c084d5bee2eccbd0dfbb767bc9be308de8bcc4` |
 | `wayland-initial.sha256` | `2b3b1550a2e3b556b9056695ddb05663884bd25c6244617d4ca318e299cffe96` |
+
+### Independent runtime review at 83b43f00
+
+The independent RI-AC02 check compared ten original archives, four
+package hashes and eight compiler lists against both Cargo lockfiles.
+The changes since `f6ca516c` preserve the application and desktop workspace
+boundaries. All six Windows executables are native PE files without CLR
+directories. The four workers and editors import VCRUNTIME140. Both MSI
+inventories list twelve files including the event message library.
+The ELF dependencies agreed with readelf on all four binaries. Each
+Flatpak lists only the worker and editor in bin on Freedesktop 26.08.
+The installed x64 notification repeat used the matching package.
+SQLite and ring are statically linked in the workers. This comparison
+covers the package contents and runtime architecture. RI-AC08 retains
+the native installation and reconstruction checks.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `runtime-review-01/compare.json` | `2664390edc0f598741c8fc7d3499db2c08e394f869e414b607d83931a811608c` |
+| `runtime-review-01/evidence.sha256` | `5845bb6947304946b18e3c2360d3b72d828b7327f58c05f768ba890e83825bec` |
+
+### Native GNOME and portal checks at 83b43f00
+
+Twelve private Immich trials passed on Linux x64. These included normal
+and interrupted first launch, HTTPS trust, a six-second video, all three
+folder modes together, the unnamed library, two large upload modes, a
+mirror with 100,000 excluded files and three membership recovery cases.
+Both interrupted SQLite writes recovered. The 150-frame MP4 returned
+from Immich with SHA-256
+`dd62d79a4caacd040f98ff4d4c28ebc79d0ee66fa305f6d72765b33e2d8e59d4`
+and zero repeat transfers after restart.
+
+The installed [chooser cancellation](../tools/rust-qa/prototype/flatpak/installed-portal.md)
+timed out twice after the five expected Background portal replies. An
+instrumented run saw a visible Nautilus frame without the active state
+before Shift. The frame was active before Escape in that successful run.
+The observer now requires the actual chooser frame to be showing and
+active before Escape. Three fresh homes passed with the unmodified
+package. Each received the exact cancellation reply and kept its path,
+grants, database and settings across restart. The rapid retry intervals
+were 101, 137 and 37 ms. The five observer tests passed. The larger
+Flatpak tool suite ran 67 tests with four skips.
+
+Seventeen other installed Flatpak results matched the same bundle.
+They include notification replacement, logs, login, tray, installation
+and rollback, the stock and qualified writer controls, repair and undo.
+Both upload-all and named sync passed the history comparison with and
+without an interrupted save. The trash trial returned to `cf96c667`
+and reapplied the current package with the tombstone intact. The cold
+menu pass leaves live refresh open for the guest.
+
+All eleven watcher and fourteen large worker comparisons passed on the
+first attempt. These covered 100,000 and 100,001 entries, 99,999 excluded
+files for uploads of new photos, seven rename and cold-start cases and
+three shipping comparisons. The Windows guest ran concurrently. These
+are functional results only.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `gnome-transfer-portal.sha256` | `eb5d34c04b013f091eaf2cabc808ac2e6dbf60633eaf33f0ed20c2f373d57bf6` |
+| `gnome-https-video-01/result.json` | `807d96f47cfedf3e24557dd1442cfc748d035d1c0c51413460a536d78bacb79b` |
+| `flatpak-portal-01/result.json` | `7019496453501212aba42bd89bf5ac08194650639aec29cbc602f77004df7441` |
+| `flatpak-portal-02/result.json` | `444c4fcad4cfdcd7dbedecb586c05a3f0dd6ad92f90cd916c472754f9c0d87c6` |
+| `flatpak-portal-03/result.json` | `b4c1f744085e73107859d7ef4d7fc112425a52be9961def021bc240c575d8c29` |
+| `flatpak-tests-01.log` | `2ae8d5b98b351bc700b9443ffdef02954b926a80b324248d1e21e5624b1cd90a` |
+| `flatpak-passes.sha256` | `e07d484e4e93087c16dcd5201e19913b4391f71e2887c37e507167a52c4e6991` |
+| `worker-watch-01/worker-25.sha256` | `c41485d79c0f64c8aff92d80821447241ca29c2a0d4b811b8429adbdd529648d` |
+| `worker-watch-01/summary.json` | `9fb7b6844d651d5494c7d8ce6c39fc2845494a510391d702742d923e828cd6b0` |
+| `worker-large-01/summary.json` | `50daa76dfaf9fad712b1566119a11a36f503a3a84b7c6b93d7873508c77ba423` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

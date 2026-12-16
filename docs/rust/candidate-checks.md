@@ -4,7 +4,9 @@ The [four packages at `83b43f00`](candidate-artifacts.md#disconnected-windows-dr
 passed the [build and archive checks](../status.md#four-private-packages-at-83b43f00).
 The [734 Linux tests](../status.md#linux-test-suites-at-83b43f00),
 [import recovery](../status.md#initial-linux-imports-and-desktop-checks-at-83b43f00)
-and [large histories](../status.md#linux-history-and-worker-checks-at-83b43f00)
+[large histories](../status.md#linux-history-and-worker-checks-at-83b43f00),
+[native GNOME and portal checks](../status.md#native-gnome-and-portal-checks-at-83b43f00)
+and the [runtime review](../status.md#independent-runtime-review-at-83b43f00)
 passed. Verify the disconnected drive in the local Windows x64 guest
 before continuing with service migration and the private server tests.
 

@@ -37,7 +37,7 @@ def validate(report):
     assert p['initial']['neighborAccess'] == 'hidden'
     assert p['initialEditor'] != p['restartedEditor'] and p['initialWorker'] != p['restartedWorker']
     assert all(p[key] is True for key in ('enabled', 'disabled', 'sameWatcher', 'uncheckedAfterRestart',
-                                         'chooserTitle', 'samePath', 'entryAbsent', 'selectionOff'))
+                                         'chooserTitle', 'chooserActive', 'samePath', 'entryAbsent', 'selectionOff'))
 
 
 def trial(report, shell, bus):
@@ -174,7 +174,7 @@ def trial(report, shell, bus):
             bus.call_sync(remote, session, remote+'.Session', method, params, None,
                           Gio.DBusCallFlags.NONE, 3000, None)
 
-        def chooser_visible():
+        def chooser_visible(require_active=False):
             ctx = GLib.MainContext.default()
             while ctx.pending():
                 ctx.iteration(False)
@@ -189,17 +189,23 @@ def trial(report, shell, bus):
                 if not node:
                     continue
                 node.clear_cache()
-                if node.get_name() == 'Choose watched folder':
-                    return True
+                if node.get_name() == 'Choose watched folder' and node.get_role_name() == 'frame':
+                    states = node.get_state_set()
+                    if (states.contains(login.Atspi.StateType.SHOWING)
+                            and (not require_active or states.contains(login.Atspi.StateType.ACTIVE))):
+                        return True
                 queue.extend(node.get_child_at_index(i) for i in range(min(65, node.get_child_count())))
             return False
 
         send('Start')
         try:
             p['chooserTitle'] = wait_for(chooser_visible, 15, 'No native Nautilus folder chooser')
-            time.sleep(.5)
-            assert trace() == p['responses']
             for key in (42, 1):
+                if key == 1:
+                    # A visible Nautilus frame can still be waiting for keyboard focus.
+                    p['chooserActive'] = wait_for(lambda: chooser_visible(require_active=True), 6,
+                                                   'Nautilus folder chooser did not become active')
+                assert trace() == p['responses']
                 for down in (True, False):
                     send('NotifyKeyboardKeycode', GLib.Variant('(ub)', (key, down)))
                     time.sleep(.10)

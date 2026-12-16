@@ -38,9 +38,11 @@ Use **Check login startup again** to return to the expected state.
 If the error disappears early, record the displayed state without issuing
 another command. The run still fails even if the later steps succeed.
 
-Open the configured folder's chooser and cancel it with Escape in
-the private GNOME Shell. Require the product's OpenFile request and
-the Nautilus service process before sending the key.
+Open the configured folder's chooser in the private GNOME Shell.
+Match the product's OpenFile request and the Nautilus service process.
+Wait for its **Choose watched folder** frame to appear, wake the
+keyboard with Shift and wait for that frame to be active before
+sending Escape. Require both `chooserTitle` and `chooserActive`.
 Check the draft path, the configuration digest, database identity, empty
 mapping history and hidden access to the neighboring directory. Verify
 the same editor and worker before Quit, then a different pair after
