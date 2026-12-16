@@ -7,6 +7,9 @@ and [752 Linux tests](#isolated-rust-tests-at-586c6c36) passed.
 The [Windows comparison](#windows-performance-at-586c6c36) passed eight limits.
 Idle reopen and both scan limits remain open. The [inventory and Flatpak
 checks](#cargo-and-flatpak-verification-at-586c6c36) passed.
+The [paired GNOME and Windows exchange](#paired-windows-and-gnome-exchange-at-586c6c36),
+[HTTPS photo](#first-windows-https-upload-at-586c6c36) and
+[HTTPS video](#windows-https-video-at-586c6c36) passed.
 Both native x64 reviews, Linux CodeQL and license conclusions remain open.
 
 The [four packages at `89770be3`](#windows-software-redraw-packages-at-89770be3)
@@ -18955,6 +18958,68 @@ result only. The first and last packages also passed fresh-shell checks.
 | `single-range-01/coverage.json` | `e549a2a65273291ad5af383e6a52a8db070b9e3fbfcfd89eb45ee7176aded43b` |
 | `single-range-01/evidence.sha256` | `7b71fc26a3ca8e100c272664b7e98d91d05db53adc96664b4e68cd83fa668427` |
 | `helper-pins-01/evidence.sha256` | `d606d64f994e15cc45439f003a8803a0ea79c00d941a8617893a8355c64b177c` |
+
+### Paired Windows and GNOME exchange at 586c6c36
+
+The [paired test](../tools/rust-qa/windows-local/desktop-connection/README.md#exchange-photos-with-a-private-gnome-desktop)
+passed on the first attempt. The standard Windows account in a 3072 MiB
+guest and a private GNOME session ran the same revision against isolated
+Immich 3.4.2. The Windows guest had no network adapter. A private serial
+relay served the loopback client. All three 378-byte synthetic originals,
+asset IDs, hashes and album memberships matched. Neither reopened editor
+transferred another original. The independent replay matched both packages,
+the native result and the server receipt. The guest acknowledged shutdown
+and the supervisor removed the encrypted disk, key and scratch area.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-paired-01/inputs.json` | `8f172dcea04441bd10494eacef1622e32b3093ebebd1a2618bc11a9e59080440` |
+| `win-paired-01/verified.json` | `438e7bb80aeacce65c129a99750c974ce0c0a111dce8b4606094aca0f362eb11` |
+| `win-paired-01/installation.json` | `caa33de4df363dc20d5d0b1a0dd9be8fbabde15e55cbc2a284bf30c302341479` |
+| `win-paired-01/immich/attempt-1/server.json` | `72adcf6a9a3fbaf29acc69da89d35e207a62dad2350afdb75b2fc98e9f87721d` |
+
+### First Windows HTTPS upload at 586c6c36
+
+The [HTTPS trial](../tools/rust-qa/windows-local/desktop-connection/README.md#first-upload-over-https-with-windows-trust)
+passed on a new Windows x64 NTFS guest with 3072 MiB. The ordinary
+editor refused the untrusted issuer. The isolated Immich 3.4.2 library
+had no assets and received no API requests. Adding the temporary root
+to the guest's current user store allowed one HTTPS upload with the
+HTTP exception off. The server returned the same 378 bytes and one
+album membership before and after restart. The asset ID, NTFS file ID,
+account time and saved revision matched. The test confirmed the root
+was absent before addition and after removal. Both the peer and guest
+exited successfully and the supervisor removed the disk and key.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-https-01/inputs.json` | `0349da24ecdcf807c38f49d4c1f98c6c75e4b030f5103679a6094bd7df62f35a` |
+| `win-https-01/native-com1-result.json` | `ab55700e48510970d6fe19108e4e96bb39991299c17112a6f3f6717871f5300e` |
+| `win-https-01/immich/attempt-1/untrusted.json` | `5d5bf40e5a1f312fd7da6da7d6d74a36f83df46076bd6d44615649aca5c7074d` |
+| `win-https-01/immich/attempt-1/server.json` | `9251f9acb61ac4d542eafaca229674e7411fd3d32ec33540dda029d7ccdb6978` |
+| `win-https-01/installation.json` | `c5d3028c215fc2de17959e996976d069bb113691652506f55d9c7c1787cce478` |
+
+### Windows HTTPS video at 586c6c36
+
+The [HTTPS video trial](../tools/rust-qa/windows-local/desktop-connection/README.md#upload-an-original-video-over-https)
+passed on a fresh encrypted Windows x64 guest with 3072 MiB. The German
+editor displayed `prototype-camera.mp4` during upload. The synthetic
+1280 × 720 video contained 150 decoded frames. The relay used its private
+USB slot for 186 chunks. Immich 3.4.2 identified the original as VIDEO.
+Both downloads from the test server reproduced all 6,078,464 bytes with
+SHA-256 `dd62d79a4caacd040f98ff4d4c28ebc79d0ee66fa305f6d72765b33e2d8e59d4`.
+The original, single membership, asset ID and NTFS mapping survived
+restart. The HTTP exception stayed off. Both editor exits returned zero.
+The test removed the temporary root and the VM shut down normally.
+The disk, key and scratch area were removed.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-video-01/inputs.json` | `184fa9d982dfee963257fa08b11420bddab9d0995de4bc671022a6521a8fd6e5` |
+| `win-video-01/native-com1-result.json` | `7c8cad1e886ff9294c929e42a98b7c8d3c16b99e9ceabaa52a9d0d7575ee6363` |
+| `win-video-01/immich/attempt-1/stream.json` | `339744d4f2840bfe67fb1d1b2513fd1c55a784b2e9e854136eace029becad781` |
+| `win-video-01/immich/attempt-1/server.json` | `66239bbb5b1f4f7f61bbe641963a98a1d22c0c430fe7e98765993839ba56e91b` |
+| `win-video-01/installation.json` | `f0ad631cb0fcafa518f2d62c5ad58c465c89f179c0fb2b21ea594a61c9902cbb` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
