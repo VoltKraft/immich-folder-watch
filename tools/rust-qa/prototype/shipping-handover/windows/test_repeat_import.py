@@ -142,7 +142,8 @@ class ChangedDonor(unittest.TestCase):
                              'ebfbe9f5d7c3e378711365d47216f0a448ed8cdc',
                              '9bd98eb0b94a4d401a4d246d66b240247d0b6395',
                              '3c272064d2a18d5d96035da5ce9e27a22b87c46b',
-                             'eb9e9adba31ff29759aae2d7de31d744235dcedb'):
+                             'eb9e9adba31ff29759aae2d7de31d744235dcedb',
+                             '89770be31685d810e66b12843d9d9a5d41d1a5ae'):
                 with self.subTest(revision=revision):
                     seen.clear()
                     phases.clear()
@@ -233,6 +234,9 @@ class ChangedDonor(unittest.TestCase):
 
     def test_scan_rendering_candidate_checks_both_login_histories(self):
         self.check_first_change('eb9e9adba31ff29759aae2d7de31d744235dcedb', check_login=True)
+
+    def test_software_redraws_candidate_checks_both_login_histories(self):
+        self.check_first_change('89770be31685d810e66b12843d9d9a5d41d1a5ae', check_login=True)
 
     def test_overlapping_peer_candidate_checks_both_login_histories(self):
         self.check_first_change('9bd98eb0b94a4d401a4d246d66b240247d0b6395', check_login=True)

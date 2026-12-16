@@ -11,8 +11,8 @@ on:
         description: Archived Windows x64 package
         type: choice
         required: true
-        default: 'eb9e9adb'
-        options: ['eb9e9adb', '589014bd']
+        default: '89770be3'
+        options: ['89770be3', '589014bd']
 
 permissions:
   contents: read
@@ -28,7 +28,7 @@ jobs:
         role: [desktop, worker]
     env:
       NATIVE_TARGET: x86_64-pc-windows-msvc
-      REFERENCE: ${{ github.event_name == 'push' && 'eb9e9adb' || inputs.reference }}
+      REFERENCE: ${{ github.event_name == 'push' && '89770be3' || inputs.reference }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -40,7 +40,7 @@ jobs:
         run: |
           $observer = New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP 'ifw-link-observer')
           $pins = @{
-            'reference_link.py' = 'f45a405d7008025b542a2aa51710d7dac02f8b0d4eab6f4343253b2a268e329c'
+            'reference_link.py' = '1e03bbfbebdfbc1b03cf4a7bea0d3630ce5c5ca47954a340f1d32e0170f39032'
             'coff_inputs.py' = 'f44b78b9897206ad1897aab46b351d09b8b3744b9bff1c5206d1658a2650f539'
           }
           foreach ($file in $pins.Keys) {
@@ -53,7 +53,7 @@ jobs:
           }
           switch -CaseSensitive ($env:REFERENCE) {
             '589014bd' { $revision = '589014bd62d2fed1c67958b826e7429aeced0bf1' }
-            'eb9e9adb' { $revision = 'eb9e9adba31ff29759aae2d7de31d744235dcedb' }
+            '89770be3' { $revision = '89770be31685d810e66b12843d9d9a5d41d1a5ae' }
             default { throw 'Unknown reference package' }
           }
           git switch --detach $revision

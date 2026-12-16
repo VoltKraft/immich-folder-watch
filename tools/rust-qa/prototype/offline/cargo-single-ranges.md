@@ -1,0 +1,95 @@
+# Compare the last 17 single-range Cargo keys
+
+[cargo_single_ranges.py](cargo_single_ranges.py) checks source and package
+bytes. It leaves all 271 aggregate Cargo conclusions at `NOASSERTION`.
+It does not establish which code survives linking, resolve attribution
+questions outside the checked ranges or authorize distribution.
+
+The [ledger](cargo-review-ledger.md) has 87 keys with exactly one indexed
+range. Of the 77 keys in the earlier [history](cargo_history.py),
+[16 README](cargo_readme.py), [seven separate](cargo_special.py) and
+[36 README](cargo_readme_ranges.py) groups, 70 have one range. The two
+futures controls stay outside those 36. Subtracting the earlier groups
+leaves 17 keys. The comparison pins those keys, their full manifest rows
+by target and the compiler units for the applicable desktop and worker
+programs. A changed group, target, feature set or source row needs review.
+
+## Reproduce the 9bd98eb0 control
+
+Run on Linux from the repository root with Python 3.11+, Git, the original
+authenticated Actions download, extracted source TAR and the existing
+[file review](notice-inventory.md#trace-the-open-records-to-individual-files).
+The script rechecks the ledger against the seven original ZIPs. Keep each
+report private and discard incomplete output on failure.
+
+```bash
+set -euo pipefail
+umask 077
+qa=tools/rust-qa/prototype/offline
+python3 -IB -m unittest discover -s "$qa" -p 'test_cargo*.py'
+revision=9bd98eb0b94a4d401a4d246d66b240247d0b6395
+area=artifacts/rust/prototype/$revision/local-1216
+sheet=$area/checks/offline-inventory-01/notice-files-01.json
+out=$(mktemp -d "$area/checks/single-ranges-XXXXXXXX")
+python3 -IB "$qa/cargo_single_ranges.py" --revision "$revision" \
+  --worksheet-sha256 ace6528bb3b311c76e7921a149069413834d64901d5884938c1d13ac0f4a0f7c \
+  "$area/verified.json" "$sheet" > "$out/control.json"
+printf '%s  %s\n' e387265f68aa134cb014df76feb9180bdfd308b996e97d78be5f6156dfd79e61 \
+  "$out/control.json" | sha256sum --check
+```
+
+The control produced 143,114 bytes of JSON. Both lockfiles agreed with
+the registry checksums for their respective programs. The 615 original
+files reproduced the unmodified compiler trees. The marker scan matched
+11 README ranges, five Rust ranges and one WGSL range. There were 31
+direct notices, including `half/.reuse/dep5` and the nested
+`tracing-core/src/spin/LICENSE`, and seven Git supplements for four owners.
+Both original and normalized manifests are recorded, including workspace
+inheritance in egui-wgpu, wgpu and winnow and the slash spelling in arraydeque.
+
+| Target | Keys | Notice occurrences |
+|---|---:|---:|
+| Linux x64 | 16 | 52 |
+| Linux ARM64 experimental | 16 | 52 |
+| Windows x64 | 14 | 45 |
+| Windows ARM64 experimental | 14 | 45 |
+| Total across targets | 60 | 194 |
+
+Occurrences count owner, path and target separately, including repeated
+bytes. Each target must contain exactly the applicable owners within this
+group, with their complete manifest rows and all listed notice bytes.
+The installed copies are covered by the separate file review.
+
+## Run again for eb9e9adb or 89770be3
+
+Use the candidate's own 20-entry receipt, archive list, original ZIPs
+and extracted packages. Follow the [inventory prerequisites](notice-inventory.md)
+for Flatpak and MSI tools. Generate a fresh worksheet or use a previously
+verified one from this revision with its recorded digest. The commands
+below generate a fresh worksheet and check repeatability in a new directory.
+
+```bash
+set -euo pipefail
+umask 077
+qa=tools/rust-qa/prototype/offline
+revision=eb9e9adba31ff29759aae2d7de31d744235dcedb
+# For the software redraw comparison use the following revision instead.
+# revision=89770be31685d810e66b12843d9d9a5d41d1a5ae
+area=artifacts/rust/prototype/$revision/local-1216
+out=$(mktemp -d "$area/checks/single-ranges-XXXXXXXX")
+sheet=$out/notice-files.json
+python3 -IB "$qa/notice_inventory.py" --file-review --revision "$revision" \
+  "$area/verified.json" > "$sheet"
+digest=$(sha256sum "$sheet" | cut -d' ' -f1)
+for run in first second; do
+  python3 -IB "$qa/cargo_single_ranges.py" --revision "$revision" \
+    --worksheet-sha256 "$digest" "$area/verified.json" "$sheet" > "$out/$run.json"
+done
+cmp "$out/first.json" "$out/second.json"
+sha256sum "$sheet" "$out/first.json"
+```
+
+Record the candidate worksheet and report digests separately. Expect the
+same grouped counts and target rows if inputs are unchanged. Compare
+`sources`, `comparisons` and both `lockfiles` with the control. Revision,
+archive receipts and package digests belong to the new run.

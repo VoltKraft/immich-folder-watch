@@ -67,6 +67,9 @@ to check source ranges and cross-crate protocol grants against the original arch
 For the [01d41985 Cargo ledger](tools/rust-qa/prototype/offline/cargo-review-ledger.md),
 compare the four notice inventories and eight compiler roles. Keep the
 separate README acknowledgement outside the count of packaged excerpts.
+For the [17 remaining single-range Cargo entries](tools/rust-qa/prototype/offline/cargo-single-ranges.md),
+repeat the comparison against the candidate's own file review. Keep
+the byte comparisons separate from license conclusions.
 For the [Cargo review](tools/rust-qa/prototype/offline/cargo-inventory.md),
 match all eight program and target lists to their compiler receipts.
 Retain the duplicate warnings and check their parent requirements.

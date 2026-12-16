@@ -2,12 +2,16 @@
 
 ## Local candidate verification from 2026-12-13 through 2026-12-16
 
+The [four packages at `89770be3`](#windows-software-redraw-packages-at-89770be3)
+and [751 Linux tests](#isolated-rust-tests-at-89770be3) passed.
+Check the Windows editor during a scan on the local x64 guest.
+Both native x64 reviews, Linux CodeQL and license conclusions remain open.
+
 The [four packages at `eb9e9adb`](#windows-scan-rendering-packages-at-eb9e9adb),
 [748 Rust tests](#isolated-rust-and-windows-observer-tests-at-eb9e9adb)
 and [GNOME menu checks](#flatpak-menu-refresh-at-eb9e9adb) passed.
 The [Windows comparison](#windows-performance-at-eb9e9adb) passed nine
-limits and exceeded both scan limits. Rebuild and check software rendering.
-Both native x64 reviews, Linux CodeQL and license conclusions remain open.
+limits and exceeded both scan limits in the local VM.
 
 The [four builds at `3c272064`](#windows-tray-activation-packages-at-3c272064)
 and [745 Rust tests](#isolated-rust-and-windows-observer-tests-at-3c272064)
@@ -18703,6 +18707,77 @@ the unchanged comparison with the packaged editor.
 | `graphics-101/linux-clippy.log` | `a5d2ff2402a3aa951a06d447fbd6f199198a1633c738f7a2c937f406b6dd8596` |
 | `graphics-101/windows-clippy.log` | `8bf48d3aa61b9bb1dc4b32d72330e637b26020c289629b4285b998a0d8f89fc0` |
 | `graphics-101/linux-tests.log` | `8db307faa3c26f8e66cb81ef43d1dbeb2d53ea09c85bed81e4a0f7dc28df74a4` |
+
+### Isolated Rust tests at 89770be3
+
+The isolated Linux run verified 545 files from the Git archive and
+passed 751 distinct cases. The breakdown is 327 library, 46 filesystem,
+29 handle, 215 worker, four TLS, 121 desktop, eight Job Notebook and
+one bind mount test. All 75 filesystem and handle tests passed under
+both UID 65532 and the desktop account. Inotify registration succeeded.
+
+The test name comparison with [the previous suite](#isolated-rust-and-windows-observer-tests-at-eb9e9adb)
+confirmed two additional Flatpak controls and two tests of software
+paint scheduling. The test for the removed DX12 mailbox setting dropped
+out. Formatting and Clippy passed. The external hyper-util and egui
+warnings remain. All 54 evidence digests matched.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `rust-suites/evidence.sha256` | `266df32764bdd205ed8d40b1831b289d9bdc9008615b7903b677bdc4591ec34e` |
+
+### Single-range Cargo records at eb9e9adb
+
+The [additional source comparison](../tools/rust-qa/prototype/offline/cargo-single-ranges.md)
+matched 615 files, 60 target rows and 194 notice occurrences for 17 keys.
+The two fresh reports were identical. The archived `9bd98eb0` control
+matched its original SHA-256. The five special comparisons now cover
+94 disjoint keys including all 87 with exactly one source range. They
+leave all 271 Cargo conclusions at `NOASSERTION`.
+
+The complete file review matched 916 target rows, 2,753 ranges and
+1,258 excerpts. The ledger, eight compiler roles and five fonts per
+x64 package matched. The comparison retained the 39 duplicate warnings
+and checked 222 parent edges. All 138 local control tests passed.
+Evidence paths below are relative to the `eb9e9adb` checks directory.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `offline-inventory-01/notice-files-01.json` | `c7ba3bc43dadb16a3ad80ef8ea170e52a7e9b9749a4dd2addf89fcdd221d18f0` |
+| `offline-inventory-01/evidence.sha256` | `f6f5a655fcf302b6acaf74d4abbeabf2432e62d894ea23c68bb52b3433a692b7` |
+| `single-range-01/first.json` | `a7c105587b4ba3d8c86b8cf075feae6ce3b0cff7659aeac4b150495f8a271759` |
+| `single-range-01/coverage.json` | `bf46622d94b1ef9d92669e62183e54e75b7a0a3c1807e2eed7b6a4d652bc3263` |
+| `single-range-01/evidence.sha256` | `abfcbcf0827df148deee7f906e817f847b8b6652e22e1e608bbef9d064bf75b9` |
+
+### Windows software redraw packages at 89770be3
+
+The [four private packages](rust/candidate-artifacts.md#windows-software-redraws-at-89770be3)
+use commit `89770be31685d810e66b12843d9d9a5d41d1a5ae`. Both MSI packages
+carry version 0.2.2324. The experimental ARM64 build requirements passed.
+The 20 original archives matched their Actions digests. The additional
+[Windows workspace](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49772068307)
+has SHA-256 `e48f4293dcb35b9e9fe73fbc6b317ed067df6da199cceb763e1631c16e3d5979`.
+The local `verified.json` digest is
+`9c6cd0cbd5c0524b75bd4d0cba16c85525d0e1ad47d2ad0757cf803d101879e3`.
+
+The local GNOME menu trial confirmed live grid refresh, one upload,
+repair and a retained profile after uninstall. The Windows host suite
+passed 199 desktop driver, 91 handover and 16 power interruption tests.
+The Linux replay, Windows reference link and performance helpers passed
+13, nine and 12 tests respectively. All 28 workflow tests passed with
+PowerShell after four skips without it. Both hosted GNOME jobs passed.
+[Rust CodeQL](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49772083678)
+failed. Windows performance still requires a native comparison.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `archives.sha256` | `1351d46dc179801dd6c7f205100784ef4329003eaa76e1414112d5c6ab9e6311` |
+| `package-sha256.json` | `36ab51b1b1a99ee937324c08bfcd15a4b25532c0e4c6a46b0169d3babec48305` |
+| `flatpak-menu-repair-01/result.json` | `d1f3f387a54af72810a514f18d3470537fb346a34631e889e1d93de489a58ab9` |
+| `qa-drive-tests-01/desktop-connection.log` | `223ea18a0f300335b31072e9200f367c23288806ebda0f5f60dfd5d5e7f92e87` |
+| `qa-drive-tests-01/windows.log` | `4ecf99e22037c60d07bff4b08c4bccee585bb839d518a88cb0340a7c5fd7049c` |
+| `qa-drive-tests-01/powercut.log` | `807e9833dd261aa960cfba4af7bc8be52d963601b2d0a19d3fafa7420ec2ef1d` |
+| `replay-tests-01/workflow-pwsh.log` | `52388f9b629ae4695d83b8f9a1dfbb8380f35bab7f4cfddef06fe097cfe0e1c9` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

@@ -1,11 +1,15 @@
 # Private x64 candidate checks
 
+The [four packages at `89770be3`](../status.md#windows-software-redraw-packages-at-89770be3)
+and [751 Linux tests](../status.md#isolated-rust-tests-at-89770be3) passed.
+Check the Windows editor during a scan on the local x64 guest.
+Both native x64 reviews, Linux CodeQL and license conclusions remain open.
+
 The [four packages at `eb9e9adb`](../status.md#windows-scan-rendering-packages-at-eb9e9adb),
 [748 Rust tests](../status.md#isolated-rust-and-windows-observer-tests-at-eb9e9adb)
 and [GNOME menu checks](../status.md#flatpak-menu-refresh-at-eb9e9adb) passed.
 The [Windows comparison](../status.md#windows-performance-at-eb9e9adb) passed nine
-limits and exceeded both scan limits. Rebuild and check software rendering.
-Both native x64 reviews, Linux CodeQL and license conclusions remain open.
+limits and exceeded both scan limits in the local VM.
 
 The [four builds at `3c272064`](../status.md#windows-tray-activation-packages-at-3c272064)
 and [745 Rust tests](../status.md#isolated-rust-and-windows-observer-tests-at-3c272064)

@@ -104,3 +104,7 @@ inventory. The original slice must appear once in each Linux notice
 ZIP with the exact source location. Windows must omit it. In this
 case the ledger leaves `qaOnlySupplement` null and writes only JSON
 and TSV. The source credit does not resolve a Cargo conclusion.
+
+Use the same file review to [compare the remaining 17 single-range entries](cargo-single-ranges.md).
+Check the compiler roles, original source declarations, packaged texts and
+target rows against the pinned control.

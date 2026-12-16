@@ -911,7 +911,8 @@ class Unlink(unittest.TestCase):
     def test_peer_tombstone_requires_the_specific_control_and_no_early_candidate_download(self):
         self.assertIn('9bd98eb0b94a4d401a4d246d66b240247d0b6395', trial.PEER_REVISIONS)
         self.assertIn('3c272064d2a18d5d96035da5ce9e27a22b87c46b', trial.PEER_REVISIONS)
-        revision = 'eb9e9adba31ff29759aae2d7de31d744235dcedb'
+        self.assertIn('eb9e9adba31ff29759aae2d7de31d744235dcedb', trial.PEER_REVISIONS)
+        revision = '89770be31685d810e66b12843d9d9a5d41d1a5ae'
         self.assertIn(revision, trial.PEER_REVISIONS)
         self.assertLessEqual(trial.PEER_REVISIONS, trial.REPLACEMENT_REVISIONS)
         self.assertNotIn(trial.PEER_INPUTS['revision'], trial.PEER_REVISIONS)
