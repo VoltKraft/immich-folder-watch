@@ -1,4 +1,4 @@
-"""Check the signed 89770be3 to 586c6c36 trial without launching a desktop."""
+"""Check signed Flatpak update pairs without launching a desktop."""
 import hashlib
 from pathlib import Path
 import runpy
@@ -39,6 +39,18 @@ class ProfileSuccessor(unittest.TestCase):
         self.bundle.write_bytes(b'changed bundle')
         with self.assertRaises(ValueError):
             check(self.first, self.next, self.bundle)
+
+
+class HiddenEditorSuccessor(ProfileSuccessor):
+    def setUp(self):
+        super().setUp()
+        self.first = dict(ref=self.next['ref'], commit=self.next['commit'])
+        self.next['commit'] = "e7898ae7d0f69f21fd3a1251bfa9a5f02e5a306f3ec9714ba86778e1c716f106"
+
+    def test_reject_skipped_predecessor(self):
+        earlier = dict(self.first, commit="ac8ccf2a752e779aa55ffe673819f4ec432fbf973376ae5d8670d8eae2e6bbc3")
+        with self.assertRaises(ValueError):
+            check(earlier, self.next, self.bundle)
 
 
 if __name__ == '__main__':

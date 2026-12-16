@@ -314,22 +314,25 @@ class HelperPins(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "already known"):
             pins.proposal(dict(candidate, revision=pins.APPROVED_EB9E9ADB), pin)
 
-    def test_89770be3_update_preserves_all_earlier_transitions(self):
-        revision = "89770be31685d810e66b12843d9d9a5d41d1a5ae"
-        originals, previous = pins.reviewed_policy(revision)
-        self.assertEqual(previous, "QA_EB9E9ADB_PROFILE_PACKAGE")
-        self.assertEqual({path: pins.build.sha(text.encode()) for path, text in originals.items()},
-                         pins.AFTER_EB9E9ADB)
-        synthetic = dict(receipt(), revision=revision)
-        diff = pins.proposal(synthetic, pins.build.sha(encode(synthetic)))
-        self.assertEqual([row for row in diff.splitlines() if row.startswith("-")],
-                         ["--- a/" + path for path in pins.BASE])
-        sources = apply_in_scratch(revision, diff)
-        for text in sources.values():
-            self.assertIn("    QA_EB9E9ADB_PROFILE_PACKAGE,\n    QA_89770BE3_PROFILE_PACKAGE,\n];", text)
-        self.assertIn("let expected = QA_89770BE3_PROFILE_PACKAGE;", sources[pins.LINUX])
-        self.assertIn("verify_installed_update(QA_EB9E9ADB_PROFILE_PACKAGE, QA_89770BE3_PROFILE_PACKAGE);",
-                      sources[pins.WRITER])
+    def test_updates_preserve_all_earlier_transitions(self):
+        for revision, origin, expected in (
+                ("89770be31685d810e66b12843d9d9a5d41d1a5ae", "EB9E9ADB", pins.AFTER_EB9E9ADB),
+                ("bc7b7918849bf5d16f182fd3b583315599b774b5", "586C6C36", pins.AFTER_586C6C36)):
+            with self.subTest(revision=revision):
+                originals, previous = pins.reviewed_policy(revision)
+                self.assertEqual(previous, f"QA_{origin}_PROFILE_PACKAGE")
+                self.assertEqual({path: pins.build.sha(text.encode()) for path, text in originals.items()},
+                                 expected)
+                synthetic = dict(receipt(), revision=revision)
+                diff = pins.proposal(synthetic, pins.build.sha(encode(synthetic)))
+                self.assertEqual([row for row in diff.splitlines() if row.startswith("-")],
+                                 ["--- a/" + path for path in pins.BASE])
+                sources = apply_in_scratch(revision, diff)
+                target = f"QA_{revision[:8].upper()}_PROFILE_PACKAGE"
+                for text in sources.values():
+                    self.assertIn(f"    {previous},\n    {target},\n];", text)
+                self.assertIn(f"let expected = {target};", sources[pins.LINUX])
+                self.assertIn(f"verify_installed_update({previous}, {target});", sources[pins.WRITER])
 
     def test_586c6c36_replays_the_intermediate_89770be3_receipt_before_updating(self):
         revision = "586c6c36fd6116e6927dae12b23f188ab5b7ae96"

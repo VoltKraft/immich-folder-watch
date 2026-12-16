@@ -6,7 +6,8 @@ The [four packages at `bc7b7918`](#windows-hidden-editor-packages-at-bc7b7918),
 [758 Linux tests](#isolated-rust-tests-at-bc7b7918)
 and [package observer checks](#package-observer-checks-for-bc7b7918) passed.
 The [Windows and Xwayland comparisons](#desktop-performance-at-bc7b7918)
-each passed all 11 limits. Repeat the native functional tests on this package.
+each passed all 11 limits. The [inventory and Flatpak helper](#cargo-comparisons-and-flatpak-helper-at-bc7b7918)
+passed their technical checks. Repeat the native functional tests on this package.
 Both x64 reviews, both CodeQL jobs and license conclusions remain open.
 
 The [four packages at `586c6c36`](#windows-retained-activation-packages-at-586c6c36)
@@ -19609,6 +19610,37 @@ all passed for the pinned package. The [CodeQL workflow](https://github.com/Volt
 | `gnome-budget/probe-smoke-01/evidence.sha256` | `21a10f3ff7df21231bf942e92370d508c58039416b797976bd3427edadf80573` |
 | `gnome-budget/probe-pair-01/evidence.sha256` | `3e7a8022ee34987f3c33513f2185e857148fa4b0f01100bf92954c2e5b5b314a` |
 | `gnome-budget/probe-pair-01/result.json` | `36e545f70e8e4f9354426c0c581d63926a3c7bdfbe3ed529a1d64ad487419635` |
+
+### Cargo comparisons and Flatpak helper at bc7b7918
+
+All 20 archive hashes and both 138-test inventory passes matched. The
+eight compiler roles retain 39 duplicate warnings across 222 parent
+edges. Both editors contain five verified fonts. The inventory covers
+271 Cargo keys, 274 manifest variants, 916 target rows, 2,025 files,
+2,753 ranges and 1,258 excerpts. The [17-key comparison](../tools/rust-qa/prototype/offline/cargo-single-ranges.md)
+matched on both runs across 615 files, 60 target rows and 194 occurrences.
+The five source groups cover 94 keys including all 87 with one range.
+177 keys fall outside these groups. All 271 conclusions remain open.
+Both SHA-256 manifests passed independent verification.
+
+The private host helper now permits the verified `bc7b7918` Flatpak as
+an initial update and as the successor of `586c6c36`. The generator
+checked the approved helper tree at `c8a646ed`, the original portable
+archive, build receipt, inventory, target graph and OSTree contents.
+All 57 Rust tests, 41 generator tests and seven successor checks passed
+along with formatting and Clippy. These checks cover the helper only.
+The signed desktop switch still requires an installed comparison.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `offline-inventory-01/summary.json` | `0de716f95211a843df7f801f3d4b69cea1648cb4605b9b7ea2dcac32f4b571bf` |
+| `offline-inventory-01/evidence.sha256` | `9198ca3cfb18315b7730a49d1b9f7fb0f2b0ba669a5643633169367a21a62691` |
+| `single-range-01/coverage.json` | `0d09c2aeb5e23cbc0c37170e7781cdd5aa6e2133bc1a6c4ccbbe024197e18e64` |
+| `single-range-01/evidence.sha256` | `c923f6ed2d84da138ae334ca6f0645cee098b61838c6408bec02a693dc9b0fb6` |
+| `updater-qa-01/update.patch` | `53156dbb581b6b3ee049fbe3af15a678c8e658af5a1bca6ef6e65329f5dec022` |
+| `updater-qa-01/test.log` | `4bc0ddc5fb0ce3cdd4acd301c2af3792319706d7c2e6bedb746c3386f99205a4` |
+| `updater-qa-01/helper.log` | `724eb024aaab92bd774ace062d6dc4a9d54a5941235b44b7be10af30a53b4c37` |
+| `updater-qa-01/successor.log` | `74c03fc16fde9a2dfeff03db0ec8f472a5a8dfed04e9e982a912b4b7f64faee3` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
