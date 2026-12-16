@@ -4,9 +4,11 @@
 
 The [four builds at `3c272064`](#windows-tray-activation-packages-at-3c272064)
 and [745 Rust tests](#isolated-rust-and-windows-observer-tests-at-3c272064)
-passed. The first Windows measurement stopped during cleanup of the
-WPF profile. Repeat the comparison in a fresh guest. Both x64 native
-reviews, Linux CodeQL and the remaining license conclusions are open.
+passed. The [GNOME grid and reconstruction checks](#gnome-grid-and-package-reconstruction-at-3c272064)
+passed. The [first complete Windows measurement](#first-complete-windows-comparison-at-3c272064)
+passed ten limits and exceeded the idle reopen limit by 1.407 ms. Both
+x64 native reviews, Linux CodeQL and the remaining license conclusions
+are open.
 
 The [four private packages at `9bd98eb0`](#private-candidate-packages-and-import-checks-at-9bd98eb0)
 passed the archive checks. Linux passed the 320,000-row return,
@@ -18475,6 +18477,66 @@ PowerShell parser for the four cases skipped on the first attempt.
 | `qa-drive-tests-02/windows.log` | `d3cc4bf59418b92a47d4877f1c460506268c3fdad80dcd233814a98941269eac` |
 | `qa-drive-tests-02/powercut.log` | `357d0190cdcb197fc71a7536d70ee8f20581ec761d55e36b9b66a1023c4947de` |
 | `replay-tests-01/workflow-pwsh.log` | `f97c542881c07ebf6f25c326751277ec8538f274d72531a9bde3cdeeb65a53c6` |
+
+### First complete Windows comparison at 3c272064
+
+The second guest completed three trials of each product and all eleven
+measurements in 2,205.4 seconds including setup and shutdown. Host
+replay confirmed ten passes. Idle reopen exceeded the reference limit
+by 1.407 ms. Each Rust trial recorded zero hidden presentations, down
+from two in the [preceding build](#windows-performance-at-9bd98eb0).
+Idle close, scan close and scan reopen also passed their new WPF limits.
+The comparison uses new reference samples in each guest.
+
+| Windows x64 metric | Rust | Limit | Result |
+| --- | ---: | ---: | --- |
+| Startup in ms | 473.717 | 1591.724 | Pass |
+| Visible CPU as a percentage of one core | 0.104 | 5.771 | Pass |
+| Hidden CPU as a percentage of one core | 0.104 | 5.666 | Pass |
+| Visible working set in MiB | 74.551 | 142.304 | Pass |
+| Hidden working set in MiB | 72.273 | 139.739 | Pass |
+| Visible presentations per second | 0 | 0.134 | Pass |
+| Hidden presentations per second | 0 | 0.067 | Pass |
+| Idle close, p95 in ms | 22.525 | 25.199 | Pass |
+| Idle reopen, p95 in ms | 25.262 | 23.855 | Fail |
+| Scan close, p95 in ms | 65.550 | 75.369 | Pass |
+| Scan reopen, p95 in ms | 43.317 | 59.813 | Pass |
+
+A host synchronization client was active during this comparison. It
+occupied about 9.6 GiB by guest shutdown. Its share of individual
+delays is unknown. The encrypted disk, key and scratch directory were
+removed after the guest acknowledged shutdown. Retain the complete
+result separately from a repeat on an idle host.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-budget-02/inputs.json` | `468110849732953c0a944849616b75f215f6295fdc62c549be88cac1e4e10bd7` |
+| `win-budget-02/native-com1-result.json` | `229cfec4143ea21704e51d81153c497b967cc1e8ce815f9f0a1fd31c62371448` |
+| `win-budget-02/installation.json` | `7899725ec6756e1c135df5f43822f4d6b65399a60d37d9f0528975382f414f08` |
+
+### GNOME grid and package reconstruction at 3c272064
+
+The private GNOME Shell 51.2 session registered the Flatpak export
+watch and verified live grid refresh, activation, repair and removal.
+The cold Shell comparison passed separately. Both retained the profile.
+The original `9bd98eb0` and `3c272064` bundles and their OSTree
+reimports matched the upgrade helper inputs. An obsolete inventory
+was rejected. The separate host helper passed 49 Rust tests, formatting
+and Clippy. The package, login and menu observers passed 35, 28 and
+30 tests respectively. The helper is outside the packaged GUI and worker.
+
+The [Linux x64 reconstruction](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49747994741),
+[Linux native object comparison](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49747994712)
+and [Windows x64 reference link](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49747994800)
+passed for the original package inputs with the verification scripts
+at `7e0b97ad`. The two independent offline Windows builds are separate.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `flatpak-menu-repair-01/inputs.json` | `ab0b803642ecd09863986cc2b8e782e6ea7baf34f71a976b8b974b600ebbd0dd` |
+| `flatpak-menu-repair-01/result.json` | `e3f680217ed921e436af666f5fd3783d241b0b45c0c064993e230d5424640e6b` |
+| `flatpak-menu-cold-01/result.json` | `e3ada6beeb58e873c1c339e29a9e044cf934460d94d3f290147de54c2838f3cf` |
+| `helper-pins-01/evidence.sha256` | `560ffbc1ee13657b42c93a2784273ab95c43ed26dfbfc7344557aa81e7033776` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

@@ -2,9 +2,11 @@
 
 The [four builds at `3c272064`](../status.md#windows-tray-activation-packages-at-3c272064)
 and [745 Rust tests](../status.md#isolated-rust-and-windows-observer-tests-at-3c272064)
-passed. The first Windows measurement stopped during cleanup of the
-WPF profile. Repeat the comparison in a fresh guest. Both x64 native
-reviews, Linux CodeQL and the remaining license conclusions are open.
+passed. The [GNOME grid and reconstruction checks](../status.md#gnome-grid-and-package-reconstruction-at-3c272064)
+passed. The [first complete Windows measurement](../status.md#first-complete-windows-comparison-at-3c272064)
+passed ten limits and exceeded the idle reopen limit by 1.407 ms. Both
+x64 native reviews, Linux CodeQL and the remaining license conclusions
+are open.
 
 The [four packages at `9bd98eb0`](candidate-artifacts.md#windows-deletion-paths-at-9bd98eb0)
 and the [Linux return and interruption tests](../status.md#private-candidate-packages-and-import-checks-at-9bd98eb0)
