@@ -5,7 +5,8 @@
 The [four packages at `bc7b7918`](#windows-hidden-editor-packages-at-bc7b7918),
 [758 Linux tests](#isolated-rust-tests-at-bc7b7918)
 and [package observer checks](#package-observer-checks-for-bc7b7918) passed.
-Verify native activation and performance on the local Windows x64 guest.
+The [Windows and Xwayland comparisons](#desktop-performance-at-bc7b7918)
+each passed all 11 limits. Repeat the native functional tests on this package.
 Both x64 reviews, both CodeQL jobs and license conclusions remain open.
 
 The [four packages at `586c6c36`](#windows-retained-activation-packages-at-586c6c36)
@@ -19561,6 +19562,53 @@ are observer checks. The native tests and offline builds remain separate.
 | `qa-drive-tests-01/windows.log` | `8682c902c6a297101507c070334bfec4fc750f8ed07654206bb28a227d7a98fa` |
 | `qa-drive-tests-01/powercut.log` | `e606e51c42dccd5374e491292c06a6a19fb294dc8b13a88edf9a7e71cd58692e` |
 | `replay-tests-01/workflow-pwsh.log` | `434717aa8d149039253282663a120f0789116b896d39882763196885b59537f5` |
+
+### Desktop performance at bc7b7918
+
+Both x64 packages met all 11 limits on their respective platforms.
+The ordinary Windows run used an isolated 3072 MiB NTFS guest and
+the WPF reference. All six idle and six scan runs completed. Each of
+the 24 observed Rust idle opens had three successful DXGI presentations.
+The host independently replayed the measurements and accepted the result
+without a diagnostic mode. Setup through guest shutdown took 1,699.9 s.
+The controller removed the encrypted disk, key and scratch directory.
+
+The installed Linux pair passed input verification, the smoke test and
+the comparison against signed Avalonia 3.0.4 on GNOME Shell 51.2.
+Each ran three trials on the same 1280×900 Xwayland display with 100,000
+files in recursive uploadNew. No guest ran during this test. Both evidence
+manifests passed SHA-256 verification. Native Wayland behavior is assessed
+separately. Each cell below gives the observed value followed by its limit.
+
+| Metric | Windows x64 | Xwayland x64 |
+| --- | ---: | ---: |
+| Startup in ms | 577.578 / 1970.357 | 313.795 / 1215.825 |
+| Visible CPU as a percentage of one core | 0.207 / 5.139 | 0.133 / 2.466 |
+| Hidden CPU as a percentage of one core | 0.207 / 5.448 | 0.200 / 2.400 |
+| Visible working set or Linux median RSS in MiB | 74.039 / 142.021 | 139.984 / 252.554 |
+| Hidden working set or Linux median RSS in MiB | 71.719 / 139.421 | 139.988 / 253.988 |
+| Visible presentations per second | 0 / 0.133 | — |
+| Hidden presentations per second | 0 / 0.067 | — |
+| Visible and hidden damage rectangles per second, each | — | 0 / 0.067 |
+| Visible and hidden render passes per second, each | — | 0 / 0.067 |
+| Idle close, p95 in ms | 21.488 / 36.730 | — |
+| Idle reopen, p95 in ms | 32.105 / 37.731 | — |
+| Scan close, p95 in ms | 16.720 / 21.645 | 7.371 / 18.067 |
+| Scan reopen, p95 in ms | 21.466 / 24.731 | 7.428 / 20.701 |
+
+At `41ccd787` the [Windows link record](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49851217703),
+[Linux native object check](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49851217789)
+and [Linux package reconstruction](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49851217792)
+all passed for the pinned package. The [CodeQL workflow](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49851235770) failed.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-budget-01/inputs.json` | `158ed0e286ff9f37b69f5fc4cfe61038289cd535b7dcb2eded4d25b065192a06` |
+| `win-budget-01/native-com1-result.json` | `07454538998d767f004b25cf6dfa04cc543cc11fb95aa42452b590e6252c99d3` |
+| `win-budget-01/installation.json` | `4670971326bb47169211232014ebbaa673b3877634f6de9c051b1b1bb25e6dd7` |
+| `gnome-budget/probe-smoke-01/evidence.sha256` | `21a10f3ff7df21231bf942e92370d508c58039416b797976bd3427edadf80573` |
+| `gnome-budget/probe-pair-01/evidence.sha256` | `3e7a8022ee34987f3c33513f2185e857148fa4b0f01100bf92954c2e5b5b314a` |
+| `gnome-budget/probe-pair-01/result.json` | `36e545f70e8e4f9354426c0c581d63926a3c7bdfbe3ed529a1d64ad487419635` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
