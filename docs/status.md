@@ -10,6 +10,7 @@ each passed all 11 limits. The [inventory and Flatpak helper](#cargo-comparisons
 passed their technical checks. The [large Linux imports](#linux-large-imports-at-bc7b7918),
 [GNOME activation and accessibility](#gnome-activation-and-accessibility-at-bc7b7918)
 and [Windows offline media](#windows-offline-media-at-bc7b7918) passed.
+The [independent runtime review](#independent-runtime-review-at-bc7b7918) passed RI-AC02.
 Both x64 reviews, both CodeQL jobs and license conclusions remain open.
 
 The [four packages at `586c6c36`](#windows-retained-activation-packages-at-586c6c36)
@@ -19707,6 +19708,41 @@ The separate offline guest builds remain open.
 | `msi-control-prep/archive-verification.json` | `02ee6160e76fd7dc6905c9b7676a728db5e90fafa60dde35167efeaeefc3d9e0` |
 | `msi-control-prep/media-verification.json` | `79872fa5f7167afc3b50b503d5b9cea60c160c7c932581983c984a4f62461a5d` |
 | `msi-control-prep/files/inputs.json` | `6e7c0fe91cee937a3670f49d24c15379161b81c9dfcaf2861eb91864571e1c71` |
+
+### Independent runtime review at bc7b7918
+
+RI-AC02 passed. The two comparisons were byte identical. The reviewer
+checked ten archives, two lockfiles and eight compiler roles. None of
+the six PE programs loads the CLR. Four ELF programs and the two
+installed Linux x64 programs matched their records. Both MSI inventories
+contain 12 files. The portable Windows pair needs VCRUNTIME140.dll.
+Linux uses Freedesktop 26.08 with SQLite and ring linked statically.
+The installed reference came from the archived GNOME comparison.
+This review did not extract a new MSI cabinet or exercise GPU drivers.
+
+The Job Notebook graphs for Linux and Windows contained 256 and 162
+packages respectively. Both matched `f6ca516c`. Both compiler receipts,
+35 source files and the lockfile agreed. Only the four generic libraries
+were shared. All eight workspace boundary tests passed. The concurrent
+Windows desktop trial remains separate.
+
+The [graphical login preflight](../tools/rust-qa/prototype/flatpak/login-guest/README.md)
+passed 28 observer tests. The original signed Fedora image, both
+runtime object stores and detached metadata were verified. The temporary
+OSTree repositories used private tmpfs space. The package and reports
+remained in the prescribed locations. The SHA-256 of
+`preflight-bc7b7918-01/prepared.json` is
+`f59b72a3e7cb9f78c6d135a5f12de09811574e6710c6b6089f3029a9a85b9cd2`.
+The preflight did not start a graphical guest. Both Windows offline
+supervisors also prepared their seed and result media without a boot.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `runtime-consumer-review-01/compare-01.json` | `08c2bde453a76f2d53cbd9c9416daa879826cc84fe06645d80dab5bfca836dc5` |
+| `runtime-consumer-review-01/summary.json` | `b572aa792ff2f18d3d88008306d9bf254e4040018d02d02c609b00e8974db3c9` |
+| `runtime-consumer-review-01/evidence.sha256` | `8f5d19a18c8eef03dab8e88c12cfa04b44e40da5d8a88d8dc814b244d44931aa` |
+| `gnome-guests-qa-01/login-tests.log` | `3a209377be0737af607d087f23f83c65c7e172bef6e79c0a58312311a2f22489` |
+| `msi-control-prep/prepare-01/preparation.json` | `5fd42441f7ba32d43ec72b1fddc41d4147734afe392b56eca40e59bdfae1227f` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

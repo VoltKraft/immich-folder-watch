@@ -8,6 +8,7 @@ each passed all 11 limits. The [inventory and Flatpak helper](../status.md#cargo
 passed their technical checks. The [large Linux imports](../status.md#linux-large-imports-at-bc7b7918),
 [GNOME activation and accessibility](../status.md#gnome-activation-and-accessibility-at-bc7b7918)
 and [Windows offline media](../status.md#windows-offline-media-at-bc7b7918) passed.
+The [independent runtime review](../status.md#independent-runtime-review-at-bc7b7918) passed RI-AC02.
 Both x64 reviews, both CodeQL jobs and license conclusions remain open.
 
 The [four packages at `586c6c36`](../status.md#windows-retained-activation-packages-at-586c6c36)

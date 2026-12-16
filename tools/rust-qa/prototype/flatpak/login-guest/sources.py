@@ -46,7 +46,12 @@ TRAY_REVISION = "3c272064d2a18d5d96035da5ce9e27a22b87c46b"
 RENDER_REVISION = "eb9e9adba31ff29759aae2d7de31d744235dcedb"
 REDRAW_REVISION = "89770be31685d810e66b12843d9d9a5d41d1a5ae"
 RETAINED_REVISION = "586c6c36fd6116e6927dae12b23f188ab5b7ae96"
+HIDDEN_REVISION = "bc7b7918849bf5d16f182fd3b583315599b774b5"
 PACKAGES = {
+    HIDDEN_REVISION: (
+        "4995a48b062c7880dadcc7ece278826844e58f95347ef6420580d6874bd2de76",
+        "2f89b3109654f71ab628b5cb7e1a855cc714b404fd38d339410fd1f39a6f7095",
+    ),
     RETAINED_REVISION: (
         "109fe2dc509fb0b064e728aabed3bbbc07df78118bdafec7d4732a0a5a1a7cf5",
         "9af5cfd47c68c7a425b17b41fb10ec57a6fcd79da33326423b3d461c0e24efbb",
@@ -150,7 +155,7 @@ def package(revision):
     require(revision in PACKAGES, "Select a reviewed x64 application pair")
     build_hash, expected = PACKAGES[revision]
     if revision in (DRIVE_REVISION, REMOVAL_REVISION, PEER_REVISION, TRAY_REVISION, RENDER_REVISION,
-                    REDRAW_REVISION, RETAINED_REVISION):
+                    REDRAW_REVISION, RETAINED_REVISION, HIDDEN_REVISION):
         collection = "local-1216"
     elif revision in (PORTAL_REVISION, CREDITS_REVISION, RETRY_REVISION, CONFIRM_REVISION):
         collection = "local-1215"
@@ -194,7 +199,8 @@ def verify_bundles(directory):
     for name, pin in pins["runtime"].items():
         bundle = directory/(name+".flatpak")
         require(bundle.resolve(strict=True) == bundle and bundle.is_file(), name)
-        with tempfile.TemporaryDirectory(dir=AREA) as tmp:
+        # Use the selected temporary filesystem for this readback only.
+        with tempfile.TemporaryDirectory() as tmp:
             repo = Path(tmp)/"verify"
             cmd = ["ostree", f"--repo={repo}"]
             subprocess.run([*cmd, "init", "--mode=archive"], check=True)

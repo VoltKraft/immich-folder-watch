@@ -4,8 +4,9 @@ Use this test for the x64 Flatpak at `00ef48f4`, `bb98cf11`, `37a79e77`,
 `2d37d918`, `58d54666`, `f6ca516c`, `83b43f00`, `ebfbe9f5`, `9bd98eb0`,
 [the `3c272064` tray build](../../../../../docs/rust/candidate-artifacts.md#windows-tray-activation-at-3c272064),
 [the `eb9e9adb` rendering build](../../../../../docs/rust/candidate-artifacts.md#windows-scan-rendering-at-eb9e9adb),
-[the `89770be3` software redraw build](../../../../../docs/rust/candidate-artifacts.md#windows-software-redraws-at-89770be3)
-or [the `586c6c36` activation build](../../../../../docs/rust/candidate-artifacts.md#windows-retained-activation-at-586c6c36).
+[the `89770be3` software redraw build](../../../../../docs/rust/candidate-artifacts.md#windows-software-redraws-at-89770be3),
+[the `586c6c36` activation build](../../../../../docs/rust/candidate-artifacts.md#windows-retained-activation-at-586c6c36)
+or [the `bc7b7918` hidden editor build](../../../../../docs/rust/candidate-artifacts.md#windows-hidden-editor-at-bc7b7918).
 The original observers and the private output directory stay at `00ef48f4`. The
 [private menu check](../menu-guest/README.md) covers the app grid.
 The [two-profile comparison](../README.md) launches a GNOME login
@@ -57,10 +58,15 @@ volume ran short during the GL import after the Platform installation.
 ## Another reviewed package on the same runtime
 
 Keep the same `qa` and `out` values and reuse the verified runtime
-export. Run a separate preflight for each candidate.
+export. Run a separate preflight for each candidate. When the checkout
+has less free space than OSTree requires, set `TMPDIR` to a private
+directory on a filesystem with enough room for the temporary runtime
+repository. Keep `HOME`, both original bundles and the persistent
+evidence in the same locations. Check both sets of detached metadata
+against the signed deployment and verify the OSTree objects before launch.
 
 ```sh
-candidate=586c6c36fd6116e6927dae12b23f188ab5b7ae96
+candidate=bc7b7918849bf5d16f182fd3b583315599b774b5
 env HOME="$PWD/$out" TMPDIR="$PWD/$out" python3 -IB "$qa/launch.py" --revision "$candidate" --attempt 1
 ```
 
@@ -69,7 +75,7 @@ in [sources.py](sources.py). Use the full Git commit as the key. The
 pair contains the SHA-256 of `build.json` followed by the SHA-256 of
 `immich-folder-watch.flatpak`. The two files must be together under
 that commit's `local-1216/rust-flatpak-x86_64` for `83b43f00`, `ebfbe9f5`,
-`9bd98eb0`, `3c272064`, `eb9e9adb`, `89770be3` and `586c6c36`,
+`9bd98eb0`, `3c272064`, `eb9e9adb`, `89770be3`, `586c6c36` and `bc7b7918`,
 `local-1215/rust-flatpak-x86_64` for `37a79e77`, `2d37d918`, `58d54666` and `f6ca516c`, or
 `local-1214/rust-flatpak-x86_64` for earlier inputs. The launcher verifies
 the receipt, application ID, x64 ref, runtime branch, bundle size,
