@@ -9,9 +9,11 @@ The [paired GNOME and Windows exchange](../status.md#paired-windows-and-gnome-ex
 [HTTPS photo](../status.md#first-windows-https-upload-at-586c6c36) and
 [HTTPS video](../status.md#windows-https-video-at-586c6c36) passed.
 Both [large NTFS imports](../status.md#windows-large-imports-and-ntfs-checks-at-586c6c36),
-[68 Linux worker comparisons](../status.md#linux-worker-comparisons-at-586c6c36)
+[106 Linux worker comparisons](../status.md#full-linux-worker-comparison-at-586c6c36)
 and the [portable update and login test](../status.md#windows-portable-update-and-three-folders-at-586c6c36)
-passed.
+passed. The [GNOME activation and accessibility tests](../status.md#gnome-activation-and-journal-fallback-at-586c6c36)
+and [second WPF import with a filtered mirror](../status.md#windows-second-import-and-filtered-mirror-at-586c6c36)
+also passed.
 Both native x64 reviews, Linux CodeQL and license conclusions remain open.
 
 The [four packages at `89770be3`](../status.md#windows-software-redraw-packages-at-89770be3)

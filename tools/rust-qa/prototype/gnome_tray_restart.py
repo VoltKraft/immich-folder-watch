@@ -56,7 +56,9 @@ def prepare(exe, profile, media, peer, url):
 
 
 def watch_counts(description):
-    activity = description['activity']
+    # The worker appends this diagnosis when the private session has no system journal.
+    fallback = ' System log unavailable. Saved in this profile.'
+    activity = [line.removesuffix(fallback) for line in description['activity']]
     return tuple(sum(line.endswith(f'Folder monitoring {state}.') for line in activity)
                  for state in ('started', 'stopped'))
 

@@ -11,9 +11,11 @@ The [paired GNOME and Windows exchange](#paired-windows-and-gnome-exchange-at-58
 [HTTPS photo](#first-windows-https-upload-at-586c6c36) and
 [HTTPS video](#windows-https-video-at-586c6c36) passed.
 Both [large NTFS imports](#windows-large-imports-and-ntfs-checks-at-586c6c36),
-[68 Linux worker comparisons](#linux-worker-comparisons-at-586c6c36)
+[106 Linux worker comparisons](#full-linux-worker-comparison-at-586c6c36)
 and the [portable update and login test](#windows-portable-update-and-three-folders-at-586c6c36)
-passed.
+passed. The [GNOME activation and accessibility tests](#gnome-activation-and-journal-fallback-at-586c6c36)
+and [second WPF import with a filtered mirror](#windows-second-import-and-filtered-mirror-at-586c6c36)
+also passed.
 Both native x64 reviews, Linux CodeQL and license conclusions remain open.
 
 The [four packages at `89770be3`](#windows-software-redraw-packages-at-89770be3)
@@ -19090,6 +19092,80 @@ network or volume. The guest shut down normally in a total run of
 | `win-three-01/immich/attempt-1/login-server.json` | `cd2e09acdd7d0bf76c5dc09a539259ceb86102528a97377d8ea5238a405c0674` |
 | `win-three-01/immich/attempt-1/cleanup.json` | `ef869839b2347bf892cacc2af34d8b95e64dec89b26600f111bbc32a92ef8e03` |
 | `win-three-01/installation.json` | `217a26b60297acb1c6c7c56feb5d596af57271b2a03406a84c67500811c159db` |
+
+### Full Linux worker comparison at 586c6c36
+
+The [first 68 cases](#linux-worker-comparisons-at-586c6c36) and 38 additional
+cases passed. The latter covered four imported-marker trials, four private
+user watch trials, five 257-file comparisons, 11 watch and cleanup cases and
+14 large inventories and renames. The 38 completed on the first attempt.
+All 106 report digests matched on recheck.
+
+The separate [active mirror](../tools/rust-qa/prototype/large_active_history.py)
+kept 320,000 excluded rows, 133,120,000 bytes of history text and the
+same history digest in a 259,747,840-byte database. One JPEG went each way.
+The third process found both unchanged. The trial used one CPU, a
+2,560 MiB limit and no swap. These timings do not qualify desktop performance.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `all-worker-106.sha256` | `67f536ef9f452e5db8c167b840592167f7cd5cc183175436308544cd30a0356c` |
+| `large-active-01/report.json` | `69cb5bee77e6d0626f0dc6343d5e2cf3f90b4798f92ba6594d3e70a065e8c5b3` |
+| `large-active-01/evidence.sha256` | `32801136b152269f77f42118afdce54a3e7157b8709e3bab260a20f2eafc2a2c` |
+
+### GNOME activation and journal fallback at 586c6c36
+
+The packaged desktop passed 19 cases on GNOME Shell 51.2, including rapid
+activation, paused and trayless operation, login changes, manual warnings
+and nine graphics controls and interruptions. Orca passed in English and
+German. Japanese IBus input and a round trip between two Wayland scales
+passed. Job Notebook passed alone and twice beside the product.
+
+Three tray restart observations missed the watch messages when the private
+session had no system journal. All three passed with a private journal.
+The [observer](../tools/rust-qa/prototype/gnome_tray_restart.py) now strips
+one exact worker suffix, ` System log unavailable. Saved in this profile.`.
+The [regression test](../tools/rust-qa/prototype/test_gnome_tray_restart.py)
+reproduced the omission before the correction. All three tests passed
+afterwards, including rejection of partial and repeated suffixes.
+
+Without a journal, one ordinary and two busy main-thread runs passed.
+An ordinary run with a private journal also passed. All four saw two starts
+and two stops before relaunch, then three of each, with three uploads and
+the expected mappings. The package was unchanged. All 601 evidence entries
+in the four lists matched.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `activation-98-01/evidence.sha256` | `44da9ac2a8dc9278be19374329c4b75e1bc6809b8bfe7d23dec0a000dcf36b2d` |
+| `activation-98-02/evidence.sha256` | `3111b716259ad9756e5b94a9f588c51615f09d75680607fb415c22b6ab13a6d9` |
+| `access-98-01/evidence.sha256` | `4f536f780abb79029e24d5ce1ccd97922c7b395ed0d43aa9fb507096f19d8f75` |
+| `consumer-98-01/evidence.sha256` | `bd9e6166a35c6b7f560dacb394c54a61f14e5ebac485752317fd96f6e5b4f5f6` |
+
+### Windows second import and filtered mirror at 586c6c36
+
+The local Windows x64 guest completed the [second guided WPF switch](../tools/rust-qa/windows-local/desktop-connection/README.md#guided-switch-from-installed-wpf-and-return)
+with 3,072 MiB and no observer retries. Cancel, confirmation, the retired
+login and reopening caused no uploads. The new arrival uploaded once.
+Four asset IDs survived. The host revalidated the result after acknowledged
+shutdown, seed ejection and removal of the encrypted scratch disk and key.
+
+The [filtered mirror](../tools/rust-qa/prototype/large_sync_inventory.py)
+passed the 100,000-entry control on both workers. At 100,001 entries the
+older worker stopped at the enumeration limit. The current worker uploaded
+one file, downloaded the other and retained both mappings through HTTP 503
+and restart. The restart found two unchanged originals. The same watcher
+refused local deletion at 100,001 entries and sent only `local-id` to
+recoverable trash after the count fell to 99,999.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-sync-01/inputs.json` | `c4ecbdb8d32d340b782b92a58fe883d4ad59301e2fc336703652ec2c13517ac1` |
+| `win-sync-01/installation.json` | `23f231ca2c0db0e465c93b5e2c013750fe968dd55b6fce01f777f06b09029a8b` |
+| `win-sync-01/native-com1-result.json` | `6b94843f5c928f210fa63a5b640c7700c2b6a34e193f976aa8a5fe60d694b1a0` |
+| `win-sync-01/verified.json` | `721f5601d4b72b2507e6e72ff217fc6a17e787ef23675bceb9e07959491aeee8` |
+| `win-sync-01/large-sync-inventory-current.json` | `b4123f8e3f8e630b8e0027db7e10083d38d0bca86a5febc627a3180fa90b5e7f` |
+| `win-sync-01/large-sync-inventory-previous.json` | `4bee3711a27338ddfe1fc7fc983735437aef62c9220ba5bfdd9ebd16bb57e04f` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
