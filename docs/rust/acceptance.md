@@ -19,8 +19,8 @@ establish that the Rust release package built successfully.
 
 | Experimental target | Required build | Rust release evidence |
 | --- | --- | --- |
-| Windows ARM64 | ARM64 MSI | [Private build](candidate-artifacts.md#windows-deletion-paths-at-9bd98eb0) passed at `9bd98eb0` |
-| Linux ARM64 | aarch64 Flatpak | [Private build](candidate-artifacts.md#windows-deletion-paths-at-9bd98eb0) passed at `9bd98eb0` |
+| Windows ARM64 | ARM64 MSI | [Private build](candidate-artifacts.md#windows-tray-activation-at-3c272064) passed at `3c272064` |
+| Linux ARM64 | aarch64 Flatpak | [Private build](candidate-artifacts.md#windows-tray-activation-at-3c272064) passed at `3c272064` |
 
 Keep ARM64 test failures, unavailable environments and untested behavior
 visible as diagnostics. They do not block release on their own. Never
@@ -29,6 +29,12 @@ native acceptance. The [Windows ARM64 observations](#deferred-windows-arm64-test
 remain available for follow-up.
 
 ## Candidate build evidence
+
+The [four builds at `3c272064`](../status.md#windows-tray-activation-packages-at-3c272064)
+and [745 Rust tests](../status.md#isolated-rust-and-windows-observer-tests-at-3c272064)
+passed. The first Windows measurement stopped during cleanup of the
+WPF profile. Repeat the comparison in a fresh guest. Both x64 native
+reviews, Linux CodeQL and the remaining license conclusions are open.
 
 The [four packages at `9bd98eb0`](candidate-artifacts.md#windows-deletion-paths-at-9bd98eb0)
 and the [Linux return and interruption tests](../status.md#private-candidate-packages-and-import-checks-at-9bd98eb0)

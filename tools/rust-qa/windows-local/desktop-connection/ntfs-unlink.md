@@ -126,7 +126,7 @@ private directories for each case. Earlier receipts omit this group.
 
 ## First scan with an upload-only child
 
-For `9bd98eb0` in `PEER_REVISIONS`, keep the earlier six imports and
+For `9bd98eb0` and `3c272064` in `PEER_REVISIONS`, keep the earlier six imports and
 run the [one-shot comparison](../../prototype/peer_tombstone.py) on the
 same guest. Set `IFW_NTFS_PEER_CONTROL` before the command above if the
 verified `ebfbe9f5` package directory is outside its original location.

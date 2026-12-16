@@ -329,6 +329,10 @@ def launch(stack, api, native, command, area, env, *, suspended=False):
                 proc.kill()
             proc.wait(timeout=10)
             check(api.wait_job_empty(job, 10), 'Trial job did not drain')
+            # NTFS can still refuse the first DELETE open of sync-state.db
+            # after job exit. Allow outstanding closes to settle before the
+            # first lookup. Never retry a failed lookup by name.
+            time.sleep(1)
         except Exception as error:
             raise native.CleanupUnconfirmed('Could not confirm process tree removal') from error
 

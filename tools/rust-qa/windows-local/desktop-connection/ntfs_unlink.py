@@ -54,7 +54,10 @@ LINK_TESTS = {
                         'interrupted_publication_requires_exactly_two_names_of_the_same_object'),
 }
 # Only these workers include the Windows root comparison before the first inventory.
-PEER_REVISIONS = {'9bd98eb0b94a4d401a4d246d66b240247d0b6395'}
+PEER_REVISIONS = {
+    '9bd98eb0b94a4d401a4d246d66b240247d0b6395',
+    '3c272064d2a18d5d96035da5ce9e27a22b87c46b',
+}
 PEER_TESTS = {
     'peerRootSpelling': ('immich_folder_watch', 'upload_worker::tests::'
                          'ordinary_and_canonical_windows_roots_compare_across_inventory_order'),

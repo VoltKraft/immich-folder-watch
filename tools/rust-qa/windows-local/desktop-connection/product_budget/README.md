@@ -39,7 +39,13 @@ original readiness deadline and reject a persistent ambiguity. Keep
 the first visible window timestamp from before this wait. The idle
 and scan checks retain the selected process handle throughout sampling.
 
-After each idle and scan trial the WPF profile and the shared scratch
+After each idle and scan trial wait one second after the process has
+exited and its job has drained. This gives pending file closes time to
+finish before the first cleanup lookup. The delay applies to both
+products outside the measurements. A sharing violation on that first
+lookup still fails the run.
+
+The WPF profile and the shared scratch
 area use the same [held-directory cleanup](../../../windows-performance/native.py).
 The observer allows up to five seconds per held entry for Win32 error
 145 on an empty directory or error 5 on a regular file. It checks the

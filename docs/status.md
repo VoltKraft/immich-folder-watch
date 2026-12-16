@@ -2,6 +2,12 @@
 
 ## Local candidate verification from 2026-12-13 through 2026-12-16
 
+The [four builds at `3c272064`](#windows-tray-activation-packages-at-3c272064)
+and [745 Rust tests](#isolated-rust-and-windows-observer-tests-at-3c272064)
+passed. The first Windows measurement stopped during cleanup of the
+WPF profile. Repeat the comparison in a fresh guest. Both x64 native
+reviews, Linux CodeQL and the remaining license conclusions are open.
+
 The [four private packages at `9bd98eb0`](#private-candidate-packages-and-import-checks-at-9bd98eb0)
 passed the archive checks. Linux passed the 320,000-row return,
 20 interruption cases, four lock comparisons and the
@@ -18404,6 +18410,71 @@ package. The original measurements remain failed.
 | `win-budget-02/inputs.json` | `bb1267bb4258fdb5fc9453f0872b23d8d2be41f308c651121fc91a74f754d9d2` |
 | `win-budget-02/native-com1-result.json` | `e87a7718b12f97aa3a3d18fbcf24c1ad2f025231f851bc1e719f99cf9a1e6c6a` |
 | `win-budget-02/installation.json` | `c3b9391e156a51750c74198e99b6cbe588120ada8fe929d8eb27ab9bf756f74c` |
+
+### Isolated Rust and Windows observer tests at 3c272064
+
+The archived revision passed 745 tests. The count includes 327 library
+tests, 46 filesystem tests, 29 handle tests, 211 application tests, four
+separate TLS cases, 119 desktop tests, eight Job Notebook tests and a
+bind mount. Two probes on the desktop account failed to register a
+watch on an empty test directory with errno 28. The 75 filesystem and
+handle cases ran under UID 65532 and count once. The host account
+repeat remains unavailable. All prior test names and four additional
+cases were present. Formatting and workspace Clippy passed.
+
+The Windows observers passed 199 desktop, 88 handover and 16 power
+interruption tests without skips in Linux namespaces with a private
+8 MiB tmpfs, the local PowerShell parser and an archived tray result.
+These tests check the measurement tools. Native Windows acceptance
+requires the packaged binaries in the local guest.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `rust-suites/summary.json` | `2d125fbcd682e888584e7b34fce433ee1858172b2a58993f8d639cd14eefa47e` |
+| `rust-suites/compared.json` | `49a3a2c0781cc7a088508d7d4e21439b27f7d580a7456ad71e6312aaf1bea6bc` |
+| `rust-suites/evidence.sha256` | `d21552739e94cdad489bc7f13a45de6c348c65c4744567c56660c71f34db0d1c` |
+| `qa-drive-tests-01/desktop-connection.log` | `f45390b4e0e27668c53a639bc9e824cf66f1b7c949fe470118bfaf1936166bdf` |
+| `qa-drive-tests-01/windows.log` | `96a35cdaec118ab6d348a8113ecb66136cf0b562808be4609281830f403865fd` |
+| `qa-drive-tests-01/powercut.log` | `1ae9bc0b850fe7a16869bddb036b06e0172399c32fa5f4c3cfaa364f649fcd32` |
+
+### Windows tray activation packages at 3c272064
+
+The [four private packages](rust/candidate-artifacts.md#windows-tray-activation-at-3c272064)
+were built at `3c272064d2a18d5d96035da5ce9e27a22b87c46b`. All 20 original
+archives and the separate [x64 workspace](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49740831620)
+passed the digest and ZIP checks. The two experimental ARM64 package
+builds passed. Both hosted GNOME jobs, native feasibility and the
+[CI run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49740838387)
+passed. [Rust CodeQL](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49740838261)
+failed. No Linux finding or license conclusion was closed by a build.
+
+The first local Windows performance guest used 3,072 MiB of RAM and
+stopped during the first WPF scan trial. The first cleanup lookup of
+`sync-state.db` returned a sharing violation after the owned process
+tree drained. There were no Rust measurements. The guest acknowledged
+shutdown and the supervisor removed the encrypted disk, key and scratch
+directory. A subsequent observer change allows one second for outstanding
+closes after both products exit, outside timed samples. The same lookup
+failure still fails the trial. All 18 measurement observer tests passed.
+
+The revised Windows receipts passed 199 desktop, 89 handover and 16 power
+interruption tests without skips. The replay and performance checks also
+passed 13 Linux replay, nine Windows reference link, 12 Linux desktop
+measurement and 28 workflow tests. The last group used the local
+PowerShell parser for the four cases skipped on the first attempt.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `archives.sha256` | `cbe9d00f1128913d109b0c7bdc0c8719cf6725f34267968465750d55fd1dea09` |
+| `package-sha256.json` | `17501a47eb719ce91f9327036750abe4859d2cc2f9fd67463b85e857acf9ce35` |
+| `win-budget-01/inputs.json` | `4f98a7c826a20c31a705e08f0422fe8569e03580c063bbed7cd58bad7ea0ff09` |
+| `win-budget-01/native-com1-result.json` | `75ff0be892a7523580d2f5cc17a381e53546cacf6055d3f19e2b1fcf371fc73c` |
+| `win-budget-01/installation.json` | `5684e28aae8df2c3c19ac07d345956f11577506cb7e3c42884d37b027a89ca67` |
+| `win-budget-host-01/tests.log` | `038dcf01fe9f8b440c1d46f811700a6e3327a04d987b3118bcfa8ba96b470805` |
+| `qa-drive-tests-02/desktop-connection.log` | `c5a508bed296e1ce059c22c20ba2285f82fc4262f28517ab4e60adea3d658146` |
+| `qa-drive-tests-02/windows.log` | `d3cc4bf59418b92a47d4877f1c460506268c3fdad80dcd233814a98941269eac` |
+| `qa-drive-tests-02/powercut.log` | `357d0190cdcb197fc71a7536d70ee8f20581ec761d55e36b9b66a1023c4947de` |
+| `replay-tests-01/workflow-pwsh.log` | `f97c542881c07ebf6f25c326751277ec8538f274d72531a9bde3cdeeb65a53c6` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

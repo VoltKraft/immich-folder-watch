@@ -1,9 +1,11 @@
 """Replay the COM1 evidence on any host, without native processes or network access."""
+from contextlib import ExitStack
 from hashlib import sha256
 import json
 from pathlib import Path
 import runpy
 import sys
+import tempfile
 from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
@@ -67,6 +69,20 @@ def report(admitted=True, slow=False):
 
 
 class ObservationTests(unittest.TestCase):
+    def test_wait_for_cleanup_only_after_owned_job_exit(self):
+        order = []
+        api = Mock()
+        api.active_job_processes.return_value = 0
+        api.wait_job_empty.side_effect = lambda *_: order.append('drained') or True
+        api.close.side_effect = lambda *_: order.append('closed')
+        with tempfile.TemporaryDirectory() as name, patch.object(O.subprocess, 'Popen') as start, \
+                patch.object(O.time, 'sleep', side_effect=order.append):
+            start.return_value.wait.side_effect = lambda **_: order.append('exited')
+            with ExitStack() as stack:
+                O.launch(stack, api, Mock(), ['fixture'], Path(name), {})
+                self.assertEqual(order, [])
+        self.assertEqual(order, ['exited', 'drained', 1, 'closed'])
+
     def test_wait_for_one_owned_worker_after_startup(self):
         api = Mock()
         api.job_pids.return_value = [10, 11, 12, 13, 14]

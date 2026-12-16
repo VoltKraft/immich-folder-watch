@@ -1,5 +1,11 @@
 # Private x64 candidate checks
 
+The [four builds at `3c272064`](../status.md#windows-tray-activation-packages-at-3c272064)
+and [745 Rust tests](../status.md#isolated-rust-and-windows-observer-tests-at-3c272064)
+passed. The first Windows measurement stopped during cleanup of the
+WPF profile. Repeat the comparison in a fresh guest. Both x64 native
+reviews, Linux CodeQL and the remaining license conclusions are open.
+
 The [four packages at `9bd98eb0`](candidate-artifacts.md#windows-deletion-paths-at-9bd98eb0)
 and the [Linux return and interruption tests](../status.md#private-candidate-packages-and-import-checks-at-9bd98eb0)
 passed. The [Linux test suites, NTFS preparations and Flatpak controls](../status.md#linux-suites-and-ntfs-test-preparation-at-9bd98eb0)
