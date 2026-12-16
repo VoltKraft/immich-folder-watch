@@ -7,6 +7,8 @@ passed the archive checks. Linux passed the 320,000-row return,
 20 interruption cases, four lock comparisons and the
 [741-test suite and Flatpak controls](#linux-suites-and-ntfs-test-preparation-at-9bd98eb0).
 The [independent runtime review, 19 Flatpak cases and hosted Linux reconstructions](#independent-runtime-review-at-9bd98eb0)
+passed. The [45 GNOME trials, large histories and offline inputs](#gnome-large-histories-and-offline-inputs-at-9bd98eb0)
+and [GDM login and second activation](#second-gnome-login-at-9bd98eb0)
 passed. The [Linux launch and restart controls](#concurrent-linux-launch-and-restart-controls-after-9bd98eb0)
 were corrected after the package build. Complete the native x64 checks,
 including the [Windows path comparison](#windows-comparison-of-a-pending-deletion-before-the-first-upload-scan).
@@ -24,7 +26,8 @@ and [source and media checks](#source-inventories-and-offline-media-at-ebfbe9f5)
 passed. The [populated return](#returning-320000-historical-mappings-to-net-at-ebfbe9f5)
 and [GNOME consumer trials](#job-notebook-on-gnome-at-ebfbe9f5) passed.
 The [first NTFS run](#first-windows-ntfs-run-at-ebfbe9f5) stopped at
-the host memory reserve. Repeat it with the same package and limits.
+the host memory reserve. The [full repeat](#complete-windows-ntfs-run-at-ebfbe9f5)
+passed both large imports and the active 320,000-row history.
 The [service migration and 106 worker comparisons](#service-migration-and-106-worker-comparisons-at-83b43f00)
 and [additional
 GNOME and changed donor cases](#further-gnome-and-import-checks-at-83b43f00)
@@ -42,7 +45,8 @@ and [hosted reconstructions](#hosted-reconstructions-at-83b43f00) passed.
 The [large imports and Flatpak controls](#large-imports-and-flatpak-controls-at-ebfbe9f5)
 and [HTTPS video transfer](#https-video-on-gnome-at-ebfbe9f5) passed on
 Linux at `ebfbe9f5`. The [four packages and live menu check](#four-private-packages-and-live-gnome-menu-at-ebfbe9f5)
-also passed. Repeat both large imports on Windows x64.
+also passed. The [Windows repeat](#complete-windows-ntfs-run-at-ebfbe9f5)
+confirmed both imports on NTFS.
 
 A follow-up review of `003986ba` identified a gap before the first
 scan. A different directory at the same drive letter could be accepted
@@ -18082,6 +18086,105 @@ must be repeated.
 | `launch-bus-02/check.log` | `b66a31be35b7e9712f5628d67f2c30289f32b0b28b082eb604d8977285f5f73a` |
 | `legacy-claim-01/gui-source-review.log` | `bf91ee69bc91038f83de147cb783bf7708f378f90462105919eaece3102355c1` |
 | `legacy-claim-01/gui-source-test.log` | `4ea24c60faf212dbe46ddf8b7ba8670e4693db8101e5a13724bab2b1fa343599` |
+
+### Complete Windows NTFS run at ebfbe9f5
+
+The second run used a fresh encrypted disk, the same source and
+package inputs and 4,096 MiB of guest RAM after the host memory
+reserve stopped the first attempt. The standard user completed the
+NTFS comparison in 3,169.1 seconds including setup and shutdown.
+The host repeated the result checks after the guest shut down.
+All 15 workspace tests, 28 replacement cases, eleven album history
+groups, eight transfer groups and six active history groups passed.
+
+Both large imports retained the original database and transfer
+history. The snapshot and database each measured 134,397,952 bytes
+in the rollback and WAL cases. Both profiles uploaded one original.
+The active history separately preserved 320,000 mappings and
+146,560,000 bytes of text. Initial inspection, download and reopen
+took 36.426, 56.217 and 34.848 seconds under the existing limits.
+The network was disabled. The guest acknowledged shutdown and the
+supervisor verified removal of the encrypted disk, key and scratch
+directory. This run predates the new Windows path comparison.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-ntfs-02/inputs.json` | `2ce07335cbc7c59dffd9ebc6407a8e9999cd5df64dcd9b90c63b47b8edd388f5` |
+| `win-ntfs-02/native-ntfs-unlink.json` | `2e6bd041865197fcb7fbbb559caacac2475e32e432341585e2cc32823825e552` |
+| `win-ntfs-02/installation.json` | `e819660ab72594df50de81f51c2a95e734eaa28a67c07a2bbf49cc8e164956b3` |
+| `win-ntfs-02/resources.jsonl` | `70bdf3cfd717c5e2fcb1e6536ec241acc32f5f292a28a468524131c928180fda` |
+
+### GNOME, large histories and offline inputs at 9bd98eb0
+
+The portable Linux pair passed 45 private GNOME trials. These
+include permission failures, manual scans, changing folder scope,
+two large upload modes, rollback journal recovery, duplicate names,
+shared albums, history, reserve limits, document selection and
+portal notifications. The 6,078,464-byte HTTPS video matched the
+original by SHA-256 with the HTTP exception disabled. Restart
+did not repeat the upload.
+
+The additional GNOME 51.2 trials passed in both languages with
+Orca. Field names followed the selected language. Orca used English
+role names. Masked input stayed hidden and the saved settings stayed
+unchanged. IBus Anthy saved and reopened the Japanese album name
+after one upload. A Wayland editor moved between virtual Mutter
+outputs at scales 1, 2 and 1 while retaining focus and the draft.
+The rendered dimensions changed from 820 by 630 to 1640 by 1260
+and back. This used software rendering and virtual outputs.
+All eleven observer tests passed.
+
+The active mirror retained 320,000 mappings and 133,120,000 bytes
+of text. Reopening took 17.463 seconds. The retired history separately
+retained all 320,000 rows, 143,680,000 bytes of text and the historical
+account clock. Both deletion intervals, exactly 120 seconds and one
+tick longer, preserved the replacement, the donor and all row IDs
+through the return to .NET. A 60,936-byte hot journal prevented
+import of a 134,397,952-byte database. The original files remained
+intact. Recovery and restart matched the sealed history.
+
+The [Windows link input job](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49714509511)
+passed. Two preparations of the compiler DVD and two preparations
+of the MSI DVD matched byte for byte. The compiler source comparison
+first stopped on Unicode under the ASCII locale. It passed unchanged
+under `C.UTF-8`. The 79 compiler, 16 installer and seven readback
+host tests passed. The compiler kit record has SHA-256
+`d352740ec121814d018e1d8f52640ad9251d1fe58cc7f78b049a2f4aa2604edd`.
+The [pinned guest inputs](../tools/rust-qa/prototype/offline/windows/guest_vm.py)
+still require separate native offline builds.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `gnome-45.sha256` | `3ce4540d2a45ae3e459d89ea673f194dd1d9993f568b8d8beb3a53bcb4fdf97f` |
+| `gnome-https-video-01/result.json` | `e5b14aec01aab57bebea88e31f2973eb9ee65ea96d651755339f5eaf11b13768` |
+| `access-98-01/evidence.sha256` | `a9a0bbc5c60a4173c47de27572be16cb34f9ace8adb82870a27198377b5beece` |
+| `access-98-01/summary.json` | `cc86ca2d44c4d019d73687522d4dde010d4c732f4fc65eb3e77a6bdfd835f107` |
+| `large-active-01/report.json` | `fe4c2a6fc31fc85cc50e6054ebfbe1d48999eb76c4307aebc1dedc7ee847a5b8` |
+| `large-populated-01/report.json` | `40d706994d4b5d25e37b163aa5f4fbb0c1eb79c1638db44c6fb9d8c3b1e363df` |
+| `large-return-01/exact.json` | `d289ba0d4342894ee6f8b85072e5d02be51515e34696519a73371b71ac46b7d9` |
+| `large-return-01/oneTickLater.json` | `affca0497b0de6b759f2221a45b4f11be31ab9ffbe0aed0b9d929af9f79548ea` |
+| `large-hot-donor-01/result.json` | `1db4f9db9d982006f534f7d78bcfe7caf6817b1ed2b7f0131fad389f563c1ddf` |
+| `msi-control-prep/archive-verification.json` | `743378d2c215a28de8c48681e09ba8477cff2e8cbdacadaa5b6cba2686ae8ea5` |
+| `msi-control-prep/media-verification.json` | `7eb654bc58dde3748d743284244bcb7d7406d2793a1f8dbd74bde4c3b1674430` |
+
+### Second GNOME login at 9bd98eb0
+
+The Fedora 45 ISO signature, digest, exported runtimes, private
+storage budget and package were checked before the fresh guest
+booted. The GNOME Shell 51.0 trial used two local active Wayland
+sessions with different GDM session IDs. Enabling login, logout
+and reopening all passed the foreground checks. The login portal
+started the saved application in the second session. Launching the
+editor again activated the same owner. The guest uploaded the
+378-byte synthetic original once and the private Immich server
+returned the same asset ID, byte count and hash on both reads.
+The host verified the session events and transfer after guest exit.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `login-guest-result-01/verified.json` | `6ef64b3e87cf33dc746ea3be4786cd5bfba8f92f8468801313e46ab8c581d6aa` |
+| `login-guest-result-01/events.jsonl` | `161bb8799e216e23a1c3ce63807bf205d1d3c87df12da607ae0e8a0137ff3a5c` |
+| `login-guest-result-01/evidence.sha256` | `649e040d2f910d91a7950a297f3218db4be2263cb9ac60c4fa22e29ceecb3cc9` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

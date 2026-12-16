@@ -34,7 +34,9 @@ The [four packages at `9bd98eb0`](candidate-artifacts.md#windows-deletion-paths-
 and the [Linux return and interruption tests](../status.md#private-candidate-packages-and-import-checks-at-9bd98eb0)
 passed. The [Linux test suites, NTFS preparations and Flatpak controls](../status.md#linux-suites-and-ntfs-test-preparation-at-9bd98eb0)
 passed. The [independent runtime review and Linux reconstruction](../status.md#independent-runtime-review-at-9bd98eb0)
-also passed. A [Linux launch comparison](../status.md#concurrent-linux-launch-and-restart-controls-after-9bd98eb0)
+also passed. The [45 GNOME cases, large histories and offline media](../status.md#gnome-large-histories-and-offline-inputs-at-9bd98eb0)
+and [second GNOME login](../status.md#second-gnome-login-at-9bd98eb0)
+passed. A [Linux launch comparison](../status.md#concurrent-linux-launch-and-restart-controls-after-9bd98eb0)
 exposed a collision in the standalone compatibility probe. Its fix
 and the isolated restart test are subsequent changes. Both x64
 platforms still need native acceptance. Linux CodeQL remains open.
@@ -48,7 +50,9 @@ and [inventory and offline media checks](../status.md#source-inventories-and-off
 passed. The [populated .NET return](../status.md#returning-320000-historical-mappings-to-net-at-ebfbe9f5)
 and [Job Notebook on GNOME](../status.md#job-notebook-on-gnome-at-ebfbe9f5)
 passed. The [extended GNOME checks](../status.md#gnome-lifecycle-and-graphics-at-ebfbe9f5)
-also passed. Repeat the [interrupted NTFS run](../status.md#first-windows-ntfs-run-at-ebfbe9f5).
+also passed. After the [first NTFS interruption](../status.md#first-windows-ntfs-run-at-ebfbe9f5),
+the [full repeat](../status.md#complete-windows-ntfs-run-at-ebfbe9f5)
+passed both large imports and the active history.
 A [Windows path comparison](../status.md#windows-comparison-of-a-pending-deletion-before-the-first-upload-scan)
 requires the comparison with an unopened upload peer on NTFS.
 The [106 worker comparisons and 45 GNOME trials](../status.md#106-worker-comparisons-and-45-gnome-trials-at-ebfbe9f5)
@@ -71,7 +75,7 @@ passed for the [startup recovery fix](../status.md#album-marker-expiry-after-the
 At `ebfbe9f5` the [large imports and Flatpak controls](../status.md#large-imports-and-flatpak-controls-at-ebfbe9f5)
 and [GNOME HTTPS video transfer](../status.md#https-video-on-gnome-at-ebfbe9f5)
 passed. The host could not register an export watch. The Fedora
-guest verified live refresh. Repeat both large imports on Windows x64.
+guest verified live refresh. Both large Windows imports passed in the full repeat.
 
 ### Previous candidate at f6ca516c
 

@@ -762,6 +762,28 @@ See `artifacts/rust/prototype/ebfbe9f/offline/windows-current/compiler-kit-01.js
 and the [MSI preparation](../../msi/offline-msi.md#preparation-at-ebfbe9f5).
 Run the native compiler and MSI comparisons in separate disconnected guests.
 
+At `9bd98eb0`, all nine files in the
+[x64 compiler archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49710372592/artifacts/16961005377)
+matched the editor, worker and event message inputs. The isolated host
+replay restored 475 crate archives with `LC_ALL=C.UTF-8`. An earlier
+attempt with `LC_ALL=C` failed while reading Unicode data as ASCII.
+All 28 desktop sources matched Git and the compiler receipt. The eight
+source comment ranges and the Windows x64 features matched the earlier
+review. Both `ebfbe9f5` stages matched the four drivers at `4ed46e54`.
+
+Both 1,226,428,416-byte compiler discs had SHA-256
+`3b7ecf64d2a84e0f764a19484d35c081f96fe978e539895786457a5f5ef44c93`.
+Both input manifests had SHA-256
+`945c9c4cb4e6494894ac56b5943fddeefc4f04e9554d6fd40e8b38f72d104ab4`.
+The ten files extracted from each disc matched their staging copies.
+After comparison, local Btrfs reflinks replaced the duplicate stage and
+the first stage's source TAR. Byte comparisons and SHA-256 checks passed
+again on the separate files. See `storage-receipt.json` beside the kit.
+All 79 host tests passed with a 256 MiB .NET heap limit.
+See `artifacts/rust/prototype/9bd98eb/offline/windows-current/compiler-kit-01.json`
+and the [MSI preparation](../../msi/offline-msi.md#preparation-at-9bd98eb0).
+Run the native compiler and MSI comparisons in separate disconnected guests.
+
 The `c4612411` discs use the drivers at
 `a3326b356d98a70796e03bc98aa1f1704d370907`. All four files in both
 staging directories matched those Git objects. The compiler discs
@@ -800,14 +822,17 @@ then compares the source TAR, compiler ZIPs, receipts, packaged programs
 and SPDX inventory. It verifies the unpacker against the candidate commit
 before the first run. Review the measured pins in `archive-checks.json`
 before adding a candidate. Use a fresh destination.
+Run the host replay in a UTF-8 locale. The Unicode table generator
+reads UTF-8 source data using the locale encoding.
 
 ```bash
 set -euo pipefail
 umask 077
 qa=tools/rust-qa/prototype/offline/windows
-revision=ebfbe9f5d7c3e378711365d47216f0a448ed8cdc
+revision=9bd98eb0b94a4d401a4d246d66b240247d0b6395
 download=artifacts/rust/prototype/$revision/local-1216
 base=artifacts/rust/prototype/${revision:0:7}/offline/windows-current
+export LC_ALL=C.UTF-8
 export PATH="$PWD/artifacts/rust/toolchain/bin:$PATH" CARGO_NET_OFFLINE=true
 python3 -B "$qa/candidate_inputs.py" --revision "$revision" \
   --verified "$download/verified.json" --output "$base"
@@ -882,7 +907,7 @@ case "$revision" in
     review=artifacts/rust/combined-profile/runs/credit-edbe2024-01 ;;
   2d37d9187c717f32d2100b5fd269165bedfc8515|58d546665ad7dd1b74c445563b025ea3dc1974db|\
   f6ca516cc64acf0c6591f03946548c9c3cc12851|83b43f00850439d494ff33454609e686cacbaa27|\
-  ebfbe9f5d7c3e378711365d47216f0a448ed8cdc)
+  ebfbe9f5d7c3e378711365d47216f0a448ed8cdc|9bd98eb0b94a4d401a4d246d66b240247d0b6395)
     credits=artifacts/rust/prototype/37a79e7706d19b9ec4c5e167e1f9dca2fa01c917/local-1215/checks/source-credits-01
     review=$credits/profile/artifacts/rust/combined-profile/runs/confirmed-01 ;;
 esac
