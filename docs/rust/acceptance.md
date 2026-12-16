@@ -19,8 +19,8 @@ establish that the Rust release package built successfully.
 
 | Experimental target | Required build | Rust release evidence |
 | --- | --- | --- |
-| Windows ARM64 | ARM64 MSI | [Private build](candidate-artifacts.md#windows-software-redraws-at-89770be3) passed at `89770be3` |
-| Linux ARM64 | aarch64 Flatpak | [Private build](candidate-artifacts.md#windows-software-redraws-at-89770be3) passed at `89770be3` |
+| Windows ARM64 | ARM64 MSI | [Private build](candidate-artifacts.md#windows-retained-activation-at-586c6c36) passed at `586c6c36` |
+| Linux ARM64 | aarch64 Flatpak | [Private build](candidate-artifacts.md#windows-retained-activation-at-586c6c36) passed at `586c6c36` |
 
 Keep ARM64 test failures, unavailable environments and untested behavior
 visible as diagnostics. They do not block release on their own. Never
@@ -30,11 +30,15 @@ remain available for follow-up.
 
 ## Candidate build evidence
 
+The [four packages at `586c6c36`](../status.md#windows-retained-activation-packages-at-586c6c36)
+and [752 Linux tests](../status.md#isolated-rust-tests-at-586c6c36) passed.
+Check retained activation in the Windows x64 guest.
+Both native x64 reviews, Linux CodeQL and license conclusions remain open.
+
 The [four packages at `89770be3`](../status.md#windows-software-redraw-packages-at-89770be3)
 and [751 Linux tests](../status.md#isolated-rust-tests-at-89770be3) passed.
 The [Windows comparison](../status.md#windows-performance-at-89770be3) passed nine limits.
-Both reopen times exceeded the limits. Rebuild and verify activation.
-Both native x64 reviews, Linux CodeQL and license conclusions remain open.
+Both reopen times exceeded the limits on the local Windows guest.
 
 The [four packages at `eb9e9adb`](../status.md#windows-scan-rendering-packages-at-eb9e9adb),
 [748 Rust tests](../status.md#isolated-rust-and-windows-observer-tests-at-eb9e9adb)

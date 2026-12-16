@@ -2,11 +2,15 @@
 
 ## Local candidate verification from 2026-12-13 through 2026-12-16
 
+The [four packages at `586c6c36`](#windows-retained-activation-packages-at-586c6c36)
+and [752 Linux tests](#isolated-rust-tests-at-586c6c36) passed.
+Check retained activation in the Windows x64 guest.
+Both native x64 reviews, Linux CodeQL and license conclusions remain open.
+
 The [four packages at `89770be3`](#windows-software-redraw-packages-at-89770be3)
 and [751 Linux tests](#isolated-rust-tests-at-89770be3) passed.
 The [Windows comparison](#windows-performance-at-89770be3) passed nine limits.
-Both reopen times exceeded the limits. Rebuild and verify activation.
-Both native x64 reviews, Linux CodeQL and license conclusions remain open.
+Both reopen times exceeded the limits on the local Windows guest.
 
 The [four packages at `eb9e9adb`](#windows-scan-rendering-packages-at-eb9e9adb),
 [748 Rust tests](#isolated-rust-and-windows-observer-tests-at-eb9e9adb)
@@ -18823,6 +18827,68 @@ Repeat the native comparison, visible activation, focus and tray checks.
 | `graphics-102/linux-tests.log` | `83257ce25b36de7f7da848c3862f6c64bee15ea6166fbb37fb9655869c8822a9` |
 | `graphics-102/linux-clippy.log` | `6d07ace1890646114977cc1499a713083927c527bf5679e019859a0fbbd42fc3` |
 | `graphics-102/windows-clippy.log` | `15b6f98ab50feade91968cf5a5f1cdae259f3e1c35483c0c92ce969e0e152cf8` |
+
+### Cargo records at 89770be3
+
+Both 138-test runs passed. The two file reviews, ledgers, editor font
+checks and [17-key comparisons](../tools/rust-qa/prototype/offline/cargo-single-ranges.md)
+matched. The latter covered 615 files, 60 target rows and 194 notice
+occurrences. Five additional comparisons now cover all 87 entries with
+one range. The full file review covered 2,025 files and 2,753 ranges.
+It retained 39 duplicate warnings after comparing 222 parent edges.
+All 271 Cargo conclusions remain open.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `offline-inventory-01/notice-files-01.json` | `809d8872c224b88f9f954854d647dc73a274a013913526719c78da39938c0e15` |
+| `offline-inventory-01/evidence.sha256` | `3daa7d91a54a933c32a3354d0e19aecdf9b9d46d70f2e6f2d642d5e3cb4c3633` |
+| `single-range-01/first.json` | `e6d75e87c9f22c4e9df3c1695adaeae996991d65b02971505e8b0012b916bf76` |
+| `single-range-01/coverage.json` | `7e07a1eaba7d94ebd9f64fe383d51befb8d636453f5b4897ce59abe5d691e0cc` |
+| `single-range-01/evidence.sha256` | `7c56cf4f372b4c39911dbead4891ccfa55eb72444e65a021e2b47dc609fc6c8e` |
+
+### Isolated Rust tests at 586c6c36
+
+The isolated Linux run passed all 752 tests. These cover 327 library,
+46 filesystem, 29 handle, 215 worker, four TLS, 122 desktop, eight Job
+Notebook and one bind mount case. Both UID 65532 and the host account
+passed all 75 filesystem and handle tests. Formatting and Clippy passed
+with the existing external hyper-util and egui warnings. All 54 evidence
+digests matched. The only addition since the [preceding run](#isolated-rust-tests-at-89770be3)
+is the retained Open command ordering test.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `rust-suites/evidence.sha256` | `f9a5d96dc72e9f25bc1d4b8f51bea53b43bd0f2d8e2f907385dee69257fad39f` |
+
+### Windows retained activation packages at 586c6c36
+
+The [four private packages](rust/candidate-artifacts.md#windows-retained-activation-at-586c6c36)
+use commit `586c6c36fd6116e6927dae12b23f188ab5b7ae96`. Both MSI packages
+carry version 0.2.2326. The experimental ARM64 build requirements passed.
+The 20 original archives matched their Actions digests. The additional
+[Windows workspace](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49783486890)
+has SHA-256 `06e3e90a5f212be6e96c8a0c6d869bbc5b56a7f8f6d08e9be1aac31c33193273`.
+The local `verified.json` digest is
+`9dfef82f74eff90681be29ccd71d240ffbb758e636c296dd8c8d91e40aabc32c`.
+
+The local GNOME menu trial confirmed live grid refresh, one upload,
+repair and a retained profile after uninstall. The Windows host suite
+passed 199 desktop driver, 92 handover and 16 power interruption tests.
+The Linux replay, Windows reference link and performance helpers passed
+13, nine and 12 tests respectively. All 28 workflow tests passed with
+PowerShell after four skips without it. Both hosted GNOME jobs passed.
+[Rust CodeQL](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49783497117)
+failed. Windows performance still requires a native comparison.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `archives.sha256` | `bbcec32564515820bbd82c9b15cf61e0fc09018fdbc807ee39663ee8b995836a` |
+| `package-sha256.json` | `98d5b19cc74a76c88e5ad68999b62c641cb423edc5c830ab6becae1b185b5298` |
+| `flatpak-menu-repair-01/result.json` | `54c0a386e5fe38f80e70b9eb6c92e24acf7ebce167c5a9de0dd46b9634e50215` |
+| `qa-drive-tests-01/desktop-connection.log` | `6b351a1da003d4b064396fd9a966c3ad83bbb083b6e8b51add55574e1e7ccb6c` |
+| `qa-drive-tests-01/windows.log` | `16a9ab120b909a0fa88e70e65448e3bd8d438e84f7fba167264465250557878d` |
+| `qa-drive-tests-01/powercut.log` | `0ebd6f82c34ec1445b26724bda741b106b5c62ffb04c4ad2e6a42d798417a18d` |
+| `replay-tests-01/workflow-pwsh.log` | `11915d49c1e4f6a19dcb9513df217c8555dacd040cd96b25c960d1f3fbaa42a6` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

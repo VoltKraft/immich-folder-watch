@@ -578,13 +578,13 @@ installed files and sandbox permissions after reimporting the bundle.
 
 Use the x64 bundle, its adjacent `build.json` and the receipt digest
 from the independently verified Actions archive. For the
-[89770be3 package](../../../../docs/rust/candidate-artifacts.md#windows-software-redraws-at-89770be3)
+[586c6c36 package](../../../../docs/rust/candidate-artifacts.md#windows-retained-activation-at-586c6c36)
 run this from the repository root with a fresh results directory.
 
 ```sh
 python3 -B tools/rust-qa/prototype/flatpak/gnome_trial.py \
   --mode menu-repair --output "$results/menu-repair" \
-  --receipt-sha256 11e087397a5dee920ad2e72d7bda12496cd3a54a400a78dc53b0f5e66a7a8b19 \
+  --receipt-sha256 109fe2dc509fb0b064e728aabed3bbbc07df78118bdafec7d4732a0a5a1a7cf5 \
   "$bundle"
 ```
 

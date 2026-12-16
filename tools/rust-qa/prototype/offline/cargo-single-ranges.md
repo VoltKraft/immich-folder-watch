@@ -60,7 +60,7 @@ bytes. Each target must contain exactly the applicable owners within this
 group, with their complete manifest rows and all listed notice bytes.
 The installed copies are covered by the separate file review.
 
-## Run again for eb9e9adb or 89770be3
+## Run again for a reviewed candidate
 
 Use the candidate's own 20-entry receipt, archive list, original ZIPs
 and extracted packages. Follow the [inventory prerequisites](notice-inventory.md)
@@ -75,6 +75,8 @@ qa=tools/rust-qa/prototype/offline
 revision=eb9e9adba31ff29759aae2d7de31d744235dcedb
 # For the software redraw comparison use the following revision instead.
 # revision=89770be31685d810e66b12843d9d9a5d41d1a5ae
+# For retained activation use the following revision.
+# revision=586c6c36fd6116e6927dae12b23f188ab5b7ae96
 area=artifacts/rust/prototype/$revision/local-1216
 out=$(mktemp -d "$area/checks/single-ranges-XXXXXXXX")
 sheet=$out/notice-files.json
