@@ -5,7 +5,11 @@
 A [startup recovery fix](#album-marker-expiry-after-the-83b43f00-review)
 now protects older album removal markers against a substituted directory.
 The [738 Linux tests and 300 Windows observer tests](#offline-linux-suites-and-windows-observers-at-ebfbe9f5)
-passed for `ebfbe9f5`. Repeat both native x64 checks with the new packages.
+passed for `ebfbe9f5`. The [Linux interruption comparisons](#linux-interruption-and-retry-controls-at-ebfbe9f5),
+[first 13 GNOME and 18 Flatpak results](#first-13-gnome-and-18-flatpak-checks-at-ebfbe9f5),
+[independent runtime review](#independent-runtime-review-at-ebfbe9f5)
+and [source and media checks](#source-inventories-and-offline-media-at-ebfbe9f5)
+passed. Continue the native Windows tests and offline builds.
 The [service migration and 106 worker comparisons](#service-migration-and-106-worker-comparisons-at-83b43f00)
 and [additional
 GNOME and changed donor cases](#further-gnome-and-import-checks-at-83b43f00)
@@ -15780,7 +15784,7 @@ subsequent scan repeated a transfer.
 In a separate populated import the worker preserved the donor, 320,000
 historical rows, identities and account clock in a 282,521,600-byte
 database with a 20,632-byte WAL. The signed-format readback matched the
-rows and IDs both at the deletion deadline and one 100 ns tick later.
+rows and IDs for marks lasting 120 seconds and 120 seconds plus 100 ns.
 The hot donor test stopped at the 7.5 GiB memory check before exercising
 recovery. Retain attempt 01 as an environment failure.
 
@@ -17198,8 +17202,8 @@ The retired account had 320,000 mappings, 143,680,000 text bytes and a
 donor survived. Row 320001 uploaded once and stayed unchanged on restart.
 This run is separate from the active filtered mirror. In two further
 imports the shipping .NET reader read the saved ID, row and clock from
-the 134,397,952-byte database at the exact deletion deadline and one
-tick later. Both retained the replacement and original donor.
+the 134,397,952-byte database for marks lasting 120 seconds and
+120 seconds plus 100 ns. Both retained the replacement and original donor.
 
 Twenty imported deletion profiles completed 40 scans with 12 individual
 uploads and 16 expected refusals. Six large first backups retained the
@@ -17494,8 +17498,8 @@ with 320,000 rows and 133,120,000 bytes of text retained its history.
 The first scan took 15.649 seconds, the download scan 23.735 seconds
 and the scan after restart 12.412 seconds. These are functional timings.
 
-The signed .NET reader matched the rows and IDs after a return at the
-deletion deadline and one tick later. Both tests retained the donor
+The signed .NET reader matched the exported rows and IDs for two expired
+marks lasting 120 seconds and 120 seconds plus 100 ns. Both tests retained the donor
 and the replacement, with one upload each. The interrupted donor
 trial preserved the 134,397,952-byte database, 60,936-byte journal
 and originals on refusal. The recovered staged rows matched and the
@@ -17570,6 +17574,176 @@ There was no physical click or display manager login in this trial.
 | `menu-guest-prepare-01/run-01/relay.json` | `5d9d5e93f29290d17dc6015e5e0082c6adfed36f61c3604c1ff7e17d35d665af` |
 | `replay-ps.log` | `2f86c6929d89343e3fb52c0f79aa23480d365a54ec1e0f9e45317060ecc1ecf4` |
 | `link-unittests.log` | `c9f2c1b54e73f254402bb1a5b42d7d0ba1341d1dcb01aa3cc77c43238566aaf5` |
+
+### Linux interruption and retry controls at ebfbe9f5
+
+Nine ordinary, four WAL and seven large WAL interrupted imports with
+the [packaged worker](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49699942423/artifacts/16954229864)
+matched `83b43f00`. Across 40 subsequent starts, 11 scenarios uploaded
+one original each and nine held the file on both starts. All three
+large replacements remained refused when the original inode returned.
+The initial 134,397,952-byte sealed snapshot retained identities and
+rows. Peak memory in the large group was 1,235,345,408 bytes.
+
+Four separate sealed import comparisons passed with and without a
+temporary SQLite writer. Both large comparisons reached their 560 MiB
+cgroup limit without an out-of-memory event. All 20 imported deletion
+profiles matched the control across two scans each. Twelve uploaded
+one original, eight refused both scans. Six large first backups retained
+the rows and file identities.
+
+The four separate-UID watch checks passed, including reconnection,
+periodic observation of 257 directories and no duplicate on restart.
+The 14 large and 11 watch comparisons matched the earlier argument
+lists and passed on their first attempts. Two watch comparisons ran
+alongside QEMU. The large comparisons included both sides of 100,000
+entries and 100,001 excluded history rows.
+
+In the 46 short comparisons the first live replacement trial timed
+out while waiting for the signed .NET worker to trash the original.
+The same trial passed on repeat with the original 45-second wait
+per condition. The complete repeat took 44.409 seconds. The failure
+record is retained and its cause is unknown. All 46 finished successfully.
+Five further cases for photo 257 passed under a separate UID.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `large-interruption-01/evidence.sha256` | `3fa4177ac1ca9ae0d071539aba61ab48cd8db38c51ea15f3bb6239d335b87a38` |
+| `retry-seal-01/evidence.sha256` | `faf79ab99614bf90f4dd78fc4960deb28283ed76fb51eae162f6b47f3e1abc8f` |
+| `imported-marks-01/evidence.sha256` | `5fadd7701e747380dd001a992a4ead5e3237152c375a69c77828f5046ac4dcf2` |
+| `watch-uid-01/evidence.sha256` | `9373d13dc1120ff846ca7f5e03eb818c74a77e7b2319da13727211712c7c757b` |
+| `worker-watch-01/worker-25.sha256` | `ba74b0c850f477a04e3a7a8736bbb05479684f7e2607e3a142516b8f3565228f` |
+| `worker-comparisons-01/summary.json` | `77e4160f95e7d63bc1fdc66c80245fbcd54b8f323297cec30ff53bc650f484c2` |
+| `worker-comparisons-01/reports/shipping-trash/live-attempt1.log` | `8eefdf97e76d1b8b57774d3b2b1a7fc29108a297234f0a40c9dcbcb947721434` |
+| `worker-257-uid-01/evidence.sha256` | `26583500748c8043481387e70c0b52a50727115fe989171e1f87a26c7efc28ff` |
+
+### Source inventories and offline media at ebfbe9f5
+
+The Linux inventory checks used `f6ca516c` for comparison. Two runs
+produced identical Cargo ledgers and font reports. The eight compiler roles, six SPDX documents,
+five fonts per desktop and reference comparisons passed. The review
+retained 39 duplicate warnings and 222 dependency edges. It traced
+1,258 excerpts through 2,753 ranges in 2,025 files, including 124
+shared excerpts. The 69 recorded evidence hashes matched. The
+271 open Cargo conclusions and the separate README acknowledgement
+still need review. The byte comparisons confer no license approval.
+
+The [Windows compiler kit](../tools/rust-qa/prototype/offline/windows/README.md)
+and [MSI kit](../tools/rust-qa/prototype/msi/offline-msi.md#preparation-at-ebfbe9f5)
+were each built twice. Both pairs matched, as did their ten and eleven
+extracted files respectively. The 79 Windows host tests, 16 installer
+tests and seven readback tests passed. The local compiler kit record
+at `artifacts/rust/prototype/ebfbe9f/offline/windows-current/compiler-kit-01.json`
+hashed to `759fa0d34eced1a1091afd8b975f2d38c0228214017f94efb305f4c71be0ad8e`.
+Run the two native reconstructions separately on the local Windows x64 VM.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `offline-inventory-01/summary.json` | `1c4fd4cd4803bc09b5d0f1886c16b4ed8977f913777439b0f56a13875b65d6e6` |
+| `offline-inventory-01/evidence.sha256` | `15acb4d27e0b35d8a8cbd1cf40bd56629fb0b4930a382849c9a9b97ce95400fb` |
+| `offline-inventory-01/confirmed.json` | `0747d31a069d2ea05044d726515787f87a7d3ecefcb3363ad1e89fb4135aabca` |
+| `msi-control-prep/media-verification.json` | `08360988ba6b0ef404b2190338aed9e1e09c1c0cf831515238c6d64a3ca166f3` |
+
+### Independent runtime review at ebfbe9f5
+
+The independent comparison passed RI-AC02 for all four packages. It
+verified ten archives, eight compiler lists, two Cargo lockfiles, six
+native PE files with no CLR header and four Linux executables. Both
+Windows editors and workers require VCRUNTIME140. The review found
+twelve files in each MSI and two executables per Flatpak on Freedesktop
+26.08. Each target retained the native dependencies and Cargo summary
+observed at `83b43f00`. The initial ZIP reader reached its virtual
+memory limit. Two comparisons with 1 MiB reads agreed.
+
+Two additional x64 archives matched the Job Notebook sources, lockfile
+and recorded images. The Windows graph contained 162 packages and the
+Linux graph 256. Both contain the four shared local libraries and no
+Immich crate. The profile and activation paths are separate. Repeat
+the two-application runtime trials before extending RI-AC07.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `runtime-review-01/compare.json` | `f4c1e29b05c8e6b939cb7413e06843f075f616b244691c9a8f0052978890fc70` |
+| `runtime-review-01/consumer.json` | `a6dff661ea68bb48740d55a1e66776c5c30b0b8b3a734894ff9cf205136c7095` |
+| `runtime-review-01/evidence.sha256` | `3bf3af001d13b5eb2b150c5b205b39a434d29bef7686d1591b3bbb533c9d1b76` |
+
+### First 13 GNOME and 18 Flatpak checks at ebfbe9f5
+
+The private GNOME Shell 51.2 Wayland sessions used the original x64
+editor and worker. The first 13 portable reports cover saved and draft
+permissions, startup settings, connection history, manual scan reload,
+tray behavior and album failure in English and German. The same watcher
+recovered without a second failure notification. The inbox had no host
+inotify watch. The first launch and the interrupted profile launch each
+left one 378-byte original on Immich 3.4.2 and one unchanged file on
+restart. HTTPS photo and video transfers passed, as did pause and resume
+with three folder modes. The named mirror excluded 100,000 files, kept
+the desktop and remote originals and showed two unchanged on restart.
+
+The 18 successful installed reports include the fresh-Shell control,
+profile update, rollback with trash, startup profiles, notification
+repeat, one-folder access, tray, logs and folder repair with undo.
+Both Documents implementations ran the cleanup trial. Only the qualified
+provider covered path changes with transfer history. Upload-all and
+the named mirror both retained the mapped path. In both interrupted
+edits the account clock stayed unchanged and the replacement directory
+was refused. The live host grid failure is recorded separately from
+these successes and the [Fedora guest](#four-private-packages-and-live-gnome-menu-at-ebfbe9f5).
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `gnome-initial-13.sha256` | `288a97f157d3bf0121199f33023d46f248f76a059884b40e116a85e857b57f70` |
+| `flatpak-18.sha256` | `ce5d4a1da0fb04e1d381a2d42aec600b4b8d337a92c3fa6504bedaf2b9fb2472` |
+| `flatpak-interrupt-sync-01/result.json` | `17194e0866298b9d346cd7991d1527c42b9fabb7bbec1249bc2952fec4292367` |
+| `flatpak-interrupt-uploadAll-01/result.json` | `98af079da43475b18aaa3c883474c3d2b2236555fa016aaa9d967a9c68a5be1e` |
+| `flatpak-trash-01/result.json` | `dfa284653c1bc745b6e9a8dc80050f5cf313d51689ffaa4fd1fe9ad66c383892` |
+
+### Independent large import review at ebfbe9f5
+
+A separate calculation over 320,000 synthetic rows, including the IDs,
+all fields and the account clock, matched the full digest of the retired
+account. It covered 143,680,000 bytes of text. Row 320001 uploaded once.
+The review checked 241 entries from six lists and 233 return inputs.
+It confirmed the observed behavior for 20 interruption points, four
+lock and control runs, 20 imported deletion profiles, 26 donor changes,
+the hot journal and both exports. The first seal and standalone query
+of the older hot journal helper matched the required behavior.
+
+The two .NET returns used a large database with a single mapping.
+Verify the return with all 320,000 historical mappings separately.
+The interruption tests used synthetic reservations. The large WAL
+cases do not establish native power-loss recovery. RI-AC03 still
+requires the Windows checks.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `migration-review-01/review.json` | `06f19677286ece0535095e1febde031898b8cc0739f81d5d1e8be8b805c89503` |
+| `migration-review-01/evidence.sha256` | `ef3fb16c89e2d8b9a298861682e2b285efa80a9ec7886c273a32f7b3f5c025aa` |
+
+### Hosted reconstructions at ebfbe9f5
+
+All three jobs used the pinned recipes at `b20a529e` with the original
+`ebfbe9f5` inputs. The [Linux archive reconstruction](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49703647497)
+matched the original tarball, Flatpak and receipt. The
+[Linux object comparison](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49703647388)
+confirmed both ELF files. Only the worker link record includes SQLite
+and ring. The SQLite object matched. All 30 ring object hashes differed
+from `83b43f00` and `f6ca516c` even though source assignments and
+aggregate measurements matched. These records do not explain why.
+Eleven isolated generators reproduced twelve assembly sources totaling
+593,773 bytes. Both Fiat function comparisons passed.
+
+The [Windows reference link](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49703647519)
+matched the executables and compiler receipts. The two COFF indexes
+had 166 and 173 entries. All 79 tool tests and 38 evidence hashes
+passed. The offline Windows compiler and MSI trials remain separate.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `replay-01/evidence.sha256` | `f789c3befa6bb655a3bd5b44cf6228cc08a22dd0107aa5eb6ff60aac5cff2fee` |
+| `replay-01/native-provenance-01/summary.json` | `f1e4b82c53ef3877ac65c1e2d803c2b9c69e7ee4dcd7682232cdbf8375dfa369` |
+| `replay-01/assembly-01/assembly_regeneration.json` | `095809c1fe8cd9e29c86bc86b6b7e75c5a251cb18d6bb2158381d0743efebd90` |
+| `replay-01/windows-reference-01/windows-images.json` | `058f0220812a83c722b6a1991d9615f3c5e156d0bbeef55a884f0d13d41af487` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

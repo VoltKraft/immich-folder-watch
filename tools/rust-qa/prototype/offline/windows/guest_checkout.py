@@ -16,6 +16,7 @@ from urllib.parse import unquote, urlsplit
 PREVIOUS = '589014bd62d2fed1c67958b826e7429aeced0bf1'
 REVISION = '170eb55a178f121aa570d42730b572cfc4bf9093'
 CANDIDATES = (
+    'ebfbe9f5d7c3e378711365d47216f0a448ed8cdc',
     '83b43f00850439d494ff33454609e686cacbaa27',
     'f6ca516cc64acf0c6591f03946548c9c3cc12851',
     '58d546665ad7dd1b74c445563b025ea3dc1974db',

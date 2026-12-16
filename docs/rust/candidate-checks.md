@@ -2,8 +2,11 @@
 
 The [four packages at `ebfbe9f5`](candidate-artifacts.md#album-recovery-on-a-replaced-drive-at-ebfbe9f5)
 passed the [build, archive and live GNOME menu checks](../status.md#four-private-packages-and-live-gnome-menu-at-ebfbe9f5).
-Both experimental ARM64 package builds passed. Continue the x64
-native tests and offline reconstruction for this revision.
+Both experimental ARM64 builds and the [independent runtime review](../status.md#independent-runtime-review-at-ebfbe9f5)
+passed. The [Linux interruption tests](../status.md#linux-interruption-and-retry-controls-at-ebfbe9f5),
+[first desktop and Flatpak checks](../status.md#first-13-gnome-and-18-flatpak-checks-at-ebfbe9f5)
+and [inventory and offline media checks](../status.md#source-inventories-and-offline-media-at-ebfbe9f5)
+passed. Continue native x64 checks and the Windows offline builds.
 
 The [four packages at `83b43f00`](candidate-artifacts.md#disconnected-windows-drives-at-83b43f00)
 passed the [build and archive checks](../status.md#four-private-packages-at-83b43f00).

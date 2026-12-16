@@ -744,6 +744,24 @@ See `artifacts/rust/prototype/83b43f0/offline/windows-current/compiler-kit-01.js
 and the [MSI preparation](../../msi/offline-msi.md#preparation-at-83b43f00).
 Run the native compiler and MSI comparisons in separate disconnected guests.
 
+At `ebfbe9f5`, the nine inputs in the
+[x64 compiler archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49699946393/artifacts/16956155146)
+matched the editor, worker and event message files. The isolated host
+replay restored 475 crate archives. All 28 desktop sources matched
+Git and the compiler receipt. The eight source comment ranges and
+the Windows x64 features matched the earlier review. Both `83b43f00`
+stages matched the four drivers at `470e7612`.
+
+Both 1,226,407,936-byte compiler discs had SHA-256
+`bcc16a96db296d3e442d30065b5000310e85d1f3b64dda86a7eac45a7d8e4d51`.
+Both input manifests had SHA-256
+`2dbc618238fb080a79130ed2789191f7438d602baa7d08bd09fc6957d2a1762c`.
+The ten files extracted from each disc matched their staging copies.
+All 79 host tests passed with a 256 MiB .NET heap limit.
+See `artifacts/rust/prototype/ebfbe9f/offline/windows-current/compiler-kit-01.json`
+and the [MSI preparation](../../msi/offline-msi.md#preparation-at-ebfbe9f5).
+Run the native compiler and MSI comparisons in separate disconnected guests.
+
 The `c4612411` discs use the drivers at
 `a3326b356d98a70796e03bc98aa1f1704d370907`. All four files in both
 staging directories matched those Git objects. The compiler discs
@@ -787,7 +805,7 @@ before adding a candidate. Use a fresh destination.
 set -euo pipefail
 umask 077
 qa=tools/rust-qa/prototype/offline/windows
-revision=83b43f00850439d494ff33454609e686cacbaa27
+revision=ebfbe9f5d7c3e378711365d47216f0a448ed8cdc
 download=artifacts/rust/prototype/$revision/local-1216
 base=artifacts/rust/prototype/${revision:0:7}/offline/windows-current
 export PATH="$PWD/artifacts/rust/toolchain/bin:$PATH" CARGO_NET_OFFLINE=true
@@ -863,7 +881,8 @@ case "$revision" in
   bb98cf11ca2b64e9f710f77fe8d7f1dbee013170|37a79e7706d19b9ec4c5e167e1f9dca2fa01c917)
     review=artifacts/rust/combined-profile/runs/credit-edbe2024-01 ;;
   2d37d9187c717f32d2100b5fd269165bedfc8515|58d546665ad7dd1b74c445563b025ea3dc1974db|\
-  f6ca516cc64acf0c6591f03946548c9c3cc12851|83b43f00850439d494ff33454609e686cacbaa27)
+  f6ca516cc64acf0c6591f03946548c9c3cc12851|83b43f00850439d494ff33454609e686cacbaa27|\
+  ebfbe9f5d7c3e378711365d47216f0a448ed8cdc)
     credits=artifacts/rust/prototype/37a79e7706d19b9ec4c5e167e1f9dca2fa01c917/local-1215/checks/source-credits-01
     review=$credits/profile/artifacts/rust/combined-profile/runs/confirmed-01 ;;
 esac
