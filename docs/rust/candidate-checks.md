@@ -4,9 +4,10 @@ The [four builds at `3c272064`](../status.md#windows-tray-activation-packages-at
 and [745 Rust tests](../status.md#isolated-rust-and-windows-observer-tests-at-3c272064)
 passed. The [GNOME grid and reconstruction checks](../status.md#gnome-grid-and-package-reconstruction-at-3c272064)
 passed. The [first complete Windows measurement](../status.md#first-complete-windows-comparison-at-3c272064)
-passed ten limits and exceeded the idle reopen limit by 1.407 ms. Both
-x64 native reviews, Linux CodeQL and the remaining license conclusions
-are open.
+passed ten limits and exceeded the idle reopen limit by 1.407 ms. The
+[idle-host repeat](../status.md#windows-scan-latency-at-3c272064) exceeded both scan
+limits. Rebuild the revised Windows editor and repeat the comparison.
+Both native x64 reviews, Linux CodeQL and license conclusions remain open.
 
 The [four packages at `9bd98eb0`](candidate-artifacts.md#windows-deletion-paths-at-9bd98eb0)
 and the [Linux return and interruption tests](../status.md#private-candidate-packages-and-import-checks-at-9bd98eb0)

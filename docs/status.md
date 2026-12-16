@@ -6,9 +6,10 @@ The [four builds at `3c272064`](#windows-tray-activation-packages-at-3c272064)
 and [745 Rust tests](#isolated-rust-and-windows-observer-tests-at-3c272064)
 passed. The [GNOME grid and reconstruction checks](#gnome-grid-and-package-reconstruction-at-3c272064)
 passed. The [first complete Windows measurement](#first-complete-windows-comparison-at-3c272064)
-passed ten limits and exceeded the idle reopen limit by 1.407 ms. Both
-x64 native reviews, Linux CodeQL and the remaining license conclusions
-are open.
+passed ten limits and exceeded the idle reopen limit by 1.407 ms. The
+[idle-host repeat](#windows-scan-latency-at-3c272064) exceeded both scan
+limits. Rebuild the revised Windows editor and repeat the comparison.
+Both native x64 reviews, Linux CodeQL and license conclusions remain open.
 
 The [four private packages at `9bd98eb0`](#private-candidate-packages-and-import-checks-at-9bd98eb0)
 passed the archive checks. Linux passed the 320,000-row return,
@@ -18537,6 +18538,50 @@ at `7e0b97ad`. The two independent offline Windows builds are separate.
 | `flatpak-menu-repair-01/result.json` | `e3f680217ed921e436af666f5fd3783d241b0b45c0c064993e230d5424640e6b` |
 | `flatpak-menu-cold-01/result.json` | `e3ada6beeb58e873c1c339e29a9e044cf934460d94d3f290147de54c2838f3cf` |
 | `helper-pins-01/evidence.sha256` | `560ffbc1ee13657b42c93a2784273ab95c43ed26dfbfc7344557aa81e7033776` |
+
+### Windows scan latency at 3c272064
+
+With the host synchronization client stopped, the next 3072 MiB guest
+completed three trials of each product in 1,814.2 seconds. It shut down
+normally and the supervisor removed the encrypted disk, key and scratch
+directory. Host replay found all eleven metrics and confirmed nine passes.
+
+| Windows x64 metric | Rust | Limit | Result |
+| --- | ---: | ---: | --- |
+| Startup in ms | 345.642 | 1498.284 | Pass |
+| Visible CPU as a percentage of one core | 0.310 | 5.344 | Pass |
+| Hidden CPU as a percentage of one core | 0.207 | 5.967 | Pass |
+| Visible working set in MiB | 74.367 | 141.668 | Pass |
+| Hidden working set in MiB | 72.008 | 139.434 | Pass |
+| Visible presentations per second | 0 | 0.133 | Pass |
+| Hidden presentations per second | 0 | 0.067 | Pass |
+| Idle close, p95 in ms | 27.945 | 28.744 | Pass |
+| Idle reopen, p95 in ms | 32.931 | 37.925 | Pass |
+| Scan close, p95 in ms | 56.695 | 36.589 | Fail |
+| Scan reopen, p95 in ms | 37.986 | 29.170 | Fail |
+
+Across the scans, 136 of 527 Rust closes took over 40 ms, compared
+with 28 of 3,084 WPF closes. The graphics trace showed three presents
+in 38 of 42 complete reopen intervals. The scan trace covers files and
+cannot tie a slow close to a particular frame.
+
+The next Windows editor wakes the event loop once for a hidden Open
+and lets the exposure change schedule the visible frame. A native hide
+no longer queues a duplicate visibility command. The DX12 editor requests
+mailbox presentation with two frames of latency on both initial and CPU
+devices. Only the background watch process runs below normal priority.
+Windows x64 and Linux x64 desktop Clippy passed with warnings denied.
+All 120 Linux desktop tests passed. Repeat the unchanged Windows
+comparison and check the new packages on both x64 desktops.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-budget-03/inputs.json` | `5e588529d6ca0ca15b43911d6ff3431db77b56c9f87bd4e0b07480e3f430612f` |
+| `win-budget-03/native-com1-result.json` | `5b27b728d4ab56a11566cf1829ab30e7eef41fbcdc2602b3d221ca8a47d8a8a3` |
+| `win-budget-03/installation.json` | `409527ff4d44da36f5d506502514953734247970bd82d16e490eba8a4c139744` |
+| `graphics-100/linux-tests.log` | `e23d7b7ea8f8a2a19619810b40af81b4ce571cff12c73497714253751a0edd06` |
+| `graphics-100/linux-clippy.log` | `eb0842d0a9a8b83c2bfa45d3a45732467fe42f7b0589244a20cd56a31034e2d3` |
+| `graphics-100/windows-clippy.log` | `9f1bd73a1a86aaeda3317a29a55d84b268c1bec2057c069d434fd7967c0fa7e6` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

@@ -20,6 +20,7 @@ impl crate::platform::EditorWake for SurfaceWake {
         #[cfg(windows)]
         if activation && let Some(wake) = &self.activation {
             wake.request();
+            return;
         }
         // Hidden windows defer ordinary repaints. Wake the native loop on
         // activation, leaving visibility decisions to the lifecycle.
@@ -109,6 +110,14 @@ impl eframe::App for Window {
         }
         self.0.borrow_mut().ui(ui, frame);
     }
+}
+
+#[cfg(any(windows, test))]
+pub(crate) fn configure_windows_surface(config: &mut eframe::SurfaceConfig) {
+    // The Windows build uses DX12 exclusively. Its mailbox swapchain can
+    // accept a new frame while the compositor still has the previous one.
+    config.present_mode = wgpu::PresentMode::Mailbox;
+    config.desired_maximum_frame_latency = Some(2);
 }
 
 #[cfg(target_os = "linux")]
@@ -235,6 +244,20 @@ mod tests {
         };
         assert!(CpuRetry::prepare(&mut options).is_none());
         assert!(options.window_builder.is_some());
+    }
+
+    #[test]
+    fn windows_editor_uses_mailbox_on_the_initial_device_and_cpu_retry() {
+        let mut options = eframe::NativeOptions::default();
+        configure_windows_surface(&mut options.wgpu_options.surface);
+        let retry = CpuRetry::prepare(&mut options).unwrap();
+        for surface in [
+            options.wgpu_options.surface,
+            retry.options.wgpu_options.surface,
+        ] {
+            assert_eq!(surface.present_mode, wgpu::PresentMode::Mailbox);
+            assert_eq!(surface.desired_maximum_frame_latency, Some(2));
+        }
     }
 
     #[test]

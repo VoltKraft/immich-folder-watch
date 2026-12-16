@@ -187,9 +187,6 @@ impl Handler<'_> {
             && let Some(event) = self.exposure.observe(window.is_visible())
         {
             self.renderer.window_event(events, window.id(), event);
-            if !self.exposure.hidden() {
-                window.request_redraw();
-            }
         }
     }
 
@@ -237,12 +234,21 @@ impl ApplicationHandler<UserEvent> for Handler<'_> {
         if self
             .activation
             .is_some_and(|wake| wake.pending.swap(false, Ordering::AcqRel))
-            && self.exposure.hidden()
             && let Some(id) = self.surface.root.get()
         {
-            self.dispatch(events, |r| {
-                r.window_event(events, id, WindowEvent::RedrawRequested)
-            });
+            if self.exposure.hidden() {
+                // Occluded(false) schedules the first visible frame.
+                self.dispatch(events, |r| {
+                    r.window_event(events, id, WindowEvent::RedrawRequested)
+                });
+            } else if let Some(window) = self.surface.window.borrow().upgrade() {
+                // The activation event has no current egui pass number.
+                // Visible and minimized windows still need a native redraw.
+                window.request_redraw();
+                if let Some(ctx) = self.surface.context.borrow().as_ref() {
+                    ctx.request_repaint();
+                }
+            }
         }
         self.dispatch(events, |r| r.user_event(events, event));
     }

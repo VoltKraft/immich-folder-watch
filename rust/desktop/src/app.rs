@@ -1585,8 +1585,16 @@ impl App {
         {
             return false;
         }
-        // Use the ordinary close transition, including masking the key, stopping
-        // log readers and retaining the watcher and unsaved draft.
+        if cfg!(windows) {
+            // The caller hides the HWND immediately. A deferred Visible(false)
+            // would also wake the renderer after that hide.
+            self.leave_editor();
+            if close_editor_window(ctx, &mut self.lifecycle, false) == Some(HostCommand::Hide) {
+                self.desktop.control.set_hidden(true);
+                return true;
+            }
+            return false;
+        }
         self.command(ctx, Command::Close);
         self.lifecycle.window_intent() == WindowIntent::HiddenByUser
     }

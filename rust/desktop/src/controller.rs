@@ -828,6 +828,16 @@ fn run(
     }
     if action == Action::Watch {
         command.args(["--connection-status", "--connection-details"]);
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            use windows::Win32::System::Threading::{
+                BELOW_NORMAL_PRIORITY_CLASS, CREATE_NO_WINDOW,
+            };
+            // Keep the editor responsive during a background inventory.
+            // creation_flags replaces the flags set by worker_command.
+            command.creation_flags((CREATE_NO_WINDOW | BELOW_NORMAL_PRIORITY_CLASS).0);
+        }
     }
     if let Input::SavedRevision(revision) = &request {
         command.args(["--expect-revision", revision]);
