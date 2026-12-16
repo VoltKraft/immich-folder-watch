@@ -202,6 +202,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         };
         let surface_config = options.wgpu_options.surface;
         let state = app.clone();
+        #[cfg(windows)]
+        let activation = windows.activation()?;
+        #[cfg(windows)]
+        let wake = activation.clone();
         let outcome = windows.run_with_close(
             options,
             Box::new(move |cc| {
@@ -211,7 +215,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     mailbox.load(std::sync::atomic::Ordering::Acquire),
                     surface_config,
                 );
-                state.borrow_mut().mapped(cc, surface.recreate_on_hide);
+                state.borrow_mut().mapped(
+                    cc,
+                    surface.recreate_on_hide,
+                    #[cfg(windows)]
+                    wake,
+                );
                 configure_window(cc);
                 if let Some(id) = focus {
                     cc.egui_ctx.memory_mut(|m| m.request_focus(id));
@@ -219,11 +228,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 Ok(Box::new(window::Window(state, surface.presentation)))
             }),
             &|ctx| {
-                cfg!(target_os = "linux")
-                    && app
-                        .try_borrow_mut()
-                        .is_ok_and(|mut editor| editor.hide_on_x11_close(ctx))
+                app.try_borrow_mut()
+                    .is_ok_and(|mut editor| editor.hide_on_native_close(ctx))
             },
+            #[cfg(windows)]
+            Some(&activation),
         );
         match outcome {
             Ok(graphics::Outcome::Lost {

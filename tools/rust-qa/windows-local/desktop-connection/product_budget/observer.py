@@ -266,6 +266,14 @@ def known_folders(native):
     return paths
 
 
+def single_worker(api, job, parent):
+    """Wait for startup helpers to drain before choosing the watch process."""
+    entries = api.processes()
+    children = [pid for pid in api.job_pids(job)
+                if pid in entries and entries[pid][0] == parent and entries[pid][1].lower() == WORKER]
+    return children[0] if len(children) == 1 else None
+
+
 def configure(worker, profile, media, logs, endpoint, env, *, interval=None):
     def invoke(verb, draft=None):
         run = subprocess.run([worker, '--profile', profile, verb], env=env, cwd=media.parent, timeout=40, check=True,
@@ -370,17 +378,20 @@ def trial(modules, api, subject, image, area, endpoint, sid, client, waits):
             rec.wait_running(proc)
             text = ''.join(path.read_text(encoding='utf-8', errors='replace') for path in logs.glob('*.log'))
             if rust:
-                return ('Folder monitoring started.' in text and (profile / 'active/sync-state.db').is_file())
+                if 'Folder monitoring started.' not in text or not (profile / 'active/sync-state.db').is_file():
+                    return False
+                worker = single_worker(api, job, proc.pid)
+                if worker is None:
+                    return False
+                row['workerPid'] = worker
+                return True
             row['reconciliations'] = scan.completion_count(text, 'wpf', media)
             return ('Folder watcher started with 1 source(s).' in text and (profile / 'sync-state.db').is_file()
                     and row['reconciliations'] >= 2)
 
         row['watcherReady'] = rec.await_value(ready, f'{subject} did not start its synthetic watcher', delay=.05)
         if rust:
-            processes = api.processes()
-            worker, = [pid for pid in api.job_pids(job)
-                       if pid in processes and processes[pid][0] == proc.pid and processes[pid][1].lower() == WORKER]
-            row['workerPid'] = worker
+            worker = row['workerPid']
             required[worker] = api.open_job_member(job, worker)
             stack.callback(api.close, required[worker])
             reopen = rust_open(native, api, windows, proc.pid, sid, stack)
@@ -529,7 +540,8 @@ def measure(editor, work, report):
                 report['controllerCleanupError'] = str(cleanup)[:300]
         stack.push(close_client)
         check(report['controller']['standardSid'] == sid, 'Controller selected another desktop account')
-        observer = SimpleNamespace(configure=configure, known_folders=known_folders, launch=launch, WORKER=WORKER,
+        observer = SimpleNamespace(configure=configure, known_folders=known_folders, launch=launch,
+                                   WORKER=WORKER, single_worker=single_worker,
                                    waits=report['cleanupWaits'],
                                    rust_open=rust_open, digest=digest)
         try:

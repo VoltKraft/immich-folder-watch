@@ -15,6 +15,28 @@ use winit::window::WindowId;
 #[derive(Default)]
 pub(super) struct Windows(Option<EventLoop<UserEvent>>);
 
+// An HWND hidden by the tray may receive neither WM_PAINT nor a prompt
+// egui repaint. Wake the owning loop explicitly, but leave all commands
+// (including a preceding Quit) in the editor's ordinary FIFO.
+#[cfg(windows)]
+#[derive(Clone)]
+pub(crate) struct Activation {
+    wake: EventLoopProxy<UserEvent>,
+    pending: Arc<AtomicBool>,
+}
+
+#[cfg(windows)]
+impl Activation {
+    pub(crate) fn request(&self) {
+        self.pending.store(true, Ordering::Release);
+        let _ = self.wake.send_event(UserEvent::RequestRepaint {
+            viewport_id: egui::ViewportId::ROOT,
+            when: Instant::now(),
+            cumulative_pass_nr: 0,
+        });
+    }
+}
+
 pub(super) enum Outcome {
     Closed,
     Lost {
@@ -117,15 +139,60 @@ impl Surface {
     }
 }
 
+// A newly created window is invisible until eframe has painted its
+// first frame. Treating that as a tray hide would prevent first paint.
+#[cfg(any(windows, test))]
+#[derive(Default)]
+struct TrayExposure {
+    visible: Option<bool>,
+}
+
+#[cfg(any(windows, test))]
+impl TrayExposure {
+    fn observe(&mut self, visible: Option<bool>) -> Option<WindowEvent> {
+        let visible = visible?;
+        if self.visible.is_none() && !visible {
+            return None;
+        }
+        let previous = self.visible.replace(visible)?;
+        (previous != visible).then_some(WindowEvent::Occluded(!visible))
+    }
+
+    fn hidden(&self) -> bool {
+        self.visible == Some(false)
+    }
+}
+
 struct Handler<'a> {
     renderer: eframe::EframeWinitApplication<'a>,
     surface: &'a Surface,
     hide_on_close: &'a dyn Fn(&egui::Context) -> bool,
+    #[cfg(windows)]
+    activation: Option<&'a Activation>,
+    #[cfg(windows)]
+    exposure: TrayExposure,
     #[cfg(target_os = "linux")]
     pending_exposure: Option<WindowId>,
 }
 
 impl Handler<'_> {
+    #[cfg(windows)]
+    fn update_exposure(&mut self, events: &ActiveEventLoop) {
+        // Win32 does not report occlusion when hiding a window. Keep
+        // running logic and viewport commands without presenting the
+        // hidden swapchain. Observe deferred hides and menu restores too.
+        if self.activation.is_some()
+            && !self.surface.lost()
+            && let Some(window) = self.surface.window.borrow().upgrade()
+            && let Some(event) = self.exposure.observe(window.is_visible())
+        {
+            self.renderer.window_event(events, window.id(), event);
+            if !self.exposure.hidden() {
+                window.request_redraw();
+            }
+        }
+    }
+
     #[cfg(target_os = "linux")]
     fn flush_exposure(&mut self, events: &ActiveEventLoop) {
         if let Some(id) = self.pending_exposure.take()
@@ -147,6 +214,8 @@ impl Handler<'_> {
         if !self.surface.lost() {
             f(&mut self.renderer);
         }
+        #[cfg(windows)]
+        self.update_exposure(events);
         // Never ask egui to paint a close command on a device which can no longer draw.
         if self.surface.lost() {
             events.exit();
@@ -162,6 +231,19 @@ impl ApplicationHandler<UserEvent> for Handler<'_> {
         self.dispatch(events, |r| r.new_events(events, cause));
     }
     fn user_event(&mut self, events: &ActiveEventLoop, event: UserEvent) {
+        // eframe defers normal hidden repaint requests by 100 ms. Run
+        // one logic-only pass now. Only the lifecycle can approve Open.
+        #[cfg(windows)]
+        if self
+            .activation
+            .is_some_and(|wake| wake.pending.swap(false, Ordering::AcqRel))
+            && self.exposure.hidden()
+            && let Some(id) = self.surface.root.get()
+        {
+            self.dispatch(events, |r| {
+                r.window_event(events, id, WindowEvent::RedrawRequested)
+            });
+        }
         self.dispatch(events, |r| r.user_event(events, event));
     }
     fn window_event(&mut self, events: &ActiveEventLoop, id: WindowId, event: WindowEvent) {
@@ -213,6 +295,8 @@ impl ApplicationHandler<UserEvent> for Handler<'_> {
         {
             window.set_visible(false);
             self.surface.closed.set(false);
+            #[cfg(windows)]
+            self.update_exposure(events);
             return;
         }
         #[cfg(windows)]
@@ -255,6 +339,21 @@ impl ApplicationHandler<UserEvent> for Handler<'_> {
 }
 
 impl Windows {
+    fn event_loop(&mut self) -> Result<&mut EventLoop<UserEvent>, Error> {
+        Ok(match &mut self.0 {
+            Some(events) => events,
+            empty => empty.insert(EventLoop::with_user_event().build()?),
+        })
+    }
+
+    #[cfg(windows)]
+    pub(super) fn activation(&mut self) -> Result<Activation, Error> {
+        Ok(Activation {
+            wake: self.event_loop()?.create_proxy(),
+            pending: Arc::default(),
+        })
+    }
+
     pub(super) fn dialog(
         &mut self,
         options: NativeOptions,
@@ -273,7 +372,13 @@ impl Windows {
         options: NativeOptions,
         create: AppCreator<'_>,
     ) -> Result<Outcome, Error> {
-        self.run_with_close(options, create, &|_| false)
+        self.run_with_close(
+            options,
+            create,
+            &|_| false,
+            #[cfg(windows)]
+            None,
+        )
     }
 
     pub(super) fn run_with_close(
@@ -281,11 +386,9 @@ impl Windows {
         mut options: NativeOptions,
         create: AppCreator<'_>,
         hide_on_close: &dyn Fn(&egui::Context) -> bool,
+        #[cfg(windows)] activation: Option<&Activation>,
     ) -> Result<Outcome, Error> {
-        let events = match &mut self.0 {
-            Some(events) => events,
-            empty => empty.insert(EventLoop::with_user_event().build()?),
-        };
+        let events = self.event_loop()?;
         let mut retry = crate::window::CpuRetry::prepare(&mut options);
         let mut create = Some(create);
         loop {
@@ -309,6 +412,10 @@ impl Windows {
                 renderer,
                 surface: &surface,
                 hide_on_close,
+                #[cfg(windows)]
+                activation,
+                #[cfg(windows)]
+                exposure: TrayExposure::default(),
                 #[cfg(target_os = "linux")]
                 pending_exposure: None,
             })?;
@@ -336,6 +443,30 @@ impl Windows {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_a_previously_visible_editor_stops_painting_until_a_real_restore() {
+        let mut exposure = TrayExposure::default();
+        assert_eq!(exposure.observe(Some(false)), None);
+        assert!(!exposure.hidden());
+        assert_eq!(exposure.observe(Some(true)), None);
+        for _ in 0..3 {
+            assert_eq!(
+                exposure.observe(Some(false)),
+                Some(WindowEvent::Occluded(true))
+            );
+            assert!(exposure.hidden());
+            assert_eq!(exposure.observe(None), None);
+            assert_eq!(exposure.observe(Some(false)), None);
+            assert!(exposure.hidden());
+            assert_eq!(
+                exposure.observe(Some(true)),
+                Some(WindowEvent::Occluded(false))
+            );
+            assert_eq!(exposure.observe(Some(true)), None);
+            assert!(!exposure.hidden());
+        }
+    }
 
     #[test]
     fn windows_ime_cancel_restores_the_album_and_commit_survives_disable() {

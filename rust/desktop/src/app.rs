@@ -666,7 +666,19 @@ enum KeyDisplay {
     Failed,
 }
 
+#[test]
+fn a_revealed_key_needs_a_masked_frame_before_a_native_hide() {
+    assert!(KeyDisplay::Replacement.needs_masking());
+    assert!(KeyDisplay::Saved("synthetic".into()).needs_masking());
+    assert!(!KeyDisplay::Hidden.needs_masking());
+    assert!(!KeyDisplay::Failed.needs_masking());
+}
+
 impl KeyDisplay {
+    fn needs_masking(&self) -> bool {
+        matches!(self, Self::Replacement | Self::Loading(_) | Self::Saved(_))
+    }
+
     fn receive(&mut self) {
         let Self::Loading(result) = self else { return };
         *self = match result.result.try_recv() {
@@ -1550,14 +1562,26 @@ impl App {
                 && !d.sources().is_empty()
         })
     }
-    pub(crate) fn mapped(&mut self, cc: &eframe::CreationContext<'_>, wayland: bool) {
+    pub(crate) fn mapped(
+        &mut self,
+        cc: &eframe::CreationContext<'_>,
+        wayland: bool,
+        #[cfg(windows)] activation: crate::graphics::Activation,
+    ) {
         self.recreate_on_hide = wayland;
-        crate::window::attach(&mut self.desktop, cc);
+        crate::window::attach(
+            &mut self.desktop,
+            cc,
+            #[cfg(windows)]
+            Some(activation),
+        );
     }
-    pub(crate) fn hide_on_x11_close(&mut self, ctx: &egui::Context) -> bool {
+    pub(crate) fn hide_on_native_close(&mut self, ctx: &egui::Context) -> bool {
         if !can_hide_on_close(&self.lifecycle, self.recreate_on_hide, self.suspended)
             || !self.desktop.primary.tray_available()
             || self.pending_command.pending(&self.desktop.commands)
+            // Let the ordinary frame mask the key before hiding a retained HWND.
+            || (cfg!(windows) && self.key_display.needs_masking())
         {
             return false;
         }
@@ -2643,10 +2667,7 @@ impl eframe::App for App {
             i.viewport().minimized == Some(true)
                 || (self.recreate_on_hide
                     && i.events.contains(&egui::Event::WindowFocused(false))
-                    && matches!(
-                        self.key_display,
-                        KeyDisplay::Replacement | KeyDisplay::Loading(_) | KeyDisplay::Saved(_)
-                    ))
+                    && self.key_display.needs_masking())
         }) {
             self.key_display = KeyDisplay::Hidden;
         }

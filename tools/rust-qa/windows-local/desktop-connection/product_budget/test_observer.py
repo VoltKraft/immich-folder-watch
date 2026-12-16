@@ -67,6 +67,18 @@ def report(admitted=True, slow=False):
 
 
 class ObservationTests(unittest.TestCase):
+    def test_wait_for_one_owned_worker_after_startup(self):
+        api = Mock()
+        api.job_pids.return_value = [10, 11, 12, 13, 14]
+        # Ignore a different child image, a different parent and a PID
+        # outside this job. Never pick the first of two eligible children.
+        entries = {10: (1, O.GUI), 13: (10, 'another.exe'), 14: (9, O.WORKER), 15: (10, O.WORKER)}
+        watcher = {12: (10, O.WORKER.upper())}
+        api.processes.side_effect = [entries, entries | watcher | {11: (10, O.WORKER)}, entries | watcher]
+        self.assertIsNone(O.single_worker(api, 7, 10))
+        self.assertIsNone(O.single_worker(api, 7, 10))
+        self.assertEqual(O.single_worker(api, 7, 10), 12)
+
     def test_waits_for_a_drained_job_but_never_admits_a_visible_process(self):
         api = Mock()
         desktop = Mock()

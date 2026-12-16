@@ -11,10 +11,16 @@ use std::{cell::RefCell, rc::Rc};
 struct SurfaceWake {
     context: egui::Context,
     window: std::sync::Weak<winit::window::Window>,
+    #[cfg(windows)]
+    activation: Option<crate::graphics::Activation>,
 }
 
 impl crate::platform::EditorWake for SurfaceWake {
     fn repaint(&self, activation: bool) {
+        #[cfg(windows)]
+        if activation && let Some(wake) = &self.activation {
+            wake.request();
+        }
         // Hidden windows defer ordinary repaints. Wake the native loop on
         // activation, leaving visibility decisions to the lifecycle.
         if activation && let Some(window) = self.window.upgrade() {
@@ -34,10 +40,16 @@ impl crate::platform::EditorWake for SurfaceWake {
     }
 }
 
-pub(crate) fn attach(desktop: &mut crate::platform::Desktop, cc: &eframe::CreationContext<'_>) {
+pub(crate) fn attach(
+    desktop: &mut crate::platform::Desktop,
+    cc: &eframe::CreationContext<'_>,
+    #[cfg(windows)] activation: Option<crate::graphics::Activation>,
+) {
     desktop.control.attach(Arc::new(SurfaceWake {
         context: cc.egui_ctx.clone(),
         window: cc.winit_window().map(Arc::downgrade).unwrap_or_default(),
+        #[cfg(windows)]
+        activation,
     }));
     #[cfg(target_os = "linux")]
     crate::appearance_style::apply(&cc.egui_ctx, desktop.primary.initial_appearance());

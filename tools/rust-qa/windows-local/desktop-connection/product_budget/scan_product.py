@@ -248,10 +248,7 @@ def capture(o, modules, api, client, reader, subject, image, area, endpoint, sid
                 if not any('Folder monitoring started.' in p.read_text(encoding='utf-8', errors='replace')
                            for p in logs.glob('*.log')):
                     return None
-                entries = api.processes()
-                children = [pid for pid in api.job_pids(job)
-                            if pid in entries and entries[pid][0] == proc.pid and entries[pid][1].lower() == o.WORKER]
-                return children[0] if len(children) == 1 else None
+                return o.single_worker(api, job, proc.pid)
             target = rec.await_value(watcher, 'No packaged watch process', delay=.05)
             handle = api.open_job_member(job, target)
             stack.callback(api.close, handle)

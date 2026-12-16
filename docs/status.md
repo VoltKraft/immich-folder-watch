@@ -14,6 +14,9 @@ and [106 worker comparisons and 11 Xwayland limits](#linux-workers-and-installed
 passed. After the [first NTFS comparison](#first-windows-deletion-comparison-at-9bd98eb0),
 the [fresh Windows run](#windows-peer-deletion-and-large-histories-at-9bd98eb0)
 passed the deletion comparison, both large imports and the active history.
+The [Windows performance comparison](#windows-performance-at-9bd98eb0)
+failed five of eleven limits. Test the subsequent tray and rendering
+changes on a new package.
 The [Linux launch and restart controls](#concurrent-linux-launch-and-restart-controls-after-9bd98eb0)
 were corrected after the package build. Complete the Windows performance,
 installation and desktop comparisons and the remaining x64 checks.
@@ -18343,6 +18346,64 @@ and 146,560,000 bytes of text. First scan, download and reopen took
 | `win-ntfs-02/inputs.json` | `6917b55feb55e2b736ddbca297cd9091bdf8ede85d06be7a4b6fdf839f3e91b5` |
 | `win-ntfs-02/native-ntfs-unlink.json` | `675d7ae094b7fa4f7b887a692883a55c5b0e4de8b6df523dca5882d7baa2d195` |
 | `win-ntfs-02/installation.json` | `1864127a8dc1017fbd3f4753b37dd6be4ab9372214eaa9308186c5991b2a7f70` |
+
+### Windows performance at 9bd98eb0
+
+The first offline Windows x64 run qualified all three WPF inventory
+traces and stopped at Rust idle startup. The [observer](../tools/rust-qa/windows-local/desktop-connection/product_budget/README.md)
+had assumed only one worker child when it first read the startup
+line. More than one matched. Idle and inventory measurements now
+wait for one matching child of the editor in its job under the original
+readiness timeout. They keep the initial window timestamp and the
+selected handle. All 17 observer tests passed.
+
+The repeat used 3,072 MiB and a fresh encrypted disk. Only the two
+observer files changed among the 20 job files. The reference was the
+signed installed 3.0.4 application. Both sets of three trials finished
+and host replay confirmed all eleven decisions, with five over budget.
+Both guests acknowledged shutdown and the disks, keys and scratch
+directories were removed.
+
+| Windows x64 metric | Rust | Limit | Result |
+| --- | ---: | ---: | --- |
+| Startup in ms | 479.655 | 1844.170 | Pass |
+| Visible CPU as a percentage of one core | 0.207 | 5.138 | Pass |
+| Hidden CPU as a percentage of one core | 0.827 | 5.656 | Pass |
+| Visible working set in MiB | 74.875 | 141.613 | Pass |
+| Hidden working set in MiB | 72.703 | 139.034 | Pass |
+| Visible presentations per second | 0 | 0.133 | Pass |
+| Hidden presentations per second | 0.132 | 0.067 | Fail |
+| Idle close, p95 in ms | 70.757 | 31.425 | Fail |
+| Idle reopen, p95 in ms | 159.444 | 40.570 | Fail |
+| Scan close, p95 in ms | 105.961 | 34.928 | Fail |
+| Scan reopen, p95 in ms | 121.714 | 28.972 | Fail |
+
+Each Rust trace included two presentations around eight seconds into
+the hidden sample. In all 24 measured idle reopens, the last two
+presentations before the visible response were 112–117 ms apart.
+The pinned eframe 0.37 defers hidden repaint requests by at least
+100 ms. Its renderer considers minimized or occluded windows hidden.
+Win32 tray hiding alone did not set that occlusion state.
+
+The subsequent [event handling change](../rust/desktop/src/graphics.rs)
+reports actual visibility transitions after first display. An approved
+tray Close can hide the retained window before rendering. An explicit
+activation wakes the event loop for a logic pass while hidden. Queued
+commands still pass through the editor in order. A displayed key must
+be masked before a retained window can take the shortcut. The desktop
+passed 119 Linux tests and Clippy on Linux and for the Windows x64
+target. Repeat all measurements and native desktop checks on the new
+package. The original measurements remain failed.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-budget-01/inputs.json` | `2a6895f2f4b8fbc566b88349a8439b6528c80ea45a407565740997fa87bf9a57` |
+| `win-budget-01/native-com1-result.json` | `c786b333a739b1b74c7cdf2d6394b78c26ee3e484bddd65bcd62e156fe5a5b38` |
+| `win-budget-01/installation.json` | `67bd6cd7fc9cd7764faed90a3276b39408c87d5a85143f11f83c04bc7e81e322` |
+| `win-budget-host-01/repeat.log` | `d9318a7fbd6fd0b626235c4b289d2162af6041184a63122192a9c434f82bc02b` |
+| `win-budget-02/inputs.json` | `bb1267bb4258fdb5fc9453f0872b23d8d2be41f308c651121fc91a74f754d9d2` |
+| `win-budget-02/native-com1-result.json` | `e87a7718b12f97aa3a3d18fbcf24c1ad2f025231f851bc1e719f99cf9a1e6c6a` |
+| `win-budget-02/installation.json` | `c3b9391e156a51750c74198e99b6cbe588120ada8fe929d8eb27ab9bf756f74c` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

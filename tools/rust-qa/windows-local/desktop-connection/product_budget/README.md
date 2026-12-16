@@ -32,6 +32,13 @@ and eight timed close/reopen pairs. After sampling it terminates the owned
 process tree and checks for surviving processes. This trial does not measure
 Quit or persistence.
 
+For both Rust measurements wait for a single direct worker child of
+the editor in the measured job after the watcher logs startup. More
+than one matching child can exist during startup. Retry within the
+original readiness deadline and reject a persistent ambiguity. Keep
+the first visible window timestamp from before this wait. The idle
+and scan checks retain the selected process handle throughout sampling.
+
 After each idle and scan trial the WPF profile and the shared scratch
 area use the same [held-directory cleanup](../../../windows-performance/native.py).
 The observer allows up to five seconds per held entry for Win32 error

@@ -11,6 +11,9 @@ and [106 worker comparisons and 11 Xwayland limits](../status.md#linux-workers-a
 passed. After the [first NTFS comparison](../status.md#first-windows-deletion-comparison-at-9bd98eb0),
 the [fresh Windows run](../status.md#windows-peer-deletion-and-large-histories-at-9bd98eb0)
 passed the deletion comparison, both large imports and the active history.
+The [Windows performance comparison](../status.md#windows-performance-at-9bd98eb0)
+failed five of eleven limits. Test the subsequent tray and rendering
+changes on a new package.
 A [Linux launch comparison](../status.md#concurrent-linux-launch-and-restart-controls-after-9bd98eb0)
 exposed a collision in the standalone compatibility probe. Its fix
 and the isolated restart test are subsequent changes. Both x64
