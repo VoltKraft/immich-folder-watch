@@ -578,13 +578,13 @@ installed files and sandbox permissions after reimporting the bundle.
 
 Use the x64 bundle, its adjacent `build.json` and the receipt digest
 from the independently verified Actions archive. For the
-[83b43f00 package](../../../../docs/rust/candidate-artifacts.md#disconnected-windows-drives-at-83b43f00)
+[ebfbe9f5 package](../../../../docs/rust/candidate-artifacts.md#album-recovery-on-a-replaced-drive-at-ebfbe9f5)
 run this from the repository root with a fresh results directory.
 
 ```sh
 python3 -B tools/rust-qa/prototype/flatpak/gnome_trial.py \
   --mode menu-repair --output "$results/menu-repair" \
-  --receipt-sha256 5c3983b6cfd3ef3c54283f111354ffbf949dfd05be4f5f3752de1e6a979c2902 \
+  --receipt-sha256 4b8ba518b789b3592da2c7de0bed3cd8d10baff822da46dc4ac85824afdd8d99 \
   "$bundle"
 ```
 

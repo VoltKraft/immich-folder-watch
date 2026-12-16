@@ -1,5 +1,10 @@
 # Private x64 candidate checks
 
+The [four packages at `ebfbe9f5`](candidate-artifacts.md#album-recovery-on-a-replaced-drive-at-ebfbe9f5)
+passed the [build, archive and live GNOME menu checks](../status.md#four-private-packages-and-live-gnome-menu-at-ebfbe9f5).
+Both experimental ARM64 package builds passed. Continue the x64
+native tests and offline reconstruction for this revision.
+
 The [four packages at `83b43f00`](candidate-artifacts.md#disconnected-windows-drives-at-83b43f00)
 passed the [build and archive checks](../status.md#four-private-packages-at-83b43f00).
 The [734 Linux tests](../status.md#linux-test-suites-at-83b43f00),
@@ -16,8 +21,8 @@ The [Linux suites and Windows observer tests](../status.md#offline-linux-suites-
 passed for the [startup recovery fix](../status.md#album-marker-expiry-after-the-83b43f00-review).
 At `ebfbe9f5` the [large imports and Flatpak controls](../status.md#large-imports-and-flatpak-controls-at-ebfbe9f5)
 and [GNOME HTTPS video transfer](../status.md#https-video-on-gnome-at-ebfbe9f5)
-passed. The host could not register an export watch. Verify live icon
-changes in the Fedora guest and repeat the imports on Windows x64.
+passed. The host could not register an export watch. The Fedora
+guest verified live refresh. Repeat both large imports on Windows x64.
 
 Keep [the four packages at `f6ca516c`](candidate-artifacts.md#login-checkbox-confirmation-at-f6ca516c) as controls.
 The [Linux test suites](../status.md#offline-linux-test-suites-at-f6ca516c)

@@ -11,7 +11,7 @@ and [additional
 GNOME and changed donor cases](#further-gnome-and-import-checks-at-83b43f00)
 passed on the preceding build.
 
-The [four new packages](#four-private-packages-at-83b43f00) and
+The [preceding four packages](#four-private-packages-at-83b43f00) and
 [Linux history and worker checks](#linux-history-and-worker-checks-at-83b43f00) passed.
 At `83b43f00`, [734 Linux tests](#linux-test-suites-at-83b43f00),
 [import recovery and the disconnected folder](#initial-linux-imports-and-desktop-checks-at-83b43f00)
@@ -22,8 +22,8 @@ passed. The [Windows drive recovery trial](#windows-drive-recovery-at-83b43f00)
 and [hosted reconstructions](#hosted-reconstructions-at-83b43f00) passed.
 The [large imports and Flatpak controls](#large-imports-and-flatpak-controls-at-ebfbe9f5)
 and [HTTPS video transfer](#https-video-on-gnome-at-ebfbe9f5) passed on
-Linux at `ebfbe9f5`. Check live menu refresh in the isolated guest
-and repeat both large imports on Windows x64.
+Linux at `ebfbe9f5`. The [four packages and live menu check](#four-private-packages-and-live-gnome-menu-at-ebfbe9f5)
+also passed. Repeat both large imports on Windows x64.
 
 A follow-up review of `003986ba` identified a gap before the first
 scan. A different directory at the same drive letter could be accepted
@@ -17537,6 +17537,39 @@ and the host trust bundle remained unchanged.
 | --- | --- |
 | `video-media/prototype-camera.mp4` | `dd62d79a4caacd040f98ff4d4c28ebc79d0ee66fa305f6d72765b33e2d8e59d4` |
 | `gnome-https-video-01/result.json` | `821cfb86514870d546243b269d92dc4714ef38ea794b1e213101dc9e48ac3f27` |
+
+### Four private packages and live GNOME menu at ebfbe9f5
+
+The [four packages](rust/candidate-artifacts.md#album-recovery-on-a-replaced-drive-at-ebfbe9f5)
+were built from `ebfbe9f5d7c3e378711365d47216f0a448ed8cdc`. The [archive manifest](rust/candidate-ebfbe9f5.sha256)
+has SHA-256 `7fdd159dae3bbc94774ed6d5197ee3e7b547af30b6767ef984aa41d92eacc0dc`.
+All 20 original archives matched, including both compiler packages.
+The Windows portable images and compiler receipts matched their
+originals. Both MSI builds were reproducible at 0.2.2307. Linux ARM64
+and Windows ARM64 are experimental and meet their build requirement.
+The 33 workflow and archive tests passed with PowerShell in a private
+namespace. The nine Windows reference link tests also passed.
+
+The [menu guest](../tools/rust-qa/prototype/flatpak/menu-guest/README.md)
+used the signed Fedora 45 Cloud x64 base with no backing image, a
+disposable overlay, 4,096 MiB of RAM and no network adapter. The
+strict comparisons of 45,903 desktop entries matched before and
+after execution. The guest registered the export watch and the
+running GNOME Shell displayed the application. Shell activation,
+one synthetic upload, repair and removal passed. The profile remained
+after removal. This covers live refresh through the Shell API.
+There was no physical click or display manager login in this trial.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `archives.sha256` | `7fdd159dae3bbc94774ed6d5197ee3e7b547af30b6767ef984aa41d92eacc0dc` |
+| `package-sha256.json` | `0bce096ea78265e67b2012f13806e2a4fa2e1c9a908c931c1dc57ab0b14fd4b3` |
+| `menu-guest-prepare-01/preflight-01/prepared.json` | `0f4351f7dd757a1394c918cbf930e3d4435faf5b4695dcdd8d1c51c15882ea72` |
+| `menu-guest-prepare-01/run-01/verified.json` | `db19e5126c77985c0fd3f764beb79f6e9d9414d13f58ab4fcfe6dbd691e869d3` |
+| `menu-guest-prepare-01/run-01/result.json` | `0ee755ea69b91f3280579f7b5e6dfaa2d3564938d5d3407b13db660a1b5b3df5` |
+| `menu-guest-prepare-01/run-01/relay.json` | `5d9d5e93f29290d17dc6015e5e0082c6adfed36f61c3604c1ff7e17d35d665af` |
+| `replay-ps.log` | `2f86c6929d89343e3fb52c0f79aa23480d365a54ec1e0f9e45317060ecc1ecf4` |
+| `link-unittests.log` | `c9f2c1b54e73f254402bb1a5b42d7d0ba1341d1dcb01aa3cc77c43238566aaf5` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
