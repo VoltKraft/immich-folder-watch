@@ -2,8 +2,19 @@
 
 ## Local candidate verification from 2026-12-13 through 2026-12-16
 
+A follow-up review of `003986ba` identified a gap before the first
+scan. A different directory at the same drive letter could be accepted
+after a long initial backup. The Windows watcher now keeps each directory
+handle from validation through that backup. The first inventory compares
+the original handle before using the path. A drive without a captured
+identity cannot be deferred. Two additional tests cover a different
+directory before scan one and an absent initial handle. All 88 application
+library and 54 worker tests passed on Linux, along with formatting and
+workspace Clippy. Use the follow-up packages for native verification.
+Keep `003986ba` as an intermediate build.
+
 The [Windows drive failure](#watcher-exited-with-a-disconnected-windows-drive-at-f6ca516c)
-has a proposed fix. A running watcher retries the profile check only
+led to the first change at `003986ba`. A running watcher retries the profile check only
 when a drive root is missing. It keeps the original directory handles
 and checks the complete configuration again before resuming. The Linux
 tests cover a second upload, a refused return and the effect of stored

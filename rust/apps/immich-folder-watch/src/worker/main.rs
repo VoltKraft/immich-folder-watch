@@ -413,8 +413,22 @@ async fn command(profile: &Profile, verb: &str, options: Options) -> Result<()> 
         return Ok(());
     }
     profile.check_sources(&draft)?;
+    // Keep the exact Windows directories seen by local validation across
+    // the initial backup. The drive letter can be reused before scan one.
+    #[cfg(windows)]
+    let mut startup_roots = Vec::new();
     let rejected = draft
-        .local_errors(exists)
+        .local_errors(|path| {
+            #[cfg(windows)]
+            if verb == "watch" {
+                let Ok(root) = safe_fs::Directory::open_root(path) else {
+                    return false;
+                };
+                startup_roots.push((path.to_owned(), root));
+                return true;
+            }
+            exists(path)
+        })
         .map_err(|_| "server URL could not be validated")?;
     if let Some(first) = rejected.first() {
         return Err(first.to_string().into());
@@ -471,6 +485,10 @@ async fn command(profile: &Profile, verb: &str, options: Options) -> Result<()> 
         || utc,
     )?;
     let mut worker = UploadWorker::new(&draft, session.account_scope(), &session)?;
+    #[cfg(windows)]
+    if verb == "watch" {
+        worker.remember_startup_roots(startup_roots)?;
+    }
     if one_shot {
         worker.disable_cleanup_sweeps();
     }

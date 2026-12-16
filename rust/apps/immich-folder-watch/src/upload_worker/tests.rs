@@ -839,6 +839,67 @@ async fn moving_a_retained_upload_out_of_the_inbox_releases_its_digest() {
 }
 
 #[tokio::test]
+async fn drive_reassigned_during_startup_cannot_supply_the_first_upload() {
+    let fixture = Fixture::new();
+    fixture.write("replacement.jpg", b"replacement");
+    let (mut worker, storage) = fixture.start("uploadAll", 1);
+    let original = fixture.0.join("original");
+    fs::create_dir(&original).unwrap();
+    let path = worker.sources[0].path.clone();
+    // The configured drive letter now points to the fixture's media folder.
+    // Validation saw a different directory before the long initial backup.
+    worker
+        .remember_startup_roots(vec![(
+            path.clone(),
+            Directory::open_root(&original).unwrap(),
+        )])
+        .unwrap();
+    worker
+        .check_attached(
+            |_| true,
+            |paths| if paths.is_empty() { Ok(()) } else { Err(()) },
+        )
+        .unwrap();
+    assert!(worker.sources[0].held_root().is_err());
+    worker
+        .check_attached(|_| false, |_| Ok::<_, ()>(()))
+        .unwrap();
+    let server = Server::default();
+    for _ in 0..2 {
+        let report = worker.scan_with(&server).await.unwrap();
+        assert_eq!((report.uploaded, report.failed), (0, 1));
+        assert!(report.errors[0].contains("configured watch root changed identity"));
+        advance(&mut worker);
+    }
+    assert!(worker.sources[0].root.is_none());
+    assert!(worker.sources[0].startup_root.is_some());
+    assert!(
+        worker
+            .remember_startup_roots(vec![(path.clone(), Directory::open_root(&path).unwrap())])
+            .is_err()
+    );
+    storage.shutdown().unwrap();
+}
+
+#[test]
+fn drive_without_a_validated_root_cannot_be_deferred() {
+    let fixture = Fixture::new();
+    let (mut worker, storage) = fixture.start("uploadAll", 1);
+    assert_eq!(
+        worker.check_attached(
+            |_| true,
+            |paths| {
+                assert_eq!(paths.len(), 1);
+                Err("unavailable")
+            }
+        ),
+        Err("unavailable")
+    );
+    assert!(worker.sources[0].held_root().is_err());
+    storage.shutdown().unwrap();
+}
+
+#[tokio::test]
 async fn disconnected_drive_waits_for_readmission_while_other_inbox_uploads() {
     let fixture = Fixture::new();
     let other = fixture.0.join("other");

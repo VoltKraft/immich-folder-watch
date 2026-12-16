@@ -3170,6 +3170,8 @@ watch:
         }
         if disconnected {
             let path = peer.path.clone();
+            std::fs::create_dir_all(&path).unwrap();
+            worker.sources[1].held_root().unwrap();
             let target = worker.sources[0].path.clone();
             worker
                 .check_attached(

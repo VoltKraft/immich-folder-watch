@@ -32,6 +32,26 @@ fn missing_drive(path: &Path) -> bool {
 }
 
 impl UploadWorker {
+    /// Retain the handles from validation without skipping any of the
+    /// normal media, long-name and profile checks on the first inventory.
+    #[cfg(any(windows, test))]
+    pub fn remember_startup_roots(
+        &mut self,
+        roots: Vec<(std::path::PathBuf, Directory)>,
+    ) -> io::Result<()> {
+        if roots.len() != self.sources.len()
+            || self.sources.iter().zip(&roots).any(|(source, (path, _))| {
+                source.path != *path || source.root.is_some() || source.startup_root.is_some()
+            })
+        {
+            return Err(io::Error::other("watch folders changed during startup"));
+        }
+        for (source, (_, root)) in self.sources.iter_mut().zip(roots) {
+            source.startup_root = Some(root);
+        }
+        Ok(())
+    }
+
     /// Only a live watcher can defer a disconnected drive. Startup, import
     /// and one-shot operations still require the complete configuration.
     #[cfg(windows)]
@@ -63,7 +83,13 @@ impl UploadWorker {
             }
             // Keep the original indices, handles and pending work. If the
             // remaining checks fail, Stop must still skip disconnected roots.
-            let result = check(&paths);
+            let result = if self.sources.iter().zip(&absent).any(|(source, detached)| {
+                *detached && source.root.is_none() && source.startup_root.is_none()
+            }) {
+                Err(error)
+            } else {
+                check(&paths)
+            };
             for (source, detached) in self.sources.iter_mut().zip(absent) {
                 source.drive_missing = detached || (result.is_err() && source.drive_missing);
             }

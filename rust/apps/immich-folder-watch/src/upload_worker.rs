@@ -459,6 +459,8 @@ struct Source {
     path: PathBuf,
     #[cfg(any(windows, test))]
     drive_missing: bool,
+    #[cfg(any(windows, test))]
+    startup_root: Option<Directory>,
     mapping: Option<MappingSource>,
     #[cfg(windows)]
     text_profile: LegacyTextProfile,
@@ -682,6 +684,8 @@ impl UploadWorker {
                 path,
                 #[cfg(any(windows, test))]
                 drive_missing: false,
+                #[cfg(any(windows, test))]
+                startup_root: None,
                 mapping,
                 #[cfg(windows)]
                 text_profile,
@@ -1769,6 +1773,12 @@ impl Source {
                 return Err(io::Error::other("configured watch root changed identity"));
             }
         } else {
+            #[cfg(any(windows, test))]
+            if let Some(original) = &self.startup_root
+                && !original.same_directory(&current)?
+            {
+                return Err(io::Error::other("configured watch root changed identity"));
+            }
             // Pin the NTFS directory before confirming the label again. Selection
             // and the first scan can be separated by a rename or new DOS alias.
             #[cfg(windows)]
@@ -1788,6 +1798,10 @@ impl Source {
                 ));
             }
             self.root = Some(current);
+            #[cfg(any(windows, test))]
+            {
+                self.startup_root = None;
+            }
         }
         Ok(self.root.as_ref().expect("watch root was admitted").clone())
     }

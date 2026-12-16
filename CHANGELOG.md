@@ -81,7 +81,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- On Windows, disconnecting a drive during monitoring no longer stops the Rust watcher. Other inboxes can continue uploading. The watcher checks the original folder before resuming transfers.
+- On Windows, disconnecting a drive during monitoring no longer stops the Rust watcher. Other inboxes can continue uploading. The watcher remembers the original folder before the first backup and checks it again before resuming transfers.
 - The Rust editor marks the login checkbox as busy as soon as it accepts a change. On GNOME, the Flatpak now keeps the checkbox available after confirming its own update.
 - The Rust Flatpak sends warnings through the desktop portal. Clicking a warning reopens the editor that sent it, even when a different profile is open.
 - The Rust Flatpak keeps a refused login startup change visible in Settings after a quick toggle or a cancelled request to turn startup off.
