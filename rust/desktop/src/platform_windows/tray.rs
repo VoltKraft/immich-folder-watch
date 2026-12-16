@@ -163,6 +163,32 @@ pub(crate) fn restore_from_menu(
     }
 }
 
+/// Expose the retained editor without waiting for foreground activation.
+/// Always synchronize winit's cached visibility and request focus afterwards.
+pub(crate) fn show_retained(window: &winit::window::Window) {
+    if let Ok(handle) = window.window_handle()
+        && let RawWindowHandle::Win32(raw) = handle.as_raw()
+    {
+        let editor = HWND(raw.hwnd.get() as _);
+        // The live winit window owns this HWND on the calling event thread.
+        // Neither the rectangle nor the Z order is changed. If the operation
+        // fails, the ordinary winit show below still restores the editor.
+        unsafe {
+            let _ = SetWindowPos(
+                editor,
+                None,
+                0,
+                0,
+                0,
+                0,
+                SWP_SHOWWINDOW | SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER,
+            );
+        }
+    }
+    window.set_visible(true);
+    window.focus_window();
+}
+
 pub(super) fn grant_foreground(name: &str) {
     let Ok(exe) = std::env::current_exe().and_then(std::fs::canonicalize) else {
         return;

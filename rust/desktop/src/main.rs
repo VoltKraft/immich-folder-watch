@@ -232,7 +232,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     .is_ok_and(|mut editor| editor.hide_on_native_close(ctx))
             },
             #[cfg(windows)]
-            Some(&activation),
+            Some((&activation, &|| {
+                app.try_borrow_mut()
+                    .is_ok_and(|mut editor| editor.activate_retained())
+            })),
         );
         match outcome {
             Ok(graphics::Outcome::Lost {

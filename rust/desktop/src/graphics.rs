@@ -228,7 +228,7 @@ struct Handler<'a> {
     surface: &'a Surface,
     hide_on_close: &'a dyn Fn(&egui::Context) -> bool,
     #[cfg(windows)]
-    activation: Option<&'a Activation>,
+    activation: Option<(&'a Activation, &'a dyn Fn() -> bool)>,
     #[cfg(windows)]
     exposure: TrayExposure,
     #[cfg(windows)]
@@ -300,19 +300,29 @@ impl ApplicationHandler<UserEvent> for Handler<'_> {
         self.dispatch(events, |r| r.new_events(events, cause));
     }
     fn user_event(&mut self, events: &ActiveEventLoop, event: UserEvent) {
-        // eframe defers normal hidden repaint requests by 100 ms. Run
-        // one logic-only pass now. Only the lifecycle can approve Open.
+        // eframe defers normal hidden repaint requests by 100 ms. Ask the
+        // lifecycle first and keep all other commands on the usual path.
         #[cfg(windows)]
-        if self
-            .activation
-            .is_some_and(|wake| wake.pending.swap(false, Ordering::AcqRel))
+        if let Some((wake, activate)) = self.activation
+            && wake.pending.swap(false, Ordering::AcqRel)
             && let Some(id) = self.surface.root.get()
         {
             if self.exposure.hidden() {
-                // Occluded(false) schedules the first visible frame.
-                self.dispatch(events, |r| {
-                    r.window_event(events, id, WindowEvent::RedrawRequested)
-                });
+                let window = self.surface.window.borrow().upgrade();
+                if !self.surface.lost()
+                    && let Some(window) = window
+                    && window.is_visible() == Some(false)
+                    && window.is_minimized() == Some(false)
+                    && activate()
+                {
+                    crate::platform_windows::show_retained(&window);
+                    // Occluded(false) schedules the first visible frame.
+                    self.update_exposure(events);
+                } else {
+                    self.dispatch(events, |r| {
+                        r.window_event(events, id, WindowEvent::RedrawRequested)
+                    });
+                }
             } else if let Some(window) = self.surface.window.borrow().upgrade() {
                 // The activation event has no current egui pass number.
                 // Visible and minimized windows still need a native redraw.
@@ -483,7 +493,7 @@ impl Windows {
         mut options: NativeOptions,
         create: AppCreator<'_>,
         hide_on_close: &dyn Fn(&egui::Context) -> bool,
-        #[cfg(windows)] activation: Option<&Activation>,
+        #[cfg(windows)] activation: Option<(&Activation, &dyn Fn() -> bool)>,
     ) -> Result<Outcome, Error> {
         let events = self.event_loop()?;
         let mut retry = crate::window::CpuRetry::prepare(&mut options);

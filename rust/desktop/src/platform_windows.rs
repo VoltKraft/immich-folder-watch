@@ -4,7 +4,7 @@ pub(crate) mod appearance;
 mod instance;
 mod tray;
 
-pub(crate) use tray::restore_from_menu;
+pub(crate) use tray::{restore_from_menu, show_retained};
 
 pub(crate) fn system_german() -> bool {
     instance::german()

@@ -4,7 +4,8 @@
 
 The [four packages at `89770be3`](#windows-software-redraw-packages-at-89770be3)
 and [751 Linux tests](#isolated-rust-tests-at-89770be3) passed.
-Check the Windows editor during a scan on the local x64 guest.
+The [Windows comparison](#windows-performance-at-89770be3) passed nine limits.
+Both reopen times exceeded the limits. Rebuild and verify activation.
 Both native x64 reviews, Linux CodeQL and license conclusions remain open.
 
 The [four packages at `eb9e9adb`](#windows-scan-rendering-packages-at-eb9e9adb),
@@ -18778,6 +18779,50 @@ failed. Windows performance still requires a native comparison.
 | `qa-drive-tests-01/windows.log` | `4ecf99e22037c60d07bff4b08c4bccee585bb839d518a88cb0340a7c5fd7049c` |
 | `qa-drive-tests-01/powercut.log` | `807e9833dd261aa960cfba4af7bc8be52d963601b2d0a19d3fafa7420ec2ef1d` |
 | `replay-tests-01/workflow-pwsh.log` | `52388f9b629ae4695d83b8f9a1dfbb8380f35bab7f4cfddef06fe097cfe0e1c9` |
+
+### Windows performance at 89770be3
+
+Three installed WPF and three Rust trials per workload finished on the
+fresh 3072 MiB Windows x64 guest. The standard account used an encrypted
+NTFS disk. Host replay reproduced nine passes and two failed reopen
+limits. The supervisor rejected the result after 1,911.5 seconds.
+Shutdown, disk removal, key disposal and scratch cleanup were confirmed.
+
+| Windows x64 metric | Rust | Limit | Result |
+| --- | ---: | ---: | --- |
+| Startup in ms | 331.478 | 1480.889 | Pass |
+| Visible CPU as a percentage of one core | 0.103 | 5.241 | Pass |
+| Hidden CPU as a percentage of one core | 0.413 | 5.756 | Pass |
+| Visible working set in MiB | 74.426 | 141.982 | Pass |
+| Hidden working set in MiB | 72.117 | 139.172 | Pass |
+| Visible presentations per second | 0 | 0.133 | Pass |
+| Hidden presentations per second | 0 | 0.067 | Pass |
+| Idle close, p95 in ms | 27.333 | 32.874 | Pass |
+| Idle reopen, p95 in ms | 38.027 | 34.995 | Fail |
+| Scan close, p95 in ms | 40.891 | 43.704 | Pass |
+| Scan reopen, p95 in ms | 38.092 | 36.882 | Fail |
+
+The [Linux reconstruction](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49777611871),
+[Linux native objects](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49777611734)
+and [Windows reference link](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49777611834)
+passed. The independent guest rebuild remains open.
+
+The next editor handles an ordinary Open at the head of the queue on
+the owning thread, before the next egui pass. The lifecycle must approve
+activation. The retained window can appear before the focus request.
+Minimized windows, menu actions, notifications and earlier commands keep
+their existing paths. A new test covers command order and pending worker
+completion. All 122 desktop tests and both x64 Clippy checks passed.
+Repeat the native comparison, visible activation, focus and tray checks.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-budget-01/inputs.json` | `d8562f59881d2a220d844be963275f80cb0dbde336672b35d3bce4a0a5bc261a` |
+| `win-budget-01/installation.json` | `d6fa5bc0040a2656fa5bca28e51f5d56165e0e1437e0e5ade6ecb2eca6b38476` |
+| `win-budget-01/native-com1-result.json` | `3468d27579970abf0ac1ba5a3b9644cc771da3145a79a118535ab40a0944e5cf` |
+| `graphics-102/linux-tests.log` | `83257ce25b36de7f7da848c3862f6c64bee15ea6166fbb37fb9655869c8822a9` |
+| `graphics-102/linux-clippy.log` | `6d07ace1890646114977cc1499a713083927c527bf5679e019859a0fbbd42fc3` |
+| `graphics-102/windows-clippy.log` | `15b6f98ab50feade91968cf5a5f1cdae259f3e1c35483c0c92ce969e0e152cf8` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

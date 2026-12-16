@@ -24,6 +24,26 @@ struct PendingCommand {
 }
 
 impl PendingCommand {
+    #[cfg(any(windows, test))]
+    fn activate_retained(
+        &mut self,
+        commands: &Receiver<Command>,
+        lifecycle: &mut DesktopLifecycle,
+    ) -> bool {
+        // Never skip an older command, a held watcher completion, or the
+        // menu and notification paths with their own focus and page rules.
+        if self.watcher_stopped
+            || lifecycle.window_intent() != WindowIntent::HiddenByUser
+            || !self.pending(commands)
+            || self.command != Some(Command::Open)
+            || lifecycle.activate() != Some(HostCommand::ShowAndFocus)
+        {
+            return false;
+        }
+        self.command = None;
+        true
+    }
+
     fn pending(&mut self, commands: &Receiver<Command>) -> bool {
         self.command = self.command.or_else(|| commands.try_recv().ok());
         self.command.is_some()
@@ -226,6 +246,34 @@ fn can_hide_on_close(lifecycle: &DesktopLifecycle, recreate: bool, suspended: bo
         && !suspended
         && lifecycle.shutdown() == Shutdown::Running
         && lifecycle.tray() == TrayAvailability::Available
+}
+
+#[test]
+fn retained_open_only_consumes_the_first_authorized_command() {
+    let (control, commands) = Control::channel();
+    let mut lifecycle = DesktopLifecycle::new(false);
+    lifecycle.tray_result(true);
+    let mut pending = PendingCommand::default();
+    for earlier in [Command::Close, Command::RestartWorker, Command::Quit] {
+        lifecycle.close_window();
+        control.send(earlier).unwrap();
+        control.send(Command::Open).unwrap();
+        assert!(!pending.activate_retained(&commands, &mut lifecycle));
+        assert_eq!(lifecycle.window_intent(), WindowIntent::HiddenByUser);
+        assert_eq!(pending.next(&commands), Some(earlier));
+        pending.watcher_stopped = true;
+        assert!(!pending.activate_retained(&commands, &mut lifecycle));
+        pending.watcher_stopped = false;
+        if earlier == Command::Quit {
+            lifecycle.request_quit();
+            assert!(!pending.activate_retained(&commands, &mut lifecycle));
+            assert_eq!(pending.next(&commands), Some(Command::Open));
+        } else {
+            assert!(pending.activate_retained(&commands, &mut lifecycle));
+            assert_eq!(lifecycle.window_intent(), WindowIntent::Visible);
+        }
+        assert_eq!(pending.next(&commands), None);
+    }
 }
 
 fn close_editor_window(
@@ -1576,6 +1624,20 @@ impl App {
             Some(activation),
         );
     }
+    #[cfg(windows)]
+    pub(crate) fn activate_retained(&mut self) -> bool {
+        if !self.suspended
+            && !self.recreate_on_hide
+            && self
+                .pending_command
+                .activate_retained(&self.desktop.commands, &mut self.lifecycle)
+        {
+            self.desktop.control.set_hidden(false);
+            return true;
+        }
+        false
+    }
+
     pub(crate) fn hide_on_native_close(&mut self, ctx: &egui::Context) -> bool {
         if !can_hide_on_close(&self.lifecycle, self.recreate_on_hide, self.suspended)
             || !self.desktop.primary.tray_available()

@@ -32,7 +32,8 @@ remain available for follow-up.
 
 The [four packages at `89770be3`](../status.md#windows-software-redraw-packages-at-89770be3)
 and [751 Linux tests](../status.md#isolated-rust-tests-at-89770be3) passed.
-Check the Windows editor during a scan on the local x64 guest.
+The [Windows comparison](../status.md#windows-performance-at-89770be3) passed nine limits.
+Both reopen times exceeded the limits. Rebuild and verify activation.
 Both native x64 reviews, Linux CodeQL and license conclusions remain open.
 
 The [four packages at `eb9e9adb`](../status.md#windows-scan-rendering-packages-at-eb9e9adb),
