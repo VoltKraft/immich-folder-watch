@@ -31,7 +31,7 @@ GIB = 1024**3
 MIB = 1024**2
 DEFAULT_GUEST_RAM_MIB = 2048
 RDP_ADAPTER_MAC = '52:54:00:49:46:57'
-PRODUCT_UI = ('screen-reader', 'product-ime', 'product-display', 'clock-notifications')
+PRODUCT_UI = ('screen-reader', 'product-ime', 'product-display', 'clock-notifications', 'album-names')
 IME_CAB = 'Microsoft-Windows-LanguageFeatures-Basic-ja-jp-Package~31bf3856ad364e35~amd64~~.cab'
 IME_BYTES = 60_590_466
 IME_DIGEST = '1e2f24108e78da689d1a7607110e9c5bd564ec35119ba5e5b754cb8e059a385a'
@@ -119,7 +119,7 @@ def answer(seed, compact, standard=None):
 def observer_files(job, trial, output, *, contrast=False, compare_albums=False, compare_inventory=False, compare_membership=False,
                    compare_rollback=False, compare_hot=False, compare_batch=False, first_start=False, runtime_control=False, portable_update=False,
                    check_login_connection=False, check_tray_restart=False, check_build_language=False, check_realtime_history=False, log_target=False, service_inputs=(), service_profile_guards=False, check_login_peer=False, check_upload_new_replacement=False, check_encoded_inventory=False,
-                   check_cleanup_permissions=False):
+                   check_cleanup_permissions=False, checkpoint_return=False):
     files = {}
     if trial == 'product-budget':
         return runpy.run_path(str(HERE/'product_budget/observer.py'))['stage'](job)
@@ -289,6 +289,9 @@ def observer_files(job, trial, output, *, contrast=False, compare_albums=False, 
             names.append('tools/rust-qa/prototype/checkpoint_acl.py')
             names.extend('tools/rust-qa/prototype/shipping-handover/windows/return_copy.' + ext
                          for ext in ('py', 'ps1'))
+            if checkpoint_return:
+                controlled = runpy.run_path(str(QA/'shipping-handover/windows/guided_checkpoint.py'))
+                controlled['stage'](job, names, files)
         if compare_albums or compare_inventory:
             job.mkdir(parents=True, exist_ok=True)
             observers = ('large_sync_inventory.py', 'upload_new_stop.py') if compare_inventory else (
@@ -345,7 +348,7 @@ def observer_files(job, trial, output, *, contrast=False, compare_albums=False, 
 def product_observer(trial):
     if trial not in PRODUCT_UI:
         raise ValueError('Unknown product observer')
-    folder = HERE if trial in ('product-display', 'clock-notifications') else QA/'shipping-handover/windows'
+    folder = HERE if trial in ('product-display', 'clock-notifications', 'album-names') else QA/'shipping-handover/windows'
     return runpy.run_path(str(folder/(trial.replace('-', '_')+'.py')))
 
 
@@ -374,7 +377,7 @@ def manifest(inputs, files):
                 packageSha256=inputs['packageSha256'],
                 packageExecutables={n: inputs['files']['app/' + n] for n in PACKAGE_FILES if n.endswith('.exe')},
                 files=files, **{key: inputs[key] for key in
-                                ('contrast','portableUpdate','runtimeControl','firstStartControl','batchControl','albumControl','syncInventoryControl','membershipControl','rollbackControl','connectionControl','hotJournalControl','logTargetControl',
+                                ('checkpointReturn','contrast','portableUpdate','runtimeControl','firstStartControl','batchControl','albumControl','syncInventoryControl','membershipControl','rollbackControl','connectionControl','hotJournalControl','logTargetControl',
                                  'photoSha256','consumerSha256','installedProfile','serviceProfileGuards','serviceRdpGuard','wpfRdpGuard','checkUploadNewReplacement','ntfsInputs','unlinkWorkspace','smbWorkspace','etwControllerSha256') if key in inputs})
 
 
@@ -465,7 +468,7 @@ def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=N
     receipt = json.loads(receipt_file.read_bytes())
     if not (bootstrap.digest(package) == receipt['packageSha256'] == receipt['repeatSha256']):
         raise ValueError('The package differs from the repeated Windows x64 build.')
-    if trial == 'clock-notifications':
+    if trial in ('clock-notifications', 'album-names'):
         product_observer(trial)['check_package'](receipt['revision'], receipt['packageSha256'], receipt['entries'])
     seed = root / 'seed'
     seed.mkdir()
@@ -1224,7 +1227,7 @@ def save_result(output, inputs, stats, details):
     write_json(output/'result.json', result)
     stats['uiResultAccepted'] = (stats.get('ntfsComparisonAccepted', True) and stats.get('productBudgetAccepted', True)
                                  and stats.get('smbAccepted', True)
-                                 and (inputs['trial'] != 'clock-notifications' or stats['productObserverAccepted'])
+                                 and (inputs['trial'] not in ('clock-notifications', 'album-names') or stats['productObserverAccepted'])
                                  and (inputs['trial'] != 'paired-desktops' or stats['productObserverAccepted'])
                                  and (not guided_observer(inputs) or stats['productObserverAccepted'])
                                  and ('candidateImages' not in inputs or stats['productObserverAccepted']))
@@ -1750,6 +1753,7 @@ def observe(root, output, iso, inputs, stats, requested, backend, console_login=
                 if inputs['trial'] in DEFERRED_OBSERVERS and load_observer.exists() and 'observerDiscSha256' not in inputs:
                     load_observer.unlink()
                     inputs['files'].update(observer_files(root/'job', inputs['trial'], output,
+                                                          checkpoint_return='checkpointReturn' in inputs,
                                                           contrast='contrast' in inputs,
                                                           compare_albums='albumControl' in inputs,
                                                           compare_inventory='syncInventoryControl' in inputs,
@@ -1780,6 +1784,7 @@ def observe(root, output, iso, inputs, stats, requested, backend, console_login=
                     retry.unlink()
                     directory = root / ('retry-inputs-'+next_attempt)
                     supplied[next_attempt] = observer_files(directory, inputs['trial'], output,
+                                                            checkpoint_return='checkpointReturn' in inputs,
                                                             contrast='contrast' in inputs,
                                                             compare_albums='albumControl' in inputs,
                                                             compare_inventory='syncInventoryControl' in inputs,
@@ -1872,6 +1877,9 @@ def main():
     parser.add_argument('--minor-guard-probe', action='store_true',
                         help='Qualify an NTFS directory admission guard on the private installed MSI update.')
     controls = parser.add_mutually_exclusive_group()
+    controls.add_argument('--checkpoint-iso', type=Path,
+                          help='Add the independent WPF return after transfer, deletion and date repair. '
+                               'Use the pinned 77977c7 checkpoint reader DVD with guided-return.')
     controls.add_argument('--wpf-rdp-guard', action='store_true',
                           help='Run the packaged Rust worker opposite retained WPF in a second session of the same standard account.')
     controls.add_argument('--unlink-workspace', nargs=2, metavar=('WORKSPACE_ZIP','SHA256'),
@@ -1939,6 +1947,8 @@ def main():
     parser.add_argument('--ram-min-bytes', type=int, help='require a measured minimum backend budget before starting QEMU')
     parser.add_argument('--video', type=Path, help='Synthetic prototype-camera.mp4 next to its video.json receipt')
     args = parser.parse_args()
+    if args.checkpoint_iso and (args.trial != 'guided-return' or args.storage != 'encrypted-local'):
+        parser.error('Use --checkpoint-iso with --trial guided-return --storage encrypted-local.')
     if args.contrast and (args.trial != 'guided-handover' or args.storage != 'encrypted-local' or args.wpf_rdp_guard):
         parser.error('Use --contrast with --trial guided-handover --storage encrypted-local on the offline console.')
     if args.wpf_rdp_guard and (args.trial != 'guided-handover' or args.storage != 'encrypted-local'):
@@ -2109,6 +2119,9 @@ def main():
                              prototype_candidate=args.prototype_candidate_inputs,
                              check_cleanup_permissions=args.check_cleanup_permissions, unlink_workspace=args.unlink_workspace,
                              smb_workspace=args.smb_workspace, wpf_rdp_guard=args.wpf_rdp_guard, contrast=args.contrast)
+            if args.checkpoint_iso:
+                checkpoint = runpy.run_path(str(QA/'shipping-handover/windows/guided_checkpoint.py'))
+                inputs['checkpointReturn'] = checkpoint['prepare'](args.checkpoint_iso, root)
             write_json(output/'inputs.json',inputs)
             if requested:
                 raise InterruptedError(f'Supervisor received {requested[0]}.')

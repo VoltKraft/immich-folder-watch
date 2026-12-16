@@ -24,6 +24,9 @@ and [snapshot and recovery checks](#snapshot-handover-and-database-recovery-at-b
 [Changed donors and interrupted settings](#changed-donor-and-interrupted-settings-at-bc7b7918),
 [both Ubuntu power cuts](#ubuntu-guest-power-loss-at-bc7b7918)
 and [Fedora menu and login](#fedora-menu-and-login-at-bc7b7918) passed.
+The [offline Windows MSI](#native-windows-offline-msi-at-bc7b7918)
+matched byte for byte. The [portable update and shared Linux return](#portable-update-and-shared-linux-return-at-bc7b7918)
+and [Windows observer tests](#windows-return-and-album-observers-for-bc7b7918) passed.
 Both x64 reviews, both CodeQL jobs and license conclusions remain open.
 
 The [four packages at `586c6c36`](#windows-retained-activation-packages-at-586c6c36)
@@ -20094,6 +20097,67 @@ session independently of earlier runs.
 | `menu-guest-prepare-01/run-01/verified.json` | `2eeb8dde427c303761ba8319f3b7582f2921291fdae7c79a8819a85d4611760b` |
 | `menu-guest-prepare-01/run-01/result.json` | `8b7228e47a53522d54bd9a29ed6c5bd060e8b237b38479dcc095e0d947436f4a` |
 | `gnome-guests-qa-01/login-bc7b7918-01.sha256` | `d5c0250b3044b8fdb69f428cf20893c53fbc26554bea14245f9a76a64ba9b88e` |
+
+### Native Windows offline MSI at bc7b7918
+
+A new Windows Server 2025 x64 guest used 3072 MiB and no network
+adapter. The standard account rebuilt the MSI from the verified
+original portable payload in a separate run from the compiler.
+The MSI matched the original 0.2.2335 package byte for byte with
+SHA-256 `76be7a46a7119eabb8bea41f5a8a308174244ff09436502c46c4948b7cfca810`.
+The guest shut down normally. The encrypted disk was removed and its
+key destroyed. Installation and servicing use independent fresh guests.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `msi-offline-guest-01/inputs.json` | `e238f56bcc3e401db25278b64be456ffd15c1621522925cdc2583aae6fd06eed` |
+| `msi-offline-guest-01/verified.json` | `85d343bc8e3a0527481b99698b19d8cdc12c7cb5999011ae5dbc4e75951b5be1` |
+| `msi-offline-guest-01/shutdown.json` | `f5ecc31eeddf9eb0342043d3734f5581b751014056670cdbc41164f91a7e1753` |
+| `msi-offline-guest-01/encrypted-disk.json` | `2c3e09be760281128dd155392a9dee8682cd54a5b98a53ac8c0e174e15845ee0` |
+
+### Portable update and shared Linux return at bc7b7918
+
+After the installed update, the editor refused the installed copy
+in both languages and retained the original donor. Uninstall preserved
+its data. Portable Rust imported the first mapping and added one photo.
+The signed 3.0.4 desktop then uploaded the third. The compact receipts
+confirm 1 → 2 → 3 mappings for this path and 1 → 2 → 2 for the separate
+portable control. Both Rust and signed desktops exited normally twice.
+
+The writable return also passed on one private filesystem with the same
+loopback peer throughout. After an upload, download, recoverable trash
+and timestamp repair the signed desktop accepted the last of three
+generations. It downloaded just the extra original on the first start
+and none on the second. The first comparison script assumed the two
+separate peers of the UID trial. On the shared peer the saved request
+list includes the later signed download. The individual session records
+and the check before handover confirm the order. The corrected original
+and database kept their identities.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `portable-after-update-01/evidence.sha256` | `ea07e68277cfa34560185fbe36438bee4d036733e4c3bb68ee1bef7e106cf534` |
+| `portable-after-update-01/portable-return-01.json` | `05c6bb6076d1e849b1faab72eaa191af6b7d9a41019691150d90c47bf6707741` |
+| `portable-after-update-01/updated-return-01.json` | `f1aa0a3b932c2a10b8ea4f00a5c9c002dbc9e39dc0b2472e1860f441a3c8f5c2` |
+| `writable-return-native-01/evidence.sha256` | `db1d2873250e9e34a6dc3ab12f9f6cb45aa03f227f935f9e94a3ddfce979c0d1` |
+
+### Windows return and album observers for bc7b7918
+
+The [optional checkpoint return](../tools/rust-qa/windows-local/desktop-connection/README.md#prepare-the-wpf-return-in-settings)
+uses the current worker and only the pinned readers from the archived
+medium. It compares three generations followed by two starts of
+installed 3.0.4. The additional album observer exercises membership
+removal in an active mirror with 257 entries, filename collisions
+and Windows title rules separately from the cold-start cases.
+All 99 Windows handover tests and 212 desktop supervisor tests passed
+with the archived tray receipt, PowerShell 7.7.0 and an isolated
+8 MiB reserve-test filesystem. These are host checks. Native results
+require the separate NTFS receipts.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `qa-drive-tests-01/album-checkpoint-02/windows.log` | `8d545be9d5dbde793becd21a7f379c47b0226f7ad829c584c3d690ebdc2b47d0` |
+| `qa-drive-tests-01/album-checkpoint-02/desktop-connection.log` | `6a3f983e34150d8f78c4ec12037a4eb9fa752f10271106a0b266a3b0b75ee726` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

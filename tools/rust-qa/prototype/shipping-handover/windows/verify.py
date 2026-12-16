@@ -24,13 +24,24 @@ def main():
     assert guest["status"] == "passed" and guest["result"]["revision"] == inputs["revision"]
     assert CHECK["sha"](evidence) == guest["result"]["evidenceSha256"]
     assert guest["result"]["files"] == inputs["files"]
+    result = verify_evidence(evidence, inputs["files"]["immich-folder-watch-worker.exe"], fresh=False)
+    print(json.dumps({"status": "passed", "revision": inputs["revision"], "evidenceSha256": CHECK["sha"](evidence),
+                      "restoredSequence": result["restoredReceipt"]["sequence"], "installedStarts": len(result["wpf"]),
+                      "newFileSha256": result["newFileSha256"]}, indent=2))
+
+
+def verify_evidence(evidence, worker_sha256, *, fresh):
+    """Check a local evidence ZIP or the in-memory copy from the fresh console."""
     with zipfile.ZipFile(evidence) as archive, tempfile.TemporaryDirectory() as tmp:
+        if fresh and sum(item.file_size for item in archive.infolist()) > 12 * 1024**2:
+            raise ValueError("Oversized handover evidence")
         assert archive.testzip() is None and len(archive.namelist()) == len(set(archive.namelist()))
         result = json.loads(archive.read("result.json"))
         assert result["installation"]["msiSha256"] == "419938c3fec0c113bf0f33dbf1a9bd4a6748df1e7930acb20fec5fc3f265a187"
         assert result["installation"]["installExit"] == 0 and result["installation"]["exeSha256"] == "b8354424bd6c6eba133bb7939ce0de42afbe234bcbb77853b30c25dd645f8675"
-        assert result["platform"]["account"].lower() == r"ifw-qa25\ifw-test" and not result["platform"]["hasNetworkAdapter"]
-        assert result["rust"]["workerSha256"] == inputs["files"]["immich-folder-watch-worker.exe"]
+        expected = r"ifw-desktop-qa\ifw-ui" if fresh else r"ifw-qa25\ifw-test"
+        assert result["platform"]["account"].lower() == expected and not result["platform"]["hasNetworkAdapter"]
+        assert result["rust"]["workerSha256"] == worker_sha256
         restored = result["restoredReceipt"]
         donor = result["dateCorrection"]["generation"]
         assert restored == donor["receipt"]
@@ -59,9 +70,7 @@ def main():
         target = Path(tmp) / "sync-state.db"
         target.write_bytes(archive.read("installed-profile/sync-state.db"))
         assert CHECK["database"](target) == sessions[-1]["rows"]
-    print(json.dumps({"status": "passed", "revision": inputs["revision"], "evidenceSha256": CHECK["sha"](evidence),
-                      "restoredSequence": restored["sequence"], "installedStarts": len(sessions),
-                      "newFileSha256": result["newFileSha256"]}, indent=2))
+    return result
 
 
 if __name__ == "__main__":

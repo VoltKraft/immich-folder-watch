@@ -616,13 +616,18 @@ def verify_rdp_run(run, inputs, installation, result):
     verify_rdp(inputs, installation['desktop'], result)
 
 
-def verify(run, msi, package, second_import_only=False, require_login_cleanup=False, guest_ram_mib=2048, require_wpf_rdp=False):
+def verify(run, msi, package, second_import_only=False, require_login_cleanup=False, guest_ram_mib=2048,
+           require_wpf_rdp=False, require_checkpoint_return=False):
     release = read(RELEASE)['assets']['windows-x64']
     assert digest(msi) == release['sha256'] and msi.stat().st_size == release['bytes']
     inputs, installation, result = [read(run / name) for name in ('inputs.json', 'installation.json', 'result.json')]
     assert inputs['trial'] == installation['trial'] and inputs['trial'] in ('guided-handover', 'guided-repeat', 'guided-return')
     assert ('wpfRdpGuard' in inputs) == ('wpfRdpGuard' in result)
     assert not require_wpf_rdp or 'wpfRdpGuard' in inputs
+    assert ('checkpointReturn' in inputs) == ('checkpointReturn' in result)
+    assert not require_checkpoint_return or 'checkpointReturn' in inputs
+    if 'checkpointReturn' in inputs:
+        assert inputs['trial'] == 'guided-return' and installation['storage'] == 'encrypted-local'
     if 'wpfRdpGuard' in inputs:
         verify_rdp_run(run, inputs, installation, result)
     if inputs['trial'] == 'guided-return':
@@ -689,6 +694,9 @@ def verify(run, msi, package, second_import_only=False, require_login_cleanup=Fa
         export = result['desktopReturn']
         summary['desktopReturn'] = dict(ui=export['ui'], requests=export['requests'], copy=export['copy'], windowsAcl=export['windowsAcl'],
                                         pendingSha256=export['photo']['sha256'], exportsAfterRefusal=export['exportsAfterRefusal'])
+    if 'checkpointReturn' in inputs:
+        checkpoint = runpy.run_path(str(Path(__file__).with_name('guided_checkpoint.py')))
+        summary['checkpointReturn'] = checkpoint['verify'](inputs, installation['desktop'], result)
     return summary
 
 
@@ -704,6 +712,9 @@ if __name__ == '__main__':
     parser.add_argument('--require-login-cleanup', action='store_true',
                         help='require native consent, replacement and successor-login evidence in a guided-repeat report')
     parser.add_argument('--require-wpf-rdp', action='store_true', help='require the opt-in same-account WPF/RDP observation')
+    parser.add_argument('--require-checkpoint-return', action='store_true',
+                        help='Require the independent return after upload, download, trash and NTFS date correction.')
     args = parser.parse_args()
     print(json.dumps(verify(args.run, args.msi, args.package, args.second_import_only,
-                            args.require_login_cleanup, args.guest_ram_mib, args.require_wpf_rdp), indent=2))
+                            args.require_login_cleanup, args.guest_ram_mib, args.require_wpf_rdp,
+                            args.require_checkpoint_return), indent=2))

@@ -365,6 +365,16 @@ def main():
     if desktop_return:
         report['desktopReturn'] = switched['desktopReturn']
         assert report['desktopReturn']['photo'] == GUIDED['photo'](desktop_return['pending_photo'](AREA))
+        if 'checkpointReturn' in spec:
+            checkpoint = runpy.run_path(str(HERE/'guided_checkpoint.py'))
+            # The normal WPF return is complete. Keep it independently inspectable on failure.
+            try:
+                report['checkpointReturn'] = saved('checkpoint-return', lambda: checkpoint['observe'](
+                    TRIAL, worker, report, WORK/('checkpoint-' + uuid.uuid4().hex[:12])))
+            except Exception as error:
+                import traceback
+                report['checkpointReturn'] = dict(failed=type(error).__name__, frames=[
+                    [Path(frame.filename).name, frame.lineno] for frame in traceback.extract_tb(error.__traceback__)])
     if 'firstStartControl' in spec:
         report['firstProfile'] = first['compare'](TRIAL, editor, worker, WORK, spec['firstStartControl'], saved)
         report['firstProfile']['ordinaryDefault'] = default
@@ -382,7 +392,7 @@ def main():
             report['boundedRecoverySpace'] = limited['compare'](disk, spec['hotJournalControl'], worker)
             limited['verify'](dict(revision=revision, hotJournalControl=spec['hotJournalControl']), report['boundedRecoverySpace'])
     # Keep the five paired recovery reports within the serial packet's bound.
-    compact = rdp or hot or repeat or 'batchControl' in spec or 'firstStartControl' in spec or 'contrast' in spec
+    compact = rdp or hot or repeat or 'batchControl' in spec or 'firstStartControl' in spec or 'contrast' in spec or 'checkpointReturn' in spec
     payload = json.dumps(report, separators=(',', ':')) if compact else json.dumps(report, indent=2)
     args.output.write_text(payload + '\n', encoding='utf-8')
 

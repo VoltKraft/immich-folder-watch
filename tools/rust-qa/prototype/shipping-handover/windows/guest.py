@@ -45,6 +45,14 @@ def main():
     """)
     if native["sid"] != provision["sid"] or native["wpf"] or native["rust"] or Path(native["profile"]) != profile.parent:
         raise RuntimeError("Expected the provisioned standard user and both writers stopped.")
+    observe(args, profile, provision, state, fresh=False)
+
+
+def observe(args, profile, provision, state, *, fresh):
+    """Run after the appropriate guest preflight, with a new standard-user profile."""
+    expected = r"IFW-DESKTOP-QA\ifw-ui" if fresh else r"IFW-QA25\ifw-test"
+    if state["account"].lower() != expected.lower() or state["hasNetworkAdapter"]:
+        raise RuntimeError("Unexpected handover account or network adapter")
     args.output.mkdir()
     sessions = []
 
@@ -65,7 +73,8 @@ def main():
                         raise RuntimeError(f"WPF exited before Quit: {process.returncode}")
                     quit_process = subprocess.run([args.pwsh, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "RemoteSigned", "-STA", "-File",
                         HERE / "quit.ps1", "-ProcessId", str(process.pid), "-Created", str(created),
-                        "-Evidence", receipt], capture_output=True, encoding="utf-8", errors="replace",
+                        "-Evidence", receipt, *(["-FreshDesktop"] if fresh else [])],
+                        capture_output=True, encoding="utf-8", errors="replace",
                         creationflags=subprocess.CREATE_NO_WINDOW, timeout=50)
                     if quit_process.returncode:
                         raise RuntimeError(f"Could not select ordinary WPF Quit: {quit_process.stderr[-2000:]}")

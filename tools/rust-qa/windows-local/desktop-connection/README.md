@@ -791,6 +791,26 @@ then allow that photo and repeat from the same window. Compare the two files
 in the displayed directory with the sealed generation. Reinstall WPF in the
 guest, reopen the exported pair, transfer one further photo and restart WPF.
 
+For the second return after a transfer, deletion and date repair, add
+`--checkpoint-iso "$reader_iso"` to the encrypted-local guided-return
+command. Use the original `prototype-win-77977c7/checkpoint/inputs.iso`
+under `artifacts/rust/local-windows-server-2025-x64/20261130/`.
+The [checkpoint observer](../../prototype/shipping-handover/windows/guided_checkpoint.py)
+checks the ISO and extracts only the pinned .NET reader and runtime.
+The packaged Rust worker supplies the new history. After both ordinary
+WPF starts finish, the observer sets the stopped synthetic profile aside
+and checks three generations with the reader. Compare the upload,
+download, recoverable trash and corrected NTFS times. Reopen the last
+generation twice with the installed WPF application. Only the first
+start should download the extra original. The observer restores the
+previous test profile and compares its identity and rows.
+
+Add `--require-checkpoint-return` to the
+[`verify_fresh_handover.py`](../../prototype/shipping-handover/windows/verify_fresh_handover.py)
+command with the same guest RAM setting. Require the separate
+`checkpointReturn` summary. A successful ordinary return alone leaves
+this comparison open.
+
 ### Repeat the import after WPF transfers
 
 Use the same command with `--trial guided-repeat` and a new evidence
@@ -838,6 +858,61 @@ guided desktop receipt over COM1. Find the per-worker results in
 `large-sync-inventory-previous.json` and `large-sync-inventory-current.json`.
 Check `inventoryComparisonAccepted`, normal guest shutdown and scratch cleanup
 in `installation.json`. Use a separate run for the 512-directory album comparison.
+
+## Live membership changes and Windows naming rules
+
+Use the [fresh guest checks](../README.md) with the original `bc7b7918`
+Windows x64 ZIP, its matching double-build receipt and an empty output
+directory. The [worker observer](album_names.py) runs on a separate
+encrypted NTFS console without a network adapter. It shares the package
+pins and standard-account preflight of the clock trial. No older package
+or real Immich instance is required.
+
+```sh
+python3 -B tools/rust-qa/windows-local/desktop-connection/install.py \
+  "$windows_iso" "$python_zip" "$windows_package" "$windows_receipt" "$new_evidence" \
+  --trial album-names --storage encrypted-local --guest-ram-mib 3072
+```
+
+The standard user runs the [257-photo worker](../../prototype/large_album_unassign.py)
+against a private loopback peer in six fresh profiles. Compare the first
+and last memberships, an edit, an identical replacement, a recreated
+album and a write through the original open handle after recovery.
+Check the native IDs, hashes, mapping rows and errors after restart.
+Keep the stopped-worker case in `offline-membership` and the restoration
+before the move in `ntfs-unlink`.
+
+The same guest checks three unsafe remote filenames, the twelve
+filename collisions, seven album title cases, directory ownership and
+the reserved-title suite. The separate `separators` report follows
+`Family\2026` into `Family_2026`, then introduces an underscore title.
+Check independent downloads, both original IDs and stable rows through
+a title correction and restart. This worker test uses a synthetic second
+album. The [real Immich desktop upgrade](../../prototype/shipping-handover/windows/README.md#a-backslash-and-an-underscore-in-windows-album-titles)
+remains a separate observation.
+
+Replay the raw serial bytes from the repository root. Keep the original
+failure report if `errors` names any case. Require the complete set of
+observations, profile cleanup, normal shutdown and scratch removal.
+
+```sh
+python3 -IB - "$new_evidence" <<'PY'
+import hashlib, json, sys
+from pathlib import Path
+sys.path.insert(0, 'tools/rust-qa/windows-local/desktop-connection')
+import install
+root = Path(sys.argv[1])
+read = lambda name: json.loads((root / name).read_bytes())
+inputs, stats = read('inputs.json'), read('installation.json')
+raw = (root / 'native-com1-result.json').read_bytes()
+assert inputs['trial'] == stats['trial'] == 'album-names'
+assert hashlib.sha256(raw).hexdigest() == stats['nativeDesktopSha256']
+assert stats['desktop'] == read('desktop-ready.json')['desktop']
+assert all(stats[k] for k in ('completed', 'uiResultAccepted', 'shutdownAcknowledged', 'scratchRemoved'))
+install.validate_result(inputs, stats['desktop'], json.loads(raw))
+install.require_combined_checks(inputs, stats)
+PY
+```
 
 ## Album membership changed while Windows was offline
 
