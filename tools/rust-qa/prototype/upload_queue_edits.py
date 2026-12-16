@@ -52,6 +52,14 @@ def snapshot(database):
         return rows, clock
 
 
+def wait_for_mappings(peer, database, observe):
+    # The peer records each POST before sending its 201. Stopping at that
+    # point can interrupt the last response and cause a genuine retry.
+    expected = len(peer.originals)
+    wait(lambda _: len(peer.posts) >= expected and len(snapshot(database)[0]) == expected,
+         observe, 'all admitted uploads committed')
+
+
 def selected_batch(worker, area, order, previous, oracle):
     """Change file two after the peer receives file one of a three-file batch."""
     area.mkdir()
@@ -88,7 +96,7 @@ def selected_batch(worker, area, order, previous, oracle):
                 write_photo(media/EARLY, peer.originals[EARLY], edited_stamp)
             finally:
                 peer.release.set()
-            wait(lambda _: len(peer.posts) >= 3, observe, 'three confirmed uploads')
+            wait_for_mappings(peer, db, observe)
         expected = [gate, LATE, EARLY] if previous and not oracle else [gate, EARLY, LATE]
         assert not peer.unexpected and peer.posts == expected, (peer.unexpected, peer.posts)
         rows, clock = snapshot(db)
@@ -153,7 +161,7 @@ def trial(worker, area, order, previous, oracle):
                 assert peer.posts[-1] == held and (second_root/EARLY).stat().st_ino == file_id
             finally:
                 peer.release.set()
-            wait(lambda _: len(peer.posts) >= len(peer.originals), observe, 'all admitted uploads')
+            wait_for_mappings(peer, db, observe)
         assert not peer.unexpected and sorted(peer.posts) == sorted(peer.originals), (peer.unexpected, peer.posts)
         tied = [n for n in peer.posts if n in (EARLY, LATE)]
         assert tied == ([LATE, EARLY] if previous and not oracle else [EARLY, LATE]), (tied, admissions)

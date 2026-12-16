@@ -4,6 +4,7 @@ from contextlib import ExitStack
 import ctypes
 import hashlib
 import json
+import os
 from pathlib import Path
 import runpy
 import subprocess
@@ -128,6 +129,49 @@ def restored_album_result(worker):
                            original=original.copy(), retained=retained, explicitRecovery=case == 'edited',
                            mappings=rows)
     return dict(workerSha256=worker, control=False, cases=cases)
+
+
+def peer_result(worker):
+    def stamp(minute, second):
+        return f'2026-12-16T00:{minute:02}:{second:02}.0000000+00:00'
+
+    def case(previous):
+        scans = []
+        mappings = {}
+        for index in range(4):
+            minute, second = 1 + index//2, (index % 2)*10
+            pulled = ['winter'] if index == 0 else []
+            if index == (0 if previous else 2):
+                pulled.append('summer')
+            scan = dict(downloaded=len(pulled), uploaded=0, failed=0, pending=0, unchanged=len(mappings))
+            for key in pulled:
+                inode = 3 if key == 'summer' else 2
+                data = b'\xff\xd8synthetic ' + key.encode() + b' original\xff\xd9'
+                mappings[key] = dict(rowId=inode, rowSha256=str(inode)*64, synchronized=stamp(minute, second+1),
+                                     file=[1, inode, 1, len(data), hashlib.sha256(data).hexdigest()])
+            scans.append(dict(started=stamp(minute, second), finished=stamp(minute, second+2),
+                              lists=[None, 'summer', 'winter'], tombstonePresent=index < 2,
+                              originals=pulled, mappings=mappings.copy(), scan=scan,
+                              clock=max(row['synchronized'] for row in mappings.values())))
+        return dict(workerSha256=trial.PEER_INPUTS['workerSha256'] if previous else worker,
+                    markedPath='Mirror/Summer/remote.jpg', markedAssetId=None,
+                    marked=stamp(0, 0), expires=stamp(2, 0), scans=scans)
+
+    return dict(previous=case(True), candidate=case(False))
+
+
+def peer_package(root):
+    package = root/'immich-folder-watch-windows-x64.zip'
+    prefix = 'immich-folder-watch-windows-x64/'
+    payload = b'synthetic previous worker'
+    with ZipFile(package, 'w') as archive:
+        archive.writestr(prefix+'REVISION.txt', trial.PEER_INPUTS['revision'])
+        archive.writestr(prefix+trial.WORKER, payload)
+    pins = dict(packageSha256=trial.digest(package), workerSha256=hashlib.sha256(payload).hexdigest())
+    receipt = dict(revision=trial.PEER_INPUTS['revision'], entries={trial.WORKER: pins['workerSha256']},
+                   packageSha256=pins['packageSha256'], repeatSha256=pins['packageSha256'])
+    (root/'windows-package.json').write_text(json.dumps(receipt), encoding='utf-8')
+    return pins
 
 
 def account_tombstone_result(worker):
@@ -437,7 +481,18 @@ class Unlink(unittest.TestCase):
                 path = root/'workspace.zip'
                 sha = archive(path, trial.HARNESSES, revision=revision)
                 files = {}
-                receipt = trial.stage(root, install.QA, path, sha, revision, files)
+                with ExitStack() as stack:
+                    if revision in trial.PEER_REVISIONS:
+                        stack.enter_context(patch.dict(os.environ, IFW_NTFS_PEER_CONTROL=str(root)))
+                        stack.enter_context(patch.dict(trial.PEER_INPUTS, peer_package(root)))
+                    receipt = trial.stage(root, install.QA, path, sha, revision, files)
+                    if revision in trial.PEER_REVISIONS:
+                        self.assertEqual(receipt['peerTombstone'], trial.PEER_INPUTS)
+                        self.assertEqual(files[trial.PEER_CONTROL], trial.PEER_INPUTS['workerSha256'])
+                        self.assertEqual(files[trial.PEER_OBSERVER], trial.PEER_INPUTS['observerSha256'])
+                    else:
+                        self.assertNotIn('peerTombstone', receipt)
+                        self.assertFalse({trial.PEER_CONTROL, trial.PEER_OBSERVER} & files.keys())
                 self.assertEqual(receipt['backupTests'], list(plan))
                 if revision in trial.REPLACEMENT_REVISIONS:
                     self.assertEqual(receipt['replacementSha256'], files['ntfs_replacements.py'])
@@ -472,7 +527,12 @@ class Unlink(unittest.TestCase):
                             trial.run_exact_tests(root, {}, report)
                             ntfs_renames = revision in trial.NTFS_RENAME_REVISIONS
                             indexed_moves = revision in trial.INDEXED_MOVE_REVISIONS
-                            self.assertEqual(len(report['tests']), 13 + int(ntfs_renames) + int(indexed_moves))
+                            peer = trial.PEER_TESTS if revision in trial.PEER_REVISIONS else {}
+                            self.assertEqual(len(report['tests']), 13 + int(ntfs_renames) + int(indexed_moves) + len(peer))
+                            for key, (_, test) in peer.items():
+                                self.assertIn(key, report['tests'])
+                                self.assertIn([root/'immich_folder_watch.exe', '--exact', '--nocapture', test],
+                                              [call.args[0] for call in invoke.call_args_list])
                             if indexed_moves:
                                 scripts.append('indexed_album_move.py')
                                 self.assertIn([root/'immich_folder_watch.exe', '--exact', '--nocapture',
@@ -589,6 +649,8 @@ class Unlink(unittest.TestCase):
                 additional = additional | trial.NTFS_RENAME_TESTS
             if revision in trial.INDEXED_MOVE_REVISIONS:
                 additional = additional | trial.INDEXED_MOVE_TESTS
+            if revision in trial.PEER_REVISIONS:
+                additional = additional | trial.PEER_TESTS
             for key, (_, test) in (trial.INDEX_TESTS | plan | additional).items():
                 result['tests'][key] = dict(exit=0, log=f'test {test} ... ok\ntest result: ok. 1 passed; 0 failed; '
                                              '0 ignored; 0 measured; 8 filtered out;')
@@ -725,6 +787,14 @@ class Unlink(unittest.TestCase):
                 elif revision in trial.ACCOUNT_TOMBSTONE_REVISIONS:
                     with self.assertRaisesRegex(ValueError, 'Unexpected replacement evidence'):
                         install.validate_result(inputs, desktop, dict(result, replacements={}))
+                if revision in trial.PEER_REVISIONS:
+                    with self.assertRaisesRegex(ValueError, 'upload peer evidence'):
+                        install.validate_result(inputs, desktop, result)
+                    files[trial.PEER_CONTROL] = trial.PEER_INPUTS['workerSha256']
+                    files[trial.PEER_OBSERVER] = trial.PEER_INPUTS['observerSha256']
+                    for record in (inputs, result):
+                        record['unlinkWorkspace']['peerTombstone'] = trial.PEER_INPUTS.copy()
+                    result['peerTombstone'] = peer_result(worker)
                 install.validate_result(inputs, desktop, result)
             else:
                 install.validate_result(inputs, desktop, result)
@@ -821,6 +891,57 @@ class Unlink(unittest.TestCase):
         inputs, desktop, legacy = synthetic_result()
         with self.assertRaisesRegex(ValueError, 'Unexpected active history'):
             install.validate_result(inputs, desktop, dict(legacy, activeHistory={}))
+
+    def test_peer_control_requires_both_original_builds_and_matching_observer(self):
+        with tempfile.TemporaryDirectory() as name:
+            root = Path(name)
+            with patch.dict(os.environ, IFW_NTFS_PEER_CONTROL=name), patch.dict(trial.PEER_INPUTS, peer_package(root)):
+                files = {trial.PEER_OBSERVER: trial.PEER_INPUTS['observerSha256']}
+                receipt = root/'windows-package.json'
+                original = json.loads(receipt.read_text())
+                for key in ('repeatSha256', 'revision', 'packageSha256'):
+                    receipt.write_text(json.dumps(dict(original, **{key: '0'*64})))
+                    with self.assertRaisesRegex(ValueError, 'upload peer control package'):
+                        trial.stage_peer_control(root, install.QA, files)
+                receipt.write_text(json.dumps(original))
+                with self.assertRaisesRegex(ValueError, 'control or observer'):
+                    trial.stage_peer_control(root, install.QA, {trial.PEER_OBSERVER: '0'*64})
+
+    def test_peer_tombstone_requires_the_specific_control_and_no_early_candidate_download(self):
+        revision = '9bd98eb0b94a4d401a4d246d66b240247d0b6395'
+        self.assertIn(revision, trial.PEER_REVISIONS)
+        self.assertLessEqual(trial.PEER_REVISIONS, trial.REPLACEMENT_REVISIONS)
+        self.assertNotIn(trial.PEER_INPUTS['revision'], trial.PEER_REVISIONS)
+        worker = '5'*64
+        files = {'app/'+trial.WORKER: worker, trial.PEER_OBSERVER: trial.PEER_INPUTS['observerSha256'],
+                 trial.PEER_CONTROL: trial.PEER_INPUTS['workerSha256']}
+        inputs = dict(revision=revision, files=files, unlinkWorkspace=dict(peerTombstone=trial.PEER_INPUTS))
+        report = dict(peerTombstone=peer_result(worker))
+        trial.verify_peer(inputs, report)
+        with self.assertRaisesRegex(ValueError, 'Unexpected upload peer evidence'):
+            trial.verify_peer(dict(inputs, revision=trial.PEER_INPUTS['revision']), report)
+        for key in files:
+            with self.assertRaises(ValueError):
+                trial.verify_peer(dict(inputs, files=dict(files, **{key: '0'*64})), report)
+        for change in (
+            lambda x: x.pop('previous'),
+            lambda x: x['previous']['scans'][0]['originals'].remove('summer'),
+            lambda x: x['candidate'].update(markedAssetId='summer'),
+            lambda x: x['candidate']['scans'][0]['originals'].append('summer'),
+            lambda x: x['candidate']['scans'][0]['originals'].clear(),
+            lambda x: x['candidate']['scans'][1].update(tombstonePresent=False),
+            lambda x: x['candidate']['scans'][1].update(finished=x['candidate']['expires']),
+            lambda x: x['candidate']['scans'][2].update(tombstonePresent=True),
+            lambda x: x['candidate']['scans'][2]['originals'].clear(),
+            lambda x: x['candidate']['scans'][2]['mappings']['summer']['file'].pop(),
+            lambda x: x['candidate']['scans'][3]['mappings']['winter'].update(rowId=99),
+            lambda x: x['candidate']['scans'][3]['mappings']['summer']['file'].__setitem__(1, 99),
+            lambda x: x['candidate']['scans'][3].update(clock=x['candidate']['marked']),
+        ):
+            cases = json.loads(json.dumps(peer_result(worker)))
+            change(cases)
+            with self.assertRaises(ValueError):
+                trial.verify_peer(inputs, dict(peerTombstone=cases))
 
     def test_account_tombstones_require_both_orders_exact_expiry_and_stable_restart(self):
         worker = '7'*64

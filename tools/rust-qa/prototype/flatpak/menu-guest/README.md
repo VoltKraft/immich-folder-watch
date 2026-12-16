@@ -10,14 +10,14 @@ This run does not cover a physical click, a display manager login or the host's 
 ## Required local inputs
 
 * Use the original x64 package at `00ef48f4`, `bb98cf11`, `37a79e77`,
-  `2d37d918`, `58d54666`, `f6ca516c`, `83b43f00` or `ebfbe9f5`. Keep each
-  `rust-flatpak-x86_64` directory and the failed host run's unmodified
+  `2d37d918`, `58d54666`, `f6ca516c`, `83b43f00`, `ebfbe9f5` or `9bd98eb0`.
+  Keep each `rust-flatpak-x86_64` directory and the host run's unmodified
   `checks/flatpak-menu-repair-01/inputs.json`. Its checked digest binds
   both runtime commits, the observer, helper files, receipt and images.
   The guest receives the original input record and application bundle.
   The desktop image stays at `00ef48f4`. The two earlier runs use its 15
   QA scripts. For `37a79e77`, `2d37d918`, `58d54666`, `f6ca516c`,
-  `83b43f00` and `ebfbe9f5` use that revision's scripts, including its
+  `83b43f00`, `ebfbe9f5` and `9bd98eb0` use that revision's scripts, including its
   updated GNOME runner and AT-SPI error handling.
   Keep the original `checks/flatpak-menu-cold-01/result.json` for offline
   unit tests. It supplies the observed report structure. The tests reject
@@ -181,7 +181,12 @@ at `f6ca516c` has live host input digest
 The [interrupted album removal build](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49699942423/artifacts/16954848265)
 at `ebfbe9f5` has live host input digest
 `d0727a07d506483719e52c58b9136f4f9cee516208000e7de3016bdb46433075`.
-Use the matching observer tree for each package.
+The [peer deletion build](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49710369259/artifacts/16960081093)
+at `9bd98eb0` has live host input digest
+`d7ec15333aa0ea4922c304344bef553783ed40388aa1c7c2daf4cf7efd36b40d`.
+The private host session registered the export watch and verified live
+refresh through repair and uninstall. Use the matching observer tree
+for each package.
 
 Record and compare the receipt digest before running the preflight.
 It also checks the Fedora signature and image digest, rehashes
@@ -192,14 +197,14 @@ neither a display nor a running VM. In `prepared.json`, `mediaBefore`
 records the full comparison and `verified` remains false. Check
 `revision`, `driverRevision`, `liveInputsSha256` and `buildSha256`
 under `local-1215/checks/menu-guest-prepare-01/preflight-NN` for `37a79e77`, `2d37d918`, `58d54666` and `f6ca516c`.
-Use `local-1216/checks/menu-guest-prepare-01/preflight-NN` for `83b43f00`
-and `ebfbe9f5`.
+Use `local-1216/checks/menu-guest-prepare-01/preflight-NN` for `83b43f00`,
+`ebfbe9f5` and `9bd98eb0`.
 Earlier applications use their own `local-1214` directories.
 Use an unused attempt number.
 
 ```sh
 qa=tools/rust-qa/prototype/flatpak/menu-guest
-revision=ebfbe9f5d7c3e378711365d47216f0a448ed8cdc
+revision=9bd98eb0b94a4d401a4d246d66b240247d0b6395
 medium=media-07
 media_sha256=28bc0572c957cad0243b13517e571b2cb541cf298cf1f033f4f59a474f5097c7
 python3 -IB "$qa/run.py" --fedora-cloud --medium "$medium" --media-sha256 "$media_sha256" \

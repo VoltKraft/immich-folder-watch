@@ -124,6 +124,43 @@ NTFS file identity and SHA-256 must stay unchanged after that download.
 Check the former original, the untouched donor and cleanup of all three
 private directories for each case. Earlier receipts omit this group.
 
+## First scan with an upload-only child
+
+For `9bd98eb0` in `PEER_REVISIONS`, keep the earlier six imports and
+run the [one-shot comparison](../../prototype/peer_tombstone.py) on the
+same guest. Set `IFW_NTFS_PEER_CONTROL` before the command above if the
+verified `ebfbe9f5` package directory is outside its original location.
+The directory must contain `immich-folder-watch-windows-x64.zip` and
+`windows-package.json`. The host checks both build digests, the original
+revision and the worker bytes before adding the control to the job disc.
+The new workspace also runs four exact Rust tests covering root spelling,
+two unopened sources, an unavailable peer and a mirror opened first.
+Archived jobs keep their original inputs and test counts.
+
+The observer starts each worker with its own empty profile and loopback
+peer. It downloads a synthetic JPEG, moves it aside and switches the
+Summer source to upload-only with a PNG filter. The parent becomes an
+unnamed mirror. A stopped database edit models a shipping deletion with
+no asset ID on the original Summer row. Both source keys keep their
+native spelling. Each ordinary `scan` starts a new process. The mirror
+opens before download planning and the upload-only source waits until
+the upload inventory. Both folders stay on the same connected NTFS drive.
+
+Give the 120-second mark 15 seconds of remaining life. Check two scans
+before expiry and two after in `peerTombstone.previous` and
+`peerTombstone.candidate`. Reject any scan crossing the deadline.
+
+| Original | Previous worker | Candidate |
+| --- | --- | --- |
+| `Mirror/Summer/remote.jpg` | Downloads on scan 1 while the path is held | First downloads on scan 3 after expiry |
+| `Mirror/Winter/remote.jpg` | Downloads on scan 1 | Downloads on scan 1 |
+
+Require each distinct body once, the original account and clock row,
+all mapping fields and row IDs through restart, stable NTFS file
+identities and no server mutations. Preserve the former photo. A Linux
+run of the candidate expectations checks the fixture and timing only.
+The Windows comparison requires both original Windows binaries.
+
 ## Replacement during the deletion interval
 
 For revisions in `REPLACEMENT_REVISIONS`, the current observer runs

@@ -119,13 +119,23 @@ impl LegacyRuntime {
 
     /// Publish an already-listening socket without replacing any existing entry.
     pub fn claim(self) -> io::Result<LegacyEndpoint> {
-        self.verify()?;
-        let anchor = self.anchor();
         let nonce = SystemTime::now()
             .duration_since(SystemTime::UNIX_EPOCH)
             .map_err(io::Error::other)?
             .as_nanos();
-        let staged = anchor.join(format!(".ifw-listener-{}-{nonce:x}", std::process::id()));
+        self.claim_with_nonce(nonce)
+    }
+
+    fn claim_with_nonce(self, nonce: u128) -> io::Result<LegacyEndpoint> {
+        self.verify()?;
+        let anchor = self.anchor();
+        // Concurrent claims can read the same clock tick. Each owns a distinct
+        // directory descriptor until its staged name has been removed.
+        let staged = anchor.join(format!(
+            ".ifw-listener-{}-{}-{nonce:x}",
+            std::process::id(),
+            self.directory.as_raw_fd()
+        ));
         let public = anchor.join(ENDPOINT);
         // Bind and listen at an exclusive staging name. The old store reclaims a
         // visible bound socket on ECONNREFUSED, including the interval before listen.
@@ -342,7 +352,9 @@ mod tests {
             let gate = Arc::clone(&gate);
             thread::spawn(move || {
                 gate.wait();
-                runtime.claim()
+                // Force the same timestamp for both contenders so that only
+                // publication of the public name decides the winner.
+                runtime.claim_with_nonce(123)
             })
         });
         let [left, right] = handles.map(|h| h.join().unwrap());

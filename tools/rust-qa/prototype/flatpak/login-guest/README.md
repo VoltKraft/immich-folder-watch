@@ -1,7 +1,7 @@
 # Fedora Workstation login check
 
 Use this test for the x64 Flatpak at `00ef48f4`, `bb98cf11`, `37a79e77`,
-`2d37d918`, `58d54666`, `f6ca516c`, `83b43f00` or `ebfbe9f5`.
+`2d37d918`, `58d54666`, `f6ca516c`, `83b43f00`, `ebfbe9f5` or `9bd98eb0`.
 The original observers and the private output directory stay at `00ef48f4`. The
 [private menu check](../menu-guest/README.md) covers the app grid.
 The [two-profile comparison](../README.md) launches a GNOME login
@@ -56,7 +56,7 @@ Keep the same `qa` and `out` values and reuse the verified runtime
 export. Run a separate preflight for each candidate.
 
 ```sh
-candidate=ebfbe9f5d7c3e378711365d47216f0a448ed8cdc
+candidate=9bd98eb0b94a4d401a4d246d66b240247d0b6395
 env HOME="$PWD/$out" TMPDIR="$PWD/$out" python3 -IB "$qa/launch.py" --revision "$candidate" --attempt 1
 ```
 
@@ -64,7 +64,7 @@ After independently checking the new package, add one `PACKAGES` entry
 in [sources.py](sources.py). Use the full Git commit as the key. The
 pair contains the SHA-256 of `build.json` followed by the SHA-256 of
 `immich-folder-watch.flatpak`. The two files must be together under
-that commit's `local-1216/rust-flatpak-x86_64` for `83b43f00` and `ebfbe9f5`,
+that commit's `local-1216/rust-flatpak-x86_64` for `83b43f00`, `ebfbe9f5` and `9bd98eb0`,
 `local-1215/rust-flatpak-x86_64` for `37a79e77`, `2d37d918`, `58d54666` and `f6ca516c`, or
 `local-1214/rust-flatpak-x86_64` for earlier inputs. The launcher verifies
 the receipt, application ID, x64 ref, runtime branch, bundle size,

@@ -2,9 +2,15 @@
 
 ## Local candidate verification from 2026-12-13 through 2026-12-16
 
-A [Windows path comparison](#windows-comparison-of-a-pending-deletion-before-the-first-upload-scan)
-identified a missed deletion guard on the first scan. Build and verify
-the correction on both x64 platforms. The [extended GNOME checks](#gnome-lifecycle-and-graphics-at-ebfbe9f5)
+The [four private packages at `9bd98eb0`](#private-candidate-packages-and-import-checks-at-9bd98eb0)
+passed the archive checks. Linux passed the 320,000-row return,
+20 interruption cases, four lock comparisons and the
+[741-test suite and Flatpak controls](#linux-suites-and-ntfs-test-preparation-at-9bd98eb0).
+The [Linux launch and restart controls](#concurrent-linux-launch-and-restart-controls-after-9bd98eb0)
+were corrected after the package build. Complete the native x64 checks,
+including the [Windows path comparison](#windows-comparison-of-a-pending-deletion-before-the-first-upload-scan).
+The [extended GNOME checks](#gnome-lifecycle-and-graphics-at-ebfbe9f5)
+and [106 worker comparisons and 45 GNOME trials](#106-worker-comparisons-and-45-gnome-trials-at-ebfbe9f5)
 passed on the preceding build.
 
 A [startup recovery fix](#album-marker-expiry-after-the-83b43f00-review)
@@ -17868,6 +17874,153 @@ dependency build still reports an unused timer in hyper-util.
 | `root-key-fix-01/lib.log` | `189f3cd09904ecd8252674b80b2947fdff341772165e2438d9c15142b6c48b47` |
 | `root-key-fix-01/worker.log` | `663792cecbee3da171b2bdfcf37094e702bbe10e5d2f3a513c1ffb957506f0cf` |
 | `root-key-fix-01/clippy.log` | `8b8465b3ed891e65b847ab888485113c18b939b6bc0e31264ec6946cc8f7a746` |
+
+### Linux suites and NTFS test preparation at 9bd98eb0
+
+The isolated Linux run at `9bd98eb0` passed 741 tests. The total
+includes 327 library tests, 46 filesystem cases, 29 handle cases,
+209 application tests, four separate TLS cases, 117 desktop tests,
+eight Job Notebook cases and a bind mount. The repeated filesystem
+and handle trials under a separate UID count once. Formatting and
+Clippy passed. The Windows observation tools passed 199 desktop,
+88 handover and 16 power interruption tests in isolation on Linux.
+
+The [NTFS comparison](../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md)
+uses the original Windows worker from `ebfbe9f5` and the corrected
+worker. The host staged and checked 44 files including the older
+worker, the new observer and test programs from
+[the x64 workspace](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49710370094).
+The [four-scan control](../tools/rust-qa/prototype/peer_tombstone.py)
+on Linux downloaded Winter immediately, made no request on restart,
+downloaded Summer only after expiry and made no request on the final
+restart. The Linux control at `ebfbe9f5` agreed. The platform-specific
+difference requires the local Windows guest.
+
+The host registered its GNOME export watch. The installed Flatpak
+appeared in the live menu, opened from the grid and survived repair.
+Removal retained the private profile. The separate fresh Shell
+comparison and update from `ebfbe9f5` with rollback also passed.
+The private host upgrade helper now recognizes this bundle. Its
+47 Rust tests, formatting and Clippy passed alongside 33 Python
+helper tests, 28 login tests and 30 menu tests.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `rust-suites/evidence.sha256` | `22c7c74603654db9545586415d7dad11ac81b8d7af8d8e4f20b9b03cfc1f7b8d` |
+| `rust-suites/summary.json` | `48f49a15c2df832182db3a88f2cc6c88027a59bdea39089654bb9988ebeed538` |
+| `rust-suites/compared.json` | `bbde8bf87d93a902ad7c08d137c412d9415f294191937b08bad2164b7e04108b` |
+| `qa-drive-tests-01/desktop-connection.log` | `f1d548f9b18c167a171236f068fbc3a107748ef50cb314bf9c02e703c7c55c1f` |
+| `qa-drive-tests-01/windows.log` | `3e69bbe9efa5cb335b355b4fae23dc9d763225dc81e94c42b52c0c2b1589ed82` |
+| `qa-drive-tests-01/powercut.log` | `933824d16b0100c595f508f634234fd334e0fec6236d2324d139f49f0de30997` |
+| `ntfs-media-review-01/stage.json` | `7c3f0f4e51725b62c1a84046633394ecb3bf1a2d9c7f29b26b27accffc1a2950` |
+| `peer-tombstone-linux-01/evidence.sha256` | `f44b5b07bd77e3ae677de3904cec6114c05b5c855701bb49ca05217a29fe5240` |
+| `flatpak-menu-repair-01/result.json` | `d3f0547d31e02b43b7e9c67a72a4889fdf2c5b5b06d74144801de86b7d5b6e65` |
+| `flatpak-menu-cold-01/result.json` | `99ff6debda5d13ccae54e9dd84dc0bfaccb83a1c789051ccd84f7d55962ecd35` |
+| `flatpak-update-01/result.json` | `26fc4b0a424c9588781856625f82c41754529dc8415f2012ed178bef589ea2d1` |
+
+### 106 worker comparisons and 45 GNOME trials at ebfbe9f5
+
+All 106 packaged Linux worker comparisons at `ebfbe9f5` matched the
+expected results. The combined list covers 46 short cases, five
+257-file cases under the separate UID, 22 longer and timing cases,
+25 worker and large inventory cases and eight watch and deletion
+marker cases. The longer runs retain the first failed attempts for
+duplicate names and the edited queue. Both passed on repetition.
+All 45 portable GNOME trials finished, including the 13 recorded
+earlier. They include both large upload modes, folder changes,
+journal recovery, remote dates, independent albums, live and
+persisted logs and the two download reserve comparisons. For remote
+dates the first session requested seven originals and the reopened
+editor requested none.
+
+In a separate queue trial the signed .NET worker repeated the last
+upload in both orders when the server delayed the third response
+by 250 ms and the observer requested Stop after the third POST.
+The Linux Rust worker passed in both orders. Waiting for all three
+committed mappings before Stop made both workers pass in both orders.
+The original runs without a delay also passed. The [queue observer](../tools/rust-qa/prototype/upload_queue_edits.py)
+now waits for the mappings in both the three-file and backlog trials.
+It still checks the exact request order, bytes, edited timestamp,
+file ID, account clock and unchanged mappings on restart.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `all-worker-106.sha256` | `82b553e1a91f5029e2637516d7ffe48e4f852b159f4054d22ebcf62812bf74f4` |
+| `worker-long-01/evidence.sha256` | `f5e216d665d6017fb67b1fce5f849eb1042ad13b143f4c6afbc2af272cb71ab6` |
+| `worker-long-01/queue-stop/review.json` | `01da0129478ef6e1b5eb3461e8665f511c883e5faf5949e905ec9b858ded96f6` |
+| `gnome-45.sha256` | `f2a1a73ff24450530d7239e813793d5a0c7fd6ffb55fc0de3c21bd546a401f4a` |
+
+### Private candidate packages and import checks at 9bd98eb0
+
+The [four private packages](rust/candidate-artifacts.md#windows-deletion-paths-at-9bd98eb0)
+were built at `9bd98eb0b94a4d401a4d246d66b240247d0b6395`. The two
+MSIs are 0.2.2313. Both experimental ARM64 packages passed their
+build requirement. The 20 Actions archives matched their recorded
+SHA-256 digests. Both Windows packages reproduced their ZIP and MSI
+hashes, and the Linux portable executables matched the Flatpak build
+receipts. The [Linux run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49710369259)
+also passed the hosted portable and Flatpak GNOME jobs. The
+[CodeQL run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49710376661)
+passed Windows and failed Linux. The [Digest decision](project.md#m-rust-implementation-20261114)
+remains in force.
+
+The x64 Linux worker passed nine ordinary, four WAL and seven large
+WAL interruption cases. Across the two restarts per case, eleven
+profiles transferred one original each and nine held it through
+both scans. Three large cases continued to refuse after restoration
+of the original identity. The sealed 134,397,952-byte database kept
+the expected IDs and rows. Both sizes retried automatically after
+the exclusive SQLite lock cleared. Each of the four locked and
+unlocked cases uploaded one original, then reopened twice without
+repeating it. Both large cases reached the 560 MiB limit without
+an out-of-memory event.
+
+The [populated return](../tools/rust-qa/prototype/shipping-handover/large_populated_return.md)
+preserved the donor and its WAL, historical clock and file identities.
+The shipping reader verified all 320,000 mappings in 40 batches,
+including their row IDs. Only one new original was uploaded.
+The corrected queue observer also passed all eight three-file
+runs across both workers, both orders and zero or 250 ms final
+response delay. All four 27-file backlog runs passed without
+a repeated transfer.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `package-sha256.json` | `5ccab28307fad8bba45c6228d493a4364d2a52c5e8ecd60e78ab7089a21a5ed6` |
+| `large-interruption-01/evidence.sha256` | `e429db8c3f113b81bdac89daceb13b30214261892ef03deaeddcdfdff24b5569` |
+| `retry-seal-01/evidence.sha256` | `70a233fb0cc755891a48f96ab714569c80cc5dbc45987ed0f71182e9ffc30992` |
+| `large-populated-return-01/evidence.sha256` | `332f63abe7909b41050a5dbfc64ee9685f8809dc7210b3f566e583b9c044b21e` |
+| `large-populated-return-01/report.json` | `c8ed749eb5caa6b56d299644b4eb29e67750f8e61c54546e3dceeab6b814b9aa` |
+| `queue-stop-01/evidence.sha256` | `6b2f41194d8120c3c8fd7203d48ac81f1f9f8bd79d63ea2e765574b725fbb887` |
+
+### Concurrent Linux launch and restart controls after 9bd98eb0
+
+The [Linux x64 feasibility test](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49710370045/job/153134106319)
+published one listener but got `AddrInUse` where the competing claim
+should report `AlreadyExists`. Giving both threads the same clock tick
+reproduced that failure on the original code. They used the same
+temporary name before reaching the public endpoint. The Linux legacy
+endpoint example now includes the held directory descriptor in the
+temporary name. The public name, exclusive publication and rejection
+checks are unchanged. The four endpoint tests and 100 additional
+same-tick races passed. This module is used by the standalone
+compatibility probe. The packaged editor and worker have no call site.
+
+An immediate writer reacquisition in the album expiry test separately
+returned `WouldBlock` in one of 12 parallel library runs and none
+of 32 isolated runs. In a separate Linux control the same close and
+immediate lock attempt succeeded 40,000 times without child processes.
+With concurrent child launches, 194 of 40,000 attempts had to wait,
+at most 2,084 microseconds. The Linux test now runs the same checks
+in its own process without parallel fixture launches. It still requires
+the writer immediately after shutdown. All 32 isolated and 32 full
+91-test library runs passed after the change, along with formatting
+and Clippy. These follow-up changes are outside the original package
+revision. The packaged worker's locking and shutdown code is unchanged.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `legacy-claim-01/evidence.sha256` | `e53f6008346c3b36d3404dced679bf3f83b6fa0270582cb8bced29a0e818760e` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

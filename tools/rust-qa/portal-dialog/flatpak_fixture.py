@@ -11,6 +11,19 @@ LAUNCH_BUS = 'unix:path=/tmp/flatpak-launch-bus'
 SYS_DIRS = ('/sys/block', '/sys/bus', '/sys/class', '/sys/dev', '/sys/devices')
 
 
+def _connect_launch_bus():
+    from gi.repository import Gio, GLib
+
+    flags = Gio.DBusConnectionFlags.AUTHENTICATION_CLIENT | Gio.DBusConnectionFlags.MESSAGE_BUS_CONNECTION
+    try:
+        return Gio.DBusConnection.new_for_address_sync(LAUNCH_BUS, flags, None, None)
+    except GLib.Error as error:
+        # bind() makes the socket visible before listen() accepts connections.
+        if error.matches(Gio.io_error_quark(), Gio.IOErrorEnum.CONNECTION_REFUSED):
+            return None
+        raise
+
+
 def start_launch_bus(stack, desktop):
     """Provide the distribution's Flatpak launcher with a private system bus."""
     from gi.repository import Gio
@@ -25,10 +38,12 @@ def start_launch_bus(stack, desktop):
 ''')
     log = Path('/qa/flatpak-launch-bus.log')
     daemon = checked_start(stack, ['dbus-daemon', '--nofork', '--nopidfile', '--config-file', str(config)], log)
-    wait_for(lambda: check_alive(daemon, log) or Path('/tmp/flatpak-launch-bus').is_socket(), 5,
-             'The isolated Flatpak launch bus did not start')
-    flags = Gio.DBusConnectionFlags.AUTHENTICATION_CLIENT | Gio.DBusConnectionFlags.MESSAGE_BUS_CONNECTION
-    launch = Gio.DBusConnection.new_for_address_sync(LAUNCH_BUS, flags, None, None)
+    def connect():
+        check_alive(daemon, log)
+        if Path('/tmp/flatpak-launch-bus').is_socket():
+            return _connect_launch_bus()
+
+    launch = wait_for(connect, 5, 'The isolated Flatpak launch bus did not start')
     stack.callback(launch.close_sync, None)
 
     def call(bus, method):

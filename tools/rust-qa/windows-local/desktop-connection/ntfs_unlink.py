@@ -53,7 +53,26 @@ LINK_TESTS = {
     'publicationPair': (WORKER_BIN, 'legacy_import::tests::'
                         'interrupted_publication_requires_exactly_two_names_of_the_same_object'),
 }
+# Only these workers include the Windows root comparison before the first inventory.
+PEER_REVISIONS = {'9bd98eb0b94a4d401a4d246d66b240247d0b6395'}
+PEER_TESTS = {
+    'peerRootSpelling': ('immich_folder_watch', 'upload_worker::tests::'
+                         'ordinary_and_canonical_windows_roots_compare_across_inventory_order'),
+    'peerUnopened': ('immich_folder_watch', 'upload_worker::reconcile::planning_tests::'
+                     'a_peer_without_an_inventory_can_hold_only_live_matching_downloads'),
+    'peerDisconnected': ('immich_folder_watch', 'upload_worker::reconcile::planning_tests::'
+                         'disconnected_upload_drive_still_blocks_only_matching_downloads'),
+    'peerMirrorFirst': ('immich_folder_watch', 'upload_worker::reconcile::planning_tests::'
+                        'first_mirror_inventory_respects_an_unopened_upload_peers_deletion'),
+}
+PEER_CONTROL = 'peer-control.exe'
+PEER_OBSERVER = 'peer_tombstone.py'
+PEER_INPUTS = dict(revision='ebfbe9f5d7c3e378711365d47216f0a448ed8cdc',
+                   packageSha256='1a51057c7a980f1cf42399bfec626534b69bf8a2de9e1373a6b657677a92af88',
+                   workerSha256='8da4cb085bd47bd4d43aac2d2539757ab5d768d94dc76647ea4ed4a421651ec6',
+                   observerSha256='b00b8dbc5ad653e8246ec1d9bcf73fb91bedc2a9af4a81117a0e889c7743fdc8')
 REPLACEMENT_REVISIONS = {
+    *PEER_REVISIONS,
     '83b43f00850439d494ff33454609e686cacbaa27',
     'ebfbe9f5d7c3e378711365d47216f0a448ed8cdc',
     'f6ca516cc64acf0c6591f03946548c9c3cc12851',
@@ -243,6 +262,25 @@ def digest(path):
         return hashlib.file_digest(stream, 'sha256').hexdigest()
 
 
+def stage_peer_control(job, qa, files):
+    previous = qa.resolve().parents[2]/'artifacts/rust/prototype'/PEER_INPUTS['revision']/'local-1216/windows-payload-x64'
+    folder = Path(os.environ.get('IFW_NTFS_PEER_CONTROL', previous))
+    package = folder/'immich-folder-watch-windows-x64.zip'
+    receipt = json.loads((folder/'windows-package.json').read_bytes())
+    if (receipt['revision'] != PEER_INPUTS['revision'] or receipt['entries'][WORKER] != PEER_INPUTS['workerSha256']
+            or not digest(package) == receipt['packageSha256'] == receipt['repeatSha256'] == PEER_INPUTS['packageSha256']):
+        raise ValueError('Different double-built upload peer control package.')
+    with ZipFile(package) as kit:
+        prefix = 'immich-folder-watch-windows-x64/'
+        if kit.read(prefix+'REVISION.txt').decode('ascii').strip() != PEER_INPUTS['revision']:
+            raise ValueError('Wrong upload peer control revision.')
+        with kit.open(prefix+WORKER) as source, (job/PEER_CONTROL).open('xb') as output:
+            shutil.copyfileobj(source, output)
+    files[PEER_CONTROL] = digest(job/PEER_CONTROL)
+    if files[PEER_CONTROL] != PEER_INPUTS['workerSha256'] or files[PEER_OBSERVER] != PEER_INPUTS['observerSha256']:
+        raise ValueError('Different upload peer control or observer.')
+
+
 def stage(job, qa, archive, expected, revision, files):
     workspace = runpy.run_path(str(HERE.parent/'workspace.py'))
     sha = digest(archive)
@@ -278,6 +316,9 @@ def stage(job, qa, archive, expected, revision, files):
             raise ValueError('The worker test harness must come from the application package.')
     transfers = HERE/'ntfs_transfers.py'
     scripts = set(SCRIPTS) | set(runpy.run_path(str(transfers))['SCRIPTS'])
+    peer = revision in PEER_REVISIONS
+    if peer:
+        scripts.add(PEER_OBSERVER)
     restored = revision in RESTORED_ALBUM_REVISIONS
     if restored:
         scripts.update(RESTORED_ALBUM_INPUTS)
@@ -315,11 +356,14 @@ def stage(job, qa, archive, expected, revision, files):
         raise ValueError('Different active history observer or fixture.')
     if any(files[name] != sha for name, sha in albums.items()):
         raise ValueError('Different album history fixture.')
+    if peer:
+        stage_peer_control(job, qa, files)
     return dict(archiveSha256=sha, compilerSha256=manifest['compilerSha256'], harnesses=selected,
                 alignment54=True, lateLogClaim=True, guardTests=True, profileMediaSha256=files['ntfs_profile_media.py'],
                 transferSha256=files['ntfs_transfers.py'], indexTests=revision not in PRE_INDEX,
                 writerSha256=files['cleanup_open_writer.py'], keepAfterUpload=True, singleScan=True,
                 backupTests=list(BACKUP_PLANS.get(revision, {})),
+                **({'peerTombstone': PEER_INPUTS.copy()} if peer else {}),
                 **({'restoredAlbumInputs': RESTORED_ALBUM_INPUTS.copy()} if restored else {}),
                 **({'replacementInputs': REPLACEMENT_INPUTS.copy(),
                     'replacementSha256': files['ntfs_replacements.py']} if replacements else {}),
@@ -501,6 +545,8 @@ def verify(inputs, report):
         tests.update(NTFS_RENAME_TESTS)
     if inputs['revision'] in INDEXED_MOVE_REVISIONS:
         tests.update(INDEXED_MOVE_TESTS)
+    if inputs['revision'] in PEER_REVISIONS:
+        tests.update(PEER_TESTS)
     if report['tests'].keys() != tests.keys():
         raise ValueError('Unexpected or incomplete native test results.')
     for key, (_, test) in tests.items():
@@ -594,6 +640,44 @@ def verify(inputs, report):
     elif ('replacementInputs' in workspace or 'replacementSha256' in workspace or 'replacements' in report
           or 'ntfs_replacements.py' in inputs['files'] or REPLACEMENT_INPUTS.keys() & inputs['files'].keys()):
         raise ValueError('Unexpected replacement evidence.')
+    verify_peer(inputs, report)
+
+
+def verify_peer(inputs, report):
+    files, workspace = inputs['files'], inputs['unlinkWorkspace']
+    if inputs['revision'] not in PEER_REVISIONS:
+        if ('peerTombstone' in workspace or 'peerTombstone' in report
+                or PEER_OBSERVER in files or PEER_CONTROL in files):
+            raise ValueError('Unexpected upload peer evidence.')
+        return
+    cases = report.get('peerTombstone', {})
+    current = files['app/'+WORKER]
+    if (workspace.get('peerTombstone') != PEER_INPUTS or files.get(PEER_OBSERVER) != PEER_INPUTS['observerSha256']
+            or files.get(PEER_CONTROL) != PEER_INPUTS['workerSha256'] or current == files[PEER_CONTROL]
+            or set(cases) != {'previous', 'candidate'}):
+        raise ValueError('Missing or inconsistent upload peer evidence.')
+    check = runpy.run_path(str(HERE.parents[1]/'prototype'/PEER_OBSERVER))['verify_case']
+    check(cases['previous'], PEER_INPUTS['workerSha256'], previous=True)
+    check(cases['candidate'], current, previous=False)
+
+
+def run_peer(area, worker, env, report):
+    workspace = report['unlinkWorkspace']
+    albums = album_inputs(report['sourceRevision'])
+    expected = {**albums, 'ntfs_restart.py': workspace['restartSha256'],
+                PEER_OBSERVER: PEER_INPUTS['observerSha256'], PEER_CONTROL: PEER_INPUTS['workerSha256']}
+    if (not albums or workspace.get('albumHistoryInputs') != albums or workspace.get('peerTombstone') != PEER_INPUTS
+            or any(digest(HERE/name) != sha for name, sha in expected.items())):
+        raise ValueError('Different upload peer fixtures in the guest.')
+    restart = runpy.run_path(str(HERE/'ntfs_restart.py'))
+    clean, _, _, job = restart['guest_environment'](area, worker, env)
+    if job['sourceRevision'] != report['sourceRevision'] or job['packageExecutables'][WORKER] == expected[PEER_CONTROL]:
+        raise ValueError('Expected the new package and an independent older worker.')
+    probe = runpy.run_path(str(HERE/PEER_OBSERVER))
+    cases = {}
+    for label, executable in (('previous', HERE/PEER_CONTROL), ('candidate', worker)):
+        cases[label] = probe['trial'](area/('peer-'+label), executable, clean, restart)
+    return cases
 
 
 def run_restored_album(area, worker, env, workspace):
@@ -623,6 +707,8 @@ def run_exact_tests(area, env, report):
         tests.update(NTFS_RENAME_TESTS)
     if report.get('sourceRevision') in INDEXED_MOVE_REVISIONS:
         tests.update(INDEXED_MOVE_TESTS)
+    if report.get('sourceRevision') in PEER_REVISIONS:
+        tests.update(PEER_TESTS)
     for key, (target, test) in tests.items():
         program = HERE/HARNESSES[target][1]
         if digest(program) != report['unlinkWorkspace']['harnesses'][target]['sha256']:
@@ -735,6 +821,11 @@ def run_cases(area, worker, report):
                 area, worker, env, runpy.run_path(str(restart)))
         except Exception:
             report['errors']['replacements'] = traceback.format_exc()[-2000:]
+    if report['sourceRevision'] in PEER_REVISIONS:
+        try:
+            report['peerTombstone'] = run_peer(area, worker, env, report)
+        except Exception:
+            report['errors']['peerTombstone'] = traceback.format_exc()[-2000:]
     # Import registers its destination in the disposable account. Keep this last.
     if 'restartSha256' in report['unlinkWorkspace']:
         try:

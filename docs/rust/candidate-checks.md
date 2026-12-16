@@ -1,5 +1,13 @@
 # Private x64 candidate checks
 
+The [four packages at `9bd98eb0`](candidate-artifacts.md#windows-deletion-paths-at-9bd98eb0)
+and the [Linux return and interruption tests](../status.md#private-candidate-packages-and-import-checks-at-9bd98eb0)
+passed. The [Linux test suites, NTFS preparations and Flatpak controls](../status.md#linux-suites-and-ntfs-test-preparation-at-9bd98eb0)
+passed. A [Linux launch comparison](../status.md#concurrent-linux-launch-and-restart-controls-after-9bd98eb0)
+exposed a collision in the standalone compatibility probe. Its fix
+and the isolated restart test are subsequent changes. Both x64
+platforms still need native acceptance. Linux CodeQL remains open.
+
 The [four packages at `ebfbe9f5`](candidate-artifacts.md#album-recovery-on-a-replaced-drive-at-ebfbe9f5)
 passed the [build, archive and live GNOME menu checks](../status.md#four-private-packages-and-live-gnome-menu-at-ebfbe9f5).
 Both experimental ARM64 builds and the [independent runtime review](../status.md#independent-runtime-review-at-ebfbe9f5)
@@ -11,7 +19,9 @@ and [Job Notebook on GNOME](../status.md#job-notebook-on-gnome-at-ebfbe9f5)
 passed. The [extended GNOME checks](../status.md#gnome-lifecycle-and-graphics-at-ebfbe9f5)
 also passed. Repeat the [interrupted NTFS run](../status.md#first-windows-ntfs-run-at-ebfbe9f5).
 A [Windows path comparison](../status.md#windows-comparison-of-a-pending-deletion-before-the-first-upload-scan)
-requires a new build and a comparison with an unopened upload peer.
+requires the comparison with an unopened upload peer on NTFS.
+The [106 worker comparisons and 45 GNOME trials](../status.md#106-worker-comparisons-and-45-gnome-trials-at-ebfbe9f5)
+passed.
 
 The [four packages at `83b43f00`](candidate-artifacts.md#disconnected-windows-drives-at-83b43f00)
 passed the [build and archive checks](../status.md#four-private-packages-at-83b43f00).
