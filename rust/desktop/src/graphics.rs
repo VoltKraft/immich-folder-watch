@@ -150,6 +150,7 @@ impl Surface {
 #[derive(Default)]
 struct TrayExposure {
     visible: Option<bool>,
+    modifiers: winit::event::Modifiers,
 }
 
 #[cfg(any(windows, test))]
@@ -161,6 +162,39 @@ impl TrayExposure {
         }
         let previous = self.visible.replace(visible)?;
         (previous != visible).then_some(WindowEvent::Occluded(!visible))
+    }
+
+    // A native hide can produce an extra empty modifier notification
+    // immediately before focus loss. eframe sleeps after every synchronous
+    // hidden repaint. Keep all transitions and always deliver focus loss.
+    fn redundant_reset(&mut self, event: &WindowEvent, invisible: impl FnOnce() -> bool) -> bool {
+        use winit::event::Modifiers;
+        match event {
+            WindowEvent::ModifiersChanged(current) => {
+                let previous = std::mem::replace(&mut self.modifiers, *current);
+                return *current == Modifiers::default()
+                    && previous == *current
+                    && self.hidden()
+                    && invisible();
+            }
+            // egui-winit also clears its modifiers on focus loss.
+            WindowEvent::Focused(false) => self.modifiers = Modifiers::default(),
+            _ => {}
+        }
+        false
+    }
+
+    // A due redraw can run App::logic synchronously inside the notification.
+    // A newer Open processed there takes precedence over this Close.
+    fn prepare_hide(
+        &mut self,
+        control: &crate::platform::Control,
+        notify: impl FnOnce(WindowEvent),
+    ) -> bool {
+        if let Some(hide) = self.observe(Some(false)) {
+            notify(hide);
+        }
+        control.hidden()
     }
 
     fn hidden(&self) -> bool {
@@ -223,12 +257,20 @@ impl SoftwarePaint {
     }
 }
 
+#[cfg(windows)]
+#[derive(Clone, Copy)]
+pub(super) struct TrayEditor<'a> {
+    pub wake: &'a Activation,
+    pub activate: &'a dyn Fn() -> bool,
+    pub control: &'a crate::platform::Control,
+}
+
 struct Handler<'a> {
     renderer: eframe::EframeWinitApplication<'a>,
     surface: &'a Surface,
     hide_on_close: &'a dyn Fn(&egui::Context) -> bool,
     #[cfg(windows)]
-    activation: Option<(&'a Activation, &'a dyn Fn() -> bool)>,
+    activation: Option<TrayEditor<'a>>,
     #[cfg(windows)]
     exposure: TrayExposure,
     #[cfg(windows)]
@@ -303,8 +345,8 @@ impl ApplicationHandler<UserEvent> for Handler<'_> {
         // eframe defers normal hidden repaint requests by 100 ms. Ask the
         // lifecycle first and keep all other commands on the usual path.
         #[cfg(windows)]
-        if let Some((wake, activate)) = self.activation
-            && wake.pending.swap(false, Ordering::AcqRel)
+        if let Some(editor) = self.activation
+            && editor.wake.pending.swap(false, Ordering::AcqRel)
             && let Some(id) = self.surface.root.get()
         {
             if self.exposure.hidden() {
@@ -313,7 +355,7 @@ impl ApplicationHandler<UserEvent> for Handler<'_> {
                     && let Some(window) = window
                     && window.is_visible() == Some(false)
                     && window.is_minimized() == Some(false)
-                    && activate()
+                    && (editor.activate)()
                 {
                     crate::platform_windows::show_retained(&window);
                     // Occluded(false) schedules the first visible frame.
@@ -359,6 +401,21 @@ impl ApplicationHandler<UserEvent> for Handler<'_> {
                 return;
             }
         }
+        #[cfg(windows)]
+        if self.activation.is_some()
+            && self.surface.software.get()
+            && self.surface.root.get() == Some(id)
+            && !self.surface.lost()
+            && self.exposure.redundant_reset(&event, || {
+                self.surface
+                    .window
+                    .borrow()
+                    .upgrade()
+                    .is_some_and(|window| window.is_visible() == Some(false))
+            })
+        {
+            return;
+        }
         let painted =
             matches!(event, WindowEvent::RedrawRequested) && self.surface.root.get() == Some(id);
         #[cfg(windows)]
@@ -398,6 +455,23 @@ impl ApplicationHandler<UserEvent> for Handler<'_> {
             && let Some(ctx) = self.surface.context.borrow().as_ref()
             && (self.hide_on_close)(ctx)
         {
+            // Tell eframe about the approved tray hide while it can still
+            // queue a redraw instead of running a sleeping hidden pass.
+            // Recheck the HWND below so a failed hide restores painting.
+            #[cfg(windows)]
+            if let Some(editor) = self.activation
+                && self.surface.software.get()
+                && window.is_visible() == Some(true)
+                && window.is_minimized() == Some(false)
+                && !self.exposure.prepare_hide(editor.control, |hide| {
+                    self.paint = SoftwarePaint::default();
+                    self.renderer.window_event(events, id, hide);
+                })
+            {
+                self.surface.closed.set(false);
+                self.update_exposure(events);
+                return;
+            }
             window.set_visible(false);
             self.surface.closed.set(false);
             #[cfg(windows)]
@@ -493,7 +567,7 @@ impl Windows {
         mut options: NativeOptions,
         create: AppCreator<'_>,
         hide_on_close: &dyn Fn(&egui::Context) -> bool,
-        #[cfg(windows)] activation: Option<(&Activation, &dyn Fn() -> bool)>,
+        #[cfg(windows)] activation: Option<TrayEditor<'_>>,
     ) -> Result<Outcome, Error> {
         let events = self.event_loop()?;
         let mut retry = crate::window::CpuRetry::prepare(&mut options);
@@ -602,6 +676,58 @@ mod tests {
             (ControlFlow::Wait, false)
         );
         assert!(!paint.defer(tick));
+    }
+
+    #[test]
+    fn a_reopen_during_occlusion_cancels_the_native_hide() {
+        let (control, _commands) = crate::platform::Control::channel();
+        let mut exposure = TrayExposure::default();
+        exposure.observe(Some(true));
+        for reopen in [true, false] {
+            control.set_hidden(true);
+            let mut notified = false;
+            let hide = exposure.prepare_hide(&control, |event| {
+                assert_eq!(event, WindowEvent::Occluded(true));
+                notified = true;
+                if reopen {
+                    control.set_hidden(false);
+                }
+            });
+            assert!(notified);
+            assert_eq!(hide, !reopen);
+            if hide {
+                assert_eq!(exposure.observe(Some(false)), None);
+            }
+            assert_eq!(
+                exposure.observe(Some(true)),
+                Some(WindowEvent::Occluded(false))
+            );
+        }
+    }
+
+    #[test]
+    fn hidden_modifier_resets_preserve_transitions_focus_and_ime() {
+        use winit::{event::Modifiers, keyboard::ModifiersState};
+
+        let mut exposure = TrayExposure::default();
+        let reset = WindowEvent::ModifiersChanged(Modifiers::default());
+        let shift = WindowEvent::ModifiersChanged(ModifiersState::SHIFT.into());
+        assert!(!exposure.redundant_reset(&reset, || true));
+        exposure.observe(Some(true));
+        assert!(!exposure.redundant_reset(&reset, || true));
+        assert!(!exposure.redundant_reset(&shift, || false));
+        exposure.observe(Some(false));
+        assert!(!exposure.redundant_reset(&reset, || true));
+        assert!(!exposure.redundant_reset(&reset, || false));
+        assert!(exposure.redundant_reset(&reset, || true));
+        assert!(!exposure.redundant_reset(&shift, || true));
+        assert!(!exposure.redundant_reset(&shift, || true));
+        assert!(!exposure.redundant_reset(&WindowEvent::Focused(false), || true));
+        assert!(exposure.redundant_reset(&reset, || true));
+        assert!(!exposure.redundant_reset(&WindowEvent::Ime(winit::event::Ime::Disabled), || true));
+        assert!(!exposure.redundant_reset(&WindowEvent::Focused(true), || true));
+        exposure.observe(Some(true));
+        assert!(!exposure.redundant_reset(&reset, || false));
     }
 
     #[test]

@@ -30,6 +30,9 @@ remain available for follow-up.
 
 ## Candidate build evidence
 
+Rebuild the four private packages for the [Windows hidden editor change](../status.md#windows-hidden-editor-after-586c6c36).
+Repeat the local activation and timing checks with the ordinary package.
+
 The [four packages at `586c6c36`](../status.md#windows-retained-activation-packages-at-586c6c36)
 and [752 Linux tests](../status.md#isolated-rust-tests-at-586c6c36) passed.
 The [Windows comparison](../status.md#windows-performance-at-586c6c36) passed eight limits.

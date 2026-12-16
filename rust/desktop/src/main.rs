@@ -173,6 +173,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         election = Some((profile.path, desktop));
     };
+    #[cfg(windows)]
+    let control = desktop.control.clone();
     let initial = egui::Context::default();
     let mut app = app::App::new(initial.clone(), worker, Some(profile), desktop, background);
     if let Some(error) = login_update {
@@ -232,10 +234,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     .is_ok_and(|mut editor| editor.hide_on_native_close(ctx))
             },
             #[cfg(windows)]
-            Some((&activation, &|| {
-                app.try_borrow_mut()
-                    .is_ok_and(|mut editor| editor.activate_retained())
-            })),
+            Some(graphics::TrayEditor {
+                wake: &activation,
+                activate: &|| {
+                    app.try_borrow_mut()
+                        .is_ok_and(|mut editor| editor.activate_retained())
+                },
+                control: &control,
+            }),
         );
         match outcome {
             Ok(graphics::Outcome::Lost {

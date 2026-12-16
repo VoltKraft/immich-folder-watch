@@ -2,6 +2,9 @@
 
 ## Local candidate verification from 2026-12-13 through 2026-12-16
 
+Rebuild the four private packages for the [Windows hidden editor change](#windows-hidden-editor-after-586c6c36).
+Repeat the local activation and timing checks with the ordinary package.
+
 The [four packages at `586c6c36`](#windows-retained-activation-packages-at-586c6c36)
 and [752 Linux tests](#isolated-rust-tests-at-586c6c36) passed.
 The [Windows comparison](#windows-performance-at-586c6c36) passed eight limits.
@@ -19387,6 +19390,35 @@ passed, and the original Visual result still replayed as a diagnostic.
 | `win-budget-02/native-com1-result.json` | `8948c2c60033321a9cb0cacf18a1cc724ca2fea327e4b6488c4e136b4c71b130` |
 | `win-budget-02/installation.json` | `8e09c90df1ccef6e221b2191ec74077782ebbd84e32c180b96ffca7597e640df` |
 | `qa-dx12-dotnet-02/product_budget.log` | `04f6ebc1e89952914470a4c2968d0bf809c3d57efc0b52fe58048abcfd23f0eb` |
+
+### Windows hidden editor after 586c6c36
+
+On Windows, eframe 0.37 runs a synchronous pass on a repaint request
+for a hidden window. It sleeps 10 ms after the pass if the window
+is still hidden. A focus loss can deliver an empty modifier update
+followed by a separate focus event. The previous timing reports do
+not measure these callbacks individually.
+
+The [event handler](../rust/desktop/src/graphics.rs) now coalesces
+a duplicate empty modifier state only when the retained software-rendered
+editor is both logically hidden and natively invisible. It still delivers
+real modifier changes, focus and IME events. For an approved hide of a
+visible, restored editor it reports occlusion before hiding the HWND.
+A review caught a possible intervening Open during synchronous application
+logic. The handler now rechecks the shared visibility request before
+hiding and reconciles actual visibility afterwards.
+
+The two new tests exercise delivery of input and cancellation of a hide
+by an intervening Open. All 124 desktop tests and Linux and Windows x64
+Clippy passed. The ordinary renderer keeps its original DX12 settings.
+Repeat all four private package builds and test the new editor in the
+local x64 guest. Do not carry forward the earlier timing results.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `graphics-103/windows-clippy.log` | `4db11f185b0da26fd9bbf05bba46d6404fd659444548f9f4dd2170315572a0e8` |
+| `graphics-103/linux-clippy.log` | `2c3fb25a8b0a3bcfe1f2f21626cbc24f82e3dad2748fe033530af1c52e2c1ecb` |
+| `graphics-103/linux-tests.log` | `e4579686bbcdd332bd154c986b79906b784da97bf468f2b3cd209fe6852d6124` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
