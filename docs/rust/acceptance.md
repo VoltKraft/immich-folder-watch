@@ -44,8 +44,13 @@ and the [portable update and login test](../status.md#windows-portable-update-an
 passed. The [GNOME activation and accessibility tests](../status.md#gnome-activation-and-journal-fallback-at-586c6c36)
 and [second WPF import with a filtered mirror](../status.md#windows-second-import-and-filtered-mirror-at-586c6c36)
 also passed. All [11 Linux worker trials against Immich](../status.md#linux-transfers-against-immich-at-586c6c36)
-passed on their first attempt.
-Both native x64 reviews, Linux CodeQL and license conclusions remain open.
+passed on their first attempt. The [large Linux import and readback](../status.md#linux-import-interruptions-and-full-readback-at-586c6c36),
+[45 GNOME cases](../status.md#gnome-desktop-suite-at-586c6c36),
+[signed returns and 11 Xwayland limits](../status.md#linux-signed-desktop-and-installed-performance-at-586c6c36),
+[513 Windows album folders](../status.md#windows-large-album-directories-at-586c6c36)
+and [disconnected Windows source](../status.md#windows-disconnected-source-at-586c6c36) passed.
+Both native x64 reviews, [CodeQL on both targets](../status.md#codeql-job-status-at-586c6c36-and-9bf06624)
+and license conclusions remain open.
 
 The [four packages at `89770be3`](../status.md#windows-software-redraw-packages-at-89770be3)
 and [751 Linux tests](../status.md#isolated-rust-tests-at-89770be3) passed.

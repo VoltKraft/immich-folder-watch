@@ -16,8 +16,13 @@ and the [portable update and login test](#windows-portable-update-and-three-fold
 passed. The [GNOME activation and accessibility tests](#gnome-activation-and-journal-fallback-at-586c6c36)
 and [second WPF import with a filtered mirror](#windows-second-import-and-filtered-mirror-at-586c6c36)
 also passed. All [11 Linux worker trials against Immich](#linux-transfers-against-immich-at-586c6c36)
-passed on their first attempt.
-Both native x64 reviews, Linux CodeQL and license conclusions remain open.
+passed on their first attempt. The [large Linux import and readback](#linux-import-interruptions-and-full-readback-at-586c6c36),
+[45 GNOME cases](#gnome-desktop-suite-at-586c6c36),
+[signed returns and 11 Xwayland limits](#linux-signed-desktop-and-installed-performance-at-586c6c36),
+[513 Windows album folders](#windows-large-album-directories-at-586c6c36)
+and [disconnected Windows source](#windows-disconnected-source-at-586c6c36) passed.
+Both native x64 reviews, [CodeQL on both targets](#codeql-job-status-at-586c6c36-and-9bf06624)
+and license conclusions remain open.
 
 The [four packages at `89770be3`](#windows-software-redraw-packages-at-89770be3)
 and [751 Linux tests](#isolated-rust-tests-at-89770be3) passed.
@@ -19201,6 +19206,155 @@ ordinary evidence still reported [the same three misses](#windows-performance-at
 | `real-worker-01/verification.json` | `96c87c93dd40f164130d2131864a160d60522c18553e0ed82cab45703bd4ee31` |
 | `qa-dx12-tests-01/desktop-connection.log` | `f82df4ff8c7dc67eedf4be8965c31441fea7825db7ea7da509c6c2c3440f8aa5` |
 | `qa-dx12-dotnet-01/product_budget.log` | `985fe80269b2b879d2e642662b5667ab13b11a3423a52f6adc9f10fc886b86b4` |
+
+### Linux import interruptions and full readback at 586c6c36
+
+All eight reports and eight observer tests passed. The retired history
+contained 320,000 mappings, 143,680,000 bytes of text and a 282,521,600-byte
+database. The first upload added row 320001. A new process saw the same
+original without uploading it again. The .NET 10.0.12 reader verified
+all historical rows and their IDs in 40 groups of 8,000 and read the
+active row separately. The history digest was
+`1ad2c3b6b64321da9172faa2ec22b06ac5203bb5eff0f97384a4050240e77110`.
+The two WAL returns passed at 120 seconds with a save and 100 ns later
+without a save. A 60,936-byte hot journal blocked import of a
+134,397,952-byte database. The source family stayed intact. The recovered
+history retained 385 account clocks including 384 unrelated clocks.
+
+Nine ordinary, four WAL and seven large WAL interruptions passed through
+40 starts. The small and large groups retained the 192 and 1,450 MiB
+limits. The initial CPU restriction was ineffective. The final runs
+verified single-CPU affinity inside each scope. Initial private filesystem
+sizes of 64 MiB and 1,152 MiB prevented a download and a fixture copy
+respectively. Both groups passed with a 1,536 MiB filesystem. The
+readback scope peaked at 3,166,781,440 bytes including temporary files.
+Keep these functional checks separate from disk-backed memory measurements.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `large-inputs-01/summary.json` | `bc04dd0a5599622cda2010919987d8946e4cb4b5582054b63f406b26419d8a77` |
+| `large-inputs-01/evidence.sha256` | `36dbfae2c24770b194dcad50a0314c9fa26dbe1647522aaa82dc21162c305904` |
+| `large-inputs-01/groups.sha256` | `85b0714b3645be45ac3368c710aa7544ca5c6177b52bf0a476211240e445fd45` |
+| `large-populated-return-01/report.json` | `dcef45fdf3faf43c85e9857571a08003e0b4722a24a15103f4ac6dddf49946f2` |
+| `large-interruption-01/verification.json` | `50dec483f7276f74ce0a35a2e646a43d19c638c7ec0137da4148415f69a14799` |
+
+### Windows large album directories at 586c6c36
+
+The second guided switch passed again on a fresh 3,072 MiB NTFS guest
+without an observer retry. Both workers passed at 512 direct folders.
+At 513, `5b4bdbe` refused the inventory. The current worker uploaded the
+root photo and downloaded both originals. After restart all three were
+unchanged. Creation, rename and removal selected only `owned-1` and
+retained the existing Event 513 album. The host verified both COM1
+receipts, login cleanup, normal shutdown and removal of the private
+encrypted disk, key and scratch area.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-album-01/inputs.json` | `ac76a7b3cd78f2cceabbb5dace349f2eb47df0fb93fe76ae0e33568bf1e737fd` |
+| `win-album-01/installation.json` | `fff345a4aa079859273ed330b40f95c7d5b8c089209bcaedc9c0bbc9f7bf32a3` |
+| `win-album-01/native-com1-result.json` | `c1ff0422b7ba8b1843251925de9c25b233c958b68ef79f6c698eb6bc2a71db56` |
+| `win-album-01/native-com1-albums.json` | `00b9b6470631d6fb15ac455f634cbd976e02a6a5440a57b490964a2c843c3cd8` |
+| `win-album-01/verified.json` | `04a593f0a75a19e01ed056d70a204c5f777208301623481f674aa988f34f4dad` |
+| `win-album-01/large-album-directories-current.json` | `cedbd46be9a80edeb3e6b1c6f3cdc95361e6c70c1570058a1bddb5801b349958` |
+| `win-album-01/large-album-directories-previous.json` | `2a2eb3e8f2fdc280b8fd699df8a3f78186df0a81f55d6534df372afa9e697fa0` |
+
+### GNOME desktop suite at 586c6c36
+
+The 45 private GNOME comparisons passed. The ordinary launch and album
+failure reused two matching [activation reports](#gnome-activation-and-journal-fallback-at-586c6c36).
+The other 43 passed on the first attempt. All 13 private Immich projects
+were removed, including their volumes and networks.
+
+The 100,001-entry uploadAll and 100,002-entry uploadNew cases each retained
+one asset with no repeated transfers or errors on restart. The named
+mirror passed with 100,000 excluded files. Both independent downloads of
+the 6,078,464-byte HTTPS video matched the original SHA-256
+`dd62d79a4caacd040f98ff4d4c28ebc79d0ee66fa305f6d72765b33e2d8e59d4`.
+The suite also covered both journal interruptions, permissions, filters,
+manual scans, all three modes, live logs and recovery after low space.
+All 45 result digests and 818 supporting file digests matched.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `gnome-45-01/gnome-45.sha256` | `07fee8b88cd71ebdb3aab7a11dd3dc813024fc3d02785987df25662bd95855f4` |
+| `gnome-45-01/summary.json` | `b3519973499d3898579aa8ad21580cbc5aa1efa2490019c99c7ed9ed7ac0d231` |
+| `gnome-45-01/server-cleanup.json` | `fbd4381dfce192c45aab894936740f7bdde05cd6d81a66cb33ec6160d39daaa3` |
+| `gnome-45-01/evidence.sha256` | `46b8333042db8629908197583293199f422962b1479b34181d58be219daff34e` |
+
+### Windows disconnected source at 586c6c36
+
+The [connection trial](../tools/rust-qa/prototype/offline_connection_check.py)
+passed under the standard account on a fresh 3,072 MiB NTFS guest.
+While the private drive letter was absent, the saved connection check
+made 12 requests with a valid key and two with the refused key. The
+older worker made none in either saved check. The current worker refused
+a stale revision, a detached scan and a folder change without a request.
+The saved settings retained their digest.
+
+An independent inbox transferred its own photo during the outage. The
+same watcher refused a substitute root and transferred one photo when
+the original returned. The editor reported both connection outcomes
+while disconnected. Reattachment restored the original directory identity.
+The editor uploaded once and the next session retained the same file ID,
+bytes, mapping and clock. The host verified the receipt, removal of the
+temporary profiles, shutdown and removal of the encrypted scratch disk
+and key.
+
+### CodeQL job status at 586c6c36 and 9bf06624
+
+The [package run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49783497117),
+[NTFS evidence run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49819168673)
+and [diagnostic preparation run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49827669247)
+failed on both targets. Each job reported 248 verified source files,
+40 queries, no analysis errors and either one Windows alert or three
+Linux alerts. The [historical Digest record](rust/acceptance.md#linux-digest-proxy-findings)
+covers only two Linux alerts. The aggregate job results do not establish
+the identity or disposition of individual alerts. Both gates remain open.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-offline-01/inputs.json` | `594e970553e7bbf54fb4ecad075e950d3ac4364cf86e7fdb09c5abb5718b8108` |
+| `win-offline-01/installation.json` | `64a7823d0370909ae51478bbbe0e595ec2c05fe56c44b45d07c2289b65718a8d` |
+| `win-offline-01/native-com1-result.json` | `ad5752156bd4c58b1986ce166c039803009a642f8ada297b645113e0ec5460ea` |
+
+### Linux signed desktop and installed performance at 586c6c36
+
+The six handovers passed in 18 sessions of the signed 3.0.4 client,
+including the second guided switch, export and writable return.
+Both writer checks retained the locked database without uploads.
+All 11 observer tests and the four handover manifests passed.
+
+The [installed comparison](../tools/rust-qa/performance/product/README.md)
+passed the input checks, 12 observer tests, the smoke run and all
+11 limits on GNOME Shell 51.2. Both installed clients used the same
+1280×900 Xwayland display and a 100,000-file recursive uploadNew workload.
+The measurements are separate from the [native Wayland tests](#gnome-desktop-suite-at-586c6c36).
+No Windows guest ran during this comparison.
+
+| Xwayland metric | Rust | Limit |
+| --- | ---: | ---: |
+| Startup in ms | 323.272 | 1,297.253 |
+| Visible CPU as a percentage of one core | 0.133 | 2.333 |
+| Hidden CPU as a percentage of one core | 0.200 | 2.333 |
+| Visible median RSS in MiB | 140.164 | 252.872 |
+| Hidden median RSS in MiB | 140.164 | 254.457 |
+| Visible damage rectangles per second | 0 | 0.067 |
+| Hidden damage rectangles per second | 0 | 0.067 |
+| Visible render passes per second | 0 | 0.067 |
+| Hidden render passes per second | 0 | 0.067 |
+| Scan close, p95 in ms | 10.812 | 17.786 |
+| Scan reopen, p95 in ms | 7.653 | 20.966 |
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `desktop-returns-01/shipping-returns-01.sha256` | `f4fac66eff50229ff4d2ee3f6b0696902099b1f1f3d8b16da9de841d3834915c` |
+| `desktop-returns-01/evidence.sha256` | `c36b592175b06943cbaa529a60befbddd64cdbf016507e63a04e8c9863d9104f` |
+| `signed-writer-01/signed-writer.sha256` | `dbe5632497239625feeb967303cc4d42702c24c0b7f561365d1f9f73f11afb89` |
+| `signed-writer-01/evidence.sha256` | `43f30af9e3fe05430ab06fc04898e2b7b93dd4388e388107b6c237d7404c3792` |
+| `gnome-budget/probe-smoke-01/evidence.sha256` | `ec86b23241ee8b615616a3b260078089ca04858f294ddc45f3660cb7ad10da5e` |
+| `gnome-budget/probe-pair-01/evidence.sha256` | `bbfacee2d26f40736785664a902b27af3974b33dd568f9d08ebeba39ec2f89f9` |
+| `gnome-budget/probe-pair-01/result.json` | `61876d7f29a9ef934f12a6eb09e3ffac020c402e3d4160a9db0aa4e7cc9c65e9` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
