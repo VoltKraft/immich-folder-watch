@@ -12,7 +12,7 @@ No extra DVD entries or command-line arguments are needed.
 ## First registration with changed YAML
 
 For `49418a6f`, `a83ecf87`, `edbe2024`, `f20c4f99`, `98a2b39f`,
-`00ef48f4`, `bb98cf11`, `37a79e77`, `2d37d918`, `58d54666`, `f6ca516c`, `83b43f00`, `ebfbe9f5`, `9bd98eb0`, `3c272064`, `eb9e9adb`, `89770be3` and `586c6c36` in
+`00ef48f4`, `bb98cf11`, `37a79e77`, `2d37d918`, `58d54666`, `f6ca516c`, `83b43f00`, `ebfbe9f5`, `9bd98eb0`, `3c272064`, `eb9e9adb`, `89770be3`, `586c6c36` and `bc7b7918` in
 `FIRST_CHANGED_REVISIONS`, [the guest](fresh_guided.py) runs this comparison
 after uninstalling WPF and before the ordinary switch. Use the same
 [local guided repeat command](../../../windows-local/desktop-connection/README.md#repeat-the-import-after-wpf-transfers).

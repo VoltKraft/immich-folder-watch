@@ -1,7 +1,10 @@
 # Private x64 candidate checks
 
-Rebuild the four private packages for the [Windows hidden editor change](../status.md#windows-hidden-editor-after-586c6c36).
-Repeat the local activation and timing checks with the ordinary package.
+The [four packages at `bc7b7918`](../status.md#windows-hidden-editor-packages-at-bc7b7918),
+[758 Linux tests](../status.md#isolated-rust-tests-at-bc7b7918)
+and [package observer checks](../status.md#package-observer-checks-for-bc7b7918) passed.
+Verify native activation and performance on the local Windows x64 guest.
+Both x64 reviews, both CodeQL jobs and license conclusions remain open.
 
 The [four packages at `586c6c36`](../status.md#windows-retained-activation-packages-at-586c6c36)
 and [752 Linux tests](../status.md#isolated-rust-tests-at-586c6c36) passed.

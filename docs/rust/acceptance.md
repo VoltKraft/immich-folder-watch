@@ -19,8 +19,8 @@ establish that the Rust release package built successfully.
 
 | Experimental target | Required build | Rust release evidence |
 | --- | --- | --- |
-| Windows ARM64 | ARM64 MSI | [Private build](candidate-artifacts.md#windows-retained-activation-at-586c6c36) passed at `586c6c36` |
-| Linux ARM64 | aarch64 Flatpak | [Private build](candidate-artifacts.md#windows-retained-activation-at-586c6c36) passed at `586c6c36` |
+| Windows ARM64 | ARM64 MSI | [Private build](candidate-artifacts.md#windows-hidden-editor-at-bc7b7918) passed at `bc7b7918` |
+| Linux ARM64 | aarch64 Flatpak | [Private build](candidate-artifacts.md#windows-hidden-editor-at-bc7b7918) passed at `bc7b7918` |
 
 Keep ARM64 test failures, unavailable environments and untested behavior
 visible as diagnostics. They do not block release on their own. Never
@@ -30,8 +30,11 @@ remain available for follow-up.
 
 ## Candidate build evidence
 
-Rebuild the four private packages for the [Windows hidden editor change](../status.md#windows-hidden-editor-after-586c6c36).
-Repeat the local activation and timing checks with the ordinary package.
+The [four packages at `bc7b7918`](../status.md#windows-hidden-editor-packages-at-bc7b7918),
+[758 Linux tests](../status.md#isolated-rust-tests-at-bc7b7918)
+and [package observer checks](../status.md#package-observer-checks-for-bc7b7918) passed.
+Verify native activation and performance on the local Windows x64 guest.
+Both x64 reviews, both CodeQL jobs and license conclusions remain open.
 
 The [four packages at `586c6c36`](../status.md#windows-retained-activation-packages-at-586c6c36)
 and [752 Linux tests](../status.md#isolated-rust-tests-at-586c6c36) passed.

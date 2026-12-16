@@ -578,13 +578,13 @@ installed files and sandbox permissions after reimporting the bundle.
 
 Use the x64 bundle, its adjacent `build.json` and the receipt digest
 from the independently verified Actions archive. For the
-[586c6c36 package](../../../../docs/rust/candidate-artifacts.md#windows-retained-activation-at-586c6c36)
+[bc7b7918 package](../../../../docs/rust/candidate-artifacts.md#windows-hidden-editor-at-bc7b7918)
 run this from the repository root with a fresh results directory.
 
 ```sh
 python3 -B tools/rust-qa/prototype/flatpak/gnome_trial.py \
   --mode menu-repair --output "$results/menu-repair" \
-  --receipt-sha256 109fe2dc509fb0b064e728aabed3bbbc07df78118bdafec7d4732a0a5a1a7cf5 \
+  --receipt-sha256 4995a48b062c7880dadcc7ece278826844e58f95347ef6420580d6874bd2de76 \
   "$bundle"
 ```
 

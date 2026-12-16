@@ -77,6 +77,8 @@ revision=eb9e9adba31ff29759aae2d7de31d744235dcedb
 # revision=89770be31685d810e66b12843d9d9a5d41d1a5ae
 # For retained activation use the following revision.
 # revision=586c6c36fd6116e6927dae12b23f188ab5b7ae96
+# For the hidden editor comparison use the following revision.
+# revision=bc7b7918849bf5d16f182fd3b583315599b774b5
 area=artifacts/rust/prototype/$revision/local-1216
 out=$(mktemp -d "$area/checks/single-ranges-XXXXXXXX")
 sheet=$out/notice-files.json

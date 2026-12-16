@@ -2,8 +2,11 @@
 
 ## Local candidate verification from 2026-12-13 through 2026-12-16
 
-Rebuild the four private packages for the [Windows hidden editor change](#windows-hidden-editor-after-586c6c36).
-Repeat the local activation and timing checks with the ordinary package.
+The [four packages at `bc7b7918`](#windows-hidden-editor-packages-at-bc7b7918),
+[758 Linux tests](#isolated-rust-tests-at-bc7b7918)
+and [package observer checks](#package-observer-checks-for-bc7b7918) passed.
+Verify native activation and performance on the local Windows x64 guest.
+Both x64 reviews, both CodeQL jobs and license conclusions remain open.
 
 The [four packages at `586c6c36`](#windows-retained-activation-packages-at-586c6c36)
 and [752 Linux tests](#isolated-rust-tests-at-586c6c36) passed.
@@ -19504,6 +19507,60 @@ normally and released their encrypted disks, keys and scratch directories.
 | `win-standalone-01/installation.json` | `d693e64427d2d4e9620f452463d47dda50df0ffb9e5190c2dbede3c3e49863e4` |
 | `win-standalone-01/native-com1-result.json` | `2d29173bc7bd867121e3b8389ef5f7aa46cc8d84d0c598b36b6198eb02541c41` |
 | `win-standalone-01/verified.json` | `d620f021dd30e0fd749ea6a305f3f17695dcaaf6f561237ad13dfd3177e7c322` |
+
+### Isolated Rust tests at bc7b7918
+
+All 758 Linux x64 tests passed. The independent count covered 327 library,
+46 filesystem, 29 handle, 219 worker, four TLS, 124 desktop, eight Job
+Notebook and one bind mount case. The 752 prior tests remained in the
+suite. Four Flatpak pin checks and two Windows event tests were added.
+Both UID contexts passed. Both formatting checks and Clippy passed with
+the known external warnings from hyper-util and egui. The independent
+readback checked 545 Git files. All 59 evidence digests matched.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `rust-suites/summary.json` | `5b7be7c9a0d0047c6a4902fd3dbd4743d65d21e101f247c0956b314e6395605f` |
+| `rust-suites/independent.json` | `958a259f4463502cda63859f9bac3cb86ab5f86f3e4c17dcea68f520a8af6f5f` |
+| `rust-suites/compared.json` | `84a7564f5da2062fefb6e80280e02056dbc579376e23bd285c0432b401111102` |
+| `rust-suites/evidence.sha256` | `9e13b910085fd9359c93da8cb48f7b560800821a29106bb497098b94477e960f` |
+
+### Windows hidden editor packages at bc7b7918
+
+The [four private packages](rust/candidate-artifacts.md#windows-hidden-editor-at-bc7b7918)
+use `bc7b7918849bf5d16f182fd3b583315599b774b5`. Both 0.2.2335 MSI
+packages reproduced byte for byte. All 20 original archives matched
+their Actions digests. Both experimental ARM64 build requirements passed.
+The [Windows x64 workspace](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49845627836)
+has SHA-256 `c43c7f213958487170546d4f810023bbc13736c105b34a4e86e180e10de23f90`.
+The local `verified.json` digest is
+`34027018c6ab0640168bab7d9fdb0b6e5d12be8c2839252141268a13afe77dd6`.
+
+The [ordinary CI](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49845644119)
+passed. The [CodeQL jobs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49845643992)
+reported one Windows and three Linux alerts across 248 verified files per
+target with no analysis errors. Both jobs failed.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `package-sha256.json` | `3c5ce68ed390ff047c2fd4dc18325314c58f92fc349bcd7457830fb760625293` |
+| `archives.sha256` | `7a52182aa4ff46650b544010ea62bbd2428b25ef3c15f820e9fc73bda145d0c3` |
+
+### Package observer checks for bc7b7918
+
+All 308 local Windows observer tests passed with the new revision pins.
+These comprise 199 supervisor, 93 handover and 16 power interruption
+tests. The 13 Linux replay, nine Windows reference link and 12 desktop
+performance observer tests passed. Four workflow tests initially lacked
+PowerShell. With the verified PowerShell input all 28 passed. These
+are observer checks. The native tests and offline builds remain separate.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `qa-drive-tests-01/desktop-connection.log` | `88b07570ec2ecbe410c07cc741d48e3dfc46a7426065d8880c185e8c11224e90` |
+| `qa-drive-tests-01/windows.log` | `8682c902c6a297101507c070334bfec4fc750f8ed07654206bb28a227d7a98fa` |
+| `qa-drive-tests-01/powercut.log` | `e606e51c42dccd5374e491292c06a6a19fb294dc8b13a88edf9a7e71cd58692e` |
+| `replay-tests-01/workflow-pwsh.log` | `434717aa8d149039253282663a120f0789116b896d39882763196885b59537f5` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
