@@ -70,7 +70,7 @@ PEER_OBSERVER = 'peer_tombstone.py'
 PEER_INPUTS = dict(revision='ebfbe9f5d7c3e378711365d47216f0a448ed8cdc',
                    packageSha256='1a51057c7a980f1cf42399bfec626534b69bf8a2de9e1373a6b657677a92af88',
                    workerSha256='8da4cb085bd47bd4d43aac2d2539757ab5d768d94dc76647ea4ed4a421651ec6',
-                   observerSha256='b00b8dbc5ad653e8246ec1d9bcf73fb91bedc2a9af4a81117a0e889c7743fdc8')
+                   observerSha256='91a2f3e1fb1a55935de5dbdb74a1f774c6262bd3fb2a5d98a1faeff4bc996379')
 REPLACEMENT_REVISIONS = {
     *PEER_REVISIONS,
     '83b43f00850439d494ff33454609e686cacbaa27',

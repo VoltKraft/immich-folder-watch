@@ -155,6 +155,12 @@ before expiry and two after in `peerTombstone.previous` and
 | `Mirror/Summer/remote.jpg` | Downloads on scan 1 while the path is held | First downloads on scan 3 after expiry |
 | `Mirror/Winter/remote.jpg` | Downloads on scan 1 | Downloads on scan 1 |
 
+On scan 2 the previous worker still has both mapped files. Its final
+inventory skips the held Summer path, so only Winter counts as unchanged.
+Check unchanged counts of 0, 1, 2, 2 for the previous worker and
+0, 1, 1 or 2, 2 for the candidate. A readiness retry on scan 3 can
+include the newly downloaded Summer file in the final inventory.
+
 Require each distinct body once, the original account and clock row,
 all mapping fields and row IDs through restart, stable NTFS file
 identities and no server mutations. Preserve the former photo. A Linux

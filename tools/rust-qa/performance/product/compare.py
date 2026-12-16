@@ -19,7 +19,7 @@ import paint
 
 REVISION = '9bd98eb0b94a4d401a4d246d66b240247d0b6395'
 RECEIPT = '33138f18d7e00dbf49358a9382c5a4da5b3a6b2f1b5ddff7a0dd18c08175b0fa'
-DEFAULT = ART / 'prototype' / REVISION / 'local-1215/rust-flatpak-x86_64/immich-folder-watch.flatpak'
+DEFAULT = ART / 'prototype' / REVISION / 'local-1216/rust-flatpak-x86_64/immich-folder-watch.flatpak'
 SYSTEM = Path('/tmp/private-flatpak-system')
 
 

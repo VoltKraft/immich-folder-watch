@@ -143,7 +143,8 @@ def peer_result(worker):
             pulled = ['winter'] if index == 0 else []
             if index == (0 if previous else 2):
                 pulled.append('summer')
-            scan = dict(downloaded=len(pulled), uploaded=0, failed=0, pending=0, unchanged=len(mappings))
+            scan = dict(downloaded=len(pulled), uploaded=0, failed=0, pending=0,
+                        unchanged=(0, 1, 2 if previous else 1, 2)[index])
             for key in pulled:
                 inode = 3 if key == 'summer' else 2
                 data = b'\xff\xd8synthetic ' + key.encode() + b' original\xff\xd9'
@@ -918,6 +919,8 @@ class Unlink(unittest.TestCase):
         inputs = dict(revision=revision, files=files, unlinkWorkspace=dict(peerTombstone=trial.PEER_INPUTS))
         report = dict(peerTombstone=peer_result(worker))
         trial.verify_peer(inputs, report)
+        report['peerTombstone']['candidate']['scans'][2]['scan']['unchanged'] = 2
+        trial.verify_peer(inputs, report)
         with self.assertRaisesRegex(ValueError, 'Unexpected upload peer evidence'):
             trial.verify_peer(dict(inputs, revision=trial.PEER_INPUTS['revision']), report)
         for key in files:
@@ -925,6 +928,12 @@ class Unlink(unittest.TestCase):
                 trial.verify_peer(dict(inputs, files=dict(files, **{key: '0'*64})), report)
         for change in (
             lambda x: x.pop('previous'),
+            lambda x: x['previous']['scans'][1]['scan'].update(unchanged=2),
+            lambda x: x['previous']['scans'][1]['mappings'].pop('summer'),
+            lambda x: x['previous']['scans'][2]['scan'].update(unchanged=1),
+            lambda x: x['candidate']['scans'][1]['scan'].update(unchanged=True),
+            lambda x: x['candidate']['scans'][1]['scan'].update(unchanged=2),
+            lambda x: x['candidate']['scans'][2]['scan'].update(unchanged=0),
             lambda x: x['previous']['scans'][0]['originals'].remove('summer'),
             lambda x: x['candidate'].update(markedAssetId='summer'),
             lambda x: x['candidate']['scans'][0]['originals'].append('summer'),

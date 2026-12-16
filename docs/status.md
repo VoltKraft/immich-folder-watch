@@ -9,7 +9,11 @@ passed the archive checks. Linux passed the 320,000-row return,
 The [independent runtime review, 19 Flatpak cases and hosted Linux reconstructions](#independent-runtime-review-at-9bd98eb0)
 passed. The [45 GNOME trials, large histories and offline inputs](#gnome-large-histories-and-offline-inputs-at-9bd98eb0)
 and [GDM login and second activation](#second-gnome-login-at-9bd98eb0)
-passed. The [Linux launch and restart controls](#concurrent-linux-launch-and-restart-controls-after-9bd98eb0)
+passed. The [Immich and desktop returns](#immich-transfers-and-signed-desktop-returns-at-9bd98eb0)
+and [106 worker comparisons and 11 Xwayland limits](#linux-workers-and-installed-performance-at-9bd98eb0)
+passed. Repeat the [first NTFS comparison](#first-windows-deletion-comparison-at-9bd98eb0)
+after correcting the expected count for the earlier worker.
+The [Linux launch and restart controls](#concurrent-linux-launch-and-restart-controls-after-9bd98eb0)
 were corrected after the package build. Complete the native x64 checks,
 including the [Windows path comparison](#windows-comparison-of-a-pending-deletion-before-the-first-upload-scan).
 The [extended GNOME checks](#gnome-lifecycle-and-graphics-at-ebfbe9f5)
@@ -18185,6 +18189,126 @@ The host verified the session events and transfer after guest exit.
 | `login-guest-result-01/verified.json` | `6ef64b3e87cf33dc746ea3be4786cd5bfba8f92f8468801313e46ab8c581d6aa` |
 | `login-guest-result-01/events.jsonl` | `161bb8799e216e23a1c3ce63807bf205d1d3c87df12da607ae0e8a0137ff3a5c` |
 | `login-guest-result-01/evidence.sha256` | `649e040d2f910d91a7950a297f3218db4be2263cb9ac60c4fa22e29ceecb3cc9` |
+
+### Immich transfers and signed desktop returns at 9bd98eb0
+
+Eleven Linux x64 reports identify the packaged worker and separate
+Immich 3.4.2 instances. In each of five interrupted uploads the
+original local state survived until retry and one server asset
+remained. Both cleanup cases waited for verification. A separate
+denied original read preserved the inbox file. Removing two album
+members left 255 members and 257 active assets. All 257 stayed
+in the second album. The other cases covered duplicate titles and
+filenames, an unavailable album, low space, mixed and overlapping
+sources, removing a folder and Unicode filters.
+
+Six desktop returns used 18 sessions of the signed 3.0.4 application
+under Xvnc. The three import comparisons also used six Rust editor
+sessions on GNOME 51.2 Wayland. The second import followed a change
+to the donor. Export preserved the .NET log. After a writable return,
+two .NET restarts retained the corrected time without repeating media
+requests. The trash operation selected only the expected asset.
+Both writer comparisons kept the locked database unchanged, with
+no uploads and with inotify active before, during and after the lock.
+All 11 observer tests and the four local manifests passed.
+
+The [Ubuntu editor](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49716083094),
+[Windows x64 inputs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49716043467),
+[Windows ARM64 editor](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49716043502)
+and [Plasma](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49716043641)
+passed with the corrected input pin at `9008ef26`. The optional
+[Windows ARM64 display check](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49716043443)
+reported inventory but failed the source frame observation. This
+is separate from the successful experimental ARM64 package builds.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `real-worker-all-01.sha256` | `5af86fbc0163cf78349b750415f02459c255a7b9fa0d00d3ff27481a3a94ec1b` |
+| `desktop-returns-01/shipping-returns-01.sha256` | `6511b6bc6a210af63c353dacee557a64389c875d733841f012d44ab9d7a1816e` |
+| `desktop-returns-01/evidence.sha256` | `1f43d56dc23b0c224bcad71e2c23cdbe4e7fae20cc0d70c45e2c76c98bbca07b` |
+| `signed-writer-01/signed-writer.sha256` | `62891ac645ace02e8aad5fd837906d8baca3d17454ebb29e0b1be4e92232e391` |
+| `signed-writer-01/evidence.sha256` | `e78862a2d32cde190a4ab790ceec0322bde7ba593b95c899c90aff4232fb8e90` |
+
+### Linux workers and installed performance at 9bd98eb0
+
+The Linux x64 package passed 106 worker comparisons. The manifest
+covers 46 short and 22 longer comparisons, five 257-file cases, 25
+further worker cases and eight checks of native watches and imported
+marks. The longer runs matched the selected outcomes and HTTP routes
+at `ebfbe9f5`. Each deadline check recorded 120 seconds and one later
+ping. Some functional runs shared the host with a VM.
+
+Four attempts required repeats. The mixed queue observed a fourth POST
+without identifying the active worker. Two duplicate-name attempts
+timed out in the signed reference. The signed batch comparison also
+missed its expected queue log. All four passed on unchanged repeats.
+The [separate queue comparison](#106-worker-comparisons-and-45-gnome-trials-at-ebfbe9f5)
+separately checks the mapping before Stop.
+
+The [installed comparison](../tools/rust-qa/performance/product/README.md)
+ran with the VM and worker tests stopped. The current bundle and the
+signed 3.0.4 Flatpak passed the smoke test and three trials each on
+GNOME Shell 51.2 with Xwayland. Each trial used two recursive scans of
+100,000 synthetic JPEG entries and a separate rendering observer. All
+11 limits passed with no missing measurements. The private evidence
+contains both product reports and the frozen reference limits. These
+timings apply to Xwayland only.
+
+| Rust measurement | Observed | Limit |
+| --- | ---: | ---: |
+| Startup in ms | 309.14 | 1,249.97 |
+| Visible median RSS in MiB | 139.879 | 252.326 |
+| Hidden median RSS in MiB | 139.883 | 253.774 |
+| Visible CPU as a percentage of one core | 0.133 | 2.466 |
+| Hidden CPU as a percentage of one core | 0.133 | 2.266 |
+| Close during scan, p95 in ms | 13.10 | 18.20 |
+| Reopen during scan, p95 in ms | 8.79 | 20.94 |
+| Idle damage rectangles per second, visible and hidden | 0 each | 0.067 each |
+| Idle render passes per second, visible and hidden | 0 each | 0.067 each |
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `all-worker-106.sha256` | `1726e44045237064b1ad36372b5210a166b4585303bc15ae15830ffb4c7bdf28` |
+| `worker-long-01/evidence.sha256` | `35f5cbf0abd535a9b3df064b493f965369acdacd34b8f6795da0ad68ec0d278f` |
+| `worker-long-01/comparison.json` | `343f4d9686e8e6413104c70a6d02c1bd9afe13dc769e1b9d1981b57874f42ad7` |
+| `gnome-budget/probe-smoke-01/evidence.sha256` | `38fcf08ecda77254ea4e7ef98c1bdd81136cbeae0c2e3b18870acd9a14623ac5` |
+| `gnome-budget/probe-pair-01/evidence.sha256` | `b0a48f1d0e68ac0df19fd6c8054e659abf5ba49a84e0801122b2f2a3ffadd66a` |
+| `gnome-budget/probe-pair-01/result.json` | `23a13bab7bebc6333fcd95b0b757464044e2461c7d23223d9a60c8a6f2e101fc` |
+
+### First Windows deletion comparison at 9bd98eb0
+
+The first local NTFS run failed host verification after 2,506.2 seconds.
+The 4,096 MiB guest shut down normally. The encrypted disk, its key
+and the scratch directory were removed. Both recorded upload peer
+sequences had the expected requests, file identities and mapping rows.
+The previous Windows worker downloaded both photos before expiry.
+The candidate downloaded Winter once and waited until scan 3 for
+Summer. Both large histories and the 320,000 active rows were retained.
+
+The [observer](../tools/rust-qa/prototype/peer_tombstone.py) incorrectly
+expected two unchanged files on scan 2 of the previous worker. It
+had counted all saved rows. The last inventory excluded the still
+held Summer path and counted only Winter. The corrected check requires
+exactly one unchanged file there and still requires both original
+files and both saved mappings. It rejects a missing mapping, wrong
+counts and early downloads. The corrected count check passed on both
+retained sequences. The original failed run remains separate from
+the fresh guest repeat. No packaged binary changed.
+
+The focused host suite passed 28 tests. An isolated run skipped 18
+checks without the parser, small tmpfs or archived tray result. With
+those inputs restored, 199 desktop, 88 handover and 16 power interruption
+tests passed without skips.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-ntfs-01/inputs.json` | `e52eb29bc497d1794b7949c67274a6f37c2282304cda128c8682ac8cfb0391e6` |
+| `win-ntfs-01/native-ntfs-unlink.json` | `fc724b4c32e25b0f6d7c9666bccb2a92fb33a6b077c93b86940065c999a2a003` |
+| `win-ntfs-01/installation.json` | `4223032a9040146d843910cc8d5159a24a84f4b11b5e8e6177458291fc27d175` |
+| `ntfs-observer-02/tests.log` | `1727b5fb41189a430190f484e8bd1839158492fc13f8159667b9257554055875` |
+| `qa-drive-tests-04/desktop-connection.log` | `6b1630ce4daaa99c1fe94ca62ad36703e94731aaf97ded575df89d6507436a36` |
+| `qa-drive-tests-05/windows.log` | `0e05fa71313bc4eece46acba2185d82942f3b1b3567234bd20d61cdc482dcbad` |
+| `qa-drive-tests-04/powercut.log` | `2ca4da82f3fde82dd4cab8d74b12782f008f71cb0ca08dc064ccaf6a14dc0322` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

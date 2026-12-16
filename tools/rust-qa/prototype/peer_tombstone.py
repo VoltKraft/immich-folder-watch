@@ -121,11 +121,18 @@ def verify_case(case, worker, *, previous):
         start, end = (datetime.fromisoformat(record[key]) for key in ('started', 'finished'))
         expected = set(ALBUMS) if previous or index >= 2 else {'winter'}
         new = expected - saved.keys()
-        # Scan aggregates downloads but reports unchanged files from only its
+        # The previous worker downloaded Summer too early. On the second
+        # scan the final inventory sees the active deletion and skips that
+        # path, even though its mapping and original must both still exist.
+        counted = set(saved)
+        if previous and index == 1:
+            counted.remove('summer')
+        # Scan aggregates downloads but counts unchanged files only in its
         # final inventory. A readiness retry can include the new Summer file.
         unchanged = record['scan']['unchanged']
-        require(unchanged == len(saved) or (index == 2 and not previous and unchanged == len(expected)),
-                'Unexpected unchanged count in the final inventory.')
+        require(type(unchanged) is int and (unchanged == len(counted)
+                or (index == 2 and not previous and unchanged == len(expected))),
+                f'Unexpected unchanged count {unchanged} on scan {index + 1} (previous={previous}).')
         require(start.tzinfo and end.tzinfo and prior <= start <= end and (end < expiry if index < 2 else start >= expiry)
                 and record['tombstonePresent'] is (index < 2) and set(record['lists']) == {None, *ALBUMS}
                 and sorted(record['originals']) == sorted(new)
