@@ -18,7 +18,10 @@ The [second WPF import and filtered NTFS mirror](#second-wpf-import-and-large-fi
 passed. The [live GNOME menu repeat](#live-gnome-menu-and-desktop-returns-at-bc7b7918)
 completed case 19. All [11 Immich worker cases and both signed returns](#linux-worker-transfers-and-signed-returns-at-bc7b7918)
 and the [reconstruction readback](#independent-reconstruction-readback-at-bc7b7918)
-passed. Both x64 reviews, both CodeQL jobs and license conclusions remain open.
+passed. The [offline Windows compiler](#native-windows-offline-compiler-at-bc7b7918)
+reproduced the exact ZIP. [GNOME and remount tests](#gnome-notifications-and-linux-recovery-at-bc7b7918)
+and [snapshot and recovery checks](#snapshot-handover-and-database-recovery-at-bc7b7918) passed.
+Both x64 reviews, both CodeQL jobs and license conclusions remain open.
 
 The [four packages at `586c6c36`](#windows-retained-activation-packages-at-586c6c36)
 and [752 Linux tests](#isolated-rust-tests-at-586c6c36) passed.
@@ -19940,6 +19943,91 @@ receipt bytes. Local disconnected Windows builds are assessed separately.
 | `hosted-comparisons-01/readback.json` | `9c8f6b89036722d59e68d87f56436f664d6a1996fd0d197f67886fa3942825e1` |
 | `hosted-comparisons-01/native_provenance.json` | `515b8a70e39135cb49fb264576d1152d342df1afcf05d036c6987cce235c1f41` |
 | `hosted-comparisons-01/assembly_regeneration.json` | `065885d37143fac0f06c86446b90648a50aa01a337f5e05b574cfeba7875cb9a` |
+
+### Native Windows offline compiler at bc7b7918
+
+A new disconnected Windows Server 2025 x64 guest with 3072 MiB of RAM
+ran the [offline compiler](../tools/rust-qa/prototype/offline/windows/README.md#rebuild-a-pinned-candidate-in-the-local-x64-guest)
+as a standard user on build 26100. The editor, worker and starter matched
+their original PE images individually. All returned members and the
+native ZIP matched. The ZIP SHA-256 was
+`c2897b09587def96c2a58cb818705985370f635e9aae9ac08824398676e3a57e`.
+The guest build and independent comparison both exited successfully.
+The guest requested shutdown and the supervisor removed the encrypted
+disk, key and temporary area.
+
+Under `artifacts/rust/prototype/bc7b791/offline/windows-current/guest-build/native-01`,
+`verified.json` has SHA-256
+`dea921559bd603bb9c69eead58f856ba52741bc78f3d1246725f7375b102c558`
+and `comparison.json` has SHA-256
+`9c7c126d2fbcb4c405d9c77c130d5f71cea943aa40b7181aeffb41befee193bd`.
+The independent MSI build uses a different disc and guest.
+
+The new [Windows clock and notification observer](../tools/rust-qa/windows-local/desktop-connection/README.md#interrupted-uploads-and-explorer-notifications-on-one-offline-console)
+binds the package and `8fb49b5` control to their original digests.
+It stages 20 clock observations and the three Explorer tests on the
+same disposable console. All 207 supervisor tests passed with PowerShell
+and an isolated 8 MiB tmpfs. The guest trial is still required.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `qa-drive-tests-01/clock-full-01/test.log` | `a5bedc19ddc25a9f528c8a2accc8a76777a467c16a902a8fe1d8b2a6ce270984` |
+| `qa-drive-tests-01/clock-notifications-01.log` | `e753a564c0052fad52a9fa2ef6b3ca3c6c3f68d96c3cc476205e23c494567929` |
+
+### GNOME notifications and Linux recovery at bc7b7918
+
+The six portable GNOME notification tests passed. The warning was
+replaced after 300.084 seconds with the same ID in the same Shell.
+Activation reopened the editor with one original request. The four
+separate UID cases each registered 16 watches. Their 11 observer tests
+passed. The private Immich trial retrieved all 257 synthetic originals
+including the trashed original and compared each with its input.
+256 active album mappings survived with 256 unchanged on restart.
+The four previously counted deletion-mark imports are not additional cases.
+
+All five mount checks passed, including six observer tests. The native
+and qualified Documents cases completed without repeat transfers. The
+stock portal refused the lock with errno 38. All three final detachments
+succeeded. In a separate 1536 MiB Noble guest the private ext4 filesystem
+remounted with a different mount ID. The recovered file matched its old
+file ID, timestamp and digest. The other album retained its file unchanged.
+Neither restart transferred data or mutated the server. The loop device
+was detached and the test image removed.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `gnome-extra-01/notify-6.sha256` | `564dc7a24cfe1253ed7053ad6665c2f5e6a4cf658ff707dcd2b6bc9ac0f93c65` |
+| `gnome-extra-01/native-uid-01.sha256` | `ace30a858f384f6129ef151d22aebd8ef666b6ab0d74a96289f4af280883dcfd` |
+| `gnome-extra-01/mount-cases.sha256` | `e218d85d31d74b8402adbcde0ca512a5b05a8ba804956f7dc6f808104fbb2c7b` |
+| `gnome-extra-01/evidence.sha256` | `cbbdca29ea97ef2bf013d394f580cdaa65daf65f9e0bf363d424f8022adaf34d` |
+| `gnome-extra-01/live-unlink-uid-01.json` | `4a22ce2bcafa3bfdc349be1feba41ec1498c371152f4c004fc50effb694a957e` |
+| `ext4-guest-01/result.json` | `c9d2376b89bc95a68fb3c68f5e2b419ac586cf4c040870f8d6afd32490db4fcb` |
+| `ext4-guest-01.sha256` | `5dc148b0fa7dd66178f3fac3c86463514c3f78b6509effc04da2d6c05835847c` |
+
+### Snapshot handover and database recovery at bc7b7918
+
+The five signed profiles passed in all three modes. Three missing shared
+memory cases were refused. A new installed 3.0.4 handover after these
+checks passed both sessions and both uploads with the donor unchanged.
+Each of the four disk-full cases refused recovery twice before space
+was restored. A single upload then survived restart without repetition.
+
+The album interruption tests reproduced the `5ec834d` control. All ten
+interruption cases, twelve flush refusals and seven cold starts passed.
+An undersized test tmpfs and missing loader path were corrected in the
+isolated fixture. The four changed-donor save cases blocked at `600e58ab`
+and passed on this candidate. All seven journal replays, including the
+preserved NTFS pair, matched the reference account times. Each sequence
+uploaded 0, 0, 1 and 0 originals with no downloads or errors.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `signed-archive-01/evidence.sha256` | `8133409b07a3c4742ef9ab3a071f5773b8cc9410284ec6d06f4585e18ca593af` |
+| `snapshot-installed-return-01/evidence.sha256` | `4b7e95fa3a47945fe98136510c3764ba4e90f5e07386061075468cc35aa81113` |
+| `recovery-01/evidence.sha256` | `5a84709c621788e60e0b6b222c628404560aa45dbdd7023a7ac5808418696baa` |
+| `offline-album-interruption-01/evidence.sha256` | `53245f0cf654589a4bfc8c0a676be6e5191928f5a671c13dea9ce9931dd098dd` |
+| `save-changed-01/evidence.sha256` | `c07cc1abaa5eb9e0511f12739f3799013e113e0f7f9d72cbdf09cf321732a7a6` |
+| `journal-replay-01/evidence.sha256` | `9fdc74e9cd67e3d3b05c93a5a141b48e8e99384c1c18e948348385a30a9c9953` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

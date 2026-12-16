@@ -182,6 +182,7 @@ try {
         'tray-restart' { 'tray_restart.py' }
         'screen-reader' { 'screen_reader.py' }
         'product-display' { 'product_display.py' }
+        'clock-notifications' { 'clock_notifications.py' }
         'product-ime' { 'product_ime.py' }
         'build-language' { 'build_language.py' }
         'real-immich' { 'real_immich_guest.py' }
@@ -263,6 +264,7 @@ try {
         $port.WriteLine('IFW-DESKTOP ATTEMPT ' + $attempt)
         $script = Join-Path $jobs ('tools\rust-qa\prototype\shipping-handover\windows\' + $entry)
         if ($job.mode -ceq 'desktop-consumer') { $script = Join-Path $jobs ('tools\rust-qa\desktop-consumer\' + $entry) }
+        if ($job.mode -ceq 'clock-notifications') { $script = Join-Path $jobs $entry }
         if ($job.mode -in 'offline-membership','membership-interruption','offline-connection','prototype-msi','installed-cutover','upload-new-in-place','ntfs-unlink','smb-loopback','product-budget','product-ime','product-display') { $script = Join-Path $jobs $entry }
         if ($comparison) { $script = Join-Path $jobs 'guided_with_albums.py' }
         if ($job.mode -ceq 'guided-handover' -and $job.membershipControl) {
@@ -285,6 +287,7 @@ try {
         $timeout = if ($job.mode -ceq 'ntfs-unlink' -and $job.unlinkWorkspace.albumHistoryInputs) { 55 * 60 * 1000 }
                    elseif ($job.mode -in 'prototype-msi','installed-cutover','ntfs-unlink') { 1500000 }
                    elseif ($job.mode -ceq 'product-budget') { 200 * 60 * 1000 }
+                   elseif ($job.mode -ceq 'clock-notifications') { 30 * 60 * 1000 }
                    elseif ($job.mode -eq 'smb-loopback') { 1200000 }
                    elseif ($job.mode -ceq 'screen-reader') { 900000 }
                    elseif ($job.syncInventoryControl) { 3300000 }
@@ -335,7 +338,7 @@ try {
             }
             $errorText = $stderr.GetAwaiter().GetResult()
             $message = $errorText.Substring([Math]::Max(0,$errorText.Length-3500))
-            if ($job.wpfRdpGuard -or $attempt -eq 4 -or $job.mode -in 'upload-new-in-place','ntfs-unlink','smb-loopback','product-budget','screen-reader','product-ime','product-display') { throw ('Observer exit ' + $process.ExitCode + ' ' + $message) }
+            if ($job.wpfRdpGuard -or $attempt -eq 4 -or $job.mode -in 'upload-new-in-place','ntfs-unlink','smb-loopback','product-budget','screen-reader','product-ime','product-display','clock-notifications') { throw ('Observer exit ' + $process.ExitCode + ' ' + $message) }
             $encoded = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($message))
             $port.WriteLine('IFW-DESKTOP OBSERVER64 ' + $attempt + ' ' + $encoded)
             $expectedLabel = 'IFWGUIR0' + ($attempt+1)

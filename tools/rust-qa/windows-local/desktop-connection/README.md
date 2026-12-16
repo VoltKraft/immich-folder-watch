@@ -94,6 +94,63 @@ uniquely labeled read-only DVD of just those inputs, whose hashes are
 recorded separately. The standard user runs up to four total attempts with
 the original packaged binaries and a fresh synthetic profile per attempt.
 
+## Interrupted uploads and Explorer notifications on one offline console
+
+Use the [fresh guest checks](../README.md) and a new encrypted disk. The
+[observer](clock_notifications.py) accepts the `bc7b7918` Windows x64 ZIP
+and its matching double-build receipt. Keep the original `8fb49b5` control
+at `artifacts/rust/prototype/8fb49b5/windows-x64/immich-folder-watch-windows-x64.zip`.
+The supervisor checks its archive, revision and worker digest before boot.
+It stages only the older worker alongside the current product. The DVD
+copies of the older Python and PowerShell console checks use the fresh
+`IFW-DESKTOP-QA\ifw-ui` identity. The original source files stay unchanged.
+
+```sh
+python3 -B tools/rust-qa/windows-local/desktop-connection/install.py \
+  "$windows_iso" "$python_zip" "$windows_package" "$windows_receipt" "$new_evidence" \
+  --trial clock-notifications --storage encrypted-local --guest-ram-mib 3072
+```
+
+Leave the console idle. The standard user exercises four upload cases on
+private profiles with loopback peers. Check both workers and the upgrade
+after a refused mapping. Then compare the original two-commit interval
+with recovery by each worker. Only an explicit missed interval in that
+live control can repeat, up to eight observations per case. The report
+retains each miss. Exhaustion or any other failure fails the comparison.
+
+The same user clicks the hidden editor's failure warning and checks
+both orders of the file and permission warnings. The final observer
+interrupts its own Explorer process in the disposable guest and checks
+the delivery warning, remaining watcher, accepted notification and cold
+restart. The original observers restore the notification switches.
+No desktop observation is retried. The serial report omits screenshots.
+
+Inspect `native-com1-result.json` for `clocks`, `missedIntervals`,
+`notices`, `profilesRemoved` and an empty `errors` object. Require
+`productObserverAccepted`, normal shutdown and cleanup in
+`installation.json`. To replay the original serial report from the
+repository root without launching a VM, run
+
+```sh
+python3 -IB - "$new_evidence" <<'PY'
+import hashlib, json, sys
+from pathlib import Path
+sys.path.insert(0, 'tools/rust-qa/windows-local/desktop-connection')
+import install
+root = Path(sys.argv[1])
+read = lambda name: json.loads((root / name).read_bytes())
+raw = (root / 'native-com1-result.json').read_bytes()
+stats = read('installation.json')
+assert hashlib.sha256(raw).hexdigest() == stats['nativeDesktopSha256']
+assert stats['desktop'] == read('desktop-ready.json')['desktop']
+assert stats['completed'] and stats['scratchRemoved'] and stats['shutdownAcknowledged']
+inputs = read('inputs.json')
+assert inputs['trial'] == stats['trial'] == 'clock-notifications'
+install.validate_result(inputs, stats['desktop'], json.loads(raw))
+install.require_combined_checks(inputs, stats)
+PY
+```
+
 ## First launch with a private Immich server
 
 Pass `--storage ram-zstd --trial real-immich` to the same installer to run

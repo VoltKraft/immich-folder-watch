@@ -31,7 +31,7 @@ GIB = 1024**3
 MIB = 1024**2
 DEFAULT_GUEST_RAM_MIB = 2048
 RDP_ADAPTER_MAC = '52:54:00:49:46:57'
-PRODUCT_UI = ('screen-reader', 'product-ime', 'product-display')
+PRODUCT_UI = ('screen-reader', 'product-ime', 'product-display', 'clock-notifications')
 IME_CAB = 'Microsoft-Windows-LanguageFeatures-Basic-ja-jp-Package~31bf3856ad364e35~amd64~~.cab'
 IME_BYTES = 60_590_466
 IME_DIGEST = '1e2f24108e78da689d1a7607110e9c5bd564ec35119ba5e5b754cb8e059a385a'
@@ -345,7 +345,7 @@ def observer_files(job, trial, output, *, contrast=False, compare_albums=False, 
 def product_observer(trial):
     if trial not in PRODUCT_UI:
         raise ValueError('Unknown product observer')
-    folder = HERE if trial == 'product-display' else QA/'shipping-handover/windows'
+    folder = HERE if trial in ('product-display', 'clock-notifications') else QA/'shipping-handover/windows'
     return runpy.run_path(str(folder/(trial.replace('-', '_')+'.py')))
 
 
@@ -465,6 +465,8 @@ def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=N
     receipt = json.loads(receipt_file.read_bytes())
     if not (bootstrap.digest(package) == receipt['packageSha256'] == receipt['repeatSha256']):
         raise ValueError('The package differs from the repeated Windows x64 build.')
+    if trial == 'clock-notifications':
+        product_observer(trial)['check_package'](receipt['revision'], receipt['packageSha256'], receipt['entries'])
     seed = root / 'seed'
     seed.mkdir()
     answer(seed, mode == 'qcow2', console_login)
@@ -588,6 +590,8 @@ def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=N
     inputs = dict(revision=receipt['revision'], packageSha256=receipt['packageSha256'], trial=trial,
                   files=files, isoSha256=bootstrap.ISO_SHA, pythonSha256=bootstrap.PYTHON_SHA,
                   nativeImports=imports)
+    if trial == 'clock-notifications':
+        inputs['clockControl'] = product_observer(trial)['CONTROL']
     if contrast:
         inputs['contrast'] = 'fixed'
     if trial == 'product-budget':
@@ -1220,6 +1224,7 @@ def save_result(output, inputs, stats, details):
     write_json(output/'result.json', result)
     stats['uiResultAccepted'] = (stats.get('ntfsComparisonAccepted', True) and stats.get('productBudgetAccepted', True)
                                  and stats.get('smbAccepted', True)
+                                 and (inputs['trial'] != 'clock-notifications' or stats['productObserverAccepted'])
                                  and (inputs['trial'] != 'paired-desktops' or stats['productObserverAccepted'])
                                  and (not guided_observer(inputs) or stats['productObserverAccepted'])
                                  and ('candidateImages' not in inputs or stats['productObserverAccepted']))
