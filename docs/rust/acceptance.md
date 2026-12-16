@@ -41,7 +41,9 @@ and [Windows offline media](../status.md#windows-offline-media-at-bc7b7918) pass
 The [independent runtime review](../status.md#independent-runtime-review-at-bc7b7918) passed RI-AC02.
 Both [large NTFS imports and active history](../status.md#windows-large-imports-and-active-ntfs-history-at-bc7b7918)
 and [45 GNOME cases](../status.md#gnome-desktop-and-menu-at-bc7b7918) passed.
-Live menu refresh, both x64 reviews, both CodeQL jobs and license conclusions remain open.
+The [second WPF import and filtered NTFS mirror](../status.md#second-wpf-import-and-large-filtered-ntfs-mirror-at-bc7b7918),
+[106 Linux worker comparisons and 18 of 19 installed Flatpak cases](../status.md#linux-worker-and-installed-flatpak-checks-at-bc7b7918)
+passed. Live menu refresh, both x64 reviews, both CodeQL jobs and license conclusions remain open.
 
 The [four packages at `586c6c36`](../status.md#windows-retained-activation-packages-at-586c6c36)
 and [752 Linux tests](../status.md#isolated-rust-tests-at-586c6c36) passed.

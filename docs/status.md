@@ -13,7 +13,9 @@ and [Windows offline media](#windows-offline-media-at-bc7b7918) passed.
 The [independent runtime review](#independent-runtime-review-at-bc7b7918) passed RI-AC02.
 Both [large NTFS imports and active history](#windows-large-imports-and-active-ntfs-history-at-bc7b7918)
 and [45 GNOME cases](#gnome-desktop-and-menu-at-bc7b7918) passed.
-Live menu refresh, both x64 reviews, both CodeQL jobs and license conclusions remain open.
+The [second WPF import and filtered NTFS mirror](#second-wpf-import-and-large-filtered-ntfs-mirror-at-bc7b7918),
+[106 Linux worker comparisons and 18 of 19 installed Flatpak cases](#linux-worker-and-installed-flatpak-checks-at-bc7b7918)
+passed. Live menu refresh, both x64 reviews, both CodeQL jobs and license conclusions remain open.
 
 The [four packages at `586c6c36`](#windows-retained-activation-packages-at-586c6c36)
 and [752 Linux tests](#isolated-rust-tests-at-586c6c36) passed.
@@ -19794,6 +19796,67 @@ run is still required to establish live refresh.
 | `flatpak-menu-cold-01/result.json` | `46dc09ef0248fe4c44d1d7b2e21a7e7c4a8a1aabd1772cb40e74ab7140a31836` |
 | `gnome-guests-qa-01/menu-tests.log` | `58b1eca698a6fcc3a5264559881be2cfd928aac7aabd5e49893185cb7996e8a1` |
 | `menu-guest-prepare-01/preflight-01/prepared.json` | `acbeb0058efc0f50e4bceef947d690c09ef41690afee4b49634ca240e9d18c4d` |
+
+### Second WPF import and large filtered NTFS mirror at bc7b7918
+
+After a new installation with 3072 MiB of guest RAM, the standard user
+completed both guided imports without an observer retry. Host readback
+accepted the changed donor, the retained generation and the startup
+shortcut checks. Cancel, confirmation, the stale shortcut and reopening
+sent no originals. One arrival uploaded once. The guest shut down
+normally after 1,617.7 seconds. Scratch, encrypted disk and key were removed.
+
+The control had 100,000 directory entries. At 100,001, the archived worker
+hit its enumeration limit. The current worker uploaded one original,
+downloaded one and preserved both mappings through an incomplete server
+inventory and restart. The two originals reopened unchanged. At the
+local deletion boundary, the worker withheld deletion with 100,001 entries.
+After recovery only the mapped local ID reached trash.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-sync-01/inputs.json` | `a64ff87186667f84ec3b736d3a4ac6eebcc8d71cfa805f3499c4380eb962f1c6` |
+| `win-sync-01/native-com1-result.json` | `71fe57454d83f3a88ddeeef94965b9b4fcfb93a6664d091411c11611590d0d05` |
+| `win-sync-01/large-sync-inventory-current.json` | `583163c5a616a955ee8d55dea5c622ae4dcf7d962b6b23830316abc57c37b8da` |
+| `win-sync-01/large-sync-inventory-previous.json` | `c7b8f88c8deb77a5ba11ac5d520684d6bc6420e0ce826bfa5d93e7342665617b` |
+| `win-sync-01/verified.json` | `cc2edaa9dc5941592753198c9aef844bbad411ffd73c03e0e214b11104d2fbaa` |
+| `win-sync-01/installation.json` | `6ce03054b85a1ef1ce0e90050a67228edcc9fea881f7ba1de596de9363fb9dbf` |
+
+### Linux worker and installed Flatpak checks at bc7b7918
+
+All 106 packaged worker comparisons passed. The manifest covers 46 short
+and 22 long cases, 14 large inventories, 11 watcher cases, nine isolated
+watcher and 257-photo cases and four imported deletion marks. A signed
+.NET trash control first timed out, then passed unchanged in a fresh
+profile. The fallback sequence included one further permitted ping after
+the required requests. This matched `9bd98eb0` and differed from
+`586c6c36`. A host shell exited with 143 during the album rename.
+The unchanged rerun passed. The first 11 watcher runs used the wrong CPU.
+The manifest uses the repeat on CPU 1. The separate active mirror retained
+320,000 mappings and 133,120,000 text bytes. Both originals reopened
+unchanged with no pending transfers or failures.
+
+18 of 19 installed Flatpak cases and both additional rollback controls
+passed. The two live host attempts hit watch error 28. The fresh Shell
+test passed separately. The direct update from `586c6c36` and the
+`cf96c667` trash comparison passed. The additional controls exercised
+`89770be3` to `586c6c36` and `cf96c667` to `bc7b7918`. Both interrupted
+portal edits retained the previous mappings and account clock through
+two starts and refused replacement directories. All 15 private projects
+were removed. The 106 worker, 18 Flatpak and two control entries matched
+their manifests.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `all-worker-106.sha256` | `c1c29eef82b254aa0ce01297ebb3e96ec7e77446bc3cd24ef04c0fb0704e8981` |
+| `large-active-01/report.json` | `d2d5a6b21579f06131ca87c018dbd3337b9e8008e3842ca3cfbff2e29f94d143` |
+| `large-active-01/evidence.sha256` | `8711d66f847c6b40ad36d4ef3010cd57c573188c447fbf7cbfcc47a54ff28f0b` |
+| `flatpak-19-01/flatpak-18.sha256` | `a072f1a65848e4f10599a243c98c5230613f83f1e13cf380facd5c9162295469` |
+| `flatpak-19-01/flatpak-extra-2.sha256` | `eba0aed23571794fa86c2ea8b7413830bfd11442a7fda207ed2acfa5399a17f2` |
+| `flatpak-19-01/evidence.sha256` | `687f9338e4b48182d21c21140e25185c98f33b3104174ab3491c40390e88f448` |
+| `flatpak-19-01/cleanup.json` | `0dffa311e560773ade5521a0049d27740f3670e9102422491e1426675f15d892` |
+| `flatpak-19-01/summary.json` | `7bf22e633afa9258b5995112607dc4be7ded70f01504b52a6f15020cee42f142` |
+| `flatpak-menu-repair-02/result.json` | `b6963fa3013de8101c3af90fa7fe25b423c186248dfbb2fc86bedf3c279214a1` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
