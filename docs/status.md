@@ -11,7 +11,9 @@ passed their technical checks. The [large Linux imports](#linux-large-imports-at
 [GNOME activation and accessibility](#gnome-activation-and-accessibility-at-bc7b7918)
 and [Windows offline media](#windows-offline-media-at-bc7b7918) passed.
 The [independent runtime review](#independent-runtime-review-at-bc7b7918) passed RI-AC02.
-Both x64 reviews, both CodeQL jobs and license conclusions remain open.
+Both [large NTFS imports and active history](#windows-large-imports-and-active-ntfs-history-at-bc7b7918)
+and [45 GNOME cases](#gnome-desktop-and-menu-at-bc7b7918) passed.
+Live menu refresh, both x64 reviews, both CodeQL jobs and license conclusions remain open.
 
 The [four packages at `586c6c36`](#windows-retained-activation-packages-at-586c6c36)
 and [752 Linux tests](#isolated-rust-tests-at-586c6c36) passed.
@@ -19743,6 +19745,55 @@ supervisors also prepared their seed and result media without a boot.
 | `runtime-consumer-review-01/evidence.sha256` | `8f5d19a18c8eef03dab8e88c12cfa04b44e40da5d8a88d8dc814b244d44931aa` |
 | `gnome-guests-qa-01/login-tests.log` | `3a209377be0737af607d087f23f83c65c7e172bef6e79c0a58312311a2f22489` |
 | `msi-control-prep/prepare-01/preparation.json` | `5fd42441f7ba32d43ec72b1fddc41d4147734afe392b56eca40e59bdfae1227f` |
+
+### Windows large imports and active NTFS history at bc7b7918
+
+The [NTFS comparison](../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md)
+passed on a new encrypted Windows x64 guest with 4096 MiB of RAM and no
+network. Independent host replay accepted 19 tests, 28 replacement cases,
+11 album history groups, eight transfer groups and six active history
+groups. Both standalone and WAL imports preserved their donors and
+histories. Each database and each snapshot measured 134,397,952 bytes.
+Each uploaded one new original and reopened without a second transfer.
+
+The active mirror retained 320,000 mappings and 146,560,000 bytes of text
+in 287,088,640 database bytes. The first, download and reopened scans took
+26.849, 34.985 and 24.075 seconds. On reopening, both files were unchanged
+with no transfers, failures or pending work. The observer removed the
+synthetic profiles. The 2,875.2-second run ended with normal shutdown
+and verified removal of the encrypted disk, key and scratch area.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-ntfs-01/inputs.json` | `78fcaae3cdcf1637a25eff41959a8dad06760db50dc5dd958cd7c6fe9f76ce23` |
+| `win-ntfs-01/native-ntfs-unlink.json` | `309ba8f06e4c4a245a2f03bad26dac509efe65f4722017ffb3b423e2ed026005` |
+| `win-ntfs-01/installation.json` | `27e5781f5bae2b617aa4fdf81dc4033959bce2f65272c1e6f4cb8ed0c946b346` |
+
+### GNOME desktop and menu at bc7b7918
+
+All 45 desktop cases passed on the first attempt. Two results came from
+the [activation series](#gnome-activation-and-accessibility-at-bc7b7918).
+The remaining 43 included 13 private Immich trials. The observer confirmed
+cleanup of all 13 projects. All 45 results and 821 evidence files matched
+their manifests.
+
+The host could not add an export watch (errno 28). The running GNOME
+Shell did not see the installed icon before the timeout. A fresh Shell
+passed the installation, repair and removal comparison. The
+[isolated live grid check](../tools/rust-qa/prototype/flatpak/menu-guest/README.md)
+passed 30 observer tests and the Fedora Cloud media preflight. The guest
+run is still required to establish live refresh.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `gnome-45-01/gnome-45.sha256` | `c95608d232d04ccf3dc28bd12f060d7347a70732dda8fe9eb2cc826c4378bd1f` |
+| `gnome-45-01/evidence.sha256` | `16c43973946da3bdf89427d9f96720cb77668784d0ddf2ec67ca73b4fce3f2ea` |
+| `gnome-45-01/server-cleanup.json` | `97de343812cba195a201b4c09312abd869e708a65ac0094ed3bb8c6eae294140` |
+| `flatpak-menu-repair-01/inputs.json` | `cc5c8eee059b59d09da2bab17a72aa97dcecde3e2adbf35a49a3d356832742e4` |
+| `flatpak-menu-repair-01/result.json` | `38b02ff5b85f1421496cf1225a3bfb227841ef14e6cfa0c1d3f51bebd625430e` |
+| `flatpak-menu-cold-01/result.json` | `46dc09ef0248fe4c44d1d7b2e21a7e7c4a8a1aabd1772cb40e74ab7140a31836` |
+| `gnome-guests-qa-01/menu-tests.log` | `58b1eca698a6fcc3a5264559881be2cfd928aac7aabd5e49893185cb7996e8a1` |
+| `menu-guest-prepare-01/preflight-01/prepared.json` | `acbeb0058efc0f50e4bceef947d690c09ef41690afee4b49634ca240e9d18c4d` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

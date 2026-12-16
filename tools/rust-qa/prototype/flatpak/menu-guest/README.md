@@ -11,7 +11,7 @@ This run does not cover a physical click, a display manager login or the host's 
 
 * Use the original x64 package at `00ef48f4`, `bb98cf11`, `37a79e77`,
   `2d37d918`, `58d54666`, `f6ca516c`, `83b43f00`, `ebfbe9f5`, `9bd98eb0`,
-  `3c272064`, `eb9e9adb`, `89770be3` or `586c6c36`.
+  `3c272064`, `eb9e9adb`, `89770be3`, `586c6c36` or `bc7b7918`.
   Keep each `rust-flatpak-x86_64` directory and the host run's unmodified
   `checks/flatpak-menu-repair-01/inputs.json`. Its checked digest binds
   both runtime commits, the observer, helper files, receipt and images.
@@ -19,7 +19,7 @@ This run does not cover a physical click, a display manager login or the host's 
   The desktop image stays at `00ef48f4`. The two earlier runs use its 15
   QA scripts. For `37a79e77`, `2d37d918`, `58d54666`, `f6ca516c`,
   `83b43f00`, `ebfbe9f5`, `9bd98eb0`, `3c272064`, `eb9e9adb`, `89770be3`
-  and `586c6c36` use that revision's scripts, including its updated GNOME
+  `586c6c36` and `bc7b7918` use that revision's scripts, including its updated GNOME
   runner and AT-SPI error handling.
   Keep the original `checks/flatpak-menu-cold-01/result.json` for offline
   unit tests. It supplies the observed report structure. The tests reject
@@ -201,6 +201,10 @@ at `586c6c36` has live host input digest
 For `9bd98eb0`, `3c272064`, `eb9e9adb`, `89770be3` and `586c6c36`, the
 private GNOME host session registered the export watch and verified live
 refresh through repair and uninstall.
+The [hidden editor build](../../../../../docs/rust/candidate-artifacts.md#windows-hidden-editor-at-bc7b7918)
+at `bc7b7918` has live host input digest
+`cc5c8eee059b59d09da2bab17a72aa97dcecde3e2adbf35a49a3d356832742e4`.
+Its host reported watch error 28. A fresh Shell saw the application.
 Use the matching observer tree for each package.
 
 Record and compare the receipt digest before running the preflight.
@@ -213,13 +217,13 @@ records the full comparison and `verified` remains false. Check
 `revision`, `driverRevision`, `liveInputsSha256` and `buildSha256`
 under `local-1215/checks/menu-guest-prepare-01/preflight-NN` for `37a79e77`, `2d37d918`, `58d54666` and `f6ca516c`.
 Use `local-1216/checks/menu-guest-prepare-01/preflight-NN` for `83b43f00`,
-`ebfbe9f5`, `9bd98eb0`, `3c272064`, `eb9e9adb`, `89770be3` and `586c6c36`.
+`ebfbe9f5`, `9bd98eb0`, `3c272064`, `eb9e9adb`, `89770be3`, `586c6c36` and `bc7b7918`.
 Earlier applications use their own `local-1214` directories.
 Use an unused attempt number.
 
 ```sh
 qa=tools/rust-qa/prototype/flatpak/menu-guest
-revision=586c6c36fd6116e6927dae12b23f188ab5b7ae96
+revision=bc7b7918849bf5d16f182fd3b583315599b774b5
 medium=media-07
 media_sha256=28bc0572c957cad0243b13517e571b2cb541cf298cf1f033f4f59a474f5097c7
 python3 -IB "$qa/run.py" --fedora-cloud --medium "$medium" --media-sha256 "$media_sha256" \

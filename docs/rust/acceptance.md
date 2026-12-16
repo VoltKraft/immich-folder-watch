@@ -39,7 +39,9 @@ passed their technical checks. The [large Linux imports](../status.md#linux-larg
 [GNOME activation and accessibility](../status.md#gnome-activation-and-accessibility-at-bc7b7918)
 and [Windows offline media](../status.md#windows-offline-media-at-bc7b7918) passed.
 The [independent runtime review](../status.md#independent-runtime-review-at-bc7b7918) passed RI-AC02.
-Both x64 reviews, both CodeQL jobs and license conclusions remain open.
+Both [large NTFS imports and active history](../status.md#windows-large-imports-and-active-ntfs-history-at-bc7b7918)
+and [45 GNOME cases](../status.md#gnome-desktop-and-menu-at-bc7b7918) passed.
+Live menu refresh, both x64 reviews, both CodeQL jobs and license conclusions remain open.
 
 The [four packages at `586c6c36`](../status.md#windows-retained-activation-packages-at-586c6c36)
 and [752 Linux tests](../status.md#isolated-rust-tests-at-586c6c36) passed.

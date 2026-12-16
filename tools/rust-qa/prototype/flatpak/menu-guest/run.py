@@ -43,7 +43,12 @@ TRAY_REVISION = "3c272064d2a18d5d96035da5ce9e27a22b87c46b"
 RENDER_REVISION = "eb9e9adba31ff29759aae2d7de31d744235dcedb"
 REDRAW_REVISION = "89770be31685d810e66b12843d9d9a5d41d1a5ae"
 RETAINED_REVISION = "586c6c36fd6116e6927dae12b23f188ab5b7ae96"
+HIDDEN_REVISION = "bc7b7918849bf5d16f182fd3b583315599b774b5"
 PACKAGES = {
+    HIDDEN_REVISION: (
+        "cc5c8eee059b59d09da2bab17a72aa97dcecde3e2adbf35a49a3d356832742e4",
+        "4995a48b062c7880dadcc7ece278826844e58f95347ef6420580d6874bd2de76",
+    ),
     RETAINED_REVISION: (
         "a24eddf0c125b466a3595870ad182304a87951ccf1bc097c8e49b4623cb0c00a",
         "109fe2dc509fb0b064e728aabed3bbbc07df78118bdafec7d4732a0a5a1a7cf5",
@@ -105,7 +110,7 @@ def driver_revision(revision):
     require(revision in PACKAGES, "Select a reviewed x64 menu package")
     matched = (PORTAL_REVISION, CREDITS_REVISION, RETRY_REVISION, CONFIRM_REVISION,
                DRIVE_REVISION, REMOVAL_REVISION, PEER_REVISION, TRAY_REVISION, RENDER_REVISION,
-               REDRAW_REVISION, RETAINED_REVISION)
+               REDRAW_REVISION, RETAINED_REVISION, HIDDEN_REVISION)
     return revision if revision in matched else REVISION
 
 
@@ -116,7 +121,7 @@ def source(name, revision=REVISION):
 def checks(revision):
     require(revision in PACKAGES, "Select a reviewed x64 menu package")
     if revision in (DRIVE_REVISION, REMOVAL_REVISION, PEER_REVISION, TRAY_REVISION, RENDER_REVISION,
-                    REDRAW_REVISION, RETAINED_REVISION):
+                    REDRAW_REVISION, RETAINED_REVISION, HIDDEN_REVISION):
         collection = "local-1216"
     elif revision in (PORTAL_REVISION, CREDITS_REVISION, RETRY_REVISION, CONFIRM_REVISION):
         collection = "local-1215"
