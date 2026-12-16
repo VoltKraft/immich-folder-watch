@@ -24,6 +24,9 @@ HERE = Path(__file__).resolve().parent
 QA = HERE / 'qa' if (HERE / 'qa').is_dir() else HERE.parents[2]
 GUI, WORKER = 'immich-folder-watch.exe', 'immich-folder-watch-worker.exe'
 WPF = 'ImmichFolderWatch.exe'
+PRESENTATION = 'WGPU_DX12_PRESENTATION_SYSTEM'
+VISUAL_MARKER = 'dx12-visual.diagnostic'
+VISUAL_OVERRIDE = {PRESENTATION: 'Visual'}
 REPORT_LIMIT = 2 * 1024**2
 SCANS = SimpleNamespace(**runpy.run_path(str(HERE / 'scan_product.py')))
 METRICS_SHA = '2948799951833951e4b4def079c31854df09a48ce9d568f9ae553e3ce94f4093'
@@ -70,6 +73,9 @@ def stage(job):
         output=root / 'etw'))
     for name in ('observer.py', 'scan_product.py', 'etw_client.py'):
         shutil.copyfile(HERE / name, root / name)
+    if 'IFW_QA_DX12_VISUAL' in os.environ:
+        check(os.environ['IFW_QA_DX12_VISUAL'] == '1', 'Unexpected DX12 diagnostic option')
+        (root / VISUAL_MARKER).write_bytes(encoded(VISUAL_OVERRIDE))
     for name in HELPERS:
         target = root / 'qa' / name
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -166,6 +172,13 @@ def verify(inputs, desktop, result):
     """Host only. The supervisor archives the original COM1 payload even when this raises."""
     if result.get('status') == 'error':
         raise RuntimeError(f"Native measurement error: {result.get('error', 'unknown')}")
+    marker = 'product_budget/' + VISUAL_MARKER
+    diagnostic = marker in inputs['files']
+    if diagnostic:
+        check(inputs['files'][marker] == sha256(encoded(VISUAL_OVERRIDE)).hexdigest()
+              and result.get('diagnostic') == VISUAL_OVERRIDE, 'Different DX12 diagnostic')
+    else:
+        check('diagnostic' not in result, 'Unexpected DX12 diagnostic')
     policy = rules()
     expected = {name: inputs['files']['app/' + name] for name in (GUI, WORKER)}
     check(inputs['trial'] == 'product-budget' and result['sourceRevision'] == inputs['revision']
@@ -249,6 +262,8 @@ def verify(inputs, desktop, result):
             check(encoded(metrics) == encoded(row['metrics']), 'Reported values do not match the job samples')
     expected = comparison(result, policy)
     check(encoded({key: result[key] for key in expected}) == encoded(expected), 'Incorrect budget verdict')
+    if diagnostic:
+        raise RuntimeError(f"DX12 diagnostic only ({result['status']}). Cannot qualify a package.")
     if result['status'] != 'within-limits':
         raise RuntimeError(f"Product budget {result['status']}, missing {result['missing']}, over {result['overBudget']}")
 
@@ -311,11 +326,20 @@ def rust_open(native, api, windows, pid, sid, stack):
     return lambda: native.checked(signal(event))
 
 
+def launch_environment(image, env, marker):
+    check(PRESENTATION not in env, 'Unexpected inherited DX12 presentation setting')
+    if Path(image).name == GUI and marker.is_file():
+        check(marker.read_bytes() == encoded(VISUAL_OVERRIDE), 'Different DX12 diagnostic')
+        return env | VISUAL_OVERRIDE
+    return env
+
+
 def launch(stack, api, native, command, area, env, *, suspended=False):
     """Start suspended so even the real non-instrumented editor's earliest child is included."""
     job = api.new_job()
     stack.callback(api.close, job)
     log = stack.enter_context((area / 'process.log').open('wb'))
+    env = launch_environment(command[0], env, HERE / VISUAL_MARKER)
     started = api.clock()
     proc = subprocess.Popen(command, cwd=area, env=env, stdin=subprocess.DEVNULL, stdout=log,
                             stderr=subprocess.STDOUT, creationflags=4)
@@ -610,6 +634,8 @@ def main():
           'Unexpected packaged application pair')
     report = dict(sourceRevision=job['sourceRevision'], packageSha256=job['packageSha256'], sha256=pair,
                   standardUser=True, architecture=platform.machine(), cleanupConfirmed=False)
+    if (HERE / VISUAL_MARKER).is_file():
+        report['diagnostic'] = VISUAL_OVERRIDE
     try:
         measure(args.editor, work, report)
     except Exception as error:

@@ -69,6 +69,39 @@ def report(admitted=True, slow=False):
 
 
 class ObservationTests(unittest.TestCase):
+    def test_only_the_rust_editor_opts_in_to_the_diagnostic(self):
+        env = {'TEMP': 'private'}
+        with tempfile.TemporaryDirectory() as name:
+            marker = Path(name) / O.VISUAL_MARKER
+            self.assertEqual(O.launch_environment(O.GUI, env, marker), env)
+            marker.write_bytes(O.encoded(O.VISUAL_OVERRIDE))
+            for app in (O.WPF, O.WORKER):
+                self.assertEqual(O.launch_environment(app, env, marker), env)
+            result = O.launch_environment(Path(name) / O.GUI, env, marker)
+            self.assertEqual(result, {'TEMP': 'private', 'WGPU_DX12_PRESENTATION_SYSTEM': 'Visual'})
+            self.assertEqual(env, {'TEMP': 'private'})
+            with self.assertRaisesRegex(ValueError, 'inherited'):
+                O.launch_environment(O.GUI, result, marker)
+            marker.write_bytes(b'{}')
+            with self.assertRaisesRegex(ValueError, 'Different DX12'):
+                O.launch_environment(O.GUI, env, marker)
+
+    def test_host_replays_but_never_accepts_visual_diagnostics(self):
+        data = report()
+        marker = 'product_budget/' + O.VISUAL_MARKER
+        files = INPUTS['files'] | {marker: sha256(O.encoded(O.VISUAL_OVERRIDE)).hexdigest()}
+        inputs = dict(INPUTS, files=files)
+        with self.assertRaisesRegex(ValueError, 'Different DX12'):
+            O.verify(inputs, DESKTOP, data)
+        data['diagnostic'] = O.VISUAL_OVERRIDE
+        with self.assertRaisesRegex(ValueError, 'Unexpected DX12'):
+            O.verify(INPUTS, DESKTOP, data)
+        with self.assertRaisesRegex(RuntimeError, 'Cannot qualify'):
+            O.verify(inputs, DESKTOP, data)
+        data['trials']['rust'][0]['requests'].pop()
+        with self.assertRaisesRegex(ValueError, 'responses'):
+            O.verify(inputs, DESKTOP, data)
+
     def test_wait_for_cleanup_only_after_owned_job_exit(self):
         order = []
         api = Mock()

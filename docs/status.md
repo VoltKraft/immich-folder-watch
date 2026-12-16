@@ -15,7 +15,8 @@ Both [large NTFS imports](#windows-large-imports-and-ntfs-checks-at-586c6c36),
 and the [portable update and login test](#windows-portable-update-and-three-folders-at-586c6c36)
 passed. The [GNOME activation and accessibility tests](#gnome-activation-and-journal-fallback-at-586c6c36)
 and [second WPF import with a filtered mirror](#windows-second-import-and-filtered-mirror-at-586c6c36)
-also passed.
+also passed. All [11 Linux worker trials against Immich](#linux-transfers-against-immich-at-586c6c36)
+passed on their first attempt.
 Both native x64 reviews, Linux CodeQL and license conclusions remain open.
 
 The [four packages at `89770be3`](#windows-software-redraw-packages-at-89770be3)
@@ -19166,6 +19167,40 @@ recoverable trash after the count fell to 99,999.
 | `win-sync-01/verified.json` | `721f5601d4b72b2507e6e72ff217fc6a17e787ef23675bceb9e07959491aeee8` |
 | `win-sync-01/large-sync-inventory-current.json` | `b4123f8e3f8e630b8e0027db7e10083d38d0bca86a5febc627a3180fa90b5e7f` |
 | `win-sync-01/large-sync-inventory-previous.json` | `4bee3711a27338ddfe1fc7fc983735437aef62c9220ba5bfdd9ebd16bb57e04f` |
+
+### Linux transfers against Immich at 586c6c36
+
+All 11 packaged worker trials passed on the first attempt. Each used a
+private Immich 3.4.2 instance. All 11 projects, containers, networks and
+volumes were removed. The checked outcomes matched `9bd98eb0`.
+
+Each of five interrupted uploads retained its local state until retry and
+left a single server asset. Both cleanup cases waited for verification.
+Refusing access to an original preserved its inbox file. Removing two
+members from an album left 255 members and 257 active assets. All 257
+remained in the other album. The suite also checked duplicate names and
+titles, a missing album, space reserve, mixed and overlapping sources,
+folder removal and Unicode filters.
+
+### Windows presentation diagnostic preparation at 586c6c36
+
+The [optional diagnostic](../tools/rust-qa/windows-local/desktop-connection/product_budget/README.md#diagnose-dx12-presentation-latency)
+requests a DirectComposition visual for the Rust editor in a separate
+guest. It leaves the signed application and the measurement limits
+unchanged. The host checks a separate input digest and a matching COM1
+field. Even a complete comparison cannot qualify a diagnostic run.
+
+All 199 desktop supervisor tests passed. An initial isolated budget test
+run lacked the .NET SDK. All 20 budget tests passed with the read-only
+.NET 10.0.203 SDK, including the native decoder test. Replaying the
+ordinary evidence still reported [the same three misses](#windows-performance-at-586c6c36).
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `real-worker-all-01.sha256` | `67a9dae831912bd403068a4b3e436a80528d87bc23368e5d32c3f252456b6440` |
+| `real-worker-01/verification.json` | `96c87c93dd40f164130d2131864a160d60522c18553e0ed82cab45703bd4ee31` |
+| `qa-dx12-tests-01/desktop-connection.log` | `f82df4ff8c7dc67eedf4be8965c31441fea7825db7ea7da509c6c2c3440f8aa5` |
+| `qa-dx12-dotnet-01/product_budget.log` | `985fe80269b2b879d2e642662b5667ab13b11a3423a52f6adc9f10fc886b86b4` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

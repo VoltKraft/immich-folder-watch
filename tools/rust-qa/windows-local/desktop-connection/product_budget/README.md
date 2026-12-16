@@ -77,6 +77,23 @@ supervisor can use `RuntimeMaxSec=250min` to leave shutdown margin. The
 three Rust baselines, decoding and removal of the shared corpus. These
 ceilings apply only to `product-budget`. They do not set sample duration.
 
+## Diagnose DX12 presentation latency
+
+For a separate diagnostic run, prefix the supervisor command above with
+`IFW_QA_DX12_VISUAL=1`. Use a fresh guest and a different output directory.
+The host records the digest of `product_budget/dx12-visual.diagnostic`.
+The observer supplies `WGPU_DX12_PRESENTATION_SYSTEM=Visual` only when
+launching the packaged Rust editor. It leaves the WPF and profile setup
+commands unchanged. The result carries the requested override in
+`diagnostic`. The PE hashes and measured limits still come from the normal
+comparison. Keep the unmodified run alongside it.
+
+The host checks the marker, replays the clocks and samples and rejects a
+diagnostic run for qualification even if every metric passes. Check the
+diagnostic message after normal shutdown. The idle trace records successful
+Present events. Those events cannot identify the DXGI swapchain type.
+The scan trace measures file operations and window transitions.
+
 ## Active scan coverage
 
 The [historical file observer](../../../windows-inventory/file-observer.cpp)

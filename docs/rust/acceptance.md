@@ -43,7 +43,8 @@ Both [large NTFS imports](../status.md#windows-large-imports-and-ntfs-checks-at-
 and the [portable update and login test](../status.md#windows-portable-update-and-three-folders-at-586c6c36)
 passed. The [GNOME activation and accessibility tests](../status.md#gnome-activation-and-journal-fallback-at-586c6c36)
 and [second WPF import with a filtered mirror](../status.md#windows-second-import-and-filtered-mirror-at-586c6c36)
-also passed.
+also passed. All [11 Linux worker trials against Immich](../status.md#linux-transfers-against-immich-at-586c6c36)
+passed on their first attempt.
 Both native x64 reviews, Linux CodeQL and license conclusions remain open.
 
 The [four packages at `89770be3`](../status.md#windows-software-redraw-packages-at-89770be3)
