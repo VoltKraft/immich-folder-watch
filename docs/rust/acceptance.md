@@ -33,12 +33,14 @@ remain available for follow-up.
 The [four packages at `83b43f00`](candidate-artifacts.md#disconnected-windows-drives-at-83b43f00)
 passed the [build and archive checks](../status.md#four-private-packages-at-83b43f00).
 The [734 Linux tests](../status.md#linux-test-suites-at-83b43f00),
-[import recovery](../status.md#initial-linux-imports-and-desktop-checks-at-83b43f00)
+[import recovery](../status.md#initial-linux-imports-and-desktop-checks-at-83b43f00),
 [large histories](../status.md#linux-history-and-worker-checks-at-83b43f00),
 [native GNOME and portal checks](../status.md#native-gnome-and-portal-checks-at-83b43f00)
 and the [runtime review](../status.md#independent-runtime-review-at-83b43f00)
-passed. Verify the disconnected drive in the local Windows x64 guest
-before continuing with service migration and the private server tests.
+passed. The [Windows drive comparison](../status.md#windows-drive-recovery-at-83b43f00)
+and [hosted reconstructions](../status.md#hosted-reconstructions-at-83b43f00)
+passed. Continue the service migration and private server checks on
+the local Windows x64 guest.
 
 ### Previous candidate at f6ca516c
 
@@ -98,8 +100,8 @@ passed. The [interrupted SQLite writes](../status.md#interrupted-sqlite-writes-a
 [interrupted album recovery](../status.md#interrupted-album-recovery-and-sqlite-replay-on-windows-at-f6ca516c)
 and [membership change while closed](../status.md#windows-album-membership-while-closed-at-f6ca516c)
 passed. The [disconnected drive](../status.md#watcher-exited-with-a-disconnected-windows-drive-at-f6ca516c)
-stopped the watcher in all four attempts. Repeat that test first on
-the corrected packages. Check the retired service profile.
+stopped the watcher in all four attempts. The [corrected package](../status.md#windows-drive-recovery-at-83b43f00)
+passed the extended test.
 Complete Windows performance and remaining x64 tests.
 Keep the Linux CodeQL findings and open license conclusions separate
 from the technical package checks.

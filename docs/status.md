@@ -9,7 +9,9 @@ At `83b43f00`, [734 Linux tests](#linux-test-suites-at-83b43f00),
 and [Flatpak update and rollback](#flatpak-update-and-menu-at-83b43f00)
 passed. The [runtime review](#independent-runtime-review-at-83b43f00)
 and [GNOME transfer and portal checks](#native-gnome-and-portal-checks-at-83b43f00)
-passed. Live menu refresh and native Windows drive recovery remain open.
+passed. The [Windows drive recovery trial](#windows-drive-recovery-at-83b43f00)
+and [hosted reconstructions](#hosted-reconstructions-at-83b43f00) passed.
+Continue with the Windows service migration and the guest menu test.
 
 A follow-up review of `003986ba` identified a gap before the first
 scan. A different directory at the same drive letter could be accepted
@@ -19,7 +21,7 @@ the original handle before using the path. A drive without a captured
 identity cannot be deferred. Two additional tests cover a different
 directory before scan one and an absent initial handle. All 88 application
 library and 54 worker tests passed on Linux, along with formatting and
-workspace Clippy. Use the follow-up packages for native verification.
+workspace Clippy. The follow-up packages include this fix.
 Keep `003986ba` as an intermediate build.
 
 The [Windows drive failure](#watcher-exited-with-a-disconnected-windows-drive-at-f6ca516c)
@@ -30,8 +32,7 @@ tests cover a second upload, a refused return and the effect of stored
 deletions on downloads. The 86 application library tests, 54 worker tests,
 workspace formatting and Clippy passed. The [expanded Windows trial](../tools/rust-qa/windows-local/desktop-connection/README.md#check-a-saved-connection-with-a-detached-folder)
 passed its host checks along with the other Windows tools (197 desktop,
-85 handover and 16 power-loss tests). Build all four packages and verify
-the new behavior in a fresh local Windows guest.
+85 handover and 16 power-loss tests). The full package results follow.
 
 [All four packages](rust/candidate-artifacts.md#login-checkbox-confirmation-at-f6ca516c)
 built at `f6ca516c`. The [offline Linux suites](#offline-linux-test-suites-at-f6ca516c)
@@ -87,8 +88,8 @@ passed. The [interrupted SQLite writes](#interrupted-sqlite-writes-and-low-space
 [interrupted album recovery](#interrupted-album-recovery-and-sqlite-replay-on-windows-at-f6ca516c)
 and [membership change while closed](#windows-album-membership-while-closed-at-f6ca516c)
 passed. The [disconnected drive](#watcher-exited-with-a-disconnected-windows-drive-at-f6ca516c)
-stopped the watcher in all four attempts. Repeat that test first on
-the corrected packages. Check the retired service profile.
+stopped the watcher in all four attempts. The [corrected package](#windows-drive-recovery-at-83b43f00)
+passed the extended test.
 Continue Windows handover, offline reconstruction and resource checks.
 [Two signed repeats](#final-signed-permission-check-at-58d54666) identified
 the previously unexplained POST as an empty permission check in each repeat.
@@ -17286,6 +17287,68 @@ are functional results only.
 | `worker-watch-01/worker-25.sha256` | `c41485d79c0f64c8aff92d80821447241ca29c2a0d4b811b8429adbdd529648d` |
 | `worker-watch-01/summary.json` | `9fb7b6844d651d5494c7d8ce6c39fc2845494a510391d702742d923e828cd6b0` |
 | `worker-large-01/summary.json` | `50daa76dfaf9fad712b1566119a11a36f503a3a84b7c6b93d7873508c77ba423` |
+
+### Windows drive recovery at 83b43f00
+
+The [detached folder test](../tools/rust-qa/windows-local/desktop-connection/README.md#check-a-saved-connection-with-a-detached-folder)
+passed in a fresh local Server 2025 x64 guest with 3,072 MiB of RAM.
+The installation ISO matched its pinned SHA-256 through both buffered
+and direct reads. KVM was available. The Btrfs historical counter
+remained at 725 with no new errors. No prior system disk was reused.
+The preparation medium was removed before the observer was admitted
+on NTFS under the standard account.
+
+The original worker stayed alive after removal of a private drive
+letter. A scan recorded one unavailable source. The saved connection
+check accepted the valid key and refused the revoked key. Stale revision
+and detached Apply checks failed as expected. The ordinary editor showed
+both connection outcomes. The restored drive supplied one upload and
+the mapping remained on restart. The two editor sessions exited normally.
+
+In the separate two-folder trial the same watcher uploaded the independent
+inbox while the drive was absent. It refused a different root at the same
+letter on two consecutive scans without uploading it. Restoring the original
+directory identity yielded one upload, one unchanged file and no failures.
+The worker kept both mappings and the returned file ID. This is a private
+SUBST trial. Physical USB removal was not tested.
+
+The host independently revalidated the result against the portable ZIP
+and `b6435a01` control. After 1,165.3 seconds the supervisor recorded a
+normal shutdown, removal of the encrypted guest disk and scratch tree,
+and destruction of the key. Both the helper and reserve monitor exited
+successfully.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-offline-01/inputs.json` | `eb6c0d65020fdec47b0abd72812222ac06951535ffc516646cf2d583e8bcbcca` |
+| `win-offline-01/desktop-ready.json` | `1741ab22565b9f1ea79e30343c8441eabdd6365e92f23fa4547a48df55de411e` |
+| `win-offline-01/native-com1-result.json` | `c1dc90fef6d7780297fbe795c3f0d8e6ba6c537b78c53e526fe8fa2c7dff4b96` |
+| `win-offline-01/installation.json` | `d46a58539831c75da913d65bf4b5da07d650904b57a8efb92d6f66a06cdbd292` |
+| `win-offline-01/result.json` | `1b162552f7172a56fefaa70a4516025d6a2b5a8e10e438501ff2d5b56631b557` |
+
+### Hosted reconstructions at 83b43f00
+
+The pinned workflows at `470e7612` used the `83b43f00` package inputs.
+The [Linux replay](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49695009287)
+reproduced the archive, Flatpak and receipt. The [Linux link comparison](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49695010188)
+matched both binaries. Only the worker link record includes SQLite and
+ring. The SQLite object matched `f6ca516c`. All 30 ring object hashes
+changed despite matching source assignments and aggregate measurements.
+The compact records cannot explain the byte differences. Eleven isolated
+generators reproduced twelve assembly sources totaling 593,773 bytes.
+Both Fiat function comparisons passed.
+
+The [Windows reference link](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49695009401)
+matched the original executables and compiler receipts. The two indexes
+contain 166 and 173 inputs. All 79 tool tests passed. Two local inspections
+agreed and all 38 evidence hashes matched. These build checks leave the
+local offline compiler and installer comparisons open.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `replay-01/evidence.sha256` | `54fb6d3504eabf71d03b89309550b0461ae7d271bc7123796281ca60999c78d6` |
+| `replay-01/native-provenance-01/summary.json` | `2474f52df7d85c5b7749bf3224a7f6128d5a624134e95897151c134fb9e88565` |
+| `replay-01/assembly-01/assembly_regeneration.json` | `21b8e1f69fa3ccbb45736e4ea1ed0bcc9570d60c28689010eba634194336a26b` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
