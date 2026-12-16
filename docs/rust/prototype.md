@@ -486,6 +486,15 @@ it with the Immich original. The worker keeps both versions. Replacing
 the file with another copy also changes its identity and cannot resolve
 the pending move.
 
+Before starting, reconnect the original disk at the configured path.
+If a drive or mount changes during the initial backup, the worker keeps
+the original directory handle and refuses the replacement. On restart
+an existing membership for the same folder settings can also identify
+a conflicting directory. If you see `configured watch root changed identity`,
+stop monitoring, verify the disk and folder, then restart with the original
+directory. Without an earlier membership record the worker cannot tell
+that a different folder already occupied the path before startup.
+
 When upgrading from `5ec834d`, keep the entire private Rust profile,
 including its backups. The worker can recover an interrupted move when an
 earlier checkpoint and the recorded membership identify the same original.

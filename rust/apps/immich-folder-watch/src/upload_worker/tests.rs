@@ -276,67 +276,7 @@ fn pending_settings_receipt_resumes_only_the_approved_account_pair_after_a_parti
 
 pub(super) struct Fixture(PathBuf);
 
-#[test]
-fn expired_album_mark_needs_its_own_account_and_source_before_cleanup() {
-    let fixture = Fixture::new();
-    let decoded = decode_with_profile(
-        b"immich: {serverApiUrl: 'https://synthetic.invalid/api', apiKey: test}
-watch:
-  sources:
-    - path: ../media
-      syncMode: sync
-      albumName: Winter
-      extensions: [.jpg]
-      excludeFileNames: [ignored.jpg]
-",
-        TEXT,
-    )
-    .unwrap();
-    let account = decoded.sync_account_scope().unwrap();
-    let config = decoded
-        .into_editable()
-        .unwrap()
-        .runtime_settings(&fixture.0.join("profile"))
-        .unwrap();
-    let history = AlbumRemovalHistory::new(&fixture.0.join("backups"), [51; 32], None);
-    let mut retain =
-        UploadWorker::retain_interrupted_removals(&config, account.clone(), history, TEXT);
-    let now = SystemTime::now();
-    let marked = utc(now - Duration::from_secs(135)).unwrap();
-    let mut row = ifw_persistence::SyncEntry {
-        rowid: 1,
-        account_scope: "other".into(),
-        source_path: fixture.media_source_label().to_str().unwrap().into(),
-        source_key: String::new(),
-        relative_path: "x.jpg".into(),
-        relative_path_key: "x.jpg".into(),
-        asset_id: Some("original".into()),
-        album_name: "Summer".into(),
-        file_size: 1,
-        last_write_time_utc: marked,
-        direction: TransferDirection::Download,
-        status: EntryStatus::Tombstone,
-        last_synchronized_at_utc: marked,
-        tombstone_expires_at_utc: Some(
-            utc(now - Duration::from_secs(15) + Duration::from_nanos(100)).unwrap(),
-        ),
-    };
-    assert!(!AlbumRemovalHistory::plausible(&row));
-    assert!(retain(&row));
-    row.account_scope = account;
-    assert!(!retain(&row), "the selected root has a vacant name");
-    fixture.write("x.jpg", b"edited");
-    assert!(retain(&row));
-    row.album_name = "Winter".into();
-    assert!(!retain(&row), "same album can receive a new photo");
-    row.relative_path = "ignored.jpg".into();
-    assert!(!retain(&row), "a vacant excluded name can expire");
-    fixture.write("ignored.jpg", b"edited");
-    assert!(retain(&row), "the current filter excludes this name");
-    row.relative_path = "x.jpg".into();
-    row.source_path.push_str("-unconfigured");
-    assert!(retain(&row));
-}
+mod expiry;
 
 impl Fixture {
     pub(super) fn new() -> Self {

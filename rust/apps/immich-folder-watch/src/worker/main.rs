@@ -413,21 +413,16 @@ async fn command(profile: &Profile, verb: &str, options: Options) -> Result<()> 
         return Ok(());
     }
     profile.check_sources(&draft)?;
-    // Keep the exact Windows directories seen by local validation across
-    // the initial backup. The drive letter can be reused before scan one.
-    #[cfg(windows)]
+    // Expiry runs before the first scan. Both must see the same directories
+    // as local validation, even if a mount changes during the initial backup.
     let mut startup_roots = Vec::new();
     let rejected = draft
         .local_errors(|path| {
-            #[cfg(windows)]
-            if verb == "watch" {
-                let Ok(root) = safe_fs::Directory::open_root(path) else {
-                    return false;
-                };
-                startup_roots.push((path.to_owned(), root));
-                return true;
-            }
-            exists(path)
+            let Ok(root) = safe_fs::Directory::open_root(path) else {
+                return false;
+            };
+            startup_roots.push((path.to_owned(), root));
+            true
         })
         .map_err(|_| "server URL could not be validated")?;
     if let Some(first) = rejected.first() {
@@ -458,7 +453,13 @@ async fn command(profile: &Profile, verb: &str, options: Options) -> Result<()> 
     let mut lease = profile.acquire_writer()?;
     let utc = now()?;
     let checkpoint = legacy_import::initial_mapping_checkpoint(profile, utc.ticks())?;
+    let profile_root = profile
+        .live
+        .parent()
+        .ok_or("missing private profile root")?;
     let removal_history = immich_folder_watch::upload_worker::AlbumRemovalHistory::new(
+        profile.root_directory.clone(),
+        profile_root,
         &profile.backups,
         profile.id,
         checkpoint.imported,
@@ -480,26 +481,17 @@ async fn command(profile: &Profile, verb: &str, options: Options) -> Result<()> 
             removal_account?,
             removal_history.clone(),
             profile::TEXT,
-        )),
+            &startup_roots,
+        )?),
         |v| last = v,
         || utc,
     )?;
     let mut worker = UploadWorker::new(&draft, session.account_scope(), &session)?;
-    #[cfg(windows)]
-    if verb == "watch" {
-        worker.remember_startup_roots(startup_roots)?;
-    }
+    worker.remember_startup_roots(startup_roots)?;
     if one_shot {
         worker.disable_cleanup_sweeps();
     }
-    worker.resume_uploads(
-        profile.root_directory.clone(),
-        profile
-            .live
-            .parent()
-            .ok_or("missing private profile root")?,
-        &profile.id,
-    )?;
+    worker.resume_uploads(profile.root_directory.clone(), profile_root, &profile.id)?;
     worker.use_album_checkpoints(removal_history);
     let (stop, mut stopped) = tokio::sync::oneshot::channel::<()>();
     let (stop_monitor, monitor_stopped) = tokio::sync::oneshot::channel::<()>();

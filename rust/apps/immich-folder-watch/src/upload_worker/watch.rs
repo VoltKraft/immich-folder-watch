@@ -34,7 +34,6 @@ fn missing_drive(path: &Path) -> bool {
 impl UploadWorker {
     /// Retain the handles from validation without skipping any of the
     /// normal media, long-name and profile checks on the first inventory.
-    #[cfg(any(windows, test))]
     pub fn remember_startup_roots(
         &mut self,
         roots: Vec<(std::path::PathBuf, Directory)>,

@@ -40,6 +40,22 @@ pub(super) fn mapping_key(
     key
 }
 
+/// Member keys are sorted by source, parent and mapping digest. A different
+/// parent can veto expiry, but no receipt alone authorizes a recovery move.
+pub(super) fn conflicting_parent(
+    journal: &pending::Journal,
+    scope: &pending::Token,
+    parent: safe_fs::FileIdentity,
+) -> bool {
+    let mut start = [0; 88];
+    let mut end = [u8::MAX; 88];
+    start[..32].copy_from_slice(scope);
+    end[..32].copy_from_slice(scope);
+    let mut keys = journal.entries.range(start..=end);
+    let different = |(key, _): (&pending::Key, &pending::Token)| key[32..56] != parent.to_bytes();
+    keys.next().is_some_and(different) || keys.next_back().is_some_and(different)
+}
+
 fn object_stamp(
     folder: Option<[u8; 32]>,
     file: safe_fs::FileIdentity,

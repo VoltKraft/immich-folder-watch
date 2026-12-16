@@ -2,6 +2,12 @@
 
 ## Local candidate verification from 2026-12-13 through 2026-12-16
 
+A [startup recovery fix](#album-marker-expiry-after-the-83b43f00-review)
+now protects older album removal markers against a substituted directory.
+Build fresh packages and repeat both native x64 checks. The [additional
+GNOME and changed donor cases](#further-gnome-and-import-checks-at-83b43f00)
+passed on the preceding build.
+
 The [four new packages](#four-private-packages-at-83b43f00) and
 [Linux history and worker checks](#linux-history-and-worker-checks-at-83b43f00) passed.
 At `83b43f00`, [734 Linux tests](#linux-test-suites-at-83b43f00),
@@ -17349,6 +17355,68 @@ local offline compiler and installer comparisons open.
 | `replay-01/evidence.sha256` | `54fb6d3504eabf71d03b89309550b0461ae7d271bc7123796281ca60999c78d6` |
 | `replay-01/native-provenance-01/summary.json` | `2474f52df7d85c5b7749bf3224a7f6128d5a624134e95897151c134fb9e88565` |
 | `replay-01/assembly-01/assembly_regeneration.json` | `21b8e1f69fa3ccbb45736e4ea1ed0bcc9570d60c28689010eba634194336a26b` |
+
+### Further GNOME and import checks at 83b43f00
+
+All 26 additional GNOME cases passed. They included five appearance
+states, chooser, login startup, log views, folder removal and undo,
+filters, ordering, overlapping uploads, album recovery, shared titles
+and both download reserve cases. Twenty-five reports carry both
+executable digests. The timestamp report identifies the revision and
+the Europe/Berlin session. Seven originals arrived and reopening made
+no further original requests.
+
+The changed donor passed four interruptions in each of English and German
+with two desktop starts per trial. All eleven rows across four tables
+kept their IDs. There was no watch before approval and no duplicate
+upload. An earlier English registry run timed out on AT-SPI. The repeat
+in a fresh home used nice 10 in place of 12 with the same checks. The
+cause of the timeout is unknown. All 16 receipt hashes matched and the
+five worker reports agreed with all 26 earlier cases.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `wayland-additional.sha256` | `5c0f9d87e859adc9c04a65288d7bd851f929cee0be88fafbe24547270c23e172` |
+| `changed-donor-gnome-01.sha256` | `024f767f837951d40d0db87795a158b98e5827217a05ed5640ee1a6bbf3268b1` |
+| `changed-donor-gnome-en-registry-01/session.log` | `9541e04d0961b0ac69b2fba27cc879db538c8c2642946c473b2769b360e7a083` |
+| `changed-donor-gnome-control-01/local-checks.sha256` | `8749c152ea1751fbfe23f3818fda364b3e9553872910f2f75ccc243457ea20ae` |
+
+### Album marker expiry after the 83b43f00 review
+
+An independent review identified an earlier cleanup than the first
+inventory. The original predicate discarded a marker when an empty
+directory replaced the configured path after validation. The first
+regression test failed on that decision. The corrected worker retains
+the original handle through startup on both systems for watch, scan and
+export. It verifies the current folder before checking a vacant name.
+
+A second test reproduced removal of one SQLite row on a fresh start
+with the replacement already present. A conflicting directory ID in the
+same account's recorded membership now prevents that expiry. The check
+uses the exact source settings and cannot authorize a recovery move.
+It cannot distinguish a replacement before startup without a matching
+source receipt. Review also caught a refusal after confirmed local
+deletion. Its exact row and both timestamps now take precedence over a
+conflicting membership for a vacant name.
+
+The three [regression cases](../rust/apps/immich-folder-watch/src/upload_worker/tests/expiry.rs)
+passed. Two SQLite sessions retained the original row and membership
+on the replacement. The inventory refused to use the empty directory.
+After a confirmed local unlink the third start removed just that row.
+The vacant original control also expired normally. All 90 application
+library and 54 worker tests, workspace formatting and Clippy passed.
+The local hyper-util dependency still warns about an unused timer.
+A separate debugger trial was blocked by automatic review and supplies
+no evidence. Repeat the package checks on the successor build.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `expiry-red-01.log` | `d3085912e82e0a519f3d5730a4785ced81c808146837bc97f70888f2aeb1ee4a` |
+| `expiry-cold-red-01.log` | `3fcfab1a53259c98bdd10171cadc965905d38482901f7d2d2e3b399542b1df97` |
+| `expiry-storage-03.log` | `882dad74fa6bbc6be2fb7fbb53f4905038d2718f2872f5ab4b04216bcdcebe56` |
+| `expiry-fix-05/libtest.log` | `bda982b86a5a893e15ff94fcde86948f663d478018df01cb5c9722fd6bec0400` |
+| `expiry-fix-05/workertest.log` | `3ac1a39ca652e8a021efd7e529e1dd253d50dd4125349addd868a6a04769bc3c` |
+| `expiry-fix-05/clippy.log` | `6b7e3a67219c3d7a55a146a505b49d9078349cd1bfc7ac39d1772d059215b63a` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

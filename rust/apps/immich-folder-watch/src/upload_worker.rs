@@ -459,7 +459,6 @@ struct Source {
     path: PathBuf,
     #[cfg(any(windows, test))]
     drive_missing: bool,
-    #[cfg(any(windows, test))]
     startup_root: Option<Directory>,
     mapping: Option<MappingSource>,
     #[cfg(windows)]
@@ -684,7 +683,6 @@ impl UploadWorker {
                 path,
                 #[cfg(any(windows, test))]
                 drive_missing: false,
-                #[cfg(any(windows, test))]
                 startup_root: None,
                 mapping,
                 #[cfg(windows)]
@@ -1773,7 +1771,6 @@ impl Source {
                 return Err(io::Error::other("configured watch root changed identity"));
             }
         } else {
-            #[cfg(any(windows, test))]
             if let Some(original) = &self.startup_root
                 && !original.same_directory(&current)?
             {
@@ -1798,10 +1795,7 @@ impl Source {
                 ));
             }
             self.root = Some(current);
-            #[cfg(any(windows, test))]
-            {
-                self.startup_root = None;
-            }
+            self.startup_root = None;
         }
         Ok(self.root.as_ref().expect("watch root was admitted").clone())
     }

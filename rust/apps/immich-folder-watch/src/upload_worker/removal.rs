@@ -55,6 +55,11 @@ fn local_trash_stamp(row: &SyncEntry) -> Option<pending::Token> {
     Some(stamp)
 }
 
+fn local_trash_completed(journal: &pending::Journal, row: &SyncEntry) -> bool {
+    local_trash_stamp(row)
+        .is_some_and(|stamp| journal.entries.get(&completion_key(row)) == Some(&stamp))
+}
+
 pub(super) fn record_local_trash(
     journal: &mut pending::Journal,
     row: &SyncEntry,
@@ -309,13 +314,25 @@ pub(super) fn replacement(
 
 #[derive(Clone)]
 pub struct AlbumRemovalHistory {
+    directory: Directory,
+    path: PathBuf,
+    id: [u8; 32],
     reader: Arc<Mutex<ifw_persistence::recovery::AlbumCheckpointHistory>>,
     import: Option<u64>,
 }
 
 impl AlbumRemovalHistory {
-    pub fn new(backups: &Path, id: [u8; 32], import: Option<u64>) -> Self {
+    pub fn new(
+        directory: Directory,
+        path: &Path,
+        backups: &Path,
+        id: [u8; 32],
+        import: Option<u64>,
+    ) -> Self {
         Self {
+            directory,
+            path: path.into(),
+            id,
             reader: Arc::new(Mutex::new(
                 ifw_persistence::recovery::AlbumCheckpointHistory::new(backups.into(), id),
             )),
@@ -397,17 +414,29 @@ impl Inventory<'_> {
             return Ok(false);
         }
         let relative = Path::new(&row.relative_path);
-        if !AlbumRemovalHistory::plausible(row) || !entry_present(self.root, relative)? {
+        if !AlbumRemovalHistory::plausible(row) {
             return Ok(false);
         }
-        if let Some(stamp) = local_trash_stamp(row)
-            && self
-                .removals
-                .as_deref()
-                .is_some_and(|journal| journal.entries.get(&completion_key(row)) == Some(&stamp))
+        if self
+            .removals
+            .as_deref()
+            .is_some_and(|journal| local_trash_completed(journal, row))
         {
             // The ordinary pull checks still honour the mark until expiry.
             // A new local file can be uploaded without resuming an old move.
+            return Ok(false);
+        }
+        if !entry_present(self.root, relative)? {
+            if let Some(journal) = self.memberships
+                && membership::conflicting_parent(
+                    journal,
+                    &source.resume_scope,
+                    self.root.directory_identity()?,
+                )
+                && !self.history.is_some_and(|history| history.imported(row))
+            {
+                return Err(io::Error::other("configured watch root changed identity"));
+            }
             return Ok(false);
         }
         if let Some(journal) = self.removals.as_deref()
@@ -501,14 +530,28 @@ impl UploadWorker {
     /// An older worker could commit a tombstone before moving its original. Use
     /// only configured roots for filesystem access. Unconfigured named sources
     /// may be removable drives or another account, and cannot authorize expiry.
+    /// A replacement at the same path cannot prove the original file is absent.
     pub fn retain_interrupted_removals(
         runtime: &RuntimeConfig,
         account: String,
         history: AlbumRemovalHistory,
         text_profile: LegacyTextProfile,
-    ) -> ifw_persistence::worker::RetainTombstone {
-        let mut sources: HashMap<String, Vec<(String, Filter)>> = HashMap::new();
-        for source in &runtime.settings().watch.sources {
+        roots: &[(PathBuf, Directory)],
+    ) -> io::Result<ifw_persistence::worker::RetainTombstone> {
+        struct ExpirySource {
+            root: Directory,
+            named_scopes: Vec<pending::Token>,
+            selections: Vec<(String, Filter)>,
+        }
+        let configured = &runtime.settings().watch.sources;
+        if configured.len() != roots.len() {
+            return Err(io::Error::other("missing validated watch folders"));
+        }
+        let mut sources = HashMap::new();
+        for (source, (path, root)) in configured.iter().zip(roots) {
+            if Path::new(&source.path) != path {
+                return Err(io::Error::other("watch folders changed during startup"));
+            }
             if source.sync_mode() != "sync" {
                 continue;
             }
@@ -518,12 +561,30 @@ impl UploadWorker {
                 source.exclude_file_names(),
                 source.exclude_directories(),
             );
-            sources
+            let selected = sources
                 .entry(source.path.clone())
-                .or_default()
+                .or_insert_with(|| ExpirySource {
+                    root: root.clone(),
+                    named_scopes: Vec::new(),
+                    selections: Vec::new(),
+                });
+            if !selected.selections.is_empty() && !selected.root.same_directory(root)? {
+                return Err(io::Error::other("configured watch root changed identity"));
+            }
+            if !source.album_name().is_empty() {
+                selected
+                    .named_scopes
+                    .push(membership::source_scope(source)?);
+            }
+            selected
+                .selections
                 .push((source.album_name().to_owned(), filter));
         }
-        Box::new(move |row| {
+        // Only a vacant name needs a cold-start comparison. Read the private
+        // journal at most once for this expiry transaction, under the writer.
+        let memberships = std::cell::OnceCell::new();
+        let completions = std::cell::OnceCell::new();
+        Ok(Box::new(move |row| {
             let name = OsStr::new(&row.relative_path);
             if safe_fs::validate_child(name).is_err() {
                 return false;
@@ -535,23 +596,71 @@ impl UploadWorker {
             if row.account_scope != account {
                 return true;
             }
-            let Some((root, selections)) = sources.get_key_value(&row.source_path) else {
+            let Some((root, source)) = sources.get_key_value(&row.source_path) else {
                 return true;
             };
             // An excluded file still needs protection if it exists. An
             // empty name in this configured root can expire as usual.
-            let previous_album = !selections
+            let previous_album = !source
+                .selections
                 .iter()
                 .any(|(album, filter)| album == &row.album_name && filter.file(Path::new(name)));
             // The import checkpoint rules out an interrupted Rust move,
             // but cannot assign the occupied file to a different album.
             // The shipping worker samples the clock twice, so a mark for
             // that other album need not span exactly 120 seconds.
-            (previous_album || (AlbumRemovalHistory::plausible(row) && !row.album_name.is_empty()))
-                && media_root(Path::new(root))
-                    .and_then(|dir| dir.entry_present(name))
-                    .unwrap_or(true)
-                && (previous_album || !history.imported(row))
-        })
+            if !previous_album
+                && (!AlbumRemovalHistory::plausible(row) || row.album_name.is_empty())
+            {
+                return false;
+            }
+            // Avoid opening an import checkpoint for every vacant name.
+            let needs_recovery = || previous_album || !history.imported(row);
+            let Ok(dir) = media_root(Path::new(root)) else {
+                return needs_recovery();
+            };
+            if !source.root.same_directory(&dir).unwrap_or(false)
+                || dir.entry_present(name).unwrap_or(true)
+            {
+                return needs_recovery();
+            }
+            if source.named_scopes.is_empty() {
+                return false;
+            }
+            let Ok(journal) = memberships.get_or_init(|| {
+                pending::Journal::open_memberships(
+                    history.directory.clone(),
+                    &history.path,
+                    &history.id,
+                    &account,
+                )
+            }) else {
+                return needs_recovery();
+            };
+            let Ok(parent) = dir.directory_identity() else {
+                return needs_recovery();
+            };
+            if !source
+                .named_scopes
+                .iter()
+                .any(|scope| membership::conflicting_parent(journal, scope, parent))
+            {
+                return false;
+            }
+            // A completed local unlink has no pending move. A different
+            // folder receipt cannot undo its exact row and timestamp proof.
+            let recorded = completions.get_or_init(|| {
+                pending::Journal::open_removals(
+                    history.directory.clone(),
+                    &history.path,
+                    &history.id,
+                    &account,
+                )
+            });
+            !recorded
+                .as_ref()
+                .is_ok_and(|j| local_trash_completed(j, row))
+                && needs_recovery()
+        }))
     }
 }
