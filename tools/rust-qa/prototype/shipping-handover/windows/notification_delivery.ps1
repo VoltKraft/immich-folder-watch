@@ -76,7 +76,9 @@ $identity=Get-Process -Id $app.Id -ErrorAction Stop;$held=$identity.Handle
 $oldShellPid=0;$newShell=$null;$stopped=$false;$settings=$null
 try {
     $null=Wait-Label $app @('0 failed')
-    $hwnd=$app.MainWindowHandle;$watch=@(Watcher $app)
+    $hwnd=$app.MainWindowHandle
+    Focus-ReopenedEditor
+    $watch=@(Watcher $app)
     if($watch.Count -ne 1){throw 'Expected one active watcher'}
     $watchId=$watch[0].ProcessId
     Select-Page 'Settings'
@@ -113,6 +115,7 @@ try {
     $newShell=Wait-RestoredShell
     Record "Replacement Explorer PID $($newShell.Id)"
     $null=Wait-Label $app @('Connection check failed')
+    Focus-ReopenedEditor
     if(-not $known){throw 'No negative NIF_INFO return was observed; the registration may already have been lost'}
     Select-Page 'Overview'
     $diagnosis=@{}

@@ -103,7 +103,10 @@ at `artifacts/rust/prototype/8fb49b5/windows-x64/immich-folder-watch-windows-x64
 The supervisor checks its archive, revision and worker digest before boot.
 It stages only the older worker alongside the current product. The DVD
 copies of the older Python and PowerShell console checks use the fresh
-`IFW-DESKTOP-QA\ifw-ui` identity. The original source files stay unchanged.
+`IFW-DESKTOP-QA\ifw-ui` identity. Both compare the process session with
+the active Windows console even if Explorer supplied no `SESSIONNAME`.
+A conflicting session name, session zero or an inactive console fails
+the check. The original source files stay unchanged.
 
 ```sh
 python3 -B tools/rust-qa/windows-local/desktop-connection/install.py \

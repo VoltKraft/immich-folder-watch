@@ -2,8 +2,10 @@
 import base64
 from contextlib import nullcontext
 from copy import deepcopy
+import ctypes
 from hashlib import sha256
 import json
+import os
 from pathlib import Path
 import tempfile
 import unittest
@@ -88,8 +90,46 @@ class ClockNotifications(unittest.TestCase):
             self.assertIn('hasNetworkAdapter', guest)
             self.assertIn('GetOwner', delivery)
             self.assertIn("$env:SESSIONNAME -ine 'Console'", delivery)
+            self.assertIn('[IfwNoticeConsole]::WTSGetActiveConsoleSessionId()', delivery)
+            self.assertLess(delivery.index('Focus-ReopenedEditor'), delivery.index("Select-Page 'Settings'"))
+            restored = delivery.split('$newShell=Wait-RestoredShell', 1)[1]
+            self.assertLess(restored.index('Focus-ReopenedEditor'), restored.index("Select-Page 'Overview'"))
+            self.assertIn('not on_console()', guest)
             self.assertIn('accepted_clock.py', files)
             self.assertTrue(all('notification_'+k+'.py' in files for k in suite.NOTICES))
+
+    def test_active_console_required_even_when_sessionname_is_missing(self):
+        state = {'__name__': 'guest', '__file__': __file__}
+        exec(dict(suite.observer_sources())['windows_guest.py'], state)
+        with mock.patch.object(ctypes, 'windll', create=True) as dll, mock.patch.dict(os.environ, {}, clear=True):
+            kernel = dll.kernel32
+            def identify(pid, output):
+                self.assertEqual(pid, os.getpid())
+                ctypes.cast(output, ctypes.POINTER(ctypes.c_uint32))[0] = process
+                return success
+            kernel.ProcessIdToSessionId.side_effect = identify
+            for label, process, active, success, allowed in (
+                    (None, 2, 2, True, True), ('Console', 2, 2, True, True),
+                    ('RDP-Tcp#1', 2, 2, True, False), (None, 0, 0, True, False),
+                    ('Console', 2, 1, True, False), (None, 2, 2, False, False),
+                    (None, 0xffffffff, 0xffffffff, True, False)):
+                if label is None:
+                    os.environ.pop('SESSIONNAME', None)
+                else:
+                    os.environ['SESSIONNAME'] = label
+                kernel.WTSGetActiveConsoleSessionId.return_value = active
+                self.assertEqual(bool(state['on_console']()), allowed)
+
+    def test_delivery_diagnostics_keep_only_fixed_stages_and_numeric_frames(self):
+        with tempfile.TemporaryDirectory() as name:
+            home = Path(name)
+            (home/'begin-check').touch()
+            (home/'other').touch()
+            marker = home/'delivery-failure.json'
+            marker.write_text(json.dumps(dict(line=8, stack=[2, 8], hr=-1, other='private')))
+            self.assertEqual(suite.delivery_failure(home), dict(stages=['begin-check'], line=8, stack=[2, 8], hr=-1))
+            marker.write_text(json.dumps(dict(line=8, stack=['private'], hr=-1)))
+            self.assertEqual(suite.delivery_failure(home), dict(stages=['begin-check']))
 
     def test_control_rejects_another_archive_revision_or_worker(self):
         with tempfile.TemporaryDirectory() as name:

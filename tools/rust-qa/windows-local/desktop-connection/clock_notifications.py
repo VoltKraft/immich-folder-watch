@@ -54,6 +54,59 @@ def control_worker(archive):
         return data
 
 
+# Explorer can start a fresh logon without a SESSIONNAME. Always compare
+# the process session with the active physical console, including on rechecks.
+CONSOLE_PY = b'''
+def on_console():
+    actual = ctypes.c_uint32()
+    kernel = ctypes.windll.kernel32
+    return (os.environ.get("SESSIONNAME", "").lower() in ("", "console")
+            and kernel.ProcessIdToSessionId(os.getpid(), ctypes.byref(actual))
+            and 0 < actual.value < 0xffffffff
+            and actual.value == kernel.WTSGetActiveConsoleSessionId())
+
+'''
+CONSOLE_PS = b'''try {
+Add-Type -TypeDefinition @'
+public static class IfwNoticeConsole {
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")]
+    public static extern uint WTSGetActiveConsoleSessionId();
+}
+'@
+$noticeSession=[Diagnostics.Process]::GetCurrentProcess().SessionId
+if($noticeSession -le 0 -or $noticeSession -ne [IfwNoticeConsole]::WTSGetActiveConsoleSessionId()){
+    throw 'Expected the active Windows console'
+}
+'''
+DELIVERY_FAILURE = br'''
+} catch {
+    # Keep line numbers only. A raw PowerShell exception can include a profile or command.
+    $failure=$_
+    $numbers=@([regex]::Matches($failure.ScriptStackTrace, '\d+(?=\s*(?:\r?\n|$))') |
+        ForEach-Object {[int]$_.Value} | Select-Object -First 8)
+    $detail=@{line=[int]$failure.InvocationInfo.ScriptLineNumber; stack=$numbers;
+              hr=[int]$failure.Exception.HResult}
+    [IO.File]::WriteAllText((Join-Path $env:IFW_NOTICE_AREA 'delivery-failure.json'),
+                            ($detail | ConvertTo-Json -Compress))
+    throw
+}
+'''
+
+
+def delivery_failure(home):
+    detail = {}
+    marker = home / 'delivery-failure.json'
+    if marker.is_file():
+        data = json.loads(marker.read_bytes())
+        if (all(type(data.get(k)) is int for k in ('line', 'hr')) and isinstance(data.get('stack'), list)
+                and len(data['stack']) <= 8 and all(type(n) is int for n in data['stack'])):
+            detail = {k: data[k] for k in ('line', 'stack', 'hr')}
+    detail['stages'] = [name for name in ('begin-check', 'waiting-for-shell', 'return-denial',
+                        'delivery-guidance.jpg', 'publish-photo', 'accepted-notification.jpg',
+                        'check-again', 'restored-warning.jpg') if (home / name).is_file()]
+    return detail
+
+
 def observer_sources():
     qa = HERE.parents[1] / 'prototype'
     hand = qa / 'shipping-handover/windows'
@@ -71,10 +124,14 @@ def observer_sources():
             require(sha256(data).hexdigest() == '056a7bb85c35b1ac217b7b55906b1f1c4feda9fefeec6af915f16dd62f681c6e',
                     'Review the changed console preflight before staging.')
             data = data.replace(b'ifw-qa25', b'ifw-desktop-qa').replace(b'ifw-test', b'ifw-ui')
+            data = data.replace(b'def preflight():', CONSOLE_PY + b'def preflight():')
+            data = data.replace(b'os.environ.get("SESSIONNAME", "").lower() != "console"', b'not on_console()')
         if source.name == 'notification_delivery.ps1':
-            require(sha256(data).hexdigest() == 'c3ec8c20e88027d013ca55e2c96c494bb518e97c6e0375d34f8f56f510761e00',
+            require(sha256(data).hexdigest() == 'f0c30cffcd8d00e4df41393b1559d66b5ecb72c1ade74d0c6650d5aa00d06754',
                     'Review the changed delivery observer before staging.')
             data = data.replace(b'IFW-QA25', b'IFW-DESKTOP-QA').replace(b'ifw-test', b'ifw-ui')
+            data = CONSOLE_PS + data.replace(b"$env:SESSIONNAME -ine 'Console'",
+                                             b"($env:SESSIONNAME -and $env:SESSIONNAME -ine 'Console')") + DELIVERY_FAILURE
         yield source.name, data
 
 
@@ -253,7 +310,12 @@ def main():
                     observer = runpy.run_path(str(HERE / f'notification_{label}.py'))
                     # Images and native debug output stay on the disposable desktop.
                     with tempfile.TemporaryDirectory(dir=area) as home, open(os.devnull, 'w') as sink, redirect_stdout(sink):
-                        report['notices'][label] = observer['trial'](args.editor, Path(home), False)
+                        try:
+                            report['notices'][label] = observer['trial'](args.editor, Path(home), False)
+                        except Exception:
+                            if label == 'delivery':
+                                report['deliveryFailure'] = delivery_failure(Path(home))
+                            raise
             except Exception as error:
                 frames = traceback.extract_tb(error.__traceback__)[-4:]
                 # Preserve the failing phase, never command arguments or raw profile text.

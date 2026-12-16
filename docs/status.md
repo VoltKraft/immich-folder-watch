@@ -27,6 +27,7 @@ and [Fedora menu and login](#fedora-menu-and-login-at-bc7b7918) passed.
 The [offline Windows MSI](#native-windows-offline-msi-at-bc7b7918)
 matched byte for byte. The [portable update and shared Linux return](#portable-update-and-shared-linux-return-at-bc7b7918)
 and [Windows observer tests](#windows-return-and-album-observers-for-bc7b7918) passed.
+[All 20 Windows clock cases and Explorer delivery](#windows-clocks-and-explorer-delivery-at-bc7b7918) passed.
 Both x64 reviews, both CodeQL jobs and license conclusions remain open.
 
 The [four packages at `586c6c36`](#windows-retained-activation-packages-at-586c6c36)
@@ -20158,6 +20159,43 @@ require the separate NTFS receipts.
 | --- | --- |
 | `qa-drive-tests-01/album-checkpoint-02/windows.log` | `8d545be9d5dbde793becd21a7f379c47b0226f7ad829c584c3d690ebdc2b47d0` |
 | `qa-drive-tests-01/album-checkpoint-02/desktop-connection.log` | `6a3f983e34150d8f78c4ec12037a4eb9fa752f10271106a0b266a3b0b75ee726` |
+
+### Windows clocks and Explorer delivery at bc7b7918
+
+Four disposable Server 2025 x64 guests used 3072 MiB each. The first
+stopped at the console guard before product observations. The observer
+now compares the actual process session to the active console in Python
+and PowerShell. A contradictory session label still fails. Attempts two
+and three completed the clock comparisons but failed the Explorer
+delivery observer. Numeric frames on attempt three located the first
+Settings click before the shell interruption. The observer now focuses
+the verified editor before sending input and after Explorer returns.
+The final host suites passed 99 handover and 214 supervisor tests.
+
+The fourth guest passed all five sets of four comparisons, including
+the older `8fb49b5` control, atomic updates, recovery and restart.
+Seven live observations missed the narrow commit interval and were
+repeated with new synthetic profiles. The host replay checked the
+actual IDs, request counts, row identities, account clocks and quiet
+restarts. The notification click and both warning orders passed.
+After Explorer refused delivery, the same watcher received the
+independent download. The unsaved draft survived. The restored shell
+displayed a completion, then a warning after a cold editor start.
+Notification settings were restored and Quit returned zero. The
+original package was unchanged. All four guests shut down, with the
+scratch disks removed and keys destroyed.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-clock-01/installation.json` | `929873782e0223c71a75313b00ac696bf21f3077160369514094daa8357b4426` |
+| `win-clock-02/installation.json` | `0c8e6657108f04798e20d204109a9a830b17bf3a053c27d178c5a26aa7b78438` |
+| `win-clock-03/native-com1-result.json` | `b3fd196217b72de34deb587123bd7434a6d98ceb100d35cc8ea5ab48be350806` |
+| `win-clock-03/installation.json` | `e689fd6f146488df1bc6a611e590dab5c5959429e75241fc8e3fddb3105e0d4a` |
+| `win-clock-04/inputs.json` | `b5f3910e0c26f79280269650a40c34f1892b7dbe3afc352ceea76830e5e2a6b7` |
+| `win-clock-04/native-com1-result.json` | `6ea8ab61427e97147e9fba12f9905d61bbad450b655080b06858b200d90b4c9a` |
+| `win-clock-04/installation.json` | `b985dba0929ab30838dbe45f73cf958f6699b141dffc3ec018a1fe3ed5ee753a` |
+| `qa-drive-tests-01/delivery-full-01/windows.log` | `c7934f09ff9a5a0263b597d406788df5f98bd38d52fb60da77e9664802e4ffad` |
+| `qa-drive-tests-01/delivery-full-01/desktop-connection.log` | `96d4ad6a58e0c524d3fef9c5ddf4e97ef13095fcf4f23f69105332b1bb215518` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
