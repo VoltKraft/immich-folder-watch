@@ -11,11 +11,12 @@ passed. The [45 GNOME trials, large histories and offline inputs](#gnome-large-h
 and [GDM login and second activation](#second-gnome-login-at-9bd98eb0)
 passed. The [Immich and desktop returns](#immich-transfers-and-signed-desktop-returns-at-9bd98eb0)
 and [106 worker comparisons and 11 Xwayland limits](#linux-workers-and-installed-performance-at-9bd98eb0)
-passed. Repeat the [first NTFS comparison](#first-windows-deletion-comparison-at-9bd98eb0)
-after correcting the expected count for the earlier worker.
+passed. After the [first NTFS comparison](#first-windows-deletion-comparison-at-9bd98eb0),
+the [fresh Windows run](#windows-peer-deletion-and-large-histories-at-9bd98eb0)
+passed the deletion comparison, both large imports and the active history.
 The [Linux launch and restart controls](#concurrent-linux-launch-and-restart-controls-after-9bd98eb0)
-were corrected after the package build. Complete the native x64 checks,
-including the [Windows path comparison](#windows-comparison-of-a-pending-deletion-before-the-first-upload-scan).
+were corrected after the package build. Complete the Windows performance,
+installation and desktop comparisons and the remaining x64 checks.
 The [extended GNOME checks](#gnome-lifecycle-and-graphics-at-ebfbe9f5)
 and [106 worker comparisons and 45 GNOME trials](#106-worker-comparisons-and-45-gnome-trials-at-ebfbe9f5)
 passed on the preceding build.
@@ -18309,6 +18310,39 @@ tests passed without skips.
 | `qa-drive-tests-04/desktop-connection.log` | `6b1630ce4daaa99c1fe94ca62ad36703e94731aaf97ded575df89d6507436a36` |
 | `qa-drive-tests-05/windows.log` | `0e05fa71313bc4eece46acba2185d82942f3b1b3567234bd20d61cdc482dcbad` |
 | `qa-drive-tests-04/powercut.log` | `2ca4da82f3fde82dd4cab8d74b12782f008f71cb0ca08dc064ccaf6a14dc0322` |
+
+### Windows peer deletion and large histories at 9bd98eb0
+
+The repeat passed in 2,478.9 seconds including setup and shutdown.
+Before each boot, direct and buffered reads of the Windows installation
+ISO matched the recorded digest. Of 47 input files, only the observer
+and its pin in the NTFS driver changed after the [first run](#first-windows-deletion-comparison-at-9bd98eb0).
+The second guest used a new encrypted disk, 4,096 MiB of RAM, a standard
+account on NTFS and no network. The host independently verified the
+result after the guest acknowledged shutdown. All temporary profiles,
+scratch files, the encrypted disk and its key were removed.
+
+The [unopened source comparison](../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md#recent-deletions-across-two-folders)
+reproduced the early Summer download with `ebfbe9f5`. The two scans
+before expiry requested both originals once on the old worker but
+only Winter on the candidate. The first scan after expiry requested
+Summer on the candidate. The fourth scan requested nothing on either
+worker. Both reported 0, 1, 2 and 2 unchanged files in order. The
+originals, saved row IDs and account timestamps passed all checks.
+
+All 19 workspace tests, 28 replacement cases, eleven album history
+groups, eight transfer groups and six active history groups passed.
+The rollback and WAL imports each preserved a 134,397,952-byte database,
+an equal-sized snapshot, the donor and transfer history. Each made one
+upload over two scans. The separate active history kept 320,000 mappings
+and 146,560,000 bytes of text. First scan, download and reopen took
+18.147, 25.178 and 17.341 seconds respectively.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-ntfs-02/inputs.json` | `6917b55feb55e2b736ddbca297cd9091bdf8ede85d06be7a4b6fdf839f3e91b5` |
+| `win-ntfs-02/native-ntfs-unlink.json` | `675d7ae094b7fa4f7b887a692883a55c5b0e4de8b6df523dca5882d7baa2d195` |
+| `win-ntfs-02/installation.json` | `1864127a8dc1017fbd3f4753b37dd6be4ab9372214eaa9308186c5991b2a7f70` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

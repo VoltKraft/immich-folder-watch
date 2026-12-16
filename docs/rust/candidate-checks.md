@@ -8,8 +8,9 @@ also passed. The [45 GNOME cases, large histories and offline media](../status.m
 and [second GNOME login](../status.md#second-gnome-login-at-9bd98eb0)
 passed. The [Immich and desktop returns](../status.md#immich-transfers-and-signed-desktop-returns-at-9bd98eb0)
 and [106 worker comparisons and 11 Xwayland limits](../status.md#linux-workers-and-installed-performance-at-9bd98eb0)
-passed. Repeat the [first NTFS comparison](../status.md#first-windows-deletion-comparison-at-9bd98eb0)
-after correcting the expected count for the earlier worker.
+passed. After the [first NTFS comparison](../status.md#first-windows-deletion-comparison-at-9bd98eb0),
+the [fresh Windows run](../status.md#windows-peer-deletion-and-large-histories-at-9bd98eb0)
+passed the deletion comparison, both large imports and the active history.
 A [Linux launch comparison](../status.md#concurrent-linux-launch-and-restart-controls-after-9bd98eb0)
 exposed a collision in the standalone compatibility probe. Its fix
 and the isolated restart test are subsequent changes. Both x64
