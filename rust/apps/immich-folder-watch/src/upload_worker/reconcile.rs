@@ -3121,21 +3121,32 @@ mod planning_tests {
 
     #[test]
     fn a_peer_without_an_inventory_can_hold_only_live_matching_downloads() {
-        compare_peer_history(false);
+        compare_peer_history(PeerHistory::Unopened);
     }
 
     #[test]
     fn disconnected_upload_drive_still_blocks_only_matching_downloads() {
-        compare_peer_history(true);
+        compare_peer_history(PeerHistory::Disconnected);
     }
 
-    fn compare_peer_history(disconnected: bool) {
+    #[test]
+    fn first_mirror_inventory_respects_an_unopened_upload_peers_deletion() {
+        compare_peer_history(PeerHistory::MirrorFirst);
+    }
+
+    enum PeerHistory {
+        Unopened,
+        Disconnected,
+        MirrorFirst,
+    }
+
+    fn compare_peer_history(state: PeerHistory) {
         let fixture = super::super::tests::Fixture::new();
         let (mut worker, storage) = fixture.start_config(
             "immich: {serverApiUrl: 'https://synthetic.invalid/api', apiKey: synthetic-worker}
 watch:
   sources:
-    - {path: ../media, syncMode: sync, albumName: Summer, extensions: [jpg]}
+    - {path: ../media, syncMode: sync, extensions: [jpg]}
     - {path: ../media/holidays, syncMode: uploadAll, albumName: Winter, extensions: [jpg]}",
             1,
         );
@@ -3168,7 +3179,11 @@ watch:
                 .unwrap();
             committed(storage.handle().try_upsert_mapping(entry)).unwrap();
         }
-        if disconnected {
+        if matches!(state, PeerHistory::MirrorFirst) {
+            std::fs::create_dir_all(&peer.path).unwrap();
+            worker.sources[0].held_root().unwrap();
+            assert!(worker.sources[1].root.is_none());
+        } else if matches!(state, PeerHistory::Disconnected) {
             let path = peer.path.clone();
             std::fs::create_dir_all(&path).unwrap();
             worker.sources[1].held_root().unwrap();

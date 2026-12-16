@@ -2,6 +2,11 @@
 
 ## Local candidate verification from 2026-12-13 through 2026-12-16
 
+A [Windows path comparison](#windows-comparison-of-a-pending-deletion-before-the-first-upload-scan)
+identified a missed deletion guard on the first scan. Build and verify
+the correction on both x64 platforms. The [extended GNOME checks](#gnome-lifecycle-and-graphics-at-ebfbe9f5)
+passed on the preceding build.
+
 A [startup recovery fix](#album-marker-expiry-after-the-83b43f00-review)
 now protects older album removal markers against a substituted directory.
 The [738 Linux tests and 300 Windows observer tests](#offline-linux-suites-and-windows-observers-at-ebfbe9f5)
@@ -17809,6 +17814,60 @@ open for this revision.
 | --- | --- |
 | `consumer-97-01/summary.json` | `65c970ccc7668f03e952b04a9b29676414bd7433534c9ac47447ccef227a24de` |
 | `consumer-97-01/evidence.sha256` | `b5cbd7f778fe858c1e2c14748b590d13b4d7bf4c729031bc84afc6f47a147423` |
+
+### GNOME lifecycle and graphics at ebfbe9f5
+
+All 19 extended cases passed on the first attempt. They covered
+six graphics trials, three initial device checks, five lifecycle
+comparisons, album recovery, a manual scan, the ordinary editor,
+imported exclusions and a saved key. The trayless restore used
+Xwayland. The other cases used Wayland. In this repeat the album
+inbox registered a watch, the original watcher recovered and no
+failure notification repeated. The manual scan produced one warning
+and one completion. Two uploads passed the imported filter and four
+were excluded. All six file identities and three mappings remained.
+
+One ordinary and two busy tray restart comparisons passed. Each trial
+observed two starts and two stops before relaunch, then three of
+each and three saved mappings after Quit. Stop and Quit preceded the
+last upload response. All 259 evidence hashes matched.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `activation-97-01/editor-extended-01.sha256` | `c743e84f5e27fca83a742a49e07925965449d150da33c281bbbf17039e546d1f` |
+| `activation-97-01/tray-restart.sha256` | `2d9261ab27df558f6ec619551e105b71a530211e44303da403255ca9a6718ff5` |
+| `activation-97-01/evidence.sha256` | `0573b873fff15720cafb2aaaaed5be8b568536134eac66e9f149ef4b68e5ae6f` |
+
+### Windows comparison of a pending deletion before the first upload scan
+
+The [native ARM64 diagnostic](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49705527786)
+at `4ed46e54` kept a download named `replacement` in the plan after
+a simulated disconnect. The expected three unrelated downloads
+remained. This is separate from the successful experimental installer
+build. The Windows comparison is shared with x64.
+
+In that test only the upload folder had an open directory. In a manual
+scan the opposite order is possible. The library mirror already has its
+canonical Windows path while the upload-only peer still has the configured
+path. Windows canonicalization adds a verbatim prefix. The two spellings
+did not compare equal, so a deletion marked only by path could fail to
+block the same destination. A shared asset ID still blocked the download.
+
+The fix uses ordinary drive and UNC spelling for the comparison key
+after canonicalization. File access, directory handles, configured
+labels and stored keys are unchanged. The tests now cover the first
+mirror inventory before opening the peer, the original simulated
+disconnect and Windows drive and share names. All 91 library tests,
+54 worker tests, formatting and workspace Clippy passed on Linux.
+Windows execution and a new package set remain necessary. The local
+dependency build still reports an unused timer in hyper-util.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `root-key-fix-01/planning.log` | `a10467d85d5795117a222d6de31e9bb79893dbb5561b135b1f00d492ec211a94` |
+| `root-key-fix-01/lib.log` | `189f3cd09904ecd8252674b80b2947fdff341772165e2438d9c15142b6c48b47` |
+| `root-key-fix-01/worker.log` | `663792cecbee3da171b2bdfcf37094e702bbe10e5d2f3a513c1ffb957506f0cf` |
+| `root-key-fix-01/clippy.log` | `8b8465b3ed891e65b847ab888485113c18b939b6bc0e31264ec6946cc8f7a746` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

@@ -464,6 +464,7 @@ struct Source {
     #[cfg(windows)]
     text_profile: LegacyTextProfile,
     root: Option<Directory>,
+    // Cross-source comparison only. File operations use the admitted directory.
     root_path: PathBuf,
     baseline: bool,
     baseline_changes: Arc<BaselineChanges>,
@@ -615,6 +616,32 @@ pub struct UploadWorker {
     retries: u32,
     base_delay: Duration,
     cleanup_sweeps: bool,
+}
+
+/// Windows canonicalization adds a verbatim prefix. A peer can still have
+/// its ordinary configured spelling until its first inventory, including
+/// when a one-shot scan checks downloads before opening upload folders.
+#[cfg(windows)]
+fn comparison_root(path: PathBuf) -> PathBuf {
+    use std::{ffi::OsString, path::Prefix};
+
+    let mut parts = path.components();
+    let Some(Component::Prefix(prefix)) = parts.next() else {
+        return path;
+    };
+    let mut ordinary = match prefix.kind() {
+        Prefix::VerbatimDisk(letter) => OsString::from(format!("{}:", char::from(letter))),
+        Prefix::VerbatimUNC(server, share) => {
+            let mut unc = OsString::from(r"\\");
+            unc.push(server);
+            unc.push(r"\");
+            unc.push(share);
+            unc
+        }
+        _ => return path,
+    };
+    ordinary.push(parts.as_path());
+    ordinary.into()
 }
 
 fn supported_mapping(
@@ -1788,6 +1815,8 @@ impl Source {
                 ));
             }
             let spelling = std::fs::canonicalize(&self.path).unwrap_or_else(|_| self.path.clone());
+            #[cfg(windows)]
+            let spelling = comparison_root(spelling);
             self.root_path = self.path_key(&spelling);
             if !self.check_root(&current)? {
                 return Err(io::Error::other(

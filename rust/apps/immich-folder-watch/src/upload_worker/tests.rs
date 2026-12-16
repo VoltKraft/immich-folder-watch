@@ -278,6 +278,23 @@ pub(super) struct Fixture(PathBuf);
 
 mod expiry;
 
+#[cfg(windows)]
+#[test]
+fn ordinary_and_canonical_windows_roots_compare_across_inventory_order() {
+    for (ordinary, canonical) in [
+        (r"C:\", r"\\?\C:\"),
+        (r"C:\Kamera\Grün", r"\\?\C:\Kamera\Grün"),
+        (r"\\server\photos", r"\\?\UNC\server\photos"),
+        (r"\\server\photos\夏", r"\\?\UNC\server\photos\夏"),
+    ] {
+        let expected = Path::new(ordinary);
+        assert_eq!(super::comparison_root(canonical.into()), expected);
+        assert_eq!(super::comparison_root(ordinary.into()), expected);
+    }
+    let other = PathBuf::from(r"\\?\Volume{test}\photos");
+    assert_eq!(super::comparison_root(other.clone()), other);
+}
+
 impl Fixture {
     pub(super) fn new() -> Self {
         static SEQUENCE: AtomicU64 = AtomicU64::new(0);

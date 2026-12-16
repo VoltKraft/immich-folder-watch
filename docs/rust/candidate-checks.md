@@ -8,8 +8,10 @@ passed. The [Linux interruption tests](../status.md#linux-interruption-and-retry
 and [inventory and offline media checks](../status.md#source-inventories-and-offline-media-at-ebfbe9f5)
 passed. The [populated .NET return](../status.md#returning-320000-historical-mappings-to-net-at-ebfbe9f5)
 and [Job Notebook on GNOME](../status.md#job-notebook-on-gnome-at-ebfbe9f5)
-passed. Repeat the [interrupted Windows NTFS run](../status.md#first-windows-ntfs-run-at-ebfbe9f5)
-with the same inputs and a fresh guest.
+passed. The [extended GNOME checks](../status.md#gnome-lifecycle-and-graphics-at-ebfbe9f5)
+also passed. Repeat the [interrupted NTFS run](../status.md#first-windows-ntfs-run-at-ebfbe9f5).
+A [Windows path comparison](../status.md#windows-comparison-of-a-pending-deletion-before-the-first-upload-scan)
+requires a new build and a comparison with an unopened upload peer.
 
 The [four packages at `83b43f00`](candidate-artifacts.md#disconnected-windows-drives-at-83b43f00)
 passed the [build and archive checks](../status.md#four-private-packages-at-83b43f00).
