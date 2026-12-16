@@ -4,7 +4,10 @@
 
 A [startup recovery fix](#album-marker-expiry-after-the-83b43f00-review)
 now protects older album removal markers against a substituted directory.
-Build fresh packages and repeat both native x64 checks. The [additional
+The [738 Linux tests and 300 Windows observer tests](#offline-linux-suites-and-windows-observers-at-ebfbe9f5)
+passed for `ebfbe9f5`. Repeat both native x64 checks with the new packages.
+The [service migration and 106 worker comparisons](#service-migration-and-106-worker-comparisons-at-83b43f00)
+and [additional
 GNOME and changed donor cases](#further-gnome-and-import-checks-at-83b43f00)
 passed on the preceding build.
 
@@ -17417,6 +17420,65 @@ no evidence. Repeat the package checks on the successor build.
 | `expiry-fix-05/libtest.log` | `bda982b86a5a893e15ff94fcde86948f663d478018df01cb5c9722fd6bec0400` |
 | `expiry-fix-05/workertest.log` | `3ac1a39ca652e8a021efd7e529e1dd253d50dd4125349addd868a6a04769bc3c` |
 | `expiry-fix-05/clippy.log` | `6b7e3a67219c3d7a55a146a505b49d9078349cd1bfc7ac39d1772d059215b63a` |
+
+### Service migration and 106 worker comparisons at 83b43f00
+
+The [portable service migration](../tools/rust-qa/windows-local/desktop-connection/README.md)
+passed on a new local Windows Server 2025 x64 guest with 3,072 MiB.
+Both reads of the pinned installation ISO agreed. The Btrfs counters
+were unchanged. The observer started after removal of the preparation
+disc under the standard NTFS account. The run covered the old 1.6.3
+service, profile selection, permission refusals and login repair.
+The console and RDP workers alternated ownership of the imported profile
+under the same account. Each competing start exited 1. Both files gave
+Windows error 33 before and after each refusal, then became available
+after a normal stop. The independent upload-new replacement check passed.
+
+The private Immich 3.4.2 server recorded one successful upload of a
+378-byte synthetic PNG. The original, asset ID and one-member album
+matched after restart. The independent host check accepted the native
+result. Normal shutdown, removal of the encrypted guest disk and private
+scratch data and destruction of the key completed in 1,304.4 seconds.
+
+The 22 longer Linux comparisons passed without repeats, including both
+120-second HTTP deadlines. A local receipt check expected nice 15. It
+was corrected to the observed 19. The 21 starts alongside QEMU count as
+functional checks. The aggregate list covers all 106 planned cases with
+the five separate-UID results for photo 257. All 106 hashes matched.
+These are results for `83b43f00`. The [expiry fix](#album-marker-expiry-after-the-83b43f00-review)
+requires a fresh package run.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-service-01/inputs.json` | `5188e6406d7ba02180fe2c533d0e1567d0956637aceffaf6f058bf0a7b4680ff` |
+| `win-service-01/installation.json` | `5623412f858540f2213bba1ddc355a91f63de80a9ffbfb813253032324ee561a` |
+| `win-service-01/native-com1-result.json` | `c9368a1908ffd4174052a20096162185097c7e4715a1961f61a46abc288688a6` |
+| `win-service-01/native-ntfs-upload-new.json` | `de67d796b54bd159b859443f456cd8b4dff965b110a2b8b58ed572c15af4edd9` |
+| `win-service-01/immich/attempt-1/server.json` | `966acd58ba24708c7e7fdf9da3ec3474ea658581d4746006ba15de193bdabd73` |
+| `worker-long-01/summary.json` | `2979cf6aa777954767984baf5622142da5faf3f01e2f4e15700b8680b758b5ee` |
+| `worker-long-01/evidence.sha256` | `941d67fc2607ccd1a76df327f5f4b9a64335a91a169ae943b3da43c7638dd5d6` |
+| `all-worker-106.sha256` | `8a93542c9131d04f72ab3a6dcee718362d1b32f874d76d0e2e8e86ffe8cca5bf` |
+
+### Offline Linux suites and Windows observers at ebfbe9f5
+
+At `ebfbe9f5d7c3e378711365d47216f0a448ed8cdc`, formatting, Clippy and all 738 Linux
+tests passed. The count includes 327 library tests, 206 application
+tests, four separate TLS cases, 117 desktop tests, eight Job Notebook
+tests and one bind mount. The desktop account still returned error 28
+when asked to register a watch. The remaining 46 filesystem and 29
+handle tests passed under UID 65532. The comparison with `83b43f00`
+found two additional expiry tests, two Flatpak helper tests and one
+relocated test.
+
+The local `checks/rust-suites/summary.json` SHA-256 is
+`1215dc4a783f7289551351329fc08506075bd72369225b4f7842e5ff2a0a8a11`.
+All entries in `rust-suites/evidence.sha256` matched. The list itself
+hashed to `626431c40b047e007e47bb42f6b7b34ac5fac76fc43c7de4c5f41a9f2138739f`.
+
+The local Windows observer selection now includes this revision for
+the NTFS and guided import checks. In `checks/qa-drive-tests-01` the
+197 desktop connection, 87 handover and 16 power interruption host
+tests passed. Windows x64 execution remains a separate requirement.
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

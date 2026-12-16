@@ -138,7 +138,8 @@ class ChangedDonor(unittest.TestCase):
                              '2d37d9187c717f32d2100b5fd269165bedfc8515',
                              '58d546665ad7dd1b74c445563b025ea3dc1974db',
                              'f6ca516cc64acf0c6591f03946548c9c3cc12851',
-                             '83b43f00850439d494ff33454609e686cacbaa27'):
+                             '83b43f00850439d494ff33454609e686cacbaa27',
+                             'ebfbe9f5d7c3e378711365d47216f0a448ed8cdc'):
                 with self.subTest(revision=revision):
                     seen.clear()
                     phases.clear()
@@ -223,6 +224,9 @@ class ChangedDonor(unittest.TestCase):
 
     def test_login_confirmation_candidate_checks_both_login_histories(self):
         self.check_first_change('f6ca516cc64acf0c6591f03946548c9c3cc12851', check_login=True)
+
+    def test_album_recovery_candidate_checks_both_login_histories(self):
+        self.check_first_change('ebfbe9f5d7c3e378711365d47216f0a448ed8cdc', check_login=True)
 
     def test_detached_drive_candidate_checks_both_login_histories(self):
         self.check_first_change('83b43f00850439d494ff33454609e686cacbaa27', check_login=True)

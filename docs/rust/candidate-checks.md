@@ -9,8 +9,12 @@ The [734 Linux tests](../status.md#linux-test-suites-at-83b43f00),
 and the [runtime review](../status.md#independent-runtime-review-at-83b43f00)
 passed. The [Windows drive comparison](../status.md#windows-drive-recovery-at-83b43f00)
 and [hosted reconstructions](../status.md#hosted-reconstructions-at-83b43f00)
-passed. Continue the service migration and private server checks on
-the local Windows x64 guest.
+passed. The [service migration and 106 worker comparisons](../status.md#service-migration-and-106-worker-comparisons-at-83b43f00)
+also passed.
+
+The [Linux suites and Windows observer tests](../status.md#offline-linux-suites-and-windows-observers-at-ebfbe9f5)
+passed for the [startup recovery fix](../status.md#album-marker-expiry-after-the-83b43f00-review).
+Continue native x64 checks with the new packages at `ebfbe9f5`.
 
 Keep [the four packages at `f6ca516c`](candidate-artifacts.md#login-checkbox-confirmation-at-f6ca516c) as controls.
 The [Linux test suites](../status.md#offline-linux-test-suites-at-f6ca516c)
