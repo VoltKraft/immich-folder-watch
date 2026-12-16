@@ -40,7 +40,12 @@ DRIVE_REVISION = "83b43f00850439d494ff33454609e686cacbaa27"
 REMOVAL_REVISION = "ebfbe9f5d7c3e378711365d47216f0a448ed8cdc"
 PEER_REVISION = "9bd98eb0b94a4d401a4d246d66b240247d0b6395"
 TRAY_REVISION = "3c272064d2a18d5d96035da5ce9e27a22b87c46b"
+RENDER_REVISION = "eb9e9adba31ff29759aae2d7de31d744235dcedb"
 PACKAGES = {
+    RENDER_REVISION: (
+        "b74248c3550fde93495b2f869e1a281279855bfe68538c7275237465e8dce956",
+        "786bf3aa3e51e227794e4310d49fed4b24869d0da6ad7f21b21e30816d71feb3",
+    ),
     TRAY_REVISION: (
         "ab0b803642ecd09863986cc2b8e782e6ea7baf34f71a976b8b974b600ebbd0dd",
         "c986b9c5be19860a5c799966e1b8216ef3b8a8ef95b108f18c4928e2251c125e",
@@ -89,7 +94,7 @@ prototype/first_profile_start.py prototype/gnome_named_mirror.py""".split()
 def driver_revision(revision):
     require(revision in PACKAGES, "Select a reviewed x64 menu package")
     matched = (PORTAL_REVISION, CREDITS_REVISION, RETRY_REVISION, CONFIRM_REVISION,
-               DRIVE_REVISION, REMOVAL_REVISION, PEER_REVISION, TRAY_REVISION)
+               DRIVE_REVISION, REMOVAL_REVISION, PEER_REVISION, TRAY_REVISION, RENDER_REVISION)
     return revision if revision in matched else REVISION
 
 
@@ -99,7 +104,7 @@ def source(name, revision=REVISION):
 
 def checks(revision):
     require(revision in PACKAGES, "Select a reviewed x64 menu package")
-    if revision in (DRIVE_REVISION, REMOVAL_REVISION, PEER_REVISION, TRAY_REVISION):
+    if revision in (DRIVE_REVISION, REMOVAL_REVISION, PEER_REVISION, TRAY_REVISION, RENDER_REVISION):
         collection = "local-1216"
     elif revision in (PORTAL_REVISION, CREDITS_REVISION, RETRY_REVISION, CONFIRM_REVISION):
         collection = "local-1215"

@@ -1,5 +1,24 @@
 # Private Rust candidate artifacts
 
+## Windows scan rendering at `eb9e9adb`
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49760589178)
+and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49760597438)
+passed at `eb9e9adba31ff29759aae2d7de31d744235dcedb`. All [20 original archives](candidate-eb9e9adb.sha256)
+matched the Actions digests and passed decompression. Both MSI receipts
+match their original portable packages and repeated builds. Both Flatpak
+receipts match their portable binaries. The [Windows x64 VM inputs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49760572271)
+are separate. Retain the [prior packages](#windows-tray-activation-at-3c272064)
+for the installation and performance comparisons.
+
+| Private artifact | SHA-256 |
+| --- | --- |
+| Windows x64 portable ZIP | `36c21423f1a3c0954db4a17c40023a191089ac365131ed0ba38ca7e8a8c679eb` |
+| Windows x64 MSI 0.2.2322 | `a6aa7aca26c96ce85d5ea6f810c44ffc1050df65794b9abb5dcbf273d322369b` |
+| Windows ARM64 MSI 0.2.2322 (experimental) | `befae89215b68872df50fe727a6e928055c6fab7679b47621e7b64723be4005a` |
+| Linux x64 Flatpak | `e4325ce8890c39c2f19e44c6af7766419680b435ad4cd81b96ab46762e87951c` |
+| Linux ARM64 Flatpak (experimental) | `a8466f0e7205c1f6a7f3368ef65df555ea21416b48fb9bda532fb5b36f9aa384` |
+
 ## Windows tray activation at `3c272064`
 
 The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49740849936)

@@ -523,7 +523,11 @@ class Login(unittest.TestCase):
         tray_path, tray = sources.package(sources.TRAY_REVISION)
         self.assertEqual(tray["commit"], "9f22981a17b10b24e872d3b845f2b0a46d7f25642f726d950542894c48e1d275")
         self.assertEqual(tray_path.parent.parent.name, "local-1216")
+        render_path, render = sources.package(sources.RENDER_REVISION)
+        self.assertEqual(render["commit"], "3e770629c2c3bf2793ba815b9db9d08605f3896715ef35fbe14128ee5dba9f6a")
+        self.assertEqual(render_path.parent.parent.name, "local-1216")
         for key in ("sha256", "receiptSha256", "commit", "images"):
+            self.assertNotEqual(render[key], tray[key])
             self.assertNotEqual(tray[key], peer[key])
             self.assertNotEqual(peer[key], removal[key])
             self.assertNotEqual(removal[key], drive[key])
@@ -533,6 +537,8 @@ class Login(unittest.TestCase):
             self.assertNotEqual(credits[key], portal[key])
             self.assertNotEqual(old[key], new[key])
         for revision, original, other, other_path in (
+                (sources.RENDER_REVISION,render,tray,tray_path),
+                (sources.TRAY_REVISION,tray,render,render_path),
                 (sources.TRAY_REVISION,tray,peer,peer_path),
                 (sources.PEER_REVISION,peer,tray,tray_path),
                 (sources.PEER_REVISION,peer,removal,removal_path),

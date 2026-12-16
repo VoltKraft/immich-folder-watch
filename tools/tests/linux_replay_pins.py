@@ -4,7 +4,7 @@ from typing import NamedTuple
 
 CONTROL = 'cf96c667483b4b6d4bffa360eac7872e8fbd4976'
 CANDIDATE = '182d21a443d1ee9abe0ae5043bfc22d1c87e9c1d'
-ARCHIVED = '3c272064d2a18d5d96035da5ce9e27a22b87c46b'
+ARCHIVED = 'eb9e9adba31ff29759aae2d7de31d744235dcedb'
 ARCHIVE = 'portable/immich-folder-watch-linux-x64.tar.gz'
 RECEIPT = 'flatpak/build.json'
 BUNDLE = 'flatpak/immich-folder-watch.flatpak'
@@ -19,6 +19,9 @@ class ArchiveInput(NamedTuple):
 
 # Add the source archive and its three measured outputs before moving a workflow selector.
 INPUTS = {
+    'eb9e9adba31ff29759aae2d7de31d744235dcedb': ArchiveInput(
+        49760597438, 16982136005, 'candidate-eb9e9adb.sha256',
+        '5ee22144e344ef0983fd78f377fd4012454094ef058ee0ebe77d860e780274c1'),
     '3c272064d2a18d5d96035da5ce9e27a22b87c46b': ArchiveInput(
         49740854475, 16972582361, 'candidate-3c272064.sha256',
         '1709ec9137f67cf946bcf41638b04856c2ec8808e0370b8dba5b25efdaf3d0fc'),
@@ -199,6 +202,10 @@ INPUTS = {
 }
 
 OUTPUTS = {
+    'eb9e9adba31ff29759aae2d7de31d744235dcedb': (
+        '50ed06d082f3acb6d0bf3cfd053bf521c2ae998820e9a24d86537953c75503ab',
+        '786bf3aa3e51e227794e4310d49fed4b24869d0da6ad7f21b21e30816d71feb3',
+        'e4325ce8890c39c2f19e44c6af7766419680b435ad4cd81b96ab46762e87951c'),
     '3c272064d2a18d5d96035da5ce9e27a22b87c46b': (
         'c00c531f366472b44e5d8c8f329f259f725a869740012fb5c2aaea429f5ac3fb',
         'c986b9c5be19860a5c799966e1b8216ef3b8a8ef95b108f18c4928e2251c125e',

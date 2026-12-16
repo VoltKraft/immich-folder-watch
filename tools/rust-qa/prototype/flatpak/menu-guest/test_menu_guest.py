@@ -47,6 +47,7 @@ class LiveMenu(unittest.TestCase):
     def test_portal_bundle_uses_the_matching_installed_observer(self):
         for revision, expected in (
                 (run.PORTAL_REVISION, "a4375f1f4d18ccc78aab7f8e096b4e567c50a1e1622884e1b216dd05fd230eaa"),
+                (run.RENDER_REVISION, "e4325ce8890c39c2f19e44c6af7766419680b435ad4cd81b96ab46762e87951c"),
                 (run.TRAY_REVISION, "8458d5d47e6f345242fbc1e377b34c680a2e87087c1285851508db18080505d0"),
                 (run.PEER_REVISION, "24f6d5a4c03853f062f60832bec6ccfdf9fc4247ddb6b815320109e5af9adb7c"),
                 (run.REMOVAL_REVISION, "e90cba96724be58cd90186e1a5889c81e3027bb66f15bfefb11320c2185ad353"),
@@ -58,7 +59,7 @@ class LiveMenu(unittest.TestCase):
                 self.check_installed_observer(revision, expected)
 
     def check_installed_observer(self, revision, expected):
-        latest = (run.DRIVE_REVISION, run.REMOVAL_REVISION, run.PEER_REVISION, run.TRAY_REVISION)
+        latest = (run.DRIVE_REVISION, run.REMOVAL_REVISION, run.PEER_REVISION, run.TRAY_REVISION, run.RENDER_REVISION)
         self.assertEqual(run.checks(revision).parent.name, "local-1216" if revision in latest else "local-1215")
         self.assertEqual(run.driver_revision(revision), revision)
         self.assertEqual(run.driver_revision(CANDIDATE), media.REVISION)

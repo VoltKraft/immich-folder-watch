@@ -2,14 +2,19 @@
 
 ## Local candidate verification from 2026-12-13 through 2026-12-16
 
+The [four packages at `eb9e9adb`](#windows-scan-rendering-packages-at-eb9e9adb),
+[748 Rust tests](#isolated-rust-and-windows-observer-tests-at-eb9e9adb)
+and [GNOME menu checks](#flatpak-menu-refresh-at-eb9e9adb) passed.
+Repeat the Windows performance comparison in the local x64 guest.
+Both native x64 reviews, Linux CodeQL and license conclusions remain open.
+
 The [four builds at `3c272064`](#windows-tray-activation-packages-at-3c272064)
 and [745 Rust tests](#isolated-rust-and-windows-observer-tests-at-3c272064)
 passed. The [GNOME grid and reconstruction checks](#gnome-grid-and-package-reconstruction-at-3c272064)
 passed. The [first complete Windows measurement](#first-complete-windows-comparison-at-3c272064)
 passed ten limits and exceeded the idle reopen limit by 1.407 ms. The
 [idle-host repeat](#windows-scan-latency-at-3c272064) exceeded both scan
-limits. Rebuild the revised Windows editor and repeat the comparison.
-Both native x64 reviews, Linux CodeQL and license conclusions remain open.
+limits. The following build changes the Windows editor and watcher priority.
 
 The [four private packages at `9bd98eb0`](#private-candidate-packages-and-import-checks-at-9bd98eb0)
 passed the archive checks. Linux passed the 320,000-row return,
@@ -18582,6 +18587,74 @@ comparison and check the new packages on both x64 desktops.
 | `graphics-100/linux-tests.log` | `e23d7b7ea8f8a2a19619810b40af81b4ce571cff12c73497714253751a0edd06` |
 | `graphics-100/linux-clippy.log` | `eb0842d0a9a8b83c2bfa45d3a45732467fe42f7b0589244a20cd56a31034e2d3` |
 | `graphics-100/windows-clippy.log` | `9f1bd73a1a86aaeda3317a29a55d84b268c1bec2057c069d434fd7967c0fa7e6` |
+
+### Isolated Rust and Windows observer tests at eb9e9adb
+
+The isolated Linux run verified 545 source and test files from
+`eb9e9adba31ff29759aae2d7de31d744235dcedb`, the toolchain and the 181
+workspace and 385 GUI inputs. All 748 unique tests passed, including
+327 library, 46 filesystem, 29 handle, 213 worker, four TLS, 120 desktop,
+eight Job Notebook and one bind mount case. The three additions since
+[the preceding run](#isolated-rust-and-windows-observer-tests-at-3c272064)
+cover two Flatpak helper cases and the DX12 editor configuration on both
+initial creation and CPU retry. Native DX12 behavior requires the guest.
+The separate host account run also passed all 75 filesystem and handle
+tests with inotify available. Formatting and Clippy passed. Warnings in
+the external hyper-util and egui sources remain separate.
+
+The updated observer lists include this revision for both login histories
+and overlapping folders. All 199 Windows desktop driver, 90 handover and
+16 power interruption host tests passed in isolated environments. The same 305 passed again
+with the 0.2.2319 to 0.2.2322 MSI pair pinned.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `rust-suites/evidence.sha256` | `60342ce753781504734e07182b8d243d9704f92dbd2a8d167c1f0d4515036bfa` |
+| `qa-drive-tests-01/desktop-connection.log` | `b11f7fd36f8b63a103e0c71a153aa70e035972fd18fc0fba1508702d1cf23e9a` |
+| `qa-drive-tests-01/windows.log` | `cc4dbc080e651cbdd7912a22ff176c405434289166c086b91eb9fd2773a606ab` |
+| `qa-drive-tests-01/powercut.log` | `3c280c5a0b96bfc613f92a9ece2d25db6d94e84556927da292f344e7d2fb8c69` |
+
+### Windows scan rendering packages at eb9e9adb
+
+All [four private packages](rust/candidate-artifacts.md#windows-scan-rendering-at-eb9e9adb)
+passed at `eb9e9adba31ff29759aae2d7de31d744235dcedb`. Both MSI packages
+carry version 0.2.2322. Both ARM64 builds meet their experimental build
+requirement. All 20 original archives matched the Actions digests and
+decompressed successfully. The separate [Windows VM workspace](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49760572271)
+has SHA-256 `01b10e106799ebda2012e5938ee69fd87407148eb91a58b005cdef7f7d83005e`.
+The local `verified.json` digest is
+`8cca7aa30b81cdf29c75c56bd4ec23112154252bc29df6b0450b0559fae413f2`.
+
+The replay checks passed 13 Linux tests, nine Windows link tests and
+12 performance helper tests. The workflow tests skipped four cases
+without PowerShell and passed all 28 with the verified PowerShell
+distribution. The [Linux build](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49760597438)
+also passed both hosted GNOME trials. The [Rust CodeQL run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49760584023)
+failed. The local Windows performance comparison and both native
+reviews remain open.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `archives.sha256` | `99cdb36713a1169e0f313c9157a0f4661b59accaebc7773275561536972a39c4` |
+| `package-sha256.json` | `b7d84b48716742923c508789e91dfe8fa7cc8ccc961487222b84037901cf40d4` |
+| `replay-tests-01/workflow-pwsh.log` | `78526e7e7f3be23fff5811b68acf4c15e18df9eeb76b97146f108a82870aac60` |
+
+### Flatpak menu refresh at eb9e9adb
+
+The live GNOME Shell 51.2 session detected the installed grid item and
+its removal without restarting the shell. A separate fresh-shell test
+also passed. In both profiles there was one successful `menu.png` upload,
+no duplicate after repair and a retained profile after uninstall.
+Both OSTree reimports matched. The revised package checks passed 51 Rust
+and 95 Python cases. The external hyper-util warning remains.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `flatpak-menu-repair-01/inputs.json` | `b74248c3550fde93495b2f869e1a281279855bfe68538c7275237465e8dce956` |
+| `flatpak-menu-repair-01/result.json` | `8e17868a2316681a12c426579587be86d46647909a5f6db01c06bca151c1f301` |
+| `flatpak-menu-cold-01/inputs.json` | `b229f51442823e2c6d3731e9bb2276bec2e4615a52915a89748eee611485d28a` |
+| `flatpak-menu-cold-01/result.json` | `b00466b69f044ebaf81b1aa8eab7d5c5dcb3e8053f16a557ea3de6de298358cf` |
+| `helper-pins-01/evidence.sha256` | `440e84af7d989b12d75f4d6f6b46c1e7cdd9e87f38fd976977e9a282569a4caa` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

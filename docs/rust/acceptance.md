@@ -19,8 +19,8 @@ establish that the Rust release package built successfully.
 
 | Experimental target | Required build | Rust release evidence |
 | --- | --- | --- |
-| Windows ARM64 | ARM64 MSI | [Private build](candidate-artifacts.md#windows-tray-activation-at-3c272064) passed at `3c272064` |
-| Linux ARM64 | aarch64 Flatpak | [Private build](candidate-artifacts.md#windows-tray-activation-at-3c272064) passed at `3c272064` |
+| Windows ARM64 | ARM64 MSI | [Private build](candidate-artifacts.md#windows-scan-rendering-at-eb9e9adb) passed at `eb9e9adb` |
+| Linux ARM64 | aarch64 Flatpak | [Private build](candidate-artifacts.md#windows-scan-rendering-at-eb9e9adb) passed at `eb9e9adb` |
 
 Keep ARM64 test failures, unavailable environments and untested behavior
 visible as diagnostics. They do not block release on their own. Never
@@ -30,14 +30,19 @@ remain available for follow-up.
 
 ## Candidate build evidence
 
+The [four packages at `eb9e9adb`](../status.md#windows-scan-rendering-packages-at-eb9e9adb),
+[748 Rust tests](../status.md#isolated-rust-and-windows-observer-tests-at-eb9e9adb)
+and [GNOME menu checks](../status.md#flatpak-menu-refresh-at-eb9e9adb) passed.
+Repeat the Windows performance comparison in the local x64 guest.
+Both native x64 reviews, Linux CodeQL and license conclusions remain open.
+
 The [four builds at `3c272064`](../status.md#windows-tray-activation-packages-at-3c272064)
 and [745 Rust tests](../status.md#isolated-rust-and-windows-observer-tests-at-3c272064)
 passed. The [GNOME grid and reconstruction checks](../status.md#gnome-grid-and-package-reconstruction-at-3c272064)
 passed. The [first complete Windows measurement](../status.md#first-complete-windows-comparison-at-3c272064)
 passed ten limits and exceeded the idle reopen limit by 1.407 ms. The
 [idle-host repeat](../status.md#windows-scan-latency-at-3c272064) exceeded both scan
-limits. Rebuild the revised Windows editor and repeat the comparison.
-Both native x64 reviews, Linux CodeQL and license conclusions remain open.
+limits. The following build changes the Windows editor and watcher priority.
 
 The [four packages at `9bd98eb0`](candidate-artifacts.md#windows-deletion-paths-at-9bd98eb0)
 and the [Linux return and interruption tests](../status.md#private-candidate-packages-and-import-checks-at-9bd98eb0)
