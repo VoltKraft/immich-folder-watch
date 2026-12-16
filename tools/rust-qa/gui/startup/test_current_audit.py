@@ -5,10 +5,15 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from full_audit import BASE, LOCAL, UPDATED, UPDATED_YAML, verify_yaml_update
-from gui.startup.audit_profile import StartupAudit
+from gui.startup.audit_profile import CANONICAL_LINUX_SOCKET, ROOT, StartupAudit, source_profile
 
 
 class CurrentSourceTests(unittest.TestCase):
+    def test_linux_launch_endpoint_matches_the_current_source_pin(self):
+        source = ROOT / "rust/apps/immich-folder-watch/src/linux_legacy.rs"
+        self.assertEqual(source.resolve(), source)
+        self.assertEqual(source_profile.sha(source), CANONICAL_LINUX_SOCKET)
+
     def test_linux_changes_only_the_reviewed_first_party_witness(self):
         _, manifest, sources = LOCAL["ifw-yaml-assessment"]
         old = {"target": "aarch64-unknown-linux-gnu", "packages": [{"name": "ifw-yaml-assessment",

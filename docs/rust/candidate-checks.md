@@ -3,7 +3,8 @@
 The [four packages at `9bd98eb0`](candidate-artifacts.md#windows-deletion-paths-at-9bd98eb0)
 and the [Linux return and interruption tests](../status.md#private-candidate-packages-and-import-checks-at-9bd98eb0)
 passed. The [Linux test suites, NTFS preparations and Flatpak controls](../status.md#linux-suites-and-ntfs-test-preparation-at-9bd98eb0)
-passed. A [Linux launch comparison](../status.md#concurrent-linux-launch-and-restart-controls-after-9bd98eb0)
+passed. The [independent runtime review and Linux reconstruction](../status.md#independent-runtime-review-at-9bd98eb0)
+also passed. A [Linux launch comparison](../status.md#concurrent-linux-launch-and-restart-controls-after-9bd98eb0)
 exposed a collision in the standalone compatibility probe. Its fix
 and the isolated restart test are subsequent changes. Both x64
 platforms still need native acceptance. Linux CodeQL remains open.

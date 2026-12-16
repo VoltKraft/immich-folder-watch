@@ -6,7 +6,8 @@ The [four private packages at `9bd98eb0`](#private-candidate-packages-and-import
 passed the archive checks. Linux passed the 320,000-row return,
 20 interruption cases, four lock comparisons and the
 [741-test suite and Flatpak controls](#linux-suites-and-ntfs-test-preparation-at-9bd98eb0).
-The [Linux launch and restart controls](#concurrent-linux-launch-and-restart-controls-after-9bd98eb0)
+The [independent runtime review, 19 Flatpak cases and hosted Linux reconstructions](#independent-runtime-review-at-9bd98eb0)
+passed. The [Linux launch and restart controls](#concurrent-linux-launch-and-restart-controls-after-9bd98eb0)
 were corrected after the package build. Complete the native x64 checks,
 including the [Windows path comparison](#windows-comparison-of-a-pending-deletion-before-the-first-upload-scan).
 The [extended GNOME checks](#gnome-lifecycle-and-graphics-at-ebfbe9f5)
@@ -18021,6 +18022,66 @@ revision. The packaged worker's locking and shutdown code is unchanged.
 | File in `checks/` | SHA-256 |
 | --- | --- |
 | `legacy-claim-01/evidence.sha256` | `e53f6008346c3b36d3404dced679bf3f83b6fa0270582cb8bced29a0e818760e` |
+
+### Independent runtime review at 9bd98eb0
+
+The independent review passed RI-AC02. Ten archives, six PE programs
+with no CLR header, four Linux executables, eight compiler lists and
+two lockfiles matched. Native dependencies and the Cargo summaries
+agreed with `ebfbe9f5`. Both Windows architectures require the
+Microsoft VC runtime. Each MSI contains twelve files. Each Flatpak
+contains two executables and targets Freedesktop 26.08. An independent
+repeat produced the same report digest.
+
+All 69 inventory entries verified. The comparisons covered six SPDX
+documents, five fonts per desktop, the original source excerpts and
+all eight compiler roles. The 39 duplicate warnings and 222 parent
+edges remain visible. The 271 open Cargo conclusions still need
+review. The hosted [Linux archive reconstruction](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49714509582)
+and [native object comparison](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49714509597)
+passed for the pinned package.
+
+The Job Notebook graphs for Windows and Linux matched the preceding
+review's 162 and 256 packages respectively. Both consumers use the
+four generic libraries without an Immich dependency. The independent
+review confirmed the source hashes, lockfile, separate profiles and
+activation names. All 348 local evidence files verified. Three GNOME
+runs included five hidden jobs and twelve screenshot hashes. The
+product retained its own watcher after the consumer quit in both
+parallel runs. The 19 additional desktop cases and three tray restart
+trials passed. They include two device losses, a completed and a
+cancelled import, and the trayless X11 comparison. Repeat the Windows
+consumer before extending RI-AC07.
+
+The installed Flatpak passed 19 cases including trash rollback. One
+folder repair initially stopped before application startup. The
+private launch bus had created its socket but refused the first
+connection. The fixture now waits for a successful connection within
+the same five seconds. A bound socket without a listener triggered a
+retry, a missing address still failed and a separate private bus
+connected. Both further folder repairs passed.
+
+The [Ubuntu GUI job](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49714509693)
+and three other workflows stopped because the GUI assessment retained
+the former Linux endpoint source hash after the concurrency correction.
+The reviewed source is now pinned by SHA-256. The six audit tests
+and construction of the four canonical source profiles passed
+locally. These checks cover source selection. The hosted GUI runs
+must be repeated.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `runtime-review-01/compare.py` | `67e6c460cec2c357aa084a5660adadc7069e06be710609707ce727b1ed67a7bb` |
+| `runtime-review-01/compare.json` | `e5ed6736e84b093c3a1af22ca7890dd2a1997f1af15bd09def55853f54df4fee` |
+| `offline-inventory-01/evidence.sha256` | `5e17ad47a11bc254d24cc3ab66b47c83d695f5d6060d9a12d4a720eb2dc2a5cf` |
+| `activation-98-01/evidence.sha256` | `4b66d4fb434a6023b4732f72a5e5a683b34226c6211633a1ed426a303f4397b4` |
+| `consumer-98-01/evidence.sha256` | `9eda1f2eb388e4fb034cf8bca072dd3152ad666035ef874c0867f3c7cc061d99` |
+| `flatpak-19.sha256` | `7cd7d297f2cba3a400c3812ee0fcc1173c106edac009f743247275cc744840c4` |
+| `flatpak-repair-2.sha256` | `24b5194fa2dd1dafceabfb48bc47dcfc3ba902660df2cc9d0d73b7d026707903` |
+| `flatpak-repair-01/result.json` | `8ec50372ef073c16c7a5dc4292ecfaf625f89f512117db85969083d834d61370` |
+| `launch-bus-02/check.log` | `b66a31be35b7e9712f5628d67f2c30289f32b0b28b082eb604d8977285f5f73a` |
+| `legacy-claim-01/gui-source-review.log` | `bf91ee69bc91038f83de147cb783bf7708f378f90462105919eaece3102355c1` |
+| `legacy-claim-01/gui-source-test.log` | `4ea24c60faf212dbe46ddf8b7ba8670e4693db8101e5a13724bab2b1fa343599` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

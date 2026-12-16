@@ -19,8 +19,8 @@ establish that the Rust release package built successfully.
 
 | Experimental target | Required build | Rust release evidence |
 | --- | --- | --- |
-| Windows ARM64 | ARM64 MSI | [Private build](candidate-artifacts.md#disconnected-windows-drives-at-83b43f00) passed at `83b43f00` |
-| Linux ARM64 | aarch64 Flatpak | [Private build](candidate-artifacts.md#disconnected-windows-drives-at-83b43f00) passed at `83b43f00` |
+| Windows ARM64 | ARM64 MSI | [Private build](candidate-artifacts.md#windows-deletion-paths-at-9bd98eb0) passed at `9bd98eb0` |
+| Linux ARM64 | aarch64 Flatpak | [Private build](candidate-artifacts.md#windows-deletion-paths-at-9bd98eb0) passed at `9bd98eb0` |
 
 Keep ARM64 test failures, unavailable environments and untested behavior
 visible as diagnostics. They do not block release on their own. Never
@@ -33,7 +33,8 @@ remain available for follow-up.
 The [four packages at `9bd98eb0`](candidate-artifacts.md#windows-deletion-paths-at-9bd98eb0)
 and the [Linux return and interruption tests](../status.md#private-candidate-packages-and-import-checks-at-9bd98eb0)
 passed. The [Linux test suites, NTFS preparations and Flatpak controls](../status.md#linux-suites-and-ntfs-test-preparation-at-9bd98eb0)
-passed. A [Linux launch comparison](../status.md#concurrent-linux-launch-and-restart-controls-after-9bd98eb0)
+passed. The [independent runtime review and Linux reconstruction](../status.md#independent-runtime-review-at-9bd98eb0)
+also passed. A [Linux launch comparison](../status.md#concurrent-linux-launch-and-restart-controls-after-9bd98eb0)
 exposed a collision in the standalone compatibility probe. Its fix
 and the isolated restart test are subsequent changes. Both x64
 platforms still need native acceptance. Linux CodeQL remains open.
@@ -6432,7 +6433,7 @@ file reads. [Ubuntu desktop evidence](rw02-native-gui.md#ubuntu-native-results-a
 | Criteria | Current result | Evidence needed for completion |
 | --- | --- | --- |
 | RI-AC01 / PAR-01…10 | Open | Complete package and feature matrix with actual Rust results |
-| RI-AC02 | Passed at `ebfbe9f5` | [Four private builds](candidate-artifacts.md#album-recovery-on-a-replaced-drive-at-ebfbe9f5) and [independent runtime review](../status.md#independent-runtime-review-at-ebfbe9f5) passed. Native dependencies and the portable Windows runtime prerequisite are recorded. |
+| RI-AC02 | Passed at `9bd98eb0` | [Four private builds](candidate-artifacts.md#windows-deletion-paths-at-9bd98eb0) and [independent runtime review](../status.md#independent-runtime-review-at-9bd98eb0) passed. Native dependencies and the portable Windows runtime prerequisite are recorded. |
 | RI-AC03 | Open | [Exact-row updates on copies of three C# writer profiles](rw02-legacy.md#updating-a-known-row-on-finalized-copies), WAL/crash and native full-volume results. [New Rust insertions](rw02-legacy.md#c-readback-of-newly-inserted-rust-rows) showed a lookup mismatch across casing profiles on Linux x64. The [first C# writes after rollback](rw02-legacy.md#first-c-upsert-after-rollback) produced eight duplicate entries across four synthetic copies. A [three-profile insertion check](rw02-legacy.md#inserting-a-new-row-across-three-qualified-rollback-profiles) then preserved 24 new rows through 144 C# upserts without duplicates. [Detached YAML readback](rw02-yaml.md#reading-the-original-yaml-file-bytes) covers BOM selection and malformed data. On all four targets the [shipping worker resumed from a Rust backup](rw01-storage-contract.md#four-worker-restarts-on-each-native-target) after download, upload, deletion and interrupted timestamp repair. Production write policy, migration and rollback after Rust engine activity remain open. |
 | RI-AC04 | Open | Independent native safe-fs and integration reviews, adversarial failures and sentinels |
 | RI-AC05 | Open | Both start orders passed with active inventory and upload workers on [Fedora](rw02-instance.md#rust-startup-during-a-signed-worker-upload) and [native Ubuntu x64 and ARM64](rw01-storage-contract.md#installed-ubuntu-worker-restart-at-3d67a46). On [both Windows targets](rw02-instance.md#installed-windows-activation-at-d7c084c) the ordinary secondary reactivated the original primary in either order. Both Rust-primary and the x64 WPF-primary trials included orderly shutdown. The [ARM64 private WPF-primary trial](rw02-instance.md#installed-arm64-wpf-activation-and-quit-at-972adc6) completed through the shipping Quit and desktop restoration. On ARM64 Default the Quit was covered. The [Server 2025 x64 guard](rw02-cross-session.md#standard-user-console-and-rdp-handover-on-windows-server-2025-x64) excluded the same standard user's second Rust writer in both directions. With the installed x64 MSI, a new WPF process in the other session uploaded while Rust held both guards. Rust refused admission when WPF owned the pipe first. The [separate config-handle trial](rw02-cross-session.md#an-exclusive-configuration-handle-during-wpf-startup) prevented startup of the configured worker for the observed interval. The [guided two-session handover](../status.md#windows-console-and-remote-session-at-00ef48f4) passed at `00ef48f4` using the retained WPF copy after MSI removal. Keep durable shutdown and the full installed lifecycle review open. The ARM64 standard-user guard trial is optional. |
