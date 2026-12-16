@@ -44,7 +44,17 @@ REMOVAL_REVISION = "ebfbe9f5d7c3e378711365d47216f0a448ed8cdc"
 PEER_REVISION = "9bd98eb0b94a4d401a4d246d66b240247d0b6395"
 TRAY_REVISION = "3c272064d2a18d5d96035da5ce9e27a22b87c46b"
 RENDER_REVISION = "eb9e9adba31ff29759aae2d7de31d744235dcedb"
+REDRAW_REVISION = "89770be31685d810e66b12843d9d9a5d41d1a5ae"
+RETAINED_REVISION = "586c6c36fd6116e6927dae12b23f188ab5b7ae96"
 PACKAGES = {
+    RETAINED_REVISION: (
+        "109fe2dc509fb0b064e728aabed3bbbc07df78118bdafec7d4732a0a5a1a7cf5",
+        "9af5cfd47c68c7a425b17b41fb10ec57a6fcd79da33326423b3d461c0e24efbb",
+    ),
+    REDRAW_REVISION: (
+        "11e087397a5dee920ad2e72d7bda12496cd3a54a400a78dc53b0f5e66a7a8b19",
+        "2c886bd28ca85282fb9f80dcc15b01e19dddbb161929473e38f46fe33beb18e0",
+    ),
     RENDER_REVISION: (
         "786bf3aa3e51e227794e4310d49fed4b24869d0da6ad7f21b21e30816d71feb3",
         "e4325ce8890c39c2f19e44c6af7766419680b435ad4cd81b96ab46762e87951c",
@@ -139,7 +149,8 @@ def package_record(revision, receipt, size):
 def package(revision):
     require(revision in PACKAGES, "Select a reviewed x64 application pair")
     build_hash, expected = PACKAGES[revision]
-    if revision in (DRIVE_REVISION, REMOVAL_REVISION, PEER_REVISION, TRAY_REVISION, RENDER_REVISION):
+    if revision in (DRIVE_REVISION, REMOVAL_REVISION, PEER_REVISION, TRAY_REVISION, RENDER_REVISION,
+                    REDRAW_REVISION, RETAINED_REVISION):
         collection = "local-1216"
     elif revision in (PORTAL_REVISION, CREDITS_REVISION, RETRY_REVISION, CONFIRM_REVISION):
         collection = "local-1215"

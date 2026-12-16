@@ -41,7 +41,17 @@ REMOVAL_REVISION = "ebfbe9f5d7c3e378711365d47216f0a448ed8cdc"
 PEER_REVISION = "9bd98eb0b94a4d401a4d246d66b240247d0b6395"
 TRAY_REVISION = "3c272064d2a18d5d96035da5ce9e27a22b87c46b"
 RENDER_REVISION = "eb9e9adba31ff29759aae2d7de31d744235dcedb"
+REDRAW_REVISION = "89770be31685d810e66b12843d9d9a5d41d1a5ae"
+RETAINED_REVISION = "586c6c36fd6116e6927dae12b23f188ab5b7ae96"
 PACKAGES = {
+    RETAINED_REVISION: (
+        "a24eddf0c125b466a3595870ad182304a87951ccf1bc097c8e49b4623cb0c00a",
+        "109fe2dc509fb0b064e728aabed3bbbc07df78118bdafec7d4732a0a5a1a7cf5",
+    ),
+    REDRAW_REVISION: (
+        "8aba8aef78978f4244235ebf47afdab60578cf74c5cd33d64b6be4bf31575ff4",
+        "11e087397a5dee920ad2e72d7bda12496cd3a54a400a78dc53b0f5e66a7a8b19",
+    ),
     RENDER_REVISION: (
         "b74248c3550fde93495b2f869e1a281279855bfe68538c7275237465e8dce956",
         "786bf3aa3e51e227794e4310d49fed4b24869d0da6ad7f21b21e30816d71feb3",
@@ -94,7 +104,8 @@ prototype/first_profile_start.py prototype/gnome_named_mirror.py""".split()
 def driver_revision(revision):
     require(revision in PACKAGES, "Select a reviewed x64 menu package")
     matched = (PORTAL_REVISION, CREDITS_REVISION, RETRY_REVISION, CONFIRM_REVISION,
-               DRIVE_REVISION, REMOVAL_REVISION, PEER_REVISION, TRAY_REVISION, RENDER_REVISION)
+               DRIVE_REVISION, REMOVAL_REVISION, PEER_REVISION, TRAY_REVISION, RENDER_REVISION,
+               REDRAW_REVISION, RETAINED_REVISION)
     return revision if revision in matched else REVISION
 
 
@@ -104,7 +115,8 @@ def source(name, revision=REVISION):
 
 def checks(revision):
     require(revision in PACKAGES, "Select a reviewed x64 menu package")
-    if revision in (DRIVE_REVISION, REMOVAL_REVISION, PEER_REVISION, TRAY_REVISION, RENDER_REVISION):
+    if revision in (DRIVE_REVISION, REMOVAL_REVISION, PEER_REVISION, TRAY_REVISION, RENDER_REVISION,
+                    REDRAW_REVISION, RETAINED_REVISION):
         collection = "local-1216"
     elif revision in (PORTAL_REVISION, CREDITS_REVISION, RETRY_REVISION, CONFIRM_REVISION):
         collection = "local-1215"

@@ -4,7 +4,9 @@
 
 The [four packages at `586c6c36`](#windows-retained-activation-packages-at-586c6c36)
 and [752 Linux tests](#isolated-rust-tests-at-586c6c36) passed.
-Check retained activation in the Windows x64 guest.
+The [Windows comparison](#windows-performance-at-586c6c36) passed eight limits.
+Idle reopen and both scan limits remain open. The [inventory and Flatpak
+checks](#cargo-and-flatpak-verification-at-586c6c36) passed.
 Both native x64 reviews, Linux CodeQL and license conclusions remain open.
 
 The [four packages at `89770be3`](#windows-software-redraw-packages-at-89770be3)
@@ -18889,6 +18891,70 @@ failed. Windows performance still requires a native comparison.
 | `qa-drive-tests-01/windows.log` | `16a9ab120b909a0fa88e70e65448e3bd8d438e84f7fba167264465250557878d` |
 | `qa-drive-tests-01/powercut.log` | `0ebd6f82c34ec1445b26724bda741b106b5c62ffb04c4ad2e6a42d798417a18d` |
 | `replay-tests-01/workflow-pwsh.log` | `11915d49c1e4f6a19dcb9513df217c8555dacd040cd96b25c960d1f3fbaa42a6` |
+
+### Windows performance at 586c6c36
+
+On the isolated 3072 MiB Windows guest the observer completed all six
+idle runs and all six scan runs. Host replay produced the same eight
+passes and three misses. The scan comparison and idle reopen still
+exceed the WPF-derived limits. The earlier successful close result cannot
+qualify this different package. Keep the limits and both traces.
+The guest shut down normally. The encrypted disk, key and scratch area
+were removed. Total duration including setup was 1,886.9 seconds.
+
+| Windows x64 metric | Rust | Limit | Result |
+| --- | ---: | ---: | --- |
+| Startup in ms | 335.446 | 2569.287 | Pass |
+| Visible CPU as a percentage of one core | 0.103 | 5.755 | Pass |
+| Hidden CPU as a percentage of one core | 0.310 | 5.757 | Pass |
+| Visible working set in MiB | 74.258 | 142.115 | Pass |
+| Hidden working set in MiB | 72.039 | 139.451 | Pass |
+| Visible presentations per second | 0 | 0.133 | Pass |
+| Hidden presentations per second | 0 | 0.067 | Pass |
+| Idle close, p95 in ms | 33.160 | 33.701 | Pass |
+| Idle reopen, p95 in ms | 34.355 | 32.914 | Fail |
+| Scan close, p95 in ms | 44.288 | 41.539 | Fail |
+| Scan reopen, p95 in ms | 37.698 | 31.478 | Fail |
+
+The [Linux reconstruction](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49788738548),
+[Linux native objects](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49788738757)
+and [Windows reference link](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49788738696)
+passed. The fresh GNOME Shell control also passed with one upload and
+a retained profile after uninstall. Keep transfer, activation and
+performance results separate.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-budget-01/inputs.json` | `7ecddc48df574dd0af9b3d8f6c920c49c596607ba83fa74959da5cc006c3d428` |
+| `win-budget-01/native-com1-result.json` | `254fd07af46bb792bd5a65516276dd71f22521593b2cfa0f0527b672f831fcfe` |
+| `win-budget-01/installation.json` | `898e9e2cc85cd0ee6027a99976e97776d0cabda7c75f99c47decbf6aec17aac2` |
+| `flatpak-menu-cold-01/result.json` | `1c80a70245fcea214bbdd1afe92a5a6457be4b0c6fbc6f7b06d7013a9dbf741f` |
+
+### Cargo and Flatpak verification at 586c6c36
+
+All 20 package archives matched. Two runs of 138 inventory tests passed.
+Both worksheets, ledgers, editor font reports and [17-key comparisons](../tools/rust-qa/prototype/offline/cargo-single-ranges.md)
+matched byte for byte. The full inventory covers 271 keys, 274 variants,
+916 target rows, 2,025 files, 2,753 ranges and 1,258 excerpts. The 39
+duplicate warnings were retained and checked against 222 parent edges.
+The additional 17-key comparison covered 615 files and 194 notice
+occurrences. All 271 Cargo conclusions remain open.
+
+The private Flatpak helper now recognizes both successive updates from
+`eb9e9adb` through `89770be3` to `586c6c36`. All 55 Rust and 99 Python
+checks passed. OSTree refused the first import under the home filesystem's
+3% reserve. All three original packages then imported in an isolated
+tmpfs with the normal reserve. The intermediate package has a live menu
+result only. The first and last packages also passed fresh-shell checks.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `offline-inventory-01/notice-files-01.json` | `e429d5c8b08b65f231d76742aa8034eb0104230b7ec8f30305574a56886aed77` |
+| `offline-inventory-01/evidence.sha256` | `4604d6ea59c3e86cb064fb7f95f9aecf690c168f71e70043c9db7205673c9177` |
+| `single-range-01/first.json` | `e78b9292ddd79f33b711f1727d0470757f8af541d8297c1bf37b2a83356cde7e` |
+| `single-range-01/coverage.json` | `e549a2a65273291ad5af383e6a52a8db070b9e3fbfcfd89eb45ee7176aded43b` |
+| `single-range-01/evidence.sha256` | `7b71fc26a3ca8e100c272664b7e98d91d05db53adc96664b4e68cd83fa668427` |
+| `helper-pins-01/evidence.sha256` | `d606d64f994e15cc45439f003a8803a0ea79c00d941a8617893a8355c64b177c` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

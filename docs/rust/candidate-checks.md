@@ -2,7 +2,9 @@
 
 The [four packages at `586c6c36`](../status.md#windows-retained-activation-packages-at-586c6c36)
 and [752 Linux tests](../status.md#isolated-rust-tests-at-586c6c36) passed.
-Check retained activation in the Windows x64 guest.
+The [Windows comparison](../status.md#windows-performance-at-586c6c36) passed eight limits.
+Idle reopen and both scan limits remain open. The [inventory and Flatpak
+checks](../status.md#cargo-and-flatpak-verification-at-586c6c36) passed.
 Both native x64 reviews, Linux CodeQL and license conclusions remain open.
 
 The [four packages at `89770be3`](../status.md#windows-software-redraw-packages-at-89770be3)

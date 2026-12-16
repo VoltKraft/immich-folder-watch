@@ -32,12 +32,17 @@ APPROVED_08551812 = "ab0b7922541392112bdf6bc7dd024ffb4628747e"
 APPROVED_0BBAF0D7 = "856a79d0bf20ad45da4de8b3bf53cbe995ef7385"
 APPROVED_EDBE2024 = "0ac69a2ba93eae9cab52349b0b248a750305c03b"
 APPROVED_F69DED14 = "c5ba6439b662820b053f5b9c0b97281f6dd97418"
+APPROVED_EB9E9ADB = "92888b2103875106f40833ce9d6ebc02189f29b7"
 APPROVED_3C272064 = "9c153c3fb43486d55ee76be8af8717a7ce887dd0"
 APPROVED_9BD98EB0 = "0be2975ee70f6836f329b19ec0a77a1e80ea2ddd"
 APPROVED_EBFBE9F5 = "24b4ec46f64481ea25ec9d753b10c2dfec243f00"
 APPROVED_83B43F00 = "3458c5ebcc7950a4f516eef33211612091b4bca0"
 APPROVED_F6CA516C = "1112ae212d68ee542dd05b602e97b551b8d152ca"
 APPROVED_58D54666 = "e307996e0857dcdcc9813ab129971c46346c670e"
+AFTER_EB9E9ADB = {
+    LINUX: "0a14eb912b80b586fafc1d1b56db566b198c12add3ec0ce3ddfa567b2620f920",
+    WRITER: "1a5a706e49732312113140a17825cc7f711c7c9243b71e0ec79723befba70219",
+}
 AFTER_3C272064 = {
     LINUX: "c27b987bcccedcd6b31d28a889d3e196a025042a76d321e7593f35f66c2909ba",
     WRITER: "8b8438da753a00f6a8428b97106575de3662152af645852e525304dce7c5f771",
@@ -191,6 +196,7 @@ def reviewed_policy(revision):
         build.git("merge-base", "--is-ancestor", revision, "refs/heads/rewrite/rust")
         build.git("merge-base", "--is-ancestor", APPROVED_170EB55A, revision)
         for baseline, expected, previous in (
+                (APPROVED_EB9E9ADB, AFTER_EB9E9ADB, "QA_EB9E9ADB_PROFILE_PACKAGE"),
                 (APPROVED_3C272064, AFTER_3C272064, "QA_3C272064_PROFILE_PACKAGE"),
                 (APPROVED_9BD98EB0, AFTER_9BD98EB0, "QA_9BD98EB0_PROFILE_PACKAGE"),
                 (APPROVED_EBFBE9F5, AFTER_EBFBE9F5, "QA_EBFBE9F5_PROFILE_PACKAGE"),
@@ -228,8 +234,7 @@ def reviewed_policy(revision):
     return originals, previous
 
 
-def proposal(receipt, pin):
-    originals, previous = reviewed_policy(receipt["revision"])
+def extend(originals, previous, receipt, pin):
     if any(receipt["commit"] in source for source in originals.values()):
         raise ValueError("This commit is already known to the helper")
     short = receipt["revision"][:8]
@@ -295,7 +300,28 @@ const {name}: Package = Package {{
         origin = previous.split("_")[1].lower()
         transition = f"    #[test]\n    fn installed_update_from_{origin}_to_{short}() {{\n" + updated + "    }\n\n"
         writer = writer.replace("    #[test]", transition + "    #[test]", 1)
-    return "".join(line for path, text in [(LINUX, linux), (WRITER, writer)]
+    return {LINUX: linux, WRITER: writer}, name
+
+
+def proposal(receipt, pin):
+    originals, previous = reviewed_policy(receipt["revision"])
+    sources = originals
+    if receipt["revision"] == "586c6c36fd6116e6927dae12b23f188ab5b7ae96":
+        # Both packages shipped with the same helper sources. Reproduce the
+        # reviewed intermediate pin before generating the second transition.
+        predecessor = dict(
+            revision="89770be31685d810e66b12843d9d9a5d41d1a5ae",
+            commit="ac8ccf2a752e779aa55ffe673819f4ec432fbf973376ae5d8670d8eae2e6bbc3",
+            bundleSha256="2c886bd28ca85282fb9f80dcc15b01e19dddbb161929473e38f46fe33beb18e0",
+            bundleBytes=21_848_760, files={
+                "bin/immich-folder-watch": "25fd345059f28b7278b1fe3990042ebb0e5422e638b74b03bb398015f96e8ce1",
+                "bin/immich-folder-watch-worker": "07edb94ba922629d78ccf6ae1e1fc367da1f2444e1d40406880a78deacaf0684"})
+        if reviewed_policy(predecessor["revision"]) != (originals, previous):
+            raise ValueError("Review the shared helper baseline before adding both pins")
+        sources, previous = extend(originals, previous, predecessor,
+                                   "11e087397a5dee920ad2e72d7bda12496cd3a54a400a78dc53b0f5e66a7a8b19")
+    sources, _ = extend(sources, previous, receipt, pin)
+    return "".join(line for path, text in sources.items()
                    for line in difflib.unified_diff(originals[path].splitlines(True), text.splitlines(True),
                                                     "a/" + path, "b/" + path))
 

@@ -11,15 +11,16 @@ This run does not cover a physical click, a display manager login or the host's 
 
 * Use the original x64 package at `00ef48f4`, `bb98cf11`, `37a79e77`,
   `2d37d918`, `58d54666`, `f6ca516c`, `83b43f00`, `ebfbe9f5`, `9bd98eb0`,
-  `3c272064` or `eb9e9adb`.
+  `3c272064`, `eb9e9adb`, `89770be3` or `586c6c36`.
   Keep each `rust-flatpak-x86_64` directory and the host run's unmodified
   `checks/flatpak-menu-repair-01/inputs.json`. Its checked digest binds
   both runtime commits, the observer, helper files, receipt and images.
   The guest receives the original input record and application bundle.
   The desktop image stays at `00ef48f4`. The two earlier runs use its 15
   QA scripts. For `37a79e77`, `2d37d918`, `58d54666`, `f6ca516c`,
-  `83b43f00`, `ebfbe9f5`, `9bd98eb0`, `3c272064` and `eb9e9adb` use that
-  revision's scripts, including its updated GNOME runner and AT-SPI error handling.
+  `83b43f00`, `ebfbe9f5`, `9bd98eb0`, `3c272064`, `eb9e9adb`, `89770be3`
+  and `586c6c36` use that revision's scripts, including its updated GNOME
+  runner and AT-SPI error handling.
   Keep the original `checks/flatpak-menu-cold-01/result.json` for offline
   unit tests. It supplies the observed report structure. The tests reject
   the unmodified cold run as evidence of live refresh.
@@ -191,8 +192,15 @@ at `3c272064` has live host input digest
 The [scan rendering build](../../../../../docs/rust/candidate-artifacts.md#windows-scan-rendering-at-eb9e9adb)
 at `eb9e9adb` has live host input digest
 `b74248c3550fde93495b2f869e1a281279855bfe68538c7275237465e8dce956`.
-For `9bd98eb0`, `3c272064` and `eb9e9adb`, the private GNOME host session registered
-the export watch and verified live refresh through repair and uninstall.
+The [software redraw build](../../../../../docs/rust/candidate-artifacts.md#windows-software-redraws-at-89770be3)
+at `89770be3` has live host input digest
+`8aba8aef78978f4244235ebf47afdab60578cf74c5cd33d64b6be4bf31575ff4`.
+The [retained activation build](../../../../../docs/rust/candidate-artifacts.md#windows-retained-activation-at-586c6c36)
+at `586c6c36` has live host input digest
+`a24eddf0c125b466a3595870ad182304a87951ccf1bc097c8e49b4623cb0c00a`.
+For `9bd98eb0`, `3c272064`, `eb9e9adb`, `89770be3` and `586c6c36`, the
+private GNOME host session registered the export watch and verified live
+refresh through repair and uninstall.
 Use the matching observer tree for each package.
 
 Record and compare the receipt digest before running the preflight.
@@ -205,13 +213,13 @@ records the full comparison and `verified` remains false. Check
 `revision`, `driverRevision`, `liveInputsSha256` and `buildSha256`
 under `local-1215/checks/menu-guest-prepare-01/preflight-NN` for `37a79e77`, `2d37d918`, `58d54666` and `f6ca516c`.
 Use `local-1216/checks/menu-guest-prepare-01/preflight-NN` for `83b43f00`,
-`ebfbe9f5`, `9bd98eb0`, `3c272064` and `eb9e9adb`.
+`ebfbe9f5`, `9bd98eb0`, `3c272064`, `eb9e9adb`, `89770be3` and `586c6c36`.
 Earlier applications use their own `local-1214` directories.
 Use an unused attempt number.
 
 ```sh
 qa=tools/rust-qa/prototype/flatpak/menu-guest
-revision=eb9e9adba31ff29759aae2d7de31d744235dcedb
+revision=586c6c36fd6116e6927dae12b23f188ab5b7ae96
 medium=media-07
 media_sha256=28bc0572c957cad0243b13517e571b2cb541cf298cf1f033f4f59a474f5097c7
 python3 -IB "$qa/run.py" --fedora-cloud --medium "$medium" --media-sha256 "$media_sha256" \

@@ -526,7 +526,15 @@ class Login(unittest.TestCase):
         render_path, render = sources.package(sources.RENDER_REVISION)
         self.assertEqual(render["commit"], "3e770629c2c3bf2793ba815b9db9d08605f3896715ef35fbe14128ee5dba9f6a")
         self.assertEqual(render_path.parent.parent.name, "local-1216")
+        redraw_path, redraw = sources.package(sources.REDRAW_REVISION)
+        self.assertEqual(redraw["commit"], "ac8ccf2a752e779aa55ffe673819f4ec432fbf973376ae5d8670d8eae2e6bbc3")
+        self.assertEqual(redraw_path.parent.parent.name, "local-1216")
+        retained_path, retained = sources.package(sources.RETAINED_REVISION)
+        self.assertEqual(retained["commit"], "ee46eaa196816c2f83b6e885f4fa977eb2f5fb8724f0e976ce4f07edb227da8f")
+        self.assertEqual(retained_path.parent.parent.name, "local-1216")
         for key in ("sha256", "receiptSha256", "commit", "images"):
+            self.assertNotEqual(retained[key], redraw[key])
+            self.assertNotEqual(redraw[key], render[key])
             self.assertNotEqual(render[key], tray[key])
             self.assertNotEqual(tray[key], peer[key])
             self.assertNotEqual(peer[key], removal[key])
@@ -537,6 +545,10 @@ class Login(unittest.TestCase):
             self.assertNotEqual(credits[key], portal[key])
             self.assertNotEqual(old[key], new[key])
         for revision, original, other, other_path in (
+                (sources.RETAINED_REVISION,retained,redraw,redraw_path),
+                (sources.REDRAW_REVISION,redraw,retained,retained_path),
+                (sources.REDRAW_REVISION,redraw,render,render_path),
+                (sources.RENDER_REVISION,render,redraw,redraw_path),
                 (sources.RENDER_REVISION,render,tray,tray_path),
                 (sources.TRAY_REVISION,tray,render,render_path),
                 (sources.TRAY_REVISION,tray,peer,peer_path),

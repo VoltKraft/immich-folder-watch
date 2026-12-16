@@ -458,6 +458,40 @@ const QA_EB9E9ADB_PROFILE_PACKAGE: Package = Package {
         ),
     ],
 };
+// Private x64 trial for 89770be31685d810e66b12843d9d9a5d41d1a5ae.
+// build.json SHA-256 11e087397a5dee920ad2e72d7bda12496cd3a54a400a78dc53b0f5e66a7a8b19
+const QA_89770BE3_PROFILE_PACKAGE: Package = Package {
+    commit: "ac8ccf2a752e779aa55ffe673819f4ec432fbf973376ae5d8670d8eae2e6bbc3",
+    bytes: 21_848_760,
+    sha256: "2c886bd28ca85282fb9f80dcc15b01e19dddbb161929473e38f46fe33beb18e0",
+    images: &[
+        (
+            "immich-folder-watch",
+            "25fd345059f28b7278b1fe3990042ebb0e5422e638b74b03bb398015f96e8ce1",
+        ),
+        (
+            "immich-folder-watch-worker",
+            "07edb94ba922629d78ccf6ae1e1fc367da1f2444e1d40406880a78deacaf0684",
+        ),
+    ],
+};
+// Private x64 trial for 586c6c36fd6116e6927dae12b23f188ab5b7ae96.
+// build.json SHA-256 109fe2dc509fb0b064e728aabed3bbbc07df78118bdafec7d4732a0a5a1a7cf5
+const QA_586C6C36_PROFILE_PACKAGE: Package = Package {
+    commit: "ee46eaa196816c2f83b6e885f4fa977eb2f5fb8724f0e976ce4f07edb227da8f",
+    bytes: 21_846_440,
+    sha256: "9af5cfd47c68c7a425b17b41fb10ec57a6fcd79da33326423b3d461c0e24efbb",
+    images: &[
+        (
+            "immich-folder-watch",
+            "99f760e2414507004fe25109292664b2e0721e2388ba8eaefd9e0419a1a177a1",
+        ),
+        (
+            "immich-folder-watch-worker",
+            "52d64f954f4fa5d25a29d0cb89206d534e6d2ddf8be2a149439297463b48a541",
+        ),
+    ],
+};
 const SIGNED_INITIAL_UPDATES: &[Package] = &[
     D5D06CB0_PROFILE_PACKAGE,
     ALBUM_SELECTION_PROFILE_PACKAGE,
@@ -480,6 +514,8 @@ const SIGNED_INITIAL_UPDATES: &[Package] = &[
     QA_9BD98EB0_PROFILE_PACKAGE,
     QA_3C272064_PROFILE_PACKAGE,
     QA_EB9E9ADB_PROFILE_PACKAGE,
+    QA_89770BE3_PROFILE_PACKAGE,
+    QA_586C6C36_PROFILE_PACKAGE,
 ];
 const PROFILE_METADATA: &str = "743c2647f9d9a66c3af32f8fc83a1cb3c2f3a5a4a7b01200224f52c9faf53365";
 
@@ -866,6 +902,30 @@ fn verify_successor(
 mod tests {
     use super::*;
     use std::io::Write;
+
+    #[test]
+    fn signed_trial_586c6c36_selects_only_the_authenticated_initial_commit() {
+        let expected = QA_586C6C36_PROFILE_PACKAGE;
+        let selected = initial_profile_package(expected.commit).unwrap();
+        assert_eq!(selected.images, expected.images);
+        assert_eq!(selected.sha256, expected.sha256);
+        assert_eq!(selected.bytes, expected.bytes);
+        let mut changed = expected.commit.to_owned();
+        changed.replace_range(..1, if changed.starts_with('0') { "1" } else { "0" });
+        assert!(initial_profile_package(&changed).is_err());
+    }
+
+    #[test]
+    fn signed_trial_89770be3_selects_only_the_authenticated_initial_commit() {
+        let expected = QA_89770BE3_PROFILE_PACKAGE;
+        let selected = initial_profile_package(expected.commit).unwrap();
+        assert_eq!(selected.images, expected.images);
+        assert_eq!(selected.sha256, expected.sha256);
+        assert_eq!(selected.bytes, expected.bytes);
+        let mut changed = expected.commit.to_owned();
+        changed.replace_range(..1, if changed.starts_with('0') { "1" } else { "0" });
+        assert!(initial_profile_package(&changed).is_err());
+    }
 
     #[test]
     fn signed_trial_eb9e9adb_selects_only_the_authenticated_initial_commit() {
