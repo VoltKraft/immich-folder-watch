@@ -762,6 +762,23 @@ See `artifacts/rust/prototype/ebfbe9f/offline/windows-current/compiler-kit-01.js
 and the [MSI preparation](../../msi/offline-msi.md#preparation-at-ebfbe9f5).
 Run the native compiler and MSI comparisons in separate disconnected guests.
 
+At `bc7b7918`, all nine [compiler archive inputs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49845639446/artifacts/17022977158)
+matched the original desktop, worker and Windows event resources. The host
+restored 475 crate archives. All 28 desktop sources and eight source
+comment ranges matched. Both `9bd98eb0` stages matched the four build
+drivers in `5305ebd6`. The two new discs each contained ten verified
+files and measured 1,226,520,576 bytes. All 79 host tests passed.
+
+| File under `artifacts/rust/prototype/bc7b791/offline/windows-current` | SHA-256 |
+| --- | --- |
+| `candidate-media/compiler.iso` and repeat | `bfcd17bc1cf9d619ee7236a12f562829932ae0abd33cc78df54b734b39e7c4e4` |
+| `candidate-media/files/inputs.json` and repeat | `26d0a19dd60e3999df194adfaf9346bdd358a6eb22b9263fa0cac67785dd2152` |
+| `media-comparison.json` | `281ff393e2ed6deabfebfad8d10a9e0ce4d63213e9a505a2c59c55a341b0764a` |
+
+The [MSI control](../../msi/offline-msi.md#preparation-at-bc7b7918) uses a separate
+disc and fresh installation. These host checks establish the input bytes
+for each offline run.
+
 At `9bd98eb0`, all nine files in the
 [x64 compiler archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49710372592/artifacts/16961005377)
 matched the editor, worker and event message inputs. The isolated host
@@ -829,7 +846,7 @@ reads UTF-8 source data using the locale encoding.
 set -euo pipefail
 umask 077
 qa=tools/rust-qa/prototype/offline/windows
-revision=9bd98eb0b94a4d401a4d246d66b240247d0b6395
+revision=bc7b7918849bf5d16f182fd3b583315599b774b5
 download=artifacts/rust/prototype/$revision/local-1216
 base=artifacts/rust/prototype/${revision:0:7}/offline/windows-current
 export LC_ALL=C.UTF-8
@@ -907,7 +924,8 @@ case "$revision" in
     review=artifacts/rust/combined-profile/runs/credit-edbe2024-01 ;;
   2d37d9187c717f32d2100b5fd269165bedfc8515|58d546665ad7dd1b74c445563b025ea3dc1974db|\
   f6ca516cc64acf0c6591f03946548c9c3cc12851|83b43f00850439d494ff33454609e686cacbaa27|\
-  ebfbe9f5d7c3e378711365d47216f0a448ed8cdc|9bd98eb0b94a4d401a4d246d66b240247d0b6395)
+  ebfbe9f5d7c3e378711365d47216f0a448ed8cdc|9bd98eb0b94a4d401a4d246d66b240247d0b6395|\
+  bc7b7918849bf5d16f182fd3b583315599b774b5)
     credits=artifacts/rust/prototype/37a79e7706d19b9ec4c5e167e1f9dca2fa01c917/local-1215/checks/source-credits-01
     review=$credits/profile/artifacts/rust/combined-profile/runs/confirmed-01 ;;
 esac

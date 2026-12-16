@@ -7,7 +7,9 @@ The [four packages at `bc7b7918`](#windows-hidden-editor-packages-at-bc7b7918),
 and [package observer checks](#package-observer-checks-for-bc7b7918) passed.
 The [Windows and Xwayland comparisons](#desktop-performance-at-bc7b7918)
 each passed all 11 limits. The [inventory and Flatpak helper](#cargo-comparisons-and-flatpak-helper-at-bc7b7918)
-passed their technical checks. Repeat the native functional tests on this package.
+passed their technical checks. The [large Linux imports](#linux-large-imports-at-bc7b7918),
+[GNOME activation and accessibility](#gnome-activation-and-accessibility-at-bc7b7918)
+and [Windows offline media](#windows-offline-media-at-bc7b7918) passed.
 Both x64 reviews, both CodeQL jobs and license conclusions remain open.
 
 The [four packages at `586c6c36`](#windows-retained-activation-packages-at-586c6c36)
@@ -19641,6 +19643,70 @@ The signed desktop switch still requires an installed comparison.
 | `updater-qa-01/test.log` | `4bc0ddc5fb0ce3cdd4acd301c2af3792319706d7c2e6bedb746c3386f99205a4` |
 | `updater-qa-01/helper.log` | `724eb024aaab92bd774ace062d6dc4a9d54a5941235b44b7be10af30a53b4c37` |
 | `updater-qa-01/successor.log` | `74c03fc16fde9a2dfeff03db0ec8f472a5a8dfed04e9e982a912b4b7f64faee3` |
+
+### Linux large imports at bc7b7918
+
+All eight reports and eight observer tests passed with the packaged x64
+worker. The .NET 10.0.12 reader verified 320,000 historical mappings
+in 40 groups. The history digest was
+`1ad2c3b6b64321da9172faa2ec22b06ac5203bb5eff0f97384a4050240e77110`.
+The first transfer added row 320001 once. The row survived restart
+without a repeat upload. A donor with a hot journal was refused, then
+recovered. Both WAL returns passed at 120 seconds and 100 ns later.
+
+The nine ordinary, four WAL and seven large WAL interruption cases
+passed across 40 restarts with 11 single uploads, 18 expected refusals
+and three further refusals after restoring the original. The checked
+fields agree with `9bd98eb0` and `586c6c36`. No memory events were
+recorded. The peak of 3,174,006,784 bytes includes the private tmpfs.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `large-inputs-01/summary.json` | `b5545d4b07e44accf17526ae5cf93c6cc1f6a006fe7ca15acc03fa202f9b67b5` |
+| `large-inputs-01/paired-586c6c36.json` | `5fb1e9cf04b51f88abc0fa3d7e9ec14bfeea8272fe555d9d60c14fe6293abe54` |
+| `large-inputs-01/evidence.sha256` | `d4634185cb5e19ed4cb8d2da7d5c698d9ab3bf41af85c6ae58a0e03d7e82d809` |
+| `large-populated-return-01/report.json` | `3d5eb78e75eab85de6d2904358cd7cfda87e832ed5aaca280115e0fe3173ecc8` |
+| `large-interruption-01/verification.json` | `e1d4a0dac123309cf823ad40d4d20445bb26f956aa5e1c7a241d20655e7bcd37` |
+
+### GNOME activation and accessibility at bc7b7918
+
+All 19 editor cases passed, including nine graphics recovery cases.
+Three tray restart scenarios passed both with and without a private
+journal. Job Notebook and the product completed three comparisons with
+five background jobs. Four Orca, input method and mixed-scale cases
+and 11 observer tests passed. The four manifests verified 513 files.
+
+The desktop account could not add an inotify watch even for a fresh
+directory (errno 28). The album test recovered through the periodic scan
+after 128 seconds. In the separate test account the same scenario
+recovered with 16 inotify watch descriptors and the inbox watched.
+Host limits were unchanged.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `activation-98-01/evidence.sha256` | `10fd5eac56617d25e6352c69f9da35be5647504b925dc3647606e5d842684e9a` |
+| `consumer-98-01/evidence.sha256` | `5b3d4c4e3ae0c803d36b52ea05e4030e447cffb9ee5e55acc7c32106f0636e92` |
+| `access-98-01/evidence.sha256` | `61adf12d6342bd87573573244ffa1261515a2f685d08a743a3ace4702e310d0d` |
+| `gnome-watch-01/evidence.sha256` | `195da224a78e6e089bd59e863b7deaae7d5e28467156fd32384b96b80c18e163` |
+
+### Windows offline media at bc7b7918
+
+Both [compiler stages](../tools/rust-qa/prototype/offline/windows/README.md#rebuild-a-pinned-candidate-in-the-local-x64-guest)
+and both [MSI stages](../tools/rust-qa/prototype/msi/offline-msi.md#preparation-at-bc7b7918)
+matched. The 79 host tests, 16 installer tests and seven MSI readback
+tests passed. The two compiler DVDs and the two MSI DVDs matched within
+each pair. After readback, 23 duplicate files and three shared inputs
+were stored as separate Btrfs reflinks. All byte comparisons and hashes
+passed again. The storage receipt under
+`artifacts/rust/prototype/bc7b791/offline/windows-current` has SHA-256
+`97b580eede8dfd950f2544e7315405bbad85752bfd876051adb2077bdfd5f6e7`.
+The separate offline guest builds remain open.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `msi-control-prep/archive-verification.json` | `02ee6160e76fd7dc6905c9b7676a728db5e90fafa60dde35167efeaeefc3d9e0` |
+| `msi-control-prep/media-verification.json` | `79872fa5f7167afc3b50b503d5b9cea60c160c7c932581983c984a4f62461a5d` |
+| `msi-control-prep/files/inputs.json` | `6e7c0fe91cee937a3670f49d24c15379161b81c9dfcaf2861eb91864571e1c71` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

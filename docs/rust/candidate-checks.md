@@ -5,7 +5,9 @@ The [four packages at `bc7b7918`](../status.md#windows-hidden-editor-packages-at
 and [package observer checks](../status.md#package-observer-checks-for-bc7b7918) passed.
 The [Windows and Xwayland comparisons](../status.md#desktop-performance-at-bc7b7918)
 each passed all 11 limits. The [inventory and Flatpak helper](../status.md#cargo-comparisons-and-flatpak-helper-at-bc7b7918)
-passed their technical checks. Repeat the native functional tests on this package.
+passed their technical checks. The [large Linux imports](../status.md#linux-large-imports-at-bc7b7918),
+[GNOME activation and accessibility](../status.md#gnome-activation-and-accessibility-at-bc7b7918)
+and [Windows offline media](../status.md#windows-offline-media-at-bc7b7918) passed.
 Both x64 reviews, both CodeQL jobs and license conclusions remain open.
 
 The [four packages at `586c6c36`](../status.md#windows-retained-activation-packages-at-586c6c36)
