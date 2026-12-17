@@ -68,6 +68,14 @@ The [Cargo link comparison](../status.md#cargo-dependencies-and-x64-link-evidenc
 
 [All 26 Linux handover cases](../status.md#signed-linux-handovers-at-d0e8d92e) passed, including German and English restarts around Save.
 
+[Six portable GNOME updates](../status.md#portable-gnome-login-at-d0e8d92e) passed with 14 transfers, including an imported profile with the old editor still running.
+
+[Twelve additional Linux worker trials](../status.md#additional-linux-worker-trials-at-d0e8d92e) passed, including 18 album changes and recursive uploadNew with 1,024 subdirectories.
+
+[Six cold Windows desktops](../status.md#first-six-cold-windows-checks-at-d0e8d92e) passed individual replay. The full 18-case batch remains open.
+
+[Independent Linux migration review and signed Core readback](../status.md#independent-linux-migration-review-at-d0e8d92e) confirmed 320,000 historical mappings plus a new transfer.
+
 [Loss of the editor during upload](../status.md#editor-disconnect-during-upload-at-bc7b7918) disqualified the earlier `bc7b7918` package.
 
 The [four packages at `bc7b7918`](../status.md#windows-hidden-editor-packages-at-bc7b7918),

@@ -70,6 +70,14 @@ The [Cargo link comparison](#cargo-dependencies-and-x64-link-evidence-at-d0e8d92
 
 [All 26 Linux handover cases](#signed-linux-handovers-at-d0e8d92e) passed, including German and English restarts around Save.
 
+[Six portable GNOME updates](#portable-gnome-login-at-d0e8d92e) passed with 14 transfers, including an imported profile with the old editor still running.
+
+[Twelve additional Linux worker trials](#additional-linux-worker-trials-at-d0e8d92e) passed, including 18 album changes and recursive uploadNew with 1,024 subdirectories.
+
+[Six cold Windows desktops](#first-six-cold-windows-checks-at-d0e8d92e) passed individual replay. The full 18-case batch remains open.
+
+[Independent Linux migration review and signed Core readback](#independent-linux-migration-review-at-d0e8d92e) confirmed 320,000 historical mappings plus a new transfer.
+
 [Loss of the editor during upload](#editor-disconnect-during-upload-at-bc7b7918) disqualified the earlier `bc7b7918` package.
 
 The [four packages at `bc7b7918`](#windows-hidden-editor-packages-at-bc7b7918),
@@ -22054,6 +22062,123 @@ removed each test home, media directory and temporary profile.
 | `handover-plan-01/results-all.json` | `33462a6cb49ee1bd19f0eb58f091d5b01ae70b7cacf4784d16efd17ebb62c47e` |
 | `handover-plan-01/verify-all.log` | `edca50f49937420c886bdd1f90c6ad0ad3d87e512122dea06b3ef35f9cb8d551` |
 | `handover-plan-01/diag-01/guide-session-installed.log` | `8c3f47cea9a1c7c0cd8fed740dfe6c5878a28d8695e7ca64154ffacd54348757` |
+
+### Portable GNOME login at d0e8d92e
+
+The [portable update](../tools/rust-qa/prototype/gnome_portable_update.py)
+from `bc7b7918` exercised two updates beside the running old program
+and four with the previous directory removed. All six login launches
+transferred files while hidden. Two cases activated both launcher names
+and returned to the hidden state. Each of three imported profiles retained
+its first three mappings and gained two more. In all, 14 requested
+original IDs each occurred once in their respective mapping histories.
+The previous package is a comparison input only.
+
+The first cleanup reader expected an extra `-01` on each log name.
+After correcting that assumption it matched exactly six distinct projects,
+their removal logs and empty container, volume and network listings.
+Rechecking both Actions archives, both portable payloads, the unchanged
+synthetic donor and the saved reports reproduced the result.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `gnome-portable-01/evidence.sha256` | `e533129e408c33eec7bba4f7eef1616f258715b25b0ba6a791d3e07a6c18c728` |
+| `gnome-portable-01/verified.json` | `61aaa86e57a3ea73dbeffaf2d65c7b3ae967f21f4991a76ab9ca8b75c3be6136` |
+| `gnome-portable-01/cleanup.json` | `a6474dda545949a7a23271fe5081847df5f9b67c587eaa09c4d246474bbdc16d` |
+
+### Additional Linux worker trials at d0e8d92e
+
+These twelve entry points supplement the 106 earlier comparisons.
+[Active profile inspection](../tools/rust-qa/prototype/inspect_legacy.py)
+observed the WAL and its shared memory file and created no default profile.
+Both upload and download interruption tests passed the atomic clock checks.
+Information recorded two successes. Warning and None recorded neither.
+The profile and file logs agreed. All 18 [album selection changes](../tools/rust-qa/prototype/album_selection_change.py)
+passed with the candidate creating and reopening the mappings.
+
+The [in-place trial](../tools/rust-qa/prototype/upload_new_in_place.py) and
+[recursive trials](../tools/rust-qa/prototype/upload_new_recursive.py) with
+256 and 1,024 children matched the shipping worker on all six uploads per
+case and had no repeats on restart. The recursive Rust trials reported one
+native source and no periodic-only source both before and after restart.
+
+Seven [stream boundaries](../tools/rust-qa/prototype/download_reserve_stream.py)
+matched the shipping worker on file names, original hashes, mappings and
+refusal outcomes. The free-space and independent retry trials passed.
+All four [partial download retries](../tools/rust-qa/prototype/download_reserve_partial_retry.py)
+passed. The next request followed space recovery by 7.550 seconds, a new ID
+by 0.246 seconds and a shortened original by 60.087 seconds. Reopening
+after a competing transfer found both files unchanged.
+
+The first partial retry stopped while unmounting a private test volume.
+An empty-volume control reproduced the failure without a mount table
+and passed with an empty private `/etc/fstab`. The complete series used
+that private file with unchanged QA scripts and fresh profiles.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `additional-worker-02/evidence.sha256` | `37cfc211d0c440e3cd8787601d2b7212dd29360a71c2373cc81097d4d02ce7a6` |
+| `additional-worker-02/readback.json` | `d637ddf095b5ef31bb9567795d14eb7aeb2ee8b171721e52e7c95a2bfde71743` |
+| `additional-worker-02/locked.sha256` | `181966a1d6e06bdb466b7005453ff60783bd1d2f6e579acc04ad67219755cfc1` |
+
+### First six cold Windows checks at d0e8d92e
+
+The second [snapshot series](../tools/rust-qa/windows-local/desktop-connection/README.md#additional-offline-and-immich-tests-from-a-cold-snapshot)
+repeated the editor interruption and NTFS read lock checks. The German
+editor reopened a stopped profile after membership removal. It kept the
+surviving album and recovered the removed copy without remote mutations.
+The seven worker scenarios included an identical replacement, a recreated
+album and an incomplete inventory. A separate observer compared the old
+worker, both upgrade paths and native process loss before and after the
+move. Both native stops passed their restart checks.
+
+After a failed connection check the reopened log retained HTTP 503 for
+both ping routes, the failed fallback and the successful recovery.
+The English details view returned to Server reachable without errors.
+Neither connection test uploaded a file, inserted a mapping or advanced
+an account clock.
+
+The six native COM1 results matched the desktop records and package hashes.
+Each isolated child used the same checked source and firmware, a separate
+encrypted disk and no network adapter. Each shut down normally. Its
+scratch directory, disk and key were removed. The final base check and
+the remaining child results are separate from this partial readback.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `snapshot-partial-02/first-six.json` | `79b622d0a763913d40912a0c2b2ef43b85ef7235711db7651084d5c32628cb4e` |
+| `snapshot-partial-02/verify.py` | `94a734428f871764b8a04d0c51181627e4ad1f8b15d8adafc9a472f17246ca31` |
+
+### Independent Linux migration review at d0e8d92e
+
+An independent review compared 41 inputs from the [large imports](#large-linux-imports-at-d0e8d92e)
+and [desktop handovers](#signed-linux-handovers-at-d0e8d92e).
+Regenerating each expected row from the fixture, including the IDs and
+143,680,000 bytes of text, gave SHA-256
+`1ad2c3b6b64321da9172faa2ec22b06ac5203bb5eff0f97384a4050240e77110`.
+Both populated runs matched it. The review also checked 20 interruptions
+with 40 restarts. The seven large interruption cases used a separate
+134,397,952-byte WAL donor. The populated 282,521,600-byte history was
+tested through normal restart and return.
+
+A further run loaded the original 3.0.4 Core library from the signed
+Flatpak into the .NET 10.0.12 QA reader. It read all 320,000 retired
+mappings in 40 batches, with account time 636900672600000000 UTC ticks.
+The same digest matched again. The only upload created row 320001.
+The second scan found it unchanged. The preserved donor, final row IDs
+and clocks matched. This library test is separate from the smaller
+installed desktop returns with three, four and three final rows.
+All temporary large databases were confined to the private memory
+filesystem. The retained evidence contains the measured hashes and
+reader results.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `migration-review-01/review.py` | `675b911b87dea53d237a4fe7fc271919c645625e86c5db69b37b2414fc64baa8` |
+| `migration-review-01/report.json` | `dd3682c30c77c5943f0cfb5c137d74b521fb998d167f4ea807fcafc477f80154` |
+| `large-populated-signed-01/report.json` | `7b7a52a6db66dd2a81e7666c40d68a1b3e584376d22d1a297d7747bf909b5b92` |
+| `large-populated-signed-01/verified.json` | `0ac7371a18bd2a32f796af727997933762de3e59d3ecff77ec308a4779bb1304` |
+| `large-populated-signed-01/evidence.sha256` | `7ec46a8c13d929ce106086625609a6ea4077148a1b2733b18d1b4e7e970f5478` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
