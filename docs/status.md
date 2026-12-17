@@ -44,7 +44,9 @@ and [eight Windows snapshot trials](#additional-windows-snapshot-trials-at-bc7b7
 passed replay. [Both Windows MSI upgrades](#windows-msi-upgrades-to-022335)
 passed. The [ordinary and checkpoint returns to WPF](#windows-checkpoint-return-at-bc7b7918)
 passed on the second guest. [NTFS journal and first-profile recovery](#ntfs-journals-and-first-start-at-bc7b7918)
-passed. Both x64 reviews, CodeQL and license conclusions remain open.
+passed. [Windows rollback, contrast, the second session and seven
+snapshot trials](#windows-rollback-and-seven-snapshot-trials-at-bc7b7918) passed.
+Both x64 reviews, CodeQL and license conclusions remain open.
 
 The [four packages at `586c6c36`](#windows-retained-activation-packages-at-586c6c36)
 and [752 Linux tests](#isolated-rust-tests-at-586c6c36) passed.
@@ -20756,6 +20758,52 @@ failed.
 | `win-recovery-preflight-02/evidence.sha256` | `f83072fe8a649ed00e342e7324747f466054a80570002fd315d1088716a281a9` |
 | `win-first-02/native-com1-result.json` | `a9e4adc29d6d4450d7eb70b4294fd978aa92c00b28dc2b45b8ea2cc63d901633` |
 | `win-first-02/verified.json` | `3ea6cad14dfbb3f716468613d3fedcc1182dbe363e59a9407dad26ae62ebcbbd` |
+
+### Windows rollback and seven snapshot trials at bc7b7918
+
+The [NTFS comparison](../tools/rust-qa/windows-local/desktop-connection/verify_guided_recovery.py)
+used two process stops on either side of the recovery move and three
+reconstructions from a native tombstone. The four rollback scans
+uploaded 0, 0, 1 and 0 originals. A separate contrast guest restored
+the ordinary editor pixels after both Windows schemes. The WPF import
+prompt also passed. Two interactive sessions of one standard account
+refused concurrent access in both directions. The original WPF donor
+remained unchanged and both locks were released after Quit. All three
+guests shut down normally and their disks and keys were removed.
+
+The [mixed snapshot series](../tools/rust-qa/windows-local/desktop-connection/README.md#additional-offline-and-immich-tests-from-a-cold-snapshot)
+passed on seven independent restores of a single encrypted installation.
+The first language attempt could not observe the pending warning. A new
+profile on the same guest with all 13 observer files unchanged displayed
+the warning and completion banners. The pending scan survived both
+language switches. Explorer show counts were 0, 1, 1, 2 and 2 through
+Quit. The remaining six trials passed without a retry.
+
+The detached-folder and in-place upload comparisons passed. Four
+separate private Immich instances checked first upload, album selection,
+HTTPS photo and HTTPS video. Before the test issuer was trusted the
+server received zero requests. The photo and 6,078,464-byte video
+each matched after restart with one upload. Both temporary trust
+entries were removed. All four cleanup reports show zero remaining
+containers, networks and volumes. The base image passed its final
+comparison and all eight temporary guest disks and keys were removed.
+
+[CI at 425ce8d6](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49993908045)
+passed. [CodeQL](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49993908081)
+failed.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-hot-01/checked-recovery.json` | `2a7c241ee72d4670488d7ad269c4d82fa0842b7f6ded0b976f7855b041ad014f` |
+| `win-first-02/checked-recovery.json` | `7ea7d92bdc914776eef98f80de0848620c63c35ea832cf7eaed658b3a6a3793d` |
+| `win-rollback-01/checked-recovery.json` | `d41c94b981d53023ecdee325cdaf1cc7f36ff71151c7a00d5841f3fac779e2c0` |
+| `win-rollback-01/verified.json` | `afafcaa42f32aa5dcee998b7a74e1ebbd5564f55e73e5985a53bc53ed07f43ad` |
+| `win-contrast-01/native-com1-result.json` | `5ef72449869c722341c54ad8b99c20fa0d159a9f74e0c586d1d575678fcd9649` |
+| `win-contrast-01/verified.json` | `b8f40e220aa9b9702ddeee4ba705a08f4f9cf0b919974bea50c893910d5cd9d5` |
+| `win-rdp-01/verified.json` | `3b1862128b5ddc7c93cc945bf71c994482613b81ae4bbebf309906c65f4e7b82` |
+| `win-combined-01/build-language/observer-failure-1.json` | `6103888e902a0b83a5a083daf3810cb3aa22ec5e1c98feb0050c8db4fbd3c21b` |
+| `win-combined-01/installation.json` | `fdc36d7cae264a05ff384dfff2a0afdc547b68575fa93fb9224a2f37cddfc03e` |
+| `win-combined-01/verified.json` | `0ba3c9f9580a34a1fd7754213b5d7c983964b7c38b3e0f7e158c39e8710a2c16` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

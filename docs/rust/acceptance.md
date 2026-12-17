@@ -73,7 +73,9 @@ passed full replay and cleanup. The [MSI checklist](../status.md#shared-msi-reso
 now checks the shared event library. [Both upgrades to 0.2.2335](../status.md#windows-msi-upgrades-to-022335)
 passed. The [ordinary and checkpoint returns to WPF](../status.md#windows-checkpoint-return-at-bc7b7918)
 passed on the second guest. [NTFS journal and first-profile recovery](../status.md#ntfs-journals-and-first-start-at-bc7b7918)
-passed. Both x64 reviews, CodeQL and license conclusions remain open.
+passed. [Windows rollback, contrast, the second session and seven
+snapshot trials](../status.md#windows-rollback-and-seven-snapshot-trials-at-bc7b7918) passed.
+Both x64 reviews, CodeQL and license conclusions remain open.
 
 The [four packages at `586c6c36`](../status.md#windows-retained-activation-packages-at-586c6c36)
 and [752 Linux tests](../status.md#isolated-rust-tests-at-586c6c36) passed.
