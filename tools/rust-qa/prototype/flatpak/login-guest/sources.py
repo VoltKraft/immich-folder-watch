@@ -47,7 +47,12 @@ RENDER_REVISION = "eb9e9adba31ff29759aae2d7de31d744235dcedb"
 REDRAW_REVISION = "89770be31685d810e66b12843d9d9a5d41d1a5ae"
 RETAINED_REVISION = "586c6c36fd6116e6927dae12b23f188ab5b7ae96"
 HIDDEN_REVISION = "bc7b7918849bf5d16f182fd3b583315599b774b5"
+DISCONNECT_REVISION = "d0e8d92e854256ad7416fcade700aa41049c9293"
 PACKAGES = {
+    DISCONNECT_REVISION: (
+        "901894dee7d810ea50956e7ac067c9cad2e831df682a213dff36c8594f913686",
+        "2e0ec35770afd2990249e57df359487a0bcecf917552e2ae40fadc3f73e8e0c6",
+    ),
     HIDDEN_REVISION: (
         "4995a48b062c7880dadcc7ece278826844e58f95347ef6420580d6874bd2de76",
         "2f89b3109654f71ab628b5cb7e1a855cc714b404fd38d339410fd1f39a6f7095",
@@ -154,7 +159,9 @@ def package_record(revision, receipt, size):
 def package(revision):
     require(revision in PACKAGES, "Select a reviewed x64 application pair")
     build_hash, expected = PACKAGES[revision]
-    if revision in (DRIVE_REVISION, REMOVAL_REVISION, PEER_REVISION, TRAY_REVISION, RENDER_REVISION,
+    if revision == DISCONNECT_REVISION:
+        collection = "local-1217"
+    elif revision in (DRIVE_REVISION, REMOVAL_REVISION, PEER_REVISION, TRAY_REVISION, RENDER_REVISION,
                     REDRAW_REVISION, RETAINED_REVISION, HIDDEN_REVISION):
         collection = "local-1216"
     elif revision in (PORTAL_REVISION, CREDITS_REVISION, RETRY_REVISION, CONFIRM_REVISION):

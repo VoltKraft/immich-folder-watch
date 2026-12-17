@@ -10,10 +10,10 @@ import tempfile
 from volume import Drive, digest, identity, lock_errno, require_absent, require_private
 
 HERE = Path(__file__).resolve().parent
-REVISION = 'bc7b7918849bf5d16f182fd3b583315599b774b5'
+REVISION = 'd0e8d92e854256ad7416fcade700aa41049c9293'
 BINARIES = {
-    'immich-folder-watch': '4398db202e7e91740c36ab225be2dc6202762dae6e83e50eb31460754cf73b6c',
-    'immich-folder-watch-worker': '748d18a600ce4c496ec3e1d70e556dd0b9167f9ecfd228848bb33861faf17ec6',
+    'immich-folder-watch': 'ffb2aea56611d985f9c6d7656503d414b7b7ada0a8e5774b768359ce8195ca6a',
+    'immich-folder-watch-worker': '10b19484070fc75a7ba261fdc0d5f604ad5ef72f25e7835932c4efd0c7f313d8',
 }
 PROVIDER = {
     'documents': 'd58417869c6961c5ea318744b563ec728fa6101af9e228a83dd332ac371f90b6',

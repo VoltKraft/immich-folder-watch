@@ -38,6 +38,12 @@ The [active Linux mirror](#active-linux-mirror-at-d0e8d92e) preserved 320,000 ma
 
 The [Windows x64 reference build](#windows-link-reference-at-d0e8d92e) now targets the candidate compiler records.
 
+The [Linux reconstruction and checkpoint readback](#linux-rebuild-and-checkpoint-readback-at-d0e8d92e) passed on the candidate files.
+
+[Windows NTFS read protection and installer comparisons](#windows-locked-original-and-installer-inputs-at-d0e8d92e) passed on the candidate files.
+
+[Linux mount, menu and login preparation](#isolated-linux-desktop-inputs-at-d0e8d92e) passed. Live menu refresh and GDM login remain open.
+
 [Loss of the editor during upload](#editor-disconnect-during-upload-at-bc7b7918) disqualified the earlier `bc7b7918` package.
 
 The [four packages at `bc7b7918`](#windows-hidden-editor-packages-at-bc7b7918),
@@ -21576,6 +21582,94 @@ guest still requires its own link indexes.
 | `reference-link-01/inputs.json` | `df551c2722241492b54ac423049119e794cce95fb0f6915cd50cb72f2d0304a9` |
 | `reference-link-01/link.log` | `057cd61cfae775327951f9b4e7b195ed0819dfccc0d700e077fc0d0f0a1bdf00` |
 | `reference-link-01/test-pwsh.log` | `94514fc02efa7db222ef590617d8f26eea896e00ddee6e6f3963b1968b4adb45` |
+
+### Linux rebuild and checkpoint readback at d0e8d92e
+
+The [archive reconstruction](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50078258266)
+and [independent link](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50078258355)
+on `b4b68b31` rebuilt the archived candidate. Both executables,
+six manifest entries, the native package lists and all twelve ring
+assembly outputs matched. All 22 provenance and regeneration tests passed.
+A separate local Ubuntu 24.04.5 environment used the original ELF files,
+compiler receipt and regenerated inventory. Its portable archive, Flatpak
+and build receipt matched byte for byte. Flatpak 1.14.6 logged three
+GLib or OSTree diagnostics about an empty remote name during import.
+The import exited successfully and preserved the commit and all nine files.
+
+Under UID 65532 both .NET 10.0.12 readers, including the signed 3.0.4
+Core, completed 28 operations on six exports each. Only the worker
+changed among the 235 inputs for each reader. Each run made one
+recoverable trash request. Date repair retained row 1 and tombstone 2
+without requesting the original again. All eight recovery controls
+matched. The initial mount runner lacked system trust files and stopped
+before reaching either test. With the trust directories mounted read-only
+both overlapping mounts blocked export. Unmounting allowed export.
+
+All four writable returns passed after YAML or WAL changes on either
+side of the interrupted save. The selected history retained mapping 5,
+one upload created mapping 6 and the next scan uploaded nothing.
+The signed reader reopened each export.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `linux-replay-01/summary.json` | `69c88890c346c8c13dd287b9217f8aeaf93fbd248525918faeda962203a5a554` |
+| `linux-replay-01/packaging.json` | `f90fee12491a6e405858d4dd285249db5dc4dec4f997d6430d412c0d2516b561` |
+| `linux-replay-01/evidence.sha256` | `3cb6e4b5770f054ba3dc1298c1acc61b17f3506d3a26d44cb922e12417192810` |
+| `checkpoint-readback-01/verified.json` | `b4e1348e26027b410f41705f9b55f5b5b2b2bf166aa86bf4ac3cbf09e6509040` |
+| `checkpoint-readback-01/evidence.sha256` | `d5aabdf0e221273ab710d495b3e09e904a83ce546b28d3a0f25b4167b1476077` |
+| `checkpoint-readback-01/divergent/01/report.json` | `d5b953854c63ca5c03fd3a320ffbd62deb20eaa982be73d57873426ab25cbbed` |
+
+### Windows locked original and installer inputs at d0e8d92e
+
+The second cold restore downloaded one 8 MiB original on NTFS.
+Both read controls returned Windows error 33 during the full-range
+lock. Scans under the lock and after release reported one unchanged
+file. The file ID, size, timestamp, digest, database row and account
+clock were unchanged. There was one original request and no server
+mutation. Shutdown and clone cleanup passed.
+
+The MSI companion rebuilt from 2,370 first-parent commits matched
+byte for byte. The PowerShell checklist accepted the twelve cabinet
+files in a Linux fixture and refused a changed event DLL. Independent
+Rust 1.100.0 links reproduced the installer process guard and 5,632-byte
+portable starter, including the import check. All 17 inventory and 18
+COFF tests passed. These checks do not establish native installation
+or guest compiler results.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-snapshot-01/ntfs-unchanged/native-com1-result.json` | `2be61a37b7a58a65eb632f3d783193c529ba3a26b13186df614a8190d10df375` |
+| `win-snapshot-01/ntfs-unchanged/installation.json` | `d50ea1bc15de31be98f8ec95c16ecd38d67d7e1efcca63269bc16930da3bf3cb` |
+| `win-action-01/evidence.sha256` | `9430b8a9280e92243d635a716359cfd28062752bab702aa3e9aed1cdcace366f` |
+| `win-action-01/verified.json` | `52895eec139b9ab4be79bdf79d8eb27def02643b0f8fcc7a142c30193826bfa9` |
+| `win-coff-01/evidence.sha256` | `56627ac727728a9ca75849c208cd79358db3ff273c9c3b79e73dee93196b37cb` |
+| `win-coff-01/verified.json` | `97a4c5d7a77f3b04018cc72a7827ea5083a4dabed40dce357816aec5b34f4a36` |
+
+### Isolated Linux desktop inputs at d0e8d92e
+
+The first live host menu attempt timed out before launching the
+application. The watch probe returned errno 28 after nine successful
+registrations. The installed icon launched from a fresh Shell. Both
+observations are retained for the [isolated live Shell trial](../tools/rust-qa/prototype/flatpak/menu-guest/README.md).
+Its preflight checked the complete SquashFS contents against the
+`media-07` receipt, the signed Fedora base and the candidate inputs.
+The [GDM preflight](../tools/rust-qa/prototype/flatpak/login-guest/README.md)
+checked the Workstation image, both signed runtime trees and the same
+bundle. Both guest receipts still have `verified=false`.
+
+The host passed 30 menu, 28 login and six mount tests. One local
+socket test first failed inside the restricted runner. All 30 passed
+in the host environment. The separate Noble image matched its signed
+digest. The read-only qcow2 check found no backing image, leaks or
+corruption. No Linux guest was started during these checks.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `gnome-guests-qa-01/evidence.sha256` | `33156f7fa7e80da35c5e472f137a342dfc741e50b6ab843eb47208d5a61dea05` |
+| `menu-guest-prepare-01/preflight-01/prepared.json` | `7c5ed4ce3e327eb00744c0dd6f679e75084abbb426a0f9cfe2627fc9a8a18047` |
+| `guest-prep-01/preparation.sha256` | `c32611557856f35498ee9247ef35f75d63413fac1974ce411bd53bdd103147b5` |
+| `flatpak-menu-repair-01/result.json` | `340aff9baba71f8801ba68ab7123e17e15541c72558d2b8bc7d2f35ecfcf9223` |
+| `flatpak-menu-cold-01/result.json` | `e296bb3819c764acc806c6c79b8d560b600a2ac7c44bca5b53af124e9f766399` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

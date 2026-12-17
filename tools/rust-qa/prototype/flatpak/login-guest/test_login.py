@@ -535,7 +535,11 @@ class Login(unittest.TestCase):
         hidden_path, hidden = sources.package(sources.HIDDEN_REVISION)
         self.assertEqual(hidden["commit"], "e7898ae7d0f69f21fd3a1251bfa9a5f02e5a306f3ec9714ba86778e1c716f106")
         self.assertEqual(hidden_path.parent.parent.name, "local-1216")
+        disconnect_path, disconnect = sources.package(sources.DISCONNECT_REVISION)
+        self.assertEqual(disconnect["commit"], "9a985807fcd626d972c688535b8723ca984dcbca1eb491076e41d104b6d313cf")
+        self.assertEqual(disconnect_path.parent.parent.name, "local-1217")
         for key in ("sha256", "receiptSha256", "commit", "images"):
+            self.assertNotEqual(disconnect[key], hidden[key])
             self.assertNotEqual(hidden[key], retained[key])
             self.assertNotEqual(retained[key], redraw[key])
             self.assertNotEqual(redraw[key], render[key])
@@ -549,6 +553,8 @@ class Login(unittest.TestCase):
             self.assertNotEqual(credits[key], portal[key])
             self.assertNotEqual(old[key], new[key])
         for revision, original, other, other_path in (
+                (sources.DISCONNECT_REVISION,disconnect,hidden,hidden_path),
+                (sources.HIDDEN_REVISION,hidden,disconnect,disconnect_path),
                 (sources.HIDDEN_REVISION,hidden,retained,retained_path),
                 (sources.RETAINED_REVISION,retained,hidden,hidden_path),
                 (sources.RETAINED_REVISION,retained,redraw,redraw_path),

@@ -152,6 +152,9 @@ compare the installed icon, worker and transfer before and after repair.
 Check the absent icon and retained profile after removal.
 If the desktop account cannot register watches, keep the fresh-Shell
 control and [check live refresh in the isolated guest](tools/rust-qa/prototype/flatpak/menu-guest/README.md).
+For [Flatpak login on Fedora](tools/rust-qa/prototype/flatpak/login-guest/README.md),
+verify the signed runtime exports and selected bundle before boot.
+Check the automatic start in the second GDM session before opening the editor.
 For [unavailable camera folders](tools/rust-qa/prototype/flatpak/mount-check/README.md)
 compare the native mount, granted directory and stock lock refusal.
 For changes to an existing chooser-selected source, run the stock portal's

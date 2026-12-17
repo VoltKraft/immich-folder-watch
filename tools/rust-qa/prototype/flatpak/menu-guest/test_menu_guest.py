@@ -47,6 +47,7 @@ class LiveMenu(unittest.TestCase):
     def test_portal_bundle_uses_the_matching_installed_observer(self):
         for revision, expected in (
                 (run.PORTAL_REVISION, "a4375f1f4d18ccc78aab7f8e096b4e567c50a1e1622884e1b216dd05fd230eaa"),
+                (run.DISCONNECT_REVISION, "2e0ec35770afd2990249e57df359487a0bcecf917552e2ae40fadc3f73e8e0c6"),
                 (run.HIDDEN_REVISION, "2f89b3109654f71ab628b5cb7e1a855cc714b404fd38d339410fd1f39a6f7095"),
                 (run.RETAINED_REVISION, "9af5cfd47c68c7a425b17b41fb10ec57a6fcd79da33326423b3d461c0e24efbb"),
                 (run.REDRAW_REVISION, "2c886bd28ca85282fb9f80dcc15b01e19dddbb161929473e38f46fe33beb18e0"),
@@ -64,7 +65,10 @@ class LiveMenu(unittest.TestCase):
     def check_installed_observer(self, revision, expected):
         latest = (run.DRIVE_REVISION, run.REMOVAL_REVISION, run.PEER_REVISION, run.TRAY_REVISION,
                   run.RENDER_REVISION, run.REDRAW_REVISION, run.RETAINED_REVISION, run.HIDDEN_REVISION)
-        self.assertEqual(run.checks(revision).parent.name, "local-1216" if revision in latest else "local-1215")
+        folder = "local-1216" if revision in latest else "local-1215"
+        if revision == run.DISCONNECT_REVISION:
+            folder = "local-1217"
+        self.assertEqual(run.checks(revision).parent.name, folder)
         self.assertEqual(run.driver_revision(revision), revision)
         self.assertEqual(run.driver_revision(CANDIDATE), media.REVISION)
         with tempfile.TemporaryDirectory() as work:

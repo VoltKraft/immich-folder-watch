@@ -36,6 +36,12 @@ The [active Linux mirror](../status.md#active-linux-mirror-at-d0e8d92e) preserve
 
 The [Windows x64 reference build](../status.md#windows-link-reference-at-d0e8d92e) now targets the candidate compiler records.
 
+The [Linux reconstruction and checkpoint readback](../status.md#linux-rebuild-and-checkpoint-readback-at-d0e8d92e) passed on the candidate files.
+
+[Windows NTFS read protection and installer comparisons](../status.md#windows-locked-original-and-installer-inputs-at-d0e8d92e) passed on the candidate files.
+
+[Linux mount, menu and login preparation](../status.md#isolated-linux-desktop-inputs-at-d0e8d92e) passed. Live menu refresh and GDM login remain open.
+
 [Loss of the editor during upload](../status.md#editor-disconnect-during-upload-at-bc7b7918) disqualified the earlier `bc7b7918` package.
 
 The [four packages at `bc7b7918`](../status.md#windows-hidden-editor-packages-at-bc7b7918),
