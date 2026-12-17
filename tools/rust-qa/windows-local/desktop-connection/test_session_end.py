@@ -2,6 +2,7 @@
 from copy import deepcopy
 import ast
 from hashlib import sha256
+from http.client import HTTPMessage
 import io
 import os
 from pathlib import Path
@@ -44,13 +45,15 @@ def example():
              for i,status in ((0,'accepted'),(0,'duplicate'),(1,'created'))]
     rows = [[i, name, probe['IDS'][name], len(probe['FILES'][name]), 0, 0] for i,name in enumerate(names, 1)]
     db = dict(rows=rows, clocks=['2026-12-17T14:00:00.0000000+00:00'])
+    probes = dict(permissionProbes=list(runpy.run_path(str(trial.permission_source()))['PROBES']), unexpectedRequests=0)
     held = dict(revision=candidate.REVISION, login=deepcopy(first), app=app(1), file=photos[0], config='a'*64,
+                access=deepcopy(probes),
                 db=dict(rows=[],clocks=[]), port=51002, posts=deepcopy(posts[:1]))
     checksum = sha256(trial.encode(held)).hexdigest()
     cut = dict(commandPid=30, heldSha256=checksum, openAfterRequest=True, worker=12, editor=11, workerStarted=120)
     report = dict(standardUser=True, architecture='AMD64', sourceRevision=candidate.REVISION, sha256=candidate.PAIR,
                   packageSha256=candidate.PACKAGE, profilesRemoved=True, firstLogin=first, secondLogin=second,
-                  held=held, heldSha256=checksum, signOut=cut, restarted=app(2), quitExit=0, processesAfterQuit=[],
+                  held=held, heldSha256=checksum, signOut=cut, restarted=app(2), access=probes, quitExit=0, processesAfterQuit=[],
                   beforeRestart=deepcopy(photos[0]), afterQuit=deepcopy(photos[0]), afterScan=deepcopy(photos[0]),
                   late=photos[1], lateAfterScan=deepcopy(photos[1]), configBefore='a'*64, configAfter='a'*64,
                   restoredPort=51002, beforeDb=deepcopy(held['db']), posts=posts, scanPosts=[],
@@ -85,6 +88,7 @@ class SessionEnd(unittest.TestCase):
     def test_requires_an_open_upload_and_new_clean_session(self):
         inputs, desktop, report = example()
         for path, replacement in (
+                (('access','permissionProbes'),[]), (('access','unexpectedRequests'),1),
                 (('heldSha256',), 'a'*64), (('signOut','openAfterRequest'), False),
                 (('signOut','commandPid'), 0), (('signOut','workerStarted'), 121), (('signOut','worker'), 88),
                 (('secondLogin','logonId'), '1'*64), (('secondLogin','sid'), 'S-1-5-21-1-2-3-1001'),
@@ -131,18 +135,33 @@ class SessionEnd(unittest.TestCase):
                 guest['parse_upload'](kind,body(name,data))
         with tempfile.TemporaryDirectory() as name:
             peer = SimpleNamespace(initial=True, lock=threading.Lock(), posts=[], failed=threading.Event(),
+                                   probes=[], checked=threading.Event(),
                                    accepted=threading.Event(), finished=threading.Event())
             peer.finished.set()
             handler = object.__new__(guest['Receiver'])
+            handler.command = 'POST'
             handler.server, handler.path, handler.connection = peer, '/api/assets', object()
             handler.reply = Mock()
             root = Path(name)
             with patch.dict(handler.do_POST.__globals__, LEDGER=root/'accepted.png', AREA=root):
-                def deliver(photo):
-                    raw = body(photo.encode(), guest['FILES'][photo])
-                    handler.headers = {'x-api-key':guest['KEY'], 'Content-Type':kind, 'Content-Length':len(raw)}
+                def send(raw, content_type):
+                    handler.headers = HTTPMessage()
+                    handler.headers['x-api-key'] = guest['KEY']
+                    handler.headers['Content-Type'] = content_type
+                    handler.headers['Content-Length'] = str(len(raw))
                     handler.rfile = io.BytesIO(raw)
                     handler.do_POST()
+                def deliver(photo):
+                    send(body(photo.encode(), guest['FILES'][photo]), kind)
+                boundary = '01234567-89ab-4cde-8123-456789abcdef'
+                empty = f'--{boundary}\r\n\r\n--{boundary}--\r\n'.encode()
+                probe = f'multipart/form-data; boundary="{boundary}"'
+                send(empty, probe)
+                handler.reply.assert_called_once_with(400, {})
+                handler.reply.reset_mock()
+                self.assertEqual(peer.probes, ['POST /api/assets'])
+                self.assertEqual(peer.posts, [])
+                self.assertFalse(peer.accepted.is_set() or peer.failed.is_set() or (root/'accepted.png').exists())
                 deliver('held.png')
                 handler.reply.assert_not_called()
                 self.assertEqual((root/'accepted.png').read_bytes(), original)
@@ -153,10 +172,37 @@ class SessionEnd(unittest.TestCase):
                 self.assertEqual([x.args[0] for x in handler.reply.call_args_list], [200,201])
                 with self.assertRaises(ValueError):
                     deliver('held.png')
+                with self.assertRaises(ValueError):
+                    send(empty+b'x', probe)
+                self.assertEqual(peer.probes, ['POST /api/assets'])
+
+    def test_editor_and_watcher_are_identified_before_the_first_photo(self):
+        guest = load_guest()
+        events = []
+        peer = SimpleNamespace(server_port=32100, posts=[], failed=threading.Event(), accepted=Mock())
+        peer.accepted.wait.side_effect = lambda _: events.append('wait') or True
+        app = Mock()
+        def worker(action, draft=None):
+            events.append(action)
+            return dict(localization={})
+        def pending(server, editor):
+            self.assertIs(server, peer)
+            self.assertIs(editor, app)
+            events.append('socket')
+            raise InterruptedError
+        with tempfile.TemporaryDirectory() as name:
+            area = Path(name)/'session'
+            with patch.dict(guest['begin'].__globals__, AREA=area, MEDIA=area/'media', worker=worker,
+                            start=lambda *_: peer, editor=lambda: app,
+                            pair=lambda *_: events.append('pair'), access_report=lambda _: events.append('access'),
+                            add=lambda _: events.append('photo'),
+                            pending=pending), self.assertRaises(InterruptedError):
+                guest['begin']({}, None)
+        self.assertEqual(events, ['describe', 'save', 'pair', 'access', 'photo', 'wait', 'socket'])
 
     def test_eof_and_exited_editor_are_not_pending(self):
         guest = load_guest()
-        peer = SimpleNamespace(upload=object(), posts=[1], failed=threading.Event())
+        peer = SimpleNamespace(upload=Mock(), posts=[1], failed=threading.Event())
         app = Mock()
         app.poll.return_value = None
         with patch.object(guest['select'], 'select', return_value=([],[],[])) as select:
@@ -165,13 +211,32 @@ class SessionEnd(unittest.TestCase):
             with self.assertRaises(ValueError):
                 guest['pending'](peer, app)
             app.poll.return_value = None
+            peer.failed.set()
+            with self.assertRaisesRegex(ValueError, 'peer rejected'):
+                guest['pending'](peer, app)
+            peer.failed.clear()
+            peer.posts.append(2)
+            with self.assertRaisesRegex(ValueError, 'exactly one'):
+                guest['pending'](peer, app)
+            peer.posts.pop()
+            select.return_value = ([],[],[peer.upload])
+            with self.assertRaisesRegex(ValueError, 'Exceptional socket'):
+                guest['pending'](peer, app)
             select.return_value = ([peer.upload],[],[])
-            with self.assertRaises(ValueError):
+            peer.upload.recv.return_value = b''
+            with self.assertRaisesRegex(ValueError, 'client closed'):
+                guest['pending'](peer, app)
+            peer.upload.recv.assert_called_once_with(1, guest['socket'].MSG_PEEK)
+            peer.upload.recv.return_value = b'x'
+            with self.assertRaisesRegex(ValueError, 'Additional bytes'):
+                guest['pending'](peer, app)
+            peer.upload.recv.side_effect = ConnectionResetError
+            with self.assertRaises(ConnectionResetError):
                 guest['pending'](peer, app)
 
 
 def load_guest():
-    with patch.object(sys, 'path', [str(trial.HERE.parents[1]/'prototype'), *sys.path]):
+    with patch.object(sys, 'path', [str(trial.HERE.parents[1]/'prototype'), str(trial.permission_source().parent), *sys.path]):
         return runpy.run_path(str(trial.HERE/'session_end_guest.py'))
 
 

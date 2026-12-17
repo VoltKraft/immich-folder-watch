@@ -51,7 +51,12 @@ and the SHA-256 from the relogin request. The account SID must stay the same.
 A new logon identity and later Explorer start distinguish a real second
 login even when Windows reuses a session or process number.
 
-1. The first editor owns one watcher. The guest loopback peer saves the
+1. The observer identifies the visible editor and its single watcher
+   before adding the first file. On each login the peer records the
+   [permission requests](../../prototype/shipping-handover/windows/product_ime.py)
+   separately. Only the exact empty multipart body with its matching
+   boundary counts as an upload permission probe. An additional real
+   upload still fails the test. The guest loopback peer saves the
    complete synthetic PNG, records its ID and withholds the HTTP reply.
    No mapping or successful account time exists yet. The observer checks
    the open TCP connection and the same live watcher after the console

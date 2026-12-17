@@ -94,6 +94,10 @@ The [Cargo link comparison](#cargo-dependencies-and-x64-link-evidence-at-d0e8d92
 
 [The Windows clock comparison](#windows-clock-observation-after-the-third-snapshot-series) missed the old commit interval. The revised observer passed host tests. Native replay remains open.
 
+[The independent NTFS review](#independent-ntfs-migration-readback-at-d0e8d92e) distinguished the two large donor files from the active 320,000-row mirror. RI-AC03 remains open.
+
+[Windows album names, graphics and Job Notebook](#windows-album-names-graphics-and-job-notebook-at-d0e8d92e) passed separate readback. RI-AC07 passed. The first sign-out trial stopped before logoff.
+
 [Loss of the editor during upload](#editor-disconnect-during-upload-at-bc7b7918) disqualified the earlier `bc7b7918` package.
 
 The [four packages at `bc7b7918`](#windows-hidden-editor-packages-at-bc7b7918),
@@ -22470,6 +22474,80 @@ free-space guard. The host storage error counters stayed unchanged.
 | --- | --- |
 | `snapshot-03-stop.sha256` | `46f3ebc3af4e665d5302f74003abe2d70f4fc8916fb21c68ba263880966b3a08` |
 | `clock-observer-01/evidence.sha256` | `dea2a026e3c0a2f2110ced6edefe5ca66552c25f2e0e40db9a8c1806f273217d` |
+
+### Independent NTFS migration readback at d0e8d92e
+
+The [dedicated trial](#windows-large-imports-and-active-ntfs-history-at-d0e8d92e)
+and the [prior control](#windows-large-imports-and-active-ntfs-history-at-bc7b7918)
+matched their original Windows packages, observer DVDs and serial reports.
+All 40 Python sources per run matched the corresponding files at
+`9af66d6b` and `41ccd787`. Only the NTFS harness differed between the
+two observer sets. Eight altered in-memory controls failed the independent
+checks. A second read reproduced the report.
+
+The two large donors each contained one expired mapping and free pages
+from a dropped 128 MiB table. For the WAL donor the main file alone
+had status 0. Its committed view showed status 1 and the 2021 clock.
+The independent checks included the distinct staged file, five scans,
+two checkpoints, seven seals and three interrupted Save inventories.
+Six recent-deletion imports covered 24 scans.
+
+The [active history trial](../tools/rust-qa/windows-local/desktop-connection/ntfs_active_history.py)
+used 320,000 excluded PNG mappings. The guest compared all row IDs and
+values after transfers and restart. It retained the initial digest.
+After teardown the host could verify the recorded comparisons and
+three snapshots, with 7, 7 and 4 requests respectively. It could no
+longer recompute a row digest from the discarded test database.
+The [populated return to the signed Core reader](#independent-linux-migration-review-at-d0e8d92e)
+ran on Linux. These Windows results establish neither a populated
+320,000-row return to WPF nor guest power loss.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `ntfs-review-01/evidence.sha256` | `7a65564b300fc130c48242e7337395fced9d0d7429a42eb806c83853f126a76c` |
+| `ntfs-review-01/report.json` | `b9a615ebc74f344fa797d4a718791cf6ca288b8b20eda47b9b8a3cc8152bea9d` |
+
+### Windows album names, graphics and Job Notebook at d0e8d92e
+
+Three cold copies passed separate readback in the fourth Windows series.
+The host matched the package, DVD files, raw COM1 reports, encrypted
+copies, shutdown and cleanup. The album observer returned all fourteen
+cases without an error, including reserved and long names, held writers,
+replaced paths, ownership and separators. The ordinary editor started
+from the unchanged package. The diagnostic build with the same worker
+passed the two initial device cases and visible and hidden device loss.
+
+[Job Notebook](../tools/rust-qa/desktop-consumer/README.md) stayed hidden
+through completion, returned 22,140, owned both tray commands and restored
+the checked setting after restarting hidden. The editor and separate
+application exited successfully. The product database and configuration
+matched before and after the job. Together with [five hidden jobs on GNOME](#gnome-activation-and-accessibility-at-d0e8d92e)
+and the [frozen dependency and boundary checks](#private-packages-and-runtime-at-d0e8d92e)
+this passes RI-AC07.
+
+The fourth copy stopped before [sign-out](../tools/rust-qa/windows-local/desktop-connection/session_end.md).
+The first original reached the peer but its combined open-request check
+failed. No sign-out request was made. The guest shut down, both disks
+and keys were removed and the supervisor verified the base again.
+The combined batch did not pass.
+
+A Linux loopback reproduction with the packaged worker held a single
+upload open. Adding the saved connection check reproduced three false
+refusals in the observer. It treated the empty permission multipart as
+a missing original and rejected the album and metadata probes. The
+first guest did not distinguish those refusals from a closed connection.
+The revised observer verifies the exact permission requests separately
+on both logins. It identifies the original watcher before adding the
+first photo and checks the socket before and after requesting sign-out.
+Seven host tests passed. With the saved check included, both Linux
+controls recorded eight permission probes, one real upload, no peer
+error and no premature mapping or clock. Native sign-out remains open.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `snapshot-04-stop.sha256` | `1ebd9b20abc6b621b844977f908820bd7b4629cb002aede5f95c3e0141aac9e7` |
+| `snapshot-partial-04/verified.json` | `a95bcd0b64b6fb58c09489ec31b440c78e109ee592501d0a9c021721491c3802` |
+| `signout-proof.sha256` | `f54cf18b2a92a97eafb3bcc82677ce09e406293e47400d051d312e7821bee541` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

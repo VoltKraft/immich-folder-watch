@@ -12,6 +12,10 @@ REVISION = 'd0e8d92e854256ad7416fcade700aa41049c9293'
 GUI, WORKER = 'immich-folder-watch.exe', 'immich-folder-watch-worker.exe'
 
 
+def permission_source():
+    return HERE.parents[1]/'prototype/shipping-handover/windows/product_ime.py'
+
+
 def require(condition, reason):
     if not condition:
         raise ValueError(reason)
@@ -26,6 +30,7 @@ def observer_sources():
     pipe = runpy.run_path(str(HERE/'pipe_loss.py'))
     files = pipe['observer_sources']()
     del files['pipe_loss.py']
+    files['product_ime.py'] = permission_source().read_bytes()
     for name in ('session_end.py', 'session_end_guest.py', 'session_end.ps1', 'no_tray.ps1'):
         files[name] = (HERE/name).read_bytes()
     return files
@@ -57,6 +62,9 @@ def verify(inputs, desktop, result):
     require(all(inputs['files'][name] == sha256(data).hexdigest() for name, data in observer_sources().items()),
             'Changed session observer.')
     held = result['held']
+    permissions = runpy.run_path(str(permission_source()))
+    for login in (held, result):
+        permissions['verify_peer'](login['access'])
     require(sha256(encode(held)).hexdigest() == result['heldSha256'] and held['revision'] == REVISION
             and held['login'] == result['firstLogin'], 'Different first login or acceptance receipt.')
     first, second = result['firstLogin'], result['secondLogin']

@@ -92,6 +92,10 @@ The [Cargo link comparison](../status.md#cargo-dependencies-and-x64-link-evidenc
 
 [The Windows clock comparison](../status.md#windows-clock-observation-after-the-third-snapshot-series) missed the old commit interval. The revised observer passed host tests. Native replay remains open.
 
+[The independent NTFS review](../status.md#independent-ntfs-migration-readback-at-d0e8d92e) distinguished the two large donor files from the active 320,000-row mirror. RI-AC03 remains open.
+
+[Windows album names, graphics and Job Notebook](../status.md#windows-album-names-graphics-and-job-notebook-at-d0e8d92e) passed separate readback. RI-AC07 passed. The first sign-out trial stopped before logoff.
+
 [Loss of the editor during upload](../status.md#editor-disconnect-during-upload-at-bc7b7918) disqualified the earlier `bc7b7918` package.
 
 The [four packages at `bc7b7918`](../status.md#windows-hidden-editor-packages-at-bc7b7918),

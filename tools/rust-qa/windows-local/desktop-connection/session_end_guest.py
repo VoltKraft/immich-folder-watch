@@ -10,6 +10,7 @@ from pathlib import Path
 import runpy
 import select
 import shutil
+import socket
 import stat
 import subprocess
 import sys
@@ -21,7 +22,8 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from session_end import GUI, WORKER, MODE, REVISION, encode, require
 from editor_disconnect import FIRST, LATE, FILES, IDS
-from connection_stop import Peer, KEY, ROUTES, database
+from connection_stop import Peer, KEY, database
+from product_ime import READS, PROBES, is_probe, verify_peer
 
 WORK = Path('C:/ifw-ui')
 AREA = WORK/'session-end'
@@ -86,19 +88,30 @@ def parse_upload(content_type, body):
 
 
 class Receiver(Peer):
-    def do_GET(self):
-        valid = self.path == ROUTES[0] and self.headers.get('x-api-key') == KEY
-        self.reply(200 if valid else 403, {})
-
-    def do_POST(self):
+    def dispatch(self):
         peer = self.server
         try:
-            require(self.path == '/api/assets' and self.headers.get('x-api-key') == KEY, 'Unexpected POST.')
-            length = int(self.headers['Content-Length'])
-            require(0 < length < 65536, 'Unexpected upload size.')
+            require(self.headers.get_all('x-api-key') == [KEY] and 'Transfer-Encoding' not in self.headers,
+                    'Unexpected credentials or framing.')
+            length, = self.headers.get_all('Content-Length', ['0'])
+            length = int(length)
+            require(0 <= length < 65536, 'Unexpected request size.')
             body = self.rfile.read(length)
-            require(len(body) == length, 'Incomplete upload.')
-            name, data = parse_upload(self.headers['Content-Type'], body)
+            require(len(body) == length, 'Incomplete request.')
+            route = f'{self.command} {self.path}'
+            types = self.headers.get_all('Content-Type', [])
+            if route in READS and not body:
+                return self.reply(200, json.loads(READS[route]))
+            if is_probe(route, body, types):
+                with peer.lock:
+                    peer.probes.append(route)
+                    if route == tuple(PROBES)[-1]:
+                        peer.checked.set()
+                if route == 'POST /api/search/metadata':
+                    return self.reply(200, {'assets': {'items': []}})
+                return self.reply(400, {})
+            require(route == 'POST /api/assets' and len(types) == 1, 'Unexpected request.')
+            name, data = parse_upload(types[0], body)
             with peer.lock:
                 event = dict(name=name, id=IDS[name], sha256=sha256(data).hexdigest())
                 if peer.initial:
@@ -125,6 +138,8 @@ class Receiver(Peer):
             peer.failed.set()
             raise
 
+    do_GET = do_POST = do_DELETE = do_PUT = do_PATCH = dispatch
+
     def log_error(self, *_):
         pass
 
@@ -132,16 +147,34 @@ class Receiver(Peer):
 def start(port, posts):
     peer = ThreadingHTTPServer(('127.0.0.1', port), Receiver)
     peer.initial, peer.posts = not posts, list(posts)
+    peer.probes, peer.checked = [], threading.Event()
     peer.lock = threading.Lock()
     peer.accepted, peer.failed, peer.finished = (threading.Event() for _ in range(3))
     threading.Thread(target=peer.serve_forever, daemon=True).start()
     return peer
 
 
+def access_report(peer):
+    require(peer.checked.wait(30), 'Missing saved permission checks.')
+    with peer.lock:
+        report = dict(permissionProbes=peer.probes.copy(), unexpectedRequests=int(peer.failed.is_set()))
+    verify_peer(report)
+    return report
+
+
 def pending(peer, app):
+    # Only the exception type and frame numbers may leave the guest.
+    # Keep each refusal on a distinct line for the host's failure record.
+    require(app.poll() is None, 'The editor exited before sign-out.')
+    require(not peer.failed.is_set(), 'The peer rejected an upload.')
+    require(len(peer.posts) == 1, 'Expected exactly one accepted original.')
     readable, _, exceptional = select.select([peer.upload], [], [peer.upload], 0)
-    require(not readable and not exceptional and app.poll() is None and not peer.failed.is_set()
-            and len(peer.posts) == 1, 'Upload was no longer pending.')
+    require(not exceptional, 'Exceptional socket state before sign-out.')
+    if readable:
+        # A reset raises here. Never consume or report any request bytes.
+        extra = peer.upload.recv(1, socket.MSG_PEEK)
+        require(extra, 'The client closed the upload connection.')
+        raise ValueError('Additional bytes after the upload body.')
 
 
 def live_upload(app, peer, observer, fingerprint):
@@ -231,7 +264,6 @@ def begin(login, run_ps):
     AREA.mkdir()
     MEDIA.mkdir()
     (AREA/'local').mkdir()
-    first = add(FIRST)
     peer = start(0, [])
     draft = worker('describe')
     draft.update(serverUrl=f'http://127.0.0.1:{peer.server_port}/api', apiKey=KEY, allowInsecureHttp=True,
@@ -239,9 +271,15 @@ def begin(login, run_ps):
                  sources=[dict(path=str(MEDIA), albumName='', mode='uploadAll', extensions=['.png'])])
     worker('save', draft)
     app = editor()
-    require(peer.accepted.wait(65), 'No full upload received.')
+    # Inspect the idle editor and its watcher before starting the upload.
+    # Neither CIM nor UI Automation should delay the live socket observation.
     observer = pair(app, run_ps)
-    held = dict(revision=REVISION, login=login, app=observer, port=peer.server_port,
+    access = access_report(peer)
+    require(not peer.posts and not peer.failed.is_set(), 'Unexpected traffic before file creation.')
+    first = add(FIRST)
+    require(peer.accepted.wait(65), 'No full upload received.')
+    pending(peer, app)
+    held = dict(revision=REVISION, login=login, app=observer, port=peer.server_port, access=access,
                 file=first, posts=peer.posts.copy(), db=db(), config=digest(CONFIG))
     require(held['db'] == dict(rows=[], clocks=[]) and file_record(FIRST) == first
             and LEDGER.read_bytes() == FILES[FIRST], 'Unexpected committed upload.')
@@ -277,6 +315,7 @@ def resume(login, run_ps):
         app = editor()
         report['recovered'] = wait_rows(1, app, peer)
         report['restarted'] = pair(app, run_ps)
+        report['access'] = access_report(peer)
         report['late'] = add(LATE)
         wait_rows(2, app, peer)
         require(ui(app, 'Invoke', report['restarted']['hwnd']) == 'Quit', 'Expected ordinary Quit.')
