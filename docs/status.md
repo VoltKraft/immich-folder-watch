@@ -46,6 +46,8 @@ The [Linux reconstruction and checkpoint readback](#linux-rebuild-and-checkpoint
 
 The [Windows reference compiler](#windows-reference-compiler-and-graphics-preparation-at-d0e8d92e) reproduced both programs and both compiler receipts.
 
+The [tray fallback observer](#windows-test-dvd-layout-at-d0e8d92e) stopped before product launch. Its corrected DVD passed readback. The guest repeat is pending.
+
 [Loss of the editor during upload](#editor-disconnect-during-upload-at-bc7b7918) disqualified the earlier `bc7b7918` package.
 
 The [four packages at `bc7b7918`](#windows-hidden-editor-packages-at-bc7b7918),
@@ -21695,6 +21697,31 @@ Never include the diagnostic executable in a candidate package.
 | `hosted-comparisons-01/desktop.zip` | `08cce8b9f8e0eef7ac7818a396f2f44cc70fd786c41dbc81728ef1b218188342` |
 | `hosted-comparisons-01/worker.zip` | `163dbe33f388df92643669807286cd82d31195332e53d48f143d3b3c605a768c` |
 | `device-inputs-01/check.log` | `73a53c5029a87072ba5a228df099078446f013cbdfc9d91ffc29ce14edaf972a` |
+
+### Windows test DVD layout at d0e8d92e
+
+The third restore stopped while importing the private desktop helper.
+Its path on the job DVD was one level shallower than the repository
+layout. Resolving the second parent of the QA directory raised
+`IndexError` on the drive root. No product process started in this
+case. The supervisor removed all three clones, the base disk, keys
+and temporary directories. The two completed native results above
+are individual observations. The first batch did not complete.
+
+The [observer](../tools/rust-qa/windows-local/desktop-connection/no_tray.py)
+now stages the helpers under `tools/rust-qa/windows-desktop`.
+All three host tests passed, including a check that the imported
+module resolves the job root. Extracting a fresh ISO reproduced all
+nine files and the isolated import. The temporary ISO was removed.
+The second batch uses the same package and a newly checked installation
+DVD. It schedules the tray fallback last.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-snapshot-01/no-tray/installation.json` | `74dffb13b010ca8b417ef85cc43a250af8160fff52432f3d74441dca2b4aec75` |
+| `win-snapshot-01/installation.json` | `5b96dd40512d7b319033eacc72387bf0b4803382f2c228c56c981c68e6259922` |
+| `no-tray-qa-01/test.log` | `4dcee6df1148fab5b3e5a0f98f21cb698ef50374aea5ef84af638722bca0beeb` |
+| `no-tray-qa-01/readback.json` | `956e29c71e830692b5093c25c580df3d0e8e75aa0eddebe43123da845966ed17` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

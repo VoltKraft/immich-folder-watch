@@ -61,11 +61,12 @@ class NoTray(unittest.TestCase):
                                      for p in job.rglob('*') if p.is_file()})
             self.assertIn(b'ifw-desktop-qa', (job/'windows_guest.py').read_bytes())
             self.assertIn(b'not on_console()', (job/'windows_guest.py').read_bytes())
-            self.assertIn(b'[sys.executable, "-IB", str(worker)', (job/'native/desktop/job.py').read_bytes())
+            self.assertIn(b'[sys.executable, "-IB", str(worker)', (job/'tools/rust-qa/windows-desktop/job.py').read_bytes())
             # Check all private helper imports with the embedded interpreter's isolated search path.
             subprocess.run([sys.executable, '-IB', '-c',
-                            'import runpy,sys;sys.path.insert(0,"native/desktop");'
-                            'ns=runpy.run_path("native/desktop/run.py");'
+                            'import runpy,sys;sys.path.insert(0,"tools/rust-qa/windows-desktop");'
+                            'ns=runpy.run_path("tools/rust-qa/windows-desktop/run.py");'
+                            'from pathlib import Path;assert ns["ROOT"] == Path.cwd();'
                             'assert all(k in ns for k in ("Desktop","named_input_desktop","run_worker"))'],
                            cwd=job, check=True)
 

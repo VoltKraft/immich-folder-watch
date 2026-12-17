@@ -42,15 +42,16 @@ def stage(job):
     files = {name: (HERE/name).read_bytes() for name in ('no_tray.py', 'no_tray.ps1')}
     files['windows_guest.py'] = next(data for name, data in clock['observer_sources']() if name == 'windows_guest.py')
     files['defaults.written.yaml'] = (qa.parents[1]/FIXTURE).read_bytes()
-    files['native/windows_observer.py'] = (qa/'windows_observer.py').read_bytes()
+    # run.py derives ROOT from QA.parents[1] even when the DVD is mounted at the drive root.
+    files['tools/rust-qa/windows_observer.py'] = (qa/'windows_observer.py').read_bytes()
     for name in ('run.py', 'job.py', 'worker.py', 'win32.py'):
-        files['native/desktop/'+name] = (qa/'windows-desktop'/name).read_bytes()
+        files['tools/rust-qa/windows-desktop/'+name] = (qa/'windows-desktop'/name).read_bytes()
     # Keep the second interpreter isolated just like the console supervisor.
-    launcher = 'native/desktop/job.py'
+    launcher = 'tools/rust-qa/windows-desktop/job.py'
     command = b'[sys.executable, "-B", str(worker)'
     require(files[launcher].count(command) == 1, 'Unexpected private desktop launcher.')
     files[launcher] = files[launcher].replace(command, b'[sys.executable, "-IB", str(worker)')
-    (job/'native/desktop').mkdir(parents=True)
+    (job/'tools/rust-qa/windows-desktop').mkdir(parents=True)
     for name, data in files.items():
         with (job/name).open('xb') as stream:
             stream.write(data)
@@ -180,8 +181,8 @@ def main():
             and args.editor.with_name('REVISION.txt').read_text('ascii').strip() == job['sourceRevision'],
             'Unexpected guest input.')
     runpy.run_path(str(HERE/'windows_guest.py'))['preflight']()
-    sys.path.insert(0, str(HERE/'native/desktop'))
-    native = runpy.run_path(str(HERE/'native/desktop/run.py'))
+    sys.path.insert(0, str(HERE/'tools/rust-qa/windows-desktop'))
+    native = runpy.run_path(str(HERE/'tools/rust-qa/windows-desktop/run.py'))
     api = native['Desktop']()
     report = {}
     try:
