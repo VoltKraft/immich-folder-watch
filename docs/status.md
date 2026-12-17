@@ -57,6 +57,8 @@ passed with an ordinary control and four separate diagnostic cases.
 [Portable update, three folder modes and second Windows login](#portable-windows-update-and-second-login-at-bc7b7918)
 passed, including the first subsequent upload.
 RI-AC08 passed the installation and return review on both x64 platforms.
+[Linux metadata and the GNOME release link](#linux-metadata-and-release-link-at-bc7b7918) passed.
+[Windows COFF readback](#windows-coff-inputs-at-bc7b7918) matched both executables and identified intermediate differences.
 Both x64 reviews, CodeQL and license conclusions remain open.
 
 The [four packages at `586c6c36`](#windows-retained-activation-packages-at-586c6c36)
@@ -21030,6 +21032,52 @@ containers, networks or volumes.
 | `win-three-01/immich/attempt-1/server.json` | `a96d9ad732986c4f437bb58dfe52d68c2d82b29ce4a1ebeda8c995aff3b5ae1d` |
 | `win-three-01/immich/attempt-1/login-server.json` | `16acac33892b77906af1344c6d9a789c3233f8790e731287747bf421fe7a3ca2` |
 | `win-three-01/immich/attempt-1/cleanup.json` | `1e92aa3379485fa0a1a4e2fcae0e5b5ed3ee94cb52d8d834305b7d6b65e1fdb3` |
+
+### Linux metadata and release link at bc7b7918
+
+The [Linux worker](../tools/rust-qa/prototype/file_moves.py) downloaded four
+synthetic photos into a private mirror. Reading a byte of the control
+advanced the access time. After resetting that time, a fresh scan left
+it unchanged and downloaded nothing. The original mapping survived the
+local rename and restart. Replacing a file with different bytes of the
+same length and modification time did not trash the remote original.
+
+The first [GNOME link test](../tools/rust-qa/prototype/gnome-release-link.md)
+could not establish keyboard focus before the click. After waiting for
+Overview to close and preparing the pointer after keyboard focus, a
+primary click on **Open project releases** passed the exact project
+releases URL once to the private receiver. The editor was its parent and
+Quit returned zero with identical settings. Only loopback was available.
+This checks the fallback link, with no external browser or live release
+query. Both temporary profiles were removed.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `linux-moves-01/inputs.sha256` | `56dbd217fe23f31e0c95af8a2f366561b0f87fe3f0cf41203da9a41e1fc924af` |
+| `linux-moves-01/result.json` | `287976225c4c56df6fe43ba1175d805a8f78ebbb4f07d98e8aa1452b36a9035d` |
+| `gnome-release-link-02/inputs.json` | `2aee0aacd70ab4c7167e8707ee5ad43821f04b50de90534d6f578f712fe6c68c` |
+| `gnome-release-link-02/result.json` | `0f5312220c1f37231971803ea23d91f623dafeadfa98f343b3c47285e81d3032` |
+
+### Windows COFF inputs at bc7b7918
+
+The [offline reader](../tools/rust-qa/prototype/offline/windows/coff-provenance.md)
+compared the hosted and local compiler records with the original Windows
+x64 package. Both PE files, both compiler receipts and the linker matched.
+Of 41,662 editor archive members, 37 differed, all named `lib.rmeta`.
+All 13,552 worker archive members matched. Two individual worker objects
+differed and a 32-byte data contribution moved between input indices.
+The retained indexes cannot establish why those objects differ.
+
+Each role matched 13 Rust system archives. All 31 SDK and VC entries,
+the Windows import archive and 12 ring NASM objects matched their
+recorded inputs. Member names alone cannot determine which output
+sections remain in the executables. All 18 comparison tests passed.
+Keep object attribution and RI-AC09 license conclusions open.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `coff-provenance-01/verified.json` | `2a7b2a606ba362ed25dba1631576510d5e53ce23ca7a5443a24e46810cffad79` |
+| `coff-provenance-01/tests.log` | `c168050a0097d86747e1ec07fd4184a69382810addbd40c15cbe7bd3697d5488` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

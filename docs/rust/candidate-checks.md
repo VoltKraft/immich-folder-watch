@@ -55,6 +55,8 @@ passed with an ordinary control and four separate diagnostic cases.
 [Portable update, three folder modes and second Windows login](../status.md#portable-windows-update-and-second-login-at-bc7b7918)
 passed, including the first subsequent upload.
 RI-AC08 passed the installation and return review on both x64 platforms.
+[Linux metadata and the GNOME release link](../status.md#linux-metadata-and-release-link-at-bc7b7918) passed.
+[Windows COFF readback](../status.md#windows-coff-inputs-at-bc7b7918) matched both executables and identified intermediate differences.
 Both x64 reviews, CodeQL and license conclusions remain open.
 
 The [four packages at `586c6c36`](../status.md#windows-retained-activation-packages-at-586c6c36)
