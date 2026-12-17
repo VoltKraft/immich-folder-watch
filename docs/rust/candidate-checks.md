@@ -1,5 +1,7 @@
 # Private x64 candidate checks
 
+[Fedora logout during upload](../status.md#missed-arrival-during-fedora-logout-at-d0e8d92e) disqualified `d0e8d92e`. The next package must preserve the late arrival.
+
 All [four private packages at `d0e8d92e`](candidate-artifacts.md#editor-disconnect-at-d0e8d92e)
 passed their builds, including the experimental ARM64 targets.
 [CI](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50066337956) passed.
@@ -109,6 +111,12 @@ The [Cargo link comparison](../status.md#cargo-dependencies-and-x64-link-evidenc
 [The optional Windows compiler observation](../status.md#windows-build-observation-for-presser-and-libc-at-d0e8d92e) passed preparation. Native output verification remains open.
 
 [The second Fedora logout run](../status.md#fedora-first-scan-and-periodic-ping-at-d0e8d92e) stopped before the held upload. A separate worker control passed.
+
+[The native Linux relink](../status.md#linux-desktop-linked-with-a-changed-wayland-protocol-at-d0e8d92e) passed on the archived sources. All 295 editor compiler units matched.
+
+[Windows sign-out, all 20 clock cases and three notification checks](../status.md#windows-logout-and-commit-recovery-at-d0e8d92e) passed on two independent copies of one verified snapshot.
+
+[Notification timing and routing](../status.md#warning-intervals-and-notification-identities-at-d0e8d92e) passed on the two x64 editors within the observed cases.
 
 [Loss of the editor during upload](../status.md#editor-disconnect-during-upload-at-bc7b7918) disqualified the earlier `bc7b7918` package.
 

@@ -225,7 +225,8 @@ pinned [editor disconnect](../../editor-disconnect.md) Python inputs
 and the [shared permission checks](../../shipping-handover/windows/product_ime.py)
 from the same revision. Require at least one full sequence of eight probes
 and no unexpected requests. Only the exact empty multipart probe can pass
-without the original upload parser. The ping socket still witnesses Stop.
+without the original upload parser. A closed ping alone cannot distinguish
+an orderly stop from a terminated process.
 The ordinary two-session transfer with real Immich remains a separate test.
 
 After the ordinary preparation above, select unused attempt numbers and
@@ -240,12 +241,12 @@ guest is logged out.
 candidate=d0e8d92e854256ad7416fcade700aa41049c9293
 python3 -IB -m unittest discover -s "$qa" -p 'test_*.py'
 env HOME="$PWD/$out" TMPDIR="$PWD/$out" python3 -IB "$qa/launch.py" \
-  --revision "$candidate" --attempt 3 --logout-upload
+  --revision "$candidate" --attempt 4 --logout-upload
 # Only after checking the new preflight and the host reserve
-python3 -IB "$qa/launch.py" --revision "$candidate" --attempt 3 --logout-upload --launch
+python3 -IB "$qa/launch.py" --revision "$candidate" --attempt 4 --logout-upload --launch
 ```
 
-The preflight and run directories use the suffix `-logout-upload-d0e8d92e-03`.
+The preflight and run directories use the suffix `-logout-upload-d0e8d92e-04`.
 Preserve `prepared.json`, `inputs.sha256`, `events.jsonl` and the final
 `verified.json`. Inspect the last confirmed stage if the guest stopped early.
 
@@ -259,12 +260,17 @@ Preserve `prepared.json`, `inputs.sha256`, `events.jsonl` and the final
    After the peer receives the exact original, add late.png. Check the
    original processes, database and empty mappings. Request logout through
    GNOME while the upload reply is still held. Wait for the worker's ping
-   to close and release the reply. Require the original worker to still be
-   present at release. Check that the session and its three processes
+   to close and release the reply. Check the original worker's process
+   state and the upload socket immediately before release. Reject a zombie,
+   an already readable socket or a disconnected response. Check that the session and its three processes
    disappeared and exactly one mapping persisted before another login.
 3. In a third GDM session confirm automatic startup with the same profile.
    Require one additional upload, then quit and run the installed worker's
    scan again. Check both row IDs, asset IDs, account time, original file
    identities and bytes, and no repeated transfers. The upload receipt and
    the connection closure come from the guest fixture. There is no claim
-   about an external server's retention policy or the worker's exit code.
+   about an external server's retention policy. A failed trial with no
+   mapping may continue through login to diagnose a missing arrival. The
+   peer returns the same ID as a duplicate for a replay of the exact first
+   original. Record the rows after the 55-second wait and Quit. A missing
+   checkpoint or an additional POST still fails validation.

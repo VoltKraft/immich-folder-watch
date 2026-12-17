@@ -32,8 +32,9 @@ def sample():
         events[pos]["session"] = session["Id"]
     for pos, session in ((7, a), (8, a), (11, b), (12, b), (14, b), (20, c)):
         events[pos].update(session=session["Id"], sessionCheck="active", activation=False, foreground=True)
-    events[15].update(stopBeforeReply="EOF", workerPresent=True, logoutMs=370)
-    events[18].update(posts=["held.png"], mappings=1)
+    events[15].update(stopBeforeReply="EOF", workerPresent=True, logoutMs=370,
+                      worker=dict(state="S", status=0), socketReadable=False)
+    events[18].update(posts=["held.png"], mappings=1, reply="sent")
     media = {name:dict(inode=i, sha256=h) for i, (name,h) in enumerate(case.FILES.items(), 1)}
     state = dict(originals=media, rows=case.ROWS[:1], database=452, clocks=["2026-12-17T13:52:27.3712528+00:00"])
     after = dict(state, rows=case.ROWS, clocks=["2026-12-17T13:52:28.1455068+00:00"])
@@ -131,7 +132,8 @@ class HostValidation(unittest.TestCase):
     def test_require_the_second_logout_on_the_original_desktop(self):
         for pos, changed in [(11, dict(session="2")), (12, dict(activation=True)), (14, dict(foreground=False)),
                              (15, dict(workerPresent=False)), (15, dict(stopBeforeReply="timeout")),
-                             (15, dict(logoutMs=45000)), (16, dict(session="2")), (18, dict(mappings=0)),
+                             (15, dict(worker=dict(state="Z",status=15))), (15, dict(socketReadable=True)),
+                             (18, dict(reply="disconnected")), (15, dict(logoutMs=45000)), (16, dict(session="2")), (18, dict(mappings=0)),
                              (18, dict(posts=["held.png","late.png"]))]:
             events, report = sample()
             events[pos].update(changed)
@@ -184,6 +186,7 @@ class HostValidation(unittest.TestCase):
 class PermissionRequests(unittest.TestCase):
     def test_only_the_exact_permission_probe_bypasses_the_upload_observer(self):
         class Original:
+            connection = None
             def do_POST(self):
                 return self.rfile.read()
 
@@ -193,7 +196,7 @@ class PermissionRequests(unittest.TestCase):
             def reply(self, status, value):
                 return status
 
-        peer = SimpleNamespace(answer_ping=threading.Event())
+        peer = SimpleNamespace(answer_ping=threading.Event(), posts=[])
         helpers = SimpleNamespace(**case.permission_control())
         with patch.dict(sys.modules, product_ime=helpers):
             end_guest.track_permissions(peer, SimpleNamespace(HeldUpload=Original, KEY="private"))
@@ -225,6 +228,31 @@ class PermissionRequests(unittest.TestCase):
 
 
 class Supervisor(unittest.TestCase):
+    def test_dead_process_is_not_a_live_worker_even_when_proc_still_exists(self):
+        stat = "12 (worker (name)) Z " + "0 " * 48 + "15\n"
+        with patch.object(Path, "read_text", return_value=stat):
+            self.assertEqual(end_guest.process_sample(12), dict(state="Z", status=15))
+        with patch.object(Path, "read_text", side_effect=ProcessLookupError):
+            self.assertEqual(end_guest.process_sample(12), dict(state="gone"))
+
+    def test_interrupted_reply_and_duplicate_retry_are_distinct(self):
+        class Original:
+            def reply(self, status, value):
+                if status == 201:
+                    raise BrokenPipeError()
+                return status, value
+        peer = SimpleNamespace(posts=["held.png"])
+        fixture = SimpleNamespace(HeldUpload=Original, FIRST="held.png", IDS={"held.png": "first"})
+        with patch.dict(sys.modules, product_ime=SimpleNamespace(**case.permission_control())):
+            end_guest.track_permissions(peer, fixture)
+        handler = peer.RequestHandlerClass()
+        handler.reply(201, dict(id="first", status="created"))
+        self.assertEqual(peer.write, "disconnected")
+        peer.posts.append("held.png")
+        self.assertEqual(handler.reply(201, dict(id="first", status="created")),
+                         (200, dict(id="first", status="duplicate")))
+        self.assertEqual(peer.write, "disconnected")
+
     def test_only_a_later_ping_can_witness_stop(self):
         helpers = SimpleNamespace(**case.permission_control())
         peer = SimpleNamespace(probes=list(helpers.PROBES), answered=[], refusals=[],
@@ -269,7 +297,8 @@ class Supervisor(unittest.TestCase):
         initial = events[-1]
         emitted = events[:6]
         owner = initial["owner"]
-        peer = SimpleNamespace(server_port=20000, posts=[], probes=[], answered=[], closure="EOF", **{
+        peer = SimpleNamespace(server_port=20000, posts=[], probes=[], answered=[], closure="EOF",
+                               upload_socket=None, write="sent", **{
             k:threading.Event() for k in ("received","release","ping_started","ping_closed","answer_ping")})
 
         def marker(stage, **data):
@@ -317,7 +346,9 @@ class Supervisor(unittest.TestCase):
             peer.ping_started.set()
             return 2
 
-        with patch.object(end_guest, "hold_periodic_ping", periodic), \
+        with patch.object(end_guest.select, "select", return_value=([], [], [])), \
+                patch.object(end_guest, "process_sample", return_value=dict(state="S",status=0)), \
+                patch.object(end_guest, "hold_periodic_ping", periodic), \
                 patch.object(end_guest, "track_permissions"), patch.object(end_guest, "access_report", return_value=initial["access"]), \
                 patch.dict(sys.modules, editor_disconnect=fixture), patch.object(end_guest,"departed",departed), \
                 patch.object(Path,"exists", return_value=True), patch.object(Path,"read_text", return_value="1"), \
@@ -362,7 +393,8 @@ class Supervisor(unittest.TestCase):
         peer.ping_started.set()
         boot = SimpleNamespace(marker=lambda stage, **kw:order.append(stage), user=logout)
         owner = dict.fromkeys(("editor","worker","shell"), 1)
-        with patch.object(Path, "exists", return_value=True):
+        peer.upload_socket = None
+        with patch.object(Path, "exists", return_value=True), patch.object(end_guest.select, "select", return_value=([], [], [])):
             end_guest.release_after_logout(peer, boot, dict(Id="5"), owner, SimpleNamespace(FIRST="held.png"))
         self.assertEqual(order, ["held", "logout", "release"])
         self.assertTrue(peer.release.is_set() and peer.answer_ping.is_set())

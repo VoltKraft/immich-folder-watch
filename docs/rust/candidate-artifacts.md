@@ -2,6 +2,8 @@
 
 ## Editor disconnect at `d0e8d92e`
 
+[Fedora logout during upload](../status.md#missed-arrival-during-fedora-logout-at-d0e8d92e) disqualified these packages. Keep them for comparison.
+
 The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50066321065)
 and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50066320875)
 passed at `d0e8d92e854256ad7416fcade700aa41049c9293`. All [20 original archives](candidate-d0e8d92e.sha256)

@@ -1,6 +1,8 @@
 # Project Status
 
-## Local candidate verification from 2026-12-13 through 2026-12-17
+## Local candidate verification from 2026-12-13 through 2026-12-18
+
+[Fedora logout during upload](#missed-arrival-during-fedora-logout-at-d0e8d92e) disqualified `d0e8d92e`. The next package must preserve the late arrival.
 
 All [four private packages at `d0e8d92e`](rust/candidate-artifacts.md#editor-disconnect-at-d0e8d92e)
 passed their builds, including the experimental ARM64 targets.
@@ -111,6 +113,12 @@ The [Cargo link comparison](#cargo-dependencies-and-x64-link-evidence-at-d0e8d92
 [The optional Windows compiler observation](#windows-build-observation-for-presser-and-libc-at-d0e8d92e) passed preparation. Native output verification remains open.
 
 [The second Fedora logout run](#fedora-first-scan-and-periodic-ping-at-d0e8d92e) stopped before the held upload. A separate worker control passed.
+
+[The native Linux relink](#linux-desktop-linked-with-a-changed-wayland-protocol-at-d0e8d92e) passed on the archived sources. All 295 editor compiler units matched.
+
+[Windows sign-out, all 20 clock cases and three notification checks](#windows-logout-and-commit-recovery-at-d0e8d92e) passed on two independent copies of one verified snapshot.
+
+[Notification timing and routing](#warning-intervals-and-notification-identities-at-d0e8d92e) passed on the two x64 editors within the observed cases.
 
 [Loss of the editor during upload](#editor-disconnect-during-upload-at-bc7b7918) disqualified the earlier `bc7b7918` package.
 
@@ -22755,6 +22763,118 @@ remain open.
 | `login-peer-02/evidence.sha256` | `979e4f04f6c968bc1f7e1e65639e8361e1ef1060ed7792ccf7b78a2f1ce6bbf2` |
 | `login-peer-02/actual.log` | `cb3371d19bd2c8409c385baffd1187d6fe82f7890ced392548f501f50410f5c1` |
 | `login-peer-02/preflight.txt` | `a9c6078710e4623a8a416701473a81d25057239902b0dbfa0d4a91625555eeb4` |
+
+### Linux desktop linked with a changed Wayland protocol at d0e8d92e
+
+The [hosted replay](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50169185066)
+at `527775e7` reconstructed the original portable archive and Flatpak from
+the source archive for `d0e8d92e`. A separate networkless build used the
+[modified protocol](../tools/rust-qa/prototype/offline/native-relink.md).
+The stripped editor changed to
+`fcdf984bc2b832cca43f20b5fe1549962afcf15f5e9f4a5c7e11cf60770ac49a`.
+The original editor, worker and registry XML kept their original hashes.
+The new request appeared at byte offset 2,101,792 of the modified editor.
+The runner discarded that binary without launching or packaging it.
+
+The [comparison archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50169185066/artifacts/17169384853)
+matched its GitHub SHA-256. Local readback matched all six manifest entries,
+the original compiler receipt and its 295 desktop units, the dependency
+and both XML hashes. Both Ubuntu package inventories were byte-identical.
+The marker offset comes from the hosted check. No local modified binary
+was retained. The licensing conclusions remain open.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `relink-x64-02/evidence.sha256` | `b9f8d776a963f14f961027ed956ae61c8d976847eb42933d2f999f4e5782737d` |
+| `relink-x64-02/receipt.zip` | `550ec35c6432c6f2739eefceb54bbdad35a154f5691317448c701e0b4542814e` |
+
+### Windows logout and commit recovery at d0e8d92e
+
+The sixth [Windows snapshot series](../tools/rust-qa/windows-local/desktop-connection/README.md)
+used two separate 3,072 MiB guests from one encrypted pre-login disk.
+The [sign-out observer](../tools/rust-qa/windows-local/desktop-connection/session_end.md)
+checked the same live watcher and open upload after requesting logout.
+The first peer retained the original without returning the HTTP reply.
+After visual confirmation of the guest's standard-user login prompt,
+the supervisor signed the same test account into a new desktop session.
+The NTFS identity and contents of the read-only original were unchanged.
+The repeated upload received the same ID as a duplicate. The second PNG
+was created once. After Quit the scan found two unchanged files and no
+upload, download, pending item or failure.
+
+In the second copy the [queued NTFS observation](#second-windows-clock-observation-at-d0e8d92e)
+captured all eight live interruptions of the old worker without missing
+an interval. Both the old worker and the candidate recovered their four
+interrupted profiles. The twelve schema cases passed, including atomic
+refusal in the candidate. Notification action, both warning orders and
+delivery recovery passed in the same trial.
+
+The independent batch verifier matched the original inputs, serial
+reports and both child shutdowns. The supervisor rechecked the baseline,
+removed both copies and the base, destroyed their keys and removed all
+scratch directories. These two results bring the separately verified
+Windows desktop cases across the snapshot series to 23. Earlier failed
+attempts remain recorded.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `snapshot-06.sha256` | `8e77f1eb73787f326d940688350ab824915471dcd0058af50658c68d2882a633` |
+| `win-snapshot-06/verified.json` | `ca953ab722426ac42610061a4d26a592977a3ca4a80a62c554bb0fb93e19de25` |
+| `win-snapshot-06/session-end/native-com1-result.json` | `c429446774ee76f04c0a34545c794b94ca9374d30fe75efe1f5e6e876ca3e31b` |
+| `win-snapshot-06/clock-notifications/native-com1-result.json` | `d3f036e393c1cfab799a481c8e3f054d9946c40794743b1ec641d346b6ba8c36` |
+
+### Warning intervals and notification identities at d0e8d92e
+
+Five desktop tests checked the [warning policy](rust/rw01-parity.md)
+including the independent 299 and 300 second boundaries, consecutive
+watch failures, the shared failed-scan interval and successful scans.
+The [private notification service](../tools/rust-qa/prototype/notification_replacement.py)
+received the two repeated synchronization warnings after 300.305 and
+300.303 seconds on Mutter. Only the active warning reused its ID.
+After replacing the service, both requests used zero as the replacement
+ID at 300.701 and 300.712 seconds. The profile and reply trials checked
+activation after ID reuse, a refused ID, a late answer and loss of service.
+
+In [Windows Explorer](#windows-logout-and-commit-recovery-at-d0e8d92e)
+the two distinct warning types appeared 2.365 and 3.330 seconds apart
+in the two orders. Connection opened for the isolated permission problem.
+When both warnings were active, Overview offered the connection diagnosis.
+The Windows observation covers distinct events. The five-minute repeat
+was timed on Linux.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `notification-policy-01.sha256` | `51fdc21f856b762a9f3e06d5a208307d27ff47ac0c4e00ffad875f74671824f1` |
+| `notification-policy-01/verified.log` | `ae1c08099c644158bd0f11c4d5cead704c71c2552826d278e93089348caa6c8d` |
+
+### Missed arrival during Fedora logout at d0e8d92e
+
+In the third [Fedora session-end trial](../tools/rust-qa/prototype/flatpak/login-guest/README.md#end-the-session-during-an-upload),
+the ping closed and the worker's process directory remained, yet no
+mapping survived logout. The fourth trial checked the process state and
+the upload socket separately. At 624 ms the worker was already a zombie
+with wait status 15 (SIGTERM). The held reply encountered a disconnected
+socket. The local database had no mapping or successful account time.
+
+On the third login the watcher retried the first PNG. The peer returned
+its original ID as a duplicate. After 55 seconds and Quit the database
+held only that row. The second arrival never reached the peer. All three
+originals kept their bytes and file identities. A separate Bubblewrap
+control sent SIGTERM to the packaged Linux worker. It reproduced the
+missing arrival through two scans. This differs from losing the editor
+pipes while the worker remains able to finish the scan.
+
+All 48 observer tests passed. The two failed guest trials have no success
+receipt. The independent readback matched the signed media, preflight
+and run inputs except for the fresh trial identifier. Keep this revision
+for comparison. Repeat on the corrected Flatpak with a live worker at
+release, the first mapping before login and both mappings after restart.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `login-peer-03/evidence.sha256` | `af6608a9e5803edf2117f1926400f1c3bc6dc4706cb509c45f9624f174e54119` |
+| `login-peer-03/failure.txt` | `da2bd6563b739654305af5582ade27e9117b057f3851852ea57179ec39ac552b` |
+| `login-peer-03/forced.json` | `e9b7c0e66bc5d0723de358718e4dc9c9a475cfbb1f090b5b7929feb4c9cff981` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

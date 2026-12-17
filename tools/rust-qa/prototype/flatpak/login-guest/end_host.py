@@ -95,6 +95,8 @@ def validate(events, report):
     release = ordered[15]
     require(release["stopBeforeReply"] in ("EOF", "TCP reset") and release["workerPresent"] is True
             and type(release["logoutMs"]) is int and 0 <= release["logoutMs"] < 45000, "Missing held response")
+    require(release["worker"]["state"] in ("R","S","D") and release["socketReadable"] is False
+            and ordered[18]["reply"] == "sent", "Upload connection or worker already closed")
     require(ordered[18]["posts"] == ["held.png"] and ordered[18]["mappings"] == 1
             and data["posts"] == ["held.png", "late.png"], "Unexpected uploads")
     initial, owner, last = data["enabled"], data["owner"], data["reopened"]

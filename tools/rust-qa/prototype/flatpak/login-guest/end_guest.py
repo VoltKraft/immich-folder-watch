@@ -3,6 +3,7 @@ import hashlib
 import io
 import json
 from pathlib import Path
+import select
 import time
 
 
@@ -91,7 +92,12 @@ def observe(name, value, app):
             result["originals"] = originals(folder, fixture)
         return result
 
-    wait_for(lambda: len(login.rows(profile)) == 2, 55, "Second mapping did not complete")
+    try:
+        wait_for(lambda: len(login.rows(profile)) == 2, 55, "Second mapping did not complete")
+    except TimeoutError:
+        login.send(owner["name"], "quit")
+        login.wait_quit(owner)
+        return dict(incomplete=snapshot(profile, folder, fixture))
     login.send(owner["name"], "quit")
     login.wait_quit(owner)
     result["firstRestart"] = snapshot(profile, folder, fixture)
@@ -106,6 +112,19 @@ def track_permissions(peer, fixture):
     from product_ime import READS, is_probe
 
     class Receiver(fixture.HeldUpload):
+        def reply(self, status, value):
+            if status == 201 and value["id"] == fixture.IDS[fixture.FIRST]:
+                if peer.posts.count(fixture.FIRST) == 2:
+                    return super().reply(200, dict(id=value["id"], status="duplicate"))
+                peer.write = "started"
+                try:
+                    super().reply(status, value)
+                    peer.write = "sent"
+                except (BrokenPipeError, ConnectionResetError):
+                    peer.write = "disconnected"
+                return
+            return super().reply(status, value)
+
         def dispatch(self):
             if (self.headers.get_all("x-api-key") != [fixture.KEY] or "Transfer-Encoding" in self.headers
                     or len(self.headers.get_all("Content-Length", ["0"])) != 1):
@@ -133,6 +152,8 @@ def track_permissions(peer, fixture):
                 return self.reply(400, {})
             if route == "POST /api/assets" and len(types) == 1 and body:
                 # Replay the exact bytes for the candidate's existing observer.
+                if not peer.posts:
+                    peer.upload_socket = self.connection
                 with io.BytesIO(body) as stream:
                     original, self.rfile = self.rfile, stream
                     try:
@@ -148,6 +169,7 @@ def track_permissions(peer, fixture):
         do_GET = do_POST = do_DELETE = do_PUT = do_PATCH = dispatch
 
     peer.probes, peer.refusals, peer.answered = [], [], []
+    peer.write = "waiting"
     peer.RequestHandlerClass = Receiver
 
 
@@ -177,6 +199,15 @@ def departed(boot, session, owner):
     boot.marker("signed-out", session=session["Id"])
 
 
+def process_sample(pid):
+    # A zombie also has a /proc directory. Record only the state and wait status.
+    try:
+        fields = Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()
+    except (FileNotFoundError, ProcessLookupError):
+        return dict(state="gone")
+    return dict(state=fields[0], status=int(fields[49]))
+
+
 def release_after_logout(peer, boot, session, owner, fixture):
     assert peer.received.is_set() and peer.posts == [fixture.FIRST] and not peer.release.is_set()
     assert peer.ping_started.is_set() and not peer.ping_closed.is_set()
@@ -186,11 +217,13 @@ def release_after_logout(peer, boot, session, owner, fixture):
     boot.user("logout", session=session)
     assert peer.ping_closed.wait(8) and peer.closure in ("EOF", "TCP reset")
     assert peer.posts == [fixture.FIRST] and not peer.release.is_set()
-    live = Path(f"/proc/{owner['worker']}").exists()
+    readable = bool(select.select([peer.upload_socket], [], [], 0)[0])
+    worker = process_sample(owner["worker"])
     elapsed = round((time.monotonic()-started)*1000)
     peer.release.set()
     peer.answer_ping.set()
-    boot.marker("release", workerPresent=live, stopBeforeReply=peer.closure, logoutMs=elapsed)
+    boot.marker("release", workerPresent=worker["state"] not in ("gone", "Z", "X"), worker=worker,
+                socketReadable=readable, stopBeforeReply=peer.closure, logoutMs=elapsed)
 
 
 def run(boot, first, shell, install):
@@ -218,11 +251,15 @@ def run(boot, first, shell, install):
         release_after_logout(peer, boot, second, owner, fixture)
         departed(boot, second, owner)
         state = boot.user("snapshot")
-        boot.marker("saved", posts=peer.posts.copy(), mappings=len(state["rows"]))
-        assert peer.posts == [fixture.FIRST] and len(state["rows"]) == 1
+        boot.marker("saved", posts=peer.posts.copy(), mappings=len(state["rows"]), reply=peer.write)
+        assert peer.posts == [fixture.FIRST]
         third = boot.next_graphical(second["Id"])
         boot.marker("third-session", session=third["Id"])
         restarted = boot.user("verify", session=third)
+        if len(state["rows"]) != 1 or "incomplete" in restarted:
+            boot.marker("failed", error="MissingCheckpoint", posts=peer.posts.copy(),
+                        afterExit=state, reopened=restarted)
+            raise AssertionError("Missing mapping at session boundary")
         assert peer.posts == [fixture.FIRST, fixture.LATE]
         outcome = dict(first=first, second=second, third=third, gnome=shell, installed=install, enabled=enabled,
                        initialPings=answered, baseline=baseline,
