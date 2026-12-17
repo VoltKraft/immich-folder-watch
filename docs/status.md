@@ -2,6 +2,21 @@
 
 ## Local candidate verification from 2026-12-13 through 2026-12-18
 
+The [Linux](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50179344362)
+and [Windows](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50179344517)
+workflows started for `bcb582c189ec9a4f81e98ce75241614e716cdd5d`.
+The [device recovery fixture](../tools/rust-qa/windows-device-recovery/README.md)
+now extracts this revision. All three source and instrumentation tests passed.
+Guest observations and new package verification remain open.
+
+Before starting the replacement tests, the host rechecked all 20 original
+archives at `d0e8d92e` and the MSI and compiler media. It removed 7,732,964,151
+bytes of disposable build outputs, extracted sources and unused media by
+apparent size. The original archives, comparison packages and preparation
+receipts remain. The MSI preparation manifest records the retired input ISO.
+The removal record in `local-1217/checks/cleanup-disqualified-01.json` has
+SHA-256 `789d859a7354471cf20ee25bc6c3b41ec1d2756e71a18b0fd5eb5f6bf744a4b8`.
+
 [Fedora logout during upload](#missed-arrival-during-fedora-logout-at-d0e8d92e) disqualified `d0e8d92e`. The next package must preserve the late arrival.
 
 All [four private packages at `d0e8d92e`](rust/candidate-artifacts.md#editor-disconnect-at-d0e8d92e)

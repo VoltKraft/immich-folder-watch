@@ -6,7 +6,7 @@ workflow or its two compiler inputs on `rewrite/rust` trigger it. The runner
 never starts this program. Keep the executable outside all portable and
 installer inputs.
 
-The build extracts the [candidate at `d0e8d92e`](../../../docs/rust/candidate-artifacts.md#editor-disconnect-at-d0e8d92e)
+The build extracts the [candidate at `bcb582c1`](https://github.com/VoltKraft/immich-folder-watch/commit/bcb582c189ec9a4f81e98ce75241614e716cdd5d)
 into a temporary directory.
 It adds an observer to that copy and retains the original CPU retry decision,
 draft handling and loss callback. Compare the changes in
