@@ -48,6 +48,8 @@ passed. [Windows rollback, contrast, the second session and seven
 snapshot trials](#windows-rollback-and-seven-snapshot-trials-at-bc7b7918) passed.
 [Mixed DPI, Japanese IME, 513 album folders and upload batches](#windows-display-and-ntfs-batches-at-bc7b7918)
 passed. The first SMB guest failed before the Rust tests.
+[Portable service migration](#portable-windows-service-migration-at-bc7b7918)
+passed, including a competing session and a private Immich upload.
 Both x64 reviews, CodeQL and license conclusions remain open.
 
 The [four packages at `586c6c36`](#windows-retained-activation-packages-at-586c6c36)
@@ -20852,6 +20854,47 @@ observer changed in the staged payload. The native repeat is separate.
 | `win-smb-01/native-com1-result.json` | `0032dd300dc8b5fe6186d0280a3baf0361993197c7cfe41dcb81da85d0084ac9` |
 | `win-smb-01/installation.json` | `8fcb65c1c5eba475fdc3eadd3549a840ad303c138dc4f4b3d0f522deb4dcb3a4` |
 | `smb-preflight-02/verified.json` | `589fba8f47673ecfe35940d5889d966e1b8f519a7efd3fc2e9a125ab2a558714` |
+
+### Portable Windows service migration at bc7b7918
+
+The [portable service migration](../tools/rust-qa/windows-local/desktop-connection/README.md#migrate-the-original-windows-service-profile)
+ran on a fresh 3,072 MiB Windows x64 guest with loopback-only RDP.
+The original 1.6.3 service registration and insufficient source permissions
+each blocked migration. The same account in a second session could not
+take over the open default profile. After closing the console editor,
+migration, ordinary launches, login shortcut repair, writer handover and
+the NTFS upload-new replacement comparison passed. The private Immich
+server received one original. Its upload and restart checks matched the
+guest's local and remote observations.
+
+The extra host comparison initially required the random PNG from a
+separate staging rehearsal. Replaying the same guest receipts against
+the PNG generated for this run matched the DVD manifest, server digest
+and returned original. The package and native results were unchanged.
+Windows acknowledged shutdown and removed the temporary disk, key and
+scratch area. The private server retained no containers, volumes or networks.
+
+An independent migration review matched 545 archived source files,
+the two Rust test reports, 724 entries from the earlier migration
+index and 24 further checkpoint records. Both Linux readers and four
+divergent profile returns passed. The six Windows handover reports and
+NTFS recovery evidence agreed with the original package hashes.
+The review found no functional discrepancy in this scope. It excludes
+both Windows service trials and the Windows power cuts.
+
+The [separate Windows device test](../tools/rust-qa/windows-device-recovery/README.md)
+has three build preparation tests and four host replay tests.
+The complete desktop supervisor suite passed 265 tests with a private
+8 MiB reserve fixture, disposable encrypted snapshot controls and
+PowerShell. Native graphics results are still required.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-service-portable-01/verified.json` | `44c7b8e66a6153bbf6330211649a892de605dd08c2f41028e603ed86fa47439b` |
+| `win-service-portable-01/native-ntfs-upload-new.json` | `47d56dd5eda33a529ea12148e8f5201b51ad709846c35574cfb1ea18fc92577d` |
+| `win-service-portable-01/immich/attempt-1/server.json` | `c62790d77c2db0f9a1b1feef67b9d24cba99437fa3c103bfd16a26a850994174` |
+| `win-service-portable-01/immich/attempt-1/cleanup.json` | `ff0dbb15831bf300221526a2833f006663936c2b91f0170e0c7522dd5114dd3f` |
+| `device-host-01/suite.log` | `4cb611757b8d134493f52e189ada3bc6dc20eb98b421dd38b3c04bb8fe06d589` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

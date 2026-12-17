@@ -35,3 +35,27 @@ report the failure even while the editor is hidden. This measures recovery
 once the backend reports loss. It cannot establish how quickly a hidden
 production editor will detect a physical GPU failure. The guest uses WARP.
 No display driver, system graphics policy or other process is changed.
+
+## Run the five cases
+
+Use the [local Windows setup](../windows-local/desktop-connection/README.md).
+Verify the Actions ZIP digest against its run, check the compiler's
+`observerRevision` against the workflow commit and extract the two
+members into a new private directory. Set `compiler_sha256` to the
+verified receipt digest. The supervisor stages the additional editor
+separately and verifies its hash and sources. It rejects the ordinary
+package as a substitute for the diagnostic image.
+
+```sh
+export IFW_QA_DEVICE_INPUT="$verified_directory"
+export IFW_QA_DEVICE_COMPILER_SHA256="$compiler_sha256"
+python3 -IB tools/rust-qa/windows-local/desktop-connection/install.py \
+  "$windows_iso" "$python_zip" "$windows_package" "$windows_receipt" "$new_evidence" \
+  --storage encrypted-local --guest-ram-mib 3072 --trial device-recovery
+```
+
+Check `native-com1-result.json` against the job inputs and
+[host verifier](../windows-local/desktop-connection/device_recovery.py).
+Require a successful shutdown and removal of the temporary directory,
+disk and key. A missing event, another editor process or a lost draft
+keeps the affected result open.

@@ -46,6 +46,8 @@ passed. [Windows rollback, contrast, the second session and seven
 snapshot trials](../status.md#windows-rollback-and-seven-snapshot-trials-at-bc7b7918) passed.
 [Mixed DPI, Japanese IME, 513 album folders and upload batches](../status.md#windows-display-and-ntfs-batches-at-bc7b7918)
 passed. The first SMB guest failed before the Rust tests.
+[Portable service migration](../status.md#portable-windows-service-migration-at-bc7b7918)
+passed, including a competing session and a private Immich upload.
 Both x64 reviews, CodeQL and license conclusions remain open.
 
 The [four packages at `586c6c36`](../status.md#windows-retained-activation-packages-at-586c6c36)

@@ -31,7 +31,7 @@ GIB = 1024**3
 MIB = 1024**2
 DEFAULT_GUEST_RAM_MIB = 2048
 RDP_ADAPTER_MAC = '52:54:00:49:46:57'
-PRODUCT_UI = ('screen-reader', 'product-ime', 'product-display', 'clock-notifications', 'album-names')
+PRODUCT_UI = ('screen-reader', 'product-ime', 'product-display', 'clock-notifications', 'album-names', 'device-recovery')
 IME_CAB = 'Microsoft-Windows-LanguageFeatures-Basic-ja-jp-Package~31bf3856ad364e35~amd64~~.cab'
 IME_BYTES = 60_590_466
 IME_DIGEST = '1e2f24108e78da689d1a7607110e9c5bd564ec35119ba5e5b754cb8e059a385a'
@@ -348,7 +348,7 @@ def observer_files(job, trial, output, *, contrast=False, compare_albums=False, 
 def product_observer(trial):
     if trial not in PRODUCT_UI:
         raise ValueError('Unknown product observer')
-    folder = HERE if trial in ('product-display', 'clock-notifications', 'album-names') else QA/'shipping-handover/windows'
+    folder = HERE if trial in ('product-display', 'clock-notifications', 'album-names', 'device-recovery') else QA/'shipping-handover/windows'
     return runpy.run_path(str(folder/(trial.replace('-', '_')+'.py')))
 
 
@@ -476,7 +476,7 @@ def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=N
     receipt = json.loads(receipt_file.read_bytes())
     if not (bootstrap.digest(package) == receipt['packageSha256'] == receipt['repeatSha256']):
         raise ValueError('The package differs from the repeated Windows x64 build.')
-    if trial in ('clock-notifications', 'album-names'):
+    if trial in ('clock-notifications', 'album-names', 'device-recovery'):
         product_observer(trial)['check_package'](receipt['revision'], receipt['packageSha256'], receipt['entries'])
     seed = root / 'seed'
     seed.mkdir()
@@ -1290,7 +1290,7 @@ def save_result(output, inputs, stats, details):
     stats['uiResultAccepted'] = (stats.get('ntfsComparisonAccepted', True) and stats.get('productBudgetAccepted', True)
                                  and stats.get('checkpointReturnAccepted', True)
                                  and stats.get('smbAccepted', True)
-                                 and (inputs['trial'] not in ('clock-notifications', 'album-names') or stats['productObserverAccepted'])
+                                 and (inputs['trial'] not in ('clock-notifications', 'album-names', 'device-recovery') or stats['productObserverAccepted'])
                                  and (inputs['trial'] != 'paired-desktops' or stats['productObserverAccepted'])
                                  and (not guided_observer(inputs) or stats['productObserverAccepted'])
                                  and ('candidateImages' not in inputs or stats['productObserverAccepted']))
@@ -2150,7 +2150,7 @@ def main():
                 # Source files coexist with their generated DVDs. Scripts, firmware,
                 # screenshots and the optional exchange volume use the margin.
                 staging = 2*(args.python_zip.stat().st_size + application) + 128*1024**2
-                if args.trial == 'screen-reader':
+                if args.trial in ('screen-reader', 'device-recovery'):
                     staging += 2*product_observer(args.trial)['SIZE']
                 if args.trial == 'product-ime':
                     staging += 2*IME_BYTES
