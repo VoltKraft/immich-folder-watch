@@ -23,7 +23,7 @@ STAGES = ('install', 'repair', 'blocked', 'upgrade', 'uninstall')
 UPDATE_STAGES = (*STAGES[:-1], 'repair-update', 'uninstall')
 GUARDED_STAGES = ('install', 'repair', 'blocked', 'blocked-worker', 'upgrade', 'repair-update', 'uninstall')
 EVENT_DLL = 'ImmichFolderWatchMessages.dll'
-CHECKED_REVISION = 'bc7b7918849bf5d16f182fd3b583315599b774b5'
+CHECKED_REVISION = 'd0e8d92e854256ad7416fcade700aa41049c9293'
 INSTALLED_CHECK = 'prototype_msi_installed.ps1'
 OLD_EVENT_INPUTS = {
     'old.msi': '09ec368137a3e4b04446d457c506ac0cab8acd03b89a49db05e2a3d088d2a88c',

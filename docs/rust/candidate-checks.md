@@ -16,6 +16,10 @@ The [independent package and runtime review](../status.md#private-packages-and-r
 
 The [private Flatpak helper](../status.md#private-flatpak-helper-inputs-at-d0e8d92e) passed its offline checks. Installed handover is pending.
 
+[Large Linux imports](../status.md#large-linux-imports-at-d0e8d92e) passed all eight report comparisons, including 20 interruptions.
+
+[Windows compiler and MSI media](../status.md#windows-installer-and-compiler-inputs-at-d0e8d92e) passed staging, including both upgrade paths. Guest builds and installation remain open.
+
 [Loss of the editor during upload](../status.md#editor-disconnect-during-upload-at-bc7b7918) disqualified the earlier `bc7b7918` package.
 
 The [four packages at `bc7b7918`](../status.md#windows-hidden-editor-packages-at-bc7b7918),
@@ -720,6 +724,12 @@ database contents and raw desktop recordings out of issue reports.
 
 ## Windows x64
 
+Use the [d0e8d92e payload](candidate-artifacts.md#editor-disconnect-at-d0e8d92e)
+and matching double-build receipt for all 18 [cold snapshot cases](../../tools/rust-qa/windows-local/desktop-connection/README.md#additional-offline-and-immich-tests-from-a-cold-snapshot).
+For the [two MSI upgrades](#repeat-the-private-msi-upgrade) start each
+from a clean guest and check version 0.2.2370 under ProductCode
+`{8B2C3B74-E4C1-595C-93A0-A0F1652F78D1}`.
+
 For [`bc7b7918`](candidate-artifacts.md#windows-hidden-editor-at-bc7b7918)
 use the verified ZIP and double-build receipt with the
 [offline desktop batch](../../tools/rust-qa/windows-local/desktop-connection/README.md#offline-desktop-tests-from-one-cold-snapshot).
@@ -816,7 +826,7 @@ disk. In both cases use the successor's own ZIP and receipt. The x64
 For the original 0.2.1877 check, use revision
 `182d21a443d1ee9abe0ae5043bfc22d1c87e9c1d` and ProductCode
 `{2DFF1320-AE0D-5E5D-AA59-61CC789818F2}`. The PowerShell example
-below checks 0.2.2335.
+below checks 0.2.2370.
 
 Use the [Server 2025 Desktop Experience VM guide](../../tools/rust-qa/windows-local/README.md)
 and a healthy backing on reliable storage. Exclude both backing chains
@@ -875,10 +885,10 @@ Keep MSI administration in the disposable VM.
 ### Repeat the private MSI upgrade
 
 Run this additional check on a fresh VM. Keep the 0.1.4 compatibility
-trial above separate. Extract the [0.2.2326 control](candidate-artifacts.md#windows-retained-activation-at-586c6c36)
-and [0.2.2335 candidate](candidate-artifacts.md#windows-hidden-editor-at-bc7b7918)
+trial above separate. Extract the [0.2.2335 control](candidate-artifacts.md#windows-hidden-editor-at-bc7b7918)
+and [0.2.2370 candidate](candidate-artifacts.md#editor-disconnect-at-d0e8d92e)
 into separate directories. Verify both archive and package digests.
-Set `old` and `new` to those directories. Use the 0.2.2335 portable
+Set `old` and `new` to those directories. Use the 0.2.2370 portable
 ZIP and `windows-package.json` for both runs. The previous
 [0.2.2264](candidate-artifacts.md#flatpak-login-and-notifications-at-37a79e77)
 to [0.2.2269](candidate-artifacts.md#additional-source-credits-at-2d37d918)
@@ -924,9 +934,9 @@ places the event resource in the shared 64-bit Common Files folder.
 ```powershell
 $ErrorActionPreference = 'Stop'
 $record = Get-Content -LiteralPath .\build.json -Raw | ConvertFrom-Json
-if ($record.revision -ne 'bc7b7918849bf5d16f182fd3b583315599b774b5' -or
-    $record.productCode -ne '{45F87F4C-C3F7-57F7-9932-0888A23BA479}' -or
-    $record.version -ne '0.2.2335' -or $record.architecture -ne 'x64') {
+if ($record.revision -ne 'd0e8d92e854256ad7416fcade700aa41049c9293' -or
+    $record.productCode -ne '{8B2C3B74-E4C1-595C-93A0-A0F1652F78D1}' -or
+    $record.version -ne '0.2.2370' -or $record.architecture -ne 'x64') {
     throw 'Unexpected installer receipt'
 }
 $installed = Join-Path $env:ProgramFiles 'Immich Folder Watch Rust Prototype'

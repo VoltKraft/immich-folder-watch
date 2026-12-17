@@ -16,10 +16,10 @@ import prototype_msi_disc as disc
 
 class CandidateInputs(unittest.TestCase):
     def test_require_the_installed_version_and_powershell_check_after_each_change(self):
-        build = dict(revision=disc.CHECKED_REVISION, productCode='current', version='0.2.2335')
+        build = dict(revision=disc.CHECKED_REVISION, productCode='current', version='0.2.2370')
         digest = disc.sha(disc.HERE/disc.INSTALLED_CHECK)
         media = {disc.INSTALLED_CHECK: digest}
-        result = dict(scriptSha256=digest, productCode='current', versionString='0.2.2335',
+        result = dict(scriptSha256=digest, productCode='current', versionString='0.2.2370',
                       message='All twelve installed files match the verified build receipt.')
         for stage in ('upgrade', 'repair-update'):
             disc.verify_installed_check(dict(stage=stage, installedCheck=result), build, media)
@@ -37,6 +37,7 @@ class CandidateInputs(unittest.TestCase):
         checklist = (install.REPO/'docs/rust/candidate-checks.md').read_text().split(
             '### Verify the Windows installation\n')[1].split('```powershell\n')[1].split('```')[0]
         self.assertIn("Join-Path $env:CommonProgramFiles 'Immich Folder Watch'", script)
+        self.assertIn(disc.CHECKED_REVISION, script)
         self.assertEqual(script.split('\n', 1)[1], checklist)
 
     def test_a_rejected_desktop_report_survives_for_diagnosis_and_normal_shutdown(self):
@@ -157,7 +158,8 @@ class CandidateInputs(unittest.TestCase):
                        ('77569b9f', 'dab7a4d5'), ('dab7a4d5', '63f54660'), ('63f54660', '9c2f5565'), ('9c2f5565', 'b97c7ae0'), ('b97c7ae0', '6fb3f711'), ('6fb3f711', '5f8f3644'), ('5f8f3644', 'df8cb56f'), ('df8cb56f', 'db0ade09'), ('db0ade09', '25221fec'), ('25221fec', 'c4612411'),
                        ('c4612411', '473eca1e'), ('473eca1e', '659dcc94'),
                        ('659dcc94', '6d89e7d4'), ('6d89e7d4', 'fea47882'), ('fea47882', '982ec3a9'), ('982ec3a9', 'e1b3b728'), ('e1b3b728', 'e9d077f7'), ('e9d077f7', '47f0cd28'), ('47f0cd28', '78c47669'), ('78c47669', '600e58ab'), ('600e58ab', '1782c07f'), ('1782c07f', 'b38fec32'), ('b38fec32', '9153d990'), ('9153d990', '49418a6f'), ('49418a6f', 'a83ecf87'), ('a83ecf87', '49860d2b'), ('49860d2b', '635d0c64'), ('635d0c64', 'd1ef8a39'), ('d1ef8a39', '0b717dbc'), ('0b717dbc', '0c18cca7'), ('0c18cca7', '01d41985'), ('01d41985', 'edbe2024'), ('edbe2024', 'f20c4f99'), ('f20c4f99', '11ed12c4'), ('11ed12c4', '7fb475ba'), ('7fb475ba', '567c8472'), ('567c8472', '00ef48f4'), ('00ef48f4', 'bb98cf11'),
-                       ('bb98cf11', '37a79e77'), ('37a79e77', '2d37d918'), ('2d37d918', '58d54666'), ('58d54666', 'f6ca516c'), ('f6ca516c', '83b43f00'), ('83b43f00', 'ebfbe9f5'), ('ebfbe9f5', '9bd98eb0'), ('9bd98eb0', '3c272064'), ('3c272064', 'eb9e9adb'), ('eb9e9adb', '89770be3'), ('89770be3', '586c6c36'), ('586c6c36', 'bc7b7918')]
+                       ('bb98cf11', '37a79e77'), ('37a79e77', '2d37d918'), ('2d37d918', '58d54666'), ('58d54666', 'f6ca516c'), ('f6ca516c', '83b43f00'), ('83b43f00', 'ebfbe9f5'), ('ebfbe9f5', '9bd98eb0'), ('9bd98eb0', '3c272064'), ('3c272064', 'eb9e9adb'), ('eb9e9adb', '89770be3'), ('89770be3', '586c6c36'), ('586c6c36', 'bc7b7918'),
+                       ('bc7b7918', 'd0e8d92e')]
         permitted = set(transitions) | {('standalone', new) for _, new in transitions}
         with ExitStack() as stack:
             stack.enter_context(patch.dict(pair.STANDALONE, pins('old', 'standalone')))

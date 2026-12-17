@@ -18,6 +18,10 @@ The [independent package and runtime review](#private-packages-and-runtime-at-d0
 
 The [private Flatpak helper](#private-flatpak-helper-inputs-at-d0e8d92e) passed its offline checks. Installed handover is pending.
 
+[Large Linux imports](#large-linux-imports-at-d0e8d92e) passed all eight report comparisons, including 20 interruptions.
+
+[Windows compiler and MSI media](#windows-installer-and-compiler-inputs-at-d0e8d92e) passed staging, including both upgrade paths. Guest builds and installation remain open.
+
 [Loss of the editor during upload](#editor-disconnect-during-upload-at-bc7b7918) disqualified the earlier `bc7b7918` package.
 
 The [four packages at `bc7b7918`](#windows-hidden-editor-packages-at-bc7b7918),
@@ -21325,6 +21329,57 @@ passed. Formatting and Clippy passed in the offline workspace.
 | --- | --- |
 | `updater-qa-01/evidence.sha256` | `240a80b4cc87c97d8204524631fafd3ae994a407a6f8ab36f715e735de83401a` |
 | `updater-qa-01/update.patch` | `df2be59eef46a6a0c431003f0a014450fed9bbb9200457dc08938d8935a2ac1e` |
+
+### Large Linux imports at d0e8d92e
+
+The packaged Linux worker imported 320,000 mappings. The .NET 10.0.12
+reader verified all 40 groups with history digest
+`1ad2c3b6b64321da9172faa2ec22b06ac5203bb5eff0f97384a4050240e77110`.
+The first upload created row 320001. A restart preserved the row without
+another upload. The two WAL returns at 120 seconds and 100 ns later
+passed, as did refusal and recovery of the donor with a hot journal.
+
+Nine ordinary, four WAL and seven large WAL interruptions covered 40
+starts. The observer counted 11 uploads, 18 expected refusals and three
+further refusals after restoring the original. The compared fields match
+`9bd98eb0` and `bc7b7918`. Peak use including the private tmpfs was
+3,178,258,432 bytes. No memory limit events occurred. The disposable
+databases were removed. The NTFS run is separate.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `large-inputs-01/summary.json` | `4629a067668ca1ddfe7a9cde5790cf71b48a7eb70d2344e6f856acc3bacac88d` |
+| `large-inputs-01/paired-bc7b7918.json` | `9b0cfc5fecb4e10d55eb54b82b85b7556f9a88b4de05f2eeec5c329ebd18d170` |
+| `large-inputs-01/evidence.sha256` | `4b1790c052c00540aae4f7795e4055acfe2ffc94dbb8f0e0a88f258cf98796d5` |
+| `large-populated-return-01/report.json` | `ec3570646d766b092bc41378c9dc10546aa8431a4f0376d793d733a7ea1f8040` |
+| `large-interruption-01/verification.json` | `5402eaca4bbddcc448c83a51f50bd4e77a551622e25a3370bf1045c4fe8b1283` |
+
+### Windows installer and compiler inputs at d0e8d92e
+
+The Windows compiler input comparison verified 475 original sources.
+Two independently assembled 1,226,725,376-byte discs had SHA-256
+`03da1b607816e893d834e4c5b1280819d657bd83cb4939b309b5556203e10757`.
+The comparison under `artifacts/rust/prototype/d0e8d92/offline/windows-current/media-comparison.json`
+had SHA-256 `76df5b4d46b489df83d0f4efbdca0101b6567cece42535ee845ad2b905247e68`.
+All 90 offline Windows tests passed.
+
+The [MSI media](../tools/rust-qa/prototype/msi/offline-msi.md#preparation-at-d0e8d92e)
+matched for all eleven files and both 546,125,824-byte disc images.
+The second MSI image and staging directories were removed. All 16 MSI
+tests, seven readback tests and 13 installer pair tests passed.
+Both 0.1.4 and 0.2.2335 selected the authenticated 0.2.2370 MSI and
+its matching portable package for the seven installation stages.
+The [installation check](rust/candidate-checks.md#verify-the-windows-installation)
+requires all twelve files after upgrade and again after repair.
+These checks ran before booting the installer or compiler guests.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `pin-tests-01/windows.log` | `2949a1980d95e0f9c459f28215b903f6b665b8c66de3f056fb3b23d0ae3df850` |
+| `msi-control-prep/evidence.sha256` | `69d6e721fb575dd7b164fddb55e878cb483b22a60ac04710be24c00c2bba1563` |
+| `msi-control-prep/media-verification.json` | `bf807a814f0a6aeb552dc04e90ea1ac2e9f2bf2984c63117f015e35c7078625b` |
+| `msi-upgrade-inputs-01/verified.json` | `d26522b0afcb3fd89d673b9d12ae8328691d341ca07f0712b9e582f4c73bcd8d` |
+| `msi-upgrade-inputs-01/evidence.sha256` | `511df7539afd76eee54868c2954d544f3decc1c5aad634bbbf7cb1bbc6e817af` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

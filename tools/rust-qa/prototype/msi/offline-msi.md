@@ -1092,6 +1092,28 @@ outputs independently on the disconnected Windows x64 desktop.
 | Expected `build.json` | `9605498972d6e7487dfc187f45168d7b161b00724dc17b630c2033ecb236c621` |
 | Expected `prototype.msi` | `76be7a46a7119eabb8bea41f5a8a308174244ff09436502c46c4948b7cfca810` |
 
+### Preparation at d0e8d92e
+
+The six Windows payload, link and installer archives matched the
+[candidate checksums](../../../../docs/rust/candidate-d0e8d92e.sha256)
+and Actions run `50066321065`. The two x64 preparations produced
+byte-identical 546,125,824-byte DVDs. Each readback matched all eleven
+staged files. The previous `bc7b7918` control uses its original driver
+from `da57eacc`. All 16 MSI host tests and seven readback tests passed.
+The host prepared the seed and result volume with `guestStarted: false`.
+Use the disconnected guest to reproduce the message resource, installer
+and receipt. ARM64 remains an experimental build check.
+
+| 0.2.2370 input or expected output | SHA-256 |
+| --- | --- |
+| `archive-verification.json` | `33626cccacfcafbe09bf785fdd4733302e83caf36bab6c36340cb9b26b609b00` |
+| `media-verification.json` | `bf807a814f0a6aeb552dc04e90ea1ac2e9f2bf2984c63117f015e35c7078625b` |
+| `msi-inputs.iso` | `f7897e39a9cca391ac8610f956af3cd74fbecd8fa660d320702dbca45f39ae08` |
+| `files/inputs.json` | `dd894efaa8d81168063f527f27ecf8a185b4449ce9b37f98a95a55e8af9a52a0` |
+| `files/offline_msi.py` | `fe96658a1570ae3ad642f716b98977db4a7d4df28a41acd7a851f2132ad4b58f` |
+| Expected `build.json` | `e8514d88cab71d65ae72ef2be2c480467b2ab5a9f3abcfcb81531cacd36770fb` |
+| Expected `prototype.msi` | `75c979b01b744e2f7109f7b68a0271dbb6e13f3208e9d754d773af9688ba4bb6` |
+
 ## Prepare on Linux
 
 Run in the complete local repository. Supply the original WiX SDK NuGet
@@ -1103,8 +1125,8 @@ tools, libraries and full repository history.
 ```sh
 set -eu
 umask 077
-revision=bc7b7918849bf5d16f182fd3b583315599b774b5
-inputs=artifacts/rust/prototype/$revision/local-1216
+revision=d0e8d92e854256ad7416fcade700aa41049c9293
+inputs=artifacts/rust/prototype/$revision/local-1217
 compiler=artifacts/rust/prototype/170eb55/offline/windows-current/guest-media/files
 qa=tools/rust-qa/prototype/msi
 python3 -B "$qa/test_offline_msi.py"
@@ -1152,8 +1174,8 @@ its own reviewed pins.
 ```sh
 set -eu
 umask 077
-revision=bc7b7918849bf5d16f182fd3b583315599b774b5
-inputs=artifacts/rust/prototype/$revision/local-1216
+revision=d0e8d92e854256ad7416fcade700aa41049c9293
+inputs=artifacts/rust/prototype/$revision/local-1217
 media="$inputs/checks/msi-control-prep"
 supervisor=tools/rust-qa/prototype/offline/windows/guest_vm.py
 python3 -B "$supervisor" --prepare-only --msi-only "$revision" --windows-iso "$windows_iso" \
@@ -1168,6 +1190,10 @@ Check `inputs.json` and `preparation.json` for the expected media and
 python3 -B "$supervisor" --msi-only "$revision" --windows-iso "$windows_iso" \
   --compiler-iso "$media/msi-inputs.iso" --python "$media/files/python.zip" \
   --output "$inputs/checks/msi-offline-guest-01"
+result="$inputs/checks/msi-offline-guest-01"
+cmp "$result/returned/prototype.msi" "$inputs/private-rust-msi-x64/prototype.msi"
+cmp "$result/returned/build.json" "$inputs/private-rust-msi-x64/build.json"
+(cd "$result" && sha256sum inputs.json verified.json shutdown.json encrypted-disk.json)
 ```
 
 The standard user runs the checked bootstrap on the read-only `IFWMSI`
@@ -1175,7 +1201,9 @@ disc. The host compares the serial report with the bound output volume
 after a clean shutdown. Inspect `returned/` for the guest build logs,
 rebuilt `prototype.msi` and `build.json`. A successful `verified.json`
 requires `nativeMsiByteIdentical: true`, the exact receipt and a matching
-portable input digest. This comparison covers installer assembly only.
+portable input digest. For 0.2.2370 check `eventMessages.matchedExceptToolPaths`,
+the `guest-shutdown` event and the `removed` and `keyDestroyed` flags in
+`encrypted-disk.json`. This comparison covers installer assembly only.
 Run the portable compiler comparison separately with `--revision`.
 
 ## Run manually on a fresh Windows x64 test desktop
