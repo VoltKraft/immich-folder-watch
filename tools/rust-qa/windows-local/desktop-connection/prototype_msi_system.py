@@ -78,6 +78,27 @@ def verify_files(build):
     return actual
 
 
+def installed_check(build):
+    """Query the registered version for this product and independently read its installed files."""
+    code = build['productCode']
+    version = ctypes.create_unicode_buffer(256)
+    size = ctypes.c_uint(len(version))
+    query = ctypes.WinDLL(str(SYSTEM/'msi.dll')).MsiGetProductInfoW
+    query.argtypes = (ctypes.c_wchar_p, ctypes.c_wchar_p, ctypes.c_wchar_p, ctypes.POINTER(ctypes.c_uint))
+    query.restype = ctypes.c_uint
+    status = query(code, 'VersionString', version, ctypes.byref(size))
+    if status or version.value != build['version']:
+        raise ValueError(f'Windows Installer returned {status} and {version.value!r} for {code}.')
+    check = HERE/'prototype_msi_installed.ps1'
+    shell = SYSTEM/'WindowsPowerShell/v1.0/powershell.exe'
+    result = subprocess.run([shell, '-NoLogo', '-NoProfile', '-NonInteractive', '-File', check],
+                            cwd=STATE/'new', capture_output=True, timeout=60)
+    message = result.stdout.decode('utf-8-sig', errors='replace').strip()
+    if result.returncode or message != 'All twelve installed files match the verified build receipt.':
+        raise RuntimeError(f'Installed file check failed: {result.stderr[-1200:]!r}')
+    return dict(scriptSha256=sha(check), productCode=code, versionString=version.value, message=message)
+
+
 def sole_worker_pid():
     """Observe all sessions, independently of the standard user's launch record."""
     names = ('immich-folder-watch-worker.exe', 'immich-folder-watch.exe', 'start-immich-folder-watch.exe')
@@ -214,6 +235,8 @@ def exercise(volume, *, update=False):
         detail.update(after=after, shortcut=str(LINK), files=verify_files(facts[expected[0]]) if expected else {})
         if update:
             detail['eventProvider'] = event_provider(events, resource, facts[expected[0]] if expected else None)
+        if candidate and stage in ('upgrade', 'repair-update') and (HERE/'prototype_msi_installed.ps1').is_file():
+            detail['installedCheck'] = installed_check(facts['new'])
         if not expected:
             assert not BIN.exists() and not LINK.exists()
         protected_result(stage, detail, volume)

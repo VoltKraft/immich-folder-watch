@@ -873,6 +873,14 @@ the verified x64 MSI and `build.json`. Check the version and product code
 in Windows Installer separately. Keep the older test helpers pinned to
 their respective historical packages.
 
+The [guest observer](../../tools/rust-qa/windows-local/desktop-connection/prototype_msi_installed.ps1)
+runs the comparison for this revision from the protected new MSI directory.
+The [installer supervisor](../../tools/rust-qa/windows-local/desktop-connection/prototype_msi_system.py)
+also queries Windows Installer for the version registered under the product code.
+Check `installedCheck` in both `upgrade.json` and `repair-update.json`.
+The [WiX declaration](../../tools/rust-qa/prototype/msi/NativeEventLog.wxs)
+places the event resource in the shared 64-bit Common Files folder.
+
 ```powershell
 $ErrorActionPreference = 'Stop'
 $record = Get-Content -LiteralPath .\build.json -Raw | ConvertFrom-Json
@@ -890,7 +898,8 @@ foreach ($entry in $expected) {
         throw "Unexpected file content in $file"
     }
 }
-$dll = Join-Path $installed $record.eventMessages.name
+$shared = Join-Path $env:CommonProgramFiles 'Immich Folder Watch'
+$dll = Join-Path $shared $record.eventMessages.name
 if ((Get-FileHash -LiteralPath $dll -Algorithm SHA256).Hash -ne $record.eventMessages.sha256) {
     throw 'Unexpected event message library'
 }

@@ -20577,6 +20577,30 @@ failed.
 | `checked.json` | `39b2f0061bf578e9e2919fe5f133ea33dfa4babcecd768274c310e4a7d6e560d` |
 | `target-rlibs.log` | `63d7d6d6ba3abdad082e44ee330cf382fb7d76aa14650eabd98821b0a5aee2dd` |
 
+### Shared MSI resource and Windows Installer readback
+
+The [installation checklist](rust/candidate-checks.md#verify-the-windows-installation)
+previously looked for the event DLL beside the application. The earlier
+Linux fixture placed it there too. The installer and the original guest
+observer use the shared 64-bit Common Files directory. The corrected
+PowerShell check passed with the twelve verified files in their proper
+locations. It refused a changed shared DLL even when an intact copy was
+present beside the application.
+
+The updated observer stages this check for `bc7b7918`. It reads the
+registered version using Windows Installer and runs the script after
+upgrade and again after repair. For both predecessors, the two MSI files
+and build records matched the prior preparation. The observer, its new
+script and the random evidence disk identifier account for the media
+differences. All 23 MSI observer tests passed. Installed results remain
+pending.
+
+| File in `checks/installed-check-01/` | SHA-256 |
+| --- | --- |
+| `checklist.log` | `a2f33e79efd0e02c09411ade8083c5b804a88c82a54ae7046f08e94a9107baec` |
+| `inputs.json` | `aab1faf08000f10bd6865b72a81c97f433eb5938386a099e7afef6067996279c` |
+| `tests.log` | `8bb873928d9340c7267bb3cdb7d681c16442a6f9b1a87ef0470a835f3268edeb` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

@@ -15,6 +15,30 @@ import prototype_msi_disc as disc
 
 
 class CandidateInputs(unittest.TestCase):
+    def test_require_the_installed_version_and_powershell_check_after_each_change(self):
+        build = dict(revision=disc.CHECKED_REVISION, productCode='current', version='0.2.2335')
+        digest = disc.sha(disc.HERE/disc.INSTALLED_CHECK)
+        media = {disc.INSTALLED_CHECK: digest}
+        result = dict(scriptSha256=digest, productCode='current', versionString='0.2.2335',
+                      message='All twelve installed files match the verified build receipt.')
+        for stage in ('upgrade', 'repair-update'):
+            disc.verify_installed_check(dict(stage=stage, installedCheck=result), build, media)
+            for key in result:
+                row = dict(stage=stage, installedCheck={**result, key: 'other'})
+                with self.subTest(stage=stage, key=key), self.assertRaises(AssertionError):
+                    disc.verify_installed_check(row, build, media)
+            with self.assertRaises(KeyError):
+                disc.verify_installed_check(dict(stage=stage), build, media)
+            disc.verify_installed_check(dict(stage=stage), dict(build, revision='earlier'), {})
+        disc.verify_installed_check(dict(stage='blocked'), build, media)
+
+    def test_checklist_uses_the_shared_event_resource(self):
+        script = (disc.HERE/disc.INSTALLED_CHECK).read_text()
+        checklist = (install.REPO/'docs/rust/candidate-checks.md').read_text().split(
+            '### Verify the Windows installation\n')[1].split('```powershell\n')[1].split('```')[0]
+        self.assertIn("Join-Path $env:CommonProgramFiles 'Immich Folder Watch'", script)
+        self.assertEqual(script.split('\n', 1)[1], checklist)
+
     def test_a_rejected_desktop_report_survives_for_diagnosis_and_normal_shutdown(self):
         trial = dict(trial='prototype-msi', candidateImages={}, msiBuildInputs={})
         stats = dict(desktop={})

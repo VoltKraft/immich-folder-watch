@@ -23,6 +23,8 @@ STAGES = ('install', 'repair', 'blocked', 'upgrade', 'uninstall')
 UPDATE_STAGES = (*STAGES[:-1], 'repair-update', 'uninstall')
 GUARDED_STAGES = ('install', 'repair', 'blocked', 'blocked-worker', 'upgrade', 'repair-update', 'uninstall')
 EVENT_DLL = 'ImmichFolderWatchMessages.dll'
+CHECKED_REVISION = 'bc7b7918849bf5d16f182fd3b583315599b774b5'
+INSTALLED_CHECK = 'prototype_msi_installed.ps1'
 OLD_EVENT_INPUTS = {
     'old.msi': '09ec368137a3e4b04446d457c506ac0cab8acd03b89a49db05e2a3d088d2a88c',
     'old-build.json': '3a784f4dd57b39a54bb8d8e512ce0670a93602706b2a5e358fcbba13043fdbec',
@@ -98,6 +100,8 @@ def stage_candidate(root, seed, receipt, old, old_build, new, new_build):
     pair = runpy.run_path(str(HERE/'candidate_msi_pair.py'))
     builds = pair['verify_pair'](directory)
     pair['verify_payload'](builds['new'], receipt)
+    if builds['new'].get('revision') == CHECKED_REVISION:
+        shutil.copyfile(HERE/INSTALLED_CHECK, directory/INSTALLED_CHECK)
     if 'processGuard' in builds['new']:
         # The standard user runs the existing watch/stop observer from this
         # protected copy. SYSTEM never imports or runs the observer.
@@ -185,6 +189,15 @@ def verify_event_provider(observed, build):
                             values={'EventMessageFile': ['String', path], 'TypesSupported': ['DWord', 7]},
                             formatted=dict(module=EVENT_DLL, sha256=resource['sha256'], eventId=1,
                                            locale=1033, text='Native event resource: Grüße 二'))
+
+
+def verify_installed_check(row, build, media):
+    if build['revision'] != CHECKED_REVISION or row['stage'] not in ('upgrade', 'repair-update'):
+        return
+    assert media[INSTALLED_CHECK] == sha(HERE/INSTALLED_CHECK)
+    assert row['installedCheck'] == dict(scriptSha256=media[INSTALLED_CHECK],
+                                         productCode=build['productCode'], versionString=build['version'],
+                                         message='All twelve installed files match the verified build receipt.')
 
 
 def verify_native_outputs(directory, inputs):
@@ -279,6 +292,8 @@ def verify_native_outputs(directory, inputs):
                 assert row['removedResourceForRepair'] == EVENT_DLL
         if update:
             verify_event_provider(row['eventProvider'], builds.get(active))
+        if candidate:
+            verify_installed_check(row, builds['new'], media)
         before = after
     return dict(builds={key: row['sha256'] for key,row in builds.items()},
                 productCodes={key: row['productCode'] for key,row in builds.items()},
