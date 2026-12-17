@@ -109,3 +109,11 @@ Neither Linux editor contains a contiguous copy of the interface
 line or either project name. That check cannot establish which
 machine instructions survived linking. Keep the upstream credit and
 the historical grant open for review.
+
+The [Linux x64 link replay at bc7b7918](../status.md#linux-target-archive-readback-at-bc7b7918)
+matched the editor's target unit for `zbus-lockstep 0.5.2` to
+`libzbus_lockstep-ba2fa4e888e37a61.rlib`. LLD did not read this archive.
+The host build and expansion of macros are separate questions. The
+archive observation cannot rule out inlining or code generated in
+another compilation unit. Retain the acknowledgement and review the
+grant independently.

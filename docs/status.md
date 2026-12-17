@@ -38,7 +38,9 @@ passed. The [five reconstructed trees](#five-reconstructed-cargo-trees-at-bc7b79
 [migration readback](#migration-evidence-review-at-bc7b7918)
 and [five portable GNOME updates](#portable-gnome-login-at-bc7b7918)
 passed. The [Windows recovery replay](#windows-recovery-replay-at-b9bc46ca)
-passed on earlier controls. Both x64 reviews, CodeQL and license conclusions remain open.
+passed on earlier controls. The [Linux target archive readback](#linux-target-archive-readback-at-bc7b7918)
+passed. [Five Windows snapshot trials](#additional-windows-snapshot-trials-at-bc7b7918)
+passed individual replay. Both x64 reviews, CodeQL and license conclusions remain open.
 
 The [four packages at `586c6c36`](#windows-retained-activation-packages-at-586c6c36)
 and [752 Linux tests](#isolated-rust-tests-at-586c6c36) passed.
@@ -20544,6 +20546,36 @@ the user supplied a key. The full eight-test replay remains pending.
 | `snapshot-preflight-05/relay-combined.log` | `0e32cf5bb96fa1036cae2e27776843246962a6c3d05aa93be58a951c1c934bc2` |
 | `native-preflight-01/evidence.sha256` | `8ffd1f7264f4acb23587c0b48caff5145747957886c1ac3d9323a22fefbe4910` |
 | `win-snapshot-02/cleanup-permissions/native-com1-result.json` | `caa444a1076835ef5d8d99c947c2bcd51de7b488ab73404f85145c3d63b30be4` |
+
+### Linux target archive readback at bc7b7918
+
+The [hosted extended replay](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49967196641)
+at `82e3494d` rebuilt the original Linux x64 package at `bc7b7918`.
+The [local readback](../tools/rust-qa/prototype/offline/native-provenance.md)
+confirmed both programs, portable archive, Flatpak, SQLite and ring.
+All 15 tests passed. The previous archive still reproduced its report
+byte for byte. Counts below are archives at each stage of the final link.
+
+| Program | Target Rlibs | LLD inputs | Members extracted | Sections retained | Nonempty text |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Editor | 207 | 202 | 135 | 133 | 122 |
+| Worker | 129 | 128 | 77 | 71 | 69 |
+
+Both programs built adler2 without passing its archive to LLD.
+The editor also omitted the archives for miniz_oxide,
+wgpu-core-deps-windows-linux-android, zbus-lockstep and zbus_xml.
+All target names and multiplicities matched the compiler receipts.
+321 registry identities matched their Cargo IDs. The other 15 units
+used local paths. Keep the [source history](rust/cargo-source-history-1782c07f.md#history-of-zbus-lockstep)
+and all license conclusions separate. [CI](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49967206581)
+passed. Both jobs in [CodeQL](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49967206531)
+failed.
+
+| File in `checks/target-rlibs-01/` | SHA-256 |
+| --- | --- |
+| `objects.zip` | `7b8e59de8f550ac4238edc4f8bec2bc7ae4316ca9b64e0131cf0eaaaa0d0a73b` |
+| `checked.json` | `39b2f0061bf578e9e2919fe5f133ea33dfa4babcecd768274c310e4a7d6e560d` |
+| `target-rlibs.log` | `63d7d6d6ba3abdad082e44ee330cf382fb7d76aa14650eabd98821b0a5aee2dd` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

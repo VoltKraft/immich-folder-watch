@@ -42,6 +42,53 @@ def authenticated(path, expected, limit):
     return raw
 
 
+def target_archives(program, receipt):
+    """Reconcile the compact LLD counts with the target (not host) Cargo units."""
+    require(receipt['target'] == portable.TARGET, 'Wrong compiler target')
+    expected = Counter((u['targetName'].replace('-', '_'), u['package']) for u in receipt['units']
+                       if portable.TARGET in u['compiledFor'] and {'lib', 'rlib'}.intersection(u['kinds']))
+    rows = program['targetRlibs']
+    require(rows and len({r['library'] for r in rows}) == len(rows), 'Missing or repeated target archives')
+    local = Counter()
+    totals = Counter()
+    for row in rows:
+        library = re.fullmatch(r'lib(\w+)-[0-9a-f]{16}\.rlib', row['library'])
+        require(library and re.fullmatch('[0-9a-f]{64}', row['packageIdSha256']), 'Invalid Cargo archive')
+        name = library[1]
+        if 'registryPackage' in row:
+            package = row['registryPackage']
+            require(sha((REGISTRY + '#' + package).encode()) == row['packageIdSha256'], 'Wrong registry package')
+            key = name, package.replace('@', ' v')
+            require(expected[key] > 0, 'Unmatched registry compiler unit')
+            expected[key] -= 1
+        else:
+            # Local Cargo IDs include the private build path. Only the target name is portable.
+            local[name] += 1
+        fields = set(row) - {'packageIdSha256', 'library', 'linkerInput', 'registryPackage'}
+        if row['linkerInput'] is False:
+            require(not fields, 'Unexpected statistics for an absent archive')
+            continue
+        counts = {'members', 'extracted', 'retained', 'sections', 'textSections', 'textBytes'}
+        require(row['linkerInput'] is True and fields == counts | {'sha256'}
+                and re.fullmatch('[0-9a-f]{64}', row['sha256'])
+                and all(type(row[k]) is int and row[k] >= 0 for k in counts)
+                and row['members'] >= row['extracted'] >= row['retained']
+                and row['sections'] >= max(row['retained'], row['textSections'])
+                and bool(row['sections']) == bool(row['retained'])
+                and (row['textSections'] or not row['textBytes']), 'Invalid archive counts')
+        totals['archives'] += 1
+        totals.update({k: row[k] for k in counts})
+    require(local == Counter(name for name, _ in expected.elements()), 'Unmatched local compiler units')
+    for key, limit in [('archives', 'archives'), ('extracted', 'extractedObjects'),
+                       ('retained', 'extractedObjectsWithRetainedSections'), ('textSections', 'objectTextSections')]:
+        require(totals[key] <= program[limit], 'Archive counts exceed the complete link')
+    return dict(compiled=len(rows), linkerInputs=totals['archives'],
+                withExtractions=sum(bool(r.get('extracted')) for r in rows),
+                withSections=sum(bool(r.get('retained')) for r in rows),
+                withText=sum(bool(r.get('textBytes')) for r in rows),
+                absent=sorted(r.get('registryPackage', r['library']) for r in rows if not r['linkerInput']))
+
+
 def replay(raw, revision, archive_sha, files):
     """The separately authenticated archive pins the compact reports, not the unexported LLD files."""
     members = portable.members(raw)
@@ -63,10 +110,15 @@ def replay(raw, revision, archive_sha, files):
             and trace['packages'].keys() == {SQLITE, RING}
             and capture['programs'].keys() == index['programs'].keys() == set(portable.PROGRAMS)
             and not index['programs'][portable.DESKTOP]['nativeLibraries'], 'Different package or object evidence')
+    extended = any('targetRlibs' in program for program in index['programs'].values())
+    archive_counts = {}
     for name in portable.PROGRAMS:
         require(capture['programs'][name]['shippedSha256'] == index['programs'][name]['shippedSha256']
                 == sha(files[name]), 'Different hosted executable ' + name)
-    return trace, index['programs'][WORKER]['nativeLibraries'], members['SHA256SUMS']
+        if extended:
+            require('targetRlibs' in index['programs'][name], 'Missing target archive report for ' + name)
+            archive_counts[name] = target_archives(index['programs'][name], compiler['compilerUnits'][name])
+    return trace, index['programs'][WORKER]['nativeLibraries'], members['SHA256SUMS'], archive_counts
 
 
 def source_archives(archives, revision, sums, lock):
@@ -286,7 +338,8 @@ def verify(archives, revision, link_archive, link_sha256):
             and built['bundleSha256'] == sha(bundle) and built['files']['bin/' + WORKER] == sha(files[WORKER])
             and built['files']['share/licenses/' + portable.APP + '/' + portable.NOTICE] == sha(files[portable.NOTICE]),
             'Different Flatpak build receipt')
-    trace, counts, sums = replay(authenticated(link_archive, link_sha256, 1 << 20), revision, sha(tar), files)
+    raw = authenticated(link_archive, link_sha256, 1 << 20)
+    trace, counts, sums, target_counts = replay(raw, revision, sha(tar), files)
     data = git('show', revision + ':rust/Cargo.lock')
     credits = source_credits(revision)
     require(sha(data) == compiler['locks']['Cargo.lock'], 'Wrong worker lock')
@@ -302,7 +355,8 @@ def verify(archives, revision, link_archive, link_sha256):
                 for key, raw in crates.items()}
     return dict(revision=revision, target=portable.TARGET, linkArchiveSha256=link_sha256, sourceKit=kit,
                 archiveSha256=sha(tar), workerSha256=sha(files[WORKER]), noticesSha256=sha(files[portable.NOTICE]),
-                spdxSha256=sha(notices['portable.spdx.json']), flatpakSha256=sha(bundle), packages=packages)
+                spdxSha256=sha(notices['portable.spdx.json']), flatpakSha256=sha(bundle), packages=packages,
+                **({'targetArchives': target_counts} if target_counts else {}))
 
 
 if __name__ == '__main__':

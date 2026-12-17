@@ -33,10 +33,23 @@ python3 -IB "$qa/native_provenance.py" --revision "$revision" \
   --link-archive "$run/archive.zip" --link-sha256 "$digest" "$area/archives"
 ```
 
-The [ten controls](native_provenance_test.py) cover mismatched archive
+The [15 controls](native_provenance_test.py) cover mismatched archive
 digests, cross-revision evidence, partial or misassigned source excerpts,
 a changed translator path, wrong target selection, extraction counts and
-inconsistent code byte accounting.
+inconsistent code byte accounting. For captures with `targetRlibs`, both
+programs must supply the table. The verifier matches registry identities,
+target names and counts against the two target compiler records. Local
+package IDs include build paths, so the independent comparison for local
+units uses target names and multiplicities. It checks bounds on archive
+members and retained sections against the complete link and rejects
+statistics for absent inputs. Earlier captures keep their original report.
+
+For the [extended comparison](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49967196641)
+use the package revision `bc7b7918849bf5d16f182fd3b583315599b774b5`,
+its `local-1216/archives` directory and artifact `17076913122` with SHA-256
+`7b8e59de8f550ac4238edc4f8bec2bc7ae4316ca9b64e0131cf0eaaaa0d0a73b`.
+Compare the two `targetArchives` summaries with the
+[recorded counts](../../../../docs/status.md#linux-target-archive-readback-at-bc7b7918).
 
 ## What the evidence means
 

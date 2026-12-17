@@ -9,6 +9,52 @@ import zipfile
 import native_provenance as audit
 
 
+class TargetArchiveTests(unittest.TestCase):
+    def setUp(self):
+        target = audit.portable.TARGET
+        self.receipt = dict(target=target, units=[
+            dict(targetName='demo', package='demo v1', kinds=['lib'], compiledFor=['host']),
+            dict(targetName='demo', package='demo v1', kinds=['lib'], compiledFor=[target]),
+            dict(targetName='demo', package='demo v2', kinds=['lib'], compiledFor=[target]),
+            dict(targetName='local-app', package='local-app v1', kinds=['rlib'], compiledFor=[target])])
+        self.rows = [dict(library=f'libdemo-{i:016x}.rlib', registryPackage=f'demo@{i}',
+                          packageIdSha256=audit.sha(f'{audit.REGISTRY}#demo@{i}'.encode()), linkerInput=False)
+                     for i in (1, 2)]
+        self.rows.append(dict(library='liblocal_app-0123456789abcdef.rlib', packageIdSha256='3'*64,
+                              linkerInput=True, sha256='4'*64, members=5, extracted=2, retained=1,
+                              sections=3, textSections=2, textBytes=17))
+        self.program = dict(targetRlibs=self.rows, archives=1, extractedObjects=2,
+                            extractedObjectsWithRetainedSections=1, objectTextSections=2)
+
+    def test_multiple_versions_and_host_only_units(self):
+        self.assertEqual(audit.target_archives(self.program, self.receipt),
+                         dict(compiled=3, linkerInputs=1, withExtractions=1, withSections=1, withText=1,
+                              absent=['demo@1', 'demo@2']))
+
+    def test_missing_local_unit_and_incorrect_registry_identity(self):
+        changed = [dict(self.rows[0], packageIdSha256='5'*64), *self.rows[1:]]
+        with self.assertRaisesRegex(ValueError, 'registry package'):
+            audit.target_archives(dict(self.program, targetRlibs=changed), self.receipt)
+        self.rows.pop()
+        with self.assertRaisesRegex(ValueError, 'compiler units'):
+            audit.target_archives(self.program, self.receipt)
+
+    def test_archive_counts_are_bounded_by_members_and_complete_link(self):
+        for field, value in [('retained', 3), ('extracted', 6), ('sections', 1), ('textSections', 3),
+                             ('textBytes', -1), ('members', True)]:
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                rows = [*self.rows[:2], dict(self.rows[2], **{field: value})]
+                audit.target_archives(dict(self.program, targetRlibs=rows), self.receipt)
+
+    def test_absent_input_and_repeated_library(self):
+        self.rows[0]['extracted'] = 1
+        with self.assertRaisesRegex(ValueError, 'absent archive'):
+            audit.target_archives(self.program, self.receipt)
+        self.rows[0] = self.rows[1]
+        with self.assertRaisesRegex(ValueError, 'repeated'):
+            audit.target_archives(self.program, self.receipt)
+
+
 class AttributionTests(unittest.TestCase):
     def setUp(self):
         self.path = 'crypto/source.c'
