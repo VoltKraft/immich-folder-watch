@@ -12,6 +12,10 @@ The [independent package and runtime review](../status.md#private-packages-and-r
 
 [GNOME lifecycle, graphics, accessibility and Job Notebook](../status.md#gnome-activation-and-accessibility-at-d0e8d92e) passed on the portable x64 pair.
 
+[Cargo sources, notices and fonts](../status.md#cargo-trees-and-packaged-notices-at-d0e8d92e) passed the technical comparisons. The 271 Cargo licensing conclusions remain open.
+
+The [private Flatpak helper](../status.md#private-flatpak-helper-inputs-at-d0e8d92e) passed its offline checks. Installed handover is pending.
+
 [Loss of the editor during upload](../status.md#editor-disconnect-during-upload-at-bc7b7918) disqualified the earlier `bc7b7918` package.
 
 The [four packages at `bc7b7918`](../status.md#windows-hidden-editor-packages-at-bc7b7918),

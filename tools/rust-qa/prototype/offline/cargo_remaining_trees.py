@@ -8,6 +8,7 @@ from pathlib import Path, PurePosixPath
 import sys
 import tarfile
 import tomllib
+from typing import NamedTuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 try:
@@ -17,9 +18,22 @@ finally:
     sys.path.pop(0)
 
 
+class Pins(NamedTuple):
+    manifest: str
+    receipt: str
+    worksheet: str
+
+
 REVISION = 'bc7b7918849bf5d16f182fd3b583315599b774b5'
-WORKSHEET = 'bc21b181e0510e653503bf2e2d88a2d7e4622a967fc6dcbf25abdb2092c97068'
-MANIFEST = '7a52182aa4ff46650b544010ea62bbd2428b25ef3c15f820e9fc73bda145d0c3'
+DISCONNECT = 'd0e8d92e854256ad7416fcade700aa41049c9293'
+CANDIDATES = {
+    REVISION: Pins('7a52182aa4ff46650b544010ea62bbd2428b25ef3c15f820e9fc73bda145d0c3',
+                   '34027018c6ab0640168bab7d9fdb0b6e5d12be8c2839252141268a13afe77dd6',
+                   'bc21b181e0510e653503bf2e2d88a2d7e4622a967fc6dcbf25abdb2092c97068'),
+    DISCONNECT: Pins('97c2a06a0bda110f29a66cc62dc9146cbfce0bd02d7caf6142ae57ff2f231ec0',
+                     '9fe133fde882c57315cb7fb63f265c4be259cf0fbe04994f65598901b989127b',
+                     'b4a266f03d0313740cf1d53b33a27557f17a5e9911b0765931fdb174c4c841a9'),
+}
 KEYS = 'f9bcaac9d4ff7febf33eee711e21bbf69065ae056e450736bef38eed199da3b0'
 VARIANTS = '9227a4b318b121a68bf13d7c2db832287615079f328050c6ab28fda0518f8b1d'
 GUI = {'egui v0.37.0', 'epaint v0.37.0', 'unicode-bidi v0.3.18'}
@@ -147,22 +161,30 @@ def sources(kit, grouped, review, locks):
     return results
 
 
-def verify(verified, worksheet):
-    listing = ledger.cargo.ROOT / 'docs/rust' / f'candidate-{REVISION[:8]}.sha256'
-    require(ledger.notices.digest(listing) == MANIFEST, 'Different candidate archive list')
+def check_inputs(verified, revision):
+    require(revision in CANDIDATES, 'Unreviewed candidate revision')
+    pins = CANDIDATES[revision]
+    listing = ledger.cargo.ROOT / 'docs/rust' / f'candidate-{revision[:8]}.sha256'
+    require(ledger.notices.digest(listing) == pins.manifest, 'Different candidate archive list')
+    require(ledger.notices.digest(verified) == pins.receipt, 'Different candidate Actions receipt')
+    return pins
+
+
+def verify(verified, worksheet, revision=REVISION):
+    pins = check_inputs(verified, revision)
     raw = worksheet.read_bytes()
-    require(sha(raw) == WORKSHEET, 'Different candidate worksheet')
+    require(sha(raw) == pins.worksheet, 'Different candidate worksheet')
     review = json.loads(raw, object_pairs_hook=ledger.excerpts.unique)['fileReview']
-    evidence, _ = ledger.collect(verified, worksheet, REVISION, WORKSHEET)
-    credits = ledger.notices.reviewed_credits(REVISION)
+    evidence, _ = ledger.collect(verified, worksheet, revision, pins.worksheet)
+    credits = ledger.notices.reviewed_credits(revision)
     rows = selection(evidence['variants'], review, {k: credits[k] for k in singles.reader.EXTRA})
     grouped = group(rows, review)
-    locks, pins = {}, {}
+    locks, lockfiles = {}, {}
     for role, path in singles.reader.LOCKS.items():
-        data = native.git('cat-file', 'blob', REVISION + ':' + path)
+        data = native.git('cat-file', 'blob', revision + ':' + path)
         locks[role] = tomllib.loads(data.decode())['package']
-        pins[path] = sha(data)
-    archive, used = ledger.notices.originals(verified, REVISION)
+        lockfiles[path] = sha(data)
+    archive, used = ledger.notices.originals(verified, revision)
     kit = ledger.notices.source_tar(archive('windows-x64-sources'))
     require(used['windows-x64-sources'] == evidence['archives']['windows-x64-sources'], 'Different source kit')
     records = sources(kit, grouped, review, locks)
@@ -174,14 +196,15 @@ def verify(verified, worksheet):
                   trees=Counter(r['comparison'] for r in records.values()),
                   unchangedFiles=sum(r['originalFiles'] for k, r in records.items() if k not in excluded),
                   protocolOnlyKeys=sum(not review[k]['files'] and bool(review[k]['grants']) for k in records))
-    return dict(revision=REVISION, worksheetSha256=WORKSHEET, keysSha256=KEYS, variantsSha256=VARIANTS,
-                archives=evidence['archives'], lockfiles=pins, counts=counts, excludedFromTreeEquality=excluded,
+    return dict(revision=revision, worksheetSha256=pins.worksheet, keysSha256=KEYS, variantsSha256=VARIANTS,
+                archives=evidence['archives'], lockfiles=lockfiles, counts=counts, excludedFromTreeEquality=excluded,
                 sources=records)
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--revision', choices=CANDIDATES, default=REVISION)
     parser.add_argument('verified', type=Path)
     parser.add_argument('worksheet', type=Path)
     args = parser.parse_args()
-    print(json.dumps(verify(args.verified, args.worksheet), sort_keys=True, indent=2))
+    print(json.dumps(verify(args.verified, args.worksheet, args.revision), sort_keys=True, indent=2))

@@ -131,3 +131,42 @@ temporary directory. It applies the AccessKit and hyper-util patches,
 rebuilds the GUI sources and regenerates the Unicode table. Compare all
 five resulting trees and both lists of changed files with the compiler
 records. Expect 303 files. The license conclusions remain open.
+
+## Repeat the 177 keys and five reconstructions at d0e8d92e
+
+Both tools default to the historical `bc7b7918` comparison above.
+Select the same full revision for both steps. The first step checks the
+[20 archive hashes](../../../../docs/rust/candidate-d0e8d92e.sha256),
+the corresponding Actions receipt and the candidate's file review.
+The reconstruction additionally requires the exact first report.
+Use the original `verified.json` and the extracted Windows x64 source
+TAR beside the archive set. No network or target execution is needed.
+
+```sh
+set -eu
+umask 077
+qa=tools/rust-qa/prototype/offline
+revision=d0e8d92e854256ad7416fcade700aa41049c9293
+area=artifacts/rust/prototype/$revision/local-1217
+sheet=$area/checks/offline-inventory-01/notice-files-01.json
+out=$(mktemp -d "$area/checks/tree-review-XXXXXXXX")
+python3 -IB -m unittest discover -s "$qa" -p 'test_cargo*.py'
+python3 -IB "$qa/cargo_remaining_trees.py" --revision "$revision" \
+  "$area/verified.json" "$sheet" > "$out/remaining.json"
+python3 -IB "$qa/cargo_reconstructed_trees.py" --revision "$revision" \
+  "$area/verified.json" "$out/remaining.json" > "$out/rebuilt.json"
+sha256sum "$sheet" "$out/remaining.json" "$out/rebuilt.json"
+```
+
+| Report | SHA-256 |
+| --- | --- |
+| File review | `b4a266f03d0313740cf1d53b33a27557f17a5e9911b0765931fdb174c4c841a9` |
+| Remaining sources | `bb37e7dcaba172c8e7c4aae5e7e47a323e0923926a647d565beb7373f3bf07f3` |
+| Rebuilt trees | `9f2bf297de246d3f7b4042c7d961a722b4163d9b955e39520b5dba5b2776cedc` |
+
+Two runs produced identical reports. The 177 keys cover 180 manifest
+variants and 604 target rows. The lockfiles supplied 196 registry
+checksums and four local entries without checksums. The 172 unchanged
+trees and five rebuilt trees matched the preceding comparison, including
+the 12 source inputs and all 303 rebuilt files. These checks cover source
+bytes and compiler records. SPDX conclusions remain open.

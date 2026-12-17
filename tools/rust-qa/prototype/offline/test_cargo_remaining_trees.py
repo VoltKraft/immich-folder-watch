@@ -1,5 +1,6 @@
 """Synthetic controls for the remaining Cargo tree and lock comparison."""
 import io
+from itertools import permutations
 from pathlib import Path
 import tarfile
 import tempfile
@@ -144,14 +145,30 @@ class RemainingTrees(unittest.TestCase):
 
     def test_check_pins_before_collecting_archives(self):
         with patch.object(audit.ledger, 'collect') as collect:
+            with self.assertRaisesRegex(ValueError, 'Unreviewed candidate'):
+                audit.verify(None, None, '0' * 40)
             with patch.object(audit.ledger.notices, 'digest', return_value='0' * 64):
                 with self.assertRaisesRegex(ValueError, 'Different candidate archive'):
                     audit.verify(None, None)
-            with patch.object(audit.ledger.notices, 'digest', return_value=audit.MANIFEST):
+            pins = audit.CANDIDATES[audit.REVISION]
+            with patch.object(audit.ledger.notices, 'digest', side_effect=[pins.manifest, pins.receipt]):
                 with patch.object(Path, 'read_bytes', return_value=b'{}'):
                     with self.assertRaisesRegex(ValueError, 'Different candidate worksheet'):
                         audit.verify(None, Path('candidate'))
             collect.assert_not_called()
+
+    def test_candidate_cannot_reuse_the_other_archive_list_receipt_or_worksheet(self):
+        for revision, previous in permutations(audit.CANDIDATES, 2):
+            pins, other = audit.CANDIDATES[revision], audit.CANDIDATES[previous]
+            for listing, receipt, error in [(other.manifest, pins.receipt, 'archive list'),
+                                             (pins.manifest, other.receipt, 'Actions receipt'),
+                                             (pins.manifest, pins.receipt, 'worksheet')]:
+                with (self.subTest(revision=revision, previous=previous, changed=error),
+                      patch.object(audit.ledger.notices, 'digest', side_effect=[listing, receipt]),
+                      patch.object(audit, 'sha', return_value=other.worksheet),
+                      patch.object(Path, 'read_bytes', return_value=b'{}'),
+                      self.assertRaisesRegex(ValueError, error)):
+                    audit.verify(Path('verified'), Path('candidate'), revision)
 
 
 if __name__ == '__main__':

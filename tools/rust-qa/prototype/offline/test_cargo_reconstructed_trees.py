@@ -1,9 +1,12 @@
 """Controls for the transformed Cargo tree replay."""
 from io import BytesIO
+from itertools import permutations
+import json
 from pathlib import Path
 import tarfile
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 import cargo_reconstructed_trees as replay
 
@@ -49,3 +52,25 @@ class ReconstructionTests(unittest.TestCase):
         self.kit.write_bytes(b'{}')
         with self.assertRaisesRegex(ValueError, 'Different remaining tree report'):
             replay.verify(None, self.kit)
+
+    def test_require_the_selected_report_before_opening_the_source_kit(self):
+        self.assertEqual(replay.REPORTS.keys(), replay.audit.CANDIDATES.keys())
+        self.kit.write_bytes(b'{}')
+        with self.assertRaisesRegex(ValueError, 'Unreviewed candidate'):
+            replay.verify(None, self.kit, '0' * 40)
+        for revision, previous in permutations(replay.REPORTS, 2):
+            with patch.object(replay.audit, 'sha', return_value=replay.REPORTS[previous]):
+                with self.assertRaisesRegex(ValueError, 'Different remaining tree report'):
+                    replay.verify(None, self.kit, revision)
+
+    def test_report_revision_and_worksheet_must_match_the_selected_inputs(self):
+        revision = replay.audit.DISCONNECT
+        pins = replay.audit.CANDIDATES[revision]
+        old = replay.audit.REVISION
+        for source, worksheet in [(old, pins.worksheet), (revision, replay.audit.CANDIDATES[old].worksheet)]:
+            data = json.dumps(dict(revision=source, worksheetSha256=worksheet)).encode()
+            self.kit.write_bytes(data)
+            with (patch.dict(replay.REPORTS, {revision: replay.audit.sha(data)}),
+                  patch.object(replay.audit, 'check_inputs', return_value=pins),
+                  self.assertRaisesRegex(ValueError, 'Different candidate or worksheet')):
+                replay.verify(None, self.kit, revision)

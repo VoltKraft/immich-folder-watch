@@ -317,7 +317,8 @@ class HelperPins(unittest.TestCase):
     def test_updates_preserve_all_earlier_transitions(self):
         for revision, origin, expected in (
                 ("89770be31685d810e66b12843d9d9a5d41d1a5ae", "EB9E9ADB", pins.AFTER_EB9E9ADB),
-                ("bc7b7918849bf5d16f182fd3b583315599b774b5", "586C6C36", pins.AFTER_586C6C36)):
+                ("bc7b7918849bf5d16f182fd3b583315599b774b5", "586C6C36", pins.AFTER_586C6C36),
+                ("d0e8d92e854256ad7416fcade700aa41049c9293", "BC7B7918", pins.AFTER_BC7B7918)):
             with self.subTest(revision=revision):
                 originals, previous = pins.reviewed_policy(revision)
                 self.assertEqual(previous, f"QA_{origin}_PROFILE_PACKAGE")

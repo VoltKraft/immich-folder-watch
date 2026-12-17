@@ -210,11 +210,11 @@ and [ordered writer updates](../../../../rust/apps/immich-folder-watch/src/flatp
 Extend the transition tests before building a separate helper from that
 follow-up commit with the qualified Ubuntu x64 compiler.
 
-For candidates with the reviewed helper sources at `2bcc140a`,
-`f83ff77e`, `ab0b7922`, `856a79d0`, `0ac69a2b`, `c5ba6439`, `adb0f742`,
-`33d4d657`, `7f742c47`, `4e023c35`, `6c1e01bf`, `e307996e` or `1112ae21`,
+For candidates with a reviewed helper baseline,
 [helper_pins.py](helper_pins.py) repeats these checks and
-writes a proposed diff for review. It checks ancestry, the entire
+writes a proposed diff for review. For `d0e8d92e` use the helper tree at
+`dacaa2b7` and check the transition from `bc7b7918` as well as a first
+installation from the signed desktop. The generator checks ancestry, the entire
 helper directory and both source digests as a pair. Obtain the
 receipt hash from the independently authenticated Actions ZIP. The
 generator refuses a change to the original helper source or sandbox
@@ -578,13 +578,13 @@ installed files and sandbox permissions after reimporting the bundle.
 
 Use the x64 bundle, its adjacent `build.json` and the receipt digest
 from the independently verified Actions archive. For the
-[bc7b7918 package](../../../../docs/rust/candidate-artifacts.md#windows-hidden-editor-at-bc7b7918)
+[d0e8d92e package](../../../../docs/rust/candidate-artifacts.md#editor-disconnect-at-d0e8d92e)
 run this from the repository root with a fresh results directory.
 
 ```sh
 python3 -B tools/rust-qa/prototype/flatpak/gnome_trial.py \
   --mode menu-repair --output "$results/menu-repair" \
-  --receipt-sha256 4995a48b062c7880dadcc7ece278826844e58f95347ef6420580d6874bd2de76 \
+  --receipt-sha256 901894dee7d810ea50956e7ac067c9cad2e831df682a213dff36c8594f913686 \
   "$bundle"
 ```
 

@@ -14,6 +14,10 @@ The [independent package and runtime review](#private-packages-and-runtime-at-d0
 
 [GNOME lifecycle, graphics, accessibility and Job Notebook](#gnome-activation-and-accessibility-at-d0e8d92e) passed on the portable x64 pair.
 
+[Cargo sources, notices and fonts](#cargo-trees-and-packaged-notices-at-d0e8d92e) passed the technical comparisons. The 271 Cargo licensing conclusions remain open.
+
+The [private Flatpak helper](#private-flatpak-helper-inputs-at-d0e8d92e) passed its offline checks. Installed handover is pending.
+
 [Loss of the editor during upload](#editor-disconnect-during-upload-at-bc7b7918) disqualified the earlier `bc7b7918` package.
 
 The [four packages at `bc7b7918`](#windows-hidden-editor-packages-at-bc7b7918),
@@ -21279,6 +21283,48 @@ receiver and left settings unchanged. The following records use
 | `access-98-01/evidence.sha256` | `f7164d712fd000481d29712c1c8bc77b867fb84d9fec9313b1b232d413aae24a` |
 | `consumer-98-01/evidence.sha256` | `855b43094ce2dea25c9f057457e22a9fda6191f0d067498dc8fcf102d4333700` |
 | `gnome-release-link-01/result.json` | `ef68713a463425026bcdcdd822d8f562f6c1ac9f0a378eac1a836a26d266beea` |
+
+### Cargo trees and packaged notices at d0e8d92e
+
+The two inventory runs covered the 20 authenticated archives, six SPDX
+documents, five fonts per desktop and eight compiler roles. The 39 duplicate
+warnings correspond to 222 dependency edges. The file review compared
+2,753 ranges and 1,258 excerpts across 2,025 files and 916 target rows.
+The initial observer hashes in `offline-inventory-01/inputs.sha256` refer
+to the checkout at `0a2ed4a0`.
+
+For the [remaining trees](../tools/rust-qa/prototype/offline/cargo-single-ranges.md)
+the candidate-specific receipt, manifest and worksheet select 177 keys,
+180 manifest variants and 604 target rows. The 172 unchanged trees matched
+all 13,227 files. Reconstructing the other five trees from twelve inputs
+matched all 303 files. Both runs agreed byte for byte. The previous
+`bc7b7918` inputs reproduced their own reports and all 70 Cargo observer
+tests passed. The source matches do not establish license approval.
+The 271 Cargo entries and the eleven file records and one package record
+per Windows installer still need SPDX conclusions.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `offline-inventory-01/evidence.sha256` | `53552647897a7c082d2118ba20822a9a764a94b874d58795a1f75d6f37720d55` |
+| `remaining-cargo-trees-01/evidence.sha256` | `075be7f3a960b65f3abe8e55951b619b0cbcec7b038cb47ef6b4afe85ced5811` |
+| `rebuilt-cargo-01/evidence.sha256` | `5d8007f7da59c005df2d8dd24b9d6881979bd39ee77bb8c4e9106b3d69166296` |
+
+### Private Flatpak helper inputs at d0e8d92e
+
+The [host helper](../tools/rust-qa/prototype/flatpak/README.md)
+accepts the independently imported x64 OSTree commit
+`9a985807fcd626d972c688535b8723ca984dcbca1eb491076e41d104b6d313cf`
+for both a first migration and an update from `bc7b7918`.
+The original 21,841,400-byte bundle, receipt, two binary digests
+and sandbox metadata matched. The generated patch changes only
+the separate helper. The packaged desktop and worker are unchanged.
+All 41 generator checks, seven successor checks and 59 Rust helper tests
+passed. Formatting and Clippy passed in the offline workspace.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `updater-qa-01/evidence.sha256` | `240a80b4cc87c97d8204524631fafd3ae994a407a6f8ab36f715e735de83401a` |
+| `updater-qa-01/update.patch` | `df2be59eef46a6a0c431003f0a014450fed9bbb9200457dc08938d8935a2ac1e` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

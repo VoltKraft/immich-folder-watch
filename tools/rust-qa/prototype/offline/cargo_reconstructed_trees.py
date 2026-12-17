@@ -1,4 +1,4 @@
-"""Rebuild the five transformed Cargo trees from the bc7b7918 source kit."""
+"""Rebuild the five transformed Cargo trees from the selected candidate's source kit."""
 import argparse
 import json
 import os
@@ -17,7 +17,10 @@ finally:
     sys.path[:] = search
 
 
-REPORT = '76b92d8c4f81de7a116c7c7823fbf4196c219d1f380744af5cbb477210e575b3'
+REPORTS = {
+    audit.REVISION: '76b92d8c4f81de7a116c7c7823fbf4196c219d1f380744af5cbb477210e575b3',
+    audit.DISCONNECT: 'bb37e7dcaba172c8e7c4aae5e7e47a323e0923926a647d565beb7373f3bf07f3',
+}
 ACCESS = 'accesskit_unix v0.24.1'
 
 
@@ -76,17 +79,21 @@ def rebuild(cache, work, approved, rows):
     return trees
 
 
-def verify(verified, report):
+def verify(verified, report, revision=audit.REVISION):
+    audit.require(revision in REPORTS, 'Unreviewed candidate revision')
     raw = report.read_bytes()
-    audit.require(audit.sha(raw) == REPORT, 'Different remaining tree report')
+    audit.require(audit.sha(raw) == REPORTS[revision], 'Different remaining tree report')
+    pins = audit.check_inputs(verified, revision)
     evidence = json.loads(raw)
+    audit.require(evidence['revision'] == revision and evidence['worksheetSha256'] == pins.worksheet,
+                  'Different candidate or worksheet in tree report')
     records = evidence['sources']
     notices = audit.ledger.notices
-    archive, used = notices.originals(verified, audit.REVISION)
+    archive, used = notices.originals(verified, revision)
     kit = notices.source_tar(archive('windows-x64-sources'))
     audit.require(used['windows-x64-sources'] == evidence['archives']['windows-x64-sources'],
                   'Different candidate source kit')
-    profile = audit.native.git('cat-file', 'blob', audit.REVISION + ':rust/audit/gui-text-inputs.json')
+    profile = audit.native.git('cat-file', 'blob', revision + ':rust/audit/gui-text-inputs.json')
     approved = json.loads(profile)
     expected = {records[key]['archiveMember']: records[key]['archiveSha256'] for key in audit.GUI | audit.PATCHED}
     for name, original in approved['originals'].items():
@@ -97,13 +104,14 @@ def verify(verified, report):
         work = Path(scratch)
         stage(kit, work / 'inputs', expected)
         trees = rebuild(work / 'inputs', work, approved, records)
-    return dict(revision=audit.REVISION, reportSha256=REPORT, archives=used, inputs=expected,
+    return dict(revision=revision, reportSha256=REPORTS[revision], archives=used, inputs=expected,
                 compilerTrees=trees, files=sum(t['files'] for t in trees.values()))
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--revision', choices=REPORTS, default=audit.REVISION)
     parser.add_argument('verified', type=Path)
     parser.add_argument('report', type=Path)
     args = parser.parse_args()
-    print(json.dumps(verify(args.verified, args.report), sort_keys=True, indent=2))
+    print(json.dumps(verify(args.verified, args.report, args.revision), sort_keys=True, indent=2))
