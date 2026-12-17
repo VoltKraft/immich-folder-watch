@@ -15,6 +15,25 @@ MSI = replay.ARTIFACTS / 'legacy-installer-inputs/v3.0.4/immich-folder-watch-3.0
 
 
 class ControlTests(unittest.TestCase):
+    def test_require_the_four_folder_actions_and_distinct_default_files(self):
+        sessions = [dict(foldersAction=action) for action in ('Invoke', 'Toggle', 'Invoke', 'Toggle')]
+        names = ('prototype-v1', 'active/config.yaml', 'active/sync-state.db')
+        files = {key:dict(identity=[1, i+1]) for i,key in enumerate(names)}
+        earlier = {key:dict(identity=[1, i+4]) for i,key in enumerate(names)}
+        default = dict(files=files, editors=sessions[:2])
+        proof = dict(ordinaryDefault=default, current=dict(editors=sessions[2:]))
+        self.assertEqual(replay.check_first_ui(proof), {})
+        default['retained'] = earlier
+        self.assertTrue(replay.check_first_ui(proof)['retainedDefault'])
+        earlier[names[-1]] = files[names[-1]]
+        with self.assertRaisesRegex(ValueError, 'distinct'):
+            replay.check_first_ui(proof)
+        default['retained'] = None
+        self.assertFalse(replay.check_first_ui(proof)['retainedDefault'])
+        del sessions[-1]['foldersAction']
+        with self.assertRaisesRegex(ValueError, 'Folders'):
+            replay.check_first_ui(proof)
+
     def test_control_cannot_replace_the_candidate(self):
         name = 'first-start-control'
         pin = dict(revision=replay.install.CONTROL_REVISIONS[name],

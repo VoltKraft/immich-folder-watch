@@ -52,6 +52,23 @@ def check_volume(control):
             and re.fullmatch('[a-f0-9]{32}', volume['nonce']), 'Unexpected NTFS recovery volume.')
 
 
+def check_first_ui(proof):
+    default = proof['ordinaryDefault']
+    if 'retained' not in default:  # Older observers used the foreground mouse.
+        return {}
+    sessions = default['editors'] + proof['current']['editors']
+    actions = [session.get('foldersAction') for session in sessions]
+    require(len(actions) == 4 and all(action in ('Toggle', 'Invoke') for action in actions),
+            'Missing Folders action on one of the four editor starts.')
+    old = default['retained']
+    if old is not None:
+        names = {'prototype-v1', 'active/config.yaml', 'active/sync-state.db'}
+        require(old.keys() == default['files'].keys() == names
+                and all(old[key]['identity'] != default['files'][key]['identity'] for key in names),
+                'The retried default profile must be distinct from the retained one.')
+    return dict(foldersActions=actions, retainedDefault=old is not None)
+
+
 def check_hot(root, inputs, result):
     control = inputs['hotJournalControl']
     check_volume(control)
@@ -132,6 +149,7 @@ def verify(run, msi, payload, revision, cases, *, root=ARTIFACTS, ram=3072):
         check_control(root, inputs, control, 'first-start-control')
         new = result['firstProfile']['current']
         observations['first-start'] = dict(available=new['space']['available'],
+                                            **check_first_ui(result['firstProfile']),
                                             uploads=[new['transfer'][k] for k in ('resumedUploads', 'repeatUploads')])
     if 'hot-space' in cases:
         observations['hot-space'] = check_hot(root, inputs, result)

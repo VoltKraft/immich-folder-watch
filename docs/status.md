@@ -43,7 +43,8 @@ passed. The [Linux checkpoint and return tests](#linux-checkpoints-and-divergent
 and [eight Windows snapshot trials](#additional-windows-snapshot-trials-at-bc7b7918)
 passed replay. [Both Windows MSI upgrades](#windows-msi-upgrades-to-022335)
 passed. The [ordinary and checkpoint returns to WPF](#windows-checkpoint-return-at-bc7b7918)
-passed on the second guest. Both x64 reviews, CodeQL and license conclusions remain open.
+passed on the second guest. [NTFS journal and first-profile recovery](#ntfs-journals-and-first-start-at-bc7b7918)
+passed. Both x64 reviews, CodeQL and license conclusions remain open.
 
 The [four packages at `586c6c36`](#windows-retained-activation-packages-at-586c6c36)
 and [752 Linux tests](#isolated-rust-tests-at-586c6c36) passed.
@@ -20716,6 +20717,45 @@ failed.
 | `win-return-02/native-com1-result.json` | `ea466dc5edbeb569bf0336677245d1112134d52c41ce7d2ba8cd4453c36c9200` |
 | `win-return-02/installation.json` | `80021be1d4a83f5f68c0ac4906d0718596ac53ff054aa6633c2ee9f9ed8d6f6a` |
 | `win-return-02/verified.json` | `9f09be1016733406f063f6eb5f9ad3e92593a8abb784e0546f1ac579895f7db4` |
+
+### NTFS journals and first start at bc7b7918
+
+The [independent replay](../tools/rust-qa/windows-local/desktop-connection/verify_guided_recovery.py)
+matched all four interrupted database and journal pairs. The candidate
+refused two recovery attempts with insufficient space. After space
+became available it uploaded one photo and repeated no upload.
+
+The first [default-profile comparison](../tools/rust-qa/windows-local/desktop-connection/README.md#interrupted-creation-of-a-fresh-ntfs-profile)
+stopped when the foreground check refused a mouse click during the
+second launch. A replacement observer retained the empty profile and
+used Windows UI Automation to open Folders. It then lacked the original
+PowerShell archive for the WPF donor. The guest was discarded without
+a shutdown acknowledgement. The replacement medium now includes the
+runtime verified against both the first disc and its pinned SHA-256.
+The host reproduced the archive from that disc and verified all
+replacement inputs in a separate preparation run. Four media tests
+and nine recovery verifier tests passed.
+
+A new guest completed the entire first-start comparison without a
+retry. All four launches used Toggle on Folders. After an interrupted
+start with 24,576 bytes free on a 32 MiB NTFS volume, the candidate
+reopened the same database, transferred one photo and preserved the
+mapping without another upload. Both workers refused the older
+unfinished profile. Both successful guests shut down normally. All
+three scratch areas, disks and keys were removed.
+
+[CI at 4b7d87bb](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49983982845)
+passed. [CodeQL](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49983982742)
+failed.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-hot-01/verified.json` | `b8eb12dee748f193bbf9c716742537677edfe889f17473df13961f82eee90088` |
+| `win-hot-01/native-com1-result.json` | `2489d22b11ec2b3fa92e2b5de755a3d3f94b31a5168bbc3848ede5a7de49afe5` |
+| `win-first-01/installation.json` | `8da2f6e9d2bd0c127811521db19150e29d4e9d4c8570d3d008c04bd092b985cb` |
+| `win-recovery-preflight-02/evidence.sha256` | `f83072fe8a649ed00e342e7324747f466054a80570002fd315d1088716a281a9` |
+| `win-first-02/native-com1-result.json` | `a9e4adc29d6d4450d7eb70b4294fd978aa92c00b28dc2b45b8ea2cc63d901633` |
+| `win-first-02/verified.json` | `3ea6cad14dfbb3f716468613d3fedcc1182dbe363e59a9407dad26ae62ebcbbd` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

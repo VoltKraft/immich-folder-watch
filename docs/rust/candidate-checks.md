@@ -36,7 +36,13 @@ passed. The [five reconstructed trees](../status.md#five-reconstructed-cargo-tre
 [migration readback](../status.md#migration-evidence-review-at-bc7b7918)
 and [five portable GNOME updates](../status.md#portable-gnome-login-at-bc7b7918)
 passed. The [Windows recovery replay](../status.md#windows-recovery-replay-at-b9bc46ca)
-passed on earlier controls. Both x64 reviews, CodeQL and license conclusions remain open.
+passed on earlier controls. The [Linux target archive readback](../status.md#linux-target-archive-readback-at-bc7b7918)
+and [Linux checkpoint and return tests](../status.md#linux-checkpoints-and-divergent-histories-at-bc7b7918)
+passed. [Eight Windows snapshot trials](../status.md#additional-windows-snapshot-trials-at-bc7b7918),
+[both MSI upgrades](../status.md#windows-msi-upgrades-to-022335),
+[both WPF returns](../status.md#windows-checkpoint-return-at-bc7b7918)
+and [NTFS journal and first-profile recovery](../status.md#ntfs-journals-and-first-start-at-bc7b7918)
+passed. Both x64 reviews, CodeQL and license conclusions remain open.
 
 The [four packages at `586c6c36`](../status.md#windows-retained-activation-packages-at-586c6c36)
 and [752 Linux tests](../status.md#isolated-rust-tests-at-586c6c36) passed.

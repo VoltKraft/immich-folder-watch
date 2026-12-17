@@ -749,6 +749,20 @@ def seal_job(root, inputs, name):
     shutil.rmtree(job)
 
 
+def stage_guided_retry(root, inputs, directory, files):
+    """A first-profile failure may precede the guest's local PowerShell copy."""
+    original = root/'guided.iso'
+    if (bootstrap.digest(original) != inputs['observerDiscSha256']
+            or inputs['files']['powershell.zip'] != PWSH_SHA):
+        raise ValueError('The original guided observer disc or runtime changed.')
+    target = directory/'powershell.zip'
+    with target.open('xb') as output:
+        subprocess.run(['7z', 'x', '-so', original.resolve(), 'powershell.zip'], stdout=output, check=True)
+    if bootstrap.digest(target) != PWSH_SHA:
+        raise ValueError('The replacement observer runtime differs from the original.')
+    files[target.name] = PWSH_SHA
+
+
 class Monitor(bootstrap.Monitor):
     def __init__(self, root, output, stack):
         self.sock = stack.enter_context(socket.socket(socket.AF_UNIX))
@@ -1869,6 +1883,8 @@ def observe(root, output, iso, inputs, stats, requested, backend, console_login=
                                                             check_login_peer=bool(inputs.get('portableUpdate', {}).get('checkLoginPeer')),
                                                             check_login_connection=bool(inputs.get('portableUpdate', {}).get('checkConnectionDetails')),
                                                             compare_batch='batchControl' in inputs, compare_hot='hotJournalControl' in inputs)
+                    if inputs['trial'] in GUIDED_STAGES:
+                        stage_guided_retry(root, inputs, directory, supplied[next_attempt])
                     write_json(directory/'manifest.json', manifest(inputs, supplied[next_attempt]))
                     dvd = root / ('retry-'+next_attempt+'.iso')
                     make_dvd(dvd, 'IFWGUIR0'+next_attempt, directory)

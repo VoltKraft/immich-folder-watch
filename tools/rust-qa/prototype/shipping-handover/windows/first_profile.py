@@ -20,18 +20,36 @@ def open_editor(editor, profile=None):
 def ordinary_default(editor, default):
     """Open and reopen the packaged app under the new account's real LocalAppData."""
     assert default == Path(os.environ['LOCALAPPDATA'])/'immich-folder-watch-prototype'
-    assert not default.exists()
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
     import first_profile_start as first
-    opened = open_editor(editor)
     entries = ('prototype-v1', 'active/config.yaml', 'active/sync-state.db')
+    retained = None
+    if default.exists():
+        # Only a failed first-default phase in the disposable guided guest can get here.
+        state = editor.parent.parent/'guided-receipts'
+        assert state == Path(r'C:\ifw-ui\guided-receipts') and (state/'package.json').is_file()
+        assert not any((state/name).exists() for name in ('first-default.json', 'seed.json'))
+        assert not default.is_symlink() and not default.is_junction()
+        assert all((default/name).is_file() for name in entries)
+        assert first.state(default/'active/sync-state.db') == ([], [])
+        before = first.tree(default)
+        held = state/'interrupted-default'
+        assert not os.path.lexists(held)
+        default.rename(held)
+        assert first.tree(held) == before
+        retained = {k:before[k] for k in entries}
+    assert not os.path.lexists(default)
+    opened = open_editor(editor)
     created = first.tree(default)
     assert all(created[k]['identity'][1] and created[k]['size'] for k in entries)
     reopened = open_editor(editor)
     after = first.tree(default)
     assert all(after[k] == created[k] for k in entries)
     assert first.state(default/'active/sync-state.db') == ([], [])
-    return dict(path=str(default), editors=[opened,reopened], files={k:created[k] for k in entries})
+    if retained:
+        assert all(created[k]['identity'] != retained[k]['identity'] for k in entries)
+    return dict(path=str(default), editors=[opened,reopened], files={k:created[k] for k in entries},
+                retained=retained)
 
 
 def compare(trial, editor, worker, work, control, saved):

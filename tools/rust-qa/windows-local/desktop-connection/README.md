@@ -1196,7 +1196,13 @@ with the original Windows package at `86e5544` and the MSI/PowerShell inputs
 above. Before WPF creates its donor, run the packaged editor twice without
 arguments in the standard account. Check its empty folder list and the same
 configuration, database and marker in the account's default LocalAppData
-profile. Retain that disposable profile before the import trial.
+profile. The observer uses the visible Folders control's UI Automation
+action on each launch. Retain that disposable profile before the import
+trial. If an observer retry precedes the donor, the replacement DVD
+must carry the same PowerShell archive from the verified original disc.
+The guest can retain one incomplete observation of an empty default
+profile. Compare the three new NTFS file identities with the retained
+ones and require a complete pair of launches.
 The standard desktop then performs the installed WPF round trip, observes
 the ordinary workers during profile creation, then uses a separate 32 MiB NTFS
 volume. A filler leaves 24 KiB available for each first start. The guest records
