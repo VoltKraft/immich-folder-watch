@@ -1,6 +1,6 @@
 """Interrupt a packaged worker after a successful album upload and inspect its committed clock."""
 import argparse
-from contextlib import closing, contextmanager
+from contextlib import ExitStack, closing, contextmanager
 from email import policy
 from email.parser import BytesParser
 import hashlib
@@ -147,32 +147,83 @@ def clear_mapping_refusal(db):
 
 
 @contextmanager
+def ntfs_reservation(db, release_reader):
+    """Queue one read-only byte lock behind the old SQLite writer on the private NTFS database."""
+    import _winapi
+    import ctypes as c
+    from ctypes import wintypes as w
+
+    class Overlapped(c.Structure):
+        _fields_ = [('internal', c.c_size_t), ('high', c.c_size_t),
+                    ('offset', w.DWORD), ('offset_high', w.DWORD), ('event', w.HANDLE)]
+
+    # SQLite winLock/winUnlock use PENDING_BYTE + 1 as RESERVED_BYTE.
+    # A shared lock here excludes the next writer but allows ordinary readers.
+    op = Overlapped(offset=0x40000001)
+    kernel = c.WinDLL('kernel32', use_last_error=True)
+    lock = kernel.LockFileEx
+    lock.argtypes = [w.HANDLE, w.DWORD, w.DWORD, w.DWORD, w.DWORD, c.POINTER(Overlapped)]
+    finish = kernel.GetOverlappedResultEx
+    finish.argtypes = [w.HANDLE, c.POINTER(Overlapped), c.POINTER(w.DWORD), w.DWORD, w.BOOL]
+    cancel = kernel.CancelIoEx
+    cancel.argtypes = [w.HANDLE, c.POINTER(Overlapped)]
+    # GENERIC_READ, share read/write, OPEN_EXISTING, FILE_FLAG_OVERLAPPED.
+    # The handle has only one operation, so no separate event is needed.
+    fd = _winapi.CreateFile(str(db), 0x80000000, 3, 0, 3, 0x40000000, 0)
+    count = w.DWORD()
+    try:
+        # The original writer must own the byte while the read transaction
+        # keeps its journal open. Immediate acquisition would invalidate the trial.
+        if lock(fd, 0, 0, 1, 0, c.byref(op)):
+            raise AssertionError('Expected an active SQLite writer')
+        if c.get_last_error() != 997:  # ERROR_IO_PENDING
+            raise c.WinError(c.get_last_error())
+        try:
+            release_reader()
+            if not finish(fd, c.byref(op), c.byref(count), 8000, False):
+                raise c.WinError(c.get_last_error())
+        except BaseException:
+            cancel(fd, c.byref(op))
+            finish(fd, c.byref(op), c.byref(count), 0xffffffff, False)
+            raise
+        yield
+    finally:
+        _winapi.CloseHandle(fd)
+
+
+@contextmanager
 def mapping_barrier(db, previous_clock, account_scope):
     """Capture the next writer reservation once another process commits its account clock."""
     windows = os.name == 'nt'
-    with closing(sqlite3.connect(db.as_uri()+'?mode=rw', uri=True, timeout=0, isolation_level=None)) as cx:
+    mode = 'ro' if windows else 'rw'
+    with ExitStack() as reservation, closing(sqlite3.connect(
+            db.as_uri()+'?mode='+mode, uri=True, timeout=0, isolation_level=None)) as cx:
         sql = 'SELECT last_successful_sync_utc FROM sync_account_status WHERE account_scope=?'
         def clock():
             return cx.execute(sql, (account_scope,)).fetchone()[0]
+        if windows:
+            journal = db.with_name(db.name + '-journal')
+            cx.execute('BEGIN')
+            assert cx.execute('PRAGMA journal_mode').fetchone() == ('delete',)
+            assert not journal.exists()
         assert clock() == previous_clock
         def acquire():
             deadline = time.monotonic() + 8
             if windows:
-                # SQLite's busy handler can sleep across both NTFS commits.
-                # Poll without that sleep, and only request a reservation after
-                # observing the new clock. The caller still checks the exact rows.
+                while not journal.exists():
+                    if time.monotonic() >= deadline:
+                        raise TimeoutError('No rollback journal for the clock update')
+                reservation.enter_context(ntfs_reservation(db, lambda: cx.execute('ROLLBACK')))
+                assert not journal.exists()
+                # SQLite releases the PENDING byte just after the RESERVED byte.
                 while time.monotonic() < deadline:
                     try:
-                        if clock() == previous_clock:
-                            continue
-                        cx.execute('BEGIN IMMEDIATE')
+                        assert clock() > previous_clock
+                        return
                     except sqlite3.OperationalError as error:
                         if error.sqlite_errorcode != sqlite3.SQLITE_BUSY:
                             raise
-                        continue
-                    assert clock() > previous_clock
-                    return
-                raise TimeoutError('No writer reservation after the account clock commit')
+                raise TimeoutError('No committed account clock after the writer released its reservation')
             while time.monotonic() < deadline:
                 try:
                     cx.execute('BEGIN IMMEDIATE')

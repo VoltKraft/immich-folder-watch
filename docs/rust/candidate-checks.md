@@ -96,6 +96,8 @@ The [Cargo link comparison](../status.md#cargo-dependencies-and-x64-link-evidenc
 
 [Windows album names, graphics and Job Notebook](../status.md#windows-album-names-graphics-and-job-notebook-at-d0e8d92e) passed separate readback. RI-AC07 passed. The first sign-out trial stopped before logoff.
 
+[The second Windows clock run](../status.md#second-windows-clock-observation-at-d0e8d92e) missed 16 old-worker intervals. The revised NTFS observer still needs a native trial.
+
 [Loss of the editor during upload](../status.md#editor-disconnect-during-upload-at-bc7b7918) disqualified the earlier `bc7b7918` package.
 
 The [four packages at `bc7b7918`](../status.md#windows-hidden-editor-packages-at-bc7b7918),

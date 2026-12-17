@@ -1,4 +1,6 @@
 """Exercise the Windows clock observer without starting a guest or worker."""
+from contextlib import closing, contextmanager
+import os
 from pathlib import Path
 import sqlite3
 import tempfile
@@ -24,51 +26,65 @@ class WindowsClockBarrier(unittest.TestCase):
         self.addCleanup(platform.stop)
         return trial.mapping_barrier(self.db, '1', 'account')
 
-    def test_polling_does_not_use_the_sqlite_busy_wait(self):
+    def test_preflight_is_read_only_without_busy_wait(self):
         with mock.patch.object(trial.sqlite3, 'connect', wraps=sqlite3.connect) as connect:
             with self.barrier():
                 self.assertEqual(connect.call_args.kwargs['timeout'], 0)
+                self.assertTrue(connect.call_args.args[0].endswith('?mode=ro'))
 
-    def test_busy_reader_and_writer_see_only_committed_progress(self):
-        with self.barrier() as acquire:
-            self.writer.execute('BEGIN EXCLUSIVE')
-            self.writer.execute("UPDATE sync_account_status SET last_successful_sync_utc='2'")
-            ticks = iter(range(8))
+    @contextmanager
+    def simulated_reservation(self, db, release_reader):
+        self.assertEqual(db, self.db)
+        # A writer has changed a page but the fixture's shared reader still
+        # prevents the commit. Simulate the OS handoff with another connection.
+        with self.assertRaises(sqlite3.OperationalError) as caught:
+            self.writer.commit()
+        self.assertEqual(caught.exception.sqlite_errorcode, sqlite3.SQLITE_BUSY)
+        release_reader()
+        self.writer.commit()
+        with closing(sqlite3.connect(db, isolation_level=None)) as lock:
+            lock.execute('BEGIN IMMEDIATE')
+            yield
 
-            def tick():
-                n = next(ticks)
-                if n == 2:
-                    self.writer.execute('ROLLBACK')
-                if n == 3:
-                    self.writer.execute("UPDATE sync_account_status SET last_successful_sync_utc='3'")
-                    self.writer.execute('BEGIN IMMEDIATE')
-                if n == 4:
-                    self.writer.execute('ROLLBACK')
-                return n
-
-            with mock.patch.object(trial.time, 'monotonic', side_effect=tick):
+    def test_writer_cannot_advance_again_until_observation_finishes(self):
+        with mock.patch.object(trial, 'ntfs_reservation', self.simulated_reservation):
+            with self.barrier() as acquire:
+                self.writer.execute('BEGIN IMMEDIATE')
+                self.writer.execute("UPDATE sync_account_status SET last_successful_sync_utc='2'")
                 acquire()
-            self.assertEqual(next(ticks), 5)
+                with self.assertRaises(sqlite3.OperationalError) as caught:
+                    self.writer.execute('BEGIN IMMEDIATE')
+                self.assertEqual(caught.exception.sqlite_errorcode, sqlite3.SQLITE_BUSY)
+        self.writer.execute('BEGIN IMMEDIATE')
+
+    def test_an_unrelated_commit_does_not_count(self):
+        with mock.patch.object(trial, 'ntfs_reservation', self.simulated_reservation):
+            with self.barrier() as acquire:
+                self.writer.execute('BEGIN IMMEDIATE')
+                self.writer.execute('CREATE TABLE unrelated(n INTEGER)')
+                with self.assertRaises(AssertionError):
+                    acquire()
+        self.writer.execute('BEGIN IMMEDIATE')
+
+    def test_missing_journal_times_out_and_releases_reader(self):
+        with self.barrier() as acquire:
+            with mock.patch.object(trial.time, 'monotonic', side_effect=[0, 1, 8]):
+                with self.assertRaises(TimeoutError):
+                    acquire()
+        self.writer.execute('BEGIN EXCLUSIVE')
+
+    def test_wal_is_refused_before_releasing_peer(self):
+        self.assertEqual(self.writer.execute('PRAGMA journal_mode=wal').fetchone(), ('wal',))
+        with self.assertRaises(AssertionError), self.barrier():
+            pass
+
+    @unittest.skipUnless(os.name == 'nt', 'requires Windows file locks')
+    def test_native_lock_queues_behind_sqlite_and_allows_inspection(self):
+        self.writer.execute('BEGIN IMMEDIATE')
+        self.writer.execute("UPDATE sync_account_status SET last_successful_sync_utc='2'")
+        with trial.ntfs_reservation(self.db, self.writer.commit):
+            self.assertEqual(self.writer.execute('SELECT * FROM sync_account_status').fetchall(), [('account', '2')])
             with self.assertRaises(sqlite3.OperationalError) as caught:
                 self.writer.execute('BEGIN IMMEDIATE')
             self.assertEqual(caught.exception.sqlite_errorcode, sqlite3.SQLITE_BUSY)
         self.writer.execute('BEGIN IMMEDIATE')
-
-    def test_constant_clock_times_out_without_taking_a_reservation(self):
-        with self.barrier() as acquire:
-            with mock.patch.object(trial.time, 'monotonic', side_effect=[0, 1, 8]):
-                with self.assertRaises(TimeoutError):
-                    acquire()
-            self.writer.execute('BEGIN IMMEDIATE')
-
-    def test_busy_deadline_and_immediate_schema_error(self):
-        with self.barrier() as acquire:
-            self.writer.execute('BEGIN EXCLUSIVE')
-            with mock.patch.object(trial.time, 'monotonic', side_effect=[0, 1, 8]):
-                with self.assertRaises(TimeoutError):
-                    acquire()
-            self.writer.execute('ROLLBACK')
-            self.writer.execute('DROP TABLE sync_account_status')
-            with self.assertRaises(sqlite3.OperationalError) as caught:
-                acquire()
-            self.assertEqual(caught.exception.sqlite_errorcode, sqlite3.SQLITE_ERROR)

@@ -1511,9 +1511,11 @@ python3 -B tools/rust-qa/prototype/accepted_clock.py "$worker" --expected atomic
 python3 -B tools/rust-qa/prototype/download_clock.py "$worker" --expected atomic --output "$out/download.json"
 ```
 
-In the live control, a second SQLite connection reserves the writer after
-the old worker commits its account time. The observer reads the advanced
-clock and the missing row before terminating the live worker. For a
+On Linux a second SQLite connection reserves the writer after the old
+worker commits its account time. On Windows the [read-only NTFS observer](../windows-local/desktop-connection/README.md)
+queues a lock on SQLite's reserved byte while the rollback journal exists.
+Both observers require the advanced clock and the missing row before
+terminating the live worker. For a
 repeatable comparison of both versions, omit `--live` and select `split`
 or `atomic`. A temporary inert trigger makes the synthetic mapping schema
 ineligible for a write. The observer waits for the failed scan, terminates

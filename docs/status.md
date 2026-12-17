@@ -98,6 +98,8 @@ The [Cargo link comparison](#cargo-dependencies-and-x64-link-evidence-at-d0e8d92
 
 [Windows album names, graphics and Job Notebook](#windows-album-names-graphics-and-job-notebook-at-d0e8d92e) passed separate readback. RI-AC07 passed. The first sign-out trial stopped before logoff.
 
+[The second Windows clock run](#second-windows-clock-observation-at-d0e8d92e) missed 16 old-worker intervals. The revised NTFS observer still needs a native trial.
+
 [Loss of the editor during upload](#editor-disconnect-during-upload-at-bc7b7918) disqualified the earlier `bc7b7918` package.
 
 The [four packages at `bc7b7918`](#windows-hidden-editor-packages-at-bc7b7918),
@@ -22548,6 +22550,34 @@ error and no premature mapping or clock. Native sign-out remains open.
 | `snapshot-04-stop.sha256` | `1ebd9b20abc6b621b844977f908820bd7b4629cb002aede5f95c3e0141aac9e7` |
 | `snapshot-partial-04/verified.json` | `a95bcd0b64b6fb58c09489ec31b440c78e109ee592501d0a9c021721491c3802` |
 | `signout-proof.sha256` | `f54cf18b2a92a97eafb3bcc82677ce09e406293e47400d051d312e7821bee541` |
+
+### Second Windows clock observation at d0e8d92e
+
+The fifth cold-copy series used the [zero-timeout observer](../tools/rust-qa/prototype/accepted_clock.py)
+at `7e84b84e`. Independent readback matched the native serial report.
+The twelve schema cases and three notification checks passed separately.
+Both the old-worker and upgrade recovery runs missed all eight
+uploadAll intervals. The row and file check failed after the clock advanced.
+The series failed before sign-out. Shutdown was acknowledged and the
+supervisor removed both encrypted disks, their keys and scratch files.
+
+The [revised Windows trial](../tools/rust-qa/windows-local/desktop-connection/README.md)
+uses the rollback journal to queue a read-only lock before the old
+SQLite writer releases its reservation. The original process must
+commit the account time. The observer checks the clock, the original
+rows and the file under the lock before terminating the worker.
+A completed second commit still fails this observation. Neither
+worker nor the candidate's atomic transaction has changed.
+
+Five host controls passed, including refusal of WAL and an unrelated
+commit. The Windows-only lock control was skipped on Linux. All ten
+clock and notification tests and seven sign-out tests passed, including
+the optional PowerShell parse with the local interpreter. The native
+clock and sign-out trials remain open.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `clock-observer-02/evidence.sha256` | `54b69ac0e3c70d7c78287d14c7f1eff16b4dcd0e28cda4d42159c19db8033f56` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

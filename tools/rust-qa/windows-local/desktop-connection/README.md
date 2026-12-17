@@ -353,10 +353,16 @@ python3 -B tools/rust-qa/windows-local/desktop-connection/install.py \
 Leave the console idle. The standard user exercises four upload cases on
 private profiles with loopback peers. Check both workers and the upgrade
 after a refused mapping. Then compare the original two-commit interval
-with recovery by each worker. The Windows observer polls the committed
-clock with SQLite's busy timeout at zero. It requests a writer reservation
-only after the clock changes. Only SQLITE_BUSY can retry during the
-eight-second wait. The original rows must still match under the reservation.
+with recovery by each worker. For the live control only, the Windows
+observer starts a read transaction before releasing the upload response.
+The disposable database must use SQLite's delete journal mode. Once
+the journal appears, the observer queues a shared NTFS lock on SQLite's
+reserved byte using a read-only handle. The lock must be pending before
+the observer ends its read transaction. This lets the old worker commit
+the account time and blocks the next writer until inspection and process
+termination finish. Require the journal to disappear, the account time
+to advance and the initial rows and original file to survive.
+Only SQLITE_BUSY can retry during the bounded clock read.
 Run the [host controls](../../prototype/test_accepted_clock.py) with
 `python3 -B -m unittest discover -s tools/rust-qa/prototype -p test_accepted_clock.py`.
 Only an explicit missed interval in that
