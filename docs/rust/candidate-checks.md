@@ -98,6 +98,10 @@ The [Cargo link comparison](../status.md#cargo-dependencies-and-x64-link-evidenc
 
 [The second Windows clock run](../status.md#second-windows-clock-observation-at-d0e8d92e) missed 16 old-worker intervals. The revised NTFS observer still needs a native trial.
 
+[The Linux remount and both power-loss tests](../status.md#linux-remount-and-guest-power-loss-at-d0e8d92e) passed on the packaged worker.
+
+[GDM login and activation](../status.md#fedora-login-and-the-held-upload-observer-at-d0e8d92e) passed on Fedora. The first held-upload trial stopped before a photo was added.
+
 [Loss of the editor during upload](../status.md#editor-disconnect-during-upload-at-bc7b7918) disqualified the earlier `bc7b7918` package.
 
 The [four packages at `bc7b7918`](../status.md#windows-hidden-editor-packages-at-bc7b7918),

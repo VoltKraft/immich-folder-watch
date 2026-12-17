@@ -100,6 +100,10 @@ The [Cargo link comparison](#cargo-dependencies-and-x64-link-evidence-at-d0e8d92
 
 [The second Windows clock run](#second-windows-clock-observation-at-d0e8d92e) missed 16 old-worker intervals. The revised NTFS observer still needs a native trial.
 
+[The Linux remount and both power-loss tests](#linux-remount-and-guest-power-loss-at-d0e8d92e) passed on the packaged worker.
+
+[GDM login and activation](#fedora-login-and-the-held-upload-observer-at-d0e8d92e) passed on Fedora. The first held-upload trial stopped before a photo was added.
+
 [Loss of the editor during upload](#editor-disconnect-during-upload-at-bc7b7918) disqualified the earlier `bc7b7918` package.
 
 The [four packages at `bc7b7918`](#windows-hidden-editor-packages-at-bc7b7918),
@@ -22578,6 +22582,72 @@ clock and sign-out trials remain open.
 | File in `checks/` | SHA-256 |
 | --- | --- |
 | `clock-observer-02/evidence.sha256` | `54b69ac0e3c70d7c78287d14c7f1eff16b4dcd0e28cda4d42159c19db8033f56` |
+
+### Linux remount and guest power loss at d0e8d92e
+
+The offline Noble guests used the signed and checked x64 image and private
+writable storage. The [ext4
+remount](../tools/rust-qa/prototype/offline_membership_remount.py) preserved
+the recovered file identity and the independent album original across two
+mount IDs. The cold scan and restart had no transfers, failures, pending
+work or remote changes. The observer detached the loop device and removed
+the image.
+
+Each [power-loss
+trial](../tools/rust-qa/prototype/shipping-handover/powercut-linux/README.md)
+used three boots with the same two writable filesystems. Both first cuts
+followed the import acknowledgement. The next cut followed either the upload
+checkpoint or acceptance at the synthetic origin while the HTTP response was
+withheld. In the latter case the old mapping alone survived before retry.
+The origin returned created and duplicate for the same 53 bytes and retained
+one asset.
+
+The independent readback matched six boot IDs, the four cuts, both original
+file identities, mapping IDs 1 and 2, the restored checkpoint and the last
+successful sync in each case. Both final scans reported two unchanged files
+and zero transfers. After verification the two test archives, seed copies,
+ISOs and writable disks were removed. The retained checksums cover the
+original manifests and surviving receipts. The readback uses the original
+candidate archive.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `ext4-guest-01.sha256` | `9cc14bcb7c5d80f2f595fdacc95018eff3606a28a0c4601d959208d7a5afb995` |
+| `powercut-ack-01-retained.sha256` | `db075cba2678df72e89243abbbf72dda551dab6be4a0a40cdd8e3decd99384fe` |
+| `powercut-lost-01-retained.sha256` | `22c55cfca179aacade0d1059bd4dd7bc48fee6a8bed4aa04ad1b0f87bde26636` |
+| `linux-boot-review-01/evidence.sha256` | `719f0b52c650ed5a12e543d6d915be6ae7a75e44e92eec37fb4c0497f8c6e515` |
+
+### Fedora login and the held upload observer at d0e8d92e
+
+The two-session [Fedora Workstation trial](../tools/rust-qa/prototype/flatpak/login-guest/README.md)
+passed on the installed x64 Flatpak. The host matched 28 seed files
+against the preflight apart from the new trial ID. Two active Wayland
+sessions used the same Live account and profile. The second session
+started the registered editor and worker. Close and activation without a
+tray retained the editor, worker, bus owner and checked login setting.
+The isolated Immich server accepted one 378-byte original and returned
+identical bytes twice. The signed image was checked again after shutdown.
+
+The separate three-session run stopped after the first logout at the
+supervisor's call into the upload fixture. It did not reach the held
+upload. That receipt identifies the call site only. On Linux the
+unchanged worker's saved connection check reproduced an entry of
+`None` in the old peer's upload list before any new file existed.
+The observer now uses the candidate's eight exact permission probes
+and passes real uploads and the ping socket to the original handler.
+
+A scan-only control placed the new file before the uploadNew baseline
+and observed zero uploads. With an active watcher and the baseline
+first, the corrected peer counted eight probes, held the first photo
+and observed EOF before releasing the reply. The two scans after exit
+uploaded one photo and then none. All 43 host tests passed after the
+test double's refusal status was propagated. The full three-session
+trial still needs its own successful result.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `login-peer-01/evidence.sha256` | `94324ac4b02c08ee672e05465187f8099a92c9519488f1743c8348fac4a95607` |
+| `login-peer-01/login.txt` | `a73075e42d02d991683c92f55f880b324e4aae0409f7a433670d5849ce1231bd` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

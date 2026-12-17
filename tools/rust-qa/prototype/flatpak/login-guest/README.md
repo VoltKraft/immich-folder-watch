@@ -221,7 +221,11 @@ Use this additional test only for the reviewed d0e8d92e Flatpak. It uses
 the same signed Live image, runtime bundles and storage budget. There is
 no Docker or application relay in this mode. The guest supervisor provides
 a synthetic peer on its own loopback interface. The seed includes the three
-pinned [editor disconnect](../../editor-disconnect.md) Python inputs.
+pinned [editor disconnect](../../editor-disconnect.md) Python inputs
+and the [shared permission checks](../../shipping-handover/windows/product_ime.py)
+from the same revision. Require at least one full sequence of eight probes
+and no unexpected requests. Only the exact empty multipart probe can pass
+without the original upload parser. The ping socket still witnesses Stop.
 The ordinary two-session transfer with real Immich remains a separate test.
 
 After the ordinary preparation above, select unused attempt numbers and
@@ -236,12 +240,12 @@ guest is logged out.
 candidate=d0e8d92e854256ad7416fcade700aa41049c9293
 python3 -IB -m unittest discover -s "$qa" -p 'test_*.py'
 env HOME="$PWD/$out" TMPDIR="$PWD/$out" python3 -IB "$qa/launch.py" \
-  --revision "$candidate" --attempt 1 --logout-upload
+  --revision "$candidate" --attempt 2 --logout-upload
 # Only after checking the new preflight and the host reserve
-python3 -IB "$qa/launch.py" --revision "$candidate" --attempt 1 --logout-upload --launch
+python3 -IB "$qa/launch.py" --revision "$candidate" --attempt 2 --logout-upload --launch
 ```
 
-The preflight and run directories use the suffix `-logout-upload-d0e8d92e-01`.
+The preflight and run directories use the suffix `-logout-upload-d0e8d92e-02`.
 Preserve `prepared.json`, `inputs.sha256`, `events.jsonl` and the final
 `verified.json`. Inspect the last confirmed stage if the guest stopped early.
 

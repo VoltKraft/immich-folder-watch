@@ -1,5 +1,6 @@
 """Offline validation for the separate, synthetic three-session upload trial."""
 from datetime import datetime
+import runpy
 import shutil
 import socket
 import subprocess
@@ -8,6 +9,7 @@ from sources import DISCONNECT_REVISION, HERE, checked, menu, require, sha
 
 
 FIXTURE = {
+    "product_ime.py": "0eba261ecc0b7ae43a1d00a44aaa76b141af55783ebe7518cdb5a73fd118447e",
     "editor_disconnect.py": "36472ac8d44f1fdd705bfaef31c31a77e2e88afc67db6ae9d4e833211f30668a",
     "connection_stop.py": "98147a83957445bf09c56fc787619fe723b8463ef348e66846d9cbcca0ff5644",
     "connection_status.py": "6bb43bf569dcb2421ea6b7ed749be2f003f387879243cb4147f3c12bc871cde0",
@@ -29,7 +31,8 @@ def seed_files(seed, revision):
     shutil.copyfile(HERE/"end_guest.py", seed/"end_guest.py")
     for filename, pin in FIXTURE.items():
         path = seed/filename
-        path.write_bytes(menu.source("prototype/"+filename, revision))
+        folder = "prototype/shipping-handover/windows/" if filename == "product_ime.py" else "prototype/"
+        path.write_bytes(menu.source(folder+filename, revision))
         checked(path, pin)
 
 
@@ -49,6 +52,12 @@ def stage(events, event):
         require(name == STAGES[index], "Wrong upload trial stage")
 
 
+def permission_control():
+    path = HERE.parents[1]/"shipping-handover/windows/product_ime.py"
+    checked(path, FIXTURE["product_ime.py"])
+    return runpy.run_path(str(path))
+
+
 def validate(events, report):
     pin = report["package"]
     require(report.get("logoutUpload") is True and report["revision"] == pin["revision"] == DISCONNECT_REVISION,
@@ -59,6 +68,7 @@ def validate(events, report):
     ordered = [e for e in events if e["stage"] != "greeter"]
     require(tuple(e["stage"] for e in ordered) == STAGES, "Incomplete session-end trial")
     data = ordered[-1]
+    permission_control()["verify_peer"](data["access"])
     require(data["enforcing"] is True and data["loopback"] is True and data["gnome"].startswith("GNOME Shell 51.")
             and data["installed"] == dict(commit=pin["commit"], images=pin["images"]), "Guest or Flatpak mismatch")
     sessions = [data[k] for k in ("first", "second", "third")]

@@ -1,5 +1,7 @@
 """Opt-in Fedora Live observer. Only the supervisor owns the synthetic loopback peer."""
 import hashlib
+import io
+import json
 from pathlib import Path
 import time
 
@@ -81,6 +83,59 @@ def observe(name, value, app):
     return result
 
 
+def track_permissions(peer, fixture):
+    """Use the archived ping socket and upload parser only for real transfers."""
+    from product_ime import READS, is_probe
+
+    class Receiver(fixture.HeldUpload):
+        def dispatch(self):
+            if (self.headers.get_all("x-api-key") != [fixture.KEY] or "Transfer-Encoding" in self.headers
+                    or len(self.headers.get_all("Content-Length", ["0"])) != 1):
+                return self.refuse()
+            length = self.headers.get("Content-Length", "0")
+            if not length.isascii() or not length.isdecimal() or len(length) > 5 or int(length) >= 65536:
+                return self.refuse()
+            body = self.rfile.read(int(length))
+            if len(body) != int(length):
+                return self.refuse()
+            route = f"{self.command} {self.path}"
+            if route == "GET /api/server/ping" and not body:
+                return super().do_GET()
+            if route in READS and not body:
+                return self.reply(200, json.loads(READS[route]))
+            types = self.headers.get_all("Content-Type", [])
+            if is_probe(route, body, types):
+                peer.probes.append(route)
+                if route == "POST /api/search/metadata":
+                    return self.reply(200, {"assets": {"items": []}})
+                return self.reply(400, {})
+            if route == "POST /api/assets" and len(types) == 1 and body:
+                # Replay the exact bytes for the candidate's existing observer.
+                with io.BytesIO(body) as stream:
+                    original, self.rfile = self.rfile, stream
+                    try:
+                        return super().do_POST()
+                    finally:
+                        self.rfile = original
+            return self.refuse()
+
+        def refuse(self):
+            peer.refusals.append(self.command)
+            return self.reply(403, {})
+
+        do_GET = do_POST = do_DELETE = do_PUT = do_PATCH = dispatch
+
+    peer.probes, peer.refusals = [], []
+    peer.RequestHandlerClass = Receiver
+
+
+def access_report(peer):
+    from product_ime import verify_peer
+    report = dict(permissionProbes=peer.probes.copy(), unexpectedRequests=len(peer.refusals))
+    verify_peer(report)
+    return report
+
+
 def departed(boot, session, owner):
     boot.wait(lambda: session["Id"] not in boot.active()
               and all(not Path(f"/proc/{owner[k]}").exists() for k in ("shell", "editor", "worker")))
@@ -107,12 +162,14 @@ def release_after_logout(peer, boot, session, owner, fixture):
 def run(boot, first, shell, install):
     import editor_disconnect as fixture
     with fixture.serving() as peer:
+        track_permissions(peer, fixture)
         boot.marker("peer")
         peer.answer_ping.set()
         enabled = boot.user("enable", str(peer.server_port), session=first)
         boot.user("logout", session=first)
         departed(boot, first, enabled)
         assert not peer.posts
+        access_report(peer)
         peer.ping_started.clear()
         peer.ping_closed.clear()
         peer.answer_ping.clear()
@@ -133,7 +190,7 @@ def run(boot, first, shell, install):
         restarted = boot.user("verify", session=third)
         assert peer.posts == [fixture.FIRST, fixture.LATE]
         outcome = dict(first=first, second=second, third=third, gnome=shell, installed=install, enabled=enabled,
-                       owner=owner, originals=files, afterExit=state, reopened=restarted, posts=peer.posts.copy())
+                       owner=owner, originals=files, afterExit=state, reopened=restarted, posts=peer.posts.copy(), access=access_report(peer))
     assert (Path("/sys/fs/selinux/enforce").read_text().strip() == "1"
             and [p.name for p in Path("/sys/class/net").iterdir()] == ["lo"])
     boot.marker("complete", **outcome, enforcing=True, loopback=True)

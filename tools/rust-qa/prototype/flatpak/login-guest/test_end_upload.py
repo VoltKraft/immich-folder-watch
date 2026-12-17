@@ -1,5 +1,6 @@
 """Offline-only checks using temporary files, in-memory events and local pipes."""
 from contextlib import nullcontext
+from email.message import Message
 import io
 import json
 import os
@@ -39,7 +40,8 @@ def sample():
     owner = dict(shell=1000, editor=1023, worker=1024, portalLogin=True, entry="4"*64, database=452)
     last = dict(owner, shell=1214, editor=1322, worker=1323, firstRestart=after, secondRestart=after,
                 scan=dict(uploaded=0, failed=0, downloaded=0, pending=0))
-    data.update(first=a, second=b, third=c, enabled=normal["enabled"], owner=owner, reopened=last,
+    data.update(access=dict(permissionProbes=list(case.permission_control()["PROBES"]), unexpectedRequests=0),
+                first=a, second=b, third=c, enabled=normal["enabled"], owner=owner, reopened=last,
                 originals=media, afterExit=state, posts=["held.png","late.png"], enforcing=True, loopback=True,
                 gnome="GNOME Shell 51.1", installed=normal["installed"])
     return json.loads(json.dumps(events)), report
@@ -95,6 +97,14 @@ class Archive(unittest.TestCase):
 
 
 class HostValidation(unittest.TestCase):
+    def test_unexpected_and_incomplete_permissions_are_rejected(self):
+        for key, value in (("unexpectedRequests", 1), ("permissionProbes", []),
+                           ("permissionProbes", ["POST /api/assets"])):
+            events, report = sample()
+            events[-1]["access"][key] = value
+            with self.assertRaises(ValueError):
+                case.validate(events, report)
+
     def test_exact_departures_and_recovery(self):
         events, report = sample()
         case.validate(events, report)
@@ -163,6 +173,45 @@ class HostValidation(unittest.TestCase):
         self.assertEqual(sequence,result)
 
 
+class PermissionRequests(unittest.TestCase):
+    def test_only_the_exact_permission_probe_bypasses_the_upload_observer(self):
+        class Original:
+            def do_POST(self):
+                return self.rfile.read()
+
+            def do_GET(self):
+                return "ping"
+
+            def reply(self, status, value):
+                return status
+
+        peer = SimpleNamespace()
+        helpers = SimpleNamespace(**case.permission_control())
+        with patch.dict(sys.modules, product_ime=helpers):
+            end_guest.track_permissions(peer, SimpleNamespace(HeldUpload=Original, KEY="private"))
+        handler = peer.RequestHandlerClass()
+        handler.command, handler.path = "POST", "/api/assets"
+        marker = "673114dd-8975-4db4-b7e8-053a338d9cfb"
+        probe = f"--{marker}\r\n\r\n--{marker}--\r\n".encode()
+
+        def dispatch(body, credential="private"):
+            handler.headers = Message()
+            handler.headers["Content-Type"] = f'multipart/form-data; boundary="{marker}"'
+            handler.headers["Content-Length"] = str(len(body))
+            handler.headers["x-api-key"] = credential
+            handler.rfile = io.BytesIO(body)
+            return handler.dispatch()
+
+        self.assertEqual(dispatch(probe), 400)
+        for other in (probe[:-1], probe + b"x", b"unrecognized photo"):
+            self.assertEqual(dispatch(other), other)
+        self.assertEqual(dispatch(probe, "invalid"), 403)
+        self.assertEqual(peer.probes, ["POST /api/assets"])
+        self.assertEqual(peer.refusals, ["POST"])
+        handler.command, handler.path = "GET", "/api/server/ping"
+        self.assertEqual(dispatch(b""), "ping")
+
+
 class Supervisor(unittest.TestCase):
     def test_guest_cycle_matches_host_validator_without_starting_a_session(self):
         events, report = sample()
@@ -211,7 +260,8 @@ class Supervisor(unittest.TestCase):
         fixture = SimpleNamespace(FIRST="held.png", LATE="late.png", serving=lambda:nullcontext(peer))
         def departed(boot, session, _owner):
             marker("signed-out", session=session["Id"])
-        with patch.dict(sys.modules, editor_disconnect=fixture), patch.object(end_guest,"departed",departed), \
+        with patch.object(end_guest, "track_permissions"), patch.object(end_guest, "access_report", return_value=initial["access"]), \
+                patch.dict(sys.modules, editor_disconnect=fixture), patch.object(end_guest,"departed",departed), \
                 patch.object(Path,"exists", return_value=True), patch.object(Path,"read_text", return_value="1"), \
                 patch.object(Path,"iterdir",return_value=[Path("lo")]):
             end_guest.run(boot, initial["first"], initial["gnome"], initial["installed"])
