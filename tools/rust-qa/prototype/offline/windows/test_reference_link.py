@@ -1,5 +1,6 @@
 """Exercise the hosted observer without invoking any compiler or product."""
 import hashlib
+from itertools import product
 import json
 import os
 from pathlib import Path
@@ -87,7 +88,10 @@ class ReferenceLinkTests(unittest.TestCase):
 
     @patch('builtins.print')
     def test_exact_images_and_their_replayed_indexes(self, _):
-        self.assertEqual(set(link.IMAGES), {link.CONTROL, link.CANDIDATE})
+        runs = {link.PREVIOUS: 50066321065, link.CANDIDATE: 50179344517}
+        self.assertEqual(set(link.IMAGES), {link.CONTROL, *runs})
+        for records in (link.SOURCE, link.RECEIPTS, link.RECEIPT_CONTENTS):
+            self.assertEqual(records.keys(), runs.keys())
         for revision, pins in link.IMAGES.items():
             self.assertEqual(set(pins), {'worker', 'desktop'})
             for role, expected in pins.items():
@@ -97,13 +101,17 @@ class ReferenceLinkTests(unittest.TestCase):
                     field = 'sha256' if role == 'worker' else 'executableSha256'
                     index = json.dumps(dict(imageSha256=expected, linkerSha256=link.LINKER)).encode()
                     recorded = {field: expected}
-                    with patch.dict(link.RECEIPT_CONTENTS, {role: link.receipt_contents(recorded)}):
-                        link.report(revision, role, path, {}, recorded, link.RECEIPTS[role], index)
+                    if revision == link.CONTROL:
+                        link.report(revision, role, path, {}, recorded, '0'*64, index)
+                    else:
+                        with patch.dict(link.RECEIPT_CONTENTS[revision], {role: link.receipt_contents(recorded)}):
+                            link.report(revision, role, path, {}, recorded, link.RECEIPTS[revision][role], index)
                     result = json.loads((path/'comparison.json').read_bytes())
                     self.assertIs(result['matchesOriginal'], True)
-                    if revision == link.CANDIDATE:
+                    if revision != link.CONTROL:
                         self.assertIs(result['matchesReceipt'], True)
-                        self.assertEqual(result['source']['run'], 50066321065)
+                        self.assertIs(result['matchesReceiptBytes'], True)
+                        self.assertEqual(result['source']['run'], runs[revision])
                     else:
                         self.assertNotIn('source', result)
                     self.assertEqual(result['indexSha256'], hashlib.sha256((path/'index.json').read_bytes()).hexdigest())
@@ -111,13 +119,31 @@ class ReferenceLinkTests(unittest.TestCase):
                     self.assertEqual(set(p.name for p in path.iterdir()), {'index.json', 'comparison.json'})
 
     @patch('builtins.print')
+    def test_identical_worker_pe_still_needs_its_own_revision_receipt(self, _):
+        image = link.IMAGES[link.PREVIOUS]['worker']
+        self.assertEqual(image, link.IMAGES[link.CANDIDATE]['worker'])
+        self.assertNotEqual(link.RECEIPTS[link.CANDIDATE]['worker'], link.RECEIPTS[link.PREVIOUS]['worker'])
+        index = json.dumps(dict(imageSha256=image, linkerSha256=link.LINKER)).encode()
+        previous = dict(sha256=image, revision=link.PREVIOUS)
+        with patch.dict(link.RECEIPT_CONTENTS[link.PREVIOUS], worker=link.receipt_contents(previous)), \
+                self.assertRaisesRegex(ValueError, 'pinned candidate'):
+            link.report(link.CANDIDATE, 'worker', self.root/'mixed', {}, previous,
+                        link.RECEIPTS[link.PREVIOUS]['worker'], index)
+        result = json.loads((self.root/'mixed'/'comparison.json').read_bytes())
+        self.assertIs(result['matchesImage'], True)
+        self.assertIs(result['matchesReceiptBytes'], False)
+        self.assertIs(result['matchesReceipt'], False)
+        self.assertIs(result['matchesOriginal'], False)
+
+    @patch('builtins.print')
     def test_self_reproducing_but_changed_candidate_fails_and_keeps_diagnostics(self, _):
         index = json.dumps(dict(imageSha256='0'*64, linkerSha256=link.LINKER)).encode()
         recorded = dict(sha256='0'*64)
         link.report(link.CONTROL, 'worker', self.root/'control', {}, recorded, '0'*64, index)
-        with patch.dict(link.RECEIPT_CONTENTS, worker=link.receipt_contents(recorded)), \
+        with patch.dict(link.RECEIPT_CONTENTS[link.CANDIDATE], worker=link.receipt_contents(recorded)), \
                 self.assertRaisesRegex(ValueError, 'pinned candidate'):
-            link.report(link.CANDIDATE, 'worker', self.root/'candidate', {}, recorded, link.RECEIPTS['worker'], index)
+            link.report(link.CANDIDATE, 'worker', self.root/'candidate', {}, recorded,
+                        link.RECEIPTS[link.CANDIDATE]['worker'], index)
         for path in ('control', 'candidate'):
             result = json.loads((self.root/path/'comparison.json').read_bytes())
             self.assertIs(result['matchesOriginal'], False)
@@ -129,7 +155,7 @@ class ReferenceLinkTests(unittest.TestCase):
         original = dict(sha256=image, nativeBuildDirectives={'ring': ['a', 'b'], 'sqlite': ['c']})
         reordered = dict(sha256=image, nativeBuildDirectives={'sqlite': ['c'], 'ring': ['a', 'b']})
         index = json.dumps(dict(imageSha256=image, linkerSha256=link.LINKER)).encode()
-        with patch.dict(link.RECEIPT_CONTENTS, worker=link.receipt_contents(original)):
+        with patch.dict(link.RECEIPT_CONTENTS[link.CANDIDATE], worker=link.receipt_contents(original)):
             link.report(link.CANDIDATE, 'worker', self.root/'order', {}, reordered, '0'*64, index)
             reordered['nativeBuildDirectives']['ring'].reverse()
             with self.assertRaisesRegex(ValueError, 'pinned candidate'):
@@ -145,7 +171,7 @@ class ReferenceLinkTests(unittest.TestCase):
         index = json.dumps(dict(imageSha256=image, linkerSha256=link.LINKER)).encode()
         with self.assertRaisesRegex(ValueError, 'pinned candidate'):
             link.report(link.CANDIDATE, 'desktop', self.root/'drift', {}, dict(executableSha256=image),
-                        link.RECEIPTS['worker'], index)
+                        link.RECEIPTS[link.CANDIDATE]['worker'], index)
         result = json.loads((self.root/'drift'/'comparison.json').read_bytes())
         self.assertIs(result['matchesImage'], True)
         self.assertIs(result['matchesReceipt'], False)
@@ -247,7 +273,8 @@ class RepeatedTargetTests(unittest.TestCase):
             for binary in (link.BINARIES['desktop'], 'job-notebook.exe'):
                 driver.compile_desktop(None, binary, link.TARGET, {}, self.root, None, link.CANDIDATE)
 
-        def record(root, role, env, receipt):
+        def record(root, role, env, receipt, revision):
+            self.assertEqual(revision, link.CANDIDATE)
             calls.append((role, receipt.name))
             return {role: True}
 
@@ -263,7 +290,6 @@ class RepeatedTargetTests(unittest.TestCase):
 
     def test_cached_driver_reads_original_target_before_cleanup(self):
         receipt = self.root/'compiler.json'
-        receipt.write_text(json.dumps(dict(compilerUnits=self.units)))
         cargo = self.root/'cargo'
         cargo.mkdir()
         (cargo/'config.toml').write_text('[source.combined-review]\ndirectory = "vendor"\n')
@@ -271,16 +297,24 @@ class RepeatedTargetTests(unittest.TestCase):
         output = '\n'.join(json.dumps(m) for m in self.messages).encode()
         prototype = SimpleNamespace(windows_codegen=SimpleNamespace(
             release=lambda e, **kw: (dict(e), None, None, None)))
-        for role in ('worker', 'desktop'):
-            with self.subTest(role=role), patch.dict(sys.modules, prototype=prototype), \
+        for revision, role in product(link.SOURCE, link.BINARIES):
+            receipt.write_text(json.dumps(dict(revision=revision, compilerUnits=self.units)))
+            with self.subTest(role=role, revision=revision), patch.dict(sys.modules, prototype=prototype), \
                     patch.object(link.subprocess, 'check_output', return_value=output) as query:
-                self.assertEqual(link.read_artifacts(self.root, role, env, receipt), self.artifacts())
+                self.assertEqual(link.read_artifacts(self.root, role, env, receipt, revision), self.artifacts())
                 args, options = query.call_args
                 self.assertIn('--frozen', args[0])
                 self.assertIn('--message-format=json-render-diagnostics', args[0])
                 self.assertNotIn('LLD_REPRODUCE', options['env'])
                 self.assertEqual('IFW_BUILD_REVISION' in options['env'], role == 'desktop')
+                if role == 'desktop':
+                    self.assertEqual(options['env']['IFW_BUILD_REVISION'], revision)
                 self.assertEqual(env['LLD_REPRODUCE'], 'original.tar')
+                other = link.PREVIOUS if revision == link.CANDIDATE else link.CANDIDATE
+                receipt.write_text(json.dumps(dict(revision=other, compilerUnits=self.units)))
+                with self.assertRaisesRegex(ValueError, 'Wrong compiler receipt'):
+                    link.read_artifacts(self.root, role, env, receipt, revision)
+                query.assert_called_once()
 
     @patch('builtins.print')
     def test_original_index_bytes_and_fields_survive(self, _):
@@ -288,9 +322,9 @@ class RepeatedTargetTests(unittest.TestCase):
         self.index.update(imageSha256=image, linkerSha256=link.LINKER)
         raw = json.dumps(self.index).encode()
         receipt = dict(sha256=image, compilerUnits=self.units)
-        with patch.dict(link.RECEIPT_CONTENTS, worker=link.receipt_contents(receipt)):
+        with patch.dict(link.RECEIPT_CONTENTS[link.CANDIDATE], worker=link.receipt_contents(receipt)):
             for mode, items in [('prior', None), ('extended', self.artifacts())]:
-                link.report(link.CANDIDATE, 'worker', self.root/mode, {}, receipt, link.RECEIPTS['worker'], raw, items)
+                link.report(link.CANDIDATE, 'worker', self.root/mode, {}, receipt, link.RECEIPTS[link.CANDIDATE]['worker'], raw, items)
                 self.assertEqual((self.root/mode/'index.json').read_bytes(), raw)
         previous = json.loads((self.root/'prior/comparison.json').read_bytes())
         extended = json.loads((self.root/'extended/comparison.json').read_bytes())

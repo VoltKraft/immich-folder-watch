@@ -439,8 +439,8 @@ class WorkflowSecurityPolicyTests(unittest.TestCase):
         trigger, job = source.split("\njobs:\n", 1)
         self.assertEqual(re.findall(r"^  ([a-z_]+):$", trigger, re.M), ["push", "workflow_dispatch"])
         self.assertEqual(re.findall(r"^      - '([^']+)'$", trigger, re.M), [".github/workflows/" + WINDOWS_REFERENCE_LINK])
-        self.assertIn("options: ['d0e8d92e', '589014bd']", trigger)
-        self.assertIn("REFERENCE: ${{ github.event_name == 'push' && 'd0e8d92e' || inputs.reference }}", job)
+        self.assertIn("options: ['bcb582c1', 'd0e8d92e', '589014bd']", trigger)
+        self.assertIn("REFERENCE: ${{ github.event_name == 'push' && 'bcb582c1' || inputs.reference }}", job)
         self.assertIn("    runs-on: windows-2025\n", job)
         self.assertIn("        role: [desktop, worker]\n", job)
         self.assertIn("      NATIVE_TARGET: x86_64-pc-windows-msvc\n", job)
@@ -448,6 +448,7 @@ class WorkflowSecurityPolicyTests(unittest.TestCase):
         self.assertEqual(re.findall(r"^            '([0-9a-f]{8})' \{ \$revision = '([^']+)' \}$", job, re.M), [
             ("589014bd", "589014bd62d2fed1c67958b826e7429aeced0bf1"),
             ("d0e8d92e", "d0e8d92e854256ad7416fcade700aa41049c9293"),
+            ("bcb582c1", "bcb582c189ec9a4f81e98ce75241614e716cdd5d"),
         ])
         self.assertIn("default { throw 'Unknown reference package' }", job)
         self.assertEqual(re.findall(r"^          git (.+)$", job, re.M), ["switch --detach $revision"])
@@ -461,17 +462,17 @@ class WorkflowSecurityPolicyTests(unittest.TestCase):
         output = "artifacts/rust/reference-link/${{ matrix.role }}/"
         paths = job.split("          path: |\n", 1)[1].split("          if-no-files-found:", 1)[0]
         self.assertEqual([line.strip() for line in paths.splitlines()], [output + "comparison.json", output + "index.json"])
-        # Both references may run only the reviewed shell steps. A new step,
+        # All references may run only the reviewed shell steps. A new step,
         # job or alternate shell needs review even if the commands above remain present.
         normalized = re.sub(r"^(      - uses: actions/[\w-]+)@[0-9a-f]{40}(?: # [^\n]*)?$",
                             r"\1@PINNED", source, flags=re.M)
         self.assertEqual(hashlib.sha256(normalized.encode("utf-8")).hexdigest(),
-                         "23df80ae0d5931e6c0c3bbd53e9868485582806a616ae61417c7ad85913606cf")
+                         "dfd01dd871267d24068ab62b398e1c59801348f075abd9552c5be454b899ad9b")
         # Only these two Python files come from the triggering revision. Review their
         # executable behavior before allowing a change to this hosted compiler exception.
         observers = ROOT / "tools/rust-qa/prototype/offline/windows"
         for name, digest in {
-            "reference_link.py": "ca46bfdb1892506414be676fa86b736519a99a83e766fde9d91b9f4535e0e741",
+            "reference_link.py": "e4b644bb914f11125550a537c535a9d154600208bab556ff6b8e8dfef775fa65",
             "coff_inputs.py": "f44b78b9897206ad1897aab46b351d09b8b3744b9bff1c5206d1658a2650f539",
         }.items():
             with self.subTest(observer=name):

@@ -1,9 +1,10 @@
 # End a Windows console session with an upload in progress
 
 This [RDS-02](../../../../docs/rust-desktop-standard.md#rds-02-lifecycle-and-concurrency)
-observer uses the unchanged Windows x64 editor and watcher at
-`d0e8d92e854256ad7416fcade700aa41049c9293`. It covers a real sign-out on
-an isolated guest console. The separate [pipe-loss comparison](../../prototype/editor-disconnect.md)
+observer uses the unchanged Windows x64 editor and watcher for a real
+sign-out on an isolated guest console. Both logins must use the same
+[pinned pair](candidate_pair.py). The previous `d0e8d92e` pair remains
+available separately under `local-1217`. The [pipe-loss comparison](../../prototype/editor-disconnect.md)
 closes worker pipes without signing out.
 
 ## Prepare and launch
@@ -18,8 +19,8 @@ The optional `IFW_TEST_PWSH` points to a local PowerShell parser.
 ```sh
 set -eu
 umask 077
-revision=d0e8d92e854256ad7416fcade700aa41049c9293
-inputs=artifacts/rust/prototype/$revision/local-1217
+revision=bcb582c189ec9a4f81e98ce75241614e716cdd5d
+inputs=artifacts/rust/prototype/$revision/local-1218
 vm=tools/rust-qa/windows-local/desktop-connection
 product_zip="$inputs/windows-payload-x64/immich-folder-watch-windows-x64.zip"
 package_receipt="$inputs/windows-payload-x64/windows-package.json"

@@ -1114,6 +1114,25 @@ and receipt. ARM64 remains an experimental build check.
 | Expected `build.json` | `e8514d88cab71d65ae72ef2be2c480467b2ab5a9f3abcfcb81531cacd36770fb` |
 | Expected `prototype.msi` | `75c979b01b744e2f7109f7b68a0271dbb6e13f3208e9d754d773af9688ba4bb6` |
 
+### Preparation at bcb582c1
+
+The [six Windows inputs](../../../../docs/rust/candidate-bcb582c1.sha256)
+from run `50179344517` matched both installer receipts and their portable
+packages. The two 546,609,152-byte x64 images were identical. Both readbacks
+matched all eleven files. The `d0e8d92e` control retains its original driver
+from `bcb582c1`. All 16 MSI host tests and seven readback tests passed.
+Guest compilation and installation require separate runs.
+
+| 0.2.2395 input or expected output | SHA-256 |
+| --- | --- |
+| `archive-verification.json` | `7c4dc7f7f41ace8741c43609ce754ee81ff9c8f4595118b4603c6aec79227a8e` |
+| `media-verification.json` | `88badbf0284a9ff694bfacbcfe5883833560e742e4c6f6b89cab84026e8b07f1` |
+| `msi-inputs.iso` | `fd1945fc7117d082d6786b912ed32296613f63defbae73cc4a17f6b3d28ef0ae` |
+| `files/inputs.json` | `7415121d7e2ba21e12c53d5ec4a5f2ac57e944e4da4322ca423a0c2c05004eba` |
+| `files/offline_msi.py` | `18e3197af3322f710404a40675c0cff3eed15272452caf7ada84c9b5845a7074` |
+| Expected `build.json` | `f37a64624f8c9cd7bc03a71e5db9b0508f52370087a4b462e754ac841cd03956` |
+| Expected `prototype.msi` | `48fd844128e2589035d08d5692bb5e15adefb66f8f90e29035192a3adc15fd8f` |
+
 ## Prepare on Linux
 
 Run in the complete local repository. Supply the original WiX SDK NuGet
@@ -1125,8 +1144,8 @@ tools, libraries and full repository history.
 ```sh
 set -eu
 umask 077
-revision=d0e8d92e854256ad7416fcade700aa41049c9293
-inputs=artifacts/rust/prototype/$revision/local-1217
+revision=bcb582c189ec9a4f81e98ce75241614e716cdd5d
+inputs=artifacts/rust/prototype/$revision/local-1218
 compiler=artifacts/rust/prototype/170eb55/offline/windows-current/guest-media/files
 qa=tools/rust-qa/prototype/msi
 python3 -B "$qa/test_offline_msi.py"
@@ -1174,8 +1193,8 @@ its own reviewed pins.
 ```sh
 set -eu
 umask 077
-revision=d0e8d92e854256ad7416fcade700aa41049c9293
-inputs=artifacts/rust/prototype/$revision/local-1217
+revision=bcb582c189ec9a4f81e98ce75241614e716cdd5d
+inputs=artifacts/rust/prototype/$revision/local-1218
 media="$inputs/checks/msi-control-prep"
 supervisor=tools/rust-qa/prototype/offline/windows/guest_vm.py
 python3 -B "$supervisor" --prepare-only --msi-only "$revision" --windows-iso "$windows_iso" \

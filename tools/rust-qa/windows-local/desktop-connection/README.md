@@ -136,14 +136,16 @@ For a small clone and interruption test without Windows, set
 
 ### Sign-out, clock recovery, album names and graphics
 
-Use the original `d0e8d92e` x64 ZIP and its double-build receipt.
+Use the original `bcb582c1` x64 ZIP and its double-build receipt.
 Follow the [session change procedure](session_end.md) for the isolated
 `ifw-ui` account. Check the [clock control](clock_notifications.py) at
 `$controls/8fb49b5/windows-x64/immich-folder-watch-windows-x64.zip`.
 Set `controls` to `artifacts/rust/prototype` for the default layout.
 Verify the [separate graphics build](../../windows-device-recovery/README.md)
 before setup. Export `IFW_QA_DEVICE_INPUT` and `IFW_QA_DEVICE_COMPILER_SHA256`
-as described there. For `d0e8d92e` the expected `compiler.json` SHA-256 is
+as described there. For `bcb582c1` the expected `compiler.json` SHA-256 is
+`22c8a5cfe7e1f21372319f25560a9b931f0cf33b24bfbe871ba42c81cfcf5699`.
+For the earlier `d0e8d92e` comparison use
 `49a35fc05ef73e8338b7749af3a98b0deb0ea8c8a13265bf134f4b01fadbb088`.
 Retain the verified diagnostic pair through replay.
 
@@ -180,17 +182,20 @@ python3 -B "$vm/verify_snapshot_batch.py" "${inputs[@]}" "${cases[@]}" \
 
 Require all four native results, unchanged provisioning, the original
 clock control, the exact diagnostic compiler receipt and the verified
-shutdown and cleanup of every copy. Keep the two package revisions
-separate. The historical `bc7b7918` checks cannot establish results for
-`d0e8d92e`.
+shutdown and cleanup of every copy. Keep results for `bc7b7918` and
+`d0e8d92e` separate from those for `bcb582c1`.
 
 ### Job Notebook on a separate cold desktop
 
 Append `desktop-consumer` to the preceding `cases` array before starting
 the batch. Use the same order during replay. The child can also run alone
 without any diagnostic build. Place the [verified Job Notebook files](../../desktop-consumer/README.md#native-checks)
-in `$controls/d0e8d92e854256ad7416fcade700aa41049c9293/local-1217/desktop-consumer-windows-x64`.
+in `$controls/bcb582c189ec9a4f81e98ce75241614e716cdd5d/local-1218/desktop-consumer-windows-x64`.
 The original Actions archive has SHA-256
+`fe5f604a37bc1e0f5075e078672cbf57135a7ff8f0a430b1ade61b429153f57b`.
+For `d0e8d92e`, keep its own files in
+`$controls/d0e8d92e854256ad7416fcade700aa41049c9293/local-1217/desktop-consumer-windows-x64`.
+The earlier Actions archive has SHA-256
 `98494caf0dbaf759952e2d50a5404956cfbf49c6ad6c0f1f2fb42f2a6fa101e7`.
 
 ```bash
@@ -219,14 +224,15 @@ Keep `video.json` beside the clip. This example uses Bash.
 ```bash
 vm=tools/rust-qa/windows-local/desktop-connection
 kit=artifacts/rust/prototype/3a7713c/checks/upload-new-in-place/windows-in-place-kit
-checks=artifacts/rust/prototype/d0e8d92e854256ad7416fcade700aa41049c9293/local-1217/checks
+checks=artifacts/rust/prototype/bcb582c189ec9a4f81e98ce75241614e716cdd5d/local-1218/checks
+clip_dir=artifacts/rust/prototype/d0e8d92e854256ad7416fcade700aa41049c9293/local-1217/checks/gnome-45-01/video-media
 inputs=("$windows_package" "$windows_receipt" "$new_evidence")
 cases=(pipe-loss ntfs-unchanged no-tray offline-membership membership-interruption
        connection-history connection-details cleanup-permissions tray-restart log-target
        screen-reader build-language offline-connection upload-new-in-place
        real-immich album-selection real-immich-https real-immich-video
        --ram 3072 --upload-new-ntfs-inputs "$kit" "$checks/in-place-inputs.json"
-       --video "$checks/gnome-45-01/video-media/prototype-camera.mp4")
+       --video "$clip_dir/prototype-camera.mp4")
 python3 -B "$vm/immich_snapshot.py" "$windows_iso" "$python_zip" "${inputs[@]}" "${cases[@]}"
 python3 -B "$vm/immich_snapshot_verify.py" "${inputs[@]}" "${cases[@]}"
 ```
@@ -266,7 +272,7 @@ the original packaged binaries and a fresh synthetic profile per attempt.
 ## Loss of the editor during upload on Windows
 
 Run [the four pipe cases](../../prototype/editor-disconnect.md) in one
-standard console with the Windows x64 ZIP at `d0e8d92e`. Use the original
+standard console with the Windows x64 ZIP at `bcb582c1`. Use the original
 double-build receipt. The [observer](pipe_loss.py) starts each case with
 an empty temporary profile and a new loopback peer. Each peer holds a
 different request open while the worker detects the editor's exit.
@@ -306,7 +312,7 @@ Windows memory-mapped access is outside this observation.
 ## Start without a notification area
 
 Use the [fresh guest checks](../README.md) with the original Windows x64
-ZIP at `d0e8d92e` and its double-build receipt. Run the offline trial with
+ZIP at `bcb582c1` and its double-build receipt. Run the offline trial with
 one standard console account.
 
 ```sh
@@ -333,7 +339,7 @@ The tray restart test covers losing an existing notification area.
 ## Interrupted uploads and Explorer notifications on one offline console
 
 Use the [fresh guest checks](../README.md) and a new encrypted disk. The
-[observer](clock_notifications.py) accepts the `d0e8d92e` or `bc7b7918` Windows x64 ZIP
+[observer](clock_notifications.py) accepts the `bcb582c1`, `d0e8d92e` or `bc7b7918` Windows x64 ZIP
 and its matching double-build receipt. Keep the original `8fb49b5` control
 at `artifacts/rust/prototype/8fb49b5/windows-x64/immich-folder-watch-windows-x64.zip`.
 The supervisor checks its archive, revision and worker digest before boot.
@@ -1141,7 +1147,7 @@ in `installation.json`. Use a separate run for the 512-directory album compariso
 
 ## Live membership changes and Windows naming rules
 
-Use the [fresh guest checks](../README.md) with the original `d0e8d92e` or
+Use the [fresh guest checks](../README.md) with the original `bcb582c1`, `d0e8d92e` or
 `bc7b7918` Windows x64 ZIP, its matching double-build receipt and an empty output
 directory. The [worker observer](album_names.py) runs on a separate
 encrypted NTFS console without a network adapter. It shares the package
@@ -1443,7 +1449,7 @@ IDs and the account time survive the final repair and uninstall.
 ### Test the two private x64 candidate installers
 
 Use the [candidate checklist](../../../../docs/rust/candidate-checks.md#repeat-the-private-msi-upgrade)
-to obtain the 0.2.2326 and 0.2.2335 installers and receipts.
+to obtain the 0.2.2370 and 0.2.2395 installers and receipts.
 This trial reuses the event-message checks above. The guest uses the
 exact two prebuilt MSIs. It needs the pinned VC++ runtime installer
 and no WiX packages. The host checks both MSIs and both receipts before
@@ -1483,7 +1489,7 @@ and both cabinets. For guarded updates retain both `blocked.log` and
 
 For the separate standalone upgrade use the [archived 0.1.4 MSI and
 receipt](../../../../docs/status.md#private-windows-x64-installer) in the
-two predecessor positions. Keep the same 0.2.2335 successor, portable
+two predecessor positions. Keep the same 0.2.2395 successor, portable
 package and runtime, and start with a fresh installation. The old
 receipt predates the target field. Both predecessor files must match
 their specific pair of pinned hashes before staging or verification.

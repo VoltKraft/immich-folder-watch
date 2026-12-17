@@ -20,7 +20,7 @@ import guest_checkout
 
 
 class ReadbackTests(unittest.TestCase):
-    def make_files(self, root, wrong_sums=False, build=vm.HISTORICAL):
+    def make_files(self, root, wrong_sums=False, build=vm.HISTORICAL, compiler_units=None):
         source=root/'synthetic'
         source.mkdir()
         entries={}
@@ -32,7 +32,10 @@ class ReadbackTests(unittest.TestCase):
             entries[name]=digest
             comparison[role]={'expected':digest,'actual':digest,'identical':True}
             metadata=source/(role+'.json')
-            metadata.write_text(json.dumps({'revision':build.revision,'sha256':digest,'codegen':{'linkerSha256':'linker'}}))
+            receipt = {'revision':build.revision,'sha256':digest,'codegen':{'linkerSha256':'linker'}}
+            if compiler_units and role in compiler_units:
+                receipt.update(target=guest_checkout.TARGET, compilerUnits=compiler_units[role])
+            metadata.write_text(json.dumps(receipt))
             entries[name[:-4]+'-compiler.json']=vm.SHA(metadata)
         target=source/'portable.zip'
         folder='immich-folder-watch-windows-x64/'
@@ -54,9 +57,10 @@ class ReadbackTests(unittest.TestCase):
         (source/'result.json').write_text(json.dumps(data))
         return source,ref,digest
 
-    def exercise(self, root, source, ref, digest, build=vm.HISTORICAL):
+    def exercise(self, root, source, ref, digest, build=vm.HISTORICAL, extra_files=()):
         (source/'BOUND.ID').write_text('test-token')
         files = vm.GUEST_FILES | ({'coff.zip'} if (source/'coff.zip').exists() else set())
+        files.update(extra_files)
         if (source/'checkout.json').exists():
             files.add('checkout.json')
         report={'actor':{'username':'ifw-ui'},'exitCode':0,'files':{n:vm.SHA(source/n) for n in files}}
@@ -99,7 +103,7 @@ class ReadbackTests(unittest.TestCase):
                 actual = vm.SHA(source/(role+'.exe'))
                 index = dict(imageSha256=worker_digest if role == 'worker' and worker_digest else actual,
                              linkerSha256='linker', captureSha256='capture', orderedResponse=['a.obj'],
-                             rawResponseLines=['a.obj'], capturedFileOrder=['a.obj'], files={'a.obj':{}})
+                             rawResponseLines=['a.obj'], capturedFileOrder=['a.obj'], files={'a.obj':{'sha256':'a'*64}})
                 indexes.writestr(role+'/index.json',json.dumps(index))
 
     def test_returns_captured_indexes_from_current_guest(self):

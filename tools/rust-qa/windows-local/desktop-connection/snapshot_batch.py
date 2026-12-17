@@ -32,19 +32,26 @@ PRESEAL = ('build-language', 'offline-connection')
 DEVICE_COMPILERS = {
     'bc7b7918849bf5d16f182fd3b583315599b774b5': '26acdd3da7fb4739ffb49c422938b4f2c56764f21f7c5980e5612f19c4da09fc',
     'd0e8d92e854256ad7416fcade700aa41049c9293': '49a35fc05ef73e8338b7749af3a98b0deb0ea8c8a13265bf134f4b01fadbb088',
+    'bcb582c189ec9a4f81e98ce75241614e716cdd5d': '22c8a5cfe7e1f21372319f25560a9b931f0cf33b24bfbe871ba42c81cfcf5699',
 }
 EXTRA_OBSERVERS = ('clock-notifications', 'album-names', 'device-recovery')
 STANDARD_OBSERVERS = ('no-tray', 'ntfs-unchanged', 'pipe-loss', 'session-end', *EXTRA_OBSERVERS)
 CONSUMER = 'desktop-consumer'
-NOTEBOOK = '4c8a1cd41bbfc7434230107e984a03f3cfa80bbf6ca8676e9d4cd09922e2381a'
-NOTEBOOK_COMPILER = '7fc051200f720d6e8b9243430871d70e884ca31f856b38560f4efad2325d363e'
+NOTEBOOKS = {
+    candidate_pair.DISCONNECT: ('local-1217', '4c8a1cd41bbfc7434230107e984a03f3cfa80bbf6ca8676e9d4cd09922e2381a',
+                                '7fc051200f720d6e8b9243430871d70e884ca31f856b38560f4efad2325d363e'),
+    candidate_pair.REVISION: ('local-1218', '4810ad405a11ec35cccae39f4d9be39112e52cf811fd8e0fcaad5c5362f57e02',
+                              'e30e4f27fb5bbff2325e07521b8330f285eba1b291a7d4d5fc97e1f747c4deb3'),
+}
 TRIALS = (CONSUMER, 'connection-history', 'connection-details', 'tray-restart',
           'cleanup-permissions', 'screen-reader', *STANDARD_OBSERVERS, *CONTROLS, 'build-language', ntfs.MODE)
 
 
-def options(trial, controls, ntfs_inputs=None):
+def options(trial, controls, ntfs_inputs=None, *, revision=candidate_pair.REVISION):
     if trial == CONSUMER:
-        return dict(consumer_build=controls/candidate_pair.REVISION/'local-1217/desktop-consumer-windows-x64')
+        if revision not in NOTEBOOKS:
+            raise ValueError('Expected a candidate with a pinned Windows Job Notebook build.')
+        return dict(consumer_build=controls/revision/NOTEBOOKS[revision][0]/'desktop-consumer-windows-x64')
     if trial not in TRIALS:
         raise ValueError('This observer needs separate provisioning.')
     if trial == ntfs.MODE:
@@ -70,23 +77,26 @@ def package_pin(package, receipt):
 
 def consumer_build(controls, pin, hashes):
     candidate_pair.check_package(pin['revision'], pin['packageSha256'], hashes)
-    if not __debug__ or pin['revision'] != candidate_pair.REVISION:
-        raise ValueError('Job Notebook requires the d0e8d92e pair and enabled observer assertions.')
-    folder = options(CONSUMER, controls)['consumer_build']
-    for name, checksum in (('compiler.json', NOTEBOOK_COMPILER), ('job-notebook.exe', NOTEBOOK)):
+    if not __debug__:
+        raise ValueError('Job Notebook requires enabled observer assertions.')
+    folder = options(CONSUMER, controls, revision=pin['revision'])['consumer_build']
+    _, notebook, receipt = NOTEBOOKS[pin['revision']]
+    for name, checksum in (('compiler.json', receipt), ('job-notebook.exe', notebook)):
         path = folder/name
         if folder.is_symlink() or path.is_symlink() or not path.is_file() or install.bootstrap.digest(path) != checksum:
             raise ValueError('Unexpected independent desktop input: ' + name)
     compiler = json.loads((folder/'compiler.json').read_bytes())
     if (compiler['revision'] != pin['revision'] or compiler['target'] != 'x86_64-pc-windows-msvc'
-            or compiler['dependencies']['root'] != 'job-notebook' or compiler['executableSha256'] != NOTEBOOK):
+            or compiler['dependencies']['root'] != 'job-notebook' or compiler['executableSha256'] != notebook):
         raise ValueError('Different Job Notebook compiler receipt.')
+    return notebook
 
 
 def consumer_staged(output, inputs):
     compiler = output/'consumer-compiler.json'
-    if (compiler.is_symlink() or not compiler.is_file() or install.bootstrap.digest(compiler) != NOTEBOOK_COMPILER
-            or inputs['consumerSha256'] != NOTEBOOK or inputs['files']['app/job-notebook.exe'] != NOTEBOOK):
+    _, notebook, receipt = NOTEBOOKS[inputs['revision']]
+    if (compiler.is_symlink() or not compiler.is_file() or install.bootstrap.digest(compiler) != receipt
+            or inputs['consumerSha256'] != notebook or inputs['files']['app/job-notebook.exe'] != notebook):
         raise ValueError('Changed Job Notebook executable or compiler receipt.')
 
 
@@ -198,7 +208,7 @@ def finish(output, stats):
 def prepare_offline(args, trial, root, output, base, stats):
     inputs = install.prepare(root, args.iso, args.python, args.package, args.receipt,
                              stats['storage'], trial, output, snapshot_files=base['files'],
-                             **options(trial, args.controls, getattr(args, 'ntfs_inputs', None)))
+                             **options(trial, args.controls, getattr(args, 'ntfs_inputs', None), revision=base['revision']))
     if trial == CONSUMER:
         consumer_staged(output, inputs)
     if trial in PRESEAL:

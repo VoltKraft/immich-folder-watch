@@ -17,6 +17,9 @@ from gnome_ime import EDITOR, WORKER, NAMESPACES, digest, package, write
 HERE = Path(__file__).resolve().parent
 ROOT = Path('/qa')
 PACKAGES = {
+    'bcb582c189ec9a4f81e98ce75241614e716cdd5d': {
+        EDITOR: '0d21ff3283cbf105fe6e3d12ac0b0bc1aad5554b4ee540ed3a50b07a16c45b8d',
+        WORKER: '03040360f0e3e9fdc5649c216c9433f2ba71c2b5a787cdb33dc4cea1a45d2160'},
     'bc7b7918849bf5d16f182fd3b583315599b774b5': {
         EDITOR: '4398db202e7e91740c36ab225be2dc6202762dae6e83e50eb31460754cf73b6c',
         WORKER: '748d18a600ce4c496ec3e1d70e556dd0b9167f9ecfd228848bb33861faf17ec6'},

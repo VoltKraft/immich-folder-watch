@@ -65,5 +65,17 @@ class EditorDisconnectSuccessor(ProfileSuccessor):
             check(earlier, self.next, self.bundle)
 
 
+class SessionMonitorSuccessor(ProfileSuccessor):
+    def setUp(self):
+        super().setUp()
+        self.first['commit'] = '9a985807fcd626d972c688535b8723ca984dcbca1eb491076e41d104b6d313cf'
+        self.next['commit'] = '4faffd4eb8c92d4def38bd8705bfcbdf3f83b134f7e880df5cc5095afb60dbeb'
+
+    def test_reject_skipped_predecessor(self):
+        earlier = dict(self.first, commit='e7898ae7d0f69f21fd3a1251bfa9a5f02e5a306f3ec9714ba86778e1c716f106')
+        with self.assertRaises(ValueError):
+            check(earlier, self.next, self.bundle)
+
+
 if __name__ == '__main__':
     unittest.main()

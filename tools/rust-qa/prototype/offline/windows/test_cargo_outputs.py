@@ -1,4 +1,4 @@
-"""Offline controls for the additional d0e8d92e guest files."""
+"""Offline controls for the two candidate compiler guests' additional files."""
 from contextlib import redirect_stderr
 from dataclasses import replace
 import io
@@ -14,20 +14,22 @@ import test_guest_vm
 
 
 class ObservationTests(unittest.TestCase):
-    def test_only_the_selected_compiler_guest_can_request_more_files(self):
+    def test_only_the_selected_compiler_guests_can_request_more_files(self):
         opts = ['--windows-iso', 'win.iso', '--compiler-iso', 'media.iso', '--python', 'python.zip',
                 '--output', 'unused', '--observe-cargo-outputs']
         with redirect_stderr(io.StringIO()):
-            for other in ([], ['--revision', vm.CURRENT_REV], ['--msi-only', outputs.REVISION]):
+            for other in ([], ['--revision', vm.CURRENT_REV], *(['--msi-only', r] for r in outputs.REVISIONS)):
                 with self.assertRaises(SystemExit):
                     vm.arguments(opts + other)
-        self.assertTrue(vm.arguments(opts + ['--revision', outputs.REVISION]).observe_cargo_outputs)
         for build in (*vm.BUILDS.values(), *vm.MSI_BUILDS.values()):
             script = vm.session_script('token', build)
             self.assertNotIn('Get-TargetArchiveFiles', script)
             self.assertNotIn('@CARGO_OUTPUTS@', script)
-        selected = replace(vm.BUILDS[outputs.REVISION], observe_cargo_outputs=True)
-        self.assertIn('Get-TargetArchiveFiles', vm.session_script('token', selected))
+        for revision in outputs.REVISIONS:
+            with self.subTest(revision=revision):
+                self.assertTrue(vm.arguments(opts + ['--revision', revision]).observe_cargo_outputs)
+                selected = replace(vm.BUILDS[revision], observe_cargo_outputs=True)
+                self.assertIn('Get-TargetArchiveFiles', vm.session_script('token', selected))
 
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -59,6 +61,17 @@ class ObservationTests(unittest.TestCase):
             self.assertEqual(result[role]['members'][0]['name'], 'lib.rmeta')
             self.assertFalse(result[role]['inCoffCapture'])
 
+    def test_accepted_revisions_cannot_supply_each_others_receipts(self):
+        previous, candidate = outputs.REVISIONS
+        for role in outputs.LIBRARIES:
+            with self.assertRaisesRegex(ValueError, 'ambiguous target'):
+                outputs.verify(self.root, candidate)
+            path = self.root / (role + '.json')
+            path.write_text(json.dumps(dict(json.loads(path.read_bytes()), revision=candidate)))
+            with self.assertRaisesRegex(ValueError, 'ambiguous target'):
+                outputs.verify(self.root, previous)
+        self.assertEqual(outputs.verify(self.root, candidate).keys(), outputs.LIBRARIES.keys())
+
     def test_original_return_set_is_incomplete_only_for_the_additional_observation(self):
         trial = test_guest_vm.ReadbackTests()
         build = vm.BUILDS[outputs.REVISION]
@@ -71,6 +84,29 @@ class ObservationTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, 'before it could return every artifact'):
             trial.exercise(self.root, source, ref, digest, build)
         self.assertTrue((self.root / 'out/returned/coff.zip').exists())
+
+    def test_closed_disk_binds_both_libraries_to_the_selected_compiler_run(self):
+        trial = test_guest_vm.ReadbackTests()
+        units = {role: vm.read(self.root / (role + '.json'))['compilerUnits'] for role in outputs.LIBRARIES}
+        for revision in outputs.REVISIONS:
+            with self.subTest(revision=revision):
+                root = self.root / revision
+                root.mkdir()
+                build = vm.BUILDS[revision]
+                source, ref, digest = trial.make_files(root, build=build, compiler_units=units)
+                trial.write_indexes(source)
+                proof = dict(test_guest_vm.HostedCheckoutTests.proof(), revision=revision)
+                (source / 'checkout.json').write_text(json.dumps(proof))
+                smoke = dict(compilerJobs=1, sourceKit=vm.CANDIDATES[revision]['sources'])
+                (source / 'smoke.json').write_text(json.dumps(smoke))
+                for name in outputs.FILES:
+                    (source / name).write_bytes((self.root / name).read_bytes())
+                build = replace(build, reference=vm.SHA(ref), observe_cargo_outputs=True)
+                result = trial.exercise(root, source, ref, digest, build, extra_files=outputs.FILES)
+                self.assertEqual(result['cargoOutputs'], outputs.verify(self.root))
+                self.assertTrue(result['nativeZipByteIdentical'])
+                for name in outputs.FILES:
+                    self.assertEqual(result['files'][name], vm.SHA(self.root / name))
 
     def test_missing_and_multiple_target_units_are_rejected(self):
         path = self.root / 'worker.json'

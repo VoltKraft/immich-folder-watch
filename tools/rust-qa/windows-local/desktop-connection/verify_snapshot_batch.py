@@ -92,8 +92,7 @@ def extra_inventory(inputs, child, pin, hashes, ntfs_inputs, controls=install.RE
     expected = {'app/'+name: hashes[name] for name in install.PACKAGE_FILES}
     qa = install.QA
     if trial == batch.CONSUMER:
-        batch.consumer_build(controls, pin, hashes)
-        expected['app/job-notebook.exe'] = batch.NOTEBOOK
+        expected['app/job-notebook.exe'] = batch.consumer_build(controls, pin, hashes)
         with tempfile.TemporaryDirectory() as tmp:
             expected.update(install.observer_files(Path(tmp), trial, None))
         observer = {}

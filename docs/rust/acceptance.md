@@ -19,8 +19,8 @@ establish that the Rust release package built successfully.
 
 | Experimental target | Required build | Rust release evidence |
 | --- | --- | --- |
-| Windows ARM64 | ARM64 MSI | [Private build](candidate-artifacts.md#editor-disconnect-at-d0e8d92e) passed at `d0e8d92e` |
-| Linux ARM64 | aarch64 Flatpak | [Private build](candidate-artifacts.md#editor-disconnect-at-d0e8d92e) passed at `d0e8d92e` |
+| Windows ARM64 | ARM64 MSI | [Private build](candidate-artifacts.md#gnome-session-monitor-at-bcb582c1) passed at `bcb582c1` |
+| Linux ARM64 | aarch64 Flatpak | [Private build](candidate-artifacts.md#gnome-session-monitor-at-bcb582c1) passed at `bcb582c1` |
 
 Keep ARM64 test failures, unavailable environments and untested behavior
 visible as diagnostics. They do not block release on their own. Never
@@ -30,11 +30,19 @@ remain available for follow-up.
 
 ## Candidate build evidence
 
+All [four private packages at `bcb582c1`](candidate-artifacts.md#gnome-session-monitor-at-bcb582c1)
+passed their builds, including both experimental ARM64 targets.
+[CI](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50179356996) passed.
+[CodeQL](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50179356954)
+was cancelled. Local x64 acceptance remains open.
+
 [Three GNOME sessions](../status.md#gnome-logout-with-a-pending-upload-at-bcb582c1) passed at `bcb582c1`. The confirmed upload survived logout and the late arrival transferred once.
 
 [All 769 Linux tests](../status.md#isolated-linux-x64-suites-at-bcb582c1) passed on the candidate tree, including six new desktop tests and two worker tests.
 
 The [private upgrade helper](../status.md#private-upgrade-helper-for-bcb582c1) passed its input and unit checks. Installed handovers remain open.
+
+Both [Windows media preparations and the ordinary GNOME login](../status.md#package-and-installation-inputs-at-bcb582c1) passed. Windows guest compilation and installation remain open.
 
 [Fedora logout during upload](../status.md#missed-arrival-during-fedora-logout-at-d0e8d92e) disqualified `d0e8d92e`.
 

@@ -32,6 +32,11 @@ FROZEN_DRIVER_HASHES = {
     'guest_checkout.py': '6c4a622b534f44d0b9cf6b786e6228d76f94c3e733e3fb1edda25aeda63cf2a6',
 }
 FROZEN_CANDIDATES = {
+    'd0e8d92e854256ad7416fcade700aa41049c9293': (
+        'bcb582c189ec9a4f81e98ce75241614e716cdd5d',
+        {**FROZEN_DRIVER_HASHES,
+         'coff_inputs.py': 'f44b78b9897206ad1897aab46b351d09b8b3744b9bff1c5206d1658a2650f539',
+         'guest_checkout.py': '1ca24f2a3e4227884c67ab0de46ec199b93f47056fb717af90446984e994e0bd'}),
     'bc7b7918849bf5d16f182fd3b583315599b774b5': (
         'd0e8d92e854256ad7416fcade700aa41049c9293',
         {**FROZEN_DRIVER_HASHES,
@@ -242,6 +247,10 @@ FROZEN_CANDIDATES = {
          'guest_checkout.py': '7a60372f94b59a4f6d9225a52aad60cd32bc6efca004036c7e86373bad6478e4'}),
 }
 CANDIDATES = {
+    'bcb582c189ec9a4f81e98ce75241614e716cdd5d': dict(
+        sources='d3fe4fbd52978ffbb00acc940e38295325072eb94adec6f5d65e2bbec3af2bdc',
+        reference='e3fd8d473f871f7944d41ed0476afe2ad443c6cbbf9499b307ceb49fe42e8b84',
+        portable='f59827ff29f951bce0e74f66c2f27be5fd320954bd9a6b9d9e77127c84b2260f'),
     'd0e8d92e854256ad7416fcade700aa41049c9293': dict(
         sources='7e2e0c67d7e75e4246e55c09ef53a5838121463a5c3c325825f7f979089c642c',
         reference='7fd680441c1d8ff62939822fe911c42c2c56818b342da18376af908d2a14daf0',
@@ -449,6 +458,7 @@ SOURCE_COMMENTS_REVIEW = {
     'inventory.json': 'cc1381eab8b9b057288d42aed4b1a1abbd4d4ec01b45043359b0939a9f472a7c',
 }
 REVIEW_OVERRIDES = {
+    'bcb582c189ec9a4f81e98ce75241614e716cdd5d': SOURCE_COMMENTS_REVIEW,
     'd0e8d92e854256ad7416fcade700aa41049c9293': SOURCE_COMMENTS_REVIEW,
     'bc7b7918849bf5d16f182fd3b583315599b774b5': SOURCE_COMMENTS_REVIEW,
     '9bd98eb0b94a4d401a4d246d66b240247d0b6395': SOURCE_COMMENTS_REVIEW,

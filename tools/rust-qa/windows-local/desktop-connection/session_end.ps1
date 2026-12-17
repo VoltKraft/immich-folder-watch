@@ -11,8 +11,12 @@ if ($env:COMPUTERNAME -ine 'IFW-DESKTOP-QA' -or $identity.Name -ine 'IFW-DESKTOP
     -not $Ready.preparationMediumAbsent -or $drive.DriveType -ne 'CDRom' -or $drive.VolumeLabel -cne 'IFWGUIJOB' -or
     $Port.PortName -cne 'COM1' -or -not $Port.IsOpen) { throw 'Expected the disposable standard console and job DVD.' }
 $job = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'manifest.json') | ConvertFrom-Json
-if ($job.mode -cne 'session-end' -or $job.sourceRevision -cne 'd0e8d92e854256ad7416fcade700aa41049c9293' -or
-    $job.packageSha256 -cne '46cf2230a718d278574aa541a8336fa477cf81d9b77522676f19ccd8e99fcd8b') {
+$packages = @{
+    'bcb582c189ec9a4f81e98ce75241614e716cdd5d' = 'f59827ff29f951bce0e74f66c2f27be5fd320954bd9a6b9d9e77127c84b2260f'
+    'd0e8d92e854256ad7416fcade700aa41049c9293' = '46cf2230a718d278574aa541a8336fa477cf81d9b77522676f19ccd8e99fcd8b'
+}
+if ($job.mode -cne 'session-end' -or $job.sourceRevision -cnotin $packages.Keys -or
+    $job.packageSha256 -cne $packages[$job.sourceRevision]) {
     throw 'Unexpected release pair or job.'
 }
 $work = 'C:\ifw-ui'

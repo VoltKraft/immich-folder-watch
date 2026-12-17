@@ -1,6 +1,6 @@
 # Cargo outputs outside the two Windows link captures
 
-For the [d0e8d92e compiler guest](README.md), append
+For the [compiler guest](README.md) at `bcb582c1` or `d0e8d92e`, append
 `--observe-cargo-outputs` to both the preparation command and the one
 native invocation of `guest_vm.py`. Use a new output directory for each.
 The option changes only the disposable session script and the required
@@ -14,7 +14,7 @@ Cargo nor the linker runs again for this observation.
 
 Keep all six files in `returned/`. Check `cargoOutputs` in `verified.json`
 after successful shutdown. The [reader](cargo_outputs.py) checks the
-versioned library source, target path, features, compiler unit and archive
+selected revision, versioned library source, target path, features, compiler unit and archive
 metadata. It compares each output digest and library name with that
 program's COFF inputs. A missing or ambiguous output, unexpected captured
 archive or failed original comparison prevents acceptance. The result

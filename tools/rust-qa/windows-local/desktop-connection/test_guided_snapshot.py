@@ -38,6 +38,21 @@ class GuidedTests(unittest.TestCase):
             with self.subTest(mode=mode), self.assertRaises(ValueError):
                 snapshot_batch.options(mode, self.root)
 
+    def test_preflight_binds_the_selected_windows_pair(self):
+        packages = guided.candidate_pair.PACKAGES
+        self.args = SimpleNamespace(trials=['contrast'], checkpoint_iso=None, package=self.root/'app.zip',
+                                    receipt=self.root/'windows-package.json')
+        with patch.object(guided, 'release'), patch.object(guided.replay, 'package') as read:
+            for revision, (archive, pair) in packages.items():
+                pin = dict(revision=revision, packageSha256=archive)
+                read.return_value = pin, pair
+                self.assertEqual(guided.preflight(self.args), pin)
+                for other, (different, _) in packages.items():
+                    if other != revision:
+                        read.return_value = dict(pin, packageSha256=different), pair
+                        with self.subTest(revision=revision, mixed=other), self.assertRaises(ValueError):
+                            guided.preflight(self.args)
+
     def test_fresh_msi_disc_is_never_an_observer_or_a_standard_snapshot(self):
         ordinary = ' '.join(install.optical_drives('Windows.iso', 'snapshot-base'))
         setup = ' '.join(install.optical_drives('Windows.iso', 'snapshot-base', wpf_setup=True))

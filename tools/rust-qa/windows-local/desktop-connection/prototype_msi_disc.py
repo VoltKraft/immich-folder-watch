@@ -23,8 +23,11 @@ STAGES = ('install', 'repair', 'blocked', 'upgrade', 'uninstall')
 UPDATE_STAGES = (*STAGES[:-1], 'repair-update', 'uninstall')
 GUARDED_STAGES = ('install', 'repair', 'blocked', 'blocked-worker', 'upgrade', 'repair-update', 'uninstall')
 EVENT_DLL = 'ImmichFolderWatchMessages.dll'
-CHECKED_REVISION = 'd0e8d92e854256ad7416fcade700aa41049c9293'
 INSTALLED_CHECK = 'prototype_msi_installed.ps1'
+INSTALLATION_CHECKS = {
+    'd0e8d92e854256ad7416fcade700aa41049c9293': 'prototype_msi_installed_2370.ps1',
+    'bcb582c189ec9a4f81e98ce75241614e716cdd5d': INSTALLED_CHECK,
+}
 OLD_EVENT_INPUTS = {
     'old.msi': '09ec368137a3e4b04446d457c506ac0cab8acd03b89a49db05e2a3d088d2a88c',
     'old-build.json': '3a784f4dd57b39a54bb8d8e512ce0670a93602706b2a5e358fcbba13043fdbec',
@@ -100,8 +103,8 @@ def stage_candidate(root, seed, receipt, old, old_build, new, new_build):
     pair = runpy.run_path(str(HERE/'candidate_msi_pair.py'))
     builds = pair['verify_pair'](directory)
     pair['verify_payload'](builds['new'], receipt)
-    if builds['new'].get('revision') == CHECKED_REVISION:
-        shutil.copyfile(HERE/INSTALLED_CHECK, directory/INSTALLED_CHECK)
+    if script := INSTALLATION_CHECKS.get(builds['new'].get('revision')):
+        shutil.copyfile(HERE/script, directory/INSTALLED_CHECK)
     if 'processGuard' in builds['new']:
         # The standard user runs the existing watch/stop observer from this
         # protected copy. SYSTEM never imports or runs the observer.
@@ -192,9 +195,10 @@ def verify_event_provider(observed, build):
 
 
 def verify_installed_check(row, build, media):
-    if build['revision'] != CHECKED_REVISION or row['stage'] not in ('upgrade', 'repair-update'):
+    script = INSTALLATION_CHECKS.get(build['revision'])
+    if not script or row['stage'] not in ('upgrade', 'repair-update'):
         return
-    assert media[INSTALLED_CHECK] == sha(HERE/INSTALLED_CHECK)
+    assert media[INSTALLED_CHECK] == sha(HERE/script)
     assert row['installedCheck'] == dict(scriptSha256=media[INSTALLED_CHECK],
                                          productCode=build['productCode'], versionString=build['version'],
                                          message='All twelve installed files match the verified build receipt.')

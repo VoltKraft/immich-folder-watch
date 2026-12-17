@@ -6,6 +6,7 @@ from http.client import HTTPMessage
 import io
 import os
 from pathlib import Path
+import re
 import runpy
 import subprocess
 import sys
@@ -19,7 +20,8 @@ import candidate_pair as candidate
 import session_end as trial
 
 
-def example():
+def example(revision=candidate.REVISION):
+    package, pair = candidate.PACKAGES[revision]
     probe = runpy.run_path(str(trial.HERE/'pipe_loss.py'))['load_probe'](trial.HERE.parents[1]/'prototype')
     names = (probe['FIRST'], probe['LATE'])
     def login(value):
@@ -34,9 +36,9 @@ def example():
                     workerStarted=value*100+20, parent=value*10+1, session=value, profileMatched=True,
                     visibleQuit='Quit')
 
-    files = {'app/'+key:digest for key,digest in candidate.PAIR.items()}
+    files = {'app/'+key:digest for key,digest in pair.items()}
     files.update({name:sha256(data).hexdigest() for name,data in trial.observer_sources().items()})
-    inputs = dict(trial=trial.MODE, revision=candidate.REVISION, packageSha256=candidate.PACKAGE, files=files)
+    inputs = dict(trial=trial.MODE, revision=revision, packageSha256=package, files=files)
     first, second = login(1), login(2)
     photos = [dict(fileId=i, size=len(probe['FILES'][name]), created=1, written=2, changed=3,
                    readOnly=True, links=1, sha256=sha256(probe['FILES'][name]).hexdigest())
@@ -46,13 +48,13 @@ def example():
     rows = [[i, name, probe['IDS'][name], len(probe['FILES'][name]), 0, 0] for i,name in enumerate(names, 1)]
     db = dict(rows=rows, clocks=['2026-12-17T14:00:00.0000000+00:00'])
     probes = dict(permissionProbes=list(runpy.run_path(str(trial.permission_source()))['PROBES']), unexpectedRequests=0)
-    held = dict(revision=candidate.REVISION, login=deepcopy(first), app=app(1), file=photos[0], config='a'*64,
+    held = dict(revision=revision, login=deepcopy(first), app=app(1), file=photos[0], config='a'*64,
                 access=deepcopy(probes),
                 db=dict(rows=[],clocks=[]), port=51002, posts=deepcopy(posts[:1]))
     checksum = sha256(trial.encode(held)).hexdigest()
     cut = dict(commandPid=30, heldSha256=checksum, openAfterRequest=True, worker=12, editor=11, workerStarted=120)
-    report = dict(standardUser=True, architecture='AMD64', sourceRevision=candidate.REVISION, sha256=candidate.PAIR,
-                  packageSha256=candidate.PACKAGE, profilesRemoved=True, firstLogin=first, secondLogin=second,
+    report = dict(standardUser=True, architecture='AMD64', sourceRevision=revision, sha256=pair,
+                  packageSha256=package, profilesRemoved=True, firstLogin=first, secondLogin=second,
                   held=held, heldSha256=checksum, signOut=cut, restarted=app(2), access=probes, quitExit=0, processesAfterQuit=[],
                   beforeRestart=deepcopy(photos[0]), afterQuit=deepcopy(photos[0]), afterScan=deepcopy(photos[0]),
                   late=photos[1], lateAfterScan=deepcopy(photos[1]), configBefore='a'*64, configAfter='a'*64,
@@ -84,6 +86,27 @@ class SessionEnd(unittest.TestCase):
         for key in inputs['files']:
             with self.subTest(key=key), self.assertRaises(ValueError):
                 trial.verify(dict(inputs, files=dict(inputs['files'], **{key:'0'*64})), desktop, report)
+
+    def test_both_logins_must_use_the_same_reviewed_pair(self):
+        source = (trial.HERE/'session_end.ps1').read_text('ascii')
+        pins = dict(re.findall(r"'([a-f0-9]{40})' = '([a-f0-9]{64})'", source))
+        self.assertEqual(pins, {r: candidate.PACKAGES[r][0] for r in trial.REVISIONS})
+        with self.assertRaises(ValueError):
+            trial.check_package(candidate.PREVIOUS, candidate.PREVIOUS_PACKAGE, candidate.PREVIOUS_PAIR)
+        for revision in pins:
+            inputs, desktop, report = example(revision)
+            trial.verify(inputs, desktop, report)
+            for other in pins.keys() - {revision}:
+                with self.assertRaises(ValueError):
+                    trial.verify(dict(inputs, packageSha256=pins[other]), desktop, report)
+                with self.assertRaises(ValueError):
+                    trial.verify(inputs, desktop, dict(report, sourceRevision=other))
+                # Even a self-consistent first-login record must identify the tested package.
+                changed = deepcopy(report)
+                changed['held']['revision'] = other
+                changed['signOut']['heldSha256'] = changed['heldSha256'] = sha256(trial.encode(changed['held'])).hexdigest()
+                with self.assertRaises(ValueError):
+                    trial.verify(inputs, desktop, changed)
 
     def test_requires_an_open_upload_and_new_clean_session(self):
         inputs, desktop, report = example()
@@ -117,7 +140,8 @@ class SessionEnd(unittest.TestCase):
                 trial.stage(job)
             subprocess.run([sys.executable,'-IB','-c',
                             'import runpy; ns=runpy.run_path("session_end_guest.py"); '
-                            'assert ns["REVISION"]=="'+candidate.REVISION+'"; '
+                            'pair=runpy.run_path("candidate_pair.py"); '
+                            'ns["check_package"](pair["REVISION"],pair["PACKAGE"],pair["PAIR"]); '
                             'assert "preflight" in runpy.run_path("windows_guest.py"); '
                             'assert "Desktop" in runpy.run_path("console_win32.py")'], cwd=job, check=True)
 
@@ -197,7 +221,7 @@ class SessionEnd(unittest.TestCase):
                             pair=lambda *_: events.append('pair'), access_report=lambda _: events.append('access'),
                             add=lambda _: events.append('photo'),
                             pending=pending), self.assertRaises(InterruptedError):
-                guest['begin']({}, None)
+                guest['begin']({}, None, candidate.REVISION)
         self.assertEqual(events, ['describe', 'save', 'pair', 'access', 'photo', 'wait', 'socket'])
 
     def test_eof_and_exited_editor_are_not_pending(self):

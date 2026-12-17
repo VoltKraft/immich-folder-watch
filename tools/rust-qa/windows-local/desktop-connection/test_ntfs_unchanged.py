@@ -32,8 +32,8 @@ class Unchanged(unittest.TestCase):
     def test_exact_package_for_each_snapshot_observer(self):
         for mode in ('no-tray', 'ntfs-unchanged', 'pipe-loss'):
             check = install.product_observer(mode)['check_package']
-            check(current.REVISION, current.PACKAGE, current.PAIR)
-            check(candidate.REVISION, candidate.PACKAGE, candidate.PAIR)
+            for revision, (package, pair) in current.PACKAGES.items():
+                check(revision, package, pair)
             for revision, package, entries in [
                 (candidate.REVISION, current.PACKAGE, current.PAIR),
                 (current.REVISION, candidate.PACKAGE, current.PAIR),

@@ -12,7 +12,8 @@ import tempfile
 import tomllib
 
 CONTROL = '589014bd62d2fed1c67958b826e7429aeced0bf1'
-CANDIDATE = 'd0e8d92e854256ad7416fcade700aa41049c9293'
+PREVIOUS = 'd0e8d92e854256ad7416fcade700aa41049c9293'
+CANDIDATE = 'bcb582c189ec9a4f81e98ce75241614e716cdd5d'
 TARGET = 'x86_64-pc-windows-msvc'
 LINKER = '9f3aa9de13df67e33628e552f0560d72923b45d7c9f81f9f3cd2b8191f3c8e62'
 BINARIES = {'worker': 'immich-folder-watch-worker.exe', 'desktop': 'immich-folder-watch.exe'}
@@ -23,24 +24,50 @@ IMAGES = {
     },
     CANDIDATE: {
         'worker': '0fe65de4ab8369c105112d2722c47b6386e1bc6b355e018cf8ea9e4f60e4b342',
+        'desktop': '84d86a7336612bc10271ea706df5b6d8132988cb2d9893e7d87c6fac24cefdca',
+    },
+    PREVIOUS: {
+        'worker': '0fe65de4ab8369c105112d2722c47b6386e1bc6b355e018cf8ea9e4f60e4b342',
         'desktop': '9ca34d410d71216da2b5d1726f4ce621577dfbef13825fc96757af8f5befaf83',
     },
 }
 RECEIPTS = {
-    'worker': '876d902a4dc8981b3925682c94f2b47dd7f114872ca006ad621e75f7788fbc3b',
-    'desktop': '10d2176c1a2aebfbe056b768b35a16432c6ffedd353446299764c366d2340fb4',
+    CANDIDATE: {
+        'worker': '36a960b2a200f9acd15721cbe52c7e5f7b8f9af83215bffc20d91eccaf9ca399',
+        'desktop': 'd483d769d2a86a6dd01b4f44603a1da1ff93e65c9ae054a64a9a64a7bfd747c3',
+    },
+    PREVIOUS: {
+        'worker': '876d902a4dc8981b3925682c94f2b47dd7f114872ca006ad621e75f7788fbc3b',
+        'desktop': '10d2176c1a2aebfbe056b768b35a16432c6ffedd353446299764c366d2340fb4',
+    },
 }
 RECEIPT_CONTENTS = {
-    'worker': '9086cb26b3382ff032c9e9e4d2e4eb45717bdd10502fed9779317f7e46d93ee4',
-    'desktop': 'a2c9fc4066b3078a9b177e42538d527c3f3a3983910c3653081702383eddfe05',
+    CANDIDATE: {
+        'worker': '57a5cc58f4a7428a547211cfefd5b9ebf9cc3d1830548ddf8909708d624b9537',
+        'desktop': 'd803e7a7ffc083f4b5d65950da4b8e0d35534a91f4870a6e60ee39844ed0df06',
+    },
+    PREVIOUS: {
+        'worker': '9086cb26b3382ff032c9e9e4d2e4eb45717bdd10502fed9779317f7e46d93ee4',
+        'desktop': 'a2c9fc4066b3078a9b177e42538d527c3f3a3983910c3653081702383eddfe05',
+    },
 }
 SOURCE = {
-    'run': 50066321065,
-    'compilerArtifactId': 17123908561,
-    'compilerArchiveSha256': 'fbba3fff4398c39ff9838b2b59cbd529462f5f2dc6b917f327c8949f46e2d9ce',
-    'payloadArtifactId': 17123088392,
-    'payloadArchiveSha256': 'b3094ee36bc4b0d3293f0b456b534ae0c95e70392bff45a29cbcbe0fe49a3c25',
-    'packageSha256': '46cf2230a718d278574aa541a8336fa477cf81d9b77522676f19ccd8e99fcd8b',
+    CANDIDATE: {
+        'run': 50179344517,
+        'compilerArtifactId': 17175985070,
+        'compilerArchiveSha256': '6df39ece327246504a0c5ea975df4a8021693b0bf00351a2c8b3586f92c6f82b',
+        'payloadArtifactId': 17173899397,
+        'payloadArchiveSha256': '0fe0eaf9e469312123798a37215f7d19dd704a39b5ee93c15c629f6da9a522f9',
+        'packageSha256': 'f59827ff29f951bce0e74f66c2f27be5fd320954bd9a6b9d9e77127c84b2260f',
+    },
+    PREVIOUS: {
+        'run': 50066321065,
+        'compilerArtifactId': 17123908561,
+        'compilerArchiveSha256': 'fbba3fff4398c39ff9838b2b59cbd529462f5f2dc6b917f327c8949f46e2d9ce',
+        'payloadArtifactId': 17123088392,
+        'payloadArchiveSha256': 'b3094ee36bc4b0d3293f0b456b534ae0c95e70392bff45a29cbcbe0fe49a3c25',
+        'packageSha256': '46cf2230a718d278574aa541a8336fa477cf81d9b77522676f19ccd8e99fcd8b',
+    },
 }
 
 
@@ -88,10 +115,13 @@ def cargo_archives(messages, directory, units):
     return result
 
 
-def read_artifacts(root, role, env, receipt):
+def read_artifacts(root, role, env, receipt, revision):
     # The archived compiler consumes Cargo's filenames without saving them. Query its
     # warm target directory before any consumer build or cleanup. Never replace link.tar.
     from prototype import windows_codegen
+    recorded = json.loads(receipt.read_bytes())
+    if revision not in SOURCE or recorded['revision'] != revision:
+        raise ValueError('Wrong compiler receipt for cached Cargo query')
     target = Path(env['CARGO_TARGET_DIR'])
     worker = role == 'worker'
     cwd = root/'rust' if worker else root
@@ -106,10 +136,10 @@ def read_artifacts(root, role, env, receipt):
     prepared, _, _, _ = windows_codegen.release(env, target=TARGET, target_dir=target, gui_vendor=vendor)
     prepared.pop('LLD_REPRODUCE', None)
     if not worker:
-        prepared['IFW_BUILD_REVISION'] = CANDIDATE
+        prepared['IFW_BUILD_REVISION'] = revision
     output = subprocess.check_output([*command, '--message-format=json-render-diagnostics'], cwd=cwd, env=prepared)
     messages = [json.loads(line) for line in output.splitlines() if line.strip()]
-    return cargo_archives(messages, target/TARGET/'release/build', json.loads(receipt.read_bytes())['compilerUnits'])
+    return cargo_archives(messages, target/TARGET/'release/build', recorded['compilerUnits'])
 
 
 def link_archives(artifacts, index, units):
@@ -153,7 +183,7 @@ def compile_worker(root, capture, revision, artifacts=None):
     subprocess.run([*python, qa/'prototype/portable_units.py', '--windows-worker', output, '--revision', revision, *options],
                    cwd=root/'rust', env={**env, 'LLD_REPRODUCE': str(capture)}, check=True)
     if artifacts is not None:
-        artifacts.update(read_artifacts(root, 'worker', env, output/'build.json'))
+        artifacts.update(read_artifacts(root, 'worker', env, output/'build.json', revision))
     return output, 'build.json'
 
 
@@ -168,7 +198,7 @@ def compile_desktop(root, capture, revision, artifacts=None):
             env = {**env, 'LLD_REPRODUCE': str(capture)}
         result = original(package, binary, target, env, output, registry_digest, revision)
         if artifacts is not None and binary == BINARIES['desktop']:
-            artifacts.update(read_artifacts(root, 'desktop', env, output/'compiler.json'))
+            artifacts.update(read_artifacts(root, 'desktop', env, output/'compiler.json', revision))
         return result
 
     # The candidate compiler parses sys.argv. Give it only the original x64 job's options.
@@ -209,13 +239,15 @@ def report(revision, role, output, compiler, recorded, receipt_sha, index, artif
     result = dict(revision=revision, role=role, expectedImage=expected, observedImage=facts['imageSha256'],
                   matchesOriginal=facts['imageSha256'] == expected, compiler=compiler,
                   indexSha256=hashlib.sha256(index).hexdigest())
-    if revision == CANDIDATE:
+    if revision != CONTROL:
         # package.windows_image retains the original compiler receipt byte-for-byte.
         contents = receipt_contents(recorded)
-        result.update(source=SOURCE, expectedReceipt=RECEIPTS[role], observedReceipt=receipt_sha,
-                      matchesReceiptBytes=receipt_sha == RECEIPTS[role], matchesImage=result['matchesOriginal'],
-                      expectedReceiptContents=RECEIPT_CONTENTS[role], observedReceiptContents=contents,
-                      matchesReceipt=contents == RECEIPT_CONTENTS[role])
+        raw = RECEIPTS[revision][role]
+        expected_contents = RECEIPT_CONTENTS[revision][role]
+        result.update(source=SOURCE[revision], expectedReceipt=raw, observedReceipt=receipt_sha,
+                      matchesReceiptBytes=receipt_sha == raw, matchesImage=result['matchesOriginal'],
+                      expectedReceiptContents=expected_contents, observedReceiptContents=contents,
+                      matchesReceipt=contents == expected_contents)
         result['matchesOriginal'] = result['matchesImage'] and result['matchesReceipt']
         if artifacts is not None and result['matchesOriginal']:
             result['repeatedTargetArchives'] = link_archives(artifacts, facts, recorded['compilerUnits'])
@@ -224,7 +256,7 @@ def report(revision, role, output, compiler, recorded, receipt_sha, index, artif
     (output/'comparison.json').write_text(json.dumps(result, indent=2)+'\n', encoding='utf-8')
     print(json.dumps(result, indent=2))
     # Keep diagnostic evidence for a new compiler sample, but never qualify it as the candidate.
-    if revision == CANDIDATE and not result['matchesOriginal']:
+    if revision != CONTROL and not result['matchesOriginal']:
         raise ValueError('The reproduced image or receipt does not match the pinned candidate package')
 
 
@@ -241,7 +273,7 @@ def main(role, output, index_python, revision):
     with tempfile.TemporaryDirectory(prefix='ifw-link-') as tmp:
         work = Path(tmp)
         capture = work/'link.tar'
-        artifacts = {} if revision == CANDIDATE else None
+        artifacts = {} if revision != CONTROL else None
         directory, receipt = (compile_worker if role == 'worker' else compile_desktop)(root, capture, revision, artifacts)
         raw = (directory/receipt).read_bytes()
         recorded = json.loads(raw)

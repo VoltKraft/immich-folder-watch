@@ -2,13 +2,10 @@
 
 ## Local candidate verification from 2026-12-13 through 2026-12-18
 
-The [Linux](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50179344362)
-and [Windows](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50179344517)
-workflows started for `bcb582c189ec9a4f81e98ce75241614e716cdd5d`.
 The [device recovery fixture](../tools/rust-qa/windows-device-recovery/README.md)
-now extracts this revision. All three source and instrumentation tests passed.
-The Linux builds and hosted GNOME checks passed. Windows MSI packaging and
-local x64 acceptance remain open.
+at `66de92e0` extracted the candidate tree. Its three
+instrumentation tests and [diagnostic build](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50179958480)
+passed. Only the diagnostic cases use this editor.
 
 Before starting the replacement tests, the host rechecked all 20 original
 archives at `d0e8d92e` and the MSI and compiler media. It removed 7,732,964,151
@@ -18,11 +15,19 @@ receipts remain. The MSI preparation manifest records the retired input ISO.
 The removal record in `local-1217/checks/cleanup-disqualified-01.json` has
 SHA-256 `789d859a7354471cf20ee25bc6c3b41ec1d2756e71a18b0fd5eb5f6bf744a4b8`.
 
+All [four private packages at `bcb582c1`](rust/candidate-artifacts.md#gnome-session-monitor-at-bcb582c1)
+passed their builds, including both experimental ARM64 targets.
+[CI](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50179356996) passed.
+[CodeQL](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50179356954)
+was cancelled. Local x64 acceptance remains open.
+
 [Three GNOME sessions](#gnome-logout-with-a-pending-upload-at-bcb582c1) passed at `bcb582c1`. The confirmed upload survived logout and the late arrival transferred once.
 
 [All 769 Linux tests](#isolated-linux-x64-suites-at-bcb582c1) passed on the candidate tree, including six new desktop tests and two worker tests.
 
 The [private upgrade helper](#private-upgrade-helper-for-bcb582c1) passed its input and unit checks. Installed handovers remain open.
+
+Both [Windows media preparations and the ordinary GNOME login](#package-and-installation-inputs-at-bcb582c1) passed. Windows guest compilation and installation remain open.
 
 [Fedora logout during upload](#missed-arrival-during-fedora-logout-at-d0e8d92e) disqualified `d0e8d92e`.
 
@@ -23005,6 +23010,48 @@ The helper is separate from the original application packages.
 | `pin-tests-01/helper.diff` | `5b50f939e4bf6023b10046ab07c3a528f011918d87c3f087aadaa70856f312a5` |
 | `pin-tests-01/test_helper_pins.py.log` | `dcf90011a083472ba421a1d7fc844a5bdf00bebb277d09b021c526c66b6f6432` |
 | `pin-tests-01/helper-worker-02.log` | `94ff9cc5883582a67237ed4bfd0950d36fbc793a31d5d0474ebeb04c8576345f` |
+
+### Package and installation inputs at bcb582c1
+
+The [20 original archives](rust/candidate-bcb582c1.sha256) for
+`bcb582c189ec9a4f81e98ce75241614e716cdd5d` matched both Actions runs, the
+release package digests and recorded file sizes. The host verified both
+MSI receipts and both portable pairs. All 18 Linux replay tests passed.
+The workflow suite passed 24 cases and skipped four requiring PowerShell.
+The Windows observers passed 111 offline tests, 16 installer tests and
+seven readback tests. The 170 desktop host tests include both MSI
+upgrade paths. They do not establish native installation.
+
+The host compared two independent compiler DVDs under
+`artifacts/rust/prototype/bcb582c/offline/windows-current`.
+The images matched at SHA-256
+`f7ace90c19f26a549667b8ac0bfdd86233c39bd172819cbcf2b6ad57c41a57ba`.
+The comparison report has SHA-256
+`b79a35f277824917511465f40ff0d58ee06b69d9614e2e895c7f9bfb98e7620a`.
+The host removed the duplicate image and files after comparison.
+Both [MSI preparations](../tools/rust-qa/prototype/msi/offline-msi.md#preparation-at-bcb582c1)
+also matched. The compiler seed with Cargo observation and the separate
+MSI seed passed preparation against the verified Windows ISO.
+
+The ordinary Fedora 45 Live guest independently checked 28 inputs.
+The installed Flatpak reopened on the next GDM login, with one upload
+and two reads of the 378-byte original from private Immich. The temporary
+installation and guest storage were removed. The separate Ubuntu x64
+upgrade helper built from `e8ea017a` with SHA-256
+`8b8578d25951eefbed4b8df69e810071c73ad90a1df9b48ec9a823e2d94a815f`.
+It is reserved for the installed profile handover.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `archives.sha256` | `466138be10f3280e4279f51da66c42daed207b60dd7b6ece5573857fb744c320` |
+| `package-comparison.json` | `752ba80255dcacedae377e20d3a435dbf89258bc88be2be40370ff0d46772b68` |
+| `gnome-guests-qa-01/ordinary-run-01.sha256` | `1700563387e5f9516716af223cbb956689b97c92778433bbbcc11d8a464e6afa` |
+| `pin-tests-01/replay-all.log` | `72f18b3987d2909ce294e0a1f555cb7978d9edbe4311bc3f06662bcb0055eb35` |
+| `pin-tests-01/workflow.log` | `b7d38170e6d350b0834b8ee729d882be4468d8f34ad9cfe5b194236baa6eb677` |
+| `msi-control-prep/media-verification.json` | `88badbf0284a9ff694bfacbcfe5883833560e742e4c6f6b89cab84026e8b07f1` |
+| `msi-control-prep/prepare-01/inputs.json` | `9dcf6660d61c9501616520bd3669c598b5dd24f9afb73be4bfa5d0648672dff9` |
+| `device-inputs-01/verified.json` | `f1e0e2f4af301acc21c6a215e233b79664c9495a07db219cbca84b92364055b2` |
+| `host-helper-01/flatpak-upgrade-compiler.json` | `ba4d190d75bb13f7ad537f5a9a75d7e12080fb738df606b5cc52ddb2b2b71c83` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

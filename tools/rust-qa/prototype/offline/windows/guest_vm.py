@@ -34,7 +34,6 @@ PORTABLE_SHA = '3ae545dd2ea8533ea7365c0a47857fb12cb3d5c9ed310f299c261720123056f0
 REFERENCE_SHA = 'd0bc1c972efab8fd395c7c4810564ec3f1748e53cf08d632427a6890773a907a'
 BASE = HERE.parents[4] / 'artifacts/rust/prototype/6dc7046'
 CURRENT_REV = '589014bd62d2fed1c67958b826e7429aeced0bf1'
-CARGO_OUTPUT_REV = 'd0e8d92e854256ad7416fcade700aa41049c9293'
 UPDATE_REV = '170eb55a178f121aa570d42730b572cfc4bf9093'
 
 
@@ -63,6 +62,9 @@ class Build:
 
 HISTORICAL = Build(REV, DVD_SHA, INPUT_SHA, PORTABLE_SHA, REFERENCE_SHA, Path('offline/isolated'))
 CANDIDATE_MEDIA = {
+    'bcb582c189ec9a4f81e98ce75241614e716cdd5d': (
+        'f7ace90c19f26a549667b8ac0bfdd86233c39bd172819cbcf2b6ad57c41a57ba',
+        '5fe216c971e9f5462b652fff1dddb4f38254cc667586dd0b2e1718b2a60c64f3'),
     'd0e8d92e854256ad7416fcade700aa41049c9293': (
         '03da1b607816e893d834e4c5b1280819d657bd83cb4939b309b5556203e10757',
         '9a33727aad03b8d5813fadb45cd562f5441abb49feca390754777ad8b12a58fa'),
@@ -614,6 +616,15 @@ MSI_UPDATE_2370 = MsiBuild(
     reference='e8514d88cab71d65ae72ef2be2c480467b2ab5a9f3abcfcb81531cacd36770fb',
     installer='75c979b01b744e2f7109f7b68a0271dbb6e13f3208e9d754d773af9688ba4bb6',
     message_tools=MSI_UPDATE_2335.message_tools, collection='local-1217')
+MSI_UPDATE_2395 = MsiBuild(
+    revision='bcb582c189ec9a4f81e98ce75241614e716cdd5d',
+    dvd='fd1945fc7117d082d6786b912ed32296613f63defbae73cc4a17f6b3d28ef0ae',
+    manifest='7415121d7e2ba21e12c53d5ec4a5f2ac57e944e4da4322ca423a0c2c05004eba',
+    bootstrap='43971a97d9c27e26250ef691c3a03a81dcc29812dabcc9f645d909154b99e71b',
+    portable='f59827ff29f951bce0e74f66c2f27be5fd320954bd9a6b9d9e77127c84b2260f',
+    reference='f37a64624f8c9cd7bc03a71e5db9b0508f52370087a4b462e754ac841cd03956',
+    installer='48fd844128e2589035d08d5692bb5e15adefb66f8f90e29035192a3adc15fd8f',
+    message_tools=MSI_UPDATE_2370.message_tools, collection='local-1218')
 MSI_BUILDS = {build.revision: build for build in (
     MSI_BUILD, MSI_UPDATE_1965, MSI_UPDATE_2020, MSI_UPDATE_2028, MSI_UPDATE_2038, MSI_UPDATE_2061,
     MSI_UPDATE_2071, MSI_UPDATE_2079, MSI_UPDATE_2091, MSI_UPDATE_2105, MSI_UPDATE_2113, MSI_UPDATE_2126,
@@ -621,7 +632,7 @@ MSI_BUILDS = {build.revision: build for build in (
     MSI_UPDATE_2180, MSI_UPDATE_2182, MSI_UPDATE_2184, MSI_UPDATE_2187, MSI_UPDATE_2189, MSI_UPDATE_2190,
     MSI_UPDATE_2197, MSI_UPDATE_2209, MSI_UPDATE_2217, MSI_UPDATE_2222, MSI_UPDATE_2231,
     MSI_UPDATE_2237, MSI_UPDATE_2255, MSI_UPDATE_2264, MSI_UPDATE_2269, MSI_UPDATE_2273, MSI_UPDATE_2277,
-    MSI_UPDATE_2302, MSI_UPDATE_2307, MSI_UPDATE_2313, MSI_UPDATE_2335, MSI_UPDATE_2370)}
+    MSI_UPDATE_2302, MSI_UPDATE_2307, MSI_UPDATE_2313, MSI_UPDATE_2335, MSI_UPDATE_2370, MSI_UPDATE_2395)}
 MSI_FILES = {'stdout.log', 'stderr.log', 'prototype.msi', 'build.json'}
 
 
@@ -705,8 +716,9 @@ def session_script(token, build):
         raise ValueError('Missing or ambiguous Cargo observer location')
     observation = ''
     if build.observe_cargo_outputs:
-        if build.revision != CARGO_OUTPUT_REV or not build.capture_coff or not build.hosted_checkout:
-            raise ValueError('The extra archive check requires the d0e8d92e compiler guest')
+        from cargo_outputs import REVISIONS
+        if build.revision not in REVISIONS or not build.capture_coff or not build.hosted_checkout:
+            raise ValueError('The extra archive check requires a supported compiler guest')
         observation = (HERE/'cargo_outputs.ps1').read_text(encoding='ascii')
     template = template.replace(marker, observation)
     return (template.replace('@VOLUME_TOKEN@', token).replace('@INPUTS_SHA@', build.manifest)
@@ -945,8 +957,8 @@ def readback(work, output, report, token, reference, build):
     if build.hosted_checkout:
         expected_files.add('checkout.json')
     if build.observe_cargo_outputs:
-        observer = runpy.run_path(str(HERE/'cargo_outputs.py'))
-        expected_files.update(observer['FILES'])
+        import cargo_outputs
+        expected_files.update(cargo_outputs.FILES)
     if read(dest/'guest.json')!=report or not set(report['files']) <= expected_files:
         raise ValueError('Guest report differs between COM1 and the closed output disk')
     for name,value in report['files'].items():
@@ -1000,7 +1012,7 @@ def readback(work, output, report, token, reference, build):
                 nativeZipSha256=guest_zip,expectedZipSha256=build.portable,nativeZipByteIdentical=native_zip_matches,
                 allReturnedMembersIdentical=True,standardAccount=report['actor'],files=report['files'])
     if build.observe_cargo_outputs:
-        result['cargoOutputs'] = observer['verify'](dest)
+        result['cargoOutputs'] = cargo_outputs.verify(dest, build.revision)
     return result
 
 def repack_native_output(directory, build):
@@ -1037,13 +1049,15 @@ def arguments(argv=None):
     parser.add_argument('--ram',type=int,choices=(3072,4096),default=3072)
     parser.add_argument('--hosted-checkout',action='store_true',help='use the independent 589014bd D: checkout diagnostic')
     parser.add_argument('--observe-cargo-outputs', action='store_true',
-                        help='also read the presser and libc target libraries after the d0e8d92e build')
+                        help='also read the presser and libc target libraries after a supported compiler build')
     parser.add_argument('--prepare-only',action='store_true',help='check original inputs and prepare disposable media without a guest')
     args=parser.parse_args(argv)
     if args.hosted_checkout and args.revision != CURRENT_REV:
         parser.error('--hosted-checkout is qualified only for the 589014bd comparison')
-    if args.observe_cargo_outputs and (args.msi_only or args.revision != CARGO_OUTPUT_REV):
-        parser.error('--observe-cargo-outputs requires the d0e8d92e compiler guest')
+    if args.observe_cargo_outputs:
+        from cargo_outputs import REVISIONS
+        if args.msi_only or args.revision not in REVISIONS:
+            parser.error('--observe-cargo-outputs requires a supported compiler guest')
     return args
 
 

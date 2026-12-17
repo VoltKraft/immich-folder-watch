@@ -8,7 +8,8 @@ import runpy
 
 HERE = Path(__file__).resolve().parent
 MODE = 'session-end'
-REVISION = 'd0e8d92e854256ad7416fcade700aa41049c9293'
+PINS = runpy.run_path(str(HERE/'candidate_pair.py'))
+REVISIONS = (PINS['DISCONNECT'], PINS['REVISION'])
 GUI, WORKER = 'immich-folder-watch.exe', 'immich-folder-watch-worker.exe'
 
 
@@ -22,8 +23,8 @@ def require(condition, reason):
 
 
 def check_package(revision, package, entries):
-    require(revision == REVISION, 'Expected the d0e8d92e Windows session control.')
-    runpy.run_path(str(HERE/'candidate_pair.py'))['check_package'](revision, package, entries)
+    require(revision in REVISIONS, 'Expected a reviewed Windows session control.')
+    PINS['check_package'](revision, package, entries)
 
 
 def observer_sources():
@@ -31,7 +32,7 @@ def observer_sources():
     files = pipe['observer_sources']()
     del files['pipe_loss.py']
     files['product_ime.py'] = permission_source().read_bytes()
-    for name in ('session_end.py', 'session_end_guest.py', 'session_end.ps1', 'no_tray.ps1'):
+    for name in ('candidate_pair.py', 'session_end.py', 'session_end_guest.py', 'session_end.ps1', 'no_tray.ps1'):
         files[name] = (HERE/name).read_bytes()
     return files
 
@@ -55,7 +56,7 @@ def positive(*values):
 def verify(inputs, desktop, result):
     pair = {name: inputs['files']['app/'+name] for name in (GUI, WORKER)}
     check_package(inputs['revision'], inputs['packageSha256'], pair)
-    require(inputs['trial'] == MODE and result['sourceRevision'] == REVISION and result['sha256'] == pair
+    require(inputs['trial'] == MODE and result['sourceRevision'] == inputs['revision'] and result['sha256'] == pair
             and result['packageSha256'] == inputs['packageSha256'] and result['standardUser'] is True
             and result['architecture'] == 'AMD64' and result['profilesRemoved'] is True and 'error' not in result,
             'Incomplete package or guest identity.')
@@ -65,7 +66,7 @@ def verify(inputs, desktop, result):
     permissions = runpy.run_path(str(permission_source()))
     for login in (held, result):
         permissions['verify_peer'](login['access'])
-    require(sha256(encode(held)).hexdigest() == result['heldSha256'] and held['revision'] == REVISION
+    require(sha256(encode(held)).hexdigest() == result['heldSha256'] and held['revision'] == inputs['revision']
             and held['login'] == result['firstLogin'], 'Different first login or acceptance receipt.')
     first, second = result['firstLogin'], result['secondLogin']
     require(all(first[k] == desktop[k] for k in ('sid', 'session', 'explorer'))

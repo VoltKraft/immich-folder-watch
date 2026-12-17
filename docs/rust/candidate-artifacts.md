@@ -1,5 +1,26 @@
 # Private Rust candidate artifacts
 
+## GNOME session monitor at `bcb582c1`
+
+The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50179344517)
+and [Linux builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50179344362)
+passed at `bcb582c189ec9a4f81e98ce75241614e716cdd5d`. All [20 original archives](candidate-bcb582c1.sha256)
+matched the Actions IDs, sizes and digests. Both installers matched their
+repeated builds and the companion ZIP inventories. For both Linux targets
+the Flatpak receipts matched the portable archives, programs, compiler
+receipts and notices. Both hosted GNOME checks passed. The separate
+[Windows x64 VM inputs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50179344301)
+passed their build. The [previous package](#editor-disconnect-at-d0e8d92e)
+remains a control for the installer, Flatpak and logout tests.
+
+| Private artifact | SHA-256 |
+| --- | --- |
+| Windows x64 portable ZIP | `f59827ff29f951bce0e74f66c2f27be5fd320954bd9a6b9d9e77127c84b2260f` |
+| Windows x64 MSI 0.2.2395 | `48fd844128e2589035d08d5692bb5e15adefb66f8f90e29035192a3adc15fd8f` |
+| Windows ARM64 MSI 0.2.2395 (experimental) | `6092709074e82236da363227157b10b8bd9d3ed602243a5c06cc2af4b66b230d` |
+| Linux x64 Flatpak | `45f3c0d5097472dad79243e6e0475d6626529581f354c4b37f8bd8949a1e954c` |
+| Linux ARM64 Flatpak (experimental) | `bce385ca1bf5419f80cc651366b028acafde1ba810dcc2b940118fc718324e61` |
+
 ## Editor disconnect at `d0e8d92e`
 
 [Fedora logout during upload](../status.md#missed-arrival-during-fedora-logout-at-d0e8d92e) disqualified these packages. Keep them for comparison.

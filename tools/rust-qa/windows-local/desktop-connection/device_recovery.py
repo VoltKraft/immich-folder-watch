@@ -43,16 +43,19 @@ def check_package(revision, package, entries):
 
 
 def diagnostic(revision):
-    # The original observer used a different builder. Never pair either editor with the other worker.
+    # Each archived editor must retain its own builder and ordinary worker.
     pins = runpy.run_path(str(HERE/'candidate_pair.py'))
     qa = HERE.parents[1]/'windows-device-recovery'
     sources = {n: sha256((qa/n).read_text('utf-8').encode()).hexdigest() for n in ('build.py', 'device_qa.rs')}
     if revision == pins['PREVIOUS']:
         observer = '0cc5ec4dd63d1ddb0f2d3f93075d678e0f9bd41a'
         sources['build.py'] = '8d5f523e74f1aa5e13eda748292fedb287bff09a4b68af2ae16595ed4d20ff57'
+    elif revision == pins['DISCONNECT']:
+        observer = '56c7a1626d61d739ceaa9a386e63e0be9b863213'
+        sources['build.py'] = '72f215d0108b2faf224ffd6f70fac5c0204248d47682c492ccda40f3ad290e03'
     else:
         require(revision == pins['REVISION'], 'Unknown device comparison.')
-        observer = '56c7a1626d61d739ceaa9a386e63e0be9b863213'
+        observer = '66de92e0eae58adcded6509f907bab42bb1e7801'
     folder = Path(os.environ['IFW_QA_DEVICE_INPUT'])
     receipt, exe = folder/'compiler.json', folder/GUI
     require(not folder.is_symlink() and not receipt.is_symlink() and not exe.is_symlink()

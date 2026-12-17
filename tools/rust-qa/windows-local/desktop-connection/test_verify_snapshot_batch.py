@@ -101,10 +101,9 @@ class ReplayTests(unittest.TestCase):
         revision = self.pin['revision']
         entries = replay.read(self.receipt)['entries']
         images = {k: v for k, v in entries.items() if k.endswith('.exe')}
-        self.enterContext(patch.object(pair, 'REVISION', revision))
         self.enterContext(patch.dict(pair.PACKAGES, {revision: (self.pin['packageSha256'], images)}))
         trial = batch.CONSUMER
-        folder = batch.options(trial, self.root)['consumer_build']
+        folder = self.root/revision/'test/desktop-consumer-windows-x64'
         folder.mkdir(parents=True)
         executable = folder/'job-notebook.exe'
         executable.write_bytes(b'private notebook')
@@ -112,8 +111,8 @@ class ReplayTests(unittest.TestCase):
         compiler = folder/'compiler.json'
         write(compiler, dict(revision=revision, target='x86_64-pc-windows-msvc',
                              executableSha256=notebook, dependencies={'root': 'job-notebook'}))
-        self.enterContext(patch.object(batch, 'NOTEBOOK', notebook))
-        self.enterContext(patch.object(batch, 'NOTEBOOK_COMPILER', replay.digest(compiler)))
+        self.enterContext(patch.dict(batch.NOTEBOOKS, {revision: ('test', notebook, replay.digest(compiler))}))
+        self.assertEqual(batch.options(trial, self.root, revision=revision)['consumer_build'], folder)
         batch.consumer_build(self.root, self.pin, entries)
         out = self.child.rename(self.out/trial)
         (out/'consumer-compiler.json').write_bytes(compiler.read_bytes())
@@ -174,6 +173,12 @@ class ReplayTests(unittest.TestCase):
 
     def test_notebook_cannot_substitute_for_different_provisioning(self):
         batch = replay.batch
+        self.assertEqual(set(batch.NOTEBOOKS), {batch.candidate_pair.REVISION, batch.candidate_pair.DISCONNECT})
+        with self.assertRaisesRegex(ValueError, 'pinned Windows Job Notebook'):
+            batch.options(batch.CONSUMER, self.root, revision=batch.candidate_pair.PREVIOUS)
+        for revision, (build, _, _) in batch.NOTEBOOKS.items():
+            folder = batch.options(batch.CONSUMER, self.root, revision=revision)['consumer_build']
+            self.assertEqual(folder, self.root/revision/build/'desktop-consumer-windows-x64')
         batch.check_trials(['session-end', *batch.EXTRA_OBSERVERS, batch.CONSUMER], self.root, None)
         for trial in ('product-ime', 'product-display', 'smb-loopback', 'three-folders'):
             with self.subTest(trial=trial), self.assertRaises(ValueError):

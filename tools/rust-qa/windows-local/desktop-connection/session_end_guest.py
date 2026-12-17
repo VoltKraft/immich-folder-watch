@@ -20,7 +20,7 @@ import traceback
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from session_end import GUI, WORKER, MODE, REVISION, encode, require
+from session_end import GUI, WORKER, MODE, check_package, encode, require
 from editor_disconnect import FIRST, LATE, FILES, IDS
 from connection_stop import Peer, KEY, database
 from product_ime import READS, PROBES, is_probe, verify_peer
@@ -260,7 +260,7 @@ def pair(app, run_ps):
     return data
 
 
-def begin(login, run_ps):
+def begin(login, run_ps, revision):
     AREA.mkdir()
     MEDIA.mkdir()
     (AREA/'local').mkdir()
@@ -279,7 +279,7 @@ def begin(login, run_ps):
     first = add(FIRST)
     require(peer.accepted.wait(65), 'No full upload received.')
     pending(peer, app)
-    held = dict(revision=REVISION, login=login, app=observer, port=peer.server_port, access=access,
+    held = dict(revision=revision, login=login, app=observer, port=peer.server_port, access=access,
                 file=first, posts=peer.posts.copy(), db=db(), config=digest(CONFIG))
     require(held['db'] == dict(rows=[], clocks=[]) and file_record(FIRST) == first
             and LEDGER.read_bytes() == FILES[FIRST], 'Unexpected committed upload.')
@@ -299,10 +299,10 @@ def wait_rows(count, app, peer):
     raise RuntimeError('The expected upload mapping did not arrive.')
 
 
-def resume(login, run_ps):
+def resume(login, run_ps, revision):
     held = json.loads(HELD.read_bytes())
     sent = json.loads(SENT.read_bytes())
-    require(sent['heldSha256'] == digest(HELD) and login['sid'] == held['login']['sid']
+    require(held['revision'] == revision and sent['heldSha256'] == digest(HELD) and login['sid'] == held['login']['sid']
             and login['logonId'] != held['login']['logonId'], 'Expected the second login of the original user.')
     report = dict(held=held, heldSha256=digest(HELD), signOut=sent, firstLogin=held['login'], secondLogin=login,
                   beforeRestart=file_record(FIRST), beforeDb=db(), configBefore=digest(CONFIG))
@@ -346,8 +346,10 @@ def main():
     guest['preflight']()
     job = json.loads((HERE/'manifest.json').read_bytes())
     hashes = {name:digest(EDITOR.parent/name) for name in (GUI, WORKER)}
-    require(job['mode'] == MODE and job['packageExecutables'] == hashes and job['sourceRevision'] == REVISION
-            and EDITOR.with_name('REVISION.txt').read_text('ascii').strip() == REVISION, 'Unexpected package.')
+    revision = job['sourceRevision']
+    check_package(revision, job['packageSha256'], hashes)
+    require(job['mode'] == MODE and job['packageExecutables'] == hashes
+            and EDITOR.with_name('REVISION.txt').read_text('ascii').strip() == revision, 'Unexpected package.')
     native = runpy.run_path(str(HERE/'console_win32.py'))
     api = native['Desktop']()
     login = json.loads(sys.stdin.readline())
@@ -357,10 +359,10 @@ def main():
             and login['session'] == login['console']['session'] and login['beforeProcesses'] == [],
             'Expected the clean standard console.')
     if not AREA.exists():
-        begin(login, guest['run_ps'])
+        begin(login, guest['run_ps'], revision)
     else:
-        report = resume(login, guest['run_ps'])
-        report.update(standardUser=True, architecture='AMD64', sourceRevision=REVISION, sha256=hashes,
+        report = resume(login, guest['run_ps'], revision)
+        report.update(standardUser=True, architecture='AMD64', sourceRevision=revision, sha256=hashes,
                       packageSha256=job['packageSha256'])
         persist(OUT, encode(report))
 
