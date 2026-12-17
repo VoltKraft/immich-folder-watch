@@ -40,8 +40,9 @@ and [five portable GNOME updates](#portable-gnome-login-at-bc7b7918)
 passed. The [Windows recovery replay](#windows-recovery-replay-at-b9bc46ca)
 passed on earlier controls. The [Linux target archive readback](#linux-target-archive-readback-at-bc7b7918)
 passed. The [Linux checkpoint and return tests](#linux-checkpoints-and-divergent-histories-at-bc7b7918)
-and [six Windows snapshot trials](#additional-windows-snapshot-trials-at-bc7b7918)
-passed individual replay. Both x64 reviews, CodeQL and license conclusions remain open.
+and [eight Windows snapshot trials](#additional-windows-snapshot-trials-at-bc7b7918)
+passed replay. [Both Windows MSI upgrades](#windows-msi-upgrades-to-022335)
+passed. Both x64 reviews, CodeQL and license conclusions remain open.
 
 The [four packages at `586c6c36`](#windows-retained-activation-packages-at-586c6c36)
 and [752 Linux tests](#isolated-rust-tests-at-586c6c36) passed.
@@ -20541,7 +20542,17 @@ the user supplied a key. The sixth restore passed both tray checks.
 The minimized editor reopened on its original foreground HWND with
 keyboard focus, draft and original watcher. Restart had two starts
 and two stops. Quit during the pending check had one of each.
-The full eight-test replay remains pending.
+The seventh compared event logging and the file fallback against
+`1e88621d`. The eighth recorded 24 NVDA 2026.3.1 utterances across
+English and German and removed the private reader profile.
+
+The [full batch replay](../tools/rust-qa/windows-local/desktop-connection/README.md#offline-desktop-tests-from-one-cold-snapshot)
+passed on December 17. One Windows installation and eight independent
+restores used 3072 MiB apiece, one at a time. No observer needed a retry.
+Host memory available stayed above 10 GiB. Final verification found
+the original snapshot unchanged. All nine scratch paths were absent
+after shutdown. The supervisor confirmed removal of the encrypted disks
+and destruction of the keys.
 
 | File in `checks/` | SHA-256 |
 | --- | --- |
@@ -20552,6 +20563,10 @@ The full eight-test replay remains pending.
 | `native-preflight-01/evidence.sha256` | `8ffd1f7264f4acb23587c0b48caff5145747957886c1ac3d9323a22fefbe4910` |
 | `win-snapshot-02/cleanup-permissions/native-com1-result.json` | `caa444a1076835ef5d8d99c947c2bcd51de7b488ab73404f85145c3d63b30be4` |
 | `win-snapshot-02/tray-restart/native-com1-result.json` | `e51c23515bf531d4fe4fc030bae280e04aa0b37a08d4ff2140d4867731b02666` |
+| `win-snapshot-02/log-target/native-com1-result.json` | `4319fd25d4404202940e501378d3b0c98a6fec4f793ef85ddb6945696e78dcab` |
+| `win-snapshot-02/screen-reader/native-com1-result.json` | `92356d56985a3ab970aa7dc60fe9f869fdbc061f7418234a2c636bae8608935c` |
+| `win-snapshot-02/installation.json` | `3c01ff63cf10e17e4df1c0b675c6052e438b94161dedbc3dae0ba6826935675d` |
+| `win-snapshot-02/verified.json` | `773e78a99f88df8cef2762ab1fc9c52f66f3261ba2617e20091500f10f873077` |
 
 ### Linux target archive readback at bc7b7918
 
@@ -20598,8 +20613,8 @@ registered version using Windows Installer and runs the script after
 upgrade and again after repair. For both predecessors, the two MSI files
 and build records matched the prior preparation. The observer, its new
 script and the random evidence disk identifier account for the media
-differences. All 23 MSI observer tests passed. Installed results remain
-pending.
+differences. All 23 MSI observer tests passed. See the [two installed
+comparisons](#windows-msi-upgrades-to-022335).
 
 | File in `checks/installed-check-01/` | SHA-256 |
 | --- | --- |
@@ -20634,6 +20649,35 @@ The containers and private mount namespace used only loopback.
 | `evidence.sha256` | `0e01361ca59e3e2d0202e9e62292c977569a0f68c18afa0da740794220f05112` |
 | `verified.json` | `960d307ffc80012fbfc671854298aea19e0db6610279c90ccdb9972fc8b37ccb` |
 | `divergent/01/report.json` | `2374b79f7fde04f4f8fe5c81c521fa84c81f6e8bda4fda2df66de11bd7cf932f` |
+
+### Windows MSI upgrades to 0.2.2335
+
+On December 17 both Windows x64 upgrades from `0.2.2326` and `0.1.4`
+passed on separate encrypted 3072 MiB guests. The [installer check](rust/candidate-checks.md#verify-the-windows-installation)
+matched all eleven application files and the shared event resource
+after each upgrade and again after repair. Windows Installer returned
+`0.2.2335` for `{45F87F4C-C3F7-57F7-9932-0888A23BA479}` on all four
+observations. The old installation survived both refusals with code
+1603, first with the editor active and then with only the worker.
+Install, old repair, upgrade after Quit, new repair and uninstall
+each returned zero. The three distinct synthetic uploads left 1, 2,
+3, 3 and 3 saved mappings after install, repair, upgrade, restart
+and removal. Both guests shut down normally. Disks and keys were
+removed. The four returned MSI copies share identical extents with
+their originals after byte comparison and SHA-256 verification.
+
+[CI at bff46cf3](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49970308452)
+passed. Both [CodeQL jobs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49970308210)
+failed. The private installer comparison leaves return to the shipping
+product and migration from the earlier service as separate tests.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-msi-01/verified.json` | `b334ef3622fa1fd530e794fae4c013aa815a743c5875576e33cfbd0725726d16` |
+| `win-standalone-01/verified.json` | `92d784ca696cfa085cf717968da79beef1c7bb984bf733f21424074229f1bba7` |
+| `win-msi-01/installer/upgrade.json` | `48533454c75ace07eb7231cdff29d73b2618f3c96eec1dab6901aaea12c30f65` |
+| `win-standalone-01/installer/upgrade.json` | `eedf2e31260f5ab63684e98559f1f82bec867c9a7ed473775b2b48f775d05bb7` |
+| Both `installer/repair-update.json` receipts | `81e2180a7d520165751d56e3672fa584da61b868f92eaf1dec508c082aae2072` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
