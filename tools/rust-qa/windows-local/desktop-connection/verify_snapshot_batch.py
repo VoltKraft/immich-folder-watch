@@ -1,0 +1,189 @@
+"""Replay a completed cold Windows batch from its retained ZIPs and host receipts."""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import zipfile
+
+import install
+import snapshot_batch as batch
+
+
+digest = install.bootstrap.digest
+GIB = install.GIB
+PREFIX = 'immich-folder-watch-windows-x64/'
+WORKER = 'immich-folder-watch-worker.exe'
+
+
+def read(path):
+    return json.loads(path.read_bytes())
+
+
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def package(path, receipt):
+    """Bind the Windows revision and each staged file to both original assembly hashes."""
+    data = read(receipt)
+    pin = batch.package_pin(path, receipt)
+    require(re.fullmatch('[a-f0-9]{40}', pin['revision']), 'Invalid package revision.')
+    entries = data['entries']
+    with zipfile.ZipFile(path) as archive:
+        names = [entry.filename for entry in archive.infolist() if not entry.is_dir()]
+        expected = [PREFIX + name for name in (*entries, 'SHA256SUMS')]
+        require(sorted(names) == sorted(expected), 'Unexpected package inventory.')
+        sums = archive.read(PREFIX + 'SHA256SUMS').decode('utf-8').splitlines()
+        require(sorted(sums) == sorted(h+'  '+n for n, h in entries.items()), 'Invalid package checksum list.')
+        for name, checksum in entries.items():
+            with archive.open(PREFIX + name) as member:
+                require(hashlib.file_digest(member, 'sha256').hexdigest() == checksum, 'Package member changed.')
+        require(archive.read(PREFIX+'REVISION.txt').decode('ascii').strip() == pin['revision'],
+                'Package revision differs from the receipt.')
+    return pin, entries
+
+
+def control(inputs, controls, pin):
+    trial = inputs['trial']
+    required = batch.CONTROLS.get(trial)
+    keys = {k for k in inputs if k.endswith('Control')}
+    if not required:
+        require(not keys, 'Unexpected comparison input.')
+        return None
+    argument, selection = required
+    key = 'logTargetControl' if trial == 'log-target' else 'membershipControl'
+    folder = 'log-target-control' if trial == 'log-target' else 'membership-control'
+    require(keys == {key}, 'Missing or unexpected comparison worker.')
+    previous, hashes = package(*batch.options(trial, controls)[argument])
+    require(previous['revision'] == install.CONTROL_REVISIONS[selection] != pin['revision']
+            and previous['packageSha256'] == install.CONTROL_PACKAGES[selection] != pin['packageSha256'],
+            'Wrong earlier Windows package.')
+    for member in (WORKER, 'REVISION.txt'):
+        require(inputs['files'][folder+'/'+member] == hashes[member], 'Different staged control.')
+    recorded = inputs[key].copy()
+    if key == 'membershipControl':
+        require(re.fullmatch('[a-f0-9]{32}', recorded.pop('nonce')), 'Invalid membership nonce.')
+    require(recorded == dict(previous, workerSha256=hashes[WORKER]), 'Control differs from its original.')
+    return previous['revision']
+
+
+def boot(folder, trial, pin, ram):
+    inputs = read(folder/'inputs.json')
+    stats = read(folder/'installation.json')
+    require(inputs['trial'] == stats['trial'] == trial and all(inputs[k] == v for k, v in pin.items())
+            and inputs['isoSha256'] == install.bootstrap.ISO_SHA, 'Different package, trial or setup media.')
+    require(stats['completed'] is True and stats['scratchRemoved'] is True and 'error' not in stats
+            and stats['storage'] == 'encrypted-local' and stats['network'] == 'none'
+            and stats['logicalDiskGiB'] == 42 and stats['compact'] is False
+            and stats['imageIndex'] == 2 and stats['ramMiB'] == ram and stats['vcpus'] == 2
+            and stats['qemuMemory'] == {'base-memory': ram*install.MIB, 'plugged-memory': 0},
+            'Unexpected guest, RAM or scratch receipt.')
+    disk = stats['encryptedDisk']
+    require(disk['removed'] is True and disk['keyDestroyed'] is True
+            and re.fullmatch(r'/proc/[1-9][0-9]*/fd/[0-9]+', disk['image'])
+            and disk['filesystem'] in ('btrfs', 'xfs', 'ext2/ext3')
+            and disk['keyStorage'] == 'sealed anonymous memfd' and disk['encryption'] == 'luks'
+            and disk['format'] == 'qcow2' and disk['virtualBytes'] == 42*GIB
+            and disk['reserveBytes'] == 8*GIB and disk['maxFileBytes'] == stats['diskFileLimit'] == 43*GIB,
+            'Missing encrypted disk or key cleanup.')
+    file_limit = disk['maxFileBytes'] - 64*install.MIB
+    require(stats['reserveWatcherExit'] == 0 and not (folder/'resource-watcher-stop.json').exists()
+            and stats['minDiskFree'] >= disk['reserveBytes'] and stats['minHostAvailable'] >= 4.65*GIB
+            and stats['maxDiskFileLength'] <= file_limit and 'resourceAtStop' not in stats
+            and stats['minTmpfsFree'] >= 3.35*GIB, 'Guest reached the host reserve.')
+    samples = (folder/'resources.jsonl').read_text().splitlines()
+    require(samples, 'Missing host resource samples.')
+    for sample in map(json.loads, samples):
+        require(sample['freeDiskBytes'] >= stats['minDiskFree'] and 0 < sample['fileLength'] <= stats['maxDiskFileLength']
+                and sample['availableHost'] >= stats['minHostAvailable'] and sample['freeTmpfs'] >= stats['minTmpfsFree'],
+                'Invalid host resource sample.')
+    events = install.shutdown_events(folder/'qmp.jsonl')
+    require(events == stats['shutdownEvents'] == [dict(guest=True, reason='guest-shutdown')]
+            and stats['helperExit'] == dict(code=os.CLD_EXITED, status=0), 'Unexpected Windows shutdown.')
+    return inputs, stats
+
+
+def disk_state(state):
+    require(state['healthy'] is True and state['backing'] is False
+            and state['inode'] > 0 and 0 < state['bytes'] <= 43*GIB
+            and all(re.fullmatch('[a-f0-9]{64}', state[key]) for key in ('firmwareSha256', 'encryptedSha256')),
+            'Unverified or backed snapshot disk.')
+
+
+def verify(path, receipt, output, trials, *, ram=3072, controls=install.REPO/'artifacts/rust/prototype'):
+    """Return a short replay receipt. No guest launch, media creation or file changes."""
+    require(__debug__, 'Run without Python optimization so all observer assertions execute.')
+    require(trials and len(set(trials)) == len(trials) and set(trials) <= set(batch.TRIALS),
+            'Expected distinct supported desktop trials.')
+    pin, hashes = package(path, receipt)
+    base, stats = boot(output, 'snapshot-base', pin, ram)
+    require(stats['trials'] == stats['passed'] == list(trials) and stats['snapshotRequested'] is True
+            and stats['seedEjected'] is True and stats['lastPhase'] == 'PROVISION'
+            and 'desktop' not in stats and 'uiResultAccepted' not in stats,
+            'Unexpected pre-login state or incomplete batch.')
+    events = map(json.loads, (output/'qmp.jsonl').read_text().splitlines())
+    require(any(e['event'] == 'DEVICE_TRAY_MOVED' and e['data'].get('id') == 'seed-disc'
+                and e['data']['tray-open'] is True for e in events), 'Setup disc ejection was not observed.')
+    require(base['files']['python.zip'] == install.bootstrap.PYTHON_SHA, 'Different embedded runtime.')
+    snapshot = stats['snapshot']
+    require(snapshot['verifiedAfterBatch'] is True and snapshot['storageCounters'], 'Unverified batch baseline.')
+    for counters in snapshot['storageCounters'].values():
+        require({'write_errs', 'read_errs', 'flush_errs', 'corruption_errs', 'generation_errs'} <= counters.keys()
+                and counters['corruption_errs'] >= 0
+                and all(v == 0 for k, v in counters.items() if k != 'corruption_errs'),
+                'Unexpected storage error counters.')
+    original = snapshot['original']
+    disk_state(original)
+    require(original['bytes'] == stats['encryptedDisk']['lastSample']['fileLength'], 'Different base length.')
+    disks = {original['encryptedSha256']}
+    scratch = {stats['scratch']}
+    jobs = {}
+    for trial in trials:
+        folder = output/trial
+        inputs, child = boot(folder, trial, pin, ram)
+        require(inputs['pythonSha256'] == install.bootstrap.PYTHON_SHA
+                and re.fullmatch('[a-f0-9]{64}', inputs['observerDiscSha256'])
+                and all(inputs['files']['app/'+k] == hashes[k] for k in install.PACKAGE_FILES),
+                'Different staged desktop or worker.')
+        previous = control(inputs, controls, pin)
+        clone = child['encryptedDisk']['snapshot']
+        state = clone['child']
+        disk_state(state)
+        require(clone['source'] == original and clone['compared'] is True
+                and state['firmwareSha256'] == original['firmwareSha256']
+                and state['inode'] != original['inode'] and state['encryptedSha256'] not in disks
+                and child['encryptedDisk']['image'] != stats['encryptedDisk']['image']
+                and child['scratch'] not in scratch, 'Changed source or reused snapshot.')
+        disks.add(state['encryptedSha256'])
+        scratch.add(child['scratch'])
+        ready = read(folder/'desktop-ready.json')
+        require(ready['scratch'] == child['scratch'] and ready['desktop'] == child['desktop']
+                and child['lastPhase'] == 'READY' and child['shutdownAcknowledged'] is True
+                and child['uiResultAccepted'] is True, 'Desktop was not confirmed.')
+        raw = folder/'native-com1-result.json'
+        result = read(raw)
+        require(digest(raw) == child['nativeDesktopSha256'] and result == read(folder/'result.json')
+                and result.get('packageSha256', pin['packageSha256']) == pin['packageSha256'],
+                'Native COM1 result differs from the recorded desktop result.')
+        install.require_combined_checks(inputs, child)
+        install.validate_result(inputs, child['desktop'], result)
+        jobs[trial] = dict(nativeSha256=child['nativeDesktopSha256'], inputsSha256=digest(folder/'inputs.json'),
+                           installationSha256=digest(folder/'installation.json'), controlRevision=previous,
+                           retries=len(child.get('retryInputs', {})))
+    return dict(pin, ramMiB=ram, receiptSha256=digest(receipt), baseSha256=digest(output/'installation.json'),
+                baseInputsSha256=digest(output/'inputs.json'), passed=list(trials), observations=jobs)
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    for name in ('package', 'receipt', 'output'):
+        parser.add_argument(name, type=Path)
+    parser.add_argument('trials', nargs='+', choices=batch.TRIALS)
+    parser.add_argument('--ram', type=int, choices=(2048, 3072, 4096), default=3072)
+    parser.add_argument('--controls', type=Path, default=install.REPO/'artifacts/rust/prototype')
+    args = parser.parse_args()
+    print(json.dumps(verify(args.package, args.receipt, args.output, args.trials,
+                            ram=args.ram, controls=args.controls), separators=(',', ':')))

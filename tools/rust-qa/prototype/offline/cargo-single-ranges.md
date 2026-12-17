@@ -97,3 +97,25 @@ Record the candidate worksheet and report digests separately. Expect the
 same grouped counts and target rows if inputs are unchanged. Compare
 `sources`, `comparisons` and both `lockfiles` with the control. Revision,
 archive receipts and package digests belong to the new run.
+
+## Compare the other 177 keys at bc7b7918
+
+Use the [remaining tree comparison](cargo_remaining_trees.py) with the
+original candidate archives and worksheet. It checks the complement of
+the five earlier groups, including the five keys with only protocol grants.
+It binds target rows and compiler roles to the two Cargo lockfiles.
+
+```sh
+qa=tools/rust-qa/prototype/offline
+revision=bc7b7918849bf5d16f182fd3b583315599b774b5
+area=artifacts/rust/prototype/$revision/local-1216
+python3 -IB -m unittest discover -s "$qa" -p 'test_cargo*.py'
+python3 -IB "$qa/cargo_remaining_trees.py" "$area/verified.json" \
+  "$area/checks/offline-inventory-01/notice-files-01.json"
+```
+
+Expect 172 unchanged compiler trees with 13,227 files. For
+`accesskit_unix` and `hyper-util` the comparison checks the original
+patch inputs. It records `egui`, `epaint` and `unicode-bidi` as reconstructed
+trees. Verify those five transformations separately. The source checks
+leave the license conclusions open.

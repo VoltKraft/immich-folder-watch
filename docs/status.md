@@ -31,6 +31,9 @@ and [Windows observer tests](#windows-return-and-album-observers-for-bc7b7918) p
 [NTFS album recovery and Job Notebook](#ntfs-album-recovery-and-job-notebook-at-bc7b7918)
 passed. RI-AC07 passed on both x64 platforms. The [paired Windows and
 GNOME exchange](#paired-windows-and-gnome-exchange-at-bc7b7918)
+passed. The [16 additional GNOME cases](#gnome-mirrors-and-grants-at-bc7b7918),
+[installer companion and starter](#installer-companion-and-portable-starter-at-bc7b7918)
+and [remaining Cargo archive comparisons](#remaining-cargo-trees-at-bc7b7918)
 passed. Both x64 reviews, CodeQL and license conclusions remain open.
 
 The [four packages at `586c6c36`](#windows-retained-activation-packages-at-586c6c36)
@@ -20283,6 +20286,102 @@ The temporary DLLs, object and import library were removed.
 `checks/msi-guard-link-01/replay.log` has SHA-256
 `a55dd666a3c7c9eb72dc0d584250c9315599f2fa140bf42a57495b7233b7ee2c`.
 Both installed upgrades to 0.2.2335 remain open.
+
+### Installer companion and portable starter at bc7b7918
+
+On December 17 all 17 [installer inventory tests](../tools/rust-qa/prototype/msi/inventory.md)
+passed. The verifier refused a later checkout. Restoring the original
+`project.pack` with its 2,335 first-parent commits reproduced the entire
+x64 `companion.zip` byte for byte, SHA-256
+`e920841db03d306e82e643709e6bbcf283c50cc5612248e0b85cdff6576ec26a`.
+The [PowerShell checklist](rust/candidate-checks.md#verify-the-windows-installation)
+accepted twelve files matching the MSI cabinet and refused a changed
+event library in a disposable Linux fixture. Installed checks remain separate.
+
+The [portable starter](../tools/rust-qa/prototype/build_windows_launcher.py)
+was rebuilt on Linux with Rust 1.100.0 for the Windows x64 target. All
+three SDK libraries matched the original compiler record. The resulting
+5,632 bytes and import list matched the executable in the original ZIP.
+The [Fiat comparison](../tools/rust-qa/prototype/offline/fiat_sources.py)
+passed twelve tests and matched both Linux x64 routines against the hosted
+link archive and original source inputs. Their text lengths were 691 and
+504 bytes. These comparisons leave the 271 Cargo conclusions open.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `msi-companion-02/replay.log` | `c6b8e5ba7c219fdf6fb9606ac7ffe447e997f038789857089b3641de1b4d537a` |
+| `msi-companion-02/checklist.log` | `d5b4e756732344f99632d1fc904fa056836599c86cd7bfcb9c4173cc57ca43cd` |
+| `launcher-link-01/verified.json` | `00cddbf1fefb3023eea02bcf70ad5b6632f102b67b7312f5ccf07c12254e7c15` |
+| `fiat-binding-01/verified.json` | `ab7b45aa061620cb69a8efe61ebcfff25a832f832602bd371526b003a5e1aaa1` |
+
+### GNOME mirrors and grants at bc7b7918
+
+On December 17 the original Linux x64 package passed 14 additional
+GNOME 51.2 Wayland cases and two isolated Documents portal comparisons.
+The first attempt at interrupted membership removal ended during server
+startup with exit 143. Its containers, volumes, network and temporary
+profile were removed. The fresh trial passed. All eleven successful
+Immich 3.4.2 projects were also removed and checked by project label.
+
+The suggested, cleared and manually chosen albums survived restart.
+The Linux backslash, 513-directory mirror, separator and activity cases
+retained five, four, five and four mappings respectively with no repeated
+transfers. The reserved-name case recovered three rows. Selecting another
+album produced no assignments or uploads. Both removal trials recovered
+the original without adding it back to the previous album.
+
+After a rejected mapping the prior row and account time were unchanged.
+The retried upload returned the same asset as a duplicate. Both originals
+survived restart. The cleanup retry used the existing asset and the next
+scan showed no failures. All three permission trials kept the saved
+configuration and watcher when a required permission was missing.
+
+With the system Documents provider, the grant refused locking with
+errno 38. Both Watch and Scan reported the file error. The user had to
+choose the original directory before upload. The
+[qualified provider](rust/rw02-portal-upstream.md) uploaded through the
+grant. Both showed the host path after restart and uploaded identical
+originals. The system provider limitation remains.
+
+| File in `checks/gnome-mirrors-01/` | SHA-256 |
+| --- | --- |
+| `replay.sha256` (48 files) | `f24ed82a17b006ca15c0c71489ad4ddb3e933cfa01332be2ec79db5d52ec65a3` |
+| `gnome-grant-stock-01/result.json` | `c9957cbe7a8e440a8bc7fb3b1ea0dbe5769fee82b62f9a9377dc3f53d0333f43` |
+| `gnome-grant-patched-01/result.json` | `df3c54a7d057f35b973c3c23386c7d83d2104590cfb0992519bcc380f423759e` |
+
+### Remaining Cargo trees at bc7b7918
+
+Two [source comparisons](../tools/rust-qa/prototype/offline/cargo-single-ranges.md#compare-the-other-177-keys-at-bc7b7918)
+produced the same report. All 62 Cargo tests passed. The 177 keys
+outside the earlier five groups covered 180 manifest variants and 604
+target rows. We verified 196 registry checksums by program and four
+local lock entries without checksums. Of the 177 archives, 172 matched
+the unchanged compiler trees across 13,227 files. The two patched trees
+and three reconstructed GUI trees are separate. No aggregate license
+conclusion changed. SHA-256 for `checks/remaining-cargo-trees-01/verified.json`
+is `76b92d8c4f81de7a116c7c7823fbf4196c219d1f380744af5cbb477210e575b3`.
+
+### Windows snapshot and upgrade preparations at af4fe24f
+
+The [batch replay](../tools/rust-qa/windows-local/desktop-connection/README.md#offline-desktop-tests-from-one-cold-snapshot)
+checks each stored COM1 result against its original package, controls,
+guest configuration, resource samples, QMP shutdown and cleanup.
+The host suite passed 230 tests with two native disk tests run separately.
+The first installation ended with exit 143 before the snapshot. No guest
+remained. The guest slot was free and the temporary setup files and
+empty encrypted disk directory were removed. The new batch started
+under a transient user service. Native results remain pending.
+
+Both [MSI upgrade pairs](rust/candidate-checks.md#repeat-the-private-msi-upgrade)
+passed preflight with seven stages each. Their installed results remain
+open. At `af4fe24f` [CI](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49958322881)
+passed and [Rust foundation CodeQL](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49958322947)
+failed.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `snapshot-preflight-03/desktop-suite-01.log` | `5cf04ab9829aeeccfb2331869b0105e897581c95456ca2fe331c6a6150970766` |
+| `msi-upgrade-inputs-01/verified.json` | `1a6be6beb7231f6d16fdba51cc006c909660d0db63723679246feb35fe0707a1` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

@@ -29,6 +29,9 @@ and [Windows observer tests](../status.md#windows-return-and-album-observers-for
 [NTFS album recovery and Job Notebook](../status.md#ntfs-album-recovery-and-job-notebook-at-bc7b7918)
 passed. RI-AC07 passed on both x64 platforms. The [paired Windows and
 GNOME exchange](../status.md#paired-windows-and-gnome-exchange-at-bc7b7918)
+passed. The [16 additional GNOME cases](../status.md#gnome-mirrors-and-grants-at-bc7b7918),
+[installer companion and starter](../status.md#installer-companion-and-portable-starter-at-bc7b7918)
+and [remaining Cargo archive comparisons](../status.md#remaining-cargo-trees-at-bc7b7918)
 passed. Both x64 reviews, CodeQL and license conclusions remain open.
 
 The [four packages at `586c6c36`](../status.md#windows-retained-activation-packages-at-586c6c36)
@@ -673,6 +676,14 @@ database contents and raw desktop recordings out of issue reports.
 
 ## Windows x64
 
+For [`bc7b7918`](candidate-artifacts.md#windows-hidden-editor-at-bc7b7918)
+use the verified ZIP and double-build receipt with the
+[offline desktop batch](../../tools/rust-qa/windows-local/desktop-connection/README.md#offline-desktop-tests-from-one-cold-snapshot).
+Keep the [paired exchange](../status.md#paired-windows-and-gnome-exchange-at-bc7b7918)
+and both [installed upgrades](#repeat-the-private-msi-upgrade) on separate
+fresh systems. The installed x64 ProductCode is
+`{45F87F4C-C3F7-57F7-9932-0888A23BA479}` for version 0.2.2335.
+
 For `1782c07f` use the [Windows workspace](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49165585455/artifacts/16698745279)
 with SHA-256 `02cfb97ac1b99fb6bc0501c39a967532c05594807d79e7c8042e8ea51030ed4d`.
 Repeat both [large imports](../../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md#restart-after-importing-a-large-database)
@@ -758,7 +769,10 @@ For the earlier replacement comparison use 0.2.1877 as the predecessor and 0.2.1
 as the successor. Run the separate 0.1.4 to 0.2.1895 comparison on a new
 disk. In both cases use the successor's own ZIP and receipt. The x64
 0.2.1895 ProductCode is `{7E3733A2-435D-59E3-AEDD-880CADCAD340}`.
-The PowerShell example below is pinned to the original 0.2.1877 check.
+For the original 0.2.1877 check, use revision
+`182d21a443d1ee9abe0ae5043bfc22d1c87e9c1d` and ProductCode
+`{2DFF1320-AE0D-5E5D-AA59-61CC789818F2}`. The PowerShell example
+below checks 0.2.2335.
 
 Use the [Server 2025 Desktop Experience VM guide](../../tools/rust-qa/windows-local/README.md)
 and a healthy backing on reliable storage. Exclude both backing chains
@@ -817,11 +831,14 @@ Keep MSI administration in the disposable VM.
 ### Repeat the private MSI upgrade
 
 Run this additional check on a fresh VM. Keep the 0.1.4 compatibility
-trial above separate. Extract the [0.2.2264 control](candidate-artifacts.md#flatpak-login-and-notifications-at-37a79e77)
-and [0.2.2269 candidate](candidate-artifacts.md#additional-source-credits-at-2d37d918)
+trial above separate. Extract the [0.2.2326 control](candidate-artifacts.md#windows-retained-activation-at-586c6c36)
+and [0.2.2335 candidate](candidate-artifacts.md#windows-hidden-editor-at-bc7b7918)
 into separate directories. Verify both archive and package digests.
-Set `old` and `new` to those directories. Use the 0.2.2269 portable
-ZIP and `windows-package.json` as in step 2. The earlier 0.2.1870 to
+Set `old` and `new` to those directories. Use the 0.2.2335 portable
+ZIP and `windows-package.json` for both runs. The previous
+[0.2.2264](candidate-artifacts.md#flatpak-login-and-notifications-at-37a79e77)
+to [0.2.2269](candidate-artifacts.md#additional-source-credits-at-2d37d918)
+comparison uses its own successor ZIP and receipt. The earlier 0.2.1870 to
 0.2.1877 comparison belongs to the [cloud controls](candidate-artifacts.md#private-cloud-test-copies).
 
 Follow the [VM observer procedure](../../tools/rust-qa/windows-local/desktop-connection/README.md#test-the-two-private-x64-candidate-installers)
@@ -855,9 +872,9 @@ their respective historical packages.
 ```powershell
 $ErrorActionPreference = 'Stop'
 $record = Get-Content -LiteralPath .\build.json -Raw | ConvertFrom-Json
-if ($record.revision -ne '182d21a443d1ee9abe0ae5043bfc22d1c87e9c1d' -or
-    $record.productCode -ne '{2DFF1320-AE0D-5E5D-AA59-61CC789818F2}' -or
-    $record.version -ne '0.2.1877' -or $record.architecture -ne 'x64') {
+if ($record.revision -ne 'bc7b7918849bf5d16f182fd3b583315599b774b5' -or
+    $record.productCode -ne '{45F87F4C-C3F7-57F7-9932-0888A23BA479}' -or
+    $record.version -ne '0.2.2335' -or $record.architecture -ne 'x64') {
     throw 'Unexpected installer receipt'
 }
 $installed = Join-Path $env:ProgramFiles 'Immich Folder Watch Rust Prototype'

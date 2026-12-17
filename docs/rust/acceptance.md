@@ -59,6 +59,9 @@ and [Windows observer tests](../status.md#windows-return-and-album-observers-for
 [NTFS album recovery and Job Notebook](../status.md#ntfs-album-recovery-and-job-notebook-at-bc7b7918)
 passed. RI-AC07 passed on both x64 platforms. The [paired Windows and
 GNOME exchange](../status.md#paired-windows-and-gnome-exchange-at-bc7b7918)
+passed. The [16 additional GNOME cases](../status.md#gnome-mirrors-and-grants-at-bc7b7918),
+[installer companion and starter](../status.md#installer-companion-and-portable-starter-at-bc7b7918)
+and [remaining Cargo archive comparisons](../status.md#remaining-cargo-trees-at-bc7b7918)
 passed. Both x64 reviews, CodeQL and license conclusions remain open.
 
 The [four packages at `586c6c36`](../status.md#windows-retained-activation-packages-at-586c6c36)

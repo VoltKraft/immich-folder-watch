@@ -111,6 +111,19 @@ Both encrypted images and their keys expire within this run. Keep the
 original ZIPs and receipts for the three historical worker controls in
 `artifacts/rust/prototype` or specify their common root with `--controls`.
 
+After the final shutdown, replay the batch in the original trial order.
+The [verifier](verify_snapshot_batch.py) reads the original packages,
+snapshot and host resource records, QMP logs and native COM1 results.
+It checks each result again with the trial's own observer. Save the JSON
+output only after a successful exit.
+
+```sh
+python3 -B tools/rust-qa/windows-local/desktop-connection/verify_snapshot_batch.py \
+  "$windows_package" "$windows_receipt" "$new_evidence" \
+  offline-membership membership-interruption connection-history connection-details \
+  cleanup-permissions tray-restart log-target screen-reader --ram 3072
+```
+
 Use separate installations for changed provisioning, installed upgrades,
 RDP, network peers and power cuts. Never import an archived VM disk.
 For a small clone and interruption test without Windows, set
@@ -1198,7 +1211,7 @@ IDs and the account time survive the final repair and uninstall.
 ### Test the two private x64 candidate installers
 
 Use the [candidate checklist](../../../../docs/rust/candidate-checks.md#repeat-the-private-msi-upgrade)
-to obtain the original 0.2.1870 and 0.2.1877 installers and receipts.
+to obtain the 0.2.2326 and 0.2.2335 installers and receipts.
 This trial reuses the event-message checks above. The guest uses the
 exact two prebuilt MSIs. It needs the pinned VC++ runtime installer
 and no WiX packages. The host checks both MSIs and both receipts before
@@ -1238,7 +1251,7 @@ and both cabinets. For guarded updates retain both `blocked.log` and
 
 For the separate standalone upgrade use the [archived 0.1.4 MSI and
 receipt](../../../../docs/status.md#private-windows-x64-installer) in the
-two predecessor positions. Keep the same 0.2.1877 successor, portable
+two predecessor positions. Keep the same 0.2.2335 successor, portable
 package and runtime, and start with a fresh installation. The old
 receipt predates the target field. Both predecessor files must match
 their specific pair of pinned hashes before staging or verification.
