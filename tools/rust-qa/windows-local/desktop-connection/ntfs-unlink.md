@@ -7,13 +7,26 @@ original Windows x64 double-build ZIP and JSON receipt. Download the
 compiler job on that same commit and record its Actions SHA-256. Keep
 the original artifact ZIP intact. Use a new evidence directory.
 
-From the repository root, run the following command on a host with
-enough healthy local storage for the encrypted disposable disk.
+For [`d0e8d92e`](../../../../docs/rust/candidate-artifacts.md#editor-disconnect-at-d0e8d92e)
+use the [x64 workspace archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50066321060/artifacts/17122733622)
+from the same revision. The control is the original `ebfbe9f5` worker.
+Set `windows_iso` and `python_zip` to the verified local inputs and
+`new_evidence` to a new private directory. Use 4096 MiB as in the
+`bc7b7918` comparison. From the repository root, run the following
+on a host with enough healthy local storage for the encrypted disposable disk.
 
 ```sh
+set -eu
+umask 077
+revision=d0e8d92e854256ad7416fcade700aa41049c9293
+inputs=artifacts/rust/prototype/$revision/local-1217
+windows_package="$inputs/windows-payload-x64/immich-folder-watch-windows-x64.zip"
+windows_receipt="$inputs/windows-payload-x64/windows-package.json"
+workspace_zip="$inputs/extra/rust-workspace-windows-x64-$revision.zip"
+actions_sha256=230589bacc57a2a7ff1b068d903395c9f6841f4731cfbc34ce3a6c245b10829c
 python3 -B tools/rust-qa/windows-local/desktop-connection/install.py \
   "$windows_iso" "$python_zip" "$windows_package" "$windows_receipt" "$new_evidence" \
-  --storage encrypted-local --trial ntfs-unlink \
+  --storage encrypted-local --guest-ram-mib 4096 --trial ntfs-unlink \
   --unlink-workspace "$workspace_zip" "$actions_sha256"
 ```
 
@@ -126,7 +139,8 @@ private directories for each case. Earlier receipts omit this group.
 
 ## First scan with an upload-only child
 
-For `9bd98eb0`, `3c272064`, `eb9e9adb`, `89770be3`, `586c6c36` and `bc7b7918` in `PEER_REVISIONS`, keep the earlier six imports and
+For packages in `PEER_REVISIONS`, including `bc7b7918` and `d0e8d92e`,
+keep the earlier six imports and
 run the [one-shot comparison](../../prototype/peer_tombstone.py) on the
 same guest. Set `IFW_NTFS_PEER_CONTROL` before the command above if the
 verified `ebfbe9f5` package directory is outside its original location.
@@ -441,6 +455,15 @@ and both the shutdown and failure lines in the private log. No registry
 may remain after the comparison. Earlier receipts omit this case.
 
 ## Review the guest result
+
+The `d0e8d92e` host preparation matched all 43 workspace executables
+to the compiler records. The three selected executables contained the
+19 requested test names. Both DVD readbacks matched all 47 files and
+`manifest.json` (SHA-256 `dcb3e3e8ffa092f0825cee09e0e83289ccd9119705354e4b772c0d6610f0f634`).
+Check that digest in `inputs.json` before comparing a run of this observer.
+Only the guest can confirm the 19 test results, both large database
+imports, six active history groups, eleven album history groups, the
+watched and periodic renames, 28 replacement cases and eight transfer groups.
 
 Keep `inputs.json`, `native-ntfs-unlink.json`, `result.json` and
 `installation.json` together. The raw report includes each Rust exit code

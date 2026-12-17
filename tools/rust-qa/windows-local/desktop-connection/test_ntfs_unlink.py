@@ -914,8 +914,13 @@ class Unlink(unittest.TestCase):
         self.assertIn('eb9e9adba31ff29759aae2d7de31d744235dcedb', trial.PEER_REVISIONS)
         self.assertIn('89770be31685d810e66b12843d9d9a5d41d1a5ae', trial.PEER_REVISIONS)
         self.assertIn('586c6c36fd6116e6927dae12b23f188ab5b7ae96', trial.PEER_REVISIONS)
-        revision = 'bc7b7918849bf5d16f182fd3b583315599b774b5'
+        self.assertIn('bc7b7918849bf5d16f182fd3b583315599b774b5', trial.PEER_REVISIONS)
+        revision = 'd0e8d92e854256ad7416fcade700aa41049c9293'
         self.assertIn(revision, trial.PEER_REVISIONS)
+        for group in (trial.ACTIVE_HISTORY_REVISIONS, trial.WAL_IMPORT_REVISIONS,
+                      trial.LARGE_IMPORT_REVISIONS, trial.SAVE_CHANGED_REVISIONS,
+                      trial.NTFS_RENAME_REVISIONS, trial.INDEXED_MOVE_REVISIONS):
+            self.assertIn(revision, group)
         self.assertLessEqual(trial.PEER_REVISIONS, trial.REPLACEMENT_REVISIONS)
         self.assertNotIn(trial.PEER_INPUTS['revision'], trial.PEER_REVISIONS)
         worker = '5'*64

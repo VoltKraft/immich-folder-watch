@@ -16,13 +16,27 @@ The [independent package and runtime review](#private-packages-and-runtime-at-d0
 
 [Cargo sources, notices and fonts](#cargo-trees-and-packaged-notices-at-d0e8d92e) passed the technical comparisons. The 271 Cargo licensing conclusions remain open.
 
-The [private Flatpak helper](#private-flatpak-helper-inputs-at-d0e8d92e) passed its offline checks. Installed handover is pending.
+The [private Flatpak helper](#private-flatpak-helper-inputs-at-d0e8d92e) passed its offline checks and both signed handovers.
 
 [Large Linux imports](#large-linux-imports-at-d0e8d92e) passed all eight report comparisons, including 20 interruptions.
 
 [Windows compiler and MSI media](#windows-installer-and-compiler-inputs-at-d0e8d92e) passed staging, including both upgrade paths. Guest builds and installation remain open.
 
 [All 761 Linux tests](#isolated-linux-x64-suites-at-d0e8d92e) passed on the candidate tree.
+
+[All 15 archived .NET profile imports](#archived-signed-profiles-at-d0e8d92e) passed on Linux x64.
+
+[Eleven Immich worker cases and both signed Flatpak returns](#signed-flatpak-returns-and-isolated-immich-at-d0e8d92e) passed on Linux x64.
+
+The [active Linux mirror](#active-linux-mirror-at-d0e8d92e) preserved 320,000 mappings through an upload, a download and restart.
+
+[Windows editor loss](#windows-editor-loss-and-ntfs-inputs-at-d0e8d92e) passed on the first cold snapshot. The large NTFS trial has passed staging.
+
+[All 106 packaged Linux worker checks](#linux-worker-comparisons-at-d0e8d92e) passed, including 22 longer comparisons.
+
+[The 45 portable GNOME checks](#gnome-folders-and-recovery-at-d0e8d92e) passed, including both SQLite interruptions.
+
+The [Windows x64 reference build](#windows-link-reference-at-d0e8d92e) now targets the candidate compiler records.
 
 [Loss of the editor during upload](#editor-disconnect-during-upload-at-bc7b7918) disqualified the earlier `bc7b7918` package.
 
@@ -21412,6 +21426,156 @@ require their own evidence.
 | `host-helper-01/immich-folder-watch-flatpak-upgrade` | `963ff5b8edcd8743b6a24833137b432474775b04ebace85462684cfbc46c0349` |
 | `replay-tests-01/workflows.log` | `55ff62f27e864060215c30aa9bc9d8f2725bd4fbe3f91e2da001618a387fcf7b` |
 | `replay-tests-01/successor.log` | `4c3b3b2f85f7f81206f2731efca1a5c61f58b2f6c54d820b4003b988757b84ec` |
+
+### Archived signed profiles at d0e8d92e
+
+The authenticated x64 worker processed five synthetic .NET 3.0.4
+snapshots with default, custom and manual selection. Repeating each
+import twice preserved configuration, row IDs, timestamps and all
+four tables. The observer rejected three incomplete WAL sets.
+The archived control had SHA-256
+`70b356db2a759309b4c2a3bbc5a1d540fd439e0cdfee7515c9342d8d3c1ace0b`.
+All results except the worker digest matched the previous `bc7b7918`
+run. The signed archive is shared with that run. This comparison
+used the worker only. Installed desktop returns are separate.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `signed-archive-01/evidence.sha256` | `94668f8c43639a0d52c9bcbb980a64b404fe4f659a8be5cf84aa783e995872ef` |
+| `signed-archive-01/result.json` | `5330af636c555bc9cc3127e75fb83fed88702689bd0e8de6b1cd08d0c8cb1040` |
+| `signed-archive-01/verification.json` | `4e8e20e2986c40e999254e7bfa58da911c30e1ce4b0d8e7dc3f7c0f6aa722926` |
+
+### Signed Flatpak returns and isolated Immich at d0e8d92e
+
+The packaged worker passed eleven separate Immich 3.4.2 cases with
+synthetic media. They covered recovery after server acceptance, a
+missing album, duplicate titles and filenames, large album removal,
+disk reserve, mixed modes, overlapping uploads, folder removal and
+Unicode filters. The observer checked the download bytes, denied
+originals and recoverable trash. All outcomes matched `bc7b7918`.
+A second check found no containers, volumes or networks with any
+of the eleven private project labels.
+
+In isolated X11 sessions the signed 3.0.4 installation switched directly
+to the candidate and then returned to 3.0.4 with three recorded uploads.
+A second installation switched to `bc7b7918`, recovered from interruption
+of the update to `d0e8d92e` and returned with four uploads. Both runs
+preserved the previous mappings and IDs. Each refused seven invalid
+origin cases and restoration while the watcher was active. Six signed
+desktop sessions per run and six Rust sessions in total completed.
+The separate helper came from `42237aae`. Only the private test origin
+signed the Rust packages.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `real-worker-all-01.sha256` | `6fa89409bac30040f42805cb7a6b3c062af597cb7dd030159b1f3ad9694738b8` |
+| `real-worker-01/verification.json` | `deaa2fa3392c45c330edac191ee784be7ce311dc3660527d23710bca30729870` |
+| `real-worker-01/postflight.json` | `300e5e70ec7065c8515a5cc267cd2e6f12eeaa792f903d19065e4a9575fbc6b4` |
+| `signed-worker-checks-01/summary.json` | `7270436ff74a174dd0d0f4cd40098da4589611c1fd2979f88f43d64942e0c37a` |
+| `signed-worker-checks-01/evidence.sha256` | `f3e921d93e26e159333da9ba5a1501b1c0385bece29886a4231e44b31efaff5a` |
+| `signed-direct-01/result.json` | `15f92de6ca4e0352d0c03087709a7c6b8b35f9c878fd4ff3ef45f23a779588a3` |
+| `signed-second-01/result.json` | `faaa3f8f548f8e453065b605dca541395780230f24d2236e37d14d60dabd1833` |
+
+### Active Linux mirror at d0e8d92e
+
+The active account and folder retained 320,000 excluded PNG mappings
+with 133,120,000 bytes of history text in a 259,747,840-byte database.
+One new synthetic JPEG uploaded, another downloaded and both remained
+unchanged after restart. The selected IDs, bytes and scan outcomes
+matched `bc7b7918`. Peak use including the private tmpfs was 1,327,153,152
+bytes with no memory limit events. This case is independent of the
+[retired-account import](#large-linux-imports-at-d0e8d92e).
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `large-active-01/evidence.sha256` | `49fbfbc6f420f49a5f8d3b47f2fa33358ec6e089f9dd1696042b6a1450feca2d` |
+| `large-active-01/report.json` | `2c3bb87877c4472068a4d7e66bf7f0ceb1fdc1a856f55d5f6f24ffb0f76195ca` |
+| `large-active-01/verification.json` | `c191d3f3b51d507b194ea61717c29babc5bd687cd2e4c37e26fe9bcb09cfee56` |
+
+### Windows editor loss and NTFS inputs at d0e8d92e
+
+The first Windows x64 restore used an encrypted, independently checked
+copy of a stopped guest with no backing file. [All four interruptions](../tools/rust-qa/windows-local/desktop-connection/pipe_loss.py)
+ran under the ordinary standard account on the active Explorer desktop.
+Each closed input during the held upload. The controls also covered
+lost output, a blocked activity log and loss of all three pipes.
+Each worker exited with code zero after posting only `held.png`.
+The next start added `late.png` exactly once. The second restart kept
+both row IDs, both asset IDs and the clock with no further request.
+The guest removed the profiles and shut down. The host removed the clone.
+
+The separate [NTFS import and replacement trial](../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md#review-the-guest-result)
+passed 28 host tests and two DVD readbacks. All 47 files and the
+manifest matched. The 19 selected Rust tests, large histories and
+replacement cases still require execution on Windows.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-snapshot-01/pipe-loss/native-com1-result.json` | `4d27b64b1e3ff22459471262b6ae7f078837b1b494271524643fdaccac2b90b8` |
+| `win-snapshot-01/pipe-loss/installation.json` | `0fc1cdbd0935a2946644d6bf57053a9087c6fe2f647868d7b1ffd9b75bb98278` |
+| `ntfs-prep-01/evidence.sha256` | `56b6e98cb920ccd96bd221a7afb811af79720018b19f9554ac2b64048f8b5b58` |
+| `ntfs-prep-01/preparation.json` | `0cb9ec6256304ce48eef319759d51a1b33ba1a336e974a15bebaf39b526ee327` |
+
+### Linux worker comparisons at d0e8d92e
+
+The packaged x64 worker finished the 106 cases from `bc7b7918`
+with matching arguments. The set comprises 46 comparisons, 14 large
+cases, 11 watch cases, 22 longer checks, four imported deletion marks
+and nine checks with a separate UID. All 22 longer observations agreed
+with the prior evidence, including the HTTP request sequences.
+
+The signed .NET control timed out twice on overlapping sources and once
+on duplicate names. Two external runners stopped without results during
+an album rename and a queue comparison. The five repeats passed unchanged.
+The timing comparisons used the original memory reserve. The final 21
+functional cases required 8.5 GiB available to start. The two temporary
+sets of 1,127 files were removed before rechecking the 106 receipts.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `worker-watch-01/all-worker-106.sha256` | `dd692b40e3734c4dafb701404214b8268dbe7642a6bdd518f4d1d1c73994824c` |
+| `worker-long-01/comparison.json` | `d24621c7abf11abf5a56e892df0506cbe83a9c06e8a245a8233ad73796a344ae` |
+
+### GNOME folders and recovery at d0e8d92e
+
+The portable Linux x64 package passed 45 GNOME observations. This set
+includes the ordinary activation and album failure cases already recorded
+above. The editor reopened both interrupted databases with the original
+mappings. In the hot journal case passive inspection deferred recovery.
+Both large upload modes retained one asset. The filtered mirror preserved
+two mappings alongside 100,000 excluded files. The HTTPS trial read back
+all 6,078,464 video bytes twice with the original digest and no repeated
+transfer. The host trust bundle was unchanged.
+
+Seven attempts in a transient service stopped before product activation
+when D-Bus could not start the accessibility bus. A separate bus probe
+reproduced the denial. The same seven cases passed in a user scope.
+All 13 private Immich projects logged removal. A separate check found
+no containers, networks or volumes with their project labels.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `gnome-45-01/gnome-45.sha256` | `3c32e60ea28df5c549a5436ef480f6171a4f41bf044c380c97b4f10bab95b7bb` |
+| `gnome-45-01/summary.json` | `6379aa9fb60357396f1a937dd011ac022189d1f33747d96431d553e5fb053618` |
+| `gnome-45-01/cleanup.json` | `87b301562f1539b75551442c059bf746c48773e975fb152da70ac28c5bb002f0` |
+
+### Windows link reference at d0e8d92e
+
+The [hosted compiler comparison](../.github/workflows/rust-windows-x64-reference-link.yaml)
+uses the two original executable hashes and both compiler receipts from
+[the Windows build](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50066321065).
+Both receipts matched the original ZIP byte for byte. The independent
+compiler run also compares their parsed contents to allow object key
+ordering in the build directives. The observer retains the earlier
+`589014bd` control. All nine reference tests and all 28 workflow tests
+passed with PowerShell available. Comparison with the offline Windows
+guest still requires its own link indexes.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `reference-link-01/inputs.json` | `df551c2722241492b54ac423049119e794cce95fb0f6915cd50cb72f2d0304a9` |
+| `reference-link-01/link.log` | `057cd61cfae775327951f9b4e7b195ed0819dfccc0d700e077fc0d0f0a1bdf00` |
+| `reference-link-01/test-pwsh.log` | `94514fc02efa7db222ef590617d8f26eea896e00ddee6e6f3963b1968b4adb45` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
