@@ -54,8 +54,10 @@ def control(inputs, controls, pin):
         require(not keys, 'Unexpected comparison input.')
         return None
     argument, selection = required
-    key = 'logTargetControl' if trial == 'log-target' else 'membershipControl'
-    folder = 'log-target-control' if trial == 'log-target' else 'membership-control'
+    key, folder = {
+        'log-target': ('logTargetControl', 'log-target-control'),
+        'offline-connection': ('connectionControl', 'connection-control'),
+    }.get(trial, ('membershipControl', 'membership-control'))
     require(keys == {key}, 'Missing or unexpected comparison worker.')
     previous, hashes = package(*batch.options(trial, controls)[argument])
     require(previous['revision'] == install.CONTROL_REVISIONS[selection] != pin['revision']
@@ -68,6 +70,73 @@ def control(inputs, controls, pin):
         require(re.fullmatch('[a-f0-9]{32}', recorded.pop('nonce')), 'Invalid membership nonce.')
     require(recorded == dict(previous, workerSha256=hashes[WORKER]), 'Control differs from its original.')
     return previous['revision']
+
+
+def extra_inventory(inputs, child, pin, hashes, ntfs_inputs):
+    """Rebuild the exact DVD file list for the offline language, folder and NTFS comparisons."""
+    trial = inputs['trial']
+    if trial != batch.ntfs.MODE:
+        require('ntfsInputs' not in inputs, 'Unexpected in-place comparison.')
+    if trial not in (*batch.PRESEAL, batch.ntfs.MODE):
+        return
+    expected = {'app/'+name: hashes[name] for name in install.PACKAGE_FILES}
+    qa = install.QA
+    if trial == batch.ntfs.MODE:
+        receipt, files = batch.ntfs_inventory(ntfs_inputs, pin, hashes)
+        require(inputs['ntfsInputs'] == receipt, 'Staged in-place receipt changed.')
+        expected.update(files)
+        expected['kit/candidate.zip'] = pin['packageSha256']
+        expected['upload_new_in_place.py'] = digest(install.HERE/'upload_new_in_place.py')
+        for name in ('shipping-handover/windows/upload_new_ntfs.py', 'shipping-handover/windows/upload_order.py',
+                     'shipping-handover/windows/remote_time.py', 'windows_editor.py', 'windows_guest.py',
+                     'upload_queue_order.py', 'upload_new_replacement.py', 'overlapping_uploads.py',
+                     'dotnet/OverlapReference.cs'):
+            expected['kit/'+Path(name).name] = digest(qa/name)
+        observer = {}
+    else:
+        observer = {}
+        if trial == 'offline-connection':
+            # control() already checked both hashes against the archived ZIP.
+            for name in (WORKER, 'REVISION.txt'):
+                key = 'connection-control/'+name
+                expected[key] = inputs['files'][key]
+            for name in ('offline_connection_ui.py', 'offline_connection_ui.ps1'):
+                observer[name] = digest(install.HERE/name)
+            scripts = ('worker_flow.py', 'windows_editor.py', 'upload_new_stop.py', 'offline_connection_check.py',
+                       'shipping-handover/windows/launch_controls.ps1')
+        else:
+            for name in ('config/defaults.written.yaml', 'sqlite/insensitive.sql'):
+                observer['language-fixtures/'+name] = digest(install.REPO/'rust/tests/fixtures/legacy/windows'/name)
+            scripts = ('windows_editor.py', 'windows_tray.py', 'worker_flow.py', *(
+                'shipping-handover/windows/'+name for name in ('launch_controls.ps1', 'settings_controls.ps1',
+                'build_language.py', 'build_language.ps1', 'notification_settings.ps1', 'notification_surface.ps1',
+                'pending_scan.py', 'pending_scan.ps1')))
+        observer.update({'tools/rust-qa/prototype/'+name: digest(qa/name) for name in scripts})
+        expected.update(observer)
+    require(inputs['files'] == expected, 'Unexpected staged observer inventory.')
+    require(all(observer and retry == observer for retry in child.get('retryInputs', {}).values()),
+            'Unexpected replacement observer.')
+    manifest = json.dumps(install.manifest(inputs, inputs['files']), indent=2) + '\n'
+    require(hashlib.sha256(manifest.encode()).hexdigest() == inputs['manifestSha256'],
+            'Observer manifest differs from the recorded inputs.')
+
+
+def native_result(folder, inputs, child, pin):
+    if inputs['trial'] == batch.ntfs.MODE:
+        require(child.get('ntfsComparisonAccepted') is True and 'ntfsComparisonError' not in child
+                and 'nativeDesktopSha256' not in child, 'NTFS comparison was not confirmed.')
+        raw = folder/'native-ntfs-upload-new-in-place.json'
+        checksum = child['nativeNtfsSha256']
+    else:
+        raw = folder/'native-com1-result.json'
+        checksum = child['nativeDesktopSha256']
+    result = read(raw)
+    require(digest(raw) == checksum and result == read(folder/'result.json')
+            and result.get('packageSha256', pin['packageSha256']) == pin['packageSha256'],
+            'Native COM1 result differs from the recorded desktop result.')
+    install.require_combined_checks(inputs, child)
+    install.validate_result(inputs, child['desktop'], result)
+    return checksum
 
 
 def boot(folder, trial, pin, ram):
@@ -113,11 +182,22 @@ def disk_state(state):
             'Unverified or backed snapshot disk.')
 
 
-def verify(path, receipt, output, trials, *, ram=3072, controls=install.REPO/'artifacts/rust/prototype'):
+def verify(path, receipt, output, trials, *, ram=3072, controls=install.REPO/'artifacts/rust/prototype',
+           ntfs_inputs=None):
     """Return a short replay receipt. No guest launch, media creation or file changes."""
+    batch.check_trials(trials, controls, ntfs_inputs)
+
+    def offline(folder, inputs, child, pin, hashes):
+        previous = control(inputs, controls, pin)
+        extra_inventory(inputs, child, pin, hashes, ntfs_inputs)
+        return dict(controlRevision=previous)
+
+    return verify_batch(path, receipt, output, trials, ram, offline)
+
+
+def verify_batch(path, receipt, output, trials, ram, verify_child):
+    """Replay the common cold setup, encrypted copies, native observations and shutdowns."""
     require(__debug__, 'Run without Python optimization so all observer assertions execute.')
-    require(trials and len(set(trials)) == len(trials) and set(trials) <= set(batch.TRIALS),
-            'Expected distinct supported desktop trials.')
     pin, hashes = package(path, receipt)
     base, stats = boot(output, 'snapshot-base', pin, ram)
     require(stats['trials'] == stats['passed'] == list(trials) and stats['snapshotRequested'] is True
@@ -148,7 +228,7 @@ def verify(path, receipt, output, trials, *, ram=3072, controls=install.REPO/'ar
                 and re.fullmatch('[a-f0-9]{64}', inputs['observerDiscSha256'])
                 and all(inputs['files']['app/'+k] == hashes[k] for k in install.PACKAGE_FILES),
                 'Different staged desktop or worker.')
-        previous = control(inputs, controls, pin)
+        details = verify_child(folder, inputs, child, pin, hashes)
         clone = child['encryptedDisk']['snapshot']
         state = clone['child']
         disk_state(state)
@@ -163,15 +243,9 @@ def verify(path, receipt, output, trials, *, ram=3072, controls=install.REPO/'ar
         require(ready['scratch'] == child['scratch'] and ready['desktop'] == child['desktop']
                 and child['lastPhase'] == 'READY' and child['shutdownAcknowledged'] is True
                 and child['uiResultAccepted'] is True, 'Desktop was not confirmed.')
-        raw = folder/'native-com1-result.json'
-        result = read(raw)
-        require(digest(raw) == child['nativeDesktopSha256'] and result == read(folder/'result.json')
-                and result.get('packageSha256', pin['packageSha256']) == pin['packageSha256'],
-                'Native COM1 result differs from the recorded desktop result.')
-        install.require_combined_checks(inputs, child)
-        install.validate_result(inputs, child['desktop'], result)
-        jobs[trial] = dict(nativeSha256=child['nativeDesktopSha256'], inputsSha256=digest(folder/'inputs.json'),
-                           installationSha256=digest(folder/'installation.json'), controlRevision=previous,
+        checksum = native_result(folder, inputs, child, pin)
+        jobs[trial] = dict(nativeSha256=checksum, inputsSha256=digest(folder/'inputs.json'),
+                           installationSha256=digest(folder/'installation.json'), **details,
                            retries=len(child.get('retryInputs', {})))
     return dict(pin, ramMiB=ram, receiptSha256=digest(receipt), baseSha256=digest(output/'installation.json'),
                 baseInputsSha256=digest(output/'inputs.json'), passed=list(trials), observations=jobs)
@@ -184,6 +258,7 @@ if __name__ == '__main__':
     parser.add_argument('trials', nargs='+', choices=batch.TRIALS)
     parser.add_argument('--ram', type=int, choices=(2048, 3072, 4096), default=3072)
     parser.add_argument('--controls', type=Path, default=install.REPO/'artifacts/rust/prototype')
+    parser.add_argument('--upload-new-ntfs-inputs', dest='ntfs_inputs', type=Path, nargs=2, metavar=('KIT', 'RECEIPT'))
     args = parser.parse_args()
     print(json.dumps(verify(args.package, args.receipt, args.output, args.trials,
-                            ram=args.ram, controls=args.controls), separators=(',', ':')))
+                            ram=args.ram, controls=args.controls, ntfs_inputs=args.ntfs_inputs), separators=(',', ':')))

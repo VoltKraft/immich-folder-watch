@@ -20515,6 +20515,36 @@ SHA-256 of `checks/target-rlibs-01/link-recovery.log` is
 `5d76da4a18728eb82cf197618a38edd74ba1e575f39f4fcd6d8f7eee91aaa2ce`.
 The temporary reconstruction was removed.
 
+### Additional Windows snapshot trials at bc7b7918
+
+The [mixed batch](../tools/rust-qa/windows-local/desktop-connection/README.md#additional-offline-and-immich-tests-from-a-cold-snapshot)
+can reuse one powered-off Windows installation for three further
+offline trials and four private Immich trials. Each restore uses its
+own key and disk. Each server trial requires an independent Immich
+project, the original COM1 packet and evidence of container, volume
+and network cleanup. Both HTTPS trials require distinct test roots.
+The host ran 59 desktop tests with two skips. The two encrypted disk
+tests passed [separately](#windows-recovery-replay-at-b9bc46ca).
+All three relay tests passed. Media preparation passed for the seven
+trials and six other Windows comparisons. Temporary media were removed.
+Native desktop results for these preparations remain pending.
+
+The first five restores of `win-snapshot-02` passed individual replay
+against the original ZIP. The first covered seven offline membership
+cases without remote changes. The second compared interruption with
+`5ec834d7`. Connection history, details and the three permission cases
+passed. The new server saw zero connections and zero requests before
+the user supplied a key. The full eight-test replay remains pending.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `snapshot-preflight-04/evidence.sha256` | `36d6d6631f8afe89dc2bfc18f3045aca970955655837037caa6f8eb9ed5dce3d` |
+| `snapshot-preflight-05/evidence.sha256` | `dff0f793e1e8b282fad610a72edc807fee14f7ff164b65f19750c98cc242aee4` |
+| `snapshot-preflight-05/desktop-combined.log` | `d30b7f70956e31b826b471d476fe7fd55e0e39619aa3315bb927ddd87a78cd2f` |
+| `snapshot-preflight-05/relay-combined.log` | `0e32cf5bb96fa1036cae2e27776843246962a6c3d05aa93be58a951c1c934bc2` |
+| `native-preflight-01/evidence.sha256` | `8ffd1f7264f4acb23587c0b48caff5145747957886c1ac3d9323a22fefbe4910` |
+| `win-snapshot-02/cleanup-permissions/native-com1-result.json` | `caa444a1076835ef5d8d99c947c2bcd51de7b488ab73404f85145c3d63b30be4` |
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

@@ -130,6 +130,43 @@ For a small clone and interruption test without Windows, set
 `IFW_ENCRYPTED_SNAPSHOT_TEST=1` when running
 `python3 -B -m unittest discover -s tools/rust-qa/windows-local/desktop-connection -p test_encrypted_snapshot.py`.
 
+### Additional offline and Immich tests from a cold snapshot
+
+The same standard setup supports three further offline cases and four
+private Immich comparisons. Use the original worker kit, its [in-place
+input check](#migrate-the-original-windows-service-profile), the archived
+`b6435a0` control and the shared [synthetic clip](#upload-an-original-video-over-https).
+Keep `video.json` beside the clip. This example uses Bash.
+
+```bash
+vm=tools/rust-qa/windows-local/desktop-connection
+kit=artifacts/rust/prototype/3a7713c/checks/upload-new-in-place/windows-in-place-kit
+checks=artifacts/rust/prototype/bc7b7918849bf5d16f182fd3b583315599b774b5/local-1216/checks
+inputs=("$windows_package" "$windows_receipt" "$new_evidence")
+cases=(build-language offline-connection upload-new-in-place
+       real-immich album-selection real-immich-https real-immich-video
+       --ram 3072 --upload-new-ntfs-inputs "$kit" "$checks/in-place-inputs.json"
+       --video "$checks/video-media/prototype-camera.mp4")
+python3 -B "$vm/immich_snapshot.py" "$windows_iso" "$python_zip" "${inputs[@]}" "${cases[@]}"
+python3 -B "$vm/immich_snapshot_verify.py" "${inputs[@]}" "${cases[@]}"
+```
+
+For just the three offline tests use `snapshot_batch.py` and
+`verify_snapshot_batch.py` with those three names and the NTFS inputs.
+For a mixed batch the [supervisor](immich_snapshot.py) starts a separate
+local Immich peer only for each server trial. It checks the Docker images,
+available memory and original clip before setup. Keep the guest offline.
+The host relays requests through COM3. The prepared observer discs are
+available at first login, so no `load-observer` marker or manual peer
+process is needed. The test stops on the first failure.
+
+The [replay](immich_snapshot_verify.py) checks the standard setup,
+unchanged observer files, independent project IDs, original transfers,
+temporary trust roots and Docker cleanup receipts. Keep the per-test
+evidence, including the small originals required by replay. The guest
+copy of the shared video and the temporary keys expire with the scratch
+directory. A prepared disc alone cannot qualify a native trial.
+
 ## Watching the isolated desktop
 
 After the standard account confirms that the credential medium is gone,
