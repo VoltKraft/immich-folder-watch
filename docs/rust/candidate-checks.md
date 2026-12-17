@@ -1,6 +1,12 @@
 # Private x64 candidate checks
 
-[Fedora logout during upload](../status.md#missed-arrival-during-fedora-logout-at-d0e8d92e) disqualified `d0e8d92e`. The next package must preserve the late arrival.
+[Three GNOME sessions](../status.md#gnome-logout-with-a-pending-upload-at-bcb582c1) passed at `bcb582c1`. The confirmed upload survived logout and the late arrival transferred once.
+
+[All 769 Linux tests](../status.md#isolated-linux-x64-suites-at-bcb582c1) passed on the candidate tree, including six new desktop tests and two worker tests.
+
+The [private upgrade helper](../status.md#private-upgrade-helper-for-bcb582c1) passed its input and unit checks. Installed handovers remain open.
+
+[Fedora logout during upload](../status.md#missed-arrival-during-fedora-logout-at-d0e8d92e) disqualified `d0e8d92e`.
 
 All [four private packages at `d0e8d92e`](candidate-artifacts.md#editor-disconnect-at-d0e8d92e)
 passed their builds, including the experimental ARM64 targets.

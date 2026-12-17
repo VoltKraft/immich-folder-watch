@@ -50,6 +50,18 @@ def sample():
 
 
 class Archive(unittest.TestCase):
+    def test_candidate_uses_the_same_held_reply_inputs_and_its_own_receipt(self):
+        events, report = sample()
+        report["revision"] = sources.SESSION_REVISION
+        with self.assertRaises(ValueError):
+            case.validate(events, report)
+        report["package"]["revision"] = sources.SESSION_REVISION
+        case.validate(events, report)
+        with tempfile.TemporaryDirectory() as tmp:
+            case.seed_files(Path(tmp), sources.SESSION_REVISION)
+            for name, digest in case.FIXTURE.items():
+                self.assertEqual(case.sha(Path(tmp)/name), digest)
+
     def test_seed_contains_only_pinned_python_controls(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

@@ -255,8 +255,8 @@ def main():
     parser.add_argument("--launch",action="store_true")
     parser.add_argument("--logout-upload", action="store_true", help="Separate three-session held upload test")
     args = parser.parse_args()
-    require(not args.logout_upload or (not args.export and args.revision == src.DISCONNECT_REVISION),
-            "Select the d0e8d92e package for the separate held upload check")
+    require(not args.logout_upload or (not args.export and args.revision in src.LOGOUT_REVISIONS),
+            "Select a reviewed session-end package for the held upload check")
     require(__debug__, "Keep Python checks enabled")
     os.umask(0o077)
     if args.export:

@@ -5,7 +5,7 @@ import shutil
 import socket
 import subprocess
 
-from sources import DISCONNECT_REVISION, HERE, checked, menu, require, sha
+from sources import DISCONNECT_REVISION, HERE, LOGOUT_REVISIONS, checked, menu, require, sha
 
 
 FIXTURE = {
@@ -27,12 +27,16 @@ STAGES = ("supervisor", "live", "live-account", "graphical", "first-session", "i
 
 
 def seed_files(seed, revision):
-    require(revision == DISCONNECT_REVISION, "Expected the editor-disconnect package")
+    require(revision in LOGOUT_REVISIONS, "Expected a reviewed session-end package")
     shutil.copyfile(HERE/"end_guest.py", seed/"end_guest.py")
     for filename, pin in FIXTURE.items():
         path = seed/filename
         folder = "prototype/shipping-handover/windows/" if filename == "product_ime.py" else "prototype/"
-        path.write_bytes(menu.source(folder+filename, revision))
+        original = menu.source(folder+filename, DISCONNECT_REVISION)
+        candidate = subprocess.check_output(
+            ["git", "show", f"{revision}:tools/rust-qa/{folder}{filename}"], cwd=menu.ROOT)
+        require(candidate == original, "Review changes to the candidate upload observer")
+        path.write_bytes(candidate)
         checked(path, pin)
 
 
@@ -60,7 +64,7 @@ def permission_control():
 
 def validate(events, report):
     pin = report["package"]
-    require(report.get("logoutUpload") is True and report["revision"] == pin["revision"] == DISCONNECT_REVISION,
+    require(report.get("logoutUpload") is True and report["revision"] == pin["revision"] in LOGOUT_REVISIONS,
             "Expected the reviewed upload case")
     for i, event in enumerate(events):
         require(event["trial"] == report["trial"], "Wrong trial")

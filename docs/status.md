@@ -7,7 +7,8 @@ and [Windows](https://github.com/VoltKraft/immich-folder-watch/actions/runs/5017
 workflows started for `bcb582c189ec9a4f81e98ce75241614e716cdd5d`.
 The [device recovery fixture](../tools/rust-qa/windows-device-recovery/README.md)
 now extracts this revision. All three source and instrumentation tests passed.
-Guest observations and new package verification remain open.
+The Linux builds and hosted GNOME checks passed. Windows MSI packaging and
+local x64 acceptance remain open.
 
 Before starting the replacement tests, the host rechecked all 20 original
 archives at `d0e8d92e` and the MSI and compiler media. It removed 7,732,964,151
@@ -17,7 +18,13 @@ receipts remain. The MSI preparation manifest records the retired input ISO.
 The removal record in `local-1217/checks/cleanup-disqualified-01.json` has
 SHA-256 `789d859a7354471cf20ee25bc6c3b41ec1d2756e71a18b0fd5eb5f6bf744a4b8`.
 
-[Fedora logout during upload](#missed-arrival-during-fedora-logout-at-d0e8d92e) disqualified `d0e8d92e`. The next package must preserve the late arrival.
+[Three GNOME sessions](#gnome-logout-with-a-pending-upload-at-bcb582c1) passed at `bcb582c1`. The confirmed upload survived logout and the late arrival transferred once.
+
+[All 769 Linux tests](#isolated-linux-x64-suites-at-bcb582c1) passed on the candidate tree, including six new desktop tests and two worker tests.
+
+The [private upgrade helper](#private-upgrade-helper-for-bcb582c1) passed its input and unit checks. Installed handovers remain open.
+
+[Fedora logout during upload](#missed-arrival-during-fedora-logout-at-d0e8d92e) disqualified `d0e8d92e`.
 
 All [four private packages at `d0e8d92e`](rust/candidate-artifacts.md#editor-disconnect-at-d0e8d92e)
 passed their builds, including the experimental ARM64 targets.
@@ -22922,6 +22929,82 @@ before crediting a package.
 | --- | --- |
 | `session-drain-01/evidence.sha256` | `148903c00a9644904fdb3e561093cb9904b7c9e2d0ab09df1d41ec892b009f54` |
 | `session-drain-01/portal-02/result.json` | `52af928210e0f73a5d938cca916b229c95542a48a01f814faa6ed8aa2298d193` |
+
+### GNOME logout with a pending upload at bcb582c1
+
+The Linux x64 package at `bcb582c189ec9a4f81e98ce75241614e716cdd5d`
+passed the [session-end test](../tools/rust-qa/prototype/flatpak/login-guest/README.md#end-the-session-during-an-upload).
+The executable hashes matched across the portable archive and installed
+Flatpak. A private Mutter session with a controlled portal measured replies
+after 27 ms with the worker stopped and after 709 ms with a response still
+pending. The two watcher starts had matching stops and the server received
+one POST.
+
+The separate Fedora 45 Live guest used the verified read-only image, signed
+runtimes, an empty Flatpak installation, GNOME Shell 51.0 and three GDM
+Wayland sessions. The observer checked 33 inputs. After 345 ms the pending
+connection check closed with EOF. The worker still had a live upload socket.
+The peer replied and the signed-out profile contained one mapping for
+`held.png`. On the third login the installed app sent just `late.png`.
+The two rows retained IDs 1 and 2, the three local originals matched and
+an additional cold scan returned zero uploads, downloads, failures and
+pending items. The private peer controls the response timing. This exercise
+does not measure forced shutdown or a server outside the response window.
+
+The original `verified.json` in
+`00ef48f4fca976135323ff8f360a69aab3244cb1/local-1214/checks/login-guest-prepare-01/run-logout-upload-bcb582c1-01`
+has SHA-256 `7db736896b56f891bb87acc6ca75d09765608427cd5af15f6130cbb5d24a5826`.
+The following paths start in the new package's `local-1218/checks`.
+All 49 login observer tests passed. The guest shut down and the writable
+test disk was removed.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `linux-run-01/pair.json` | `74337f25c45bcf15d8c0b36658c880db2a4005fcf0b47d78409dae9f8c75c364` |
+| `portal-01/result.json` | `b63415a742b83a4e72f2cc8c2c83b92aa03218178ad56f0d99741b2d9572157a` |
+| `pin-tests-01/login.log` | `6ba13a4181ac639804e1c9aa10b4c1d1d09182e77b2e6257e7ff8d7f70967446` |
+| `gnome-guests-qa-01/logout-preflight-01.sha256` | `9982db699e7aca1b9ca5aee7ba4d298ff20cefa36584cc7b36ac35c4584bcc75` |
+| `gnome-guests-qa-01/logout-run-01.sha256` | `cbccd3ea7d604f445e9cbf5872ed1600cd500cebcc256cfe9aa7e02d10f8fce9` |
+
+### Isolated Linux x64 suites at bcb582c1
+
+The offline run verified 547 files against the Git tree, the source
+inventories and the toolchain before compilation. Formatting and Clippy
+passed. There were 327 library tests, 46 filesystem and 29 handle tests
+under a separate UID, 224 worker tests, four separate TLS cases, 130
+desktop tests, eight Job Notebook tests and one additional bind mount
+case. The comparison against `d0e8d92e` found eight additions and no
+removed cases. The temporary build directory was deleted.
+
+The collector excluded the temporary checksum list during cleanup.
+A second count from the retained logs agreed with both recorded totals.
+The retained manifest below was generated after cleanup and includes
+the complete resource log alongside the original 807 samples.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `rust-suites/summary.json` | `6fbc573b4704d6591b3eb5a52a6230115ef3338a4222b46e93fed482ff8b52e9` |
+| `rust-suites/independent.json` | `b1eb1307a29fdc1f373639ce72b4e69d2fd1fd1ac177fe56ac1bb3181d846ae4` |
+| `rust-suites/compared.json` | `35073b46a08cc88f63a860a84c50a01d8de85ee74290a700d1a919943818ccad` |
+| `rust-suites/evidence.sha256` | `93647f55f6c58c908799e53f6c37350276182be67307dec650db2febab31e704` |
+
+### Private upgrade helper for bcb582c1
+
+The authenticated x64 Flatpak has OSTree commit
+`4faffd4eb8c92d4def38bd8705bfcbdf3f83b134f7e880df5cc5095afb60dbeb`.
+The [generator](../tools/rust-qa/prototype/flatpak/helper_pins.py)
+compared the portable pair, notices, bundle and build receipt before
+generating the helper patch. All 41 generator tests passed. A first
+name filter selected zero Rust tests. Running the complete helper binary
+in an isolated offline build of the patched tree passed all 61 tests,
+including candidate selection and a simulated update from `d0e8d92e`.
+The helper is separate from the original application packages.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `pin-tests-01/helper.diff` | `5b50f939e4bf6023b10046ab07c3a528f011918d87c3f087aadaa70856f312a5` |
+| `pin-tests-01/test_helper_pins.py.log` | `dcf90011a083472ba421a1d7fc844a5bdf00bebb277d09b021c526c66b6f6432` |
+| `pin-tests-01/helper-worker-02.log` | `94ff9cc5883582a67237ed4bfd0950d36fbc793a31d5d0474ebeb04c8576345f` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
