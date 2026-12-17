@@ -50,6 +50,8 @@ snapshot trials](#windows-rollback-and-seven-snapshot-trials-at-bc7b7918) passed
 passed. The first SMB guest failed before the Rust tests.
 [Portable service migration](#portable-windows-service-migration-at-bc7b7918)
 passed, including a competing session and a private Immich upload.
+[Installed service migration and 33 Windows filesystem checks](#windows-service-successor-and-smb-at-bc7b7918)
+passed, including installer rollback and encrypted loopback SMB.
 Both x64 reviews, CodeQL and license conclusions remain open.
 
 The [four packages at `586c6c36`](#windows-retained-activation-packages-at-586c6c36)
@@ -20895,6 +20897,54 @@ PowerShell. Native graphics results are still required.
 | `win-service-portable-01/immich/attempt-1/server.json` | `c62790d77c2db0f9a1b1feef67b9d24cba99437fa3c103bfd16a26a850994174` |
 | `win-service-portable-01/immich/attempt-1/cleanup.json` | `ff0dbb15831bf300221526a2833f006663936c2b91f0170e0c7522dd5114dd3f` |
 | `device-host-01/suite.log` | `4cb611757b8d134493f52e189ada3bc6dc20eb98b421dd38b3c04bb8fe06d589` |
+
+### Windows service successor and SMB at bc7b7918
+
+The [installed successor](../tools/rust-qa/windows-local/desktop-connection/README.md#migrate-the-original-windows-service-profile)
+ran in a fresh 3,072 MiB Windows x64 guest without a network adapter.
+This separate service migration MSI used the original candidate payload.
+The original service uploaded to private Immich 3.4.2. The missing
+backup blocked the upgrade. The deliberate rollback returned 1603
+and left the old service registered. The next installation committed,
+the standard account migrated the profile and Rust uploaded a second
+original. The later restart repeated neither transfer. The host matched
+all three server checks to the guest evidence and confirmed deletion
+of the containers, network and volumes. Uninstall exited zero and the
+temporary trust entry was removed.
+
+The [SMB repeat](../tools/rust-qa/windows-local/desktop-connection/README.md#exercise-a-private-unc-share-on-the-fresh-windows-guest)
+ran in its own 3,072 MiB guest. No QEMU network device or default route
+was present. The signed Microsoft KM-TEST loopback brought up the IPv6
+listener. The standard account opened the marker on its first attempt.
+The server observed `[::1]` and the client confirmed one encrypted
+SMB 3.1.1 connection to the temporary share. Session-wide encryption
+was false. All 31 handle tests and both selected settings cases passed,
+including refusal to certify a final unlink. The host confirmed removal
+of the share, backing directory and the same adapter with exit zero.
+Both guests shut down normally. Their scratch directories, disks and
+keys were removed.
+
+The [workflow check](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50042951072)
+rejected the previously unlisted diagnostic compiler workflow.
+The test now checks the three exact trigger paths, allowed Actions,
+compiler commands and separate output path.
+[CI at 5083ac46](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50045554614)
+passed. The [graphics compiler](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50041989162)
+produced artifact `17110123286` with SHA-256
+`1b95a6eb304111ac8100676dd20457fa8543e047008a578821b8a3c4479ba6b5`.
+The four modified or added files in the temporary source copy matched
+the compiler receipt. This comparison covers the diagnostic build only.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-service-successor-01/verified.json` | `cf905325d7042084729b457cd48ea3316697fe2b10bb2133c8c67a9c33095cc1` |
+| `win-service-successor-01/installer/new/prototype.msi` | `2ad24e495353ecae22b51e3624f0870f918a10b91f812864397c0e5987562700` |
+| `win-service-successor-01/installer/rollback.json` | `8c2793b02360512dc94156cfdb4b59de620a08200b88e5d5d6f69a004d352a64` |
+| `win-service-successor-01/installer/commit.json` | `cb1a45878831ddd1854bfb379b8a4bea7bd40149f5b099226411ed0026035ce1` |
+| `win-service-successor-01/installer/uninstall.json` | `07ee852f4d76f6e829486aba5bc34cf07243b9e2f4ee15c75d3f589efe009f11` |
+| `win-smb-02/verified.json` | `319b3f1496d59dba347b58a49fcacb94d6c1329a02db3d3369d8db2b9e7a0ede` |
+| `win-smb-02/native-com1-result.json` | `f0e4e1d58de97b30864afaed32f087d0327a7e58021dad84d3b20c16135875f4` |
+| `device-preflight-01/verified.json` | `ded3fc55c31160d25578a6777cf25785f41258c8469a1e2334bccbb880369b31` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

@@ -48,6 +48,8 @@ snapshot trials](../status.md#windows-rollback-and-seven-snapshot-trials-at-bc7b
 passed. The first SMB guest failed before the Rust tests.
 [Portable service migration](../status.md#portable-windows-service-migration-at-bc7b7918)
 passed, including a competing session and a private Immich upload.
+[Installed service migration and 33 Windows filesystem checks](../status.md#windows-service-successor-and-smb-at-bc7b7918)
+passed, including installer rollback and encrypted loopback SMB.
 Both x64 reviews, CodeQL and license conclusions remain open.
 
 The [four packages at `586c6c36`](../status.md#windows-retained-activation-packages-at-586c6c36)
