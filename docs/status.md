@@ -30,7 +30,7 @@ The [private Flatpak helper](#private-flatpak-helper-inputs-at-d0e8d92e) passed 
 
 The [active Linux mirror](#active-linux-mirror-at-d0e8d92e) preserved 320,000 mappings through an upload, a download and restart.
 
-[Windows editor loss](#windows-editor-loss-and-ntfs-inputs-at-d0e8d92e) passed on the first cold snapshot. The large NTFS trial has passed staging.
+[Windows editor loss](#windows-editor-loss-and-ntfs-inputs-at-d0e8d92e) passed on the first cold snapshot. The large NTFS trial has since passed native replay.
 
 [All 106 packaged Linux worker checks](#linux-worker-comparisons-at-d0e8d92e) passed, including 22 longer comparisons.
 
@@ -87,6 +87,12 @@ The [Cargo link comparison](#cargo-dependencies-and-x64-link-evidence-at-d0e8d92
 [All 18 Windows desktop cases](#windows-manual-scan-and-private-servers-at-d0e8d92e) passed individual replay across two bases, including the visible pending warning and completion.
 
 [Linux restart tests](#immediate-linux-writer-restart-at-d0e8d92e) reproduced the parallel failure three times. All 35 library repeats passed with the restart cases in separate processes.
+
+[All 20 Linux clock comparisons](#linux-account-clock-and-upgrade-interruptions-at-d0e8d92e) passed, including eight live interruptions between the older worker's writes.
+
+[Windows large imports and active NTFS history](#windows-large-imports-and-active-ntfs-history-at-d0e8d92e) passed on the candidate. Both donors survived and the active mirror retained 320,000 mappings.
+
+[The Windows clock comparison](#windows-clock-observation-after-the-third-snapshot-series) missed the old commit interval. The revised observer passed host tests. Native replay remains open.
 
 [Loss of the editor during upload](#editor-disconnect-during-upload-at-bc7b7918) disqualified the earlier `bc7b7918` package.
 
@@ -22370,6 +22376,100 @@ Both private build trees were removed.
 | --- | --- |
 | `lock-repeat-01/evidence.sha256` | `4b53679ca7a4bd059d7504b0118efe65af6ca33390bb2ca8b8df76e526b24584` |
 | `lock-repeat-02/evidence.sha256` | `36d5d3778bec64c3d38186073210a45aa16cccee1692199a7cd2c6c6ba6f5353` |
+
+### Linux account clock and upgrade interruptions at d0e8d92e
+
+The two original Linux x64 workers at `8fb49b5` and `d0e8d92e` ran
+against private loopback peers using the candidate's
+[clock observer](../tools/rust-qa/prototype/accepted_clock.py).
+The five sets covered uploadAll, uploadNew, a named mirror and an
+upload with cleanup. Each set used a new profile for every case.
+
+After a refused mapping the candidate preserved the earlier account time
+and row together. The older writer advanced its account time alone.
+The same discrepancy appeared in all eight live interruptions of the
+older worker. The observer obtained the writer reservation between
+commits on the first attempt for every live case. Both the original
+worker and the candidate recovered each interrupted profile in their
+respective trials. The initial mapping and account identity survived.
+A mirror recovered without another upload. Upload modes received the
+original ID again. Cleanup left just the initial row. Each final scan
+reported zero uploads, downloads, pending items and failures.
+
+A second read checked worker hashes, clocks, row identities, request
+order, memberships, local file identities and quiet restarts. The scratch
+directory and test profiles were removed. The [Linux x64 feasibility job](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50136666889/job/154597944231)
+also passed at `9af66d6b` after the [restart test change](#immediate-linux-writer-restart-at-d0e8d92e).
+The complete [feasibility run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50136666889)
+and [ordinary CI](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50136677211) passed.
+[CodeQL](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50136677359) failed again.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `linux-clock-01/evidence.sha256` | `2130eab0c5949a5ffcb91203b3beccffc349f75ce26ca64a0045af2c52625fe2` |
+| `linux-clock-01/summary.json` | `e8ac9df6a306e2fd01e2c79ca911e5c81348f6a175036ed6f41e79f088d3e7f5` |
+
+### Windows large imports and active NTFS history at d0e8d92e
+
+The [dedicated NTFS guest](../tools/rust-qa/windows-local/desktop-connection/ntfs-unlink.md)
+ran without a network adapter. Its 47 files matched the original manifest
+`dcb3e3e8ffa092f0825cee09e0e83289ccd9119705354e4b772c0d6610f0f634`.
+The native result and host replay passed all 19 selected Rust tests,
+28 replacement cases, eleven album history groups, eight transfer groups
+and six active history groups. The evidence covers periodic and watched
+renames, canceled deletion and final unlink.
+
+The standalone and WAL imports each preserved their donor and history.
+Each resulting database and snapshot measured 134,397,952 bytes. Each
+first scan uploaded one new original. The next reported one unchanged
+file and zero uploads, downloads, pending items or failures.
+
+The active mirror retained 320,000 history rows and 146,560,000 bytes
+of text in a 287,088,640-byte database. The first, download and reopened
+scans took 30.541, 40.015 and 28.271 seconds. The 4,096 MiB guest
+completed in 2,909 seconds. The synthetic profiles were removed. The
+supervisor confirmed normal shutdown, disk removal, key destruction and
+scratch cleanup.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-ntfs-01/inputs.json` | `c62b057f6f036033125221346f450c87ebc6bb0ebcac35957011ecde51cef5a5` |
+| `win-ntfs-01/native-ntfs-unlink.json` | `a194321c5f5227de35bc3150314ee9f3a76897cb1cb33ae8a011406dfa0283d0` |
+| `win-ntfs-01/installation.json` | `95731412cee744b41cffe5aa0f0c1bd38d2cfb1c83c1ddb1413bc0e2b879e9ef` |
+| `win-ntfs-01/host-replay.json` | `8d70b9d50ec0ae99b2a161368a50638b7a272875cdbc6dc3cf77a63eb74c6509` |
+
+### Windows clock observation after the third snapshot series
+
+The third series passed [eight cold copies](#windows-manual-scan-and-private-servers-at-d0e8d92e)
+and stopped in the ninth. The unmodified [clock verifier](../tools/rust-qa/windows-local/desktop-connection/clock_notifications.py)
+rejected the result. Three sets of four refused-mapping comparisons passed
+the separate readback. The Shell click, both warning orders and recovery
+after Explorer refused delivery also passed their individual checks.
+For both live recovery paths all eight attempts on uploadAll missed
+the interval between the older worker's two commits. The remaining
+live modes did not run. The child acknowledged shutdown. The supervisor
+removed the child and base, their keys and scratch directories.
+
+The [Windows observer](../tools/rust-qa/prototype/accepted_clock.py)
+now requests a zero SQLite busy timeout. It polls for the new committed
+clock before requesting the writer reservation. Only SQLITE_BUSY can
+repeat inside the original eight-second deadline. A missed interval
+still counts against the same eight fresh profiles per case. The
+worker, row comparison and recovery requirements are unchanged.
+
+The prior observer failed three of four [SQLite controls](../tools/rust-qa/prototype/test_accepted_clock.py).
+All four passed with the change, along with ten clock and notification
+tests. The initial host suite could not open a loopback socket. In
+a private network namespace 295 of 298 tests passed. The three opt-in
+disk tests passed separately with disposable encrypted images and a
+private 8 MiB filesystem. They covered refusal of a changed baseline,
+independent keys and firmware, cleanup after interruption and the
+free-space guard. The host storage error counters stayed unchanged.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `snapshot-03-stop.sha256` | `46f3ebc3af4e665d5302f74003abe2d70f4fc8916fb21c68ba263880966b3a08` |
+| `clock-observer-01/evidence.sha256` | `dea2a026e3c0a2f2110ced6edefe5ca66552c25f2e0e40db9a8c1806f273217d` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

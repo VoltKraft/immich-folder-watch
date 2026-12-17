@@ -353,7 +353,13 @@ python3 -B tools/rust-qa/windows-local/desktop-connection/install.py \
 Leave the console idle. The standard user exercises four upload cases on
 private profiles with loopback peers. Check both workers and the upgrade
 after a refused mapping. Then compare the original two-commit interval
-with recovery by each worker. Only an explicit missed interval in that
+with recovery by each worker. The Windows observer polls the committed
+clock with SQLite's busy timeout at zero. It requests a writer reservation
+only after the clock changes. Only SQLITE_BUSY can retry during the
+eight-second wait. The original rows must still match under the reservation.
+Run the [host controls](../../prototype/test_accepted_clock.py) with
+`python3 -B -m unittest discover -s tools/rust-qa/prototype -p test_accepted_clock.py`.
+Only an explicit missed interval in that
 live control can repeat, up to eight observations per case. The report
 retains each miss. Exhaustion or any other failure fails the comparison.
 

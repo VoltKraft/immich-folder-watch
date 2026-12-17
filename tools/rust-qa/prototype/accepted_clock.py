@@ -150,7 +150,7 @@ def clear_mapping_refusal(db):
 def mapping_barrier(db, previous_clock, account_scope):
     """Capture the next writer reservation once another process commits its account clock."""
     windows = os.name == 'nt'
-    with closing(sqlite3.connect(db.as_uri()+'?mode=rw', uri=True, timeout=.5 if windows else 0, isolation_level=None)) as cx:
+    with closing(sqlite3.connect(db.as_uri()+'?mode=rw', uri=True, timeout=0, isolation_level=None)) as cx:
         sql = 'SELECT last_successful_sync_utc FROM sync_account_status WHERE account_scope=?'
         def clock():
             return cx.execute(sql, (account_scope,)).fetchone()[0]
@@ -158,14 +158,21 @@ def mapping_barrier(db, previous_clock, account_scope):
         def acquire():
             deadline = time.monotonic() + 8
             if windows:
-                # On NTFS, asking for the writer lock while the old clock is still
-                # committed can repeatedly precede or miss both worker writes.
-                while clock() == previous_clock:
-                    if time.monotonic() >= deadline:
-                        raise TimeoutError('No new committed account clock at the local writer boundary')
-                cx.execute('BEGIN IMMEDIATE')
-                assert clock() > previous_clock
-                return
+                # SQLite's busy handler can sleep across both NTFS commits.
+                # Poll without that sleep, and only request a reservation after
+                # observing the new clock. The caller still checks the exact rows.
+                while time.monotonic() < deadline:
+                    try:
+                        if clock() == previous_clock:
+                            continue
+                        cx.execute('BEGIN IMMEDIATE')
+                    except sqlite3.OperationalError as error:
+                        if error.sqlite_errorcode != sqlite3.SQLITE_BUSY:
+                            raise
+                        continue
+                    assert clock() > previous_clock
+                    return
+                raise TimeoutError('No writer reservation after the account clock commit')
             while time.monotonic() < deadline:
                 try:
                     cx.execute('BEGIN IMMEDIATE')

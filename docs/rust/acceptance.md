@@ -58,7 +58,7 @@ The [private Flatpak helper](../status.md#private-flatpak-helper-inputs-at-d0e8d
 
 The [active Linux mirror](../status.md#active-linux-mirror-at-d0e8d92e) preserved 320,000 mappings through an upload, a download and restart.
 
-[Windows editor loss](../status.md#windows-editor-loss-and-ntfs-inputs-at-d0e8d92e) passed on the first cold snapshot. The large NTFS trial has passed staging.
+[Windows editor loss](../status.md#windows-editor-loss-and-ntfs-inputs-at-d0e8d92e) passed on the first cold snapshot. The large NTFS trial has since passed native replay.
 
 [All 106 packaged Linux worker checks](../status.md#linux-worker-comparisons-at-d0e8d92e) passed, including 22 longer comparisons.
 
@@ -115,6 +115,12 @@ The [Cargo link comparison](../status.md#cargo-dependencies-and-x64-link-evidenc
 [All 18 Windows desktop cases](../status.md#windows-manual-scan-and-private-servers-at-d0e8d92e) passed individual replay across two bases, including the visible pending warning and completion.
 
 [Linux restart tests](../status.md#immediate-linux-writer-restart-at-d0e8d92e) reproduced the parallel failure three times. All 35 library repeats passed with the restart cases in separate processes.
+
+[All 20 Linux clock comparisons](../status.md#linux-account-clock-and-upgrade-interruptions-at-d0e8d92e) passed, including eight live interruptions between the older worker's writes.
+
+[Windows large imports and active NTFS history](../status.md#windows-large-imports-and-active-ntfs-history-at-d0e8d92e) passed on the candidate. Both donors survived and the active mirror retained 320,000 mappings.
+
+[The Windows clock comparison](../status.md#windows-clock-observation-after-the-third-snapshot-series) missed the old commit interval. The revised observer passed host tests. Native replay remains open.
 
 [Loss of the editor during upload](../status.md#editor-disconnect-during-upload-at-bc7b7918) disqualified the earlier `bc7b7918` package.
 
