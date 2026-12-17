@@ -26,7 +26,9 @@ The [offline Windows MSI](../status.md#native-windows-offline-msi-at-bc7b7918)
 matched byte for byte. The [portable update and shared Linux return](../status.md#portable-update-and-shared-linux-return-at-bc7b7918)
 and [Windows observer tests](../status.md#windows-return-and-album-observers-for-bc7b7918) passed.
 [All 20 Windows clock cases and Explorer delivery](../status.md#windows-clocks-and-explorer-delivery-at-bc7b7918) passed.
-Both x64 reviews, both CodeQL jobs and license conclusions remain open.
+[NTFS album recovery and Job Notebook](../status.md#ntfs-album-recovery-and-job-notebook-at-bc7b7918)
+passed. RI-AC07 passed on both x64 platforms. Both x64 reviews, CodeQL
+and license conclusions remain open.
 
 The [four packages at `586c6c36`](../status.md#windows-retained-activation-packages-at-586c6c36)
 and [752 Linux tests](../status.md#isolated-rust-tests-at-586c6c36) passed.

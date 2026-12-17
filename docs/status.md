@@ -1,6 +1,6 @@
 # Project Status
 
-## Local candidate verification from 2026-12-13 through 2026-12-16
+## Local candidate verification from 2026-12-13 through 2026-12-17
 
 The [four packages at `bc7b7918`](#windows-hidden-editor-packages-at-bc7b7918),
 [758 Linux tests](#isolated-rust-tests-at-bc7b7918)
@@ -28,7 +28,9 @@ The [offline Windows MSI](#native-windows-offline-msi-at-bc7b7918)
 matched byte for byte. The [portable update and shared Linux return](#portable-update-and-shared-linux-return-at-bc7b7918)
 and [Windows observer tests](#windows-return-and-album-observers-for-bc7b7918) passed.
 [All 20 Windows clock cases and Explorer delivery](#windows-clocks-and-explorer-delivery-at-bc7b7918) passed.
-Both x64 reviews, both CodeQL jobs and license conclusions remain open.
+[NTFS album recovery and Job Notebook](#ntfs-album-recovery-and-job-notebook-at-bc7b7918)
+passed. RI-AC07 passed on both x64 platforms. Both x64 reviews, CodeQL
+and license conclusions remain open.
 
 The [four packages at `586c6c36`](#windows-retained-activation-packages-at-586c6c36)
 and [752 Linux tests](#isolated-rust-tests-at-586c6c36) passed.
@@ -19741,7 +19743,7 @@ The Job Notebook graphs for Linux and Windows contained 256 and 162
 packages respectively. Both matched `f6ca516c`. Both compiler receipts,
 35 source files and the lockfile agreed. Only the four generic libraries
 were shared. All eight workspace boundary tests passed. The concurrent
-Windows desktop trial remains separate.
+[Windows desktop trial](#ntfs-album-recovery-and-job-notebook-at-bc7b7918) passed.
 
 The [graphical login preflight](../tools/rust-qa/prototype/flatpak/login-guest/README.md)
 passed 28 observer tests. The original signed Fedora image, both
@@ -20196,6 +20198,46 @@ scratch disks removed and keys destroyed.
 | `win-clock-04/installation.json` | `b985dba0929ab30838dbe45f73cf958f6699b141dffc3ec018a1fe3ed5ee753a` |
 | `qa-drive-tests-01/delivery-full-01/windows.log` | `c7934f09ff9a5a0263b597d406788df5f98bd38d52fb60da77e9664802e4ffad` |
 | `qa-drive-tests-01/delivery-full-01/desktop-connection.log` | `96d4ad6a58e0c524d3fef9c5ddf4e97ef13095fcf4f23f69105332b1bb215518` |
+
+### NTFS album recovery and Job Notebook at bc7b7918
+
+On December 16 two offline Server 2025 x64 guests ran as standard users
+with 3072 MiB of RAM each. On December 17 both raw serial results passed
+host replay against the original inputs, package, desktop and installation
+records. The guests shut down normally. Both encrypted disks, their keys
+and their temporary directories were removed.
+
+The [album observer](../tools/rust-qa/windows-local/desktop-connection/README.md)
+passed 14 groups, including 12 filename and seven title collisions.
+In a 257-photo mirror, the first and last originals retained their NTFS
+identities during recovery. An edit through an open writer survived in
+recovery. A prior edit, an identical replacement and a recreated album
+kept the local file. The other 256 originals survived with no remote
+mutations. The separator collision used a synthetic peer. The desktop
+upgrade against Immich and membership changes while stopped are separate.
+
+[Job Notebook](../tools/rust-qa/desktop-consumer/README.md) completed 40
+hidden batches with a result of 22,140 beside the packaged editor.
+Explorer Open and Quit reached the original process. A second launch
+activated the hidden restart with the saved setting. The product settings
+and database hashes stayed unchanged. Broader permissions on the directory
+and activity log were refused. Together with the [GNOME trials](#gnome-activation-and-accessibility-at-bc7b7918)
+and [dependency review](#independent-runtime-review-at-bc7b7918), this passes RI-AC07.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-names-01/inputs.json` | `8267366888dd8148a50645ccfdae1e75f944e4b54f8053a9e28395fcba3c654b` |
+| `win-names-01/native-com1-result.json` | `ec23107232a806d7889e8eb6c5c3a96f6bc71faed7027a51e8960ca16239d781` |
+| `win-names-01/installation.json` | `0c9ad9673404e0668574ae137eefa9437652d9e407243149b24849c9f3ad7a97` |
+| `win-consumer-01/inputs.json` | `cdf5bed61c7fec64750446b4e1c766791bd4b0d5f3aa0da5cae92650538e8727` |
+| `win-consumer-01/native-com1-result.json` | `8c4ef531244602ea5be3c7fadbf118b99c7a371637f0eb45fb166d77c748549c` |
+| `win-consumer-01/installation.json` | `9fdafc38fa888b9954749874d30049b6bb55e0f4a5000bd771a59cd63e2ce964` |
+
+The [PR checks at 85559899](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49907106534)
+failed on both CodeQL targets. Each processed 248 sources and 40 queries
+without analysis errors. Linux reported three alerts and Windows reported
+one. The [ordinary CI run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49907106614)
+passed. The x64 reviews and license conclusions remain open.
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
