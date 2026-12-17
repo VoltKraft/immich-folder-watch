@@ -132,6 +132,34 @@ class WindowsTests(unittest.TestCase):
             observedMemberNames={'member.o': 1, 'a.dll': 1}))
         self.assertEqual(observation, dict(observedMemberNames=2, uniqueMemberNames=1, repeatedMemberNames=1))
 
+    def repeated(self):
+        self.record['units'].append(dict(self.record['units'][0], package='demo v2'))
+        return [dict(package='demo v' + str(i), targetName='demo', packageId=linux.REGISTRY + '#demo@' + str(i),
+                     library='libdemo-' + code + '.rlib', sha256='a' * 64, linkerInput=(i == 1))
+                for i, code in [(1, '0123456789abcdef'), (2, 'fedcba9876543210')]]
+
+    def test_hash_bound_and_absent_versions(self):
+        data = self.repeated()
+        result, ambiguous = audit.links.windows_bindings(self.files, self.record, data)
+        self.assertEqual(ambiguous, {})
+        self.assertEqual(result['demo v1']['stage'], 'coff-input-only')
+        self.assertEqual(result['demo v2']['stage'], 'coff-not-captured')
+        self.assertNotIn('sha256', result['demo v2'])
+
+    def test_different_hash_identity_or_membership(self):
+        first, second = self.repeated()
+        for change in (dict(sha256='b' * 64), dict(packageId=second['packageId']),
+                       dict(library=second['library']), dict(linkerInput=False), dict(targetName='unrelated')):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                audit.links.windows_bindings(self.files, self.record, [{**first, **change}, second])
+
+    def test_no_partial_observation(self):
+        data = self.repeated()
+        with self.assertRaises(ValueError):
+            audit.links.windows_bindings(self.files, self.record, data[:1])
+        with self.assertRaises(ValueError):
+            audit.links.windows_bindings(self.files, self.record, [*data, data[1]])
+
     def test_extra_target(self):
         self.files['target/out/libdemo-1111111111111111.rlib'] = dict(sha256='b' * 64, members=[dict(name='obj')])
         with self.assertRaises(ValueError):

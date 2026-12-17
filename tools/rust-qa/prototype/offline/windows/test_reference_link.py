@@ -160,5 +160,143 @@ class ReferenceLinkTests(unittest.TestCase):
             self.assertFalse((self.root/'bad').exists())
 
 
+class RepeatedTargetTests(unittest.TestCase):
+    def setUp(self):
+        area = tempfile.TemporaryDirectory()
+        self.addCleanup(area.cleanup)
+        self.root = Path(area.name)
+        self.target = self.root/link.TARGET/'release/build'
+        self.target.mkdir(parents=True)
+        self.units = {'units': []}
+        self.messages = []
+        self.index = {'files': {}}
+        for version in ('1.0.0', '2.0.0'):
+            filename = 'libdemo_hash-' + version[0]*16 + '.rlib'
+            self.units['units'].append(dict(targetName='demo_hash', package='demo-hash v' + version,
+                                            kinds=['lib'], compiledFor=[link.TARGET], features=['std']))
+            artifact = self.target/'demo-hash'/(version[0]*16)/'out'/filename
+            artifact.parent.mkdir(parents=True)
+            artifact.write_bytes(version.encode())
+            self.messages.append(dict(reason='compiler-artifact', profile=dict(test=False), fresh=True,
+                                      package_id='registry+https://github.com/rust-lang/crates.io-index#demo-hash@' + version,
+                                      target=dict(name='demo_hash', kind=['lib']), features=['std'],
+                                      filenames=[str(artifact), str(artifact.with_suffix('.rmeta'))]))
+        self.messages.append(dict(reason='build-finished', success=True))
+        self.linked = 't/out/' + filename
+        self.index['files'][self.linked] = dict(sha256=hashlib.sha256(version.encode()).hexdigest())
+
+    def artifacts(self):
+        return link.cargo_archives(self.messages, self.target, self.units)
+
+    def test_only_exact_coff_member_is_bound_to_a_version(self):
+        rows = link.link_archives(self.artifacts(), self.index, self.units)
+        self.assertEqual([(r['package'], r['linkerInput']) for r in rows],
+                         [('demo-hash v1.0.0', False), ('demo-hash v2.0.0', True)])
+        self.assertNotIn(str(self.root), json.dumps(rows))
+
+    def test_host_unit_cannot_fill_a_missing_target(self):
+        self.messages[0]['filenames'] = [str(self.root/'libdemo_hash-1111111111111111.rlib')]
+        with self.assertRaisesRegex(ValueError, 'Incomplete'):
+            self.artifacts()
+
+    def test_foreign_build_directory_or_archive_suffix(self):
+        path = Path(self.messages[0]['filenames'][0])
+        for package, suffix in [('other', '1'), ('demo-hash', '9')]:
+            wrong = self.target/package/(suffix * 16)/'out'/path.name
+            wrong.parent.mkdir(parents=True)
+            wrong.write_bytes(path.read_bytes())
+            self.messages[0]['filenames'] = [str(wrong)]
+            with self.assertRaisesRegex(ValueError, 'Unexpected Cargo output'):
+                self.artifacts()
+
+    def test_target_features_freshness_identity_and_duplicates(self):
+        cases = [dict(features=[]), dict(fresh=False), dict(profile=dict(test=True)),
+                 dict(package_id='registry+https://example.invalid#demo-hash@1.0.0')]
+        for override in cases:
+            with self.subTest(override=override), self.assertRaises(ValueError):
+                link.cargo_archives([{**self.messages[0], **override}, *self.messages[1:]], self.target, self.units)
+        with self.assertRaises(ValueError):
+            link.cargo_archives([self.messages[0], *self.messages], self.target, self.units)
+
+    def test_changed_rlib_fails_even_with_identical_filename(self):
+        Path(self.messages[1]['filenames'][0]).write_bytes(b'changed')
+        with self.assertRaisesRegex(ValueError, 'COFF input differs'):
+            link.link_archives(self.artifacts(), self.index, self.units)
+
+    def test_different_name_in_coff_is_not_treated_as_an_absent_version(self):
+        self.index['files'][self.linked.replace('2', '3')] = self.index['files'].pop(self.linked)
+        with self.assertRaisesRegex(ValueError, 'Unmatched COFF'):
+            link.link_archives(self.artifacts(), self.index, self.units)
+
+    def test_incomplete_cargo_output(self):
+        with self.assertRaisesRegex(ValueError, 'Missing successful'):
+            link.cargo_archives(self.messages[:-1], self.target, self.units)
+
+    def test_duplicate_library(self):
+        self.messages[1]['filenames'] = self.messages[0]['filenames']
+        with self.assertRaisesRegex(ValueError, 'same library'):
+            link.link_archives(self.artifacts(), self.index, self.units)
+
+    def test_only_the_two_product_compilers_are_observed(self):
+        calls = []
+
+        def compile_desktop(package, binary, target, env, output, digest, commit):
+            calls.append(binary)
+
+        def main():
+            for binary in (link.BINARIES['desktop'], 'job-notebook.exe'):
+                driver.compile_desktop(None, binary, link.TARGET, {}, self.root, None, link.CANDIDATE)
+
+        def record(root, role, env, receipt):
+            calls.append((role, receipt.name))
+            return {role: True}
+
+        driver = SimpleNamespace(compile_desktop=compile_desktop, main=main)
+        with patch.dict(sys.modules, gui=SimpleNamespace(prototype_build=driver)), patch.object(link.subprocess, 'run'), \
+                patch.object(link, 'read_artifacts', side_effect=record):
+            for compile, role in [(link.compile_worker, 'worker'), (link.compile_desktop, 'desktop')]:
+                evidence = {}
+                compile(self.root, self.root/'link.tar', link.CANDIDATE, evidence)
+                self.assertEqual(evidence, {role: True})
+        self.assertEqual(calls, [('worker', 'build.json'), link.BINARIES['desktop'],
+                                 ('desktop', 'compiler.json'), 'job-notebook.exe'])
+
+    def test_cached_driver_reads_original_target_before_cleanup(self):
+        receipt = self.root/'compiler.json'
+        receipt.write_text(json.dumps(dict(compilerUnits=self.units)))
+        cargo = self.root/'cargo'
+        cargo.mkdir()
+        (cargo/'config.toml').write_text('[source.combined-review]\ndirectory = "vendor"\n')
+        env = dict(CARGO_HOME=str(cargo), CARGO_TARGET_DIR=str(self.root), LLD_REPRODUCE='original.tar')
+        output = '\n'.join(json.dumps(m) for m in self.messages).encode()
+        prototype = SimpleNamespace(windows_codegen=SimpleNamespace(
+            release=lambda e, **kw: (dict(e), None, None, None)))
+        for role in ('worker', 'desktop'):
+            with self.subTest(role=role), patch.dict(sys.modules, prototype=prototype), \
+                    patch.object(link.subprocess, 'check_output', return_value=output) as query:
+                self.assertEqual(link.read_artifacts(self.root, role, env, receipt), self.artifacts())
+                args, options = query.call_args
+                self.assertIn('--frozen', args[0])
+                self.assertIn('--message-format=json-render-diagnostics', args[0])
+                self.assertNotIn('LLD_REPRODUCE', options['env'])
+                self.assertEqual('IFW_BUILD_REVISION' in options['env'], role == 'desktop')
+                self.assertEqual(env['LLD_REPRODUCE'], 'original.tar')
+
+    @patch('builtins.print')
+    def test_original_index_bytes_and_fields_survive(self, _):
+        image = link.IMAGES[link.CANDIDATE]['worker']
+        self.index.update(imageSha256=image, linkerSha256=link.LINKER)
+        raw = json.dumps(self.index).encode()
+        receipt = dict(sha256=image, compilerUnits=self.units)
+        with patch.dict(link.RECEIPT_CONTENTS, worker=link.receipt_contents(receipt)):
+            for mode, items in [('prior', None), ('extended', self.artifacts())]:
+                link.report(link.CANDIDATE, 'worker', self.root/mode, {}, receipt, link.RECEIPTS['worker'], raw, items)
+                self.assertEqual((self.root/mode/'index.json').read_bytes(), raw)
+        previous = json.loads((self.root/'prior/comparison.json').read_bytes())
+        extended = json.loads((self.root/'extended/comparison.json').read_bytes())
+        self.assertEqual(extended.pop('repeatedTargetArchives'), link.link_archives(self.artifacts(), self.index, self.units))
+        self.assertEqual(previous, extended)
+
+
 if __name__ == '__main__':
     unittest.main()

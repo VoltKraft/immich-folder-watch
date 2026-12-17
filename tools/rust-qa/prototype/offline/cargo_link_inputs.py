@@ -109,7 +109,10 @@ def windows_capture(path, pin, revision, role, image, proof, compiler):
                                                'matchesReceiptBytes')), 'Different Windows compiler or capture')
     windows.normalized(index)
     windows.cargo_inputs(index, compiler['compilerUnits'])
-    return windows_bindings(index['files'], compiler['compilerUnits'])
+    repeated = facts.get('repeatedTargetArchives')
+    if 'repeatedTargetArchives' in facts:
+        require(isinstance(repeated, list) and repeated, 'Invalid Cargo evidence')
+    return windows_bindings(index['files'], compiler['compilerUnits'], repeated)
 
 
 def observed_names(obj):
@@ -123,8 +126,35 @@ def observed_names(obj):
                 repeatedMemberNames=sum(counts[name] > 1 for name in observed))
 
 
-def windows_bindings(files, receipt):
-    """Do not assign a particular archive to a version if another compiler unit has the same target."""
+def exact_versions(names, captures, rows):
+    """Match both linked and absent versions from the pinned Cargo artifact observations."""
+    expected = {(target, key) for target, keys in names.items() if len(keys) > 1 for key in keys}
+    observed = {r['library']: r for target, keys in names.items() if len(keys) > 1 for r in captures[target]}
+    result = {}
+    seen = set()
+    for row in rows:
+        key, target, name = row['package'], row['targetName'], row['library']
+        require((target, key) in expected and key not in result and name not in seen
+                and re.fullmatch('lib' + re.escape(target) + r'-[0-9a-f]{16}\.rlib', name)
+                and re.fullmatch('[0-9a-f]{64}', row['sha256'])
+                and row['packageId'] == linux.REGISTRY + '#' + key.replace(' v', '@'),
+                'Wrong or repeated Cargo observation')
+        seen.add(name)
+        entry = observed.pop(name, None)
+        require(row['linkerInput'] is (entry is not None), 'Incorrect COFF input status')
+        proof = dict(packageIdSha256=sha(row['packageId'].encode()))
+        if entry is None:
+            result[key] = dict(stage='coff-not-captured', **proof)
+        else:
+            require(entry['sha256'] == row['sha256'], 'Different COFF and Cargo archives')
+            stage = 'coff-name-observed' if entry['observedMemberNames'] else 'coff-input-only'
+            result[key] = dict(stage=stage, **entry, **proof)
+    require(not observed and len(result) == len(expected), 'Incomplete repeated Cargo bindings')
+    return result
+
+
+def windows_bindings(files, receipt, repeated=None):
+    """Require Cargo output hashes to disambiguate versions that share a target name."""
     names, captures = defaultdict(list), defaultdict(list)
     for unit in receipt['units']:
         if unit['compiledFor'] == [receipt['target']] and unit['kinds'] == ['lib']:
@@ -138,11 +168,14 @@ def windows_bindings(files, receipt):
                 and re.fullmatch('[0-9a-f]{64}', obj['sha256']), 'Unmatched COFF archive')
         captures[match[1]].append(dict(library=name.name, sha256=obj['sha256'],
                                        **observed_names(obj)))
-    result, ambiguous = {}, {}
+    result = {} if repeated is None else exact_versions(names, captures, repeated)
+    ambiguous = {}
     for target, keys in names.items():
         observed = captures[target]
         require(len(observed) <= len(keys), 'Excess COFF archive count')
         if len(keys) > 1:
+            if repeated is not None:
+                continue
             ambiguous[target] = dict(packages=sorted(keys), archives=sorted(observed, key=lambda a: a['library']))
             for key in keys:
                 result[key] = dict(stage='coff-ambiguous-version')

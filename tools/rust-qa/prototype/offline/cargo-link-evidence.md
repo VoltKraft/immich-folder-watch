@@ -60,8 +60,24 @@ member extraction, retained sections and nonempty text. Host tools,
 macros, inline functions and generic instantiations can affect an image
 even when no member was extracted from a target archive.
 
-The Windows index records input archives and names observed by LLD.
-A repeated member basename cannot identify a unique object. A target
-name shared by several versions leaves their individual archive hashes
-unassigned. No inference about retained code follows from these names.
+## Match Windows libraries with the same target name
+
+The original Windows pair from run 50081343862 has no Cargo archive
+observations. Its eight open rows with repeated names must remain
+ambiguous. Preserve that pair and its reports. Use a new directory and
+the two independent Actions digests for a new [reference build](../../../../.github/workflows/rust-windows-x64-reference-link.yaml).
+Repeat the reader command with both new captures and a fresh output path.
+
+The observer queries Cargo in the original build directory before cleanup
+or the Job Notebook build. Check `repeatedTargetArchives` in each
+`comparison.json` against the registry IDs, target features and filenames
+reported for the cached libraries. Require a matching SHA-256 for each
+archive in the original link. For this candidate, reconcile ten versions
+across both programs with nine link inputs. Check the absent archive
+separately. A missing observation, stale build or changed archive cannot
+resolve a version. Run the observer tests with
+`python3 -IB -m unittest discover -s "$qa/windows" -p test_reference_link.py`.
+
+A repeated member basename cannot identify a unique object. The names
+observed by LLD do not establish which sections survived the link.
 The report leaves all SPDX conclusions unchanged.

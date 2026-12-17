@@ -50,6 +50,10 @@ The [tray fallback observer](#windows-test-dvd-layout-at-d0e8d92e) stopped befor
 
 The [Cargo link comparison](#cargo-dependencies-and-x64-link-evidence-at-d0e8d92e) traced 1,045 program relationships. RI-AC09 remains open.
 
+[Eighteen installed Flatpak cases and two update controls](#installed-flatpak-tests-at-d0e8d92e) passed. Live menu refresh is still open.
+
+[The Windows Cargo observer](#windows-cargo-archive-matching-at-d0e8d92e) passed the offline controls. A new compiler comparison is pending.
+
 [Loss of the editor during upload](#editor-disconnect-during-upload-at-bc7b7918) disqualified the earlier `bc7b7918` package.
 
 The [four packages at `bc7b7918`](#windows-hidden-editor-packages-at-bc7b7918),
@@ -21755,6 +21759,64 @@ which sections survived. All 271 SPDX conclusions remain open.
 | `cargo-link-evidence-01/summary.json` | `4be188db74069085a130c8bc6023d106381e63a8520cf6e6c58f1137a5235bd3` |
 | `cargo-link-evidence-01/programs.tsv` | `e24a2fbb3bb774c7b3e0ca42a699ef9b2036e94233a73e5aa2bc66679c90bd3e` |
 | `cargo-link-evidence-01/sources.json` | `eb6161cba72f1dcc08546e70b2aeb6b61d12e1831900855e97e21cceb2581171` |
+
+### Installed Flatpak tests at d0e8d92e
+
+Updating from `bc7b7918`, rolling back and reapplying the candidate kept all
+four server IDs through six sessions. The separate trash comparison kept the
+deletion record through ten sessions. Both interrupted folder edits retained
+the account clock and original rows (two for upload-all and three for sync).
+Two reopens per mode refused a replacement directory. Both Documents
+providers missed the host writer in the lease probe. The packaged worker
+kept the original and the edit with its restored timestamp on both paths.
+Both restarts were quiet. The modified provider remains a test control.
+A second portal notification replaced the first after 300.356 seconds.
+Opening it restored the hidden draft.
+
+The running GNOME Shell timed out waiting for the installed icon. The
+export watch reported errno zero. Separate probes hit the inotify limit
+after nine and six watches out of 128, and D-Bus reported an accessibility
+watch failure. The reason for the missing icon remains unresolved. The
+fresh Shell passed launch, repair and removal. Repeat the live refresh in
+the isolated GNOME guest.
+
+Cleanup checks covered all 14 private server projects. All 52 compressed
+Wayland traces reproduced the original bytes before the raw copies were
+removed. The two manifests below cover 18 successful cases and two extra
+update controls. The failed menu observation is recorded in the summary.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `flatpak-19-01/flatpak-18.sha256` | `c7e429dc5cadd01d6b57aaa55db4335b5b6e9bee1105d91bbae7512c6a069ae6` |
+| `flatpak-19-01/flatpak-extra-2.sha256` | `927b5271e32129d930c1d3a3aaf35b01b1291e4ece2b7ead52fdd610c805f5ca` |
+| `flatpak-19-01/summary.json` | `54c86315c906876032f29e8a61ea51e57cf26a6c0fe6394df20157681dccdb02` |
+| `flatpak-19-01/cleanup.json` | `206530a86000d4ea3e0b4475cc3127b7e3f61156737ca2085b6619e9eb717fe7` |
+| `flatpak-19-01/wayland-traces.json` | `9bce4dbb3484b3131428332fbdf6009e3e7b07c1244acf42a13564d61e87002f` |
+| `flatpak-19-01/watch.json` | `050c4e9745339c2803dc2d48a8ab876f2f1d74890dac4cf8213eeaeaf59e6867` |
+| `flatpak-19-01/watch-2.json` | `15e98dbe525589fedf4e309faf125ad15be58b1182d4b1323cc5149792c78deb` |
+
+### Windows Cargo archive matching at d0e8d92e
+
+The two original Windows indexes record nine inputs for five target names
+shared by multiple versions. Six editor rows and two worker rows in the
+open worksheet remain ambiguous. The [updated observer](../tools/rust-qa/prototype/offline/cargo-link-evidence.md#match-windows-libraries-with-the-same-target-name)
+requires Cargo to identify cached target libraries in the original build
+directory and compares their hashes with the linker inputs. A compiled
+version absent from the capture stays separate.
+
+The synthetic Linux trial distinguished two versions and rejected both
+cold outputs. The original four-target comparison reproduced all three
+reports byte for byte. All 20 observer, 26 reader and 28 workflow tests
+passed, including the four PowerShell cases. Compare both new Windows
+captures with the pinned executable and receipt hashes before updating
+the version assignments. This check leaves the license review open.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `spdx-windows-01/evidence.sha256` | `ec49e2073e7c38e8715a8bccaa0ace47ac198c0635b4b0581d4966186b2ffa39` |
+| `reference-link-02/test_reference_link.log` | `76cb19573e1919fe6fe747e0b945f972fd0afbdb0a5d156540ce1cd33aeacffa` |
+| `reference-link-02/test_cargo_link_evidence.log` | `5b42af2c2b3d4a9bab2adcc268f0fa3af9352872e981bdf1f01e0a52146378e0` |
+| `reference-link-02/test_workflow_ps.log` | `9209acebf8f4630450a14bfe5cd6fe99d771ea7009882233a9614875614492c6` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

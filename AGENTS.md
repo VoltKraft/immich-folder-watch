@@ -72,6 +72,9 @@ repeat the comparison against the candidate's own file review. Keep
 the byte comparisons separate from license conclusions.
 Use the [Cargo link comparison](tools/rust-qa/prototype/offline/cargo-link-evidence.md)
 to match each open record to the compiler roles and x64 linker evidence.
+For Windows libraries with the same target name, check the
+[cached Cargo output](tools/rust-qa/prototype/offline/cargo-link-evidence.md#match-windows-libraries-with-the-same-target-name)
+against each captured archive by filename and digest.
 Keep ambiguous Windows archive versions and member names separate from
 Linux retained sections and from SPDX conclusions.
 For the [Cargo review](tools/rust-qa/prototype/offline/cargo-inventory.md),

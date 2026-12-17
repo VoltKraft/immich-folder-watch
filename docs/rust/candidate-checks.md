@@ -48,6 +48,10 @@ The [tray fallback observer](../status.md#windows-test-dvd-layout-at-d0e8d92e) s
 
 The [Cargo link comparison](../status.md#cargo-dependencies-and-x64-link-evidence-at-d0e8d92e) traced 1,045 program relationships. RI-AC09 remains open.
 
+[Eighteen installed Flatpak cases and two update controls](../status.md#installed-flatpak-tests-at-d0e8d92e) passed. Live menu refresh is still open.
+
+[The Windows Cargo observer](../status.md#windows-cargo-archive-matching-at-d0e8d92e) passed the offline controls. A new compiler comparison is pending.
+
 [Loss of the editor during upload](../status.md#editor-disconnect-during-upload-at-bc7b7918) disqualified the earlier `bc7b7918` package.
 
 The [four packages at `bc7b7918`](../status.md#windows-hidden-editor-packages-at-bc7b7918),

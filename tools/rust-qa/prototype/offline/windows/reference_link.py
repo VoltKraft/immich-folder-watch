@@ -1,12 +1,15 @@
 """Compile the archived Windows package and fingerprint the COFF inputs of its final link."""
 import argparse
+from collections import Counter
 import hashlib
 import json
 import os
-from pathlib import Path
+from pathlib import Path, PurePosixPath
+import re
 import subprocess
 import sys
 import tempfile
+import tomllib
 
 CONTROL = '589014bd62d2fed1c67958b826e7429aeced0bf1'
 CANDIDATE = 'd0e8d92e854256ad7416fcade700aa41049c9293'
@@ -41,7 +44,102 @@ SOURCE = {
 }
 
 
-def compile_worker(root, capture, revision):
+def repeated_targets(units):
+    libraries = [u for u in units['units'] if u['compiledFor'] == [TARGET] and u['kinds'] == ['lib']]
+    counts = Counter(u['targetName'] for u in libraries)
+    return {(u['targetName'], u['package']): u['features'] for u in libraries if counts[u['targetName']] > 1}
+
+
+def cargo_archives(messages, directory, units):
+    """Match the cached Cargo reports by full registry ID, target, features and actual Rlib bytes."""
+    wanted = repeated_targets(units)
+    expected = {(name, 'registry+https://github.com/rust-lang/crates.io-index#' + key.replace(' v', '@')): key
+                for name, key in wanted}
+    if not messages or messages[-1] != {'reason': 'build-finished', 'success': True}:
+        raise ValueError('Missing successful Cargo result')
+    directory = directory.resolve()
+    result = {}
+    for message in messages:
+        if message['reason'] != 'compiler-artifact' or message['target']['kind'] != ['lib']:
+            continue
+        name, identity = message['target']['name'], message['package_id']
+        key = expected.get((name, identity))
+        if not key:
+            continue
+        paths = [Path(p) for p in message['filenames'] if p.endswith('.rlib')]
+        paths = [p for p in paths if p.parent.resolve().is_relative_to(directory)]
+        if not paths:  # Cargo can also supply a host unit for this package.
+            continue
+        if (len(paths) != 1 or key in result or message['fresh'] is not True or message['profile']['test']
+                or sorted(message['features']) != wanted[name, key]):
+            raise ValueError('Wrong, stale or repeated target library for ' + key)
+        path, = paths
+        # Cargo 1.100 places each dependency under build/<package>/<hash>/out.
+        package, _ = key.rsplit(' v', 1)
+        match = re.fullmatch('lib' + re.escape(name) + r'-([0-9a-f]{16})\.rlib', path.name)
+        if (not match or path.parent.resolve() != directory/package/match[1]/'out'
+                or path.is_symlink() or not path.is_file()):
+            raise ValueError('Unexpected Cargo output for ' + key)
+        with path.open('rb') as stream:
+            result[key] = dict(targetName=name, packageId=identity, library=path.name,
+                               sha256=hashlib.file_digest(stream, 'sha256').hexdigest())
+    if not wanted or result.keys() != set(expected.values()):
+        raise ValueError('Incomplete repeated Cargo targets')
+    return result
+
+
+def read_artifacts(root, role, env, receipt):
+    # The archived compiler consumes Cargo's filenames without saving them. Query its
+    # warm target directory before any consumer build or cleanup. Never replace link.tar.
+    from prototype import windows_codegen
+    target = Path(env['CARGO_TARGET_DIR'])
+    worker = role == 'worker'
+    cwd = root/'rust' if worker else root
+    command = ['cargo', 'build', '--frozen', '--release']
+    vendor = None
+    if worker:
+        command += ['-p', 'immich-folder-watch', '--bin', 'immich-folder-watch-worker', '--target', TARGET]
+    else:
+        config = tomllib.loads((Path(env['CARGO_HOME'])/'config.toml').read_text(encoding='utf-8'))
+        vendor = Path(config['source']['combined-review']['directory'])
+        command += ['--target', TARGET, '--manifest-path', str(root/'rust/desktop/Cargo.toml')]
+    prepared, _, _, _ = windows_codegen.release(env, target=TARGET, target_dir=target, gui_vendor=vendor)
+    prepared.pop('LLD_REPRODUCE', None)
+    if not worker:
+        prepared['IFW_BUILD_REVISION'] = CANDIDATE
+    output = subprocess.check_output([*command, '--message-format=json-render-diagnostics'], cwd=cwd, env=prepared)
+    messages = [json.loads(line) for line in output.splitlines() if line.strip()]
+    return cargo_archives(messages, target/TARGET/'release/build', json.loads(receipt.read_bytes())['compilerUnits'])
+
+
+def link_archives(artifacts, index, units):
+    """Leave a compiled archive explicitly unlinked if its exact identity is absent from COFF."""
+    expected = repeated_targets(units)
+    if {(row['targetName'], key) for key, row in artifacts.items()} != expected.keys():
+        raise ValueError('Different compiler targets at the final link')
+    names = {name for name, _ in expected}
+    files = {}
+    for path, obj in index['files'].items():
+        name = PurePosixPath(path)
+        match = re.fullmatch(r'lib(.+)-[0-9a-f]{16}\.rlib', name.name)
+        if name.parent.name == 'out' and match and match[1] in names:
+            if name.name in files:
+                raise ValueError('Duplicate COFF input')
+            files[name.name] = obj['sha256']
+    result = {}
+    for key, row in sorted(artifacts.items()):
+        if row['library'] in result:
+            raise ValueError('Two packages claim the same library')
+        captured = files.pop(row['library'], None)
+        if captured is not None and captured != row['sha256']:
+            raise ValueError('COFF input differs from Cargo output')
+        result[row['library']] = dict(package=key, linkerInput=captured is not None, **row)
+    if files:
+        raise ValueError('Unmatched COFF archive')
+    return list(result.values())
+
+
+def compile_worker(root, capture, revision, artifacts=None):
     qa = root/'tools/rust-qa'
     output = root/'artifacts/rust/local-vm-inputs/prototype-worker'
     output.mkdir(parents=True)
@@ -54,10 +152,12 @@ def compile_worker(root, capture, revision):
     subprocess.run([*python, qa/'prototype/build_windows_launcher.py', output, *options], cwd=root, env=env, check=True)
     subprocess.run([*python, qa/'prototype/portable_units.py', '--windows-worker', output, '--revision', revision, *options],
                    cwd=root/'rust', env={**env, 'LLD_REPRODUCE': str(capture)}, check=True)
+    if artifacts is not None:
+        artifacts.update(read_artifacts(root, 'worker', env, output/'build.json'))
     return output, 'build.json'
 
 
-def compile_desktop(root, capture, revision):
+def compile_desktop(root, capture, revision, artifacts=None):
     from gui import prototype_build
 
     original = prototype_build.compile_desktop
@@ -66,7 +166,10 @@ def compile_desktop(root, capture, revision):
         # Both packages use the same prepared registry. Capture only the product's link.
         if binary == BINARIES['desktop']:
             env = {**env, 'LLD_REPRODUCE': str(capture)}
-        return original(package, binary, target, env, output, registry_digest, revision)
+        result = original(package, binary, target, env, output, registry_digest, revision)
+        if artifacts is not None and binary == BINARIES['desktop']:
+            artifacts.update(read_artifacts(root, 'desktop', env, output/'compiler.json'))
+        return result
 
     # The candidate compiler parses sys.argv. Give it only the original x64 job's options.
     original_args = sys.argv
@@ -97,7 +200,7 @@ def receipt_contents(recorded):
     return hashlib.sha256(encoded).hexdigest()
 
 
-def report(revision, role, output, compiler, recorded, receipt_sha, index):
+def report(revision, role, output, compiler, recorded, receipt_sha, index, artifacts=None):
     facts = json.loads(index)
     image_field = 'sha256' if role == 'worker' else 'executableSha256'
     if facts['linkerSha256'] != LINKER or facts['imageSha256'] != recorded[image_field]:
@@ -114,6 +217,8 @@ def report(revision, role, output, compiler, recorded, receipt_sha, index):
                       expectedReceiptContents=RECEIPT_CONTENTS[role], observedReceiptContents=contents,
                       matchesReceipt=contents == RECEIPT_CONTENTS[role])
         result['matchesOriginal'] = result['matchesImage'] and result['matchesReceipt']
+        if artifacts is not None and result['matchesOriginal']:
+            result['repeatedTargetArchives'] = link_archives(artifacts, facts, recorded['compilerUnits'])
     output.mkdir(parents=True, exist_ok=False)
     (output/'index.json').write_bytes(index)
     (output/'comparison.json').write_text(json.dumps(result, indent=2)+'\n', encoding='utf-8')
@@ -136,7 +241,8 @@ def main(role, output, index_python, revision):
     with tempfile.TemporaryDirectory(prefix='ifw-link-') as tmp:
         work = Path(tmp)
         capture = work/'link.tar'
-        directory, receipt = (compile_worker if role == 'worker' else compile_desktop)(root, capture, revision)
+        artifacts = {} if revision == CANDIDATE else None
+        directory, receipt = (compile_worker if role == 'worker' else compile_desktop)(root, capture, revision, artifacts)
         raw = (directory/receipt).read_bytes()
         recorded = json.loads(raw)
         check_receipt(revision, role, compiler, recorded)
@@ -147,7 +253,7 @@ def main(role, output, index_python, revision):
         subprocess.run([index_python, '-B', Path(__file__).with_name('coff_inputs.py'), 'index',
                         capture, directory/name, linker, indexed, '--linker-sha256', compiler['linkerSha256']], check=True)
         report(revision, role, output, compiler, recorded, hashlib.sha256(raw).hexdigest(),
-               (indexed/'index.json').read_bytes())
+               (indexed/'index.json').read_bytes(), artifacts)
 
 
 if __name__ == '__main__':
