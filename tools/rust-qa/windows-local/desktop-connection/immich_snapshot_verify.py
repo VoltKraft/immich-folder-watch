@@ -21,7 +21,7 @@ VIDEO = 'real-immich-video'
 TLS = (HTTPS, VIDEO)
 PEERS = {'real-immich': FIRST, ALBUM: install.HERE/'album_selection_peer.py',
          HTTPS: FIRST, VIDEO: install.HERE/'video_peer.py'}
-OFFLINE = (*batch.PRESEAL, batch.ntfs.MODE)
+OFFLINE = batch.TRIALS
 CONTROLS = install.REPO/'artifacts/rust/prototype'
 CLIP = 'prototype-camera.mp4'
 # Original 150-frame testsrc2 clip shared with the native GNOME trial.

@@ -15,7 +15,8 @@ import gnome_release_link as link
 class ReleaseLink(unittest.TestCase):
     def setUp(self):
         settings = hashlib.sha256(b'empty test profile').hexdigest()
-        self.inputs = dict(revision=link.REVISION, files=link.PAIR.copy(), settings=settings)
+        revision, files = next(iter(link.PACKAGES.items()))
+        self.inputs = dict(revision=revision, files=files.copy(), settings=settings)
         self.result = dict(
             inputs=copy.deepcopy(self.inputs), desktop='GNOME Shell 51.2', protocol='Wayland', interfaces=['lo'],
             label='Open project releases', editorPid=123, beforeClick=0,
@@ -26,10 +27,13 @@ class ReleaseLink(unittest.TestCase):
             settingsBefore=settings, settingsAfter=settings, exit=0)
 
     def test_receipt(self):
-        link.verify(self.result, self.inputs)
+        for revision, files in link.PACKAGES.items():
+            inputs = dict(self.inputs, revision=revision, files=files.copy())
+            link.verify(dict(self.result, inputs=inputs), inputs)
 
     def test_wrong_package_even_with_matching_receipt(self):
-        for field, value in (('revision', 'f'*40), ('files', dict(link.PAIR, other='0'*64))):
+        other = next(k for k in link.PACKAGES if k != self.inputs['revision'])
+        for field, value in (('revision', 'f'*40), ('revision', other), ('files', dict(self.inputs['files'], other='0'*64))):
             with self.subTest(field=field), self.assertRaises(ValueError):
                 inputs = dict(self.inputs, **{field: value})
                 link.verify(dict(self.result, inputs=inputs), inputs)

@@ -1,6 +1,18 @@
 # Private x64 candidate checks
 
-[Loss of the editor during upload](../status.md#editor-disconnect-during-upload-at-bc7b7918) disqualified this package. The local worker fix passed all four cases three times.
+All [four private packages at `d0e8d92e`](candidate-artifacts.md#editor-disconnect-at-d0e8d92e)
+passed their builds, including the experimental ARM64 targets.
+[CI](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50066337956) passed.
+[CodeQL](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50066338237)
+failed at the analysis step on both x64 targets. Native qualification remains open.
+
+The [Linux x64 correction at `d0e8d92e`](../status.md#packaged-linux-worker-after-editor-exit-at-d0e8d92e) passed twelve upload interruptions and the file move checks.
+
+The [independent package and runtime review](../status.md#private-packages-and-runtime-at-d0e8d92e) passed RI-AC02.
+
+[GNOME lifecycle, graphics, accessibility and Job Notebook](../status.md#gnome-activation-and-accessibility-at-d0e8d92e) passed on the portable x64 pair.
+
+[Loss of the editor during upload](../status.md#editor-disconnect-during-upload-at-bc7b7918) disqualified the earlier `bc7b7918` package.
 
 The [four packages at `bc7b7918`](../status.md#windows-hidden-editor-packages-at-bc7b7918),
 [758 Linux tests](../status.md#isolated-rust-tests-at-bc7b7918)
@@ -59,6 +71,7 @@ passed, including the first subsequent upload.
 RI-AC08 passed the installation and return review on both x64 platforms.
 [Linux metadata and the GNOME release link](../status.md#linux-metadata-and-release-link-at-bc7b7918) passed.
 [Windows COFF readback](../status.md#windows-coff-inputs-at-bc7b7918) matched both executables and identified intermediate differences.
+[Three Windows power cuts](../status.md#windows-guest-power-loss-at-bc7b7918) preserved the imported history and one copy of each original.
 Both x64 reviews, CodeQL and license conclusions remain open.
 
 The [four packages at `586c6c36`](../status.md#windows-retained-activation-packages-at-586c6c36)

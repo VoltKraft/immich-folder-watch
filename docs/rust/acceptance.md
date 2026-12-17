@@ -19,8 +19,8 @@ establish that the Rust release package built successfully.
 
 | Experimental target | Required build | Rust release evidence |
 | --- | --- | --- |
-| Windows ARM64 | ARM64 MSI | [Private build](candidate-artifacts.md#windows-hidden-editor-at-bc7b7918) passed at `bc7b7918` |
-| Linux ARM64 | aarch64 Flatpak | [Private build](candidate-artifacts.md#windows-hidden-editor-at-bc7b7918) passed at `bc7b7918` |
+| Windows ARM64 | ARM64 MSI | [Private build](candidate-artifacts.md#editor-disconnect-at-d0e8d92e) passed at `d0e8d92e` |
+| Linux ARM64 | aarch64 Flatpak | [Private build](candidate-artifacts.md#editor-disconnect-at-d0e8d92e) passed at `d0e8d92e` |
 
 Keep ARM64 test failures, unavailable environments and untested behavior
 visible as diagnostics. They do not block release on their own. Never
@@ -30,7 +30,19 @@ remain available for follow-up.
 
 ## Candidate build evidence
 
-[Loss of the editor during upload](../status.md#editor-disconnect-during-upload-at-bc7b7918) disqualified this package. The local worker fix passed all four cases three times.
+All [four private packages at `d0e8d92e`](candidate-artifacts.md#editor-disconnect-at-d0e8d92e)
+passed their builds, including the experimental ARM64 targets.
+[CI](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50066337956) passed.
+[CodeQL](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50066338237)
+failed at the analysis step on both x64 targets. Native qualification remains open.
+
+The [Linux x64 correction at `d0e8d92e`](../status.md#packaged-linux-worker-after-editor-exit-at-d0e8d92e) passed twelve upload interruptions and the file move checks.
+
+The [independent package and runtime review](../status.md#private-packages-and-runtime-at-d0e8d92e) passed RI-AC02.
+
+[GNOME lifecycle, graphics, accessibility and Job Notebook](../status.md#gnome-activation-and-accessibility-at-d0e8d92e) passed on the portable x64 pair.
+
+[Loss of the editor during upload](../status.md#editor-disconnect-during-upload-at-bc7b7918) disqualified the earlier `bc7b7918` package.
 
 The [four packages at `bc7b7918`](../status.md#windows-hidden-editor-packages-at-bc7b7918),
 [758 Linux tests](../status.md#isolated-rust-tests-at-bc7b7918)
@@ -90,6 +102,7 @@ passed, including the first subsequent upload.
 RI-AC08 passed the installation and return review on both x64 platforms.
 [Linux metadata and the GNOME release link](../status.md#linux-metadata-and-release-link-at-bc7b7918) passed.
 [Windows COFF readback](../status.md#windows-coff-inputs-at-bc7b7918) matched both executables and identified intermediate differences.
+[Three Windows power cuts](../status.md#windows-guest-power-loss-at-bc7b7918) preserved the imported history and one copy of each original.
 Both x64 reviews, CodeQL and license conclusions remain open.
 
 The [four packages at `586c6c36`](../status.md#windows-retained-activation-packages-at-586c6c36)
@@ -6553,7 +6566,7 @@ file reads. [Ubuntu desktop evidence](rw02-native-gui.md#ubuntu-native-results-a
 | Criteria | Current result | Evidence needed for completion |
 | --- | --- | --- |
 | RI-AC01 / PAR-01…10 | Open | Complete package and feature matrix with actual Rust results |
-| RI-AC02 | Passed at `bc7b7918` | [Four private builds](candidate-artifacts.md#windows-hidden-editor-at-bc7b7918) and [independent runtime review](../status.md#independent-runtime-review-at-bc7b7918) passed. Native dependencies and the portable Windows runtime prerequisite are recorded. |
+| RI-AC02 | Passed at `d0e8d92e` | [Four private builds](candidate-artifacts.md#editor-disconnect-at-d0e8d92e) and [independent runtime review](../status.md#private-packages-and-runtime-at-d0e8d92e) passed. Native dependencies and the portable Windows runtime prerequisite are recorded. |
 | RI-AC03 | Open | [Exact-row updates on copies of three C# writer profiles](rw02-legacy.md#updating-a-known-row-on-finalized-copies), WAL/crash and native full-volume results. [New Rust insertions](rw02-legacy.md#c-readback-of-newly-inserted-rust-rows) showed a lookup mismatch across casing profiles on Linux x64. The [first C# writes after rollback](rw02-legacy.md#first-c-upsert-after-rollback) produced eight duplicate entries across four synthetic copies. A [three-profile insertion check](rw02-legacy.md#inserting-a-new-row-across-three-qualified-rollback-profiles) then preserved 24 new rows through 144 C# upserts without duplicates. [Detached YAML readback](rw02-yaml.md#reading-the-original-yaml-file-bytes) covers BOM selection and malformed data. On all four targets the [shipping worker resumed from a Rust backup](rw01-storage-contract.md#four-worker-restarts-on-each-native-target) after download, upload, deletion and interrupted timestamp repair. Production write policy, migration and rollback after Rust engine activity remain open. |
 | RI-AC04 | Open | Independent native safe-fs and integration reviews, adversarial failures and sentinels |
 | RI-AC05 | Open | Both start orders passed with active inventory and upload workers on [Fedora](rw02-instance.md#rust-startup-during-a-signed-worker-upload) and [native Ubuntu x64 and ARM64](rw01-storage-contract.md#installed-ubuntu-worker-restart-at-3d67a46). On [both Windows targets](rw02-instance.md#installed-windows-activation-at-d7c084c) the ordinary secondary reactivated the original primary in either order. Both Rust-primary and the x64 WPF-primary trials included orderly shutdown. The [ARM64 private WPF-primary trial](rw02-instance.md#installed-arm64-wpf-activation-and-quit-at-972adc6) completed through the shipping Quit and desktop restoration. On ARM64 Default the Quit was covered. The [Server 2025 x64 guard](rw02-cross-session.md#standard-user-console-and-rdp-handover-on-windows-server-2025-x64) excluded the same standard user's second Rust writer in both directions. With the installed x64 MSI, a new WPF process in the other session uploaded while Rust held both guards. Rust refused admission when WPF owned the pipe first. The [separate config-handle trial](rw02-cross-session.md#an-exclusive-configuration-handle-during-wpf-startup) prevented startup of the configured worker for the observed interval. The [guided two-session handover](../status.md#windows-console-and-remote-session-at-00ef48f4) passed at `00ef48f4` using the retained WPF copy after MSI removal. Keep durable shutdown and the full installed lifecycle review open. The ARM64 standard-user guard trial is optional. |

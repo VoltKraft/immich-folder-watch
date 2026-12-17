@@ -26,6 +26,8 @@ class ImmichSnapshots(unittest.TestCase):
     def test_trial_and_media_boundaries(self):
         replay.check_trials(['real-immich', ALBUM, HTTPS], None)
         replay.check_trials(['build-language', ALBUM, 'offline-connection'], None)
+        replay.check_trials(['pipe-loss', 'ntfs-unchanged', 'no-tray', 'connection-history',
+                             'offline-membership', ALBUM, 'screen-reader'], None)
         wrong = self.root/CLIP
         wrong.write_bytes(b'unknown video')
         for trials, clip in (([], None), ([ALBUM]*2, None), (['paired-desktops'], None),

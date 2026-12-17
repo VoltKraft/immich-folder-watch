@@ -132,8 +132,8 @@ For a small clone and interruption test without Windows, set
 
 ### Additional offline and Immich tests from a cold snapshot
 
-The same standard setup supports three further offline cases and four
-private Immich comparisons. Use the original worker kit, its [in-place
+The standard setup can combine all [offline cases](snapshot_batch.py)
+with four private Immich comparisons. Use the original worker kit, its [in-place
 input check](#migrate-the-original-windows-service-profile), the archived
 `b6435a0` control and the shared [synthetic clip](#upload-an-original-video-over-https).
 Keep `video.json` beside the clip. This example uses Bash.
@@ -141,18 +141,21 @@ Keep `video.json` beside the clip. This example uses Bash.
 ```bash
 vm=tools/rust-qa/windows-local/desktop-connection
 kit=artifacts/rust/prototype/3a7713c/checks/upload-new-in-place/windows-in-place-kit
-checks=artifacts/rust/prototype/bc7b7918849bf5d16f182fd3b583315599b774b5/local-1216/checks
+checks=artifacts/rust/prototype/d0e8d92e854256ad7416fcade700aa41049c9293/local-1217/checks
 inputs=("$windows_package" "$windows_receipt" "$new_evidence")
-cases=(build-language offline-connection upload-new-in-place
+cases=(pipe-loss ntfs-unchanged no-tray offline-membership membership-interruption
+       connection-history connection-details cleanup-permissions tray-restart log-target
+       screen-reader build-language offline-connection upload-new-in-place
        real-immich album-selection real-immich-https real-immich-video
        --ram 3072 --upload-new-ntfs-inputs "$kit" "$checks/in-place-inputs.json"
-       --video "$checks/video-media/prototype-camera.mp4")
+       --video "$checks/gnome-45-01/video-media/prototype-camera.mp4")
 python3 -B "$vm/immich_snapshot.py" "$windows_iso" "$python_zip" "${inputs[@]}" "${cases[@]}"
 python3 -B "$vm/immich_snapshot_verify.py" "${inputs[@]}" "${cases[@]}"
 ```
 
-For just the three offline tests use `snapshot_batch.py` and
-`verify_snapshot_batch.py` with those three names and the NTFS inputs.
+For an offline batch use `snapshot_batch.py` and
+`verify_snapshot_batch.py` with the selected names. Supply the NTFS
+inputs only when comparing in-place edits.
 For a mixed batch the [supervisor](immich_snapshot.py) starts a separate
 local Immich peer only for each server trial. It checks the Docker images,
 available memory and original clip before setup. Keep the guest offline.
@@ -181,6 +184,73 @@ the printed scratch directory within four minutes. Each retry mounts a
 uniquely labeled read-only DVD of just those inputs, whose hashes are
 recorded separately. The standard user runs up to four total attempts with
 the original packaged binaries and a fresh synthetic profile per attempt.
+
+## Loss of the editor during upload on Windows
+
+Run [the four pipe cases](../../prototype/editor-disconnect.md) in one
+standard console with the Windows x64 ZIP at `d0e8d92e`. Use the original
+double-build receipt. The [observer](pipe_loss.py) starts each case with
+an empty temporary profile and a new loopback peer. Each peer holds a
+different request open while the worker detects the editor's exit.
+Check the console and Explorer before and after the four cases. Compare
+the raw requests, mapping rows and account clocks with both synthetic
+originals after exit and after each of two new starts. Require one late
+upload on the first restart and none on the second. The earlier
+`bc7b7918` ZIP is a failure control for this comparison.
+
+The three trials below share a cold installation. Each runs in a separate
+encrypted copy. Keep the same trial order for replay.
+
+## Unchanged download on NTFS
+
+The [metadata check](ntfs_unchanged.py) and [tray fallback](#start-without-a-notification-area)
+can use separate restores of the same [cold snapshot](#offline-desktop-tests-from-one-cold-snapshot).
+Use the [pinned Windows x64 package](candidate_pair.py) and a fresh output directory.
+
+```sh
+qa=tools/rust-qa/windows-local/desktop-connection
+python3 -B "$qa/snapshot_batch.py" "$windows_iso" "$python_zip" \
+  "$windows_package" "$windows_receipt" "$new_evidence" pipe-loss ntfs-unchanged no-tray --ram 3072
+python3 -B "$qa/verify_snapshot_batch.py" "$windows_package" "$windows_receipt" \
+  "$new_evidence" pipe-loss ntfs-unchanged no-tray --ram 3072
+```
+
+The first worker downloads an 8 MiB synthetic photo from guest loopback.
+An independent handle then locks the entire data range. Require Windows
+error 33 on a separate read of the first byte before a fresh worker scans,
+and again on the last byte afterwards. The third worker scans with the
+lock released. Both rescans must report one unchanged file and no pending
+work, failure or transfer. Compare the NTFS identity, size, modification
+time, mapping row and account clock at all three stops. Verify the original
+SHA-256 before locking and after unlocking. The lock checks ordinary reads.
+Windows memory-mapped access is outside this observation.
+
+## Start without a notification area
+
+Use the [fresh guest checks](../README.md) with the original Windows x64
+ZIP at `d0e8d92e` and its double-build receipt. Run the offline trial with
+one standard console account.
+
+```sh
+python3 -B tools/rust-qa/windows-local/desktop-connection/install.py \
+  "$windows_iso" "$python_zip" "$windows_package" "$windows_receipt" "$new_evidence" \
+  --trial no-tray --storage encrypted-local --guest-ram-mib 3072
+```
+
+The [observer](no_tray.py) leaves Explorer on Default and switches input
+to a temporary desktop in the same session. It checks for the absence of
+`Shell_TrayWnd` and starts the packaged editor with `--background` and
+empty English settings. The editor must appear in front with a usable
+**Quit** button. After minimizing it, launch the same profile normally.
+Require the original window and process in front again, invoke **Quit**
+through UI Automation and check both exit codes. Compare the NTFS file
+identity and SHA-256 of the settings before and after the two launches.
+
+Check `result.json` for the same Explorer process on return to Default,
+closed desktop handles and removal of the temporary profile. Require the
+accepted native result, guest shutdown and disk and key cleanup in
+`installation.json`. This trial covers an unavailable tray at startup.
+The tray restart test covers losing an existing notification area.
 
 ## Interrupted uploads and Explorer notifications on one offline console
 

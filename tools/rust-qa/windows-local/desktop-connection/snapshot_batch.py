@@ -27,8 +27,9 @@ CONTROLS = {
     'offline-connection': ('connection_control', 'connection-control'),
 }
 PRESEAL = ('build-language', 'offline-connection')
+STANDARD_OBSERVERS = ('no-tray', 'ntfs-unchanged', 'pipe-loss')
 TRIALS = ('connection-history', 'connection-details', 'tray-restart',
-          'cleanup-permissions', 'screen-reader', *CONTROLS, 'build-language', ntfs.MODE)
+          'cleanup-permissions', 'screen-reader', *STANDARD_OBSERVERS, *CONTROLS, 'build-language', ntfs.MODE)
 
 
 def options(trial, controls, ntfs_inputs=None):

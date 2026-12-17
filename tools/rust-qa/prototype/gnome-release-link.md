@@ -1,7 +1,7 @@
 # Open the project releases link on GNOME
 
 [gnome_release_link.py](gnome_release_link.py) runs the unchanged
-`bc7b7918` Linux x64 editor and worker on a private GNOME Wayland desktop.
+`d0e8d92e` or `bc7b7918` Linux x64 editor and worker on a private GNOME Wayland desktop.
 Use the extracted release pair with its original `REVISION.txt` and
 `compiler.json`. Both executable hashes must match the pinned build.
 Use a new output directory for each attempt.
@@ -12,7 +12,7 @@ GStreamer PipeWire plugin, as in the [Quit trial](gnome_quit_check.md).
 
 ```sh
 set -eu
-p=artifacts/rust/prototype/bc7b7918849bf5d16f182fd3b583315599b774b5/local-1216
+p=artifacts/rust/prototype/d0e8d92e854256ad7416fcade700aa41049c9293/local-1217
 python3 -B tools/rust-qa/prototype/test_gnome_release_link.py
 python3 -B tools/rust-qa/prototype/gnome_release_link.py \
   --exe "$p/linux/immich-folder-watch-linux-x64/immich-folder-watch" \

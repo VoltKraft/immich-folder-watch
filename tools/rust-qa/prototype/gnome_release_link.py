@@ -16,9 +16,14 @@ from gnome_ime import EDITOR, WORKER, NAMESPACES, digest, package, write
 
 HERE = Path(__file__).resolve().parent
 ROOT = Path('/qa')
-REVISION = 'bc7b7918849bf5d16f182fd3b583315599b774b5'
-PAIR = {EDITOR: '4398db202e7e91740c36ab225be2dc6202762dae6e83e50eb31460754cf73b6c',
-        WORKER: '748d18a600ce4c496ec3e1d70e556dd0b9167f9ecfd228848bb33861faf17ec6'}
+PACKAGES = {
+    'bc7b7918849bf5d16f182fd3b583315599b774b5': {
+        EDITOR: '4398db202e7e91740c36ab225be2dc6202762dae6e83e50eb31460754cf73b6c',
+        WORKER: '748d18a600ce4c496ec3e1d70e556dd0b9167f9ecfd228848bb33861faf17ec6'},
+    'd0e8d92e854256ad7416fcade700aa41049c9293': {
+        EDITOR: 'ffb2aea56611d985f9c6d7656503d414b7b7ada0a8e5774b768359ce8195ca6a',
+        WORKER: '10b19484070fc75a7ba261fdc0d5f604ad5ef72f25e7835932c4efd0c7f313d8'},
+}
 LABEL = 'Open project releases'
 URL = 'https://github.com/VoltKraft/immich-folder-watch/releases'
 RECEIVER = b'''#!/usr/bin/python3 -I
@@ -29,8 +34,16 @@ with (Path.home() / "opens.jsonl").open("a", encoding="ascii") as output:
 '''
 
 
+def checked_pair(inputs):
+    pair = PACKAGES.get(inputs['revision'])
+    if not pair or inputs['files'] != pair:
+        raise ValueError('Use the original Linux x64 package for the selected revision.')
+    return pair
+
+
 def verify(result, inputs):
-    if (result['inputs'] != inputs or inputs['revision'] != REVISION or inputs['files'] != PAIR
+    checked_pair(inputs)
+    if (result['inputs'] != inputs
             or result['interfaces'] != ['lo'] or result['protocol'] != 'Wayland'
             or not result['desktop'].startswith('GNOME Shell ') or result['label'] != LABEL
             or result['receiverSha256'] != hashlib.sha256(RECEIVER).hexdigest()
@@ -55,8 +68,9 @@ def isolated(exe, output):
     from linux import namespace
 
     inputs = package(exe.parent)
-    if exe.name != EDITOR or inputs != dict(revision=REVISION, files=PAIR):
-        raise ValueError('Use the original bc7b7918 Linux x64 package.')
+    pair = checked_pair(inputs)
+    if exe.name != EDITOR:
+        raise ValueError('Expected the packaged editor.')
     template = (qa.parents[1]/'rust/tests/fixtures/legacy/linux/config/defaults.written.yaml').read_bytes()
     if b'apiKey: ""' not in template or b'sources: []' not in template or template.count(b'language: auto') != 1:
         raise ValueError('Expected the empty Linux profile fixture.')
@@ -77,7 +91,7 @@ def isolated(exe, output):
         cmd = cmd[:cmd.index('--chdir')]
         index = cmd.index('/app')
         cmd[index-2:index+1] = ['--dir', '/app']
-        for filename in PAIR:
+        for filename in pair:
             cmd += ['--ro-bind', str(exe.parent/filename), '/app/'+filename]
         roots = next(Path(p).resolve() for p in (ssl.get_default_verify_paths().cafile,
                      '/etc/ssl/cert.pem', '/etc/ssl/certs/ca-certificates.crt') if p and Path(p).is_file())
@@ -94,7 +108,7 @@ def isolated(exe, output):
     if work.exists():
         raise RuntimeError('Private session scratch directory still present.')
     write(output/'result.json', dict(result, scratchRemoved=True))
-    print(f'GNOME release link passed on {REVISION}. See {output}')
+    print(f"GNOME release link passed on {inputs['revision']}. See {output}")
 
 
 def exercise(stack, display, inputs):
@@ -171,7 +185,7 @@ def session():
             or os.environ['DBUS_SESSION_BUS_ADDRESS'] != 'unix:path=/tmp/session-bus'
             or 'DISPLAY' in os.environ or {n for _, n in socket.if_nameindex()} != {'lo'}
             or any(os.readlink('/proc/self/ns/'+k) == inputs['namespaces'][k] for k in NAMESPACES)
-            or any(digest(Path('/app')/f) != value for f, value in PAIR.items())):
+            or any(digest(Path('/app')/f) != value for f, value in checked_pair(inputs).items())):
         raise RuntimeError('Expected the verified pair on a private, offline desktop.')
     os.umask(0o077)
     for path in (Path.home(), Path('/tmp/runtime')):

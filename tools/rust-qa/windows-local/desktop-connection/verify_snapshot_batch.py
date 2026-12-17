@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import re
+import tempfile
 import zipfile
 
 import install
@@ -77,11 +78,15 @@ def extra_inventory(inputs, child, pin, hashes, ntfs_inputs):
     trial = inputs['trial']
     if trial != batch.ntfs.MODE:
         require('ntfsInputs' not in inputs, 'Unexpected in-place comparison.')
-    if trial not in (*batch.PRESEAL, batch.ntfs.MODE):
+    if trial not in (*batch.PRESEAL, *batch.STANDARD_OBSERVERS, batch.ntfs.MODE):
         return
     expected = {'app/'+name: hashes[name] for name in install.PACKAGE_FILES}
     qa = install.QA
-    if trial == batch.ntfs.MODE:
+    if trial in batch.STANDARD_OBSERVERS:
+        with tempfile.TemporaryDirectory() as tmp:
+            expected.update(install.product_observer(trial)['stage'](Path(tmp)))
+        observer = {}
+    elif trial == batch.ntfs.MODE:
         receipt, files = batch.ntfs_inventory(ntfs_inputs, pin, hashes)
         require(inputs['ntfsInputs'] == receipt, 'Staged in-place receipt changed.')
         expected.update(files)

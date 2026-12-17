@@ -2,7 +2,19 @@
 
 ## Local candidate verification from 2026-12-13 through 2026-12-17
 
-[Loss of the editor during upload](#editor-disconnect-during-upload-at-bc7b7918) disqualified this package. The local worker fix passed all four cases three times.
+All [four private packages at `d0e8d92e`](rust/candidate-artifacts.md#editor-disconnect-at-d0e8d92e)
+passed their builds, including the experimental ARM64 targets.
+[CI](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50066337956) passed.
+[CodeQL](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50066338237)
+failed at the analysis step on both x64 targets. Native qualification remains open.
+
+The [Linux x64 correction at `d0e8d92e`](#packaged-linux-worker-after-editor-exit-at-d0e8d92e) passed twelve upload interruptions and the file move checks.
+
+The [independent package and runtime review](#private-packages-and-runtime-at-d0e8d92e) passed RI-AC02.
+
+[GNOME lifecycle, graphics, accessibility and Job Notebook](#gnome-activation-and-accessibility-at-d0e8d92e) passed on the portable x64 pair.
+
+[Loss of the editor during upload](#editor-disconnect-during-upload-at-bc7b7918) disqualified the earlier `bc7b7918` package.
 
 The [four packages at `bc7b7918`](#windows-hidden-editor-packages-at-bc7b7918),
 [758 Linux tests](#isolated-rust-tests-at-bc7b7918)
@@ -61,6 +73,7 @@ passed, including the first subsequent upload.
 RI-AC08 passed the installation and return review on both x64 platforms.
 [Linux metadata and the GNOME release link](#linux-metadata-and-release-link-at-bc7b7918) passed.
 [Windows COFF readback](#windows-coff-inputs-at-bc7b7918) matched both executables and identified intermediate differences.
+[Three Windows power cuts](#windows-guest-power-loss-at-bc7b7918) preserved the imported history and one copy of each original.
 Both x64 reviews, CodeQL and license conclusions remain open.
 
 The [four packages at `586c6c36`](#windows-retained-activation-packages-at-586c6c36)
@@ -21131,6 +21144,141 @@ separate from closing the editor pipes.
 | `disconnect-dev-03/trusted.json` | `5ad77652ba8da55b509c124c61263f2882b567c5df92575464681aaab95ca379` |
 | `disconnect-dev-03/refused.json` | `31633e21a75cf970a91f2b608f4ad0812e9a3f886b8f28310487c65284bf3651` |
 | `disconnect-workflow-02/suite.log` | `2009f6e3b2f4e030e796523b323f845a0c85f608d5b9e302a9d922cab0a06f3c` |
+
+### Windows guest power loss at bc7b7918
+
+Two [isolated Windows x64 trials](../tools/rust-qa/windows-local/desktop-connection/powercut/README.md)
+used the portable ZIP at `bc7b7918` under `local-1216` and a synthetic WPF
+profile. The supervisor checked the stopped encrypted disk and firmware
+before each subsequent boot. Restoring an earlier snapshot at these
+boundaries would have discarded the state under test.
+
+In the four-boot trial QEMU stopped 32.251 ms after the confirmed import
+and 36.302 ms after the first Rust transfer checkpoint. The configuration,
+database, profile identity and sequence matched the checkpoint after
+recovery. One new upload completed without a repeat. In the three-boot
+trial the private peer accepted the first upload and withheld the reply.
+QEMU stopped 27.897 ms after the signal from the peer. The retry sent the
+same original and received the existing asset ID. The peer recorded two
+complete bodies, one new asset, one duplicate reply and no later upload.
+
+Independent readback and replay against the original ZIP passed for
+both runs. The last two scans in each found two unchanged mappings on
+one account and no errors. Both editors exited normally. Both guest
+disks, keys and temporary directories were removed. The read-only DVDs
+remain for replay, with 348 MiB of identical blocks shared and all file
+hashes checked again. These profiles had no owned albums or pending
+repairs. The cuts cover guest process loss and do not simulate a host
+storage controller losing power. This package predates the fix for
+[editor disconnection](#editor-disconnect-during-upload-at-bc7b7918).
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-cut-checkpoint-01/verified.json` | `bd229eea3932230d2c6c675dce49224c2b23fcf5816094d0079cc8b8559e39ae` |
+| `win-cut-checkpoint-01/installation.json` | `89f4eaf7ceb618e53f8dfc95e8241b3da828703d09d08cf7b63af60003302a8c` |
+| `win-cut-accepted-01/verified.json` | `d21537324538c116f466bc5a0928371f6b21898e8dc4a405f176eb844f70151c` |
+| `win-cut-accepted-01/installation.json` | `37b3ca51d7fb30d8c810107e88f2d849f30589e3f47ac8af73f418d71dfba0f1` |
+
+### Packaged Linux worker after editor exit at d0e8d92e
+
+The x64 [Linux run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50066320875)
+supplied portable archive 17124425589. Its Actions ZIP, inner archive,
+revision file and executable checksums matched the extracted pair.
+The original worker SHA-256 was
+`10b19484070fc75a7ba261fdc0d5f604ad5ef72f25e7835932c4efd0c7f313d8`.
+The following paths are relative to `local-1217/checks` under
+`d0e8d92e854256ad7416fcade700aa41049c9293`.
+
+Three isolated runs of [the four editor exit cases](../tools/rust-qa/prototype/editor-disconnect.md)
+each preserved the first mapping while the peer held its reply. The
+worker exited with status zero and kept the late arrival eligible for
+the first restart. In all twelve profiles the first scan then uploaded
+only `late.png` and the second scan uploaded nothing. The two originals
+and both mappings matched. The test removed every temporary profile.
+The separate file move trial also passed, including the unchanged
+restart without reading the data and the ordinary read control.
+The pipe tests exercise worker shutdown. A real operating system
+session ending during upload needs its own observation.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `linux-pair.sha256` | `65647f583a34129cec34ef6ff925ce11e66fa1b86de8f4b7bf7c5cff97db9e0c` |
+| `disconnect-01/result.json` | `cd0860c4a3df9f5041a6625b8ce6c12f5a8733c48c701c876c1b0968eaf89ccf` |
+| `disconnect-02/result.json` | `eb4bb94372c612afc9161d04d5d0f3b7c3b2a5b2a92109ccd9192f47c2999df9` |
+| `disconnect-03/result.json` | `7224d162b98dd4d0f73b76800881e6bf5a264f0fd3a8080e9fbbb405ac07f7e5` |
+| `linux-moves-01/result.json` | `287976225c4c56df6fe43ba1175d805a8f78ebbb4f07d98e8aa1452b36a9035d` |
+
+### Private packages and runtime at d0e8d92e
+
+All [four private packages](rust/candidate-artifacts.md#editor-disconnect-at-d0e8d92e)
+and the Windows x64 workspace built from the same commit. The local
+download index has SHA-256
+`9fe133fde882c57315cb7fb63f265c4be259cf0fbe04994f65598901b989127b`.
+All twenty ZIPs passed decompression and digest checks. The archived
+Linux integration run also passed all four editor disconnect cases
+with the same worker as the local tests.
+
+Two independent inventory passes produced identical reports covering
+the four installers, all ten portable executables, both lockfiles and
+eight compiler roles. Both Flatpak imports matched their metadata,
+commits and nine installed files each. Both MSI cabinets matched all
+twelve expected members, including the message DLL. The six Windows
+executables are native. The editor and worker still require
+`VCRUNTIME140.dll`. The two Linux targets use Freedesktop 26.08.
+The two Job Notebook graphs and eight structure checks passed.
+This covers runtime dependencies. Interactive ownership, installation
+and license review have separate acceptance criteria.
+
+All 275 local Windows host tests passed, including PowerShell and
+encrypted snapshot controls. The 18 planned DVDs for separate restores
+from a single cold disk passed staging and inventory checks. All
+temporary staging directories were removed. The [Linux replay pins](../tools/tests/linux_replay_pins.py)
+passed 16 checks. The Cargo comparison passed nine tests, the Windows
+offline observers passed 90 tests and the GNOME link helper passed five.
+The offline Windows [compiler media](../tools/rust-qa/prototype/offline/windows/README.md)
+restored 475 archives. Both 1,226,725,376-byte DVDs matched. The comparison
+at `artifacts/rust/prototype/d0e8d92/offline/windows-current/media-comparison.json`
+has SHA-256 `76df5b4d46b489df83d0f4efbdca0101b6567cece42535ee845ad2b905247e68`.
+The preparation check stopped before booting the guest.
+The following files belong to `d0e8d92e` under `local-1217`.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `archives.sha256` | `97c2a06a0bda110f29a66cc62dc9146cbfce0bd02d7caf6142ae57ff2f231ec0` |
+| `package-comparison.json` | `a632f967400e45779d05598daecb171e64b79f80417670203827da8661e1ae8e` |
+| `runtime-review-01/summary.json` | `3c6c8defc1d2449d9fc0499261e980d1eeccc9aa3a8a3c55813f500c296f53e0` |
+| `runtime-review-01/evidence.sha256` | `43f62a35d87ae0b6e62648d7222c603fd5a45fbafc5bf9b3a9820285d8207151` |
+| `observer-preflight.json` | `3aa7eee55a7e27f1844e6896f7d127a609b2c3d954a35969182a31d902c9b295` |
+| `pipe-host-01/suite.log` | `145920aa6d7c52a1117f25647d1e18313241d8b92a1fd786fcb52e7820ea7270` |
+
+### GNOME activation and accessibility at d0e8d92e
+
+The packaged editor passed 19 activation, graphics and settings
+cases and three tray restart cases. Three extra journal runs agreed
+with the ordinary and busy restart observations. In the album outage
+comparison the desktop account successfully registered its own native
+watch. The original watcher recovered and the English and German
+scan summaries matched the earlier native observation.
+The nine graphics cases included first-device failures, repeated
+device loss and both confirmed import outcomes.
+
+Orca in English and German, Japanese IBus input and the same Wayland
+surface at 100%, 200% and 100% passed. The two observer suites passed
+eleven tests. Job Notebook completed five hidden jobs in three runs.
+In both shared sessions the product survived the separate application's
+Quit. All 34 launches passed their memory and disk checks.
+A separate [offline pointer trial](../tools/rust-qa/prototype/gnome-release-link.md)
+sent the correct project releases URL exactly once to the private
+receiver and left settings unchanged. The following records use
+`d0e8d92e` under `local-1217`.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `activation-98-01/evidence.sha256` | `f70b6bde1caa3885bdb813513f8ac6f386e2679ba0c8e7f0aae95d481b12e079` |
+| `activation-98-01/cross-check.json` | `2f60ddb10221b870c596252943c48aa5031a9f35a86d788374207c6ab363ee3d` |
+| `access-98-01/evidence.sha256` | `f7164d712fd000481d29712c1c8bc77b867fb84d9fec9313b1b232d413aae24a` |
+| `consumer-98-01/evidence.sha256` | `855b43094ce2dea25c9f057457e22a9fda6191f0d067498dc8fcf102d4333700` |
+| `gnome-release-link-01/result.json` | `ef68713a463425026bcdcdd822d8f562f6c1ac9f0a378eac1a836a26d266beea` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

@@ -1003,6 +1003,13 @@ upload and the saved log from that session.
   For [offline desktop tests with identical provisioning](tools/rust-qa/windows-local/desktop-connection/README.md#offline-desktop-tests-from-one-cold-snapshot),
   reuse a verified cold snapshot before the first standard login. Check
   the isolated copy and its disposal for each test.
+  The [mixed batch](tools/rust-qa/windows-local/desktop-connection/README.md#additional-offline-and-immich-tests-from-a-cold-snapshot)
+  also supports [editor pipe loss](tools/rust-qa/windows-local/desktop-connection/README.md#loss-of-the-editor-during-upload-on-windows),
+  an unchanged NTFS download and startup without a tray. Compare the
+  [four exit cases](tools/rust-qa/prototype/editor-disconnect.md) on both
+  packaged x64 workers. Check the first upload and the late arrival
+  through two restarts. On GNOME verify the [project link](tools/rust-qa/prototype/gnome-release-link.md)
+  with the offline receiver.
   For the [local SMB trial](docs/development.md#encrypted-smb-without-an-external-network),
   match the guest's encrypted connection to its server-side open file.
   On the [fresh x64 guest](tools/rust-qa/windows-local/desktop-connection/README.md#exercise-a-private-unc-share-on-the-fresh-windows-guest)
