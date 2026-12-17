@@ -285,6 +285,14 @@ and saves files that arrived since the last scan. Leave the folders accessible
 until the watcher stops. If a folder is unavailable, the worker reports its
 path and saves the verified work from the other folders. A process killed
 before the final check can miss a recent arrival.
+
+On Linux desktops that announce logout through the session portal, the
+editor requests this final check as soon as the desktop asks to end the
+session. Cancelling logout resumes a running watcher and leaves a paused
+watcher paused. The desktop allows only a brief response period. For a
+large folder or a slow transfer, use **Quit** and wait for the worker to
+finish before signing out.
+
 If you quit with transfers pending, open the same prototype profile with the same
 account and folder settings to resume. This also applies after a temporary upload
 failure. Saving the same extensions, excluded filenames or excluded directories

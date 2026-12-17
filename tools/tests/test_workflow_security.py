@@ -425,6 +425,11 @@ class WorkflowSecurityPolicyTests(unittest.TestCase):
         self.assertNotIn("--no-gpg-verify", gnome)
         self.assertIn("sha256sum --check SHA256SUMS", gnome)
         self.assertIn("--real-server", gnome)
+        session = gnome.split("Cancel a private logout", 1)[1].split("      - name:", 1)[0]
+        self.assertIn("if: matrix.package == 'portable'", session)
+        self.assertIn("tools/rust-qa/prototype/gnome_session_end.py", session)
+        self.assertIn("candidate/immich-folder-watch-linux-x64/immich-folder-watch --output session-end", session)
+        self.assertIn("cat session-end/result.json", session)
         self.assertIn("--mode single-folder", gnome)
         self.assertEqual(re.findall(r"^ +path: (.+)$", gnome, re.M), ["candidate", "results/result.json"])
 

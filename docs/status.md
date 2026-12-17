@@ -120,6 +120,8 @@ The [Cargo link comparison](#cargo-dependencies-and-x64-link-evidence-at-d0e8d92
 
 [Notification timing and routing](#warning-intervals-and-notification-identities-at-d0e8d92e) passed on the two x64 editors within the observed cases.
 
+[The Linux logout correction](#linux-session-shutdown-after-d0e8d92e) passed the private portal control. The new packages still need a genuine logout and login.
+
 [Loss of the editor during upload](#editor-disconnect-during-upload-at-bc7b7918) disqualified the earlier `bc7b7918` package.
 
 The [four packages at `bc7b7918`](#windows-hidden-editor-packages-at-bc7b7918),
@@ -22875,6 +22877,36 @@ release, the first mapping before login and both mappings after restart.
 | `login-peer-03/evidence.sha256` | `af6608a9e5803edf2117f1926400f1c3bc6dc4706cb509c45f9624f174e54119` |
 | `login-peer-03/failure.txt` | `da2bd6563b739654305af5582ade27e9117b057f3851852ea57179ec39ac552b` |
 | `login-peer-03/forced.json` | `e9b7c0e66bc5d0723de358718e4dc9c9a475cfbb1f090b5b7929feb4c9cff981` |
+
+### Linux session shutdown after d0e8d92e
+
+The editor now listens for a session-end query through the desktop portal.
+It requests an ordinary watcher stop and keeps its current draft. It
+acknowledges the query when the active task finishes or after a 700 ms
+budget. A cancelled logout can resume monitoring only after the previous
+worker exits. An ending session commits to shutdown. There is no permanent
+inhibitor or additional Flatpak permission. Forced termination can still
+interrupt a long transfer before the final inventory.
+
+The local editor build and the unchanged packaged worker passed the
+[private Mutter comparison](../tools/rust-qa/prototype/README.md#cancel-and-confirm-logout-on-a-private-desktop)
+twice. The final script recorded one response in 26 ms after the idle
+worker exited. Cancellation started exactly one replacement. Its upload
+remained pending at the second response after 706 ms. Ending and releasing
+the reply left one correct mapping and two matched starts and stops.
+Both processes exited, and the settings file retained its hash.
+
+All 130 desktop tests and 58 GNOME observer tests passed. Formatting and
+Clippy completed with the existing vendored egui deprecation warning.
+The workflow suite passed 24 cases and skipped four unrelated PowerShell
+checks. The local editor and test portal establish the control sequence.
+Repeat on the new portable pair and under GDM on the installed Flatpak
+before crediting a package.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `session-drain-01/evidence.sha256` | `148903c00a9644904fdb3e561093cb9904b7c9e2d0ab09df1d41ec892b009f54` |
+| `session-drain-01/portal-02/result.json` | `52af928210e0f73a5d938cca916b229c95542a48a01f814faa6ed8aa2298d193` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

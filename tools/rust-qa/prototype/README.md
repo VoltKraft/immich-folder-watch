@@ -1,5 +1,27 @@
 # Local x64 Linux prototype
 
+## Cancel and confirm logout on a private desktop
+
+Use the paired editor and worker from one verified package and a fresh
+output directory. Run on a Linux x64 host with Mutter, PyGObject, D-Bus
+and the GNOME trial dependencies.
+
+```sh
+/usr/bin/python3 -IB tools/rust-qa/prototype/test_gnome_session_end.py
+/usr/bin/python3 -IB tools/rust-qa/prototype/gnome_session_end.py \
+  "${BIN:?}/immich-folder-watch" --output "${CHECKS:?}/session-end-01"
+```
+
+The [observer](gnome_session_end.py) starts a separate session bus and
+Mutter compositor. Its private portal sends repeated Query End signals.
+Require a single response after the watcher exits. Cancel the request,
+confirm one new watcher, then hold a synthetic upload past the second
+query's response budget. Require the ping to close before the upload
+response. Signal Ending, release the reply and check normal exit, one
+mapping, unchanged settings and two starts and stops. No host session
+ends. Run the separate [Fedora logout](flatpak/login-guest/README.md#end-the-session-during-an-upload)
+to check the actual desktop deadline and the next login.
+
 ## Restore the editor after graphics device loss
 
 Use the extracted Linux x64 package and a fresh output directory for each

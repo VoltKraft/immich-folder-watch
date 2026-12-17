@@ -302,6 +302,13 @@ jobs:
           /usr/bin/python3 -B tools/rust-qa/prototype/gnome_desktop.py \
             --exe "$dir/immich-folder-watch" --output results --real-server
 
+      - name: Cancel a private logout and finish a held upload before exit
+        if: matrix.package == 'portable'
+        run: |
+          /usr/bin/python3 -IB tools/rust-qa/prototype/gnome_session_end.py \
+            candidate/immich-folder-watch-linux-x64/immich-folder-watch --output session-end
+          cat session-end/result.json
+
       - name: Acquire the signed runtime and GL extension on the disposable runner
         if: matrix.package == 'flatpak'
         run: |

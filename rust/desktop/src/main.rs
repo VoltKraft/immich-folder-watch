@@ -22,6 +22,8 @@ mod platform_windows;
 #[cfg(all(windows, target_arch = "x86_64"))]
 #[path = "../../apps/immich-folder-watch/src/service_default.rs"]
 mod service_default;
+#[cfg(target_os = "linux")]
+mod session_monitor;
 mod startup;
 mod window;
 

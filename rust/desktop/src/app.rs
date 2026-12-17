@@ -15,6 +15,9 @@ use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, TryRecvError};
 use std::time::{Duration, Instant};
 
+#[cfg(target_os = "linux")]
+mod session;
+
 // Receiver has no peek operation. Keep the oldest command for the ordinary
 // frame when an X11 close arrives before that command has been processed.
 #[derive(Default)]
@@ -480,6 +483,8 @@ enum SyncError {
 
 pub struct App {
     desktop: Desktop,
+    #[cfg(target_os = "linux")]
+    session: session::Session,
     pending_command: PendingCommand,
     lifecycle: DesktopLifecycle,
     recreate_on_hide: bool,
@@ -772,6 +777,8 @@ impl App {
             manual_path_editor: None,
             running: None,
             inspection: None,
+            #[cfg(target_os = "linux")]
+            session: session::Session::new(desktop.control.clone()),
             desktop,
             pending_command: PendingCommand::default(),
             lifecycle,
@@ -915,6 +922,10 @@ impl App {
             self.inspection.as_ref().map(|r| r.action),
         ) || (self.running.is_some() && !inspect_while_watching)
         {
+            return;
+        }
+        #[cfg(target_os = "linux")]
+        if action == Action::Watch && self.session.defer_watch() {
             return;
         }
         if matches!(
@@ -1080,6 +1091,8 @@ impl App {
         }
     }
     fn receive(&mut self, ctx: &egui::Context) {
+        #[cfg(target_os = "linux")]
+        self.receive_session(ctx);
         self.receive_queries();
         self.refresh_log_reader(ctx);
         while let Some(check) = self.inspection.as_ref() {
@@ -1207,6 +1220,10 @@ impl App {
                     break;
                 }
             }
+        }
+        #[cfg(target_os = "linux")]
+        if self.running.is_none() {
+            self.session.drained();
         }
         if self.quit_after_work && self.workers_idle() {
             let command = self.lifecycle.background_stopped();

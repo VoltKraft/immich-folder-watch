@@ -168,6 +168,8 @@ Check the automatic start in the second GDM session before opening the editor.
 For [logout during an upload](tools/rust-qa/prototype/flatpak/login-guest/README.md#end-the-session-during-an-upload),
 check the held reply in the second session, the saved mapping before
 the third login and the late arrival after login in the isolated guest.
+For changes to session shutdown, [cancel the first logout and confirm the second](tools/rust-qa/prototype/README.md#cancel-and-confirm-logout-on-a-private-desktop).
+Check both watcher lifetimes, the held reply and the saved transfer.
 For [unavailable camera folders](tools/rust-qa/prototype/flatpak/mount-check/README.md)
 compare the native mount, granted directory and stock lock refusal.
 For changes to an existing chooser-selected source, run the stock portal's
