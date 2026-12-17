@@ -20477,6 +20477,29 @@ failed.
 | `win-recovery-preflight-01/evidence.sha256` | `d6d44e34d561d83367d6728a0f4ecbc48966a3c4bfca1f7af46b01f77a59e544` |
 | `service-preflight-01/evidence.sha256` | `2ea4b3cf65769785b9328bcac7fac401395265a75af227aa998e559446eddbd1` |
 
+### Linux target archive evidence at bc7b7918
+
+The Linux editor's Cargo records include both host and target builds
+of [zbus-lockstep](rust/cargo-source-history-1782c07f.md#history-of-zbus-lockstep).
+The worker and Windows programs have no corresponding compiler unit.
+The three direct references in atspi-common appear in test modules.
+The original link summary records totals for the whole editor, leaving
+individual archive contributions unresolved. SHA-256 of the readback
+in `checks/zbus-link-readback-01/verified.json` is
+`eada547be89f555ebacb53e9aa946e38a603168216780abffc0b30751675716d`.
+
+The [extended link replay](../tools/rust-qa/prototype/offline/native-link.md#hosted-ubuntu-replay)
+records each target Rlib, whether LLD read it, extracted members and
+retained sections. It keeps the original build inputs and all three
+output hashes pinned. The 13 map tests, four hosted observer tests,
+11 provenance tests and 16 workflow tests passed. SHA-256 of
+`checks/target-rlibs-01/evidence.sha256` is
+`a2d203d3067b620659dd4f176072a3a74cae8a9bf85859001d8334c22638579e`.
+The hosted result remains pending. In a separate suite the historical
+`9b4e8e5` worker test could no longer locate its extracted ring crate
+after local cache cleanup. Verify its missing inputs against their
+original hashes before accepting a new historical replay.
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

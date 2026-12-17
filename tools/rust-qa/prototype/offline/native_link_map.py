@@ -177,6 +177,34 @@ def hash_members(path, names, members):
     return hashes
 
 
+def target_rlibs(artifacts, entries, target):
+    """Distinguish target builds, LLD inputs, extracted members and retained sections."""
+    prefix = (target / TARGET / 'release').as_posix().lstrip('/') + '/'
+    registry = 'registry+https://github.com/rust-lang/crates.io-index#'
+    rows = []
+    for path, package in sorted(artifacts.items()):
+        if not path.startswith(prefix) or not path.endswith('.rlib'):
+            continue
+        # Local package IDs and compiler paths can contain the runner's workspace.
+        row = dict(library=Path(path).name, packageIdSha256=hashlib.sha256(package.encode()).hexdigest(),
+                   linkerInput=path in entries)
+        if package.startswith(registry):
+            row['registryPackage'] = package.removeprefix(registry)
+        if path in entries:
+            info = entries[path]
+            if info['kind'] != 'cargo-artifact' or info['packageId'] != package or 'extracted' not in info:
+                raise ValueError('Missing Cargo archive statistics for ' + path)
+            members = list(info['extracted'].values())
+            counts = Counter()
+            for member in members:
+                counts.update(member['retained'])
+            row.update(sha256=info['sha256'], members=info['archiveMemberCount'], extracted=len(members),
+                       retained=sum(bool(m['retained']) for m in members),
+                       sections=counts['sections'], textSections=counts['textSections'], textBytes=counts['textBytes'])
+        rows.append(row)
+    return rows
+
+
 def analyze(folder, cache, program, role, proof, *, target=Path('/build'), toolchain=Path('/toolchain')):
     folder, cache = checked_directory(folder), checked_directory(cache)
     if set(proof['outputs']) != OUTPUTS:
@@ -268,7 +296,8 @@ def analyze(folder, cache, program, role, proof, *, target=Path('/build'), toolc
         providers.append(dict(packageId=package, library=lib, path=archive.as_posix(),
                               sha256=digest(local), archiveMemberCount=len(names), matchedExtractions=linked))
     return dict(preStripSha256=proof['preStripSha256'], shippedSha256=proof['shippedSha256'],
-                inputs=entries, nativeBuildScripts=providers, linkerSynthetic=synthetic)
+                inputs=entries, nativeBuildScripts=providers, linkerSynthetic=synthetic,
+                targetRlibs=target_rlibs(artifacts, entries, target))
 
 
 def publish(index, data):
@@ -303,6 +332,7 @@ def index_programs(evidence, target_dir, package, result, *, hosted_toolchain=No
         text_sections = sum(member['retained'].get('textSections', 0) for member in members)
         text_sections += sum(item.get('retained', {}).get('textSections', 0) for item in inputs)
         summary[program] = dict(shippedSha256=proof['shippedSha256'], objectIndexSha256=digest(index),
+                                targetRlibs=record['targetRlibs'],
                                 inputs=len(inputs), archives=sum('extracted' in i for i in inputs),
                                 extractedObjects=len(members),
                                 extractedObjectsWithRetainedSections=sum(bool(m['retained']) for m in members),

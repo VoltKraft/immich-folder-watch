@@ -46,7 +46,7 @@ jobs:
           done
           sha256sum --strict --check - <<'OBSERVERS'
           a4356595ad8840f9f358e8f43e70da4e64cf90d7b860e54b1afebff960999d2c  hosted_link.py
-          0139a3da8ff36c6bd3a5db03726bbae188b086a540bc168271a9114adfa64267  native_link_map.py
+          661185206bf311de0bc94a79d632f8e7f45b1b4ccdd71b101aceeb0d1f413681  native_link_map.py
           c89dd0e466a07700f8e5b3fb1ce78fee13439779984e5c2564ee00208b04e5ff  linked_objects.py
           OBSERVERS
           chmod 444 *.py

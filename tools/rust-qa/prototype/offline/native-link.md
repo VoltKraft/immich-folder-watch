@@ -85,6 +85,19 @@ Only the archive manifest, capture summary, index summary, native
 object report and their checksums leave the runner. Raw linker inputs
 stay inside its temporary namespace.
 
+For each executable, inspect `targetRlibs` in the compact
+`link/object-index.json` from the extended replay. It lists the Cargo
+target archives under the release directory, including those absent from
+the LLD reproducer. Match each registry package and package ID digest to
+the corresponding Cargo unit. Local package paths remain on the runner.
+For each archive present in LLD, compare the input hash, total members,
+extractions, members with retained sections and the text section counts
+and bytes. Zero extractions differ from an extracted member whose sections
+were all discarded. For `zbus-lockstep` also check the host library and
+procedural macro separately in the [compiler evidence](../../../../docs/rust/cargo-source-history-1782c07f.md#history-of-zbus-lockstep).
+Inlined functions and generated code may reside in another crate's
+objects. The counts alone cannot settle attribution.
+
 When selecting another package, update the original archive and three
 output pins in both workflows and [the checked receipts](../../../tests/linux_replay_pins.py).
 After observer changes review the three script hashes separately.

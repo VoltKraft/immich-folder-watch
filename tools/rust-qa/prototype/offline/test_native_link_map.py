@@ -10,10 +10,36 @@ import unittest
 from native_link import PROGRAMS, original
 from rebuild import ARCHIVE, TARGET, digest
 from native_link_map import (OUTPUTS, analyze, archive_member, extraction_records, hash_members,
-                             index_hosted, member_names, retained_sections)
+                             index_hosted, member_names, retained_sections, target_rlibs)
 
 
 class LinkEvidenceTests(unittest.TestCase):
+    def test_target_archives_distinguish_absent_unused_discarded_and_retained_members(self):
+        prefix = 'build/' + TARGET + '/release/deps/'
+        package = 'registry+https://github.com/rust-lang/crates.io-index#zbus-lockstep@0.5.2'
+        names = [prefix + f'libdemo-{n}.rlib' for n in range(4)]
+        artifacts = {name: package for name in names}
+        artifacts[names[0]] = 'path+file:///private/project#demo@1.2.3'
+        artifacts['build/release/deps/libhost.rlib'] = package
+        artifacts[prefix + 'libdemo.rmeta'] = package
+        entries = {name: dict(kind='cargo-artifact', packageId=package, sha256='a'*64,
+                              archiveMemberCount=3, extracted={}) for name in names[1:]}
+        entries[names[2]]['extracted']['discarded'] = dict(retained={})
+        entries[names[3]]['extracted'] = {
+            'code': dict(retained=dict(sections=2, textSections=1, textBytes=6)),
+            'data': dict(retained=dict(sections=1))}
+        rows = target_rlibs(artifacts, entries, Path('/build'))
+        self.assertEqual(len(rows), 4)
+        self.assertNotIn('private', json.dumps(rows))
+        self.assertNotIn('extracted', rows[0])
+        self.assertFalse(rows[0]['linkerInput'])
+        self.assertEqual(rows[1]['registryPackage'], 'zbus-lockstep@0.5.2')
+        self.assertEqual([(r['extracted'], r['retained'], r['sections'], r['textBytes']) for r in rows[1:]],
+                         [(0, 0, 0, 0), (1, 0, 0, 0), (2, 2, 3, 6)])
+        del entries[names[1]]['extracted']
+        with self.assertRaisesRegex(ValueError, 'Missing Cargo archive statistics'):
+            target_rlibs(artifacts, entries, Path('/build'))
+
     def test_receipt_and_program_bytes_are_checked_inside_the_selected_archive(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -181,6 +207,9 @@ class HostedLinkTests(unittest.TestCase):
             provider, = info['nativeBuildScripts']
             self.assertEqual(provider['path'], self.native[role].relative_to(self.targets/role).as_posix())
             linked = info['inputs'][str(self.rlibs[role]).lstrip('/')]
+            rlib, = row['targetRlibs']
+            self.assertEqual(rlib['sha256'], linked['sha256'])
+            self.assertEqual((rlib['extracted'], rlib['retained'], rlib['textSections']), (1, 1, 1))
             self.assertEqual(linked['extracted'], provider['matchedExtractions'])
             self.assertEqual(linked['extracted']['native.o']['sha256'], digest(self.native[role].with_name('native.o')))
 
