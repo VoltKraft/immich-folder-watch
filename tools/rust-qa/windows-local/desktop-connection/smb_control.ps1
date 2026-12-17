@@ -1,4 +1,4 @@
-# Session zero owns just the temporary share and its immutable probe. No user payload runs here.
+# Session zero owns the guest loopback, temporary share and immutable probe. No user payload runs here.
 param([Parameter(Mandatory)][ValidatePattern('^[0-9a-f]{32}$')][string]$Nonce)
 $ErrorActionPreference = 'Stop'
 $runtime = 'C:\ifw-runtime'
@@ -83,10 +83,57 @@ function Get-Readiness([DateTime]$Since, [DateTime]$Until) {
     return $facts
 }
 
+# SetupAPI helper from the qualified a1e11e5 SMB trial, disc/loopback.cs.
+# Register only the Microsoft loopback device using the guest's own netloop.inf.
+function Import-LoopbackHelper {
+    Add-Type -TypeDefinition @'
+using System;
+using System.ComponentModel;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Text;
+public static class QaInboxLoopback {
+    [StructLayout(LayoutKind.Sequential)] private struct Device {public uint cbSize; public Guid classGuid; public uint devInst; public IntPtr reserved;}
+    [DllImport("setupapi.dll", CharSet=CharSet.Unicode, SetLastError=true)] static extern bool SetupDiGetINFClassW(string path, out Guid net, StringBuilder name, uint size, out uint required);
+    [DllImport("setupapi.dll", CharSet=CharSet.Unicode, SetLastError=true)] static extern IntPtr SetupDiCreateDeviceInfoList(ref Guid net, IntPtr parent);
+    [DllImport("setupapi.dll", CharSet=CharSet.Unicode, SetLastError=true)] static extern bool SetupDiCreateDeviceInfoW(IntPtr set, string name, ref Guid net, string description, IntPtr parent, uint flags, ref Device data);
+    [DllImport("setupapi.dll", CharSet=CharSet.Unicode, SetLastError=true)] static extern bool SetupDiSetDeviceRegistryPropertyW(IntPtr set, ref Device data, uint property, byte[] value, uint bytes);
+    [DllImport("setupapi.dll", CharSet=CharSet.Unicode, SetLastError=true)] static extern bool SetupDiCallClassInstaller(uint fn, IntPtr set, ref Device data);
+    [DllImport("setupapi.dll", CharSet=CharSet.Unicode, SetLastError=true)] static extern bool SetupDiGetDeviceInstanceIdW(IntPtr set, ref Device data, StringBuilder id, uint count, out uint required);
+    [DllImport("setupapi.dll", SetLastError=true)] static extern bool SetupDiDestroyDeviceInfoList(IntPtr set);
+    [DllImport("newdev.dll", CharSet=CharSet.Unicode, SetLastError=true)] static extern bool UpdateDriverForPlugAndPlayDevicesW(IntPtr hwnd,string hw,string inf,uint flags,out bool reboot);
+    static void Check(bool ok,string operation) {if(!ok) throw new Win32Exception(Marshal.GetLastWin32Error(),operation);}
+    public static string Register() {
+        string inf=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),"INF","netloop.inf");
+        uint n; Guid net; var name=new StringBuilder(128);
+        Check(SetupDiGetINFClassW(inf,out net,name,128,out n),"Inbox loopback INF class");
+        if(net!=new Guid("4d36e972-e325-11ce-bfc1-08002be10318")) throw new InvalidOperationException("Unexpected inbox device class");
+        IntPtr set=SetupDiCreateDeviceInfoList(ref net,IntPtr.Zero);
+        Check(set!=new IntPtr(-1),"Device info list");
+        try {
+            var data=new Device();data.cbSize=(uint)Marshal.SizeOf(typeof(Device));
+            Check(SetupDiCreateDeviceInfoW(set,name.ToString(),ref net,null,IntPtr.Zero,1,ref data),"Create guest-only loopback instance");
+            var hw=Encoding.Unicode.GetBytes("*msloop\0\0");
+            Check(SetupDiSetDeviceRegistryPropertyW(set,ref data,1,hw,(uint)hw.Length),"Set Microsoft loopback hardware id");
+            Check(SetupDiCallClassInstaller(0x19,set,ref data),"Register guest-only loopback instance");
+            var id=new StringBuilder(512);Check(SetupDiGetDeviceInstanceIdW(set,ref data,id,512,out n),"Read device instance");
+            return id.ToString();
+        } finally {SetupDiDestroyDeviceInfoList(set);}
+    }
+    public static bool InstallInboxDriver() {
+        string inf=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),"INF","netloop.inf");
+        bool reboot;Check(UpdateDriverForPlugAndPlayDevicesW(IntPtr.Zero,"*msloop",inf,1,out reboot),"Bind signed inbox loopback driver");return reboot;
+    }
+}
+'@
+}
+
 $folder = 'IfwRustQa' + $Nonce
 $name = $folder + '$'
 $path = Join-Path $runtime $folder
 $probe = Join-Path $path 'probe.txt'
+$loopId = $null
+$devicePattern = '^ROOT\\NET\\[A-Fa-f0-9]{4}$'
 $owned = $false
 $shared = $false
 $since = $null
@@ -98,6 +145,38 @@ try {
         (Get-Volume -DriveLetter C).FileSystemLabel -ne 'IFWDesktop') { throw 'Expected only the isolated NTFS guest.' }
     if ((Get-Service -Name LanmanServer).Status -ne 'Running' -or
         (Get-Service -Name LanmanWorkstation).Status -ne 'Running') { throw 'The guest SMB services are unavailable.' }
+    if (@(Get-PnpDevice -Class Net -PresentOnly | Where-Object {
+        $_.FriendlyName -like '*KM-TEST*' -or $_.HardwareID -contains '*msloop'
+    }).Count) { throw 'Existing loopback device.' }
+    $infHash = (Get-FileHash "$env:windir\INF\netloop.inf").Hash.ToLowerInvariant()
+    if ($infHash -cne '0fe9f2925f91e0b66b4024e1a983beb671463af73555188793976c79a341a4c0') {
+        throw 'Unexpected inbox loopback INF.'
+    }
+    Import-LoopbackHelper
+    $loopId = [QaInboxLoopback]::Register()
+    if ($loopId -cnotmatch $devicePattern) { throw 'Unexpected loopback device ID.' }
+    if ([QaInboxLoopback]::InstallInboxDriver()) { throw 'Loopback binding needs a reboot.' }
+    $deadline = [DateTime]::UtcNow.AddSeconds(40)
+    do {
+        $nic = @(Get-NetAdapter)
+        if ($nic.Count -eq 1 -and $nic[0].PnPDeviceID -ieq $loopId -and $nic[0].Status -eq 'Up') { break }
+        if ([DateTime]::UtcNow -gt $deadline) { throw 'Guest loopback unavailable.' }
+        Start-Sleep -Milliseconds 400
+    } while ($true)
+    $driver = @(Get-CimInstance Win32_PnPSignedDriver | Where-Object { $_.DeviceID -ieq $loopId })
+    if ($driver.Count -ne 1 -or -not $driver[0].IsSigned -or $driver[0].DriverProviderName -ine 'Microsoft' -or
+        $driver[0].InfName -ine 'netloop.inf') { throw 'Unexpected loopback driver.' }
+    $null = New-NetIPAddress -InterfaceIndex $nic[0].ifIndex -IPAddress '192.0.2.1' -PrefixLength 32 -AddressFamily IPv4 -PolicyStore ActiveStore
+    $deadline = [DateTime]::UtcNow.AddSeconds(25)
+    do {
+        $tables = [Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties()
+        $listeners = @($tables.GetActiveTcpListeners() | Where-Object Port -eq 445 | ForEach-Object { $_.Address })
+        if ($listeners -contains [Net.IPAddress]::IPv6Any -or $listeners -contains [Net.IPAddress]::IPv6Loopback) { break }
+        if ([DateTime]::UtcNow -gt $deadline) { throw 'No local IPv6 SMB listener.' }
+        Start-Sleep -Milliseconds 500
+    } while ($true)
+    $defaults = @(Get-NetRoute | Where-Object { $_.DestinationPrefix -in @('0.0.0.0/0','::/0') })
+    if ($defaults.Count -or @(Get-NetAdapter).Count -ne 1) { throw 'Unexpected network configuration.' }
     $user = Get-LocalUser -Name 'ifw-ui'
     $account = $user.SID.Translate([Security.Principal.NTAccount]).Value
     $sid = '*' + $user.SID.Value
@@ -133,7 +212,9 @@ try {
         throw 'Unexpected SMB access grant.'
     }
     Write-Receipt 'ready' @{nonce=$Nonce; sid=$user.SID.Value; temporary=$true; encryptedShare=$true;
-        singleUser=$true; adapters=0; controllerSid='S-1-5-18'; controllerSession=0}
+        singleUser=$true; adaptersBefore=0; adapters=$nic.Count; loopId=$loopId; defaultRoutes=$defaults.Count;
+        signed=$driver[0].IsSigned; provider=$driver[0].DriverProviderName; inf=$driver[0].InfName;
+        infSha256=$infHash; ipv6Listener=$true; controllerSid='S-1-5-18'; controllerSession=0}
     $deadline = [DateTime]::UtcNow.AddSeconds(150)
     do {
         $opened = @(Get-SmbOpenFile | Where-Object { $_.Path -ieq $probe -and $_.ClientUserName -ieq $account })
@@ -143,11 +224,13 @@ try {
     if ($opened.Count -ne 1) { throw 'No unique SMB open of the synthetic probe for the test user.' }
     $session = Get-SmbSession -SessionId $opened[0].SessionId
     $connections = @(Get-SmbConnection | Where-Object { $_.ShareName -ieq $name -and $_.UserName -ieq $account })
-    $done.observation = @{sessionDialect=[string]$session.Dialect; sessionEncrypted=[bool]$session.Encrypted;
+    $client = [string]$opened[0].ClientComputerName
+    if ($client -notin @('[::1]','::1')) { throw 'Expected an IPv6 loopback client.' }
+    $done.observation = @{client=$client; sessionDialect=[string]$session.Dialect; sessionEncrypted=[bool]$session.Encrypted;
         connections=$connections.Count; encryptedConnections=@($connections | Where-Object Encrypted).Count}
     if ($session.ClientUserName -ine $account -or [string]$session.Dialect -cne '3.1.1' -or
-        (@($connections | Where-Object { -not $_.Encrypted -or [string]$_.Dialect -cne '3.1.1' }).Count) -or
-        (-not $connections.Count -and -not $session.Encrypted)) { throw 'No confirmed encrypted SMB 3.1.1 connection.' }
+        (@($connections | Where-Object { $_.ServerName -ine 'localhost' -or -not $_.Encrypted -or [string]$_.Dialect -cne '3.1.1' }).Count) -or
+        -not $connections.Count) { throw 'No confirmed encrypted SMB 3.1.1 connection.' }
     Write-Receipt 'connection' @{nonce=$Nonce; sid=$user.SID.Value; probeOpen=$true; dialect='3.1.1'; encrypted=$true}
     $done.signalled = $event.WaitOne(720000)
     if (-not $done.signalled) { throw 'The fixture deadline expired.' }
@@ -180,6 +263,25 @@ try {
     if ($since -and $failed) {
         try { $done.diagnostics = Get-Readiness $since $failed }
         catch { $done.diagnostics = $null }
+    }
+    try {
+        if ($loopId -and $loopId -cmatch $devicePattern) {
+            $done.loopId = $loopId
+            & "$env:windir\System32\pnputil.exe" /remove-device $loopId | Out-Null
+            $done.removalExit = $LASTEXITCODE
+            $until = [DateTime]::UtcNow.AddSeconds(15)
+            do {
+                $done.loopRemoved = -not @(Get-PnpDevice -PresentOnly | Where-Object InstanceId -eq $loopId).Count
+                $done.adaptersAfter = @(Get-NetAdapter).Count
+                if ($done.loopRemoved -and -not $done.adaptersAfter) { break }
+                Start-Sleep -Milliseconds 300
+            } while ([DateTime]::UtcNow -lt $until)
+            if ($done.removalExit -or -not $done.loopRemoved -or $done.adaptersAfter) { throw 'Loopback removal failed.' }
+        }
+    } catch {
+        $done.cleanupError = $true
+        $done.cleanupHResult = [int]$_.Exception.HResult
+        $done.cleanupLine = [int]$_.InvocationInfo.ScriptLineNumber
     }
     Write-Receipt 'finished' $done
 }

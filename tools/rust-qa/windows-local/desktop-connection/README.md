@@ -1344,10 +1344,14 @@ python3 -B tools/rust-qa/windows-local/desktop-connection/install.py \
   --smb-workspace "$workspace_zip" "$actions_sha256"
 ```
 
-The guest has no network adapter. A separate SYSTEM task creates a temporary
-encrypted share for the single `ifw-ui` SID. It checks the standard user's
-live SMB 3.1.1 open of `\\localhost\IfwRustQa<nonce>$\probe.txt` and removes
-only that share, marker and empty backing directory. If SMB or 8.3 names
+Start without a QEMU network device. A separate SYSTEM task verifies the
+inbox INF and adds one signed Microsoft KM-TEST loopback in the guest.
+Check the IPv6 listener and absence of default routes before creating
+the temporary encrypted share for the single `ifw-ui` SID. Match the user's
+encrypted SMB 3.1.1 connection to the server's open of
+`\\localhost\IfwRustQa<nonce>$\probe.txt` from `::1`. Verify removal of the
+share, marker, empty backing directory and exact device instance. Check
+that the guest again has zero adapters. If SMB or 8.3 names
 are unavailable, keep the failure evidence and leave guest policies unchanged.
 
 Check `probeOpenWinErrors` in the native result. The final zero records

@@ -19,6 +19,7 @@ from zipfile import ZipFile
 
 HERE = Path(__file__).resolve().parent
 RUNTIME = Path(r'C:\ifw-runtime')
+LOOPBACK_INF = '0fe9f2925f91e0b66b4024e1a983beb671463af73555188793976c79a341a4c0'
 OPEN_ATTEMPTS = 5
 STARTUP_ERRORS = {53, 67}  # ERROR_BAD_NETPATH, ERROR_BAD_NET_NAME
 SERVICES = {'clientService', 'serverService'}
@@ -144,20 +145,29 @@ def verify(inputs, desktop, result):
             'Invalid UNC probe open history')
     require(ready['nonce'] == connection['nonce'] == nonce and ready['sid'] == connection['sid'] == sid
             and ready['controllerSid'] == 'S-1-5-18'
-            and all(type(ready[k]) is int and ready[k] == 0 for k in ('controllerSession', 'adapters'))
+            and all(type(ready[k]) is int and ready[k] == 0
+                    for k in ('controllerSession', 'adaptersBefore', 'defaultRoutes'))
+            and type(ready['adapters']) is int and ready['adapters'] == 1
+            and re.fullmatch(r'ROOT\\NET\\[0-9A-Fa-f]{4}', ready['loopId'])
+            and ready['signed'] is True and ready['provider'].lower() == 'microsoft'
+            and ready['inf'].lower() == 'netloop.inf' and ready['infSha256'] == LOOPBACK_INF
+            and ready['ipv6Listener'] is True
             and all(ready[k] is True for k in ('temporary', 'encryptedShare', 'singleUser'))
             and connection['probeOpen'] is True and connection['encrypted'] is True and connection['dialect'] == '3.1.1'
             and result['probeMatched'] is True, 'Missing the isolated SMB 3.1.1 connection')
     done = result['finished']
     require(not done.get('error') and not done.get('cleanupError') and 'diagnostics' not in done
             and FAILURE_NUMBERS.isdisjoint(done) and done['nonce'] == nonce
-            and all(done[field] is True for field in ('signalled', 'shareRemoved', 'scratchRemoved'))
+            and done['loopId'] == ready['loopId']
+            and all(type(done[k]) is int and done[k] == 0 for k in ('adaptersAfter', 'removalExit'))
+            and all(done[field] is True for field in ('signalled', 'shareRemoved', 'scratchRemoved', 'loopRemoved'))
             and result['temporaryProfilesRemoved'] is True, 'SMB cleanup failed')
     observed = done['observation']
     require(observed['sessionDialect'] == '3.1.1'
-            and type(observed['connections']) is int and observed['connections'] >= 0
-            and type(observed['encryptedConnections']) is int and observed['connections'] == observed['encryptedConnections']
-            and (observed['connections'] or observed['sessionEncrypted'] is True), 'No live SMB encryption evidence')
+            and observed.get('client') in ('[::1]', '::1')
+            and type(observed['connections']) is int and observed['connections'] > 0
+            and type(observed['encryptedConnections']) is int
+            and observed['connections'] == observed['encryptedConnections'], 'No live SMB encryption evidence')
     require(set(result['tests']) == {'handles', *RECOVERY}, 'Incomplete SMB trial')
     for case, record in result['tests'].items():
         check_log(record, case, nonce)
@@ -226,7 +236,7 @@ def held_probe(kernel, nonce, report):
 def exercise(data, report):
     nonce = data['nonce']
     require(re.fullmatch(r'[a-f0-9]{32}', nonce), 'Invalid SMB fixture nonce')
-    report['ready'] = receipt('ready', nonce, 120)
+    report['ready'] = receipt('ready', nonce, 180)
     kernel = ctypes.WinDLL('kernel32', use_last_error=True)
     kernel.OpenEventW.argtypes = [ctypes.c_ulong, ctypes.c_int, ctypes.c_wchar_p]
     kernel.OpenEventW.restype = ctypes.c_void_p

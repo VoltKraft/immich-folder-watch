@@ -46,6 +46,8 @@ passed. The [ordinary and checkpoint returns to WPF](#windows-checkpoint-return-
 passed on the second guest. [NTFS journal and first-profile recovery](#ntfs-journals-and-first-start-at-bc7b7918)
 passed. [Windows rollback, contrast, the second session and seven
 snapshot trials](#windows-rollback-and-seven-snapshot-trials-at-bc7b7918) passed.
+[Mixed DPI, Japanese IME, 513 album folders and upload batches](#windows-display-and-ntfs-batches-at-bc7b7918)
+passed. The first SMB guest failed before the Rust tests.
 Both x64 reviews, CodeQL and license conclusions remain open.
 
 The [four packages at `586c6c36`](#windows-retained-activation-packages-at-586c6c36)
@@ -20804,6 +20806,52 @@ failed.
 | `win-combined-01/build-language/observer-failure-1.json` | `6103888e902a0b83a5a083daf3810cb3aa22ec5e1c98feb0050c8db4fbd3c21b` |
 | `win-combined-01/installation.json` | `fdc36d7cae264a05ff384dfff2a0afdc547b68575fa93fb9224a2f37cddfc03e` |
 | `win-combined-01/verified.json` | `0ba3c9f9580a34a1fd7754213b5d7c983964b7c38b3e0f7e158c39e8710a2c16` |
+
+### Windows display and NTFS batches at bc7b7918
+
+Four separate Windows x64 Desktop Experience guests passed with
+3,072 MiB each. Display used loopback-only RDP, IME installed a language
+component, and the two WPF imports used different installation sequences.
+These preparations differ from the cold snapshot. Each guest shut down
+and the supervisor removed its scratch directory, disk and key.
+
+The same editor window kept focus across 1,600 × 1,000 at 96 DPI and
+2,560 × 1,600 at 192 DPI. The configuration stayed unchanged. Japanese
+IME cancellation restored `Album`. Committing the next composition saved
+`Albumあ` through relaunch. Windows restored the original language list
+and layout and removed the temporary language component.
+
+During the repeated guided import, `5b4bdbe` refused 513 top-level album
+folders. The candidate uploaded one original and downloaded two at
+both 512 and 513 folders and retained ownership on restart. The other
+import compared five upload mappings against the installed WPF editor
+and `0b2bb7c`. After a full batch the next partial batch took 16.955 s
+under WPF, 0.974 s under the old Rust control, 16.041 s with the new
+worker and 16.035 s with the new editor. The German editor displayed
+one pending file and its manual scan took 0.916 s.
+
+A fifth 3,072 MiB guest failed the first read-only UNC marker open
+with Windows error 64. Both SMB services and both loopback addresses
+were available. Neither address family had a port 445 listener.
+The guest removed its temporary share and directory and shut down.
+Disk, key and scratch removal passed. No Rust SMB case ran in this guest.
+The [revised fixture](../tools/rust-qa/windows-local/desktop-connection/README.md#exercise-a-private-unc-share-on-the-fresh-windows-guest)
+uses the signed Microsoft KM-TEST loopback from the qualified
+`a1e11e5` setup. All 16 local tests passed, including PowerShell parsing
+and compilation of the native declarations. Only the controller and
+observer changed in the staged payload. The native repeat is separate.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-display-01/verified.json` | `1a0af36129126a5efdfca1776037c690c299d2f006522485a2994eadd32c22cd` |
+| `win-ime-01/verified.json` | `a2a0ecb4518f652650abb8e0ae6c832f287163a64b72914e882c9789b169b322` |
+| `win-albums-01/verified.json` | `279cb306300463bf5408d6c4f127020eb6f7d0810fd663e18524b4179a88a821` |
+| `win-albums-01/native-com1-albums.json` | `f42fb46efbb0ee534c4c654a17f8d4ff49ad09a78bbca716696c68dbcad2f3a7` |
+| `win-batch-01/verified.json` | `b9b65de869bb53934b8e141bbf5e376e7625f0f0554ffaed0dfae29c4b0fc10a` |
+| `win-batch-01/native-com1-result.json` | `5083b004c45ac2c9a53a31b99ebbd5a1b2374cf0e667d6511f6ee20ecbe0f750` |
+| `win-smb-01/native-com1-result.json` | `0032dd300dc8b5fe6186d0280a3baf0361993197c7cfe41dcb81da85d0084ac9` |
+| `win-smb-01/installation.json` | `8fcb65c1c5eba475fdc3eadd3549a840ad303c138dc4f4b3d0f522deb4dcb3a4` |
+| `smb-preflight-02/verified.json` | `589fba8f47673ecfe35940d5889d966e1b8f519a7efd3fc2e9a125ab2a558714` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

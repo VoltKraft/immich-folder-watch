@@ -53,10 +53,14 @@ def report():
     desktop = dict(session=2, explorer=11, fs='NTFS', label='IFWDesktop', user='ifw-ui', sid=sid,
                    administrator=False, preparationMediumAbsent=True, logonCleanup=True)
     ready = dict(nonce=nonce, sid=sid, temporary=True, encryptedShare=True, singleUser=True,
-                 adapters=0, controllerSid='S-1-5-18', controllerSession=0)
+                 adaptersBefore=0, adapters=1, defaultRoutes=0, loopId=r'ROOT\NET\0000',
+                 signed=True, inf='netloop.inf', provider='Microsoft', infSha256=trial.LOOPBACK_INF,
+                 ipv6Listener=True, controllerSid='S-1-5-18', controllerSession=0)
     connection = dict(nonce=nonce, sid=sid, probeOpen=True, encrypted=True, dialect='3.1.1')
-    observation = dict(sessionDialect='3.1.1', connections=1, encryptedConnections=1, sessionEncrypted=False)
-    finished = dict(nonce=nonce, shareRemoved=True, signalled=True, scratchRemoved=True, observation=observation)
+    observation = dict(sessionDialect='3.1.1', client='[::1]', connections=1, encryptedConnections=1,
+                       sessionEncrypted=False)
+    finished = dict(nonce=nonce, shareRemoved=True, signalled=True, scratchRemoved=True, observation=observation,
+                    loopId=ready['loopId'], loopRemoved=True, adaptersAfter=0, removalExit=0)
     tests = {}
     for case in ('handles', *trial.RECOVERY):
         names = trial.REQUIRED if case == 'handles' else ['settings_apply_windows::'+case]
@@ -140,7 +144,7 @@ class NativeProbe(unittest.TestCase):
                 mock.patch.object(trial, 'receipt', return_value={}) as receipt:
             with self.assertRaisesRegex(RuntimeError, 'CreateFileW .*WinError 87'):
                 trial.exercise(dict(nonce=self.nonce), self.report)
-        receipt.assert_called_once_with('ready', self.nonce, 120)
+        receipt.assert_called_once_with('ready', self.nonce, 180)
         for action in (self.kernel.SetEvent, self.kernel.CloseHandle):
             action.assert_called_once()
             self.assertEqual(action.call_args.args[0].value, self.handle)
@@ -184,7 +188,7 @@ class Readiness(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, 'WinError 64, attempt 1'):
                 install.require_combined_checks(inputs, stats)
 
-    def test_legacy_success_needs_no_diagnostics_and_failure_fields_never_pass(self):
+    def test_success_needs_no_diagnostics_and_failure_fields_never_pass(self):
         inputs, desktop, result = report()
         trial.verify(inputs, desktop, result)
         for key, value in [('diagnostics', self.data), ('diagnostics', None),
@@ -221,6 +225,10 @@ $ErrorActionPreference = 'Stop'
 $errors = $null
 $ast = [Management.Automation.Language.Parser]::ParseFile($env:IFW_CONTROLLER,[ref]$null,[ref]$errors)
 if ($errors.Count) { throw $errors[0] }
+$source = $ast.Find({param($n) $n -is [Management.Automation.Language.StringConstantExpressionAst] -and
+    $n.Value.StartsWith('using System;')}, $true)
+# Compile the declarations only. Never register a device on the test host.
+Add-Type -TypeDefinition $source.Value
 $helper = $ast.Find({param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and
     $n.Name -eq 'Get-EventStatus'}, $true)
 . ([ScriptBlock]::Create($helper.Extent.Text))
@@ -268,12 +276,18 @@ class Loopback(unittest.TestCase):
                 install.prepare(None, None, None, None, None, 'encrypted-local', 'smb-loopback', None,
                                 smb_workspace=['workspace.zip', 'a'*64], **{guard: True})
 
-    def test_live_encryption_at_share_or_whole_session(self):
+    def test_require_the_loopback_client_even_for_encrypted_sessions(self):
         inputs, desktop, result = report()
         install.validate_result(inputs, desktop, result)
         result['probeOpenWinErrors'] = [53, 67, 0]
-        result['finished']['observation'].update(connections=0, encryptedConnections=0, sessionEncrypted=True)
+        observation = result['finished']['observation']
+        observation.update(client='::1', sessionEncrypted=True)
         install.validate_result(inputs, desktop, result)
+        for change in [dict(client='192.0.2.1'), dict(encryptedConnections=0),
+                       dict(connections=0, encryptedConnections=0)]:
+            with self.subTest(change=change), mock.patch.dict(observation, change), \
+                    self.assertRaisesRegex(ValueError, 'encryption evidence'):
+                install.validate_result(inputs, desktop, result)
 
     def test_impossible_probe_history_rejected(self):
         inputs, desktop, result = report()
@@ -284,11 +298,16 @@ class Loopback(unittest.TestCase):
 
     def test_incomplete_or_different_observation_fails(self):
         for phase, key, value in [
-                ('ready', 'adapters', 1), ('ready', 'temporary', 1), ('ready', 'singleUser', False),
+                ('ready', 'adaptersBefore', 1), ('ready', 'adapters', 2), ('ready', 'defaultRoutes', 1),
+                ('ready', 'loopId', 'unknown'), ('ready', 'signed', False), ('ready', 'provider', 'other'),
+                ('ready', 'inf', 'other.inf'), ('ready', 'infSha256', '0'*64), ('ready', 'ipv6Listener', False),
+                ('ready', 'temporary', 1), ('ready', 'singleUser', False),
                 ('ready', 'controllerSession', 1), ('ready', 'encryptedShare', False),
                 ('connection', 'sid', 'S-1-5-18'), ('connection', 'probeOpen', False),
                 ('connection', 'dialect', '2.0'), ('connection', 'encrypted', False),
                 ('finished', 'nonce', '1'*32), ('finished', 'shareRemoved', False),
+                ('finished', 'loopId', r'ROOT\NET\0001'), ('finished', 'adaptersAfter', 1),
+                ('finished', 'loopRemoved', False), ('finished', 'removalExit', 1),
                 ('finished', 'scratchRemoved', False), ('finished', 'signalled', False),
                 ('finished', 'observation', dict(sessionDialect='3.1.1', connections=0,
                                                 encryptedConnections=0, sessionEncrypted=False))]:
