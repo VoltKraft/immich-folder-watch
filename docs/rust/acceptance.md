@@ -80,7 +80,15 @@ The [Cargo link comparison](../status.md#cargo-dependencies-and-x64-link-evidenc
 
 [Eighteen installed Flatpak cases and two update controls](../status.md#installed-flatpak-tests-at-d0e8d92e) passed. Live menu refresh is still open.
 
-[The Windows Cargo observer](../status.md#windows-cargo-archive-matching-at-d0e8d92e) passed the offline controls. A new compiler comparison is pending.
+[The Windows Cargo observer](../status.md#windows-cargo-archive-matching-at-d0e8d92e) passed the offline controls.
+
+[Sixteen GNOME album and folder checks](../status.md#gnome-album-mirrors-and-folder-grants-at-d0e8d92e) passed on the portable pair.
+
+[The second Windows reference build](../status.md#windows-cargo-versions-at-d0e8d92e) resolved all eight version assignments.
+
+[Linux journal, full volume and album recovery](../status.md#linux-recovery-and-interrupted-album-changes-at-d0e8d92e) passed. The first periodic scan differed from the watched controls.
+
+[The GNOME session-end observer](../status.md#fedora-logout-and-login-preparation-at-d0e8d92e) passed host tests and both preflights. Guest runs remain open.
 
 [Loss of the editor during upload](../status.md#editor-disconnect-during-upload-at-bc7b7918) disqualified the earlier `bc7b7918` package.
 

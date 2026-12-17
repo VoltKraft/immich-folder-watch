@@ -153,7 +153,7 @@ def foreground(name, expected):
 
 
 def user(name, key="", *, session=None):
-    desktop = name in ("enable", "logout", "reopen")
+    desktop = name in ("enable", "logout", "reopen", "held-file", "late-file", "verify")
     if not desktop:
         marker(name)
     runtime = Path("/run/user")/str(UID)
@@ -239,6 +239,27 @@ def prepare():
     return first, shell
 
 
+def next_graphical(previous):
+    presses = 0
+
+    def next_session():
+        nonlocal presses
+        now = graphical(previous)
+        if now:
+            return now
+        greeter = any(s["Class"] == "greeter" and s["State"] == "active" and s["Seat"] == "seat0"
+                      for s in active().values())
+        if greeter and presses < 3:
+            time.sleep(4)
+            if any(s["Class"] == "greeter" and s["State"] == "active" and s["Seat"] == "seat0"
+                   for s in active().values()):
+                marker("greeter")
+                presses += 1
+        return None
+
+    return wait(next_session, 125)
+
+
 def main():
     marker("supervisor")
     sys.path[:0] = [str(SEED), str(SEED/"drivers/prototype")]
@@ -248,6 +269,9 @@ def main():
     first, shell = prepare()
     marker("first-session", session=first["Id"])
     install = user("install")
+    if (SEED/"end_guest.py").is_file():
+        import end_guest
+        return end_guest.run(sys.modules[__name__], first, shell, install)
     with serve():
         marker("peer")
         _, (key,) = create_api_keys(Peer("127.0.0.1"), PERMISSIONS)
@@ -257,24 +281,7 @@ def main():
         marker("signed-out")
         assert not any(s.get("Class") == "user" and s.get("Seat") == "seat0" for s in active().values())
         media = user("photo")
-        presses = 0
-
-        def next_session():
-            nonlocal presses
-            now = graphical(first["Id"])
-            if now:
-                return now
-            greeter = any(s["Class"] == "greeter" and s["State"] == "active" and s["Seat"] == "seat0"
-                          for s in active().values())
-            if greeter and presses < 3:
-                time.sleep(4)
-                if any(s["Class"] == "greeter" and s["State"] == "active" and s["Seat"] == "seat0"
-                       for s in active().values()):
-                    marker("greeter")
-                    presses += 1
-            return None
-
-        second = wait(next_session, 125)
+        second = next_graphical(first["Id"])
         marker("second-session", session=second["Id"])
         reopened = user("reopen", key, session=second)
     assert (Path("/sys/fs/selinux/enforce").read_text().strip() == "1"

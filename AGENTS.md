@@ -165,6 +165,9 @@ control and [check live refresh in the isolated guest](tools/rust-qa/prototype/f
 For [Flatpak login on Fedora](tools/rust-qa/prototype/flatpak/login-guest/README.md),
 verify the signed runtime exports and selected bundle before boot.
 Check the automatic start in the second GDM session before opening the editor.
+For [logout during an upload](tools/rust-qa/prototype/flatpak/login-guest/README.md#end-the-session-during-an-upload),
+check the held reply in the second session, the saved mapping before
+the third login and the late arrival after login in the isolated guest.
 For [unavailable camera folders](tools/rust-qa/prototype/flatpak/mount-check/README.md)
 compare the native mount, granted directory and stock lock refusal.
 For changes to an existing chooser-selected source, run the stock portal's

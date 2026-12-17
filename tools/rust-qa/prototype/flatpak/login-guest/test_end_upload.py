@@ -1,0 +1,279 @@
+"""Offline-only checks using temporary files, in-memory events and local pipes."""
+from contextlib import nullcontext
+import io
+import json
+import os
+from pathlib import Path
+import sys
+import tempfile
+import threading
+from types import SimpleNamespace
+import unittest
+from unittest.mock import patch
+
+import end_guest
+import end_host as case
+import launch
+import sources
+from test_login import example
+
+
+def sample():
+    _, report, _ = example()
+    report.update(logoutUpload=True, revision=sources.DISCONNECT_REVISION)
+    report["package"]["revision"] = report["revision"]
+    events = [dict(trial=report["trial"], stage=s) for s in case.STAGES]
+    data = events[-1]
+    normal = example()[0][-1]
+    a, b = normal["first"], normal["second"]
+    c = dict(b, Id="8")
+    for pos, session in ((4, a), (9, a), (10, b), (13, b), (16, b), (19, c)):
+        events[pos]["session"] = session["Id"]
+    for pos, session in ((7, a), (8, a), (11, b), (12, b), (14, b), (20, c)):
+        events[pos].update(session=session["Id"], sessionCheck="active", activation=False, foreground=True)
+    events[15].update(stopBeforeReply="EOF", workerPresent=True, logoutMs=370)
+    events[18].update(posts=["held.png"], mappings=1)
+    media = {name:dict(inode=i, sha256=h) for i, (name,h) in enumerate(case.FILES.items(), 1)}
+    state = dict(originals=media, rows=case.ROWS[:1], database=452, clocks=["2026-12-17T13:52:27.3712528+00:00"])
+    after = dict(state, rows=case.ROWS, clocks=["2026-12-17T13:52:28.1455068+00:00"])
+    owner = dict(shell=1000, editor=1023, worker=1024, portalLogin=True, entry="4"*64, database=452)
+    last = dict(owner, shell=1214, editor=1322, worker=1323, firstRestart=after, secondRestart=after,
+                scan=dict(uploaded=0, failed=0, downloaded=0, pending=0))
+    data.update(first=a, second=b, third=c, enabled=normal["enabled"], owner=owner, reopened=last,
+                originals=media, afterExit=state, posts=["held.png","late.png"], enforcing=True, loopback=True,
+                gnome="GNOME Shell 51.1", installed=normal["installed"])
+    return json.loads(json.dumps(events)), report
+
+
+class Archive(unittest.TestCase):
+    def test_seed_contains_only_pinned_python_controls(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            case.seed_files(root, sources.DISCONNECT_REVISION)
+            self.assertEqual({p.name for p in root.iterdir()}, set(case.FIXTURE) | {"end_guest.py"})
+            with self.assertRaises(ValueError):
+                case.seed_files(root, sources.HIDDEN_REVISION)
+            with patch.object(case.menu, "source", return_value=b"different"), self.assertRaises(ValueError):
+                case.seed_files(root, sources.DISCONNECT_REVISION)
+
+    def test_ordinary_invocation_and_foreign_build_do_not_opt_in(self):
+        with patch.object(launch.sys, "argv", ["launch", "--attempt", "1", "--logout-upload"]), \
+                patch.object(launch, "prepare") as prepare, patch.object(launch.os, "umask"), self.assertRaises(ValueError):
+            launch.main()
+        prepare.assert_not_called()
+        normal, report, counts = example()
+        launch.validate(normal, report, counts)
+        with self.assertRaises(ValueError):
+            case.validate(normal, report)
+        with self.assertRaises(ValueError):
+            launch.validate(*sample(), counts)
+
+    def test_distinct_preparation_without_launch_or_export(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for held in (False, True):
+                argv = ["launch", "--attempt", "1", "--revision", sources.DISCONNECT_REVISION]
+                with patch.object(sys, "argv", argv + (["--logout-upload"] if held else [])), \
+                        patch.object(launch, "AREA", Path(tmp)), patch.object(launch.os, "umask"), \
+                        patch.object(launch.src, "verify_bundles", return_value={}), \
+                        patch.object(launch, "prepare", return_value={"verified":False}) as prepare, \
+                        patch.object(launch.shutil, "copyfile"), patch.object(launch, "launch") as run, \
+                        patch("builtins.print"):
+                    launch.main()
+                run.assert_not_called()
+                self.assertIs(prepare.call_args.kwargs["upload"], held)
+                folder = ("preflight-logout-upload" if held else "preflight")+"-d0e8d92e-01"
+                report = json.loads((Path(tmp)/folder/"prepared.json").read_bytes())
+                self.assertIs(report.get("logoutUpload",False), held)
+                self.assertFalse(report["verified"])
+
+    def test_no_network_adapter_or_application_relay(self):
+        args = launch.command("1"*32, None, 7)
+        self.assertEqual(args[args.index("-nic")+1], "none")
+        self.assertFalse(any("org.ifw.menu" in arg or "id=menu" in arg for arg in args))
+        self.assertIn("socket,id=keys,fd=7", args)
+        self.assertIn("virtserialport,chardev=menu,name=org.ifw.menu", launch.command("1"*32, 6, 7))
+
+
+class HostValidation(unittest.TestCase):
+    def test_exact_departures_and_recovery(self):
+        events, report = sample()
+        case.validate(events, report)
+        events[15]["stopBeforeReply"] = "TCP reset"
+        case.validate(events, report)
+
+    def test_refuse_different_or_missing_trial_phases(self):
+        events, report = sample()
+        for i in range(len(events)):
+            with self.subTest(stage=i), self.assertRaises(ValueError):
+                case.validate(events[:i]+events[i+1:], report)
+        events[8]["trial"] = "other"
+        with self.assertRaises(ValueError):
+            case.validate(events, report)
+
+    def test_require_the_second_logout_on_the_original_desktop(self):
+        for pos, changed in [(11, dict(session="2")), (12, dict(activation=True)), (14, dict(foreground=False)),
+                             (15, dict(workerPresent=False)), (15, dict(stopBeforeReply="timeout")),
+                             (15, dict(logoutMs=45000)), (16, dict(session="2")), (18, dict(mappings=0)),
+                             (18, dict(posts=["held.png","late.png"]))]:
+            events, report = sample()
+            events[pos].update(changed)
+            with self.subTest(pos=pos, changed=changed), self.assertRaises(ValueError):
+                case.validate(events, report)
+
+    def test_wrong_profile_row_clock_or_second_upload_cannot_pass(self):
+        for path, value in [(("first","LockedHint"),"yes"), (("third","Id"),"5"), (("third","User"),"1001"),
+                            (("third","Type"),"x11"), (("owner","worker"),988), (("owner","entry"),"0"*64),
+                            (("reopened","portalLogin"),False), (("reopened","database"),453),
+                            (("afterExit","originals","late.png","inode"),123), (("afterExit","rows",0,2),"changed"),
+                            (("originals","existing.png","sha256"),"b"*64), (("posts",1),"held.png"),
+                            (("reopened","firstRestart","rows",0,0),3), (("reopened","secondRestart","rows"),[]),
+                            (("reopened","scan","pending"),1), (("reopened","scan","uploaded"),1),
+                            (("afterExit","clocks",0),"2026-12-18T00:00:00+00:00")]:
+            events, report = sample()
+            cursor = events[-1]
+            for part in path[:-1]:
+                cursor = cursor[part]
+            cursor[path[-1]] = value
+            with self.subTest(path=path), self.assertRaises(ValueError):
+                case.validate(events, report)
+
+    def test_both_greeters_only_at_signed_out_boundaries(self):
+        events, report = sample()
+        greeter = dict(stage="greeter", trial=report["trial"])
+        sequence = events[:10]+[greeter]*3+events[10:19]+[greeter]+events[19:]
+        case.validate(sequence, report)
+        for pos in set(range(23))-{10,19}:
+            with self.subTest(pos=pos), self.assertRaises(ValueError):
+                case.validate(events[:pos]+[greeter]+events[pos:], report)
+        for pos in (10,19):
+            with self.assertRaises(ValueError):
+                case.validate(events[:pos]+[greeter]*4+events[pos:], report)
+        with self.assertRaises(ValueError):
+            case.stage(events[:9]+[dict(stage="failed")], greeter)
+        keys = []
+        reader, writer = os.pipe()
+        with os.fdopen(writer, "wb") as stream:
+            for event in sequence:
+                stream.write(b"IFW-LOGIN " + json.dumps(event).encode()+b"\n")
+        with os.fdopen(reader, "rb") as stream:
+            result = []
+            launch.consume(SimpleNamespace(stdout=stream, wait=lambda timeout:0),
+                           SimpleNamespace(sendall=keys.append), report["trial"], io.StringIO(), result, upload=True)
+        self.assertEqual(keys,[b"sendkey ret\n"]*4)
+        self.assertEqual(sequence,result)
+
+
+class Supervisor(unittest.TestCase):
+    def test_guest_cycle_matches_host_validator_without_starting_a_session(self):
+        events, report = sample()
+        initial = events[-1]
+        emitted = events[:6]
+        owner = initial["owner"]
+        peer = SimpleNamespace(server_port=20000, posts=[], closure="EOF", **{
+            k:threading.Event() for k in ("received","release","ping_started","ping_closed","answer_ping")})
+
+        def marker(stage, **data):
+            emitted.append(dict(stage=stage, trial=report["trial"], **data))
+
+        def user(name, value=None, *, session=None):
+            if session:
+                marker(name, session=session["Id"], sessionCheck="active", activation=False, foreground=True)
+            else:
+                marker(name)
+            if name == "enable":
+                self.assertEqual(value,"20000")
+                return initial["enabled"]
+            if name == "logout":
+                if session == initial["second"]:
+                    self.assertFalse(peer.release.is_set())
+                    peer.ping_closed.set()
+                return {}
+            if name == "held-file":
+                self.assertFalse(peer.answer_ping.is_set())
+                peer.ping_started.set()
+                peer.posts.append("held.png")
+                peer.received.set()
+                return owner
+            if name == "late-file":
+                self.assertTrue(peer.received.is_set())
+                self.assertFalse(peer.release.is_set())
+                return dict(owner, originals=initial["originals"])
+            if name == "snapshot":
+                self.assertTrue(peer.release.is_set())
+                return initial["afterExit"]
+            self.assertEqual(name, "verify")
+            self.assertEqual(session, initial["third"])
+            peer.posts.append("late.png")
+            return initial["reopened"]
+
+        sessions = {"2":initial["second"], "5":initial["third"]}
+        boot = SimpleNamespace(marker=marker, user=user, next_graphical=sessions.__getitem__)
+        fixture = SimpleNamespace(FIRST="held.png", LATE="late.png", serving=lambda:nullcontext(peer))
+        def departed(boot, session, _owner):
+            marker("signed-out", session=session["Id"])
+        with patch.dict(sys.modules, editor_disconnect=fixture), patch.object(end_guest,"departed",departed), \
+                patch.object(Path,"exists", return_value=True), patch.object(Path,"read_text", return_value="1"), \
+                patch.object(Path,"iterdir",return_value=[Path("lo")]):
+            end_guest.run(boot, initial["first"], initial["gnome"], initial["installed"])
+        case.validate(emitted, report)
+        self.assertEqual([e["stage"] for e in emitted],list(case.STAGES))
+
+    def test_guest_snapshots_compare_actual_files_and_complete_rows(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            profile = Path(tmp)
+            folder = profile/"photos"
+            folder.mkdir()
+            (profile/"active").mkdir()
+            (profile/"active/sync-state.db").touch()
+            files = {name:bytes([i])*67 for i,name in enumerate(case.FILES)}
+            fixture = SimpleNamespace(FILES=files, IDS={r[1]:r[2] for r in case.ROWS},
+                                      database=lambda _: (case.ROWS, ["2026-12-17T13:52:27.3712528+00:00"]))
+            for name, body in files.items():
+                (folder/name).write_bytes(body)
+            state = end_guest.snapshot(profile,folder,fixture)
+            self.assertEqual(state["rows"],case.ROWS)
+            self.assertEqual(set(state["originals"]),set(case.FILES))
+            (folder/"late.png").write_bytes(files["held.png"])
+            with self.assertRaises(AssertionError):
+                end_guest.snapshot(profile,folder,fixture)
+            (folder/"late.png").write_bytes(files["late.png"])
+            fixture.database = lambda _: ([case.ROWS[0][:2]+["different",67,0,0]], ["invalid"])
+            with self.assertRaises(AssertionError):
+                end_guest.snapshot(profile,folder,fixture)
+
+    def test_response_waits_for_logout_and_stop(self):
+        order = []
+        def logout(name, *, session):
+            self.assertTrue(peer.received.is_set())
+            self.assertFalse(peer.release.is_set())
+            order.append(name)
+            peer.ping_closed.set()
+        peer = SimpleNamespace(posts=["held.png"], closure="EOF", **{
+            k:threading.Event() for k in ("received","release","ping_started","ping_closed","answer_ping")})
+        peer.received.set()
+        peer.ping_started.set()
+        boot = SimpleNamespace(marker=lambda stage, **kw:order.append(stage), user=logout)
+        owner = dict.fromkeys(("editor","worker","shell"), 1)
+        with patch.object(Path, "exists", return_value=True):
+            end_guest.release_after_logout(peer, boot, dict(Id="5"), owner, SimpleNamespace(FIRST="held.png"))
+        self.assertEqual(order, ["held", "logout", "release"])
+        self.assertTrue(peer.release.is_set() and peer.answer_ping.is_set())
+
+    def test_no_reply_when_ping_precedes_logout_or_times_out(self):
+        for early in (False, True):
+            peer = SimpleNamespace(posts=["held.png"], **{
+                k:threading.Event() for k in ("received","release","ping_started","ping_closed","answer_ping")})
+            peer.received.set()
+            peer.ping_started.set()
+            if early:
+                peer.ping_closed.set()
+            owner = dict.fromkeys(("editor","worker","shell"),1)
+            boot = SimpleNamespace(marker=lambda *a, **k:None, user=lambda *a, **k:None)
+            with patch.object(Path, "exists", return_value=True), patch.object(peer.ping_closed,"wait",return_value=False), \
+                    self.assertRaises(AssertionError):
+                end_guest.release_after_logout(peer, boot, dict(Id="5"), owner, SimpleNamespace(FIRST="held.png"))
+            self.assertFalse(peer.release.is_set())
+
+
+if __name__ == "__main__":
+    unittest.main()

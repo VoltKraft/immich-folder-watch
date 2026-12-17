@@ -37,6 +37,17 @@ python3 -IB "$qa/cargo_link_evidence.py" --revision "$revision" \
   "$area/verified.json" "$area/checks/cargo-link-evidence-01"
 ```
 
+For the [version comparison](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50087805564),
+use the same arguments with the following replacements. Keep the two
+Windows archives from each run together.
+
+| Argument | Second comparison |
+| --- | --- |
+| `win` | `$area/checks/hosted-comparisons-02` |
+| `--desktop-sha256` | `0d84a55d84b8cb10d43f39fe7d777043abfe55ef42212373778ba806ccce7a71` |
+| `--worker-sha256` | `9d085169ae376e025bd9a76a6b4c55d40369d0a2dc9cb7dd654af5460e75c7b9` |
+| Output | `$area/checks/cargo-link-evidence-02` |
+
 ## Read the evidence
 
 - `programs.tsv` has one row per open Cargo dependency, platform and
@@ -50,8 +61,8 @@ python3 -IB "$qa/cargo_link_evidence.py" --revision "$revision" \
   original hash. The reader repeats the source range comparison against
   the Windows x64 kit. Neither ARM64 target requires runtime checks.
 - `summary.json` records the Linux x64 package IDs for local paths and
-  lists possible Windows x64 versions together for duplicate target
-  names. Only the Linux report records retained sections. Per-key counts
+  lists possible Windows x64 versions together when the link capture
+  lacks archive identity records. Only the Linux report records retained sections. Per-key counts
   use the furthest recorded stage across the Linux x64 editor and worker.
   Consult individual rows before attributing a stage to either program.
 

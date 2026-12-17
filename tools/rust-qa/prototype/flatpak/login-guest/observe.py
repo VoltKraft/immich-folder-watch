@@ -63,6 +63,9 @@ def phase(name, key):
     if name == "install":
         install()
         return dict(commit=BUILD["commit"], images=BUILD["images"])
+    if (SEED/"end_guest.py").is_file():
+        import end_guest
+        return end_guest.observe(name, key, sys.modules[__name__])
     from session import wait_for
     import login_profiles as login
     shell = running_shell()

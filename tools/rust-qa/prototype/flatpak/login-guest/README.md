@@ -214,3 +214,49 @@ The launch uses the existing editor observer for the initial Settings
 change. The separate menu test remains necessary for live app-grid
 discovery. This exercise cannot establish hardware display behavior
 or startup in a personal desktop profile.
+
+## End the session during an upload
+
+Use this additional test only for the reviewed d0e8d92e Flatpak. It uses
+the same signed Live image, runtime bundles and storage budget. There is
+no Docker or application relay in this mode. The guest supervisor provides
+a synthetic peer on its own loopback interface. The seed includes the three
+pinned [editor disconnect](../../editor-disconnect.md) Python inputs.
+The ordinary two-session transfer with real Immich remains a separate test.
+
+After the ordinary preparation above, select unused attempt numbers and
+run from the project root. Retain the original values of `qa` and `out`.
+Check that the preflight contains the expected signed inputs and
+`logoutUpload=true`. Reserve the same exclusive guest slot and host
+resources as the ordinary trial. Launch with the normal host home.
+Only the automatically created GNOME Live account inside the disposable
+guest is logged out.
+
+```sh
+candidate=d0e8d92e854256ad7416fcade700aa41049c9293
+python3 -IB -m unittest discover -s "$qa" -p 'test_*.py'
+env HOME="$PWD/$out" TMPDIR="$PWD/$out" python3 -IB "$qa/launch.py" \
+  --revision "$candidate" --attempt 1 --logout-upload
+# Only after checking the new preflight and the host reserve
+python3 -IB "$qa/launch.py" --revision "$candidate" --attempt 1 --logout-upload --launch
+```
+
+The preflight and run directories use the suffix `-logout-upload-d0e8d92e-01`.
+Preserve `prepared.json`, `inputs.sha256`, `events.jsonl` and the final
+`verified.json`. Inspect the last confirmed stage if the guest stopped early.
+
+1. Enable login startup on an uploadNew profile with one existing PNG.
+   Quit and sign out. Wait for a different unlocked GDM session.
+2. Require the registered editor and worker before writing held.png.
+   After the peer receives the exact original, add late.png. Check the
+   original processes, database and empty mappings. Request logout through
+   GNOME while the upload reply is still held. Wait for the worker's ping
+   to close and release the reply. Require the original worker to still be
+   present at release. Check that the session and its three processes
+   disappeared and exactly one mapping persisted before another login.
+3. In a third GDM session confirm automatic startup with the same profile.
+   Require one additional upload, then quit and run the installed worker's
+   scan again. Check both row IDs, asset IDs, account time, original file
+   identities and bytes, and no repeated transfers. The upload receipt and
+   the connection closure come from the guest fixture. There is no claim
+   about an external server's retention policy or the worker's exit code.

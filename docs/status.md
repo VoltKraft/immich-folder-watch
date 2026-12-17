@@ -52,7 +52,15 @@ The [Cargo link comparison](#cargo-dependencies-and-x64-link-evidence-at-d0e8d92
 
 [Eighteen installed Flatpak cases and two update controls](#installed-flatpak-tests-at-d0e8d92e) passed. Live menu refresh is still open.
 
-[The Windows Cargo observer](#windows-cargo-archive-matching-at-d0e8d92e) passed the offline controls. A new compiler comparison is pending.
+[The Windows Cargo observer](#windows-cargo-archive-matching-at-d0e8d92e) passed the offline controls.
+
+[Sixteen GNOME album and folder checks](#gnome-album-mirrors-and-folder-grants-at-d0e8d92e) passed on the portable pair.
+
+[The second Windows reference build](#windows-cargo-versions-at-d0e8d92e) resolved all eight version assignments.
+
+[Linux journal, full volume and album recovery](#linux-recovery-and-interrupted-album-changes-at-d0e8d92e) passed. The first periodic scan differed from the watched controls.
+
+[The GNOME session-end observer](#fedora-logout-and-login-preparation-at-d0e8d92e) passed host tests and both preflights. Guest runs remain open.
 
 [Loss of the editor during upload](#editor-disconnect-during-upload-at-bc7b7918) disqualified the earlier `bc7b7918` package.
 
@@ -21817,6 +21825,123 @@ the version assignments. This check leaves the license review open.
 | `reference-link-02/test_reference_link.log` | `76cb19573e1919fe6fe747e0b945f972fd0afbdb0a5d156540ce1cd33aeacffa` |
 | `reference-link-02/test_cargo_link_evidence.log` | `5b42af2c2b3d4a9bab2adcc268f0fa3af9352872e981bdf1f01e0a52146378e0` |
 | `reference-link-02/test_workflow_ps.log` | `9209acebf8f4630450a14bfe5cd6fe99d771ea7009882233a9614875614492c6` |
+
+### GNOME album mirrors and folder grants at d0e8d92e
+
+The 513-directory mirror retained four mappings and repeated no transfer
+after restart. Both the offline upload removal and the interrupted removal
+recovered the local photo without assigning it back to the album. The three
+suggested, cleared and custom album names matched by folder within each
+new test profile. The reserved titles, separator cases, changed selection,
+transfer activity and three permission drafts passed.
+
+The interrupted account update reported one pending and one failed file.
+After recovery and restart it showed two unchanged files and no pending
+or failed files. In the separate cleanup retry, the worker completed the
+operation 4.408 seconds after release. The restart made no transfer.
+
+Both folder selectors showed the chosen host path after reopening. The
+stock Documents provider returned error 38 and the editor reported watch
+and scan errors. The test provider accepted the lock. Both runs retained
+the direct folder selection and matched the uploaded original. These
+portable checks are distinct from the installed Flatpak comparisons.
+Readback covered all 16 reports, the executable pair, launch records and
+the removal of all eleven private Immich projects.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `gnome-mirrors-01/replay.sha256` | `8969335e6a001d5ac3a52919265d51e3acb1213554102fc9308b75f66fda81c7` |
+| `gnome-mirrors-01/verified.json` | `a65ea3ee4b298cbd99712d100da156c2f96f8036b39d9c8d4a65ae1475bea836` |
+| `gnome-mirrors-01/cleanup.json` | `f61a2da9f16d9c10ce831c0625a1a13e6571f779fd9d79dac3fed69b4900be7c` |
+
+### Windows Cargo versions at d0e8d92e
+
+[Run 50087805564](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50087805564)
+used the observer at `f706edcf`. Both images and compiler receipts again
+matched the candidate byte for byte. The ten cached library versions
+accounted for all nine linker inputs with repeated target names. All
+nine matched the original link by filename and SHA-256. The desktop
+compiled `miniz_oxide` 0.8.9 without passing its archive to LLD.
+Version 0.9.1 appeared in the link.
+
+The two hosted runs had 119 desktop and 126 worker Cargo input archives
+each. All worker archives matched. Thirty-five other desktop archives
+differed only in the recorded hash of an equal-length `lib.rmeta` member.
+The remaining member hashes and observed names matched. This changed 29
+archive digests in the open worksheet. The eight ambiguous assignments
+now have exact versions. All other fields across the 1,045 relationships
+and the entire source report matched the first comparison.
+
+Of the 219 open Windows x64 relationships, 124 have an input and at
+least one observed member name, 68 have only an input, two have no
+captured archive and 25 are host-only. A repeated member name can
+still refer to several objects. This evidence does not establish
+section retention or resolve the 271 SPDX conclusions.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `hosted-comparisons-02/windows-evidence.sha256` | `828f7d984341be26b21402faa63e710a6d574f9ffd779502fab5ab80837a1c5e` |
+| `hosted-comparisons-02/windows-readback.json` | `bc5dbfc3a3a68609893606756038fa111c4bf545ccbcd611d24c5633d21a5bac` |
+| `hosted-comparisons-02/comparison.json` | `903a0eb2db076dd523b22bcdd261f081908857ca4291f60adb15f16b54c10951` |
+| `cargo-link-evidence-02/replay.sha256` | `f9f5f2f7b9f913fc5ff5622ddb1a9dd34885f90b9b32de78be99d7398e3f6268` |
+| `cargo-link-evidence-02/summary.json` | `43bcdc34905ad86fb14fdf2cc9a298619827daab432cb0b6fea224089b1162d0` |
+| `cargo-link-evidence-02/programs.tsv` | `aefaa0df47f7551704201375600f8911c57afd0d67f0a7f6a767ffa3bcc7fa2c` |
+
+### Linux recovery and interrupted album changes at d0e8d92e
+
+In the four disk-full trials, two starts each refused to proceed during
+staging, journal retention, configuration sealing or manifest sealing.
+After space was released the watcher uploaded once, then made no repeat
+upload. Seven journal controls, including the original NTFS pair, the
+committed comparison and the Linux spill with 386 dirty account rows,
+preserved the database history. Each had upload counts 0, 0, 1 and 0,
+with no download or failure.
+
+Ten interrupted membership cases, the historical control, twelve refused
+directory flushes and seven cold starts passed the file and database
+checks. For a photo uploaded locally, both native watches reported error
+28 on this host. The periodic watcher reported one pending and zero
+unchanged files at the first successful upload. The archived control
+showed one unchanged and zero pending. The initial counter comparison
+therefore failed. Both versions recorded the same upload, assignment,
+independent download and subsequent recovery. Neither restart mutated
+the server.
+
+Two fresh runs per package on isolated UID 65531 registered both native
+watches. Each reproduced the archived counts at all three observation
+points for all seven cases. The original periodic report remains separate
+from the four watched controls. The comparison used the two authenticated
+older archives for the temporary control workers and removed the extracted
+copies on exit.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `recovery-01/evidence.sha256` | `4b914063d4397a7ec5162f44d7769983389f4b417bf1dbd210192603d2d30cc6` |
+| `journal-replay-01/evidence.sha256` | `c654ea18ced15fe147337fc55a98440a2f1b97585be1bd6049ad78b453b5a978` |
+| `offline-album-interruption-01/evidence.sha256` | `44c2bddaf2bbfbe5142fe4b73fccd54055deb7626574af29f7052eff67df6187` |
+| `cold-control-01/evidence.sha256` | `97cc1371b21bcb1d865c9013fdf36891ad8e633f5e7200c0c4c6509da7f2ccae` |
+| `cold-control-01/verification.json` | `4a8da4eff2a650bffe448d060b9fc7202b56f72e916aa4e70165d3784bfcb00f` |
+
+### Fedora logout and login preparation at d0e8d92e
+
+The [new guest option](../tools/rust-qa/prototype/flatpak/login-guest/README.md#end-the-session-during-an-upload)
+holds the first upload reply across a GNOME logout request and checks the
+late arrival after another GDM login. It uses three sessions of the
+disposable Live account and a synthetic loopback peer inside the guest.
+The ordinary two-session transfer uses the existing private Immich peer.
+
+All 41 host tests passed. The sandboxed runtime tree comparison reported
+metadata differences. On the host the same OSTree signature, deployment
+and filesystem checks passed for both runtimes. The two preflights
+retained the original Fedora image, boot files, application and runtime
+hashes. The new medium adds four inputs to the ordinary 28. No guest
+session is counted from these preparations.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `gnome-guests-qa-02/evidence.sha256` | `529172d49512973eacc17832059da970eac4252552295c661cca5c4b619dd698` |
+| `gnome-guests-qa-02/verified.json` | `886933214ac1843be92f34ffd0207a9ec1d02724d78bf8c4dddb8adbc0748ec7` |
+| `login-end-qa-01/evidence.sha256` | `57d7eae77bd556acb03085d282625703786a00faaae50dee99812ce65ede3ce2` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

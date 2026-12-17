@@ -42,7 +42,7 @@ def capacity(extra):
     return total+extra
 
 
-def prepare(build, trial, bundles, revision=media.REVISION):
+def prepare(build, trial, bundles, revision=media.REVISION, *, upload=False):
     src.verify_iso()
     bundle, pin = src.package(revision)
     pins = src.original_inputs()
@@ -72,6 +72,9 @@ def prepare(build, trial, bundles, revision=media.REVISION):
     for name, digest in bundles.items():
         src.checked(RUNTIME_DIR/name, digest)
         os.link(RUNTIME_DIR/name, seed/name)
+    if upload:
+        import end_host
+        end_host.seed_files(seed, revision)
     inputs = seed/"inputs.sha256"
     inputs.write_text("".join(f"{sha(p)}  {p.relative_to(seed)}\n" for p in media.entries(seed) if p.is_file()))
     subprocess.run(["xorriso", "-as", "mkisofs", "-quiet", "-V", "IFWLOGIN", "-J", "-r",
@@ -98,8 +101,8 @@ def command(trial, peer, monitor):
             "-nic", "none", "-display", "none", "-vga", "virtio", "-serial", "stdio", "-no-reboot",
             "-drive", "file=seed.iso,if=virtio,format=raw,readonly=on",
             "-drive", "file=store.raw,if=virtio,format=raw",
-            "-chardev", f"socket,id=menu,fd={peer}", "-device", "virtio-serial-pci",
-            "-device", "virtserialport,chardev=menu,name=org.ifw.menu",
+            *([] if peer is None else ["-chardev", f"socket,id=menu,fd={peer}", "-device", "virtio-serial-pci",
+                                       "-device", "virtserialport,chardev=menu,name=org.ifw.menu"]),
             "-chardev", f"socket,id=keys,fd={monitor}", "-mon", "chardev=keys,mode=readline"]
 
 
@@ -166,7 +169,7 @@ def historical_transfer():
     return dict(revision=report["revision"], transfer=True, activationVerified=False)
 
 
-def consume(process, keys, trial, log, events):
+def consume(process, keys, trial, log, events, *, upload=False):
     deadline = time.monotonic()+960
     buffer = b""
     with selectors.DefaultSelector() as selector:
@@ -186,12 +189,19 @@ def consume(process, keys, trial, log, events):
                 if not line.startswith(b"IFW-LOGIN "):
                     continue
                 event = json.loads(line[10:])
-                require(event["trial"] == trial and event["stage"] in (*STAGES,"greeter","failed","observer-failure"),
-                        "Unexpected guest marker")
-                if event["stage"] == "greeter":
-                    require([e["stage"] for e in events if e["stage"] != "greeter"] == list(STAGES[:STAGES.index("second-session")])
-                            and sum(e["stage"]=="greeter" for e in events) < 3, "Unexpected greeter")
-                    keys.sendall(b"sendkey ret\n")
+                if upload:
+                    import end_host
+                    require(event["trial"] == trial, "Wrong guest trial")
+                    end_host.stage(events, event)
+                    if event["stage"] == "greeter":
+                        keys.sendall(b"sendkey ret\n")
+                else:
+                    require(event["trial"] == trial and event["stage"] in (*STAGES,"greeter","failed","observer-failure"),
+                            "Unexpected guest marker")
+                    if event["stage"] == "greeter":
+                        require([e["stage"] for e in events if e["stage"] != "greeter"] == list(STAGES[:STAGES.index("second-session")])
+                                and sum(e["stage"]=="greeter" for e in events) < 3, "Unexpected greeter")
+                        keys.sendall(b"sendkey ret\n")
                 events.append(event)
                 log.write(json.dumps(event)+"\n")
                 log.flush()
@@ -204,6 +214,9 @@ def launch(build, out, report):
     with (build/"store.raw").open("xb") as disk:
         disk.truncate(STORE_BYTES)
     subprocess.run(["mkfs.ext4","-q","-L","IFWSTORE","-m","0","-N","100000",build/"store.raw"],check=True)
+    if report.get("logoutUpload"):
+        import end_host
+        return end_host.launch(build, out, report, command, consume)
     events, trace, errors, counts = [], [], [], relay.observations()
     host, peer = socket.socketpair()
     keys, monitor = socket.socketpair()
@@ -240,7 +253,10 @@ def main():
     parser.add_argument("--attempt",type=int)
     parser.add_argument("--revision", choices=sorted(src.PACKAGES), default=media.REVISION)
     parser.add_argument("--launch",action="store_true")
+    parser.add_argument("--logout-upload", action="store_true", help="Separate three-session held upload test")
     args = parser.parse_args()
+    require(not args.logout_upload or (not args.export and args.revision == src.DISCONNECT_REVISION),
+            "Select the d0e8d92e package for the separate held upload check")
     require(__debug__, "Keep Python checks enabled")
     os.umask(0o077)
     if args.export:
@@ -249,6 +265,8 @@ def main():
         return
     require(args.attempt and 1 <= args.attempt <= 99, "Use a fresh attempt number")
     prefix = "run" if args.launch else "preflight"
+    if args.logout_upload:
+        prefix += "-logout-upload"
     if args.revision != media.REVISION:
         prefix += "-"+args.revision[:8]
     out = AREA/f"{prefix}-{args.attempt:02}"
@@ -263,7 +281,9 @@ def main():
             (AREA/"runtime-receipt.json").write_text(json.dumps(dict(bundles=bundles, verified=True),indent=2)+"\n")
     with tempfile.TemporaryDirectory(dir=AREA) as tmp:
         build = Path(tmp)
-        report = prepare(build, uuid.uuid4().hex, bundles, args.revision)
+        report = prepare(build, uuid.uuid4().hex, bundles, args.revision, upload=args.logout_upload)
+        if args.logout_upload:
+            report["logoutUpload"] = True
         shutil.copyfile(build/"seed/inputs.sha256",out/"inputs.sha256")
         (out/"prepared.json").write_text(json.dumps(report,indent=2)+"\n")
         if args.launch:
