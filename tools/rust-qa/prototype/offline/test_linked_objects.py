@@ -2,15 +2,18 @@
 import io
 import json
 from pathlib import Path
+import subprocess
 import tarfile
 import tempfile
 import unittest
 from unittest.mock import patch
 
+import compact_link_control
 import linked_objects as objects
 
 
-CONTROL = Path(__file__).resolve().parents[4]/'artifacts/rust/prototype/9b4e8e5/offline'
+ARTIFACTS = Path(__file__).resolve().parents[4]/'artifacts/rust'
+CONTROL = ARTIFACTS/'prototype/9b4e8e5/offline'
 ARCHIVE_SHA256 = '6ab57cd429b3ceeae9a169b796498a4afee2624f9fe035591a31fa60bc723644'
 INDEX_SHA256 = 'e4dbc08218c6185062feae749af5b7f2168f2cf8766bca3c4edf80a4a2d32f66'
 
@@ -130,12 +133,39 @@ class SourceTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'Hash mismatch'):
                 objects.verify(evidence, evidence, ARCHIVE_SHA256, INDEX_SHA256)
 
+    def test_native_archive_order_and_separate_test_member_are_pinned(self):
+        with tempfile.TemporaryDirectory(dir='/tmp') as name:
+            root = Path(name)
+            first, second, test = [f'0123456789abcdef-{label}.o' for label in ('first', 'second', 'test')]
+            for member in (first, second, test):
+                (root/member).write_bytes(member.encode())
+
+            def archive(filename, *members):
+                subprocess.run(['ar', 'crsD', filename, *members], cwd=root, check=True)
+                return root/filename
+
+            groups = [dict(path='out/core.a', archiveMemberCount=2, sha256=objects.file_hash(
+                          archive('core.a', first, second))),
+                      dict(path='out/test.a', archiveMemberCount=1, sha256=objects.file_hash(
+                          archive('test.a', test)))]
+            library = archive('worker.rlib', first, second, test)
+            compact_link_control.rebuild_archives(library, groups, root/'recovered')
+            self.assertEqual((root/'recovered/out/test.a').read_bytes(), (root/'test.a').read_bytes())
+            wrong = archive('reordered.rlib', second, first, test)
+            with self.assertRaisesRegex(ValueError, 'Hash mismatch for core.a'):
+                compact_link_control.rebuild_archives(wrong, groups, root/'reordered')
+            with self.assertRaisesRegex(ValueError, 'Unexpected native members'):
+                compact_link_control.rebuild_archives(library, groups[:1], root/'missing')
+
 
 @unittest.skipUnless((CONTROL/'final-native-link/object-index.json').is_file(),
                      'Requires retained private Linux x64 build and final link at 9b4e8e5')
 class HistoricalControl(unittest.TestCase):
     def test_exact_9b4e8e5_worker(self):
-        result = objects.verify(CONTROL/'build', CONTROL/'final-native-link', ARCHIVE_SHA256, INDEX_SHA256)
+        if (CONTROL/'build/cargo-target/worker'/objects.TARGET/'release/build').is_dir():
+            result = objects.verify(CONTROL/'build', CONTROL/'final-native-link', ARCHIVE_SHA256, INDEX_SHA256)
+        else:
+            result = compact_link_control.verify(CONTROL, ARTIFACTS, ARCHIVE_SHA256, INDEX_SHA256)
         self.assertEqual(result['revision'], '9b4e8e5d23a86ac45a86b7da9bbf857dcb5aad98')
         sqlite = result['packages']['libsqlite3-sys']['libraries']['static=sqlite3']['totals']
         ring = result['packages']['ring']['libraries']

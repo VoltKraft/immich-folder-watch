@@ -20500,6 +20500,21 @@ The hosted result remains pending. In a separate suite the historical
 after local cache cleanup. Verify its missing inputs against their
 original hashes before accepting a new historical replay.
 
+### Historical Linux link replay after cleanup
+
+The [historical control](../tools/rust-qa/prototype/offline/native-link.md)
+recovered the two worker Rlibs from the original final link at
+`9b4e8e5`. It reconstructed the SQLite and ring archives in a temporary
+directory, including ring's separate test object. Original archive
+hashes, source files, compiler receipt and linked code passed the
+existing checks. All nine tests ran, including rejection of reordered
+and missing members. The complete comparison matched the original
+report with SHA-256
+`84ab1008d99ced0556b5daa7fd56c22f9914542c9b2a6859041594fbf3c0b6cc`.
+SHA-256 of `checks/target-rlibs-01/link-recovery.log` is
+`5d76da4a18728eb82cf197618a38edd74ba1e575f39f4fcd6d8f7eee91aaa2ce`.
+The temporary reconstruction was removed.
+
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
 The December 12 Cloud Goal run continues `M-RUST-IMPLEMENTATION-20261114`

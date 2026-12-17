@@ -65,6 +65,16 @@ records the hashes of both raw linker maps and input archives. A fresh capture c
 contain different temporary rustc paths. ELF equality and the member contents are
 the reproducibility checks.
 
+After removal of the historical build cache, the
+[compact control](compact_link_control.py) can reconstruct the two worker
+Rlibs from the verified LLD archive and the three native archives from
+their original member order in a temporary directory. It uses the shared
+registry archives and vendor tree matching the historical manifest.
+The [test](test_linked_objects.py) still requires the original archive
+hashes, linked sections and full report checksum. Run
+`python3 -B tools/rust-qa/prototype/offline/test_linked_objects.py -v`
+and check that the historical case ran.
+
 ## Hosted Ubuntu replay
 
 The [native link workflow](../../../../.github/workflows/rust-linux-link-replay.yaml)
