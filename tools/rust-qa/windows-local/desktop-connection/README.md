@@ -921,8 +921,11 @@ previous test profile and compares its identity and rows.
 Add `--require-checkpoint-return` to the
 [`verify_fresh_handover.py`](../../prototype/shipping-handover/windows/verify_fresh_handover.py)
 command with the same guest RAM setting. Require the separate
-`checkpointReturn` summary. A successful ordinary return alone leaves
-this comparison open.
+`checkpointReturn` summary. The supervisor saves the original COM1 report,
+checks the additional return independently and records `checkpointReturnAccepted`.
+A failed extra return permits normal guest shutdown and fails the run.
+The installed WPF visits use the same local tray Quit scripts after
+checking all three files against the read-only medium.
 
 ### Repeat the import after WPF transfers
 

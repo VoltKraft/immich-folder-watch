@@ -1,6 +1,7 @@
 """Run independent offline desktop observers from one cold, disposable Windows installation."""
 import argparse
 from contextlib import contextmanager
+import importlib.util
 import json
 import os
 from pathlib import Path
@@ -11,8 +12,11 @@ import tempfile
 
 import encrypted_disk
 import install
-import upload_new_in_place as ntfs
 
+# Immich peers also import from prototype/, which has a different upload_new_in_place.py.
+_ntfs_spec = importlib.util.spec_from_file_location('ifw_ntfs_trial', install.HERE/'upload_new_in_place.py')
+ntfs = importlib.util.module_from_spec(_ntfs_spec)
+_ntfs_spec.loader.exec_module(ntfs)
 
 # These observers only change the job DVD. Never reuse an installed product,
 # a signed-in profile, an RDP setup or an interrupted recovery volume.

@@ -10,7 +10,7 @@ import zipfile
 
 import install
 import snapshot_batch as batch
-import upload_new_in_place as ntfs
+from snapshot_batch import ntfs
 import verify_snapshot_batch as replay
 
 
@@ -28,6 +28,10 @@ def archive(path, receipt, revision):
 
 
 class ExtraSnapshots(unittest.TestCase):
+    def test_in_place_observer_is_the_windows_helper(self):
+        self.assertEqual(Path(ntfs.__file__).resolve(), install.HERE/'upload_new_in_place.py')
+        self.assertEqual(ntfs.MODE, 'upload-new-in-place')
+
     def setUp(self):
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.package = self.root/'package.zip'

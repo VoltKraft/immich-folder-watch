@@ -65,6 +65,30 @@ def synthetic_evidence(account):
 
 
 class CheckpointReturn(unittest.TestCase):
+    def test_quit_tree_must_match_the_observer_disc(self):
+        relative = Path('tools/rust-qa/prototype/shipping-handover/windows/quit.ps1')
+        with tempfile.TemporaryDirectory() as tmp:
+            disc, area = Path(tmp)/'disc', Path(tmp)/'area'
+            for path in (relative, Path('tools/rust-qa/windows-msi-interop/reverse/quit-source.ps1'),
+                         Path('packaging/windows/Test-InstalledUpgrade.ps1')):
+                for base in (disc, area):
+                    (base/path).parent.mkdir(parents=True, exist_ok=True)
+                    (base/path).write_bytes(b'original')
+            self.assertEqual(GUEST['local_quit'](disc, area), area/relative)
+            for target in area.rglob('*.ps1'):
+                target.write_bytes(b'changed')
+                with self.assertRaises(ValueError):
+                    GUEST['local_quit'](disc, area)
+                target.write_bytes(b'original')
+
+    def test_private_quit_failure_does_not_export_stderr(self):
+        for marker, error in [('Missing original WPF window', 'QuitWindowError'),
+                              ('WPF tray receiver', 'QuitReceiverError'),
+                              ('Expected the original installed', 'QuitIdentityError'), ('other', 'QuitCommandError')]:
+            failure = GUEST['quit_failure'](marker + ' private detail')
+            self.assertEqual(type(failure).__name__, error)
+            self.assertNotIn('private detail', str(failure))
+
     def test_guest_rejects_crossed_accounts_and_external_network_before_launch(self):
         for fresh, wrong in ((False, FRESH), (True, OLD)):
             for name, network in ((wrong, False), (FRESH if fresh else OLD, True)):

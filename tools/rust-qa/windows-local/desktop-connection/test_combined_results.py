@@ -74,6 +74,40 @@ class CombinedResults(unittest.TestCase):
             install.record_desktop_result(self.inputs, dict(desktop=self.desktop),
                                           dict(self.result, restartInventoryReads=0))
 
+    def test_checkpoint_return_is_required_only_when_requested(self):
+        inputs = dict(trial='guided-return')
+        install.require_combined_checks(inputs, {})
+        inputs['checkpointReturn'] = {}
+        for value in (None, False, 1, 'true'):
+            with self.subTest(value=value), self.assertRaisesRegex(RuntimeError, 'WPF checkpoint'):
+                install.require_combined_checks(inputs, dict(checkpointReturnAccepted=value))
+
+    @patch.object(install, 'validate_result')
+    def test_checkpoint_return_preserves_the_native_report_before_shutdown(self, validate):
+        inputs = dict(trial='guided-return', checkpointReturn={})
+        report = dict(msi={'reinstall': {}}, checkpointReturn={})
+        raw = json.dumps(report, indent=2).encode()
+        verify = self.modules.return_value['verify']
+        verify.return_value = dict(evidenceSha256='f'*64)
+        for failure in (None, ValueError('failed second return')):
+            with self.subTest(failure=failure), tempfile.TemporaryDirectory() as name:
+                root = Path(name)
+                stats = dict(desktop=self.desktop, shippingReceipts=report['msi'])
+                verify.side_effect = failure
+                install.save_result(root, inputs, stats, base64.b64encode(raw))
+                validate.assert_called_with(inputs, self.desktop, report)
+                verify.assert_called_with(inputs, self.desktop, report)
+                self.assertEqual((root/'native-com1-result.json').read_bytes(), raw)
+                self.assertEqual(json.loads((root/'result.json').read_bytes()), report)
+                self.assertIs(stats['checkpointReturnAccepted'], failure is None)
+                self.assertIs(stats['uiResultAccepted'], failure is None)
+                if failure is None:
+                    self.assertEqual(stats['checkpointReturn'], verify.return_value)
+                    install.require_combined_checks(inputs, stats)
+                else:
+                    with self.assertRaisesRegex(RuntimeError, 'failed second return'):
+                        install.require_combined_checks(inputs, stats)
+
 
 if __name__ == '__main__':
     unittest.main()

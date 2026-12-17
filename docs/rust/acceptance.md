@@ -71,7 +71,8 @@ and [Linux checkpoint and return tests](../status.md#linux-checkpoints-and-diver
 passed. [All eight Windows snapshot trials](../status.md#additional-windows-snapshot-trials-at-bc7b7918)
 passed full replay and cleanup. The [MSI checklist](../status.md#shared-msi-resource-and-windows-installer-readback)
 now checks the shared event library. [Both upgrades to 0.2.2335](../status.md#windows-msi-upgrades-to-022335)
-passed. Both x64 reviews, CodeQL and license conclusions remain open.
+passed. The [ordinary and checkpoint returns to WPF](../status.md#windows-checkpoint-return-at-bc7b7918)
+passed on the second guest. Both x64 reviews, CodeQL and license conclusions remain open.
 
 The [four packages at `586c6c36`](../status.md#windows-retained-activation-packages-at-586c6c36)
 and [752 Linux tests](../status.md#isolated-rust-tests-at-586c6c36) passed.

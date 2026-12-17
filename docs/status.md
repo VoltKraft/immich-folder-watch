@@ -42,7 +42,8 @@ passed on earlier controls. The [Linux target archive readback](#linux-target-ar
 passed. The [Linux checkpoint and return tests](#linux-checkpoints-and-divergent-histories-at-bc7b7918)
 and [eight Windows snapshot trials](#additional-windows-snapshot-trials-at-bc7b7918)
 passed replay. [Both Windows MSI upgrades](#windows-msi-upgrades-to-022335)
-passed. Both x64 reviews, CodeQL and license conclusions remain open.
+passed. The [ordinary and checkpoint returns to WPF](#windows-checkpoint-return-at-bc7b7918)
+passed on the second guest. Both x64 reviews, CodeQL and license conclusions remain open.
 
 The [four packages at `586c6c36`](#windows-retained-activation-packages-at-586c6c36)
 and [752 Linux tests](#isolated-rust-tests-at-586c6c36) passed.
@@ -20678,6 +20679,43 @@ product and migration from the earlier service as separate tests.
 | `win-msi-01/installer/upgrade.json` | `48533454c75ace07eb7231cdff29d73b2618f3c96eec1dab6901aaea12c30f65` |
 | `win-standalone-01/installer/upgrade.json` | `eedf2e31260f5ab63684e98559f1f82bec867c9a7ed473775b2b48f775d05bb7` |
 | Both `installer/repair-update.json` receipts | `81e2180a7d520165751d56e3672fa584da61b868f92eaf1dec508c082aae2072` |
+
+### Windows checkpoint return at bc7b7918
+
+The first ordinary return to WPF 3.0.4 passed. During the additional
+[checkpoint return](../tools/rust-qa/windows-local/desktop-connection/README.md#guided-switch-from-installed-wpf-and-return)
+the tray Quit command failed. The independent replay rejected that run.
+The host supervisor now checks the second return itself, retains the
+original COM1 report and permits normal shutdown before reporting
+failure. Replaying the first report through the corrected supervisor
+rejected it again. The observer now checks the local copies of all
+three Quit scripts against the read-only medium before using the same
+invocation as the earlier successful WPF visits.
+
+The second 3072 MiB encrypted guest passed both returns without a
+retry. The supervisor and independent replay agreed on all three
+generations. The corrected download kept row 1 and the deleted upload
+kept row 2 with a 120-second tombstone. WPF fetched the new original
+once across two starts. Both tray exits succeeded and the observer
+restored the earlier profile and its rows. Windows shut down normally.
+The temporary directory, guest disk and key were removed.
+
+Combined discovery also exposed two modules named `upload_new_in_place.py`.
+The snapshot supervisor now loads the adjacent Windows helper by path.
+Of 256 host tests, 247 passed together. Six PowerShell tests, two
+encrypted snapshot tests and one private tmpfs reserve test passed
+separately. All eight checkpoint observer tests passed.
+[CI at 3fb8d9a1](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49977706358)
+passed. [CodeQL](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49977706327)
+failed.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-return-01/native-com1-result.json` | `ba063b905b549d9c5d3f9d4360334edf186e89478cc737685ad9a9946e90d19d` |
+| `win-return-preflight-02/observer.sha256` | `ae53aa4580c1dc5c9d95e6925343fcf3c8ab411f78d026706f1aeae5ce590f0c` |
+| `win-return-02/native-com1-result.json` | `ea466dc5edbeb569bf0336677245d1112134d52c41ce7d2ba8cd4453c36c9200` |
+| `win-return-02/installation.json` | `80021be1d4a83f5f68c0ac4906d0718596ac53ff054aa6633c2ee9f9ed8d6f6a` |
+| `win-return-02/verified.json` | `9f09be1016733406f063f6eb5f9ad3e92593a8abb784e0546f1ac579895f7db4` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

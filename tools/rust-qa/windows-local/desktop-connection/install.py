@@ -1127,6 +1127,8 @@ def record_desktop_result(inputs, stats, result):
 
 
 def require_combined_checks(inputs, stats):
+    if 'checkpointReturn' in inputs and stats.get('checkpointReturnAccepted') is not True:
+        raise RuntimeError(stats.get('checkpointReturnError', 'Missing the independent WPF checkpoint return.'))
     if (inputs['trial'] in (*PRODUCT_UI, 'paired-desktops') or guided_observer(inputs) or 'candidateImages' in inputs) and stats.get('productObserverAccepted') is not True:
         raise RuntimeError(stats.get('productObserverError', 'Missing the native desktop observation.'))
     if inputs['trial'] == 'smb-loopback' and stats.get('smbAccepted') is not True:
@@ -1263,7 +1265,16 @@ def save_result(output, inputs, stats, details):
                 raise RuntimeError('The inventory comparison must follow this exact guided desktop result.')
             stats['inventoryComparisonAccepted'] = True
     write_json(output/'result.json', result)
+    if 'checkpointReturn' in inputs:
+        # Preserve the ordinary desktop report and allow normal guest shutdown on a failed second return.
+        try:
+            checkpoint = runpy.run_path(str(QA/'shipping-handover/windows/guided_checkpoint.py'))
+            stats['checkpointReturn'] = checkpoint['verify'](inputs, stats['desktop'], result)
+        except (AssertionError, KeyError, TypeError, IndexError, ValueError, RuntimeError, zipfile.BadZipFile) as error:
+            stats['checkpointReturnError'] = f'{type(error).__name__}: {error}'
+        stats['checkpointReturnAccepted'] = 'checkpointReturnError' not in stats
     stats['uiResultAccepted'] = (stats.get('ntfsComparisonAccepted', True) and stats.get('productBudgetAccepted', True)
+                                 and stats.get('checkpointReturnAccepted', True)
                                  and stats.get('smbAccepted', True)
                                  and (inputs['trial'] not in ('clock-notifications', 'album-names') or stats['productObserverAccepted'])
                                  and (inputs['trial'] != 'paired-desktops' or stats['productObserverAccepted'])

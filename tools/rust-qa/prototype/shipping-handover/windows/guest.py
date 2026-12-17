@@ -48,6 +48,42 @@ def main():
     observe(args, profile, provision, state, fresh=False)
 
 
+def local_quit(disc, area):
+    """Use the same checked local PowerShell tree as the preceding guided WPF visits."""
+    relative = Path("tools/rust-qa/prototype/shipping-handover/windows/quit.ps1")
+    for path in (relative, Path("tools/rust-qa/windows-msi-interop/reverse/quit-source.ps1"),
+                 Path("packaging/windows/Test-InstalledUpgrade.ps1")):
+        if COMMON["sha"](area / path) != COMMON["sha"](disc / path):
+            raise ValueError("The installed WPF Quit helper differs from the original media.")
+    return area / relative
+
+
+class QuitIdentityError(RuntimeError):
+    pass
+
+
+class QuitWindowError(RuntimeError):
+    pass
+
+
+class QuitReceiverError(RuntimeError):
+    pass
+
+
+class QuitCommandError(RuntimeError):
+    pass
+
+
+def quit_failure(stderr):
+    # The fresh desktop reports only exception types and frames over COM1.
+    for marker, kind in (("Expected the original installed", QuitIdentityError),
+                         ("Missing original WPF window", QuitWindowError),
+                         ("WPF tray receiver", QuitReceiverError)):
+        if marker in stderr:
+            return kind("WPF tray Quit failed")
+    return QuitCommandError("WPF tray Quit failed")
+
+
 def observe(args, profile, provision, state, *, fresh):
     """Run after the appropriate guest preflight, with a new standard-user profile."""
     expected = r"IFW-DESKTOP-QA\ifw-ui" if fresh else r"IFW-QA25\ifw-test"
@@ -71,12 +107,15 @@ def observe(args, profile, provision, state, *, fresh):
                 finally:
                     if process.poll() is not None:
                         raise RuntimeError(f"WPF exited before Quit: {process.returncode}")
-                    quit_process = subprocess.run([args.pwsh, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "RemoteSigned", "-STA", "-File",
-                        HERE / "quit.ps1", "-ProcessId", str(process.pid), "-Created", str(created),
+                    script = local_quit(HERE.parents[4], args.pwsh.parent.parent) if fresh else HERE / "quit.ps1"
+                    quit_process = subprocess.run([args.pwsh, "-NoProfile", "-NonInteractive", "-STA", "-ExecutionPolicy", "RemoteSigned", "-File",
+                        script, "-ProcessId", str(process.pid), "-Created", str(created),
                         "-Evidence", receipt, *(["-FreshDesktop"] if fresh else [])],
                         capture_output=True, encoding="utf-8", errors="replace",
-                        creationflags=subprocess.CREATE_NO_WINDOW, timeout=50)
+                        creationflags=0 if fresh else subprocess.CREATE_NO_WINDOW, timeout=50)
                     if quit_process.returncode:
+                        if fresh:
+                            raise quit_failure(quit_process.stderr)
                         raise RuntimeError(f"Could not select ordinary WPF Quit: {quit_process.stderr[-2000:]}")
                     if process.wait(timeout=35):
                         raise RuntimeError(f"Original WPF process failed: {process.returncode}")
