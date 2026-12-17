@@ -73,6 +73,7 @@ try {
             'C:\q\n\portable\immich-folder-watch-windows-x64.zip'='portable.zip'
         }
     }
+    # @CARGO_OUTPUTS@
     $hashes = @{}
     foreach ($item in $files.GetEnumerator()) {
         if (-not [IO.File]::Exists($item.Key)) { continue }

@@ -34,6 +34,7 @@ PORTABLE_SHA = '3ae545dd2ea8533ea7365c0a47857fb12cb3d5c9ed310f299c261720123056f0
 REFERENCE_SHA = 'd0bc1c972efab8fd395c7c4810564ec3f1748e53cf08d632427a6890773a907a'
 BASE = HERE.parents[4] / 'artifacts/rust/prototype/6dc7046'
 CURRENT_REV = '589014bd62d2fed1c67958b826e7429aeced0bf1'
+CARGO_OUTPUT_REV = 'd0e8d92e854256ad7416fcade700aa41049c9293'
 UPDATE_REV = '170eb55a178f121aa570d42730b572cfc4bf9093'
 
 
@@ -47,6 +48,7 @@ class Build:
     isolated: Path
     capture_coff: bool = False
     hosted_checkout: bool = False
+    observe_cargo_outputs: bool = False
 
     @property
     def base(self):
@@ -238,6 +240,7 @@ class MsiBuild:
     collection: str = 'local-1213'
     hosted_checkout = False
     capture_coff = False
+    observe_cargo_outputs = False
 
     @property
     def reference_path(self):
@@ -654,6 +657,9 @@ def extract_inputs(args, output, build):
         observer = runpy.run_path(str(HERE/'guest_checkout.py'))
         options['hostedCheckout'] = str(observer['HOSTED'])
         drivers.extend([HERE/'guest_checkout.py', HERE/'guest_checkout_layout.ps1'])
+    if build.observe_cargo_outputs:
+        drivers.extend([HERE/'cargo_outputs.ps1', HERE/'cargo_outputs.py', HERE/'coff_inputs.py'])
+        options['observeCargoOutputs'] = True
     SAVE(output / 'inputs.json', dict(revision=build.revision, windowsIso=BOOT.ISO_SHA, dvd=build.dvd, python=BOOT.PYTHON_SHA,
                                      mediaReceipt=build.manifest, originalPackage=build.portable, packageReceipt=build.reference,
                                      memoryMiB=args.ram, user='ifw-ui', network='none',
@@ -693,6 +699,16 @@ def partition_answer(path):
 def session_script(token, build):
     template = (HERE/'guest_session.ps1').read_text()
     bootstrap = build.bootstrap if isinstance(build, MsiBuild) else ''
+    # Keep every other session byte-identical to the ordinary cold-build script.
+    marker = '    # @CARGO_OUTPUTS@\n'
+    if template.count(marker) != 1:
+        raise ValueError('Missing or ambiguous Cargo observer location')
+    observation = ''
+    if build.observe_cargo_outputs:
+        if build.revision != CARGO_OUTPUT_REV or not build.capture_coff or not build.hosted_checkout:
+            raise ValueError('The extra archive check requires the d0e8d92e compiler guest')
+        observation = (HERE/'cargo_outputs.ps1').read_text(encoding='ascii')
+    template = template.replace(marker, observation)
     return (template.replace('@VOLUME_TOKEN@', token).replace('@INPUTS_SHA@', build.manifest)
             .replace('@MSI_BOOTSTRAP_SHA@', bootstrap))
 
@@ -928,6 +944,9 @@ def readback(work, output, report, token, reference, build):
     expected_files = MSI_FILES if isinstance(build, MsiBuild) else GUEST_FILES | ({'coff.zip'} if build.capture_coff else set())
     if build.hosted_checkout:
         expected_files.add('checkout.json')
+    if build.observe_cargo_outputs:
+        observer = runpy.run_path(str(HERE/'cargo_outputs.py'))
+        expected_files.update(observer['FILES'])
     if read(dest/'guest.json')!=report or not set(report['files']) <= expected_files:
         raise ValueError('Guest report differs between COM1 and the closed output disk')
     for name,value in report['files'].items():
@@ -977,9 +996,12 @@ def readback(work, output, report, token, reference, build):
             or native_result['sourcesSha256']!=SHA(dest/'sources.json') or read(dest/'smoke.json')['compilerJobs']!=1
             or type(report['exitCode']) is not int or report['exitCode'] != (0 if native_zip_matches else 1)):
         raise ValueError('Guest package or process status differs from the independent readback')
-    return dict(revision=build.revision,sourceCheck=read(dest/'sources.json'),rawNativeImages=comparison,
+    result = dict(revision=build.revision,sourceCheck=read(dest/'sources.json'),rawNativeImages=comparison,
                 nativeZipSha256=guest_zip,expectedZipSha256=build.portable,nativeZipByteIdentical=native_zip_matches,
                 allReturnedMembersIdentical=True,standardAccount=report['actor'],files=report['files'])
+    if build.observe_cargo_outputs:
+        result['cargoOutputs'] = observer['verify'](dest)
+    return result
 
 def repack_native_output(directory, build):
     # The qualified ZIP was assembled on Linux from Windows compiler archives.
@@ -1014,10 +1036,14 @@ def arguments(argv=None):
     parser.add_argument('--output',type=Path,required=True)
     parser.add_argument('--ram',type=int,choices=(3072,4096),default=3072)
     parser.add_argument('--hosted-checkout',action='store_true',help='use the independent 589014bd D: checkout diagnostic')
+    parser.add_argument('--observe-cargo-outputs', action='store_true',
+                        help='also read the presser and libc target libraries after the d0e8d92e build')
     parser.add_argument('--prepare-only',action='store_true',help='check original inputs and prepare disposable media without a guest')
     args=parser.parse_args(argv)
     if args.hosted_checkout and args.revision != CURRENT_REV:
         parser.error('--hosted-checkout is qualified only for the 589014bd comparison')
+    if args.observe_cargo_outputs and (args.msi_only or args.revision != CARGO_OUTPUT_REV):
+        parser.error('--observe-cargo-outputs requires the d0e8d92e compiler guest')
     return args
 
 
@@ -1030,6 +1056,8 @@ def main():
     build=HOSTED_DIAGNOSTIC if args.hosted_checkout else BUILDS[args.revision]
     if args.msi_only:
         build=MSI_BUILDS[args.msi_only]
+    if args.observe_cargo_outputs:
+        build = replace(build, observe_cargo_outputs=True)
     reference=build.reference_path
     if SHA(reference)!=build.reference:
         raise ValueError('Unexpected original native package reference')

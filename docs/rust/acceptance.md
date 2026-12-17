@@ -136,6 +136,8 @@ The [Cargo link comparison](../status.md#cargo-dependencies-and-x64-link-evidenc
 
 [The Linux relink preflight](../status.md#changed-wayland-protocol-preflight-at-d0e8d92e) passed. The modified executable still needs a hosted build.
 
+[The optional Windows compiler observation](../status.md#windows-build-observation-for-presser-and-libc-at-d0e8d92e) passed preparation. Native output verification remains open.
+
 [Loss of the editor during upload](../status.md#editor-disconnect-during-upload-at-bc7b7918) disqualified the earlier `bc7b7918` package.
 
 The [four packages at `bc7b7918`](../status.md#windows-hidden-editor-packages-at-bc7b7918),

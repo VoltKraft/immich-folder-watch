@@ -950,7 +950,12 @@ python3 -B "$qa/compare_media.py" --revision "$revision" --base "$base"
 python_zip=$media/files/python.zip
 guest=(python3 -B "$qa/guest_vm.py" --revision "$revision" --ram 3072
        --compiler-iso "$media/compiler.iso" --windows-iso "$windows_iso" --python "$python_zip")
-"${guest[@]}" --output "$media/prepare-01" --prepare-only
+attempt=01
+if [[ $revision == d0e8d92e854256ad7416fcade700aa41049c9293 ]]; then
+    guest+=(--observe-cargo-outputs)
+    attempt=02
+fi
+"${guest[@]}" --output "$media/prepare-$attempt" --prepare-only
 ```
 
 The preparation checks the DVD, embedded Python, package
@@ -959,6 +964,8 @@ It leaves `guestStarted` false. After the
 [local infrastructure checks](../../../windows-local/README.md) and once
 the exclusive VM slot is free, start the fresh offline installation.
 The supervisor automatically provisions the separate NTFS checkout on D.
+For `d0e8d92e` retain the [two additional Cargo output records](cargo-outputs.md)
+from that same build. Use a fresh attempt number for any repeat.
 
 ```bash
 run=$base/guest-build/native-01

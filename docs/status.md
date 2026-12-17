@@ -108,6 +108,8 @@ The [Cargo link comparison](#cargo-dependencies-and-x64-link-evidence-at-d0e8d92
 
 [The Linux relink preflight](#changed-wayland-protocol-preflight-at-d0e8d92e) passed. The modified executable still needs a hosted build.
 
+[The optional Windows compiler observation](#windows-build-observation-for-presser-and-libc-at-d0e8d92e) passed preparation. Native output verification remains open.
+
 [Loss of the editor during upload](#editor-disconnect-during-upload-at-bc7b7918) disqualified the earlier `bc7b7918` package.
 
 The [four packages at `bc7b7918`](#windows-hidden-editor-packages-at-bc7b7918),
@@ -22696,6 +22698,32 @@ licensing conclusion.
 | --- | --- |
 | `relink-x64-01/evidence.sha256` | `a881a0535a8a4bb80911e107d1a533f54f1a8d7c89baff9360c45522c025512a` |
 | `relink-x64-01/preflight.json` | `bf4dab0b21ee6b5ea43420a361bbae971581625d477f3892eb0bdcf544c2ecc6` |
+
+### Windows build observation for presser and libc at d0e8d92e
+
+The two original COFF captures omit the desktop presser 0.3.1 archive
+and the worker libc 0.2.191 archive. The [extended guest observation](../tools/rust-qa/prototype/offline/windows/cargo-outputs.md)
+requests each compiled target archive, dependency file and fingerprint
+after the build. The host checks those records against the compiler
+units and both COFF indexes. An absent archive in a linker capture
+does not determine which code survived in the executable.
+
+All 108 Windows offline host tests passed. The second preparation
+matched the first on the original package, compiler DVD, installation
+image and source kit. The 16 driver hashes matched the current files.
+The supervisor created the temporary seed and a 160 MiB result volume
+and removed them without starting a guest. No new compiler output
+has been observed yet.
+
+The separate desktop preparation for IME, display, SMB, the three
+folder modes and the paired exchange now includes the two sign-out
+observer changes from `7e84b84e`. Offline replay covered the older
+five results. The new native trials are still required.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `offline-observer-01/evidence.sha256` | `9ad6a2099891cf54a30f894461df6bc3e5635403e7fbf5bec4800b15fe868cd8` |
+| `win-other-prep-03/evidence.sha256` | `918080d38878c174315f6aa90bd49451434a4f0d528d91999d6ac7589ae8b559` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
