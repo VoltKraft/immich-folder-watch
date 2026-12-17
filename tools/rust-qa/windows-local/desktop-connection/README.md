@@ -81,6 +81,44 @@ returns its JSON over the virtual serial port. The supervisor records the
 UI result before shutdown. Installation completion also requires a normal
 helper exit and a QMP guest-shutdown event.
 
+## Offline desktop tests from one cold snapshot
+
+Use [snapshot_batch.py](snapshot_batch.py) for independent offline tests
+with identical provisioning. Select one or more distinct trials. For example,
+
+```sh
+python3 -B tools/rust-qa/windows-local/desktop-connection/snapshot_batch.py \
+  "$windows_iso" "$python_zip" "$windows_package" "$windows_receipt" "$new_evidence" \
+  offline-membership membership-interruption connection-history connection-details \
+  cleanup-permissions tray-restart log-target screen-reader --ram 3072
+```
+
+The supervisor checks the double build and the installation media. It creates
+a new encrypted disk, ejects the setup DVD and waits for Windows to shut down
+before the first standard-user login. The base has no product DVD. A cold
+snapshot includes the system disk and UEFI variables. Each test boots a
+separate copy with its own encryption key and observer DVD. Only one guest
+runs at a time. Allow space for both the base and one restored disk.
+
+The host checks QCOW2 consistency, compares the restored guest sectors and
+UEFI contents, reads the encrypted disks with direct I/O and checks for new
+Btrfs errors. A changed baseline, QEMU block error or guest panic stops the
+batch. Check the per-test `installation.json` for the disk comparison,
+standard desktop, accepted result, shutdown and cleanup. The batch receipt
+must list every requested trial under `passed`, with `verifiedAfterBatch`,
+`completed`, `scratchRemoved`, `keyDestroyed` and `removed` all true.
+Both encrypted images and their keys expire within this run. Keep the
+original ZIPs and receipts for the three historical worker controls in
+`artifacts/rust/prototype` or specify their common root with `--controls`.
+
+Use separate installations for changed provisioning, installed upgrades,
+RDP, network peers and power cuts. Never import an archived VM disk.
+For a small clone and interruption test without Windows, set
+`IFW_ENCRYPTED_SNAPSHOT_TEST=1` when running
+`python3 -B -m unittest discover -s tools/rust-qa/windows-local/desktop-connection -p test_encrypted_snapshot.py`.
+
+## Watching the isolated desktop
+
 After the standard account confirms that the credential medium is gone,
 `python3 -B console.py SCRATCH snapshot` captures the current display on
 the second private QMP Unix socket. `click X Y` addresses the original

@@ -165,15 +165,21 @@ try {
     Set-ItemProperty $login DefaultPassword ([IO.File]::ReadAllText((Join-Path $PSScriptRoot 'logon.txt')))
     Set-ItemProperty $login AutoAdminLogon '1'
     New-ItemProperty $login -Name AutoLogonCount -PropertyType DWord -Value 1 -Force | Out-Null
+    $snapshot = Test-Path -LiteralPath (Join-Path $PSScriptRoot 'snapshot-before-login')
     $port.WriteLine('IFW-DESKTOP RELEASE-SEED')
     $until = (Get-Date).AddSeconds(35)
     while (@([IO.DriveInfo]::GetDrives() | Where-Object { $_.DriveType -eq 'CDRom' -and $_.IsReady -and $_.VolumeLabel -eq 'IFWGUISEED' }).Count) {
         if ((Get-Date) -ge $until) { throw 'The preparation medium was not ejected.' }
         Start-Sleep 1
     }
-    $port.WriteLine('IFW-DESKTOP RESTART')
-    shutdown.exe /r /t 4
-    if ($LASTEXITCODE) { throw 'Windows rejected the installation reboot.' }
+    if ($snapshot) {
+        $port.WriteLine('IFW-DESKTOP SNAPSHOT')
+        shutdown.exe /s /t 4
+    } else {
+        $port.WriteLine('IFW-DESKTOP RESTART')
+        shutdown.exe /r /t 4
+    }
+    if ($LASTEXITCODE) { throw 'Windows rejected the installation power transition.' }
 } catch {
     $port.WriteLine('IFW-DESKTOP ERROR provision ' + $_.Exception.Message)
     throw

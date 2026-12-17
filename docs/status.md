@@ -29,8 +29,9 @@ matched byte for byte. The [portable update and shared Linux return](#portable-u
 and [Windows observer tests](#windows-return-and-album-observers-for-bc7b7918) passed.
 [All 20 Windows clock cases and Explorer delivery](#windows-clocks-and-explorer-delivery-at-bc7b7918) passed.
 [NTFS album recovery and Job Notebook](#ntfs-album-recovery-and-job-notebook-at-bc7b7918)
-passed. RI-AC07 passed on both x64 platforms. Both x64 reviews, CodeQL
-and license conclusions remain open.
+passed. RI-AC07 passed on both x64 platforms. The [paired Windows and
+GNOME exchange](#paired-windows-and-gnome-exchange-at-bc7b7918)
+passed. Both x64 reviews, CodeQL and license conclusions remain open.
 
 The [four packages at `586c6c36`](#windows-retained-activation-packages-at-586c6c36)
 and [752 Linux tests](#isolated-rust-tests-at-586c6c36) passed.
@@ -20238,6 +20239,50 @@ failed on both CodeQL targets. Each processed 248 sources and 40 queries
 without analysis errors. Linux reported three alerts and Windows reported
 one. The [ordinary CI run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49907106614)
 passed. The x64 reviews and license conclusions remain open.
+
+### Paired Windows and GNOME exchange at bc7b7918
+
+On December 17 the [paired desktops](../tools/rust-qa/prototype/README.md#exchange-photos-between-gnome-and-windows)
+passed against one private Immich 3.4.2 instance. A standard Windows
+Server 2025 x64 desktop uploaded the first synthetic camera photo and
+reopened it. The private GNOME session downloaded that original, uploaded
+a second and received the third. The NTFS and Linux mappings matched
+the same three asset IDs, album membership and original bytes. Both
+reopened mirrors transferred zero additional originals. Host replay
+checked both pairs of packaged executables and the original guest result.
+
+The guest used 3072 MiB of RAM and no network adapter. Normal shutdown
+removed the encrypted disk, its key and scratch directory. The private
+server, database, Redis, two volumes and network were removed.
+
+| File in `checks/win-paired-01/` | SHA-256 |
+| --- | --- |
+| `inputs.json` | `a45f8a3d32d8bfadc12e5d50e5b706d18a558b140d95204493ef906f4fa8b19f` |
+| `native-com1-result.json` | `39cfd9943134619e7916e5029c429b1569d636b30ab0e7e8035c38b7e9d6e932` |
+| `immich/attempt-1/server.json` | `2341251e86fd85923126ba036d74c10de46e05b7d6df069885f19af3546bc2da` |
+| `installation.json` | `ff24fb4449c96a62aa6f3d45ec2bb68d88a8fc425cc2d6ffed9dea2075b23cd9` |
+| `verified.json` | `d63bae92dc252da5588d91c8a0581f490502a5d43cc8baaa4bc1ad227cb639fc` |
+
+At `8904f8ef` [CI](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49955765486)
+passed and [Rust foundation CodeQL](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49955765503)
+failed. The [cold snapshot supervisor](../tools/rust-qa/windows-local/desktop-connection/README.md#offline-desktop-tests-from-one-cold-snapshot)
+staged all eight offline observers. The host suite passed 225 tests
+with two opt-in tests skipped. Both passed separately on small encrypted
+disks. The full Windows batch is pending.
+
+### Independent Windows MSI action link at bc7b7918
+
+On December 17 the original x64 installer archive matched
+[the candidate manifest](rust/candidate-bc7b7918.sha256). The
+[independent Linux link](../tools/rust-qa/prototype/msi/process-guard.md#independent-x64-link-on-linux)
+used Rust 1.100.0 and the pinned x64 SDK libraries. The MSI import library,
+companion source and build receipt passed comparison. The rebuilt DLL
+matched the embedded `Binary.IfwProcessGuard` byte for byte with SHA-256
+`4eae4154cf01481a9766a5321586518693f133ecf2b3701dc359f282aa3200fe`.
+The temporary DLLs, object and import library were removed.
+`checks/msi-guard-link-01/replay.log` has SHA-256
+`a55dd666a3c7c9eb72dc0d584250c9315599f2fa140bf42a57495b7233b7ee2c`.
+Both installed upgrades to 0.2.2335 remain open.
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

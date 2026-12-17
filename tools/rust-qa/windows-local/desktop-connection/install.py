@@ -451,10 +451,18 @@ def add_hot_control(job, control, files):
     return dict(result, captures=expected)
 
 
+def standard_seed(seed, python):
+    shutil.copyfile(python, seed / 'python.zip')
+    for script in ('provision.ps1', 'session.ps1', 'clear-logon.ps1'):
+        shutil.copyfile(HERE / script, seed / script)
+    shutil.copyfile(CORE / 'finish.ps1', seed / 'finish.ps1')
+
+
 def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=None, powershell=None, album_control=None,
             consumer_build=None, inventory_control=None, membership_control=None, rollback_control=None, connection_control=None,
             hot_control=None, space_control=None, batch_control=None, first_start_control=None, runtime_control=None, portable_update=None, console_login=None, prototype_msi=None, cutover=None, installed_profile=False, check_launch_aliases=False, minor_update=None, minor_guard_probe=False, minor_guard_client=None, check_login_connection=False, minor_shortcut_starts=False, check_tray_restart=False, check_build_language=False, check_realtime_history=False, log_target_control=None, prototype_events=None, service_reference=None, service_successor=None, service_portable=None, connected_service=False, service_profile_guards=False, service_rdp_guard=False, check_login_peer=False, check_upload_new_replacement=False, ntfs_inputs=None, check_encoded_inventory=False, prototype_event_update=None, prototype_candidate=None,
-            check_cleanup_permissions=False, unlink_workspace=None, smb_workspace=None, wpf_rdp_guard=False, contrast=False):
+            check_cleanup_permissions=False, unlink_workspace=None, smb_workspace=None, wpf_rdp_guard=False, contrast=False,
+            snapshot_files=None):
     if contrast and (trial != 'guided-handover' or mode != 'encrypted-local' or wpf_rdp_guard or service_rdp_guard or connected_service):
         raise ValueError('Contrast requires an encrypted guided handover on the offline console.')
     if wpf_rdp_guard and (trial != 'guided-handover' or mode != 'encrypted-local' or service_rdp_guard or connected_service):
@@ -472,7 +480,10 @@ def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=N
         product_observer(trial)['check_package'](receipt['revision'], receipt['packageSha256'], receipt['entries'])
     seed = root / 'seed'
     seed.mkdir()
-    answer(seed, mode == 'qcow2', console_login)
+    if snapshot_files is None:
+        answer(seed, mode == 'qcow2', console_login)
+    elif mode != 'encrypted-local' or console_login:
+        raise ValueError('Snapshot trials require the ordinary encrypted local console.')
     portable = runtime_control or portable_update
     if portable:
         runtime = runpy.run_path(str(HERE/'runtime_disc.py'))
@@ -557,13 +568,14 @@ def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=N
         shutil.copyfile(HERE/'shipping_msi.ps1',seed/'shipping_msi.ps1')
         if trial == 'guided-repeat':
             (seed/'repeat-import').touch()
-    shutil.copyfile(python, seed / 'python.zip')
-    for script in ('provision.ps1', 'session.ps1', 'clear-logon.ps1'):
-        shutil.copyfile(HERE / script, seed / script)
-    shutil.copyfile(CORE / 'finish.ps1', seed / 'finish.ps1')
+    standard_seed(seed, python)
     if smb_workspace:
         (seed/'smb-loopback').touch()
-    make_dvd(root / 'seed.iso', 'IFWGUISEED', seed)
+    if snapshot_files is None:
+        make_dvd(root / 'seed.iso', 'IFWGUISEED', seed)
+    elif any(not f.is_file() for f in seed.iterdir()) or {
+            f.name: bootstrap.digest(f) for f in seed.iterdir()} != snapshot_files:
+        raise ValueError('This job requires different Windows provisioning.')
     shutil.rmtree(seed)
     job = root / 'job'
     app = job / 'app'
@@ -752,6 +764,21 @@ class Monitor(bootstrap.Monitor):
         assert self.call('query-name') == {'name': 'ifw-desktop-connection'}
 
 
+def optical_drives(iso, trial):
+    # A baseline never sees a product DVD. A restored console never sees
+    # installation media or a fresh unattended setup answer file.
+    drives = []
+    if iso is not None:
+        drives.extend(['-drive', f'if=none,id=install,format=raw,media=cdrom,readonly=on,file={iso}',
+                       '-device', 'ide-cd,drive=install,bus=ide.1,bootindex=2',
+                       '-drive', 'if=none,id=seed,format=raw,media=cdrom,readonly=on,file=seed.iso',
+                       '-device', 'ide-cd,id=seed-disc,drive=seed,bus=ide.2'])
+    if trial != 'snapshot-base':
+        drives.extend(['-drive', 'if=none,id=retry,format=raw,media=cdrom,readonly=on,file=job.iso',
+                       '-device', 'ide-cd,id=retry-disc,drive=retry,bus=ide.3'])
+    return drives
+
+
 def launch(root, iso, max_file, drive, trial, disk_options=(), *, hot_space=False, service_peer=False,
            service_rdp_guard=False, guest_ram_mib=DEFAULT_GUEST_RAM_MIB, direct_firmware=False):
     name = 'ifw-desktop-connection'
@@ -764,12 +791,7 @@ def launch(root, iso, max_file, drive, trial, disk_options=(), *, hot_space=Fals
             '-drive', f'if=pflash,unit=1,format=qcow2,{firmware_cache}file=uefi.qcow2',
             '-drive', 'if=none,id=os,discard=unmap,detect-zeroes=unmap,'+drive,
             '-device', 'ide-hd,drive=os,bus=ide.0,bootindex=1',
-            '-drive', f'if=none,id=install,format=raw,media=cdrom,readonly=on,file={iso}',
-            '-device', 'ide-cd,drive=install,bus=ide.1,bootindex=2',
-            '-drive', 'if=none,id=seed,format=raw,media=cdrom,readonly=on,file=seed.iso',
-            '-device', 'ide-cd,id=seed-disc,drive=seed,bus=ide.2',
-            '-drive', 'if=none,id=retry,format=raw,media=cdrom,readonly=on,file=job.iso',
-            '-device', 'ide-cd,id=retry-disc,drive=retry,bus=ide.3',
+            *optical_drives(iso, trial),
             '-qmp', 'unix:monitor.sock,server=on,wait=off', '-serial', 'file:serial.log',
             '-chardev', 'socket,id=console,path=console.sock,server=on,wait=off',
             '-mon', 'chardev=console,mode=control',
@@ -890,6 +912,19 @@ def guided_observer(inputs):
     return 'wpfRdpGuard' in inputs or 'contrast' in inputs
 
 
+def check_history(session, result):
+    first, reopened = result['first'], result['reopened']
+    if (any(row['sessionId'] != session or row['quitExit'] != 0
+            or not row['editorPid'] or not row['watcherPid'] or row['editorPid'] == row['watcherPid']
+            for row in (first, reopened))
+            or any(first[key] == reopened[key] for key in ('editorPid', 'watcherPid'))
+            or len(first['entries']) != 5 or len(set(first['entries'])) != 5
+            or first['entries'] != reopened['entries']
+            or any(result[k] != 0 for k in ('uploadCount', 'mappings', 'accountClocks'))
+            or result['lastSuccessfulSync'] is not None):
+        raise RuntimeError('Unexpected Windows connection history before or after restart.')
+
+
 def validate_result(inputs, desktop, result):
     pair = {name: inputs['files']['app/' + name] for name in PACKAGE_FILES if name.endswith('.exe')}
     if (result['sourceRevision'] != inputs['revision'] or result['sha256'] != pair
@@ -940,6 +975,9 @@ def validate_result(inputs, desktop, result):
             raise RuntimeError('The Restart click did not use the original standard-user Explorer session.')
         if 'consumerSha256' in inputs:
             validate_result(dict(inputs, trial='desktop-consumer'), desktop, result['jobNotebook'])
+        return
+    if inputs['trial'] == 'connection-history':
+        check_history(desktop['session'], result)
         return
     if inputs['trial'] == 'connection-details':
         if (result['ui']['sessionId'] != desktop['session'] or result['ui']['quitExit'] != 0
@@ -1207,7 +1245,7 @@ def save_result(output, inputs, stats, details):
         raise RuntimeError('The desktop report differs from the native MSI operation receipts.')
     combined_membership = inputs['trial']=='guided-handover' and 'membershipControl' in inputs
     if ('firstStartControl' in inputs or 'batchControl' in inputs or 'albumControl' in inputs or 'syncInventoryControl' in inputs or 'hotJournalControl' in inputs or combined_membership or inputs['trial'] in
-            ('three-folders', 'album-selection', 'build-language', 'log-target', 'cleanup-permissions', 'real-immich-https', 'real-immich-video', 'guided-return', 'desktop-consumer', 'tray-restart',
+            ('connection-history', 'connection-details', 'three-folders', 'album-selection', 'build-language', 'log-target', 'cleanup-permissions', 'real-immich-https', 'real-immich-video', 'guided-return', 'desktop-consumer', 'tray-restart',
              'offline-membership', 'membership-interruption', 'offline-connection', 'prototype-msi', 'installed-cutover')):
         original = output/'native-com1-result.json'
         original.write_bytes(payload)
@@ -1409,6 +1447,14 @@ def send_standard_login(monitor, console_login):
     monitor.call('send-key', {'keys':[{'type':'qcode','data':'ret'}]})
 
 
+def shutdown_events(path):
+    events = list(map(json.loads, path.read_text().splitlines()))
+    for event in events:
+        if event['event'] in ('BLOCK_IO_ERROR', 'GUEST_PANICKED'):
+            raise RuntimeError('Unhealthy Windows guest: ' + event['event'])
+    return [event['data'] for event in events if event['event'] == 'SHUTDOWN']
+
+
 def observe(root, output, iso, inputs, stats, requested, backend, console_login=None):
     encrypted = stats['storage'] == 'encrypted-local'
     guest_ram_mib = stats['ramMiB']
@@ -1573,6 +1619,11 @@ def observe(root, output, iso, inputs, stats, requested, backend, console_login=
                         receipts = stats.setdefault('shippingReceipts',{})
                         if receipts.setdefault(stage,record) != record:
                             raise RuntimeError('The shipping MSI receipt changed during the trial.')
+                    if phase == b'SNAPSHOT' and inputs['trial'] == 'snapshot-base':
+                        if not stats.get('seedEjected'):
+                            raise RuntimeError('Snapshot requested before ejecting the setup disc.')
+                        stats['snapshotRequested'] = True
+                        stop = stop or time.monotonic()
                     if phase in (b'PROVISION', b'RESTART', b'READY'):
                         stats['lastPhase'] = phase.decode()
                     if phase == b'RELEASE-SEED' and not stats.get('seedEjected'):
@@ -1726,13 +1777,18 @@ def observe(root, output, iso, inputs, stats, requested, backend, console_login=
                         monitor.drain()
                     except (ConnectionResetError, BrokenPipeError):
                         pass
-                    stats['shutdownEvents'] = [event['data'] for event in
-                        map(json.loads,(output/'qmp.jsonl').read_text().splitlines()) if event['event']=='SHUTDOWN']
+                    stats['shutdownEvents'] = shutdown_events(output / 'qmp.jsonl')
                     if exit_record.si_code != os.CLD_EXITED or exit_record.si_status != 0:
                         raise RuntimeError('The desktop test completed but the QEMU helper exited abnormally.')
                     if not any(event.get('guest') is True and event.get('reason')=='guest-shutdown'
                                for event in stats['shutdownEvents']):
                         raise RuntimeError('The desktop test completed without a confirmed guest shutdown.')
+                    if inputs['trial'] == 'snapshot-base':
+                        phases = [phase for phase, _ in serial_records(root)]
+                        if (not stats.get('snapshotRequested') or
+                                phases != [b'PROVISION', b'RELEASE-SEED', b'SNAPSHOT']):
+                            raise RuntimeError('Unexpected Windows state before the first desktop login.')
+                        return
                     if result is None:
                         raise RuntimeError(stats.get('productObserverError') or stats.get('productBudgetError') or stats.get('rdpError', 'The guest exited before producing the UI result.'))
                     return
@@ -1813,7 +1869,7 @@ def observe(root, output, iso, inputs, stats, requested, backend, console_login=
                 if console_login and stats.get('reloginRequested') and unlock.is_file():
                     unlock.unlink()
                     send_standard_login(monitor, console_login)
-                if elapsed < 9 or (root/'continue-setup').exists():
+                if iso is not None and (elapsed < 9 or (root/'continue-setup').exists()):
                     key = 'spc' if elapsed<9 else 'ret'
                     (root/'continue-setup').unlink(missing_ok=True)
                     monitor.call('send-key',{'keys':[{'type':'qcode','data':key}]})

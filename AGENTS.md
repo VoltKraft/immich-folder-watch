@@ -1000,6 +1000,9 @@ upload and the saved log from that session.
   unless the trial needs the [December 6 exception](docs/project.md#m-rust-implementation-20261114)
   allowing up to 4096 MiB. Keep the host reserve and record the actual
   allocation. The x64 Actions jobs compile inputs.
+  For [offline desktop tests with identical provisioning](tools/rust-qa/windows-local/desktop-connection/README.md#offline-desktop-tests-from-one-cold-snapshot),
+  reuse a verified cold snapshot before the first standard login. Check
+  the isolated copy and its disposal for each test.
   For the [local SMB trial](docs/development.md#encrypted-smb-without-an-external-network),
   match the guest's encrypted connection to its server-side open file.
   On the [fresh x64 guest](tools/rust-qa/windows-local/desktop-connection/README.md#exercise-a-private-unc-share-on-the-fresh-windows-guest)
