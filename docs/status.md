@@ -62,6 +62,14 @@ The [Cargo link comparison](#cargo-dependencies-and-x64-link-evidence-at-d0e8d92
 
 [The GNOME session-end observer](#fedora-logout-and-login-preparation-at-d0e8d92e) passed host tests and both preflights. Guest runs remain open.
 
+[Six GNOME notifications, four native watcher trials and 257 live originals](#gnome-notifications-and-large-directory-deletion-at-d0e8d92e) passed.
+
+[GNOME mount recovery](#disconnected-gnome-folders-at-d0e8d92e) passed on the direct path and through the test Documents provider.
+
+[Desktop performance and Windows power loss](#desktop-measurement-inputs-at-d0e8d92e) passed input checks. Current measurements and power cuts remain open.
+
+[All 26 Linux handover cases](#signed-linux-handovers-at-d0e8d92e) passed, including German and English restarts around Save.
+
 [Loss of the editor during upload](#editor-disconnect-during-upload-at-bc7b7918) disqualified the earlier `bc7b7918` package.
 
 The [four packages at `bc7b7918`](#windows-hidden-editor-packages-at-bc7b7918),
@@ -21401,6 +21409,8 @@ Two independently assembled 1,226,725,376-byte discs had SHA-256
 `03da1b607816e893d834e4c5b1280819d657bd83cb4939b309b5556203e10757`.
 The comparison under `artifacts/rust/prototype/d0e8d92/offline/windows-current/media-comparison.json`
 had SHA-256 `76df5b4d46b489df83d0f4efbdca0101b6567cece42535ee845ad2b905247e68`.
+After a second byte comparison we kept the first disc and removed the
+duplicate disc and its working files (2,453,067,497 bytes).
 All 90 offline Windows tests passed.
 
 The [MSI media](../tools/rust-qa/prototype/msi/offline-msi.md#preparation-at-d0e8d92e)
@@ -21416,6 +21426,7 @@ These checks ran before booting the installer or compiler guests.
 | File in `checks/` | SHA-256 |
 | --- | --- |
 | `pin-tests-01/windows.log` | `2949a1980d95e0f9c459f28215b903f6b665b8c66de3f056fb3b23d0ae3df850` |
+| `removed-compiler-repeat.json` | `6555b3cf19392b80b18de16b89e043ee53b6b74481bff138ec82d17a03d5e2b9` |
 | `msi-control-prep/evidence.sha256` | `69d6e721fb575dd7b164fddb55e878cb483b22a60ac04710be24c00c2bba1563` |
 | `msi-control-prep/media-verification.json` | `bf807a814f0a6aeb552dc04e90ea1ac2e9f2bf2984c63117f015e35c7078625b` |
 | `msi-upgrade-inputs-01/verified.json` | `d26522b0afcb3fd89d673b9d12ae8328691d341ca07f0712b9e582f4c73bcd8d` |
@@ -21754,10 +21765,11 @@ sections and 82 were inputs without extraction. One compiled archive,
 `zbus-lockstep`, did not appear in the link. Another 28 keys occurred
 only in host units and five had target units only on Windows.
 
-Of 219 open Windows x64 relationships, 25 were host-only, 120 had
+In the first Windows x64 comparison, of 219 open relationships, 25 were host-only, 120 had
 unambiguous archive assignments and observed member names, and 64 had
-inputs without observed names. Two had no captured archive. Eight
-version assignments remain ambiguous. Fourteen of 641 observed names
+inputs without observed names. Two had no captured archive. The
+[second comparison](#windows-cargo-versions-at-d0e8d92e) resolved all eight
+ambiguous version assignments. Fourteen of 641 observed names
 identify multiple possible members. The names alone cannot establish
 which sections survived. All 271 SPDX conclusions remain open.
 
@@ -21942,6 +21954,106 @@ session is counted from these preparations.
 | `gnome-guests-qa-02/evidence.sha256` | `529172d49512973eacc17832059da970eac4252552295c661cca5c4b619dd698` |
 | `gnome-guests-qa-02/verified.json` | `886933214ac1843be92f34ffd0207a9ec1d02724d78bf8c4dddb8adbc0748ec7` |
 | `login-end-qa-01/evidence.sha256` | `57d7eae77bd556acb03085d282625703786a00faaae50dee99812ce65ede3ce2` |
+
+### GNOME notifications and large directory deletion at d0e8d92e
+
+The portable editor retained the draft when the user opened a notification.
+The access and sync actions worked in both orders. The retained notice
+was replaced after 300.292 seconds with the same notification ID and
+GNOME Shell process.
+
+Under a separate Linux UID the new folder initially uploaded only the
+root photo. The child uploads followed explicit opt-in and restart.
+The shutdown trial used 16 native sources and one periodic source.
+Its late photo uploaded once across two subsequent starts. The batch
+interval and deletion trials also passed. After deleting photo 257 the
+other 256 originals were unchanged.
+
+The independent Immich 3.4.2 trial verified all 257 original bodies,
+including the photo in recoverable trash. The album retained 256 active
+members. The private server cleanup left no labelled container, volume or
+network. The summary distinguishes the worker checks already included
+in the 106 comparisons.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `gnome-extra-01/summary.json` | `acfefc4a1b091aa1dcf6da4edb0114a1dfacad1d9437e33be6330d777354b63a` |
+| `gnome-extra-01/notify-6.sha256` | `0dab6d0c3d39b3118f3da0ab42f229697ae93bb96723f3cd4c0debdf317c7545` |
+| `gnome-extra-01/native-uid-01.sha256` | `44813d9b3602312a1540cab8a85a2ff6b3ea4ee8449d6de56124808f7633deed` |
+| `gnome-extra-01/cleanup.json` | `45f83d047214a8a3a8a3fa5591ddab3e0349a90521629c636d39a4e034d057c4` |
+
+### Disconnected GNOME folders at d0e8d92e
+
+The six mount unit tests passed. A private mount probe confirmed two
+different mount IDs and final detachment. With the portable editor, both
+the native path and the granted folder on the test Documents provider
+completed two uploads across disconnection, remount, a new arrival and
+reopening. Neither repeated a transfer or requested a server original.
+The stock provider returned error 38 on the lock probe. The negative
+control uploaded nothing, including after remount and reopen. All three
+runs recorded two worker lifetimes and a final detach.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `mount-unit-01.sha256` | `d2c8c5d01de09d57edfee623fbeb09f217a47654c49f12cea329eda8e0ab8eff` |
+| `mount-probe-01.sha256` | `73fb5433b0c9b687e389d065a1e303a66fc05ff091edad33712fb8ff49adf77c` |
+| `mount-native-01.sha256` | `50759746b451ba0bc2061057174ab7ce38f74280e041f91f678fd503b2bdfc25` |
+| `mount-documents-01.sha256` | `f2dc42ee2631b6ac6de8d54c63185ed505a674ea8ec044c5e56297318d4bf1ca` |
+| `mount-stock-01.sha256` | `52d708c8db9db8f336775457fff5219a289e4697820ce7e2e8179cf36a8495c8` |
+
+### Desktop measurement inputs at d0e8d92e
+
+The [installed Linux comparison](../tools/rust-qa/performance/product/README.md)
+now checks the candidate Flatpak and its original build receipt. Both
+renderer probes and all twelve host tests passed input checks. The
+[Windows comparison](../tools/rust-qa/windows-local/desktop-connection/product_budget/README.md)
+uses the local encrypted disk module. The package, both ETW archives,
+the 3.0.4 installer and all 17 observer files matched their pins.
+
+Independent readback of the earlier `bc7b7918` samples confirmed eleven
+decisions per platform. Both earlier Windows power loss runs also passed
+readback, including the seven observer discs. The performance guest needs
+the ETW controller before login. Each power loss run needs the same
+writable disk and firmware across interruptions. The ordinary pre-login
+snapshot cannot supply these states. None of these historical results
+counts as a candidate measurement or a candidate power loss trial.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `perf-prep-01/evidence.sha256` | `bbfc686fe4a07f99bf443c977c8746ae7a8e9e0d2f69824a3162be5228b9e61d` |
+| `win-power-prep-01/evidence.sha256` | `ae448f885a7bad23fd8691c76c50fb15643135c31c5c1a739225806e2a2326df` |
+
+### Signed Linux handovers at d0e8d92e
+
+The [private Linux handover](../tools/rust-qa/prototype/shipping-handover/README.md)
+used the portable archive, candidate Flatpak and signed 3.0.4 reference.
+Ten comparisons included 22 signed desktop sessions. The portable and
+updated returns preserved mapping counts of 1, 2, 2 and 1, 2, 3 respectively.
+Both checkpoint comparisons preserved all three generations, requested
+recoverable trash once and downloaded one original on the first signed
+start and none on the second. The guided second import, desktop export,
+same-profile check and both legacy return paths passed.
+
+The 16 changed-donor comparisons covered 36 starts on Wayland, eight
+cases per language. Each preserved five transfer rows, two album rows,
+one repair and three account rows with the expected IDs. No watcher
+started before confirmation and no upload repeated. Each of the four
+cases interrupted around Save transferred one new photo after recovery.
+
+Two initial guided runs stopped while preparing the private GNOME session.
+The second captured a timeout releasing Shift on the virtual keyboard
+before starting the Rust editor. The first five cases ran on one CPU.
+The guided retry and subsequent cases ran with three CPUs and unchanged
+observers. All 26 results passed independent readback against the pinned
+inputs and the eight modified controls were rejected. The launcher
+removed each test home, media directory and temporary profile.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `handover-plan-01/locked.sha256` | `0f625f1000d373955d0f8323331d756aabf45282769cc72ee17362629571fa9c` |
+| `handover-plan-01/results-all.json` | `33462a6cb49ee1bd19f0eb58f091d5b01ae70b7cacf4784d16efd17ebb62c47e` |
+| `handover-plan-01/verify-all.log` | `edca50f49937420c886bdd1f90c6ad0ad3d87e512122dea06b3ef35f9cb8d551` |
+| `handover-plan-01/diag-01/guide-session-installed.log` | `8c3f47cea9a1c7c0cd8fed740dfe6c5878a28d8695e7ca64154ffacd54348757` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

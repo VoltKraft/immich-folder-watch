@@ -90,6 +90,14 @@ The [Cargo link comparison](../status.md#cargo-dependencies-and-x64-link-evidenc
 
 [The GNOME session-end observer](../status.md#fedora-logout-and-login-preparation-at-d0e8d92e) passed host tests and both preflights. Guest runs remain open.
 
+[Six GNOME notifications, four native watcher trials and 257 live originals](../status.md#gnome-notifications-and-large-directory-deletion-at-d0e8d92e) passed.
+
+[GNOME mount recovery](../status.md#disconnected-gnome-folders-at-d0e8d92e) passed on the direct path and through the test Documents provider.
+
+[Desktop performance and Windows power loss](../status.md#desktop-measurement-inputs-at-d0e8d92e) passed input checks. Current measurements and power cuts remain open.
+
+[All 26 Linux handover cases](../status.md#signed-linux-handovers-at-d0e8d92e) passed, including German and English restarts around Save.
+
 [Loss of the editor during upload](../status.md#editor-disconnect-during-upload-at-bc7b7918) disqualified the earlier `bc7b7918` package.
 
 The [four packages at `bc7b7918`](../status.md#windows-hidden-editor-packages-at-bc7b7918),

@@ -6,7 +6,7 @@ guest for each comparison. The input pair is the ordinary Windows x64
 package and its authenticated repeat-build receipt.
 
 ~~~sh
-python3 -IB tools/rust-qa/windows-local/desktop-connection/install.py \
+python3 -B tools/rust-qa/windows-local/desktop-connection/install.py \
   "$WINDOWS_ISO" "$PYTHON_ZIP" "$PACKAGE" "$RECEIPT" "$NEW_OUTPUT" \
   --trial product-budget --storage encrypted-local --guest-ram-mib 3072 \
   --msi artifacts/rust/legacy-installer-inputs/v3.0.4/immich-folder-watch-3.0.4-win-x64.msi
