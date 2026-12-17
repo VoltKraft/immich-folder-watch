@@ -248,12 +248,13 @@ class WorkflowSecurityPolicyTests(unittest.TestCase):
     def test_rewrite_windows_x64_has_only_compiler_inputs_on_actions(self):
         compiler = "rust-windows-x64-build.yaml"
         gui_compiler = "rust-windows-x64-gui-build.yaml"
+        recovery_compiler = "rust-windows-device-recovery.yaml"
         combined_compiler = "rust-windows-x64-combined-build.yaml"
         tray_compiler = "rust-windows-x64-tray-build.yaml"
         storage_compiler = "rust-windows-x64-storage-build.yaml"
         yaml_compiler = "rust-windows-x64-yaml-build.yaml"
         x64_workflows = (compiler, gui_compiler, combined_compiler, tray_compiler, storage_compiler,
-                         yaml_compiler, WINDOWS_REFERENCE_LINK)
+                         yaml_compiler, recovery_compiler, WINDOWS_REFERENCE_LINK)
         for path in WORKFLOWS.glob("rust-*.yaml"):
             source = path.read_text()
             # Look at runner selections, including inline matrix rows.
@@ -279,6 +280,23 @@ class WorkflowSecurityPolicyTests(unittest.TestCase):
             "tools/rust-qa/gui/prototype_build.py",
             "tools/rust-qa/build-gui-probe.py $env:NATIVE_TARGET --local-x64-inputs artifacts/rust/local-vm-inputs/gui",
         ])
+        self.check_rust_workflow(recovery_compiler, {"actions/checkout", "actions/upload-artifact"})
+        recovery = (WORKFLOWS / recovery_compiler).read_text()
+        self.assertEqual(re.findall(r"^    runs-on: (.+)$", recovery, re.M), ["windows-2025"])
+        self.assertEqual(re.findall(r"^      - '([^']+)'$", recovery, re.M), [
+            ".github/workflows/" + recovery_compiler,
+            "tools/rust-qa/windows-device-recovery/build.py",
+            "tools/rust-qa/windows-device-recovery/device_qa.rs",
+        ])
+        # The diagnostic image is only compiled and archived. All five runs belong to the local VM.
+        self.assertEqual(re.findall(r"^ +run: (.+(?:\n          .+)*)$", recovery, re.M), [
+            'bash tools/rust-qa/install-toolchain.sh "$NATIVE_TARGET"',
+            "|\n          . ./tools/rust-qa/enter-windows-build.ps1 -Architecture x64\n"
+            "          python -B tools/rust-qa/windows-device-recovery/build.py --acquire\n"
+            "          exit $LASTEXITCODE",
+        ])
+        self.assertEqual(re.findall(r"^          path: (.+)$", recovery, re.M),
+                         ["artifacts/rust/local-vm-inputs/windows-device-recovery/"])
         combined = (WORKFLOWS / combined_compiler).read_text()
         self.assertEqual(re.findall(r"^          python -B (.+)$", combined, re.M), [
             "tools/rust-qa/combined-profile/run.py --x64-vm-inputs --fetch "
