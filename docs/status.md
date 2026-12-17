@@ -44,6 +44,8 @@ The [Linux reconstruction and checkpoint readback](#linux-rebuild-and-checkpoint
 
 [Linux mount, menu and login preparation](#isolated-linux-desktop-inputs-at-d0e8d92e) passed. Live menu refresh and GDM login remain open.
 
+The [Windows reference compiler](#windows-reference-compiler-and-graphics-preparation-at-d0e8d92e) reproduced both programs and both compiler receipts.
+
 [Loss of the editor during upload](#editor-disconnect-during-upload-at-bc7b7918) disqualified the earlier `bc7b7918` package.
 
 The [four packages at `bc7b7918`](#windows-hidden-editor-packages-at-bc7b7918),
@@ -21670,6 +21672,29 @@ corruption. No Linux guest was started during these checks.
 | `guest-prep-01/preparation.sha256` | `c32611557856f35498ee9247ef35f75d63413fac1974ce411bd53bdd103147b5` |
 | `flatpak-menu-repair-01/result.json` | `340aff9baba71f8801ba68ab7123e17e15541c72558d2b8bc7d2f35ecfcf9223` |
 | `flatpak-menu-cold-01/result.json` | `e296bb3819c764acc806c6c79b8d560b600a2ac7c44bca5b53af124e9f766399` |
+
+### Windows reference compiler and graphics preparation at d0e8d92e
+
+The [Windows x64 reference build](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50081343862)
+on `7b80bdf2` reproduced the candidate editor, worker and both compiler
+receipts byte for byte. The two COFF indexes contain 166 and 173 inputs
+with 41,662 and 13,552 archive members respectively. Each role matched
+13 Rust system libraries. All 31 SDK and VC entries, the Windows import
+archive and 12 ring NASM objects matched their original inputs. The
+offline guest build, section attribution and license conclusions remain open.
+
+All three [diagnostic editor preparation tests](../tools/rust-qa/windows-device-recovery/README.md)
+passed on a temporary copy of the archived candidate. The original
+editor and worker remain the controls for the five native WARP cases.
+Never include the diagnostic executable in a candidate package.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `hosted-comparisons-01/windows-readback.json` | `4b8c045a0873b669905482ce09bffbae6a4818c15b8c46f686af82d30ac5c135` |
+| `hosted-comparisons-01/windows-evidence.sha256` | `e239247fc08292fa13d405633779e5cb9fb387ffa3a3c458fe57cc5c0118e40d` |
+| `hosted-comparisons-01/desktop.zip` | `08cce8b9f8e0eef7ac7818a396f2f44cc70fd786c41dbc81728ef1b218188342` |
+| `hosted-comparisons-01/worker.zip` | `163dbe33f388df92643669807286cd82d31195332e53d48f143d3b3c605a768c` |
+| `device-inputs-01/check.log` | `73a53c5029a87072ba5a228df099078446f013cbdfc9d91ffc29ce14edaf972a` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

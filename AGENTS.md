@@ -98,6 +98,9 @@ Move the [same Wayland editor across two scales](tools/rust-qa/prototype/gnome-m
 Check keyboard focus, draft edits and rendered pixels on both monitors.
 Use the [installed GNOME comparison](tools/rust-qa/performance/product/README.md)
 on an otherwise idle host. Keep Xwayland timings separate from Wayland trials.
+On the local Windows x64 VM compare the ordinary editor with the separate
+[device recovery fixture](tools/rust-qa/windows-device-recovery/README.md).
+Check CPU retry and device loss with the editor both visible and hidden.
 
 For changes to scan counts, switch between English and German after a
 completed scan. Check the last scan under its own heading before a new

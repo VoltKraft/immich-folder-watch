@@ -42,6 +42,8 @@ The [Linux reconstruction and checkpoint readback](../status.md#linux-rebuild-an
 
 [Linux mount, menu and login preparation](../status.md#isolated-linux-desktop-inputs-at-d0e8d92e) passed. Live menu refresh and GDM login remain open.
 
+The [Windows reference compiler](../status.md#windows-reference-compiler-and-graphics-preparation-at-d0e8d92e) reproduced both programs and both compiler receipts.
+
 [Loss of the editor during upload](../status.md#editor-disconnect-during-upload-at-bc7b7918) disqualified the earlier `bc7b7918` package.
 
 The [four packages at `bc7b7918`](../status.md#windows-hidden-editor-packages-at-bc7b7918),

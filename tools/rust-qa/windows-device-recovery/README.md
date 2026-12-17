@@ -6,7 +6,8 @@ workflow or its two compiler inputs on `rewrite/rust` trigger it. The runner
 never starts this program. Keep the executable outside all portable and
 installer inputs.
 
-The build extracts the candidate at `bc7b7918` into a temporary directory.
+The build extracts the [candidate at `d0e8d92e`](../../../docs/rust/candidate-artifacts.md#editor-disconnect-at-d0e8d92e)
+into a temporary directory.
 It adds an observer to that copy and retains the original CPU retry decision,
 draft handling and loss callback. Compare the changes in
 [build.py](build.py) with that revision before use. Verify the archive
