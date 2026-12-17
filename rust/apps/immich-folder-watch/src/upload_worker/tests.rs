@@ -278,6 +278,37 @@ pub(super) struct Fixture(PathBuf);
 
 mod expiry;
 
+// A concurrent Linux fork can keep a just-closed writer lock alive until
+// exec. Run each immediate reopen in its own process, without other tests
+// spawning Python fixtures. Require the exact test to run, even on success.
+fn restart_ran_in_child() -> bool {
+    #[cfg(target_os = "linux")]
+    {
+        const CHILD: &str = "IFW_TEST_UPLOAD_RESTART_CHILD";
+        let thread = std::thread::current();
+        let name = thread.name().expect("named test thread");
+        if let Some(expected) = std::env::var_os(CHILD) {
+            assert_eq!(expected, name);
+            eprintln!("{CHILD}={name}");
+            return false;
+        }
+        let run = Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", name, "--nocapture"])
+            .env(CHILD, name)
+            .output()
+            .unwrap();
+        let stderr = String::from_utf8_lossy(&run.stderr);
+        let marker = format!("{CHILD}={name}");
+        assert!(
+            run.status.success() && stderr.lines().any(|line| line == marker),
+            "isolated {name} failed: {stderr}"
+        );
+        true
+    }
+    #[cfg(not(target_os = "linux"))]
+    false
+}
+
 #[cfg(windows)]
 #[test]
 fn ordinary_and_canonical_windows_roots_compare_across_inventory_order() {
@@ -1395,6 +1426,9 @@ async fn editing_an_already_queued_retry_keeps_it_behind_new_uploads() {
 
 #[tokio::test]
 async fn final_inventory_preserves_filtered_arrivals_and_live_edits_only() {
+    if restart_ran_in_child() {
+        return;
+    }
     let fixture = Fixture::new();
     fixture.write("unchanged.jpg", b"already there");
     fixture.write("changed.jpg", b"old version");
@@ -1758,6 +1792,9 @@ async fn an_older_cleanup_deadline_gets_the_next_single_file_batch() {
 
 #[tokio::test]
 async fn cleanup_requires_a_fresh_id_and_matching_original_after_each_restart() {
+    if restart_ran_in_child() {
+        return;
+    }
     let fixture = Fixture::new();
     let photo = fixture.0.join("media/photo.jpg");
     fixture.write("photo.jpg", b"sent");
@@ -1879,6 +1916,9 @@ async fn upload_without_cleanup_accepts_an_acknowledgement_without_an_asset_id()
 
 #[tokio::test]
 async fn upload_new_observes_baseline_changes_and_preserves_restart_history() {
+    if restart_ran_in_child() {
+        return;
+    }
     let fixture = Fixture::new();
     fixture.write("old.jpg", b"baseline");
     let (mut worker, storage) = fixture.start("uploadNew", 1);
@@ -1955,6 +1995,9 @@ async fn transient_error_retries_and_preserves_local_file_and_mapping_boundary()
 
 #[tokio::test]
 async fn overlapping_upload_retries_only_the_owner_and_keeps_its_mapping_after_reordering() {
+    if restart_ran_in_child() {
+        return;
+    }
     let fixture = Fixture::new();
     let file = "holidays/shared.jpg";
     fixture.write(file, b"before");
@@ -2069,6 +2112,9 @@ fn change_synthetic_row(database: &Path, sql: &str, rowid: i64) {
 
 #[tokio::test]
 async fn shared_cleanup_reconciles_old_mappings_with_the_newly_verified_asset() {
+    if restart_ran_in_child() {
+        return;
+    }
     let (fixture, server, _) = old_shared_fixture(false).await;
     let yaml = SHARED_YAML.replace(
         "syncMode: uploadAll,",
@@ -2145,6 +2191,9 @@ async fn shared_cleanup_reconciles_old_mappings_with_the_newly_verified_asset() 
 
 #[tokio::test]
 async fn cleanup_after_an_album_edit_assigns_the_replacement_to_its_new_album() {
+    if restart_ran_in_child() {
+        return;
+    }
     let fixture = Fixture::new();
     let yaml = "immich: {serverApiUrl: 'https://synthetic.invalid/api', apiKey: synthetic-worker}
 watch:
@@ -2214,6 +2263,9 @@ watch:
 
 #[tokio::test]
 async fn shared_cleanup_assigns_identical_album_titles_once() {
+    if restart_ran_in_child() {
+        return;
+    }
     let (fixture, server, _) = old_shared_fixture(false).await;
     let yaml = SHARED_YAML.replace("Child", "Parent").replace(
         "syncMode: uploadAll,",
@@ -2232,6 +2284,9 @@ async fn shared_cleanup_assigns_identical_album_titles_once() {
 
 #[tokio::test]
 async fn existing_agreeing_shared_rows_follow_an_edit_together_and_refuse_a_stale_write() {
+    if restart_ran_in_child() {
+        return;
+    }
     let (fixture, server, original_rowid) = old_shared_fixture(true).await;
     let file = "holidays/old.jpg";
     let child = fixture.media_source_label().join("holidays");
@@ -2386,6 +2441,9 @@ async fn existing_agreeing_shared_rows_follow_an_edit_together_and_refuse_a_stal
 
 #[tokio::test]
 async fn album_reassignment_does_not_restore_a_concurrently_removed_mapping() {
+    if restart_ran_in_child() {
+        return;
+    }
     let (fixture, server, owner) = old_shared_fixture(true).await;
     let (mut worker, storage) = fixture.start_config(SHARED_YAML, 3);
     let child = worker.sources[1].mapping().unwrap().clone();
@@ -2503,6 +2561,9 @@ async fn independent_child_uploads_when_an_unrelated_tree_breaks_the_parent_inve
 
 #[tokio::test]
 async fn removal_retains_the_original_if_an_absent_mapping_or_repair_appears_during_upload() {
+    if restart_ran_in_child() {
+        return;
+    }
     use ifw_persistence::repair_json::RawRepair;
 
     for (late_child, late_repair) in [(true, false), (false, false), (false, true)] {
@@ -2597,6 +2658,9 @@ async fn removal_retains_the_original_if_an_absent_mapping_or_repair_appears_dur
 
 #[tokio::test]
 async fn child_preserves_an_ineligible_parents_tombstone_download_or_pending_repair() {
+    if restart_ran_in_child() {
+        return;
+    }
     let cases = [
         "UPDATE sync_entries SET status=1, tombstone_expires_at_utc='2099-01-01T00:00:00.0000000+00:00' WHERE rowid=?",
         "UPDATE sync_entries SET direction=1 WHERE rowid=?",

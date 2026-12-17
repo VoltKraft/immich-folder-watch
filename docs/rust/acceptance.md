@@ -114,6 +114,8 @@ The [Cargo link comparison](../status.md#cargo-dependencies-and-x64-link-evidenc
 
 [All 18 Windows desktop cases](../status.md#windows-manual-scan-and-private-servers-at-d0e8d92e) passed individual replay across two bases, including the visible pending warning and completion.
 
+[Linux restart tests](../status.md#immediate-linux-writer-restart-at-d0e8d92e) reproduced the parallel failure three times. All 35 library repeats passed with the restart cases in separate processes.
+
 [Loss of the editor during upload](../status.md#editor-disconnect-during-upload-at-bc7b7918) disqualified the earlier `bc7b7918` package.
 
 The [four packages at `bc7b7918`](../status.md#windows-hidden-editor-packages-at-bc7b7918),

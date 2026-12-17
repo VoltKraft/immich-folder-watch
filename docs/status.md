@@ -86,6 +86,8 @@ The [Cargo link comparison](#cargo-dependencies-and-x64-link-evidence-at-d0e8d92
 
 [All 18 Windows desktop cases](#windows-manual-scan-and-private-servers-at-d0e8d92e) passed individual replay across two bases, including the visible pending warning and completion.
 
+[Linux restart tests](#immediate-linux-writer-restart-at-d0e8d92e) reproduced the parallel failure three times. All 35 library repeats passed with the restart cases in separate processes.
+
 [Loss of the editor during upload](#editor-disconnect-during-upload-at-bc7b7918) disqualified the earlier `bc7b7918` package.
 
 The [four packages at `bc7b7918`](#windows-hidden-editor-packages-at-bc7b7918),
@@ -22337,6 +22339,37 @@ The four private server projects were removed.
 | `snapshot-partial-03/frames.json` | `3d123d352cc3fb26c8db8972a9dd864ac1f80b638c2137c9baba691482a225c5` |
 | `win-snapshot-03/build-language/result.json` | `4848bc057bece2bcf4e184ecd19012c007f6eaec43a6cba31c2964dec15878f4` |
 | `win-snapshot-03/real-immich-video/result.json` | `de50c67e8495cbf9e31c3ffb32ea4dd151899ab36dc1cfc91b35af2ea05be2bd` |
+
+### Immediate Linux writer restart at d0e8d92e
+
+The [Linux x64 feasibility job at 7bdba067](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50115045838/job/154521845092)
+failed in the test for an ineligible parent and a child upload.
+Storage startup returned `WouldBlock` before the fixture changed the
+selected SQL row. The library and its tests matched the candidate.
+The subsequent Flatpak helper changes are outside that library.
+
+On the original candidate tree, the same test and line failed in three
+of twelve runs with eight test threads. Twelve four-thread and three
+serial runs passed. Each library run covered 91 tests. The result is
+consistent with the [previously measured Linux fork interval](#concurrent-linux-launch-and-restart-controls-after-9bd98eb0).
+Another test starting Python can keep a descriptor alive until exec.
+The CI log alone cannot identify the owner.
+
+Eleven Linux upload tests now share the expiry test's process isolation.
+The parent selects exactly one test and requires its marker and successful
+exit. The child still reopens the same profile immediately, with no sleep,
+retry or change to the worker or the production lock. The exact failing
+test passed separately. All 16 four-thread, 16 eight-thread and three
+serial repeats passed on the candidate tree with the two test files
+replaced. Formatting, application Clippy and all 222 ordinary application
+tests passed. The four opt-in TLS checks remain separate as in the
+[original suite](#isolated-linux-x64-suites-at-d0e8d92e).
+Both private build trees were removed.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `lock-repeat-01/evidence.sha256` | `4b53679ca7a4bd059d7504b0118efe65af6ca33390bb2ca8b8df76e526b24584` |
+| `lock-repeat-02/evidence.sha256` | `36d5d3778bec64c3d38186073210a45aa16cccee1692199a7cd2c6c6ba6f5353` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

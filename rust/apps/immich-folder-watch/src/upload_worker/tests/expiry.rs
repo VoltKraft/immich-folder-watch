@@ -110,27 +110,8 @@ fn expired_album_mark_requires_the_validated_directory() {
 
 #[test]
 fn expired_album_mark_survives_restarts_on_a_different_directory() {
-    // Other Linux tests start Python to seed their databases. Between fork
-    // and exec a child can keep our just-closed writer lock alive. Exercise
-    // immediate reacquisition in a process with no concurrent child launches.
-    #[cfg(target_os = "linux")]
-    {
-        const CHILD: &str = "IFW_TEST_EXPIRY_RESTART_CHILD";
-        const NAME: &str = "upload_worker::tests::expiry::expired_album_mark_survives_restarts_on_a_different_directory";
-        if std::env::var_os(CHILD).is_none() {
-            let run = Command::new(std::env::current_exe().unwrap())
-                .args(["--exact", NAME, "--nocapture"])
-                .env(CHILD, "1")
-                .output()
-                .unwrap();
-            let stderr = String::from_utf8_lossy(&run.stderr);
-            assert!(
-                run.status.success() && stderr.lines().any(|line| line == CHILD),
-                "isolated expiry restart failed: {stderr}"
-            );
-            return;
-        }
-        eprintln!("{CHILD}");
+    if restart_ran_in_child() {
+        return;
     }
     let fixture = Fixture::new();
     let (config, history, row) = expired_album_mark(&fixture);
