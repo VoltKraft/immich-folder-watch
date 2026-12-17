@@ -22,6 +22,8 @@ The [private Flatpak helper](#private-flatpak-helper-inputs-at-d0e8d92e) passed 
 
 [Windows compiler and MSI media](#windows-installer-and-compiler-inputs-at-d0e8d92e) passed staging, including both upgrade paths. Guest builds and installation remain open.
 
+[All 761 Linux tests](#isolated-linux-x64-suites-at-d0e8d92e) passed on the candidate tree.
+
 [Loss of the editor during upload](#editor-disconnect-during-upload-at-bc7b7918) disqualified the earlier `bc7b7918` package.
 
 The [four packages at `bc7b7918`](#windows-hidden-editor-packages-at-bc7b7918),
@@ -21380,6 +21382,36 @@ These checks ran before booting the installer or compiler guests.
 | `msi-control-prep/media-verification.json` | `bf807a814f0a6aeb552dc04e90ea1ac2e9f2bf2984c63117f015e35c7078625b` |
 | `msi-upgrade-inputs-01/verified.json` | `d26522b0afcb3fd89d673b9d12ae8328691d341ca07f0712b9e582f4c73bcd8d` |
 | `msi-upgrade-inputs-01/evidence.sha256` | `511df7539afd76eee54868c2954d544f3decc1c5aad634bbbf7cb1bbc6e817af` |
+
+### Isolated Linux x64 suites at d0e8d92e
+
+Two readbacks verified 545 files against the frozen Git archive. The
+offline run used Rust 1.100.0, 181 workspace inputs and 385 GUI inputs.
+It passed 327 library tests, 46 filesystem tests, 29 handle tests,
+222 worker tests, four TLS tests, 124 desktop tests, eight Job Notebook
+tests and the bind mount check. The new cases cover broken editor pipes
+and two Flatpak helper pins. Both formatting checks and Clippy passed.
+The dependencies `hyper-util` and `egui` still emitted warnings.
+The private target trees, archive and test profiles were removed.
+
+The [Linux replay pins](../tools/tests/linux_replay_pins.py) select Actions
+archive 17123896644. The local comparison matched the original input
+and the portable archive, Flatpak and receipt. All 16 workflow tests
+and eleven installed-successor tests passed. The separate Ubuntu helper
+from `42237aae` is for the private handover to the unchanged original
+bundle. Native Windows error handling and hosted rebuild results
+require their own evidence.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `rust-suites/summary.json` | `24918f4a0c7f030493a06bfd830924112d1334142b8522f30e1d9efe96462a7d` |
+| `rust-suites/independent.json` | `cecca712a7401801c3573bd3db73f53dd4423567e1efaad18da54e9dbba7bfcb` |
+| `rust-suites/compared.json` | `cc22c34d0a3ec76f37872c426adef0f35b9b8b14d78643d4283d1a869543f75c` |
+| `rust-suites/evidence.sha256` | `f477bf72d6c8807dd7ee07c7a4a679c063172554524609a0c40d84b0d3b594ed` |
+| `host-helper-01/flatpak-upgrade-compiler.json` | `665dce5b32154a953723e31d7374a2d53de3d52ab5476a5cfa7787926038b359` |
+| `host-helper-01/immich-folder-watch-flatpak-upgrade` | `963ff5b8edcd8743b6a24833137b432474775b04ebace85462684cfbc46c0349` |
+| `replay-tests-01/workflows.log` | `55ff62f27e864060215c30aa9bc9d8f2725bd4fbe3f91e2da001618a387fcf7b` |
+| `replay-tests-01/successor.log` | `4c3b3b2f85f7f81206f2731efca1a5c61f58b2f6c54d820b4003b988757b84ec` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

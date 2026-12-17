@@ -26,6 +26,7 @@ PROFILE_170EB55A = '7ea6833a31e87174c9aaea5f767366d8cdc5c42373271a0025ad1542b4d9
 PROFILE_89770BE3 = 'ac8ccf2a752e779aa55ffe673819f4ec432fbf973376ae5d8670d8eae2e6bbc3'
 PROFILE_586C6C36 = 'ee46eaa196816c2f83b6e885f4fa977eb2f5fb8724f0e976ce4f07edb227da8f'
 PROFILE_BC7B7918 = 'e7898ae7d0f69f21fd3a1251bfa9a5f02e5a306f3ec9714ba86778e1c716f106'
+PROFILE_D0E8D92E = '9a985807fcd626d972c688535b8723ca984dcbca1eb491076e41d104b6d313cf'
 DIRECT_CONTROLS = {
     PROFILE_D5D06CB0: (
         '8b4edb1fa64a102c242179bb588828c5a735bcda164cef86bff701b8d88274eb',
@@ -53,6 +54,7 @@ def check_profile_successor(receipt, later, successor):
         (PROFILE_A9CC62D9, PROFILE_170EB55A),
         (PROFILE_89770BE3, PROFILE_586C6C36),
         (PROFILE_586C6C36, PROFILE_BC7B7918),
+        (PROFILE_BC7B7918, PROFILE_D0E8D92E),
     }
     if (not known_pair
             or later['ref'] != receipt['ref'] or later['commit'] == receipt['commit']

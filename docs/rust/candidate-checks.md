@@ -20,6 +20,8 @@ The [private Flatpak helper](../status.md#private-flatpak-helper-inputs-at-d0e8d
 
 [Windows compiler and MSI media](../status.md#windows-installer-and-compiler-inputs-at-d0e8d92e) passed staging, including both upgrade paths. Guest builds and installation remain open.
 
+[All 761 Linux tests](../status.md#isolated-linux-x64-suites-at-d0e8d92e) passed on the candidate tree.
+
 [Loss of the editor during upload](../status.md#editor-disconnect-during-upload-at-bc7b7918) disqualified the earlier `bc7b7918` package.
 
 The [four packages at `bc7b7918`](../status.md#windows-hidden-editor-packages-at-bc7b7918),
