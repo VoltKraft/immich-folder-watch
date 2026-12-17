@@ -39,7 +39,8 @@ passed. The [five reconstructed trees](#five-reconstructed-cargo-trees-at-bc7b79
 and [five portable GNOME updates](#portable-gnome-login-at-bc7b7918)
 passed. The [Windows recovery replay](#windows-recovery-replay-at-b9bc46ca)
 passed on earlier controls. The [Linux target archive readback](#linux-target-archive-readback-at-bc7b7918)
-passed. [Five Windows snapshot trials](#additional-windows-snapshot-trials-at-bc7b7918)
+passed. The [Linux checkpoint and return tests](#linux-checkpoints-and-divergent-histories-at-bc7b7918)
+and [six Windows snapshot trials](#additional-windows-snapshot-trials-at-bc7b7918)
 passed individual replay. Both x64 reviews, CodeQL and license conclusions remain open.
 
 The [four packages at `586c6c36`](#windows-retained-activation-packages-at-586c6c36)
@@ -20536,7 +20537,11 @@ against the original ZIP. The first covered seven offline membership
 cases without remote changes. The second compared interruption with
 `5ec834d7`. Connection history, details and the three permission cases
 passed. The new server saw zero connections and zero requests before
-the user supplied a key. The full eight-test replay remains pending.
+the user supplied a key. The sixth restore passed both tray checks.
+The minimized editor reopened on its original foreground HWND with
+keyboard focus, draft and original watcher. Restart had two starts
+and two stops. Quit during the pending check had one of each.
+The full eight-test replay remains pending.
 
 | File in `checks/` | SHA-256 |
 | --- | --- |
@@ -20546,6 +20551,7 @@ the user supplied a key. The full eight-test replay remains pending.
 | `snapshot-preflight-05/relay-combined.log` | `0e32cf5bb96fa1036cae2e27776843246962a6c3d05aa93be58a951c1c934bc2` |
 | `native-preflight-01/evidence.sha256` | `8ffd1f7264f4acb23587c0b48caff5145747957886c1ac3d9323a22fefbe4910` |
 | `win-snapshot-02/cleanup-permissions/native-com1-result.json` | `caa444a1076835ef5d8d99c947c2bcd51de7b488ab73404f85145c3d63b30be4` |
+| `win-snapshot-02/tray-restart/native-com1-result.json` | `e51c23515bf531d4fe4fc030bae280e04aa0b37a08d4ff2140d4867731b02666` |
 
 ### Linux target archive readback at bc7b7918
 
@@ -20600,6 +20606,34 @@ pending.
 | `checklist.log` | `a2f33e79efd0e02c09411ade8083c5b804a88c82a54ae7046f08e94a9107baec` |
 | `inputs.json` | `aab1faf08000f10bd6865b72a81c97f433eb5938386a099e7afef6067996279c` |
 | `tests.log` | `8bb873928d9340c7267bb3cdb7d681c16442a6f9b1a87ef0470a835f3268edeb` |
+
+### Linux checkpoints and divergent histories at bc7b7918
+
+The original packaged worker ran under UID 65532 with the .NET 10.0.12
+reader and again with the signed 3.0.4 core. Each set of 235 inputs
+matched the corresponding earlier `f6ca516c` set except for the worker.
+Each reader performed 28 operations across six readbacks. The two
+ordinary checkpoints, two deletion checkpoints, date repair and mixed
+folder modes passed. Both runs issued one recoverable trash request
+for `local-id`. Repair kept row 1 and tombstone 2 without a duplicate
+media request. The [recovery controls](../tools/rust-qa/prototype/checkpoint_recovery.py)
+matched all eight previous results. The [private mount comparison](../tools/rust-qa/prototype/checkpoint_mount.py)
+blocked both a nested bind and a media root bind. Export passed after
+unmount.
+
+The [writable return](../tools/rust-qa/prototype/shipping-handover/changed-donor.md#writable-restart-and-net-export-after-a-change-of-donor)
+passed for changes to either YAML or the WAL before and after the
+interrupted save. Each of the four cases preserved the donor copies,
+all tables and row IDs. The first scan uploaded one new original.
+The second scan uploaded none. The signed reader reopened each export.
+The isolated processes left no disposable profiles or runtime copies.
+The containers and private mount namespace used only loopback.
+
+| File in `checks/checkpoint-readback-01/` | SHA-256 |
+| --- | --- |
+| `evidence.sha256` | `0e01361ca59e3e2d0202e9e62292c977569a0f68c18afa0da740794220f05112` |
+| `verified.json` | `960d307ffc80012fbfc671854298aea19e0db6610279c90ccdb9972fc8b37ccb` |
+| `divergent/01/report.json` | `2374b79f7fde04f4f8fe5c81c521fa84c81f6e8bda4fda2df66de11bd7cf932f` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
