@@ -4,7 +4,7 @@ All [four private packages at `bcb582c1`](candidate-artifacts.md#gnome-session-m
 passed their builds, including both experimental ARM64 targets.
 [CI](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50179356996) passed.
 [CodeQL](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50179356954)
-was cancelled. Local x64 acceptance remains open.
+was cancelled. The [current parity table](candidate-bcb582c1-parity.md) lists the outstanding x64 checks.
 
 [Three GNOME sessions](../status.md#gnome-logout-with-a-pending-upload-at-bcb582c1) passed at `bcb582c1`. The confirmed upload survived logout and the late arrival transferred once.
 
@@ -13,6 +13,20 @@ was cancelled. Local x64 acceptance remains open.
 The [private upgrade helper](../status.md#private-upgrade-helper-for-bcb582c1) passed its input and unit checks. Installed handovers remain open.
 
 Both [Windows media preparations and the ordinary GNOME login](../status.md#package-and-installation-inputs-at-bcb582c1) passed. Windows guest compilation and installation remain open.
+
+[RI-AC02](../status.md#independent-runtime-review-at-bcb582c1) passed for the new package. Native installation and performance checks are separate.
+
+[Source and font comparisons](../status.md#cargo-trees-and-bundled-fonts-at-bcb582c1) passed. The 271 Cargo license conclusions remain open.
+
+[All 20 Linux interruption checks](../status.md#linux-account-time-after-interruption-at-bcb582c1) passed on a fresh repeat, including recovery with the candidate after an older writer stopped.
+
+[Both hosted x64 reconstructions](../status.md#hosted-x64-reconstruction-and-source-records-at-bcb582c1) passed. Two Windows compiler observations and the RI-AC09 license decisions remain open.
+
+[Both MSI inventories](../status.md#windows-installer-contents-at-bcb582c1) passed two comparisons and 68 host tests. The installer guest runs remain open.
+
+[Windows sign-out and recovery](../status.md#windows-logout-during-an-upload-at-bcb582c1) passed on the first cold restore with two originals and a quiet final scan.
+
+## Earlier packages and controls
 
 [Fedora logout during upload](../status.md#missed-arrival-during-fedora-logout-at-d0e8d92e) disqualified `d0e8d92e`.
 
@@ -132,7 +146,7 @@ The [Cargo link comparison](../status.md#cargo-dependencies-and-x64-link-evidenc
 
 [Notification timing and routing](../status.md#warning-intervals-and-notification-identities-at-d0e8d92e) passed on the two x64 editors within the observed cases.
 
-[The Linux logout correction](../status.md#linux-session-shutdown-after-d0e8d92e) passed the private portal control. The new packages still need a genuine logout and login.
+[The Linux logout correction](../status.md#linux-session-shutdown-after-d0e8d92e) passed the private portal control. The new Flatpak also passed the GDM trial.
 
 [Loss of the editor during upload](../status.md#editor-disconnect-during-upload-at-bc7b7918) disqualified the earlier `bc7b7918` package.
 

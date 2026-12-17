@@ -19,7 +19,7 @@ All [four private packages at `bcb582c1`](rust/candidate-artifacts.md#gnome-sess
 passed their builds, including both experimental ARM64 targets.
 [CI](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50179356996) passed.
 [CodeQL](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50179356954)
-was cancelled. Local x64 acceptance remains open.
+was cancelled. The [current parity table](rust/candidate-bcb582c1-parity.md) lists the outstanding x64 checks.
 
 [Three GNOME sessions](#gnome-logout-with-a-pending-upload-at-bcb582c1) passed at `bcb582c1`. The confirmed upload survived logout and the late arrival transferred once.
 
@@ -28,6 +28,20 @@ was cancelled. Local x64 acceptance remains open.
 The [private upgrade helper](#private-upgrade-helper-for-bcb582c1) passed its input and unit checks. Installed handovers remain open.
 
 Both [Windows media preparations and the ordinary GNOME login](#package-and-installation-inputs-at-bcb582c1) passed. Windows guest compilation and installation remain open.
+
+[RI-AC02](#independent-runtime-review-at-bcb582c1) passed for the new package. Native installation and performance checks are separate.
+
+[Source and font comparisons](#cargo-trees-and-bundled-fonts-at-bcb582c1) passed. The 271 Cargo license conclusions remain open.
+
+[All 20 Linux interruption checks](#linux-account-time-after-interruption-at-bcb582c1) passed on a fresh repeat, including recovery with the candidate after an older writer stopped.
+
+[Both hosted x64 reconstructions](#hosted-x64-reconstruction-and-source-records-at-bcb582c1) passed. Two Windows compiler observations and the RI-AC09 license decisions remain open.
+
+[Both MSI inventories](#windows-installer-contents-at-bcb582c1) passed two comparisons and 68 host tests. The installer guest runs remain open.
+
+[Windows sign-out and recovery](#windows-logout-during-an-upload-at-bcb582c1) passed on the first cold restore with two originals and a quiet final scan.
+
+### Earlier packages and controls
 
 [Fedora logout during upload](#missed-arrival-during-fedora-logout-at-d0e8d92e) disqualified `d0e8d92e`.
 
@@ -147,7 +161,7 @@ The [Cargo link comparison](#cargo-dependencies-and-x64-link-evidence-at-d0e8d92
 
 [Notification timing and routing](#warning-intervals-and-notification-identities-at-d0e8d92e) passed on the two x64 editors within the observed cases.
 
-[The Linux logout correction](#linux-session-shutdown-after-d0e8d92e) passed the private portal control. The new packages still need a genuine logout and login.
+[The Linux logout correction](#linux-session-shutdown-after-d0e8d92e) passed the private portal control. The new Flatpak also passed the GDM trial.
 
 [Loss of the editor during upload](#editor-disconnect-during-upload-at-bc7b7918) disqualified the earlier `bc7b7918` package.
 
@@ -23052,6 +23066,195 @@ It is reserved for the installed profile handover.
 | `msi-control-prep/prepare-01/inputs.json` | `9dcf6660d61c9501616520bd3669c598b5dd24f9afb73be4bfa5d0648672dff9` |
 | `device-inputs-01/verified.json` | `f1e0e2f4af301acc21c6a215e233b79664c9495a07db219cbca84b92364055b2` |
 | `host-helper-01/flatpak-upgrade-compiler.json` | `ba4d190d75bb13f7ad537f5a9a75d7e12080fb738df606b5cc52ddb2b2b71c83` |
+
+### Independent runtime review at bcb582c1
+
+The two static comparisons agreed byte for byte. They used the
+candidate's original package readers after an initial run rejected the
+later MSI reader. Both private OSTree imports matched their recorded
+commits, metadata and 18 files in total. The two cabinets matched 24
+files, including the message resources. The portable programs and
+compiler images matched. All eight compiler dependency graphs and
+native import lists agreed with the previous package. Linux still
+requires Freedesktop Platform 26.08 for the Flatpak. The portable
+Windows programs require VCRUNTIME140.dll.
+
+The two frozen Job Notebook graphs covered 256 Linux and 162 Windows
+packages. The 35 tracked consumer inputs matched the tree. Eight
+workspace boundary tests passed. This static review does not resolve
+the outstanding license conclusions or qualify ARM64 execution.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `runtime-review-01/summary.json` | `393c0572698e0cab28d639f893fbf7df602c06d6d8d208b11e0a02509d37e28a` |
+| `runtime-review-01/evidence.sha256` | `d06a33da79785741d35debf61ffc2dc8390ca08886a991f6b9d30f79d6f32df8` |
+| `runtime-review-01/compare-01.json` | `748463fa01b0c4998af7cb32239aa7583428719a296a55b83654ebfe690ec787` |
+| `runtime-review-01/compare-02.json` | `748463fa01b0c4998af7cb32239aa7583428719a296a55b83654ebfe690ec787` |
+
+### Cargo trees and bundled fonts at bcb582c1
+
+Two readings of the [notice inventory](../tools/rust-qa/prototype/offline/notice-inventory.md)
+produced the same file review. The tree comparison checked 177 distinct
+keys and 180 variants across 604 target rows. It matched 13,227 files
+in 172 unchanged trees. The reconstruction from the source kit matched
+303 files in the other five trees, comprising three GUI dependencies
+and two patched dependencies. All 12 tree tests and seven reconstruction
+tests passed. The earlier controls retain their own manifests and
+worksheet hashes.
+
+Two readings of the [font inventory](../tools/rust-qa/prototype/offline/package-fonts.md)
+matched the five originals against the x64 packages. The separate ARM64
+comparison concerns the archive contents only. Source and font byte
+comparisons leave the Cargo licensing conclusions open.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `offline-inventory-01/notice-files-01.json` | `0232f8cf86334a745962970d8b428a3bee3eb9f68cc2bca585a823b27d6e0eb3` |
+| `cargo-remaining-trees-01/verified.json` | `6eb10a5dce676a9bf4716efe47acbc0afc4506994442e4be3a327b6f04774856` |
+| `cargo-rebuilt-01/verified.json` | `210a2c54ed181adef86a01e08a03b072a44c74ee8a9ed1ca4cb6cc8f0cc44147` |
+| `offline-inventory-01/package-fonts-01.json` | `167c800bd34710a917a5059e5c82d3b19e59488434bd59a0e5eb6385886cfe63` |
+| `offline-inventory-01/arm-fonts-01.json` | `72a8f4abbb8be634c8cf6d3cffa1e1dd9d8af02b7edae866a09c3799a9b91ecd` |
+| `pin-tests-01/trees.log` | `ca21ce9a144913ae08bf064ce2d018604261a64045a08f74c69979536108acfc` |
+| `pin-tests-01/trees-replay.log` | `4190e6532da5d52050bd5ea71ff40310f4ffe0846610b4b159650675a5a9c2b2` |
+
+### Linux account time after interruption at bcb582c1
+
+The original `8fb49b5` and candidate workers ran against synthetic
+loopback peers. The first run used a CPU quota and missed the interval
+between the older worker's two writes eight times in the uploadNew
+upgrade case. It stopped without credit for the group. The repeat used
+the same two programs and unchanged observer with fresh profiles, three
+CPU cores and no CPU quota. All eight live cuts reached the interval on
+the first attempt. Both runs removed their scratch directories.
+
+The [account clock test](../tools/rust-qa/prototype/accepted_clock.py)
+covered uploadAll, uploadNew, a mirror and an upload with cleanup in
+five groups. A refused mapping left the candidate's previous time
+and row together. The old writer advanced its account time alone.
+Recovery preserved the account identity, initial mapping and original
+server IDs. The independent readback checked all 20 cases and the final
+quiet scans.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `linux-clock-01/evidence.sha256` | `688030f3ae57a6a1f4249c18fbeed02e250685c2d366fefbd5b37efaf5015e54` |
+| `linux-clock-02/summary.json` | `0e868cf2d508c9471bd5fc4cc9240f311b6484218c4df4a2b69b216a1f45a32c` |
+| `linux-clock-02/evidence.sha256` | `a0bc96b2bc5510285fd6c7cafea9e85efa74aed95b9c39c7998b541511ad66fd` |
+
+### Hosted x64 reconstruction and source records at bcb582c1
+
+The workflows at `5c0567fa` restored the original `bcb582c1` inputs.
+The [Linux package reconstruction](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50184021846)
+matched the original archives and compiler record. A local check expecting
+identical runner inventories failed. Both lists are preserved. Of 1,225
+original and 1,229 replay packages, all 1,197 common names had identical
+versions. The 28 original-only and 32 replay-only entries include the
+Azure and AWS kernel packages respectively. The second comparison pinned
+both inventories, checked all six inputs and matched 295 compiler units.
+Changing only the selected protocol in `blur.xml` produced a different
+editor with the marker at byte 2,106,512. The new executable was never run.
+
+The [Linux object capture](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50184022082)
+matched SQLite and ring to the source archives and packaged notices.
+All twelve ELF assembly sources regenerated byte for byte in isolation.
+The two reports each reproduced twice. All 15 provenance and seven
+generator controls passed.
+
+The [Windows reference build](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50184021895)
+matched both original executable hashes and both compiler records.
+The readback checked the COFF and system input lists for each program.
+Local offline compilation and installer reconstruction remain open.
+The 18 observer media checks and the NTFS input check cover preparation only.
+
+The offline review matched the 20 archives to all four package pairs,
+five fonts per editor, eight compiler roles and 177 source trees.
+It retained 39 duplicate warnings and 222 parent requirements. The
+offline metadata comparison used frozen Cargo data under the outer
+sandbox. All 197 host checks passed. The notice replay compared 2,025
+files, 2,753 ranges and 101 protocol records across 7,196 occurrences.
+
+Two streaming comparisons and a third run with the original reader
+and a higher address space limit gave the same three files. The first
+attempt with the original reader ran out of address space. The 1,045
+program rows cover 916 target entries and 274 manifest variants.
+Of 271 Cargo keys, 140 had retained Linux x64 text. Windows had no
+ambiguous COFF versions. The editor's `presser 0.3.1` and worker's
+`libc 0.2.191` still need local compiler output observation. All 271
+Cargo license decisions and eleven MSI entries per architecture remain
+open under RI-AC09.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `linux-replay-01/hosted.json` | `e9cca41ef80c2f2154dc40ac25adf350de5c9ec076aa0e8c5822c4c1aed3439e` |
+| `relink-x64-03/evidence.sha256` | `f4fd12b740e253b1b51b7444a6e682cc50b3af578f5d46aba01f4173afd0eb0f` |
+| `native-objects-01/checks.sha256` | `422790b7439e0a3333fde0a36f1568f9288a5ecb93bfaedd3701fa091241bbd4` |
+| `hosted-comparisons-01/windows-evidence.sha256` | `4f60e0c823f9e04257c96b17c1be2b9575ed30b7b352ddb044e735d1b614b9ca` |
+| `hosted-comparisons-01/windows-readback.json` | `232b0d52f1b394c04f0f517b07344616cdc47990990174719769020fbdf3f9b6` |
+| `observer-preflight.json` | `83d367e136a80b446af283ebe9a6fe3443776e4acc3e77815c6d06849c16e1b2` |
+| `in-place-inputs.json` | `06c7b1469d1697d136f38ae66dbcbf69d601c30f223fdc92e66f2f51080f9151` |
+| `offline-inventory-01/evidence.sha256` | `8a48d36274bef10cc8a830f80e727a25e33afd45880c01520fb0e8acd9833a4b` |
+| `offline-inventory-01/summary.json` | `1687d1739338e18c6029d9d5d47a316c47c092af3e9fec666feda45a72781899` |
+| `offline-inventory-01/cross.json` | `fbb11e7689944a10fe72ef20da73277f07204bc622d7733ab0e7bc89eec90729` |
+| `notice-replay-01/verified.json` | `687fc5a55d1b2d95128b94eb8159cb81ffdb7486f49992aa4a94527d92b490e8` |
+| `cargo-link-evidence-01/replay.sha256` | `f47b0d7260f021c6bb32a740999e9bc40a551c83940ae5e718dc1ae7237d3964` |
+| `cargo-link-evidence-01/summary.json` | `19637680ef7e291d87e6c6fdaeaaf7c124ee75946f0edf955c07616939592bf7` |
+
+### Windows installer contents at bcb582c1
+
+Two independent reads of eight archives for MSI 0.2.2395 reproduced
+the same report, including both companion ZIPs and all 24 cabinet
+members. The eleven open files in each MSI are identical to the eleven
+portable files for its architecture. They include the three executables
+and compiler records. Only LICENSE and REVISION.txt were identical across
+architectures. The MSI package and those eleven entries on each target
+remain `NOASSERTION`.
+
+The two 2,560-byte Rust guards matched their inputs, including four
+SDK libraries. Both installers schedule the guard checks before
+InstallValidate and removal of the earlier version inside the transaction.
+The MSI tables matched the expected Start menu and event components.
+The three NuGet inputs passed offline signature checks. Revocation
+status was unavailable offline. The private MSIs and PE files are unsigned.
+All 68 MSI host checks passed. Native x64 assembly, installation and
+upgrades are separate checks.
+
+At `5c0567fa` [CI](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50184030211)
+and [native feasibility](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50184021868)
+passed. Both [CodeQL jobs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50184030252)
+failed at the analysis step. The [native assessment](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50184021886)
+has no confirmed pass.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `msi-technical-01/evidence.sha256` | `68aad0fdf4c95c1f2969e60f1ef3d85ad4cce8fac9e1596b4ef469c517f7dae9` |
+| `msi-technical-01/summary.json` | `a13d095a92685ee9203f71fa844c2bfc0f4cd8f4a2c1ebbbb7e668557ff7fa30` |
+| `msi-technical-01/compare-01.json` | `3b3cf9578e003a4d7d727e8a792e8858839ade340c01dcd39434f7a4e12801dd` |
+| `cargo-link-evidence-03.json` | `6db77640c21dd82cf1515207af2f11ee342ef4a039799a18eae83df05e59d4b1` |
+| `perf-prep-01/evidence.sha256` | `97ef778dad623e011dc27f08aa454fb1cef139715a6c146ab9d6756ee1904c1e` |
+
+### Windows logout during an upload at bcb582c1
+
+The local Windows Server 2025 x64 guest restored the first independently
+encrypted disk and UEFI copy from one stopped installation. Disk checks,
+the content comparison and the independent replay of the child passed.
+The 23-case batch still needs its final baseline and disposal check.
+
+The first standard-user Explorer login started the unmodified pair.
+The synthetic peer accepted `held.png` and kept its response pending.
+The original watcher and connection were still present after the sign-out
+request. The second login of the same account saw the unchanged NTFS
+original and no mapping. Its one retry returned the same remote ID as a
+duplicate. The watcher then uploaded `late.png` once. Quit returned zero,
+both row IDs survived and the independent scan made no upload requests.
+This checks loss of the reply during logout. It does not show graceful
+exit of the first watcher. The guest removed the synthetic profile.
+The supervisor confirmed shutdown and removed the child disk and key.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-snapshot-01/session-end/inputs.json` | `d6152dc5e52f863341a8fccad4ad9428f5f1cba89e89677e0d3e000dad52ff25` |
+| `win-snapshot-01/session-end/native-com1-result.json` | `c95c6e4b8ccc2fd789c0608e7cd994f13d2e759d1dc55a34c0da2ecc86f7474f` |
+| `win-snapshot-01/session-end/installation.json` | `b6961bee341366509641900f69f13e279e5607f26fb587969937f301cba3aae1` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
