@@ -110,6 +110,8 @@ The [Cargo link comparison](#cargo-dependencies-and-x64-link-evidence-at-d0e8d92
 
 [The optional Windows compiler observation](#windows-build-observation-for-presser-and-libc-at-d0e8d92e) passed preparation. Native output verification remains open.
 
+[The second Fedora logout run](#fedora-first-scan-and-periodic-ping-at-d0e8d92e) stopped before the held upload. A separate worker control passed.
+
 [Loss of the editor during upload](#editor-disconnect-during-upload-at-bc7b7918) disqualified the earlier `bc7b7918` package.
 
 The [four packages at `bc7b7918`](#windows-hidden-editor-packages-at-bc7b7918),
@@ -22724,6 +22726,35 @@ five results. The new native trials are still required.
 | --- | --- |
 | `offline-observer-01/evidence.sha256` | `9ad6a2099891cf54a30f894461df6bc3e5635403e7fbf5bec4800b15fe868cd8` |
 | `win-other-prep-03/evidence.sha256` | `918080d38878c174315f6aa90bd49451434a4f0d528d91999d6ac7589ae8b559` |
+
+### Fedora first scan and periodic ping at d0e8d92e
+
+The second attempt completed the first logout and reached the
+held-file step in a new foreground session. The user observer did not
+report a failure. The supervisor stopped before receiving the original.
+The evidence does not establish whether the new file was present
+during the first scan. Both the saved check and the background monitor
+use the same ping route at startup.
+
+The [revised observer](../tools/rust-qa/prototype/flatpak/login-guest/README.md)
+answers both initial pings and checks a new complete permission sequence
+before holding the next periodic ping. It reads Last scan through AT-SPI
+and checks the original watcher before creating the first file. Any
+failure inside the guest helper can now report its own line number.
+
+An isolated Linux control with the packaged worker observed both startup
+pings, 16 permission probes across two saved checks and the next ping
+after 30 seconds. The ping closed before the upload response. The
+worker exited with status zero. The first restart uploaded the late
+photo and the next uploaded nothing. All 46 host tests passed. The
+third preflight checked 33 seed files. A full logout and third login
+remain open.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `login-peer-02/evidence.sha256` | `979e4f04f6c968bc1f7e1e65639e8361e1ef1060ed7792ccf7b78a2f1ce6bbf2` |
+| `login-peer-02/actual.log` | `cb3371d19bd2c8409c385baffd1187d6fe82f7890ced392548f501f50410f5c1` |
+| `login-peer-02/preflight.txt` | `a9c6078710e4623a8a416701473a81d25057239902b0dbfa0d4a91625555eeb4` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

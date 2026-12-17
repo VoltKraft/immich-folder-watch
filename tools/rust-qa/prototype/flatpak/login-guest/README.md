@@ -240,18 +240,22 @@ guest is logged out.
 candidate=d0e8d92e854256ad7416fcade700aa41049c9293
 python3 -IB -m unittest discover -s "$qa" -p 'test_*.py'
 env HOME="$PWD/$out" TMPDIR="$PWD/$out" python3 -IB "$qa/launch.py" \
-  --revision "$candidate" --attempt 2 --logout-upload
+  --revision "$candidate" --attempt 3 --logout-upload
 # Only after checking the new preflight and the host reserve
-python3 -IB "$qa/launch.py" --revision "$candidate" --attempt 2 --logout-upload --launch
+python3 -IB "$qa/launch.py" --revision "$candidate" --attempt 3 --logout-upload --launch
 ```
 
-The preflight and run directories use the suffix `-logout-upload-d0e8d92e-02`.
+The preflight and run directories use the suffix `-logout-upload-d0e8d92e-03`.
 Preserve `prepared.json`, `inputs.sha256`, `events.jsonl` and the final
 `verified.json`. Inspect the last confirmed stage if the guest stopped early.
 
 1. Enable login startup on an uploadNew profile with one existing PNG.
    Quit and sign out. Wait for a different unlocked GDM session.
-2. Require the registered editor and worker before writing held.png.
+2. Answer both initial pings and let the second session finish a full
+   saved permission check. Hold the next periodic ping from the watcher.
+   Before writing held.png, read Last scan through AT-SPI on the automatically
+   opened editor. Require one unchanged original and zero pending, failed,
+   uploaded and downloaded items. Recheck the same editor and worker.
    After the peer receives the exact original, add late.png. Check the
    original processes, database and empty mappings. Request logout through
    GNOME while the upload reply is still held. Wait for the worker's ping

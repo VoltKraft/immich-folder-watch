@@ -108,6 +108,8 @@ The [Cargo link comparison](../status.md#cargo-dependencies-and-x64-link-evidenc
 
 [The optional Windows compiler observation](../status.md#windows-build-observation-for-presser-and-libc-at-d0e8d92e) passed preparation. Native output verification remains open.
 
+[The second Fedora logout run](../status.md#fedora-first-scan-and-periodic-ping-at-d0e8d92e) stopped before the held upload. A separate worker control passed.
+
 [Loss of the editor during upload](../status.md#editor-disconnect-during-upload-at-bc7b7918) disqualified the earlier `bc7b7918` package.
 
 The [four packages at `bc7b7918`](../status.md#windows-hidden-editor-packages-at-bc7b7918),

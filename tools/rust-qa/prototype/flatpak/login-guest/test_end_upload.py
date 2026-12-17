@@ -40,7 +40,8 @@ def sample():
     owner = dict(shell=1000, editor=1023, worker=1024, portalLogin=True, entry="4"*64, database=452)
     last = dict(owner, shell=1214, editor=1322, worker=1323, firstRestart=after, secondRestart=after,
                 scan=dict(uploaded=0, failed=0, downloaded=0, pending=0))
-    data.update(access=dict(permissionProbes=list(case.permission_control()["PROBES"]), unexpectedRequests=0),
+    data.update(access=dict(permissionProbes=list(case.permission_control()["PROBES"])*3, unexpectedRequests=0),
+                initialPings=2, baseline="0 uploaded  ·  0 downloaded  ·  1 unchanged  ·  0 pending  ·  0 failed",
                 first=a, second=b, third=c, enabled=normal["enabled"], owner=owner, reopened=last,
                 originals=media, afterExit=state, posts=["held.png","late.png"], enforcing=True, loopback=True,
                 gnome="GNOME Shell 51.1", installed=normal["installed"])
@@ -102,6 +103,13 @@ class HostValidation(unittest.TestCase):
                            ("permissionProbes", ["POST /api/assets"])):
             events, report = sample()
             events[-1]["access"][key] = value
+            with self.assertRaises(ValueError):
+                case.validate(events, report)
+
+    def test_incomplete_startup_evidence_is_rejected(self):
+        for key, value in (("initialPings", 1), ("initialPings", True), ("baseline", "2 unchanged")):
+            events, report = sample()
+            events[-1][key] = value
             with self.assertRaises(ValueError):
                 case.validate(events, report)
 
@@ -185,7 +193,7 @@ class PermissionRequests(unittest.TestCase):
             def reply(self, status, value):
                 return status
 
-        peer = SimpleNamespace()
+        peer = SimpleNamespace(answer_ping=threading.Event())
         helpers = SimpleNamespace(**case.permission_control())
         with patch.dict(sys.modules, product_ime=helpers):
             end_guest.track_permissions(peer, SimpleNamespace(HeldUpload=Original, KEY="private"))
@@ -209,16 +217,59 @@ class PermissionRequests(unittest.TestCase):
         self.assertEqual(peer.probes, ["POST /api/assets"])
         self.assertEqual(peer.refusals, ["POST"])
         handler.command, handler.path = "GET", "/api/server/ping"
+        peer.answer_ping.set()
+        dispatch(b"")
+        self.assertEqual(peer.answered, ["GET /api/server/ping"])
+        peer.answer_ping.clear()
         self.assertEqual(dispatch(b""), "ping")
 
 
 class Supervisor(unittest.TestCase):
+    def test_only_a_later_ping_can_witness_stop(self):
+        helpers = SimpleNamespace(**case.permission_control())
+        peer = SimpleNamespace(probes=list(helpers.PROBES), answered=[], refusals=[],
+                               answer_ping=threading.Event(), ping_closed=threading.Event())
+        peer.answer_ping.set()
+
+        def during_startup(ready, limit):
+            self.assertTrue(peer.answer_ping.is_set())
+            peer.answered.extend(["ping", "ping"])
+            self.assertFalse(ready())
+            peer.probes.extend(helpers.PROBES)
+            self.assertTrue(ready())
+
+        def next_ping(limit):
+            self.assertFalse(peer.answer_ping.is_set())
+            return True
+
+        boot = SimpleNamespace(wait=during_startup)
+        peer.ping_started = SimpleNamespace(is_set=lambda: False, wait=next_ping)
+        with patch.dict(sys.modules, product_ime=helpers):
+            self.assertEqual(end_guest.hold_periodic_ping(boot, peer, len(helpers.PROBES)), 2)
+
+    def test_ready_summary_and_editor_owner_must_match(self):
+        texts = []
+        app = SimpleNamespace(trial=object(), BUILD={"revision":"test"}, PROFILE="profile",
+                              activation=SimpleNamespace(visible=lambda *_: "testbus"))
+        def control(text, roles, application):
+            self.assertEqual((roles, application), (("label",), "testbus"))
+            texts.append(text)
+            return SimpleNamespace(app=SimpleNamespace(bus_name=application), get_name=lambda: text)
+
+        login = SimpleNamespace(control=control, images=lambda *_: "original")
+        with patch.object(end_guest, "accessibility"):
+            result = end_guest.initial_scan(app, login, "original")
+            self.assertEqual(texts, ["Last scan", sample()[0][-1]["baseline"]])
+            self.assertEqual(result, texts[1])
+            with self.assertRaises(AssertionError):
+                end_guest.initial_scan(app, login, "changed")
+
     def test_guest_cycle_matches_host_validator_without_starting_a_session(self):
         events, report = sample()
         initial = events[-1]
         emitted = events[:6]
         owner = initial["owner"]
-        peer = SimpleNamespace(server_port=20000, posts=[], closure="EOF", **{
+        peer = SimpleNamespace(server_port=20000, posts=[], probes=[], answered=[], closure="EOF", **{
             k:threading.Event() for k in ("received","release","ping_started","ping_closed","answer_ping")})
 
         def marker(stage, **data):
@@ -242,7 +293,7 @@ class Supervisor(unittest.TestCase):
                 peer.ping_started.set()
                 peer.posts.append("held.png")
                 peer.received.set()
-                return owner
+                return dict(owner, baseline=initial["baseline"])
             if name == "late-file":
                 self.assertTrue(peer.received.is_set())
                 self.assertFalse(peer.release.is_set())
@@ -260,7 +311,14 @@ class Supervisor(unittest.TestCase):
         fixture = SimpleNamespace(FIRST="held.png", LATE="late.png", serving=lambda:nullcontext(peer))
         def departed(boot, session, _owner):
             marker("signed-out", session=session["Id"])
-        with patch.object(end_guest, "track_permissions"), patch.object(end_guest, "access_report", return_value=initial["access"]), \
+        def periodic(_boot, peer, prior):
+            self.assertTrue(peer.answer_ping.is_set())
+            peer.answer_ping.clear()
+            peer.ping_started.set()
+            return 2
+
+        with patch.object(end_guest, "hold_periodic_ping", periodic), \
+                patch.object(end_guest, "track_permissions"), patch.object(end_guest, "access_report", return_value=initial["access"]), \
                 patch.dict(sys.modules, editor_disconnect=fixture), patch.object(end_guest,"departed",departed), \
                 patch.object(Path,"exists", return_value=True), patch.object(Path,"read_text", return_value="1"), \
                 patch.object(Path,"iterdir",return_value=[Path("lo")]):

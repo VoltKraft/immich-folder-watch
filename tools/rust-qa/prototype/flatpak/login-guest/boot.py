@@ -300,7 +300,7 @@ if __name__ == "__main__":
         main()
     except Exception as error:
         frame = error.__traceback__
-        while frame.tb_next and frame.tb_next.tb_frame.f_code.co_filename == __file__:
+        while frame.tb_next and frame.tb_next.tb_frame.f_code.co_filename in (__file__, str(SEED/"end_guest.py")):
             frame = frame.tb_next
         marker("failed", error=type(error).__name__, line=frame.tb_lineno, diagnostics=diagnostics())
         sys.exit(1)

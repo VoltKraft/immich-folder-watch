@@ -30,6 +30,23 @@ def snapshot(profile, folder, fixture):
                 database=(profile/"active/sync-state.db").stat().st_ino)
 
 
+def accessibility(trial):
+    trial.command(["gdbus", "call", "--session", "--dest", "org.a11y.Bus", "--object-path", "/org/a11y/bus",
+                   "--method", "org.freedesktop.DBus.Properties.Set", "org.a11y.Status", "IsEnabled", "<true>"])
+
+
+def initial_scan(app, login, owner):
+    """Observe the automatic launch without sending an activation or scan command."""
+    accessibility(app.trial)
+    application = app.activation.visible(login, app.BUILD["revision"])
+    summary = "0 uploaded  ·  0 downloaded  ·  1 unchanged  ·  0 pending  ·  0 failed"
+    for text in ("Last scan", summary):
+        node = login.control(text, ("label",), application=application)
+        assert node.app.bus_name == application and node.get_name() == text
+    assert login.images(app.PROFILE, app.BUILD, set(), None) == owner
+    return summary
+
+
 def observe(name, value, app):
     import editor_disconnect as fixture
     profile, folder, trial = app.PROFILE, app.PHOTO.parent, app.trial
@@ -41,8 +58,7 @@ def observe(name, value, app):
     if name == "enable":
         assert not profile.exists() and not login.ENTRY.exists() and not trial.bus_names()
         trial.command(["gsettings", "set", "org.gnome.desktop.interface", "toolkit-accessibility", "true"])
-        trial.command(["gdbus", "call", "--session", "--dest", "org.a11y.Bus", "--object-path", "/org/a11y/bus",
-                       "--method", "org.freedesktop.DBus.Properties.Set", "org.a11y.Status", "IsEnabled", "<true>"])
+        accessibility(trial)
         folder.mkdir(parents=True)
         (folder/fixture.EXISTING).write_bytes(fixture.FILES[fixture.EXISTING])
         port = int(value)
@@ -64,6 +80,8 @@ def observe(name, value, app):
     assert b"--portal-login" in (Path("/proc")/str(owner["editor"])/"cmdline").read_bytes().split(b"\0")
     result = dict(shell=shell, editor=owner["editor"], worker=owner["worker"], entry=trial.sha(login.ENTRY),
                   database=owner["databaseInode"], portalLogin=True)
+    if name == "held-file":
+        result["baseline"] = initial_scan(app, login, owner)
     if name != "verify":
         assert not login.rows(profile)
         filename = fixture.FIRST if name == "held-file" else fixture.LATE
@@ -100,6 +118,10 @@ def track_permissions(peer, fixture):
                 return self.refuse()
             route = f"{self.command} {self.path}"
             if route == "GET /api/server/ping" and not body:
+                if peer.answer_ping.is_set():
+                    self.reply(200, {"res": "pong"})
+                    peer.answered.append(route)
+                    return
                 return super().do_GET()
             if route in READS and not body:
                 return self.reply(200, json.loads(READS[route]))
@@ -125,7 +147,7 @@ def track_permissions(peer, fixture):
 
         do_GET = do_POST = do_DELETE = do_PUT = do_PATCH = dispatch
 
-    peer.probes, peer.refusals = [], []
+    peer.probes, peer.refusals, peer.answered = [], [], []
     peer.RequestHandlerClass = Receiver
 
 
@@ -134,6 +156,18 @@ def access_report(peer):
     report = dict(permissionProbes=peer.probes.copy(), unexpectedRequests=len(peer.refusals))
     verify_peer(report)
     return report
+
+
+def hold_periodic_ping(boot, peer, prior):
+    """Let the saved check and first monitor ping finish before observing Stop."""
+    from product_ime import PROBES
+    assert peer.answer_ping.is_set()
+    boot.wait(lambda: len(peer.answered) >= 2 and len(peer.probes) >= prior + len(PROBES), 60)
+    access_report(peer)
+    assert not peer.ping_started.is_set() and not peer.ping_closed.is_set()
+    peer.answer_ping.clear()
+    assert peer.ping_started.wait(45) and not peer.ping_closed.is_set()
+    return len(peer.answered)
 
 
 def departed(boot, session, owner):
@@ -170,12 +204,13 @@ def run(boot, first, shell, install):
         departed(boot, first, enabled)
         assert not peer.posts
         access_report(peer)
-        peer.ping_started.clear()
-        peer.ping_closed.clear()
-        peer.answer_ping.clear()
+        prior = len(peer.probes)
+        peer.answered.clear()
         second = boot.next_graphical(first["Id"])
         boot.marker("second-session", session=second["Id"])
+        answered = hold_periodic_ping(boot, peer, prior)
         owner = boot.user("held-file", session=second)
+        baseline = owner.pop("baseline")
         assert peer.received.wait(30)
         late = boot.user("late-file", session=second)
         files = late.pop("originals")
@@ -190,6 +225,7 @@ def run(boot, first, shell, install):
         restarted = boot.user("verify", session=third)
         assert peer.posts == [fixture.FIRST, fixture.LATE]
         outcome = dict(first=first, second=second, third=third, gnome=shell, installed=install, enabled=enabled,
+                       initialPings=answered, baseline=baseline,
                        owner=owner, originals=files, afterExit=state, reopened=restarted, posts=peer.posts.copy(), access=access_report(peer))
     assert (Path("/sys/fs/selinux/enforce").read_text().strip() == "1"
             and [p.name for p in Path("/sys/class/net").iterdir()] == ["lo"])

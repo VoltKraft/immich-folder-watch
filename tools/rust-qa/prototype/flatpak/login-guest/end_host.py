@@ -68,7 +68,12 @@ def validate(events, report):
     ordered = [e for e in events if e["stage"] != "greeter"]
     require(tuple(e["stage"] for e in ordered) == STAGES, "Incomplete session-end trial")
     data = ordered[-1]
-    permission_control()["verify_peer"](data["access"])
+    control = permission_control()
+    control["verify_peer"](data["access"])
+    require(len(data["access"]["permissionProbes"]) >= 2 * len(control["PROBES"])
+            and type(data["initialPings"]) is int and data["initialPings"] >= 2
+            and data["baseline"] == "0 uploaded  ·  0 downloaded  ·  1 unchanged  ·  0 pending  ·  0 failed",
+            "The original inventory or initial connection checks were incomplete")
     require(data["enforcing"] is True and data["loopback"] is True and data["gnome"].startswith("GNOME Shell 51.")
             and data["installed"] == dict(commit=pin["commit"], images=pin["images"]), "Guest or Flatpak mismatch")
     sessions = [data[k] for k in ("first", "second", "third")]

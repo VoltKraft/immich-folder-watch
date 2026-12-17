@@ -120,7 +120,7 @@ def main():
     except Exception as error:
         # Keep worker settings and HTTP contents off both channels.
         frame = error.__traceback__
-        while frame.tb_next and frame.tb_next.tb_frame.f_code.co_filename == __file__:
+        while frame.tb_next and frame.tb_next.tb_frame.f_code.co_filename in (__file__, str(SEED/"end_guest.py")):
             frame = frame.tb_next
         details = dict(line=frame.tb_lineno)
         if isinstance(error, bundle_install.InstallFailure):
