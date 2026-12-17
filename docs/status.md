@@ -52,6 +52,11 @@ passed. The first SMB guest failed before the Rust tests.
 passed, including a competing session and a private Immich upload.
 [Installed service migration and 33 Windows filesystem checks](#windows-service-successor-and-smb-at-bc7b7918)
 passed, including installer rollback and encrypted loopback SMB.
+[Windows graphics recovery](#windows-device-recovery-at-bc7b7918)
+passed with an ordinary control and four separate diagnostic cases.
+[Portable update, three folder modes and second Windows login](#portable-windows-update-and-second-login-at-bc7b7918)
+passed, including the first subsequent upload.
+RI-AC08 passed the installation and return review on both x64 platforms.
 Both x64 reviews, CodeQL and license conclusions remain open.
 
 The [four packages at `586c6c36`](#windows-retained-activation-packages-at-586c6c36)
@@ -20945,6 +20950,86 @@ the compiler receipt. This comparison covers the diagnostic build only.
 | `win-smb-02/verified.json` | `319b3f1496d59dba347b58a49fcacb94d6c1329a02db3d3369d8db2b9e7a0ede` |
 | `win-smb-02/native-com1-result.json` | `f0e4e1d58de97b30864afaed32f087d0327a7e58021dad84d3b20c16135875f4` |
 | `device-preflight-01/verified.json` | `ded3fc55c31160d25578a6777cf25785f41258c8469a1e2334bccbb880369b31` |
+
+### Windows device recovery at bc7b7918
+
+A 3,072 MiB Windows Server 2025 x64 guest ran the
+[five graphics cases](../tools/rust-qa/windows-device-recovery/README.md)
+on the standard account's offline console. The unchanged portable editor
+kept its original window across two URL edits and emitted no QA trace.
+The four diagnostic sessions used the separate compiler output at
+`0cc5ec4d` with the original worker. Requesting a texture dimension
+above the WARP limit led to one CPU retry and a working editor.
+Refusing both attempts resulted in the expected exit code 1.
+
+Removing the diagnostic editor's own visible or hidden Direct3D device
+returned `0x887A0005` and produced the wgpu `Unknown` callback in both
+runs. Each new window appeared in the original process. The hidden one
+waited for the second launch. Both recovered the focused draft and
+accepted another edit. The measured field changed by 506 and 479 pixels
+respectively. All four interactive sessions discarded their draft,
+exited zero and kept the original settings bytes and NTFS identity.
+The diagnostic requested a query heap after removal. This tests recovery
+after a reported device loss. Detection time during a passive hardware
+failure remains unmeasured.
+
+The guest removed all five profiles. Shutdown and disposal of the
+scratch directory, disk and key passed. The host removed the temporary
+ZIP and the 30,897,664-byte diagnostic image after replay. The separate
+`extra/windows-device-recovery-0cc5ec4d/compiler.json` receipt has SHA-256
+`26acdd3da7fb4739ffb49c422938b4f2c56764f21f7c5980e5612f19c4da09fc`.
+[CI at c929b4d4](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50048288405)
+passed and [CodeQL](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50048288401)
+failed.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-device-01/verified.json` | `bb49c856dac81c4f7c1cf3051b96ac349b22ef472dbcf8bfc2bb9d5a9bc936dc` |
+| `win-device-01/native-com1-result.json` | `809a662c2f4e4c031e94a066d9b12684e958cabb6ce93b3f7484d5e6cea4d4de` |
+| `win-device-01/installation.json` | `e00e2c91699452b12a56c159c8af8ce246a1e304e9759665a5a48228b6d4b61e` |
+| `win-device-01/inputs.json` | `a9e0d845dc2df00327bcddfa16e74cbee56c24fc725b37f5d6a2e88af3ea87f8` |
+
+### Portable Windows update and second login at bc7b7918
+
+The [portable update](../tools/rust-qa/windows-local/desktop-connection/README.md#updating-the-portable-directory-with-login-startup-enabled)
+from `170eb55a` ran on a fresh encrypted Windows x64 guest with
+3,072 MiB and no network adapter. A private serial peer served Immich
+3.4.2. The standard desktop used upload all, upload new and bidirectional
+sync in the same profile. The six guest observations matched the server.
+
+The independent Windows review matched the original COM1 report,
+sign-in record and private peer. It also checked the two MSI upgrades,
+both service migrations, the RDP handover, 15 snapshot restores and the
+second WPF checkpoint return. The [installation criterion](rust/acceptance.md#overall-acceptance)
+passed on both x64 platforms. Returning to the earlier compatible desktop
+preserved the remote changes. A local restore cannot reverse them.
+
+| Phase | Uploads | Downloads |
+| --- | ---: | ---: |
+| Initial, stopped and paused | 1 | 1 |
+| Resumed | 2 | 2 |
+| Live arrival and ordinary restart | 3 | 2 |
+| New arrival after second login | 4 | 2 |
+
+A second interactive sign-in started the relocated editor from Explorer
+with the selected profile. All five existing IDs and the account clock
+survived. The server received `all-after-login.png` once. The host
+replayed the login evidence against the server's receipt. Job Notebook,
+startup aliases, connection details, logging, both languages, permissions
+and tray restart passed. The tray report recorded two watcher starts
+and two stops. Windows shut down normally. The temporary disk, key and
+scratch directory were removed. The private project retained no Docker
+containers, networks or volumes.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-three-01/verified.json` | `1e7ca4df8627b94051c8f299a8c5886a07ff134f764c1c6c51b02859d00670c7` |
+| `win-three-01/installation.json` | `967f91455540bc7a73e2e34c40ec61b37afc05b7d813d7dd514ec8c55a208da9` |
+| `win-three-01/native-com1-result.json` | `3324f2303f1597b29dc6b8fab15a790e0c2cecc930d5ee1b1535a1179871697b` |
+| `win-three-01/portable-signin.json` | `3324f2303f1597b29dc6b8fab15a790e0c2cecc930d5ee1b1535a1179871697b` |
+| `win-three-01/immich/attempt-1/server.json` | `a96d9ad732986c4f437bb58dfe52d68c2d82b29ce4a1ebeda8c995aff3b5ae1d` |
+| `win-three-01/immich/attempt-1/login-server.json` | `16acac33892b77906af1344c6d9a789c3233f8790e731287747bf421fe7a3ca2` |
+| `win-three-01/immich/attempt-1/cleanup.json` | `1e92aa3379485fa0a1a4e2fcae0e5b5ed3ee94cb52d8d834305b7d6b65e1fdb3` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
