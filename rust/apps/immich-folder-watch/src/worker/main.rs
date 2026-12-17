@@ -166,6 +166,12 @@ fn emit(value: Value) -> Result<()> {
     Ok(())
 }
 
+fn lost_watch_reader(error: &(dyn Error + 'static)) -> bool {
+    error
+        .downcast_ref::<io::Error>()
+        .is_some_and(|e| e.kind() == io::ErrorKind::BrokenPipe)
+}
+
 fn now() -> Result<UtcTicks> {
     let elapsed = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH)?;
     Ok(UtcTicks::from_unix_time(
@@ -284,7 +290,12 @@ fn record(
         })
         .is_err()
     {
-        eprintln!("The private activity log could not be updated.");
+        // A disappearing editor can also take the diagnostic pipe with it.
+        // Reporting a log failure must never interrupt the transfer drain.
+        let _ = writeln!(
+            io::stderr().lock(),
+            "The private activity log could not be updated."
+        );
     }
 }
 
@@ -550,6 +561,7 @@ async fn command(profile: &Profile, verb: &str, options: Options) -> Result<()> 
             .await;
         }
     };
+    let mut report_error = None;
     let scans = async {
         let _end_realtime = end_realtime;
         let _end_status = end_status;
@@ -680,7 +692,18 @@ async fn command(profile: &Profile, verb: &str, options: Options) -> Result<()> 
                     summary["nativeWatchRegistrations"] = watches.registrations().into();
                     summary["nativeWatchWarnings"] = watches.warnings().collect::<Vec<_>>().into();
                 }
-                emit(summary)?;
+                if let Err(error) = emit(summary) {
+                    if verb != "watch" {
+                        return Err(error);
+                    }
+                    // The editor can close both pipes while an upload finishes.
+                    // Take the same final inventory as stdin EOF, or a late
+                    // uploadNew arrival becomes baseline on the next launch.
+                    if !lost_watch_reader(error.as_ref()) {
+                        report_error = Some(error);
+                    }
+                    break;
+                }
             }
             if done {
                 one_shot_failure = report.failed != 0 || report.pending != 0;
@@ -769,7 +792,7 @@ async fn command(profile: &Profile, verb: &str, options: Options) -> Result<()> 
     if verb == "watch" {
         record(profile, settings, activity::Event::WatchStopped);
     }
-    if result.is_err() {
+    if result.is_err() || report_error.is_some() {
         record(profile, settings, activity::Event::OperationFailed);
     }
     let one_shot_failure = result?;
@@ -782,6 +805,9 @@ async fn command(profile: &Profile, verb: &str, options: Options) -> Result<()> 
     let mut drained = session.quiesce()?;
     if drained.failed_writes() != 0 {
         return Err("storage worker reported unsuccessful writes".into());
+    }
+    if let Some(error) = report_error {
+        return Err(error);
     }
     if one_shot_failure {
         return Err("scan ended with pending or failed files".into());
@@ -821,7 +847,7 @@ async fn command(profile: &Profile, verb: &str, options: Options) -> Result<()> 
 #[tokio::main(flavor = "current_thread")]
 async fn main() {
     if let Err(e) = run().await {
-        eprintln!("{}", json!({"error":e.to_string()}));
+        let _ = writeln!(io::stderr().lock(), "{}", json!({"error":e.to_string()}));
         std::process::exit(1);
     }
 }
@@ -1077,6 +1103,23 @@ mod tests {
 
     fn args(values: &[&str]) -> impl Iterator<Item = OsString> {
         values.iter().map(OsString::from)
+    }
+
+    #[test]
+    fn only_a_broken_watch_pipe_is_an_ordinary_disconnect() {
+        #[cfg(windows)]
+        for code in [109, 232] {
+            assert!(lost_watch_reader(&io::Error::from_raw_os_error(code)));
+        }
+        assert!(lost_watch_reader(&io::Error::from(
+            io::ErrorKind::BrokenPipe
+        )));
+        assert!(!lost_watch_reader(&io::Error::from(
+            io::ErrorKind::WriteZero
+        )));
+        assert!(!lost_watch_reader(&io::Error::from(
+            io::ErrorKind::StorageFull
+        )));
     }
 
     #[test]

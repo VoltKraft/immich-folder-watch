@@ -2,6 +2,8 @@
 
 ## Local candidate verification from 2026-12-13 through 2026-12-17
 
+[Loss of the editor during upload](#editor-disconnect-during-upload-at-bc7b7918) disqualified this package. The local worker fix passed all four cases three times.
+
 The [four packages at `bc7b7918`](#windows-hidden-editor-packages-at-bc7b7918),
 [758 Linux tests](#isolated-rust-tests-at-bc7b7918)
 and [package observer checks](#package-observer-checks-for-bc7b7918) passed.
@@ -21078,6 +21080,57 @@ Keep object attribution and RI-AC09 license conclusions open.
 | --- | --- |
 | `coff-provenance-01/verified.json` | `2a7b2a606ba362ed25dba1631576510d5e53ce23ca7a5443a24e46810cffad79` |
 | `coff-provenance-01/tests.log` | `c168050a0097d86747e1ec07fd4184a69382810addbd40c15cbe7bd3697d5488` |
+
+### Editor disconnect during upload at bc7b7918
+
+**Release blocker for `bc7b7918`.** The [four-way test](../tools/rust-qa/prototype/editor-disconnect.md)
+held an accepted upload while a second synthetic PNG arrived in an
+`uploadNew` directory. The Linux x64 package saved the first mapping.
+With the command pipe closed and the report pipe still open, it uploaded
+the second PNG on restart. Closing both pipes made the summary write fail
+before the final inventory. The worker returned 1 and missed the second
+PNG on two subsequent starts. With an unavailable activity directory
+and all three pipes closed, the diagnostic write also failed, with
+exit 101 and the same missed upload. Both controls passed. All original
+files remained intact. The first rehearsal stopped at a pending inventory.
+The comparison now waits for a complete inventory.
+
+The worker now handles a disconnected watch reader through the same
+final inventory and durable shutdown as command EOF. Other report errors
+are returned after storage drains. An unavailable diagnostic stream
+cannot abort a log write warning. One-shot output and explicit checkpoint
+receipt failures still propagate. This change protects new arrivals
+during shutdown. It cannot identify photos already skipped by an older
+worker. Check affected folders before relying on an existing baseline.
+
+The development worker built from `652c7738` plus the Rust diff with
+SHA-256 `cfbb16cdaf88119302e068e375c8b64fdc1cf20f340121de7716c619f6a9b592`.
+All 12 isolated trials returned zero and uploaded the second PNG exactly
+once across two restarts. Stop with a pending ping, the final inventory
+with 17 sources and the unavailable source control passed. Formatting,
+workspace Clippy with warnings denied, 222 application tests and the
+four separate TLS tests passed. The first workflow test run could not
+start its private GnuPG agent in the sandbox. On repeat, 220 passed and
+five .NET SDK cases were skipped. Temporary builds and profiles were
+removed. Rebuild all four packages and repeat both native x64 checks
+with the same corrected revision. Actual session termination remains
+separate from closing the editor pipes.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `disconnect-03/result.json` | `dda4838d4f814c76d0d9892c71abb3bb1e2f86150987cc9cc769d8bbe82aef49` |
+| `disconnect-03/inputs.sha256` | `0e1f07569bce3221988041ad66804e9bb6b520881116e4051d1d4ac786670690` |
+| `disconnect-dev-03/inputs.sha256` | `0b85e60c4ccaa67047892f4d13787565256fc4e4c1933d98a1ebf1d7881f1b25` |
+| `disconnect-dev-03/worker.sha256` | `d154b1ffafff069edb77b55f88f7de248ea8d93e0998bd46bf302cd08998f177` |
+| `disconnect-dev-03/disconnect-1.json` | `4d1100b79c80c85de6a1f1bb9f1631c724a88709ac71ee585911143b39b85328` |
+| `disconnect-dev-03/disconnect-2.json` | `ab729f838b1d8bad6842d29b35f0b2bf8bd3f1e914b4c4543e84be1d9423b86c` |
+| `disconnect-dev-03/disconnect-3.json` | `e9e12bf7a34359752973b296d555fbf84904dbc94d1e5f08738ef55d328e1473` |
+| `disconnect-dev-03/stop.json` | `d4f7d83d6215c30e975fd503efd1ddb171def1a9c701445e3f65290297d83d44` |
+| `disconnect-dev-03/final-inventory.json` | `71b4b0ce4a4d0cf8b2dc52dd114dcecca4d6104b0d19a90c0ef4dc2526948b04` |
+| `disconnect-dev-03/worker.log` | `d498c2eda267dd9cd60b9c2bda73f436a8875851569ab979aeea77c34f64112e` |
+| `disconnect-dev-03/trusted.json` | `5ad77652ba8da55b509c124c61263f2882b567c5df92575464681aaab95ca379` |
+| `disconnect-dev-03/refused.json` | `31633e21a75cf970a91f2b608f4ad0812e9a3f886b8f28310487c65284bf3651` |
+| `disconnect-workflow-02/suite.log` | `2009f6e3b2f4e030e796523b323f845a0c85f608d5b9e302a9d922cab0a06f3c` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

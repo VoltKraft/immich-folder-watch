@@ -1,4 +1,5 @@
 name: Build private Rust MSI candidates
+run-name: Private Rust MSI candidates at ${{ github.sha }}
 
 on:
   push:

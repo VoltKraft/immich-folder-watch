@@ -1,5 +1,7 @@
 # Private x64 candidate checks
 
+[Loss of the editor during upload](../status.md#editor-disconnect-during-upload-at-bc7b7918) disqualified this package. The local worker fix passed all four cases three times.
+
 The [four packages at `bc7b7918`](../status.md#windows-hidden-editor-packages-at-bc7b7918),
 [758 Linux tests](../status.md#isolated-rust-tests-at-bc7b7918)
 and [package observer checks](../status.md#package-observer-checks-for-bc7b7918) passed.

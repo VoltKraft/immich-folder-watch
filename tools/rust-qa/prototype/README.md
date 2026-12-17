@@ -1653,6 +1653,12 @@ ID, the watcher exits normally. Reopen the profile and check the same
 mapping, account clock and one unchanged original. On `8a37872` use
 `--previous` to observe the old worker accepting a ping response after Stop.
 
+Run the [editor disconnect comparison](editor-disconnect.md) on both x64
+packages. Let a second photo arrive during the upload. Check a normal
+command-pipe closure, loss of the return pipe and loss of all three
+pipes while the activity directory is unavailable. The new photo must
+upload exactly once on the next launch.
+
 Run `connection_deadline.py WORKER --output connection-deadline.json` on
 each native x64 worker to exercise the actual 120-second header timeout
 on the first ping and on the final fallback, plus a connection closed

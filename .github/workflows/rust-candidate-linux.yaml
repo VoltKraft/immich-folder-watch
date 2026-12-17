@@ -1,4 +1,5 @@
 name: Private Rust Flatpak candidates
+run-name: Private Rust Flatpak candidates at ${{ github.sha }}
 
 on:
   push:
@@ -149,6 +150,13 @@ jobs:
           tar -xzf "$OUT/portable/immich-folder-watch-$PLATFORM.tar.gz" -C "$trial"
           dir="$trial/immich-folder-watch-$PLATFORM"
           (cd "$dir" && sha256sum --check SHA256SUMS && grep -Fx "$GITHUB_SHA" REVISION.txt)
+          bwrap --unshare-all --clearenv --die-with-parent --new-session \
+            --ro-bind /usr /usr --ro-bind /etc /etc --proc /proc --dev /dev --tmpfs /tmp \
+            --symlink usr/bin /bin --symlink usr/lib /lib --symlink usr/lib64 /lib64 \
+            --setenv PATH /usr/bin --setenv LANG C.UTF-8 --setenv HOME /tmp --chdir /tmp \
+            --ro-bind "$dir" /package --ro-bind tools/rust-qa/prototype /qa \
+            /usr/bin/python3 -B /qa/editor_disconnect.py /package/immich-folder-watch-worker \
+            > "$OUT/editor-disconnect.json"
           qa=tools/rust-qa/prototype/shipping-handover
           cc -shared -fPIC -Wall -Wextra -Werror -o "$trial/import-flush.so" "$qa/import_flush.c"
           bwrap --unshare-all --clearenv --die-with-parent --new-session \
@@ -237,6 +245,7 @@ jobs:
           path: |
             artifacts/rust/candidate/immich.json
             artifacts/rust/candidate/accepted_upload.json
+            artifacts/rust/candidate/editor-disconnect.json
             artifacts/rust/candidate/profile_media.json
             artifacts/rust/candidate/profile_albums.json
             artifacts/rust/candidate/successor-flush.json

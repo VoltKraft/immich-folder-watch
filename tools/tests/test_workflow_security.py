@@ -403,6 +403,12 @@ class WorkflowSecurityPolicyTests(unittest.TestCase):
         self.assertLess(build.index("--flush-probe /probe.so"), build.index("hosted-linux-namespace.sh cleanup"))
         self.assertIn("if: always() && matrix.arch == 'x86_64'\n        run: bash tools/rust-qa/hosted-linux-namespace.sh cleanup", build)
         self.assertIn("sha256sum --check SHA256SUMS", trial)
+        disconnect = trial.split("/qa/editor_disconnect.py /package/immich-folder-watch-worker", 1)
+        self.assertEqual(len(disconnect), 2)
+        self.assertIn('bwrap --unshare-all --clearenv --die-with-parent --new-session', disconnect[0])
+        self.assertIn('--ro-bind "$dir" /package --ro-bind tools/rust-qa/prototype /qa', disconnect[0])
+        self.assertIn('> "$OUT/editor-disconnect.json"', disconnect[1])
+        self.assertIn('artifacts/rust/candidate/editor-disconnect.json', disconnect[1])
         self.assertIn('immich_server.py "$dir/immich-folder-watch-worker"', trial)
 
     def test_gnome_trials_use_only_same_run_x64_packages_and_retain_only_results(self):
