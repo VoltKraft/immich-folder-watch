@@ -230,7 +230,7 @@ def verify(package, receipt, output, trials, *, ram=3072, video=None, controls=C
         if inputs['trial'] in OFFLINE:
             require('peer' not in child, 'Unexpected server on an offline desktop.')
             previous = control(inputs, controls, pin)
-            extra_inventory(inputs, child, pin, hashes, ntfs_inputs)
+            extra_inventory(inputs, child, pin, hashes, ntfs_inputs, controls)
             return dict(controlRevision=previous)
         inventory(folder, inputs, hashes, video)
         observed = evidence(folder, inputs, child)

@@ -95,6 +95,93 @@ class ReplayTests(unittest.TestCase):
             self.verify()
         path.write_bytes(original)
 
+    def test_notebook_replays_native_job_and_independent_build(self):
+        batch = replay.batch
+        pair = batch.candidate_pair
+        revision = self.pin['revision']
+        entries = replay.read(self.receipt)['entries']
+        images = {k: v for k, v in entries.items() if k.endswith('.exe')}
+        self.enterContext(patch.object(pair, 'REVISION', revision))
+        self.enterContext(patch.dict(pair.PACKAGES, {revision: (self.pin['packageSha256'], images)}))
+        trial = batch.CONSUMER
+        folder = batch.options(trial, self.root)['consumer_build']
+        folder.mkdir(parents=True)
+        executable = folder/'job-notebook.exe'
+        executable.write_bytes(b'private notebook')
+        notebook = replay.digest(executable)
+        compiler = folder/'compiler.json'
+        write(compiler, dict(revision=revision, target='x86_64-pc-windows-msvc',
+                             executableSha256=notebook, dependencies={'root': 'job-notebook'}))
+        self.enterContext(patch.object(batch, 'NOTEBOOK', notebook))
+        self.enterContext(patch.object(batch, 'NOTEBOOK_COMPILER', replay.digest(compiler)))
+        batch.consumer_build(self.root, self.pin, entries)
+        out = self.child.rename(self.out/trial)
+        (out/'consumer-compiler.json').write_bytes(compiler.read_bytes())
+        base = replay.read(self.out/'inputs.json')
+        for script in ('provision.ps1', 'session.ps1', 'clear-logon.ps1'):
+            base['files'][script] = replay.digest(install.HERE/script)
+        base['files']['finish.ps1'] = replay.digest(install.CORE/'finish.ps1')
+        write(self.out/'inputs.json', base)
+        write(self.out/'installation.json', dict(replay.read(self.out/'installation.json'), trials=[trial], passed=[trial]))
+        inputs = dict(replay.read(out/'inputs.json'), trial=trial, consumerSha256=notebook)
+        scripts = self.root/'job'
+        scripts.mkdir()
+        inputs['files'].update(install.observer_files(scripts, trial, None))
+        inputs['files']['app/job-notebook.exe'] = notebook
+        manifest = json.dumps(install.manifest(inputs, inputs['files']), indent=2)+'\n'
+        inputs['manifestSha256'] = hashlib.sha256(manifest.encode()).hexdigest()
+        write(out/'inputs.json', inputs)
+        ready = replay.read(out/'desktop-ready.json')
+        ready['desktop']['sid'] = 'S-1-5-21-1-2-3-1000'
+        write(out/'desktop-ready.json', ready)
+        menu = 'owner=17, 1/Open 2/Quit '
+        ui = dict(productWindow=10, activatedBy=20, productPid=13, firstPid=17, secondPid=19,
+                  openOwner=17, quitOwner=17, openLabel='Open', quitLabel='Quit', openMenu=menu, quitMenu=menu,
+                  explorerPid=12, hiddenDuringWork=True, hiddenAtCompletion=True, restoredCheck='On',
+                  secondStartedHidden=True, secondaryExit=0, productExit=0, firstExit=0, secondExit=0)
+        state = {'config.yaml': 'a', 'sync-state.db': 'b'}
+        activity = ['Application started', 'Settings saved: long batches', 'Job started: long batches', 'Window hidden',
+                    'Job completed: long batches (40 batches, sum of squares 22140)', 'Window opened',
+                    'Application stopped', 'Application started', 'Window opened', 'Application stopped']
+        result = dict(sha256=images, sourceRevision=revision, packageSha256=self.pin['packageSha256'],
+                      consumerSha256=notebook, standardUser=True, architecture='AMD64', ui=ui,
+                      authenticode=dict.fromkeys([*images, 'job-notebook.exe'], 'NotSigned'),
+                      productStateBefore=state, productStateAfter=state, activity=activity,
+                      settings='long batches\n', sumOfSquares=22140,
+                      permissions=dict(exit=1, entriesAfter=[], activity=dict(exit=1, filesBefore=state, filesAfter=state),
+                                       broad=dict(rules=[dict(sid='S-1-5-32-546')]),
+                                       private=dict(user=ready['desktop']['sid'], rules=[])))
+
+        def run(**changes):
+            for name in ('native-com1-result.json', 'result.json'):
+                write(out/name, dict(result, **changes))
+            stats = dict(replay.read(out/'installation.json'), trial=trial, desktop=ready['desktop'],
+                         nativeDesktopSha256=replay.digest(out/'native-com1-result.json'))
+            write(out/'installation.json', stats)
+            return replay.verify(self.path, self.receipt, self.out, [trial], controls=self.root)
+
+        self.assertEqual(run()['passed'], [trial])
+        for change in (dict(activity=activity[:-1]), dict(activity=activity+[activity[4]]),
+                       dict(ui=dict(ui, explorerPid=99)), dict(consumerSha256='e'*64)):
+            with self.subTest(change=change), self.assertRaises((ValueError, RuntimeError, AssertionError)):
+                run(**change)
+        (out/'consumer-compiler.json').write_bytes(b'changed')
+        with self.assertRaisesRegex(ValueError, 'compiler receipt'):
+            run()
+        executable.unlink()
+        with self.assertRaisesRegex(ValueError, 'independent desktop input'):
+            batch.consumer_build(self.root, self.pin, entries)
+
+    def test_notebook_cannot_substitute_for_different_provisioning(self):
+        batch = replay.batch
+        batch.check_trials(['session-end', *batch.EXTRA_OBSERVERS, batch.CONSUMER], self.root, None)
+        for trial in ('product-ime', 'product-display', 'smb-loopback', 'three-folders'):
+            with self.subTest(trial=trial), self.assertRaises(ValueError):
+                batch.options(trial, self.root)
+        for stats in (dict(retryInputs={'1': {}}), dict(observerFailures={'1': 'failed'}), dict(peer={})):
+            with self.assertRaisesRegex(ValueError, 'offline Job Notebook'):
+                batch.consumer_activity(stats, {})
+
     def test_completed_batch(self):
         report = self.verify()
         self.assertEqual(report['passed'], [self.trial])

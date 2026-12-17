@@ -102,8 +102,9 @@ class DeviceRecovery(unittest.TestCase):
             receipt = folder/'compiler.json'
             receipt.write_text(json.dumps(dict(fixture='windows-device-recovery-v1', revision=candidate.REVISION,
                 lockSha256=trial.LOCK, registryReceiptSha256=trial.REGISTRY,
-                target='x86_64-pc-windows-msvc', observerRevision='a'*40, executableSha256=trial.digest(image),
-                qaSha256={n: trial.digest(qa/n) for n in ('build.py', 'device_qa.rs')})))
+                target='x86_64-pc-windows-msvc', observerRevision='0cc5ec4dd63d1ddb0f2d3f93075d678e0f9bd41a', executableSha256=trial.digest(image),
+                qaSha256={'build.py': '8d5f523e74f1aa5e13eda748292fedb287bff09a4b68af2ae16595ed4d20ff57',
+                          'device_qa.rs': trial.digest(qa/'device_qa.rs')})))
             job = folder/'job'
             job.mkdir()
             with mock.patch.dict(os.environ, IFW_QA_DEVICE_INPUT=name, IFW_QA_DEVICE_COMPILER_SHA256=trial.digest(receipt)):

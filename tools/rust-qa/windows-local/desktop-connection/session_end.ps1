@@ -1,0 +1,84 @@
+# Called by the checked IFWGUIJOB branch only, in the two disposable console logins.
+param([Parameter(Mandatory)][hashtable]$Ready, [Parameter(Mandatory)][IO.Ports.SerialPort]$Port)
+$ErrorActionPreference = 'Stop'
+$identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+$owner = [Security.Principal.WindowsPrincipal]::new($identity)
+$drive = [IO.DriveInfo]::new([IO.Path]::GetPathRoot($PSScriptRoot))
+if ($env:COMPUTERNAME -ine 'IFW-DESKTOP-QA' -or $identity.Name -ine 'IFW-DESKTOP-QA\ifw-ui' -or
+    $owner.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator) -or
+    $identity.User.Value -cne $Ready.sid -or $Ready.session -ne [Diagnostics.Process]::GetCurrentProcess().SessionId -or
+    $Ready.fs -cne 'NTFS' -or $Ready.label -cne 'IFWDesktop' -or -not $Ready.logonCleanup -or
+    -not $Ready.preparationMediumAbsent -or $drive.DriveType -ne 'CDRom' -or $drive.VolumeLabel -cne 'IFWGUIJOB' -or
+    $Port.PortName -cne 'COM1' -or -not $Port.IsOpen) { throw 'Expected the disposable standard console and job DVD.' }
+$job = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'manifest.json') | ConvertFrom-Json
+if ($job.mode -cne 'session-end' -or $job.sourceRevision -cne 'd0e8d92e854256ad7416fcade700aa41049c9293' -or
+    $job.packageSha256 -cne '46cf2230a718d278574aa541a8336fa477cf81d9b77522676f19ccd8e99fcd8b') {
+    throw 'Unexpected release pair or job.'
+}
+$work = 'C:\ifw-ui'
+$area = Join-Path $work 'session-end'
+$first = -not [IO.Directory]::Exists($area)
+$report = Join-Path $work 'result-1.json'
+if ([IO.File]::Exists($report) -or ((Test-Path -LiteralPath (Join-Path $work 'app')) -eq $first)) {
+    throw 'Unexpected initial or resumed console state.'
+}
+$explorer = Get-Process -Id $Ready.explorer
+$null = $explorer.Handle
+$old = @(Get-Process -Name immich-folder-watch,immich-folder-watch-worker -ErrorAction SilentlyContinue)
+if ($old.Count -ne 0 -or $explorer.SessionId -ne $Ready.session -or $explorer.ProcessName -ine 'explorer') {
+    throw 'The console already owns a product process or has no shell.'
+}
+$logon = (& whoami.exe /logonid | Out-String).Trim()
+if ($LASTEXITCODE -or $logon -notmatch 'S-1-5-5-\d+-\d+') { throw 'Missing interactive logon identity.' }
+$hash = [Security.Cryptography.SHA256]::Create()
+try { $logonId = [BitConverter]::ToString($hash.ComputeHash([Text.Encoding]::ASCII.GetBytes($Matches[0]))).Replace('-','').ToLowerInvariant() }
+finally { $hash.Dispose() }
+$login = @{sid=$Ready.sid; session=$Ready.session; explorer=$Ready.explorer; logonId=$logonId
+           explorerStarted=$explorer.StartTime.ToUniversalTime().ToFileTimeUtc(); beforeProcesses=@()}
+if ($first) {
+    $Port.WriteLine('IFW-DESKTOP ATTEMPT 1')
+    Copy-Item (Join-Path $PSScriptRoot 'app') -Destination $work -Recurse
+} elseif (-not [IO.File]::Exists((Join-Path $area 'sign-out.json'))) {
+    throw 'No open-request witness from the previous login.'
+}
+$env:Path = 'C:\ifw-runtime;' + $env:Path
+$observer = [Diagnostics.Process]::new()
+$observer.StartInfo.FileName = 'C:\ifw-runtime\python.exe'
+$observer.StartInfo.Arguments = '-X utf8 -IB "'+(Join-Path $PSScriptRoot 'session_end_guest.py')+'"'
+$observer.StartInfo.WorkingDirectory = $work
+$observer.StartInfo.UseShellExecute = $false
+$observer.StartInfo.CreateNoWindow = $true
+$observer.StartInfo.RedirectStandardInput = $true
+$observer.StartInfo.RedirectStandardOutput = $true
+$observer.StartInfo.RedirectStandardError = $true
+if (-not $observer.Start()) { throw 'Could not start the session observer.' }
+$null = $observer.Handle
+$errors = $observer.StandardError.ReadToEndAsync()
+$observer.StandardInput.WriteLine(($login | ConvertTo-Json -Compress))
+if ($first) {
+    $line = $observer.StandardOutput.ReadLineAsync()
+    if (-not $line.Wait(270000)) { throw 'No open upload within the observation period.' }
+    if ($line.Result -cnotmatch '^HELD ([0-9a-f]{64})$' -or $observer.HasExited -or $explorer.HasExited) {
+        if ($line.Result -cmatch '^FAILED [a-zA-Z0-9_]+ [a-zA-Z0-9_.,:]+$') { throw $line.Result }
+        throw 'Missing live observer or acceptance.'
+    }
+    $held = $Matches[1]
+    if ((Get-FileHash (Join-Path $area 'held.json')).Hash -ine $held) { throw 'Unexpected acceptance hash.' }
+    $Port.WriteLine('IFW-DESKTOP RELOGIN '+(@{user=$Ready.user;sid=$Ready.sid;explorer=$Ready.explorer;heldSha256=$held} | ConvertTo-Json -Compress))
+    # Do not force application closure. The peer must observe the still-open upload after this request.
+    $request = [Diagnostics.Process]::Start('C:\Windows\System32\shutdown.exe', '/l')
+    $observer.StandardInput.WriteLine($request.Id)
+    $response = $observer.StandardOutput.ReadLineAsync()
+    if (-not $response.Wait(10000) -or $response.Result -cne 'WITNESSED') { throw 'Missing sign-out witness.' }
+    if (-not $request.WaitForExit(10000) -or $request.ExitCode -ne 0) { throw 'Windows refused sign-out.' }
+    return
+}
+$lines = $observer.StandardOutput.ReadToEndAsync()
+if (-not $observer.WaitForExit(340000)) { throw 'Recovery did not complete.' }
+if ($observer.ExitCode -ne 0) {
+    if ($lines.Result.Trim() -cmatch '^FAILED [a-zA-Z0-9_]+ [a-zA-Z0-9_.,:]+$') { throw $lines.Result.Trim() }
+    throw 'Failed to recover the upload in the new login.'
+}
+$bytes = [IO.File]::ReadAllBytes($report)
+if ($bytes.Length -gt 131072 -or $explorer.HasExited) { throw 'Invalid result or second shell.' }
+$Port.WriteLine('IFW-DESKTOP RESULT '+[Convert]::ToBase64String($bytes))

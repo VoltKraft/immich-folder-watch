@@ -5,11 +5,13 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import secrets
 import shutil
 import signal
 import subprocess
 import tempfile
 
+import candidate_pair
 import encrypted_disk
 import install
 
@@ -27,18 +29,30 @@ CONTROLS = {
     'offline-connection': ('connection_control', 'connection-control'),
 }
 PRESEAL = ('build-language', 'offline-connection')
-STANDARD_OBSERVERS = ('no-tray', 'ntfs-unchanged', 'pipe-loss')
-TRIALS = ('connection-history', 'connection-details', 'tray-restart',
+DEVICE_COMPILERS = {
+    'bc7b7918849bf5d16f182fd3b583315599b774b5': '26acdd3da7fb4739ffb49c422938b4f2c56764f21f7c5980e5612f19c4da09fc',
+    'd0e8d92e854256ad7416fcade700aa41049c9293': '49a35fc05ef73e8338b7749af3a98b0deb0ea8c8a13265bf134f4b01fadbb088',
+}
+EXTRA_OBSERVERS = ('clock-notifications', 'album-names', 'device-recovery')
+STANDARD_OBSERVERS = ('no-tray', 'ntfs-unchanged', 'pipe-loss', 'session-end', *EXTRA_OBSERVERS)
+CONSUMER = 'desktop-consumer'
+NOTEBOOK = '4c8a1cd41bbfc7434230107e984a03f3cfa80bbf6ca8676e9d4cd09922e2381a'
+NOTEBOOK_COMPILER = '7fc051200f720d6e8b9243430871d70e884ca31f856b38560f4efad2325d363e'
+TRIALS = (CONSUMER, 'connection-history', 'connection-details', 'tray-restart',
           'cleanup-permissions', 'screen-reader', *STANDARD_OBSERVERS, *CONTROLS, 'build-language', ntfs.MODE)
 
 
 def options(trial, controls, ntfs_inputs=None):
+    if trial == CONSUMER:
+        return dict(consumer_build=controls/candidate_pair.REVISION/'local-1217/desktop-consumer-windows-x64')
     if trial not in TRIALS:
         raise ValueError('This observer needs separate provisioning.')
     if trial == ntfs.MODE:
         if not ntfs_inputs or len(ntfs_inputs) != 2:
             raise ValueError('The in-place trial requires --upload-new-ntfs-inputs KIT RECEIPT.')
         return dict(ntfs_inputs=ntfs_inputs)
+    if trial == 'clock-notifications':
+        return dict(clock_control=install.product_observer(trial)['control_archive'](controls))
     if trial not in CONTROLS:
         return {}
     name, pin = CONTROLS[trial]
@@ -52,6 +66,44 @@ def package_pin(package, receipt):
     if not (install.bootstrap.digest(package) == data['packageSha256'] == data['repeatSha256']):
         raise ValueError('The package differs from the repeated Windows x64 build.')
     return dict(revision=data['revision'], packageSha256=data['packageSha256'])
+
+
+def consumer_build(controls, pin, hashes):
+    candidate_pair.check_package(pin['revision'], pin['packageSha256'], hashes)
+    if not __debug__ or pin['revision'] != candidate_pair.REVISION:
+        raise ValueError('Job Notebook requires the d0e8d92e pair and enabled observer assertions.')
+    folder = options(CONSUMER, controls)['consumer_build']
+    for name, checksum in (('compiler.json', NOTEBOOK_COMPILER), ('job-notebook.exe', NOTEBOOK)):
+        path = folder/name
+        if folder.is_symlink() or path.is_symlink() or not path.is_file() or install.bootstrap.digest(path) != checksum:
+            raise ValueError('Unexpected independent desktop input: ' + name)
+    compiler = json.loads((folder/'compiler.json').read_bytes())
+    if (compiler['revision'] != pin['revision'] or compiler['target'] != 'x86_64-pc-windows-msvc'
+            or compiler['dependencies']['root'] != 'job-notebook' or compiler['executableSha256'] != NOTEBOOK):
+        raise ValueError('Different Job Notebook compiler receipt.')
+
+
+def consumer_staged(output, inputs):
+    compiler = output/'consumer-compiler.json'
+    if (compiler.is_symlink() or not compiler.is_file() or install.bootstrap.digest(compiler) != NOTEBOOK_COMPILER
+            or inputs['consumerSha256'] != NOTEBOOK or inputs['files']['app/job-notebook.exe'] != NOTEBOOK):
+        raise ValueError('Changed Job Notebook executable or compiler receipt.')
+
+
+def consumer_activity(stats, result):
+    # Recheck the recorded event order from windows_trial.py after COM1 transport.
+    if stats.get('observerFailures') or stats.get('retryInputs') or 'peer' in stats:
+        raise ValueError('Expected one offline Job Notebook trial.')
+    lines = result['activity']
+    log = iter(lines)
+    for label in ('Application started', 'Settings saved: long batches', 'Job started: long batches', 'Window hidden',
+                  'Job completed: long batches (40 batches, sum of squares 22140)', 'Window opened',
+                  'Application stopped', 'Application started', 'Window opened', 'Application stopped'):
+        if not any(line.endswith(label) for line in log):
+            raise ValueError('Missing or out-of-order Job Notebook event: ' + label)
+    if (sum('Job completed:' in line for line in lines) != 1
+            or any(sum(line.endswith(event) for line in lines) != 2 for event in ('Application started', 'Application stopped'))):
+        raise ValueError('Unexpected Job Notebook activity count.')
 
 
 def ntfs_inventory(ntfs_inputs, pin, hashes):
@@ -98,21 +150,22 @@ def preseal(root, output, inputs, *, allowed=PRESEAL):
     os.replace(root/'observer.iso', root/'job.iso')
 
 
-def prepare_base(root, iso, python):
+def prepare_base(root, iso, python, console_login=None, *, wpf=None):
     if (install.bootstrap.digest(iso) != install.bootstrap.ISO_SHA or
             install.bootstrap.digest(python) != install.bootstrap.PYTHON_SHA):
         raise ValueError('Unexpected Windows DVD or Python runtime.')
     with tempfile.TemporaryDirectory(dir=root) as folder:
         seed = Path(folder)
         install.standard_seed(seed, python)
+        extra = {} if wpf is None else dict(wpfSetup=wpf.stage(root, seed))
         files = {f.name: install.bootstrap.digest(f) for f in seed.iterdir()}
         if files['python.zip'] != install.bootstrap.PYTHON_SHA:
             raise ValueError('Unexpected staged Python runtime.')
-        install.answer(seed, False)
+        install.answer(seed, False, console_login)
         (seed / 'snapshot-before-login').touch()
         install.make_dvd(root / 'seed.iso', 'IFWGUISEED', seed)
     shutil.copyfile(install.bootstrap.FIRMWARE / 'OVMF_VARS_4M.qcow2', root / 'uefi.qcow2')
-    return dict(trial='snapshot-base', files=files, isoSha256=install.bootstrap.ISO_SHA)
+    return dict(trial='snapshot-base', files=files, isoSha256=install.bootstrap.ISO_SHA, **extra)
 
 
 @contextmanager
@@ -146,15 +199,17 @@ def prepare_offline(args, trial, root, output, base, stats):
     inputs = install.prepare(root, args.iso, args.python, args.package, args.receipt,
                              stats['storage'], trial, output, snapshot_files=base['files'],
                              **options(trial, args.controls, getattr(args, 'ntfs_inputs', None)))
+    if trial == CONSUMER:
+        consumer_staged(output, inputs)
     if trial in PRESEAL:
         preseal(root, output, inputs)
     return inputs
 
 
-def observe_copy(args, trial, snapshot, base, requested, *, prepare=prepare_offline, observe=None):
+def observe_copy(args, trial, snapshot, base, requested, *, prepare=prepare_offline, observe=None, console_login=None, guest_trial=None):
     output = args.output / trial
     output.mkdir()
-    stats = receipt(trial, args.ram)
+    stats = receipt(guest_trial or trial, args.ram)
     try:
         with scratch(stats) as root:
             inputs = prepare(args, trial, root, output, base, stats)
@@ -170,9 +225,16 @@ def observe_copy(args, trial, snapshot, base, requested, *, prepare=prepare_offl
                     raise InterruptedError(requested[0])
                 if install.bootstrap.digest(root / 'job.iso') != inputs['observerDiscSha256']:
                     raise ValueError('The observer DVD changed before launch.')
-                (observe or install.observe)(root, output, None, inputs, stats, requested, child)
+                if trial == 'session-end':
+                    if not console_login or observe is not None:
+                        raise ValueError('Session changes require the isolated offline console.')
+                    install.observe(root, output, None, inputs, stats, requested, child, console_login)
+                else:
+                    (observe or install.observe)(root, output, None, inputs, stats, requested, child)
             snapshot.check()
             install.require_combined_checks(inputs, stats)
+            if trial == CONSUMER:
+                consumer_activity(stats, json.loads((output/'native-com1-result.json').read_bytes()))
             if trial == ntfs.MODE and stats.get('ntfsComparisonAccepted') is not True:
                 raise RuntimeError(stats.get('ntfsComparisonError', 'Missing native NTFS comparison.'))
             if not stats.get('uiResultAccepted') or not stats.get('shutdownAcknowledged'):
@@ -188,6 +250,22 @@ def observe_copy(args, trial, snapshot, base, requested, *, prepare=prepare_offl
 
 def check_offline(args, trials):
     check_trials(trials, args.controls, getattr(args, 'ntfs_inputs', None))
+    if any(t in (*STANDARD_OBSERVERS, CONSUMER) for t in trials):
+        pin = package_pin(args.package, args.receipt)
+        entries = json.loads(args.receipt.read_bytes())['entries']
+        if CONSUMER in trials:
+            consumer_build(args.controls, pin, entries)
+        for trial in trials:
+            if trial not in STANDARD_OBSERVERS:
+                continue
+            observer = install.product_observer(trial)
+            observer['check_package'](pin['revision'], pin['packageSha256'], entries)
+            if trial == 'clock-notifications':
+                observer['control_worker'](options(trial, args.controls)['clock_control'])
+            if trial == 'device-recovery':
+                receipt, _, _ = observer['diagnostic'](pin['revision'])
+                if install.bootstrap.digest(receipt) != DEVICE_COMPILERS[pin['revision']]:
+                    raise ValueError('Different device recovery build.')
     if ntfs.MODE in trials:
         ntfs_inventory(args.ntfs_inputs, package_pin(args.package, args.receipt),
                        json.loads(args.receipt.read_bytes())['entries'])
@@ -203,7 +281,7 @@ def run(args, requested):
     run_batch(args, requested, observe_copy)
 
 
-def run_batch(args, requested, observe_child):
+def run_batch(args, requested, observe_child, *, wpf=None):
     """Provision one cold standard-user installation and verify it after every child."""
     args.iso = args.iso.resolve(strict=True)
     args.output = args.output.resolve()
@@ -214,7 +292,9 @@ def run_batch(args, requested, observe_child):
         pin = package_pin(args.package, args.receipt)
         counters = encrypted_disk.storage_counters()
         with scratch(stats) as root:
-            base = prepare_base(root, args.iso, args.python)
+            # The second sign-in uses the same transient test account as a portable update.
+            login = secrets.token_hex(18) + 'Af91' if 'session-end' in args.trials else None
+            base = prepare_base(root, args.iso, args.python, login, wpf=wpf)
             base.update(pin)
             install.write_json(args.output / 'inputs.json', base)
             if requested:
@@ -223,12 +303,17 @@ def run_batch(args, requested, observe_child):
                 install.observe(root, args.output, args.iso, base, stats, requested, disk)
                 if not stats.get('snapshotRequested') or not stats.get('seedEjected') or (root / 'seed.iso').exists():
                     raise RuntimeError('The guest did not shut down at the pre-login checkpoint.')
+                if wpf is not None:
+                    wpf.confirm(root, base, stats)
                 with encrypted_disk.verified_snapshot(root, disk, stats['snapshot'], counters=counters) as baseline:
                     for trial in args.trials:
                         if requested:
                             raise InterruptedError(requested[0])
                         print('Restoring', trial, flush=True)
-                        observe_child(args, trial, baseline, base, requested)
+                        if trial == 'session-end':
+                            observe_copy(args, trial, baseline, base, requested, console_login=login)
+                        else:
+                            observe_child(args, trial, baseline, base, requested)
                         stats['passed'].append(trial)
         require_cleanup(stats)
         stats['completed'] = True

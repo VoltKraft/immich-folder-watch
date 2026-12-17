@@ -31,7 +31,7 @@ GIB = 1024**3
 MIB = 1024**2
 DEFAULT_GUEST_RAM_MIB = 2048
 RDP_ADAPTER_MAC = '52:54:00:49:46:57'
-PINNED_OBSERVERS = ('clock-notifications', 'album-names', 'device-recovery', 'no-tray', 'ntfs-unchanged', 'pipe-loss')
+PINNED_OBSERVERS = ('clock-notifications', 'album-names', 'device-recovery', 'no-tray', 'ntfs-unchanged', 'pipe-loss', 'session-end')
 PRODUCT_UI = ('screen-reader', 'product-ime', 'product-display', *PINNED_OBSERVERS)
 IME_CAB = 'Microsoft-Windows-LanguageFeatures-Basic-ja-jp-Package~31bf3856ad364e35~amd64~~.cab'
 IME_BYTES = 60_590_466
@@ -378,7 +378,7 @@ def manifest(inputs, files):
                 packageSha256=inputs['packageSha256'],
                 packageExecutables={n: inputs['files']['app/' + n] for n in PACKAGE_FILES if n.endswith('.exe')},
                 files=files, **{key: inputs[key] for key in
-                                ('checkpointReturn','contrast','portableUpdate','runtimeControl','firstStartControl','batchControl','albumControl','syncInventoryControl','membershipControl','rollbackControl','connectionControl','hotJournalControl','logTargetControl',
+                                ('checkpointReturn','contrast','portableUpdate','runtimeControl','firstStartControl','batchControl','clockControl','albumControl','syncInventoryControl','membershipControl','rollbackControl','connectionControl','hotJournalControl','logTargetControl',
                                  'photoSha256','consumerSha256','installedProfile','serviceProfileGuards','serviceRdpGuard','wpfRdpGuard','checkUploadNewReplacement','ntfsInputs','unlinkWorkspace','smbWorkspace','etwControllerSha256') if key in inputs})
 
 
@@ -463,7 +463,7 @@ def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=N
             consumer_build=None, inventory_control=None, membership_control=None, rollback_control=None, connection_control=None,
             hot_control=None, space_control=None, batch_control=None, first_start_control=None, runtime_control=None, portable_update=None, console_login=None, prototype_msi=None, cutover=None, installed_profile=False, check_launch_aliases=False, minor_update=None, minor_guard_probe=False, minor_guard_client=None, check_login_connection=False, minor_shortcut_starts=False, check_tray_restart=False, check_build_language=False, check_realtime_history=False, log_target_control=None, prototype_events=None, service_reference=None, service_successor=None, service_portable=None, connected_service=False, service_profile_guards=False, service_rdp_guard=False, check_login_peer=False, check_upload_new_replacement=False, ntfs_inputs=None, check_encoded_inventory=False, prototype_event_update=None, prototype_candidate=None,
             check_cleanup_permissions=False, unlink_workspace=None, smb_workspace=None, wpf_rdp_guard=False, contrast=False,
-            snapshot_files=None):
+            snapshot_files=None, clock_control=None):
     if contrast and (trial != 'guided-handover' or mode != 'encrypted-local' or wpf_rdp_guard or service_rdp_guard or connected_service):
         raise ValueError('Contrast requires an encrypted guided handover on the offline console.')
     if wpf_rdp_guard and (trial != 'guided-handover' or mode != 'encrypted-local' or service_rdp_guard or connected_service):
@@ -472,6 +472,10 @@ def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=N
         raise ValueError('SMB requires the isolated encrypted-local desktop without a network adapter.')
     if trial in (*PRODUCT_UI, 'paired-desktops') and (mode != 'encrypted-local' or service_rdp_guard or connected_service):
         raise ValueError('Use a standalone encrypted-local product desktop trial.')
+    if clock_control is not None and trial != 'clock-notifications':
+        raise ValueError('The clock worker requires its own trial.')
+    if trial == 'session-end' and snapshot_files is None:
+        raise ValueError('Use the pre-login snapshot runner for a real console sign-out.')
     if bootstrap.digest(iso) != bootstrap.ISO_SHA or bootstrap.digest(python) != bootstrap.PYTHON_SHA:
         raise ValueError('The ISO or Python runtime differs from the verified input.')
     receipt = json.loads(receipt_file.read_bytes())
@@ -601,6 +605,10 @@ def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=N
         files['powershell.zip'] = bootstrap.digest(job/'powershell.zip')
         if files['powershell.zip'] != PWSH_SHA:
             raise ValueError('Unexpected copy of the archived PowerShell runtime.')
+    elif trial == 'clock-notifications':
+        files.update(product_observer(trial)['stage'](job, clock_control))
+    elif trial == 'device-recovery':
+        files.update(product_observer(trial)['stage'](job, receipt['revision']))
     elif trial not in DEFERRED_OBSERVERS:
         files.update(observer_files(job, trial, output))
     inputs = dict(revision=receipt['revision'], packageSha256=receipt['packageSha256'], trial=trial,
@@ -779,8 +787,8 @@ class Monitor(bootstrap.Monitor):
         assert self.call('query-name') == {'name': 'ifw-desktop-connection'}
 
 
-def optical_drives(iso, trial):
-    # A baseline never sees a product DVD. A restored console never sees
+def optical_drives(iso, trial, *, wpf_setup=False):
+    # A baseline never sees a candidate DVD. A restored console never sees
     # installation media or a fresh unattended setup answer file.
     drives = []
     if iso is not None:
@@ -791,11 +799,16 @@ def optical_drives(iso, trial):
     if trial != 'snapshot-base':
         drives.extend(['-drive', 'if=none,id=retry,format=raw,media=cdrom,readonly=on,file=job.iso',
                        '-device', 'ide-cd,id=retry-disc,drive=retry,bus=ide.3'])
+    if wpf_setup:
+        if trial != 'snapshot-base' or iso is None:
+            raise ValueError('The WPF setup DVD requires a new pre-login installation.')
+        drives.extend(['-drive', 'if=none,id=shipping,format=raw,media=cdrom,readonly=on,file=shipping.iso',
+                       '-device', 'ide-cd,id=shipping-disc,drive=shipping,bus=ide.4'])
     return drives
 
 
 def launch(root, iso, max_file, drive, trial, disk_options=(), *, hot_space=False, service_peer=False,
-           service_rdp_guard=False, guest_ram_mib=DEFAULT_GUEST_RAM_MIB, direct_firmware=False):
+           service_rdp_guard=False, guest_ram_mib=DEFAULT_GUEST_RAM_MIB, direct_firmware=False, wpf_setup=False):
     name = 'ifw-desktop-connection'
     firmware_cache = 'cache=none,' if direct_firmware else ''
     args = ['qemu-system-x86_64', '-name', name, '-nodefaults', '-no-user-config',
@@ -806,7 +819,7 @@ def launch(root, iso, max_file, drive, trial, disk_options=(), *, hot_space=Fals
             '-drive', f'if=pflash,unit=1,format=qcow2,{firmware_cache}file=uefi.qcow2',
             '-drive', 'if=none,id=os,discard=unmap,detect-zeroes=unmap,'+drive,
             '-device', 'ide-hd,drive=os,bus=ide.0,bootindex=1',
-            *optical_drives(iso, trial),
+            *optical_drives(iso, trial, wpf_setup=wpf_setup),
             '-qmp', 'unix:monitor.sock,server=on,wait=off', '-serial', 'file:serial.log',
             '-chardev', 'socket,id=console,path=console.sock,server=on,wait=off',
             '-mon', 'chardev=console,mode=control',
@@ -1217,6 +1230,22 @@ def check_budget_install(inputs, stats):
         raise RuntimeError('The installed WPF image or 3.0.4 shipping MSI receipt differs.')
 
 
+def verify_session_change(output, stats, result):
+    first, second = stats['desktop'], stats['secondDesktop']
+    request = stats['reloginRequested']
+    if (json.loads((output/'relogin-requested.json').read_bytes()) != request
+            or json.loads((output/'second-desktop.json').read_bytes()) != second
+            or request != dict(user=first['user'], sid=first['sid'], explorer=first['explorer'],
+                               heldSha256=result['heldSha256'])
+            or any(first[k] != second[k] for k in ('sid', 'user', 'administrator', 'fs', 'label',
+                                                   'ntBuild', 'runtimeSha256', 'runtimeVersion', 'edition'))
+            or second['administrator'] is not False or second['logonCleanup'] is not True
+            or second['preparationMediumAbsent'] is not True
+            or any(second[k] != result['secondLogin'][k] for k in ('sid', 'session', 'explorer'))
+            or stats.get('observerFailures') or stats.get('retryInputs')):
+        raise ValueError('The two native console logins and pending request do not agree.')
+
+
 def save_result(output, inputs, stats, details):
     payload = base64.b64decode(details, validate=True)
     if inputs['trial'] == 'product-budget' and len(payload) > 2*MIB:
@@ -1229,6 +1258,8 @@ def save_result(output, inputs, stats, details):
         stats['nativeDesktopSha256'] = bootstrap.digest(native)
         try:
             validate_result(inputs, stats['desktop'], result)
+            if inputs['trial'] == 'session-end':
+                verify_session_change(output, stats, result)
             if guided_observer(inputs) and result['msi'] != stats.get('shippingReceipts'):
                 raise RuntimeError('The desktop report differs from the native MSI operation receipts.')
         except (AssertionError, AttributeError, KeyError, TypeError, IndexError, ValueError, RuntimeError) as error:
@@ -1510,6 +1541,7 @@ def observe(root, output, iso, inputs, stats, requested, backend, console_login=
     early = ExitStack()
     pid, channel, release = launch(root, iso, max_file, drive, inputs['trial'], disk_options,
                                    guest_ram_mib=guest_ram_mib, service_rdp_guard=use_rdp,
+                                   wpf_setup='wpfSetup' in inputs,
                                    service_peer=bool({'service-successor.json','service-portable.json'} & inputs.get('msiBuildInputs', {}).keys()),
                                    hot_space='firstStartControl' in inputs or 'spaceVolume' in inputs.get('hotJournalControl', {}))
     try:
@@ -1598,7 +1630,20 @@ def observe(root, output, iso, inputs, stats, requested, backend, console_login=
                     stats['reserveWatcherExit'] = guard.returncode
                     if guard.returncode or not exited(pid):
                         raise RuntimeError('The independent resource monitor stopped or reached its reserve.')
+                # serial_records replays the complete COM1 stream on each poll.
+                signout_seen = False
                 for phase, details in serial_records(root, inputs['trial']):
+                    if inputs['trial'] == 'session-end':
+                        if phase == b'RELOGIN':
+                            if signout_seen or 'desktop' not in stats:
+                                raise ValueError('Unexpected console sign-out sequence.')
+                            signout_seen = True
+                        elif phase == b'READY' and signout_seen:
+                            if 'secondDesktop' not in stats:
+                                stats['secondDesktop'] = json.loads(details)
+                                write_json(output/'second-desktop.json', stats['secondDesktop'])
+                            elif stats['secondDesktop'] != json.loads(details):
+                                raise ValueError('Unexpected further console login.')
                     if phase == b'RELOGIN' and console_login and not stats.get('reloginRequested'):
                         stats['reloginRequested'] = json.loads(details)
                         write_json(output/'relogin-requested.json', stats['reloginRequested'])
@@ -1811,8 +1856,10 @@ def observe(root, output, iso, inputs, stats, requested, backend, console_login=
                         raise RuntimeError('The desktop test completed without a confirmed guest shutdown.')
                     if inputs['trial'] == 'snapshot-base':
                         phases = [phase for phase, _ in serial_records(root)]
-                        if (not stats.get('snapshotRequested') or
-                                phases != [b'PROVISION', b'RELEASE-SEED', b'SNAPSHOT']):
+                        expected = [b'PROVISION', b'RELEASE-SEED', b'SNAPSHOT']
+                        if 'wpfSetup' in inputs:
+                            expected.insert(1, b'MSI')
+                        if not stats.get('snapshotRequested') or phases != expected:
                             raise RuntimeError('Unexpected Windows state before the first desktop login.')
                         return
                     if result is None:
@@ -1917,7 +1964,7 @@ def observe(root, output, iso, inputs, stats, requested, backend, console_login=
         if not stats.get('uiResultAccepted') and 'productBudgetAccepted' not in stats:
             try:
                 for phase, details in serial_records(root, inputs['trial']):
-                    if phase == b'READY':
+                    if phase == b'READY' and (inputs['trial'] != 'session-end' or 'desktop' not in stats):
                         stats['desktop'] = json.loads(details)
                     if phase == b'RESULT':
                         save_result(output, inputs, stats, details)

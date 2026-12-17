@@ -89,19 +89,30 @@ function Switch-Draft($settings,$language,$choice,$overview){
     Use-SettingsControl (Wait-Label $app @($overview) -Exact) 'Select'
 }
 
+function Get-ScanShellOwners([int]$session){
+    Get-Process explorer,ShellExperienceHost,ShellHost -ErrorAction SilentlyContinue |
+        Where-Object SessionId -eq $session | Select-Object -ExpandProperty Id
+}
+
 function Wait-ScanPopup([string]$expect){
     $end=(Get-Date).AddSeconds(32)
+    $initial=@($owners)
+    $sweeps=0
     $pointer=[ProductTray+Pt]::new()
     if(-not [ProductTray]::GetCursorPos([ref]$pointer)){throw 'Cannot record cursor position'}
     try {
         do{
-            $popup=Find-Popup ([NoticeSurface]::Visible([int[]]$owners))
+            # ShellExperienceHost may start only when Explorer posts the first toast.
+            $current=@(Get-ScanShellOwners $app.SessionId)
+            $sweeps++
+            $popup=Find-Popup ([NoticeSurface]::Visible([int[]]$current))
             if($popup){
-                return @{message=$popup.message;pid=$popup.pid;hwnd=$popup.hwnd;surface=$popup.surface}
+                return @{message=$popup.message;pid=$popup.pid;hwnd=$popup.hwnd;surface=$popup.surface
+                         initialOwners=$initial;observedOwners=$current;sweeps=$sweeps}
             }
             Start-Sleep -Milliseconds 90
         }until((Get-Date) -ge $end)
-        throw "Expected a visible Explorer banner during $mode"
+        throw "Expected a visible Explorer banner during $mode after $sweeps sweeps (initial $initial, last $current)"
     }finally{
         # Leaving the pointer over a banner can block the next one.
         [ProductTray]::Restore($pointer)

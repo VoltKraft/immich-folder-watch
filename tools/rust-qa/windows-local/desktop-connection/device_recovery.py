@@ -39,25 +39,41 @@ def digest(path):
 
 
 def check_package(revision, package, entries):
-    runpy.run_path(str(HERE/'clock_notifications.py'))['check_package'](revision, package, entries)
+    runpy.run_path(str(HERE/'candidate_pair.py'))['check_package'](revision, package, entries)
 
 
-def stage(job):
-    # The independent Actions artifact is always outside the portable ZIP.
+def diagnostic(revision):
+    # The original observer used a different builder. Never pair either editor with the other worker.
+    pins = runpy.run_path(str(HERE/'candidate_pair.py'))
     qa = HERE.parents[1]/'windows-device-recovery'
-    clock = runpy.run_path(str(HERE/'clock_notifications.py'))
+    sources = {n: sha256((qa/n).read_text('utf-8').encode()).hexdigest() for n in ('build.py', 'device_qa.rs')}
+    if revision == pins['PREVIOUS']:
+        observer = '0cc5ec4dd63d1ddb0f2d3f93075d678e0f9bd41a'
+        sources['build.py'] = '8d5f523e74f1aa5e13eda748292fedb287bff09a4b68af2ae16595ed4d20ff57'
+    else:
+        require(revision == pins['REVISION'], 'Unknown device comparison.')
+        observer = '56c7a1626d61d739ceaa9a386e63e0be9b863213'
     folder = Path(os.environ['IFW_QA_DEVICE_INPUT'])
     receipt, exe = folder/'compiler.json', folder/GUI
-    require(not receipt.is_symlink() and not exe.is_symlink()
+    require(not folder.is_symlink() and not receipt.is_symlink() and not exe.is_symlink()
+            and receipt.is_file() and exe.is_file()
             and receipt.stat().st_size + exe.stat().st_size <= SIZE
             and digest(receipt) == os.environ['IFW_QA_DEVICE_COMPILER_SHA256'], 'Wrong diagnostic input.')
     info = json.loads(receipt.read_bytes())
     require(info['fixture'] == 'windows-device-recovery-v1' and info['target'] == 'x86_64-pc-windows-msvc'
-            and info['revision'] == clock['REVISION'] and re.fullmatch('[a-f0-9]{40}', info['observerRevision'])
+            and info['revision'] == revision and info['observerRevision'] == observer
             and info['lockSha256'] == LOCK and info['registryReceiptSha256'] == REGISTRY
-            and info['qaSha256'] == {n: sha256((qa/n).read_text('utf-8').encode()).hexdigest()
-                                     for n in ('build.py', 'device_qa.rs')}
-            and digest(exe) == info['executableSha256'] != clock['PAIR'][GUI], 'Unexpected recovery compiler receipt.')
+            and info['qaSha256'] == sources and digest(exe) == info['executableSha256']
+            and all(info['executableSha256'] != pair[GUI] for _, pair in pins['PACKAGES'].values()),
+            'Unexpected recovery compiler receipt.')
+    return receipt, exe, info
+
+
+def stage(job, revision=None):
+    if revision is None:
+        revision = runpy.run_path(str(HERE/'candidate_pair.py'))['PREVIOUS']
+    receipt, exe, info = diagnostic(revision)
+    clock = runpy.run_path(str(HERE/'clock_notifications.py'))
     files = runpy.run_path(str(HERE/'product_display.py'))['stage'](job)
     for name, src in ((Path(__file__).name, Path(__file__)), (DIAGNOSTIC, exe), (RECEIPT, receipt)):
         with src.open('rb') as source, (job/name).open('xb') as dest:
@@ -243,7 +259,8 @@ def main():
     require(job['mode'] == MODE and job['packageExecutables'] == pair
             and args.editor.with_name('REVISION.txt').read_text('ascii').strip() == job['sourceRevision']
             and job['files'][DIAGNOSTIC] == digest(HERE/DIAGNOSTIC) != pair[GUI]
-            and job['files'][RECEIPT] == digest(HERE/RECEIPT), 'Wrong guest input.')
+            and job['files'][RECEIPT] == digest(HERE/RECEIPT)
+            and json.loads((HERE/RECEIPT).read_bytes())['revision'] == job['sourceRevision'], 'Wrong guest input.')
     guest = runpy.run_path(str(HERE/'windows_guest.py'))
     guest['preflight']()
     session = guest['run_ps']('(Get-Process -Id $PID).SessionId | ConvertTo-Json')

@@ -16,10 +16,10 @@ HERE = Path(__file__).resolve().parent
 MODE = 'clock-notifications'
 EDITOR = 'immich-folder-watch.exe'
 WORKER = 'immich-folder-watch-worker.exe'
-REVISION = 'bc7b7918849bf5d16f182fd3b583315599b774b5'
-PACKAGE = 'c2897b09587def96c2a58cb818705985370f635e9aae9ac08824398676e3a57e'
-PAIR = {EDITOR: '29b1bd67475950f7b6495b785ac2126187269da95836a7ae458a79c31d869ef4',
-        WORKER: 'd0de8ff8b87da88940e57c08a8abc33734a01985e44b2032f3c18446724d4b19'}
+pins = runpy.run_path(str(HERE/'candidate_pair.py'))
+# Preserve the original comparison as a distinct replay control.
+REVISION, PACKAGE, PAIR = pins['PREVIOUS'], pins['PREVIOUS_PACKAGE'], pins['PREVIOUS_PAIR']
+check_package = pins['check_package']
 # Original Windows ZIP recorded in docs/status.md under "8fb49b5/windows-x64".
 CONTROL = dict(revision='8fb49b545e929c0fcfbf3c8d9244a0bf788d9eac',
                packageSha256='661688650e68b26be2d30aebe3ce58711df73f438f2b723ba2e2492c0a3dff02',
@@ -36,11 +36,6 @@ MESSAGES = {'access': 'Check the server connection, API key and permissions in C
 def require(condition, reason):
     if not condition:
         raise ValueError(reason)
-
-
-def check_package(revision, package, entries):
-    require((revision, package) == (REVISION, PACKAGE) and all(entries.get(k) == v for k, v in PAIR.items()),
-            'Expected the original bc7b7918 x64 desktop and worker.')
 
 
 def control_worker(archive):
@@ -110,7 +105,7 @@ def delivery_failure(home):
 def observer_sources():
     qa = HERE.parents[1] / 'prototype'
     hand = qa / 'shipping-handover/windows'
-    sources = [Path(__file__), *(qa / name for name in (
+    sources = [Path(__file__), HERE / 'candidate_pair.py', *(qa / name for name in (
         'accepted_clock.py', 'upload_new_stop.py', 'worker_flow.py', 'windows_guest.py',
         'windows_editor.py', 'windows_tray.py', 'download_order.py', 'sync_flow.py',
         'duplicate_names.py', 'duplicate_album_titles.py', 'missing_named_album.py'))]
@@ -135,8 +130,13 @@ def observer_sources():
         yield source.name, data
 
 
-def stage(job):
-    archive = HERE.parents[3] / 'artifacts/rust/prototype/8fb49b5/windows-x64/immich-folder-watch-windows-x64.zip'
+def control_archive(controls):
+    return controls / CONTROL['revision'][:7] / 'windows-x64/immich-folder-watch-windows-x64.zip'
+
+
+def stage(job, archive=None):
+    if archive is None:
+        archive = control_archive(HERE.parents[3] / 'artifacts/rust/prototype')
     files = dict(observer_sources())
     files['clock-control/' + WORKER] = control_worker(archive)
     (job / 'clock-control').mkdir()
@@ -146,10 +146,10 @@ def stage(job):
     return {name: sha256(data).hexdigest() for name, data in files.items()}
 
 
-def check_clocks(label, observation):
+def check_clocks(label, observation, worker):
     cases = observation['cases']
-    require(observation['workerSha256'] == (PAIR[WORKER] if label == 'atomic' else CONTROL['workerSha256'])
-            and observation['recoveryWorkerSha256'] == (CONTROL['workerSha256'] if label in ('split', 'live') else PAIR[WORKER]),
+    require(observation['workerSha256'] == (worker if label == 'atomic' else CONTROL['workerSha256'])
+            and observation['recoveryWorkerSha256'] == (CONTROL['workerSha256'] if label in ('split', 'live') else worker),
             'Unexpected interrupted or recovery worker.')
     require(len(cases) == len(CASES), 'Incomplete clock report.')
     for case, (mode, cleanup) in zip(cases, CASES, strict=True):
@@ -226,10 +226,12 @@ def check_notices(reports, explorer):
 
 def verify(inputs, desktop, result):
     files = inputs['files']
-    check_package(inputs['revision'], inputs['packageSha256'], {name: files['app/' + name] for name in PAIR})
+    pair = {name: files['app/' + name] for name in (EDITOR, WORKER)}
+    check_package(inputs['revision'], inputs['packageSha256'], pair)
     require(inputs['trial'] == MODE and inputs['clockControl'] == result['control'] == CONTROL
             and files['clock-control/' + WORKER] == CONTROL['workerSha256']
-            and result['packageSha256'] == PACKAGE and result['sha256'] == PAIR and result['sourceRevision'] == REVISION
+            and result['packageSha256'] == inputs['packageSha256'] and result['sha256'] == pair
+            and result['sourceRevision'] == inputs['revision']
             and result['session'] == desktop['session'] and result['profilesRemoved'] is True,
             'Wrong control, candidate, session or profile cleanup.')
     require(result['errors'] == {}, f"Failed native observations: {sorted(result['errors'])}")
@@ -243,7 +245,7 @@ def verify(inputs, desktop, result):
         require(label in ('live', 'upgrade') and (mode, cleanup) in CASES and miss['reason'] == MISSED
                 and miss['attempt'] == counts[key] < LIVE_ATTEMPTS, 'Unexpected live observation miss.')
     for label in CLOCKS:
-        check_clocks(label, result['clocks'][label])
+        check_clocks(label, result['clocks'][label], pair[WORKER])
     check_notices(result['notices'], desktop['explorer'])
 
 
@@ -285,17 +287,17 @@ def main():
     require(sys.platform == 'win32' and __debug__ and sys.flags.isolated and args.editor == work / 'app' / EDITOR
             and args.output == work / 'result-1.json' and not args.output.exists(), 'Expected one fresh console trial.')
     job = json.loads((HERE / 'manifest.json').read_bytes())
-    pair = {name: sha256((args.editor.parent / name).read_bytes()).hexdigest() for name in PAIR}
+    pair = {name: sha256((args.editor.parent / name).read_bytes()).hexdigest() for name in (EDITOR, WORKER)}
     check_package(job['sourceRevision'], job['packageSha256'], pair)
-    require(job['mode'] == MODE and job['packageExecutables'] == pair
-            and args.editor.with_name('REVISION.txt').read_text('ascii').strip() == REVISION,
+    require(job['mode'] == MODE and job['packageExecutables'] == pair and job['clockControl'] == CONTROL
+            and args.editor.with_name('REVISION.txt').read_text('ascii').strip() == job['sourceRevision'],
             'Wrong guest input.')
     sys.path.insert(0, str(HERE))
     guest = runpy.run_path(str(HERE / 'windows_guest.py'))
     guest['preflight']()
     session = guest['run_ps']('(Get-Process -Id $PID).SessionId | ConvertTo-Json')
-    report = dict(standardUser=True, architecture='AMD64', session=session, sourceRevision=REVISION,
-                  sha256=pair, packageSha256=PACKAGE, control=CONTROL, clocks={}, notices={}, errors={}, missedIntervals=[])
+    report = dict(standardUser=True, architecture='AMD64', session=session, sourceRevision=job['sourceRevision'],
+                  sha256=pair, packageSha256=job['packageSha256'], control=CONTROL, clocks={}, notices={}, errors={}, missedIntervals=[])
     with tempfile.TemporaryDirectory(dir=work, prefix='clock-notices-') as name:
         area = Path(name)
         old = area / WORKER

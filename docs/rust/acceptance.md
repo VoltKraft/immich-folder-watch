@@ -106,6 +106,12 @@ The [Cargo link comparison](../status.md#cargo-dependencies-and-x64-link-evidenc
 
 [Independent Linux migration review and signed Core readback](../status.md#independent-linux-migration-review-at-d0e8d92e) confirmed 320,000 historical mappings plus a new transfer.
 
+[Four Cargo source comparisons](../status.md#cargo-notice-sources-by-group-at-d0e8d92e) covered 7,196 notice occurrences. Additional references and all 271 SPDX conclusions remain open.
+
+[All eleven installed Linux desktop limits](../status.md#installed-gnome-resource-comparison-at-d0e8d92e) passed on Xwayland. The Windows comparison remains open.
+
+[Ten Windows cases](../status.md#windows-notification-observer-and-cold-copies-at-d0e8d92e) passed individual replay. The pending scan lacked a visible banner. Its observer now refreshes the Shell process list.
+
 [Loss of the editor during upload](../status.md#editor-disconnect-during-upload-at-bc7b7918) disqualified the earlier `bc7b7918` package.
 
 The [four packages at `bc7b7918`](../status.md#windows-hidden-editor-packages-at-bc7b7918),

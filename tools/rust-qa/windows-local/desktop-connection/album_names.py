@@ -41,8 +41,7 @@ def require(condition, reason):
 
 
 def check_package(revision, package, entries):
-    # The same bc7b7918 input pins as the clock comparison. No earlier worker is needed.
-    runpy.run_path(str(HERE/'clock_notifications.py'))['check_package'](revision, package, entries)
+    runpy.run_path(str(HERE/'candidate_pair.py'))['check_package'](revision, package, entries)
 
 
 def stage(job):

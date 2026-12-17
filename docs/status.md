@@ -78,6 +78,12 @@ The [Cargo link comparison](#cargo-dependencies-and-x64-link-evidence-at-d0e8d92
 
 [Independent Linux migration review and signed Core readback](#independent-linux-migration-review-at-d0e8d92e) confirmed 320,000 historical mappings plus a new transfer.
 
+[Four Cargo source comparisons](#cargo-notice-sources-by-group-at-d0e8d92e) covered 7,196 notice occurrences. Additional references and all 271 SPDX conclusions remain open.
+
+[All eleven installed Linux desktop limits](#installed-gnome-resource-comparison-at-d0e8d92e) passed on Xwayland. The Windows comparison remains open.
+
+[Ten Windows cases](#windows-notification-observer-and-cold-copies-at-d0e8d92e) passed individual replay. The pending scan lacked a visible banner. Its observer now refreshes the Shell process list.
+
 [Loss of the editor during upload](#editor-disconnect-during-upload-at-bc7b7918) disqualified the earlier `bc7b7918` package.
 
 The [four packages at `bc7b7918`](#windows-hidden-editor-packages-at-bc7b7918),
@@ -22179,6 +22185,112 @@ reader results.
 | `large-populated-signed-01/report.json` | `7b7a52a6db66dd2a81e7666c40d68a1b3e584376d22d1a297d7747bf909b5b92` |
 | `large-populated-signed-01/verified.json` | `0ac7371a18bd2a32f796af727997933762de3e59d3ecff77ec308a4779bb1304` |
 | `large-populated-signed-01/evidence.sha256` | `7ec46a8c13d929ce106086625609a6ea4077148a1b2733b18d1b4e7e970f5478` |
+
+### Cargo notice sources by group at d0e8d92e
+
+The [file review](../tools/rust-qa/prototype/offline/notice-inventory.md#trace-the-open-records-to-individual-files)
+and the [ledger](../tools/rust-qa/prototype/offline/cargo-review-ledger.md)
+covered the same 271 package keys. Four separate comparisons partitioned
+those keys by selected expression and indexed source range count.
+All four original portable archives matched their recorded hashes.
+Each occurrence below counts one notice per owner and target, including
+shared files. The individual comparisons and the combined report reproduced.
+
+| Selection | Keys | Target rows | Files with ranges | Ranges | Protocols | Notice occurrences |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| MIT, one range | 80 | 264 | 80 | 80 | 0 | 764 |
+| MIT, multiple ranges | 161 | 546 | 1,192 | 1,793 | 30 | 5,094 |
+| MIT, protocol records only | 5 | 10 | 0 | 0 | 71 | 158 |
+| Other selections, including combined expressions | 25 | 96 | 753 | 880 | 0 | 1,180 |
+| Total | 271 | 916 | 2,025 | 2,753 | 101 | 7,196 |
+
+For the first group 17 license files matched the reference, 36 more
+matched its body and another 26 matched after whitespace normalization.
+The additional parenthesis in bytemuck was present. Of 49 additional
+source passages, three appeared verbatim with the same owner, one with
+other owners and 45 had no exact match. These include credits, contribution
+instructions and references. In the second group all 64 supplementary
+source credits matched. The kurbo README refers to an AUTHORS file absent
+from that archive. The event-listener-strategy spelling
+`SPDX-Licenser-Identifier` was preserved.
+
+The five protocol-only packages covered 59 MIT, eleven HPND-sell-variant
+and one LGPL-2.1-or-later record per Linux target. The last linked
+server-decoration.xml to the original license in the Plasma crate.
+Separate source references include the winit Linux key codes, ICU TR44
+and a rustls-webpki test reference to a Chromium directory absent from
+the crate. These are review leads. Source text matching does not resolve
+the terms applicable to each package or the final linked sections.
+The original SPDX records still report `NOASSERTION`.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `notice-replay-01/verified.json` | `d9b4697bf6e9cbca49c1697c856b1ad9d6da468cc710092fbfcf629a37f9c032` |
+| `notice-replay-01/evidence.sha256` | `b795d8be1113079247d674d1cba1b7be2ed8cce738a2de1c3603fc3e033f8183` |
+| `notice-one-01/rows.tsv` | `5c1f1b7ba5094252f9f3de53850c0009dcbae1338def8a10bef534c6e39521a7` |
+| `notice-many-01/report.json` | `6250af084867c4330ea9c408d24a46e067e9e3bcdeb373e219d2e18b34b65402` |
+| `notice-protocols-01/report.json` | `988be19b9a64ef8a5ce974de1cf691e1d94503323570a840b0aa319a1eddc757` |
+| `notice-others-01/outside.tsv` | `20691a9c19d2987bbf54b2015ea57cdeb13ec5436eeceadb98a1a74d8ee440db` |
+
+### Installed GNOME resource comparison at d0e8d92e
+
+The [paired GNOME trial](../tools/rust-qa/performance/product/README.md)
+ran without a guest or concurrent desktop test. The signed Avalonia
+reference and candidate Flatpak each ran three trials. The observer
+used two 100,000-name scans per trial and separate render probes.
+The archived samples reproduced all eleven decisions against the
+3.0.4 limits. The Xwayland startup measurement was 302.11 ms.
+The 95th percentiles for closing and showing during a scan were
+13.51 and 14.80 ms. The hidden process group used 140.121 MiB
+median RSS and 0.067 percent of one CPU. Neither idle state recorded
+damage or rendering passes per second. These Xwayland results remain
+separate from native Wayland behavior.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `gnome-budget/probe-pair-01/evidence.sha256` | `b0d5168a2f221737f5bb8b4d29088464177ff8a43d18d05b2e0647b5118644a8` |
+| `gnome-budget/probe-pair-01/result.json` | `65e4d9309c5790e7f6dd4c8363db84c79b10b7345834c83dbba17952977f2287` |
+| `gnome-budget/probe-smoke-01/evidence.sha256` | `dc1bb96a2ff6256ac088a9dfec1f916ae77116d2af8d6ae696114d198e167edd` |
+| `gnome-budget/replay-01.json` | `5d633555acfa5f23ab5d68a11bfb2f13c428ec02761ef05b2fa7beed44f07671` |
+
+### Windows notification observer and cold copies at d0e8d92e
+
+The [first six checks](#first-six-cold-windows-checks-at-d0e8d92e)
+and four more passed individual replay from the second snapshot series.
+They covered permission changes for album.update, asset.download and
+asset.read, a changed server URL, two watcher starts and stops from the
+tray and one start and stop when quitting during a pending check.
+The event log test reopened the saved target with the event source
+absent. NVDA 2026.3.1 observed the English and German editors and
+recorded 27 utterances. The reader quit and its profile was removed.
+
+The [manual scan observer](../tools/rust-qa/windows-local/desktop-connection/README.md#manual-scan-in-two-languages-on-windows)
+timed out waiting for a visible warning in the eleventh child. It had
+captured the Shell process IDs once before the request. The earlier
+`bc7b7918` control had the same timeout and passed on retry. Its banner
+owner differed from Explorer. The failed run lacks callback counts, so
+the cause remains unconfirmed. The revised observer queries owners in
+the editor session on each sweep. It still requires both visible messages
+and the exact callback counts. Both the failed child and baseline were
+removed with their keys. The batch did not pass as a whole.
+
+The extended [cold desktop runner](../tools/rust-qa/windows-local/desktop-connection/README.md#offline-desktop-tests-from-one-cold-snapshot)
+supports [sign-out with a held upload](../tools/rust-qa/windows-local/desktop-connection/session_end.md),
+clock and notification checks, album names, diagnostic graphics recovery
+and Job Notebook. The [WPF runner](../tools/rust-qa/windows-local/desktop-connection/guided-snapshot.md)
+uses two separate installations for six handovers. Of 298 integrated
+host tests, 295 passed and three opt-in disk tests were skipped.
+The five pending scan and two language tests also passed. Guest
+qualification remains open.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `snapshot-02-stop.sha256` | `58d6b433ffd992410bcdfb7a62e48b40ac264d40fc42795ffb9e1eb4947252f4` |
+| `snapshot-partial-02/first-ten.json` | `1ab0dee17aba55838c8859050d4354d2d207f6b0aa8e863e3708c8f17bbd426a` |
+| `win-snapshot-02/build-language/observer-failure-1.json` | `9efcb9d205dcb72f8c50c3d70655b22cc8e826937bc7f92f33911631c47de493` |
+| `expanded-snapshot-qa-01/test_pending_scan.log` | `6fccab4d4533c2893d19c02b118e27311fd6416b46760f9d55c28f9c95949905` |
+| `expanded-snapshot-qa-01/test_build_language.log` | `23f25f1f784086a0d76ffbacf87f86b5e089445553b5c986b1c984bb0089cfd2` |
+| `expanded-snapshot-qa-01/snapshot-full.log` | `f04c975637cf5cfe9358b3e5127df2d272f746fa3bd8b37eeea930b00b2b723a` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

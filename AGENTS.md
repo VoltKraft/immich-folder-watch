@@ -1019,6 +1019,12 @@ upload and the saved log from that session.
   For [offline desktop tests with identical provisioning](tools/rust-qa/windows-local/desktop-connection/README.md#offline-desktop-tests-from-one-cold-snapshot),
   reuse a verified cold snapshot before the first standard login. Check
   the isolated copy and its disposal for each test.
+  For a [console sign-out during upload](tools/rust-qa/windows-local/desktop-connection/session_end.md),
+  check the pending request before sign-out and both mappings after the
+  second login. Verify the standard account on the guest display before
+  allowing the supervisor to enter its temporary password.
+  For [installed WPF handovers](tools/rust-qa/windows-local/desktop-connection/guided-snapshot.md),
+  group only trials with identical pre-login installation steps.
   The [mixed batch](tools/rust-qa/windows-local/desktop-connection/README.md#additional-offline-and-immich-tests-from-a-cold-snapshot)
   also supports [editor pipe loss](tools/rust-qa/windows-local/desktop-connection/README.md#loss-of-the-editor-during-upload-on-windows),
   an unchanged NTFS download and startup without a tray. Compare the

@@ -51,6 +51,13 @@ def control(inputs, controls, pin):
     trial = inputs['trial']
     required = batch.CONTROLS.get(trial)
     keys = {k for k in inputs if k.endswith('Control')}
+    if trial == 'clock-notifications':
+        expected = install.product_observer(trial)['CONTROL']
+        require(keys == {'clockControl'} and inputs['clockControl'] == expected
+                and inputs['files']['clock-control/'+WORKER] == expected['workerSha256']
+                and pin['revision'] != expected['revision'] and pin['packageSha256'] != expected['packageSha256'],
+                'Wrong clock control.')
+        return expected['revision']
     if not required:
         require(not keys, 'Unexpected comparison input.')
         return None
@@ -73,18 +80,33 @@ def control(inputs, controls, pin):
     return previous['revision']
 
 
-def extra_inventory(inputs, child, pin, hashes, ntfs_inputs):
+def extra_inventory(inputs, child, pin, hashes, ntfs_inputs, controls=install.REPO/'artifacts/rust/prototype'):
     """Rebuild the exact DVD file list for the offline language, folder and NTFS comparisons."""
     trial = inputs['trial']
     if trial != batch.ntfs.MODE:
         require('ntfsInputs' not in inputs, 'Unexpected in-place comparison.')
-    if trial not in (*batch.PRESEAL, *batch.STANDARD_OBSERVERS, batch.ntfs.MODE):
+    if trial != batch.CONSUMER:
+        require('consumerSha256' not in inputs, 'Unexpected Job Notebook input.')
+    if trial not in (*batch.PRESEAL, *batch.STANDARD_OBSERVERS, batch.ntfs.MODE, batch.CONSUMER):
         return
     expected = {'app/'+name: hashes[name] for name in install.PACKAGE_FILES}
     qa = install.QA
-    if trial in batch.STANDARD_OBSERVERS:
+    if trial == batch.CONSUMER:
+        batch.consumer_build(controls, pin, hashes)
+        expected['app/job-notebook.exe'] = batch.NOTEBOOK
         with tempfile.TemporaryDirectory() as tmp:
-            expected.update(install.product_observer(trial)['stage'](Path(tmp)))
+            expected.update(install.observer_files(Path(tmp), trial, None))
+        observer = {}
+    elif trial in batch.STANDARD_OBSERVERS:
+        params = {}
+        if trial == 'clock-notifications':
+            params['archive'] = batch.options(trial, controls)['clock_control']
+        if trial == 'device-recovery':
+            receipt = install.product_observer(trial)['RECEIPT']
+            require(inputs['files'][receipt] == batch.DEVICE_COMPILERS[pin['revision']], 'Different device recovery build.')
+            params['revision'] = pin['revision']
+        with tempfile.TemporaryDirectory() as tmp:
+            expected.update(install.product_observer(trial)['stage'](Path(tmp), **params))
         observer = {}
     elif trial == batch.ntfs.MODE:
         receipt, files = batch.ntfs_inventory(ntfs_inputs, pin, hashes)
@@ -141,6 +163,11 @@ def native_result(folder, inputs, child, pin):
             'Native COM1 result differs from the recorded desktop result.')
     install.require_combined_checks(inputs, child)
     install.validate_result(inputs, child['desktop'], result)
+    if inputs['trial'] == batch.CONSUMER:
+        batch.consumer_staged(folder, inputs)
+        batch.consumer_activity(child, result)
+    if inputs['trial'] == 'session-end':
+        install.verify_session_change(folder, child, result)
     return checksum
 
 
@@ -194,17 +221,18 @@ def verify(path, receipt, output, trials, *, ram=3072, controls=install.REPO/'ar
 
     def offline(folder, inputs, child, pin, hashes):
         previous = control(inputs, controls, pin)
-        extra_inventory(inputs, child, pin, hashes, ntfs_inputs)
+        extra_inventory(inputs, child, pin, hashes, ntfs_inputs, controls)
         return dict(controlRevision=previous)
 
     return verify_batch(path, receipt, output, trials, ram, offline)
 
 
-def verify_batch(path, receipt, output, trials, ram, verify_child):
+def verify_batch(path, receipt, output, trials, ram, verify_child, *, guest_modes=None):
     """Replay the common cold setup, encrypted copies, native observations and shutdowns."""
     require(__debug__, 'Run without Python optimization so all observer assertions execute.')
     pin, hashes = package(path, receipt)
     base, stats = boot(output, 'snapshot-base', pin, ram)
+    require(('wpfSetup' in base) == (guest_modes is not None), 'Different pre-login setup.')
     require(stats['trials'] == stats['passed'] == list(trials) and stats['snapshotRequested'] is True
             and stats['seedEjected'] is True and stats['lastPhase'] == 'PROVISION'
             and 'desktop' not in stats and 'uiResultAccepted' not in stats,
@@ -213,6 +241,10 @@ def verify_batch(path, receipt, output, trials, ram, verify_child):
     require(any(e['event'] == 'DEVICE_TRAY_MOVED' and e['data'].get('id') == 'seed-disc'
                 and e['data']['tray-open'] is True for e in events), 'Setup disc ejection was not observed.')
     require(base['files']['python.zip'] == install.bootstrap.PYTHON_SHA, 'Different embedded runtime.')
+    if any(t in (*batch.EXTRA_OBSERVERS, 'session-end', batch.CONSUMER) for t in trials):
+        seed = {name: digest(install.HERE/name) for name in ('provision.ps1', 'session.ps1', 'clear-logon.ps1')}
+        seed.update({'finish.ps1': digest(install.CORE/'finish.ps1'), 'python.zip': install.bootstrap.PYTHON_SHA})
+        require(base['files'] == seed, 'Different standard-user provisioning.')
     snapshot = stats['snapshot']
     require(snapshot['verifiedAfterBatch'] is True and snapshot['storageCounters'], 'Unverified batch baseline.')
     for counters in snapshot['storageCounters'].values():
@@ -228,7 +260,8 @@ def verify_batch(path, receipt, output, trials, ram, verify_child):
     jobs = {}
     for trial in trials:
         folder = output/trial
-        inputs, child = boot(folder, trial, pin, ram)
+        mode = trial if guest_modes is None else guest_modes[trial]
+        inputs, child = boot(folder, mode, pin, ram)
         require(inputs['pythonSha256'] == install.bootstrap.PYTHON_SHA
                 and re.fullmatch('[a-f0-9]{64}', inputs['observerDiscSha256'])
                 and all(inputs['files']['app/'+k] == hashes[k] for k in install.PACKAGE_FILES),

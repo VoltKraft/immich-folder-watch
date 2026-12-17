@@ -37,6 +37,64 @@ def fixture():
 
 
 class PendingScan(unittest.TestCase):
+    def test_receipt_requires_the_visible_owner_and_counts_only_known_callbacks(self):
+        _, _, login, _ = LANGUAGE['fixture']()
+        report = fixture()
+        popup = report['phases']['pending']['popup']
+        popup.update(initialOwners=[55], observedOwners=[55, 77], sweeps=2)
+        PENDING['verify'](report, login)
+        for field, value in [('observedOwners', [55]), ('sweeps', 0), ('initialOwners', [-1])]:
+            bad = deepcopy(report)
+            bad['phases']['pending']['popup'][field] = value
+            with self.assertRaises(AssertionError):
+                PENDING['verify'](bad, login)
+        with tempfile.TemporaryDirectory() as name:
+            log = Path(name)/'stderr'
+            log.write_text('Explorer notification: shown\n'*2 + 'other output\n'
+                           'Explorer notification: hidden\nExplorer notification: timed out\n'
+                           'Explorer did not accept a desktop notification.\n', encoding='utf-8')
+            self.assertEqual(PENDING['notification_counts'](log),
+                             {'shown': 2, 'hidden': 1, 'timed out': 1, 'rejected': 1})
+
+    @unittest.skipUnless(os.environ.get('IFW_TEST_PWSH'), 'Set IFW_TEST_PWSH to check Shell discovery')
+    def test_shell_host_appears_after_the_first_sweep_in_the_same_session(self):
+        source = (HERE/'pending_scan.ps1').read_text('utf-8')
+        functions = source[source.index('function Get-ScanShellOwners'):source.index("$ErrorActionPreference='Stop'")]
+        check = r"""
+        $ErrorActionPreference='Stop'
+        Add-Type -TypeDefinition @'
+        public class ProductTray {
+            public struct Pt {}
+            public static bool GetCursorPos(ref Pt p) { return true; }
+            public static void Restore(Pt p) {}
+        }
+        public class NoticeSurface {
+            public static int[] Visible(int[] owners) { return owners; }
+        }
+'@
+        $owners=@(55)
+        $app=[pscustomobject]@{SessionId=2}
+        $script:count=0
+        function Get-Process {
+            $script:count++
+            [pscustomobject]@{Id=55;SessionId=2}
+            [pscustomobject]@{Id=88;SessionId=3}
+            if($script:count -gt 1){[pscustomobject]@{Id=77;SessionId=2}}
+        }
+        function Find-Popup($surfaces){
+            if($surfaces -contains 88){throw 'Accepted another session'}
+            if($surfaces -contains 77){return @{pid=77;message=$expect;hwnd=203;surface='test'}}
+            if($script:count -ge 2){throw 'Shell process inventory did not refresh'}
+        }
+        . ([scriptblock]::Create([Console]::In.ReadToEnd()))
+        $r=Wait-ScanPopup 'expected text'
+        if($r.sweeps -ne 2 -or $r.message -cne 'expected text' -or
+           $r.initialOwners -contains 77 -or $r.observedOwners -notcontains 77){throw 'Wrong popup'}
+        """
+        run = subprocess.run([os.environ['IFW_TEST_PWSH'], '-NoProfile', '-NonInteractive', '-Command', check],
+                             input=functions, capture_output=True, timeout=20, encoding='utf-8')
+        self.assertEqual(run.returncode, 0, run.stderr)
+
     def test_only_standalone_language_trial_requires_the_extra_observer(self):
         verify = LANGUAGE['language']['verify']
         report, *metadata = LANGUAGE['fixture']()

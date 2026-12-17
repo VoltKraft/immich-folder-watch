@@ -48,6 +48,10 @@ def verify(report, login):
         popup = phases[name]['popup']
         assert popup['message'] == body and popup['pid'] > 0 and popup['hwnd']
         assert popup['surface'] in ('visible Shell accessibility element', 'visible Shell balloon')
+        # Older receipts predate the per-sweep Shell process inventory.
+        if popup.keys() & {'initialOwners', 'observedOwners', 'sweeps'}:
+            assert popup['sweeps'] > 0 and popup['pid'] in popup['observedOwners']
+            assert all(pid > 0 for pid in popup['initialOwners'] + popup['observedOwners'])
     # Only NIN_BALLOONSHOW measures displays. Explorer can queue or suppress submissions.
     assert report['shown'] == dict(prepare=0, pending=1, languages=1, retry=2, quit=2)
     assert report['switches'] == {'master': 'On', 'dnd': 'Off'}
@@ -140,6 +144,14 @@ def observe(exe, run, env, proxy_type, history):
     return result
 
 
+def notification_counts(log):
+    lines = log.read_text('utf-8', errors='replace').splitlines()
+    counts = {state: lines.count('Explorer notification: ' + state)
+              for state in ('shown', 'hidden', 'timed out')}
+    counts['rejected'] = lines.count('Explorer did not accept a desktop notification.')
+    return counts
+
+
 def editor(exe, profile, photo, run, trial, history, peer, flow, powershell, script):
     config, database = profile/'active/config.yaml', profile/'active/sync-state.db'
     identity, saved = config.stat().st_ino, config.read_bytes()
@@ -147,16 +159,21 @@ def editor(exe, profile, photo, run, trial, history, peer, flow, powershell, scr
     phases, shown = {}, {}
 
     def callbacks(name):
-        lines = log.read_text('utf-8', errors='replace').splitlines()
-        assert 'Explorer did not accept a desktop notification.' not in lines
-        shown[name] = lines.count('Explorer notification: shown')
+        counts = notification_counts(log)
+        assert not counts['rejected']
+        shown[name] = counts['shown']
 
     def phase(name):
         assert app.poll() is None
-        obs = powershell(script, IFW_EDITOR_PID=str(app.pid), IFW_SCAN_PHASE=name,
-                         IFW_NOTICE_GUI=str(exe), IFW_NOTICE_TEST_KEY=flow['KEY'],
-                         IFW_NOTICE_MEDIA=str(photo), IFW_NOTICE_AREA=str(run))
+        try:
+            obs = powershell(script, IFW_EDITOR_PID=str(app.pid), IFW_SCAN_PHASE=name,
+                             IFW_NOTICE_GUI=str(exe), IFW_NOTICE_TEST_KEY=flow['KEY'],
+                             IFW_NOTICE_MEDIA=str(photo), IFW_NOTICE_AREA=str(run))
+        except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as exc:
+            raise RuntimeError(f'{name} observation failed. Explorer callbacks {notification_counts(log)}') from exc
         assert obs['editorPid'] == app.pid
+        if name in ('pending', 'retry'):
+            assert obs['popup']['pid'] in obs['popup']['observedOwners']
         phases[name] = obs
         callbacks(name)
         assert config.stat().st_ino == identity and config.read_bytes() == saved

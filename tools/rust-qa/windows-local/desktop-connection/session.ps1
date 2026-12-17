@@ -79,6 +79,10 @@ try {
     }
     Confirm-Disc $jobs
     $job = Get-Content -Raw (Join-Path $jobs 'manifest.json') | ConvertFrom-Json
+    if ($job.mode -ceq 'session-end') {
+        & (Join-Path $jobs 'session_end.ps1') -Ready $ready -Port $port
+        return
+    }
     if ($job.portableUpdate -and [IO.File]::Exists($nextLogin)) {
         $observeLogin=Join-Path $jobs 'tools\rust-qa\prototype\shipping-handover\windows\portable_signin.ps1'
         $checked=& $observeLogin -Pending $nextLogin -Edition $ready -CheckLaunchAliases:([bool]$job.portableUpdate.checkLaunchAliases)
