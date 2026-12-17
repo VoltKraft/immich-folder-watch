@@ -48,6 +48,8 @@ The [Windows reference compiler](#windows-reference-compiler-and-graphics-prepar
 
 The [tray fallback observer](#windows-test-dvd-layout-at-d0e8d92e) stopped before product launch. Its corrected DVD passed readback. The guest repeat is pending.
 
+The [Cargo link comparison](#cargo-dependencies-and-x64-link-evidence-at-d0e8d92e) traced 1,045 program relationships. RI-AC09 remains open.
+
 [Loss of the editor during upload](#editor-disconnect-during-upload-at-bc7b7918) disqualified the earlier `bc7b7918` package.
 
 The [four packages at `bc7b7918`](#windows-hidden-editor-packages-at-bc7b7918),
@@ -21722,6 +21724,37 @@ DVD. It schedules the tray fallback last.
 | `win-snapshot-01/installation.json` | `5b96dd40512d7b319033eacc72387bf0b4803382f2c228c56c981c68e6259922` |
 | `no-tray-qa-01/test.log` | `4dcee6df1148fab5b3e5a0f98f21cb698ef50374aea5ef84af638722bca0beeb` |
 | `no-tray-qa-01/readback.json` | `956e29c71e830692b5093c25c580df3d0e8e75aa0eddebe43123da845966ed17` |
+
+### Cargo dependencies and x64 link evidence at d0e8d92e
+
+The [offline reader](../tools/rust-qa/prototype/offline/cargo-link-evidence.md)
+matched 271 open Cargo keys, 274 manifest variants, 916 platform rows
+and 1,045 SPDX dependencies across eight program receipts. Each of the
+three source kits contained every original crate. Both Linux kits
+contained 55 additional identical copies. The Windows source ranges
+matched the archived worksheet. All 23 tests passed. A separate readback
+from the repository root reproduced all three reports byte for byte.
+
+All 321 registry and 15 local Cargo identities matched on Linux x64.
+Across the two programs, 140 open keys had retained text, eleven had
+other retained sections, four had extracted members without retained
+sections and 82 were inputs without extraction. One compiled archive,
+`zbus-lockstep`, did not appear in the link. Another 28 keys occurred
+only in host units and five had target units only on Windows.
+
+Of 219 open Windows x64 relationships, 25 were host-only, 120 had
+unambiguous archive assignments and observed member names, and 64 had
+inputs without observed names. Two had no captured archive. Eight
+version assignments remain ambiguous. Fourteen of 641 observed names
+identify multiple possible members. The names alone cannot establish
+which sections survived. All 271 SPDX conclusions remain open.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `cargo-link-evidence-01/replay.sha256` | `186d1cf934756ae29a13509d8a50b38365cb517b8873c0150d648c2c394e64e5` |
+| `cargo-link-evidence-01/summary.json` | `4be188db74069085a130c8bc6023d106381e63a8520cf6e6c58f1137a5235bd3` |
+| `cargo-link-evidence-01/programs.tsv` | `e24a2fbb3bb774c7b3e0ca42a699ef9b2036e94233a73e5aa2bc66679c90bd3e` |
+| `cargo-link-evidence-01/sources.json` | `eb6161cba72f1dcc08546e70b2aeb6b61d12e1831900855e97e21cceb2581171` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

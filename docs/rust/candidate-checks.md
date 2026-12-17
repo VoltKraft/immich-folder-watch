@@ -46,6 +46,8 @@ The [Windows reference compiler](../status.md#windows-reference-compiler-and-gra
 
 The [tray fallback observer](../status.md#windows-test-dvd-layout-at-d0e8d92e) stopped before product launch. Its corrected DVD passed readback. The guest repeat is pending.
 
+The [Cargo link comparison](../status.md#cargo-dependencies-and-x64-link-evidence-at-d0e8d92e) traced 1,045 program relationships. RI-AC09 remains open.
+
 [Loss of the editor during upload](../status.md#editor-disconnect-during-upload-at-bc7b7918) disqualified the earlier `bc7b7918` package.
 
 The [four packages at `bc7b7918`](../status.md#windows-hidden-editor-packages-at-bc7b7918),
