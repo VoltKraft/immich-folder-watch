@@ -102,6 +102,10 @@ The [Cargo link comparison](../status.md#cargo-dependencies-and-x64-link-evidenc
 
 [GDM login and activation](../status.md#fedora-login-and-the-held-upload-observer-at-d0e8d92e) passed on Fedora. The first held-upload trial stopped before a photo was added.
 
+[The live menu test](../status.md#live-gnome-menu-refresh-at-d0e8d92e) passed on GNOME Shell 51.2 in the separate Fedora guest.
+
+[The Linux relink preflight](../status.md#changed-wayland-protocol-preflight-at-d0e8d92e) passed. The modified executable still needs a hosted build.
+
 [Loss of the editor during upload](../status.md#editor-disconnect-during-upload-at-bc7b7918) disqualified the earlier `bc7b7918` package.
 
 The [four packages at `bc7b7918`](../status.md#windows-hidden-editor-packages-at-bc7b7918),

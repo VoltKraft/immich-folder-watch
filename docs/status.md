@@ -104,6 +104,10 @@ The [Cargo link comparison](#cargo-dependencies-and-x64-link-evidence-at-d0e8d92
 
 [GDM login and activation](#fedora-login-and-the-held-upload-observer-at-d0e8d92e) passed on Fedora. The first held-upload trial stopped before a photo was added.
 
+[The live menu test](#live-gnome-menu-refresh-at-d0e8d92e) passed on GNOME Shell 51.2 in the separate Fedora guest.
+
+[The Linux relink preflight](#changed-wayland-protocol-preflight-at-d0e8d92e) passed. The modified executable still needs a hosted build.
+
 [Loss of the editor during upload](#editor-disconnect-during-upload-at-bc7b7918) disqualified the earlier `bc7b7918` package.
 
 The [four packages at `bc7b7918`](#windows-hidden-editor-packages-at-bc7b7918),
@@ -22648,6 +22652,50 @@ trial still needs its own successful result.
 | --- | --- |
 | `login-peer-01/evidence.sha256` | `94324ac4b02c08ee672e05465187f8099a92c9519488f1743c8348fac4a95607` |
 | `login-peer-01/login.txt` | `a73075e42d02d991683c92f55f880b324e4aae0409f7a433670d5849ce1231bd` |
+
+### Live GNOME menu refresh at d0e8d92e
+
+The [isolated Fedora guest](../tools/rust-qa/prototype/flatpak/menu-guest/README.md)
+used the verified Cloud image with a new writable overlay. The preflight
+and boot inventories matched except for the trial ID and instance
+metadata. The export directory accepted a watch. The same GNOME Shell
+process observed no icon before installation, the installed icon before
+and after repair, and no icon after ordinary removal. The observer
+called AppIcon.activate(1) from the Shell. It did not simulate a mouse
+click or a GDM login.
+
+The installed commit and programs matched on both launches. The isolated
+server counted one upload and two identical original readbacks. The guest
+confirmed unmount and shutdown. Host readback confirmed unchanged media
+and the signed Fedora base. The runner removed its temporary system and
+result disks. The [desktop account observation](#installed-flatpak-tests-at-d0e8d92e)
+remains a separate result. Its missing refresh has no confirmed cause.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `login-peer-01/menu.sha256` | `d5f38b5404ba9f1a993a800c68d46f79f84cbbc578e3b6d674436aba01721ef8` |
+| `menu-guest-prepare-01/run-01/verified.json` | `e975e5662a7b58880c661693182e69759eccafd119fa8876ef3ec8cbdafb3ac4` |
+
+### Changed Wayland protocol preflight at d0e8d92e
+
+The archived native-host receipt and the retained link records matched
+the original Linux programs. The original XML in wayland-protocols-plasma
+0.3.12 matched the proposed edit, and the marker was absent from both
+executables. The offline metadata rehearsal changed only the expected
+registry entry to the local dependency.
+
+The [native relink procedure](../tools/rust-qa/prototype/offline/native-relink.md)
+uses a private copy of the desktop target after the ordinary reconstruction.
+It requires the same compiler units, a changed stripped editor containing
+the marker and unchanged original files. The check discards the edited
+program and keeps a JSON receipt. All 18 local archive replay tests passed.
+A successful hosted build remains necessary. This preflight changes no
+licensing conclusion.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `relink-x64-01/evidence.sha256` | `a881a0535a8a4bb80911e107d1a533f54f1a8d7c89baff9360c45522c025512a` |
+| `relink-x64-01/preflight.json` | `bf4dab0b21ee6b5ea43420a361bbae971581625d477f3892eb0bdcf544c2ecc6` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
