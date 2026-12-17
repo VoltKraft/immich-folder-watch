@@ -830,6 +830,28 @@ An observer retry resumes the successful guided phases on the same NTFS
 volume. Read the native startup, import, transfer and return results together
 with the installation receipt, guest shutdown and RAM-disk cleanup.
 
+### Replay the guided recovery comparisons
+
+After shutdown, use the [host verifier](verify_guided_recovery.py) with
+the original 3.0.4 MSI and the directory containing the portable x64 ZIP
+and its double-build receipt. Keep the archived control ZIPs, receipts
+and interrupted SQLite files. Run one command for each fresh guest.
+
+```sh
+vm=tools/rust-qa/windows-local/desktop-connection
+revision=bc7b7918849bf5d16f182fd3b583315599b774b5
+payload=artifacts/rust/prototype/$revision/local-1216/windows-payload-x64
+python3 -B "$vm/verify_guided_recovery.py" "$hot_run" "$msi" "$payload" "$revision" hot-space
+python3 -B "$vm/verify_guided_recovery.py" "$first_run" "$msi" "$payload" "$revision" first-start
+python3 -B "$vm/verify_guided_recovery.py" "$rollback_run" "$msi" "$payload" "$revision" membership-rollback
+```
+
+The verifier checks the original COM1 records, staged workers, captured
+database and journal pairs where applicable, the WPF return, encrypted
+disk disposal and normal shutdown. The replay requires the exact controls
+for the requested case. A power cut requires the [separate guest
+procedure](powercut/README.md).
+
 ### Prepare the WPF return in Settings
 
 Use the guided-handover command above with `--trial guided-return` and a new

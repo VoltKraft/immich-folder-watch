@@ -110,12 +110,22 @@ qa=tools/rust-qa/prototype/offline
 revision=bc7b7918849bf5d16f182fd3b583315599b774b5
 area=artifacts/rust/prototype/$revision/local-1216
 python3 -IB -m unittest discover -s "$qa" -p 'test_cargo*.py'
-python3 -IB "$qa/cargo_remaining_trees.py" "$area/verified.json" \
-  "$area/checks/offline-inventory-01/notice-files-01.json"
+(
+  set -e
+  report=$(mktemp)
+  trap 'rm -f -- "$report"' EXIT
+  python3 -IB "$qa/cargo_remaining_trees.py" "$area/verified.json" \
+    "$area/checks/offline-inventory-01/notice-files-01.json" > "$report"
+  python3 -IB "$qa/cargo_reconstructed_trees.py" "$area/verified.json" "$report"
+)
 ```
 
 Expect 172 unchanged compiler trees with 13,227 files. For
 `accesskit_unix` and `hyper-util` the comparison checks the original
 patch inputs. It records `egui`, `epaint` and `unicode-bidi` as reconstructed
-trees. Verify those five transformations separately. The source checks
-leave the license conclusions open.
+trees. The [second check](cargo_reconstructed_trees.py) verifies the first
+report and stages 12 original inputs from the Windows source kit in a
+temporary directory. It applies the AccessKit and hyper-util patches,
+rebuilds the GUI sources and regenerates the Unicode table. Compare all
+five resulting trees and both lists of changed files with the compiler
+records. Expect 303 files. The license conclusions remain open.

@@ -34,7 +34,11 @@ GNOME exchange](#paired-windows-and-gnome-exchange-at-bc7b7918)
 passed. The [16 additional GNOME cases](#gnome-mirrors-and-grants-at-bc7b7918),
 [installer companion and starter](#installer-companion-and-portable-starter-at-bc7b7918)
 and [remaining Cargo archive comparisons](#remaining-cargo-trees-at-bc7b7918)
-passed. Both x64 reviews, CodeQL and license conclusions remain open.
+passed. The [five reconstructed trees](#five-reconstructed-cargo-trees-at-bc7b7918),
+[migration readback](#migration-evidence-review-at-bc7b7918)
+and [five portable GNOME updates](#portable-gnome-login-at-bc7b7918)
+passed. The [Windows recovery replay](#windows-recovery-replay-at-b9bc46ca)
+passed on earlier controls. Both x64 reviews, CodeQL and license conclusions remain open.
 
 The [four packages at `586c6c36`](#windows-retained-activation-packages-at-586c6c36)
 and [752 Linux tests](#isolated-rust-tests-at-586c6c36) passed.
@@ -20382,6 +20386,96 @@ failed.
 | --- | --- |
 | `snapshot-preflight-03/desktop-suite-01.log` | `5cf04ab9829aeeccfb2331869b0105e897581c95456ca2fe331c6a6150970766` |
 | `msi-upgrade-inputs-01/verified.json` | `1a6be6beb7231f6d16fdba51cc006c909660d0db63723679246feb35fe0707a1` |
+
+### Five reconstructed Cargo trees at bc7b7918
+
+The [source kit replay](../tools/rust-qa/prototype/offline/cargo-single-ranges.md#compare-the-other-177-keys-at-bc7b7918)
+matched all five exceptions to the unchanged tree comparison. From 12
+original inputs it reproduced the two AccessKit and three hyper-util
+file changes, the egui and epaint trees and the generated Unicode table.
+The compiler trees contained 28, 62, 137, 59 and 17 files respectively.
+The first attempt under the C locale failed while decoding the upstream
+bracket data. With UTF-8 for that generator, both runs produced identical
+reports, including a repeat from the C locale. All 67 Cargo tests passed.
+This accounts for all 177 keys in this group. All 271 aggregate license
+conclusions remain open.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `rebuilt-cargo-01/verified.json` | `efa34150b8408aab64903adc2941187d422e5b1c1417e6c7205c5f1de19c2e74` |
+| `rust-suites/sources-verified.log` | `b1e103432737f694a28d3e041d14c5abf2737976c9c92f09d140542ae62daded` |
+| `runtime-consumer-review-01/hyper-util.json` | `0dee2ef052251ce974b0a72defd5740c52b43e9e33369f56e4f7c32851e31887` |
+
+### Migration evidence review at bc7b7918
+
+Independent readback checked the [large Linux history](#linux-large-imports-at-bc7b7918),
+[NTFS imports](#windows-large-imports-and-active-ntfs-history-at-bc7b7918)
+and [second WPF switch](#second-wpf-import-and-large-filtered-ntfs-mirror-at-bc7b7918).
+The 320,000 retired Linux rows survived the .NET readback and the next
+transfer added one row. The 320,000 active NTFS mappings are a separate
+mirror case. Both large Windows imports preserved the donor, including
+the WAL case. All three interrupted Save positions refused stale consent.
+Across the two WPF imports, all four IDs survived the last restart.
+The Linux nested import also preserved the parent's identity and settings.
+Both pending directories refused a child profile before recovery.
+
+A second checksum comparison matched 724 entries from 20 manifests,
+including the 106 worker reports. The index also records the four
+Windows installation and result hashes. SHA-256 of
+`checks/migration-audit-01.json` is
+`49086ba4f2631b278ad18d06c3142cda543267d5970e8da31a6bc71bfe591fb5`.
+RI-AC03 and RI-AC10 remain open pending native Windows recovery,
+checkpoint return, power loss, service migration and final review.
+
+### Portable GNOME login at bc7b7918
+
+All five [portable updates](../tools/rust-qa/prototype/README.md#moving-a-portable-update-with-login-startup-enabled)
+from `586c6c36` passed on private GNOME Shell 51.2 Wayland desktops
+against disposable Immich 3.4.2 servers. Each archive matched the
+original Actions ZIP and its internal checksums. With the old watcher
+running, foreground activation and the next GNOME session worked.
+The updated watcher received the photo published while logged out
+through a gzip inventory and uploaded a new arrival while hidden.
+
+The other four runs removed the old directory before opening the update.
+Two used separate profiles with a linked configuration directory,
+including literal path characters and mixed-case startup flags.
+Two used copies of the synthetic Flatpak donor, including English on
+a German desktop. Each retained its three old mappings. All 12 transfer
+IDs appeared exactly once in their respective final histories. All
+five sessions reported a hidden transfer and normal exit. The temporary
+profiles, servers, volumes and private networks were removed.
+SHA-256 of `checks/gnome-portable-verified.json` is
+`dfdc1372c9b0dbc03fba023be9a78878c7511b334493531eee6a4e1df8f7b634`.
+
+The Linux package review also confirmed both [installed update paths](#linux-worker-and-installed-flatpak-checks-at-bc7b7918),
+[repair and removal](#live-gnome-menu-and-desktop-returns-at-bc7b7918),
+[shared rollback](#portable-update-and-shared-linux-return-at-bc7b7918)
+and [login without a tray](#fedora-menu-and-login-at-bc7b7918).
+Without a tray the window was visible at login. The hidden transfer
+checks used a tray. The performance limits apply to Xwayland.
+
+### Windows recovery replay at b9bc46ca
+
+The [guided recovery verifier](../tools/rust-qa/windows-local/desktop-connection/README.md#replay-the-guided-recovery-comparisons)
+accepted the three archived comparisons at each of `f6ca516c` and
+`00ef48f4`. Its eight tests included a different worker, a changed
+journal and a repeated transfer. The host sandbox refused a loopback
+socket in the first suite. With loopback and PowerShell, 237 tests
+passed. The three skipped tests passed separately on disposable 32 MiB
+encrypted disks and an 8 MiB tmpfs. The power loss supervisor passed
+16 tests. The four recovery and contrast media preparations and both
+service migration preparations passed. Native results for these runs
+at `bc7b7918` remain pending. [CI](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49960976890)
+passed at `b9bc46ca` and [CodeQL](https://github.com/VoltKraft/immich-folder-watch/actions/runs/49960976746)
+failed.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-recovery-preflight-01/desktop-suite-03.log` | `7ab1b6d930532e8c52cccd15fe3eeb7bf4fc03bd22abd7f64c300ae0fb8b9abc` |
+| `win-recovery-preflight-01/native-tests.log` | `a11e566cb462023a2d0069e5379f59bae9b3d65b1b890398da6b2f3ff77fb353` |
+| `win-recovery-preflight-01/evidence.sha256` | `d6d44e34d561d83367d6728a0f4ecbc48966a3c4bfca1f7af46b01f77a59e544` |
+| `service-preflight-01/evidence.sha256` | `2ea4b3cf65769785b9328bcac7fac401395265a75af227aa998e559446eddbd1` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
