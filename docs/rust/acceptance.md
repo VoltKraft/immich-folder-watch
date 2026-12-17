@@ -74,7 +74,7 @@ The [Linux reconstruction and checkpoint readback](../status.md#linux-rebuild-an
 
 The [Windows reference compiler](../status.md#windows-reference-compiler-and-graphics-preparation-at-d0e8d92e) reproduced both programs and both compiler receipts.
 
-The [tray fallback observer](../status.md#windows-test-dvd-layout-at-d0e8d92e) stopped before product launch. Its corrected DVD passed readback. The guest repeat is pending.
+The [tray fallback observer](../status.md#windows-test-dvd-layout-at-d0e8d92e) stopped before product launch. The corrected DVD passed readback and the repeat reached the editor.
 
 The [Cargo link comparison](../status.md#cargo-dependencies-and-x64-link-evidence-at-d0e8d92e) traced 1,045 program relationships. RI-AC09 remains open.
 
@@ -94,7 +94,7 @@ The [Cargo link comparison](../status.md#cargo-dependencies-and-x64-link-evidenc
 
 [GNOME mount recovery](../status.md#disconnected-gnome-folders-at-d0e8d92e) passed on the direct path and through the test Documents provider.
 
-[Desktop performance and Windows power loss](../status.md#desktop-measurement-inputs-at-d0e8d92e) passed input checks. Current measurements and power cuts remain open.
+[Desktop performance and Windows power loss](../status.md#desktop-measurement-inputs-at-d0e8d92e) passed input checks. Windows measurements and power cuts remain open.
 
 [All 26 Linux handover cases](../status.md#signed-linux-handovers-at-d0e8d92e) passed, including German and English restarts around Save.
 
@@ -102,7 +102,7 @@ The [Cargo link comparison](../status.md#cargo-dependencies-and-x64-link-evidenc
 
 [Twelve additional Linux worker trials](../status.md#additional-linux-worker-trials-at-d0e8d92e) passed, including 18 album changes and recursive uploadNew with 1,024 subdirectories.
 
-[Six cold Windows desktops](../status.md#first-six-cold-windows-checks-at-d0e8d92e) passed individual replay. The full 18-case batch remains open.
+[Six cold Windows desktops](../status.md#first-six-cold-windows-checks-at-d0e8d92e) passed individual replay. This series stopped at the eleventh child.
 
 [Independent Linux migration review and signed Core readback](../status.md#independent-linux-migration-review-at-d0e8d92e) confirmed 320,000 historical mappings plus a new transfer.
 
@@ -110,7 +110,9 @@ The [Cargo link comparison](../status.md#cargo-dependencies-and-x64-link-evidenc
 
 [All eleven installed Linux desktop limits](../status.md#installed-gnome-resource-comparison-at-d0e8d92e) passed on Xwayland. The Windows comparison remains open.
 
-[Ten Windows cases](../status.md#windows-notification-observer-and-cold-copies-at-d0e8d92e) passed individual replay. The pending scan lacked a visible banner. Its observer now refreshes the Shell process list.
+[Ten Windows cases](../status.md#windows-notification-observer-and-cold-copies-at-d0e8d92e) passed individual replay. After a timeout the observer began refreshing the Shell process list.
+
+[All 18 Windows desktop cases](../status.md#windows-manual-scan-and-private-servers-at-d0e8d92e) passed individual replay across two bases, including the visible pending warning and completion.
 
 [Loss of the editor during upload](../status.md#editor-disconnect-during-upload-at-bc7b7918) disqualified the earlier `bc7b7918` package.
 

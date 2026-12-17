@@ -46,7 +46,7 @@ The [Linux reconstruction and checkpoint readback](#linux-rebuild-and-checkpoint
 
 The [Windows reference compiler](#windows-reference-compiler-and-graphics-preparation-at-d0e8d92e) reproduced both programs and both compiler receipts.
 
-The [tray fallback observer](#windows-test-dvd-layout-at-d0e8d92e) stopped before product launch. Its corrected DVD passed readback. The guest repeat is pending.
+The [tray fallback observer](#windows-test-dvd-layout-at-d0e8d92e) stopped before product launch. The corrected DVD passed readback and the repeat reached the editor.
 
 The [Cargo link comparison](#cargo-dependencies-and-x64-link-evidence-at-d0e8d92e) traced 1,045 program relationships. RI-AC09 remains open.
 
@@ -66,7 +66,7 @@ The [Cargo link comparison](#cargo-dependencies-and-x64-link-evidence-at-d0e8d92
 
 [GNOME mount recovery](#disconnected-gnome-folders-at-d0e8d92e) passed on the direct path and through the test Documents provider.
 
-[Desktop performance and Windows power loss](#desktop-measurement-inputs-at-d0e8d92e) passed input checks. Current measurements and power cuts remain open.
+[Desktop performance and Windows power loss](#desktop-measurement-inputs-at-d0e8d92e) passed input checks. Windows measurements and power cuts remain open.
 
 [All 26 Linux handover cases](#signed-linux-handovers-at-d0e8d92e) passed, including German and English restarts around Save.
 
@@ -74,7 +74,7 @@ The [Cargo link comparison](#cargo-dependencies-and-x64-link-evidence-at-d0e8d92
 
 [Twelve additional Linux worker trials](#additional-linux-worker-trials-at-d0e8d92e) passed, including 18 album changes and recursive uploadNew with 1,024 subdirectories.
 
-[Six cold Windows desktops](#first-six-cold-windows-checks-at-d0e8d92e) passed individual replay. The full 18-case batch remains open.
+[Six cold Windows desktops](#first-six-cold-windows-checks-at-d0e8d92e) passed individual replay. This series stopped at the eleventh child.
 
 [Independent Linux migration review and signed Core readback](#independent-linux-migration-review-at-d0e8d92e) confirmed 320,000 historical mappings plus a new transfer.
 
@@ -82,7 +82,9 @@ The [Cargo link comparison](#cargo-dependencies-and-x64-link-evidence-at-d0e8d92
 
 [All eleven installed Linux desktop limits](#installed-gnome-resource-comparison-at-d0e8d92e) passed on Xwayland. The Windows comparison remains open.
 
-[Ten Windows cases](#windows-notification-observer-and-cold-copies-at-d0e8d92e) passed individual replay. The pending scan lacked a visible banner. Its observer now refreshes the Shell process list.
+[Ten Windows cases](#windows-notification-observer-and-cold-copies-at-d0e8d92e) passed individual replay. After a timeout the observer began refreshing the Shell process list.
+
+[All 18 Windows desktop cases](#windows-manual-scan-and-private-servers-at-d0e8d92e) passed individual replay across two bases, including the visible pending warning and completion.
 
 [Loss of the editor during upload](#editor-disconnect-during-upload-at-bc7b7918) disqualified the earlier `bc7b7918` package.
 
@@ -22291,6 +22293,50 @@ qualification remains open.
 | `expanded-snapshot-qa-01/test_pending_scan.log` | `6fccab4d4533c2893d19c02b118e27311fd6416b46760f9d55c28f9c95949905` |
 | `expanded-snapshot-qa-01/test_build_language.log` | `23f25f1f784086a0d76ffbacf87f86b5e089445553b5c986b1c984bb0089cfd2` |
 | `expanded-snapshot-qa-01/snapshot-full.log` | `f04c975637cf5cfe9358b3e5127df2d272f746fa3bd8b37eeea930b00b2b723a` |
+
+### Windows manual scan and private servers at d0e8d92e
+
+The eight new cold copies passed individual verification against the
+same Windows package as the [previous ten](#windows-notification-observer-and-cold-copies-at-d0e8d92e).
+The earlier series stopped at the eleventh child. The combined record
+covers 18 distinct results across two bases. It does not certify either
+series as an uninterrupted 18-case run.
+
+The [manual scan observer](../tools/rust-qa/windows-local/desktop-connection/README.md#manual-scan-in-two-languages-on-windows)
+at `7bdba067` initially found Shell processes 3632 and 3660.
+The warning appeared on sweep 39 under process 2708, absent from the
+initial list. That process also displayed the completion on sweep 12
+of the second observation. The notification totals were 0, 1, 1, 2 and
+2 across preparation, pending scan, language changes, retry and Quit.
+English, German and English again showed the same pending result.
+The one upload occurred after the file settled. This demonstrates why
+a fixed process list can miss a message. The failed child lacked the
+measurements to identify its owner.
+
+Without a tray, the hidden launch exposed a usable window and activation
+restored it after minimization. The disconnected test drive used a
+private drive mapping after Windows refused the directory rename. The
+original identity returned and monitoring uploaded one file. The signed
+and Rust workers agreed on the five NTFS uploadNew admissions and the
+reopened history. All eight disposable copies shut down and their
+encrypted storage and keys were removed.
+
+Four private Immich 3.4.2 servers covered first launch, album selection,
+HTTPS trust and video. Both HTTPS tests used independent test roots.
+An unknown issuer produced no server request or asset. With trust in
+place, the German editor showed the active filename and kept insecure
+HTTP disabled. The original had 6,078,464 bytes and 150 decoded video
+frames. The upload observer counted 186 transport chunks and HTTP 201.
+After restart the asset ID, hash, NTFS identity and clock matched.
+The four private server projects were removed.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `snapshot-partial-03/combined.json` | `7acb52f1cbb263a3459dc0ec1396d88d62d174bad676aea64937acdc15ea2c0e` |
+| `snapshot-partial-03/verify.py` | `da3d97eb3d8de36e094226a69244f602cf879edfb6b7726319458aa0d2f098fb` |
+| `snapshot-partial-03/frames.json` | `3d123d352cc3fb26c8db8972a9dd864ac1f80b638c2137c9baba691482a225c5` |
+| `win-snapshot-03/build-language/result.json` | `4848bc057bece2bcf4e184ecd19012c007f6eaec43a6cba31c2964dec15878f4` |
+| `win-snapshot-03/real-immich-video/result.json` | `de50c67e8495cbf9e31c3ffb32ea4dd151899ab36dc1cfc91b35af2ea05be2bd` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
