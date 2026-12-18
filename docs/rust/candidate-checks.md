@@ -12,13 +12,15 @@ The previous package is disqualified.
 
 [Runtime and hosted reconstructions](../status.md#runtime-and-hosted-reconstructions-at-6db1b8ec) passed. RI-AC02 is satisfied. Native installation and the separate license review remain open.
 
-[Windows Core and Linux worker histories](../status.md#windows-core-and-linux-worker-histories-at-6db1b8ec) passed 32 Windows comparisons and 80 Linux cases. The stock Documents mount check still needs a free host watch.
+[Windows Core and Linux worker histories](../status.md#windows-core-and-linux-worker-histories-at-6db1b8ec) passed 32 Windows comparisons and 80 Linux cases. The first stock Documents mount check ran out of host watches.
 
 [All 23 Windows snapshot cases](../status.md#windows-desktop-replay-at-6db1b8ec) passed individual replay across two batches. Installer, handover, restart after power loss and performance tests remain open.
 
 [Large Linux imports and recovery](../status.md#large-imports-and-selected-history-at-6db1b8ec) passed. The 100,000 selected mapping limit per source still applies. Windows import checks remain open.
 
 [118 Linux worker cases and two GNOME login trials](../status.md#linux-worker-matrix-and-gnome-logins-at-6db1b8ec) passed the functional checks. One strict route comparison differed by an optional ping.
+
+[GNOME camera and desktop comparisons](../status.md#gnome-camera-and-desktop-comparisons-at-6db1b8ec) passed 32 cases, 64 additional steps and the camera repeat. Both x64 Job Notebook trials passed. Shared filesystem paths remain under review.
 
 ## Earlier packages and controls
 

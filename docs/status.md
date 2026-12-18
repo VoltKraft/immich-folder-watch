@@ -14,17 +14,19 @@ The previous package is disqualified.
 
 [Runtime and hosted reconstructions](#runtime-and-hosted-reconstructions-at-6db1b8ec) passed. RI-AC02 is satisfied. Native installation and the separate license review remain open.
 
-[Windows Core and Linux worker histories](#windows-core-and-linux-worker-histories-at-6db1b8ec) passed 32 Windows comparisons and 80 Linux cases. The stock Documents mount check still needs a free host watch.
+[Windows Core and Linux worker histories](#windows-core-and-linux-worker-histories-at-6db1b8ec) passed 32 Windows comparisons and 80 Linux cases. The first stock Documents mount check ran out of host watches.
 
-The [Windows desktop batch](#windows-observer-restart-at-6db1b8ec) stopped in the connection history observer. Repeat all 23 cases with the corrected UI Automation reader.
+The [Windows desktop batch](#windows-observer-restart-at-6db1b8ec) stopped in the connection history observer. A corrected UI Automation reader was used for the repeat.
 
-The [Windows repeat](#windows-warning-order-at-6db1b8ec) passed connection history and reached 19 completed restores. Warning order failed. Check the original 19 individually and repeat the last four cases.
+The [Windows repeat](#windows-warning-order-at-6db1b8ec) passed connection history and reached 19 completed restores. Warning order failed. The remaining four cases were repeated separately.
 
 [All 23 Windows snapshot cases](#windows-desktop-replay-at-6db1b8ec) passed individual replay across two batches. Installer, handover, restart after power loss and performance tests remain open.
 
 [Large Linux imports and recovery](#large-imports-and-selected-history-at-6db1b8ec) passed. The 100,000 selected mapping limit per source still applies. Windows import checks remain open.
 
 [118 Linux worker cases and two GNOME login trials](#linux-worker-matrix-and-gnome-logins-at-6db1b8ec) passed the functional checks. One strict route comparison differed by an optional ping.
+
+[GNOME camera and desktop comparisons](#gnome-camera-and-desktop-comparisons-at-6db1b8ec) passed 32 cases, 64 additional steps and the camera repeat. Both x64 Job Notebook trials passed. Shared filesystem paths remain under review.
 
 ### Earlier packages and controls
 
@@ -24045,6 +24047,51 @@ These disposable guest sessions have separate watch quotas from the host.
 | `linux-extra-01/runs/server-257/01/evidence.sha256` | `4844a3a90abf1fd2335240e5efc732f76f0947c47bf673fa12b8467a855173e0` |
 | `gnome-guests-qa-01/logout-run-01.sha256` | `3ae4183d978a9e7d1a6626a730443fffa2e4f508b8a9ea6cb9f60c9654da260e` |
 | `gnome-guests-qa-01/ordinary-run-01.sha256` | `12033c6d004eefab931ee89e275baa990b6c894ff278ca6abcb22892ef0d68c9` |
+
+### GNOME camera and desktop comparisons at 6db1b8ec
+
+The 32 GNOME cases passed independent readback. They covered all three
+folder modes together, video over HTTPS, interrupted profile creation,
+journal recovery, large upload folders, membership changes and both
+Documents providers. The runs used 24 disposable Immich projects.
+The separate 64-step series included 55 product cases. The count
+includes the isolated user checks reported above. It covered device
+creation failures, graphics loss through import and Quit, German and
+English Orca traversal, IBus, mixed scaling, tray restart, activation,
+notification delivery and manual scan warnings.
+
+All five steps of the camera repeat passed with a free watch. The direct
+mount and the qualified Documents provider transferred both originals
+across detach and reattachment with no duplicate after restart. The
+stock provider refused the required lock with errno 38 and transferred
+nothing. This expected refusal is distinct from losing a mounted folder.
+
+Job Notebook ran once alone and twice beside the product on GNOME
+Shell 51.2 under Wayland. A private StatusNotifierWatcher exercised
+the tray protocol. Hidden work, saved settings and activation after
+restart passed. Together with the [Windows run](#windows-desktop-replay-at-6db1b8ec)
+and [dependency graphs](#runtime-and-hosted-reconstructions-at-6db1b8ec),
+this verifies independent application lifecycles and profile identities.
+
+The [reuse standard](rust-desktop-standard.md#rds-10-proving-reuse)
+also requires product paths as explicit inputs. The shared
+[file helper](../rust/crates/safe-fs/src/lib.rs) reserves names with
+the `.ifw-internal-` prefix even for Notebook. Its Linux import helper
+selects `config.yaml`. The [staging helper](../rust/crates/safe-fs/src/staging.rs)
+names the album removal directory. Only the product invokes those last
+two operations. RI-AC07 remains open for the separation of these paths
+while retaining the existing recovery namespace.
+
+[CI](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50320829334)
+passed at `44c178f9`. [CodeQL](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50320829303)
+failed.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `linux-more-01/gnome-32-01/summary.json` | `8d2467c06fa6a9708df1fc44357a0e73cec7b6c12c2c9e80e53d7a1e00fa90cf` |
+| `linux-more-01/gnome-32-01/gnome-32.sha256` | `f6c07b5187388605f7ddeb77f53a3a427e9ee5539fd316ecf587d9fa2671e43e` |
+| `linux-extra-01/summary.json` | `1b97e8e82fbcb3b5057806fd95bfa80a42b461c1d605668528fc2fe3d540b197` |
+| `mount-prep-01/series-003/receipt.json` | `08a35b21964c4bef05bf86941b9a97a524676e3a5194572955fbc5bd33edebb7` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
