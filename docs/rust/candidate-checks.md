@@ -14,6 +14,8 @@ The previous package is disqualified.
 
 [Windows Core and Linux worker histories](../status.md#windows-core-and-linux-worker-histories-at-6db1b8ec) passed 32 Windows comparisons and 80 Linux cases. The stock Documents mount check still needs a free host watch.
 
+[All 23 Windows snapshot cases](../status.md#windows-desktop-replay-at-6db1b8ec) passed individual replay across two batches. Installer, handover, restart after power loss and performance tests remain open.
+
 ## Earlier packages and controls
 
 All [four private packages at `bcb582c1`](candidate-artifacts.md#gnome-session-monitor-at-bcb582c1)

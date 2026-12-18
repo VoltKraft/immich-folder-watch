@@ -20,6 +20,8 @@ The [Windows desktop batch](#windows-observer-restart-at-6db1b8ec) stopped in th
 
 The [Windows repeat](#windows-warning-order-at-6db1b8ec) passed connection history and reached 19 completed restores. Warning order failed. Check the original 19 individually and repeat the last four cases.
 
+[All 23 Windows snapshot cases](#windows-desktop-replay-at-6db1b8ec) passed individual replay across two batches. Installer, handover, restart after power loss and performance tests remain open.
+
 ### Earlier packages and controls
 
 The [device recovery fixture](../tools/rust-qa/windows-device-recovery/README.md)
@@ -23898,6 +23900,46 @@ and use a new snapshot for the four outstanding comparisons.
 | `win-snapshot-03/clock-notifications/native-com1-result.json` | `0276bf484439f0341051fe0b99dbb52d988e92cda62abc0770f23d9e08d164ba` |
 | `observer-order-01/clock.log` | `8bad129fa3caa7682945bdbbfc2708a7aa27d930a561fc6b266437bafbeefc84` |
 | `observer-order-01/snapshots.log` | `0dd99b320efb31ce4c5c41e39bad5e6707318a8509184edf95ca47e103ed73c8` |
+
+### Windows desktop replay at 6db1b8ec
+
+An independent replay with the observers at `991ba566` verified the
+first 19 results of the [interrupted batch](#windows-warning-order-at-6db1b8ec).
+The complete batch and its failed 20th child are still rejected.
+The readback checked 185 files, all 20 copies against the original
+snapshot, 21 guest shutdowns, the four private Immich projects and two
+TLS roots. It confirmed the standard account after sign-out, the
+unchanged originals and both mappings. A scan after Quit made no new
+upload. Connection history and details, startup without a tray, tray
+restart, the screen reader and the NTFS in-place comparison passed.
+
+A new 3,072 MiB guest at QA revision `c00cd2d8` produced four verified
+copies. The album checks and Job Notebook passed. The hidden notebook
+completed the job with 22,140, retained its long batch preference and
+reopened from the tray. The ordinary editor and four instrumented graphics
+cases passed. The clock test recorded no missed intervals. Both Explorer
+warning orders passed with 2.424 and 3.278 seconds between banners for
+access first and sync first respectively. Notification activation and
+recovery after the delivery failure passed. No failure diagnostic fired.
+The earlier PowerShell failure remains unexplained. Two offline replays
+of these four cases agreed.
+
+The combined readback checked the original package, the two disjoint
+sets of native result hashes and all 23 planned names. Every successful
+copy has its own cleanup confirmation. Both bases were verified again
+and removed with their keys. The first interrupted batch at
+`win-snapshot-02` contributes no cases to this count.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `snapshot-partial-03/inputs.sha256` | `bcd487e4c4de303a31cc5ca1f925f586278b733a3a2c5512d4463f6c77209c72` |
+| `snapshot-partial-03/evidence.sha256` | `cc29e4a905239502e5781d041198c02275714d53507b162a7039fee17274036a` |
+| `snapshot-partial-03/reviewed.json` | `5616edf4d89cb0b9e0f1c5246b2f08f1c4030dbbea96301e5e7270833dd5d0be` |
+| `win-snapshot-04/installation.json` | `d774601719b5d5e7ff68bb5789d810ecd30382791973959c580548d5a2dbde57` |
+| `win-snapshot-04-replay.json` | `03a1d6c10e75f2269a6cee187938b02eebbf4668eca8da9f6fa2b00c57502835` |
+| `win-snapshot-04/clock-notifications/native-com1-result.json` | `d9cd68a454b4ee6dc5ff4bd71109c9e0c548a5ea121a5a15168b1d6f3538e558` |
+| `snapshot-combined-01/evidence.sha256` | `88de1c2722e1f3e116f33cae321a0a44ea6fe5061c9848810cf37f8ebac7b455` |
+| `snapshot-combined-01/verified.json` | `762e74b2a59e75f9d415b32095955e0715916bcd9a71aeb585d8747679585659` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

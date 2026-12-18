@@ -9,16 +9,16 @@ disqualified that earlier package.
 
 | Requirement | Linux x64 observations | Windows x64 observations | Open native comparisons |
 | --- | --- | --- | --- |
-| PAR-01 · Sources and modes | [Camera restart](../status.md#private-packages-and-camera-restart-at-6db1b8ec), [Two camera paths](../status.md#windows-core-and-linux-worker-histories-at-6db1b8ec) | — | Check all three modes together, folder edits and legacy imports on both desktops. |
-| PAR-02 · Albums and deletion | [Four interrupted requests](../status.md#private-packages-and-camera-restart-at-6db1b8ec) | [Album limits and trash](../status.md#windows-core-and-linux-worker-histories-at-6db1b8ec) | Verify mirror scope, independent albums, recovery and local and remote removal. |
-| PAR-03 · Filters, order and retries | [Batch and watch trials](../status.md#windows-core-and-linux-worker-histories-at-6db1b8ec) | [Large upload batches](../status.md#windows-core-and-linux-worker-histories-at-6db1b8ec) | Compare exclusions, upload ordering, batching, retries and native watches. |
-| PAR-04 · History and replay | [Saved histories](../status.md#windows-core-and-linux-worker-histories-at-6db1b8ec) | [Retained queues](../status.md#windows-core-and-linux-worker-histories-at-6db1b8ec) | Exercise large imports, active histories, journal replay, power loss and return to the shipping product. |
-| PAR-05 · Transport and permissions | — | [Connection and compression](../status.md#windows-core-and-linux-worker-histories-at-6db1b8ec) | Test HTTPS, video, permission changes and the [paired exchange](candidate-checks.md#both-x64-desktops). |
-| PAR-06 · Editor and feedback | — | — | Check validation, progress, keyboard navigation, graphics recovery and resource limits. |
-| PAR-07 · Language and accessibility | — | — | Check both languages, screen readers, input methods, scaling and contrast. |
-| PAR-08 · Startup and ownership | — | — | Check competing writers, tray lifecycle, login updates and WPF ownership. |
+| PAR-01 · Sources and modes | [Camera restart](../status.md#private-packages-and-camera-restart-at-6db1b8ec), [Two camera paths](../status.md#windows-core-and-linux-worker-histories-at-6db1b8ec) | [Album names](../status.md#windows-desktop-replay-at-6db1b8ec) | Check all three modes together, folder edits and legacy imports on both desktops. |
+| PAR-02 · Albums and deletion | [Four interrupted requests](../status.md#private-packages-and-camera-restart-at-6db1b8ec) | [Album limits and trash](../status.md#windows-core-and-linux-worker-histories-at-6db1b8ec), [Offline membership](../status.md#windows-desktop-replay-at-6db1b8ec) | Verify mirror scope, independent albums, recovery and local and remote removal. |
+| PAR-03 · Filters, order and retries | [Batch and watch trials](../status.md#windows-core-and-linux-worker-histories-at-6db1b8ec) | [Large upload batches](../status.md#windows-core-and-linux-worker-histories-at-6db1b8ec), [In-place replacement](../status.md#windows-desktop-replay-at-6db1b8ec) | Compare exclusions, upload ordering, batching, retries and native watches. |
+| PAR-04 · History and replay | [Saved histories](../status.md#windows-core-and-linux-worker-histories-at-6db1b8ec) | [Retained queues](../status.md#windows-core-and-linux-worker-histories-at-6db1b8ec), [Interrupted commits](../status.md#windows-desktop-replay-at-6db1b8ec) | Exercise large imports, active histories, journal replay, power loss and return to the shipping product. |
+| PAR-05 · Transport and permissions | — | [Connection and compression](../status.md#windows-core-and-linux-worker-histories-at-6db1b8ec), [HTTPS and video](../status.md#windows-desktop-replay-at-6db1b8ec) | Test HTTPS, video, permission changes and the [paired exchange](candidate-checks.md#both-x64-desktops). |
+| PAR-06 · Editor and feedback | — | [Graphics recovery](../status.md#windows-desktop-replay-at-6db1b8ec) | Check validation, progress, keyboard navigation, graphics recovery and resource limits. |
+| PAR-07 · Language and accessibility | — | [Reader and language](../status.md#windows-desktop-replay-at-6db1b8ec) | Check both languages, screen readers, input methods, scaling and contrast. |
+| PAR-08 · Startup and ownership | — | [Tray and Job Notebook](../status.md#windows-desktop-replay-at-6db1b8ec) | Check competing writers, tray lifecycle, login updates and WPF ownership. |
 | PAR-09 · Packages and upgrades | — | — | Check both offline Windows builds, portable startup, installation, upgrades, repairs, uninstall and rollback. |
-| PAR-10 · Notifications | — | — | Check warning replacement, completion and activation of the intended profile. |
+| PAR-10 · Notifications | — | [Both warning orders](../status.md#windows-desktop-replay-at-6db1b8ec) | Check warning replacement, completion and activation of the intended profile. |
 
 Verify the [camera folder](../../tools/rust-qa/prototype/flatpak/mount-check/README.md)
 with both Documents providers and a direct path. Check watcher startup
