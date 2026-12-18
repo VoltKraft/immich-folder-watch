@@ -43,7 +43,7 @@ Both [Windows media preparations and the ordinary GNOME login](#package-and-inst
 
 [Windows pipe loss, a locked original and offline album recovery](#inventory-worker-measurements-and-windows-recovery-at-bcb582c1) passed. The corrected inventory observer passed 29 host tests.
 
-[Four Linux interruption cases](#watcher-loss-during-soft-trash-at-bcb582c1) preserved the correct originals and sent one soft-trash request per profile. NTFS replay remains open.
+[Four Linux interruption cases](#watcher-loss-during-soft-trash-at-bcb582c1) preserved the correct originals and sent one soft-trash request per profile.
 
 [Eight Windows restores](#windows-album-interruptions-and-permission-checks-at-bcb582c1) passed individual replay, including the album move, connection history and permission cases.
 
@@ -54,6 +54,8 @@ Both [Windows media preparations and the ordinary GNOME login](#package-and-inst
 [All 23 Windows desktop restores](#complete-windows-desktop-snapshot-batch-at-bcb582c1) passed with no observer retries. The common disk and all children were removed.
 
 [Three large Linux imports](#large-linux-imports-and-signed-readback-at-bcb582c1) preserved all 320,000 historical rows and their IDs. Both return readers agreed on the closed copies.
+
+[One Windows Core session](#windows-core-and-interrupted-trash-at-bcb582c1) passed 28 regular results and four interrupted soft-trash cases. Both full readbacks agreed.
 
 ### Earlier packages and controls
 
@@ -23496,6 +23498,48 @@ all assertions. The fresh review and its byte-for-byte replay passed.
 | `large-populated-signed-01/verified.json` | `fd046eb506d9de97058fd2a30a7ca5bce9e29fb36cf02475be6c8226847125fc` |
 | `migration-review-01/evidence.sha256` | `e1c4d3fe49ec4d621a25e8de7d06c8e5734e9784aad70b63d2859c85c382d356` |
 | `migration-review-01/report.json` | `f3006323b4c211092744d2f709001e0bbf3606a66f84d2c531fc3ddf4a53fed1` |
+
+### Windows Core and interrupted trash at bcb582c1
+
+The Server Core tests require a different installation from the desktop
+snapshot. Buffered and direct reads of the local setup ISO matched the
+pinned SHA-256. One private, networkless KVM guest accepted 22 read-only
+media in sequence under LocalService on NTFS. Each job used a separate
+temporary directory. The 21 regular media yielded 28 results, including
+the older controls, the packaged worker and separate workspace harnesses.
+
+The comparisons covered connection history and deadlines, Stop during
+an upload, subscription logging, compressed inventories, 512 and 513
+album directories, interrupted queues, old account and source bindings,
+reconnection and literal tilde names. The candidate kept watching after
+a new arrival above the former limit and resumed an original captured
+before Stop. The filtered 100,001-entry source and the 100,001 saved
+mappings passed their reopen checks. With all 100,001 photos eligible,
+the first one-file batch selected the oldest original after 615.4 seconds
+and reported 100,000 pending. This measured the first batch only.
+
+The extra medium repeated the [four Linux cases](#watcher-loss-during-soft-trash-at-bcb582c1).
+The peer received one soft DELETE per profile before worker exit. With
+an early restart or a first restart after expiry, the two still-active
+originals downloaded once each. The two trashed originals stayed absent.
+No further transfer occurred. Power loss and a real server are separate
+comparisons.
+
+Windows acknowledged shutdown and QMP recorded a guest shutdown. The
+stopped disk passed inspection. Cleanup removed the test media, temporary
+disk and setup credentials and released 7,703,502,848 allocated bytes.
+The two complete readbacks agreed on all 22 start and exit pairs.
+The host Btrfs error counters did not change.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-core-prep-01/evidence.sha256` | `649d1714bb3f0b3748df9b618f4ee84b7369a045605dd7f6d3700ef712276e26` |
+| `win-trash-prep-01/preparation.sha256` | `aa347b998df90a25b8e1cd0637816dd391893f80e7b7a70d3b058782dc97089e` |
+| `win-core-01/extra-trash-interruption.ok.json` | `4252db1403d39e5346de706ce2c7bbbd66ba3bc906019ac19b75de9681645637` |
+| `win-core-01/19-eligible/eligible.json` | `2ef064a192a39f32f9680b8ebeddcf3c8f743267a60bbc542a8a47f43eb819f4` |
+| `win-core-01/shutdown/cleanup.json` | `efef00310d69dcb529710d962dbe487ac8bcf4fa2e4258d67276c47f538fe1ec` |
+| `win-core-01/replay.log` | `5662e419e0bdc87a25bfece65ff807493628c95ab058379c9ba8d5c79e8b0ffb` |
+| `win-core-01/evidence.sha256` | `d44cfa399f08a198ac629c396c59d91a1c34bbcfd1c08f84d060d82324cb2b85` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

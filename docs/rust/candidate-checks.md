@@ -28,7 +28,7 @@ Both [Windows media preparations and the ordinary GNOME login](../status.md#pack
 
 [Windows pipe loss, a locked original and offline album recovery](../status.md#inventory-worker-measurements-and-windows-recovery-at-bcb582c1) passed. The corrected inventory observer passed 29 host tests.
 
-[Four Linux interruption cases](../status.md#watcher-loss-during-soft-trash-at-bcb582c1) preserved the correct originals and sent one soft-trash request per profile. NTFS replay remains open.
+[Four Linux interruption cases](../status.md#watcher-loss-during-soft-trash-at-bcb582c1) preserved the correct originals and sent one soft-trash request per profile.
 
 [Eight Windows restores](../status.md#windows-album-interruptions-and-permission-checks-at-bcb582c1) passed individual replay, including the album move, connection history and permission cases.
 
@@ -39,6 +39,8 @@ Both [Windows media preparations and the ordinary GNOME login](../status.md#pack
 [All 23 Windows desktop restores](../status.md#complete-windows-desktop-snapshot-batch-at-bcb582c1) passed with no observer retries. The common disk and all children were removed.
 
 [Three large Linux imports](../status.md#large-linux-imports-and-signed-readback-at-bcb582c1) preserved all 320,000 historical rows and their IDs. Both return readers agreed on the closed copies.
+
+[One Windows Core session](../status.md#windows-core-and-interrupted-trash-at-bcb582c1) passed 28 regular results and four interrupted soft-trash cases. Both full readbacks agreed.
 
 ## Earlier packages and controls
 
