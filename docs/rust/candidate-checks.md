@@ -32,6 +32,12 @@ Both [Windows media preparations and the ordinary GNOME login](../status.md#pack
 
 [Eight Windows restores](../status.md#windows-album-interruptions-and-permission-checks-at-bcb582c1) passed individual replay, including the album move, connection history and permission cases.
 
+[Fifteen Windows restores](../status.md#windows-editor-accessibility-and-ntfs-uploads-at-bcb582c1) passed individual replay, including NVDA, English and German, disconnected folders and in-place NTFS edits.
+
+[Four private Immich comparisons](../status.md#windows-first-uploads-and-shared-album-originals-at-bcb582c1) passed on Windows. The 19 completed restores passed individual readback.
+
+[All 23 Windows desktop restores](../status.md#complete-windows-desktop-snapshot-batch-at-bcb582c1) passed with no observer retries. The common disk and all children were removed.
+
 ## Earlier packages and controls
 
 [Fedora logout during upload](../status.md#missed-arrival-during-fedora-logout-at-d0e8d92e) disqualified `d0e8d92e`.

@@ -47,6 +47,12 @@ Both [Windows media preparations and the ordinary GNOME login](#package-and-inst
 
 [Eight Windows restores](#windows-album-interruptions-and-permission-checks-at-bcb582c1) passed individual replay, including the album move, connection history and permission cases.
 
+[Fifteen Windows restores](#windows-editor-accessibility-and-ntfs-uploads-at-bcb582c1) passed individual replay, including NVDA, English and German, disconnected folders and in-place NTFS edits.
+
+[Four private Immich comparisons](#windows-first-uploads-and-shared-album-originals-at-bcb582c1) passed on Windows. The 19 completed restores passed individual readback.
+
+[All 23 Windows desktop restores](#complete-windows-desktop-snapshot-batch-at-bcb582c1) passed with no observer retries. The common disk and all children were removed.
+
 ### Earlier packages and controls
 
 [Fedora logout during upload](#missed-arrival-during-fedora-logout-at-d0e8d92e) disqualified `d0e8d92e`.
@@ -23366,6 +23372,96 @@ remained pending.
 | `win-snapshot-01/connection-history/native-com1-result.json` | `87e7c1880c6c2e44f4e3fd48b5c85eb23271c69a134c02e71fbc63333d00ed12` |
 | `win-snapshot-01/connection-details/native-com1-result.json` | `ff6aa1bafe9a7d67136c00374597632b40b63e765147c53e285bbb3ab801d4d9` |
 | `win-snapshot-01/cleanup-permissions/native-com1-result.json` | `8b48666a2f8fb36a4d3a10b1d106797bcfa42edd82a9321f4fa135cd1a87e3dd` |
+
+### Windows editor, accessibility and NTFS uploads at bcb582c1
+
+The next seven children of the same offline desktop passed independent
+readback. Tray restart recorded two starts and two stops. The log-target
+trial checked the saved and reopened settings. The no-tray worker exited
+with code zero and the guest returned to the original desktop. NVDA
+2026.3.1 completed both observations and exited. The editor displayed
+English and German and the pending scan trial checked the retry.
+The disconnected-folder trial compared the packaged and previous workers.
+
+On NTFS the shipping and Rust workers admitted the same five files,
+including the original edited in place. Both then processed the new
+arrival after restart without repeating an upload. Each of the fifteen
+children confirmed shutdown, scratch removal and key destruction.
+The baseline remains allocated while the other children run.
+
+At `e34d456a` [CI](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50198067919)
+and [feasibility](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50198060853)
+passed. [CodeQL](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50198068070)
+failed. The [desktop assessment](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50198060957)
+remained pending.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-snapshot-01/tray-restart/native-com1-result.json` | `5fd195a1c1e704391a429ab9572839f7661b896ca62ebf04d3c1c91c98e5bb0d` |
+| `win-snapshot-01/log-target/native-com1-result.json` | `88f305142887db8b8a9e476a33ebbc4919ce74441dcf07a2efc48dcf864eaeb2` |
+| `win-snapshot-01/screen-reader/native-com1-result.json` | `dfdd816d8aded1d51d115879ef5a04e2a7dc076ef8c45c76b3b8b9b0c3dc7f55` |
+| `win-snapshot-01/build-language/native-com1-result.json` | `95c76a3db85b0400a7b85f9564e02116cc9e37a2d65efeaf7b90f046c1a2e40d` |
+| `win-snapshot-01/no-tray/native-com1-result.json` | `3ecf4240dd90de966ad8c38d11a23772dd087d589ea665b0f0ed172079df12f9` |
+| `win-snapshot-01/offline-connection/native-com1-result.json` | `e138a5892efe42ee057743f940b47eae08576263dab6f78554e2cffadd13e647` |
+| `win-snapshot-01/upload-new-in-place/native-ntfs-upload-new-in-place.json` | `b7cbfc530dd55cc660bb97c79e5292ccf9eca91a90843199ef759949e40d074d` |
+
+### Windows first uploads and shared album originals at bcb582c1
+
+Four separate server projects and four encrypted desktop children
+completed their first attempts. Readback matched the standard user's
+native COM1 results against the peer receipts and original package.
+The two HTTPS guests used distinct temporary trust roots and removed
+them after the checks. No request reached the server in the unknown
+issuer control.
+
+For HTTP and HTTPS first launch and the 6,078,464-byte HTTPS video,
+each server received one original. The album, asset ID, byte count and
+digest agreed before and after restart. Each NTFS mapping pointed to
+the same ID. The shared album original required two reads through the
+selection change and none on restart. Membership in the library and
+both albums remained intact. The four cases passed individual replay
+and guest disposal. The batch still needs its final comparison.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-snapshot-01/real-immich/native-com1-result.json` | `8bb14cd479464d74f8dfed063c06ab8fdedb081557fe94f176077ad428cf5354` |
+| `win-snapshot-01/real-immich/immich/attempt-1/server.json` | `780c4f55ee80203dbee8891943970a2f245170af0ba17e6e5d8e97a724a48169` |
+| `win-snapshot-01/album-selection/native-com1-result.json` | `d3e64f5d10beb73710cc7e4cf65f4234dffab7dd6114dfe8e9cc33a55463b542` |
+| `win-snapshot-01/album-selection/immich/attempt-1/server.json` | `2f407256957b31a032ead39cffd0e5e6443f55b9871a5f88cf78766c788c52a2` |
+| `win-snapshot-01/real-immich-https/native-com1-result.json` | `4be2ead1a8db37612db2ef142e356a5634cd6cc1ff5870dd5a630124281e0d31` |
+| `win-snapshot-01/real-immich-https/immich/attempt-1/server.json` | `55e417bb857f883b72d323692052253bf2ebc370014357c6d51212c645f13634` |
+| `win-snapshot-01/real-immich-video/native-com1-result.json` | `fe6882ba9be0e0c45e844cec16635da8eca226c6dc14c7a02fa4aa0de84689bd` |
+| `win-snapshot-01/real-immich-video/immich/attempt-1/server.json` | `3cf63ab232c589960c8eb7b9a0bd9dcebcbe1008523d5af318d156366875bd14` |
+
+### Complete Windows desktop snapshot batch at bcb582c1
+
+The local Server 2025 x64 installation and 23 independent restores
+completed from 00:33 to 04:25 CET. Every restore used the same checked
+cold source and matching UEFI state with a separate encrypted disk.
+The supervisor checked the original again after the batch. All 23
+children confirmed shutdown, scratch removal and key destruction.
+The baseline disk, its key and scratch directory were also removed.
+The Btrfs counters ended where they started, including the 725 historical
+corruption errors. A second full readback matched the first byte for byte.
+
+The final four children covered five account-time comparisons with
+zero missed intervals, notification action, ordering and delivery,
+14 album and filename reports, five graphics cases and Job Notebook.
+Graphics included ordinary, retry, limit, visible and hidden cases.
+Only the instrumented graphics checks used the diagnostic editor.
+The [four server cases](#windows-first-uploads-and-shared-album-originals-at-bcb582c1)
+and the [fifteen offline cases](#windows-editor-accessibility-and-ntfs-uploads-at-bcb582c1)
+retained their native receipts. Independent installer, handover, worker,
+power-loss and resource trials remain separate.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-snapshot-01/installation.json` | `54caa01ca609a74ae0cd42a2243f0235d41912d4436b982032d343e5315d17dc` |
+| `win-snapshot-01-replay.json` | `39113fc61736866bb0dd449df8eff9c71d39f9c032c23d3d51dca4c601ccff91` |
+| `win-snapshot-01/clock-notifications/native-com1-result.json` | `e3cd80d494e557cae8bfae857b9c31c0bf183331de4f94ec09bb461812f1a8c1` |
+| `win-snapshot-01/album-names/native-com1-result.json` | `326e8a505b21abe878d063e9bfa13d5ee4d724cbf9b7eeda52f1cc573b4d6c7a` |
+| `win-snapshot-01/device-recovery/native-com1-result.json` | `cf069491d45a4b97efe6b5d49efb67c10dfe3f29f051485b6cc1a12ecd83590d` |
+| `win-snapshot-01/desktop-consumer/native-com1-result.json` | `69e67a1ce54dff237bff912b7d5d241a11f1442b72f5220bc578c9a64e439dea` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
