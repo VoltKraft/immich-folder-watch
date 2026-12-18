@@ -28,7 +28,7 @@ queue separately for each target and worker manifest digest. Windows
 keeps its existing queue. The [graphics diagnostic](../tools/rust-qa/windows-device-recovery/build.py)
 selects the current package revision. Its three host tests passed.
 
-[All 777 Rust tests](#private-packages-at-56a25007) passed. Two Fedora builds reproduced the inventory worker and receipt. The two experimental ARM64 package builds passed.
+[All 777 Rust tests](#private-packages-at-56a25007) passed. Two Fedora builds reproduced the inventory worker and receipt. The Linux ARM64 Flatpak passed. Windows ARM64 compiled and its MSI is pending.
 
 ### Package controls at 6db1b8ec
 
@@ -24223,7 +24223,8 @@ The upgrade helper keeps the preceding approved entry and adds this
 bundle for a signed first import and an update from `6db1b8ec`. The
 41 helper selection tests and 49 login fixture tests passed. The private
 host helper is built separately. Installed trials remain open.
-Both ARM64 build jobs succeeded. No ARM64 runtime result is implied.
+The Linux ARM64 package build passed. Windows ARM64 compiled. Its MSI
+requires a separate job. No ARM64 runtime result is implied.
 
 | File in `checks/` | SHA-256 |
 | --- | --- |
