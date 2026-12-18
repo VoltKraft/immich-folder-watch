@@ -22,6 +22,8 @@ The previous package is disqualified.
 
 [GNOME camera and desktop comparisons](../status.md#gnome-camera-and-desktop-comparisons-at-6db1b8ec) passed 32 cases, 64 additional steps and the camera repeat. Both x64 Job Notebook trials passed. Shared filesystem paths remain under review.
 
+[GNOME folder edits and MSI comparison](../status.md#gnome-folder-edits-and-msi-comparison-at-6db1b8ec) passed 28 host cases, a separate album retry and both installer inventories. The first host album result lacked a native watch.
+
 ## Earlier packages and controls
 
 All [four private packages at `bcb582c1`](candidate-artifacts.md#gnome-session-monitor-at-bcb582c1)

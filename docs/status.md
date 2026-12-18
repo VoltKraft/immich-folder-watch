@@ -28,6 +28,8 @@ The [Windows repeat](#windows-warning-order-at-6db1b8ec) passed connection histo
 
 [GNOME camera and desktop comparisons](#gnome-camera-and-desktop-comparisons-at-6db1b8ec) passed 32 cases, 64 additional steps and the camera repeat. Both x64 Job Notebook trials passed. Shared filesystem paths remain under review.
 
+[GNOME folder edits and MSI comparison](#gnome-folder-edits-and-msi-comparison-at-6db1b8ec) passed 28 host cases, a separate album retry and both installer inventories. The first host album result lacked a native watch.
+
 ### Earlier packages and controls
 
 The [device recovery fixture](../tools/rust-qa/windows-device-recovery/README.md)
@@ -24092,6 +24094,46 @@ failed.
 | `linux-more-01/gnome-32-01/gnome-32.sha256` | `f6c07b5187388605f7ddeb77f53a3a427e9ee5539fd316ecf587d9fa2671e43e` |
 | `linux-extra-01/summary.json` | `1b97e8e82fbcb3b5057806fd95bfa80a42b461c1d605668528fc2fe3d540b197` |
 | `mount-prep-01/series-003/receipt.json` | `08a35b21964c4bef05bf86941b9a97a524676e3a5194572955fbc5bd33edebb7` |
+
+### GNOME folder edits and MSI comparison at 6db1b8ec
+
+The 28 GNOME Shell 51.2 host cases passed with the original archive
+and isolated profiles. These included folder selection, rejection,
+removal and undo, startup settings, pending filters, scan revision,
+duplicate names, shared albums, saved keys, permission drafts, live
+logs, upload order and tray activation.
+
+During the remaining album test, the original watcher recovered and
+uploaded the photo but the inbox had no active inotify watch. The first
+report failed its comparison and remains separate. With a private UID
+and 16 successful watch registrations in the preflight, the same
+[album observer](../tools/rust-qa/prototype/gnome_album_poll.py)
+confirmed an active inbox watch, one upload failure, English and German
+pending counts and one upload after recovery in the original watcher.
+No repeated warning appeared. Both programs matched the host package.
+The independent replay preserved the original failure and rejected
+eleven altered reports.
+
+Two technical MSI comparisons matched all eight original Windows
+archives, 24 cabinet entries and both eight-member companion archives
+for version `0.2.2407`. All 68 host tests passed. Both process guards
+matched the build digests. The refusal preceded InstallValidate and
+old product removal followed InstallInitialize. The three NuGet digests
+matched earlier offline signature evidence. There was no new revocation
+check. Neither MSI had signature streams. The installer package and
+eleven portable files per architecture retain NOASSERTION. Temporary
+extractions were removed. The installed lifecycle requires a guest.
+
+[CI](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50334896751)
+passed at `4c8ff0d5`. [CodeQL](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50334897413)
+failed.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `album-poll-uid-01/attempt-01/side-by-side.json` | `b0bcece7eea5a6f4ef28693c5325263b452187c62817c64270c989bb2d17e29a` |
+| `album-poll-uid-01/attempt-01/album-poll/evidence.sha256` | `b0f867a41aa714e8fc7347a326ed49a7d034fc0d6cf72779f6c1618bcd055037` |
+| `msi-technical-01/summary.json` | `e9b1a3a2b4c51ba2cc12f848732b0a3791d00750adfec73df158f084e4542f85` |
+| `msi-technical-01/evidence.sha256` | `a491a677fc9a517ffca865382e65a6184e8bd61116d49597cf7ba4ff3dfc3b92` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
