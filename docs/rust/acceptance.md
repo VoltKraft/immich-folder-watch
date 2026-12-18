@@ -58,6 +58,10 @@ Both [Windows media preparations and the ordinary GNOME login](../status.md#pack
 
 [Windows pipe loss, a locked original and offline album recovery](../status.md#inventory-worker-measurements-and-windows-recovery-at-bcb582c1) passed. The corrected inventory observer passed 29 host tests.
 
+[Four Linux interruption cases](../status.md#watcher-loss-during-soft-trash-at-bcb582c1) preserved the correct originals and sent one soft-trash request per profile. NTFS replay remains open.
+
+[Eight Windows restores](../status.md#windows-album-interruptions-and-permission-checks-at-bcb582c1) passed individual replay, including the album move, connection history and permission cases.
+
 ### Earlier packages and controls
 
 [Fedora logout during upload](../status.md#missed-arrival-during-fedora-logout-at-d0e8d92e) disqualified `d0e8d92e`.

@@ -43,6 +43,10 @@ Both [Windows media preparations and the ordinary GNOME login](#package-and-inst
 
 [Windows pipe loss, a locked original and offline album recovery](#inventory-worker-measurements-and-windows-recovery-at-bcb582c1) passed. The corrected inventory observer passed 29 host tests.
 
+[Four Linux interruption cases](#watcher-loss-during-soft-trash-at-bcb582c1) preserved the correct originals and sent one soft-trash request per profile. NTFS replay remains open.
+
+[Eight Windows restores](#windows-album-interruptions-and-permission-checks-at-bcb582c1) passed individual replay, including the album move, connection history and permission cases.
+
 ### Earlier packages and controls
 
 [Fedora logout during upload](#missed-arrival-during-fedora-logout-at-d0e8d92e) disqualified `d0e8d92e`.
@@ -23308,6 +23312,60 @@ remote trash response. RI-AC04 remains open.
 | `inventory-interop-01/review.txt` | `038656e7eff9f66792695b6bbc44b0b6e45646d6fb77524666275044bfb2107c` |
 | `inventory-interop-01/unit.log` | `4805d0b5139c09c041bef4dc34961dbeafb66bd74eac395b7c4686262d3ca1a3` |
 | `filesystem-review-01/evidence.sha256` | `fa4c85c2955380617d71079d5d543f7ed7fae12aedea00955643d1a1bb76793f` |
+
+### Watcher loss during soft trash at bcb582c1
+
+The [new observer](../tools/rust-qa/prototype/README.md#interrupt-the-watcher-before-a-trash-response)
+ran the extracted x64 worker on private Btrfs directories with a
+loopback-only peer. It terminated only the worker after receiving the
+soft-trash request, while withholding the response. The first two
+attempts stopped on a check that treated the worker's empty staging
+directory as another photo. The revised check permits only empty,
+regular staging directories with the exact internal name pattern.
+
+Two early-restart controls passed. A fresh run then compared four
+profiles across the real 120-second expiry. For each remote outcome
+one profile reopened before expiry and the other stayed closed until
+afterwards. Both early starts kept the original mark and last successful
+sync time. Both active originals returned once with the same remote
+ID and bytes. Both trashed originals left vacant names and the prior
+account times. No second delete request occurred. The other photo
+retained its identity and every final scan was quiet. Temporary profiles
+were removed. The peer modeled the two outcomes in memory. A real
+Immich commit and guest power loss need separate evidence.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `trash-interruption-03/report.json` | `00480e95cea0ecd2c8af472c87c23462785d06afb7eadf1abba5f6e37cb6fbc3` |
+| `trash-interruption-04/report.json` | `c2e863bdc6a9645db1eb8bb6fc43cdac0fed20363ed15f1e107402d0c49ac4d6` |
+| `trash-interruption-04/evidence.sha256` | `3f9e0768233e60e7938df9f56c64fcf79bd752141a3c8589dd11c8eb9eb89839` |
+| `trash-interruption-prep-04/evidence.sha256` | `75af15e01723aed4209f29d7ec901f6caf8c8caa24c2375c27587c20974e84f8` |
+
+### Windows album interruptions and permission checks at bcb582c1
+
+The next four children of the original stopped installation passed
+individual readback. The membership observer checked the previous
+worker, both upgrade paths and the two interruptions around the NTFS
+recovery move. The native after-move case completed without a refusal.
+The two connection trials reopened the history and checked outage and
+recovery details. Neither recorded an upload or created a mapping.
+The cleanup editor checked missing `album.update`, `asset.download`
+and `asset.read` permissions and a changed server URL. Each guest
+confirmed shutdown and disposal of its own disk and encryption key.
+
+At `5fb089c5` the [compatibility reference](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50192368679),
+[migration installer checks](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50192368696)
+and [CI](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50192379092)
+passed. [CodeQL](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50192379083)
+failed. The [full native assessment](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50192368596)
+remained pending.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-snapshot-01/membership-interruption/native-com1-result.json` | `0ead8a9e4ea6b8af681cb17e93316e3876baf6e192c166c9186adb28f44126a6` |
+| `win-snapshot-01/connection-history/native-com1-result.json` | `87e7c1880c6c2e44f4e3fd48b5c85eb23271c69a134c02e71fbc63333d00ed12` |
+| `win-snapshot-01/connection-details/native-com1-result.json` | `ff6aa1bafe9a7d67136c00374597632b40b63e765147c53e285bbb3ab801d4d9` |
+| `win-snapshot-01/cleanup-permissions/native-com1-result.json` | `8b48666a2f8fb36a4d3a10b1d106797bcfa42edd82a9321f4fa135cd1a87e3dd` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

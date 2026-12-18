@@ -1817,6 +1817,33 @@ inbox and the nested photo stays in place. After expiry the mirror
 should recognize matching content. With a local edit, check the conflict
 on both starts and retain both originals.
 
+## Interrupt the watcher before a trash response
+
+Use the [private loopback namespace](#recent-deletions-across-two-mirrors)
+with the unmodified packaged worker at `/worker` and the prototype helpers
+at `/qa`. Use a fresh writable temporary directory and the worker SHA-256
+from the verified package receipt. Allow ten minutes for the four profiles.
+The [observer](trash_interruption.py) overlaps their two-minute deletion
+intervals. Each profile has its own synthetic peer and database. On Windows
+use a disconnected local x64 guest with a fresh NTFS directory.
+
+```sh
+python3 -IB /qa/trash_interruption.py /worker --worker-sha256 "$worker_sha256"
+```
+
+Upload one original and download another in a named mirror. Remove the
+upload locally and stop only the watcher after the peer receives the
+soft-trash request, before sending a response. Compare an active remote
+original with one already in the trash. For each outcome, restart one
+profile before expiry and let the other stay closed until after expiry.
+
+Verify the original mark and account time on each early restart. After
+expiry the active original must return once with its previous ID and
+bytes. The trashed original must leave a vacant name. Check the independent
+file identity, account time and mappings through one more quiet scan.
+Expect one soft-trash request per profile and no permanent deletion.
+This test cannot establish whether a real server committed a pending request.
+
 ## Replacement during the deletion interval
 
 Use the [same private namespace](#recent-deletions-across-two-mirrors).
