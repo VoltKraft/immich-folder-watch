@@ -48,6 +48,8 @@ The previous package is disqualified.
 
 [Large Linux imports and recovery](../status.md#large-imports-and-selected-history-at-6db1b8ec) passed. The 100,000 selected mapping limit per source still applies. Windows import checks remain open.
 
+[118 Linux worker cases and two GNOME login trials](../status.md#linux-worker-matrix-and-gnome-logins-at-6db1b8ec) passed the functional checks. One strict route comparison differed by an optional ping.
+
 ### Earlier packages and controls
 
 All [four private packages at `bcb582c1`](candidate-artifacts.md#gnome-session-monitor-at-bcb582c1)

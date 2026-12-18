@@ -24,6 +24,8 @@ The [Windows repeat](#windows-warning-order-at-6db1b8ec) passed connection histo
 
 [Large Linux imports and recovery](#large-imports-and-selected-history-at-6db1b8ec) passed. The 100,000 selected mapping limit per source still applies. Windows import checks remain open.
 
+[118 Linux worker cases and two GNOME login trials](#linux-worker-matrix-and-gnome-logins-at-6db1b8ec) passed the functional checks. One strict route comparison differed by an optional ping.
+
 ### Earlier packages and controls
 
 The [device recovery fixture](../tools/rust-qa/windows-device-recovery/README.md)
@@ -23989,6 +23991,60 @@ Temporary profiles and media expired with their isolated namespaces.
 | `recovery-01/verification.json` | `5435c763b0362973d32e3b0d82bbffcaabc9fecffbfa98ddb010721b416f55d9` |
 | `active-selected-02/rust-small-01/stderr.log` | `ca1333605d097576194c4b837b2f53a7a46653e2b17e150ee73c75f17f24e17c` |
 | `active-selected-03/verified-six.sha256` | `0b18f750e0d6f12630d36ebd1fbe9d9a5de7a8a10173ab60987e4fc036779872` |
+
+### Linux worker matrix and GNOME logins at 6db1b8ec
+
+The individual Linux worker readback covered 106 local cases, eleven
+private Immich 3.4.2 comparisons and one editor disconnect case with
+three repetitions of four pipe outcomes. Two of the 106 entries are
+explicit older worker controls. All 21 negative controls passed.
+
+The original long-series comparison exited with status 1. The raw reports
+include run-specific measurements. After matching revision keys, 21 of
+22 extracted observations were identical. In the ping timeout case the
+predecessor sent a second ping and this package sent only one. The
+[unchanged deadline trial](../tools/rust-qa/prototype/connection_deadline.py)
+accepts zero or one extra ping. Both workers measured 120 seconds for
+the ping and fallback deadlines and zero seconds for the transport
+failure. The remaining routes, messages and log levels matched. The
+independent readback verified all 118 functional results and retained
+the original failed comparison without producing a replacement seal.
+
+The isolated UID checks passed four desktop cases covering upload batch
+timing, final inventory, removal of file 257 and root-only folder scope.
+The private server check matched all 257 uploaded originals, including
+the trashed photo. The active album contained 256 members. The 12 steps
+also include four preflights and three unit suites. A Windows-only UI
+observer had changed since Linux preparation. The revised plans verified
+that file against `991ba566` and preserved all other source bindings.
+
+Both [Fedora Live checks](../tools/rust-qa/prototype/flatpak/login-guest/README.md)
+used the same verified Workstation image, Flatpak and signed runtime
+commits. The logout check recorded one saved mapping after the outstanding
+request finished. Three logins produced one upload each of the held and
+late files. The last restart made no upload. In the separate two-session
+test GNOME started the installed application automatically. Private
+Immich received one 378-byte upload. Both original readbacks matched.
+These disposable guest sessions have separate watch quotas from the host.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `worker-combined-02/review-118.json` | `355ffcb23bfede9c8a3a9e76125e1177f818021a90f0e376d094d60ee3427c32` |
+| `worker-combined-02/evidence.sha256` | `a9f5c078c9f3a28963bef1b8f7304f9cde1cadc3825665add90929d0a399e459` |
+| `worker-combined-02/long-inputs.sha256` | `a112daec864e8d9fd526c1cf896a8ed77feb3a47a74ff3124dc72ac8205b3788` |
+| `linux-series-prep-01/long-01.log` | `8f47fd9eee7a6383c6b2f2f6d8781346ccc1839df4eb55435744ab1c158dac85` |
+| `linux-run-01/imported-marks-01/evidence.sha256` | `415b4f39c6aac40d64b5abbf1c3d7924445853a1a45d986b374b652fd3114131` |
+| `linux-run-01/real-worker-01/evidence.sha256` | `d555a334443b8ba796f738520f9f596f9163fbc5ac0dcbd6415f0a6459c092eb` |
+| `linux-qa-pins-991ba566-01/evidence.sha256` | `8a761f2befe281438d681b1c009475a36549eab4a00038fe7a67b94525772937` |
+| `linux-flatpak-pins-01/verified.json` | `35c049d3a295281850a260cbd342e6590865a68c3a7c9576a5902b55bedf6e42` |
+| `linux-extra-01/uid-verify-02.log` | `3ca9bae317118e7e15367fc655bf9b543f938c431ed27b50ba2a0d2447735eae` |
+| `linux-extra-01/runs/batch-uid-01/01/evidence.sha256` | `a261fc79b35732bc2616cd507a0aca0da1698439b3e64a4ce4ec43228f28e5c4` |
+| `linux-extra-01/runs/final-uid-01/01/evidence.sha256` | `a23871793b21314cc7e183b42adf21c90f95a9718e989cfcb1d081400dbfaf04` |
+| `linux-extra-01/runs/deletion-uid-01/01/evidence.sha256` | `add3ea0edc8b953adae5d679cab3529ba69a6447636610eb29864fffd402f012` |
+| `linux-extra-01/runs/scope-uid-01/01/evidence.sha256` | `b2e303185e4fb6a41ebddc6fcc817c119a632c79f6a42e76130e26913ebe24f7` |
+| `linux-extra-01/runs/server-257/01/evidence.sha256` | `4844a3a90abf1fd2335240e5efc732f76f0947c47bf673fa12b8467a855173e0` |
+| `gnome-guests-qa-01/logout-run-01.sha256` | `3ae4183d978a9e7d1a6626a730443fffa2e4f508b8a9ea6cb9f60c9654da260e` |
+| `gnome-guests-qa-01/ordinary-run-01.sha256` | `12033c6d004eefab931ee89e275baa990b6c894ff278ca6abcb22892ef0d68c9` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
