@@ -5,10 +5,10 @@ Use this test for the x64 Flatpak at `00ef48f4`, `bb98cf11`, `37a79e77`,
 [the `3c272064` tray build](../../../../../docs/rust/candidate-artifacts.md#windows-tray-activation-at-3c272064),
 [the `eb9e9adb` rendering build](../../../../../docs/rust/candidate-artifacts.md#windows-scan-rendering-at-eb9e9adb),
 [the `89770be3` software redraw build](../../../../../docs/rust/candidate-artifacts.md#windows-software-redraws-at-89770be3),
-[the `586c6c36` activation build](../../../../../docs/rust/candidate-artifacts.md#windows-retained-activation-at-586c6c36)
-[the `bc7b7918` hidden editor build](../../../../../docs/rust/candidate-artifacts.md#windows-hidden-editor-at-bc7b7918)
-[the `d0e8d92e` upload fix](../../../../../docs/rust/candidate-artifacts.md#editor-disconnect-at-d0e8d92e)
-or the `bcb582c1` session monitor.
+[the `586c6c36` activation build](../../../../../docs/rust/candidate-artifacts.md#windows-retained-activation-at-586c6c36),
+[the `bc7b7918` hidden editor build](../../../../../docs/rust/candidate-artifacts.md#windows-hidden-editor-at-bc7b7918),
+[the `d0e8d92e` upload fix](../../../../../docs/rust/candidate-artifacts.md#editor-disconnect-at-d0e8d92e),
+the `bcb582c1` session monitor or the `6db1b8ec` Documents portal fix.
 The original observers and the private output directory stay at `00ef48f4`. The
 [private menu check](../menu-guest/README.md) covers the app grid.
 The [two-profile comparison](../README.md) launches a GNOME login
@@ -68,7 +68,7 @@ evidence in the same locations. Check both sets of detached metadata
 against the signed deployment and verify the OSTree objects before launch.
 
 ```sh
-candidate=bcb582c189ec9a4f81e98ce75241614e716cdd5d
+candidate=6db1b8ece884a478711654c55f791936b1730699
 env HOME="$PWD/$out" TMPDIR="$PWD/$out" python3 -IB "$qa/launch.py" --revision "$candidate" --attempt 1
 ```
 
@@ -76,7 +76,7 @@ After independently checking the new package, add one `PACKAGES` entry
 in [sources.py](sources.py). Use the full Git commit as the key. The
 pair contains the SHA-256 of `build.json` followed by the SHA-256 of
 `immich-folder-watch.flatpak`. The two files must be together under
-that commit's `local-1218/rust-flatpak-x86_64` for `bcb582c1`,
+that commit's `local-1218/rust-flatpak-x86_64` for `bcb582c1` and `6db1b8ec`,
 `local-1217/rust-flatpak-x86_64` for `d0e8d92e`,
 `local-1216/rust-flatpak-x86_64` for `83b43f00`, `ebfbe9f5`,
 `9bd98eb0`, `3c272064`, `eb9e9adb`, `89770be3`, `586c6c36` and `bc7b7918`,
@@ -219,13 +219,14 @@ or startup in a personal desktop profile.
 
 ## End the session during an upload
 
-Use this additional test only for the reviewed `bcb582c1` and `d0e8d92e` Flatpaks. It uses
-the same signed Live image, runtime bundles and storage budget. There is
-no Docker or application relay in this mode. The guest supervisor provides
-a synthetic peer on its own loopback interface. The seed includes the three
+Use this additional test only for the reviewed `6db1b8ec`, `bcb582c1` and
+`d0e8d92e` Flatpaks. It uses the same signed Live image, runtime bundles
+and storage budget. The guest supervisor provides a synthetic peer on its
+own loopback interface. This mode runs without Docker or an application
+relay. The seed includes the three
 pinned [editor disconnect](../../editor-disconnect.md) Python inputs
 and the [shared permission checks](../../shipping-handover/windows/product_ime.py)
-from the same revision. Require at least one full sequence of eight probes
+from `d0e8d92e`. Require at least one full sequence of eight probes
 and no unexpected requests. Only the exact empty multipart probe can pass
 without the original upload parser. A closed ping alone cannot distinguish
 an orderly stop from a terminated process.
@@ -240,7 +241,7 @@ Only the automatically created GNOME Live account inside the disposable
 guest is logged out.
 
 ```sh
-candidate=bcb582c189ec9a4f81e98ce75241614e716cdd5d
+candidate=6db1b8ece884a478711654c55f791936b1730699
 python3 -IB -m unittest discover -s "$qa" -p 'test_*.py'
 env HOME="$PWD/$out" TMPDIR="$PWD/$out" python3 -IB "$qa/launch.py" \
   --revision "$candidate" --attempt 1 --logout-upload
@@ -248,7 +249,7 @@ env HOME="$PWD/$out" TMPDIR="$PWD/$out" python3 -IB "$qa/launch.py" \
 python3 -IB "$qa/launch.py" --revision "$candidate" --attempt 1 --logout-upload --launch
 ```
 
-The preflight and run directories use the suffix `-logout-upload-bcb582c1-01`.
+The preflight and run directories use the suffix `-logout-upload-6db1b8ec-01`.
 Preserve `prepared.json`, `inputs.sha256`, `events.jsonl` and the final
 `verified.json`. Inspect the last confirmed stage if the guest stopped early.
 

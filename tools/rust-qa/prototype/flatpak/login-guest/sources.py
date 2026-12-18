@@ -49,8 +49,13 @@ RETAINED_REVISION = "586c6c36fd6116e6927dae12b23f188ab5b7ae96"
 HIDDEN_REVISION = "bc7b7918849bf5d16f182fd3b583315599b774b5"
 DISCONNECT_REVISION = "d0e8d92e854256ad7416fcade700aa41049c9293"
 SESSION_REVISION = "bcb582c189ec9a4f81e98ce75241614e716cdd5d"
-LOGOUT_REVISIONS = (DISCONNECT_REVISION, SESSION_REVISION)
+DOCUMENTS_REVISION = "6db1b8ece884a478711654c55f791936b1730699"
+LOGOUT_REVISIONS = (DISCONNECT_REVISION, SESSION_REVISION, DOCUMENTS_REVISION)
 PACKAGES = {
+    DOCUMENTS_REVISION: (
+        "32e066b48d730678f6cae2d4d2516b5d26bbf66aed733fbb5df12cb3ad9ca2b6",
+        "56a5807b54f00aefa071efa3210104e50f4cf70cd94fa78cf28e0b71c345737a",
+    ),
     SESSION_REVISION: (
         "542954a8d1bfcd7013899836864d983ee4e435fb79f1a76a370bc3fa55131ffc",
         "45f3c0d5097472dad79243e6e0475d6626529581f354c4b37f8bd8949a1e954c",
@@ -165,7 +170,7 @@ def package_record(revision, receipt, size):
 def package(revision):
     require(revision in PACKAGES, "Select a reviewed x64 application pair")
     build_hash, expected = PACKAGES[revision]
-    if revision == SESSION_REVISION:
+    if revision in (SESSION_REVISION, DOCUMENTS_REVISION):
         collection = "local-1218"
     elif revision == DISCONNECT_REVISION:
         collection = "local-1217"
