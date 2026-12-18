@@ -1,5 +1,5 @@
 name: Private Rust Flatpak candidates
-run-name: Private Rust Flatpak candidates at ${{ github.sha }}
+run-name: Private Rust Flatpak candidates for x64 and experimental ARM64 at ${{ github.sha }}
 
 on:
   push:

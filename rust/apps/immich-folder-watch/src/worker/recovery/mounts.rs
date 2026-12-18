@@ -88,24 +88,58 @@ struct Location<'a> {
     directory: fs::File,
 }
 
+fn open_directory(path: &Path) -> Result<(fs::File, u64)> {
+    // O_PATH acquires metadata without opening a device or waiting on a FIFO.
+    let file = fs::OpenOptions::new()
+        .read(true)
+        .custom_flags(0x200000)
+        .open(path)?;
+    if !file.metadata()?.is_dir() {
+        return Err("expected a configured directory".into());
+    }
+    let info = fs::read_to_string(format!("/proc/self/fdinfo/{}", file.as_raw_fd()))?;
+    let id: u64 = info
+        .lines()
+        .find_map(|l| l.strip_prefix("mnt_id:"))
+        .ok_or("missing Linux mount ID")?
+        .trim()
+        .parse()?;
+    Ok((file, id))
+}
+
+fn kernel_name(file: &fs::File) -> std::io::Result<PathBuf> {
+    fs::read_link(format!("/proc/self/fd/{}", file.as_raw_fd()))
+}
+
+fn checked_name(current: &Path, file: &fs::File, id: u64, name: PathBuf) -> Result<PathBuf> {
+    // The Documents portal can invalidate a FUSE directory entry while
+    // its handle is still live. procfs then briefly reports a deleted
+    // name. Never trim that suffix to construct a path: it is legal text.
+    if name
+        .as_os_str()
+        .as_encoded_bytes()
+        .strip_suffix(b" (deleted)")
+        == Some(current.as_os_str().as_encoded_bytes())
+    {
+        let (again, mount) = open_directory(current)?;
+        let held = file.metadata()?;
+        let found = again.metadata()?;
+        if mount != id || held.dev() != found.dev() || held.ino() != found.ino() {
+            return Err("Linux directory changed during recovery selection".into());
+        }
+        let refreshed = kernel_name(file)?;
+        if refreshed != kernel_name(&again)? || refreshed != current {
+            return Err("Linux directory name changed during recovery selection".into());
+        }
+        return Ok(refreshed);
+    }
+    Ok(name)
+}
+
 impl<'a> Location<'a> {
     fn select(path: &Path, mounts: &'a [Mount]) -> Result<Self> {
         let (current, suffix) = crate::profile::resolve_source(path)?;
-        // O_PATH acquires metadata without opening a device or waiting on a FIFO.
-        let file = fs::OpenOptions::new()
-            .read(true)
-            .custom_flags(0x200000)
-            .open(&current)?;
-        if !file.metadata()?.is_dir() {
-            return Err("expected a configured directory".into());
-        }
-        let info = fs::read_to_string(format!("/proc/self/fdinfo/{}", file.as_raw_fd()))?;
-        let id: u64 = info
-            .lines()
-            .find_map(|l| l.strip_prefix("mnt_id:"))
-            .ok_or("missing Linux mount ID")?
-            .trim()
-            .parse()?;
+        let (file, id) = open_directory(&current)?;
         let mount = mounts
             .iter()
             .find(|m| m.id == id)
@@ -113,7 +147,7 @@ impl<'a> Location<'a> {
         // Use the kernel's spelling of the held directory. realpath can keep
         // the supplied casing on a casefold mount, while mountinfo names the
         // stored directory entry.
-        let existing = fs::read_link(format!("/proc/self/fd/{}", file.as_raw_fd()))?;
+        let existing = checked_name(&current, &file, id, kernel_name(&file)?)?;
         let visible = existing.join(suffix);
         let within_volume = mount
             .root
@@ -223,4 +257,47 @@ pub(crate) fn require_separate_media<'a>(
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn recheck_a_disconnected_name_without_accepting_another_directory() {
+        let base = std::env::temp_dir()
+            .canonicalize()
+            .unwrap()
+            .join(format!("ifw-mount-name-{}", std::process::id()));
+        fs::create_dir(&base).unwrap();
+        let path = base.join("Camera");
+        let literal = base.join("Camera (deleted)");
+        fs::create_dir(&path).unwrap();
+        fs::create_dir(&literal).unwrap();
+        let (held, id) = open_directory(&path).unwrap();
+        assert_eq!(
+            checked_name(&path, &held, id, literal.clone()).unwrap(),
+            path
+        );
+        assert!(checked_name(&path, &held, id ^ 1, literal.clone()).is_err());
+        let (other, other_id) = open_directory(&literal).unwrap();
+        assert_eq!(
+            checked_name(&literal, &other, other_id, kernel_name(&other).unwrap()).unwrap(),
+            literal
+        );
+        let moved = base.join("Moved");
+        fs::rename(&path, &moved).unwrap();
+        assert!(checked_name(&path, &held, id, literal.clone()).is_err());
+        // Even a link to the same inode cannot restore the original kernel name.
+        std::os::unix::fs::symlink(&moved, &path).unwrap();
+        assert!(checked_name(&path, &held, id, literal.clone()).is_err());
+        fs::remove_file(&path).unwrap();
+        fs::create_dir(&path).unwrap();
+        assert!(checked_name(&path, &held, id, literal.clone()).is_err());
+        fs::remove_dir(&moved).unwrap();
+        assert!(checked_name(&moved, &held, id, kernel_name(&held).unwrap()).is_err());
+        fs::remove_dir(&path).unwrap();
+        fs::remove_dir(&literal).unwrap();
+        fs::remove_dir(&base).unwrap();
+    }
 }
