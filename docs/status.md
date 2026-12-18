@@ -16,6 +16,8 @@ The previous package is disqualified.
 
 [Windows Core and Linux worker histories](#windows-core-and-linux-worker-histories-at-6db1b8ec) passed 32 Windows comparisons and 80 Linux cases. The stock Documents mount check still needs a free host watch.
 
+The [Windows desktop batch](#windows-observer-restart-at-6db1b8ec) stopped in the connection history observer. Repeat all 23 cases with the corrected UI Automation reader.
+
 ### Earlier packages and controls
 
 The [device recovery fixture](../tools/rust-qa/windows-device-recovery/README.md)
@@ -23831,6 +23833,41 @@ Repeat all three together before closing the camera check.
 | `uid-remaining-01/review-all.json` | `8ab086e562f04ec2846c5ad48395212c227942e959cb66d82b1733b8587debe5` |
 | `mount-prep-01/series-002/native.json` | `bd50f48d3186882214f657b66639d962e33ead5445938516b16f6cad94fc953e` |
 | `mount-prep-01/series-002/documents.json` | `0c884a790a6c83b8acacbe5f7736b2b905ffdcbb0f0d0ebe0ec74b21af76f7b4` |
+
+### Windows observer restart at 6db1b8ec
+
+The first launch stopped before provisioning because the user service
+lacked the two diagnostic build variables. The next launch passed media
+verification and used one encrypted 3,072 MiB Windows x64 guest at a time.
+The first five restores completed sign-out during an upload, editor
+disconnection, an unchanged NTFS original, offline album removal and
+an interrupted membership change. These observations form an incomplete
+batch and do not close any desktop requirement.
+
+During connection history, PowerShell reported a null method receiver
+at line 113 of the generated script. The UI Automation reader checked
+the live name and then queried it again before calling StartsWith. The
+[shared observer](../tools/rust-qa/prototype/windows_editor.py) now
+uses the same value for both operations. The process, visibility, role
+and deadline checks remain in place. The error concerns the observer.
+The app's history result remains unknown. The snapshot supervisor
+verified the base after the interruption and removed all seven disks,
+keys and scratch directories. The original video and boot inputs
+remain available. Repeat the full set from a fresh verified checkpoint.
+
+The host snapshot tests reported 43 passes and two optional skips.
+An independent review of the Linux worker matrix confirmed 81 of 118
+cases, including the disconnect test. Eight negative controls passed.
+The remaining 22 long cases, four imported marks and eleven private
+Immich comparisons are outstanding.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-snapshot-02/installation.json` | `8204f423f3c6753f2142f052a16c74dc8099e01bf81b7d458c5c64cbcb3a185a` |
+| `win-snapshot-02/connection-history/observer-failure-1.json` | `6354aecfaa0e3effad2976432722f7d8bbcd41672f028eb490d708530a7a288b` |
+| `observer-label-01/tests.log` | `c20292e0b07b76df212531a100b64d91f8f1b033c24b3bc910f03401b8e5cd36` |
+| `worker-combined-01/review-81.json` | `39283efe8b942974bb8c9ae3d8134b9f261451ba82682b79e35bbdb29d6365fb` |
+| `worker-combined-01/baseline.sha256` | `d50b333736c87a0412911a2e300f8d268e686038b3261558e9f38c603dcd759b` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

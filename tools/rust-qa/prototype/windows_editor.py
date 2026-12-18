@@ -120,7 +120,9 @@ function Find-Control([string]$name,[string]$kind='any') {
             foreach($node in $nodes) {
                 try {
                     $state=$node.Current
-                    if($state.Name -and $state.Name.StartsWith($name) -and $state.ProcessId -eq $proc.Id -and -not $state.IsOffscreen -and
+                    # Current reads the live UIA provider. Its name can disappear between reads.
+                    $label=$state.Name
+                    if($label -and $label.StartsWith($name) -and $state.ProcessId -eq $proc.Id -and -not $state.IsOffscreen -and
                        ($kind -eq 'any' -or $state.ControlType.ProgrammaticName -eq "ControlType.$kind")) {return $node}
                 } catch [Windows.Automation.ElementNotAvailableException] {continue}
             }

@@ -261,7 +261,15 @@ After the standard account confirms that the credential medium is gone,
 the second private QMP Unix socket. `click X Y` addresses the original
 pixel coordinates and `key alt-tab` selects a window through Windows.
 
-If the connection-history observer exits with an error, inspect `observer-failure-N.json`
+For a snapshot batch, retain `observer-failure-N.json` and the incomplete
+batch receipt. A retry in the same login cannot qualify as a clean restore.
+After a failure in `Find-Control`, check the generated script against the
+[shared editor observer](../../prototype/windows_editor.py). UI Automation
+reads the current name from the live control on each access. Use one read
+per node for both the empty-name check and the prefix comparison. Repeat
+the batch with fresh observers and the same original package.
+
+For a standalone run, if the connection-history observer exits with an error, inspect `observer-failure-N.json`
 while the supervisor continues to enforce the resource limits. After correcting
 the four observer inputs in the checkout, create an empty `retry-ui` file in
 the printed scratch directory within four minutes. Each retry mounts a
