@@ -34,6 +34,12 @@ selects the current package revision. Its three host tests passed.
 
 [The GNOME and independent build comparisons](#gnome-and-independent-builds-at-56a25007) passed. Two Ubuntu runs measured identical workers per architecture. Repeat installed handover with the corrected measurements.
 
+[All 271 open Cargo keys](#cargo-source-comparison-at-56a25007) have source comparisons. RI-AC09 remains open for license decisions, including the separate installer records.
+
+[The 26 handovers and 21 Flatpak cases](#flatpak-and-profile-handover-at-56a25007) have successful reports. Opening the log directory intermittently failed on both packages. The two installed signed returns are separate.
+
+[46 Linux worker cases and four interrupted trash profiles](#linux-short-comparisons-and-interrupted-trash-at-56a25007) passed. The Windows comparison is prepared.
+
 ### Package controls at 6db1b8ec
 
 The [Linux](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50237958277)
@@ -24347,6 +24353,104 @@ The temporary Ubuntu downloads were removed.
 | `inventory-interop-01/ubuntu-repeat.json` | `300344c4704ec097bc6b348e26e043175558073ecef7ac23b894548144a1a723` |
 | `inventory-interop-01/ubuntu.sha256` | `96043dd83f6fb0a65107d7e03b5e09071cbd0e15f03c4060847b91e64af205a6` |
 | `inventory-interop-01/interop-tests-native.log` | `4c49bb5b7435ab01d67d31afd445dd0cf7a230c81b911e9fb967f50ecafa12f5` |
+
+### Cargo source comparison at 56a25007
+
+The [source comparison](rust/cargo-notice-review-56a25007.md) matched the
+18 earlier source identifications and reviewed 253 more keys in four
+disjoint groups. Independent replay of the five private manifests matched
+the partition, all 274 source variants, 916 target rows, 2,753 ranges
+in 2,025 files and 7,196 notice occurrences. The 101 protocol mappings
+include 30 Plasma files already in the multiple-range group. The Linux
+archives agree on the six protocol owners. Both forms of the inline
+MIT text remain visible in the evidence.
+
+The four editors each contain one exact copy of the egui-wgpu shader.
+The source table lists further questions by file, including upstream
+ports and code in tests or disabled features. Those cases require
+different evidence about inclusion in the distributed programs.
+The existing SPDX conclusions are unchanged. The two MSI inventories
+separately retain eleven open portable file records and one installer
+package per architecture. RI-AC09 remains open.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `license-inventory-01/evidence.sha256` | `44b871caf57aa5226d288f4c90d8ecc86ac9a86a7803e3e40dcfe66a9d666602` |
+| `license-single-01/evidence.sha256` | `6e76b2ddfb4317c8234a11d8c8e319fc9703415886982fbfdc879f91c55cc920` |
+| `license-multi-01/evidence.sha256` | `c3ad3e53841f155a1669150e5e87465742bc60fa9d7f5fb4de92d3b5c4df11a0` |
+| `license-other-01/evidence.sha256` | `63686dd06d585a4c4abdefb1578a3e7d500a618a9bb8c8bdd655cb72a3a23281` |
+| `license-protocols-01/evidence.sha256` | `145ab36a1c888e295382bab384367c679b8253546096ab78af15dfc5df00f718` |
+
+### Flatpak and profile handover at 56a25007
+
+The signed archive replay verified 15 imports and three refusals of
+incomplete inputs. The 26 portable handovers include four returns to the
+shipping product. The installed Flatpak suite verified 21 scenarios and
+removal of all 14 private server projects. One scenario updates the older
+control from bcb582c1 to 6db1b8ec. The candidate updates from 6db1b8ec
+and cf96c667 passed. So did live menu activation and repair, the separate
+cold menu check, uninstall, trash rollback, both Documents history changes
+and both interruptions. The five-minute warning replacement passed.
+These checks used synthetic data. The ordinary desktop account could
+register 32 temporary watches after the sync client was stopped.
+
+The original [Open logs trial](../tools/rust-qa/prototype/flatpak/installed-logs/README.md)
+timed out after 25 seconds. The retry passed. Across these two trials,
+two further unmodified runs and nine with extra bus monitoring, Nautilus
+opened the saved directory in seven of nine 56a25007 sessions and three
+of four 6db1b8ec sessions. All 13 sent the correct directory inode.
+Only the three failures coincided with a g_close EBADF diagnostic in
+xdg-desktop-portal 1.22.1. All 13 had the same Documents mount warning.
+
+In the nine instrumented runs, all nine OpenFile replies contained a
+request handle. Eight corresponding requests delivered Response(0) and
+the expected Open call to Nautilus. In the ninth, neither arrived.
+Responses to unrelated requests were excluded. All ten independent
+Flatpak xdg-open calls without the application opened the right URI.
+The sender disconnected before completion in nine of those successful
+controls. The Rust worker checks process creation. Success there cannot
+prove that the portal delivered the directory. The cause of the three
+timeouts remains open. Keep these failures with the successful reports.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `linux-flatpak-qa-01/signed-archive-01/verification.json` | `9ec22085720c66a3f99e6f0a55eee503b81d5c2e0b865fa6aab663ef92823975` |
+| `linux-flatpak-qa-01/results-all.json` | `ecbc5719308a843af59b655730c6561dacd8cc19252e46ed88866142b58bc1a4` |
+| `linux-flatpak-qa-01/flatpak-21-01/summary.json` | `1c3e6cfa17635d00aaffa444be6ee174ddd615d89d128810af579b1ca64ec5ba` |
+| `linux-flatpak-qa-01/flatpak-21-01/logs-01.finish` | `7fb632a31c2d6c5b1d1410a6de277060ff16ab2a2cda1bb666179a38849adf1d` |
+| `linux-flatpak-qa-01/flatpak-21-01/logs-02.finish` | `32aefba24f54544155c4c28705d5bc903118e03ae93f16b3c92cafbb10ca38f3` |
+| `linux-flatpak-qa-01/logs-check-01/evidence.sha256` | `20b148f17cceb2f94aa1009423c8d3089a6be75d4c713da6b74e7b47a592f2c9` |
+| `linux-flatpak-qa-01/logs-check-01/readback.json` | `72036d59145e75f8eadd2f714797bc05040a17f3a5dda81494ec72b2cafdbdae` |
+| `linux-flatpak-qa-01/logs-response-01/evidence.sha256` | `0f9f222658809b81090b8e8c85ba1a5128908f849365c7d0092e6b3eb11e534b` |
+| `linux-flatpak-qa-01/logs-direct-01/evidence.sha256` | `059d6415346846a946bc54621f21165d772331ca6be86b890418ca6a2ab67b56` |
+
+### Linux short comparisons and interrupted trash at 56a25007
+
+All 46 cases passed on the first attempt with the extracted Linux x64
+worker. They cover changed donors and journals, large cold histories,
+album rename conflicts, overlapping uploads, filename rules, timestamp
+repair, offline connection checks and first-start recovery. These are
+46 of the planned 118 worker cases.
+
+Four additional profiles on Btrfs stopped with the soft-trash request in
+flight. Two reopened before expiry and retained their pending marks.
+After expiry, each original still present on the server downloaded once.
+Both trashed originals stayed absent. The subsequent scans preserved the
+mappings and account clocks. The Windows Core observer passed its offline
+input check against this report. NTFS execution remains open.
+
+The host account could not register even one watch before the tests.
+With a competing sync client stopped, all 32 diagnostic watches succeeded.
+The client was restarted and verified after the interruption tests.
+No host watch limit changed.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `linux-run-01/worker-comparisons-01/summary.json` | `a58b2d3c0cc629a3441b529e346de63ac31eb5e6166118cc78a61095b6614663` |
+| `linux-run-01/worker-comparisons-01/evidence.sha256` | `e9d0ee42ddca300e7c66c6d175ae1749ce6d4ec28f854214506b759096115541` |
+| `trash-interruption-01/result.json` | `36adf4d2ef940a14f9e13d12653d50d8034b55b2739ba8c98c8a6bf3fca29261` |
+| `trash-interruption-01/evidence.sha256` | `67767cd0ee57e21b4a3d8f830496c9ed9d7eda3fbe2d206505ee795f6782bc14` |
+| `win-trash-prep-01/preparation.sha256` | `4addf680e855504877bad35dfd2f13b7caaa04846c8be7a9871a103d0ff8107e` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

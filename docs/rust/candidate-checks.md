@@ -13,6 +13,12 @@ results are controls. Use the verified packages for native testing.
 
 [The GNOME and independent build comparisons](../status.md#gnome-and-independent-builds-at-56a25007) passed. Two Ubuntu runs measured identical workers per architecture. Repeat installed handover with the corrected measurements.
 
+[All 271 open Cargo keys](../status.md#cargo-source-comparison-at-56a25007) have source comparisons. RI-AC09 remains open for license decisions, including the separate installer records.
+
+[The 26 handovers and 21 Flatpak cases](../status.md#flatpak-and-profile-handover-at-56a25007) have successful reports. Opening the log directory intermittently failed on both packages. The two installed signed returns are separate.
+
+[46 Linux worker cases and four interrupted trash profiles](../status.md#linux-short-comparisons-and-interrupted-trash-at-56a25007) passed. The Windows comparison is prepared.
+
 ### Package controls at 6db1b8ec
 
 The [Linux](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50237958277)

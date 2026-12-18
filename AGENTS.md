@@ -80,6 +80,10 @@ Linux retained sections and from SPDX conclusions.
 For the [Cargo review](tools/rust-qa/prototype/offline/cargo-inventory.md),
 match all eight program and target lists to their compiler receipts.
 Retain the duplicate warnings and check their parent requirements.
+For the [source comparison](docs/rust/cargo-notice-review-56a25007.md),
+count each Cargo name and version once across the five groups. Check
+target variants separately and count Plasma's XML mappings once.
+Keep source matches distinct from SPDX conclusions.
 Compare the [zbus-lockstep acknowledgement](tools/rust-qa/prototype/offline/notice-inventory.md#check-the-zbus-lockstep-readme-acknowledgement)
 with the original crate on both Linux targets. Verify its absence on
 Windows and keep the historical grant separate from the byte comparison.
