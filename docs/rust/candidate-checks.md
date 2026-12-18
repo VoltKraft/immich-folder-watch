@@ -11,6 +11,8 @@ results are controls. Use the verified packages for native testing.
 
 [All four builds and the runtime comparison](../status.md#verified-package-inputs-at-56a25007) passed. GNOME passed 29 local cases and their independent replay. The remaining desktop and installation trials are open.
 
+[The GNOME and independent build comparisons](../status.md#gnome-and-independent-builds-at-56a25007) passed. Two Ubuntu runs measured identical workers per architecture. Repeat installed handover with the corrected measurements.
+
 ### Package controls at 6db1b8ec
 
 The [Linux](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50237958277)

@@ -11,7 +11,7 @@ worker inputs changed with the filesystem adapter. The Linux inventory
 also changed for the earlier launch probe. Both historical and current
 file digests were checked against their own Git revisions. The worker
 manifest has SHA-256 `2032d7103c376fcdf13a45ee52cbf8b1dc569336a96a141f189f2215fb0cbf17`.
-Repeat the Ubuntu worker measurements and native acceptance. Retain the
+Repeat installed handover with the new worker measurements. Retain the
 previous packages as controls.
 
 The [Linux](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50349548905)
@@ -31,6 +31,8 @@ selects the current package revision. Its three host tests passed.
 [All 777 Rust tests](#private-packages-at-56a25007) passed. Two Fedora builds reproduced the inventory worker and receipt. Both experimental ARM64 package builds passed.
 
 [All four builds and the runtime comparison](#verified-package-inputs-at-56a25007) passed. GNOME passed 29 local cases and their independent replay. The remaining desktop and installation trials are open.
+
+[The GNOME and independent build comparisons](#gnome-and-independent-builds-at-56a25007) passed. Two Ubuntu runs measured identical workers per architecture. Repeat installed handover with the corrected measurements.
 
 ### Package controls at 6db1b8ec
 
@@ -24216,7 +24218,7 @@ a separate checksum manifest. The build directory was removed.
 Two isolated Fedora 45 builds produced byte-identical inventory workers
 and receipts. The 24 inputs include four changed filesystem sources.
 Both temporary trees were removed. The [Linux queue selector](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50350670222)
-passed. Both Ubuntu measurements and the installed handover remain open.
+passed. The [Ubuntu measurements](#gnome-and-independent-builds-at-56a25007) passed. Repeat the installed handover.
 
 The Linux x64 package matched its archive and compiler inputs. A private
 reimport confirmed Flatpak commit
@@ -24284,6 +24286,67 @@ remained unchanged. The other desktop groups run separately.
 | `cargo-remaining-trees-01/reconstructed/verified.json` | `43fade155b0c2add2975694c860e8d0f7d59aee1ea672deb79af89d9f2ff688a` |
 | `pin-tests-01/windows-suite.log` | `c18e2eeb4f55d39aaa38d029a6187cb74514191c880718870b910369cca4225e` |
 | `linux-run-01/gnome-local-01/completed.json` | `21e7a574879e23018dccdee0b2f004d17cd79937be72d3309d1e49b46be3a2b1` |
+
+### GNOME and independent builds at 56a25007
+
+The 32 local GNOME cases passed independent replay. They included all
+three folder modes, HTTPS video, large imports, interrupted profile
+creation, cold and hot journals, removal during downtime, download
+reserves and both Documents providers. The additional 64 steps included
+55 product cases. The five camera checks passed on the first attempt
+and are included in those 64 steps. Two Job Notebook trials, Orca
+in German and English, IBus, mixed scaling, startup and graphics
+recovery, tray operations and notifications passed. The Windows
+snapshot preparation checked 318 guest files and 23 manifests. The
+temporary media were removed. The 23 guest cases still require execution.
+
+The [Linux replay](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50356669870)
+and [object comparison](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50356669977)
+at `abebb03e` passed. All 1,225 host package versions matched. The
+modified protocol comparison recorded 295 compiler units, a marker at
+offset 2,108,208 and a matching 67-entry source tree. The assembly and
+object reports each matched across two checks. The [Windows reference
+build](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50356669936)
+matched both native images and compiler receipts. The link captures
+covered 166 editor and 173 worker files. Local Windows compilation
+remains separate.
+
+Two comparisons of 1,045 Cargo program entries and 24 MSI cabinet entries
+matched. All 57 link tests and 68 installer tests passed. The 189 notice
+tests passed twice. All four packages carry five verified fonts each.
+The 18 [earlier source reviews](rust/cargo-notice-review-982ec3a9.md)
+still match. The remaining 253 source keys lack equivalent decisions.
+All 271 Cargo keys, eleven MSI files and one installer package per
+architecture still use `NOASSERTION`. RI-AC09 remains open.
+
+The [first Ubuntu measurement](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50350670222)
+and [independent repeat](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50352348927)
+matched all 24 worker inputs against the package revision. The worker
+digests matched across repetitions for each architecture. The installed
+handover test still expected the earlier manifest and stopped before the
+two launch orders. Retain the previous worker identities and select the
+new measurements by the application path manifest. All 30 interoperation
+tests passed with private sockets on the host. The sandbox denied the
+socket and private bus checks. Installed handover still requires a rerun.
+The temporary Ubuntu downloads were removed.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `linux-more-01/gnome-32-01/summary.json` | `5cd8247dabbbe77d779fe085efa2f488c699977c8cf54126eaf7940a60c9113a` |
+| `linux-extra-01/summary.json` | `c1d83e538be8c1308c77c29b7bb0b544a50d19399dd90d083f50ce2a5024f40c` |
+| `mount-prep-01/series-001/receipt.json` | `3aab7f0da7fc918d66274460a35ce97b8ca8d8f0c886df9bfbd995e2eb10ce8f` |
+| `linux-replay-01/hosted.json` | `bff036abbc309c96bd4c1e6c4ff5033e913871ffe33577ff3303d137c459cebf` |
+| `relink-x64-01/evidence.sha256` | `1402cc0b2fbdbdcd47d21e8b58f44a92d4a4c456923003a9487fea470b1a59c3` |
+| `native-objects-01/checks.sha256` | `e097392de705a99e9c3eb4eac7a684b0402ce09cb779359d3cefaadb8cbbc60c` |
+| `hosted-comparisons-01/windows-readback.json` | `cd4bca760002063f2b6f2f45cb8b8b3b4944b6486a14b82fc5e66866a9edca4f` |
+| `offline-inventory-01/evidence.sha256` | `34d9f57f62a8f695f2bbf00a384444957593ee52b5e543554e5bc51b485fc9d2` |
+| `msi-technical-01/evidence.sha256` | `e06fbc9161c61ce34d5257c44ce2c3edc66dfa9fa57c913b3a3bc2457c183d40` |
+| `cargo-link-evidence-01/evidence.sha256` | `1c2abc3aac3101bc14f1cb954ef750758ea335f2a605efda1fb78d3b2dee0d2e` |
+| `license-inventory-01/index.tsv` | `6eafce841716dae6e37444e4871e8f1c85c7b953d630419d7a22f71b7f026940` |
+| `win-snapshots-prep-01/media-readback.json` | `95f0d0eebc3661db2bb15a2109f3a208dab8e9852bf14198f7526abfc72adb45` |
+| `inventory-interop-01/ubuntu-repeat.json` | `300344c4704ec097bc6b348e26e043175558073ecef7ac23b894548144a1a723` |
+| `inventory-interop-01/ubuntu.sha256` | `96043dd83f6fb0a65107d7e03b5e09071cbd0e15f03c4060847b91e64af205a6` |
+| `inventory-interop-01/interop-tests-native.log` | `4c49bb5b7435ab01d67d31afd445dd0cf7a230c81b911e9fb967f50ecafa12f5` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
