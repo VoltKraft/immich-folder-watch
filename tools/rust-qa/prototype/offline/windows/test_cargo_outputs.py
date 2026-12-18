@@ -1,7 +1,8 @@
-"""Offline controls for the two candidate compiler guests' additional files."""
+"""Offline controls for the candidate compiler guests' additional files."""
 from contextlib import redirect_stderr
 from dataclasses import replace
 import io
+from itertools import permutations
 import json
 from pathlib import Path
 import tempfile
@@ -62,15 +63,18 @@ class ObservationTests(unittest.TestCase):
             self.assertFalse(result[role]['inCoffCapture'])
 
     def test_accepted_revisions_cannot_supply_each_others_receipts(self):
-        previous, candidate = outputs.REVISIONS
-        for role in outputs.LIBRARIES:
-            with self.assertRaisesRegex(ValueError, 'ambiguous target'):
-                outputs.verify(self.root, candidate)
-            path = self.root / (role + '.json')
-            path.write_text(json.dumps(dict(json.loads(path.read_bytes()), revision=candidate)))
-            with self.assertRaisesRegex(ValueError, 'ambiguous target'):
-                outputs.verify(self.root, previous)
-        self.assertEqual(outputs.verify(self.root, candidate).keys(), outputs.LIBRARIES.keys())
+        paths = [self.root / (role + '.json') for role in outputs.LIBRARIES]
+        for revision, other in permutations(outputs.REVISIONS, 2):
+            for path in paths:
+                path.write_text(json.dumps(dict(json.loads(path.read_bytes()), revision=revision)))
+            self.assertEqual(outputs.verify(self.root, revision).keys(), outputs.LIBRARIES.keys())
+            for path in paths:
+                with self.subTest(revision=revision, other=other, file=path.name):
+                    original = path.read_bytes()
+                    path.write_text(json.dumps(dict(json.loads(original), revision=other)))
+                    with self.assertRaisesRegex(ValueError, 'ambiguous target'):
+                        outputs.verify(self.root, revision)
+                    path.write_bytes(original)
 
     def test_original_return_set_is_incomplete_only_for_the_additional_observation(self):
         trial = test_guest_vm.ReadbackTests()

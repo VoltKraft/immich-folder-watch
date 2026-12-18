@@ -2,11 +2,13 @@
 
 The [Linux](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50237958277)
 and [Windows](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50237958281)
-private builds started at `6db1b8ece884a478711654c55f791936b1730699`.
+private builds passed at `6db1b8ece884a478711654c55f791936b1730699`.
 The [replacement checks](candidate-6db1b8ec-parity.md) require both x64 platforms.
 The [Documents correction](../status.md#transient-documents-name-at-bcb582c1)
 passed 2,000 local watcher starts and 20,000 directory selections.
 The previous package is disqualified.
+
+[All four packages and 772 Rust tests](../status.md#private-packages-and-camera-restart-at-6db1b8ec) passed. Camera restart passed 200 fresh profiles and 12 desktop trials. Native acceptance remains open.
 
 ## Earlier packages and controls
 
@@ -882,11 +884,11 @@ database contents and raw desktop recordings out of issue reports.
 
 ## Windows x64
 
-Use the [bcb582c1 payload](candidate-artifacts.md#gnome-session-monitor-at-bcb582c1)
+Use the [6db1b8ec payload](candidate-artifacts.md#directory-revalidation-at-6db1b8ec)
 and matching double-build receipt for all 18 [cold snapshot cases](../../tools/rust-qa/windows-local/desktop-connection/README.md#additional-offline-and-immich-tests-from-a-cold-snapshot).
 For the [two MSI upgrades](#repeat-the-private-msi-upgrade) start each
-from a clean guest and check version 0.2.2395 under ProductCode
-`{3E5B6371-FDAE-53EA-8110-218E81FB49D1}`.
+from a clean guest and check version 0.2.2407 under ProductCode
+`{E0C066E7-FE6F-523A-B5A8-E0ED42169D4C}`.
 
 For [`bc7b7918`](candidate-artifacts.md#windows-hidden-editor-at-bc7b7918)
 use the verified ZIP and double-build receipt with the
@@ -984,7 +986,7 @@ disk. In both cases use the successor's own ZIP and receipt. The x64
 For the original 0.2.1877 check, use revision
 `182d21a443d1ee9abe0ae5043bfc22d1c87e9c1d` and ProductCode
 `{2DFF1320-AE0D-5E5D-AA59-61CC789818F2}`. The PowerShell example
-below checks 0.2.2395.
+below checks 0.2.2407.
 
 Use the [Server 2025 Desktop Experience VM guide](../../tools/rust-qa/windows-local/README.md)
 and a healthy backing on reliable storage. Exclude both backing chains
@@ -1043,10 +1045,10 @@ Keep MSI administration in the disposable VM.
 ### Repeat the private MSI upgrade
 
 Run this additional check on a fresh VM. Keep the 0.1.4 compatibility
-trial above separate. Extract the [0.2.2370 control](candidate-artifacts.md#editor-disconnect-at-d0e8d92e)
-and [0.2.2395 candidate](candidate-artifacts.md#gnome-session-monitor-at-bcb582c1)
+trial above separate. Extract the [0.2.2395 control](candidate-artifacts.md#gnome-session-monitor-at-bcb582c1)
+and [0.2.2407 candidate](candidate-artifacts.md#directory-revalidation-at-6db1b8ec)
 into separate directories. Verify both archive and package digests.
-Set `old` and `new` to those directories. Use the 0.2.2395 portable
+Set `old` and `new` to those directories. Use the 0.2.2407 portable
 ZIP and `windows-package.json` for both runs. The previous
 [0.2.2264](candidate-artifacts.md#flatpak-login-and-notifications-at-37a79e77)
 to [0.2.2269](candidate-artifacts.md#additional-source-credits-at-2d37d918)
@@ -1092,9 +1094,9 @@ places the event resource in the shared 64-bit Common Files folder.
 ```powershell
 $ErrorActionPreference = 'Stop'
 $record = Get-Content -LiteralPath .\build.json -Raw | ConvertFrom-Json
-if ($record.revision -ne 'bcb582c189ec9a4f81e98ce75241614e716cdd5d' -or
-    $record.productCode -ne '{3E5B6371-FDAE-53EA-8110-218E81FB49D1}' -or
-    $record.version -ne '0.2.2395' -or $record.architecture -ne 'x64') {
+if ($record.revision -ne '6db1b8ece884a478711654c55f791936b1730699' -or
+    $record.productCode -ne '{E0C066E7-FE6F-523A-B5A8-E0ED42169D4C}' -or
+    $record.version -ne '0.2.2407' -or $record.architecture -ne 'x64') {
     throw 'Unexpected installer receipt'
 }
 $installed = Join-Path $env:ProgramFiles 'Immich Folder Watch Rust Prototype'

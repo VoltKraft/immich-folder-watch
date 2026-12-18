@@ -6,7 +6,7 @@ import zipfile
 from coff_inputs import archive_members, sha
 
 REVISION = 'd0e8d92e854256ad7416fcade700aa41049c9293'
-REVISIONS = (REVISION, 'bcb582c189ec9a4f81e98ce75241614e716cdd5d')
+REVISIONS = (REVISION, 'bcb582c189ec9a4f81e98ce75241614e716cdd5d', '6db1b8ece884a478711654c55f791936b1730699')
 TARGET = 'x86_64-pc-windows-msvc'
 LIBRARIES = {'desktop': ('presser', '0.3.1', []), 'worker': ('libc', '0.2.191', ['default', 'std'])}
 FILES = {name + suffix for name, _, _ in LIBRARIES.values() for suffix in ('.rlib', '.d', '.json')}

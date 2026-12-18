@@ -1,5 +1,25 @@
 # Private Rust candidate artifacts
 
+## Directory revalidation at `6db1b8ec`
+
+The [Linux](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50237958277)
+and [Windows](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50237958281)
+builds passed at `6db1b8ece884a478711654c55f791936b1730699`. The [20 original archives](candidate-6db1b8ec.sha256)
+and separate [Windows x64 test archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50237958341)
+matched their Actions identifiers, sizes and SHA-256 digests. Both hosted
+GNOME tests passed. Each MSI matched its second build. Two independent
+inventory comparisons confirmed the native imports and Cargo dependencies
+on all four targets. ARM64 remains experimental. Use the
+[previous package](#gnome-session-monitor-at-bcb582c1) as the upgrade control.
+
+| Private artifact | SHA-256 |
+| --- | --- |
+| Windows x64 portable ZIP | `08a3b72167a356a07083cd7f862f8a119dfdd76bd64f27dab86ec1a6b209076d` |
+| Windows x64 MSI 0.2.2407 | `de9733b1ffb26c8f73268e80dc25796e5d4352450accbe7ba671cfc64900ce6c` |
+| Windows ARM64 MSI 0.2.2407 (experimental) | `8cac4aab55a70418b22ff5a0ab864fb3d172c413b26ecd83c02a04a88949468f` |
+| Linux x64 Flatpak | `56a5807b54f00aefa071efa3210104e50f4cf70cd94fa78cf28e0b71c345737a` |
+| Linux ARM64 Flatpak (experimental) | `81d9fa33addaf1c0d04e22e19db4b3a2220d875f672451a197a7edf29cdfb902` |
+
 ## GNOME session monitor at `bcb582c1`
 
 The [Windows builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50179344517)

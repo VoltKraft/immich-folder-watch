@@ -12,8 +12,9 @@ import tempfile
 import tomllib
 
 CONTROL = '589014bd62d2fed1c67958b826e7429aeced0bf1'
-PREVIOUS = 'd0e8d92e854256ad7416fcade700aa41049c9293'
-CANDIDATE = 'bcb582c189ec9a4f81e98ce75241614e716cdd5d'
+DISCONNECT = 'd0e8d92e854256ad7416fcade700aa41049c9293'
+PREVIOUS = 'bcb582c189ec9a4f81e98ce75241614e716cdd5d'
+CANDIDATE = '6db1b8ece884a478711654c55f791936b1730699'
 TARGET = 'x86_64-pc-windows-msvc'
 LINKER = '9f3aa9de13df67e33628e552f0560d72923b45d7c9f81f9f3cd2b8191f3c8e62'
 BINARIES = {'worker': 'immich-folder-watch-worker.exe', 'desktop': 'immich-folder-watch.exe'}
@@ -24,35 +25,55 @@ IMAGES = {
     },
     CANDIDATE: {
         'worker': '0fe65de4ab8369c105112d2722c47b6386e1bc6b355e018cf8ea9e4f60e4b342',
-        'desktop': '84d86a7336612bc10271ea706df5b6d8132988cb2d9893e7d87c6fac24cefdca',
+        'desktop': '062f36e94e5b705c6afd0fb4da079d0ea857d9494562cc090256be74e813c372',
     },
     PREVIOUS: {
+        'worker': '0fe65de4ab8369c105112d2722c47b6386e1bc6b355e018cf8ea9e4f60e4b342',
+        'desktop': '84d86a7336612bc10271ea706df5b6d8132988cb2d9893e7d87c6fac24cefdca',
+    },
+    DISCONNECT: {
         'worker': '0fe65de4ab8369c105112d2722c47b6386e1bc6b355e018cf8ea9e4f60e4b342',
         'desktop': '9ca34d410d71216da2b5d1726f4ce621577dfbef13825fc96757af8f5befaf83',
     },
 }
 RECEIPTS = {
     CANDIDATE: {
+        'worker': '46f3ca514ac2071f93538c03c8c0081c3ebb666732f97df61419582806295b42',
+        'desktop': '0d32b93187731cb1d6a49598411f6caced72012074ac25f2752fa865f8bee86b',
+    },
+    PREVIOUS: {
         'worker': '36a960b2a200f9acd15721cbe52c7e5f7b8f9af83215bffc20d91eccaf9ca399',
         'desktop': 'd483d769d2a86a6dd01b4f44603a1da1ff93e65c9ae054a64a9a64a7bfd747c3',
     },
-    PREVIOUS: {
+    DISCONNECT: {
         'worker': '876d902a4dc8981b3925682c94f2b47dd7f114872ca006ad621e75f7788fbc3b',
         'desktop': '10d2176c1a2aebfbe056b768b35a16432c6ffedd353446299764c366d2340fb4',
     },
 }
 RECEIPT_CONTENTS = {
     CANDIDATE: {
+        'worker': 'eb278cf7b1d2a04a8443801e695614ba970ef41dc1997c53b4d861a55a71ddc8',
+        'desktop': '2779a1dca5ae06bc1533dc013dc4072cc3a22bf07a40ded74777c6ba142c2c8c',
+    },
+    PREVIOUS: {
         'worker': '57a5cc58f4a7428a547211cfefd5b9ebf9cc3d1830548ddf8909708d624b9537',
         'desktop': 'd803e7a7ffc083f4b5d65950da4b8e0d35534a91f4870a6e60ee39844ed0df06',
     },
-    PREVIOUS: {
+    DISCONNECT: {
         'worker': '9086cb26b3382ff032c9e9e4d2e4eb45717bdd10502fed9779317f7e46d93ee4',
         'desktop': 'a2c9fc4066b3078a9b177e42538d527c3f3a3983910c3653081702383eddfe05',
     },
 }
 SOURCE = {
     CANDIDATE: {
+        'run': 50237958281,
+        'compilerArtifactId': 17201216125,
+        'compilerArchiveSha256': '38023af0b56842b7417ed52455910b9a948fe1538077e5e574d4c14946547c27',
+        'payloadArtifactId': 17200902161,
+        'payloadArchiveSha256': '33a922a7c9175df11c4265d138cd4b760a26fe3dd899aea911689d0703b0195a',
+        'packageSha256': '08a3b72167a356a07083cd7f862f8a119dfdd76bd64f27dab86ec1a6b209076d',
+    },
+    PREVIOUS: {
         'run': 50179344517,
         'compilerArtifactId': 17175985070,
         'compilerArchiveSha256': '6df39ece327246504a0c5ea975df4a8021693b0bf00351a2c8b3586f92c6f82b',
@@ -60,7 +81,7 @@ SOURCE = {
         'payloadArchiveSha256': '0fe0eaf9e469312123798a37215f7d19dd704a39b5ee93c15c629f6da9a522f9',
         'packageSha256': 'f59827ff29f951bce0e74f66c2f27be5fd320954bd9a6b9d9e77127c84b2260f',
     },
-    PREVIOUS: {
+    DISCONNECT: {
         'run': 50066321065,
         'compilerArtifactId': 17123908561,
         'compilerArchiveSha256': 'fbba3fff4398c39ff9838b2b59cbd529462f5f2dc6b917f327c8949f46e2d9ce',

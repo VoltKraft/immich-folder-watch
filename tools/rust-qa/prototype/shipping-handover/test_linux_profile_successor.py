@@ -77,5 +77,17 @@ class SessionMonitorSuccessor(ProfileSuccessor):
             check(earlier, self.next, self.bundle)
 
 
+class DirectoryRecheckSuccessor(ProfileSuccessor):
+    def setUp(self):
+        super().setUp()
+        self.first['commit'] = '4faffd4eb8c92d4def38bd8705bfcbdf3f83b134f7e880df5cc5095afb60dbeb'
+        self.next['commit'] = 'e39ff2ddedce3e6ba6d02ca5f2b001bc2ac415c9e6baa0b726b39c7e08c41a95'
+
+    def test_reject_skipped_predecessor(self):
+        earlier = dict(self.first, commit='9a985807fcd626d972c688535b8723ca984dcbca1eb491076e41d104b6d313cf')
+        with self.assertRaises(ValueError):
+            check(earlier, self.next, self.bundle)
+
+
 if __name__ == '__main__':
     unittest.main()

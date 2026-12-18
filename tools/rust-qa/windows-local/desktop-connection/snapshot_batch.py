@@ -33,6 +33,7 @@ DEVICE_COMPILERS = {
     'bc7b7918849bf5d16f182fd3b583315599b774b5': '26acdd3da7fb4739ffb49c422938b4f2c56764f21f7c5980e5612f19c4da09fc',
     'd0e8d92e854256ad7416fcade700aa41049c9293': '49a35fc05ef73e8338b7749af3a98b0deb0ea8c8a13265bf134f4b01fadbb088',
     'bcb582c189ec9a4f81e98ce75241614e716cdd5d': '22c8a5cfe7e1f21372319f25560a9b931f0cf33b24bfbe871ba42c81cfcf5699',
+    '6db1b8ece884a478711654c55f791936b1730699': '44bf71f75a39e3bacd20549fa1e59dd31913703bfbc434dbda3cd2301d4e3613',
 }
 EXTRA_OBSERVERS = ('clock-notifications', 'album-names', 'device-recovery')
 STANDARD_OBSERVERS = ('no-tray', 'ntfs-unchanged', 'pipe-loss', 'session-end', *EXTRA_OBSERVERS)
@@ -40,8 +41,10 @@ CONSUMER = 'desktop-consumer'
 NOTEBOOKS = {
     candidate_pair.DISCONNECT: ('local-1217', '4c8a1cd41bbfc7434230107e984a03f3cfa80bbf6ca8676e9d4cd09922e2381a',
                                 '7fc051200f720d6e8b9243430871d70e884ca31f856b38560f4efad2325d363e'),
-    candidate_pair.REVISION: ('local-1218', '4810ad405a11ec35cccae39f4d9be39112e52cf811fd8e0fcaad5c5362f57e02',
+    candidate_pair.SESSION_MONITOR: ('local-1218', '4810ad405a11ec35cccae39f4d9be39112e52cf811fd8e0fcaad5c5362f57e02',
                               'e30e4f27fb5bbff2325e07521b8330f285eba1b291a7d4d5fc97e1f747c4deb3'),
+    candidate_pair.REVISION: ('local-1218', 'c62b87fbd5ada60d3d927f98ee81b5e1fdc7c3a4ad8453f0bf3788ece4359dd1',
+                              'ec249ac3e19ff7b4f58a9e964fb73b494a846a1188369377f73200a7fce6a123'),
 }
 TRIALS = (CONSUMER, 'connection-history', 'connection-details', 'tray-restart',
           'cleanup-permissions', 'screen-reader', *STANDARD_OBSERVERS, *CONTROLS, 'build-language', ntfs.MODE)

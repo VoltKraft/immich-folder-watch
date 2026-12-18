@@ -26,7 +26,8 @@ EVENT_DLL = 'ImmichFolderWatchMessages.dll'
 INSTALLED_CHECK = 'prototype_msi_installed.ps1'
 INSTALLATION_CHECKS = {
     'd0e8d92e854256ad7416fcade700aa41049c9293': 'prototype_msi_installed_2370.ps1',
-    'bcb582c189ec9a4f81e98ce75241614e716cdd5d': INSTALLED_CHECK,
+    'bcb582c189ec9a4f81e98ce75241614e716cdd5d': 'prototype_msi_installed_2395.ps1',
+    '6db1b8ece884a478711654c55f791936b1730699': INSTALLED_CHECK,
 }
 OLD_EVENT_INPUTS = {
     'old.msi': '09ec368137a3e4b04446d457c506ac0cab8acd03b89a49db05e2a3d088d2a88c',

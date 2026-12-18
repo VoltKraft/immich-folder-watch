@@ -53,9 +53,12 @@ def diagnostic(revision):
     elif revision == pins['DISCONNECT']:
         observer = '56c7a1626d61d739ceaa9a386e63e0be9b863213'
         sources['build.py'] = '72f215d0108b2faf224ffd6f70fac5c0204248d47682c492ccda40f3ad290e03'
+    elif revision == pins['SESSION_MONITOR']:
+        observer = '66de92e0eae58adcded6509f907bab42bb1e7801'
+        sources['build.py'] = '8cc571d667a78c0604232ef30cc873858029cddd77a7598bd3af1142634b9de7'
     else:
         require(revision == pins['REVISION'], 'Unknown device comparison.')
-        observer = '66de92e0eae58adcded6509f907bab42bb1e7801'
+        observer = '8673b9ac6e7876a23422fcdc8aa2da10414a96cd'
     folder = Path(os.environ['IFW_QA_DEVICE_INPUT'])
     receipt, exe = folder/'compiler.json', folder/GUI
     require(not folder.is_symlink() and not receipt.is_symlink() and not exe.is_symlink()

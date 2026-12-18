@@ -9,8 +9,8 @@ disqualified that earlier package.
 
 | Requirement | Linux x64 observations | Windows x64 observations | Open native comparisons |
 | --- | --- | --- | --- |
-| PAR-01 · Sources and modes | — | — | Check all three modes together, folder edits and legacy imports on both desktops. |
-| PAR-02 · Albums and deletion | — | — | Verify mirror scope, independent albums, recovery and local and remote removal. |
+| PAR-01 · Sources and modes | [Camera restart](../status.md#private-packages-and-camera-restart-at-6db1b8ec) | — | Check all three modes together, folder edits and legacy imports on both desktops. |
+| PAR-02 · Albums and deletion | [Four interrupted requests](../status.md#private-packages-and-camera-restart-at-6db1b8ec) | — | Verify mirror scope, independent albums, recovery and local and remote removal. |
 | PAR-03 · Filters, order and retries | — | — | Compare exclusions, upload ordering, batching, retries and native watches. |
 | PAR-04 · History and replay | — | — | Exercise large imports, active histories, journal replay, power loss and return to the shipping product. |
 | PAR-05 · Transport and permissions | — | — | Test HTTPS, video, permission changes and the [paired exchange](candidate-checks.md#both-x64-desktops). |

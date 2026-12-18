@@ -1,9 +1,14 @@
 """Windows x64 desktop pairs for standard-console observations."""
 
-REVISION = 'bcb582c189ec9a4f81e98ce75241614e716cdd5d'
-PACKAGE = 'f59827ff29f951bce0e74f66c2f27be5fd320954bd9a6b9d9e77127c84b2260f'
-PAIR = {'immich-folder-watch.exe': '84d86a7336612bc10271ea706df5b6d8132988cb2d9893e7d87c6fac24cefdca',
+REVISION = '6db1b8ece884a478711654c55f791936b1730699'
+PACKAGE = '08a3b72167a356a07083cd7f862f8a119dfdd76bd64f27dab86ec1a6b209076d'
+PAIR = {'immich-folder-watch.exe': '062f36e94e5b705c6afd0fb4da079d0ea857d9494562cc090256be74e813c372',
         'immich-folder-watch-worker.exe': '0fe65de4ab8369c105112d2722c47b6386e1bc6b355e018cf8ea9e4f60e4b342'}
+
+SESSION_MONITOR = 'bcb582c189ec9a4f81e98ce75241614e716cdd5d'
+SESSION_MONITOR_PACKAGE = 'f59827ff29f951bce0e74f66c2f27be5fd320954bd9a6b9d9e77127c84b2260f'
+SESSION_MONITOR_PAIR = {'immich-folder-watch.exe': '84d86a7336612bc10271ea706df5b6d8132988cb2d9893e7d87c6fac24cefdca',
+                        'immich-folder-watch-worker.exe': '0fe65de4ab8369c105112d2722c47b6386e1bc6b355e018cf8ea9e4f60e4b342'}
 
 DISCONNECT = 'd0e8d92e854256ad7416fcade700aa41049c9293'
 DISCONNECT_PACKAGE = '46cf2230a718d278574aa541a8336fa477cf81d9b77522676f19ccd8e99fcd8b'
@@ -15,7 +20,8 @@ PREVIOUS_PACKAGE = 'c2897b09587def96c2a58cb818705985370f635e9aae9ac08824398676e3
 PREVIOUS_PAIR = {'immich-folder-watch.exe': '29b1bd67475950f7b6495b785ac2126187269da95836a7ae458a79c31d869ef4',
                  'immich-folder-watch-worker.exe': 'd0de8ff8b87da88940e57c08a8abc33734a01985e44b2032f3c18446724d4b19'}
 
-PACKAGES = {REVISION: (PACKAGE, PAIR), DISCONNECT: (DISCONNECT_PACKAGE, DISCONNECT_PAIR),
+PACKAGES = {REVISION: (PACKAGE, PAIR), SESSION_MONITOR: (SESSION_MONITOR_PACKAGE, SESSION_MONITOR_PAIR),
+            DISCONNECT: (DISCONNECT_PACKAGE, DISCONNECT_PAIR),
             PREVIOUS: (PREVIOUS_PACKAGE, PREVIOUS_PAIR)}
 
 
@@ -24,4 +30,4 @@ def check_package(revision, package, entries):
         expected, pair = PACKAGES[revision]
         if package == expected and all(entries.get(name) == value for name, value in pair.items()):
             return
-    raise ValueError('Expected the matching bcb582c1, d0e8d92e or bc7b7918 x64 desktop and worker.')
+    raise ValueError('Expected the matching 6db1b8ec, bcb582c1, d0e8d92e or bc7b7918 x64 desktop and worker.')

@@ -4,11 +4,13 @@
 
 The [Linux](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50237958277)
 and [Windows](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50237958281)
-private builds started at `6db1b8ece884a478711654c55f791936b1730699`.
+private builds passed at `6db1b8ece884a478711654c55f791936b1730699`.
 The [replacement checks](rust/candidate-6db1b8ec-parity.md) require both x64 platforms.
 The [Documents correction](#transient-documents-name-at-bcb582c1)
 passed 2,000 local watcher starts and 20,000 directory selections.
 The previous package is disqualified.
+
+[All four packages and 772 Rust tests](#private-packages-and-camera-restart-at-6db1b8ec) passed. Camera restart passed 200 fresh profiles and 12 desktop trials. Native acceptance remains open.
 
 ### Earlier packages and controls
 
@@ -23668,6 +23670,62 @@ package's local checks because that package supplied the diagnostic inputs.
 | `grant-stage-01/direct-001/receipt.json` | `4a9bda42b5e7157341f96ea3f22788ceb61286869b8faef6484b57dffb37324b` |
 | `grant-stage-01/finalcheck.log` | `1850197b0013f36c25270809a5594db9c07e8e91ca6b3a2d74e16aa865943d88` |
 | `grant-stage-01/evidence.sha256` | `a03a54e35a3874062b3bc3d2c0b2d9b671dffdc21861e03ce4b147807305d3c2` |
+
+### Private packages and camera restart at 6db1b8ec
+
+The [package ledger](rust/candidate-artifacts.md#directory-revalidation-at-6db1b8ec)
+records twenty private artifacts and a separate x64 test archive.
+Both experimental ARM64 package builds passed. The two hosted GNOME
+tests passed. The [CI suite](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50237965259)
+passed. Both [CodeQL jobs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50237965266)
+failed at analysis. The active [parity table](rust/candidate-6db1b8ec-parity.md)
+tracks the remaining native work. No release is authorized.
+
+The isolated Linux run passed formatting, Clippy and 772 tests.
+The first comparison counted 227 worker tests against an expected 224.
+The three additions were the two previous Flatpak helper cases and
+the directory name recheck. The full repeat matched all test names,
+including four separate TLS cases. The filesystem trials ran under
+UID 65532 because inotify registration failed with errno 28 under the
+desktop account. Both temporary build directories were removed.
+
+The extracted worker passed 200 starts with remounts and fresh profiles
+through the stock provider. The ordinary editor passed twelve repetitions
+with the cooperative provider. In the separate camera sequence the
+observer tests and bind probe passed, then inotify registration failed
+before the first live comparison. Four process interruptions with an
+outstanding trash request preserved the expected originals through
+the deletion deadline. The signed .NET control for overlapping sources
+timed out waiting for its mappings. The cause remains unconfirmed.
+
+Two static runtime comparisons matched the deployed programs, native
+imports and Cargo inventories on all four targets. Two compiler discs
+and two MSI discs matched within each pair. The Windows installation
+ISO matched its expected digest on buffered and direct reads. The
+storage counter stayed at 725 prior corruptions with zero other errors.
+Both provisioning checks completed with the guest stopped. The
+[diagnostic build](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50239815973)
+used the package sources and a separate editor for graphics faults.
+The 77 snapshot tests and 23 installer observer tests passed on the host.
+Windows native results, the [remaining checks](rust/candidate-checks.md)
+and RI-AC09 conclusions remain open.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `archives.sha256` | `98d1bdc6e00f0e71283286a2071b6718badfa30bd603fc66fb08893ebd344ce8` |
+| `rust-suites/evidence.sha256` | `4cbb8a2c0ba3617556cf4fd506ab646b733bf3d15b659fdf81299ad38c18e710` |
+| `rust-suites/independent.json` | `cc980e286a9e5c510b17d096ae88197ce0f6e3c3b5afe71ee923c371eceedaad` |
+| `rust-suites/compared.json` | `dc03e06597ec7c7d6caf71a1da1d3f20418d237ce8a3e97d23b174c803f911ef` |
+| `runtime-review-01/summary.json` | `778866f4882a4af2c001a3349c1c887c40d8a0affa3441df59f29cb11821f250` |
+| `runtime-review-01/compare-01.json` | `204a932868ecfc3823a5657ca936243991f07f86324a83878bd4ba6b16845aeb` |
+| `grant-diagnostic-01/stock-001/receipt.json` | `a68727b55877d0b0f9f472aae557a5a211b3d4d9b9cf96d422accbe157bff1ca` |
+| `grant-diagnostic-01/desktop-001/receipt.json` | `6f6ba1c672509e523f9dd65cd1ffccff720a55c3a256e2dd78ade15d36b5dd1e` |
+| `trash-interruption-01/evidence.sha256` | `86210d92b4d4c8840b1f76d4e8e56fdebd9b759ab580d6d0e0464840e9161c14` |
+| `linux-series-prep-01/workers-01.log` | `b580f5ff7c228085772069de26cfc2fef6dd16eb615472983c265bb2681594e0` |
+| `device-inputs-01/verified.json` | `0168f279b61448fc398eaae7823047620feba66ae2fb06a9f8dabe37c951a715` |
+| `next-snapshots-pins.json` | `82925e5f49180f5de5338b10f5ea9b9c934cc0ea3ac74e9c20c7a744ce876407` |
+| `msi-control-prep/media-verification.json` | `901e8ff43d686679015a58452d79fbde25d12d540a150cf2bd4e274f5c39f5b0` |
+| `msi-control-prep/prepare-01/inputs.json` | `70acb796fc2eb93a00fc0846fa3e59f46002ef0d46a2d40ad719dfa31d523f99` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

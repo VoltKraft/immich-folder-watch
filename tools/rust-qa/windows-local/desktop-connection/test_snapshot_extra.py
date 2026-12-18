@@ -105,7 +105,7 @@ class SnapshotExtra(unittest.TestCase):
         image.write_bytes(b'isolated QA image')
         qa = device.HERE.parents[1]/'windows-device-recovery'
         facts = dict(fixture='windows-device-recovery-v1', revision=current.REVISION,
-                     target='x86_64-pc-windows-msvc', observerRevision='66de92e0eae58adcded6509f907bab42bb1e7801',
+                     target='x86_64-pc-windows-msvc', observerRevision='8673b9ac6e7876a23422fcdc8aa2da10414a96cd',
                      executableSha256=device.digest(image), lockSha256=device.LOCK,
                      registryReceiptSha256=device.REGISTRY, qaSha256={
                          n: sha256((qa/n).read_text('utf-8').encode()).hexdigest() for n in ('build.py', 'device_qa.rs')})

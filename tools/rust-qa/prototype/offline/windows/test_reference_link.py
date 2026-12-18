@@ -1,6 +1,6 @@
 """Exercise the hosted observer without invoking any compiler or product."""
 import hashlib
-from itertools import product
+from itertools import permutations, product
 import json
 import os
 from pathlib import Path
@@ -86,9 +86,19 @@ class ReferenceLinkTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             link.check_receipt(link.CANDIDATE, 'worker', {'linkerSha256': '0'*64}, receipt)
 
+    def test_compiler_and_payload_archives_match_the_candidate_manifest(self):
+        manifests = Path(__file__).resolve().parents[5]/'docs/rust'
+        for revision, pins in link.SOURCE.items():
+            lines = (manifests/f'candidate-{revision[:8]}.sha256').read_text().splitlines()
+            for kind in ('compiler', 'payload'):
+                with self.subTest(revision=revision, kind=kind):
+                    name = f'windows-{kind}-x64-{revision}.zip'
+                    self.assertEqual([line for line in lines if line.endswith('  '+name)],
+                                     [pins[kind+'ArchiveSha256']+'  '+name])
+
     @patch('builtins.print')
     def test_exact_images_and_their_replayed_indexes(self, _):
-        runs = {link.PREVIOUS: 50066321065, link.CANDIDATE: 50179344517}
+        runs = {link.DISCONNECT: 50066321065, link.PREVIOUS: 50179344517, link.CANDIDATE: 50237958281}
         self.assertEqual(set(link.IMAGES), {link.CONTROL, *runs})
         for records in (link.SOURCE, link.RECEIPTS, link.RECEIPT_CONTENTS):
             self.assertEqual(records.keys(), runs.keys())
@@ -120,20 +130,22 @@ class ReferenceLinkTests(unittest.TestCase):
 
     @patch('builtins.print')
     def test_identical_worker_pe_still_needs_its_own_revision_receipt(self, _):
-        image = link.IMAGES[link.PREVIOUS]['worker']
-        self.assertEqual(image, link.IMAGES[link.CANDIDATE]['worker'])
-        self.assertNotEqual(link.RECEIPTS[link.CANDIDATE]['worker'], link.RECEIPTS[link.PREVIOUS]['worker'])
-        index = json.dumps(dict(imageSha256=image, linkerSha256=link.LINKER)).encode()
-        previous = dict(sha256=image, revision=link.PREVIOUS)
-        with patch.dict(link.RECEIPT_CONTENTS[link.PREVIOUS], worker=link.receipt_contents(previous)), \
-                self.assertRaisesRegex(ValueError, 'pinned candidate'):
-            link.report(link.CANDIDATE, 'worker', self.root/'mixed', {}, previous,
-                        link.RECEIPTS[link.PREVIOUS]['worker'], index)
-        result = json.loads((self.root/'mixed'/'comparison.json').read_bytes())
-        self.assertIs(result['matchesImage'], True)
-        self.assertIs(result['matchesReceiptBytes'], False)
-        self.assertIs(result['matchesReceipt'], False)
-        self.assertIs(result['matchesOriginal'], False)
+        for revision, other in permutations(link.SOURCE, 2):
+            with self.subTest(revision=revision, other=other):
+                image = link.IMAGES[other]['worker']
+                self.assertEqual(image, link.IMAGES[revision]['worker'])
+                self.assertNotEqual(link.RECEIPTS[revision]['worker'], link.RECEIPTS[other]['worker'])
+                index = json.dumps(dict(imageSha256=image, linkerSha256=link.LINKER)).encode()
+                receipt = dict(sha256=image, revision=other)
+                path = self.root/revision/other
+                with patch.dict(link.RECEIPT_CONTENTS[other], worker=link.receipt_contents(receipt)), \
+                        self.assertRaisesRegex(ValueError, 'pinned candidate'):
+                    link.report(revision, 'worker', path, {}, receipt, link.RECEIPTS[other]['worker'], index)
+                result = json.loads((path/'comparison.json').read_bytes())
+                self.assertIs(result['matchesImage'], True)
+                self.assertIs(result['matchesReceiptBytes'], False)
+                self.assertIs(result['matchesReceipt'], False)
+                self.assertIs(result['matchesOriginal'], False)
 
     @patch('builtins.print')
     def test_self_reproducing_but_changed_candidate_fails_and_keeps_diagnostics(self, _):
@@ -310,10 +322,10 @@ class RepeatedTargetTests(unittest.TestCase):
                 if role == 'desktop':
                     self.assertEqual(options['env']['IFW_BUILD_REVISION'], revision)
                 self.assertEqual(env['LLD_REPRODUCE'], 'original.tar')
-                other = link.PREVIOUS if revision == link.CANDIDATE else link.CANDIDATE
-                receipt.write_text(json.dumps(dict(revision=other, compilerUnits=self.units)))
-                with self.assertRaisesRegex(ValueError, 'Wrong compiler receipt'):
-                    link.read_artifacts(self.root, role, env, receipt, revision)
+                for other in link.SOURCE.keys() - {revision}:
+                    receipt.write_text(json.dumps(dict(revision=other, compilerUnits=self.units)))
+                    with self.assertRaisesRegex(ValueError, 'Wrong compiler receipt'):
+                        link.read_artifacts(self.root, role, env, receipt, revision)
                 query.assert_called_once()
 
     @patch('builtins.print')

@@ -32,11 +32,13 @@ remain available for follow-up.
 
 The [Linux](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50237958277)
 and [Windows](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50237958281)
-private builds started at `6db1b8ece884a478711654c55f791936b1730699`.
+private builds passed at `6db1b8ece884a478711654c55f791936b1730699`.
 The [replacement checks](candidate-6db1b8ec-parity.md) require both x64 platforms.
 The [Documents correction](../status.md#transient-documents-name-at-bcb582c1)
 passed 2,000 local watcher starts and 20,000 directory selections.
 The previous package is disqualified.
+
+[All four packages and 772 Rust tests](../status.md#private-packages-and-camera-restart-at-6db1b8ec) passed. Camera restart passed 200 fresh profiles and 12 desktop trials. Native acceptance remains open.
 
 ### Earlier packages and controls
 
