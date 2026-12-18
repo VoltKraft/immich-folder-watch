@@ -497,7 +497,7 @@ impl AlbumMoveContents {
 
 fn transaction_component(name: &OsStr) -> bool {
     name.as_bytes()
-        .strip_prefix(super::INTERNAL_PREFIX)
+        .strip_prefix(super::INTERNAL_PREFIX.as_bytes())
         .is_some_and(|s| s.len() == 32 && s.iter().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')))
 }
 
@@ -676,25 +676,25 @@ impl Directory {
 
 // The rename and both newly created directory entries must be durable
 // before SQLite can replace the mapping, even after an interrupted move.
-fn sync_album_move(parent: &File, area: &File, recovery: &File) -> io::Result<()> {
+fn sync_recovery_move(parent: &File, area: &File, recovery: &File) -> io::Result<()> {
     recovery.sync_all()?;
     area.sync_all()?;
     parent.sync_all()
 }
 
-pub(super) fn recovered_album_file(
+pub(super) fn recovered_file(
     parent: &File,
+    area_name: &OsStr,
     generation: &OsStr,
     leaf: &OsStr,
     confirm: bool,
 ) -> io::Result<File> {
-    let area_name = OsStr::new(super::staging::ALBUM_RECOVERY);
     let area = open_private_directory(parent, area_name)?;
     let dir = open_private_directory(&area, generation)?;
     let file = open_at(&dir, leaf, O_PATH)?;
     require_same_mount(&dir, &file)?;
     if confirm {
-        sync_album_move(parent, &area, &dir)?;
+        sync_recovery_move(parent, &area, &dir)?;
     }
     check_entry(&dir, leaf, &file)?;
     check_entry(&area, generation, &dir)?;
@@ -756,14 +756,18 @@ impl UploadLease {
 impl VerifiedFile {
     /// Retain the same inode, including future writes through existing handles,
     /// under its original filename in a fresh, excluded recovery directory.
-    pub fn retain_after_album_removal(&self, generation: &[u8; 32]) -> Result<(), PublishError> {
+    pub fn move_to_recovery(
+        &self,
+        area: super::RecoveryArea,
+        generation: &[u8; 32],
+    ) -> Result<(), PublishError> {
         use PublishError::{AfterRename, BeforeRename, RenameOutcomeUnknown};
         let parent = &self.parent.0.file;
-        let area_name = OsStr::new(super::staging::ALBUM_RECOVERY);
-        let name = super::staging::album_recovery_generation(generation);
+        let area_name = area.name();
+        let name = super::staging::recovery_generation(generation);
         let prepare = || -> io::Result<_> {
             if !self.is_current_single_link()? {
-                return Err(denied("media identity changed before album removal"));
+                return Err(denied("media identity changed before recovery"));
             }
             let area = ensure_private_directory(parent, area_name)?;
             check_entry(parent, area_name, &area)?;
@@ -779,7 +783,7 @@ impl VerifiedFile {
         let verify = || {
             let moved = entry_info(&recovery, &self.name)?;
             if moved.links != 1 || !info(&self.file)?.agrees_with_entry(self.identity, &moved) {
-                return Err(denied("media identity changed during album removal"));
+                return Err(denied("media identity changed during recovery"));
             }
             check_entry(&area, &name, &recovery)?;
             check_entry(parent, area_name, &area)
@@ -789,13 +793,14 @@ impl VerifiedFile {
             // rename. Never unlink it or overwrite a newly occupied public name.
             if rename_noreplace(&recovery, &leaf, parent, &leaf).is_err() {
                 return Err(AfterRename(io::Error::other(format!(
-                    "inspect the original name and the recovery folder .ifw-internal-album-removals/{}",
+                    "inspect the original name and the recovery folder {}/{}",
+                    area_name.to_string_lossy(),
                     name.to_string_lossy()
                 ))));
             }
             return Err(AfterRename(error));
         }
-        sync_album_move(parent, &area, &recovery).map_err(AfterRename)?;
+        sync_recovery_move(parent, &area, &recovery).map_err(AfterRename)?;
         verify().map_err(AfterRename)
     }
 
@@ -1031,7 +1036,7 @@ pub(super) fn open_file(parent: &File, name: &OsStr, access: FileAccess) -> io::
     if matches!(
         access,
         FileAccess::ReadSingleLink
-            | FileAccess::RetiredConfig
+            | FileAccess::ReadSingleLinkUnlocked
             | FileAccess::WriterLock
             | FileAccess::ExistingWriterLock
     ) && selected.links != 1
@@ -1049,7 +1054,7 @@ pub(super) fn open_file(parent: &File, name: &OsStr, access: FileAccess) -> io::
             .write(true)
             .custom_flags(O_NONBLOCK)
             .open(proc_fd(&pinned))?
-    } else if access == FileAccess::RetiredConfig {
+    } else if access == FileAccess::ReadSingleLinkUnlocked {
         OpenOptions::new()
             .read(true)
             .custom_flags(O_NONBLOCK)

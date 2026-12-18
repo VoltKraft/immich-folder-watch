@@ -25,7 +25,7 @@ mod native;
 pub use native::AlbumMoveContents;
 
 mod staging;
-pub use staging::{Download, PublishError};
+pub use staging::{Download, PublishError, RecoveryArea};
 mod unlink;
 #[cfg(target_os = "linux")]
 mod unlink_linux;
@@ -53,16 +53,18 @@ mod test_support;
 #[cfg(any(windows, test))]
 mod windows_identity;
 
-const INTERNAL_PREFIX: &[u8] = b".ifw-internal-";
+// Existing transactions use this namespace on disk. A recovery area must
+// remain invisible to ordinary enumeration, including after an upgrade.
+const INTERNAL_PREFIX: &str = ".ifw-internal-";
 
-/// Whether any component uses the application's reserved prefix. Both separator
+/// Whether any component uses the filesystem adapter's reserved prefix. Both separator
 /// spellings are significant in remote names, including on Linux.
 pub fn internal_name(name: &OsStr) -> bool {
     name.as_encoded_bytes()
         .split(|b| matches!(b, b'/' | b'\\'))
         .any(|part| {
             part.get(..INTERNAL_PREFIX.len())
-                .is_some_and(|prefix| prefix.eq_ignore_ascii_case(INTERNAL_PREFIX))
+                .is_some_and(|prefix| prefix.eq_ignore_ascii_case(INTERNAL_PREFIX.as_bytes()))
         })
 }
 
@@ -286,7 +288,7 @@ enum FileAccess {
     Read,
     ReadSingleLink,
     #[cfg(target_os = "linux")]
-    RetiredConfig,
+    ReadSingleLinkUnlocked,
     #[cfg(windows)]
     ReadDenyWriteAndDelete,
     #[cfg(windows)]
@@ -316,44 +318,48 @@ impl Directory {
         recorded_generation(&self.0.file)
     }
 
-    /// Reopen only the exact original name in a recorded album recovery
+    /// Reopen only the exact original name in a recorded recovery
     /// generation for identity comparison. This grants no mutation capability.
-    pub fn observe_album_recovery(
+    pub fn observe_recovery(
         &self,
+        area: RecoveryArea,
         generation: &[u8; 32],
         leaf: &OsStr,
     ) -> io::Result<FileObservation> {
-        self.album_recovery(generation, leaf, false)
+        self.recovery_file(area, generation, leaf, false)
     }
 
     /// Confirm an interrupted move before committing its removal record.
     /// On Linux repeat the directory flushes that may have been interrupted.
     /// Compare the returned observation with the recorded original before commit.
-    pub fn confirm_album_recovery(
+    pub fn confirm_recovery(
         &self,
+        area: RecoveryArea,
         generation: &[u8; 32],
         leaf: &OsStr,
     ) -> io::Result<FileObservation> {
-        self.album_recovery(generation, leaf, true)
+        self.recovery_file(area, generation, leaf, true)
     }
 
-    fn album_recovery(
+    fn recovery_file(
         &self,
+        area: RecoveryArea,
         generation: &[u8; 32],
         leaf: &OsStr,
         confirm: bool,
     ) -> io::Result<FileObservation> {
         validate_child(leaf)?;
-        let file = native::recovered_album_file(
+        let file = native::recovered_file(
             &self.0.file,
-            &staging::album_recovery_generation(generation),
+            area.name(),
+            &staging::recovery_generation(generation),
             leaf,
             confirm,
         )?;
         let selected = native::info(&file)?;
         selected.require(EntryKind::File)?;
         if selected.links != 1 {
-            return Err(denied("the recovered album original has another link"));
+            return Err(denied("the recovered original has another link"));
         }
         Ok(FileObservation {
             file,
@@ -636,14 +642,15 @@ impl Directory {
         Ok(held)
     }
 
-    /// Read only the original Linux settings, including while our own
-    /// watcher excludes the shipping reader. Admission takes the exclusive
-    /// lock separately before publishing an import or starting transfers.
+    /// Open a generated single-link file read-only without acquiring a shared
+    /// lock. For protocols that acquire an exclusive lock separately or need
+    /// to inspect the file while their own process holds that lock.
     #[cfg(target_os = "linux")]
-    pub fn open_retired_config(&self) -> io::Result<VerifiedFile> {
-        let held = self.file_lease(OsStr::new("config.yaml"), FileAccess::RetiredConfig)?;
+    pub fn open_unlocked_single_link_file(&self, name: &OsStr) -> io::Result<VerifiedFile> {
+        generated_filename(name)?;
+        let held = self.file_lease(name, FileAccess::ReadSingleLinkUnlocked)?;
         if !held.is_current_single_link()? {
-            return Err(denied("expected single-link legacy settings"));
+            return Err(denied("expected the current single-link file"));
         }
         Ok(held)
     }
@@ -915,15 +922,13 @@ impl FileLock {
 }
 
 impl VerifiedFile {
-    /// Exclude cooperating Linux readers of the retained configuration until
-    /// this handle closes. A lock follows the inode, not a replacement name.
+    /// Exclude cooperating Linux readers until this handle closes. The lock
+    /// stays with the original inode if a replacement takes its name.
     #[cfg(target_os = "linux")]
-    pub fn lock_legacy_config(&self) -> io::Result<()> {
+    pub fn try_lock_exclusive(&self) -> io::Result<()> {
         self.file.try_lock()?;
         if !self.is_current_single_link()? {
-            return Err(denied(
-                "expected the current single-link legacy configuration",
-            ));
+            return Err(denied("expected the current single-link file"));
         }
         Ok(())
     }
@@ -1303,7 +1308,7 @@ mod identity_tests {
         let a = fixture.0.join("first.jpg");
         std::fs::write(&a, b"synthetic album control").unwrap();
         std::fs::hard_link(&a, fixture.0.join("other.jpg")).unwrap();
-        std::fs::create_dir(fixture.0.join(".ifw-internal-album-removals")).unwrap();
+        std::fs::create_dir(fixture.0.join(".ifw-internal-recovery")).unwrap();
         let mut remaining = 3;
         assert_eq!(root.entries_with_budget(&mut remaining).unwrap().len(), 2);
         assert_eq!(remaining, 0);

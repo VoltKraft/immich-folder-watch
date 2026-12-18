@@ -127,6 +127,10 @@ For changes to the reusable tray and desktop lifecycle, run
 [Job Notebook](tools/rust-qa/desktop-consumer/README.md) beside the ordinary
 product on GNOME and the local Windows VM. Check the hidden job, saved setting,
 tray Open and Quit, and activation of the correct profile after restart.
+For changes to [shared filesystem paths](docs/rust-desktop-standard.md#rds-10-proving-reuse),
+run the [handle tests](rust/crates/safe-fs/tests/handles.rs) with two recovery
+areas and a separate settings name. Check the existing product path through
+interrupted album recovery and the original settings lock on Linux.
 On Wayland [queue Close and Open together](tools/rust-qa/prototype/gnome-rapid-activation.md).
 Check the draft, original watcher and first upload on the new surface.
 For [Restart followed by Quit](tools/rust-qa/prototype/gnome_quit_check.md#quit-and-a-queued-tray-restart),

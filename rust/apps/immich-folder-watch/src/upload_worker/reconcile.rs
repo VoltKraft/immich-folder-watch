@@ -2839,6 +2839,7 @@ impl Source {
         let journal = removals.ok_or_else(|| {
             problem("the private album recovery history is unavailable; original retained")
         })?;
+        let recovery_area = removal::recovery_area()?;
         let generation = removal::prepare(journal, &parent, row, &held, &original, &mark)?;
         let stamp = if let Some(album) = album {
             // From the joint observation through recovery this handle pins the
@@ -2892,7 +2893,7 @@ impl Source {
                     Ok(())
                 };
                 check().map_err(safe_fs::PublishError::BeforeRename)?;
-                held.retain_after_album_removal(&generation)
+                held.move_to_recovery(recovery_area, &generation)
             }),
         )?;
         self.confirmed.remove(&key);

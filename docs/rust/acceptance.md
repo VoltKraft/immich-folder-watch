@@ -54,6 +54,8 @@ The previous package is disqualified.
 
 [GNOME folder edits and MSI comparison](../status.md#gnome-folder-edits-and-msi-comparison-at-6db1b8ec) passed 28 host cases, a separate album retry and both installer inventories. The first host album result lacked a native watch.
 
+[Four Windows WPF controls](../status.md#windows-wpf-snapshot-controls-at-6db1b8ec) passed. The next revision moves product paths out of the generic filesystem layer and requires new packages.
+
 ### Earlier packages and controls
 
 All [four private packages at `bcb582c1`](candidate-artifacts.md#gnome-session-monitor-at-bcb582c1)

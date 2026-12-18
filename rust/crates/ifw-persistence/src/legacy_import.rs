@@ -69,6 +69,13 @@ pub fn require_yaml_only_service_directory(dir: &Directory) -> Result<()> {
     Ok(())
 }
 
+/// Read the original YAML even when this process already excludes the shipping
+/// reader. Admission locks the same file before publishing or starting transfers.
+#[cfg(target_os = "linux")]
+pub fn open_retired_config(dir: &Directory) -> io::Result<VerifiedFile> {
+    dir.open_unlocked_single_link_file(OsStr::new(CONFIG))
+}
+
 struct Member {
     file: VerifiedFile,
     stamp: [u8; 16],
@@ -80,7 +87,7 @@ impl Member {
     fn open(dir: &Directory, name: &str) -> Result<Self> {
         #[cfg(target_os = "linux")]
         let file = if name == CONFIG {
-            dir.open_retired_config()?
+            open_retired_config(dir)?
         } else {
             dir.open_single_link_file(OsStr::new(name))?
         };

@@ -30,6 +30,8 @@ The [Windows repeat](#windows-warning-order-at-6db1b8ec) passed connection histo
 
 [GNOME folder edits and MSI comparison](#gnome-folder-edits-and-msi-comparison-at-6db1b8ec) passed 28 host cases, a separate album retry and both installer inventories. The first host album result lacked a native watch.
 
+[Four Windows WPF controls](#windows-wpf-snapshot-controls-at-6db1b8ec) passed. The next revision moves product paths out of the generic filesystem layer and requires new packages.
+
 ### Earlier packages and controls
 
 The [device recovery fixture](../tools/rust-qa/windows-device-recovery/README.md)
@@ -24134,6 +24136,38 @@ failed.
 | `album-poll-uid-01/attempt-01/album-poll/evidence.sha256` | `b0f867a41aa714e8fc7347a326ed49a7d034fc0d6cf72779f6c1618bcd055037` |
 | `msi-technical-01/summary.json` | `e9b1a3a2b4c51ba2cc12f848732b0a3791d00750adfec73df158f084e4542f85` |
 | `msi-technical-01/evidence.sha256` | `a491a677fc9a517ffca865382e65a6184e8bd61116d49597cf7ba4ff3dfc3b92` |
+
+### Windows WPF snapshot controls at 6db1b8ec
+
+The [guided Windows x64 comparison](../tools/rust-qa/windows-local/desktop-connection/guided-snapshot.md)
+used one new encrypted installation and four independent cold restores.
+Buffered and direct Windows installation reads matched. Both firmware
+images passed their digest and image checks. The shipping return with
+checkpoint, interrupted membership rollback, upload batch and contrast
+cases passed. The verifier reproduced the same report. All five guest
+shutdowns completed normally. The encrypted disk and scratch removal
+records are true for the base and each restore. The historical Btrfs
+corruption count stayed at 725 and all other error counts stayed at zero.
+
+The [reuse review](#gnome-camera-and-desktop-comparisons-at-6db1b8ec)
+led to a separate source change. The importer now selects the Linux
+settings name. The watcher supplies the existing recovery path for
+both platforms. The filesystem layer checks the reserved namespace
+and distinguishes application areas from temporary transactions.
+Five focused Linux tests passed, including independent recovery areas,
+the existing 64-digit recovery generation, separate settings locks,
+invalid names and linked files. The temporary test directory was
+removed. The four WPF controls above used the unmodified package.
+Repeat native acceptance on the new packages after source verification.
+
+[CI](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50338596748)
+passed at `99d77d33`. [CodeQL](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50338596585)
+failed.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `win-guided-regular-01/verified.json` | `9d4e2e1f6ed763092b44ad854bbd86f7b83857b211a9d8315675ae706ba0720b` |
+| `win-guided-regular-01/installation.json` | `32b798886ca98969a7a6e25ea5b03302da3e7ea15d6dfb1e60823489b1ea145a` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

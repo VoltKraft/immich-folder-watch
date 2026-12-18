@@ -1027,8 +1027,9 @@ impl RenameName {
     }
 }
 
-pub(super) fn recovered_album_file(
+pub(super) fn recovered_file(
     parent: &File,
+    area_name: &OsStr,
     generation: &OsStr,
     leaf: &OsStr,
     _confirm: bool,
@@ -1047,7 +1048,7 @@ pub(super) fn recovered_album_file(
         info(&handle)?.require(EntryKind::Directory)?;
         Ok::<_, io::Error>(handle)
     };
-    let area = open_dir(parent, OsStr::new(super::staging::ALBUM_RECOVERY))?;
+    let area = open_dir(parent, area_name)?;
     let dir = private_directory::open(&area, generation)?;
     info(&dir)?.require(EntryKind::Directory)?;
     open_relative(
@@ -1109,24 +1110,26 @@ impl VerifiedFile {
 
     /// Rename the held object into a fresh excluded directory. Shared writers
     /// continue writing to that recoverable original even after this returns.
-    pub fn retain_after_album_removal(&self, generation: &[u8; 32]) -> Result<(), PublishError> {
+    pub fn move_to_recovery(
+        &self,
+        area: super::RecoveryArea,
+        generation: &[u8; 32],
+    ) -> Result<(), PublishError> {
         let prepare = || -> io::Result<_> {
             let selected = self.current_deletion_handle(SHARE_READ_WRITE)?;
             let leaf = RenameName::new(&self.name)?;
             const FILE_OPEN_IF: u32 = 3;
             let area = open_relative(
                 &self.parent.0.file,
-                OsStr::new(super::staging::ALBUM_RECOVERY),
+                area.name(),
                 DIRECTORY_ACCESS,
                 SHARE_READ_WRITE,
                 FILE_OPEN_IF,
                 FILE_DIRECTORY_FILE,
             )?;
             info(&area)?.require(EntryKind::Directory)?;
-            let recovery = private_directory::ensure(
-                &area,
-                &super::staging::album_recovery_generation(generation),
-            )?;
+            let recovery =
+                private_directory::ensure(&area, &super::staging::recovery_generation(generation))?;
             info(&recovery)?.require(EntryKind::Directory)?;
             if super::entry_present_at(&recovery, &self.name)? {
                 return Err(io::ErrorKind::AlreadyExists.into());

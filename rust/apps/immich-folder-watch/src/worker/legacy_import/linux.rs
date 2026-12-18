@@ -38,7 +38,7 @@ impl Admission {
             });
         }
         require_retired()?;
-        let yaml = source.directory().open_retired_config()?;
+        let yaml = ifw_persistence::legacy_import::open_retired_config(source.directory())?;
         Ok(Self::Retired {
             source: source.directory().clone(),
             path: source.logical_path().to_owned(),
@@ -53,7 +53,7 @@ impl Admission {
     pub(super) fn prevent_reentry(&self) -> io::Result<()> {
         match self {
             Self::Retired { yaml, .. } => {
-                yaml.lock_legacy_config()?;
+                yaml.try_lock_exclusive()?;
                 // A former instance may already have loaded the settings.
                 require_retired()?;
                 self.check()

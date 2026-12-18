@@ -263,3 +263,12 @@ after this test exposes the real reusable boundary.
 consumer. It uses the shared lifecycle, native tray, filesystem and log
 crates with its own desktop identity and settings. Its native tests compare
 the running notebook and Immich windows, profile ownership and tray actions.
+
+The [filesystem adapter](../rust/crates/safe-fs/src/lib.rs) reserves
+`.ifw-internal-` for existing on-disk transactions. Ordinary enumeration
+skips the whole namespace. A [recovery area](../rust/crates/safe-fs/src/staging.rs)
+has a short, validated name inside it. Random transaction directories
+use 32 hexadecimal digits. The [watcher](../rust/apps/immich-folder-watch/src/upload_worker/removal.rs)
+selects the same area for the original move, inspection and recovery
+after an interrupted commit. The [legacy importer](../rust/crates/ifw-persistence/src/legacy_import.rs)
+supplies the Linux settings filename. Neither choice applies to Notebook.

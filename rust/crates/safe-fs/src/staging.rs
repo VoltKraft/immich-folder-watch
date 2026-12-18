@@ -137,12 +137,39 @@ impl Directory {
 
 pub(super) fn transaction_name() -> io::Result<OsString> {
     let random = native::random_bytes()?;
-    Ok(format!(".ifw-internal-{:032x}", u128::from_be_bytes(random)).into())
+    let prefix = super::INTERNAL_PREFIX;
+    Ok(format!("{prefix}{:032x}", u128::from_be_bytes(random)).into())
 }
 
-pub(super) const ALBUM_RECOVERY: &str = ".ifw-internal-album-removals";
+/// One application-selected recovery directory in the reserved namespace.
+/// Its component cannot be mistaken for a random transaction on replay.
+#[derive(Clone, Copy, Debug)]
+pub struct RecoveryArea(&'static str);
 
-pub(super) fn album_recovery_generation(digest: &[u8; 32]) -> OsString {
+impl RecoveryArea {
+    /// Require the exact internal prefix and a short, portable ASCII suffix.
+    /// Transaction components use 32 hexadecimal digits after this prefix.
+    pub fn new(name: &'static str) -> io::Result<Self> {
+        if let Some(suffix) = name.strip_prefix(super::INTERNAL_PREFIX)
+            && (1..32).contains(&suffix.len())
+            && suffix
+                .bytes()
+                .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+        {
+            return Ok(Self(name));
+        }
+        Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "expected a reserved recovery directory name",
+        ))
+    }
+
+    pub(super) fn name(self) -> &'static OsStr {
+        OsStr::new(self.0)
+    }
+}
+
+pub(super) fn recovery_generation(digest: &[u8; 32]) -> OsString {
     digest
         .iter()
         .map(|b| format!("{b:02x}"))

@@ -4,6 +4,11 @@ use super::*;
 use ifw_persistence::SyncEntry;
 use sha2::{Digest, Sha256};
 
+/// Existing journals and newly retained originals share this on-disk name.
+pub(super) fn recovery_area() -> io::Result<safe_fs::RecoveryArea> {
+    safe_fs::RecoveryArea::new(".ifw-internal-album-removals")
+}
+
 fn key_at(row: &SyncEntry, ticks: u64) -> pending::Key {
     let mut sha = Sha256::new();
     for field in [
@@ -149,7 +154,7 @@ fn recovered(
     leaf: &OsStr,
     expected: &pending::Token,
 ) -> io::Result<bool> {
-    match root.observe_album_recovery(generation, leaf) {
+    match root.observe_recovery(recovery_area()?, generation, leaf) {
         Err(err) if err.kind() == io::ErrorKind::NotFound => Ok(false),
         result => {
             require_original(root, result?, expected)?;
@@ -248,7 +253,7 @@ pub(super) fn reconcile(
             let check = || {
                 require_original(
                     &parent,
-                    parent.confirm_album_recovery(&generation, &leaf)?,
+                    parent.confirm_recovery(recovery_area()?, &generation, &leaf)?,
                     &stamp,
                 )?;
                 if root.same_directory(&media_root(&source)?)?

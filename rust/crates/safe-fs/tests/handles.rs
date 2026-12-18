@@ -1,4 +1,4 @@
-use safe_fs::{Directory, EntryKind, FileIdentity, PublishError};
+use safe_fs::{Directory, EntryKind, FileIdentity, PublishError, RecoveryArea};
 use std::ffi::OsStr;
 use std::fs::{self, File};
 use std::io::{Read, Write};
@@ -14,21 +14,36 @@ fn recorded_album_move_preserves_the_original_and_a_replacement_at_its_old_name(
     let root = fixture.root();
     let leaf = OsStr::new("photo.jpg");
     let source = fixture.0.join(leaf);
-    let generation = [0x73; 32];
+    let area = RecoveryArea::new(".ifw-internal-album-removals").unwrap();
+    let generation = [0xab; 32];
     fs::write(&source, b"photo").unwrap();
     let original = root.open_single_link_file(leaf).unwrap();
     let id = original.identity();
-    original.retain_after_album_removal(&generation).unwrap();
+    original.move_to_recovery(area, &generation).unwrap();
     drop(original);
+    drop(root);
+    let recovered = fixture
+        .0
+        .join(".ifw-internal-album-removals")
+        .join("ab".repeat(32))
+        .join(leaf);
+    assert_eq!(fs::read(&recovered).unwrap(), b"photo");
+    let root = fixture.root();
+    assert_eq!(
+        root.confirm_recovery(area, &generation, leaf)
+            .unwrap()
+            .identity(),
+        id
+    );
     fs::write(&source, b"photo").unwrap();
     let replacement = root.open_single_link_file(leaf).unwrap();
     assert_ne!(replacement.identity(), id);
     assert!(matches!(
-        replacement.retain_after_album_removal(&generation),
+        replacement.move_to_recovery(area, &generation),
         Err(PublishError::BeforeRename(error)) if error.kind() == std::io::ErrorKind::AlreadyExists
     ));
     assert_eq!(
-        root.observe_album_recovery(&generation, leaf)
+        root.observe_recovery(area, &generation, leaf)
             .unwrap()
             .identity(),
         id
@@ -37,7 +52,76 @@ fn recorded_album_move_preserves_the_original_and_a_replacement_at_its_old_name(
         root.single_link_identity(leaf).unwrap(),
         replacement.identity()
     );
-    assert!(root.observe_album_recovery(&[0x74; 32], leaf).is_err());
+    assert!(root.observe_recovery(area, &[0x74; 32], leaf).is_err());
+}
+
+#[test]
+fn recovery_areas_keep_same_named_generations_separate_across_reopen() {
+    let fixture = Synthetic::new();
+    let leaf = OsStr::new("note.txt");
+    let generation = [0xab; 32];
+    let first = RecoveryArea::new(".ifw-internal-notes").unwrap();
+    let second = RecoveryArea::new(".ifw-internal-drafts-v2").unwrap();
+    let retain = |area, contents: &[u8]| {
+        fs::write(fixture.0.join(leaf), contents).unwrap();
+        let held = fixture.root().open_single_link_file(leaf).unwrap();
+        held.move_to_recovery(area, &generation).unwrap();
+        held.identity()
+    };
+    let original = retain(first, b"original");
+    assert!(
+        fixture
+            .root()
+            .observe_recovery(second, &generation, leaf)
+            .is_err()
+    );
+    let replacement = retain(second, b"replacement");
+    assert_ne!(original, replacement);
+    let root = fixture.root();
+    for (area, expected) in [(first, original), (second, replacement)] {
+        assert_eq!(
+            root.observe_recovery(area, &generation, leaf)
+                .unwrap()
+                .identity(),
+            expected
+        );
+        assert_eq!(
+            root.confirm_recovery(area, &generation, leaf)
+                .unwrap()
+                .identity(),
+            expected
+        );
+        assert!(
+            root.confirm_recovery(area, &generation, OsStr::new("../note.txt"))
+                .is_err()
+        );
+    }
+    assert!(root.entries(2).unwrap().is_empty());
+}
+
+#[test]
+fn recovery_rejects_public_names_aliases_and_transaction_components() {
+    for name in [
+        "",
+        "notes",
+        ".ifw-internal-",
+        ".IFW-internal-notes",
+        ".ifw-internal-Notes",
+        ".ifw-internal-..",
+        ".ifw-internal-a/b",
+        r".ifw-internal-a\b",
+        ".ifw-internal-a:stream",
+        ".ifw-internal-a.",
+        ".ifw-internal-a ",
+        ".ifw-internal-a\0b",
+        ".ifw-internal-1234567890abcdef1234567890abcdef",
+    ] {
+        assert_eq!(
+            RecoveryArea::new(name).unwrap_err().kind(),
+            std::io::ErrorKind::InvalidInput,
+            "{name:?}"
+        );
+    }
 }
 
 #[cfg(target_os = "linux")]
@@ -131,22 +215,52 @@ fn private_file_creation_uses_the_held_parent_and_never_replaces_an_occupied_nam
 
 #[cfg(target_os = "linux")]
 #[test]
+fn unlocked_read_requires_a_generated_single_link_child() {
+    let fixture = Synthetic::new();
+    let root = fixture.root();
+    use std::io::ErrorKind::{InvalidInput, PermissionDenied};
+    for (name, expected) in [
+        ("..", InvalidInput),
+        ("a/b", InvalidInput),
+        (r"a\b", PermissionDenied),
+        ("a:stream", PermissionDenied),
+        (".IFW-internal-other", InvalidInput),
+    ] {
+        let error = root
+            .open_unlocked_single_link_file(OsStr::new(name))
+            .unwrap_err();
+        assert_eq!(error.kind(), expected, "{name:?}");
+    }
+    let path = fixture.0.join("prefs.ini");
+    fs::write(&path, b"settings").unwrap();
+    fs::hard_link(&path, fixture.0.join("alias.ini")).unwrap();
+    assert!(
+        root.open_unlocked_single_link_file(OsStr::new("prefs.ini"))
+            .is_err()
+    );
+}
+
+#[cfg(target_os = "linux")]
+#[test]
 fn legacy_config_excludes_shared_readers_only_for_the_held_inode() {
     let fixture = Synthetic::new();
     let root = fixture.root();
-    let name = OsStr::new("config.yaml");
+    let name = OsStr::new("preferences.ini");
+    let other = fixture.0.join("config.yaml");
+    fs::write(&other, b"independent").unwrap();
     let path = fixture.0.join(name);
     fs::write(&path, b"retained").unwrap();
-    let held = root.open_retired_config().unwrap();
+    let held = root.open_unlocked_single_link_file(name).unwrap();
     let original = File::open(&path).unwrap();
     let stamp = held.change_stamp().unwrap();
     original.try_lock_shared().unwrap();
     assert_eq!(
-        held.lock_legacy_config().unwrap_err().kind(),
+        held.try_lock_exclusive().unwrap_err().kind(),
         std::io::ErrorKind::WouldBlock
     );
     original.unlock().unwrap();
-    held.lock_legacy_config().unwrap();
+    held.try_lock_exclusive().unwrap();
+    File::open(&other).unwrap().try_lock_shared().unwrap();
     assert!(matches!(
         original.try_lock_shared(),
         Err(std::fs::TryLockError::WouldBlock)
@@ -157,7 +271,9 @@ fn legacy_config_excludes_shared_readers_only_for_the_held_inode() {
         std::io::ErrorKind::WouldBlock
     );
     assert_eq!(
-        root.open_retired_config().unwrap().identity(),
+        root.open_unlocked_single_link_file(name)
+            .unwrap()
+            .identity(),
         held.identity()
     );
     assert_eq!(fs::read(&path).unwrap(), b"retained");
