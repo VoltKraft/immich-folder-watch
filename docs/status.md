@@ -57,6 +57,8 @@ Both [Windows media preparations and the ordinary GNOME login](#package-and-inst
 
 [One Windows Core session](#windows-core-and-interrupted-trash-at-bcb582c1) passed 28 regular results and four interrupted soft-trash cases. Both full readbacks agreed.
 
+[Two GNOME series](#gnome-folder-grants-and-live-menu-at-bcb582c1) have 61 verified results. One initial watcher failure remains unexplained after seven successful repeats. Live menu refresh passed.
+
 ### Earlier packages and controls
 
 [Fedora logout during upload](#missed-arrival-during-fedora-logout-at-d0e8d92e) disqualified `d0e8d92e`.
@@ -23540,6 +23542,46 @@ The host Btrfs error counters did not change.
 | `win-core-01/shutdown/cleanup.json` | `efef00310d69dcb529710d962dbe487ac8bcf4fa2e4258d67276c47f538fe1ec` |
 | `win-core-01/replay.log` | `5662e419e0bdc87a25bfece65ff807493628c95ab058379c9ba8d5c79e8b0ffb` |
 | `win-core-01/evidence.sha256` | `d44cfa399f08a198ac629c396c59d91a1c34bbcfd1c08f84d060d82324cb2b85` |
+
+### GNOME folder grants and live menu at bcb582c1
+
+On the native x64 host, 29 cases in private GNOME sessions passed
+with the ordinary editor. They covered activation, the tray, autostart,
+language changes, folder edits, ordering, logs, permissions and recovery.
+The album comparison observed inotify on the actual inbox, recovery in
+the same watcher and no second failure notification.
+
+The next 32 cases included 24 isolated Immich projects with verified
+removal. The results cover three modes in one profile, HTTPS and video,
+first-launch interruption, both journal states, large folders, filename
+separators, mirrors, offline removal and recovery. The stock Documents
+provider refused the shared lock with errno 38. Explicitly choosing the
+direct folder allowed the transfer.
+
+One first attempt with the qualified Documents provider failed after
+relaunch. The saved grant and both locks had passed before restart.
+The connection check succeeded, but the Overview offered Start watching
+and reported a missing file or directory. The private peer recorded the
+12 permission requests and no transfer. The unmodified repeat and six
+further independent profiles all uploaded the expected original. The
+first failure remains open. Its evidence is separate from the 32 results.
+
+GNOME Shell 51.2 showed the installed Flatpak icon, opened the editor
+through the icon action and refreshed the grid after ordinary removal
+in the same Shell process. Repair and relaunch preserved the single
+upload and uninstall retained the profile. This was programmatic icon
+activation. The live comparison needed no additional GNOME guest.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `linux-run-01/gnome-local-01/completed.json` | `0fe8d3933c47f16b7e9a4a0bcd3520340ac7136d465b479ea50057e849e8f9c2` |
+| `linux-more-01/gnome-32-01/summary.json` | `222fcd71ae81bec14a7f92162db23472a852b095bbe6da3f96cfb5a209595166` |
+| `linux-more-01/gnome-32-01/gnome-32.sha256` | `5e751cf4a2a0dbc4225a7bbba5ae2d85bdf23c75f60e7a2e82d223aa044c35c5` |
+| `linux-more-01/gnome-32-01/grant-patched-01/failed-tree.json` | `aa03e15fe570ab3dbb7d92682da530e25228a548108bfe7114458ad3bcea81ff` |
+| `linux-more-01/gnome-32-01/grant-patched-01/peer.log` | `08c6a9b83bf5e1f2536a279889c61ee03d68ef44bc2241abfaa592202a460595` |
+| `linux-extra-01/grants.json` | `ad5f30b101a0fcf002ffb2512b560749a45abdd15bea806747da7c20b7f3353f` |
+| `linux-more-01/grant-repeat-01/verification.json` | `4a6a2435498172d076bbf60c4ea444b794ed01ae5326b36848170636813ee8b0` |
+| `linux-more-01/flatpak-21-01/menu-repair-01.sha256` | `6e33fbaae439ecf54eb5b51e829462cc9bb6bc979e4668facaad71c1c16c1ff9` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

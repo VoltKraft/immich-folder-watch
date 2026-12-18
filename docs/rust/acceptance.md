@@ -72,6 +72,8 @@ Both [Windows media preparations and the ordinary GNOME login](../status.md#pack
 
 [One Windows Core session](../status.md#windows-core-and-interrupted-trash-at-bcb582c1) passed 28 regular results and four interrupted soft-trash cases. Both full readbacks agreed.
 
+[Two GNOME series](../status.md#gnome-folder-grants-and-live-menu-at-bcb582c1) have 61 verified results. One initial watcher failure remains unexplained after seven successful repeats. Live menu refresh passed.
+
 ### Earlier packages and controls
 
 [Fedora logout during upload](../status.md#missed-arrival-during-fedora-logout-at-d0e8d92e) disqualified `d0e8d92e`.
