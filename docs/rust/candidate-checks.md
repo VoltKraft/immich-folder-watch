@@ -1,5 +1,15 @@
 # Private x64 candidate checks
 
+The [Linux](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50237958277)
+and [Windows](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50237958281)
+private builds started at `6db1b8ece884a478711654c55f791936b1730699`.
+The [replacement checks](candidate-6db1b8ec-parity.md) require both x64 platforms.
+The [Documents correction](../status.md#transient-documents-name-at-bcb582c1)
+passed 2,000 local watcher starts and 20,000 directory selections.
+The previous package is disqualified.
+
+## Earlier packages and controls
+
 All [four private packages at `bcb582c1`](candidate-artifacts.md#gnome-session-monitor-at-bcb582c1)
 passed their builds, including both experimental ARM64 targets.
 [CI](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50179356996) passed.
@@ -46,7 +56,7 @@ Both [Windows media preparations and the ordinary GNOME login](../status.md#pack
 
 [GNOME lifecycle, graphics and accessibility](../status.md#gnome-lifecycle-and-mount-restart-at-bcb582c1) passed. RI-AC07 passed on both x64 desktops. An intermittent watcher startup failure blocks qualification.
 
-## Earlier packages and controls
+[A transient Documents name](../status.md#transient-documents-name-at-bcb582c1) disqualified `bcb582c1`. The local correction passed 2,000 worker starts. The replacement packages require fresh verification.
 
 [Fedora logout during upload](../status.md#missed-arrival-during-fedora-logout-at-d0e8d92e) disqualified `d0e8d92e`.
 

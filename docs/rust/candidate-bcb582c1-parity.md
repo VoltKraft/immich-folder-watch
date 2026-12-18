@@ -5,7 +5,7 @@ against the [shipping product](rw01-parity.md#full-feature-mapping).
 The [four private packages](candidate-artifacts.md#gnome-session-monitor-at-bcb582c1)
 share revision `bcb582c189ec9a4f81e98ce75241614e716cdd5d`.
 The [previous comparison](candidate-d0e8d92e-parity.md) identifies useful
-controls. Each entry below needs evidence from the current binaries.
+controls. The [Documents failure](../status.md#transient-documents-name-at-bcb582c1) disqualified this package.
 A dash indicates that no current result is cited.
 
 | Requirement | Linux x64 observations | Windows x64 observations | Open native comparisons |

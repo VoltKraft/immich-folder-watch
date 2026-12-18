@@ -1,0 +1,28 @@
+# Product parity at `6db1b8ec`
+
+The [ten requirements](../rust-rewrite-plan.md#product-parity-matrix)
+apply to the private packages from `6db1b8ece884a478711654c55f791936b1730699`.
+A dash indicates no verified current package result. The
+[previous comparison](candidate-bcb582c1-parity.md) supplies controls
+for repetition. The [watcher startup failure](../status.md#transient-documents-name-at-bcb582c1)
+disqualified that earlier package.
+
+| Requirement | Linux x64 observations | Windows x64 observations | Open native comparisons |
+| --- | --- | --- | --- |
+| PAR-01 · Sources and modes | — | — | Check all three modes together, folder edits and legacy imports on both desktops. |
+| PAR-02 · Albums and deletion | — | — | Verify mirror scope, independent albums, recovery and local and remote removal. |
+| PAR-03 · Filters, order and retries | — | — | Compare exclusions, upload ordering, batching, retries and native watches. |
+| PAR-04 · History and replay | — | — | Exercise large imports, active histories, journal replay, power loss and return to the shipping product. |
+| PAR-05 · Transport and permissions | — | — | Test HTTPS, video, permission changes and the [paired exchange](candidate-checks.md#both-x64-desktops). |
+| PAR-06 · Editor and feedback | — | — | Check validation, progress, keyboard navigation, graphics recovery and resource limits. |
+| PAR-07 · Language and accessibility | — | — | Check both languages, screen readers, input methods, scaling and contrast. |
+| PAR-08 · Startup and ownership | — | — | Check competing writers, tray lifecycle, login updates and WPF ownership. |
+| PAR-09 · Packages and upgrades | — | — | Check both offline Windows builds, portable startup, installation, upgrades, repairs, uninstall and rollback. |
+| PAR-10 · Notifications | — | — | Check warning replacement, completion and activation of the intended profile. |
+
+Verify the [camera folder](../../tools/rust-qa/prototype/flatpak/mount-check/README.md)
+with both Documents providers and a direct path. Check watcher startup
+after repeated selection, remount and restart. Keep the 38 lock refusal
+on the stock provider separate from the missing directory during detach.
+Both ARM64 targets require package builds only. See the [native checks](candidate-checks.md)
+and [acceptance record](acceptance.md#overall-acceptance).

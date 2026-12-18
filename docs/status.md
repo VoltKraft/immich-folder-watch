@@ -2,6 +2,16 @@
 
 ## Local candidate verification from 2026-12-13 through 2026-12-18
 
+The [Linux](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50237958277)
+and [Windows](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50237958281)
+private builds started at `6db1b8ece884a478711654c55f791936b1730699`.
+The [replacement checks](rust/candidate-6db1b8ec-parity.md) require both x64 platforms.
+The [Documents correction](#transient-documents-name-at-bcb582c1)
+passed 2,000 local watcher starts and 20,000 directory selections.
+The previous package is disqualified.
+
+### Earlier packages and controls
+
 The [device recovery fixture](../tools/rust-qa/windows-device-recovery/README.md)
 at `66de92e0` extracted the candidate tree. Its three
 instrumentation tests and [diagnostic build](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50179958480)
@@ -61,7 +71,7 @@ Both [Windows media preparations and the ordinary GNOME login](#package-and-inst
 
 [GNOME lifecycle, graphics and accessibility](#gnome-lifecycle-and-mount-restart-at-bcb582c1) passed. RI-AC07 passed on both x64 desktops. An intermittent watcher startup failure blocks qualification.
 
-### Earlier packages and controls
+[A transient Documents name](#transient-documents-name-at-bcb582c1) disqualified `bcb582c1`. The local correction passed 2,000 worker starts. The replacement packages require fresh verification.
 
 [Fedora logout during upload](#missed-arrival-during-fedora-logout-at-d0e8d92e) disqualified `d0e8d92e`.
 
@@ -23624,6 +23634,40 @@ also occurred during watcher startup. Neither failure counts as a pass.
 | `grant-diagnostic-01/inputs.sha256` | `a4789dd1fb7339b8759348031a4be99fedb078442afbd7e643014e96c20f3a78` |
 | `grant-diagnostic-01/stock-004/receipt.json` | `fe2c82b835b0b40fdef857947bf477ad6b1d972c2fa33621e85f70271e8130c2` |
 | `grant-diagnostic-01/desktop-001/receipt.json` | `d4b52b491b7bedac6c6fdb0c0c3464d12059c6b207dd8e10d368d19db4afeb83` |
+
+### Transient Documents name at bcb582c1
+
+The [failed Linux watcher](#gnome-lifecycle-and-mount-restart-at-bcb582c1)
+was reproduced in a private camera mount without a desktop. The worker
+failed while checking the identity of the selected directory itself.
+A separate probe observed the held directory's procfs name with the
+extra text ` (deleted)`. Querying that name returned errno 2 while the
+original path still named the held device and inode. A fresh read of
+the descriptor name changed again. This explains the failure mechanism.
+The earlier desktop runs did not record the descriptor name.
+
+At `6db1b8ec` the [mount comparison](../rust/apps/immich-folder-watch/src/worker/recovery/mounts.rs)
+reopens the original path only for that exact discrepancy. It requires
+matching mount ID, device, inode and two fresh kernel names. A replacement,
+a symlink to the moved directory and an absent directory were rejected.
+A directory literally named `Camera (deleted)` passed.
+
+The local corrected worker passed 2,000 starts on fresh stopped profiles
+with remounts between starts and a concurrent saved connection check.
+The separate probe used the corrected function for 20,000 selections
+through the stock provider. All 58 transient names resolved to the held
+directory. All 56 worker binary tests, formatting and Clippy passed.
+The workflow checks ran 24 tests and skipped four. Temporary build
+outputs were removed. The following receipts are under the disqualified
+package's local checks because that package supplied the diagnostic inputs.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `grant-stage-01/stock-002/receipt.json` | `3b8acc42a0769018543cc86e3af2ac9e87083f670895b60d6e4b453001f04091` |
+| `grant-stage-01/path-001/receipt.json` | `fcd6b0aa0597a1dc4994fe5d97295e0db527b51ea381ac547b261bd88ef2fc9d` |
+| `grant-stage-01/direct-001/receipt.json` | `4a9bda42b5e7157341f96ea3f22788ceb61286869b8faef6484b57dffb37324b` |
+| `grant-stage-01/finalcheck.log` | `1850197b0013f36c25270809a5594db9c07e8e91ca6b3a2d74e16aa865943d88` |
+| `grant-stage-01/evidence.sha256` | `a03a54e35a3874062b3bc3d2c0b2d9b671dffdc21861e03ce4b147807305d3c2` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 
