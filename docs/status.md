@@ -53,6 +53,8 @@ Both [Windows media preparations and the ordinary GNOME login](#package-and-inst
 
 [All 23 Windows desktop restores](#complete-windows-desktop-snapshot-batch-at-bcb582c1) passed with no observer retries. The common disk and all children were removed.
 
+[Three large Linux imports](#large-linux-imports-and-signed-readback-at-bcb582c1) preserved all 320,000 historical rows and their IDs. Both return readers agreed on the closed copies.
+
 ### Earlier packages and controls
 
 [Fedora logout during upload](#missed-arrival-during-fedora-logout-at-d0e8d92e) disqualified `d0e8d92e`.
@@ -23462,6 +23464,38 @@ power-loss and resource trials remain separate.
 | `win-snapshot-01/album-names/native-com1-result.json` | `326e8a505b21abe878d063e9bfa13d5ee4d724cbf9b7eeda52f1cc573b4d6c7a` |
 | `win-snapshot-01/device-recovery/native-com1-result.json` | `cf069491d45a4b97efe6b5d49efb67c10dfe3f29f051485b6cc1a12ecd83590d` |
 | `win-snapshot-01/desktop-consumer/native-com1-result.json` | `69e67a1ce54dff237bff912b7d5d241a11f1442b72f5220bc578c9a64e439dea` |
+
+### Large Linux imports and signed readback at bcb582c1
+
+The packaged Linux x64 worker opened three independent synthetic profiles
+with 282,521,600-byte databases. The field values, row IDs and retired
+account clock matched an independent reconstruction in all three runs.
+Each new upload occupied row 320001 and the second scan left it unchanged.
+The QA reader used the reference Core library on one closed return copy
+and the signed 3.0.4 Flatpak Core library on another. Both recovered
+320,000 points in 40 batches.
+
+The eight original reports also cover the exact two-minute boundary and
+one tick later, a hot rollback journal with 384 unrelated account clocks
+and the [20 interrupted imports](#linux-account-time-after-interruption-at-bcb582c1).
+The seven large interruptions used a 134,397,952-byte database. The
+320,000-row runs above completed without interruption. Active mirrors,
+installed desktop handover and power loss require separate checks.
+
+Bubblewrap initially lacked empty mount points for the reader. The
+worker had not started. The corrected private setup passed the eight
+comparisons. The independent reviewer first looked up two reports
+before loading them. Moving that lookup after the reads preserved
+all assertions. The fresh review and its byte-for-byte replay passed.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `large-inputs-01/evidence.sha256` | `dfc2a54191179ea8f4a0d80a723751a68537bed4b4b759655bac1726ddb004ad` |
+| `large-inputs-01/summary.json` | `24d45361c49ed5df5dcecd5a2ddab07d746c48b8598aae8b061bedf25db330b3` |
+| `large-populated-signed-01/evidence.sha256` | `4c2cc72b336d978a0afd81d7bed5705937b2c02b82896ec676f5f4b3ba2765e1` |
+| `large-populated-signed-01/verified.json` | `fd046eb506d9de97058fd2a30a7ca5bce9e29fb36cf02475be6c8226847125fc` |
+| `migration-review-01/evidence.sha256` | `e1c4d3fe49ec4d621a25e8de7d06c8e5734e9784aad70b63d2859c85c382d356` |
+| `migration-review-01/report.json` | `f3006323b4c211092744d2f709001e0bbf3606a66f84d2c531fc3ddf4a53fed1` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

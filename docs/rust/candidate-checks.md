@@ -38,6 +38,8 @@ Both [Windows media preparations and the ordinary GNOME login](../status.md#pack
 
 [All 23 Windows desktop restores](../status.md#complete-windows-desktop-snapshot-batch-at-bcb582c1) passed with no observer retries. The common disk and all children were removed.
 
+[Three large Linux imports](../status.md#large-linux-imports-and-signed-readback-at-bcb582c1) preserved all 320,000 historical rows and their IDs. Both return readers agreed on the closed copies.
+
 ## Earlier packages and controls
 
 [Fedora logout during upload](../status.md#missed-arrival-during-fedora-logout-at-d0e8d92e) disqualified `d0e8d92e`.
