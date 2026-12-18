@@ -2,6 +2,20 @@
 
 ## Local candidate verification from 2026-12-13 through 2026-12-18
 
+The application now supplies its recovery area and legacy settings name
+at `4f1d3838`. Two [offline source selections](../tools/rust-qa/combined-profile/ordinary/windows/README.md#reproduce-or-update-the-source-index)
+from retained sources and newly extracted archives agreed on 20 files
+for all four targets. Against the selection at `8ed01269`, only three
+project inventories changed. Both Windows inventories and four of 24
+worker inputs changed with the filesystem adapter. The Linux inventory
+also changed for the earlier launch probe. Both historical and current
+file digests were checked against their own Git revisions. The worker
+manifest has SHA-256 `2032d7103c376fcdf13a45ee52cbf8b1dc569336a96a141f189f2215fb0cbf17`.
+Repeat the Fedora and Ubuntu worker measurements, package builds,
+Rust suites and native acceptance. Retain the previous packages as controls.
+
+### Package controls at 6db1b8ec
+
 The [Linux](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50237958277)
 and [Windows](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50237958281)
 private builds passed at `6db1b8ece884a478711654c55f791936b1730699`.

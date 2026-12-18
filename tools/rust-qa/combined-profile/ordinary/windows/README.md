@@ -55,6 +55,12 @@ The archive contains the following evidence.
 
 ## Reproduce or update the source index
 
+At `4f1d3838` both offline selections reproduced the same 20 files
+and receipt `8cbfd73e67fc681b7fe6f57f4576114ea0f1c43b41f05b028cd741b7f25a4ebb`.
+The Windows project inventories pick up four safe-fs source changes.
+The other six files on each Windows target are unchanged. The Linux
+inventory also includes the earlier launch probe change at `0be2975e`.
+
 At `58faa820` the retained registry and a fresh extraction of the cached
 crates gave identical four-target output. The receipt SHA-256 is
 `921758df4d05e5689ef96ec3fd8ee09116cb75e1b1dd1df8bb9214f7f9d0df4d`.
