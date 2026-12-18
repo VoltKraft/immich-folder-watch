@@ -22,6 +22,8 @@ The [Windows repeat](#windows-warning-order-at-6db1b8ec) passed connection histo
 
 [All 23 Windows snapshot cases](#windows-desktop-replay-at-6db1b8ec) passed individual replay across two batches. Installer, handover, restart after power loss and performance tests remain open.
 
+[Large Linux imports and recovery](#large-imports-and-selected-history-at-6db1b8ec) passed. The 100,000 selected mapping limit per source still applies. Windows import checks remain open.
+
 ### Earlier packages and controls
 
 The [device recovery fixture](../tools/rust-qa/windows-device-recovery/README.md)
@@ -23940,6 +23942,53 @@ and removed with their keys. The first interrupted batch at
 | `win-snapshot-04/clock-notifications/native-com1-result.json` | `d9cd68a454b4ee6dc5ff4bd71109c9e0c548a5ea121a5a15168b1d6f3538e558` |
 | `snapshot-combined-01/evidence.sha256` | `88de1c2722e1f3e116f33cae321a0a44ea6fe5061c9848810cf37f8ebac7b455` |
 | `snapshot-combined-01/verified.json` | `762e74b2a59e75f9d415b32095955e0715916bcd9a71aeb585d8747679585659` |
+
+### Large imports and selected history at 6db1b8ec
+
+Three independent Linux x64 profiles retained all 320,000 historical
+rows, their original IDs and their retired account clock. The populated
+database had 282,521,600 bytes. Regenerating the expected values matched
+all three reports. The first upload used row 320,001. Both the reference
+and signed 3.0.4 Core libraries read the returned copies. The separate
+active mirror retained 320,000 rows with 133,120,000 bytes of history text
+through two reopens.
+
+Twenty interruption comparisons covered nine ordinary profiles, four
+WAL controls and seven large WAL cases. They used 40 restarts in total.
+The large interrupted donor had a 134,397,952-byte WAL. The populated
+database above was tested separately. Four forced disk-full comparisons
+each refused twice during snapshot staging, journal retention, settings
+sealing or manifest sealing. After space returned each uploaded once
+and made no further upload at the next start.
+
+Six additional cases compared the [selected history limit](rust/prototype.md)
+with the signed list reader. The first fixture used a 512 MiB private
+volume. A second attempt confirmed that the initial download would
+violate the 1 GiB reserve. A 2 GiB private volume accommodated all six
+cases without changing the product. Rust reopened 16 and 100,000
+selected entries twice. With 100,001 it refused both scans before
+transferring files. The original rows, clock, files and server copy
+remained intact. Excluding two PNG entries left 99,999 selected entries.
+One new JPEG uploaded and both files were unchanged on restart. The
+database retained all 100,001 original entries including the two
+tombstones. The signed reader returned all three list sizes.
+
+Most selected rows deliberately lacked an asset ID. The limit still
+applies to a single active source. These observations cover neither
+100,001 different remote objects nor the installed desktop migration.
+Temporary profiles and media expired with their isolated namespaces.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `large-inputs-01/paired-bcb582c1.json` | `8107da8e3cdda07dfc9a412bd83360a2a6b2f43f5ee42d3cbd364e0a387090ce` |
+| `large-inputs-01/evidence.sha256` | `411007b1a9ef9d5621e93595ad18533e8608b47c6d183682d5f58631fcd48b85` |
+| `large-interruption-01/verification.json` | `cc57e962fc24f54e678ab565b913952c48a83ebaf71d3041a89e4ce2a54684fc` |
+| `large-populated-signed-01/verified.json` | `e5839701734c33f2a3a095c1add2bbf2c1489afd73596f4c271e312653f6ef17` |
+| `migration-review-01/report.json` | `0f72e5ffca709fa53b094a10ec981f9d0ee02b366892ca79ce89e7f90f261fda` |
+| `large-active-01/verification.json` | `841471ae69f0e5ffdc93cfb23d1d62c6ba20efc4da44ae705e8728ed5411ffd6` |
+| `recovery-01/verification.json` | `5435c763b0362973d32e3b0d82bbffcaabc9fecffbfa98ddb010721b416f55d9` |
+| `active-selected-02/rust-small-01/stderr.log` | `ca1333605d097576194c4b837b2f53a7a46653e2b17e150ee73c75f17f24e17c` |
+| `active-selected-03/verified-six.sha256` | `0b18f750e0d6f12630d36ebd1fbe9d9a5de7a8a10173ab60987e4fc036779872` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

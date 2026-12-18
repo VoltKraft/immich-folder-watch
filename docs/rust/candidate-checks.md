@@ -16,6 +16,8 @@ The previous package is disqualified.
 
 [All 23 Windows snapshot cases](../status.md#windows-desktop-replay-at-6db1b8ec) passed individual replay across two batches. Installer, handover, restart after power loss and performance tests remain open.
 
+[Large Linux imports and recovery](../status.md#large-imports-and-selected-history-at-6db1b8ec) passed. The 100,000 selected mapping limit per source still applies. Windows import checks remain open.
+
 ## Earlier packages and controls
 
 All [four private packages at `bcb582c1`](candidate-artifacts.md#gnome-session-monitor-at-bcb582c1)
