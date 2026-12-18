@@ -1,5 +1,14 @@
 # Private x64 candidate checks
 
+The [Linux](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50349548905)
+and [Windows](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50349548914)
+builds target `56a250079d0ebbe4f2751c9714648ad801ea706e`.
+The [current parity table](candidate-56a25007-parity.md) covers the
+application-selected recovery and settings paths. The previous x64
+results are controls. Verify the package identities before testing.
+
+### Package controls at 6db1b8ec
+
 The [Linux](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50237958277)
 and [Windows](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50237958281)
 private builds passed at `6db1b8ece884a478711654c55f791936b1730699`.

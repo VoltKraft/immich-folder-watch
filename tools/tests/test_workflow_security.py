@@ -98,6 +98,19 @@ class WorkflowSecurityPolicyTests(unittest.TestCase):
         self.check_rust_workflow("rust-desktop-assessment.yaml",
                                  {"actions/checkout", "actions/setup-dotnet", "actions/upload-artifact"})
 
+    def test_linux_desktop_queue_uses_the_inventory_manifest(self):
+        source = (WORKFLOWS / "rust-desktop-assessment.yaml").read_text()
+        inventory, assessment = source.split("\n  assess:\n", 1)
+        self.assertIn("needs: inventory", assessment)
+        self.assertIn("digest: ${{ steps.manifest.outputs.digest }}", inventory)
+        self.assertIn("contains(matrix.target, 'linux') && needs.inventory.outputs.digest || ''", assessment)
+        self.assertIn("queue: max", assessment)
+        self.assertNotIn("cancel-in-progress: true", assessment)
+        manifest = "tools/rust-qa/performance/worker-inputs.json"
+        self.assertIn("sparse-checkout: " + manifest, inventory)
+        self.assertIn("digest=$(sha256sum " + manifest + ")", inventory)
+        self.assertIn('echo "digest=${digest%% *}" >> "$GITHUB_OUTPUT"', inventory)
+
     def test_combined_editor_is_exercised_by_both_native_linux_runners(self):
         filename = "rust-linux-ordinary-combined.yaml"
         self.check_rust_workflow(filename, {"actions/checkout", "actions/upload-artifact"})

@@ -30,13 +30,32 @@ permissions:
   contents: read
 
 jobs:
+  inventory:
+    if: github.ref == 'refs/heads/rewrite/rust'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      digest: ${{ steps.manifest.outputs.digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: tools/rust-qa/performance/worker-inputs.json
+          sparse-checkout-cone-mode: false
+      - id: manifest
+        run: |
+          digest=$(sha256sum tools/rust-qa/performance/worker-inputs.json)
+          echo "digest=${digest%% *}" >> "$GITHUB_OUTPUT"
+
   assess:
+    needs: inventory
     if: github.ref == 'refs/heads/rewrite/rust'
     name: Native assessment (${{ matrix.target }})
     runs-on: ${{ matrix.runner }}
-    # Each host owns its synthetic profile, same-host baseline and artifacts.
+    # Keep Linux replays serial per target and reviewed worker input set.
+    # Windows retains its existing target queue.
     concurrency:
-      group: rust-desktop-assessment-${{ github.ref }}-${{ matrix.target }}
+      group: rust-desktop-assessment-${{ github.ref }}-${{ matrix.target }}${{ contains(matrix.target, 'linux') && needs.inventory.outputs.digest || '' }}
       queue: max
     # Each Windows profile uses three independent 100,000-file trials.
     timeout-minutes: ${{ contains(matrix.target, 'windows') && 190 || 95 }}

@@ -14,6 +14,20 @@ manifest has SHA-256 `2032d7103c376fcdf13a45ee52cbf8b1dc569336a96a141f189f2215fb
 Repeat the Fedora and Ubuntu worker measurements, package builds,
 Rust suites and native acceptance. Retain the previous packages as controls.
 
+The [Linux](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50349548905)
+and [Windows](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50349548914)
+builds target `56a250079d0ebbe4f2751c9714648ad801ea706e`.
+The [current parity table](rust/candidate-56a25007-parity.md) covers the
+application-selected recovery and settings paths. The previous x64
+results are controls. Verify the package identities before testing.
+
+The native desktop workflow reported 82 unfinished runs on December 18.
+Some had finished both Linux jobs and were waiting for Windows ARM64.
+Both Ubuntu jobs for the new package were pending. New Linux assessments
+queue separately for each target and worker manifest digest. Windows
+keeps its existing queue. The [graphics diagnostic](../tools/rust-qa/windows-device-recovery/build.py)
+selects the current package revision. Its three host tests passed.
+
 ### Package controls at 6db1b8ec
 
 The [Linux](https://github.com/VoltKraft/immich-folder-watch/actions/runs/50237958277)
