@@ -389,6 +389,13 @@ interrupts its own Explorer process in the disposable guest and checks
 the delivery warning, remaining watcher, accepted notification and cold
 restart. The original observers restore the notification switches.
 No desktop observation is retried. The serial report omits screenshots.
+On failure, inspect `orderFailure` separately for the access-first and
+sync-first directories. The fixed stage names indicate which markers
+and screenshot files existed before cleanup. The guest keeps only the
+PowerShell line numbers and numeric error code when available. The
+staged order script adds one opening line before the original source.
+Check the full stack against the staged scripts. Neither the marker
+names nor the diagnostic record establish successful notification delivery.
 
 Inspect `native-com1-result.json` for `clocks`, `missedIntervals`,
 `notices`, `profilesRemoved` and an empty `errors` object. Require

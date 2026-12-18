@@ -18,6 +18,8 @@ The previous package is disqualified.
 
 The [Windows desktop batch](#windows-observer-restart-at-6db1b8ec) stopped in the connection history observer. Repeat all 23 cases with the corrected UI Automation reader.
 
+The [Windows repeat](#windows-warning-order-at-6db1b8ec) passed connection history and reached 19 completed restores. Warning order failed. Check the original 19 individually and repeat the last four cases.
+
 ### Earlier packages and controls
 
 The [device recovery fixture](../tools/rust-qa/windows-device-recovery/README.md)
@@ -23868,6 +23870,34 @@ Immich comparisons are outstanding.
 | `observer-label-01/tests.log` | `c20292e0b07b76df212531a100b64d91f8f1b033c24b3bc910f03401b8e5cd36` |
 | `worker-combined-01/review-81.json` | `39283efe8b942974bb8c9ae3d8134b9f261451ba82682b79e35bbdb29d6365fb` |
 | `worker-combined-01/baseline.sha256` | `d50b333736c87a0412911a2e300f8d268e686038b3261558e9f38c603dcd759b` |
+
+### Windows warning order at 6db1b8ec
+
+The 23 media preparations at `991ba566` matched the original ZIP and
+revision. The second full batch passed the previous connection history
+failure, then advanced through the private HTTP, album, HTTPS and video
+tests. The 20th guest failed during the PowerShell call in the warning
+order trial. Its serial report records the action case, no missed clock
+intervals and no completed delivery trial. The first report lacks a
+PowerShell line number. It does not distinguish an application failure
+from a test failure. The base was verified after the interruption.
+The supervisor removed all 21 encrypted disks and destroyed their keys.
+
+The [guest reader](../tools/rust-qa/windows-local/desktop-connection/README.md)
+now records numeric failure locations and the presence of known files
+for each warning order. Raw exceptions, paths and images stay in the
+disposable guest. Eleven clock and notification tests passed. The
+snapshot suite passed 43 tests and skipped two optional cases. Keep
+the interrupted batch failed. Verify the complete children independently
+and use a new snapshot for the four outstanding comparisons.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `observer-label-01/observer-preflight.json` | `b90d35bf3a046a2f4c438efed4f51aa5082206e900413dd4fe6209ef41fe4e4f` |
+| `win-snapshot-03/installation.json` | `077b6c40d0e4f128f26ec747b3185757cdcfe40b8c3d75a82a83ba13248f76da` |
+| `win-snapshot-03/clock-notifications/native-com1-result.json` | `0276bf484439f0341051fe0b99dbb52d988e92cda62abc0770f23d9e08d164ba` |
+| `observer-order-01/clock.log` | `8bad129fa3caa7682945bdbbfc2708a7aa27d930a561fc6b266437bafbeefc84` |
+| `observer-order-01/snapshots.log` | `0dd99b320efb31ce4c5c41e39bad5e6707318a8509184edf95ca47e103ed73c8` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

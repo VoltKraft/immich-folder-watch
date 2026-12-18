@@ -73,7 +73,7 @@ if($noticeSession -le 0 -or $noticeSession -ne [IfwNoticeConsole]::WTSGetActiveC
     throw 'Expected the active Windows console'
 }
 '''
-DELIVERY_FAILURE = br'''
+NOTICE_FAILURE = br'''
 } catch {
     # Keep line numbers only. A raw PowerShell exception can include a profile or command.
     $failure=$_
@@ -81,25 +81,39 @@ DELIVERY_FAILURE = br'''
         ForEach-Object {[int]$_.Value} | Select-Object -First 8)
     $detail=@{line=[int]$failure.InvocationInfo.ScriptLineNumber; stack=$numbers;
               hr=[int]$failure.Exception.HResult}
-    [IO.File]::WriteAllText((Join-Path $env:IFW_NOTICE_AREA 'delivery-failure.json'),
+    [IO.File]::WriteAllText((Join-Path $env:IFW_NOTICE_AREA 'notice-failure.json'),
                             ($detail | ConvertTo-Json -Compress))
     throw
 }
 '''
 
 
-def delivery_failure(home):
+def notice_failure(home, stages):
     detail = {}
-    marker = home / 'delivery-failure.json'
+    marker = home / 'notice-failure.json'
     if marker.is_file():
-        data = json.loads(marker.read_bytes())
-        if (all(type(data.get(k)) is int for k in ('line', 'hr')) and isinstance(data.get('stack'), list)
+        try:
+            data = json.loads(marker.read_bytes())
+        except (OSError, ValueError):
+            data = None
+        if (isinstance(data, dict) and all(type(data.get(k)) is int for k in ('line', 'hr'))
+                and isinstance(data.get('stack'), list)
                 and len(data['stack']) <= 8 and all(type(n) is int for n in data['stack'])):
             detail = {k: data[k] for k in ('line', 'stack', 'hr')}
-    detail['stages'] = [name for name in ('begin-check', 'waiting-for-shell', 'return-denial',
-                        'delivery-guidance.jpg', 'publish-photo', 'accepted-notification.jpg',
-                        'check-again', 'restored-warning.jpg') if (home / name).is_file()]
+    detail['stages'] = [name for name in stages if (home / name).is_file()]
     return detail
+
+
+def delivery_failure(home):
+    return notice_failure(home, ('begin-check', 'waiting-for-shell', 'return-denial',
+                          'delivery-guidance.jpg', 'publish-photo', 'accepted-notification.jpg',
+                          'check-again', 'restored-warning.jpg'))
+
+
+def order_failure(home):
+    stages = ('deny', 'waiting', 'dispatch', 'sync', 'access.jpg', 'sync.jpg', 'release')
+    return {first: notice_failure(home / first, stages)
+            for first in ('access', 'sync') if (home / first).is_dir()}
 
 
 def observer_sources():
@@ -126,7 +140,9 @@ def observer_sources():
                     'Review the changed delivery observer before staging.')
             data = data.replace(b'IFW-QA25', b'IFW-DESKTOP-QA').replace(b'ifw-test', b'ifw-ui')
             data = CONSOLE_PS + data.replace(b"$env:SESSIONNAME -ine 'Console'",
-                                             b"($env:SESSIONNAME -and $env:SESSIONNAME -ine 'Console')") + DELIVERY_FAILURE
+                                             b"($env:SESSIONNAME -and $env:SESSIONNAME -ine 'Console')") + NOTICE_FAILURE
+        if source.name == 'notification_order.ps1':
+            data = b'try {\n' + data + NOTICE_FAILURE
         yield source.name, data
 
 
@@ -317,6 +333,8 @@ def main():
                         except Exception:
                             if label == 'delivery':
                                 report['deliveryFailure'] = delivery_failure(Path(home))
+                            elif label == 'order':
+                                report['orderFailure'] = order_failure(Path(home))
                             raise
             except Exception as error:
                 frames = traceback.extract_tb(error.__traceback__)[-4:]

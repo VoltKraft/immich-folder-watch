@@ -125,11 +125,33 @@ class ClockNotifications(unittest.TestCase):
             home = Path(name)
             (home/'begin-check').touch()
             (home/'other').touch()
-            marker = home/'delivery-failure.json'
+            marker = home/'notice-failure.json'
             marker.write_text(json.dumps(dict(line=8, stack=[2, 8], hr=-1, other='private')))
             self.assertEqual(suite.delivery_failure(home), dict(stages=['begin-check'], line=8, stack=[2, 8], hr=-1))
             marker.write_text(json.dumps(dict(line=8, stack=['private'], hr=-1)))
             self.assertEqual(suite.delivery_failure(home), dict(stages=['begin-check']))
+
+    def test_order_diagnostic_separates_orders_and_omits_raw_text(self):
+        source = dict(suite.observer_sources())['notification_order.ps1']
+        self.assertTrue(source.startswith(b'try {\n'))
+        self.assertTrue(source.endswith(suite.NOTICE_FAILURE))
+        self.assertTrue(source.rstrip().endswith(b'throw\n}'))
+        with tempfile.TemporaryDirectory() as name:
+            home = Path(name)
+            (home/'access').mkdir()
+            (home/'access/access.jpg').write_bytes(b'private')
+            self.assertEqual(suite.order_failure(home), {'access': dict(stages=['access.jpg'])})
+            folder = home/'sync'
+            folder.mkdir()
+            (folder/'sync').touch()
+            (folder/'stderr').write_text('private')
+            marker = folder/'notice-failure.json'
+            marker.write_text(json.dumps(dict(line=12, stack=[12, 88], hr=-2, command='private')))
+            self.assertEqual(suite.order_failure(home)['sync'], dict(stages=['sync'], line=12, stack=[12, 88], hr=-2))
+            for bad in ('{', '[]', 'null', '[1]', json.dumps(dict(line=True, stack=[], hr=1)),
+                        json.dumps(dict(line=5, stack=[1]*9, hr=-2))):
+                marker.write_text(bad)
+                self.assertEqual(suite.order_failure(home)['sync'], dict(stages=['sync']))
 
     def test_control_rejects_another_archive_revision_or_worker(self):
         with tempfile.TemporaryDirectory() as name:
