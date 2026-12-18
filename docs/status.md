@@ -59,6 +59,8 @@ Both [Windows media preparations and the ordinary GNOME login](#package-and-inst
 
 [Two GNOME series](#gnome-folder-grants-and-live-menu-at-bcb582c1) have 61 verified results. One initial watcher failure remains unexplained after seven successful repeats. Live menu refresh passed.
 
+[GNOME lifecycle, graphics and accessibility](#gnome-lifecycle-and-mount-restart-at-bcb582c1) passed. RI-AC07 passed on both x64 desktops. An intermittent watcher startup failure blocks qualification.
+
 ### Earlier packages and controls
 
 [Fedora logout during upload](#missed-arrival-during-fedora-logout-at-d0e8d92e) disqualified `d0e8d92e`.
@@ -23582,6 +23584,46 @@ activation. The live comparison needed no additional GNOME guest.
 | `linux-extra-01/grants.json` | `ad5f30b101a0fcf002ffb2512b560749a45abdd15bea806747da7c20b7f3353f` |
 | `linux-more-01/grant-repeat-01/verification.json` | `4a6a2435498172d076bbf60c4ea444b794ed01ae5326b36848170636813ee8b0` |
 | `linux-more-01/flatpak-21-01/menu-repair-01.sha256` | `6e33fbaae439ecf54eb5b51e829462cc9bb6bc979e4668facaad71c1c16c1ff9` |
+
+### GNOME lifecycle and mount restart at bcb582c1
+
+The extra GNOME matrix verified all 64 steps, including 55 product
+comparisons, the mount probe, four isolated UID preflights and four
+observer suites. All seven private server projects were removed.
+The local comparator now uses the original graphics reference directory
+and distinguishes the retained Job Notebook profile from its removed
+executable. The first unsealed graphics control was repeated after the
+path correction. The tests covered device loss and both initial device
+refusals, composition, mixed DPI, Orca in both languages, restart while
+busy, notification replacement, six portable updates and retrieval of
+257 originals including the one in recoverable trash.
+
+Job Notebook completed five hidden jobs across a standalone run and two
+runs alongside the editor. Its settings, logs, activation, restart and
+Quit checks passed. Together with [Windows](#complete-windows-desktop-snapshot-batch-at-bcb582c1)
+and the [runtime review](#independent-runtime-review-at-bcb582c1), this
+satisfies RI-AC07 at this revision.
+
+The stock Documents camera test timed out waiting for the watcher on
+relaunch after a successful detach and reattach. A fresh run passed,
+including the expected shared-lock refusal and zero transfers. In a
+separate worker-only comparison, attempt 119 with a fresh profile and
+a remounted camera failed before the watcher started. The packaged
+worker reported a missing file or directory. The concurrent saved
+connection check succeeded. Both sides of the grant kept the same
+identities before and after the failure. No private profile was reused.
+The [earlier grant failure](#gnome-folder-grants-and-live-menu-at-bcb582c1)
+also occurred during watcher startup. Neither failure counts as a pass.
+
+| File in `checks/` | SHA-256 |
+| --- | --- |
+| `linux-extra-01/preparation.sha256` | `3dd4ffd25bb6126b167bb46c68821a3136ed35f54105d339986c74b519c863ab` |
+| `linux-extra-01/summary.json` | `def627508958aacc34da823f38d0ad847e441a0ea839cabe9d8733bc6a5fc688` |
+| `linux-extra-01/runs/mount-stock/01/evidence.sha256` | `fc3cf64f5df95c4ee3b5cf9bbebcaf510b47c89dde0eff61b2ba347df6061598` |
+| `linux-extra-01/runs/mount-stock/02/evidence.sha256` | `049d9e16775f7bfdf54b85b6a93559f31c9bdddc677835a845c402d4203b7c9f` |
+| `grant-diagnostic-01/inputs.sha256` | `a4789dd1fb7339b8759348031a4be99fedb078442afbd7e643014e96c20f3a78` |
+| `grant-diagnostic-01/stock-004/receipt.json` | `fe2c82b835b0b40fdef857947bf477ad6b1d972c2fa33621e85f70271e8130c2` |
+| `grant-diagnostic-01/desktop-001/receipt.json` | `d4b52b491b7bedac6c6fdb0c0c3464d12059c6b207dd8e10d368d19db4afeb83` |
 
 ## Rust candidate work in Codex Cloud on 2026-12-12
 

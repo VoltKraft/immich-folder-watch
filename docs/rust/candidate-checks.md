@@ -44,6 +44,8 @@ Both [Windows media preparations and the ordinary GNOME login](../status.md#pack
 
 [Two GNOME series](../status.md#gnome-folder-grants-and-live-menu-at-bcb582c1) have 61 verified results. One initial watcher failure remains unexplained after seven successful repeats. Live menu refresh passed.
 
+[GNOME lifecycle, graphics and accessibility](../status.md#gnome-lifecycle-and-mount-restart-at-bcb582c1) passed. RI-AC07 passed on both x64 desktops. An intermittent watcher startup failure blocks qualification.
+
 ## Earlier packages and controls
 
 [Fedora logout during upload](../status.md#missed-arrival-during-fedora-logout-at-d0e8d92e) disqualified `d0e8d92e`.
